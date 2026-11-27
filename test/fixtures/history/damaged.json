@@ -1,0 +1,39 @@
+{
+  "theme": "dark",
+  "firstRun": false,
+  "threads": [
+    {
+      "id": "recovered-1",
+      "title": "First recovered chat",
+      "mode": "chat",
+      "updated": 1795339889000,
+      "messages": [
+        {
+          "id": "message-1",
+          "role": "user",
+          "text": "Make a short weekend plan."
+        }
+      ]
+    },
+    {
+      "id": "broken",
+      "title": "Broken fixture chat",
+      "mode": "chat",
+      "updated": 1795340010000,
+      "messages": null
+    },
+    {
+      "id": "recovered-2",
+      "title": "Second recovered chat",
+      "mode": "chat",
+      "updated": 1795340140000,
+      "messages": [
+        {
+          "id": "message-2",
+          "role": "user",
+          "text": "How can I make a reading list?"
+        }
+      ]
+    }
+  ]
+}

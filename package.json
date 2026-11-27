@@ -1,0 +1,49 @@
+{
+  "name": "orbit-desktop",
+  "productName": "Orbit",
+  "version": "0.2.3",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Private AI chat and workspace assistant for Windows",
+  "author": "Orbit contributors",
+  "main": "dist/main/index.cjs",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "dist": "npm run build && node scripts/dist.mjs",
+    "start": "node scripts/run-electron.mjs",
+    "screenshots": "node scripts/run-electron.mjs --orbit-screenshots"
+  },
+  "dependencies": {
+    "diff": "9.0.0",
+    "ignore": "7.0.16",
+    "katex": "0.16.47",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-markdown": "10.1.0",
+    "refractor": "5.0.0",
+    "rehype-katex": "7.0.1",
+    "remark-gfm": "4.0.1",
+    "remark-math": "6.0.0",
+    "unpdf": "2.2.1"
+  },
+  "devDependencies": {
+    "@electron/get": "5.1.0",
+    "@types/node": "24.19.2",
+    "@types/react": "18.3.31",
+    "@types/react-dom": "18.3.7",
+    "electron": "45.4.1",
+    "extract-zip": "2.0.1",
+    "rollup": "npm:@rollup/wasm-node@4.68.7",
+    "typescript": "5.9.3",
+    "vite": "6.4.6",
+    "vitest": "3.2.7"
+  },
+  "overrides": {
+    "vite": "$vite",
+    "rollup": "$rollup",
+    "@electron-internal/extract-zip": "npm:extract-zip@2.0.1",
+    "graceful-fs": "4.2.11"
+  }
+}

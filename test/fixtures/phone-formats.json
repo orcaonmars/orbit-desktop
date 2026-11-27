@@ -1,0 +1,63 @@
+{
+  "prompt": {
+    "title": "Explain ✨",
+    "text": "Explain {{topic}} to a {{audience}} in 日本語"
+  },
+  "promptCode": "orbit-prompts:v1:eyJwcm9tcHRzIjpbeyJ0aXRsZSI6IkV4cGxhaW4g4pyoIiwidGV4dCI6IkV4cGxhaW4ge3t0b3BpY319IHRvIGEge3thdWRpZW5jZX19IGluIOaXpeacrOiqniJ9XX0",
+  "persona": {
+    "name": "Chef 👩‍🍳 料理",
+    "tagline": "Dinner from what you have",
+    "greeting": "What's in the fridge?",
+    "instructions": "You are a friendly home cook.\nSuggest quick recipes. Ünïcode ok.",
+    "starters": [
+      {
+        "title": "Tonight",
+        "hint": "15 minutes",
+        "prompt": "Quick dinner with: "
+      }
+    ]
+  },
+  "personaCode": "orbit-persona:v1:eyJuYW1lIjoiQ2hlZiDwn5Gp4oCN8J-NsyDmlpnnkIYiLCJ0YWdsaW5lIjoiRGlubmVyIGZyb20gd2hhdCB5b3UgaGF2ZSIsImdyZWV0aW5nIjoiV2hhdCdzIGluIHRoZSBmcmlkZ2U_IiwiaW5zdHJ1Y3Rpb25zIjoiWW91IGFyZSBhIGZyaWVuZGx5IGhvbWUgY29vay5cblN1Z2dlc3QgcXVpY2sgcmVjaXBlcy4gw5xuw69jb2RlIG9rLiIsInN0YXJ0ZXJzIjpbeyJ0aXRsZSI6IlRvbmlnaHQiLCJoaW50IjoiMTUgbWludXRlcyIsInByb21wdCI6IlF1aWNrIGRpbm5lciB3aXRoOiAifV19",
+  "legacyPersonaCode": "hydrogen-persona:v1:eyJuYW1lIjoiQ2hlZiDwn5Gp4oCN8J-NsyDmlpnnkIYiLCJ0YWdsaW5lIjoiRGlubmVyIGZyb20gd2hhdCB5b3UgaGF2ZSIsImdyZWV0aW5nIjoiV2hhdCdzIGluIHRoZSBmcmlkZ2U_IiwiaW5zdHJ1Y3Rpb25zIjoiWW91IGFyZSBhIGZyaWVuZGx5IGhvbWUgY29vay5cblN1Z2dlc3QgcXVpY2sgcmVjaXBlcy4gw5xuw69jb2RlIG9rLiIsInN0YXJ0ZXJzIjpbeyJ0aXRsZSI6IlRvbmlnaHQiLCJoaW50IjoiMTUgbWludXRlcyIsInByb21wdCI6IlF1aWNrIGRpbm5lciB3aXRoOiAifV19",
+  "chatBackup": {
+    "format": "hydrogen-chat-backup",
+    "version": 1,
+    "exportedAtEpochMs": 42,
+    "conversations": [
+      {
+        "id": "a",
+        "title": "Chat a",
+        "createdAtEpochMs": 1,
+        "updatedAtEpochMs": 5,
+        "messages": [
+          {
+            "id": "1",
+            "correlationId": "c-1",
+            "role": "USER",
+            "content": "text 1",
+            "createdAtEpochMs": 1,
+            "status": "COMPLETED",
+            "attachments": [
+              {
+                "id": "a-1",
+                "displayName": "photo.jpg",
+                "mimeType": "image/jpeg",
+                "sizeBytes": 3,
+                "localUri": ""
+              }
+            ]
+          },
+          {
+            "id": "2",
+            "correlationId": "c-2",
+            "role": "USER",
+            "content": "text 2",
+            "createdAtEpochMs": 1,
+            "status": "CANCELLED",
+            "hasSideEffectsInProgress": false
+          }
+        ]
+      }
+    ]
+  }
+}
