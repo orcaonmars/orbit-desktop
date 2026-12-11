@@ -14,6 +14,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `@types/estree-jsx@1.0.5` | MIT |
 | `@types/estree@1.0.10` | MIT |
 | `@types/hast@3.0.5` | MIT |
+| `@types/katex@0.16.8` | MIT |
 | `@types/mdast@4.0.4` | MIT |
 | `@types/ms@2.1.0` | MIT |
 | `@types/node@24.19.2` | MIT |
@@ -44,6 +45,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `character-reference-invalid@2.0.1` | MIT |
 | `check-error@2.1.3` | MIT |
 | `comma-separated-tokens@2.0.3` | MIT |
+| `commander@8.3.0` | MIT |
 | `csstype@3.2.4` | MIT |
 | `debug@4.4.3` | MIT |
 | `decode-named-character-reference@1.3.0` | MIT |
@@ -53,6 +55,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `diff@9.0.0` | BSD-3-Clause |
 | `electron@45.4.1` | MIT |
 | `end-of-stream@1.4.5` | MIT |
+| `entities@9.0.0` | BSD-2-Clause |
 | `env-paths@3.0.0` | MIT |
 | `es-module-lexer@1.7.0` | MIT |
 | `esbuild@0.25.12` | MIT |
@@ -66,8 +69,13 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `fdir@6.5.0` | MIT |
 | `get-stream@5.2.0` | MIT |
 | `graceful-fs@4.2.11` | ISC |
+| `hast-util-from-dom@5.0.1` | ISC |
+| `hast-util-from-html-isomorphic@2.0.0` | MIT |
+| `hast-util-from-html@2.1.0` | MIT |
+| `hast-util-from-parse5@8.0.4` | MIT |
 | `hast-util-parse-selector@4.0.0` | MIT |
 | `hast-util-to-jsx-runtime@2.3.7` | MIT |
+| `hast-util-to-text@4.0.5` | MIT |
 | `hast-util-whitespace@3.0.0` | MIT |
 | `hastscript@9.0.3` | MIT |
 | `html-url-attributes@3.0.1` | MIT |
@@ -80,6 +88,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `is-plain-obj@4.1.0` | MIT |
 | `js-tokens@4.0.0` | MIT |
 | `js-tokens@9.0.1` | MIT |
+| `katex@0.16.47` | MIT |
 | `longest-streak@3.1.0` | MIT |
 | `loose-envify@1.4.0` | MIT |
 | `loupe@3.2.1` | MIT |
@@ -93,6 +102,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `mdast-util-gfm-table@2.0.1` | MIT |
 | `mdast-util-gfm-task-list-item@2.0.1` | MIT |
 | `mdast-util-gfm@3.1.0` | MIT |
+| `mdast-util-math@3.0.0` | MIT |
 | `mdast-util-mdx-expression@2.0.1` | MIT |
 | `mdast-util-mdx-jsx@3.2.2` | MIT |
 | `mdast-util-mdxjs-esm@2.0.1` | MIT |
@@ -108,6 +118,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `micromark-extension-gfm-tagfilter@2.0.0` | MIT |
 | `micromark-extension-gfm-task-list-item@2.1.0` | MIT |
 | `micromark-extension-gfm@3.0.0` | MIT |
+| `micromark-extension-math@3.1.0` | MIT |
 | `micromark-factory-destination@2.0.1` | MIT |
 | `micromark-factory-label@2.0.1` | MIT |
 | `micromark-factory-space@2.1.0` | MIT |
@@ -133,6 +144,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `nanoid@3.3.20` | MIT |
 | `once@1.4.0` | ISC |
 | `parse-entities@4.0.2` | MIT |
+| `parse5@8.1.1` | MIT |
 | `pathe@2.0.3` | MIT |
 | `pathval@2.0.1` | MIT |
 | `pend@1.2.0` | MIT |
@@ -147,7 +159,9 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `react-markdown@10.1.0` | MIT |
 | `react@18.3.1` | MIT |
 | `refractor@5.0.0` | MIT |
+| `rehype-katex@7.0.1` | MIT |
 | `remark-gfm@4.0.1` | MIT |
+| `remark-math@6.0.0` | MIT |
 | `remark-parse@11.0.0` | MIT |
 | `remark-rehype@11.1.2` | MIT |
 | `remark-stringify@11.0.0` | MIT |
@@ -176,14 +190,18 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `unified@11.0.5` | MIT |
 | `unist-util-is@6.0.1` | MIT |
 | `unist-util-position@5.0.0` | MIT |
+| `unist-util-remove-position@5.0.0` | MIT |
 | `unist-util-stringify-position@4.0.0` | MIT |
 | `unist-util-visit-parents@6.1.0` | MIT |
 | `unist-util-visit@5.2.0` | MIT |
+| `unpdf@2.2.1` | MIT |
+| `vfile-location@5.0.4` | MIT |
 | `vfile-message@4.0.4` | MIT |
 | `vfile@6.0.3` | MIT |
 | `vite-node@3.2.4` | MIT |
 | `vite@6.4.6` | MIT |
 | `vitest@3.2.7` | MIT |
+| `web-namespaces@2.0.1` | MIT |
 | `why-is-node-running@2.3.0` | MIT |
 | `wrappy@1.0.2` | ISC |
 | `yauzl@2.10.0` | MIT |
