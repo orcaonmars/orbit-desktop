@@ -358,6 +358,12 @@ details.thought-line { display:block; }
 .align-end { justify-content:flex-end; padding-top:0; }
 .phone-status { display:flex; justify-content:space-between; align-items:center; gap:12px; }
 .phone-status .section-label { margin:0; }
+.phone-list { list-style:none; margin:0 0 10px; padding:0; display:grid; gap:8px; }
+.phone-list li { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.phone-list li > span { display:grid; gap:2px; min-width:0; }
+.phone-list .muted { overflow-wrap:anywhere; font-size:12px; }
+.phone-pairing { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; }
+.phone-qr { width:220px; height:220px; border-radius:8px; flex:none; }
 .pairing-steps { margin:0 0 12px; padding-left:30px; line-height:1.9; }
 .composer { position:relative; }
 .prompt-popover { top:auto; bottom:100%; left:0; right:auto; max-height:250px; overflow:auto; }

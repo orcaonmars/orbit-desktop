@@ -99,6 +99,23 @@ const orbit: Orbit = {
   persona: name => ipcRenderer.invoke('orbit:persona', name),
   importBackup: () => ipcRenderer.invoke('orbit:importBackup'),
   phoneHealth: () => ipcRenderer.invoke('orbit:phoneHealth'),
+  phoneStatus: () => ipcRenderer.invoke('orbit:phoneStatus'),
+  phoneSettings: change => ipcRenderer.invoke('orbit:phoneSettings', change),
+  phonePair: () => ipcRenderer.invoke('orbit:phonePair'),
+  phoneCancelPair: () => ipcRenderer.invoke('orbit:phoneCancelPair'),
+  phoneRevoke: id => ipcRenderer.invoke('orbit:phoneRevoke', id),
+  phoneAddFolder: () => ipcRenderer.invoke('orbit:phoneAddFolder'),
+  phoneRemoveFolder: id => ipcRenderer.invoke('orbit:phoneRemoveFolder', id),
+  onPhone(listener) {
+    const handler = () => listener();
+    ipcRenderer.on('orbit:phone', handler);
+    return () => ipcRenderer.removeListener('orbit:phone', handler);
+  },
+  onThread(listener) {
+    const handler = (_event: unknown, thread: Thread) => listener(thread);
+    ipcRenderer.on('orbit:thread', handler);
+    return () => ipcRenderer.removeListener('orbit:thread', handler);
+  },
   onStream(listener) {
     const handler = (_event: unknown, payload: StreamEvent) => listener(payload);
     ipcRenderer.on('orbit:stream', handler);

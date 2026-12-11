@@ -183,6 +183,13 @@ export interface InitialData extends AppData {
   whatsNew: { show: boolean; available: boolean };
 }
 export type PhoneHealth = { status: 'unreachable' | 'running' | 'paired'; version?: string };
+export interface PhoneDevice { id: string; name: string; added: number; lastSeen?: number; connected: boolean; fingerprint: string }
+export interface PhoneStatus {
+  available: boolean; error?: string;
+  enabled?: boolean; listening?: boolean; port?: number; tailnet?: boolean; hosts?: string[];
+  folders?: { id: string; name: string; path: string }[]; devices?: PhoneDevice[];
+  offer?: { qr: string; expires: number }; qr?: { size: number; path: string };
+}
 export interface StreamEvent {
   threadId: string;
   messageId: string;
@@ -273,6 +280,15 @@ export interface Orbit {
   persona(name: string | undefined): Promise<Reply<AppData>>;
   importBackup(): Promise<Reply<{ added: number; skipped: number; data: AppData } | undefined>>;
   phoneHealth(): Promise<Reply<PhoneHealth>>;
+  phoneStatus(): Promise<Reply<PhoneStatus>>;
+  phoneSettings(change: { enabled?: boolean; tailnet?: boolean; port?: number }): Promise<Reply<PhoneStatus>>;
+  phonePair(): Promise<Reply<PhoneStatus>>;
+  phoneCancelPair(): Promise<Reply<PhoneStatus>>;
+  phoneRevoke(id: string): Promise<Reply<PhoneStatus>>;
+  phoneAddFolder(): Promise<Reply<PhoneStatus>>;
+  phoneRemoveFolder(id: string): Promise<Reply<PhoneStatus>>;
+  onPhone(listener: () => void): () => void;
+  onThread(listener: (thread: Thread) => void): () => void;
   onStream(listener: (event: StreamEvent) => void): () => void;
   onCommand(listener: (event: { threadId: string; delta: string }) => void): () => void;
 }

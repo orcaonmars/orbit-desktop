@@ -142,6 +142,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `progress@2.0.3` | MIT |
 | `property-information@7.2.0` | MIT |
 | `pump@3.0.4` | MIT |
+| `qrcode-generator@2.0.4` | MIT |
 | `react-dom@18.3.1` | MIT |
 | `react-markdown@10.1.0` | MIT |
 | `react@18.3.1` | MIT |

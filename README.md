@@ -41,7 +41,17 @@ Before each reply, Orbit reads `ORBIT.md` at the top of the task folder (or `AGE
 
 Use Ctrl+K for the palette, Ctrl+N for chat, Ctrl+Shift+N for a task, and Ctrl+L for the message box. Esc stops an active response.
 
-The Library accepts Orbit Android prompts, personas, and chat backups. The Phone screen reads local Companion health. Pairing and approval belong to the separate PC Companion.
+The Library accepts Orbit Android prompts, personas, and chat backups.
+
+## Use Orbit from your phone
+
+The Orbit Android app can start tasks on this PC, show the plan, diffs and command output as they happen, and approve or reject each step. Every step still waits for an approval, from the PC or the phone.
+
+1. Open **Phone** in the Library and turn on **Let paired phones connect**. Windows asks once whether Orbit may accept connections; allow **Private networks** only.
+2. Select **Add a folder** for each project the phone may work in. The phone sees nothing outside these folders.
+3. Select **Show pairing code** and scan it in the Orbit app on the phone within 5 minutes. Both screens show the same fingerprint.
+
+The phone and the PC talk directly over your home or office network, encrypted end to end. To use it away from home, install Tailscale on both and tick **Also accept phones on my Tailscale network**; never forward the port on a router. **Revoke** cuts a phone off at once. [docs/PROTOCOL.md](docs/PROTOCOL.md) describes the protocol and its limits.
 
 ## License
 

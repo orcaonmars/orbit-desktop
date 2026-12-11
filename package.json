@@ -19,6 +19,7 @@
     "diff": "9.0.0",
     "ignore": "7.0.16",
     "katex": "0.16.47",
+    "qrcode-generator": "2.0.4",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-markdown": "10.1.0",

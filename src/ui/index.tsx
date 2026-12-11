@@ -25,7 +25,7 @@ import { ChangePreview } from './diff';
 import { RiskList, SummaryNotice, TodoPanel } from './agent-panels';
 import { ComposerMenu, commandOptions, composerMenuId, helpText, optionId, pathOptions } from './composer-menu';
 import { builtInCommands, composerToken, expandCommand, initPrompt, matchCommands, parseSlash, rankPaths, type SlashCommand } from '../composer';
-import { Library, Phone } from './library';
+import { Library, Phone, phoneDot } from './library';
 import { Palette, type PaletteAction } from './palette';
 import { Onboarding } from './onboarding';
 import { shortcut } from './shortcuts';
@@ -296,7 +296,12 @@ function App() {
     const unsubscribeCommand = window.orbit.onCommand(event => {
       if (stream.current.threadId === event.threadId) setCommandOutput(output => output + event.delta);
     });
-    return () => { quickChat(); unsubscribe(); unsubscribeCommand(); if (stream.current.frame) cancelAnimationFrame(stream.current.frame); };
+    // Work a paired phone starts or approves shows up here as well.
+    const phoneThread = window.orbit.onThread(chat => record(chat));
+    const phoneState = () => void window.orbit.phoneStatus().then(result => { if (result.ok) setPhoneHealth(phoneDot(result.value)); });
+    phoneState();
+    const phoneChange = window.orbit.onPhone(phoneState);
+    return () => { quickChat(); unsubscribe(); unsubscribeCommand(); phoneThread(); phoneChange(); if (stream.current.frame) cancelAnimationFrame(stream.current.frame); };
   }, []);
   useEffect(() => {
     const root = document.documentElement;

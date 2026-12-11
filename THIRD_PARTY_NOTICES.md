@@ -23,5 +23,11 @@ Packages added for Orbit Desktop 0.2.0. Versions match the installed npm lockfil
 | `vfile-location@5.0.4` | MIT |
 | `web-namespaces@2.0.1` | MIT |
 
+Package added for phone access:
+
+| Package | License |
+| --- | --- |
+| `qrcode-generator@2.0.4` | MIT |
+
 KaTeX font files are bundled locally. The [KaTeX fonts repository](https://github.com/KaTeX/katex-fonts/blob/master/LICENSE) lists MIT.
 The unpdf distribution includes PDF.js under Apache-2.0, with its bundled decoder license notices.

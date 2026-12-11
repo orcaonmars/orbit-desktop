@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AppData, PhoneHealth } from '../shared';
+import type { AppData, PhoneHealth, PhoneStatus } from '../shared';
 import { Icon } from './visuals';
 
 export function Library({ data, update, close, usePrompt, initial = 'prompts' }: {
@@ -69,23 +69,77 @@ export function Library({ data, update, close, usePrompt, initial = 'prompts' }:
   </div></section>;
 }
 
+function ago(time?: number) {
+  if (!time) return 'Never connected';
+  const minutes = Math.round((Date.now() - time) / 60_000);
+  return minutes < 1 ? 'Seen just now' : minutes < 60 ? 'Seen ' + minutes + ' min ago' : 'Seen ' + new Date(time).toLocaleDateString();
+}
+
+export function phoneDot(status?: PhoneStatus): PhoneHealth {
+  if (status?.devices?.some(device => device.connected)) return { status: 'paired' };
+  return { status: status?.listening ? 'running' : 'unreachable' };
+}
+
+/** Pair Orbit Android with this PC, choose the folders it may work in, and revoke phones. */
 export function Phone({ close, onHealth }: { close: () => void; onHealth?: (value: PhoneHealth) => void }) {
-  const [health, setHealth] = useState<PhoneHealth>();
+  const [status, setStatus] = useState<PhoneStatus>();
+  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  async function refresh() {
-    setBusy(true);
-    const result = await window.orbit.phoneHealth();
-    onHealth?.(result.ok ? result.value : { status: 'unreachable' });
-    setHealth(result.ok ? result.value : { status: 'unreachable' });
-    setBusy(false);
+  const [now, setNow] = useState(Date.now());
+  function show(result: { ok: true; value: PhoneStatus } | { ok: false; error: string }) {
+    if (result.ok) { setStatus(result.value); onHealth?.(phoneDot(result.value)); setNotice(result.value.error ?? ''); }
+    else setNotice(result.error);
   }
-  useEffect(() => { void refresh(); }, []);
+  async function act(work: () => Promise<{ ok: true; value: PhoneStatus } | { ok: false; error: string }>) {
+    setBusy(true);
+    try { show(await work()); } finally { setBusy(false); }
+  }
+  useEffect(() => {
+    void window.orbit.phoneStatus().then(show);
+    const stop = window.orbit.onPhone(() => void window.orbit.phoneStatus().then(show));
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => { stop(); clearInterval(timer); };
+  }, []);
+  const offer = status?.offer && status.offer.expires > now ? status.offer : undefined;
+  const left = offer ? Math.max(0, Math.round((offer.expires - now) / 1000)) : 0;
   return <section className="settings scroll"><div className="page-inner">
-    <div className="page-heading"><div><h1>Phone</h1><p>Check the PC Companion and connect your Orbit Android app.</p></div><button className="icon-plain" aria-label="Close phone" title="Close phone" onClick={close}><Icon name="close"/></button></div>
-    <section className="setting-card phone-status"><div className="section-label"><span className="section-icon"><Icon name="phone"/></span><div><h2>Orbit PC Companion</h2><p role="status">{busy || !health ? 'Checking local status…' : health.status === 'unreachable' ? 'Companion not reachable on this PC' : health.status === 'paired' ? 'Running · phone paired' : 'Running on this PC'}{!busy && health?.version ? ' · v' + health.version : ''}</p></div></div><button className="secondary" disabled={busy} onClick={() => void refresh()}>Refresh</button></section>
-    <section className="setting-card"><div className="section-label"><span className="section-icon"><Icon name="check"/></span><div><h2>Pair a phone</h2><p>Use the Windows Companion’s owner dashboard.</p></div></div>
-      <ol className="pairing-steps"><li>Open the Orbit PC Companion owner dashboard on this PC.</li><li>Create a pairing code in the dashboard.</li><li>Open Companion in Orbit Android and enter the code using your configured private connection.</li></ol>
-      <p className="muted">Review phone requests in the PC Companion dashboard.</p>
+    <div className="page-heading"><div><h1>Phone</h1><p>Start tasks, follow them and approve each change from Orbit on your Android phone.</p></div><button className="icon-plain" aria-label="Close phone" title="Close phone" onClick={close}><Icon name="close"/></button></div>
+    {notice && <p className="error" role="status">{notice}</p>}
+    {status && !status.available ? null : <>
+    <section className="setting-card">
+      <div className="section-label"><span className="section-icon"><Icon name="phone"/></span><div><h2>Phone access</h2>
+        <p role="status">{!status ? 'Checking…' : status.listening ? 'On. Phones on this network can reach this PC on port ' + status.port + '.' : 'Off. Nothing on this PC listens for phones.'}</p></div></div>
+      <label className="checkbox"><input type="checkbox" role="switch" checked={Boolean(status?.enabled)} disabled={busy || !status}
+        onChange={event => void act(() => window.orbit.phoneSettings({ enabled: event.target.checked }))}/> Let paired phones connect</label>
+      <label className="checkbox"><input type="checkbox" checked={Boolean(status?.tailnet)} disabled={busy || !status}
+        onChange={event => void act(() => window.orbit.phoneSettings({ tailnet: event.target.checked }))}/> Also accept phones on my Tailscale network</label>
+      <p className="muted">Off by default. With it on, phones signed in to your own Tailscale account can reach this PC away from home. Orbit never accepts connections from the open internet.</p>
     </section>
+    <section className="setting-card">
+      <div className="section-label"><span className="section-icon"><Icon name="folder"/></span><div><h2>Folders your phone can use</h2><p>Your phone can start tasks only in these folders and their subfolders. Every edit and command still waits for an approval.</p></div></div>
+      {status?.folders?.length ? <ul className="phone-list">{status.folders.map(folder => <li key={folder.id}><span><strong>{folder.name}</strong><span className="muted">{folder.path}</span></span>
+        <button className="secondary" disabled={busy} onClick={() => void act(() => window.orbit.phoneRemoveFolder(folder.id))}>Remove</button></li>)}</ul>
+        : <p className="muted">No folders yet.</p>}
+      <button className="secondary" disabled={busy || !status} onClick={() => void act(() => window.orbit.phoneAddFolder())}><Icon name="plus"/> Add a folder</button>
+    </section>
+    <section className="setting-card">
+      <div className="section-label"><span className="section-icon"><Icon name="check"/></span><div><h2>Pair a phone</h2><p>In Orbit on your phone, open PC and scan this code. It works once and for five minutes.</p></div></div>
+      {offer && status?.qr ? <div className="phone-pairing">
+        <svg className="phone-qr" role="img" aria-label="Pairing code" viewBox={'-4 -4 ' + (status.qr.size + 8) + ' ' + (status.qr.size + 8)} shapeRendering="crispEdges">
+          <rect x="-4" y="-4" width={status.qr.size + 8} height={status.qr.size + 8} fill="#ffffff"/><path d={status.qr.path} fill="#000000"/></svg>
+        <div><p role="status">Expires in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</p>
+          {!status.hosts?.length && <p className="error">This PC has no local network address. Connect to Wi-Fi or Ethernet first.</p>}
+          <div className="form-actions"><button className="secondary" onClick={() => void window.orbit.copy(offer.qr)}><Icon name="copy"/> Copy as text</button>
+            <button className="secondary" disabled={busy} onClick={() => void act(() => window.orbit.phoneCancelPair())}>Cancel</button></div></div>
+      </div> : <button className="primary" disabled={busy || !status?.listening} onClick={() => void act(() => window.orbit.phonePair())}>Show pairing code</button>}
+      {!status?.listening && <p className="muted">Turn on phone access first.</p>}
+    </section>
+    <section className="setting-card">
+      <div className="section-label"><span className="section-icon"><Icon name="phone"/></span><div><h2>Paired phones</h2><p>Check that the code matches the one your phone shows. Revoke a phone you lose or no longer use.</p></div></div>
+      {status?.devices?.length ? <ul className="phone-list">{status.devices.map(device => <li key={device.id}><span><strong>{device.name}</strong>
+        <span className="muted">{device.connected ? 'Connected now' : ago(device.lastSeen)} · {device.fingerprint}</span></span>
+        <button className="secondary danger-text" disabled={busy} onClick={() => void act(() => window.orbit.phoneRevoke(device.id))}>Revoke</button></li>)}</ul>
+        : <p className="muted">No phones are paired.</p>}
+    </section></>}
   </div></section>;
 }
