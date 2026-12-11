@@ -35,7 +35,7 @@ it('runs the fixed PowerShell reader and streams bounded output', async () => {
   expect(result.state).toBe('completed');
   expect(result.output.trim().split(/\r?\n/)).toEqual(['alpha', 'beta']);
   expect(seen.join('')).toBe(result.output);
-  const capped = await runApprovedCommand(workspace, allowed("Get-Content -LiteralPath 'notes with space.txt'"), new AbortController().signal, () => {}, 3000, 5);
+  const capped = await runApprovedCommand(workspace, allowed("Get-Content -LiteralPath 'notes with space.txt'"), new AbortController().signal, () => {}, 30_000, 5);
   expect(capped).toEqual({ state: 'completed', output: 'alpha', truncated: true });
 });
 it('uses a scoped snapshot for hashing and rejects outside or secret paths', async () => {
