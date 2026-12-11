@@ -10,6 +10,7 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit --noUnusedLocals --noUnusedParameters --noFallthroughCasesInSwitch && node scripts/check-text.mjs",
     "build": "node scripts/build.mjs",
     "dist": "npm run build && node scripts/dist.mjs",
     "start": "node scripts/run-electron.mjs",

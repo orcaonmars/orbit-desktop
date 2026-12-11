@@ -37,7 +37,7 @@ it.each([{ stored: true }, {}, { descriptor: true }])('reads the document with Z
   expect(inputKind('untitled.bin', bytes, false)).toBe('docx');
   expect(docxText(bytes).text).toBe('Hello, Word.');
 });
- 
+
 it('accepts a maximum-length ZIP comment and checks a standard CRC-32 vector', () => {
   const bytes = fixtureZip({ [entryName]: xml });
   bytes.writeUInt16LE(0xffff, bytes.length - 2);

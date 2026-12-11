@@ -1,0 +1,27 @@
+// Small style checks that the TypeScript compiler does not cover.
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+const roots = ['src', 'test', 'scripts'];
+const problems = [];
+async function walk(directory) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) await walk(path);
+    else if (/\.(?:ts|tsx|mjs|css)$/.test(entry.name)) check(path, await readFile(path, 'utf8'));
+  }
+}
+function check(path, text) {
+  text.split('\n').forEach((line, index) => {
+    const where = path + ':' + (index + 1);
+    if (/\s+$/.test(line.replace(/\r$/, ''))) problems.push(where + ' trailing whitespace');
+    if (/^\s*(?:debugger;|it\.only\(|describe\.only\()/.test(line)) problems.push(where + ' leftover debugging code');
+    if (/[<]{7}|[>]{7}/.test(line) && /^(?:<{7}|>{7}|={7})/.test(line)) problems.push(where + ' merge conflict marker');
+  });
+}
+for (const root of roots) await walk(root);
+if (problems.length) {
+  process.stderr.write(problems.join('\n') + '\n');
+  process.exit(1);
+}
+process.stdout.write('Checked style in ' + roots.join(', ') + '.\n');
