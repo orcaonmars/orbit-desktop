@@ -31,6 +31,7 @@ jobs:
       - name: Lint
         run: npm run lint
       - name: Test
-        run: npm test
+        # Windows PowerShell can take several seconds to start on a fresh runner.
+        run: npm test -- --testTimeout=60000
       - name: Build
         run: npm run build
