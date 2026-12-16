@@ -29,6 +29,7 @@ internal static class OrbitLauncher
     {
         bool isTest = args.Length >= 2 && args[0] == "--package-test";
         bool silent = args.Contains("/S");
+        bool updating = args.Contains("--updated");
         Locations locations = null;
         try
         {
@@ -67,7 +68,6 @@ internal static class OrbitLauncher
                 }
             }
 #if SETUP
-            bool updating = args.Contains("--updated");
             if (updating && (!args.Contains("/S") || !args.Contains("--force-run"))) return 2;
             return Install(locations, updating, silent);
 #else
@@ -77,6 +77,14 @@ internal static class OrbitLauncher
         }
         catch (Exception error)
         {
+#if SETUP
+            // The app quit to hand over to this update. Never leave the user with no Orbit at all.
+            if (!isTest && updating && locations != null)
+            {
+                RecoverFromFailedUpdate(locations);
+                return 1;
+            }
+#endif
             if (!isTest && !silent)
                 MessageBox.Show("Orbit could not finish. Close any Orbit windows and check that the installation belongs to this Windows account.",
                     "Orbit", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -327,18 +335,41 @@ internal static class OrbitLauncher
         if (createDesktop) SetShortcut(locations, locations.Desktop, "Orbit.lnk", AppFile, true);
         SetShortcut(locations, locations.Menu, "Uninstall Orbit.lnk", Uninstaller, true);
         SetRegistry(locations, true);
-        if (locations.Fixture == null && updating)
-        {
-            var start = new ProcessStartInfo(Path.Combine(destination, AppFile));
-            start.WorkingDirectory = destination;
-            start.UseShellExecute = false;
-            start.EnvironmentVariables.Remove("ELECTRON_RUN_AS_NODE");
-            start.EnvironmentVariables.Remove("NODE_OPTIONS");
-            using (Process.Start(start)) { }
-        }
+        if (locations.Fixture == null && updating) StartInstalled(destination);
         else if (!silent && locations.Fixture == null)
             MessageBox.Show("Orbit was installed for this Windows account.", "Orbit Setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
         return 0;
+    }
+
+    private static void StartInstalled(string destination)
+    {
+        var start = new ProcessStartInfo(Path.Combine(destination, AppFile));
+        start.WorkingDirectory = destination;
+        start.UseShellExecute = false;
+        start.EnvironmentVariables.Remove("ELECTRON_RUN_AS_NODE");
+        start.EnvironmentVariables.Remove("NODE_OPTIONS");
+        using (Process.Start(start)) { }
+    }
+
+    /// Install restores the previous folder when the swap fails, so the installed copy is still usable.
+    private static void RecoverFromFailedUpdate(Locations locations)
+    {
+        string destination = locations.InstallDirectory;
+        bool reopened = false;
+        try
+        {
+            string executable = Path.Combine(destination, AppFile);
+            if (HasMarker(destination, Marker, MarkerValue) && IsPlainPath(executable) && File.Exists(executable))
+            {
+                StartInstalled(destination);
+                reopened = true;
+            }
+        }
+        catch (Exception) { }
+        MessageBox.Show(reopened
+                ? "Orbit could not install the update, so the current version was opened again. Close other Orbit windows, then choose Restart to update to try again."
+                : "Orbit could not install the update. Open Orbit from the Start menu, or download the installer again.",
+            "Orbit", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
     private static string AppIconPath(Locations locations)

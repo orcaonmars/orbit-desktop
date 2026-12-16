@@ -1,6 +1,6 @@
 # Run under pwsh on the Windows runner. Never print signing input or the
 # exception payload, pass it as a command argument, or export a key file.
-param([switch]$SelfTest)
+param([switch]$SelfTest, [string]$TimestampServer = 'http://timestamp.digicert.com')
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
@@ -14,15 +14,18 @@ function Read-SigningMaterial([string]$Encoded, [string]$Passphrase) {
     } finally { [Array]::Clear($bytes, 0, $bytes.Length) }
 }
 
-function Sign-Package([string]$File, $Identity, [bool]$RequireTrust) {
+function Sign-Package([string]$File, $Identity, [bool]$RequireTrust, [string]$Timestamp) {
     if (!$Identity.HasPrivateKey -or
         $Identity.GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false) -cne 'Orcaonmars') {
         throw 'Invalid signing identity.'
     }
-    $null = Set-AuthenticodeSignature -LiteralPath $File -Certificate $Identity -HashAlgorithm SHA256 -IncludeChain NotRoot
+    # A timestamp keeps the signature valid after the certificate expires.
+    $stamp = if ($Timestamp) { @{ TimestampServer = $Timestamp } } else { @{} }
+    $null = Set-AuthenticodeSignature -LiteralPath $File -Certificate $Identity -HashAlgorithm SHA256 -IncludeChain NotRoot @stamp
     $result = Get-AuthenticodeSignature -LiteralPath $File
     if ($result.SignerCertificate.Thumbprint -ne $Identity.Thumbprint -or
-        ($RequireTrust -and $result.Status -ne 'Valid')) { throw 'Signature verification failed.' }
+        ($RequireTrust -and $result.Status -ne 'Valid') -or
+        ($Timestamp -and !$result.TimeStamperCertificate)) { throw 'Signature verification failed.' }
 }
 
 function Test-Signing {
@@ -51,7 +54,7 @@ function Test-Signing {
         $pfx = $issuer.Export([Security.Cryptography.X509Certificates.X509ContentType]::Pfx, $passphrase)
         $signer = Read-SigningMaterial ([Convert]::ToBase64String($pfx)) $passphrase
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\dist\main\OrbitDrive.exe') -Destination $sample
-        Sign-Package $sample $signer $false
+        Sign-Package $sample $signer $false ''
         'Unsigned fallback, incomplete input rejection and disposable signing passed.'
     } finally {
         if ($signer) { $signer.Dispose() }
@@ -76,13 +79,13 @@ try {
         $version = (Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version
         if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid package version.' }
         $folder = if ($version -eq '0.1.0') { 'release' } else { "release-$version" }
-        Sign-Package (Join-Path $root "$folder\Orbit-Setup-$version-x64.exe") $identity $true
+        Sign-Package (Join-Path $root "$folder\Orbit-Setup-$version-x64.exe") $identity $true $TimestampServer
         $mode = 'signed'
     }
     if ($env:GITHUB_OUTPUT) { Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "mode=$mode" }
     "Installer: $mode."
 } catch {
-    throw 'Windows signing failed. Check both signing secrets, publisher and certificate trust.'
+    throw 'Windows signing failed. Check both signing secrets, publisher, certificate trust and the timestamp server.'
 } finally {
     if ($identity) { $identity.Dispose() }
 }
