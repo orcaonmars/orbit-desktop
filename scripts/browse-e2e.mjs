@@ -10,6 +10,8 @@ const out = resolve('.cache', 'browse-e2e');
 const external = id => id === 'electron' || id.startsWith('node:') || builtinModules.includes(id);
 await build({ configFile: false, logLevel: 'warn', build: { outDir: out, emptyOutDir: true, minify: false, target: 'node24',
   lib: { entry: resolve('test/e2e/browse-app.ts'), formats: ['cjs'], fileName: () => 'index.cjs' }, rollupOptions: { external } } });
+await build({ configFile: false, logLevel: 'warn', base: './', root: resolve('test/e2e'),
+  build: { outDir: join(out, 'review'), emptyOutDir: true, rollupOptions: { input: resolve('test/e2e/browser-review.html') } } });
 const electron = process.env.ORBIT_ELECTRON
   || join(execFileSync(process.execPath, ['scripts/run-electron.mjs', '--prepare'], { encoding: 'utf8' }).trim(), 'electron.exe');
 const env = { ...process.env };

@@ -59,7 +59,7 @@ const fleetBrowseRules = 'Web tools: browse_page (url, new_tab optional), browse
   + 'element: a control number; text; submit; tab). Opening pages, clicks, typing and choices may wait for the owner\'s approval first.';
 
 /** The browser of one fleet task. */
-const browserOwner = (task: Pick<FleetTask, 'id'>) => 'fleet:' + task.id;
+export const browserOwner = (task: Pick<FleetTask, 'id'>) => 'fleet:' + task.id;
 
 export interface StepContext {
   task: FleetTask;

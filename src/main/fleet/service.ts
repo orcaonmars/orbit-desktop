@@ -9,6 +9,7 @@ import { KeyPool, fingerprintOf, parseKeyLines, type PoolRecord } from './keys';
 import { FleetStore } from './store';
 import { autonomyOf, executeApproval, fleetRules, fleetToolNames, runStep, type FleetBrowser } from './steps';
 import { browseNote } from '../browse';
+import { FleetBrowsers } from './browser-lifetime';
 import { matchesPageReview, pageProposal } from '../page-scope';
 import type { PageReader } from '../read-page';
 import { Workspace } from '../workspace';
@@ -73,7 +74,7 @@ function isPooled(value: unknown): value is PooledProvider {
 export class FleetService {
   readonly #store: FleetStore;
   readonly #userData: string;
-  readonly #browser: () => FleetBrowser | undefined;
+  readonly #browsers: FleetBrowsers;
   readonly #pageReader: () => PageReader | undefined;
   // One entry per approved task. Empty during the request. Raw page text never enters the saved turn or snapshot.
   readonly #pages = new Map<string, string>();
@@ -94,11 +95,11 @@ export class FleetService {
   constructor(options: FleetServiceOptions) {
     this.#store = new FleetStore(options.directory);
     this.#userData = options.userData;
-    this.#browser = options.browser ?? (() => undefined);
     this.#pageReader = options.pageReader ?? (() => undefined);
     this.#secrets = options.secrets;
     this.#savedKeys = options.savedKeys;
     this.#onError = error => observe(() => options.onError?.(error));
+    this.#browsers = new FleetBrowsers(options.browser ?? (() => undefined), this.#onError);
     this.#onChange = () => observe(options.onChange, this.#onError);
     this.#now = options.now ?? Date.now;
     this.#fleet = new Fleet({
@@ -110,6 +111,7 @@ export class FleetService {
       onFinished: options.onFinished,
     });
     this.#fleet.subscribe(() => {
+      this.#browsers.releaseEnded(id => this.#fleet.task(id));
       for (const id of this.#pages.keys()) {
         const task = this.#fleet.task(id);
         if (!task || task.approval || ['stopped', 'paused', 'done', 'needs-attention'].includes(task.status)) this.#pages.delete(id);
@@ -139,6 +141,7 @@ export class FleetService {
     await this.#checking?.catch(() => undefined);
     await Promise.allSettled(this.#starting.values());
     this.#fleet.dispose();
+    this.#browsers.closeAll();
     this.#pages.clear();
     await this.#fleet.drain().catch(() => undefined);
     await this.#writes.catch(() => undefined);
@@ -542,7 +545,7 @@ export class FleetService {
       const last = messages[messages.length - 1];
       last.text = text + '\n\n' + last.text;
     }
-    const browser = this.#browserFor(task);
+    const browser = this.#browsers.forTask(task);
     const allowed = fleetToolNames(task, Boolean(browser));
     const native = allowed.length > 0 && connection.toolProtocol === 'native';
     const tools = native ? toolDefinitions('act', 5, browser ? [browseTool, browserActionTool] : []).filter(tool => allowed.some(name => name === tool.function.name)) : undefined;
@@ -559,11 +562,6 @@ export class FleetService {
     return { ...step, text: step.text ?? text, tokens: result.tokens ?? 0 };
   }
 
-  /** The browser, for a task the owner let open web pages, while web pages are on in Settings. */
-  #browserFor(task: FleetTask) {
-    return task.browse && !task.readPage ? this.#browser() : undefined;
-  }
-
   async #readSavedKey(connectionId: string) {
     const secret = await this.#savedKeys?.read(connectionId);
     if (!secret) throw new Error('The key saved in Settings is gone. Remove it from the pool or save it again in Settings.');
@@ -576,6 +574,7 @@ export class FleetService {
 
   /** A Settings revocation also aborts outstanding page reads and provider requests. */
   revokePages() {
+    this.#browsers.closeAll();
     for (const id of this.#pages.keys()) this.#fleet.stop(id);
     this.#pages.clear();
   }
@@ -609,7 +608,9 @@ export class FleetService {
       return;
     }
     const snapshot = { ...task, approval };
-    this.#fleet.runApprovedStep(id, signal => executeApproval(snapshot, approval, this.#userData, signal, this.#browserFor(task)));
+    // Bind before the checkpoint write. A later Settings change invalidates this exact browser instance.
+    const browser = approval.kind === 'browse_page' || approval.kind === 'browser_action' ? this.#browsers.forTask(task) : undefined;
+    this.#fleet.runApprovedStep(id, signal => executeApproval(snapshot, approval, this.#userData, signal, browser));
   }
 
   #savePool() {

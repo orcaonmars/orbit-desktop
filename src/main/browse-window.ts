@@ -445,12 +445,38 @@ class PageSession {
 export { controlKey } from './browse';
 
 const browsers = new Map<string, TaskBrowser>();
+const opening = new Map<string, AbortController>();
+
+/** Stop or revocation can arrive while a host is still resolving, before there is any tab to close. */
+async function resolvePage(owner: string, url: string, operation?: AbortSignal) {
+  operation?.throwIfAborted();
+  opening.get(owner)?.abort();
+  const pending = new AbortController();
+  opening.set(owner, pending);
+  const timer = AbortSignal.timeout(browseLimits.networkMs);
+  const signal = AbortSignal.any([pending.signal, timer, ...(operation ? [operation] : [])]);
+  let cancel!: () => void;
+  const stopped = new Promise<never>((_, reject) => {
+    cancel = () => reject(new Error(timer.aborted ? 'Finding that site took too long.' : 'Opening the page stopped.'));
+    signal.addEventListener('abort', cancel, { once: true });
+  });
+  try {
+    await Promise.race([checkHost(url), stopped]);
+    signal.throwIfAborted();
+    return pending;
+  } catch (error) {
+    if (opening.get(owner) === pending) opening.delete(owner);
+    throw error;
+  } finally { signal.removeEventListener('abort', cancel); }
+}
 
 /** Opens a page in this task's private browser, in its current tab or a new one, making the browser if needed. */
 export async function openPage(owner: string, address: string, signal?: AbortSignal, newTab = false): Promise<PageRead> {
   const checked = checkBrowseUrl(address);
   if ('error' in checked) throw new Error(checked.error);
-  await checkHost(checked.url);
+  const pending = await resolvePage(owner, checked.url, signal);
+  if (opening.get(owner) !== pending || pending.signal.aborted) throw new Error('Opening the page stopped.');
+  opening.delete(owner);
   signal?.throwIfAborted();
   let browser = browsers.get(owner);
   if (!browser || browser.closed) {
@@ -488,9 +514,13 @@ export async function actOnPage(owner: string, action: BrowserAction, ref: numbe
 
 /** Closes a task's browser and all its tabs. */
 export function closePages(owner: string) {
+  opening.get(owner)?.abort();
+  opening.delete(owner);
   browsers.get(owner)?.close();
 }
 
 export function closeAllPages() {
+  for (const pending of opening.values()) pending.abort();
+  opening.clear();
   for (const browser of [...browsers.values()]) browser.close();
 }

@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { app, nativeImage } from 'electron';
+import { app, BrowserWindow, nativeImage } from 'electron';
+import { BrowserPreview } from '../../src/main/browser-vision';
 import { pageForModel, type BrowserAction, type PageRead } from '../../src/main/browse';
 import { actOnPage, browseTestHooks, closeAllPages, closePages, controlKey, openPage, openedPage } from '../../src/main/browse-window';
 import type { FleetTask } from '../../src/fleet-types';
@@ -73,12 +74,44 @@ async function act(action: BrowserAction, element?: number, text = '', submit = 
   return reading;
 }
 
+async function checkReview(png: Buffer) {
+  const owner = new BrowserWindow({ show: false, width: 480, height: 720,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, partition: 'review-fixture', backgroundThrottling: false } });
+  const preview = new BrowserPreview();
+  try {
+    const connection = { id: 'fixture', kind: 'custom' as const, name: 'Viewer', model: 'chart-reader', url: 'https://viewer.example/v1' };
+    const expired = { ...preview.stage('review', 'view', connection, Buffer.from(png)), expiresAt: Date.now() - 1 };
+    const current = preview.stage('review', 'view', connection, Buffer.from(png));
+    await owner.loadFile(join(__dirname, 'review', 'browser-review.html'));
+    const choices = await owner.webContents.executeJavaScript('window.review(...' + JSON.stringify([expired, current]) + ')');
+    assert.deepEqual(choices, [{ approved: true, receipt: current.receipt }]);
+    const confirmed = preview.take('review', 'view', connection, choices[0].receipt);
+    assert.ok(confirmed.equals(png), 'Only the exact picture shown on the PC can be shared');
+    confirmed.fill(0);
+    console.log('Review renderer: expired preview cleared, visible chart confirmed once.');
+  } finally { preview.clear(); owner.destroy(); }
+}
+
 async function run() {
   browseTestHooks.lookup = async host => { assert.equal(host, site); return [{ address: '203.0.113.10' }]; };
   browseTestHooks.prepare = session => session.protocol.handle('https', serve);
 
   // Guards still hold with the test site in place.
   await assert.rejects(openPage(owner, 'http://localhost:9/'), /this computer or your local network/);
+
+  // No late lookup may recreate a tab after Stop, or after web access was turned off and on.
+  const lookup = browseTestHooks.lookup;
+  for (const close of [() => closePages(owner), closeAllPages]) {
+    let finish!: (addresses: { address: string }[]) => void;
+    browseTestHooks.lookup = () => new Promise(resolve => { finish = resolve; });
+    const opening = openPage(owner, 'https://' + site + '/chart');
+    close();
+    await assert.rejects(opening, /stopped/);
+    finish([{ address: '203.0.113.10' }]);
+    await Promise.resolve();
+    assert.equal(openedPage(owner), undefined);
+  }
+  browseTestHooks.lookup = lookup;
 
   const chart = await openPage(owner, 'https://' + site + '/chart');
   assert.equal(chart.title, 'Loaded chart');
@@ -90,6 +123,7 @@ async function run() {
   assert.ok(image.getSize().height >= 700);
   const pixel = image.crop({ x: 145, y: 170, width: 1, height: 1 }).toBitmap();
   assert.ok(pixel[2] > 240 && pixel[1] < 10, 'Capture includes the actual red chart, not a blank background');
+  await checkReview(image.toPNG());
   await assert.rejects(actOnPage(owner, 'screenshot', undefined, '', false, undefined), /on the PC/);
   const page: PageRead = await openPage(owner, 'https://' + site + '/');
   await assert.rejects(tab.capture(view), /page changed/);

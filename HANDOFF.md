@@ -551,6 +551,16 @@ grant. One review covers one model request. A retry or continuation needs anothe
 review. Check a missed schedule, a second run, Stop, and web access off with a
 disposable public bulletin on a Windows PC. Use the paired app when it exposes the field.
 
+### Browser lifetime
+
+A private Fleet session closes on Pause, Stop, removal, completion, shutdown or
+revocation. An active question or control review keeps its tab until review or idle
+expiry. Stop during address lookup must not recreate a tab. Check two disposable
+tasks side by side on Windows: stopping one must not close the other. After disabling
+and restoring web access, an earlier request must not operate on a new session.
+The Electron fixture displays the real review card in a sandbox, expires a preview,
+then confirms the exact chart image without a model account.
+
 ### Browser and command review
 
 Allowing page opens does not authorize input. Chat and Fleet require a separate review of each
