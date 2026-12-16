@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { codexLogin, codexStatus } from '../src/main/codex-provider';
-import { cliSearchPath } from '../src/main/installed-cli';
+import { cliSearchPath, cliTestHooks, codexAppExecutable } from '../src/main/installed-cli';
 import { FleetService } from '../src/main/fleet/service';
 import { parseHeadlessArgs, runHeadless } from '../src/main/headless';
 import { decodeHistory } from '../src/main/history-codec';
@@ -23,6 +23,7 @@ const send = (model: string, emit = (_: string) => {}, stop = signal()) =>
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), 'orbit fake cli '));
   vi.stubEnv('PATH', directory);
+  cliTestHooks.codexAppLocation = async () => undefined;
   vi.stubGlobal('fetch', vi.fn(() => { throw new Error('No HTTP requests allowed'); }));
 });
 afterEach(async () => {
@@ -107,6 +108,23 @@ describe('installed ChatGPT connection', () => {
     vi.stubEnv('NO_PROXY', 'localhost');
     vi.stubEnv('NODE_EXTRA_CA_CERTS', 'ca.pem');
     expect(await codexStatus()).toBe('signed-in');
+  });
+
+  it('accepts only the Codex app package under WindowsApps', () => {
+    const programs = 'C:\\Program Files';
+    const store = programs + '\\WindowsApps\\';
+    const good = store + 'OpenAI.Codex_26.1209.2770.0_x64__2p2nqsd0c76g0';
+    expect(codexAppExecutable(good, programs)).toBe(good + '\\app\\resources\\codex.exe');
+    expect(codexAppExecutable(good + '\\', programs)).toBe(good + '\\app\\resources\\codex.exe');
+    for (const location of [
+      store + 'OpenAI.Codex_26.1209.2770.0_x64__0000000000000',
+      store + 'Other.Codex_26.1209.2770.0_x64__2p2nqsd0c76g0',
+      store + 'OpenAI.Codex_26.1209.2770.0_x64__2p2nqsd0c76g0\\..\\Evil',
+      'C:\\Users\\Someone\\WindowsApps\\OpenAI.Codex_26.1209.2770.0_x64__2p2nqsd0c76g0',
+      store + 'Nested\\OpenAI.Codex_26.1209.2770.0_x64__2p2nqsd0c76g0',
+      'OpenAI.Codex_26.1209.2770.0_x64__2p2nqsd0c76g0', '',
+    ]) expect(codexAppExecutable(location, programs)).toBeUndefined();
+    expect(codexAppExecutable(good, undefined)).toBeUndefined();
   });
 
   it('does not accept a contradictory status report from the fixture', async () => {

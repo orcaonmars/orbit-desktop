@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { constants } from 'node:fs';
 import { access, mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { delimiter, isAbsolute, join, relative, resolve } from 'node:path';
+import { delimiter, isAbsolute, join, relative, resolve, win32 } from 'node:path';
 
 export type InstalledCli = { executable: string; prefix: string[] };
 
@@ -26,6 +26,49 @@ export function cliSearchPath(value: string, cwd = process.cwd()): string[] {
   return [...directories];
 }
 
+// The Codex app for Windows ships the CLI inside its Store package and does not add it to PATH.
+// Only OpenAI's package, under the protected WindowsApps folder, is accepted.
+const codexPackage = /^OpenAI\.Codex_\d+(?:\.\d+){1,3}_(?:x64|arm64|neutral)__2p2nqsd0c76g0$/i;
+
+/** The CLI inside a reported Codex app install folder, or undefined when the folder is not OpenAI's package. */
+export function codexAppExecutable(location: string, programFiles: string | undefined) {
+  if (!programFiles || !win32.isAbsolute(programFiles) || !win32.isAbsolute(location)) return;
+  const folder = win32.normalize(location.trim()).replace(/\\+$/, '');
+  const parent = win32.dirname(folder);
+  if (parent.toLowerCase() !== win32.join(programFiles, 'WindowsApps').toLowerCase()) return;
+  if (!codexPackage.test(win32.basename(folder))) return;
+  return win32.join(folder, 'app', 'resources', 'codex.exe');
+}
+
+let codexAppLookup: { at: number; found: Promise<string | undefined> } | undefined;
+/** Tests replace the package lookup so a Codex app on the developer's PC is never used. */
+export const cliTestHooks: { codexAppLocation?: () => Promise<string | undefined> } = {};
+
+function codexAppLocation(): Promise<string | undefined> {
+  const system = process.env.SystemRoot;
+  if (!system || !win32.isAbsolute(system)) return Promise.resolve(undefined);
+  const powershell = win32.join(system, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const command = "@(Get-AppxPackage -Name 'OpenAI.Codex')[0].InstallLocation";
+  return new Promise(done => {
+    let output = '';
+    const child = spawn(powershell, ['-NoProfile', '-NonInteractive', '-Command', command],
+      { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], env: { SystemRoot: system }, timeout: 15_000 });
+    child.stdout?.setEncoding('utf8');
+    child.stdout?.on('data', (text: string) => { if (output.length < 4096) output += text; });
+    child.on('error', () => done(undefined));
+    child.on('close', code => done(code === 0 ? output.trim() || undefined : undefined));
+  });
+}
+
+async function codexAppCli(): Promise<string | undefined> {
+  // One lookup a minute at most; installing the app needs no Orbit restart.
+  if (cliTestHooks.codexAppLocation || !codexAppLookup || Date.now() - codexAppLookup.at > 60_000) {
+    codexAppLookup = { at: Date.now(), found: (cliTestHooks.codexAppLocation ?? codexAppLocation)().then(location => location && codexAppExecutable(location, process.env.ProgramFiles)) };
+  }
+  const file = await codexAppLookup.found;
+  return file && await executable(file) ? file : undefined;
+}
+
 /** Search explicit, absolute PATH entries, never the task folder or shell aliases. */
 export async function installedCli(name: 'codex' | 'ollama'): Promise<InstalledCli | undefined> {
   const windows = process.platform === 'win32';
@@ -45,6 +88,10 @@ export async function installedCli(name: 'codex' | 'ollama'): Promise<InstalledC
         if (await executable(node)) return { executable: node, prefix: [script] };
       }
     }
+  }
+  if (windows && name === 'codex') {
+    const app = await codexAppCli();
+    if (app) return { executable: app, prefix: [] };
   }
 }
 
