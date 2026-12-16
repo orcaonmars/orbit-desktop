@@ -464,6 +464,17 @@ workflow has read-only repository access. It cannot tag, draft or publish a rele
   pre-release off, select latest, check the four names, then choose **Publish release**. Repeat
   with a higher version for updates. No publishing or tag creation is part of this workflow.
 
+### Publish release workflow (owner only)
+
+**Actions → Publish release → Run workflow** does the release steps above in one manual run. It never
+runs on a push or pull request. Enter the version from `package.json` (`X.Y.Z`, no `v`). It stops
+before building if the version differs from `package.json`, tag `vX.Y.Z` already exists, or the two
+signing secrets are missing. Check **Publish an unsigned installer** only to publish without them.
+It runs the tests, builds, signs, regenerates `latest.yml` and `SHA256SUMS.txt` from the final bytes,
+and installs and uninstalls on the runner. Then it creates release **Orbit Desktop X.Y.Z** with tag
+`vX.Y.Z` on the selected commit and attaches the installer, portable ZIP, `latest.yml` and checksums.
+Only the publish job can write to the repository. Installed copies find the release with their next update check.
+
 ### December 16: desktop connections and updates
 
 - First run uses a two-step solar track. On compact windows the same controls stack in reading order;
