@@ -273,11 +273,14 @@ class PageSession {
       if (event.isMainFrame) { this.#revision = ''; this.preview.clear(); }
     });
     contents.setWindowOpenHandler(({ url }) => {
-      // A link that opens a new window opens in a new tab after the same checks, or here when the task has no room for one.
-      if (!('error' in checkBrowseUrl(url))) setImmediate(() => {
-        const target = this.browser.closed ? undefined : this.browser.tabs.length < browseLimits.tabs ? this.browser.newTab(false) : this;
-        void target?.navigate(url).catch(() => undefined);
-      });
+      // A link that opens a new window gets the same address and site checks as browse_page. It opens in a new
+      // tab only while one tab stays free for the task itself, so a page can't use up the task's tabs.
+      const checked = checkBrowseUrl(url);
+      if (!('error' in checked)) void checkHost(checked.url).then(() => {
+        if (this.browser.closed || !this.browser.tabs.includes(this)) return;
+        const target = this.browser.tabs.length < browseLimits.tabs - 1 ? this.browser.newTab(false) : this;
+        return target.navigate(checked.url);
+      }).catch(() => undefined);
       return { action: 'deny' };
     });
     contents.on('will-attach-webview', event => event.preventDefault());
