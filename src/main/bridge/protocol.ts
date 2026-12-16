@@ -60,6 +60,8 @@ export interface TaskSnapshot extends TaskSummary {
   steps: StepView[];
   todos?: { text: string; state: string }[];
   planReady: boolean;
+  /** Present while a plan is ready: send it with task.act to start exactly this plan. */
+  planRevision?: string;
 }
 
 export type TaskEvent =
@@ -68,7 +70,7 @@ export type TaskEvent =
   | { event: 'reply'; message: string; status: string }
   | { event: 'step'; step: StepView }
   | { event: 'output'; delta: string }
-  | { event: 'task'; task: TaskSummary; planReady: boolean; todos?: { text: string; state: string }[] }
+  | { event: 'task'; task: TaskSummary; planReady: boolean; planRevision?: string; todos?: { text: string; state: string }[] }
   | { event: 'error'; message: string };
 
 export type Request =
@@ -78,7 +80,7 @@ export type Request =
   | { id: number; type: 'tasks.list' }
   | { id: number; type: 'task.start'; folder: string; prompt: string }
   | { id: number; type: 'task.send'; task: string; text: string }
-  | { id: number; type: 'task.act'; task: string }
+  | { id: number; type: 'task.act'; task: string; planRevision?: string }
   | { id: number; type: 'task.get'; task: string }
   | { id: number; type: 'task.subscribe'; task: string; after: number }
   | { id: number; type: 'task.unsubscribe'; task: string }
@@ -171,7 +173,10 @@ export function parseRequest(raw: Buffer): Request {
       return { ...base, type: 'task.start', folder: id(input.folder, 'folder'), prompt: text(input.prompt, 64_000, 'prompt') };
     case 'task.send':
       return { ...base, type: 'task.send', task: id(input.task, 'task'), text: text(input.text, 64_000, 'message') };
-    case 'task.act': case 'task.get': case 'task.stop': case 'task.unsubscribe':
+    case 'task.act':
+      return { ...base, type: 'task.act', task: id(input.task, 'task'),
+        ...(input.planRevision === undefined ? {} : { planRevision: id(input.planRevision, 'plan revision') }) };
+    case 'task.get': case 'task.stop': case 'task.unsubscribe':
       return { ...base, type: input.type, task: id(input.task, 'task') };
     case 'task.subscribe':
       if (!Number.isSafeInteger(input.after) || (input.after as number) < 0) throw new ProtocolError('bad-request', 'The sequence number is invalid.');

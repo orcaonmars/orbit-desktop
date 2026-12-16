@@ -130,7 +130,7 @@ None of those steps sends a message to the model.
 
 ### Planning stays read-only
 
-Plan can inspect workspace files, update its checklist and gather delegated advice, but it never launches project hooks. Approving a plan checks that its latest reply, folder, controls and model connection are still current when Act starts. Previously staged steps still have to pass the current mode and permission checks.
+Plan can inspect workspace files, update its checklist and gather delegated advice, but it never launches project hooks. Approving a plan checks that its latest reply, folder, controls and model connection are still current when Act starts. Start sends the plan's revision (the id of its last reply) from the desktop and from phones that know it, so a plan that changed after it was shown is refused instead of started; older phones without it start the current plan. Previously staged steps still have to pass the current mode and permission checks.
 
 ### Delegated reader limits
 
@@ -140,7 +140,6 @@ Delegated work asks by default, so a request is reviewed before it reaches the p
 
 - Android phone steering: offer the optional Fleet page address only when the handshake advertises `fleetReadPage`. Show the PC review as waiting, never as a question the phone can approve. See [the public-page request](docs/PROTOCOL.md#proposing-a-public-page).
 - Shared task entrypoint: wire review receipts and live revocation to hook dispatch, and use the Windows task write scope for hook programs. Show the live states of an opt-in two-reviewer batch. These candidates were tested locally but could not be published. Keep browser and desktop-input approvals unchanged.
-- Task and pairing surfaces: pass the displayed plan revision with Start Act so the current task can verify the exact plan the person saw.
 
 ## Drive for Windows
 
