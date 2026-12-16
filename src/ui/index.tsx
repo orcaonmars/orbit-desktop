@@ -1,7 +1,7 @@
 import { WhatsNew } from './whats-new';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { currentPlan, uploadAccept, type Attachment, type PhoneHealth, type AppData, type Connection, type StreamEvent, type Thread, type ToolStep } from '../shared';
+import { currentPlan, planRevision, uploadAccept, type Attachment, type PhoneHealth, type AppData, type Connection, type StreamEvent, type Thread, type ToolStep } from '../shared';
 import { Icon, Mark, OrbitIndicator, RenderMessage, ThoughtLine } from './visuals';
 import { groupChats } from './groups';
 import { ModelMenu } from './model-menu';
@@ -1103,7 +1103,7 @@ function App() {
     stream.current.thinking = '';
     setStreamThinking('');
     setStreamText(''); setPending(thread.id);
-    const result = await window.orbit.startAct(thread.id);
+    const result = await window.orbit.startAct(thread.id, planRevision(thread));
     if (result.ok) record(result.value); else setStatus(result.error);
     if (stream.current.frame) cancelAnimationFrame(stream.current.frame);
     stream.current = { frame: 0, text: '', thinking: '', threadId: '' };

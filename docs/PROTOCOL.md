@@ -78,7 +78,7 @@ Error codes: `bad-request`, `not-found`, `denied`, `busy`, `rate-limited`, `unsu
 | `task.subscribe` | `task`, `after` | `{ reset, seq }`; resends events after `after` |
 | `task.unsubscribe` | `task` | `{}` |
 | `task.send` | `task`, `text` | `{}`; a follow-up message |
-| `task.act` | `task` | `{}`; switches a ready plan to Act |
+| `task.act` | `task`, `planRevision` (optional id) | `{}`; switches a ready plan to Act. Send the `planRevision` from the view the phone shows: if the plan changed since, the PC answers `denied` and nothing starts. Without it, the current plan starts, as with older phones. |
 | `step.decide` | `task`, `step`, `approve`, `note?` (â‰¤ 2,000), `confirmRisk?` | `{}` |
 | `task.stop` | `task` | `{}` |
 
@@ -97,7 +97,7 @@ Ids are 1 to 128 characters from `A-Z a-z 0-9 _ -`. Unknown fields are ignored; 
 | `reply` | `message`, `status` |
 | `step` | `step`: StepView, sent when a step appears or changes |
 | `output` | `delta`: live command output |
-| `task` | `task`: TaskSummary, `planReady`, `todos?` |
+| `task` | `task`: TaskSummary, `planReady`, `planRevision?`, `todos?` |
 | `error` | `message` |
 
 `seq` grows by one per task. The PC keeps the last 1,000 events of each of the 50 most recent tasks. When a phone reconnects it sends `task.subscribe` with the last `seq` it saw. If those events are still kept they are resent; otherwise the reply has `reset: true` and the phone calls `task.get` for a fresh snapshot.
@@ -106,7 +106,7 @@ Ids are 1 to 128 characters from `A-Z a-z 0-9 _ -`. Unknown fields are ignored; 
 
 ```ts
 TaskSummary  { id, title, folder, mode: 'plan' | 'act', state: 'working' | 'waiting' | 'finished' | 'idle', updated, pending }
-TaskSnapshot extends TaskSummary { messages: MessageView[] (last 60), steps: StepView[] (last 40), todos?, planReady }
+TaskSnapshot extends TaskSummary { messages: MessageView[] (last 60), steps: StepView[] (last 40), todos?, planReady, planRevision? }
 MessageView  { id, role: 'user' | 'assistant' | 'tool', text (â‰¤ 20,000 chars), status }
 StepView     { id, kind, status, title, command?, risks?, diff?, diffTruncated?, output? (last 8,000 chars), exitCode? }
 ```

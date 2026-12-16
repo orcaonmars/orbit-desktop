@@ -2,7 +2,7 @@ import { phoneText, PhoneStream } from './privacy';
 import { basename } from 'node:path';
 import { formatBudget, type FleetTask } from '../../fleet-types';
 import { createTwoFilesPatch, formatPatch } from 'diff';
-import { currentPlan, type StreamEvent, type Thread, type ToolStep, type WorkspaceChange } from '../../shared';
+import { currentPlan, planRevision, type StreamEvent, type Thread, type ToolStep, type WorkspaceChange } from '../../shared';
 import { fleetQuestionLimit, ProtocolError, type FleetAction, type FleetStartInput, type FleetTaskView, type MessageView, type StepView, type TaskEvent, type TaskSnapshot, type TaskSummary } from './protocol';
 import type { BridgeFolder, DeskHost } from './server';
 import type { SharedFleetStart } from './protocol';
@@ -34,8 +34,8 @@ export interface HostDeps {
   create(folder: BridgeFolder): Promise<Thread>;
   /** Adds the owner's message and runs the agent until it stops for a review. */
   send(thread: Thread, text: string): Promise<unknown>;
-  /** Accepts the numbered plan and runs Act until the first review. */
-  act(thread: Thread): Promise<unknown>;
+  /** Accepts the numbered plan and runs Act until the first review. A revision refuses a newer plan than the phone showed. */
+  act(thread: Thread, revision?: string): Promise<unknown>;
   /** Runs the desktop's own approval gate for one pending step, then lets the agent continue. */
   decide(thread: Thread, step: ToolStep, approved: boolean, note: string, confirmRisk: boolean): Promise<unknown>;
   stop(thread: Thread): void;
@@ -128,13 +128,20 @@ export function planReady(thread: Thread, busy: boolean) {
   return !busy && currentPlan(thread) !== undefined;
 }
 
+/** The plan fields a task view carries: whether Act can start, and which plan it would start. */
+function planFields(thread: Thread, busy: boolean) {
+  const ready = planReady(thread, busy);
+  const revision = ready ? planRevision(thread) : undefined;
+  return { planReady: ready, ...(revision ? { planRevision: revision } : {}) };
+}
+
 export function snapshot(thread: Thread, busy: boolean): TaskSnapshot {
   return {
     ...summary(thread, busy),
     messages: thread.messages.filter(message => !message.displayOnly || message.role === 'assistant').slice(-60).map(messageView),
     steps: (thread.steps ?? []).slice(-40).map(stepView),
     ...(thread.todos?.length ? { todos: thread.todos.map(todo => ({ text: todo.text, state: todo.state })) } : {}),
-    planReady: planReady(thread, busy),
+    ...planFields(thread, busy),
   };
 }
 
@@ -203,11 +210,14 @@ export class PhoneHost implements DeskHost {
     this.run(thread, () => this.deps.send(thread, text));
   }
 
-  async act(id: string) {
+  async act(id: string, revision?: string) {
     const thread = this.visible(id);
     this.ready(thread);
     if (!planReady(thread, false)) throw new ProtocolError('denied', 'Wait for a numbered plan before starting Act.');
-    this.run(thread, () => this.deps.act(thread));
+    if (revision !== undefined && revision !== planRevision(thread)) {
+      throw new ProtocolError('denied', 'The plan changed. Review the new plan before starting Act.');
+    }
+    this.run(thread, () => this.deps.act(thread, revision));
   }
 
   async decide(id: string, stepId: string, approve: boolean, note: string, confirmRisk: boolean) {
@@ -321,7 +331,7 @@ export class PhoneHost implements DeskHost {
       seen.set(step.id, signature);
       this.deps.publish(thread.id, { event: 'step', step: stepView(step) });
     }
-    this.deps.publish(thread.id, { event: 'task', task: summary(thread, busy), planReady: planReady(thread, busy),
+    this.deps.publish(thread.id, { event: 'task', task: summary(thread, busy), ...planFields(thread, busy),
       ...(thread.todos?.length ? { todos: thread.todos.map(todo => ({ text: todo.text, state: todo.state })) } : {}) });
   }
 
