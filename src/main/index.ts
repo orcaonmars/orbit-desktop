@@ -443,8 +443,9 @@ async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeo
     if (thread.mode !== 'act' || !state.driveTasks || process.platform !== 'win32') throw new Error('Drive for tasks is turned off in Settings.');
     const owner = window;
     if (!owner || owner.isDestroyed() || talk.busy || dictationSession !== undefined) throw new Error('Stop voice typing before Drive starts.');
-    const connection = state.connections.find(item => item.id === thread.connectionId) ?? state.connections.find(item => item.id === state.activeConnection);
-    if (!connection?.model) throw new Error('Choose a model for this task first.');
+    // Plan with the model and effort the task itself uses, not the connection's saved default.
+    const connection = selectedModel(thread, chatConnection(thread));
+    if (!connection.model) throw new Error('Choose a model for this task first.');
     const signal = commands.get(thread.id)?.signal;
     const stop = () => drive.stop();
     signal?.addEventListener('abort', stop, { once: true });
