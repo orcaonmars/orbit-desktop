@@ -29,7 +29,7 @@ export const headlessHelp = [
   '  --model <name>       Model to use, as the provider lists it (optional for codex)',
   '  --provider <name>    openai, anthropic, google, openrouter, custom, lmstudio, ollama, codex or any (default any)',
   '  --folder <path>      Folder the task may read; changes wait for approval unless --auto',
-  '  --auto               Apply changes in the folder without asking; other commands still wait for approval',
+  '  --auto               Apply changes in the folder without asking; every command still waits for approval',
   '  --read-page <url>    Read one public https page, without a folder or interactive controls',
   '  --allow-origin <url> Confirm its exact https origin once. Requires --read-page and a specific --provider.',
   '  --interactive        Answer task questions in an attached terminal, never approvals',
@@ -185,7 +185,7 @@ export function headlessOutcome(task: FleetTask): { code: 0 | 1 | 2; note: strin
   }
   if (task.approval?.kind === 'run_command') {
     const command = (task.approval.detail || task.approval.summary).split(/\r?\n/)[0].slice(0, 200);
-    return { code: 2, note: 'The task stopped before a command that needs your approval: ' + command + '. Fleet runs only commands that read files on its own, even with --auto. Start the task in Task fleet to approve it.' };
+    return { code: 2, note: 'The task stopped before a command that needs your approval: ' + command + '. Fleet asks before every command, even with --auto. Start the task in Task fleet to approve it.' };
   }
   if (task.approval) return { code: 2, note: 'The task is waiting for approval: ' + task.approval.summary + '. Run it with --auto to apply changes in the folder, or start it in Task fleet.' };
   if (task.question) return { code: 2, note: 'The task asked: ' + task.question };

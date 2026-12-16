@@ -109,7 +109,7 @@ Open **Task fleet** in the sidebar to run several long tasks at once. Add API ke
 
 Orbit checks each running task. If it gets no response for two minutes, Orbit cancels the request and retries from the task's checkpoint. If the last replies repeat each other or stop mentioning the goal, Orbit sends a correction. After a few corrections in a row, it stops and asks you to look. Tasks are saved after every turn; a task that was running when Orbit closed comes back paused, and you resume it when you are ready.
 
-Windows encrypts stored keys. Only a masked value appears in the key list. Choose a folder on the desktop for file tools, or leave it blank for a text task. Folder tasks can ask questions directly on the task card. Automatic mode can apply edits and run confined inspections. General shell commands require a desktop decision, and Fleet rejects commands flagged as risky.
+Windows encrypts stored keys. Only a masked value appears in the key list. Choose a folder on the desktop for file tools, or leave it blank for a text task. Folder tasks can ask questions directly on the task card. Automatic mode can apply edits. Every command, including read-only inspections, requires a desktop decision, and Fleet rejects commands flagged as risky.
 
 ### Guide a running task
 
@@ -139,7 +139,7 @@ Set **Repeat** on a new task (every hour, day, weekday or week) and choose **Sav
 .\Orbit.exe --task "Summarize this page" --provider ollama --model my-model --read-page https://example.com/ --allow-origin https://example.com
 ```
 
-Options: `--provider`, `--folder`, `--auto` (apply changes in the folder without asking; a command other than reading files still stops the run with exit code 2, since there is no one to approve it), `--turns`, `--hours` and `--output`. Windows does not show a desktop app's output in an interactive console, so use `--output` or pipe the output. The exit code is 0 when the task finished, 2 when it waits for you (an approval, a question or the time budget), and 1 when it failed.
+Options: `--provider`, `--folder`, `--auto` (apply changes in the folder without asking; any command still stops the run with exit code 2, since there is no one to approve it), `--turns`, `--hours` and `--output`. Windows does not show a desktop app's output in an interactive console, so use `--output` or pipe the output. The exit code is 0 when the task finished, 2 when it waits for you (an approval, a question or the time budget), and 1 when it failed.
 
 Add `--interactive` to answer a task's question when standard input and the error
 stream both use an attached terminal. Check the prompt and press Enter without

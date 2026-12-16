@@ -40,7 +40,7 @@ describe('outcomes', () => {
     const command = headlessOutcome(task({ status: 'needs-attention', approval: { id: 'c', kind: 'run_command', summary: 'Review a PowerShell command', detail: 'node --test', params: {}, requestedAt: 1 } }));
     expect(command?.code).toBe(2);
     expect(command?.note).toContain('needs your approval: node --test.');
-    expect(command?.note).toContain('runs only commands that read files on its own, even with --auto');
+    expect(command?.note).toContain('asks before every command, even with --auto');
     expect(command?.note).not.toContain('Run it with --auto');
     expect(headlessOutcome(task({ status: 'needs-attention', question: 'Which file?' }))).toEqual({ code: 2, note: 'The task asked: Which file?' });
     expect(headlessOutcome(task({ status: 'paused', healthNote: 'Time budget used.' }))).toEqual({ code: 2, note: 'Time budget used.' });

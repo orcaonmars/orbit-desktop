@@ -36,7 +36,7 @@ Smaller gap, now partly closed: an opt-in Windows sandbox runs approved PowerShe
 | Approval for file writes | yes | yes | yes | done | Diff preview on the chat card before anything is written. |
 | Approval for shell commands | yes | yes | yes | done | Commands run in the workspace, with risk notes. |
 | Read-only tools without asking | yes | yes | yes | done | Read settings apply to list, read and search unless a task overrides them. |
-| Auto-approve categories (per action type) | approval policy | permission rules | per-category toggles | done | Task controls for each file tool and confined inspections. MCP tools have separate policies. |
+| Auto-approve categories (per action type) | approval policy | permission rules | per-category toggles | done | Task controls for each file tool. Commands always wait for review. MCP tools have separate policies. |
 | Full-auto / YOLO mode | `never` approval | `bypassPermissions` | YOLO | partial | Fleet has Automatic mode with a confirmation. Chat has none, on purpose. |
 | Ask the user a question mid-task | yes | yes | yes | done | `ask_user` tool. |
 | Checklist / task progress | plan updates | task list | focus chain | done | `update_todos` tool and the checklist card. |
