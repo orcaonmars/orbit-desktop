@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { discoverRules, projectNotes, ruleText } from '../src/main/commands';
@@ -46,6 +47,22 @@ it('requires explicit trust, sends JSON, blocks a tool and continues at Stop', a
   expect(await runHooks(scope, digest, 'Stop', {})).toBe('Check results');
   await writeFile(file, '{}');
   await expect(runHooks(scope, digest, 'PreToolUse', call)).rejects.toThrow('changed');
+});
+
+it('stops the remaining hooks when trust is revoked while they run', async () => {
+  const marker = join(scope.directory, 'second-ran.txt');
+  const first = ['-e', 'console.log("{}")'];
+  const second = ['-e', `require("fs").writeFileSync(${JSON.stringify(marker)}, "x"); console.log("{}")`];
+  await writeFile(join(scope.directory, '.orbit', 'hooks.json'), JSON.stringify({
+    PreToolUse: [{ command: process.execPath, args: first }, { command: process.execPath, args: second }],
+  }));
+  const { digest } = await hookFile(scope);
+  let trust: string | undefined = digest;
+  let calls = 0;
+  const live = () => { calls++; if (calls > 2) trust = undefined; return trust; };
+  await expect(runHooks(scope, live, 'PreToolUse', { tool: 'read_file' })).rejects.toThrow('no longer trusted');
+  expect(calls).toBe(3);
+  expect(existsSync(marker)).toBe(false);
 });
 
 it('invalidates trust if a referenced workspace script changes without a config edit', async () => {

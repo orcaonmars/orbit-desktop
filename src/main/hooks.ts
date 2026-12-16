@@ -125,19 +125,24 @@ function invoke(cwd: string, hook: Hook, input: object, signal?: AbortSignal, sa
 }
 
 /**
- * Runs the trusted hooks for one event. `sandbox` is asked for only when a hook will run; on Windows it
- * gives hook programs the task folder's write scope, the same one approved commands use.
+ * Runs the trusted hooks for one event. `trusted` may be a getter for the task's live trust: then each hook
+ * runs only while that trust still stands, so revoking it in Task controls stops the hooks that haven't
+ * started. `sandbox` is asked for only when a hook will run; on Windows it gives hook programs the task
+ * folder's write scope, the same one approved commands use.
  */
-export async function runHooks(scope: Workspace, trusted: string | undefined, event: EventName, input: object, signal?: AbortSignal,
-  sandbox?: () => Promise<CommandSandbox | undefined>) {
-  if (!trusted) return;
+export async function runHooks(scope: Workspace, trusted: string | undefined | (() => string | undefined), event: EventName,
+  input: object, signal?: AbortSignal, sandbox?: () => Promise<CommandSandbox | undefined>) {
+  const live = typeof trusted === 'function' ? trusted : () => trusted;
+  const approved = live();
+  if (!approved) return;
   const { digest, hooks } = await hookFile(scope);
-  if (digest !== trusted) throw new Error('Project hooks changed. Review them in Task controls before continuing.');
+  if (digest !== approved) throw new Error('Project hooks changed. Review them in Task controls before continuing.');
   const selected = hooks.filter(item => item.event === event);
   const scoped = selected.length && sandbox ? await sandbox() : undefined;
   let first = true;
   for (const hook of selected) {
-    if (!first && (await hookFile(scope)).digest !== trusted) throw new Error('Project hooks changed. Review them again.');
+    if (live() !== approved) throw new Error('Project hooks are no longer trusted for this task.');
+    if (!first && (await hookFile(scope)).digest !== approved) throw new Error('Project hooks changed. Review them again.');
     first = false;
     const text = await invoke(scope.directory, hook, { event, ...input }, signal, scoped);
     if (!text) continue;

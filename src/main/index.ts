@@ -848,7 +848,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
             const trust = taskHookTrust(thread);
             if (trust && turn < 7 && enabled() && continuations < continuationLimit) {
               const hookScope = await taskWorkspace(thread);
-              const next = await runHooks(hookScope, trust, 'Stop', { text: assistant.text }, signal, () => hookSandbox(hookScope));
+              const next = await runHooks(hookScope, () => taskHookTrust(thread), 'Stop', { text: assistant.text }, signal, () => hookSandbox(hookScope));
               if (next) { continuations++; pendingNudge = next; continue; }
             }
             if ((turn >= 7 || continuations >= continuationLimit) && enabled() && parseStatus(latest) === 'continue') {
@@ -882,7 +882,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           const trust = taskHookTrust(thread);
           if (trust) {
             const hookScope = await taskWorkspace(thread);
-            await runHooks(hookScope, trust, 'PreToolUse', { tool: step.name, input: step.params }, signal, () => hookSandbox(hookScope));
+            await runHooks(hookScope, () => taskHookTrust(thread), 'PreToolUse', { tool: step.name, input: step.params }, signal, () => hookSandbox(hookScope));
           }
         } catch (error) {
           budget.throwIfAborted();
@@ -1990,7 +1990,7 @@ function handleIpc() {
     const review = reviewTaskCommand(command, scope.directory);
     if (review.blocked) throw new Error(review.blocked);
     if (permissionFor(thread.options, 'run_command') === 'deny') throw new Error('Commands are disabled for this task.');
-    await runHooks(scope, taskHookTrust(thread), 'PreToolUse', { tool: 'run_command', input: { command } }, undefined, () => hookSandbox(scope));
+    await runHooks(scope, () => taskHookTrust(thread), 'PreToolUse', { tool: 'run_command', input: { command } }, undefined, () => hookSandbox(scope));
     if (replyBusy(thread) || thread.steps?.some(step => step.status === 'pending' || step.status === 'running'))
       throw new Error('Finish the current step first.');
     (thread.steps ??= []).push({ id: randomUUID(), name: 'run_command', status: 'pending',

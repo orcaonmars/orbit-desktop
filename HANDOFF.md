@@ -139,7 +139,7 @@ Delegated work asks by default, so a request is reviewed before it reaches the p
 ### Requests for other lanes
 
 - Android phone steering: offer the optional Fleet page address only when the handshake advertises `fleetReadPage`. Show the PC review as waiting, never as a question the phone can approve. See [the public-page request](docs/PROTOCOL.md#proposing-a-public-page).
-- Shared task entrypoint: wire review receipts and live revocation to hook dispatch, and use the Windows task write scope for hook programs. Show the live states of an opt-in two-reviewer batch. These candidates were tested locally but could not be published. Keep browser and desktop-input approvals unchanged.
+- Shared task entrypoint: show the live states of an opt-in two-reviewer batch (no batch exists yet). Hook programs now run in the Windows task write scope and stop when hook trust is revoked mid-run; review receipts for hook dispatch are still open. Keep browser and desktop-input approvals unchanged.
 
 ## Drive for Windows
 
