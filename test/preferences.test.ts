@@ -56,9 +56,9 @@ describe('permissionFor', () => {
     expect(permissionFor({ policy: { [name]: 'allow' } }, name)).toBe('ask');
     expect(permissionFor({ policy: { [name]: 'deny' } }, name)).toBe('deny');
   });
-  it('asks by default and allows delegation and reads only when reading is on', () => {
+  it('asks by default, including delegation, and allows reads only when reading is on', () => {
     expect(permissionFor(undefined, 'edit_file')).toBe('ask');
-    expect(permissionFor(undefined, 'delegate')).toBe('allow');
+    expect(permissionFor(undefined, 'delegate')).toBe('ask');
     expect(permissionFor(undefined, 'read_file')).toBe('ask');
     expect(permissionFor(undefined, 'search_files', true)).toBe('allow');
     expect(permissionFor({}, 'list_files', true)).toBe('allow');

@@ -51,7 +51,8 @@ export function permissionFor(options: Options | undefined, tool: string, reads 
     if ((tool === 'browser_action' || tool === 'run_command') && policy[tool] === 'allow') return 'ask';
     return policy[tool];
   }
-  return tool === 'delegate' || tool === 'use_skill' || (reads && ['list_files','read_file','search_files'].includes(tool)) ? 'allow' : 'ask';
+  // Delegated work sends task context to a provider, so it asks unless the owner allows it.
+  return tool === 'use_skill' || (reads && ['list_files','read_file','search_files'].includes(tool)) ? 'allow' : 'ask';
 }
 
 export function forkChat(thread: Thread, id: string, now: number): Thread {

@@ -20,7 +20,7 @@ import { acceptsFrame, describeBrowserFrame } from './browser-vision';
 import { actionProblem, browseNote, checkBrowseUrl, controlActions, controlLine, pageForModel, quietBrowserActions, siteOf, type BrowserAction } from './browse';
 import { actOnPage, closeAllPages, closePages, controlKey, openPage, openedPage } from './browse-window';
 import { skillNote, skillText, skillTool, taskSkills } from './skills';
-import { consumeDelegation, stageDelegation, loadSubAgents, subAgentAnswer, subAgentNote, subAgentReadTools, type SubAgent } from './subagents';
+import { consumeDelegation, delegationContext, stageDelegation, loadSubAgents, subAgentAnswer, subAgentNote, subAgentReadTools, type SubAgent } from './subagents';
 import { verifyJumpToLatest } from './scroll-fixture';
 import { verifyDraftRetention } from './draft-fixture';
 import { verifyD2Canvas, verifyD2Sidebar, verifyD2Work, verifyD2Search } from './d2-fixture';
@@ -408,7 +408,10 @@ async function hookSandbox(scope: Workspace) {
 
 async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeof runBudget>, pageReceipt?: unknown) {
   if (step.name === 'delegate') {
-    const { agent, connection, task } = consumeDelegation(step);
+    const { agent, connection, task } = consumeDelegation(step, {
+      ...delegationContext(thread, thread.connectionId ?? state.activeConnection),
+      denied: permissionFor(thread.options, 'delegate') === 'deny',
+    });
     const signal = commands.get(thread.id)?.signal;
     if (!signal || thread.mode === 'chat') throw new Error('Ask a sub-agent from a task.');
     const key = connection.keyMask ? await storage.key(connection.id, providerBinding(connection)) : undefined;
@@ -907,7 +910,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           try {
             if (!agent) throw new Error('That sub-agent is not set up.');
             if (policy !== 'allow') {
-              stageDelegation(step, agent, connection);
+              stageDelegation(step, agent, connection, delegationContext(thread, thread.connectionId ?? state.activeConnection));
               break;
             }
             const answer = await runSubAgent(thread, connection, key, agent, String(step.params.task), signal);
@@ -1160,12 +1163,14 @@ async function decideTool(thread: Thread, step: ToolStep, approved: boolean, fee
   return thread;
 }
 
-async function startAct(thread: Thread) {
+/** Starts Act from the plan the person reviewed. A revision names that plan; when it is given, a newer plan is refused. */
+async function startAct(thread: Thread, revision?: string) {
   if (replyBusy(thread)) throw new Error('Finish the pending Plan review first.');
   const plan = actPlan(thread);
   const connectionForPlan = () => state.connections.find(item => item.id === (thread.connectionId ?? state.activeConnection));
   const connection = connectionForPlan();
   if (!plan || !connection) throw new Error('A numbered plan, workspace and model connection are required.');
+  if (revision !== undefined && revision !== plan.reply.id) throw new Error('The plan changed. Review it before starting Act.');
   await taskWorkspace(thread);
   if (!state.threads.includes(thread) || replyBusy(thread) || !stillCurrentPlan(thread, plan) || connectionForPlan() !== connection) {
     throw new Error('The plan changed. Review it before starting Act.');
@@ -1217,7 +1222,7 @@ async function startBridge() {
       return thread;
     },
     send: (thread, text) => fromPhone(thread, () => sendMessage(thread, text)),
-    act: thread => fromPhone(thread, () => startAct(thread)),
+    act: (thread, revision) => fromPhone(thread, () => startAct(thread, revision)),
     decide: (thread, step, approved, note, confirmRisk) => fromPhone(thread, () => decideTool(thread, step, approved, note, confirmRisk)),
     stop: thread => stopTask(thread.id),
     publish: (task, event) => bridge?.publish(task, event),
@@ -2041,7 +2046,7 @@ function handleIpc() {
     if (!value) { closeAllPages(); fleet?.revokePages(); }
     await persist();
   });
-  channel('startAct', id => startAct(findThread(id)));
+  channel('startAct', (id, revision) => startAct(findThread(id), revision === undefined ? undefined : expectText(revision, 128)));
   channel('restore', async (id, stepId) => {
     const thread = findThread(id);
     const steps = thread.steps ?? [];

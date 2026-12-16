@@ -26,7 +26,7 @@ export interface DeskHost {
   snapshot(task: string): TaskSnapshot;
   startTask(folder: BridgeFolder, prompt: string): Promise<TaskSummary>;
   send(task: string, text: string): Promise<void>;
-  act(task: string): Promise<void>;
+  act(task: string, planRevision?: string): Promise<void>;
   decide(task: string, step: string, approve: boolean, note: string, confirmRisk: boolean): Promise<void>;
   stop(task: string): void;
   /** Fleet tasks, as the phone may see them. Empty when the fleet is not running. */
@@ -443,7 +443,7 @@ export class DeskBridge {
       }
       case 'task.unsubscribe': session.subscribed.delete(request.task); return {};
       case 'task.send': host.snapshot(request.task); await host.send(request.task, request.text); return {};
-      case 'task.act': host.snapshot(request.task); await host.act(request.task); return {};
+      case 'task.act': host.snapshot(request.task); await host.act(request.task, request.planRevision); return {};
       case 'step.decide':
         host.snapshot(request.task);
         await host.decide(request.task, request.step, request.approve, request.note ?? '', request.confirmRisk === true);

@@ -490,7 +490,7 @@ export interface Orbit {
   /** Add guidance to a task that is still working. It reaches the model with the next turn. */
   fleetSteer(id: string, guidance: string): Promise<Reply<void>>;
   continuity(value: ContinuitySettings): Promise<Reply<void>>;
-  startAct(id: string): Promise<Reply<Thread>>;
+  startAct(id: string, planRevision?: string): Promise<Reply<Thread>>;
   restore(id: string, step: string): Promise<Reply<Thread>>;
   rewind(id: string, message: string, scope: import('./rewind').RewindScope): Promise<Reply<{ thread: Thread; text?: string }>>;
   rename(id: string, title: string): Promise<Reply<Thread>>;
@@ -556,6 +556,17 @@ export function currentPlan(thread: Thread): string | undefined {
   while (messages[start].continuation && complete(messages[start - 1])) start--;
   const text = messages.slice(start, end + 1).map(message => message.text).join('\n\n');
   return numberedPlan(text) ? text : undefined;
+}
+
+/**
+ * Names the plan a person is looking at: the id of the reply that ends it. Start Act sends it back,
+ * so a plan that changed after it was shown is never started unseen.
+ */
+export function planRevision(thread: Thread): string | undefined {
+  if (currentPlan(thread) === undefined) return;
+  let end = thread.messages.length - 1;
+  while (thread.messages[end]?.displayOnly) end--;
+  return thread.messages[end]?.id;
 }
 
 /** A plugin adds skills and sub-agents, which are Markdown instructions. It never runs code. */
