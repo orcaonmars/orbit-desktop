@@ -20,7 +20,7 @@ import { acceptsFrame, describeBrowserFrame } from './browser-vision';
 import { actionProblem, browseNote, checkBrowseUrl, controlActions, controlLine, pageForModel, quietBrowserActions, siteOf, type BrowserAction } from './browse';
 import { actOnPage, closeAllPages, closePages, controlKey, openPage, openedPage } from './browse-window';
 import { skillNote, skillText, skillTool, taskSkills } from './skills';
-import { consumeDelegation, stageDelegation, loadSubAgents, subAgentAnswer, subAgentNote, subAgentReadTools, type SubAgent } from './subagents';
+import { consumeDelegation, delegationContext, stageDelegation, loadSubAgents, subAgentAnswer, subAgentNote, subAgentReadTools, type SubAgent } from './subagents';
 import { verifyJumpToLatest } from './scroll-fixture';
 import { verifyDraftRetention } from './draft-fixture';
 import { verifyD2Canvas, verifyD2Sidebar, verifyD2Work, verifyD2Search } from './d2-fixture';
@@ -403,7 +403,10 @@ function browserReview(thread: Thread, step: ToolStep) {
 
 async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeof runBudget>, pageReceipt?: unknown) {
   if (step.name === 'delegate') {
-    const { agent, connection, task } = consumeDelegation(step);
+    const { agent, connection, task } = consumeDelegation(step, {
+      ...delegationContext(thread, thread.connectionId ?? state.activeConnection),
+      denied: permissionFor(thread.options, 'delegate') === 'deny',
+    });
     const signal = commands.get(thread.id)?.signal;
     if (!signal || thread.mode === 'chat') throw new Error('Ask a sub-agent from a task.');
     const key = connection.keyMask ? await storage.key(connection.id, providerBinding(connection)) : undefined;
@@ -899,7 +902,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           try {
             if (!agent) throw new Error('That sub-agent is not set up.');
             if (policy !== 'allow') {
-              stageDelegation(step, agent, connection);
+              stageDelegation(step, agent, connection, delegationContext(thread, thread.connectionId ?? state.activeConnection));
               break;
             }
             const answer = await runSubAgent(thread, connection, key, agent, String(step.params.task), signal);

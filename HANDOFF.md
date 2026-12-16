@@ -134,12 +134,12 @@ Plan can inspect workspace files, update its checklist and gather delegated advi
 
 ### Delegated reader limits
 
-Choose Ask for delegated work in Task controls when you want to review a request before it reaches the provider. Reviewers can use only the task's allowed list, read and search operations. The runtime pairs requests with their results, caps read context, and discards late output after Stop. At most four reviewer calls run across the app at once.
+Delegated work asks by default, so a request is reviewed before it reaches the provider; choose Allow in Task controls to skip that. An approval runs only while the task keeps the folder, mode and connection it was requested in, and never after delegation is set to Deny. Reviewers can use only the task's allowed list, read and search operations. The runtime pairs requests with their results, caps read context, and discards late output after Stop. At most four reviewer calls run across the app at once.
 
 ### Requests for other lanes
 
 - Android phone steering: offer the optional Fleet page address only when the handshake advertises `fleetReadPage`. Show the PC review as waiting, never as a question the phone can approve. See [the public-page request](docs/PROTOCOL.md#proposing-a-public-page).
-- Shared task entrypoint: wire review receipts and live revocation to hook dispatch, and use the Windows task write scope for hook programs. Make delegation ask by default, bind its decisions to current task context, and show the live states of an opt-in two-reviewer batch. These candidates were tested locally but could not be published. Keep browser and desktop-input approvals unchanged.
+- Shared task entrypoint: wire review receipts and live revocation to hook dispatch, and use the Windows task write scope for hook programs. Show the live states of an opt-in two-reviewer batch. These candidates were tested locally but could not be published. Keep browser and desktop-input approvals unchanged.
 - Task and pairing surfaces: pass the displayed plan revision with Start Act so the current task can verify the exact plan the person saw.
 
 ## Drive for Windows

@@ -125,8 +125,9 @@ describe('TaskControls', () => {
       expect(html).toContain(label);
     }
     expect(count(html, '<option value="deny" selected="">')).toBe(1);
-    // Reads are allowed automatically, as are the sub-agent and reading a skill.
-    expect(count(html, '<option value="allow" selected="">')).toBe(5);
+    // Reads and reading a skill are allowed automatically. A sub-agent sends task context to a provider, so it asks.
+    expect(count(html, '<option value="allow" selected="">')).toBe(4);
+    expect(html).toMatch(/Ask a sub-agent<select><option value="ask" selected="">/);
     // Reading a skill changes nothing, so it offers Allow and Deny only.
     expect(count(html, '<option value="ask"')).toBe(9);
     // Opening a web page asks each time until the owner allows it.

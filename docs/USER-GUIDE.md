@@ -47,7 +47,7 @@ A skill is a folder with a `SKILL.md` file, in `.orbit/skills` in a project or i
 
 #### Sub-agents
 
-A sub-agent is a Markdown file in `.orbit/agents` in a project, or in the `agents` folder in Orbit's data folder, with `name` and `description` in front matter and its instructions below. In a task, the model can hand a sub-agent one self-contained question with the `delegate` tool, and **Ask a sub-agent** in Task controls decides whether that needs your approval. If the task lets the model read files without review, the sub-agent can also list, read and search the task folder before it answers. A sub-agent never changes files or runs commands.
+A sub-agent is a Markdown file in `.orbit/agents` in a project, or in the `agents` folder in Orbit's data folder, with `name` and `description` in front matter and its instructions below. In a task, the model can hand a sub-agent one self-contained question with the `delegate` tool, and **Ask a sub-agent** in Task controls decides whether that needs your approval. It asks by default, because the question and any files it reads go to a model provider. An approval only runs in the folder, mode and connection the request was made in; if one of them changed, the model has to ask again. If the task lets the model read files without review, the sub-agent can also list, read and search the task folder before it answers. A sub-agent never changes files or runs commands.
 
 #### Plugins
 

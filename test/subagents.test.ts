@@ -20,21 +20,44 @@ afterEach(async () => {
 const reviewer = ['---', 'name: reviewer', 'description: Reviews a change for bugs', '---', 'Look for bugs and name the file and line.'].join('\n');
 
 describe('sub-agent files', () => {
+  const context = { workspace: 'C:\\Work\\site', workspaceId: '1:2', mode: 'act' as const, connectionId: 'one' };
+  const decision = { ...context, denied: false };
+
   it('limits each approval to the original task, instructions, provider and model', () => {
     const agent = parseSubAgent('reviewer.md', reviewer, 'personal')!;
     const step: ToolStep = { id: 'one', status: 'pending', name: 'delegate', params: { agent: agent.name, task: 'Review the change' } };
     const connection: Connection = { id: 'one', name: 'Local', kind: 'lmstudio', url: '', model: 'review' };
-    stageDelegation(step, agent, connection);
+    stageDelegation(step, agent, connection, context);
     agent.body = 'Changed';
     connection.model = 'other';
-    expect(() => consumeDelegation(structuredClone(step))).toThrow('changed');
-    const request = consumeDelegation(step);
+    expect(() => consumeDelegation(structuredClone(step), decision)).toThrow('changed');
+    const request = consumeDelegation(step, decision);
     expect(request.agent.body).toContain('Look for bugs');
     expect(request.connection.model).toBe('review');
-    expect(() => consumeDelegation(step)).toThrow('changed');
-    stageDelegation(step, agent, connection);
+    expect(() => consumeDelegation(step, decision)).toThrow('changed');
+    stageDelegation(step, agent, connection, context);
     step.params.task = 'Changed';
-    expect(() => consumeDelegation(step)).toThrow('changed');
+    expect(() => consumeDelegation(step, decision)).toThrow('changed');
+  });
+
+  it.each([
+    ['another folder', { workspace: 'C:\\Work\\other' }],
+    ['a replaced folder', { workspaceId: '1:3' }],
+    ['another mode', { mode: 'plan' as const }],
+    ['another connection', { connectionId: 'two' }],
+  ])('refuses an approval after the task moved to %s', (_name, change) => {
+    const agent = parseSubAgent('reviewer.md', reviewer, 'personal')!;
+    const step: ToolStep = { id: 'two', status: 'pending', name: 'delegate', params: { agent: agent.name, task: 'Review' } };
+    stageDelegation(step, agent, { id: 'one', name: 'Local', kind: 'lmstudio', url: '', model: 'review' }, context);
+    expect(() => consumeDelegation(step, { ...decision, ...change })).toThrow('The task changed since this request');
+    expect(() => consumeDelegation(step, decision)).toThrow('changed');
+  });
+
+  it('refuses an approval once delegation is turned off', () => {
+    const agent = parseSubAgent('reviewer.md', reviewer, 'personal')!;
+    const step: ToolStep = { id: 'three', status: 'pending', name: 'delegate', params: { agent: agent.name, task: 'Review' } };
+    stageDelegation(step, agent, { id: 'one', name: 'Local', kind: 'lmstudio', url: '', model: 'review' }, context);
+    expect(() => consumeDelegation(step, { ...decision, denied: true })).toThrow('turned off');
   });
 
   it('reads the name, description and instructions', () => {

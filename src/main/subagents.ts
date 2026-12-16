@@ -1,6 +1,6 @@
 import { lstat, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import type { Connection, Message, ToolCall, ToolName, ToolStep } from '../shared';
+import type { Connection, Message, ToolCall, ToolName, ToolStep, Thread } from '../shared';
 import { toolDefinitions, validateTool } from './tools';
 import type { Workspace } from './workspace';
 
@@ -25,25 +25,46 @@ export interface SubAgent {
   source: 'personal' | 'workspace';
 }
 
+/** The task a delegated request was made in. Approving it later runs it only in that same task. */
+export interface DelegationContext {
+  workspace?: string;
+  workspaceId?: string;
+  mode: Thread['mode'];
+  connectionId?: string;
+}
+
+/** What the task looks like when the owner decides: its context, and whether delegation is now off. */
+export interface DelegationDecision extends DelegationContext { denied: boolean }
+
+export function delegationContext(thread: Thread, connectionId: string | undefined): DelegationContext {
+  return { workspace: thread.workspace, workspaceId: thread.workspaceId, mode: thread.mode, connectionId };
+}
+
 // Nothing persisted in history can start a delegated request. Approval consumes
 // the original agent, prompt and model exactly once. Keys stay in protected storage.
-const pending = new WeakMap<ToolStep, { agent: SubAgent; connection: Connection; task: string }>();
+const pending = new WeakMap<ToolStep, { agent: SubAgent; connection: Connection; task: string; context: DelegationContext }>();
 
-export function stageDelegation(step: ToolStep, agent: SubAgent, connection: Connection) {
+export function stageDelegation(step: ToolStep, agent: SubAgent, connection: Connection, context: DelegationContext) {
   if (step.name !== 'delegate' || step.params.agent !== agent.name || typeof step.params.task !== 'string') {
     throw new Error('Choose a configured sub-agent to ask.');
   }
   step.params.model = connection.model;
   step.params.provider = connection.name;
-  pending.set(step, { agent: { ...agent }, connection: { ...connection }, task: step.params.task });
+  pending.set(step, { agent: { ...agent }, connection: { ...connection }, task: step.params.task, context: { ...context } });
 }
 
-export function consumeDelegation(step: ToolStep) {
+export function consumeDelegation(step: ToolStep, current: DelegationDecision) {
   const request = pending.get(step);
   pending.delete(step);
   if (!request || request.task !== step.params.task || request.agent.name !== step.params.agent ||
       request.connection.model !== step.params.model || request.connection.name !== step.params.provider) {
     throw new Error('This request changed. Ask the sub-agent again.');
+  }
+  if (current.denied) throw new Error('Asking a sub-agent is turned off in Task controls.');
+  const { context } = request;
+  if (context.workspace !== current.workspace || context.workspaceId !== current.workspaceId ||
+      context.mode !== current.mode || context.connectionId !== current.connectionId) {
+    throw new Error('The task changed since this request. Ask the sub-agent again.');
   }
   return request;
 }
