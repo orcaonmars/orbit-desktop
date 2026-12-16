@@ -93,8 +93,8 @@ public static class OrbitSandbox {
   }
 }`;
 
-/** Runs in a normal PowerShell. It starts the real command, passed in ORBIT_SANDBOX_COMMAND, under the restricted token. */
-export function launcherScript(scope: string) {
+/** A normal PowerShell that reads what to start from the environment, removes it, and starts it under the restricted token. */
+function launcher(scope: string, read: string[], application: string, commandLine: string) {
   if (!/^S-1-5-21-(?:\d{1,10}-){3}3389$/.test(scope)) throw new Error('Choose a verified workspace.');
   const restrictingSids = [scope, 'S-1-5-12', 'S-1-1-0'];
   return [
@@ -102,10 +102,8 @@ export function launcherScript(scope: string) {
     "$ProgressPreference = 'SilentlyContinue'",
     'try {',
     '  Add-Type -TypeDefinition $env:ORBIT_SANDBOX_SOURCE',
-    '  $inner = $env:ORBIT_SANDBOX_COMMAND',
-    '  Remove-Item Env:ORBIT_SANDBOX_SOURCE, Env:ORBIT_SANDBOX_COMMAND',
-    "  $ps = Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'",
-    "  $code = [OrbitSandbox]::Run($ps, '\"' + $ps + '\" -NoLogo -NoProfile -NonInteractive -EncodedCommand ' + $inner, (Get-Location).ProviderPath, @(" +
+    ...read.map(line => '  ' + line),
+    '  $code = [OrbitSandbox]::Run(' + application + ', ' + commandLine + ', (Get-Location).ProviderPath, @(' +
       restrictingSids.map(sid => "'" + sid + "'").join(', ') + '))',
     '} catch {',
     "  [Console]::Error.WriteLine('Orbit could not start the command sandbox: ' + $_.Exception.Message)",
@@ -115,10 +113,57 @@ export function launcherScript(scope: string) {
   ].join('\n');
 }
 
+/** Runs in a normal PowerShell. It starts the real command, passed in ORBIT_SANDBOX_COMMAND, under the restricted token. */
+export function launcherScript(scope: string) {
+  return launcher(scope, [
+    '$inner = $env:ORBIT_SANDBOX_COMMAND',
+    'Remove-Item Env:ORBIT_SANDBOX_SOURCE, Env:ORBIT_SANDBOX_COMMAND',
+    "$ps = Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'",
+  ], '$ps', "'\"' + $ps + '\" -NoLogo -NoProfile -NonInteractive -EncodedCommand ' + $inner");
+}
+
+/**
+ * Runs in a normal PowerShell. It starts one program, ORBIT_SANDBOX_PROGRAM with the full command line in
+ * ORBIT_SANDBOX_LINE, under the restricted token. Its standard input and output are the launcher's.
+ */
+export function programLauncherScript(scope: string) {
+  return launcher(scope, [
+    '$program = $env:ORBIT_SANDBOX_PROGRAM',
+    '$line = $env:ORBIT_SANDBOX_LINE',
+    'Remove-Item Env:ORBIT_SANDBOX_SOURCE, Env:ORBIT_SANDBOX_PROGRAM, Env:ORBIT_SANDBOX_LINE',
+  ], '$program', '$line');
+}
+
+function scratchEnvironment(base: Record<string, string>, sandbox: CommandSandbox) {
+  return { ...base, TEMP: sandbox.temp, TMP: sandbox.temp, npm_config_cache: path.join(sandbox.temp, 'npm-cache'),
+    PIP_CACHE_DIR: path.join(sandbox.temp, 'pip-cache'), ORBIT_SANDBOX_SOURCE: launcherSource };
+}
+
 /** Environment for a sandboxed command: temp files and the npm and pip caches go to Orbit's sandbox folder. */
 export function sandboxEnvironment(base: Record<string, string>, sandbox: CommandSandbox, encodedCommand: string) {
-  return { ...base, TEMP: sandbox.temp, TMP: sandbox.temp, npm_config_cache: path.join(sandbox.temp, 'npm-cache'),
-    PIP_CACHE_DIR: path.join(sandbox.temp, 'pip-cache'), ORBIT_SANDBOX_SOURCE: launcherSource, ORBIT_SANDBOX_COMMAND: encodedCommand };
+  return { ...scratchEnvironment(base, sandbox), ORBIT_SANDBOX_COMMAND: encodedCommand };
+}
+
+/** Environment for one sandboxed program, such as a project hook, with the same scratch folders as a command. */
+export function programSandboxEnvironment(base: Record<string, string>, sandbox: CommandSandbox, program: string, args: readonly string[]) {
+  if (!path.win32.isAbsolute(program) || /[\r\n\0"]/.test(program)) throw new Error('Choose a program by its full path.');
+  return { ...scratchEnvironment(base, sandbox), ORBIT_SANDBOX_PROGRAM: program, ORBIT_SANDBOX_LINE: windowsCommandLine([program, ...args]) };
+}
+
+/** Quotes arguments the way Windows programs split their command line, so each one arrives unchanged. */
+export function windowsCommandLine(args: readonly string[]) {
+  return args.map(arg => {
+    if (/[\0\r\n]/.test(arg)) throw new Error('Arguments cannot contain line breaks.');
+    if (arg && !/[\s"]/.test(arg)) return arg;
+    let quoted = '"';
+    let slashes = 0;
+    for (const character of arg) {
+      if (character === '\\') { slashes++; continue; }
+      quoted += character === '"' ? '\\'.repeat(slashes * 2 + 1) + '"' : '\\'.repeat(slashes) + character;
+      slashes = 0;
+    }
+    return quoted + '\\'.repeat(slashes * 2) + '"';
+  }).join(' ');
 }
 
 const grantScript = [

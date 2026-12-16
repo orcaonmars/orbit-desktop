@@ -401,6 +401,11 @@ function browserReview(thread: Thread, step: ToolStep) {
   return { page, connection };
 }
 
+/** Hook programs get the write scope approved commands have: the task folder and Orbit's sandbox temp. */
+async function hookSandbox(scope: Workspace) {
+  return process.platform === 'win32' ? prepareSandbox(app.getPath('userData'), scope.directory, scope.id) : undefined;
+}
+
 async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeof runBudget>, pageReceipt?: unknown) {
   if (step.name === 'delegate') {
     const { agent, connection, task } = consumeDelegation(step);
@@ -839,7 +844,8 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           if (decision.action === 'stop') {
             const trust = taskHookTrust(thread);
             if (trust && turn < 7 && enabled() && continuations < continuationLimit) {
-              const next = await runHooks(await taskWorkspace(thread), trust, 'Stop', { text: assistant.text }, signal);
+              const hookScope = await taskWorkspace(thread);
+              const next = await runHooks(hookScope, trust, 'Stop', { text: assistant.text }, signal, () => hookSandbox(hookScope));
               if (next) { continuations++; pendingNudge = next; continue; }
             }
             if ((turn >= 7 || continuations >= continuationLimit) && enabled() && parseStatus(latest) === 'continue') {
@@ -871,8 +877,10 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           if (!taskToolInMode(thread.mode, step.name)) throw new Error('This tool is not available in the current mode.');
           if (policy === 'deny') throw new Error('Blocked by your tool settings.');
           const trust = taskHookTrust(thread);
-          if (trust) await runHooks(await taskWorkspace(thread), trust, 'PreToolUse',
-            { tool: step.name, input: step.params }, signal);
+          if (trust) {
+            const hookScope = await taskWorkspace(thread);
+            await runHooks(hookScope, trust, 'PreToolUse', { tool: step.name, input: step.params }, signal, () => hookSandbox(hookScope));
+          }
         } catch (error) {
           budget.throwIfAborted();
           (thread.steps ??= []).push(step);
@@ -1977,7 +1985,7 @@ function handleIpc() {
     const review = reviewTaskCommand(command, scope.directory);
     if (review.blocked) throw new Error(review.blocked);
     if (permissionFor(thread.options, 'run_command') === 'deny') throw new Error('Commands are disabled for this task.');
-    await runHooks(scope, taskHookTrust(thread), 'PreToolUse', { tool: 'run_command', input: { command } });
+    await runHooks(scope, taskHookTrust(thread), 'PreToolUse', { tool: 'run_command', input: { command } }, undefined, () => hookSandbox(scope));
     if (replyBusy(thread) || thread.steps?.some(step => step.status === 'pending' || step.status === 'running'))
       throw new Error('Finish the current step first.');
     (thread.steps ??= []).push({ id: randomUUID(), name: 'run_command', status: 'pending',

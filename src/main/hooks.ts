@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
-import { delimiter, isAbsolute, join, relative, resolve } from 'node:path';
+import { delimiter, isAbsolute, join, relative, resolve, win32 } from 'node:path';
 import { stat } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { commandEnvironment, stopCommandTree } from './shell';
+import { programLauncherScript, programSandboxEnvironment, type CommandSandbox } from './sandbox';
 import type { Workspace } from './workspace';
 import { hookErrorMessage } from '../friendly-error';
 
@@ -70,11 +71,25 @@ export async function hookFile(scope: Workspace) {
   return { hooks, digest };
 }
 
-function invoke(cwd: string, hook: Hook, input: object, signal?: AbortSignal) {
+/** Starting the restricted token compiles a small launcher first. Its time does not count against the hook's own timeout. */
+export const sandboxStartAllowance = 15_000;
+
+/** On Windows a hook runs like an approved command: it can write only in the task folder and Orbit's sandbox temp. */
+function launch(hook: Hook, sandbox?: CommandSandbox) {
+  if (!sandbox) return { file: hook.command, args: hook.args, env: commandEnvironment(), allowance: 0 };
+  const root = process.env.SystemRoot ?? 'C:\\Windows';
+  const script = Buffer.from(programLauncherScript(sandbox.sid), 'utf16le').toString('base64');
+  return { file: win32.resolve(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+    args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', script],
+    env: programSandboxEnvironment(commandEnvironment(), sandbox, hook.command, hook.args), allowance: sandboxStartAllowance };
+}
+
+function invoke(cwd: string, hook: Hook, input: object, signal?: AbortSignal, sandbox?: CommandSandbox) {
   return new Promise<string>((resolve, reject) => {
     signal?.throwIfAborted();
-    const child = spawn(hook.command, hook.args, { cwd, shell: false, windowsHide: true,
-      env: commandEnvironment(), stdio: ['pipe', 'pipe', 'ignore'] });
+    const start = launch(hook, sandbox);
+    const child = spawn(start.file, start.args, { cwd, shell: false, windowsHide: true,
+      env: start.env, stdio: ['pipe', 'pipe', 'ignore'] });
     let output = '';
     let failed = false;
     let failure: 'timeout' | 'exit' | 'missing' = 'exit';
@@ -87,7 +102,7 @@ function invoke(cwd: string, hook: Hook, input: object, signal?: AbortSignal) {
       child.stdin.destroy();
       stopCommandTree(child);
     };
-    const timer = setTimeout(() => { failure = 'timeout'; fail(); }, hook.timeout);
+    const timer = setTimeout(() => { failure = 'timeout'; fail(); }, hook.timeout + start.allowance);
     signal?.addEventListener('abort', fail, { once: true });
     child.once('error', error => {
       const code = (error as { code?: unknown }).code;
@@ -109,15 +124,22 @@ function invoke(cwd: string, hook: Hook, input: object, signal?: AbortSignal) {
   });
 }
 
-export async function runHooks(scope: Workspace, trusted: string | undefined, event: EventName, input: object, signal?: AbortSignal) {
+/**
+ * Runs the trusted hooks for one event. `sandbox` is asked for only when a hook will run; on Windows it
+ * gives hook programs the task folder's write scope, the same one approved commands use.
+ */
+export async function runHooks(scope: Workspace, trusted: string | undefined, event: EventName, input: object, signal?: AbortSignal,
+  sandbox?: () => Promise<CommandSandbox | undefined>) {
   if (!trusted) return;
   const { digest, hooks } = await hookFile(scope);
   if (digest !== trusted) throw new Error('Project hooks changed. Review them in Task controls before continuing.');
+  const selected = hooks.filter(item => item.event === event);
+  const scoped = selected.length && sandbox ? await sandbox() : undefined;
   let first = true;
-  for (const hook of hooks.filter(item => item.event === event)) {
+  for (const hook of selected) {
     if (!first && (await hookFile(scope)).digest !== trusted) throw new Error('Project hooks changed. Review them again.');
     first = false;
-    const text = await invoke(scope.directory, hook, { event, ...input }, signal);
+    const text = await invoke(scope.directory, hook, { event, ...input }, signal, scoped);
     if (!text) continue;
     let result;
     try { result = JSON.parse(text); } catch { throw new Error(hookErrorMessage('output')); }
