@@ -48,7 +48,9 @@ if (args[0] === 'login') {
     process.exit(0);
   }
   if (args[1] !== 'status') process.exit(7);
-  if (mode === 'other') console.error('Logged in using an API key');
+  if (mode === 'proxy') console.error(process.env.HTTPS_PROXY === 'http://127.0.0.1:9' && process.env.NO_PROXY === 'localhost'
+    && process.env.NODE_EXTRA_CA_CERTS === 'ca.pem' ? 'Logged in using ChatGPT' : 'Not logged in');
+  else if (mode === 'other') console.error('Logged in using an API key');
   else if (mode === 'ambiguous') console.log('Logged in using ChatGPT\nNot logged in');
   else if (mode === 'unknown') console.log('Other status');
   else if (mode === 'signed-in' || fs.existsSync(marker)) console.error('Logged in using ChatGPT');
@@ -96,6 +98,15 @@ describe('installed ChatGPT connection', () => {
   it('keeps only explicit installed program locations for child lookup', () => {
     const path = ['', '.', 'bin', process.cwd(), join(directory, 'node_modules', '.bin'), '"' + directory + '"', directory];
     expect(cliSearchPath(path.join(delimiter))).toEqual([directory]);
+  });
+
+  it('passes proxy and certificate settings to sign-in', async () => {
+    await install('proxy');
+    expect(await codexStatus()).toBe('signed-out');
+    vi.stubEnv('HTTPS_PROXY', 'http://127.0.0.1:9');
+    vi.stubEnv('NO_PROXY', 'localhost');
+    vi.stubEnv('NODE_EXTRA_CA_CERTS', 'ca.pem');
+    expect(await codexStatus()).toBe('signed-in');
   });
 
   it('does not accept a contradictory status report from the fixture', async () => {

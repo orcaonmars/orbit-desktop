@@ -48,14 +48,25 @@ export async function installedCli(name: 'codex' | 'ollama'): Promise<InstalledC
   }
 }
 
+// Sign-in and replies go through the same proxy and certificate settings as the rest of the PC.
+const proxySettings = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY'];
+const networkSettings = [...proxySettings, 'SSL_CERT_FILE', 'SSL_CERT_DIR', 'NODE_EXTRA_CA_CERTS'];
+
 /** Do not forward provider credentials, interpreter overrides or shell startup hooks. */
 function cliEnvironment() {
   const env: NodeJS.ProcessEnv = { PATH: cliSearchPath(process.env.PATH ?? process.env.Path ?? '').join(delimiter) };
   for (const name of ['HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA',
     'SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR', 'PROGRAMFILES', 'PROGRAMDATA', 'LANG', 'LC_ALL',
-    'DISPLAY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS', 'CODEX_HOME']) {
+    'DISPLAY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS', 'CODEX_HOME', ...networkSettings]) {
     const value = process.env[name];
     if (value !== undefined) env[name] = value;
+  }
+  // Windows names are case-insensitive, so the lower-case forms would only duplicate the upper-case ones.
+  if (process.platform !== 'win32') {
+    for (const name of proxySettings.map(name => name.toLowerCase())) {
+      const value = process.env[name];
+      if (value !== undefined) env[name] = value;
+    }
   }
   return env;
 }
