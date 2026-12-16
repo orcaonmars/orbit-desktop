@@ -1709,7 +1709,7 @@ function handleIpc() {
   });
   channel('stop', id => stopTask(expectText(id, 128)));
   // Uncommitted work in a task folder. Reading never runs repository code; Commit runs its hooks.
-  channel('gitChanges', async id => gitChanges((await taskWorkspace(findThread(id))).directory));
+  channel('gitChanges', async id => fixtureMode ? { repository: false, files: [] } : gitChanges((await taskWorkspace(findThread(id))).directory));
   channel('gitDiff', async (id, path) => {
     if (typeof path !== 'string') throw new Error('Choose a file.');
     return gitDiff((await taskWorkspace(findThread(id))).directory, path);

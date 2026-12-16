@@ -1733,8 +1733,11 @@ function App() {
     {saveProposal && <div className="overlay" onKeyDown={keepDialogFocus}><section className="modal" role="dialog" aria-modal="true" aria-label="Approve file export"><h2>Save this file?</h2><p className="path-text">{saveProposal.path}</p><div className="form-actions"><button type="button" className="secondary" onClick={() => void decideSave(false)}>Cancel</button><button type="button" className="primary" onClick={() => void decideSave(true)}>Approve</button></div></section></div>}
     {memoryDraft !== undefined && <div className="overlay" onKeyDown={keepDialogFocus}><form className="modal" role="dialog" aria-modal="true" aria-label="Remember this"
       onSubmit={event => { event.preventDefault(); void remember(); }}>
-      <h2>Remember this</h2><textarea aria-label="Memory" autoFocus rows={4} maxLength={300} value={memoryDraft}
+      <h2>Remember this</h2>
+      <p className="muted memory-help" id="memory-help">Orbit uses this in every chat. Keep the part it should know.</p>
+      <textarea aria-label="Memory" aria-describedby="memory-help memory-count" autoFocus rows={5} maxLength={300} value={memoryDraft}
         onChange={event => setMemoryDraft(event.target.value)}/>
+      <small className="muted memory-count" id="memory-count">{memoryDraft.length} of 300 characters</small>
       <div className="form-actions"><button type="button" className="secondary" onClick={() => setMemoryDraft(undefined)}>Cancel</button>
         <button className="primary" disabled={!memoryDraft.trim()}>Save</button></div>
     </form></div>}
