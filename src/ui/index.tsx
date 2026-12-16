@@ -1135,7 +1135,8 @@ function App() {
       if (!result.ok) { setStatus(result.error); return; }
       setData(previous => ({ ...previous, threads: previous.threads.filter(item => item.id !== managed.id) }));
       drafts.current.discard(draftSlot(managed.id));
-      if (active === managed.id) { switchDraft(undefined, undefined, true); setActive(undefined); }
+      // Another chat may have opened while the removal was saving. Only leave the chat that was removed.
+      if (activeThreadRef.current === managed.id) { switchDraft(undefined, undefined, true); setActive(undefined); }
     }
     setTaskDialog(undefined);
   }
