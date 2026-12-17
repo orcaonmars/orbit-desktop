@@ -102,6 +102,9 @@ describe('fleet views for the phone', () => {
     const [view] = host.fleetTasks();
     expect(view).not.toHaveProperty('group');
     expect(view).not.toHaveProperty('workspace');
+    // Its place in the plan, without the project path, folder or commit.
+    expect(view.plan).toEqual({ id: 'plan', number: 1, total: 2 });
+    expect(JSON.stringify(view)).not.toMatch(/receipts|docs|base|isolated-copy/);
     host.steerFleet('task-1', 'Explain the total');
     expect(steer).toHaveBeenCalledWith('task-1', 'Explain the total');
     allowed = false;

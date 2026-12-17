@@ -47,6 +47,8 @@ export interface FleetTaskView {
   question?: string;
   /** Echo only when submitting an answer to this exact question. */
   questionRevision?: string;
+  /** Present for a task from a Fleet goal plan. Stopping any running plan task stops the whole plan. */
+  plan?: { id: string; number: number; total: number };
 }
 export interface FleetStartInput { goal: string; title?: string; model: string; provider: string; readPage?: string }
 export interface SharedFleetStart {

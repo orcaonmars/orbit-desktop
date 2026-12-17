@@ -158,6 +158,8 @@ export function fleetView(task: FleetTask): FleetTaskView {
     // Only a question the task is waiting on; an approval is still decided on the desktop.
     ...(question ? { question } : {}),
     ...(question && question === task.question && task.questionRevision ? { questionRevision: task.questionRevision } : {}),
+    // The plan's id and order only; the project path, scope and commit stay on the PC.
+    ...(task.group ? { plan: { id: task.group.id, number: task.group.number, total: task.group.total } } : {}),
   };
 }
 
