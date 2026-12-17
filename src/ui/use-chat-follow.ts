@@ -1,8 +1,13 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 
 /** Follow changes in the rendered height, never the network token rate. */
 export function useChatFollow(log: RefObject<HTMLDivElement | null>, thread: string | undefined, view: string, hasContent: boolean) {
   const following = useRef(true);
+  const jump = useRef<() => void>(undefined);
+  const jumpToEnd = useCallback(() => {
+    if (jump.current) jump.current();
+    else if (log.current) { following.current = true; log.current.scrollTop = log.current.scrollHeight; }
+  }, [log]);
   useLayoutEffect(() => {
     const pane = log.current;
     const messages = pane?.querySelector('.messages');
@@ -35,6 +40,9 @@ export function useChatFollow(log: RefObject<HTMLDivElement | null>, thread: str
     }
     function resize() {
       if (!following.current || photoResult()) return;
+      glide();
+    }
+    function glide() {
       const bottom = Math.max(0, pane!.scrollHeight - pane!.clientHeight);
       if (target === bottom && frame) return;
       target = bottom;
@@ -86,15 +94,19 @@ export function useChatFollow(log: RefObject<HTMLDivElement | null>, thread: str
     if (!photoResult()) pane.scrollTop = pane.scrollHeight;
     previous = pane.scrollTop;
     pane.addEventListener('scroll', scroll);
+    // Jump to latest uses the same glide as following, so a reply that grows or older
+    // history that loads mid-jump retargets it instead of cancelling a native smooth scroll.
+    jump.current = () => { following.current = true; glide(); };
     const observer = new ResizeObserver(resize);
     observer.observe(messages);
     observer.observe(pane);
     return () => {
+      jump.current = undefined;
       cancelAnimationFrame(frame);
       observer.disconnect();
       pane.removeEventListener('scroll', scroll);
       formatted.disconnect();
     };
   }, [log, thread, view, hasContent]);
-  return following;
+  return { following, jumpToEnd };
 }

@@ -16,6 +16,7 @@ const counts = new Map();
 let unexpected = 0;
 let greetings = 0;
 let photoRequests = 0;
+let screenshotRequests = 0;
 const server = createServer(async (req, res) => {
   if (req.method !== 'POST' || req.url !== '/v1/chat/completions' || req.headers.authorization) {
     unexpected++;
@@ -34,6 +35,14 @@ const server = createServer(async (req, res) => {
     if (++greetings === 1) { res.writeHead(503).end(); return; }
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     res.end('data: ' + JSON.stringify({ choices: [{ delta: { content: 'Hello there.' } }] }) + '\n\ndata: [DONE]\n\n');
+    return;
+  }
+  if (JSON.stringify(messages).includes('List each receipt once.')) {
+    screenshotRequests++;
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    const table = 'Photo | Merchant | Date | Total | Currency\nphoto 1 | Corner Books | 2026-12-01 | 12.40 | EUR\n'
+      + 'photo 2 | ~Metro | ? | 2.10 | EUR\nphoto 3 | Market Hall | 2026-12-03 | 8.75 | EUR';
+    res.end('data: ' + JSON.stringify({ choices: [{ delta: { content: table } }] }) + '\n\ndata: [DONE]\n\n');
     return;
   }
   const groups = messages.filter(m => m.role === 'user' && Array.isArray(m.content));
@@ -120,6 +129,7 @@ try {
   assert.equal(counts.size, 0, 'An example is a draft, not a request');
   console.log('First-run skip, connection retry, unsent example and restart passed.');
   await stage('fleet-plan', true, config);
+  await stage('goal-combine', true, config);
   assert.equal(counts.size + unexpected + photoRequests, 0, 'Drafting a Fleet plan sends nothing');
   await stage('history-import', true, config);
   await stage('history-reopen');
@@ -129,6 +139,9 @@ try {
   assert.equal(counts.size + unexpected + photoRequests, 0, 'Reviewing 214 local photos sends nothing');
   await stage('photo-answer', true, config);
   assert.equal(photoRequests, 4, 'Four deliberately confirmed messages, no requests on opening a reference');
+  await stage('photo-results', true, config);
+  await stage('error-paths', true, config);
+  assert.equal(screenshotRequests, 1, 'One request for three screenshots and nothing when saving the table');
   await stage('photo-batch', true, { ...config, connections: [{ id: 'local', name: 'Offline photos', kind: 'openai',
     model: 'gpt-5-mini', url: 'https://api.openai.com/v1' }] });
   await stage('photo-batch-reopen');

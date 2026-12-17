@@ -111,6 +111,9 @@ const qaFlags = new Set(['--orbit-a11y-0.2', '--orbit-damaged-upgrade', '--orbit
   '--orbit-draft-qa', '--orbit-history-fixture', '--orbit-polish-access', '--orbit-polish-size', '--orbit-screenshots', '--orbit-scroll-qa',
   '--orbit-upgrade-fixture']);
 const fixtureMode = !app.isPackaged && process.argv.some(argument => qaFlags.has(argument) || argument.startsWith('--orbit-capture='));
+/** Unpackaged test runs on a desktop someone is using: render offscreen and never show, focus or notify. */
+const hiddenRun = !app.isPackaged && process.env.ORBIT_HEADLESS === '1';
+const offscreen = fixtureMode || hiddenRun;
 app.commandLine.appendSwitch('disable-background-networking');
 app.commandLine.appendSwitch('disable-component-update');
 app.commandLine.appendSwitch('disable-logging');
@@ -163,7 +166,7 @@ const quickHotkey = new QuickRegistration(
   (key, action) => globalShortcut.register(key, action), key => globalShortcut.unregister(key),
   () => {
     if (!state.quickAsk?.enabled || !window || window.isDestroyed()) return;
-    void quickWindow.show(origin, fixtureMode).catch(() => undefined);
+    void quickWindow.show(origin, offscreen).catch(() => undefined);
   });
 const snipHotkey = new QuickRegistration<SnipKey>(
   (key, action) => globalShortcut.register(key, action), key => globalShortcut.unregister(key), () => void snipToAsk());
@@ -190,10 +193,10 @@ async function snipToAsk() {
     finally { region.png.fill(0); }
     await dropSnip();
     quickSnip = file;
-    await quickWindow.show(origin, fixtureMode);
+    await quickWindow.show(origin, offscreen);
     quickWindow.emit('quickSnip', file);
   } catch {
-    await quickWindow.show(origin, fixtureMode).catch(() => undefined);
+    await quickWindow.show(origin, offscreen).catch(() => undefined);
     quickWindow.emit('quickSnip', undefined, pickFailed);
   } finally {
     if (snipping === controller) snipping = undefined;
@@ -227,8 +230,7 @@ const driveLauncher = new DriveLauncher((key, action) => globalShortcut.register
     talk.discard();
     drive.stop();
     if (target.isMinimized()) target.restore();
-    target.show();
-    target.focus();
+    if (!hiddenRun) { target.show(); target.focus(); }
     target.webContents.send('orbit:driveSettings');
   }, () => { talk.discard(); drive.stop(); });
 let changingDriveLauncher = false;
@@ -707,7 +709,7 @@ type ReplyBranch = { parentId: string | null; previous?: string; hint?: string;
   comparison?: { originalId: string; candidateId: string } };
 
 function notify(body: string) {
-  if (!window || fixtureMode || window.isDestroyed() || window.isFocused() || !Notification.isSupported()) return;
+  if (!window || offscreen || window.isDestroyed() || window.isFocused() || !Notification.isSupported()) return;
   try {
     const toast = new Notification({ title: 'Orbit', body, silent: true });
     toast.on('click', () => { window?.show(); window?.focus(); });
@@ -1553,7 +1555,7 @@ function handleIpc() {
     const thread = findThread(id);
     quickWindow.hide();
     if (window.isMinimized()) window.restore();
-    if (!fixtureMode) { window.show(); window.focus(); }
+    if (!offscreen) { window.show(); window.focus(); }
     window.webContents.send('orbit:quickChat', thread, true);
   }, 'quick');
   channel('updateReady', () => Boolean(updates?.ready));
@@ -2786,7 +2788,7 @@ function makeWindow() {
       preload: join(__dirname, '..', 'preload', 'index.cjs'),
       sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true,
       spellcheck: true, navigateOnDragDrop: false, devTools: !app.isPackaged,
-      offscreen: fixtureMode, backgroundThrottling: !fixtureMode,
+      offscreen, backgroundThrottling: !offscreen,
     },
   }, () => state.theme);
   if (!fixtureMode) {
@@ -2841,7 +2843,7 @@ function makeWindow() {
   result.webContents.on('will-redirect', event => event.preventDefault());
   result.webContents.on('will-attach-webview', event => event.preventDefault());
   if (!fixtureMode) {
-    result.once('ready-to-show', () => result.show());
+    if (!hiddenRun) result.once('ready-to-show', () => result.show());
     result.on('resize', () => {
       clearTimeout(saveWindow);
       saveWindow = setTimeout(() => {

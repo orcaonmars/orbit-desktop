@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { planLimits, planProblem, previewPlan, proposePlan, type FleetPlan, type PlanPart } from '../fleet-plan';
 import { Icon } from './visuals';
 
-function Preview({ plan, slots, edit, started }: { plan: FleetPlan; slots: number; edit: () => void; started: () => void }) {
+function Preview({ plan, slots, edit, started, drafter }: { plan: FleetPlan; slots: number; edit: () => void; started: () => void;
+  drafter?: { models: string[]; model: string } }) {
   const { budget, limits, waves, text } = previewPlan(plan, slots);
   const [receipt, setReceipt] = useState('');
   async function copy() {
@@ -34,7 +35,7 @@ function Preview({ plan, slots, edit, started }: { plan: FleetPlan; slots: numbe
       <button className="primary" onClick={() => void copy()}>Copy plan</button>
     </div>
     {receipt && <p role="status" className="fleet-note">{receipt}</p>}
-    <LocalPlanCheck plan={plan} started={started}/>
+    <LocalPlanCheck plan={plan} started={started} drafter={drafter}/>
   </>;
 }
 
@@ -47,7 +48,9 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
   const [helpers, setHelpers] = useState<string[]>([]);
   const [helper, setHelper] = useState('');
   const [drafting, setDrafting] = useState(false);
+  const [drafted, setDrafted] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const modelPicker = useRef<HTMLSelectElement>(null);
   const first = !plan.tasks.length;
   const issue = first ? undefined : planProblem(plan, slots);
   const preview = review === plan && !issue;
@@ -84,7 +87,7 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
         const reply = await window.orbit.probeLocal('lmstudio');
         if (!reply.ok || !reply.value.length) throw Error('Load a local model in LM Studio, then try again.');
         setHelpers(reply.value);
-        if (reply.value.length > 1) return;
+        if (reply.value.length > 1) { requestAnimationFrame(() => modelPicker.current?.focus()); return; }
         name = reply.value[0];
         setHelper(name);
       }
@@ -92,6 +95,7 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
       if (!reply.ok) throw Error(reply.error);
       setReview(undefined);
       setPlan(reply.value);
+      setDrafted(true);
     } catch (error) { setNotice(error instanceof Error && error.message ? error.message : 'Couldn’t draft a plan. Try again.'); }
     finally { setDrafting(false); }
   }
@@ -102,7 +106,8 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
       <p>{first ? 'Split a project change into tasks. Draft plan suggests tasks without reading the folder or contacting a model.' :
         preview ? 'Check the order and limits. Copy the outline or run it locally.' : 'Adjust the suggested paths to match your project. Give each task its own area.'}</p>
     </div></div>
-    {preview ? <Preview plan={plan} slots={slots} edit={() => setReview(undefined)} started={() => { setReview(undefined); started(); }}/> : <>
+    {preview ? <Preview plan={plan} slots={slots} edit={() => setReview(undefined)} started={() => { setReview(undefined); started(); }}
+      drafter={drafted && helper ? { models: helpers, model: helper } : undefined}/> : <>
       <div className="fleet-form">
         <label className="fleet-wide">Goal
           <input id="plan-goal" maxLength={planLimits.goal} placeholder="Export selected receipts as a CSV"
@@ -118,20 +123,20 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
       {first ? <>
         <div className="fleet-row-actions">
           <button className="primary" disabled={picking || drafting || !slots || !plan.folder || !plan.goal.trim()}
-            onClick={() => setPlan(proposePlan(plan.goal, plan.folder, slots))}>Draft plan</button>
+            onClick={() => { setDrafted(false); setPlan(proposePlan(plan.goal, plan.folder, slots)); }}>Draft plan</button>
           <button className="secondary" disabled={picking || drafting || !slots || !plan.folder || !plan.goal.trim()}
             onClick={() => void askModel()}>Draft with a local model</button>
-          {helpers.length > 1 && <label>Local model <select disabled={drafting} value={helper}
-            onChange={event => setHelper(event.target.value)}>
+          {helpers.length > 1 && <label>Local model <select ref={modelPicker} disabled={drafting} value={helper}
+            aria-describedby={helper ? undefined : 'plan-model-hint'} onChange={event => setHelper(event.target.value)}>
             <option value="">Choose a model</option>
             {helpers.map(name => <option key={name}>{name}</option>)}
           </select></label>}
-          {helpers.length > 1 && helper && <button className="secondary" disabled={drafting}
-            onClick={() => void askModel(helper)}>Draft</button>}
         </div>
+        {helpers.length > 1 && !helper && !drafting && <p id="plan-model-hint" className="fleet-note" role="status">
+          LM Studio has several models loaded. Choose one, then select Draft with a local model.</p>}
         <p className="fleet-note">A local model sees the goal and the project’s committed folder names, not file contents.
           It runs in LM Studio on this PC. You still edit and approve every task.</p>
-        {drafting && <p className="fleet-note" role="status">Drafting a plan…</p>}
+        {drafting && <p className="fleet-note" role="status">{helper ? 'Drafting a plan with ' + helper + '…' : 'Drafting a plan…'}</p>}
       </> : <>
         {plan.tasks.map((task, index) => <fieldset className="fleet-task" key={index}>
           <legend>Task {index + 1}</legend>
@@ -178,9 +183,10 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
   </section>;
 }
 
-function LocalPlanCheck({ plan, started }: { plan: FleetPlan; started: () => void }) {
-  const [models, setModels] = useState<string[]>([]);
-  const [model, choose] = useState('');
+/** A plan drafted by a local model starts with that model chosen. The project check still runs first. */
+function LocalPlanCheck({ plan, started, drafter }: { plan: FleetPlan; started: () => void; drafter?: { models: string[]; model: string } }) {
+  const [models, setModels] = useState<string[]>(drafter?.models ?? []);
+  const [model, choose] = useState(drafter?.model ?? '');
   const [receipt, setReceipt] = useState<{ id: string; commit: string }>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');

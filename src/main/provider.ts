@@ -56,6 +56,10 @@ export function providerError(name: string, status?: number, detail = ''): strin
       && /not support|only supports text|not capable|unavailable|does not accept|cannot (?:read|process)/i.test(detail)) {
     return "This model can't read images. Pick a vision model, or remove the image.";
   }
+  // Some providers, such as Gemini, refuse an expired or invalid key with 400 rather than 401.
+  if (/\bAPI[ _-]?key\b[^.\n]{0,40}\b(?:expired|not valid|invalid|revoked)\b|\b(?:invalid|expired)[ _-]api[ _-]key\b|API_KEY_INVALID/i.test(detail)) {
+    return statusMessage(401, name);
+  }
   if (/no models? (?:is |are )?loaded|no loaded models?|load (?:a|the) model|model_not_loaded/i.test(detail)) {
     return `${name} is running, but no model is loaded. Load one, then try again.`;
   }

@@ -24,7 +24,12 @@ export async function verifyJumpToLatest(contents: WebContents): Promise<{ scrol
   }
 
   await contents.executeJavaScript("document.querySelector('.thread').scrollTop = 0");
-  await waitFor(contents, "Boolean(document.querySelector(" + JSON.stringify(button) + "))");
+  await waitFor(contents, "Boolean(document.querySelector(" + JSON.stringify(button) + "))").catch(async cause => {
+    const state = await contents.executeJavaScript(`(() => { const log = document.querySelector('.thread');
+      return { top: log?.scrollTop, height: log?.scrollHeight, client: log?.clientHeight, messages: document.querySelectorAll('[data-message-id]').length,
+        theme: document.documentElement.dataset.theme }; })()`);
+    throw new Error('Jump control did not appear after scrolling up: ' + JSON.stringify(state), { cause });
+  });
   const measured = await contents.executeJavaScript(`(() => {
     const button = document.querySelector('[aria-label="Jump to latest message"]');
     const log = document.querySelector('.thread');
@@ -44,7 +49,13 @@ export async function verifyJumpToLatest(contents: WebContents): Promise<{ scrol
     throw new Error('Jump control is not focusable, visible or clear of the composer: ' + JSON.stringify(measured));
   }
   await contents.executeJavaScript("document.querySelector(" + JSON.stringify(button) + ").click()");
-  await waitFor(contents, "(() => { const log = document.querySelector('.thread'); return log && log.scrollHeight - log.clientHeight - log.scrollTop <= 120 && !document.querySelector(" + JSON.stringify(button) + "); })()");
+  await waitFor(contents, "(() => { const log = document.querySelector('.thread'); return log && log.scrollHeight - log.clientHeight - log.scrollTop <= 120 && !document.querySelector(" + JSON.stringify(button) + "); })()")
+    .catch(async cause => {
+      const state = await contents.executeJavaScript(`(() => { const log = document.querySelector('.thread');
+        return { gap: log && log.scrollHeight - log.clientHeight - log.scrollTop, top: log?.scrollTop, height: log?.scrollHeight,
+          messages: document.querySelectorAll('[data-message-id]').length, button: Boolean(document.querySelector('[aria-label="Jump to latest message"]')) }; })()`);
+      throw new Error('Jump to latest did not settle at the bottom: ' + JSON.stringify(state), { cause });
+    });
 
   let reducedMotion = false;
   contents.debugger.attach();

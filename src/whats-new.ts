@@ -28,6 +28,9 @@ export function whatsNewDecision(lastSeen: string | undefined, current: string, 
 
 export const whatsNewTitle = "What's new in Orbit 0.3";
 export const whatsNewItems = [
+  ['Goal plans', 'Split a project goal into tasks, let a local model draft them, then combine the results on a new branch.'],
+  ['Snip to ask', 'Drag over part of any window with a shortcut, then ask about it in Quick ask. Nothing is sent until you ask.'],
+  ['Provider relay', 'When a service is busy or over its limit, review the exact text, then send it to your next service.'],
   ['Plan and review', 'Choose a planning model, review proposed edits and restore a checkpoint when you need to.'],
   ['Task fleet', 'Run several tasks with separate turn limits. Pause one without interrupting the rest.'],
   ['Phone access', 'Pair Android to follow a plan and review changes away from your desk.'],

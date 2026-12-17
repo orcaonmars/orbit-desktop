@@ -152,6 +152,10 @@ it.each([
   [403, '', "Mock turned down the API key. Check it in Settings > Model connection."],
   [429, '', "Mock says you've hit a limit. Wait a minute, then try again."],
   [400, 'This model does not support images', "This model can't read images. Pick a vision model, or remove the image."],
+  [400, '{"error":{"message":"API key expired. Please renew the API key.","status":"INVALID_ARGUMENT"}}',
+    "Mock turned down the API key. Check it in Settings > Model connection."],
+  [400, '{"error":{"message":"API key not valid. Please pass a valid API key."}}', "Mock turned down the API key. Check it in Settings > Model connection."],
+  [400, '{"error":{"message":"The api_key field is optional for this model."}}', "Mock rejected the request. Check the model in Settings > Model connection."],
 ])('explains provider failures without reflecting the response', (status, detail, message) => {
   expect(providerError('Mock', status, detail)).toBe(message);
 });

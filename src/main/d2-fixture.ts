@@ -49,9 +49,11 @@ export async function verifyD2Sidebar(contents: WebContents) {
 
 export async function verifyD2Work(contents: WebContents) {
   await waitFor(contents, "Boolean(document.querySelector('.work-activity'))");
+  // The decision buttons load lazily, a moment after the timeline.
+  await waitFor(contents, "Boolean(document.querySelector('[aria-label=\"Review decision\"]'))").catch(() => undefined);
   const result = await contents.executeJavaScript("(() => ({ activity: document.querySelector('.work-activity')?.textContent, approval: !!document.querySelector('[aria-label=\"Review decision\"]') }))()");
   if (!result?.approval || !result?.activity?.includes('awaiting approval')) {
-    throw new Error('The owner-visible Work timeline or approval review was missing.');
+    throw new Error('The owner-visible Work timeline or approval review was missing: ' + JSON.stringify(result));
   }
   return { pendingWithoutExecution: true };
 }

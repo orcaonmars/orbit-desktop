@@ -9,6 +9,17 @@ const stage = app.commandLine.getSwitchValue('stage');
 const photoBatches = stage.startsWith('photo-batch') && require('./photo-batch-fixture.cjs')();
 const providerRelay = stage === 'provider-relay' && require('./relay-fixture.cjs')();
 assert.ok(dirname(profile) === root && basename(profile).startsWith('continuity-test-'));
+if (process.env.ORBIT_HEADLESS === '1') {
+  // A local run on a desktop someone is using: nothing may appear, take focus or notify.
+  // Fixtures that need a file replace the dialog again after this.
+  const { BrowserWindow, Notification, dialog, shell } = require('electron');
+  for (const name of ['show', 'showInactive', 'focus', 'moveTop', 'flashFrame']) BrowserWindow.prototype[name] = () => undefined;
+  Notification.prototype.show = () => undefined;
+  const refused = name => async () => { console.log('Headless run refused', name); return { canceled: true, filePaths: [], response: 0 }; };
+  for (const name of ['showOpenDialog', 'showSaveDialog', 'showMessageBox']) dialog[name] = refused(name);
+  dialog.showErrorBox = (title, content) => console.log('Headless error box', title, content);
+  for (const name of ['openExternal', 'openPath', 'showItemInFolder']) shell[name] = refused(name);
+}
 app.disableHardwareAcceleration();
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.once('browser-window-created', (_event, win) => {
@@ -98,6 +109,8 @@ async function check(win) {
   }
   await until(`!!document.querySelector('textarea[aria-label="Message Orbit"]')`, 'composer');
   if (stage === 'fleet-plan') return require('./fleet-plan-fixture.cjs')({ win, run, click, until });
+  if (stage === 'goal-combine') return require('./goal-combine-fixture.cjs')({ win, run, click, until, profile });
+  if (stage === 'error-paths') return require('./error-paths-fixture.cjs')({ win, run, contents, click, until });
   if (stage.startsWith('history-')) return require('./history-import-fixture.cjs')({ win, run, click, until, saved, profile, stage });
   const dropReceipts = (first, count) => run(`(() => {
     const dataTransfer = new DataTransfer();
@@ -116,6 +129,33 @@ async function check(win) {
     window.dispatchEvent(new DragEvent('drop', { dataTransfer }));
   })()`);
   if (photoBatches) return photoBatches({ win, run, contents, click, until, wait, saved, dropReceipts, stage });
+  if (stage === 'photo-results') {
+    // Screenshots to a receipts table: preset, one request, review against photo numbers, then an approved CSV.
+    const target = join(profile, 'receipts.csv');
+    require('electron').dialog.showSaveDialog = async () => ({ canceled: false, filePath: target });
+    await dropReceipts(1, 3);
+    await until("!!document.querySelector('.upload-review input')", 'ready to review');
+    await click('.upload-review input');
+    const preset = "[...document.querySelectorAll('.screenshot-presets button')].find(b => b.textContent === 'Receipts')";
+    await until('!!' + preset, 'receipts preset');
+    await run(preset + '.click()');
+    await until(`document.querySelector('textarea[aria-label="Message Orbit"]').value.startsWith('List each receipt once.')`, 'editable preset');
+    await until("!!document.querySelector('[aria-label=\"Send message\"]:enabled')", 'ready to share');
+    await click('[aria-label="Send message"]');
+    await until("document.querySelectorAll('.screenshot-review tbody tr').length === 3", 'three reviewed rows', 30_000);
+    assert.deepEqual(await run("Array.from(document.querySelectorAll('.screenshot-review tbody tr:nth-child(2) td'), c => c.textContent)"),
+      ['2', 'Inferred: Metro', 'Not visible', '2.10', 'EUR']);
+    await run("document.querySelector('.screenshot-review-head button').focus()");
+    await click('.screenshot-review-head button');
+    await until(`!!document.querySelector('[aria-label="Approve file export"] .primary')`, 'export approval');
+    assert.equal(await run(`document.querySelector('[aria-label="Approve file export"] .path-text').textContent`), target);
+    await click('[aria-label="Approve file export"] .primary');
+    await wait(() => readFile(target, 'utf8').then(() => true, () => false), 'saved CSV');
+    assert.equal(await readFile(target, 'utf8'), '\ufeff"Photo","Merchant","Date","Total","Currency"\r\n'
+      + '"1","Corner Books","2026-12-01","12.40","EUR"\r\n"2","Inferred: Metro","Not visible","2.10","EUR"\r\n'
+      + '"3","Market Hall","2026-12-03","8.75","EUR"\r\n');
+    return win.close();
+  }
   if (stage === 'photo-answer') {
     for (let batch = 1; batch <= 4; batch++) {
       await dropReceipts(10 * (batch - 1) + 1, 10);

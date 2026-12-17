@@ -33,7 +33,7 @@ import { replyWatch } from '../continuity-status';
 import { chatMarkdown } from '../chat-export';
 import type { ChatMatch } from './chat-search';
 import { ErrorNote } from './error-note';
-import { copyFailedMessage, friendlyError } from '../friendly-error';
+import { connectionSettings, copyFailedMessage, friendlyError } from '../friendly-error';
 
 /** A plain status line for one reply: Watching, Restarted, Needs you, Paused or Done. */
 function ReplyWatch({ message, settings, retryAt }: { message: Partial<Message>; settings: ContinuitySettings; retryAt?: number }) {
@@ -120,6 +120,7 @@ function App() {
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   const historyAnchor = useRef<{ top: number; height: number }>();
   const [driveFocus, setDriveFocus] = useState(false);
+  const [connectionFocus, setConnectionFocus] = useState(false);
   useEffect(() => window.orbit.onDriveSettings(() => {
     setNarrowSidebar(false);
     setView('settings');
@@ -185,6 +186,7 @@ function App() {
   const [newProjectColor, setNewProjectColor] = useState<ProjectColor>('stone');
   const [moveChat, setMoveChat] = useState<string>();
   const [chatMenu, setChatMenu] = useState<HTMLDetailsElement>();
+  const [chatMenuId, setChatMenuId] = useState<string>();
   const [toast, setToast] = useState<{ text: string; action?: () => void }>();
   const [canvas, setCanvas] = useState<CanvasItem>();
   const canvasDrafts = useRef(new Map<string, string>()); // session-only until Save; never persisted by autosave
@@ -315,22 +317,22 @@ function App() {
   const sidebarEntry = usePanelEntry();
   const previewEntry = usePanelEntry();
   const reviewEntry = usePanelEntry();
-  const following = useChatFollow(log, active, view, visibleMessages.length > 0 || pending === active && !!pending);
+  const { following, jumpToEnd } = useChatFollow(log, active, view, visibleMessages.length > 0 || pending === active && !!pending);
   function jumpToLatest() {
     const element = log.current;
     if (!element) return;
-    following.current = true;
-    element.scrollTo({
-      top: element.scrollHeight,
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    });
+    // Older history may still be loading from the scroll that showed this button. Drop its
+    // anchor so the new rows don't pull the reader back to where they were.
+    historyAnchor.current = undefined;
+    jumpToEnd();
     setShowJumpToLatest(false);
     // The button goes away once used, so hand focus to the newest message instead of the page body.
     [...element.querySelectorAll<HTMLElement>('[data-message-id]')].at(-1)?.focus({ preventScroll: true });
   }
   function showOlder() {
     const element = log.current;
-    if (!active || !element || !historyStart || historyAnchor.current) return;
+    // While heading for the newest message (Jump to latest), the first frames still sit near the top: don't load more then.
+    if (!active || !element || !historyStart || historyAnchor.current || following.current) return;
     following.current = false;
     historyAnchor.current = { top: element.scrollTop, height: element.scrollHeight };
     setHistory({ id: active, count: historyCount + 60 });
@@ -1367,6 +1369,11 @@ function App() {
     if (!result.ok) setStatus(result.error);
     else if (approved) setToast({ text: 'Saved' });
   }
+  /** A key, address or model problem is fixed in Settings. Open it at the connection, not at the top. */
+  function openConnectionSettings() {
+    setView('settings');
+    setConnectionFocus(true);
+  }
   const groups = groupChats(data.threads, new Date());
   const hosted = connection && !['127.0.0.1', 'localhost'].includes(new URL(connection.url).hostname);
   if (setup || opening || loadError) return <div className="app-shell">
@@ -1422,9 +1429,11 @@ function App() {
               <details className="thread-actions" name="chat-actions" onToggle={event => {
                 const target = event.currentTarget;
                 setChatMenu(previous => target.open ? target : previous === target ? undefined : previous);
+                setChatMenuId(previous => target.open ? item.id : previous === item.id ? undefined : previous);
                 if (!target.open) setMoveChat(previous => previous === item.id ? undefined : previous);
               }}><summary aria-label="Chat actions" title="Chat actions"><Icon name="more" size={16}/></summary>
-                <div className="flyout">
+                {/* Built only when open: a long chat list stays light. */}
+                {chatMenuId === item.id && <div className="flyout">
                   {chatTimes(item).length > 0 && <p className="chat-times">{chatTimes(item).map(line => <span key={line}>{line}</span>)}</p>}
                   <button type="button" onClick={event => {
                     event.currentTarget.closest('details')!.open = false; void changeChatFlags(item, 'pin', !item.pinned);
@@ -1444,7 +1453,7 @@ function App() {
                   <button onClick={event => { event.currentTarget.closest('details')!.open = false; void shareThread(item, 'file'); }}>Export</button>
                   <button onClick={event => { event.currentTarget.closest('details')!.open = false; void changeChatFlags(item, 'archive', true); }}>Archive</button>
                   <button className="danger-text" onClick={event => { event.currentTarget.closest('details')!.open = false; openChatDialog('delete', item); }}>Delete</button>
-                </div>
+                </div>}
               </details>
             </div>)}
           </section>)}
@@ -1519,7 +1528,8 @@ function App() {
           </div>}
         </header>
         {view === 'settings' ? <Suspense fallback={<section className="settings"><div className="page-inner" role="status">Loading settings…</div></section>}>
-            <Settings data={data} focusDrive={driveFocus} onDriveFocus={() => setDriveFocus(false)} voiceMissing={voice.count === 0}
+            <Settings data={data} focusDrive={driveFocus} onDriveFocus={() => setDriveFocus(false)}
+              focusConnection={connectionFocus} onConnectionFocus={() => setConnectionFocus(false)} voiceMissing={voice.count === 0}
               update={next => setData(current => typeof next === 'function' ? next(current)
                 : { ...next, threads: current.threads, relay: current.relay })}
               close={() => setView('thread')} runSetup={() => setSetup(true)}
@@ -1546,8 +1556,12 @@ function App() {
             refresh={(thread.steps ?? []).map(step => step.status).join() + (visiblePending ? ' working' : '')}/></Suspense>}
           <div className="thread scroll" ref={log} onScroll={event => {
             const element = event.currentTarget;
-            setShowJumpToLatest(!following.current && shouldShowJumpToLatest(element, Boolean(visibleMessages.length || visiblePending)));
-            if (element.scrollTop < 32) showOlder();
+            const hasMessages = Boolean(visibleMessages.length || visiblePending);
+            // Read the follow state after its own scroll listener has run, so one jump such as Home still shows the button.
+            requestAnimationFrame(() => {
+              setShowJumpToLatest(!following.current && shouldShowJumpToLatest(element, hasMessages));
+              if (element.scrollTop < 32) showOlder();
+            });
           }}>
             {project && !thread && !visiblePending ? <ProjectPage key={project.id} project={project} update={updateProject}
               chats={data.threads.filter(item => item.projectId === project.id && !item.archived)}
@@ -1639,6 +1653,8 @@ function App() {
                               onClick={() => void streamBranch(message, () => window.orbit.resumeBudget(thread.id), '', message.text)}>Resume</button>
                           : <button className="secondary" disabled={Boolean(pending || approval)}
                               onClick={() => retryMessage(message)}>Try again</button>}
+                        {message.error && friendlyError(message.error).message.includes(connectionSettings) &&
+                          <button className="secondary" onClick={openConnectionSettings}>Open Settings</button>}
                       </div>}
                       <div className="message-actions">
                         {activeTree && <BranchArrows siblings={siblingsOf(activeTree, message.id)} id={message.id}

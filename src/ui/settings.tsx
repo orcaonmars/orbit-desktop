@@ -59,9 +59,9 @@ function draftConnection(kind: Connection['kind'] = 'lmstudio'): Connection {
   return { id: '', kind, name: presets[kind].label, url: presets[kind].url, model: kind === 'codex' ? 'default' : '' };
 }
 
-export default function Settings({ data, voiceMissing, update, close, runSetup, unarchive, deleteChat, openWhatsNew, focusDrive, onDriveFocus }: {
+export default function Settings({ data, voiceMissing, update, close, runSetup, unarchive, deleteChat, openWhatsNew, focusDrive, onDriveFocus, focusConnection, onConnectionFocus }: {
   data: AppData; voiceMissing: boolean; update: (next: AppData | ((current: AppData) => AppData)) => void; close: () => void; runSetup: () => void;
-  focusDrive?: boolean; onDriveFocus?: () => void;
+  focusDrive?: boolean; onDriveFocus?: () => void; focusConnection?: boolean; onConnectionFocus?: () => void;
   unarchive: (chat: Thread) => void | Promise<string | undefined>; deleteChat: (chat: Thread) => void; openWhatsNew?: () => void;
 }) {
   useEffect(() => {
@@ -69,6 +69,13 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
     document.getElementById('drive-title')?.focus();
     onDriveFocus?.();
   }, [focusDrive, onDriveFocus]);
+  useEffect(() => {
+    if (!focusConnection) return;
+    const section = document.querySelector<HTMLElement>('[aria-labelledby="settings-connection"]');
+    section?.scrollIntoView({ block: 'start' });
+    section?.querySelector<HTMLElement>('select, input')?.focus();
+    onConnectionFocus?.();
+  }, [focusConnection, onConnectionFocus]);
   const [quickBusy, setQuickBusy] = useState(false);
   const quick = data.quickAsk ?? quickDefault;
   async function updateQuick(options: QuickOptions) {
@@ -161,7 +168,8 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     const restore = rememberOpener();
-    heading.current?.focus();
+    // Opened for one section: that section's effect above already moved focus there.
+    if (!focusDrive && !focusConnection) heading.current?.focus();
     return restore;
   }, []);
   return <section className="settings scroll" aria-labelledby="settings-heading">
