@@ -24,6 +24,7 @@ import type { ContinuitySettings, CreateChatOptions, Message, Project, ProjectCo
 import { defaultContinuity, maxDraftUploads, maxQueued, searchConfirmation, searchInputIssue, type SendOptions } from '../shared';
 import { SearchAnswer } from './search-answer';
 import { ChatUsage } from './chat-usage';
+import { chatTimes } from './chat-times';
 import { replyWatch } from '../continuity-status';
 import { chatMarkdown } from '../chat-export';
 import type { ChatMatch } from './chat-search';
@@ -751,6 +752,7 @@ function App() {
     if (name === 'status') {
       setStatus([mode === 'plan' && thread?.options?.plan || thread?.model || connection?.model || 'No model',
         thread?.usedTokens ? thread.usedTokens.toLocaleString() + ' tokens used' : 'No usage reported',
+        ...(thread ? chatTimes(thread) : []),
         connection?.contextTokens ? connection.contextTokens.toLocaleString() + ' context limit' : ''].filter(Boolean).join(' · '));
       return true;
     }
@@ -1406,13 +1408,14 @@ function App() {
           {!groups.length && <p className="muted sidebar-empty">No chats yet. Choose New chat to start one.</p>}
           {groups.map(group => <section key={group.label}>
             <h2>{group.label}</h2>{group.chats.map(item => <div key={item.id} className={'chat-history-row' + (item.id === active && view === 'thread' ? ' active' : '')}>
-              <button className="chat-history-title" title={item.title} aria-current={item.id === active && view === 'thread' ? 'page' : undefined} onClick={() => changeThread(item.id)}>{item.title}</button>
+              <button className="chat-history-title" title={[item.title, ...chatTimes(item)].join('\n')} aria-current={item.id === active && view === 'thread' ? 'page' : undefined} onClick={() => changeThread(item.id)}>{item.title}</button>
               <details className="thread-actions" name="chat-actions" onToggle={event => {
                 const target = event.currentTarget;
                 setChatMenu(previous => target.open ? target : previous === target ? undefined : previous);
                 if (!target.open) setMoveChat(previous => previous === item.id ? undefined : previous);
               }}><summary aria-label="Chat actions" title="Chat actions"><Icon name="more" size={16}/></summary>
                 <div className="flyout">
+                  {chatTimes(item).length > 0 && <p className="chat-times">{chatTimes(item).map(line => <span key={line}>{line}</span>)}</p>}
                   <button type="button" onClick={event => {
                     event.currentTarget.closest('details')!.open = false; void changeChatFlags(item, 'pin', !item.pinned);
                   }}>{item.pinned ? 'Unpin' : 'Pin'}</button>
@@ -1603,7 +1606,8 @@ function App() {
                   stop={() => void window.orbit.stop(openComparison.threadId)} save={text => void saveCode(text)} canvas={openCanvas}/></Suspense>
                 : message.text || message.thinking || message.status === 'cancelled' || message.status === 'error' || message.status === 'streaming'
                   ? <div key={message.id} data-message-id={message.id} tabIndex={-1} className={'assistant-row' + (message.id === lastReply ? ' last-reply' : message.toolCalls?.length ? ' step-note' : '')}
-                      title={message.model} role="article" aria-label={message.model ?? thread?.model ?? connection?.model ?? 'Orbit'}>
+                      title={[message.model, message.provider].filter(Boolean).join(' · ') || undefined} role="article"
+                      aria-label={[message.model ?? thread?.model ?? connection?.model ?? 'Orbit', message.provider].filter(Boolean).join(', ')}>
                     <span className="assistant-marker"><Mark/>
                       {(message.model || thread?.model || connection?.model) && <small className={message.model && message.model !== (thread?.model ?? connection?.model) ? 'model-name' : 'model-name same'}>
                         {message.model ?? thread?.model ?? connection?.model}

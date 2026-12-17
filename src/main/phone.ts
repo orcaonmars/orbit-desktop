@@ -146,6 +146,8 @@ export function decodeChatBackup(text: string) {
     }
     const title = typeof chat.title === 'string' ? clean(chat.title).trim().slice(0, 100) : '';
     chats.set(id, { id, title: title || 'Imported chat', mode: 'chat', messages,
+      ...(typeof chat.createdAtEpochMs === 'number' && Number.isFinite(chat.createdAtEpochMs) && chat.createdAtEpochMs > 0
+        ? { created: chat.createdAtEpochMs } : {}),
       updated: typeof chat.updatedAtEpochMs === 'number' && Number.isFinite(chat.updatedAtEpochMs) ? chat.updatedAtEpochMs : 0,
       systemPrompt: typeof chat.systemPrompt === 'string' ? clean(chat.systemPrompt).slice(0, 4000) : '',
     });

@@ -103,6 +103,8 @@ function recoverThread(value: unknown): Thread {
     if (validated) thread.artifactEdits = validated;
     else delete thread.artifactEdits;
   }
+  // A bad start time never costs the chat; the time is simply not shown.
+  if (thread.created !== undefined && !(number(thread.created) && thread.created > 0 && thread.created <= thread.updated)) delete thread.created;
   if (thread.todos !== undefined && !validTodos(thread.todos)) delete thread.todos;
   if (thread.summary !== undefined && !validSummary(thread.summary)) delete thread.summary;
   if (thread.queued !== undefined && !(Array.isArray(thread.queued) && thread.queued.length > 0 && thread.queued.length <= maxQueued

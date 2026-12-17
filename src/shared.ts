@@ -209,6 +209,8 @@ export const defaultContinuity: ContinuitySettings = { autoContinue: true, stall
 export interface ReplyUsage {
   input?: number; output?: number; cached?: number; total?: number;
   credits?: number; estimatedUsd?: number;
+  /** Estimated at the same standard rates: what the cached input would have cost at the full input price. */
+  savedUsd?: number;
 }
 
 export type HistoryPreview = {
@@ -217,6 +219,8 @@ export type HistoryPreview = {
 
 export interface Message {
   usage?: ReplyUsage;
+  /** Name of the connection that answered, kept so the chat still says who answered after it changes. */
+  provider?: string;
   relay?: import('./relay').RelayReceipt[];
   id: string;
   /** Context from another session, not a proposal to act in this one. */
@@ -284,6 +288,8 @@ export interface Thread extends Partial<ChatTree> {
   id: string;
   title: string;
   mode: Mode;
+  /** When the chat started. Absent on chats saved before Orbit kept it. */
+  created?: number;
   updated: number;
   pinned?: boolean;
   archived?: boolean;

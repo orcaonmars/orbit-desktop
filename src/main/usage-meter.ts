@@ -100,6 +100,7 @@ export class UsageMeter {
       // Both cache reads and writes are subsets of prompt tokens, never additional input.
       result.estimatedUsd = ((input - hit - written) * rates[0] + hit * rates[1] +
         output * rates[2] + written * (rates[3] ?? 0)) / 1_000_000;
+      if (hit && rates[0] > rates[1]) result.savedUsd = hit * (rates[0] - rates[1]) / 1_000_000;
     }
     return result;
   }

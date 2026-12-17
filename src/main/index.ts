@@ -748,7 +748,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
       }
       if (budget.elapsed() || signal.aborted) break;
       const answer: Message = { id: comparison?.candidateId ?? randomUUID(), role: 'assistant',
-        text: '', status: 'streaming', model: connection.model, continuation: pendingNudge && continuations ? continuations : undefined };
+        text: '', status: 'streaming', model: connection.model, provider: connection.name, continuation: pendingNudge && continuations ? continuations : undefined };
       const assistant = retryNode ?? (comparison
         ? addComparison(thread, comparison.originalId, answer)
         : appendTurn(thread, answer, turn === 0 && branch ? branch.parentId : thread.messages.at(-1)?.id ?? null));
@@ -1255,7 +1255,7 @@ async function startBridge() {
     async create(folder) {
       const scope = await Workspace.open(folder.path);
       if (!bridge?.allows(scope.directory)) throw new Error('This folder is not shared with your phone.');
-      const thread: Thread = { id: randomUUID(), title: 'New task', mode: 'plan', updated: Date.now(), messages: [],
+      const thread: Thread = { id: randomUUID(), title: 'New task', mode: 'plan', created: Date.now(), updated: Date.now(), messages: [],
         workspace: scope.directory, workspaceId: scope.id };
       try { thread.instructions = await projectNotes(app.getPath('userData'), scope) || undefined; } catch { /* Optional notes are absent. */ }
       applyTree(thread, fromLinear([]));
@@ -1588,7 +1588,7 @@ function handleIpc() {
       if (previous) await discardTemporary(previous);
     }
     const thread: Thread = {
-      id: randomUUID(), title: mode === 'chat' ? 'New chat' : 'New task', mode, updated: Date.now(),
+      id: randomUUID(), title: mode === 'chat' ? 'New chat' : 'New task', mode, created: Date.now(), updated: Date.now(),
       messages: [], ...(temporary ? { temporary } : {}), ...(projectId ? { projectId } : {}),
     };
     if (mode === 'chat') thread.persona = state.activePersona;
@@ -2493,7 +2493,7 @@ async function searchOnce(thread: Thread, text: string, connection: Connection) 
     signal.throwIfAborted();
     if (!thread.messages.length) thread.title = text.split(/\r?\n/)[0].slice(0, 54);
     appendTurn(thread, { id: randomUUID(), role: 'user', text, status: 'done', displayOnly: true });
-    appendTurn(thread, { id: messageId, role: 'assistant', model: connection.model, ...answer, status: 'done', displayOnly: true });
+    appendTurn(thread, { id: messageId, role: 'assistant', model: connection.model, provider: connection.name, ...answer, status: 'done', displayOnly: true });
     thread.updated = Date.now();
     thread.connectionId = connection.id;
     await persist();
@@ -2531,6 +2531,7 @@ async function sendPhotos(thread: Thread, question: string, connection: Connecti
       if (!answer || thread.messages.at(-1) !== answer) throw new Error('The photo thread changed.');
       (answer.relay ??= []).push(receipt);
       answer.model = receipt.model;
+      answer.provider = receipt.to;
       await persist();
     }) : undefined;
     const result = await approved.run({ key, reader: uploads, signal: budget.signal, transfer, checkpoint: async progress => {
@@ -2544,7 +2545,7 @@ async function sendPhotos(thread: Thread, question: string, connection: Connecti
         delete thread.resume;
         appendTurn(thread, { id: turn, role: 'user', text: question, status: 'done', displayOnly: true, photoBatch: true,
           firstPhoto: 1, attachments: files, uploadReceipt: approved.receipt });
-        answer = appendTurn(thread, { id: messageId, role: 'assistant', model: connection.model, status: 'done',
+        answer = appendTurn(thread, { id: messageId, role: 'assistant', model: connection.model, provider: connection.name, status: 'done',
           displayOnly: true, photoBatch: true, text: '' });
       }
       thread.updated = Date.now();

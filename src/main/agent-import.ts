@@ -50,11 +50,11 @@ export function parseAgentSession(text: string, now = Date.now()): Thread {
 
   const messages: Message[] = [];
   let sessionId = '';
-  let last = 0;
+  let last = 0, start = 0;
   const add = (role: 'user' | 'assistant', value: string, at: number | undefined) => {
     const body = visibleText(value);
     if (!body) return;
-    if (at) last = Math.max(last, at);
+    if (at) { last = Math.max(last, at); start = start ? Math.min(start, at) : at; }
     const previous = messages.at(-1);
     // Agents split one reply across several lines; they read as one message here.
     if (previous?.role === role && role === 'assistant') {
@@ -88,6 +88,7 @@ export function parseAgentSession(text: string, now = Date.now()): Thread {
     title: (source + ': ' + first).slice(0, 100),
     mode: 'chat',
     messages,
+    ...(start ? { created: start } : {}),
     updated: last || now,
   };
 }

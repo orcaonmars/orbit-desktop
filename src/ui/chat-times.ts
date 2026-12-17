@@ -1,0 +1,24 @@
+import type { Thread } from '../shared';
+
+/** "Today 09:05", "Mon 09:05" within the week, else "3 Dec 2026, 09:05". */
+export function chatTime(at: number, now = Date.now()) {
+  const date = new Date(at);
+  const clock = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const day = (value: Date) => value.toDateString();
+  if (day(date) === day(new Date(now))) return 'Today ' + clock;
+  if (day(date) === day(new Date(now - 86_400_000))) return 'Yesterday ' + clock;
+  if (now - at >= 0 && now - at < 6 * 86_400_000) return date.toLocaleDateString('en-GB', { weekday: 'short' }) + ' ' + clock;
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + ', ' + clock;
+}
+
+const valid = (at: unknown): at is number => typeof at === 'number' && Number.isFinite(at) && at > 0;
+
+/** Started and last continued, for chat info and the chat list. Old chats may not know when they started. */
+export function chatTimes(thread: Pick<Thread, 'created' | 'updated'>, now = Date.now()) {
+  const lines: string[] = [];
+  if (valid(thread.created)) lines.push('Started ' + chatTime(thread.created, now));
+  if (valid(thread.updated) && (!valid(thread.created) || thread.updated - thread.created >= 60_000)) {
+    lines.push('Last continued ' + chatTime(thread.updated, now));
+  }
+  return lines;
+}

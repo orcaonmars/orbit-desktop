@@ -655,6 +655,8 @@ button, summary { transition: background-color var(--motion-tap) var(--easing), 
 .chat-history-row:focus-within summary { opacity:1; }
 .thread-actions summary:hover { background:var(--surface-2); }
 .thread-actions .flyout { position:fixed; left:48px; top:auto; width:208px; max-height:calc(100vh - 24px); overflow:auto; }
+.thread-actions .chat-times { display:grid; gap:2px; margin:0 0 4px; padding:4px 8px 8px; border-bottom:1px solid var(--line);
+  color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
 .sidebar-foot { flex:none; display:grid; gap:var(--space-1); border-block-start:1px solid var(--rule); padding-top:var(--space-2); }
 .phone-dot { width:7px; height:7px; flex:none; border-radius:50%; background:var(--faint); }
 .phone-dot.paired { background:var(--positive); }
@@ -830,6 +832,7 @@ label.upload-review { cursor:pointer; }
   background:var(--surface); border-radius:var(--radius-control); }
 .chat-usage li { padding-block:var(--space-1); }
 .chat-usage strong { color:var(--text); margin-inline-end:var(--space-2); }
+.chat-usage li small { margin-inline-end:var(--space-2); }
 .web-answer { display:grid; gap:var(--space-2); min-width:0; }
 .web-answer-text { white-space:pre-wrap; overflow-wrap:anywhere; }
 .web-answer small, .web-answer li div { color:var(--muted); font-size:var(--type-note); }
