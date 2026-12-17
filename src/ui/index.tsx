@@ -1741,7 +1741,9 @@ function App() {
               }}>{data.prompts.map(prompt => <button type="button" key={prompt.text} onClick={() => { setDraft(prompt.text); setPromptMenu(false); compose.current?.focus(); }}><strong>{prompt.title}</strong></button>)}<button type="button" onClick={() => { setPromptMenu(false); setView('library'); }}>Open prompt library</button></div>}
               {!visiblePending && <AttachmentList rows={uploadDraft.rows} remove={uploadDraft.remove} removeMany={uploadDraft.removeMany}
                 retry={key => void uploadDraft.retry(key, thread?.id)} open={file => void showUpload(file)}/>}
-              {!visiblePending && mode === 'chat' && uploadDraft.files.length > 0 && uploadDraft.files.every(file => file.kind === 'image')
+              {/* A result needs one request, so a larger photo batch gets no presets. */}
+              {!visiblePending && mode === 'chat' && uploadDraft.files.length > 0
+                && uploadDraft.files.length <= maxDraftUploads && uploadDraft.files.every(file => file.kind === 'image')
                 && <ScreenshotPresets draft={draft} setDraft={text => { setDraft(text); compose.current?.focus(); }}/>}
               {!visiblePending && !uploadDraft.reading && reviewFiles && (mode === 'chat' && destination?.kind === 'openai'
                 && !destination.webSearch && uploadDraft.files.length > maxDraftUploads
