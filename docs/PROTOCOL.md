@@ -244,6 +244,14 @@ approval or input operation for this page. The phone may stop the task. A fresh
 review is required after resume. The task view omits the page field, approval id
 and page body, so put no private information in the title or goal.
 
+### Tasks from a goal plan
+
+A task started by **Plan a goal** on the PC is listed only when its project folder is shared.
+Its view adds `plan`: `{ "id": "<plan id>", "number": 2, "total": 3 }`. The project path,
+task folder and commit stay on the PC. Group by `plan.id` and sort by `number`. The phone can
+pause, resume, guide and answer each task as usual. Stopping a running plan task stops the whole
+plan. Combining the results into a goal branch, and pushing it, happen only on the PC.
+
 ### Answering a Fleet question
 
 For a complete, unredacted pending question, `fleet.list` includes `questionRevision`,

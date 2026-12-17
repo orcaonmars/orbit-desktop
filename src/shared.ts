@@ -571,6 +571,8 @@ export interface Orbit {
   fleetDecide(id: string, approvalId: string, approved: boolean): Promise<Reply<void>>;
   fleetCheckGoal(plan: import('./fleet-plan').FleetPlan, model: string): Promise<Reply<{ id: string; commit: string }>>;
   fleetForgetGoal(): Promise<Reply<void>>;
+  fleetDraftGoal(goal: string, folder: string, model: string): Promise<Reply<import('./fleet-plan').FleetPlan>>;
+  fleetCombineGoal(id: string): Promise<Reply<import('./fleet-types').FleetGoalCombine>>;
   fleetStartGoal(id: string): Promise<Reply<string>>;
   fleetStopGoal(id: string): Promise<Reply<void>>;
   fleetGoalEdit(id: string): Promise<Reply<WorkspaceChange>>;

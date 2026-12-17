@@ -12,13 +12,13 @@ const stale = () => new Error('The project or plan changed. Check it again on th
 const invalid = () => new Error('Choose the root of a local Git project with a first commit.');
 
 /** Ignore inherited repository, index, credential and tool settings. Only run fixed local Git plumbing. */
-export function projectGit(folder: string, linked = false) {
+export function projectGit(folder: string, linked = false, extra: Record<string, string> = {}) {
   // Windows workers can preserve mixed-case keys in a case-sensitive environment.
   const names = Object.keys(process.env);
   const read = (key: string) => process.env[key] ?? process.env[names.find(name => name.toUpperCase() === key.toUpperCase()) ?? key];
   // Git for Windows translates /dev/null itself; Node's native device path is not Git's sentinel.
   const env = { PATH: read('PATH'), SystemRoot: read('SystemRoot'), TEMP: read('TEMP'), TMP: read('TMP'),
-    GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_ALLOW_PROTOCOL: '', LC_ALL: 'C' };
+    GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_ALLOW_PROTOCOL: '', LC_ALL: 'C', ...extra };
   const flags = ['--no-lazy-fetch', '--no-replace-objects', '-C', folder,
     ...(linked ? [] : ['--git-dir=' + join(folder, '.git')]), '--work-tree=' + folder,
     '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'protocol.allow=never',
@@ -71,6 +71,9 @@ export class GoalReview {
 
   constructor(private readonly capacity: () => number, private readonly models: () => Promise<string[]>,
     private readonly now = Date.now) {}
+
+  /** The folder the owner chose in this window's picker, if any. */
+  get selected() { return this.#selected; }
 
   picked(folder?: string) {
     this.#selected = folder;

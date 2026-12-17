@@ -2353,6 +2353,11 @@ function handleIpc() {
     return requireFleet().goalReview.check(plan, model);
   });
   channel('fleetForgetGoal', () => requireFleet().goalReview.cancel());
+  channel('fleetDraftGoal', (goal, folder, model) => requireFleet().draftGoal(goal, folder, model));
+  channel('fleetCombineGoal', id => {
+    if (!window?.isFocused()) throw new Error('Combine this plan on the PC.');
+    return requireFleet().combineGoal(id);
+  });
   channel('fleetStartGoal', id => requireFleet().startGoal(id, () => Boolean(window?.isFocused())));
   channel('fleetStopGoal', id => requireFleet().stopGoal(id));
   channel('fleetGoalEdit', id => {
