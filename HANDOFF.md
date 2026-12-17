@@ -9,6 +9,13 @@ paths, task names, dependencies and limits. **Preview plan** groups independent 
 and totals their budgets. **Copy plan** omits the selected folder. Closing Fleet clears
 the draft. Drafting does not read the project, call a model or start a task.
 
+**Draft with a local model** asks a model loaded in LM Studio on this PC to write the tasks.
+It sends the goal and the committed folder names, three levels deep, with no hidden or build
+folders and no file names or contents. The reply must be strict JSON with 2 to 6 tasks, folders
+from that list and dependencies on earlier tasks only. Anything else is refused, not repaired.
+The draft lands in the same editor, so the owner still edits, previews, checks and starts it.
+`test/fleet-goal-planner.test.ts` covers this.
+
 **List local models** uses LM Studio on loopback. **Check project** binds a two-minute,
 single-use review to the chosen Git root, commit, folder scopes, available slots and
 loaded model. Only **Start plan** runs tasks. Use trusted local projects with ordinary
@@ -31,6 +38,17 @@ before and after in that copy, not a live comparison or a way to apply it.
 For large edits or interrupted work, inspect the copies directly. Removing a task,
 starting another plan or quitting clears the corresponding session previews.
 Reports never start work, merge a file or grant the phone new access.
+
+**Combine into a goal branch** appears under the results once a plan stops. It reads each
+finished copy's changes from Git status and refuses changes outside the task's folder, links,
+non-regular files and files over 4 MB. A task that didn't finish is left out, and so is any task
+that waits for one that was left out. A task that touches a file an earlier task changed is
+flagged as a conflict and left out whole. Passing tasks are committed in plan order onto a new
+`orbit/goal-<id>` branch from the plan's commit. Only Git plumbing runs, with a private index
+file: no checkout, hook, merge driver or push. The owner's branch, index and files don't change.
+Commits use the project's local Git name and email, or "Orbit Fleet" when it has none.
+A branch with the same name stops the step. Copy roots are kept for the session only, so an
+interrupted plan can't be combined. `test/fleet-goal-merge.test.ts` uses real worktrees.
 
 ### A provider that stops responding
 

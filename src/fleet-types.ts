@@ -73,7 +73,19 @@ export interface FleetWorktree {
 /** Metadata only: approved text stays on the PC and is not sent with Fleet polling. */
 export type FleetGoalEdit = { id: string; taskId: string; path: string; created: boolean; preview: boolean };
 
+/** One task's outcome when a finished plan is combined into a goal branch. */
+export type FleetGoalPart = {
+  number: number;
+  name: string;
+  state: 'combined' | 'unchanged' | 'skipped' | 'refused' | 'conflict';
+  note?: string;
+  paths?: string[];
+};
+/** A branch exists only when at least one task was combined. Pushing stays with the owner. */
+export type FleetGoalCombine = { branch?: string; commit?: string; parts: FleetGoalPart[]; at: number };
+
 export interface FleetGoalStatus {
+  combined?: FleetGoalCombine;
   edits?: FleetGoalEdit[];
   copies?: string;
   id?: string;

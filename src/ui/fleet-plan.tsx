@@ -44,6 +44,9 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
   const [review, setReview] = useState<FleetPlan>();
   const [picking, setPicking] = useState(false);
   const [notice, setNotice] = useState('');
+  const [helpers, setHelpers] = useState<string[]>([]);
+  const [helper, setHelper] = useState('');
+  const [drafting, setDrafting] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const first = !plan.tasks.length;
   const issue = first ? undefined : planProblem(plan, slots);
@@ -71,10 +74,32 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
     finally { setPicking(false); }
   }
 
+  /** List the loaded LM Studio models first; with one, draft straight away. */
+  async function askModel(chosen = helper) {
+    setDrafting(true);
+    setNotice('');
+    try {
+      let name = chosen;
+      if (!name) {
+        const reply = await window.orbit.probeLocal('lmstudio');
+        if (!reply.ok || !reply.value.length) throw Error('Load a local model in LM Studio, then try again.');
+        setHelpers(reply.value);
+        if (reply.value.length > 1) return;
+        name = reply.value[0];
+        setHelper(name);
+      }
+      const reply = await window.orbit.fleetDraftGoal(plan.goal, plan.folder, name);
+      if (!reply.ok) throw Error(reply.error);
+      setReview(undefined);
+      setPlan(reply.value);
+    } catch (error) { setNotice(error instanceof Error && error.message ? error.message : 'Couldn’t draft a plan. Try again.'); }
+    finally { setDrafting(false); }
+  }
+
   return <section className="setting-card fleet-plan" aria-labelledby="plan-heading">
     <div className="section-label"><span className="section-icon"><Icon name="fleet"/></span><div>
       <h2 id="plan-heading" ref={heading} tabIndex={-1}>{preview ? 'Plan preview' : first ? 'Plan a goal' : 'Divide the work'}</h2>
-      <p>{first ? 'Split a project change into tasks. Orbit won’t read the folder or contact a model.' :
+      <p>{first ? 'Split a project change into tasks. Draft plan suggests tasks without reading the folder or contacting a model.' :
         preview ? 'Check the order and limits. Copy the outline or run it locally.' : 'Adjust the suggested paths to match your project. Give each task its own area.'}</p>
     </div></div>
     {preview ? <Preview plan={plan} slots={slots} edit={() => setReview(undefined)} started={() => { setReview(undefined); started(); }}/> : <>
@@ -90,10 +115,24 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
       </div>
       {notice && <p className="error" role="alert">{notice}</p>}
       {first && !slots && <p className="fleet-note" role="status">Waiting for Fleet capacity…</p>}
-      {first ? <div className="fleet-row-actions">
-        <button className="primary" disabled={picking || !slots || !plan.folder || !plan.goal.trim()}
-          onClick={() => setPlan(proposePlan(plan.goal, plan.folder, slots))}>Draft plan</button>
-      </div> : <>
+      {first ? <>
+        <div className="fleet-row-actions">
+          <button className="primary" disabled={picking || drafting || !slots || !plan.folder || !plan.goal.trim()}
+            onClick={() => setPlan(proposePlan(plan.goal, plan.folder, slots))}>Draft plan</button>
+          <button className="secondary" disabled={picking || drafting || !slots || !plan.folder || !plan.goal.trim()}
+            onClick={() => void askModel()}>Draft with a local model</button>
+          {helpers.length > 1 && <label>Local model <select disabled={drafting} value={helper}
+            onChange={event => setHelper(event.target.value)}>
+            <option value="">Choose a model</option>
+            {helpers.map(name => <option key={name}>{name}</option>)}
+          </select></label>}
+          {helpers.length > 1 && helper && <button className="secondary" disabled={drafting}
+            onClick={() => void askModel(helper)}>Draft</button>}
+        </div>
+        <p className="fleet-note">A local model sees the goal and the project’s committed folder names, not file contents.
+          It runs in LM Studio on this PC. You still edit and approve every task.</p>
+        {drafting && <p className="fleet-note" role="status">Drafting a plan…</p>}
+      </> : <>
         {plan.tasks.map((task, index) => <fieldset className="fleet-task" key={index}>
           <legend>Task {index + 1}</legend>
           <div className="fleet-form">

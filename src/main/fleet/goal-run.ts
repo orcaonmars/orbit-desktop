@@ -5,6 +5,7 @@ import type { FleetGoalStatus, FleetTask } from '../../fleet-types';
 import type { Fleet } from './fleet';
 import { GoalEdits } from './goal-edits';
 import { makeGoalCopy } from './goal-copy';
+import { combineGoal } from './goal-merge';
 import { pinProject, type CheckedGoal } from './goal-review';
 
 export function availableForGoal(fleet: Fleet) {
@@ -17,9 +18,13 @@ export class GoalRun {
   #active?: AbortController;
   #job?: Promise<void>;
   #status?: FleetGoalStatus;
+  #goal?: CheckedGoal;
+  #combining = false;
+  // Copy roots by task number, kept for this session only so a finished plan can be combined.
+  readonly #roots = new Map<number, string>();
   constructor(private readonly fleet: Fleet, private readonly directory: string,
     private readonly mark: (id?: string) => Promise<void>, private readonly changed: () => void,
-    private readonly copy = makeGoalCopy) {}
+    private readonly copy = makeGoalCopy, private readonly combineCopies = combineGoal) {}
 
   readonly edits = new GoalEdits();
 
@@ -41,6 +46,8 @@ export class GoalRun {
     const controller = this.#active = new AbortController();
     const id = randomUUID();
     this.edits.begin(id);
+    this.#goal = goal;
+    this.#roots.clear();
     this.#status = { id, state: 'running', goal: goal.plan.goal, total: goal.plan.tasks.length, completed: 0 };
     this.#job = this.#execute(id, goal, controller);
     this.changed();
@@ -52,6 +59,37 @@ export class GoalRun {
     this.#active.abort();
     for (const task of this.fleet.snapshot().tasks) {
       if (task.group?.id === id && task.status !== 'done' && task.status !== 'stopped') this.fleet.stop(task.id);
+    }
+  }
+
+  /**
+   * Check each finished task and commit the passing ones onto a new goal branch. Only after the plan has stopped,
+   * only once per plan, and only on this PC. Nothing is pushed.
+   */
+  async combine(id: unknown) {
+    const status = this.#status;
+    const goal = this.#goal;
+    if (this.#active || !goal || !status?.id || id !== status.id) throw new Error('That plan is no longer available to combine.');
+    if (status.combined?.branch) throw new Error('This plan is already combined into ' + status.combined.branch + '.');
+    if (this.#combining) throw new Error('Already combining this plan.');
+    this.#combining = true;
+    try {
+      const tasks = this.fleet.snapshot().tasks.filter(task => task.group?.id === id);
+      const combined = await this.combineCopies({
+        id, folder: goal.pin.folder, commit: goal.pin.commit,
+        tasks: goal.plan.tasks.map((part, index) => {
+          const number = index + 1;
+          return { number, name: part.name, scope: part.scope, after: part.after, root: this.#roots.get(number),
+            done: tasks.some(task => task.group?.number === number && task.status === 'done') };
+        }),
+      });
+      if (this.#status === status) {
+        status.combined = combined;
+        this.changed();
+      }
+      return combined;
+    } finally {
+      this.#combining = false;
     }
   }
 
@@ -76,7 +114,11 @@ export class GoalRun {
       for (const wave of waves) {
         signal.throwIfAborted();
         const copies: Awaited<ReturnType<typeof makeGoalCopy>>[] = [];
-        for (const number of wave) copies.push(await this.copy(goal, number, copiesFolder, signal));
+        for (const number of wave) {
+          const made = await this.copy(goal, number, copiesFolder, signal);
+          copies.push(made);
+          this.#roots.set(number, made.root);
+        }
         await pinProject(plan, pin);
         signal.throwIfAborted();
         if (availableForGoal(this.fleet) < wave.length) throw new Error('Fleet capacity changed.');

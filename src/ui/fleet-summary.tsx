@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import type { FleetGoalEdit, FleetGoalStatus, FleetTask } from '../fleet-types';
+import type { FleetGoalCombine, FleetGoalEdit, FleetGoalPart, FleetGoalStatus, FleetTask } from '../fleet-types';
 import type { WorkspaceChange } from '../shared';
 
 // Text from a model or a copy is never rendered as Markdown, a link or a control.
@@ -57,6 +57,49 @@ function TaskReport({ task, edits }: { task: FleetTask; edits: FleetGoalEdit[] }
   </details>;
 }
 
+const partState: Record<FleetGoalPart['state'], string> = {
+  combined: 'Combined', unchanged: 'No changes', skipped: 'Left out', refused: 'Didn’t pass the check', conflict: 'Conflict',
+};
+
+function CombineResult({ result }: { result: FleetGoalCombine }) {
+  const conflicts = result.parts.filter(part => part.state === 'conflict').length;
+  return <div className="fleet-combine-result">
+    <p role="status">{result.branch ? <>Combined into <code>{result.branch}</code>.</> : 'Nothing was combined.'}
+      {conflicts > 0 && ` ${conflicts} ${conflicts === 1 ? 'task has a conflict' : 'tasks have conflicts'}.`}</p>
+    <ul>{result.parts.map(part => <li key={part.number} data-state={part.state}>
+      <strong>{part.number}. <bdi>{plain(part.name)}</bdi></strong> · {partState[part.state]}
+      {part.note && <span className="fleet-note"> {plain(part.note)}</span>}
+      {part.paths && part.paths.length > 0 && <span className="fleet-note"> <bdi>{part.paths.map(plain).join(', ')}</bdi></span>}
+    </li>)}</ul>
+    {result.branch && <p className="fleet-note">Your working folder and current branch didn’t change. Review the branch,
+      then merge or push it yourself.</p>}
+  </div>;
+}
+
+/** Combining is a PC step: it checks each finished copy and builds one goal branch. It never pushes. */
+function Combine({ status }: { status: FleetGoalStatus }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  if (status.combined) return <CombineResult result={status.combined}/>;
+  if (!status.copies) return null;
+  async function combine() {
+    setBusy(true);
+    setProblem('');
+    try {
+      const reply = await window.orbit.fleetCombineGoal(status.id!);
+      if (!reply.ok) throw Error(reply.error);
+    } catch (error) { setProblem(error instanceof Error && error.message ? error.message : 'Couldn’t combine this plan.'); }
+    finally { setBusy(false); }
+  }
+  return <div className="fleet-combine">
+    <p className="fleet-note">Combine checks each finished task’s copy and commits the passing ones, in plan order, onto a
+      new branch from the plan’s commit. Tasks that change the same file are flagged and left out.</p>
+    <button className="primary" disabled={busy} onClick={() => void combine()}>Combine into a goal branch</button>
+    {busy && <p role="status" className="fleet-note">Combining…</p>}
+    {problem && <p role="alert" className="error">{problem}</p>}
+  </div>;
+}
+
 export function FleetSummary({ status, tasks }: { status: FleetGoalStatus; tasks: FleetTask[] }) {
   if (!status.id || status.state === 'running' || status.state === 'interrupted') return null;
   const rows = tasks.filter(task => task.group?.id === status.id).sort((a, b) => a.group!.number - b.group!.number);
@@ -64,9 +107,11 @@ export function FleetSummary({ status, tasks }: { status: FleetGoalStatus; tasks
   return <section className="fleet-results" aria-label="Plan results">
     {rows.length ? <>
       <strong>Plan results · {finished} {finished === 1 ? 'report' : 'reports'} available</strong>
-      <p className="fleet-note">Edits show what you approved, not the current files. Nothing was merged into your project.</p>
+      <p className="fleet-note">Edits show what you approved, not the current files.
+        {!status.combined?.branch && ' Nothing was merged into your project.'}</p>
       {rows.map(task => <TaskReport key={task.id} task={task}
         edits={status.edits?.filter(edit => edit.taskId === task.id) ?? []}/>)}
+      <Combine status={status}/>
     </> : <p className="fleet-note">No task reports are available.</p>}
   </section>;
 }

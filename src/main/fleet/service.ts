@@ -14,6 +14,7 @@ import { matchesPageReview, pageProposal } from '../page-scope';
 import type { PageReader } from '../read-page';
 import { Workspace } from '../workspace';
 import { GoalReview } from './goal-review';
+import { draftGoalPlan } from './goal-planner';
 import { availableForGoal, GoalRun } from './goal-run';
 import { createWorktree, finishWorktree } from './worktree';
 import { createSchedule, dueAction, maxSchedules, nextRun, readRepeat, recordRun, type ScheduleInput } from './schedules';
@@ -175,6 +176,14 @@ export class FleetService {
   stopGoal(id: unknown) { this.#goalRun.stop(id); }
 
   goalEdit(id: unknown) { return this.#goalRun.previewEdit(id); }
+
+  combineGoal(id: unknown) { return this.#goalRun.combine(id); }
+
+  /** A local model drafts the tasks for the folder chosen in the picker. The owner still edits, checks and starts. */
+  draftGoal(goal: unknown, folder: unknown, model: unknown) {
+    return draftGoalPlan({ goal, folder, model }, { selected: this.goalReview.selected,
+      slots: availableForGoal(this.#fleet), models: () => probeLocalModels('lmstudio') });
+  }
 
   /** Saves a schedule that starts the same task again and again while Orbit is open. */
   async createSchedule(input: Parameters<FleetService['createTask']>[0] & ScheduleInput): Promise<FleetSchedule> {

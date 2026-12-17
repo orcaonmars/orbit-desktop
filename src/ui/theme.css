@@ -1626,3 +1626,9 @@ input[type=checkbox]:focus-visible { outline:2px solid var(--accent); outline-of
 @keyframes drive-companion-in { from { opacity:0; transform:translateY(8px); } }
 @keyframes drive-companion-step { from { opacity:0; transform:translateY(3px); } }
 @media (prefers-reduced-motion: reduce) { .drive-companion, .drive-companion-next { animation:none; } }
+
+/* Fleet goal branch */
+.fleet-combine, .fleet-combine-result { display: grid; gap: 8px; margin-top: 12px; justify-items: start; }
+.fleet-combine-result ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.fleet-combine-result li[data-state="conflict"] strong, .fleet-combine-result li[data-state="refused"] strong { color: var(--negative); }
+@media (forced-colors: active) { .fleet-combine-result li[data-state="conflict"] strong { color: CanvasText; text-decoration: underline; } }
