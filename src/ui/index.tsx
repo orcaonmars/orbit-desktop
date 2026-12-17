@@ -1408,7 +1408,7 @@ function App() {
           {!groups.length && <p className="muted sidebar-empty">No chats yet. Choose New chat to start one.</p>}
           {groups.map(group => <section key={group.label}>
             <h2>{group.label}</h2>{group.chats.map(item => <div key={item.id} className={'chat-history-row' + (item.id === active && view === 'thread' ? ' active' : '')}>
-              <button className="chat-history-title" title={[item.title, ...chatTimes(item)].join('\n')} aria-current={item.id === active && view === 'thread' ? 'page' : undefined} onClick={() => changeThread(item.id)}>{item.title}</button>
+              <button className="chat-history-title" title={item.title} aria-current={item.id === active && view === 'thread' ? 'page' : undefined} onClick={() => changeThread(item.id)}>{item.title}</button>
               <details className="thread-actions" name="chat-actions" onToggle={event => {
                 const target = event.currentTarget;
                 setChatMenu(previous => target.open ? target : previous === target ? undefined : previous);
