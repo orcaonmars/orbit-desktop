@@ -96,6 +96,7 @@ export function chatRelay(data: AppData, thread: Thread, selected: Connection, a
           (assistant.relay ??= []).push({ from: offer.from.name, to: target.name, host: new URL(target.url).host,
             model: target.model, carried: content.carried, full: content.full, cache: offer.cache });
           assistant.model = target.model;
+          assistant.provider = target.name;
         }
         const append = joinContinuation(before, run.text);
         let hidden = false;

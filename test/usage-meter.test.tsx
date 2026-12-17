@@ -155,3 +155,30 @@ describe('chat usage ledger', () => {
     expect(usageSummary([reply('bad', { usage: { total: -30, estimatedUsd: NaN } })]).totals).toEqual({});
   });
 });
+
+describe('spend per chat', () => {
+  it('estimates cache savings against the full input rate', () => {
+    const meter = new UsageMeter();
+    meter.read({ prompt_tokens: 1000, completion_tokens: 200, total_tokens: 1200, prompt_tokens_details: { cached_tokens: 500 } });
+    const usage = meter.snapshot(model);
+    expect(usage.estimatedUsd).toBeDefined();
+    expect(usage.savedUsd).toBeGreaterThan(0);
+    const plain = new UsageMeter();
+    plain.read({ prompt_tokens: 1000, completion_tokens: 200, total_tokens: 1200 });
+    expect(plain.snapshot(model).savedUsd).toBeUndefined();
+    expect(meter.snapshot({ ...model, kind: 'custom' }).savedUsd).toBeUndefined();
+  });
+
+  it('names the provider behind each reply and totals the savings', () => {
+    const reply = (id: string, provider: string | undefined, usage: ReplyUsage): Message =>
+      ({ id, role: 'assistant', text: 'ok', status: 'done', model: 'gpt-5-mini', provider, usage });
+    const messages = [reply('a', 'Work OpenAI', { total: 10, estimatedUsd: .01, savedUsd: .002 }),
+      reply('b', undefined, { total: 5, estimatedUsd: .005, savedUsd: .001 })];
+    const summary = usageSummary(messages);
+    expect(summary.totals.savedUsd).toBeCloseTo(.003, 10);
+    expect(summary.rows.map(row => row.provider)).toEqual([undefined, 'Work OpenAI']);
+    const html = renderToStaticMarkup(<ChatUsage messages={messages}/>);
+    expect(html).toContain('Work OpenAI ·');
+    expect(html).toContain('Cache saved US$0.003');
+  });
+});

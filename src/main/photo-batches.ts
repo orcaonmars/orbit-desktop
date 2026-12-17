@@ -110,6 +110,9 @@ function totalUsage(parts: ReplyUsage[]) {
   for (const key of ['input', 'output', 'cached', 'total', 'estimatedUsd'] as const) {
     if (parts.every(part => part[key] !== undefined)) total[key] = parts.reduce((sum, part) => sum + part[key]!, 0);
   }
+  // Savings exist only for parts that hit the cache; count them when the whole run was priced.
+  const saved = parts.reduce((sum, part) => sum + (part.savedUsd ?? 0), 0);
+  if (total.estimatedUsd !== undefined && saved > 0) total.savedUsd = saved;
   return total;
 }
 

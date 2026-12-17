@@ -39,7 +39,7 @@ export async function branchSession(source: Thread, id: string, title: string, n
     if (permission === 'allow') settings.policy![tool] = 'ask';
   }
   return {
-    id, title: (title.trim() || 'Branch of ' + source.title).slice(0, 100), updated: now,
+    id, title: (title.trim() || 'Branch of ' + source.title).slice(0, 100), created: now, updated: now,
     ...tree, messages: activePath(tree), options: settings,
     projectId: source.projectId, persona: source.persona, connectionId: source.connectionId, model: source.model,
     ...(mode === 'chat' ? { mode, systemPrompt: source.systemPrompt } : { mode: 'plan', workspace, workspaceId }),
