@@ -41,7 +41,13 @@ const orbit: Orbit = {
   quickInfo: () => ipcRenderer.invoke('orbit:quickInfo'),
   quickResize: height => ipcRenderer.invoke('orbit:quickResize', height),
   quickHide: () => ipcRenderer.invoke('orbit:quickHide'),
-  quickSend: text => ipcRenderer.invoke('orbit:quickSend', text),
+  quickSend: (text, snip) => ipcRenderer.invoke('orbit:quickSend', snip ? { text, snip } : text),
+  quickDropSnip: () => ipcRenderer.invoke('orbit:quickDropSnip'),
+  onQuickSnip(listener) {
+    const handler = (_event: unknown, file: unknown, problem: unknown) => listener(file as never, problem as never);
+    ipcRenderer.on('orbit:quickSnip', handler);
+    return () => ipcRenderer.removeListener('orbit:quickSnip', handler);
+  },
   quickStop: () => ipcRenderer.invoke('orbit:quickStop'),
   quickOpen: id => ipcRenderer.invoke('orbit:quickOpen', id),
   onQuickShown(listener) {

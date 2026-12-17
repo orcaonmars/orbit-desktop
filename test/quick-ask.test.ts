@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { QuickRegistration, QuickVisibility, quickBounds, quickDefault, quickOptions, quickThread } from '../src/quick-ask';
+import { QuickRegistration, QuickVisibility, quickBounds, quickDefault, quickOptions, quickThread, snipKeys, snipOptions } from '../src/quick-ask';
 
 afterEach(() => vi.useRealTimers());
 
@@ -56,4 +56,34 @@ it('creates a normal titled chat with the default connection and persona', () =>
   expect(thread.messages).toEqual([{ id: 'ask', role: 'user', text: 'First line\nNext line', status: 'done' }]);
   expect(thread.steps).toBeUndefined();
   expect(thread.workspace).toBeUndefined();
+});
+
+it('keeps Snip to ask off for older settings and only on while Quick ask is on', () => {
+  expect(quickOptions({ enabled: true, key: 'Ctrl+Alt+O' })).toEqual({ enabled: true, key: 'Ctrl+Alt+O' });
+  expect(snipOptions(quickDefault)).toEqual({ enabled: false, key: snipKeys[0] });
+  const on = quickOptions({ enabled: true, key: 'Ctrl+Alt+O', snip: true, snipKey: 'Ctrl+Alt+S' })!;
+  expect(on).toEqual({ enabled: true, key: 'Ctrl+Alt+O', snip: true, snipKey: 'Ctrl+Alt+S' });
+  expect(snipOptions(on)).toEqual({ enabled: true, key: 'Ctrl+Alt+S' });
+  expect(snipOptions({ ...on, enabled: false })).toEqual({ enabled: false, key: 'Ctrl+Alt+S' });
+  expect(quickOptions({ enabled: true, key: 'Ctrl+Alt+O', snip: 'yes' })).toBeUndefined();
+  expect(quickOptions({ enabled: true, key: 'Ctrl+Alt+O', snip: true, snipKey: 'PrintScreen' })).toBeUndefined();
+});
+
+it('registers the snip shortcut on its own and gives it back when turned off', () => {
+  const register = vi.fn(() => true);
+  const unregister = vi.fn();
+  const snip = vi.fn();
+  const keys = new QuickRegistration<(typeof snipKeys)[number]>(register, unregister, snip);
+  expect(keys.apply({ enabled: true, key: 'Alt+Shift+S' })).toBe(true);
+  expect(register).toHaveBeenCalledWith('Alt+Shift+S', snip);
+  expect(keys.apply({ enabled: false, key: 'Alt+Shift+S' })).toBe(true);
+  expect(unregister).toHaveBeenCalledWith('Alt+Shift+S');
+});
+
+it('attaches a snip to the quick question as an image', () => {
+  const snip = { id: 'a'.repeat(32), kind: 'image' as const, name: 'Snip from Notepad.png', size: 90, mime: 'image/png', width: 20, height: 10 };
+  const thread = quickThread('chat', 'ask', 'What does this say?',
+    { id: 'local', model: 'Test', url: 'http://127.0.0.1:1/v1', kind: 'lmstudio', name: 'Local' }, undefined, 7, [snip]);
+  expect(thread.messages).toEqual([{ id: 'ask', role: 'user', text: 'What does this say?', status: 'done', attachments: [snip] }]);
+  expect(thread.created).toBe(7);
 });

@@ -422,7 +422,10 @@ export interface Orbit {
   quickInfo(): Promise<Reply<QuickInfo>>;
   quickResize(height: number): Promise<Reply<void>>;
   quickHide(): Promise<Reply<void>>;
-  quickSend(text: string): Promise<Reply<Thread>>;
+  quickSend(text: string, snip?: string): Promise<Reply<Thread>>;
+  quickDropSnip(): Promise<Reply<void>>;
+  /** A new snip for Quick ask, or why the snip couldn't be taken. */
+  onQuickSnip(listener: (file: Attachment | undefined, problem?: string) => void): () => void;
   quickStop(): Promise<Reply<void>>;
   quickOpen(id: string): Promise<Reply<void>>;
   onQuickShown(listener: () => void): () => void;

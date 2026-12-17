@@ -12,7 +12,8 @@ import { forkChat, externalKey, fontsFor, optionsFor, permissions, selectedModel
 import { hookFile, runHooks } from './hooks';
 import { actPlan, stillCurrentPlan, taskHookTrust, taskToolInMode } from './task-policy';
 import { app, Notification, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Tray, nativeImage, nativeTheme, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
-import { QuickRegistration, quickConflict, quickDefault, quickOptions, quickThread } from '../quick-ask';
+import { QuickRegistration, quickConflict, quickDefault, quickOptions, quickThread, snipConflict, snipOptions, type SnipKey } from '../quick-ask';
+import { chooseRegion, pickFailed } from './quick-snip/picker';
 import { QuickWindow } from './quick-window';
 import { createShellWindow } from './window-material';
 import { checkConversation, checkKeyboard, checkNarrowApproval, largeChat, measureLargeChat, namedButtons, waitFor } from './polish-fixture';
@@ -87,7 +88,7 @@ import { pluginFixtures } from './plugin-fixture';
 import { mentionedPaths, type SlashCommand } from '../composer';
 import { activeSummary, compactionCut, contextTurns, estimateContext, shouldCompact, summaryInstructions, summaryTurnId, transcriptForSummary } from './compaction';
 import { parseTodos, todoProgress } from '../todos';
-import type { PhoneStatus } from '../shared';
+import type { Attachment, PhoneStatus } from '../shared';
 import { decodeChatBackup, encodeChatCode, decodePersona, decodePrompts, encodePersona, encodePrompts, mergeChats, phoneHealth, validatePrompt } from './phone';
 import { FleetService } from './fleet/service';
 import { fleetFixture } from './fleet/fixture';
@@ -164,6 +165,40 @@ const quickHotkey = new QuickRegistration(
     if (!state.quickAsk?.enabled || !window || window.isDestroyed()) return;
     void quickWindow.show(origin, fixtureMode).catch(() => undefined);
   });
+const snipHotkey = new QuickRegistration<SnipKey>(
+  (key, action) => globalShortcut.register(key, action), key => globalShortcut.unregister(key), () => void snipToAsk());
+// One snip waits in Quick ask at a time. It is a saved image only once the question is sent.
+let quickSnip: Attachment | undefined;
+let snipping: AbortController | undefined;
+
+async function dropSnip() {
+  const file = quickSnip;
+  quickSnip = undefined;
+  if (file) await uploads.remove(file.id).catch(() => undefined);
+}
+
+/** The owner pressed the snip shortcut: pick a region of the active window, then open Quick ask with it. */
+async function snipToAsk() {
+  if (!state.quickAsk?.enabled || !state.quickAsk.snip || snipping || quickActive || !window || window.isDestroyed()) return;
+  const controller = snipping = new AbortController();
+  try {
+    quickWindow.hide();
+    const region = await chooseRegion(controller.signal, () => driveApps(state.driveApps));
+    if (!region) return;
+    let file: Attachment;
+    try { file = await uploads.add('Snip from ' + region.app + '.png', region.png, true, false, false); }
+    finally { region.png.fill(0); }
+    await dropSnip();
+    quickSnip = file;
+    await quickWindow.show(origin, fixtureMode);
+    quickWindow.emit('quickSnip', file);
+  } catch {
+    await quickWindow.show(origin, fixtureMode).catch(() => undefined);
+    quickWindow.emit('quickSnip', undefined, pickFailed);
+  } finally {
+    if (snipping === controller) snipping = undefined;
+  }
+}
 let quickNotice: string | undefined;
 let quickActive: string | undefined;
 let quickLast: string | undefined;
@@ -1469,6 +1504,12 @@ function handleIpc() {
     const registered = fixtureMode || quickHotkey.apply(options);
     state.quickAsk = registered ? options : { ...options, enabled: false };
     quickNotice = registered ? undefined : quickConflict;
+    const snip = snipOptions(state.quickAsk);
+    if (!fixtureMode && !snipHotkey.apply(snip)) {
+      state.quickAsk = { ...state.quickAsk, snip: false };
+      quickNotice = snipConflict(snip.key);
+    }
+    if (!state.quickAsk.snip) { snipping?.abort(); await dropSnip(); }
     if (!state.quickAsk.enabled) {
       if (quickActive) streams.get(quickActive)?.abort();
       quickWindow.close();
@@ -1485,12 +1526,18 @@ function handleIpc() {
   }, 'quick');
   channel('quickHide', () => quickWindow.hide(), 'quick');
   channel('quickStop', () => { if (quickActive) streams.get(quickActive)?.abort(); }, 'quick');
+  channel('quickDropSnip', () => dropSnip(), 'quick');
   channel('quickSend', async input => {
     if (quickActive) throw new Error('A response is already in progress.');
-    const text = expectText(input, 64_000).trim();
+    const snipId = input && typeof input === 'object' ? (input as { snip?: unknown }).snip : undefined;
+    const text = expectText(input && typeof input === 'object' ? (input as { text?: unknown }).text : input, 64_000).trim();
+    if (snipId !== undefined && (!quickSnip || snipId !== quickSnip.id)) throw new Error('That snip is no longer available. Take it again.');
     const connection = state.connections.find(item => item.id === state.activeConnection);
     if (!connection?.model) throw new Error('Choose a model connection in Settings first.');
-    const thread = quickThread(randomUUID(), randomUUID(), text, connection, state.activePersona, Date.now());
+    const attachments = snipId !== undefined && quickSnip ? [quickSnip] : [];
+    // Once sent, the snip belongs to the chat like any other photo.
+    if (attachments.length) quickSnip = undefined;
+    const thread = quickThread(randomUUID(), randomUUID(), text, connection, state.activePersona, Date.now(), attachments);
     state.threads.unshift(thread);
     quickActive = thread.id;
     quickLast = thread.id;
@@ -3306,6 +3353,12 @@ async function ready() {
     if (!quickHotkey.apply(options)) {
       state.quickAsk = { ...options, enabled: false };
       quickNotice = quickConflict;
+      await persist().catch(() => undefined);
+    }
+    const snip = snipOptions(state.quickAsk ?? quickDefault);
+    if (!snipHotkey.apply(snip)) {
+      state.quickAsk = { ...(state.quickAsk ?? quickDefault), snip: false };
+      quickNotice = snipConflict(snip.key);
       await persist().catch(() => undefined);
     }
     await window.loadURL(origin + '/');

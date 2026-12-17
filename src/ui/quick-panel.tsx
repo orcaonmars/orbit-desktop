@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Message, Thread } from '../shared';
+import type { Attachment, Message, Thread } from '../shared';
 import type { QuickInfo } from '../quick-ask';
 import { Icon, OrbitIndicator, RenderMessage, ThoughtLine } from './visuals';
 import { ErrorNote } from './error-note';
@@ -17,6 +17,8 @@ export default function QuickPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState<CopyState>('');
+  const [snip, setSnip] = useState<Attachment>();
+  const [snipProblem, setSnipProblem] = useState('');
   const root = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const job = useRef(0);
@@ -24,6 +26,7 @@ export default function QuickPanel() {
   function clear() {
     job.current++;
     setDraft(''); setQuestion(''); setReply(undefined); setThread(undefined); setBusy(false); setWaiting(false); setError(''); setCopied('');
+    setSnip(undefined); setSnipProblem('');
     input.current?.focus();
   }
   useEffect(() => {
@@ -35,6 +38,12 @@ export default function QuickPanel() {
     void focus();
     const unsubShown = window.orbit.onQuickShown(() => void focus());
     const unsubReset = window.orbit.onQuickReset(clear);
+    const unsubSnip = window.orbit.onQuickSnip((file, problem) => {
+      job.current++;
+      setQuestion(''); setReply(undefined); setThread(undefined); setError(''); setBusy(false);
+      setSnip(file); setSnipProblem(file ? '' : problem ?? 'Could not snip this window.');
+      input.current?.focus();
+    });
     const unsub = window.orbit.onStream(event => {
       if (event.waiting !== undefined || event.done) setWaiting(event.waiting === true);
       if (event.done || (!event.delta && !event.thinking)) return;
@@ -43,7 +52,7 @@ export default function QuickPanel() {
         thinking: (previous?.thinking ?? '') + (event.thinking ?? ''), status: 'streaming',
       }));
     });
-    return () => { unsubShown(); unsubReset(); unsub(); };
+    return () => { unsubShown(); unsubReset(); unsubSnip(); unsub(); };
   }, []);
   const showingReply = Boolean(question || error);
   useLayoutEffect(() => {
@@ -54,16 +63,19 @@ export default function QuickPanel() {
     if (!element) return;
     const questionBar = element.querySelector('form')!;
     const body = element.querySelector('.quick-body');
+    const snipRow = element.querySelector('.quick-snip');
     // Measure natural content inside the viewport, so the window can grow and
     // a zoomed reply stays scrollable even when the display clamps its bounds.
     const observe = new ResizeObserver(() => {
       const bodyHeight = body ? body.getBoundingClientRect().height + 1 : 0;
-      void window.orbit.quickResize(Math.ceil(questionBar.getBoundingClientRect().height + bodyHeight + 2));
+      const snipHeight = snipRow ? snipRow.getBoundingClientRect().height : 0;
+      void window.orbit.quickResize(Math.ceil(questionBar.getBoundingClientRect().height + snipHeight + bodyHeight + 2));
     });
     observe.observe(questionBar);
     if (body) observe.observe(body);
+    if (snipRow) observe.observe(snipRow);
     return () => observe.disconnect();
-  }, [info, showingReply]);
+  }, [info, showingReply, snip, snipProblem]);
   useEffect(() => {
     document.documentElement.classList.add('quick-document');
     return () => document.documentElement.classList.remove('quick-document');
@@ -73,10 +85,12 @@ export default function QuickPanel() {
     const text = value.trim();
     if (!text || !info.model || busy) return;
     const id = ++job.current;
+    const image = snip;
     setCopied('');
     setDraft(''); setQuestion(text); setReply(undefined); setThread(undefined); setError(''); setBusy(true);
+    setSnip(undefined); setSnipProblem('');
     try {
-      const result = await window.orbit.quickSend(text);
+      const result = await window.orbit.quickSend(text, image?.id);
       if (job.current !== id) return;
       if (result.ok) {
         setThread(result.value);
@@ -95,9 +109,18 @@ export default function QuickPanel() {
       clear();
     }
   }}>
+    {(snip || snipProblem) && <div className="quick-snip">
+      {snip ? <>
+        <img src={'orbit-file://attachments/' + snip.id + '.thumb.jpg'} alt={snip.name}/>
+        <span>{snip.name}. Ask a question about it.</span>
+        <button type="button" className="secondary" aria-label={'Remove ' + snip.name}
+          onClick={() => { setSnip(undefined); void window.orbit.quickDropSnip(); input.current?.focus(); }}>Remove</button>
+      </> : <p className="error" role="alert">{snipProblem}</p>}
+    </div>}
     <form className="quick-compose" onSubmit={event => { event.preventDefault(); void send(); }}>
       <span className="quick-model" title={info.model}>{info.model ?? 'No model selected'}</span>
-      <textarea ref={input} rows={1} maxLength={64_000} aria-label="Ask Orbit" placeholder="Ask Orbit" value={draft}
+      <textarea ref={input} rows={1} maxLength={64_000} aria-label={snip ? 'Ask about the snip' : 'Ask Orbit'}
+        placeholder={snip ? 'Ask about this snip' : 'Ask Orbit'} value={draft}
         onChange={event => setDraft(event.target.value)} onKeyDown={event => {
           if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
             event.preventDefault();

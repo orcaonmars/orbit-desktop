@@ -9,7 +9,7 @@ import { accentNames, defaultContinuity, presets, requiresProviderKey, readingFo
   type Connection, type ReadingFont, type Theme, type Thread, type Zoom } from '../shared';
 import { ArchivedChats, Memory, Personal } from './personal';
 import { Icon } from './visuals';
-import { quickConflict, quickDefault, quickKeys, type QuickOptions } from '../quick-ask';
+import { quickConflict, quickDefault, quickKeys, snipKeys, type QuickOptions } from '../quick-ask';
 import { connectionTestMessage, connectionTestSuccess, shortcutMessage } from '../friendly-error';
 import { voiceHint } from './voice-input';
 import { DriveSettings } from './drive-settings';
@@ -185,6 +185,17 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
             if (key) void updateQuick({ ...quick, key });
           }}>{quickKeys.map(key => <option key={key}>{key}</option>)}</select></label>
           {quickNotice && <p className="error" role="alert" id="quick-ask-notice">{quickNotice}</p>}
+        </div>
+        <div className="quick-settings" role="group" aria-label="Snip to ask">
+          <label className="checkbox"><input type="checkbox" role="switch" checked={quick.enabled && quick.snip === true}
+            disabled={quickBusy || !quick.enabled} onChange={event => void updateQuick({ ...quick, snip: event.target.checked })}/> Snip to ask</label>
+          <p className="muted">{quick.enabled ? '' : 'Turn on Quick ask first. '}Drag over part of the window you're using, then ask about
+            it in Quick ask. Nothing is sent until you ask. The app lists in Drive for Windows apply here too.</p>
+          <label>Snip shortcut<select value={quick.snipKey ?? snipKeys[0]} disabled={quickBusy || !quick.enabled}
+            aria-describedby={data.quickAskNotice ? 'quick-ask-notice' : undefined} onChange={event => {
+            const snipKey = snipKeys.find(item => item === event.target.value);
+            if (snipKey) void updateQuick({ ...quick, snipKey });
+          }}>{snipKeys.map(key => <option key={key}>{key}</option>)}</select></label>
         </div>
         {voiceMissing && <p className="muted">{voiceHint}</p>}
         {openWhatsNew && <button type="button" className="secondary whats-new-reopen" onClick={openWhatsNew}>What's new</button>}

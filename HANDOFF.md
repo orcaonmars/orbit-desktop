@@ -103,8 +103,17 @@ foreground app against Orbit’s exclusions and the owner’s lists, then waits 
 the person to drag a rectangle or mark two corners with Space and the arrow keys.
 It uses physical pixels inside one client area on the display under the pointer.
 Escape, focus loss, a display change, an overlapping window or a detected protected
-field cancels the selection. This helper alone does not register a shortcut or
+field cancels the selection. The helper itself does not register a shortcut or
 contact a model. The Windows fixture tests synthetic geometry and pixels only.
+
+**Snip to ask** (Settings > General) uses this picker. It's off by default and only works while
+Quick ask is on. The snip shortcut (Alt+Shift+S, Ctrl+Alt+S or Ctrl+Shift+Alt+S) hides Quick
+ask and runs the picker. A snip is saved as an image attachment and opens in Quick ask with a
+thumbnail and Remove. It's sent only with the next question, as a normal photo in the new chat.
+Remove, a new snip or turning the setting off deletes an unsent snip. A taken shortcut turns only
+Snip to ask off and says so. If the picker fails, Quick ask shows why. The Drive for Windows app
+lists apply. Unit tests cover the options and the attachment. Never press the shortcut on
+someone else's PC. Check it on a test machine with a non-sensitive window.
 
 On a real PC, use a non-sensitive test drawing. Check both drag directions and an
 Escape cancellation, display scaling at 125%, 150% and 200%, a left-hand monitor,
