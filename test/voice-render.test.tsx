@@ -34,7 +34,7 @@ describe('VoiceDraft', () => {
   it('shows only the guess when nothing is final yet', () => {
     const html = renderToStaticMarkup(<VoiceDraft recording={recording({ guess: 'maybe' })}/>);
     expect(html).toContain('<span>maybe</span>');
-    expect(html).not.toContain('Listening...');
+    expect(html).not.toContain('Listening…');
   });
 
   it('ignores blank words and keeps the draft when the guess is empty', () => {

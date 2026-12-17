@@ -178,7 +178,7 @@ describe('fleet totals', () => {
     expect(html).toContain('<span>Requests</span><strong>1.3K</strong>');
     expect(html).toContain('<span>Tokens</span><strong>2.5M</strong>');
     expect(html).toContain('<span>Rate limits</span><strong>7</strong>');
-    expect(html).not.toContain('Loading tasks...');
+    expect(html).not.toContain('Loading tasks…');
   });
 
   it('presses only the open section', () => {
@@ -192,7 +192,7 @@ describe('fleet totals', () => {
     expect(html).toContain('Orbit could not read the fleet.');
     expect(html).toContain('Added 2 keys.');
     expect(count(html, 'role="alert"')).toBe(2);
-    expect(html).not.toContain('Loading tasks...');
+    expect(html).not.toContain('Loading tasks…');
   });
 });
 
@@ -385,7 +385,7 @@ describe('fleet tasks', () => {
 
 describe('fleet keys', () => {
   it('shows loading and empty states', () => {
-    expect(render({ section: 'keys' })).toContain('Loading keys...');
+    expect(render({ section: 'keys' })).toContain('Loading keys…');
     const empty = render({ section: 'keys', snapshot: snapshot() });
     expect(empty).toContain('No keys yet. Paste one or more keys above, then choose Add keys.');
     expect(empty).toContain('<button class="primary" disabled="">Add keys</button>');
@@ -429,7 +429,7 @@ describe('fleet MCP servers', () => {
   const status = (extra: Partial<McpStatus> = {}): McpStatus => ({ servers: [], problems: [], ...extra });
 
   it('shows loading, empty and problem states', () => {
-    expect(render({ section: 'mcp' })).toContain('Loading MCP servers...');
+    expect(render({ section: 'mcp' })).toContain('Loading MCP servers…');
     expect(render({ section: 'mcp', mcp: status() })).toContain('Add a server to mcp.json in the Orbit data folder');
     const problems = render({ section: 'mcp', mcp: status({ problems: ['mcp.json is not valid JSON.'] }) });
     expect(problems).toContain('<p class="error" role="alert">mcp.json is not valid JSON.</p>');

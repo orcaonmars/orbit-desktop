@@ -1241,7 +1241,7 @@ function App() {
     { label: 'Open folder', icon: 'folder', run: () => void openFolderTask() },
     { label: 'Switch model', icon: 'bolt', run: () => { setView('thread'); setModelOpen(true); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.model-menu .flyout button')?.focus()); } },
     { label: 'Settings', icon: 'gear', keys: 'Ctrl+,', run: () => setView('settings') },
-    { label: 'Keyboard shortcuts', icon: 'task', keys: 'Ctrl+/', run: () => setShortcutsOpen(true) },
+    { label: 'Keyboard shortcuts', icon: 'keyboard', keys: 'Ctrl+/', run: () => setShortcutsOpen(true) },
     { label: 'Toggle theme', icon: 'sun', run: () => void switchTheme() },
     { label: 'Focus composer', icon: 'chat', keys: 'Ctrl+L', run: focusComposer },
   ];

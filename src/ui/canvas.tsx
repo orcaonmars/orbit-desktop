@@ -136,7 +136,7 @@ export function Canvas({ versions, selected, change, close, copy, save, resize, 
       <p>Ctrl+S saves this local version. Esc discards unsaved changes.</p>
     </div> : previewing ? <div className="canvas-preview">
       <p>Preview runs offline in a sandbox with no Orbit access.</p>
-      {!previewId && !error && !previewError && <p className="muted" role="status">Loading the preview...</p>}
+      {!previewId && !error && !previewError && <p className="muted" role="status">Loading the preview…</p>}
       {previewError && <PreviewProblem detail={previewError} retry={() => setRefresh(value => value + 1)}/>}
       {previewId && <iframe title="Canvas preview" sandbox="allow-scripts" src={'orbit-preview://' + previewId + '/'}/>}
     </div> : item.kind === 'document'

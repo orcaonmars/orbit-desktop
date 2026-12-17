@@ -126,7 +126,7 @@ export function VoiceDraft({ recording }: { recording: Recording }) {
   const text = withWords(recording.base, recording.words);
   const preview = withWords(text, recording.guess).slice(text.length);
   return <div className="voice-draft" role="textbox" aria-label="Message Orbit" aria-readonly="true">
-    {text || preview ? <>{text}<span>{preview}</span></> : <span>{recording.phase === 'starting' ? 'Starting the microphone...' : 'Listening...'}</span>}
+    {text || preview ? <>{text}<span>{preview}</span></> : <span>{recording.phase === 'starting' ? 'Starting the microphone…' : 'Listening…'}</span>}
   </div>;
 }
 

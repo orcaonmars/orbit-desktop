@@ -448,7 +448,7 @@ details.thought-line { display:block; }
 .prompt-editor { display:grid; gap:var(--space-2); }
 .saved-list + .prompt-editor { margin-top:var(--space-4); padding-top:var(--space-4); border-top:1px solid var(--rule); }
 .prompt-editor label { display:grid; gap:var(--space-1); font-size:var(--type-label); font-weight:600; }
-.prompt-editor :is(input,textarea) { width:100%; background:var(--inset); border:1px solid var(--line); border-radius:var(--radius-control); padding:var(--space-2) var(--space-3); resize:vertical; }
+.prompt-editor :is(input,textarea) { width:100%; background:var(--inset); border:1px solid var(--line); border-radius:var(--radius-control); padding:var(--space-2) var(--space-3); resize:vertical; font-size:var(--type-ui); font-weight:400; }
 .library-import > summary,.phone-network > summary { color:var(--text); cursor:pointer; font-size:var(--type-ui); font-weight:600; }
 .library-import > summary::marker,.phone-network > summary::marker { color:var(--accent); }
 .library-import[open] > summary,.phone-network[open] > summary { margin-bottom:var(--space-3); }

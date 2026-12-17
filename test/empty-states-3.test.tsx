@@ -11,7 +11,7 @@ const noop = () => {};
 describe('fleet while loading', () => {
   it('says the tasks are loading instead of showing an empty list', () => {
     const screen = renderToStaticMarkup(<Fleet close={noop} change={noop}/>);
-    expect(screen).toContain('<p class="fleet-note" role="status">Loading tasks...</p>');
+    expect(screen).toContain('<p class="fleet-note" role="status">Loading tasks…</p>');
     expect(screen).not.toContain('No keys yet.');
   });
 
@@ -26,8 +26,8 @@ describe('voice input', () => {
   const recording = (phase: Recording['phase']): Recording => ({ id: 1, phase, base: '', words: '', guess: '', levels: [] });
 
   it('says when the microphone is starting and when it is listening', () => {
-    expect(renderToStaticMarkup(<VoiceDraft recording={recording('starting')}/>)).toContain('Starting the microphone...');
-    expect(renderToStaticMarkup(<VoiceDraft recording={recording('listening')}/>)).toContain('Listening...');
+    expect(renderToStaticMarkup(<VoiceDraft recording={recording('starting')}/>)).toContain('Starting the microphone…');
+    expect(renderToStaticMarkup(<VoiceDraft recording={recording('listening')}/>)).toContain('Listening…');
   });
 
   it('explains a missing or blocked microphone and a stopped speech service in plain words', () => {

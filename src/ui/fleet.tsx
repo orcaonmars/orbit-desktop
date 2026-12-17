@@ -313,7 +313,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
     </section>}
 
     {section === 'keys' && <section className="setting-card">
-      <div className="section-label"><span className="section-icon"><Icon name="bolt"/></span><div><h2>Keys</h2>
+      <div className="section-label"><span className="section-icon"><Icon name="key"/></span><div><h2>Keys</h2>
         <p>Windows encrypts up to {fleetLimits.maxKeys} keys. Orbit switches keys when a provider asks it to wait.</p></div></div>
       {snapshot?.savedKeys?.length ? <ul className="fleet-keys fleet-saved-keys" aria-label="Keys saved in Settings">
         {snapshot.savedKeys.map(saved => <li key={saved.connectionId}>
@@ -343,7 +343,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
           })}>Add keys</button>
         </div>
       </div>
-      {!snapshot && !loadError && <p className="fleet-note" role="status">Loading keys...</p>}
+      {!snapshot && !loadError && <p className="fleet-note" role="status">Loading keys…</p>}
       {snapshot && !loadError && keys.length === 0 && <p className="fleet-note">{snapshot.savedKeys?.length ? 'No keys yet. Use a key saved in Settings, or paste keys above and choose Add keys.' : 'No keys yet. Paste one or more keys above, then choose Add keys.'}</p>}
       {keys.length > 0 && <ul className="fleet-keys" aria-label="Saved keys">
         {keys.map(key => <li key={key.id}>
@@ -495,9 +495,9 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
     </section>}
 
     {section === 'mcp' && <section className="setting-card fleet-mcp">
-      <div className="section-label"><span className="section-icon"><Icon name="gear"/></span><div><h2>MCP servers</h2>
+      <div className="section-label"><span className="section-icon"><Icon name="code"/></span><div><h2>MCP servers</h2>
         <p>Check starts a local server's program, or opens a new session with an HTTP server. Only check servers you trust. Choose which tools can run in Act.</p></div></div>
-      {!mcp && !serverError && <p className="fleet-note" role="status">Loading MCP servers...</p>}
+      {!mcp && !serverError && <p className="fleet-note" role="status">Loading MCP servers…</p>}
       {serverError && <div className="fleet-recover">
         <ErrorNote error={serverError}/>
         {mcp && <span>Showing the last update.</span>}
@@ -555,7 +555,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
 
     {section === 'schedules' && <section className="fleet-tasks fleet-schedules" aria-label="Schedules">
       <div className="section-label"><div><h2>Schedules</h2><p>Each run starts an ordinary fleet task with the same goal, model and folder. Schedules run while Orbit is open.</p></div></div>
-      {!snapshot && !loadError && <p className="fleet-note" role="status">Loading schedules...</p>}
+      {!snapshot && !loadError && <p className="fleet-note" role="status">Loading schedules…</p>}
       {snapshot && !loadError && !schedules.length && <p className="fleet-note">No schedules yet. Choose New task, pick how often it repeats, then choose Save schedule.</p>}
       {schedules.map(schedule => {
         const last = schedule.runs.at(-1);
@@ -603,7 +603,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
         <h2>No tasks yet</h2>
         <p>Choose New task to use a local server or a provider with a key.</p>
       </div>}
-      {!snapshot && !loadError && <p className="fleet-note" role="status">Loading tasks...</p>}
+      {!snapshot && !loadError && <p className="fleet-note" role="status">Loading tasks…</p>}
       {tasks.length > 0 && <div className="fleet-task-list" role="list" aria-label="Task list">
       {tasks.map(task => {
         const watch = fleetWatch(task.status, task.turns.filter(turn => turn.status === 'stalled').length);
