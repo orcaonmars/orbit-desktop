@@ -56,3 +56,27 @@ Accessibility: keyboard focus, named buttons (942), 800x600 high contrast at 200
 
 Left:
 - Real-PC checks: Snip to ask, drafting and combining a goal plan with a real LM Studio.
+
+## Round 2 (Android, deeper pass)
+
+Walked the phone flows on a headless emulator at 360dp, in landscape, at 200% text and after the app was killed, against a local OpenAI-compatible mock (normal, bad key, expired key, rate limit, slow and stopped) and a real desktop bridge on loopback for pairing.
+
+Checked, works:
+- First run to first answer with a custom service, including Find models and Save and test.
+- Bad and expired keys say the key was refused and point to Models and providers. A stopped reply keeps its text with Try again.
+- The chat and an unsent draft survive the app being killed in the background and force-stopped.
+- Pairing from the phone: paste the code, check the fingerprint, pair, then start a plan in a shared folder and see the PC's reply.
+- Every clickable control on the chat, drawer, Settings pages, provider setup and the Desktop screen has a TalkBack label.
+
+Changed:
+- While a reply waits out a busy service before one more try, it says so ("The service is busy. Trying again in 20 seconds.") instead of Thinking, and TalkBack announces it.
+- A local server reached over USB that isn't running now says nothing answered at that address, not to check the connection.
+- Help steps and the Stopped row say Try again, matching the button.
+- After a rotation or a bigger font, a chat that was following the newest message goes back to it. Before, it could stay on an older reply with no jump button.
+- Pairing: the hidden code field has a TalkBack name, Enter reviews the code, and Done in the fingerprint check keeps focus. With a hardware keyboard, Done used to let the same key press reach Close and leave the screen.
+- Each chat's options button in the drawer is named for its chat.
+- Connection test results and the optional key hint use plain words instead of paths, status codes and "model(s)".
+
+Left:
+- History import and the provider relay were not walked on the phone this round; both are covered by unit tests.
+- About 130 Robolectric tests can't load their native runtime on this Windows PC. They run on CI.
