@@ -16,7 +16,7 @@ describe('chat times', () => {
   it('shows the start and the last continuation, and leaves out what it does not know', () => {
     expect(chatTimes({ created: now - 2 * hour, updated: now - hour }, now)).toEqual(['Started Today 19:30', 'Last continued Today 20:30']);
     expect(chatTimes({ created: now - hour, updated: now - hour + 5_000 }, now)).toEqual(['Started Today 20:30']);
-    expect(chatTimes({ updated: now - hour }, now)).toEqual(['Last continued Today 20:30']);
+    expect(chatTimes({ updated: now - hour }, now)).toEqual(['Last active Today 20:30']);
     expect(chatTimes({ created: Number.NaN, updated: 0 }, now)).toEqual([]);
   });
 

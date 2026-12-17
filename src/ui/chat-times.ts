@@ -18,7 +18,8 @@ export function chatTimes(thread: Pick<Thread, 'created' | 'updated'>, now = Dat
   const lines: string[] = [];
   if (valid(thread.created)) lines.push('Started ' + chatTime(thread.created, now));
   if (valid(thread.updated) && (!valid(thread.created) || thread.updated - thread.created >= 60_000)) {
-    lines.push('Last continued ' + chatTime(thread.updated, now));
+    // Older chats have no start time; "last continued" alone would suggest one.
+    lines.push((valid(thread.created) ? 'Last continued ' : 'Last active ') + chatTime(thread.updated, now));
   }
   return lines;
 }
