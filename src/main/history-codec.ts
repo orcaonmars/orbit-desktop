@@ -207,7 +207,7 @@ export function decodeHistory(raw: string): DecodedHistory {
   const quick = quickOptions(parsed.quickAsk);
   if (Object.hasOwn(parsed, 'quickAsk') && !quick) problem.settingsReset = true;
   data.quickAsk = quick ?? quickDefault;
-  for (const flag of ['sidebarCollapsed', 'firstRun', 'useMemory', 'approveReads', 'browsePages', 'driveTasks', 'spellcheck', 'vimKeys'] as const) {
+  for (const flag of ['sidebarCollapsed', 'firstRun', 'useMemory', 'approveReads', 'browsePages', 'driveTasks', 'spellcheck', 'vimKeys', 'hideFollowUps'] as const) {
     if (Object.hasOwn(parsed, flag) && typeof parsed[flag] !== 'boolean') {
       data[flag] = defaults[flag] ?? false;
       problem.settingsReset = true;

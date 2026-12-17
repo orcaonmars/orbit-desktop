@@ -282,6 +282,13 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
           {zoomLevels.map(value => <button key={value} onClick={() => void zoom(value).catch(preferenceFailed)} aria-pressed={(data.zoom ?? 1) === value}
             className={(data.zoom ?? 1) === value ? 'selected' : ''}>{value * 100}%</button>)}
         </div></div>
+        <div className="settings-toggle">
+          <label className="checkbox"><input type="checkbox" checked={!data.hideFollowUps} onChange={event => {
+            const hide = !event.target.checked;
+            void window.orbit.hideFollowUps(hide).then(result => result.ok ? update({ ...data, hideFollowUps: hide }) : setPreferenceError(result.error)).catch(preferenceFailed);
+          }}/> Suggest follow-up questions</label>
+          <p className="muted font-note">Two short questions under a finished chat reply. Orbit picks them on this PC, and choosing one only fills the message box.</p>
+        </div>
         <details className="settings-options">
           <summary>Fonts and typing</summary>
           <FontPicker label="Interface font" value={fonts.ui} choices={interfaceFonts} save={name => setFonts({ ...fonts, ui: name })}/>

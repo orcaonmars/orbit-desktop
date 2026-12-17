@@ -24,6 +24,10 @@ import type { ContinuitySettings, CreateChatOptions, Message, Project, ProjectCo
 import { defaultContinuity, maxDraftUploads, maxQueued, searchConfirmation, searchInputIssue, type SendOptions } from '../shared';
 import { SearchAnswer } from './search-answer';
 import { ChatUsage } from './chat-usage';
+import { followUps } from '../follow-up';
+import { FollowUpChips } from './follow-up-chips';
+import { ScreenshotPresets, ScreenshotReview } from './screenshot-review';
+import { screenshotResult } from '../screenshot-results';
 import { replyWatch } from '../continuity-status';
 import { chatMarkdown } from '../chat-export';
 import type { ChatMatch } from './chat-search';
@@ -1187,6 +1191,12 @@ function App() {
     }
     setTaskDialog(undefined);
   }
+  async function saveScreenshots(answerId: string) {
+    if (!thread) return;
+    const result = await window.orbit.proposeScreenshotSave(thread.id, answerId)
+      .catch(() => ({ ok: false as const, error: 'Orbit couldn’t prepare this file. Try again.' }));
+    if (result.ok) setSaveProposal(result.value); else setStatus(result.error);
+  }
   async function shareThread(item: Thread, kind: 'markdown' | 'file' | 'json' | 'code') {
     if (kind === 'file' || kind === 'json') {
       const result = await window.orbit.proposeChatExport(item.id, kind === 'json' ? 'json' : 'markdown');
@@ -1659,6 +1669,14 @@ function App() {
                           </div>
                         </details>}
                       </div>
+                      {mode === 'chat' && thread && (() => {
+                        const index = visibleMessages.indexOf(message);
+                        const result = index > 0 ? screenshotResult(thread.id, visibleMessages[index - 1], message) : undefined;
+                        return result && <ScreenshotReview result={result} canSave={!thread.temporary} save={() => void saveScreenshots(message.id)}/>;
+                      })()}
+                      {message.id === lastReply && !pending && !data.hideFollowUps && <FollowUpChips
+                        questions={followUps(thread, visibleMessages, visibleMessages.indexOf(message))} draft={draft}
+                        use={question => { setDraft(question); focusComposer(); }}/>}
                     </div>
                   </div> : null)}
               {!visiblePending && paintedMessages.at(-1)?.inherited && paintedMessages.at(-1)?.displayOnly &&
@@ -1723,6 +1741,8 @@ function App() {
               }}>{data.prompts.map(prompt => <button type="button" key={prompt.text} onClick={() => { setDraft(prompt.text); setPromptMenu(false); compose.current?.focus(); }}><strong>{prompt.title}</strong></button>)}<button type="button" onClick={() => { setPromptMenu(false); setView('library'); }}>Open prompt library</button></div>}
               {!visiblePending && <AttachmentList rows={uploadDraft.rows} remove={uploadDraft.remove} removeMany={uploadDraft.removeMany}
                 retry={key => void uploadDraft.retry(key, thread?.id)} open={file => void showUpload(file)}/>}
+              {!visiblePending && mode === 'chat' && uploadDraft.files.length > 0 && uploadDraft.files.every(file => file.kind === 'image')
+                && <ScreenshotPresets draft={draft} setDraft={text => { setDraft(text); compose.current?.focus(); }}/>}
               {!visiblePending && !uploadDraft.reading && reviewFiles && (mode === 'chat' && destination?.kind === 'openai'
                 && !destination.webSearch && uploadDraft.files.length > maxDraftUploads
                 && uploadDraft.rows.every(row => row.file?.kind === 'image' && !row.error)

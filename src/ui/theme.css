@@ -1623,3 +1623,20 @@ input[type=checkbox]:focus-visible { outline:2px solid var(--accent); outline-of
 @keyframes drive-companion-in { from { opacity:0; transform:translateY(8px); } }
 @keyframes drive-companion-step { from { opacity:0; transform:translateY(3px); } }
 @media (prefers-reduced-motion: reduce) { .drive-companion, .drive-companion-next { animation:none; } }
+.follow-ups { display:flex; flex-wrap:wrap; gap:var(--space-2); margin-block-start:var(--space-2); }
+.follow-up { min-height:32px; padding:var(--space-1) var(--space-3); border:1px solid var(--line); border-radius:999px;
+  background:transparent; color:var(--muted); font-size:var(--type-note); text-align:start; max-width:100%; overflow-wrap:anywhere; }
+.follow-up:hover:not(:disabled) { color:var(--text); border-color:var(--signal-line); background:var(--surface); }
+.follow-up:disabled { opacity:.5; cursor:default; }
+@media (forced-colors: active) { .follow-up { border-color:ButtonText; } .follow-up:disabled { border-color:GrayText; color:GrayText; } }
+.screenshot-presets { display:flex; flex-wrap:wrap; gap:var(--space-2); padding:var(--space-1) var(--space-2) 0; }
+.screenshot-presets .follow-up[aria-pressed="true"] { color:var(--text); border-color:var(--accent); background:var(--accent-soft); }
+.screenshot-review { display:grid; gap:var(--space-2); margin-block-start:var(--space-3); padding:var(--space-3);
+  border:1px solid var(--line); border-radius:var(--radius-control); }
+.screenshot-review p { margin:0; }
+.screenshot-review-head { display:flex; flex-wrap:wrap; gap:var(--space-2); align-items:center; justify-content:space-between; }
+.screenshot-table { max-height:min(50vh, 420px); overflow:auto; }
+.screenshot-table table { width:100%; border-collapse:collapse; font-size:var(--type-note); font-variant-numeric:tabular-nums; }
+.screenshot-table th, .screenshot-table td { padding:var(--space-1) var(--space-2); border-bottom:1px solid var(--line); text-align:start;
+  vertical-align:top; overflow-wrap:anywhere; }
+.screenshot-table th { position:sticky; top:0; background:var(--bg); color:var(--muted); font-weight:600; }

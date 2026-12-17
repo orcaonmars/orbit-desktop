@@ -27,6 +27,12 @@ export function screenshotPreset(text: string) {
   });
 }
 
+/** The person's own words in a draft, without any preset instruction. */
+export function screenshotWords(draft: string) {
+  const current = screenshotPreset(draft);
+  return current ? draft.slice(instruction(current).length + 2) : draft;
+}
+
 /** A visible, editable question, not a send action or a hidden flag. */
 export function screenshotDraft(kind: ScreenshotPreset, draft: string) {
   const current = screenshotPreset(draft);

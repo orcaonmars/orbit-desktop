@@ -6,6 +6,7 @@ import { RelayReviews } from './relay-reviews';
 import { approvalDeadline, deadline, readBudget, runBudget } from '../time-budget';
 import { bookmark, budgetConnection, checkpointWriter, closingReply, continuationPrompt, discardBookmark, joinContinuation, markBudgetReached, recovery } from './reply-journal';
 import type { ReplyJournal, SendOptions } from '../shared';
+import { screenshotFile, screenshotResult } from '../screenshot-results';
 import { branchSession, sessionGuard, unreferencedUploads } from './session-branch';
 import { forkChat, externalKey, fontsFor, optionsFor, permissions, selectedModel, permissionFor } from '../preferences';
 import { hookFile, runHooks } from './hooks';
@@ -2097,6 +2098,11 @@ function handleIpc() {
     session.defaultSession.setSpellCheckerEnabled(value);
     await persist();
   });
+  channel('hideFollowUps', async value => {
+    if (typeof value !== 'boolean') throw new Error('Choose on or off.');
+    state.hideFollowUps = value;
+    await persist();
+  });
   channel('approveReads', async value => {
     if (typeof value !== 'boolean') throw new Error('Choose on or off.');
     state.approveReads = value;
@@ -2371,6 +2377,23 @@ function handleIpc() {
     saveProposals.clear();
     saveProposals.set(id, { path: result.filePath, text });
     return { id, path: result.filePath };
+  });
+  channel('proposeScreenshotSave', async (threadId, answerId) => {
+    const thread = findThread(threadId);
+    if (thread.temporary) throw new Error('This temporary chat will not be saved.');
+    const index = thread.messages.findIndex(item => item.id === expectText(answerId, 128));
+    const result = index > 0 ? screenshotResult(thread.id, thread.messages[index - 1], thread.messages[index]) : undefined;
+    if (!result) throw new Error('This reply has no table Orbit can save.');
+    if (!window || fixtureMode) return undefined;
+    const file = screenshotFile(result);
+    const csv = result.kind === 'receipts';
+    const choice = await dialog.showSaveDialog(window, { title: 'Choose an export destination', defaultPath: file.name,
+      filters: [csv ? { name: 'CSV', extensions: ['csv'] } : { name: 'Text', extensions: ['txt'] }] });
+    if (choice.canceled || !choice.filePath) return undefined;
+    const id = randomUUID();
+    saveProposals.clear();
+    saveProposals.set(id, { path: choice.filePath, text: file.text });
+    return { id, path: choice.filePath };
   });
   channel('decideSave', async (value, approved) => {
     const id = expectText(value, 128);

@@ -358,6 +358,8 @@ export interface AppData {
   spellcheck?: boolean;
   /** Vim-style Normal and Insert modes in the message box. */
   vimKeys?: boolean;
+  /** Turn off the two suggested follow-up questions under a finished chat reply. */
+  hideFollowUps?: boolean;
   continuity?: ContinuitySettings;
   externalPolicy?: import('./preferences').Options['policy'];
   memory?: MemoryItem[];
@@ -493,6 +495,8 @@ export interface Orbit {
   remember(text: string): Promise<Reply<MemoryItem>>;
   copy(text: string): Promise<Reply<void>>;
   proposeSave(text: string, format: 'code' | 'markdown'): Promise<Reply<{ id: string; path: string } | undefined>>;
+  /** Rebuilds the reviewed screenshot table from the saved chat and asks where to save it. */
+  proposeScreenshotSave(threadId: string, answerId: string): Promise<Reply<{ id: string; path: string } | undefined>>;
   decideSave(id: string, approved: boolean): Promise<Reply<void>>;
   chooseWorkspace(id: string): Promise<Reply<Thread>>;
   compact(thread: string): Promise<Reply<Thread>>;
@@ -512,6 +516,7 @@ export interface Orbit {
   pluginEnabled(name: string, value: boolean): Promise<Reply<PluginInfo[]>>;
   removePlugin(name: string): Promise<Reply<PluginInfo[]>>;
   spellcheck(value: boolean): Promise<Reply<void>>;
+  hideFollowUps(value: boolean): Promise<Reply<void>>;
   vimKeys(value: boolean): Promise<Reply<void>>;
   /** Save the follow-ups waiting in a chat, oldest first. */
   setQueued(threadId: string, values: string[]): Promise<Reply<void>>;
