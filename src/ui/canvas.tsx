@@ -126,7 +126,7 @@ export function Canvas({ versions, selected, change, close, copy, save, resize, 
     <div className="canvas-meta" role="status">
       <span>{editing ? (dirty ? 'Unsaved changes' : 'Editing local copy') :
         savedSource !== undefined ? 'Saved local copy' : 'Original response · read only'}</span>
-      <span>{lines.toLocaleString()} lines · {source.length.toLocaleString()} characters</span>
+      <span>{lines.toLocaleString()} {lines === 1 ? 'line' : 'lines'} · {source.length.toLocaleString()} {source.length === 1 ? 'character' : 'characters'}</span>
     </div>
     {error && <ErrorNote error={error}/>}
     {editing ? <div className="canvas-editor-wrap">
