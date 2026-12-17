@@ -190,6 +190,13 @@ stopping a later run after ten confirmed notes, and reopening with no replay. At
 contrast, the latest answer or stop receipt starts in view when following. The fake transport runs
 inside the test driver only. No live account is required.
 
+### Screenshot results
+
+`src/screenshot-results.ts` defines the receipt, chat timeline and note formats. Only a completed
+reply bound to its own approved, numbered photo set qualifies. A malformed row leaves the whole
+answer unstructured. The formatter produces inert text or quoted UTF-8 CSV, not a send or file write.
+Run `npm test -- test/screenshot-results.test.ts` for direct and 200-photo fixtures.
+
 ### README fare demo
 
 The [ten-second walkthrough](docs/brand/photo-fares.gif) uses 200 fictional train fares.
