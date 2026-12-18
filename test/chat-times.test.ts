@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { chatTime, chatTimes } from '../src/ui/chat-times';
 import { decodeHistory, defaultData } from '../src/main/history-codec';
 
 const now = new Date(2026, 11, 16, 21, 30).getTime();
 const hour = 3_600_000;
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe('chat times', () => {
   it('reads as today, yesterday, a weekday or a full date', () => {
@@ -11,6 +13,20 @@ describe('chat times', () => {
     expect(chatTime(now - 24 * hour, now)).toBe('Yesterday 21:30');
     expect(chatTime(now - 72 * hour, now)).toMatch(/^Sun 21:30$/);
     expect(chatTime(new Date(2026, 2, 3, 9, 5).getTime(), now)).toBe('3 Mar 2026, 09:05');
+  });
+
+  it('uses the preceding local date when clocks move forward', () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles');
+    const monday = new Date(2026, 2, 9, 0, 30).getTime();
+    expect(chatTime(new Date(2026, 2, 8, 12).getTime(), monday)).toBe('Yesterday 12:00');
+    expect(chatTime(new Date(2026, 2, 7, 12).getTime(), monday)).toBe('Sat 12:00');
+  });
+
+  it('uses the preceding local date when clocks move back', () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles');
+    const sunday = new Date(2026, 10, 1, 23, 30).getTime();
+    expect(chatTime(new Date(2026, 9, 31, 12).getTime(), sunday)).toBe('Yesterday 12:00');
+    expect(chatTime(new Date(2026, 10, 1, 12).getTime(), sunday)).toBe('Today 12:00');
   });
 
   it('shows the start and the last continuation, and leaves out what it does not know', () => {
