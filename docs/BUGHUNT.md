@@ -8,7 +8,7 @@ the Orbit repository at `docs/BUGHUNT.md`.
 
 | # | Bug | Severity | Fix |
 |---|-----|----------|-----|
-| 1 | The chat recovery test failed once locally in the 214-photo stage, and printed only "false !== true", so the failing check couldn't be named. It passed in 4 later runs and has not failed in CI. | Low (test only) | #PR |
+| 1 | The chat recovery test failed once locally in the 214-photo stage, and printed only "false !== true", so the failing check couldn't be named. It passed in 4 later runs and has not failed in CI. | Low (test only) | #255 |
 | 2 | A phone whose saved pairing the PC no longer knows (Orbit Desktop reinstalled or reset) was told to check Wi-Fi, and its retries counted as failed tries here. The fix is on the phone. | Medium | Orbit #169 |
 
 Fix 1: the test now prints the stack, and it waits for the send state, the thumbnails and the checkbox focus
