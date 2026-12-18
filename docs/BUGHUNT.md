@@ -14,6 +14,18 @@ the Orbit repository at `docs/BUGHUNT.md`.
 Fix 1: the test now prints the stack, and it waits for the send state, the thumbnails and the checkbox focus
 instead of reading them once.
 
+## Code-review issues
+
+Issues filed from a code review, each checked, fixed with a regression test and closed by the pull request. #246 is
+left to the outside pull requests #252 and #253, and #251 to the outside pull request #254.
+
+| Issue | Bug | Severity | Regression test |
+|-------|-----|----------|-----------------|
+| #247 | A reply cut off at the provider's output limit (`finish_reason: length`, Anthropic `max_tokens`, Gemini `MAX_TOKENS`) looked finished. It now says the model reached its output limit. | Medium | `test/output-limit.test.ts`, the `length` stage of `scripts/error-paths-fixture.cjs` |
+| #249 | The Electron download was unpacked with `extract-zip`, which has a path traversal advisory. It now uses a small built-in extractor that refuses links pointing outside the folder. | Medium | `test/safe-extract.test.ts` |
+| #248 | KaTeX was on a version with a known advisory. | Low | `test/dependency-floors.test.ts` |
+| #250 | Vitest pulled in dev-only packages with known advisories (`npm audit` now reports 0). | Low | `test/dependency-floors.test.ts` |
+
 ## Checked and fine
 
 Flows in the real app, through `npm run test:continuity`:
