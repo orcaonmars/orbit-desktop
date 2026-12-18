@@ -1,8 +1,7 @@
 import { mkdtemp, readdir, readFile, rm, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FleetTask } from '../src/fleet-types';
 import { FleetStore } from '../src/main/fleet/store';
@@ -101,7 +100,7 @@ describe('fleet store', () => {
       kind: 'edit_file', id: 'review', detail: 'preview', summary: 'Edit', params: {}, requestedAt: 1,
     } }));
     await store.saveTask(task({ id: 'unrelated', provider: 'ollama', status: 'running' }));
-    const runner = join(dirname(createRequire(import.meta.url).resolve('vite-node/package.json')), 'vite-node.mjs');
+    const runner = join(__dirname, 'fixtures', 'run-ts.mjs');
     const exit = spawnSync(process.execPath, [runner, join(__dirname, 'fixtures', 'fleet-quit.ts'), dir],
       { windowsHide: true, timeout: 15_000, stdio: 'ignore' });
     expect(exit.status).toBe(42);

@@ -1,0 +1,8 @@
+{
+  "name": "safe-extract",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Unzips with the operating system's own tool, then checks that nothing points outside the folder.",
+  "main": "index.cjs",
+  "license": "MIT"
+}

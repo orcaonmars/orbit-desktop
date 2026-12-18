@@ -1,5 +1,5 @@
 import { downloadArtifact } from '@electron/get';
-import extract from 'extract-zip';
+import extract from 'safe-extract';
 import { spawn } from 'node:child_process';
 import { access, mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
