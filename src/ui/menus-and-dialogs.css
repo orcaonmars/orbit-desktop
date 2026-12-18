@@ -14,18 +14,18 @@
 .model-results > section + section { margin-top:var(--space-2); border-block-start:1px solid var(--rule); }
 .model-results h2 { font:600 var(--type-label)/1.35 var(--ui-font); color:var(--muted); margin:var(--space-2) var(--space-2) var(--space-1); overflow-wrap:anywhere; }
 .model-results button > span { flex:1; min-width:0; }
-.model-results button > svg { flex:none; color:var(--accent); }
-.model-results button[aria-checked=true] { background:var(--accent-soft); }
+.model-results button > svg { flex:none; color:var(--text); }
+.model-results button[aria-checked=true] { background:var(--surface-2); }
 .model-provider-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:var(--space-1); }
-.model-provider-heading small { font-size:var(--type-label); color:var(--accent); font-weight:500; }
+.model-provider-heading small { font-size:var(--type-label); color:var(--muted); font-weight:500; }
 .model-results .model-context-hint { display:block; font-size:var(--type-label); margin-top:2px; color:var(--muted); }
 .model-empty { color:var(--muted); font-size:var(--type-note); padding:var(--space-3); line-height:1.5; }
 .model-search,.model-state { display:flex; align-items:center; gap:var(--space-2); padding:var(--space-1) var(--space-2); color:var(--muted); }
 .model-search { border-bottom:1px solid var(--rule); }
 .model-search input { border:0; background:transparent; width:100%; min-width:0; padding:var(--space-2) 0; }
 .model-state { flex-wrap:wrap; }
-.model-state button { width:auto; margin-inline-start:auto; color:var(--accent); }
-.flyout .manage-models { margin-top:var(--space-1); border-top:1px solid var(--rule); border-radius:0 0 var(--radius-control) var(--radius-control); color:var(--accent); }
+.model-state button { width:auto; margin-inline-start:auto; color:var(--text); }
+.flyout .manage-models { margin-top:var(--space-1); border-top:1px solid var(--rule); border-radius:0 0 var(--radius-control) var(--radius-control); color:var(--text); }
 .overlay:has(> .modal) { --dialog-top:clamp(var(--space-3),6vh,48px);
   padding:var(--dialog-top) var(--space-4) var(--space-4); max-height:100vh; overflow:auto; overscroll-behavior:contain;
 }

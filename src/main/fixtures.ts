@@ -176,8 +176,8 @@ export function fixtureData(theme: Theme, screen: FixtureScreen | 'a11y-review',
   ].join('\n\n'), { thinking: 'Check the arithmetic, then give a short Python example.', thinkingMs: 12_100, usedTokens: 7200 });
   const tree = addChild(fromLinear([prompt, initialReply]), prompt.id, readingReply);
   const chats = [
-    thread('fixture-chat', 'Observation totals', now, [], { ...tree, messages: activePath(tree), pinned: true, usedTokens: 7200 }),
-    thread('fixture-act', 'Update the field guide', now - 5000, [
+    thread('fixture-chat', 'Observation totals', now - 6 * 60_000, [], { ...tree, messages: activePath(tree), pinned: true, usedTokens: 7200 }),
+    thread('fixture-act', 'Update the field guide', now - 40 * 60_000, [
       question('task-user', 'Add a short checklist to the field guide.'),
       reply('task-assistant', 'I have a small edit ready for review.'),
     ], { mode: 'act', workspace: 'C:/Orbit/Sample workspace', workspaceId: 'fixture',

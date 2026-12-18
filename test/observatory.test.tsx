@@ -31,13 +31,12 @@ describe('Observatory', () => {
     expect(css).toContain(stack);
   });
 
-  it('keeps the planet decorative and the four actions named', () => {
-    const html = renderToStaticMarkup(<EmptyChat name="Long name" setPrompt={() => undefined}/>);
-    expect(html).toMatch(/<svg class="horizon"[^>]*aria-hidden="true"/);
-    expect(html).toContain('class="horizon-dot"');
-    expect(html).toContain('What are we working on?');
-    expect(html.match(/<button/g)).toHaveLength(4);
-    expect(html.match(/<strong>[^<]+<\/strong>/g)).toHaveLength(4);
+  it('keeps the empty chat free of template suggestion cards', () => {
+    const html = renderToStaticMarkup(<EmptyChat name="Long name" setPrompt={() => undefined} attach={() => undefined}/>);
+    expect(html).not.toContain('class="horizon"');
+    expect(html).not.toContain('class="starter"');
+    expect(html.match(/<button/g)).toHaveLength(1);
+    expect(html).toContain('Drop screenshots or files anywhere');
   });
 
   it('does not repeat the assistant mark on a thinking disclosure', () => {

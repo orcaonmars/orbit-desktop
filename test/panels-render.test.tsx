@@ -4,7 +4,7 @@ import type { Connection, Persona } from '../src/shared';
 import type { SlashCommand } from '../src/composer';
 import { RiskList, SummaryNotice, TodoPanel } from '../src/ui/agent-panels';
 import { ComposerMenu, commandOptions, composerMenuId, optionId, pathOptions } from '../src/ui/composer-menu';
-import { EmptyChat, EmptyTask } from '../src/ui/empty-chat';
+import { EmptyChat, EmptyTask, when } from '../src/ui/empty-chat';
 import { ModelMenu } from '../src/ui/model-menu';
 import { Palette, paletteOptionId } from '../src/ui/palette';
 import { Syntax } from '../src/ui/syntax';
@@ -84,33 +84,54 @@ describe('EmptyTask', () => {
 });
 
 describe('EmptyChat', () => {
-  it('offers the four default starters without a persona', () => {
-    const html = renderToStaticMarkup(<EmptyChat setPrompt={noop}/>);
-    for (const title of ['Explain it simply', 'Draft a reply', 'Read a file', 'Plan the week']) expect(html).toContain('<strong>' + title + '</strong>');
-    expect(count(html, 'class="starter"')).toBe(4);
+  const recent = [
+    { id: 'a', title: 'Observation totals', updated: Date.now() - 5 * 60_000 },
+    { id: 'b', title: 'Update the field guide', updated: Date.now() - 3 * 3_600_000 },
+  ];
+
+  it('offers the drop zone, recent chats and the phone link, with no suggestion cards', () => {
+    const html = renderToStaticMarkup(<EmptyChat setPrompt={noop} attach={noop} recent={recent} openChat={noop}
+      phonePaired={false} openPhone={noop}/>);
+    expect(html).toContain('class="drop-zone"');
+    expect(html).toContain('Pick up where you left off');
+    expect(html).toContain('<span>Observation totals</span><small>5 min ago</small>');
+    expect(html).toContain('<span>Update the field guide</span><small>3 h ago</small>');
+    expect(html).toContain('Pair your phone');
+    expect(html).not.toContain('class="starter"');
   });
 
-  it('uses a persona starters in place of the defaults', () => {
+  it('says when the phone is already paired', () => {
+    expect(renderToStaticMarkup(<EmptyChat setPrompt={noop} phonePaired openPhone={noop}/>)).toContain('Your phone is paired');
+  });
+
+  it('lists an assistant\'s own prompts under its name', () => {
     const persona: Persona = { name: 'Tutor', instructions: '', tagline: '', greeting: '',
       starters: [{ title: 'Quiz me', hint: 'Five quick questions', prompt: 'Quiz me on ', icon: 'bulb' }] };
     const html = renderToStaticMarkup(<EmptyChat persona={persona} setPrompt={noop}/>);
-    expect(count(html, 'class="starter"')).toBe(1);
-    expect(html).toContain('<strong>Quiz me</strong><span>Five quick questions</span>');
-    expect(html).not.toContain('Explain it simply');
+    expect(html).toContain('<h2>Tutor</h2>');
+    expect(html).toContain('<span>Quiz me</span><small>Five quick questions</small>');
   });
 
-  it('keeps the defaults for a persona with no starters', () => {
+  it('shows nothing extra for an assistant with no prompts and no history', () => {
     const persona: Persona = { name: 'Plain', instructions: '', tagline: '', greeting: '', starters: [] };
-    expect(count(renderToStaticMarkup(<EmptyChat persona={persona} setPrompt={noop}/>), 'class="starter"')).toBe(4);
+    expect(count(renderToStaticMarkup(<EmptyChat persona={persona} setPrompt={noop}/>), 'class="empty-row"')).toBe(0);
   });
 
-  it('keeps the greeting in a project, includes its name and hides starters', () => {
-    const html = renderToStaticMarkup(<EmptyChat projectName="Thesis" setPrompt={noop}/>);
+  it('keeps the greeting in a project and names it', () => {
+    const html = renderToStaticMarkup(<EmptyChat projectName="Thesis" setPrompt={noop} attach={noop} recent={recent} openChat={noop}/>);
     expect(html).toMatch(/<h1>(?:Good morning|Good afternoon|Good evening|Still up\?)<\/h1>/);
-    expect(html).toContain('class="horizon"');
     expect(html).toContain('<strong>Thesis</strong>');
     expect(html).toContain('Chats here use this project&#x27;s instructions and files.');
-    expect(html).not.toContain('class="starters"');
+    expect(html).not.toContain('class="drop-zone"');
+  });
+});
+
+describe('when', () => {
+  const now = Date.UTC(2026, 11, 18, 12);
+  it('reads recent times plainly', () => {
+    expect(when(now - 20_000, now)).toBe('Just now');
+    expect(when(now - 12 * 60_000, now)).toBe('12 min ago');
+    expect(when(now - 26 * 3_600_000, now)).toBe('Yesterday');
   });
 });
 
