@@ -655,3 +655,17 @@ export interface PluginReview {
 }
 export type PluginStatus = 'ready' | 'changed' | 'missing';
 export interface PluginInfo extends Omit<PluginReview, 'skipped' | 'replaces'> { enabled: boolean; status: PluginStatus }
+
+export function ollamaDownloadUrl(platform?: string): string {
+  if (platform === 'win32') return 'https://ollama.com/download/windows';
+  if (platform === 'darwin') return 'https://ollama.com/download/mac';
+  if (platform === 'linux') return 'https://ollama.com/download/linux';
+  return 'https://ollama.com/download';
+}
+
+export function ollamaDownloadUrlFromUserAgent(userAgent = ''): string {
+  if (/Windows/i.test(userAgent)) return ollamaDownloadUrl('win32');
+  if (/Macintosh|Mac OS X/i.test(userAgent)) return ollamaDownloadUrl('darwin');
+  if (/Linux/i.test(userAgent)) return ollamaDownloadUrl('linux');
+  return ollamaDownloadUrl();
+}

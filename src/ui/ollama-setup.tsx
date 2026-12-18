@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { recommendedOllamaModel, type OllamaProgress, type OllamaStatus } from '../shared';
+import { ollamaDownloadUrlFromUserAgent, recommendedOllamaModel, type OllamaProgress, type OllamaStatus } from '../shared';
 
 const labels = {
   checking: 'Checking for Ollama…',
@@ -72,7 +72,12 @@ export function OllamaSetup({ onModels, disabled }: {
       {error && <p className="error" role="alert">{error}</p>}
       <div className="form-actions">
         {status?.state === 'missing' && <button type="button" className="secondary" disabled={disabled}
-          onClick={() => void window.orbit.ollamaDownload().then(result => { if (!result.ok) setError('Visit https://ollama.com/download/windows to install Ollama.'); })}>Download Ollama ↗</button>}
+          onClick={() => void window.orbit.ollamaDownload().then(result => {
+            if (!result.ok) {
+              const url = ollamaDownloadUrlFromUserAgent(typeof navigator !== 'undefined' ? navigator.userAgent : '');
+              setError(`Visit ${url} to install Ollama.`);
+            }
+          })}>Download Ollama ↗</button>}
         {canPull && <button type="button" className="primary" data-pull disabled={disabled}
           onClick={() => void refresh(true)}>Get {recommendedOllamaModel} · 2 GB</button>}
         <button type="button" className="secondary" disabled={disabled || (!status && !error)}
