@@ -1,5 +1,5 @@
 import { afterRelayEdit } from '../relay';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type UIEvent } from 'react';
 import { OllamaSetup } from './ollama-setup';
 import RelaySettings from './relay-settings';
 import { CodexSignIn } from './codex-sign-in';
@@ -58,6 +58,14 @@ function FontPicker({ label, value, choices, save }: {
 function draftConnection(kind: Connection['kind'] = 'lmstudio'): Connection {
   return { id: '', kind, name: presets[kind].label, url: presets[kind].url, model: kind === 'codex' ? 'default' : '' };
 }
+
+
+/** Heading ids of the settings sections, in page order, with their names in the section list. */
+export const settingsSections = [
+  ['settings-general', 'General'], ['settings-connection', 'Model connection'], ['drive-title', 'Drive for Windows'],
+  ['settings-approvals', 'Workspace approvals'], ['settings-continuity', 'Keep work going'], ['settings-appearance', 'Appearance'],
+  ['settings-profile', 'Personal'], ['settings-memory', 'Memory'], ['settings-archive', 'Archived chats'],
+] as const;
 
 export default function Settings({ data, voiceMissing, update, close, runSetup, unarchive, deleteChat, openWhatsNew, focusDrive, onDriveFocus, focusConnection, onConnectionFocus }: {
   data: AppData; voiceMissing: boolean; update: (next: AppData | ((current: AppData) => AppData)) => void; close: () => void; runSetup: () => void;
@@ -165,6 +173,23 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
     if (result.ok) update({ ...data, zoom: value });
     else setPreferenceError(result.error);
   }
+  const [current, setCurrent] = useState<string>(settingsSections[0][0]);
+  // The section list follows the page: the last section whose heading has reached the top is current.
+  function follow(event: UIEvent<HTMLElement>) {
+    const top = event.currentTarget.getBoundingClientRect().top + 96;
+    let found: string = settingsSections[0][0];
+    for (const [id] of settingsSections) {
+      const element = document.getElementById(id);
+      if (element && element.getBoundingClientRect().top <= top) found = id;
+    }
+    setCurrent(found);
+  }
+  function jump(id: string) {
+    const target = document.getElementById(id);
+    target?.closest('section')?.scrollIntoView({ block: 'start' });
+    if (target) { target.tabIndex = -1; target.focus({ preventScroll: true }); }
+    setCurrent(id);
+  }
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     const restore = rememberOpener();
@@ -172,7 +197,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
     if (!focusDrive && !focusConnection) heading.current?.focus();
     return restore;
   }, []);
-  return <section className="settings scroll" aria-labelledby="settings-heading">
+  return <section className="settings scroll" aria-labelledby="settings-heading" onScroll={follow}>
     <div className="page-inner">
       <div className="page-heading"><div><h1 id="settings-heading" tabIndex={-1} ref={heading}>Settings</h1><p>Manage your model connections and Orbit’s appearance.</p></div>
         <button className="icon-plain" aria-label="Close settings" title="Close settings" onClick={close}><Icon name="close"/></button>
@@ -181,6 +206,12 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
         <ErrorNote error={preferenceError}/>
         <button type="button" className="secondary" onClick={() => setPreferenceError('')}>Dismiss</button>
       </div>}
+      <div className="settings-layout">
+      <nav className="settings-nav" aria-label="Settings sections">
+        {settingsSections.map(([id, label]) => <button type="button" key={id} aria-current={current === id ? 'true' : undefined}
+          onClick={() => jump(id)}>{label}</button>)}
+      </nav>
+      <div className="settings-sections">
       <section className="setting-card general-settings" role="group" aria-labelledby="settings-general">
         <div className="section-label"><span className="section-icon"><Icon name="gear"/></span><div><h2 id="settings-general">General</h2></div></div>
         <div className="quick-settings" role="group" aria-label="Quick ask">
@@ -341,6 +372,8 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
       <Personal data={data} update={update}/>
       <Memory data={data} update={update}/>
       <ArchivedChats chats={data.threads.filter(chat => chat.archived)} unarchive={unarchive} remove={deleteChat}/>
+      </div>
+      </div>
     </div>
   </section>;
 }

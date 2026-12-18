@@ -30,7 +30,7 @@ const paths = {
   copy: 'M8 8h12v12H8zM4 16V4h12', file: 'M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6',
   bolt: 'm13 2-8 12h6l-1 8 9-12h-6l1-8Z', book: 'M3 4h7l2 2 2-2h7v15h-7l-2 2-2-2H3zM12 6v15',
   bulb: 'M9 18h6m-5 3h4M9 15c0-2-4-3-4-7a7 7 0 1 1 14 0c0 4-4 5-4 7', code: 'm8 7-5 5 5 5m8-10 5 5-5 5',
-  folder: 'M3 6h7l2 2h9v12H3z', phone: 'M7 2h10v20H7zM11 18h2', check: 'm5 12 4 4L19 6',
+  image: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01', folder: 'M3 6h7l2 2h9v12H3z', phone: 'M7 2h10v20H7zM11 18h2', check: 'm5 12 4 4L19 6',
   more: 'M5 12h.01M12 12h.01M19 12h.01', sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2m0-14-2 2M7 17l-2 2',
 } as const;
 export type IconName = keyof typeof paths;

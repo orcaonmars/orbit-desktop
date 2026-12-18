@@ -171,3 +171,12 @@ A refinement pass, not a redesign. The look stays: Geist and Instrument Serif, t
 Checks: lint, build, 2,575 tests, the full offscreen fixture review in all four variants (night, paper, midnight, 150% zoom).
 
 Screenshots, after the refinement: showcase/chat, fleet, goal-plan, screenshot-results, usage, settings and drive, plus dark/setup, retaken at 2560 × 1600 from the same demo fixtures. The snip strip didn't change. The Android showcase shots show screens this pass didn't touch, so they stay.
+
+## Design pass 2, December 18
+
+The first refinement was too light: the empty chat still looked like a template. This pass changes what you see first.
+
+- Empty chat: the four suggestion cards and the planet are gone. The greeting is smaller and muted. Below it: a drop zone that says Orbit takes two hundred screenshots at once, the last three chats with how long ago they changed, and the phone link (pair, or paired).
+- Settings: a section list on the left, flat sections split by a rule, no icon chips or card boxes. The Drive and appearance sub-options are a plain list of rows. At narrow widths and 150% zoom the list becomes a row of tabs.
+- Accent: peach is only for the primary action (send, save, start). New chat, the selected chat, segment and fleet tab selection, menu checks and section marks are neutral. A fleet task's Resume is secondary, so New task is the one primary on that screen.
+- Before and after images: [design-review](design-review/README.md#pass-2).

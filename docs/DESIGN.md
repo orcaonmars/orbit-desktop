@@ -12,7 +12,7 @@ Set values once in [theme.css](../src/ui/theme.css), never in a panel.
 | Role | Token and use |
 | --- | --- |
 | Depth | Night: `--bg` #16181A, `--sidebar` #191B1E, `--surface` #222428. Use `--inset` for a quiet row and `--raised` for the editor. Thin `--rule` lines beat nested cards. |
-| Signal | Sun `--accent` #DDA77F for selection, progress and the main action. Pair `--accent-fill` with `--on-accent`. One accent at a time. Saved appearance choices remap roles, never stack colors. |
+| Signal | Sun `--accent` #DDA77F only for the one primary action on a screen (send, save, start), inline links, progress and focus. Selection, New chat, toggles and section marks stay neutral: `--surface-2` with `--text`. Pair `--accent-fill` with `--on-accent`. Saved appearance choices remap roles, never stack colors. |
 | Meaning | Warm white text, muted support, faint labels. Positive and negative colors only reinforce words. Syntax, diffs, user swatches and attachments retain their own meaning. |
 | Type | Geist for UI, regular Instrument Serif for greetings, empty-state headings and page titles. Respect the selected interface face. `--type-*`: micro 11, label 12, note 13, UI 14, reading 16, title 18, number 24, heading 32, greeting 44, and no size outside them. Use sentence case, 400 for body, 500 for emphasis in a line and 600 for titles and buttons. Tabular digits for changing values. |
 | Space | `--space-1/2/3/4/5/6/8`: 4, 8, 12, 16, 20, 24, 32 px, on a 4 px grid. 2 px only nudges a hairline or an icon into optical alignment. Pair a close label with its field; leave more room between groups. If something feels cramped, add a step, not a pixel. |
@@ -31,6 +31,11 @@ and [Instrument Serif](../public/fonts/OFL-InstrumentSerif.txt) beside the font 
 - A list can be waiting, empty, ready or unavailable. Announce a wait politely, say what belongs in an empty list and how to start, and offer a concrete recovery on failure. Never turn a failed fetch into a count of zero. For local lists the parent owns loading and errors.
 - Keep focus visible. Let controls wrap, long text break, and dialogs scroll within the window. Preserve keyboard order and usable controls at 150% and 200%. Test forced colors and reduced motion.
 - Use the existing `--easing` and `--motion-*` tokens: tap 100 ms, follow 128 ms, enter 150 ms, panel 200 ms. Only ongoing work repeats (cycle 1200 ms). Reduced motion shows a stable state with a text equivalent.
+
+## Screens
+
+- **Empty chat.** A quiet greeting, then only what Orbit can do: a drop zone for any number of screenshots, the last three chats, the phone link. No suggestion cards, no illustration.
+- **Settings.** A section list on the left, flat sections on the right split by a rule. Sub-options are plain rows in a list, not boxes inside boxes. One primary button per section, at most.
 
 ## Copy
 

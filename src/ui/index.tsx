@@ -1570,7 +1570,10 @@ function App() {
             : !thread?.messages.length && !visiblePending ? mode === 'chat' ? <EmptyChat key={active ?? 'new'}
               persona={data.personas.find(persona => persona.name === (thread?.persona ?? data.activePersona))}
               name={thread?.temporary ? undefined : data.personal?.name} projectName={project?.name}
-              attach={pickFiles} setPrompt={text => { setDraft(text); compose.current?.focus(); }}/>
+              attach={pickFiles} setPrompt={text => { setDraft(text); compose.current?.focus(); }}
+              recent={data.threads.filter(item => item.id !== active && !item.archived && !item.temporary && item.messages.length)
+                .sort((a, b) => b.updated - a.updated).slice(0, 3)}
+              openChat={id => changeThread(id)} phonePaired={phoneHealth?.status === 'paired'} openPhone={() => navigate('phone')}/>
             : <EmptyTask hasWorkspace={inTask} openFolder={() => void chooseWorkspace()}/>
             : <div className="messages" role="log" aria-label="Messages" aria-relevant="additions"
               aria-busy={Boolean(visiblePending)} key={active}
