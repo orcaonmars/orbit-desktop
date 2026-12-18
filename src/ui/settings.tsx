@@ -251,7 +251,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
             if (result.ok) update(current => ({ ...current, relay: result.value }));
             return result;
           }}/>
-        <button className="setup-again" onClick={runSetup}>Run first-run again</button>
+        <button className="setup-again" onClick={runSetup}>Run setup again</button>
       </section>
       <DriveSettings connection={data.connections.find(item => item.id === data.activeConnection)}
         apps={data.driveApps} onApps={driveApps => update({ ...data, driveApps })}

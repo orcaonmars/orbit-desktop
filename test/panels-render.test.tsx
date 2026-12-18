@@ -86,7 +86,7 @@ describe('EmptyTask', () => {
 describe('EmptyChat', () => {
   it('offers the four default starters without a persona', () => {
     const html = renderToStaticMarkup(<EmptyChat setPrompt={noop}/>);
-    for (const title of ['Explain something', 'Help me write', 'Look at a file', 'Make a plan']) expect(html).toContain('<strong>' + title + '</strong>');
+    for (const title of ['Explain it simply', 'Draft a reply', 'Read a file', 'Plan the week']) expect(html).toContain('<strong>' + title + '</strong>');
     expect(count(html, 'class="starter"')).toBe(4);
   });
 
@@ -96,7 +96,7 @@ describe('EmptyChat', () => {
     const html = renderToStaticMarkup(<EmptyChat persona={persona} setPrompt={noop}/>);
     expect(count(html, 'class="starter"')).toBe(1);
     expect(html).toContain('<strong>Quiz me</strong><span>Five quick questions</span>');
-    expect(html).not.toContain('Explain something');
+    expect(html).not.toContain('Explain it simply');
   });
 
   it('keeps the defaults for a persona with no starters', () => {

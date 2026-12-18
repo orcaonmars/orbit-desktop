@@ -9,7 +9,7 @@ describe('notes before tool steps', () => {
     expect(ui).toContain("message.id === lastReply ? ' last-reply' : message.toolCalls?.length ? ' step-note' : ''");
   });
   it('keeps their actions out of the flow so steps sit close together', () => {
-    expect(css).toMatch(/\.assistant-row\.step-note\s*\{\s*margin-bottom:10px;/);
+    expect(css).toMatch(/\.assistant-row\.step-note\s*\{\s*margin-bottom:8px;/);
     expect(css).toMatch(/\.assistant-row\.step-note \.message-actions:not\(:has\(\.branch-arrows\)\)\s*\{[^}]*position:absolute;[^}]*top:0;/);
   });
 });

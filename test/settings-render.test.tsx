@@ -71,7 +71,7 @@ describe('settings sections', () => {
     expect(html).not.toContain('id="connection-notice"');
     expect(html).toMatch(/<button type="button" class="secondary">.*Test connection<\/button>/);
     expect(html).toContain('<button class="primary">Save connection</button>');
-    expect(html).toContain('Run first-run again');
+    expect(html).toContain('Run setup again');
   });
 });
 

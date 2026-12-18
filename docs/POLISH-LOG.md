@@ -156,3 +156,16 @@ Changed, Android:
 Screenshots:
 - Desktop: showcase/chat, fleet, goal-plan, screenshot-results, usage, snip, settings, drive; dark/setup.
 - Android: showcase/chat, compare, import. The old drawer and settings shots were removed.
+
+## Design refinement, December 18
+
+A refinement pass, not a redesign. The look stays: Geist and Instrument Serif, the planet mark, dark first, the warm gold accent.
+
+- [DESIGN.md](DESIGN.md) now sets the full system: five type sizes and three weights, a 4 px spacing grid, five corner radii plus the pill, which surfaces cast shadows, one icon per idea, and how copy should sound.
+- The stylesheets use the system. 114 font sizes and 84 radii moved to tokens; 212 paddings, margins and gaps were rounded to the grid. Two duplicate `.modal` and `.setting-card` rules were merged.
+- Every disclosure uses one turning chevron instead of the browser's triangle. The Drive card's sections are boxed like the other settings.
+- Empty chat starters are concrete: "Explain it simply", "Draft a reply", "Read a file", "Plan the week".
+- "Run first-run again" is now "Run setup again".
+- Before and after images: [design-review](design-review/README.md).
+
+Checks: lint, build, 2,575 tests, the full offscreen fixture review in all four variants (night, paper, midnight, 150% zoom).

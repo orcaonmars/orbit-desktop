@@ -19,7 +19,7 @@
 .photo-fan > span {
   grid-area:1 / 1; display:block; width:39px; height:46px; overflow:hidden;
   background:var(--surface-2); border:2px solid var(--surface); border-radius:var(--radius-small);
-  box-shadow:var(--menu-shadow); color:var(--muted); font-size:10px;
+  box-shadow:var(--menu-shadow); color:var(--muted); font-size:var(--type-micro);
 }
 .photo-fan > span:first-child { transform:translateX(-13px) rotate(-14deg); }
 .photo-fan > span:nth-child(2) { transform:translateX(13px) rotate(14deg); }
@@ -47,7 +47,7 @@
 .photo-thumb b,.photo-remove {
   position:absolute; background:var(--raised); border:1px solid var(--line); font-size:var(--type-label); font-variant-numeric:tabular-nums;
 }
-.photo-thumb b { bottom:4px; left:4px; padding:1px 6px; border-radius:var(--radius-small); }
+.photo-thumb b { bottom:4px; left:4px; padding:1px 8px; border-radius:var(--radius-small); }
 .photo-remove { display:grid; place-items:center; top:-5px; right:-5px; width:30px; height:30px; padding:0; border-radius:50%; }
 .photo-remove:hover { color:var(--negative); }
 @media (forced-colors:active) {

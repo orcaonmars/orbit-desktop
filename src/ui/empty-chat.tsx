@@ -4,10 +4,10 @@ import { greeting, moonPosition } from './horizon';
 import { Icon, iconName, type IconName } from './visuals';
 
 const defaults: { icon: IconName; title: string; hint: string; prompt: string; attachment?: boolean }[] = [
-  { icon: 'bulb', title: 'Explain something', hint: 'A term or how something works', prompt: 'Explain ' },
-  { icon: 'edit', title: 'Help me write', hint: 'An email, a message, or a cover letter', prompt: 'Help me write ' },
-  { icon: 'file', title: 'Look at a file', hint: 'Summarize or find the key points', prompt: '', attachment: true },
-  { icon: 'task', title: 'Make a plan', hint: 'A trip, a study week, or a project', prompt: 'Make a plan for ' },
+  { icon: 'bulb', title: 'Explain it simply', hint: 'A term, an error or a paragraph', prompt: 'Explain this simply: ' },
+  { icon: 'edit', title: 'Draft a reply', hint: 'Paste the message and say the tone', prompt: 'Draft a reply to this message: ' },
+  { icon: 'file', title: 'Read a file', hint: 'A PDF, a screenshot or your notes', prompt: '', attachment: true },
+  { icon: 'task', title: 'Plan the week', hint: 'A trip, an exam or a project', prompt: 'Plan my week around ' },
 ];
 
 export function EmptyTask({ hasWorkspace, openFolder }: { hasWorkspace: boolean; openFolder: () => void }) {
