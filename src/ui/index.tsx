@@ -48,7 +48,7 @@ function ReplyWatch({ message, settings, retryAt }: { message: Partial<Message>;
     continuation: message.continuation, pausedAtLimit: message.pausedAtLimit,
     // Plain words for provider and network failures; messages Orbit wrote itself pass through unchanged.
     error: message.error && friendlyError(message.error).message,
-    resumed: message.resumed, budgetReached: message.budgetReached,
+    resumed: message.resumed, budgetReached: message.budgetReached, outputLimit: message.outputLimit,
     retryInSeconds: retryAt ? Math.max(1, Math.ceil((retryAt - now) / 1000)) : message.retryInSeconds, stallSeconds: settings.stallSeconds });
   if (!watch) return null;
   return <small className={'watch-status ' + watch.tone} data-watch={watch.label}><b role="status">{watch.label}</b><span>{watch.detail}</span></small>;

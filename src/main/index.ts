@@ -909,6 +909,8 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
         delete thread.resume;
         if (!assistant.text && !result.calls.length) throw new Error('The model returned an empty reply.');
         assistant.status = 'done';
+        // Never retried on its own: the owner decides whether a longer answer is worth another request.
+        if ('cutOff' in result && result.cutOff) assistant.outputLimit = true;
         const references = mentionedPhotos(photoSources, assistant.text);
         if (references) assistant.photoSources = references;
         if (result.tokens != null && result.tokens >= 0) {

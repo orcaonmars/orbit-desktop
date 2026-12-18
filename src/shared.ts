@@ -256,6 +256,8 @@ export interface Message {
   /** The step limit paused this reply, so the owner must send a message to continue. */
   pausedAtLimit?: boolean;
   budgetReached?: boolean;
+  /** The provider stopped this reply at its output limit. The text is kept, and it is not complete. */
+  outputLimit?: boolean;
   /** Pin a manual continuation to the provider and model that produced the partial reply. */
   budgetSource?: string;
   resumed?: boolean;

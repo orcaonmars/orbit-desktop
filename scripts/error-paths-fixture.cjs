@@ -21,6 +21,13 @@ module.exports = async ({ run, contents, click, until, win }) => {
     const encoder = new TextEncoder();
     return new Response(new ReadableStream({
       start(controller) {
+        if (name === 'length') {
+          // #247: the provider stops at its output limit, mid-sentence.
+          controller.enqueue(encoder.encode('data: ' + JSON.stringify({ choices: [{ delta: { content: 'The next step is' }, finish_reason: 'length' }] }) + '\n\n'));
+          controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+          controller.close();
+          return;
+        }
         controller.enqueue(encoder.encode('data: ' + JSON.stringify({ choices: [{ delta: { content: 'A clear night.' } }] }) + '\n\n'));
         if (name === 'cancel') return; // Stay open until the person stops it.
         controller.enqueue(encoder.encode('data: [DONE]\n\n'));
@@ -69,6 +76,13 @@ module.exports = async ({ run, contents, click, until, win }) => {
   const stopped = await run(`${last}.innerText`);
   assert.ok(stopped.includes('You stopped this reply') && stopped.includes('A clear night.'), stopped);
   assert.ok(await run(`[...${last}.querySelectorAll('button')].some(b => b.textContent === 'Try again' || b.getAttribute('aria-label') === 'Try again')`));
-  console.log('Five provider failures explained with a way out, a cleared limit answered and a stopped reply kept.');
+  // A reply cut off by the output limit keeps its words and says why it ends early, with no automatic retry.
+  await ask('length');
+  await until(`${last}?.querySelector('[data-watch]')?.dataset.watch === 'Needs you'`, 'output limit status', 30_000);
+  const cut = await run(`${last}.innerText`);
+  assert.ok(cut.includes('The next step is') && cut.includes('output limit'), cut);
+  await new Promise(done => setTimeout(done, 1500));
+  assert.equal(seen.filter(name => name === 'length').length, 1, 'An output-limited reply is not retried on its own');
+  console.log('Five provider failures explained with a way out, a cleared limit answered, a stopped reply kept and an output limit shown.');
   return win.close();
 };

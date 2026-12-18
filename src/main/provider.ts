@@ -215,6 +215,8 @@ export async function consumeStream(body: ReadableStream<Uint8Array>, onDelta: (
   let thinking = '';
   let finished = false;
   let terminalPacket = false;
+  // The provider stopped at its output token limit: a real ending, but not a finished answer.
+  let cutOff = false;
   const sources = new Map<string, string>();
   const cite = (annotations: unknown) => {
     if (!Array.isArray(annotations)) return;
@@ -261,6 +263,7 @@ export async function consumeStream(body: ReadableStream<Uint8Array>, onDelta: (
     }
     if (typeof choice?.finish_reason === 'string' && choice.finish_reason) {
       if (requireEnd === 'stop' && (choice.finish_reason !== 'stop' || terminalPacket)) throw new Error('Incomplete photo reply.');
+      cutOff = choice.finish_reason === 'length';
       terminalPacket = true;
     }
     const delta = choice?.delta;
@@ -310,13 +313,14 @@ export async function consumeStream(body: ReadableStream<Uint8Array>, onDelta: (
     content += list;
     onDelta(list);
   }
-  return { content, ...(thinking ? { thinking } : {}), calls: [...calls.entries()].sort(([a], [b]) => a - b).map(([, call]) => call), tokens: meter.snapshot().total };
+  return { content, ...(thinking ? { thinking } : {}), calls: [...calls.entries()].sort(([a], [b]) => a - b).map(([, call]) => call), tokens: meter.snapshot().total,
+    ...(cutOff ? { cutOff: true as const } : {}) };
 }
 
 /** Reads a searched reply from Anthropic's or Gemini's own API, with the cited pages listed after it. */
 export async function consumeNativeStream(kind: NativeKind, body: ReadableStream<Uint8Array>, onDelta: (text: string) => void,
   onThinking: (text: string) => void = () => {}, report?: ReportSources, meter = new UsageMeter(kind), signal?: AbortSignal) {
-  let content = '', thinking = '', ended = false;
+  let content = '', thinking = '', ended = false, cutOff = false;
   const sources = new Map<string, string>(), found = new Map<string, string>();
   const add = (into: Map<string, string>) => (url: unknown, title: unknown) => addSource(into, url, title);
   const sink = {
@@ -325,6 +329,7 @@ export async function consumeNativeStream(kind: NativeKind, body: ReadableStream
     source: add(sources),
     usage: (value: unknown) => meter.read(value),
     end: () => { ended = true; },
+    limit: () => { cutOff = true; },
   };
   function check() { if (content.length + thinking.length > 1_000_000) throw new Error('The streamed reply exceeded the size limit.'); }
   await readEvents(body, data => {
@@ -341,7 +346,7 @@ export async function consumeNativeStream(kind: NativeKind, body: ReadableStream
     content += listed;
     onDelta(listed);
   }
-  return { content, ...(thinking ? { thinking } : {}), calls: [] as ToolCall[], tokens: meter.snapshot().total };
+  return { content, ...(thinking ? { thinking } : {}), calls: [] as ToolCall[], tokens: meter.snapshot().total, ...(cutOff ? { cutOff: true as const } : {}) };
 }
 
 /** The web pages a searched reply cited, as a Markdown list after the reply. */

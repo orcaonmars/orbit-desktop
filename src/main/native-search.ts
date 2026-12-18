@@ -72,7 +72,9 @@ export function nativeSearchHeaders(kind: NativeKind, key: string | undefined): 
   return kind === 'anthropic' ? { 'x-api-key': key, 'anthropic-version': '2023-06-01' } : { 'x-goog-api-key': key };
 }
 
-type Sink = { text: (text: string) => void; thinking: (text: string) => void; source: (url: unknown, title: unknown) => void; usage: (value: unknown) => void; end: () => void };
+type Sink = { text: (text: string) => void; thinking: (text: string) => void; source: (url: unknown, title: unknown) => void; usage: (value: unknown) => void; end: () => void;
+  /** The model stopped at its output token limit. */
+  limit?: () => void };
 type Event = Record<string, unknown> | undefined;
 const object = (value: unknown) => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 const list = (value: unknown) => Array.isArray(value) ? value.slice(0, 100) : [];
@@ -103,6 +105,7 @@ export function anthropicEvent(data: Event, sink: Sink, fallback: (url: unknown,
   if (type === 'message_delta') {
     sink.usage(data?.usage);
     if (object(data?.delta)?.stop_reason === 'refusal') throw new Error('Anthropic declined to answer this request.');
+    if (object(data?.delta)?.stop_reason === 'max_tokens') sink.limit?.();
   }
   if (type === 'message_stop') sink.end();
 }
@@ -124,6 +127,7 @@ export function geminiEvent(data: Event, sink: Sink) {
   sink.usage(data?.usageMetadata);
   if (typeof candidate?.finishReason === 'string') {
     if (['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII'].includes(candidate.finishReason)) throw new Error('Gemini declined to answer this request.');
+    if (candidate.finishReason === 'MAX_TOKENS') sink.limit?.();
     sink.end();
   }
 }
