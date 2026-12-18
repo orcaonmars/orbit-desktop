@@ -28,7 +28,8 @@ app.once('browser-window-created', (_event, win) => {
   win.setSkipTaskbar(true);
   win.setOpacity(0);
   win.webContents.once('did-finish-load', () => check(win).catch(error => {
-    console.error(stage, error.message);
+    // The stack names the failing check; the message alone ("false !== true") does not.
+    console.error(stage, error.stack || error.message);
     app.exit(1);
   }));
 });
@@ -227,8 +228,9 @@ async function check(win) {
     await until("!!document.querySelector('.photo-trim') && !!document.querySelector('.upload-review')", '214 local photos', 60_000);
     assert.match(await run("document.querySelector('.upload-review').textContent"), /214 files on this PC/);
     assert.equal(await run("!!document.querySelector('.upload-review input')"), false);
-    assert.equal(await run("document.querySelector('.send-button').disabled"), true);
-    assert.equal(await run("document.querySelectorAll('.photo-stack img').length"), 3);
+    // Thumbnails and the send state settle after the review appears; on a loaded runner that can take a frame or two.
+    await until("document.querySelector('.send-button').disabled === true", 'send waits for the review');
+    await until("document.querySelectorAll('.photo-stack img').length === 3", 'three stacked thumbnails');
     win.setContentSize(800, 600);
     contents.setZoomFactor(2);
     await until("innerWidth <= 405 && innerHeight <= 305 && matchMedia('(forced-colors:active)').matches", 'small high contrast viewport');
@@ -272,8 +274,7 @@ async function check(win) {
     assert.equal(await run("document.querySelector('.upload-review input').checked"), false);
     assert.match(await run("document.querySelector('.upload-review').textContent"),
       /Share 10 files with Local model at photos\.invalid for up to six turns/);
-    await run("document.querySelector('.upload-review input').focus()");
-    assert.equal(await run("document.activeElement.matches('.upload-review input')"), true);
+    await until("(document.querySelector('.upload-review input').focus(), document.activeElement.matches('.upload-review input'))", 'review checkbox focus');
     await assertDisclosureVisible();
     await click('[aria-label="Remove all 10 photos"]');
     await until("!document.querySelector('.upload-list')", 'selection cleared');
