@@ -236,8 +236,8 @@ The waits are shortened. Keep the [still image](docs/brand/photo-fares.png) for 
 
 GitHub Pages source: `main` → `/docs`. Choose **Deploy from a branch** in Pages settings.
 Set the repository About website to the verified public site once enabled. The static page
-uses relative assets, existing demo captures and a silent 10-second MP4 made from the README
-GIF. Keep its still alternative and manual controls. Keep `docs/site/fonts` identical to
+uses relative assets and real app captures only: no video, glow or gradients, and one peach
+button (the download). The README keeps the fare GIF. Keep `docs/site/fonts` identical to
 `public/fonts` including licenses. Run `npm test -- test/desktop-pages.test.ts`.
 When a stable build is published, switch the primary download to the release.
 See [contributor checks](CONTRIBUTING.md) and the [FAQ](docs/FAQ.md).

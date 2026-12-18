@@ -46,15 +46,13 @@ it('ships an offline project page with relative assets and working section links
   }
 });
 
-it('lets readers start and stop the fare demo and use the still instead', () => {
-  const player = attrs(elements.find(node => node.tagName === 'video')!);
-  expect(player.has('autoplay')).toBe(false);
-  expect(player.has('loop')).toBe(false);
-  expect(player.has('controls')).toBe(true);
-  expect(player.get('aria-label')).toBeTruthy();
-  expect(player.get('poster')).toBe('brand/photo-fares.png');
-  expect(elements.some(node => node.tagName === 'a' && attrs(node).get('href') === player.get('poster'))).toBe(true);
-  expect(elements.some(node => node.tagName === 'source' && attrs(node).get('type') === 'video/mp4')).toBe(true);
+it('shows real screens, one primary action and no decoration', () => {
+  expect(elements.some(node => node.tagName === 'video' || node.tagName === 'audio')).toBe(false);
+  const shots = elements.filter(node => node.tagName === 'img' && attrs(node).get('src')!.startsWith('screenshots/'));
+  expect(shots.length).toBeGreaterThanOrEqual(3);
+  for (const shot of shots) expect(attrs(shot).get('alt')).toBeTruthy();
+  expect(elements.filter(node => (attrs(node).get('class') ?? '').split(' ').includes('primary'))).toHaveLength(1);
+  expect(text('docs/site/desktop.css')).not.toMatch(/gradient|box-shadow|text-shadow|blur\(/);
 });
 
 it('describes the built-in connections and the actual local download', () => {

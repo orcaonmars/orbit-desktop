@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark">
   <meta name="description" content="An open-source Windows app for chatting with your own models, comparing photos and running tasks in separate copies of a project.">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Orbit Desktop, open source for Windows</title>
   <link rel="icon" type="image/svg+xml" href="site/mark.svg">
   <link rel="stylesheet" href="site/desktop.css">
@@ -17,16 +17,17 @@
     <a class="brand" href="#main"><img alt="" src="site/mark.svg" width="28" height="28"> Orbit Desktop</a>
     <nav aria-label="On this page">
       <a href="#fleet">Fleet</a>
-      <a href="#photos">Photos</a>
+      <a href="#photos">Screenshots</a>
       <a href="#download">Download</a>
     </nav>
   </header>
   <main id="main">
     <section class="hero" aria-labelledby="title">
-      <h1 id="title">Your models, one workspace.</h1>
-      <p>An open-source Windows app. Chat with a model on your PC or a provider you choose, and let tasks work in separate copies of your project.</p>
+      <h1 id="title">Orbit Desktop</h1>
+      <p class="lead">A Windows app for chatting with your own models and handing tasks to them. Open source.</p>
+      <p>Use a model on your PC or a provider you choose. Send two hundred screenshots in one message. Let tasks work in separate copies of your project while you keep chatting.</p>
       <div class="actions">
-        <a class="primary" href="#download">Get Orbit Desktop</a>
+        <a class="primary" href="https://github.com/orcaonmars/orbit-desktop/actions/workflows/windows-package.yml?query=branch%3Amain">Download for Windows</a>
         <a href="https://github.com/orcaonmars/orbit-desktop">Source on GitHub</a>
       </div>
     </section>
@@ -36,42 +37,42 @@
     </figure>
 
     <section id="fleet" class="feature" aria-labelledby="fleet-title">
-      <h2 id="fleet-title">Work that keeps going.</h2>
-      <p>Fleet runs tasks side by side, in separate Git worktrees when you want them. Changes wait for your approval unless you allow them, and you can add guidance while a task runs.</p>
+      <h2 id="fleet-title">Tasks run side by side</h2>
+      <p>Fleet gives each task its own Git worktree when you want one. Changes wait for your approval unless you allow them, and you can add guidance while a task runs.</p>
     </section>
     <figure class="shot">
       <a href="screenshots/showcase/fleet.png"><img loading="lazy" alt="Fleet: one task needs you, and another resumes from its checkpoint with your guidance waiting" src="screenshots/showcase/fleet.png" width="2560" height="1600"></a>
     </figure>
 
-    <section id="photos" class="feature split" aria-labelledby="photos-title">
-      <div>
-        <h2 id="photos-title">Two hundred photos, one answer.</h2>
-        <p>Review the batches before they're sent. Orbit reads them in parts and points to the photo behind each answer.</p>
-        <p class="note">The demo uses fictional fares and a simulated reply. With a <a href="https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PHOTO-BATCHES.md#capability-check">supported direct OpenAI connection</a>, each request may cost money. <a href="brand/photo-fares.png">View the still</a> instead of the video.</p>
-      </div>
-      <figure>
-        <video controls playsinline muted preload="metadata" poster="brand/photo-fares.png" width="1000" height="512" aria-label="Finding the cheapest of 200 train fares, 10 seconds, no audio">
-          <source src="site/photo-fares.mp4" type="video/mp4">
-          <a href="site/photo-fares.mp4">Download the demo video</a>
-        </video>
-      </figure>
+    <section id="photos" class="feature" aria-labelledby="photos-title">
+      <h2 id="photos-title">Two hundred screenshots in one message</h2>
+      <p>Review the batches before they're sent. Orbit reads them in parts and labels every answer with the photo it came from, so a receipt total can be checked against photo 2, not taken on trust.</p>
+      <dl class="facts">
+        <div><dt>Per message</dt><dd>200 images</dd></div>
+        <div><dt>Per request</dt><dd>Set by your model</dd></div>
+        <div><dt>Results</dt><dd>Table, CSV, notes</dd></div>
+      </dl>
     </section>
+    <figure class="shot">
+      <a href="screenshots/showcase/screenshot-results.png"><img loading="lazy" alt="Three receipt photos read into a table with photo numbers, a guessed merchant marked Inferred, and Save as CSV" src="screenshots/showcase/screenshot-results.png" width="2560" height="1600"></a>
+    </figure>
+    <p class="note after">Demo receipts and a local test model. With a <a href="https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PHOTO-BATCHES.md#capability-check">supported direct OpenAI connection</a>, each request may cost money.</p>
 
     <section id="providers" class="feature" aria-labelledby="providers-title">
-      <h2 id="providers-title">Choose where questions go.</h2>
-      <p>Works with OpenAI, Anthropic, Google Gemini, OpenRouter, ChatGPT plan sign-in, LM Studio, Ollama and OpenAI-compatible servers. <a href="https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PROVIDERS.md">Set up a connection</a>.</p>
+      <h2 id="providers-title">Your provider, or a model on your PC</h2>
+      <p>OpenAI, Anthropic, Google Gemini, OpenRouter, ChatGPT plan sign-in, LM Studio, Ollama and OpenAI-compatible servers. Models in LM Studio or Ollama run offline once web search and the hosted relay are off. <a href="https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PROVIDERS.md">Set up a connection</a>.</p>
     </section>
     <figure class="shot">
       <a href="screenshots/showcase/settings.png"><img loading="lazy" alt="Settings: provider, model and a connection test" src="screenshots/showcase/settings.png" width="2560" height="1600"></a>
     </figure>
 
-    <section class="feature" aria-labelledby="guides-title"><h2 id="guides-title">Make it yours.</h2><p>Downloaded models in LM Studio or Ollama run offline on your PC. Use local chat with web search and hosted relay off.</p><p><a href="https://github.com/orcaonmars/orbit-desktop/blob/main/docs/README.md">Getting started, every provider, pairing and troubleshooting</a></p></section>
     <section id="download" class="feature" aria-labelledby="download-title">
-      <h2 id="download-title">Get Orbit Desktop.</h2>
+      <h2 id="download-title">Download</h2>
       <p>Windows x64. Until the first release, builds come from GitHub Actions: open the latest <strong>Windows package</strong> run, download the <strong>Orbit-Windows-x64</strong> artifact and run Orbit-Setup.</p>
       <div class="actions">
-        <a class="primary" href="https://github.com/orcaonmars/orbit-desktop/actions/workflows/windows-package.yml?query=branch%3Amain">Windows build</a>
+        <a class="button" href="https://github.com/orcaonmars/orbit-desktop/actions/workflows/windows-package.yml?query=branch%3Amain">Windows build</a>
         <a href="https://github.com/orcaonmars/orbit-desktop#download--windows-x64">Build from source</a>
+        <a href="https://github.com/orcaonmars/orbit-desktop/blob/main/docs/README.md">Guides and troubleshooting</a>
       </div>
       <p class="note">After the first release, the installer will also be on the <a href="https://github.com/orcaonmars/orbit-desktop/releases/latest">latest release</a> page.</p>
     </section>
