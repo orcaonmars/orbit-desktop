@@ -4,9 +4,11 @@ import type { Thread } from '../shared';
 export function chatTime(at: number, now = Date.now()) {
   const date = new Date(at);
   const clock = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  const day = (value: Date) => value.toDateString();
-  if (day(date) === day(new Date(now))) return 'Today ' + clock;
-  if (day(date) === day(new Date(now - 86_400_000))) return 'Yesterday ' + clock;
+  const day = date.toDateString();
+  const referenceDay = new Date(now);
+  if (day === referenceDay.toDateString()) return 'Today ' + clock;
+  referenceDay.setDate(referenceDay.getDate() - 1);
+  if (day === referenceDay.toDateString()) return 'Yesterday ' + clock;
   if (now - at >= 0 && now - at < 6 * 86_400_000) return date.toLocaleDateString('en-GB', { weekday: 'short' }) + ' ' + clock;
   return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + ', ' + clock;
 }
