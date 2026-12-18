@@ -17,16 +17,16 @@
 *这段 10 秒演示使用虚构票价和模拟回复，省略了部分等待时间。* [查看静态图](docs/brand/photo-fares.png)
 
 <p align="center"><a href="docs/screenshots/showcase/chat.png"><img src="docs/screenshots/showcase/chat.png" width="49%" alt="对话中用 Python 汇总实地调查数据并生成表格"></a>
-  <a href="docs/screenshots/showcase/fleet.png"><img src="docs/screenshots/showcase/fleet.png" width="49%" alt="Fleet 任务排查重试问题，显示检查点和下一轮的指导意见"></a>
+  <a href="docs/screenshots/showcase/goal-plan.png"><img src="docs/screenshots/showcase/goal-plan.png" width="49%" alt="Fleet 目标计划：两个按顺序执行的任务，各自使用独立文件夹，并有轮次和时间上限"></a>
   <br>
-  <a href="docs/screenshots/showcase/settings.png"><img src="docs/screenshots/showcase/settings.png" width="49%" alt="设置中的模型连接和测试按钮"></a>
-  <a href="docs/screenshots/showcase/drive.png"><img src="docs/screenshots/showcase/drive.png" width="49%" alt="Drive 允许和禁止操作的 Windows 应用列表"></a></p>
+  <a href="docs/screenshots/showcase/screenshot-results.png"><img src="docs/screenshots/showcase/screenshot-results.png" width="49%" alt="三张收据照片整理成表格，可按照片编号核对，并可保存为 CSV"></a>
+  <a href="docs/screenshots/showcase/usage.png"><img src="docs/screenshots/showcase/usage.png" width="49%" alt="同一对话使用了两个服务，显示每条回复的 token 数和估算费用，以及对话开始时间"></a></p>
 
 ## 为什么选 Orbit Desktop
 
 - **Fleet 计划：** 把目标拆成可审核的任务，在独立工作副本中运行。[查看 Fleet](docs/screenshots/showcase/fleet.png)。
 - 从配对的 Android 手机[指挥任务](docs/ENGINEERING.md)，在电脑上审核改动。
-- **截屏提问与截图整理：** 选择区域后先审核草稿；批量截图可整理成 CSV、时间线和笔记。[功能说明（英文）](docs/FEATURES.md)。
+- **截屏提问与截图整理：** 选择区域后直接提问；批量截图可整理成 CSV、时间线和笔记。[截屏示例](docs/screenshots/showcase/snip.png) · [功能说明（英文）](docs/FEATURES.md)。
 
 ## 安装到 Windows x64
 
@@ -35,5 +35,3 @@
 - **从源码运行：** 安装 Node.js 24 和 npm 11，解压[源码包](https://github.com/orcaonmars/orbit-desktop/archive/refs/heads/main.zip)，在项目目录打开命令提示符，运行 `npm ci --ignore-scripts && npm run build && npm start`。
 
 [使用文档（英文）](docs/README.md) · [功能说明（英文）](docs/FEATURES.md) · [参与贡献](CONTRIBUTING.md) · [安全说明](SECURITY.md)
-
-[![Star history](https://api.star-history.com/svg?repos=orcaonmars/orbit-desktop&type=Date)](https://star-history.com/#orcaonmars/orbit-desktop&Date)

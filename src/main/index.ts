@@ -100,7 +100,7 @@ import { fileReviewDialog } from './bridge/file-review-dialog';
 import { PhoneHost } from './bridge/host';
 import { ProtocolError } from './bridge/protocol';
 import { loadBridgeConfig, loadIdentity, qrPath, saveBridgeConfig } from './bridge/store';
-import { hostname } from 'node:os';
+import { homedir, hostname } from 'node:os';
 import { accentNames, presets, requiresProviderKey, readingFontNames, projectColors, themeNames, zoomLevels, type Project, type ProjectColor, type Accent, type ReadingFont, type AppData, type ChatTree, type Connection, type Message, type ProviderKind, type Reply, type Theme, type Thread, type ToolName, type ToolStep, type Zoom } from '../shared';
 
 const milestone = 5;
@@ -2972,6 +2972,42 @@ async function captureQuick(destination: string) {
   process.stdout.write('Quick ask streamed, saved and opened a tool-free reply in all requested views.\n');
 }
 
+/** Snip to ask as it opens after a region is picked: the snip, a typed question, nothing sent. Night theme only. */
+async function captureSnip(destination: string) {
+  const files = await attachmentFixtures(uploads);
+  state = fixtureData('dark', 'empty');
+  nativeTheme.themeSource = 'dark';
+  window = makeWindow();
+  try {
+    await window.loadURL(origin + '/?fixture=empty');
+    const panel = await quickWindow.show(origin, true);
+    if (!panel) throw new Error('Quick ask did not open.');
+    const contents = panel.webContents;
+    const waitFor = async (expression: string) => {
+      for (let attempt = 0; attempt < 180; attempt++) {
+        if (await contents.executeJavaScript(expression)) return;
+        await new Promise(resolve => setTimeout(resolve, 25));
+      }
+      throw new Error('Snip to ask did not reach the expected state.');
+    };
+    quickSnip = await uploads.add('Snip from Photos.png', Buffer.from(files.pngBytes, 'base64'), true, false, false);
+    await waitFor("!!document.querySelector('textarea')");
+    quickWindow.emit('quickSnip', quickSnip);
+    await waitFor("!!document.querySelector('.quick-snip img')?.naturalWidth");
+    await contents.executeJavaScript("document.querySelector('textarea').focus()");
+    await contents.insertText('Where could this be, and what time of day is it?');
+    await waitFor("!!document.querySelector('.send-button:not(:disabled)')");
+    await settleFixture(contents);
+    const [width, height] = panel.getContentSize();
+    await writeFile(join(destination, 'quick-snip-night.png'), await captureFixture(panel, width, height));
+    process.stdout.write('quick-snip-night.png\n');
+  } finally {
+    await dropSnip();
+    quickWindow.close(); window.destroy(); window = undefined;
+    await uploads.removeChat([files.image, files.pdf]);
+  }
+}
+
 async function screenshots() {
   globalThis.fetch = fixtureFetch;
   const qaFolder = resolve(app.getAppPath(), '.cache', 'qa-screenshots');
@@ -3181,6 +3217,7 @@ async function screenshots() {
   await mkdir(destination, { recursive: true });
   const selection = process.argv.find(arg => arg.startsWith('--orbit-capture='))?.slice('--orbit-capture='.length);
   if (selection === 'quick-ask') { await captureQuick(destination); app.quit(); return; }
+  if (selection === 'quick-snip') { await captureSnip(destination); app.quit(); return; }
   const available = [...captureScreens, 'chat-zoom150', ...reviewScreens] as const;
   const screens: readonly FixtureScreen[] = selection === 'extended' ? reviewScreens :
     selection ? available.filter(screen => selection.split(',').includes(screen)) :
@@ -3243,6 +3280,11 @@ async function settleFixture(contents: BrowserWindow['webContents']) {
 
 async function captureFixture(browser: BrowserWindow, width = 1280, height = 800) {
   const contents = browser.webContents;
+  // Captures are published. Refuse one that shows this PC's home folder, which names the account.
+  const page = String(await contents.executeJavaScript('document.documentElement.outerHTML')).toLowerCase();
+  if ([homedir(), homedir().replaceAll('\\', '/')].some(value => value.length > 3 && page.includes(value.toLowerCase()))) {
+    throw new Error('The fixture shows this PC\'s account, so it was not captured.');
+  }
   const png = captureScale === 2
     ? await captureHiDpiFixture(contents, width, height)
     : (await new Promise<import('electron').NativeImage>((accept, reject) => {

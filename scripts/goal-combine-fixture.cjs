@@ -28,7 +28,7 @@ const stream = events => new Response(events.map(event => 'data: ' + JSON.string
 const call = (name, args) => stream([{ choices: [{ delta: { tool_calls: [{ index: 0, id: 'call-' + name,
   function: { name, arguments: JSON.stringify(args) } }] } }] }]);
 
-module.exports = async ({ win, run, click, until, profile }) => {
+module.exports = async ({ win, run, click, until, profile, showcase = async () => undefined }) => {
   const { folder, git } = project(profile);
   const requests = { models: 0, drafts: 0, turns: 0 };
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
@@ -91,6 +91,7 @@ module.exports = async ({ win, run, click, until, profile }) => {
   assert.equal(await run("document.querySelector('.fleet-plan-local select')?.value"), model);
   await press('Check project');
   await until(has('Start plan'), 'checked project', 30_000);
+  await showcase('goal-plan');
   await press('Start plan');
 
   const end = Date.now() + 90_000;
@@ -103,6 +104,7 @@ module.exports = async ({ win, run, click, until, profile }) => {
   assert.equal(approved, 2, 'Each change waited for approval on this PC');
   await press('Combine into a goal branch');
   await until("!!document.querySelector('.fleet-combine-result code')", 'combined branch', 30_000);
+  await showcase('goal-combine');
   const branch = await run("document.querySelector('.fleet-combine-result code').textContent");
   assert.match(branch, /^orbit\/goal-[0-9a-f]{8}$/);
   assert.equal(git('show', branch + ':src/view/notes.txt'), 'view notes\n');

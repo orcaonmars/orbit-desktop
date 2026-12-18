@@ -89,7 +89,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
   }
 
   return <section className="setting-card" aria-labelledby="drive-title">
-    <div className="section-label"><span className="section-icon"><Icon name="bolt"/></span>
+    <div className="section-label"><span className="section-icon"><Icon name="desktop"/></span>
       <div><h2 id="drive-title" tabIndex={-1}>Drive for Windows</h2><p>Plan a step or control the app directly behind Orbit.</p></div>
     </div>
     <DriveDemoPanel/>

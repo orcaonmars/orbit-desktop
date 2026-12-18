@@ -14,6 +14,7 @@ export const reviewScreens = [
   'setup-model', 'setup-hosted', 'setup-test', 'setup-ready', 'setup-local-empty', 'whats-new', 'settings-connection', 'settings-personal', 'settings-memory', 'settings-archived',
   'search', 'new-project', 'chat-actions', 'move-chat', 'rename-chat', 'delete-chat', 'share', 'reply-menu', 'edit-message', 'remember', 'mode-menu', 'add-menu',
   'task-empty', 'file-preview', 'diff', 'command', 'blocked-command', 'confirm-risk', 'permissions', 'rules', 'chat-controls', 'fleet-turns', 'budget-paused', 'resumed',
+  'chat-usage', 'settings-drive',
 ] as const;
 export type FixtureScreen = (typeof captureScreens)[number] | (typeof reviewScreens)[number] | 'chat-zoom150';
 
@@ -25,6 +26,7 @@ export function captureRoute(screen: FixtureScreen) {
     'settings-personal': 'settings',
     'settings-memory': 'settings',
     'settings-archived': 'settings',
+    'settings-drive': 'settings',
     'share': 'chat',
     'reply-menu': 'chat',
     'edit-message': 'chat',
@@ -221,6 +223,18 @@ export function fixtureData(theme: Theme, screen: FixtureScreen | 'a11y-review',
     steps: [{ id: 'run-fixture', name: 'run_command', status: 'pending', shell: true,
       params: { command: 'Remove-Item -Recurse build; npm test' },
       risks: ['Deletes files or folders'] }] }));
+  if (screen === 'chat-usage') {
+    // Two services in one chat: each reply keeps its own tokens and estimate, and the chat adds them up.
+    chats[0].pinned = false;
+    chats.unshift(thread('fixture-spend', 'Plan the field week', now - 4 * 60_000, [
+      question('spend-1', 'Plan five days of tide pool visits around the low tides.'),
+      reply('spend-2', 'Visit at the lowest tide each day and start 30 minutes before it. Monday and Tuesday suit the north reef; the rest suit the cove.',
+        { model: 'gpt-5-mini', provider: 'OpenAI', usage: { input: 1840, output: 420, total: 2260, estimatedUsd: 0.00130 } }),
+      question('spend-3', 'Make it a packing list for the group.'),
+      reply('spend-4', '- Tide table and a watch\n- Reef shoes and gloves\n- Sample jars, labels and a pencil\n- Water and a first aid kit',
+        { model: 'gemini-3-flash', provider: 'Google Gemini', usage: { input: 2410, output: 160, cached: 1800, total: 2570, estimatedUsd: 0.00041, savedUsd: 0.00020 } }),
+    ], { pinned: true, created: now - 3 * 3_600_000 }));
+  }
   if (screen === 'task-empty') chats.unshift(thread('fixture-empty', 'New task', now, [], { mode: 'plan' }));
   if (screen === 'file-preview') chats.unshift(thread('fixture-plan', 'Read the guide', now,
     [question('read', 'What do I need to do first?')], { mode: 'plan', workspace: 'Observatory', workspaceId: 'fixture' }));
@@ -293,8 +307,8 @@ async function prepareRenderer(screen: FixtureScreen, files: Pick<FixtureFiles, 
     await find('.whats-new');
   } else if (screen.startsWith('settings-') && screen !== 'settings-appearance') {
     await find('.appearance');
-    const section = ['Model connection', 'Personal', 'Memory', 'Archived chats'][
-      ['settings-connection', 'settings-personal', 'settings-memory', 'settings-archived'].indexOf(screen)];
+    const section = ['Model connection', 'Personal', 'Memory', 'Archived chats', 'Drive for Windows'][
+      ['settings-connection', 'settings-personal', 'settings-memory', 'settings-archived', 'settings-drive'].indexOf(screen)];
     const heading = Array.from(document.querySelectorAll('.setting-card h2')).find(h => h.textContent === section);
     if (!heading) throw new Error('No such section: ' + screen);
     heading.closest('section')!.scrollIntoView({ block: 'start' });
@@ -423,6 +437,17 @@ async function prepareRenderer(screen: FixtureScreen, files: Pick<FixtureFiles, 
     const notice = await find('.summary-notice');
     notice.querySelector('summary')?.click();
     notice.scrollIntoView({ block: 'start' });
+  }
+  if (screen === 'chat-usage') {
+    const usage = await find<HTMLDetailsElement>('details.chat-usage');
+    usage.open = true;
+    usage.scrollIntoView({ block: 'end' });
+    // The chat menu lives in the sidebar, which folds away at 150% zoom.
+    const actions = document.querySelector<HTMLElement>('[aria-label="Chat actions"]');
+    if (actions) {
+      actions.click();
+      await find('.thread-actions[open] .chat-times');
+    }
   }
   if (screen === 'search') {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, cancelable: true }));

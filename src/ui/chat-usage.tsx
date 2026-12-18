@@ -46,7 +46,8 @@ export function usageSummary(messages: readonly Message[]) {
 
 export const ChatUsage = memo(function ChatUsage({ messages }: { messages: readonly Message[] }) {
   const { rows, totals, priced, counted, completed } = usageSummary(messages);
-  if (!rows.length) return null;
+  // Nothing counted and nothing priced (a local model that reports no usage): no panel to open.
+  if (!rows.length || (!counted && !priced && !totals.savedUsd)) return null;
   return <details className="chat-usage">
     <summary>Usage · {label(totals, 'No totals reported')}</summary>
     <p>Current branch, completed replies only. Token totals for {counted} of {completed}; costs for {priced} of {completed}.</p>

@@ -76,6 +76,46 @@ async function check(win) {
     await until(`[...document.querySelectorAll('.answer')].at(-1)?.textContent.includes('A clear')`, 'first delta');
   };
   const saved = async () => JSON.parse(await readFile(join(profile, 'orbit-v1.json'), 'utf8'));
+  // ORBIT_SHOWCASE=<folder>: also save a 1280 by 800 picture at twice the pixels for the README and site.
+  const showcase = async name => {
+    if (!process.env.ORBIT_SHOWCASE) return;
+    // The test project lives in this PC's profile folder. Show a sample path, and never save a picture that
+    // still names the account or its home folder anywhere on the page.
+    const sample = (folders, names) => {
+      const swap = text => folders.reduce((value, folder, index) =>
+        value.split(folder).join(names[index]).split(folder.replaceAll('\\', '/')).join(names[index]), text);
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) node.nodeValue = swap(node.nodeValue);
+      // Tooltips and labels carry the same paths.
+      for (const element of document.body.querySelectorAll('*')) {
+        for (const attribute of [...element.attributes]) if (attribute.name !== 'class') attribute.value = swap(attribute.value);
+      }
+    };
+    await run('(' + sample + ')(' + JSON.stringify([join(profile, 'goal-project'), profile]) + ','
+      + JSON.stringify(['D:\\Projects\\field-notes', 'D:\\Projects']) + ')');
+    const os = require('node:os');
+    const page = (await run('document.documentElement.outerHTML')).toLowerCase();
+    for (const secret of [os.homedir(), os.homedir().replaceAll('\\', '/'), os.userInfo().username]) {
+      if (secret && page.includes(secret.toLowerCase())) {
+        const where = await run(`[...document.querySelectorAll('body *')].filter(node => !node.children.length &&
+          (node.textContent + ' ' + [...node.attributes].map(a => a.value).join(' ')).toLowerCase().includes(${JSON.stringify(secret.toLowerCase())}))
+          .map(node => node.tagName + '.' + node.className).slice(0, 5)`);
+        throw new Error('The showcase page shows this PC\'s account in ' + where.join(', ') + '. Nothing was saved.');
+      }
+    }
+    const protocol = contents.debugger;
+    protocol.attach();
+    try {
+      await protocol.sendCommand('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });
+      await run('document.fonts.ready.then(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))');
+      await delay(500);
+      const { data } = await protocol.sendCommand('Page.captureScreenshot', { format: 'png', fromSurface: true });
+      await writeFile(join(process.env.ORBIT_SHOWCASE, name + '.png'), Buffer.from(data, 'base64'));
+    } finally {
+      await protocol.sendCommand('Emulation.clearDeviceMetricsOverride');
+      protocol.detach();
+    }
+  };
   if (providerRelay) return providerRelay({ win, run, contents, click, until, wait, saved });
   if (stage === 'setup-connect' || stage === 'setup-skip') {
     await until("document.querySelectorAll('.provider-choice').length === 3", 'three routes');
@@ -109,7 +149,7 @@ async function check(win) {
   }
   await until(`!!document.querySelector('textarea[aria-label="Message Orbit"]')`, 'composer');
   if (stage === 'fleet-plan') return require('./fleet-plan-fixture.cjs')({ win, run, click, until });
-  if (stage === 'goal-combine') return require('./goal-combine-fixture.cjs')({ win, run, click, until, profile });
+  if (stage === 'goal-combine') return require('./goal-combine-fixture.cjs')({ win, run, click, until, profile, showcase });
   if (stage === 'error-paths') return require('./error-paths-fixture.cjs')({ win, run, contents, click, until });
   if (stage.startsWith('history-')) return require('./history-import-fixture.cjs')({ win, run, click, until, saved, profile, stage });
   const dropReceipts = (first, count) => run(`(() => {
@@ -143,6 +183,9 @@ async function check(win) {
     await until("!!document.querySelector('[aria-label=\"Send message\"]:enabled')", 'ready to share');
     await click('[aria-label="Send message"]');
     await until("document.querySelectorAll('.screenshot-review tbody tr').length === 3", 'three reviewed rows', 30_000);
+    // Start the picture at the question, so the photos it asked about are in view.
+    if (process.env.ORBIT_SHOWCASE) await run("document.querySelector('[data-message-id]')?.scrollIntoView({ block: 'start' })");
+    await showcase('screenshot-results');
     assert.deepEqual(await run("Array.from(document.querySelectorAll('.screenshot-review tbody tr:nth-child(2) td'), c => c.textContent)"),
       ['2', 'Inferred: Metro', 'Not visible', '2.10', 'EUR']);
     await run("document.querySelector('.screenshot-review-head button').focus()");

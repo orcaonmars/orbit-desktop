@@ -453,6 +453,7 @@ function App() {
       if (fixture === 'agent-task') setActive('fixture-agent');
       if (fixture === 'composer-menu') setActive('fixture-act');
       if (fixture === 'task-empty') setActive('fixture-empty');
+      if (fixture === 'chat-usage') setActive('fixture-spend');
       if (fixture === 'file-preview') setActive('fixture-plan');
       if (fixture === 'act' || fixture === 'diff' || fixture === 'a11y-review') setActive('fixture-act');
       if (fixture === 'diff') setDiffOpen(true);
@@ -1645,8 +1646,14 @@ function App() {
                         {receipt.cache && ' Five-minute cache requested.'}
                       </p>)}
                       <ThoughtLine text={message.thinking} milliseconds={message.thinkingMs}/>
-                      {message.text && <div className="markdown"><RenderMessage text={message.text} save={saveReplyCode} canvas={showReplyCanvas}
-                        photos={photosByAnswer?.get(message.id)} openPhoto={setViewImage}/></div>}
+                      {message.text && (() => {
+                        const body = <div className="markdown"><RenderMessage text={message.text} save={saveReplyCode} canvas={showReplyCanvas}
+                          photos={photosByAnswer?.get(message.id)} openPhoto={setViewImage}/></div>;
+                        // A reply that became a reviewed table below would only repeat it as rows of | signs.
+                        const index = visibleMessages.indexOf(message);
+                        const table = mode === 'chat' && thread && index > 0 && screenshotResult(thread.id, visibleMessages[index - 1], message);
+                        return table ? <details className="screenshot-raw"><summary>Reply text</summary>{body}</details> : body;
+                      })()}
                       {message.status === 'error' && <div className="reply-error">
                         {message.budgetReached && message.budgetSource && thread?.messages.at(-1)?.id === message.id
                           ? <button className="secondary" disabled={Boolean(pending || approval)}

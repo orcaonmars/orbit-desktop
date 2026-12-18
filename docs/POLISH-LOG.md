@@ -131,3 +131,28 @@ Each row is scored out of 5: 0 absent; 1 named; 2 linked; 3 explained with verif
 ### Verification
 
 Desktop local validation: 2,547 passed, 42 optional/platform skips, lint and build passed. Exact-head hosted CI and final independent review remain required. A real GitHub desktop-width README capture was reviewed: it exposed a red dynamic release-badge error; the badge was replaced with an explicit neutral unpublished status. Phone-width and site candidate captures remain unverified. Local renderer capture attempts remain blocked: provided Chromium launcher has no binary; development renderer download returned HTTP 403 and was stopped; Linux Electron exited before producing a frame under managed socket restrictions. Existing approved screenshots are preserved. This is not a completed visual sign-off.
+
+## Round 5 (screenshots, both apps)
+
+Every README and site screenshot was retaken from current main in the dark theme. Desktop shots come from the fixture build at 2560 x 1600 with demo data. Android shots come from an emulator in demo mode (9:41, full battery, no notifications) at 1080 x 2400, talking to a local stand-in server. Both READMEs (English and Chinese) and both sites were rendered at 390 and 1440 wide, reviewed, fixed and rendered again.
+
+Changed, desktop:
+- A reply that became a reviewed screenshot table keeps its raw text folded under "Reply text", instead of repeating the rows as a column of `|` signs.
+- The usage panel stays hidden when no reply reported tokens or a price, instead of saying "No totals reported".
+- A long model name in the reply gutter wraps at word breaks, not one letter per line.
+- Drive for Windows settings match the other cards, and its icon no longer copies Model connection's. Text areas in settings forms share the input style. Stacked checkboxes get room between them.
+- On the site at phone width, screenshots crop to 5:4 from the top right, so text isn't cut mid-word.
+- READMEs drop the star history chart and show chat, goal plan, screenshot results and usage. The Snip bullet links a snip capture.
+- Capture tooling: fixtures for per-chat usage with timestamps, Drive settings and Snip to Ask. A showcase hook in the end-to-end run captures the goal plan, the combined branch and screenshot results. It swaps the test profile for a sample project path and refuses to save a page that shows this PC's account.
+
+Changed, Android:
+- Settings has "Paste a share code". It accepts Orbit Desktop's Copy share code (orbit-chat:v1:) as well as the exported JSON. An incomplete code or one from a newer Orbit says so.
+- Importing one chat names it ("Import “Packing list for the ridge”?").
+- A reply header stays on one line at 360dp, ending in an ellipsis beside the 2/2 pager.
+- A reply from a server on your PC or network says "Local server", matching the spend receipt, instead of "Custom provider".
+- In Ask another model, the model name no longer touches its radio button.
+- READMEs group the source-build items and drop the star history chart. The site shows the compare and continued-chat shots at the same size.
+
+Screenshots:
+- Desktop: showcase/chat, fleet, goal-plan, screenshot-results, usage, snip, settings, drive; dark/setup.
+- Android: showcase/chat, compare, import. The old drawer and settings shots were removed.

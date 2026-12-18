@@ -149,7 +149,8 @@ describe('chat usage ledger', () => {
     expect(html).toContain('4,000 tokens');
     expect(html).toContain('costs for 2000 of 2000');
     expect(usageSummary(many).rows).toHaveLength(30);
-    expect(renderToStaticMarkup(<ChatUsage messages={[reply('n', { usage: {} })]}/>)).toContain('No totals reported');
+    // A reply that reported nothing gives no panel to open.
+    expect(renderToStaticMarkup(<ChatUsage messages={[reply('n', { usage: {} })]}/>)).toBe('');
     expect(renderToStaticMarkup(<ChatUsage messages={[reply('p', { usage: { estimatedUsd: .0000002 } })]}/>)).toContain('under US$0.000001');
     expect(html.match(/<li>/g)).toHaveLength(30);
     expect(usageSummary([reply('bad', { usage: { total: -30, estimatedUsd: NaN } })]).totals).toEqual({});

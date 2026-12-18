@@ -16,17 +16,17 @@ Connect directly to a [supported OpenAI model](docs/PHOTO-BATCHES.md#capability-
 
 *This 10-second demo uses fictional fares and a simulated reply. Waits are shortened.* [Still image](docs/brand/photo-fares.png)
 
-<p align="center"><a href="docs/screenshots/showcase/chat.png"><img src="docs/screenshots/showcase/chat.png" width="49%" alt="A chat calculates a field study total with Python and shows a table"></a>
-  <a href="docs/screenshots/showcase/fleet.png"><img src="docs/screenshots/showcase/fleet.png" width="49%" alt="A Fleet task investigating retries, with a checkpoint and guidance for the next turn"></a>
+<p align="center"><a href="docs/screenshots/showcase/chat.png"><img src="docs/screenshots/showcase/chat.png" width="49%" alt="A chat totals field study readings with Python and shows the result as a table"></a>
+  <a href="docs/screenshots/showcase/goal-plan.png"><img src="docs/screenshots/showcase/goal-plan.png" width="49%" alt="A goal plan in Fleet: two ordered tasks, each in its own folder, with turn and time limits"></a>
   <br>
-  <a href="docs/screenshots/showcase/settings.png"><img src="docs/screenshots/showcase/settings.png" width="49%" alt="Settings with the model connection and its test button"></a>
-  <a href="docs/screenshots/showcase/drive.png"><img src="docs/screenshots/showcase/drive.png" width="49%" alt="Drive for Windows with lists of permitted and excluded apps"></a></p>
+  <a href="docs/screenshots/showcase/screenshot-results.png"><img src="docs/screenshots/showcase/screenshot-results.png" width="49%" alt="Three receipt photos turned into a table to check against each photo number, ready to save as CSV"></a>
+  <a href="docs/screenshots/showcase/usage.png"><img src="docs/screenshots/showcase/usage.png" width="49%" alt="A chat that used two services, with tokens and estimated cost for each reply and when the chat started"></a></p>
 
 ## Why Orbit Desktop
 
 - **Fleet planner:** turn a goal into reviewed tasks in separate worktrees. [See Fleet](docs/screenshots/showcase/fleet.png).
 - [Steer a task](docs/ENGINEERING.md) from a paired Android phone. Review changes on your PC.
-- **Snip to Ask and screenshot results:** choose a region, review the draft, or turn batches into CSV, timelines and notes. [Feature guide](docs/FEATURES.md).
+- **Snip to Ask and screenshot results:** choose a region and ask about it, or turn batches into CSV, timelines and notes. [See a snip](docs/screenshots/showcase/snip.png) · [Feature guide](docs/FEATURES.md).
 
 ## Download · Windows x64
 
@@ -35,5 +35,3 @@ Connect directly to a [supported OpenAI model](docs/PHOTO-BATCHES.md#capability-
 - **From source:** With Node.js 24 and npm 11, extract the [source ZIP](https://github.com/orcaonmars/orbit-desktop/archive/refs/heads/main.zip) and run `npm ci --ignore-scripts && npm run build && npm start` in Command Prompt from the project folder.
 
 [Documentation](docs/README.md) · [Feature guide](docs/FEATURES.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
-
-[![Star history](https://api.star-history.com/svg?repos=orcaonmars/orbit-desktop&type=Date)](https://star-history.com/#orcaonmars/orbit-desktop&Date)
