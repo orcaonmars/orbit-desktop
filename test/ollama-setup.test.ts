@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { cancelOllamaPull, ollamaStatus, pullOllama } from '../src/main/ollama-setup';
-import { recommendedOllamaModel as model, type OllamaProgress } from '../src/shared';
+import { ollamaDownloadUrl, ollamaDownloadUrlFromUserAgent, recommendedOllamaModel as model, type OllamaProgress } from '../src/shared';
 
 const tags = (...names: string[]) => Response.json({ models: names.map(name => ({ name })) });
 const offline = async () => { throw new Error('offline'); };
@@ -128,4 +128,14 @@ it('ends a silent pull without waiting two hours, then permits an explicit retry
     cancelOllamaPull();
     vi.useRealTimers();
   }
+});
+
+it.each([
+  ['win32', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'https://ollama.com/download/windows'],
+  ['darwin', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'https://ollama.com/download/mac'],
+  ['linux', 'Mozilla/5.0 (X11; Linux x86_64)', 'https://ollama.com/download/linux'],
+  ['freebsd', 'UnknownBrowser/1.0', 'https://ollama.com/download'],
+])('resolves platform-specific Ollama download destination for %s', (platform, userAgent, expectedUrl) => {
+  expect(ollamaDownloadUrl(platform)).toBe(expectedUrl);
+  expect(ollamaDownloadUrlFromUserAgent(userAgent)).toBe(expectedUrl);
 });

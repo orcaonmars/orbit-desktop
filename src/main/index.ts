@@ -19,7 +19,7 @@ import { createShellWindow } from './window-material';
 import { checkConversation, checkKeyboard, checkNarrowApproval, largeChat, measureLargeChat, namedButtons, waitFor } from './polish-fixture';
 import { restartNote, retryDelayMs } from '../continuity-status';
 import { continuationFor, continuationLimit, continuityOptions, instructionFor, lastGoal, stallRetries, stalledNudge, stripStatus, StallWatch, pauseFor } from './continuity';
-import { defaultContinuity, maxDraftPhotos, maxQueued, recommendedOllamaModel } from '../shared';
+import { defaultContinuity, maxDraftPhotos, maxQueued, ollamaDownloadUrl, recommendedOllamaModel } from '../shared';
 import { parseStatus, type TurnSummary } from './fleet/monitor';
 import { parseMcpArguments, qualifyMcpTools, type QualifiedMcpTool } from './mcp/names';
 import { browseTool, pageActions, delegateTool, driveTool } from './tools';
@@ -1808,7 +1808,7 @@ function handleIpc() {
   });
   channel('ollamaCancel', cancelOllamaPull);
   channel('ollamaDownload', () => {
-    if (!fixtureMode && window?.isFocused()) return shell.openExternal('https://ollama.com/download/windows');
+    if (!fixtureMode && window?.isFocused()) return shell.openExternal(ollamaDownloadUrl(process.platform));
   });
   channel('probeLocal', kind => {
     if (kind !== 'lmstudio' && kind !== 'ollama') throw new Error('Choose LM Studio or Ollama.');
