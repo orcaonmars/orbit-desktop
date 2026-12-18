@@ -13,7 +13,8 @@ async function fixture(text = 'alpha\nbeta\nthird\n') {
   await writeFile(path.join(directory, 'notes with space.txt'), text);
   return Workspace.open(directory);
 }
-afterEach(async () => { if (directory) await rm(directory, { recursive: true, force: true }); directory = undefined; });
+// Windows can hold a just-closed handle for a moment; retry instead of failing the test on EBUSY.
+afterEach(async () => { if (directory) await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); directory = undefined; });
 function allowed(value: string) {
   const command = reviewCommand(value).command;
   if (!command) throw new Error('Fixture command should be allowed.');

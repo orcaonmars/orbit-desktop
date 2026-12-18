@@ -80,3 +80,25 @@ Changed:
 Left:
 - History import and the provider relay were not walked on the phone this round; both are covered by unit tests.
 - About 130 Robolectric tests can't load their native runtime on this Windows PC. They run on CI.
+
+## Round 3 (both apps and sites, Android#148)
+
+Walked:
+- Android history import on a 360dp emulator: a non-JSON file, the wrong kind of JSON, a file cut short, a mix of good and empty chats, and a chat exported from Orbit Desktop.
+- Android with a server on the PC: the PC server stops in the middle of a reply, Try again while it's down, then Try again once it's back.
+- First run on a cleared profile on both apps, in light and dark: welcome, setup steps, empty chat list, empty task, first message. The desktop setup-skip and setup-connect checks pass.
+- Both sites at 390 and 1440 wide.
+
+Changed:
+- Android imports a chat that Orbit Desktop exported as JSON. Importing the same file twice adds nothing.
+- A file that stops partway through says it may not have finished downloading, instead of the general "can't import" message.
+- The import summary says "1 chat is already here and was left out" and "1 item had no readable messages and was skipped" in place of terse counts.
+- The empty chat list on Android links to Import chats. The Settings entry is now Import chats.
+- TalkBack reads messages older than a week by their date, not "376 days ago".
+- Flaky tests: AnthropicMetadataCancellationTest closes its test server after the one request, so the JDK's retry of the GET fails at once instead of waiting 15 seconds. test/command.test.ts last failed before the built-in reader stopped starting PowerShell (#86). Its cleanup now retries if Windows still holds the folder.
+
+Left:
+- The desktop share code (orbit-chat:v1:) can't be pasted into the phone. Export as JSON works.
+- The relay handoff on the phone only moves to another saved https service, so it needs a real hosted key to walk. It doesn't switch when a local server drops, by design.
+- The desktop site and README screenshots show Task fleet at the bottom of the sidebar. The app now has it at the top. They need a fresh capture when screenshots are back on. The Android screenshots still match.
+- On Android at 360dp, a long model and provider name in a reply header wraps beside the 2/2 pager.
