@@ -46,7 +46,7 @@ a:focus-visible { outline: 2px solid var(--sun); outline-offset: 4px; }
 header, footer, nav, .actions, .brand { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.5rem; }
 header, footer { justify-content: space-between; padding-block: 1.25rem; }
 nav a, .brand { text-decoration: none; padding-block: .65rem; }
-nav a { color: var(--muted); font-size: .9375rem; }
+nav a { color: var(--muted); font-size: .9375rem; white-space: nowrap; }
 nav a:hover { color: var(--text); }
 .brand { font-weight: 550; font-size: 1.0625rem; gap: .5rem; }
 footer { margin-top: clamp(4rem, 10vw, 8rem); border-top: 1px solid var(--line); padding-block: 2rem 3rem; }
