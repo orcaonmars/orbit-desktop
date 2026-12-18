@@ -1246,7 +1246,7 @@ const catalog = {
   "Downloading {0} · {1}%": "正在下载 {0} · {1}%",
   " No models installed yet.": " 尚未安装模型。",
   " Recommended: Llama 3.2 (3B).": " 推荐：Llama 3.2（3B）。",
-  "Visit https://ollama.com/download/windows to install Ollama.": "请访问 https://ollama.com/download/windows 安装 Ollama。",
+  "Visit {0} to install Ollama.": "请访问 {0} 安装 Ollama。",
   "Stalled": "已停滞",
   "Drifting from the goal": "正在偏离目标",
   "Repeating itself": "发生重复",

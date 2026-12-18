@@ -1,7 +1,16 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { useEffect, useRef, useState } from 'react';
-import { recommendedOllamaModel, type OllamaProgress, type OllamaStatus } from '../shared';
+import { recommendedOllamaModel, type OllamaProgress, type OllamaStatus, type Reply } from '../shared';
+import { ollamaDownloadUrl } from '../ollama-download';
+
+export async function openOllamaDownload(
+  download: () => Promise<Reply<void>>,
+  onError: (message: string) => void,
+): Promise<void> {
+  const result = await download();
+  if (!result.ok) onError(uiText(en.ollama_install_fallback, ollamaDownloadUrl()));
+}
 
 const labels = {
   checking: en.ollama_checking,
@@ -75,7 +84,7 @@ export function OllamaSetup({ onModels, disabled }: {
       {error && <p className="error" role="alert">{error}</p>}
       <div className="form-actions">
         {status?.state === 'missing' && <button type="button" className="secondary" disabled={disabled}
-          onClick={() => void window.orbit.ollamaDownload().then(result => { if (!result.ok) setError(uiText(en.ollama_install_fallback)); })}>{uiText(en.download_ollama)}</button>}
+          onClick={() => void openOllamaDownload(() => window.orbit.ollamaDownload(), setError)}>{uiText(en.download_ollama)}</button>}
         {canPull && <button type="button" className="primary" data-pull disabled={disabled}
           onClick={() => void refresh(true)}>{uiText(en.get_2_gb, recommendedOllamaModel)}</button>}
         <button type="button" className="secondary" disabled={disabled || (!status && !error)}
