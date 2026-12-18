@@ -169,3 +169,5 @@ A refinement pass, not a redesign. The look stays: Geist and Instrument Serif, t
 - Before and after images: [design-review](design-review/README.md).
 
 Checks: lint, build, 2,575 tests, the full offscreen fixture review in all four variants (night, paper, midnight, 150% zoom).
+
+Screenshots, after the refinement: showcase/chat, fleet, goal-plan, screenshot-results, usage, settings and drive, plus dark/setup, retaken at 2560 × 1600 from the same demo fixtures. The snip strip didn't change. The Android showcase shots show screens this pass didn't touch, so they stay.
