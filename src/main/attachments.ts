@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { getDocumentProxy } from 'unpdf';
@@ -29,9 +29,9 @@ export function displayName(value: unknown): string {
   const name = value.split(/[\\/]/).at(-1)?.replace(/[\p{Cc}\p{Cf}]/gu, '').trim() ?? '';
   const extension = fileExtension(name);
   if (name.length > 120 && extension && extension.length < 12) {
-    return name.slice(0, 119 - extension.length) + '.' + extension;
+    return limitText(name, 119 - extension.length).text + '.' + extension;
   }
-  return name.slice(0, 120) || 'File';
+  return limitText(name, 120).text || 'File';
 }
 
 export function attachmentImageUrl(raw: string) {
@@ -226,8 +226,10 @@ export class AttachmentStore {
       folder = await this.#directory(temporary);
       const store = async (suffix: string, contents: Uint8Array | string) => {
         const target = join(folder!, id + '.' + suffix);
-        await writeFile(target, contents, { flag: 'wx' });
+        const handle = await open(target, 'wx');
+        // Once the exclusive create succeeds this file is ours, even if its write is partial.
         names.push(target);
+        try { await handle.writeFile(contents); } finally { await handle.close(); }
       };
       if (kind === 'image') {
         const result = this.#inspect(bytes);
