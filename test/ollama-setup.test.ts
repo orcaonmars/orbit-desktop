@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { cancelOllamaPull, ollamaStatus, pullOllama } from '../src/main/ollama-setup';
 import { recommendedOllamaModel as model, type OllamaProgress } from '../src/shared';
+import { ollamaDownloadUrl } from '../src/ollama-download';
+import { openOllamaDownload } from '../src/ui/ollama-setup';
 
 const tags = (...names: string[]) => Response.json({ models: names.map(name => ({ name })) });
 const offline = async () => { throw new Error('offline'); };
@@ -127,5 +129,33 @@ it('ends a silent pull without waiting two hours, then permits an explicit retry
   } finally {
     cancelOllamaPull();
     vi.useRealTimers();
+  }
+});
+
+it.each([
+  ['win32', 'https://ollama.com/download/windows'],
+  ['Win32', 'https://ollama.com/download/windows'],
+  ['darwin', 'https://ollama.com/download/mac'],
+  ['MacIntel', 'https://ollama.com/download/mac'],
+  ['linux', 'https://ollama.com/download/linux'],
+  ['Linux x86_64', 'https://ollama.com/download/linux'],
+  ['', 'https://ollama.com/download'],
+  ['freebsd', 'https://ollama.com/download'],
+])('maps platform %j to the matching Ollama download destination', (platform, expectedUrl) => {
+  expect(ollamaDownloadUrl(platform)).toBe(expectedUrl);
+});
+
+it.each([
+  ['MacIntel', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)', 'https://ollama.com/download/mac'],
+  ['Linux x86_64', 'Mozilla/5.0 (X11; Linux x86_64)', 'https://ollama.com/download/linux'],
+])('uses navigator when Node process is absent in the renderer for %s fallback error', async (platform, userAgent, expectedUrl) => {
+  try {
+    vi.stubGlobal('process', undefined);
+    vi.stubGlobal('navigator', { platform, userAgent });
+    let errorMessage = '';
+    await openOllamaDownload(async () => ({ ok: false, error: 'blocked' }), msg => { errorMessage = msg; });
+    expect(errorMessage).toBe(`Visit ${expectedUrl} to install Ollama.`);
+  } finally {
+    vi.unstubAllGlobals();
   }
 });
