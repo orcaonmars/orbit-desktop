@@ -313,6 +313,12 @@ app.whenReady().then(async () => {
       return field.value === 'zh-CN' && label.textContent === '语言' && rect.width > 0 && rect.left >= -1 && rect.right <= innerWidth + 1 &&
         document.documentElement.scrollWidth <= innerWidth + 1 && label.scrollWidth <= label.clientWidth + 1;
     })()`, 'language picker fits at double size');
+    await wait("document.getElementById('thread-sidebar-toggle')?.getAttribute('aria-label') === '显示侧边栏'", 'Chinese sidebar toggle');
+    await run("document.getElementById('thread-sidebar-toggle').focus()");
+    await key('Enter', 13);
+    await wait("document.activeElement.closest('.sidebar[aria-modal=true]') && document.querySelector('main').inert", 'Chinese sidebar receives focus');
+    await key('Escape', 27);
+    await wait("document.activeElement.id === 'thread-sidebar-toggle' && !document.querySelector('main').inert", 'Chinese sidebar returns focus at 200%');
     await run("document.getElementById('interface-language').value = 'en'; document.getElementById('interface-language').dispatchEvent(new Event('change', {bubbles:true}));");
     await wait("document.documentElement.lang === 'en' && document.getElementById('settings-heading')?.textContent === 'Settings'", 'switch back without restarting');
   }

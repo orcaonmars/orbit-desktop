@@ -5,6 +5,7 @@ import { asChoice, chooseLanguage, interpolate, matchLanguage, message } from '.
 import * as english from '../src/ui/locales/en';
 import chinese from '../src/ui/locales/zh-CN';
 import Settings from '../src/ui/settings';
+import { Onboarding, setupProblem } from '../src/ui/onboarding';
 import { EmptyChat } from '../src/ui/empty-chat';
 
 const noop = () => {};
@@ -62,6 +63,16 @@ it('renders actual Settings labels in Chinese without changing stable IDs, names
   expect(chat).toContain('继续上次的对话');
 });
 
+
+it('localizes first-run setup while keeping field routing and connection values stable', async () => {
+  vi.stubGlobal('localStorage', { setItem: noop });
+  await chooseLanguage('zh-CN');
+  const html = renderToStaticMarkup(<Onboarding connections={[]} onFinish={noop} onSkip={noop}/>);
+  expect(html).toContain('使用本地模型');
+  expect(html).toContain('data-route="local"');
+  expect(setupProblem({ id: '', kind: 'custom', name: 'Example', model: 'demo', url: '' }, '', [], message))
+    .toEqual({ field: 'url', message: '请输入服务器的基础网址。' });
+});
 
 it('uses navigator.language when following the system without a main-process hook', async () => {
   vi.stubGlobal('localStorage', { setItem: noop });

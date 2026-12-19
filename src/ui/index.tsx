@@ -131,6 +131,7 @@ function App() {
     setDriveFocus(true);
   }), []);
   const [narrowSidebar, setNarrowSidebar] = useState(false);
+  const sidebarToggle = useRef<HTMLButtonElement>(null);
   const [sidebarWidth, setSidebarWidth] = useState<number>();
   const sidebarResize = useRef<{ x: number; width: number }>();
   const liveSidebarWidth = useRef<number>();
@@ -275,7 +276,7 @@ function App() {
   const wasSidebarModal = useRef(false);
   useLayoutEffect(() => {
     if (wasSidebarModal.current && !sidebarModal && document.activeElement === document.body) {
-      document.querySelector<HTMLElement>('[aria-label="Show sidebar"], .sidebar button')?.focus();
+      (sidebarToggle.current ?? document.querySelector<HTMLElement>('.sidebar button'))?.focus();
     }
     wasSidebarModal.current = sidebarModal;
   }, [sidebarModal]);
@@ -1500,7 +1501,7 @@ function App() {
         <header className="thread-bar">
           <div className="thread-bar-controls">
             {sidebarHidden && <>
-              <button className="icon-plain" aria-label={uiText(en.show_sidebar)} title={uiText(en.show_sidebar_ctrl_b)} onClick={() => void toggleSidebar()}><Icon name="sidebar" size={18}/></button>
+              <button id="thread-sidebar-toggle" ref={sidebarToggle} className="icon-plain" aria-label={uiText(en.show_sidebar)} title={uiText(en.show_sidebar_ctrl_b)} onClick={() => void toggleSidebar()}><Icon name="sidebar" size={18}/></button>
               <button className="icon-plain" aria-label={uiText(en.new_chat)} title={uiText(en.new_chat_ctrl_n)} onClick={() => void newThread('chat')}><Icon name="plus" size={18}/></button>
             </>}
             {view === 'thread' && <ModelMenu connections={data.connections} selected={connection} model={mode === 'plan' && thread?.options?.plan || thread?.model}
@@ -1839,7 +1840,7 @@ function App() {
                   {visiblePending || recovering ? <button type="button" className="send-button" aria-label={uiText(en.stop)} title={uiText(en.stop)} onClick={() => void window.orbit.stop(recovering ? thread!.id : pending!)}><span className="stop-orbit"><Mark size={34} orbiting/></span><Icon name="stop" size={17}/></button> : <button className="send-button" aria-label={uiText(en.send_message)} title={uiText(en.send_message)} disabled={(!draft.trim() && !uploadDraft.files.length) || needsConsent || uploadDraft.reading || Boolean(pending || keeping) || Boolean(approval) || (mode !== 'chat' && !thread?.workspace)}><Icon name="send"/></button>}
                 </div>
               </div>}
-            </form><div className="composer-caption">{destination?.webSearch ? 'Web search · Only your question goes to ' + destination.name + '. No chat history, files or actions.' : data.vimKeys && vim.mode === 'normal' ? uiText(en.normal_mode_press_i_to_type) : visiblePending ? uiText(en.press_tab_to_queue_a_follow_up) : hosted && connection ? 'Using ' + connection.name + '. Your messages and files go to ' + connection.name + '.' : uiText(en.answers_can_be_wrong_double_check_anything_important)}</div>
+            </form><div className="composer-caption">{destination?.webSearch ? uiText(en.setup_copy_0, destination.name) : data.vimKeys && vim.mode === 'normal' ? uiText(en.normal_mode_press_i_to_type) : visiblePending ? uiText(en.press_tab_to_queue_a_follow_up) : hosted && connection ? uiText(en.setup_copy_1, connection.name, connection.name) : uiText(en.answers_can_be_wrong_double_check_anything_important)}</div>
           </div></div>
           {(files || preview) && <aside className="side-panel" ref={previewEntry} aria-label={uiText(en.workspace_file_preview)}><div className="panel-heading"><h2>{preview?.title ?? uiText(en.workspace_files)}</h2><button className="icon-plain" aria-label={uiText(en.close_preview)} title={uiText(en.close_preview)} onClick={() => { setFiles(undefined); setPreview(undefined); }}><Icon name="close" size={16}/></button></div>{preview ? <>{preview.rich ? <div className="markdown side-review scroll"><RenderMessage text={preview.text}/></div> : <pre className="scroll">{preview.text}</pre>}{files && <div className="approval-actions"><button className="secondary" onClick={() => setPreview(undefined)}>{uiText(en.back_to_files)}</button><button className="primary" disabled={attachments.length >= 4 || attachments.includes(preview.title)} onClick={() => { setAttachments(current => [...current, preview.title]); setPreview(undefined); setFiles(undefined); }}>{uiText(en.attach)}</button></div>}</> : <div className="panel-files scroll">{files?.filter(item => item.kind === 'file').map(item => <button key={item.path} onClick={() => void showFile(item.path)}><Icon name="file" size={16}/>{item.path}</button>)}{!files?.some(item => item.kind === 'file') && <p className="muted">{uiText(en.no_files_to_preview)}</p>}</div>}</aside>}
           {canvas && versions.length > 0 && <Suspense fallback={null}><Canvas key={canvas.key} versions={versions} selected={canvasIndex}
