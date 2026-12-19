@@ -135,11 +135,88 @@ async function quickAskFailure(client,page,requestError){
   await visible(page.getByText('The sundial is in room 7.',{exact:true}));
   assert.deepEqual((await stats(client)).quickQuestions,[first,first],'Explicit Retry must resend only the original question');
 }
+const snapshot = client => client.evaluate(({app}) => app.flowProbe.threadSnapshot());
+async function backupImport(client, page) {
+  const draft = 'Unsent museum note: bring the notebook.';
+  const composer = page.locator('#message-box');
+  const expectedExisting = await snapshot(client);
+  await button(page,'Original notebook').click();
+  await visible(page.getByText('The map is by the entrance.',{exact:true}));
+  await visible(composer);
+  await composer.fill(draft);
+
+  async function openBackups() {
+    await button(page,'Library').click();
+    await button(page,'Chat backups').click();
+    await visible(button(page,'Choose a backup'));
+  }
+  async function choose(choice) {
+    const chooseLabel=button(page,'Choose a backup');
+    await chooseLabel.click();
+    await visible(page.getByText('Choose a backup file to import…',{exact:true}));
+    assert.equal(await chooseLabel.isEnabled(),false);
+    await client.evaluate(({app}, picked) => app.flowProbe.finishPick(picked), choice);
+    await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(
+      element=>element.textContent==='Choose a backup' && !element.disabled));
+  }
+  async function verifyDraft() {
+    await button(page,'Close library').click();
+    await visible(composer);
+    assert.equal(await composer.inputValue(),draft);
+    await visible(page.getByText('The map is by the entrance.',{exact:true}));
+  }
+
+  await openBackups();
+  await choose('cancel');
+  assert.equal(await page.locator('#library-error').count(),0);
+  assert.equal(await page.getByText('Choose a backup file to import…',{exact:true}).count(),0);
+  assert.deepEqual(await snapshot(client),expectedExisting);
+  await verifyDraft();
+
+  await openBackups();
+  await choose('damaged');
+  const alert=page.locator('#library-error');
+  await visible(alert);
+  const error=await alert.innerText();
+  assert.deepEqual(await snapshot(client),expectedExisting,'A good record before the damaged record must not be imported');
+  assert.equal(await page.getByText('Statue notes',{exact:true}).count(),0);
+  assert.equal(await page.getByText('Telescope notes',{exact:true}).count(),0);
+  await verifyDraft();
+
+  await openBackups();
+  await choose('corrected');
+  await visible(page.getByText(/Imported 2 chats.*Skipped 0/));
+  const imported=await snapshot(client);
+  assert.equal(imported.length,4);
+  assert.deepEqual(imported.filter(item=>['original','tickets'].includes(item.id)),expectedExisting);
+  assert.deepEqual(imported.find(item=>item.id==='import-statue').messages.map(item=>item.text),['Read the plaque.','Bronze, nineteenth century.']);
+  assert.deepEqual(imported.find(item=>item.id==='import-telescope').messages.map(item=>item.text),['Where is the telescope?','In the astronomy gallery.']);
+  await visible(page.getByText('Statue notes',{exact:true}));
+  await visible(page.getByText('Telescope notes',{exact:true}));
+  await verifyDraft();
+
+  await openBackups();
+  await choose('corrected');
+  await visible(page.getByText(/Imported 0 chats.*Skipped 2/));
+  assert.deepEqual(await snapshot(client),imported);
+  await verifyDraft();
+
+  const {calls}=await stats(client);
+  assert.equal(calls.filter(call=>call==='importBackup').length,4);
+  assert.ok(!calls.includes('send') && !calls.includes('quickSend'));
+  // Known failure: https://github.com/orcaonmars/orbit-desktop/issues/262.
+  // The correct recovery points back to the file picker. Match only the exact current wrong instruction.
+  assert.equal(error,
+    'This chat backup is damaged or incomplete. Copy the whole code again, then paste it.',
+    'Known failure #262 changed or was fixed: remove this marker once the backup error explains how to choose a new file.');
+}
+
 // Fresh processes, storage and provider state on every pass. A failed pass is never retried.
 for(let pass=1;pass<=3;pass++){
   await run('app',setupAndChat);
   await run('snip',snip);
   await run('quick-reply-error',(client,page)=>quickAskFailure(client,page,false));
   await run('quick-request-error',(client,page)=>quickAskFailure(client,page,true));
-  console.log('Desktop UI flows passed: '+pass+'/3 (including expected draft overwrite #260)');
+  await run('backup-import',backupImport);
+  console.log('Desktop UI flows passed: '+pass+'/3 (including known failures #260 and #262)');
 }

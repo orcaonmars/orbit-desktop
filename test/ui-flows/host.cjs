@@ -4,7 +4,7 @@ const { app, BrowserWindow, ipcMain, protocol, session } = require('electron');
 const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
 const { resolve, relative, extname, isAbsolute } = require('node:path');
-const { encodeChatCode } = require('../../.cache/ui-flows/codec.cjs');
+const { encodeChatCode, decodeChatBackup, mergeChats } = require('../../.cache/ui-flows/codec.cjs');
 const demoPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AP/MAP8HZALLHq9xLwAAAABJRU5ErkJggg==', 'base64');
 const root = resolve(__dirname, '../../dist/ui');
 const fresh = () => ({firstRun:true, theme:'dark', connections:[], threads:[], prompts:[], personas:[], whatsNew:{available:false, show:false}});
@@ -12,6 +12,28 @@ const state = fresh();
 const phone = {available:true,enabled:true,listening:true,hosts:['127.0.0.1'],port:19881,devices:[],folders:[]};
 const stats = {calls:[], clipboard:'', network:[], languages:[], phoneCode:'', quickQuestions:[]};
 const flow = process.argv.find(value => value.startsWith('--flow='))?.slice('--flow='.length);
+if (flow === 'backup-import') {
+  state.firstRun = false;
+  state.activeConnection = 'museum';
+  state.connections = [{id:'museum',name:'Museum local',kind:'lmstudio',model:'Museum fixture',url:'http://127.0.0.1:1234/v1'}];
+  state.threads = [
+    {id:'original',title:'Original notebook',updated:3,mode:'chat',connectionId:'museum',model:'Museum fixture',steps:[],
+      messages:[{id:'original-question',role:'user',text:'Where is the map?'},{id:'original-reply',role:'assistant',text:'The map is by the entrance.',status:'done'}]},
+    {id:'tickets',title:'Ticket notes',updated:2,mode:'chat',connectionId:'museum',model:'Museum fixture',steps:[],
+      messages:[{id:'tickets-question',role:'user',text:'When is the next tour?'}]},
+  ];
+}
+const first = {id:'import-statue',title:'Statue notes',updatedAtEpochMs:6,
+  messages:[{role:'user',content:'Read the plaque.',status:'DONE'},{role:'assistant',content:'Bronze, nineteenth century.',status:'DONE'}]};
+const second = {id:'import-telescope',title:'Telescope notes',updatedAtEpochMs:5,
+  messages:[{role:'user',content:'Where is the telescope?',status:'DONE'},{role:'assistant',content:'In the astronomy gallery.',status:'DONE'}]};
+const backup = (conversations) => JSON.stringify({format:'hydrogen-chat-backup',version:1,conversations});
+const samples = {
+  damaged: backup([first,{id:second.id,title:second.title,updatedAtEpochMs:second.updatedAtEpochMs}]),
+  corrected: backup([first,second]),
+};
+let resolvePick;
+let notifyPick;
 const quickFailure = flow === 'quick-request-error' ? 'request' : flow === 'quick-reply-error' ? 'reply' : undefined;
 let releaseQuickFailure;
 let window;
@@ -22,6 +44,26 @@ const register = (name, fn) => ipcMain.handle('orbit:' + name, (event,...args) =
 });
 const handle = (name, fn) => register(name, (...args) => ({ok:true,value:fn(...args)}));
 handle('initial',()=>state);
+if (flow === 'backup-import') register('importBackup',async ()=>{
+  assert.equal(resolvePick,undefined);
+  const picked = await new Promise(resolve => {
+    resolvePick = resolve;
+    notifyPick?.();
+    notifyPick = undefined;
+  });
+  if (picked === 'cancel') return {ok:true,value:undefined};
+  assert.ok(Object.hasOwn(samples,picked));
+  try {
+    const imported = decodeChatBackup(samples[picked]);
+    const merged = mergeChats(state.threads,imported);
+    state.threads = merged.threads;
+    return {ok:true,value:{added:merged.added,skipped:merged.skipped,data:state}};
+  } catch(error) {
+    // The trusted app channel returns a plain Error's message, not its stack.
+    if (!(error instanceof Error)) throw error;
+    return {ok:false,error:error.message};
+  }
+});
 handle('interfaceLanguage',locale=>{assert.ok(['en','zh-CN'].includes(locale));stats.languages.push(locale);});
 handle('updateReady',()=>false);
 handle('phoneStatus',()=>phone);
@@ -76,6 +118,17 @@ handle('quickDropSnip',()=>undefined);
 // Never expose a test-control surface over renderer IPC. Only Playwright's main-process driver owns these.
 app.flowProbe = {
   stats:()=>structuredClone(stats),
+  threadSnapshot:()=>structuredClone(state.threads),
+  async finishPick(choice) {
+    if (!resolvePick) await new Promise((ready,failed)=>{
+      const timeout=setTimeout(()=>{notifyPick=undefined;failed(new Error('The library did not open its picker'));},5000);
+      notifyPick=()=>{clearTimeout(timeout);ready();};
+    });
+    const resolve=resolvePick;
+    assert.equal(typeof resolve,'function');
+    resolvePick=undefined;
+    resolve(choice);
+  },
   failQuickRequest() {
     assert.equal(typeof releaseQuickFailure, 'function', 'The first Quick Ask request must be pending');
     const release = releaseQuickFailure;
