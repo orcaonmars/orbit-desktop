@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
 const { resolve, relative, extname, isAbsolute } = require('node:path');
 const { encodeChatCode } = require('../../.cache/ui-flows/codec.cjs');
+const demoPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AP/MAP8HZALLHq9xLwAAAABJRU5ErkJggg==', 'base64');
 const root = resolve(__dirname, '../../dist/ui');
 const fresh = () => ({firstRun:true, theme:'dark', connections:[], threads:[], prompts:[], personas:[], whatsNew:{available:false, show:false}});
 const state = fresh();
@@ -45,7 +46,7 @@ handle('quickDropSnip',()=>undefined);
 app.flowProbe = {
   stats:()=>structuredClone(stats),
   acceptDemoOffer(code) {assert.equal(code,phone.offer?.qr);delete phone.offer;delete phone.qr;phone.devices=[{id:'phone-demo',name:'Museum phone',fingerprint:'DEMO',added:1,connected:true}];window.webContents.send('orbit:phone');},
-  deliverDemoSnip() {window.webContents.send('orbit:quickSnip',{id:'sample',name:'Museum label.png',type:'image/png',size:68});},
+  deliverDemoSnip() {window.webContents.send('orbit:quickSnip',{id:'sample',name:'Museum label.png',type:'image/png',size:demoPng.length});},
 };
 app.enableSandbox();
 app.disableHardwareAcceleration();
@@ -61,7 +62,7 @@ app.whenReady().then(async()=>{
     const type={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'}[extname(file)]??'application/octet-stream';
     try{return new Response(await readFile(file),{headers:{'Content-Type':type}});}catch{return new Response(null,{status:404});}});
   ses.protocol.handle('orbit-file',request=>new URL(request.url).pathname==='/sample.thumb.jpg'
-    ? new Response(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMB/ajL7RsAAAAASUVORK5CYII=','base64'),{headers:{'Content-Type':'image/png'}})
+    ? new Response(demoPng,{headers:{'Content-Type':'image/png'}})
     : new Response(null,{status:404}));
   window=new BrowserWindow({width:1280,height:840,show:true,webPreferences:{session:ses,contextIsolation:true,sandbox:true,nodeIntegration:false,preload:resolve(__dirname,'../../dist/preload/index.cjs')}});
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}));

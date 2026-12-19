@@ -89,6 +89,7 @@ async function snip(client,page){
   await visible(page.getByText('Museum fixture',{exact:true}));
   await client.evaluate(({app})=>app.flowProbe.deliverDemoSnip());
   await visible(page.getByRole('img',{name:'Museum label.png'}));
+  await page.waitForFunction(()=>{const img=document.querySelector('.quick-snip img');return img?.complete && img.naturalWidth === 1 && img.naturalHeight === 1;});
   assert.ok(!(await stats(client)).calls.includes('quickSend'));
   await page.getByRole('textbox',{name:'Ask about the snip'}).fill('What is in this picture?');
   await button(page,'Send message').click();
