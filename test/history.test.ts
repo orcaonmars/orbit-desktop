@@ -120,23 +120,30 @@ it.each([['EACCES', 4], ['ENOSPC', 0]] as const)('bounds retries and cleans up a
   expect(await readdir(directory)).toEqual([oldName]);
 });
 
-it('renames the original after a copy failure', async () => {
+it('keeps readable chats discoverable after a low-space recovery and a restart', async () => {
   const directory = await profile();
   const path = join(directory, oldName);
-  const bytes = Buffer.from('not json {');
+  const bytes = await readFile(oldFile);
   await writeFile(path, bytes);
   const storage = new Storage(directory, {
     read: readFile, pause: async () => undefined,
     async writeExclusive(file, data) {
-      if (data.length) throw Object.assign(new Error('Fixture copy failure'), { code: 'EIO' });
+      if (data.length) throw Object.assign(new Error('Fixture full disk'), { code: 'ENOSPC' });
       await writeFile(file, data, { flag: 'wx' });
     },
     rename,
   });
-  const result = await storage.loadProfile();
-  expect(result.keptCopy).toBeTruthy();
-  expect(await readFile(result.keptCopy!)).toEqual(bytes);
-  expect(await readdir(directory)).not.toContain(oldName);
+  const names = ['First recovered chat', 'Second recovered chat'];
+  expect((await storage.loadProfile()).data.threads.map(t => t.title)).toEqual(names);
+  // Close without taking any action. After space is freed, a new process must find both chats.
+  const opened = await new Storage(directory).loadProfile();
+  expect(opened.data.threads.map(t => t.title)).toEqual(names);
+  expect(await readFile(path)).toEqual(bytes);
+  expect(opened.keptCopy).toBeTruthy();
+  expect(await readFile(opened.keptCopy!)).toEqual(bytes);
+  expect(storage.sessionOnly).toBe(true);
+  await storage.write(defaultData());
+  expect(await readFile(path)).toEqual(bytes);
 });
 
 it('recovers after two transient locks without a notice or a backup', async () => {

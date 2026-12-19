@@ -1,0 +1,11 @@
+# Pre-launch bug hunt
+
+## Data safety
+
+- [#266](https://github.com/orcaonmars/orbit-desktop/issues/266): after a full-disk recovery, the first launch showed two readable chats; the next showed neither. The bytes still existed in a recovery file, but the primary had been moved. The fix leaves the profile in place and disables saves for that session if Orbit cannot make a copy.
+- Evidence: the regression failed on the previous build (two chats expected, zero on restart). It exercises the production storage loader, the damaged-history fixture and a simulated full disk. It checks that the restored session and an ordinary save from the protected session leave the original bytes unchanged. No real disk was filled.
+- Existing coverage: `test/history.test.ts` checks replacement failures, transient file locks and partial recovery. [The previous Windows pass](BUGHUNT.md) and [live checks](LIVE-CHECKS.md) cover other cases.
+
+## Still open
+
+Draft and attachment recovery, update and backup behavior, credentials and pairing, provider failures, unusual input, and accessibility checks. These are not marked as passed.
