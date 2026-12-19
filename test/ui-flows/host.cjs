@@ -29,9 +29,11 @@ handle('send',(id,text,options)=>{const thread=state.threads.find(t=>t.id===id);
 handle('copyChatCode', id=> {stats.clipboard=encodeChatCode(state.threads.find(t=>t.id===id));});
 handle('quickInfo',()=>({theme:'dark',model:'Museum fixture'}));
 handle('quickResize',()=>undefined);
-handle('quickSend',({text,snip})=>{assert.equal(snip,'sample');return {id:'snip-thread',mode:'chat',messages:[{id:'sq',role:'user',text},{id:'sa',role:'assistant',text:'A painted sundial.'}]};});
+handle('quickSend',({text,snip})=>{assert.equal(text,'What is in this picture?');assert.equal(snip,'sample');return {id:'snip-thread',mode:'chat',messages:[{id:'sq',role:'user',text},{id:'sa',role:'assistant',text:'A painted sundial.'}]};});
 handle('fleetSnapshot',()=>({now:1,concurrency:3,keys:[],tasks:[],totals:{keys:0,ready:0,cooling:0,requests:0,tokens:0,rateLimits:0,running:0,queued:0}}));
 handle('mcpStatus',()=>({servers:[],policies:{}}));
+// Record a mistaken start even if the renderer catches the rejected call. Never launch a task.
+handle('fleetStartGoal',()=>{throw new Error('A preview tried to start a task');});
 handle('fleetPickWorkspace',kind=>{assert.equal(kind,'plan');return 'D:\\MuseumDemo';});
 handle('phonePair',()=>{stats.phoneCode='DEMO-OFFER';phone.offer={qr:stats.phoneCode,expires:Date.now()+300000,fingerprint:'DEMO'};phone.qr={size:1,path:'M0 0h1v1H0z'};return phone;});
 handle('phoneRevoke',id=>{assert.equal(id,'phone-demo');phone.devices=[];return phone;});

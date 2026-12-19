@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { builtinModules } from 'node:module';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -71,10 +71,13 @@ async function setupAndChat(client,page){
   await languages(page);
 }
 async function languages(page){
-  // No translation PR checkout: the test is activated by the English main's first shipped locale asset.
-  const files=await import('node:fs/promises').then(fs=>fs.readdir('dist/ui/assets'));
-  if (!files.some(name=>/zh[-_]?(cn|hans)/i.test(name))) {
-    console.log('PENDING: Chinese locale is not on this build of main; no language pass claimed.');return;
+  // Inspect the checked-out source, not build output: if bundling drops the locale, the UI must fail.
+  // Remove this pre-feature gate after the language setting first lands on main.
+  const uiFiles=await readdir('src/ui',{recursive:true});
+  const settings=await readFile('src/ui/settings.tsx','utf8');
+  const localeSource=uiFiles.some(name=>/(?:i18n|locales?|zh[-_]?cn)(?:[./\\_-]|$)/i.test(name));
+  if(!localeSource&&!/zh[-_]cn|简体中文|setLanguage|LanguageSelect/i.test(settings)){
+    console.log('PENDING: Chinese selection has not landed in the checked-out source.');return;
   }
   const language=page.getByRole('combobox',{name:/Language|语言/});
   await language.selectOption('zh-CN');
