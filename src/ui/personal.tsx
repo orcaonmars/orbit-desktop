@@ -16,15 +16,15 @@ interface SettingsProps { data: AppData; update: (next: AppData) => void }
 
 export function Personal({ data, update }: SettingsProps) {
   const [fields, setFields] = useState<PersonalSettings>(() => data.personal ?? { name: '', about: '', reply: '' });
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState<{ kind: 'saved' } | { kind: 'error'; message: string }>();
   const [busy, setBusy] = useState(false);
   async function save() {
     setBusy(true);
     try {
       const result = await window.orbit.setPersonal(fields);
-      if (result.ok) { setFields(result.value); update({ ...data, personal: result.value }); setStatus('Saved'); }
-      else setStatus(result.error);
-    } catch { setStatus('Your profile did not save. Try again.'); }
+      if (result.ok) { setFields(result.value); update({ ...data, personal: result.value }); setStatus({ kind: 'saved' }); }
+      else setStatus({ kind: 'error', message: result.error });
+    } catch { setStatus({ kind: 'error', message: uiText(en.flow_copy_1) }); }
     finally { setBusy(false); }
   }
   return <section className="setting-card" role="group" aria-labelledby="settings-profile"><div className="section-label">
@@ -35,8 +35,8 @@ export function Personal({ data, update }: SettingsProps) {
         onChange={event => setFields({ ...fields, about: event.target.value })}/></label>
       <label>{uiText(en.how_should_orbit_reply)}<textarea value={fields.reply} maxLength={1500} rows={3}
         onChange={event => setFields({ ...fields, reply: event.target.value })}/></label>
-      <div className="form-actions">{!busy && status && status !== 'Saved' ? <ErrorNote error={status}/>
-        : <span role="status" className="muted">{busy ? uiText(en.saving) : status}</span>}<button className="primary" disabled={busy}>{uiText(en.save)}</button></div>
+      <div className="form-actions">{!busy && status?.kind === 'error' ? <ErrorNote error={status.message}/>
+        : <span role="status" className="muted">{busy ? uiText(en.saving) : status?.kind === 'saved' ? uiText(en.flow_copy_0) : ''}</span>}<button className="primary" disabled={busy}>{uiText(en.save)}</button></div>
     </form>
   </section>;
 }

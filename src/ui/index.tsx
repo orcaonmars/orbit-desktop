@@ -26,7 +26,7 @@ import { defaultContinuity, maxDraftUploads, maxQueued, searchConfirmation, sear
 import { SearchAnswer } from './search-answer';
 import { ChatUsage } from './chat-usage';
 import { followUps } from '../follow-up';
-import { FollowUpChips } from './follow-up-chips';
+import { FollowUpChips, followUpText } from './follow-up-chips';
 import { ScreenshotPresets, ScreenshotReview } from './screenshot-review';
 import { screenshotResult } from '../screenshot-results';
 import { chatTimes } from './chat-times';
@@ -1708,7 +1708,7 @@ function App() {
                         return result && <ScreenshotReview result={result} canSave={!thread.temporary} save={() => void saveScreenshots(message.id)}/>;
                       })()}
                       {message.id === lastReply && !pending && !data.hideFollowUps && <FollowUpChips
-                        questions={followUps(thread, visibleMessages, visibleMessages.indexOf(message))} draft={draft}
+                        questions={followUps(thread, visibleMessages, visibleMessages.indexOf(message), followUpText)} draft={draft}
                         use={question => { setDraft(question); focusComposer(); }}/>}
                     </div>
                   </div> : null)}

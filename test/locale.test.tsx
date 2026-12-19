@@ -8,6 +8,8 @@ import Settings from '../src/ui/settings';
 import { Onboarding, setupProblem } from '../src/ui/onboarding';
 import { EmptyChat } from '../src/ui/empty-chat';
 
+import { followUps } from '../src/follow-up';
+import { ErrorNote } from '../src/ui/error-note';
 import { followUpText, FollowUpChips } from '../src/ui/follow-up-chips';
 import { contextLabel } from '../src/ui/utility-panels';
 import { chatTime } from '../src/ui/chat-times';
@@ -91,6 +93,20 @@ it('renders localized suggestions, context disclosures and dates without rewriti
   expect(chatTime(now, now)).toBe('今天 09:05');
   expect(chatGroupLabel('October')).toMatch(/月/);
   expect(chatGroupLabel('2020')).toBe('2020');
+});
+
+it('does not re-offer the just-sent Chinese preset and leaves opaque diagnostics alone', async () => {
+  vi.stubGlobal('localStorage', { setItem: noop });
+  await chooseLanguage('zh-CN');
+  const suggestions = followUps({ mode: 'chat' }, [
+    { id: 'prompt', role: 'user', text: '能举个例子吗？', status: 'done' },
+    { id: 'answer', role: 'assistant', text: 'Here is a short answer.', status: 'done' }
+  ], 1, followUpText);
+  expect(suggestions.map(followUpText)).toEqual(['还有什么我没考虑到？', '这为什么重要？']);
+  const known = renderToStaticMarkup(<ErrorNote error="HTTP 429" name="Demo provider"/>);
+  expect(known).toContain('Demo provider 已达到请求上限');
+  const opaque = renderToStaticMarkup(<ErrorNote error="A provider diagnostic that must remain exact."/>);
+  expect(opaque).toContain('A provider diagnostic that must remain exact.');
 });
 
 it('uses navigator.language when following the system without a main-process hook', async () => {
