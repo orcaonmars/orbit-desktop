@@ -40,6 +40,8 @@ jobs:
         run: npm test -- --testTimeout=60000
       - name: Build
         run: npm run build
+      - name: Test main user flows in Electron (three isolated passes)
+        run: npm run test:ui-flows
       - name: Test chat recovery in Electron
         run: npm run test:continuity
       - name: Test the browser in Electron

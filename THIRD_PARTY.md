@@ -141,6 +141,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `parse5@8.1.1` | MIT |
 | `picocolors@1.1.1` | ISC |
 | `picomatch@4.0.7` | MIT |
+| `playwright-core@1.56.1` | Apache-2.0 |
 | `postcss@8.5.33` | MIT |
 | `progress@2.0.3` | MIT |
 | `property-information@7.2.0` | MIT |
