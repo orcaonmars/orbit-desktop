@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const root = resolve('.cache');
 const profile = app.commandLine.getSwitchValue('user-data-dir');
 const stage = app.commandLine.getSwitchValue('stage');
+const drafts = stage.startsWith('drafts-') && require('./drafts-fixture.cjs')();
 const photoBatches = stage.startsWith('photo-batch') && require('./photo-batch-fixture.cjs')();
 const providerRelay = stage === 'provider-relay' && require('./relay-fixture.cjs')();
 assert.ok(dirname(profile) === root && basename(profile).startsWith('continuity-test-'));
@@ -149,6 +150,7 @@ async function check(win) {
     return win.close();
   }
   await until(`!!document.querySelector('textarea[aria-label="Message Orbit"]')`, 'composer');
+  if (drafts) return drafts({ win, run, contents, click, until, wait, saved, stage });
   if (stage === 'fleet-plan') return require('./fleet-plan-fixture.cjs')({ win, run, click, until });
   if (stage === 'goal-combine') return require('./goal-combine-fixture.cjs')({ win, run, click, until, profile, showcase });
   if (stage === 'error-paths') return require('./error-paths-fixture.cjs')({ win, run, contents, click, until });

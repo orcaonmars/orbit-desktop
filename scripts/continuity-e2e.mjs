@@ -17,6 +17,7 @@ let unexpected = 0;
 let greetings = 0;
 let photoRequests = 0;
 let screenshotRequests = 0;
+const draftRequests = [];
 const server = createServer(async (req, res) => {
   if (req.method !== 'POST' || req.url !== '/v1/chat/completions' || req.headers.authorization) {
     unexpected++;
@@ -29,6 +30,12 @@ const server = createServer(async (req, res) => {
   if (model !== 'Local model') {
     unexpected++;
     res.writeHead(400).end();
+    return;
+  }
+  if (messages.at(-1)?.content === 'Send this draft.' || messages.at(-1)?.content === 'Quick question') {
+    draftRequests.push(messages.at(-1).content);
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    res.end('data: ' + JSON.stringify({ choices: [{ delta: { content: 'Draft received.' } }] }) + '\n\ndata: [DONE]\n\n');
     return;
   }
   if (messages.length === 1 && messages[0].role === 'user' && messages[0].content === 'Say hello in one short sentence.') {
@@ -128,6 +135,19 @@ try {
   assert.equal(greetings, 2, 'One failed test, one retry, no automatic example message');
   assert.equal(counts.size, 0, 'An example is a draft, not a request');
   console.log('First-run skip, connection retry, unsent example and restart passed.');
+  await stage('drafts-write', true, { ...config, quickAsk: { ...config.quickAsk, enabled: true },
+    threads: ['Orchard', 'Meadow'].map(title => ({ id: title, title, mode: 'chat', updated: Date.now(), messages: [] })) });
+  const draftFile = join(profile, 'orbit-drafts-v1.json');
+  assert.doesNotMatch(await readFile(draftFile, 'utf8'), /Temporary text only/);
+  assert.doesNotMatch(await readFile(file, 'utf8'), /Temporary text only|新草稿|Do not send this note|Quick question/);
+  assert.deepEqual(draftRequests, []);
+  await stage('drafts-read');
+  assert.deepEqual(JSON.parse(await readFile(draftFile, 'utf8')), { chats: [], quick: '' },
+    'Sent, erased and deleted drafts must be gone from disk');
+  await stage('drafts-clean');
+  assert.deepEqual(draftRequests, ['Send this draft.', 'Quick question'], 'Only explicit sends reach the model');
+  assert.equal(counts.size + unexpected, 0);
+  console.log('Chat and Quick Ask drafts survived a restart. Sent and deleted drafts stayed cleared.');
   await stage('fleet-plan', true, config);
   await stage('goal-combine', true, config);
   assert.equal(counts.size + unexpected + photoRequests, 0, 'Drafting a Fleet plan sends nothing');

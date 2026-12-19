@@ -164,6 +164,16 @@ async function quickAskFailure(client,page,requestError,typeNext=true){
     }
     // Guard for https://github.com/orcaonmars/orbit-desktop/issues/260: a late request failure keeps the new draft.
     assert.equal(await composer.inputValue(),next,'A late request failure must preserve the new draft');
+    assert.equal((await stats(client)).quickDraft,next,'Only the newer draft should be saved');
+    await client.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].webContents.send('orbit:quickReset'));
+    await page.locator('.user-bubble').waitFor({state:'hidden'});
+    assert.equal(await composer.inputValue(),next,'The hidden panel resets the reply and keeps unsent text');
+    await page.reload();
+    await visible(page.getByText('Museum fixture',{exact:true}));
+    assert.equal(await composer.inputValue(),next,'Reopening Quick Ask must restore the newer draft');
+    await composer.press('Control+n');
+    assert.equal(await composer.inputValue(),'');
+    assert.equal((await stats(client)).quickDraft,'','New question discards the saved draft');
     assert.deepEqual((await stats(client)).quickQuestions,[first],'The preserved draft must not be sent automatically');
     return;
   }

@@ -50,7 +50,7 @@ it('fits Quick ask to the zoomed content without compounding zoom each time it o
   } finally { quick.close(); }
 });
 
-it('hides with Escape and discards the hidden draft after five minutes', async () => {
+it('hides with Escape and resets the previous answer after five minutes', async () => {
   vi.useFakeTimers();
   const quick = new QuickWindow();
   try {

@@ -27,7 +27,7 @@ it('reports conflicts and rejects unsupported shortcut settings', () => {
   expect(quickOptions({ enabled: true, key: 'Ctrl+Esc' })).toBeUndefined();
 });
 
-it('keeps a hidden draft for five minutes and cancels clearing when reopened', () => {
+it('resets a hidden reply after five minutes unless Quick Ask reopens', () => {
   vi.useFakeTimers();
   const clear = vi.fn();
   const window = new QuickVisibility(clear);

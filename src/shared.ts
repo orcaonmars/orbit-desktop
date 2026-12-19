@@ -385,6 +385,7 @@ export interface AppData {
   canvasWidth?: number;
 }
 export interface InitialData extends AppData {
+  chatDrafts?: [string, string][];
   whatsNew: { show: boolean; available: boolean };
 }
 export type PhoneHealth = { status: 'unreachable' | 'running' | 'paired'; version?: string };
@@ -430,6 +431,7 @@ export interface Orbit {
   showHistoryFile(): Promise<Reply<void>>;
   quickPreferences(options: QuickOptions): Promise<Reply<{ options: QuickOptions; notice?: string }>>;
   quickInfo(): Promise<Reply<QuickInfo>>;
+  quickDraft(text: string): Promise<Reply<void>>;
   quickResize(height: number): Promise<Reply<void>>;
   quickHide(): Promise<Reply<void>>;
   quickSend(text: string, snip?: string): Promise<Reply<Thread>>;
@@ -447,6 +449,7 @@ export interface Orbit {
   onDictation(listener: (event: DictationEvent) => void): () => void;
   openMicrophoneSettings(): Promise<Reply<void>>;
   initial(): Promise<Reply<InitialData>>;
+  chatDraft(slot: string, text: string): Promise<Reply<void>>;
   updateReady(): Promise<Reply<boolean>>;
   onUpdateReady(listener: (ready: boolean) => void): () => void;
   restartToUpdate(hasDrafts: boolean): Promise<Reply<void>>;

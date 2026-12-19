@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DraftCache, draftSlot } from '../src/ui/draft-cache';
+import { DraftCache, draftSlot } from '../src/draft-cache';
 
 describe('chat draft retention', () => {
   it('keeps different conversation drafts separate', () => {

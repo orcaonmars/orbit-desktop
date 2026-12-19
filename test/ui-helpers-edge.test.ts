@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Message, Thread } from '../src/shared';
 import { canvasVersions, codeCanvas, codeCanvases, latestCanvas, replyCanvas } from '../src/ui/canvas-content';
-import { DraftCache, draftSlot } from '../src/ui/draft-cache';
+import { DraftCache, draftSlot } from '../src/draft-cache';
 import { groupChats } from '../src/ui/groups';
 import { mathPlugins } from '../src/ui/math-plugins';
 import { clampSidebarWidth, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN } from '../src/ui/sidebar-width';
