@@ -91,7 +91,7 @@ export class Storage {
     catch { /* Invalid text takes the same path as invalid JSON. Keep the original bytes. */ }
     const decoded = decodeHistory(raw);
     if (!decoded.problem) return { ...decoded, sessionOnly: false };
-    const keptCopy = await this.keepProfile(path, bytes);
+    const keptCopy = await this.keepProfile(bytes);
     if (!keptCopy) return this.inMemory(decoded.data, decoded.hadSavedData);
     return { ...decoded, sessionOnly: false, keptCopy };
   }
@@ -113,7 +113,7 @@ export class Storage {
     return (await this.readOnlyProfile())?.browsePages === true;
   }
 
-  private async keepProfile(source: string, bytes: Buffer): Promise<string | undefined> {
+  private async keepProfile(bytes: Buffer): Promise<string | undefined> {
     const epoch = Date.now();
     for (let index = 0; index < 128; index++) {
       const destination = join(this.#dir, 'orbit-v1.unreadable-' + (epoch + index) + '.json');
@@ -122,15 +122,8 @@ export class Storage {
         return destination;
       } catch (error) {
         if (errorCode(error) === 'EEXIST') continue;
-      }
-      // Reserve the destination first so Windows rename cannot replace someone else's kept copy.
-      try { await this.files.writeExclusive(destination, Buffer.alloc(0)); }
-      catch (error) { if (errorCode(error) === 'EEXIST') continue; else return undefined; }
-      try {
-        await this.files.rename(source, destination);
-        return destination;
-      } catch {
-        await rm(destination, { force: true }).catch(() => undefined);
+        // Keep the only copy where a new process will look for it after space is freed.
+        // The caller can still show readable chats without saving this session.
         return undefined;
       }
     }
