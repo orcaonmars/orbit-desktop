@@ -43,7 +43,7 @@ export default function QuickPanel() {
     const unsubSnip = window.orbit.onQuickSnip((file, problem) => {
       job.current++;
       setQuestion(''); setReply(undefined); setThread(undefined); setError(''); setBusy(false);
-      setSnip(file); setSnipProblem(file ? '' : problem ?? 'Could not snip this window.');
+      setSnip(file); setSnipProblem(file ? '' : problem ?? uiText(en.l10n_could_not_snip_this_window));
       input.current?.focus();
     });
     const unsub = window.orbit.onStream(event => {

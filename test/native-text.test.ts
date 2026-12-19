@@ -1,0 +1,31 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { mainProblemMessage, rendererGoneMessage, rendererUnresponsiveMessage, saveErrorMessage } from '../src/friendly-error';
+import { nativeText, setNativeLanguage } from '../src/main/native-text';
+
+describe('native menus and dialogs', () => {
+  afterEach(() => setNativeLanguage('en'));
+
+  it('stays English until the window reports a language', () => {
+    expect(nativeText('Restart to update')).toBe('Restart to update');
+    expect(nativeText('Orbit Drive · {0}', 'Idle')).toBe('Orbit Drive · Idle');
+  });
+
+  it('follows Simplified Chinese and keeps names verbatim', () => {
+    setNativeLanguage('zh-CN');
+    expect(nativeText('Restart to update')).toBe('重启以更新');
+    expect(nativeText('Orbit Drive · {0}', nativeText('Idle'))).toBe('Orbit Drive · 空闲');
+    expect(nativeText('This sends a masked screenshot and short control labels to {0}. No typing or clicking. Only the question and answer are saved in this chat.', 'Claude'))
+      .toContain('Claude');
+    for (const english of [mainProblemMessage, rendererGoneMessage(), rendererGoneMessage('oom'), rendererUnresponsiveMessage,
+      saveErrorMessage({ code: 'ENOSPC' }), saveErrorMessage({ code: 'EPERM' }), saveErrorMessage({ code: 'ELOCKED' }), saveErrorMessage(new Error('x'))]) {
+      expect(nativeText(english)).not.toBe(english);
+      expect(nativeText(english).replaceAll('Orbit', '')).not.toMatch(/[A-Za-z]/);
+    }
+    expect(nativeText('Some provider detail')).toBe('Some provider detail');
+  });
+
+  it('accepts only the language enum', () => {
+    expect(() => setNativeLanguage('fr')).toThrow();
+    expect(() => setNativeLanguage({ toString: () => 'zh-CN' })).toThrow();
+  });
+});

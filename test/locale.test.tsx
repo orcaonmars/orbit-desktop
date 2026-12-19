@@ -262,3 +262,41 @@ it('labels diff lines and offline demo choices without changing files or demo ID
   expect(localizedDemoLabel('Calculator')).toBe('计算器');
   expect(localizedDemoLabel('External label remains exact')).toBe('External label remains exact');
 });
+
+it('keeps English rewind wording and translates fleet notes, shortcuts and native-window labels in Chinese', async () => {
+  const { RewindMenu } = await import('../src/ui/message-actions');
+  const { rewindSummary } = await import('../src/rewind');
+  const { translatedRewind } = await import('../src/ui/locale');
+  const shownSummary = (scope: 'chat' | 'files' | 'both', messages: number, checkpoints: number) => translatedRewind(rewindSummary(scope, messages, checkpoints));
+  const { localFleetNote } = await import('../src/ui/fleet-notes');
+  const { default: ShortcutsSheet } = await import('../src/ui/shortcuts-sheet');
+  const { ApprovalActions } = await import('../src/ui/approval-actions');
+  const rewind = () => renderToStaticMarkup(<RewindMenu messages={3} checkpoints={2} rewind={noop}
+    blocked="Finish the pending review before rewinding."/>);
+  const englishMenu = rewind();
+  for (const scope of ['chat', 'files', 'both'] as const) {
+    for (const [messages, checkpoints] of [[1, 1], [2, 1], [3, 2]]) expect(shownSummary(scope, messages, checkpoints)).toBe(rewindSummary(scope, messages, checkpoints));
+  }
+  expect(englishMenu).toContain('title="Finish the pending review before rewinding."');
+  expect(localFleetNote('No response for 42 seconds. Retrying with the checkpoint.')).toBe('No response for 42 seconds. Retrying with the checkpoint.');
+
+  vi.stubGlobal('localStorage', { setItem: noop });
+  await chooseLanguage('zh-CN');
+  const chineseMenu = rewind();
+  expect(shownSummary('chat', 1, 0)).toBe('移除这条消息，其文本会放回输入框。');
+  expect(shownSummary('files', 2, 1)).toBe('查看并恢复这条消息之后创建的 1 个文件检查点（按从新到旧排列）。');
+  expect(translatedRewind('Remove this message. Something else.')).toBe('Remove this message. Something else.');
+  expect(shownSummary('both', 3, 2)).toBe('移除这条消息及其后的 2 条消息，这条消息的文本会放回输入框。查看并恢复这条消息之后创建的 2 个文件检查点（按从新到旧排列）。');
+  expect(chineseMenu).toContain('请先完成待处理的审核，再回退。');
+  expect(localFleetNote('No response for 42 seconds. Retrying with the checkpoint.')).toBe('42 秒内没有响应，正在从检查点重试。');
+  expect(localFleetNote('All keys are resting. The next one is free in 7 seconds.')).toContain('7 秒后');
+  expect(localFleetNote('A provider sentence Orbit did not write.')).toBe('A provider sentence Orbit did not write.');
+  const sheet = renderToStaticMarkup(<ShortcutsSheet close={noop}/>);
+  expect(sheet).toContain('编辑上一条消息');
+  expect(sheet).toContain('<kbd>Ctrl+Shift+E</kbd>');
+  expect(sheet).not.toContain('Queue a follow-up');
+  const actions = renderToStaticMarkup(<ApprovalActions feedback="" setFeedback={noop} confirming={false} setConfirming={noop}
+    requiresConfirmation={false} decide={noop}/>);
+  expect(actions).toContain('批准');
+  expect(actions).not.toMatch(/>(Approve|Reject|Feedback)</);
+});

@@ -451,6 +451,7 @@ export interface Orbit {
   onUpdateReady(listener: (ready: boolean) => void): () => void;
   restartToUpdate(hasDrafts: boolean): Promise<Reply<void>>;
   dismissWhatsNew(): Promise<Reply<void>>;
+  setInterfaceLanguage(language: 'en' | 'zh-CN'): Promise<Reply<void>>;
   setTheme(theme: Theme): Promise<Reply<void>>;
   setAccent(accent: Accent): Promise<Reply<void>>;
   setReadingFont(font: ReadingFont): Promise<Reply<void>>;

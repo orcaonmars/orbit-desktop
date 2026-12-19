@@ -51,6 +51,7 @@ import { historyNotice } from '../history-notice';
 import { fileErrorMessage, friendlyError, mainProblemMessage, reachErrorMessage, rendererGoneMessage, rendererUnresponsiveMessage,
   rewindErrorMessage, screenErrorMarker } from '../friendly-error';
 import { whatsNewDecision } from '../whats-new';
+import { nativeText, setNativeLanguage } from './native-text';
 import { defaultData, maskKey, SaveError, Storage, type HistoryStartup } from './storage';
 import { chatFileName, chatMarkdown, chatJson } from '../chat-export';
 import { updateArtifactEdits } from '../artifact-edits';
@@ -215,11 +216,11 @@ const driveLauncher = new DriveLauncher((key, action) => globalShortcut.register
     tray.on('click', open);
     return {
       update(status) {
-        tray.setToolTip('Orbit Drive · ' + status);
+        tray.setToolTip(nativeText('Orbit Drive · {0}', nativeText(status)));
         tray.setContextMenu(Menu.buildFromTemplate([
-          { label: 'Drive · ' + status, enabled: false },
-          { label: 'Open Drive Settings', click: open },
-          { label: 'Stop Drive', click: stop },
+          { label: nativeText('Drive · {0}', nativeText(status)), enabled: false },
+          { label: nativeText('Open Drive Settings'), click: open },
+          { label: nativeText('Stop Drive'), click: stop },
         ]));
       },
       close() { tray.destroy(); },
@@ -711,7 +712,7 @@ type ReplyBranch = { parentId: string | null; previous?: string; hint?: string;
 function notify(body: string) {
   if (!window || offscreen || window.isDestroyed() || window.isFocused() || !Notification.isSupported()) return;
   try {
-    const toast = new Notification({ title: 'Orbit', body, silent: true });
+    const toast = new Notification({ title: 'Orbit', body: nativeText(body), silent: true });
     toast.on('click', () => { window?.show(); window?.focus(); });
     toast.show();
   } catch { /* A notification failure must never change a completed reply. */ }
@@ -1566,8 +1567,8 @@ function handleIpc() {
     if (!owner?.isFocused() || !updates?.ready || typeof hasDrafts !== 'boolean') throw new Error('No update is ready.');
     if (hasDrafts) {
       const result = await dialog.showMessageBox(owner, {
-        type: 'question', title: 'Restart Orbit', message: 'Unsent drafts and attachments will be lost.',
-        buttons: ['Cancel', 'Restart to update'], defaultId: 0, cancelId: 0,
+        type: 'question', title: nativeText('Restart Orbit'), message: nativeText('Unsent drafts and attachments will be lost.'),
+        buttons: [nativeText('Cancel'), nativeText('Restart to update')], defaultId: 0, cancelId: 0,
       });
       if (result.response !== 1) return;
     }
@@ -1576,6 +1577,8 @@ function handleIpc() {
       || quickActive || retryWaits.size || uploadJobs.size || projectJobs.size || dictationSession !== undefined
       || fleet?.snapshot().tasks.some(task => task.status === 'running' || task.status === 'queued')));
   });
+  // The window sends only the resolved language enum, never any text.
+  channel('interfaceLanguage', value => { setNativeLanguage(value); }, 'either');
   channel('theme', async value => {
     if (typeof value !== 'string' || !Object.hasOwn(themeNames, value)) throw new Error('Unknown theme.');
     state.theme = value as Theme;
@@ -1967,7 +1970,7 @@ function handleIpc() {
   channel('workspace', async id => {
     const thread = findThread(id);
     if (thread.mode !== 'plan' || thread.workspace || thread.messages.length || fixtureMode || !window) throw new Error('Open a new task to choose a different workspace.');
-    const selection = await dialog.showOpenDialog(window, { title: 'Choose an Orbit workspace', properties: ['openDirectory'] });
+    const selection = await dialog.showOpenDialog(window, { title: nativeText('Choose an Orbit workspace'), properties: ['openDirectory'] });
     if (selection.canceled || !selection.filePaths[0]) return thread;
     const scope = await Workspace.open(selection.filePaths[0]);
     thread.workspace = scope.directory;
@@ -1992,7 +1995,7 @@ function handleIpc() {
   channel('reviewPlugin', async () => {
     if (fixtureMode) return pluginFixtures.review;
     if (!window) return undefined;
-    const selected = await dialog.showOpenDialog(window, { title: 'Choose an Orbit plugin folder', properties: ['openDirectory'] });
+    const selected = await dialog.showOpenDialog(window, { title: nativeText('Choose an Orbit plugin folder'), properties: ['openDirectory'] });
     if (selected.canceled || !selected.filePaths[0]) return undefined;
     const review = await reviewPlugin(app.getPath('userData'), selected.filePaths[0]);
     pendingPlugin = { folder: selected.filePaths[0], digest: review.digest };
@@ -2274,8 +2277,8 @@ function handleIpc() {
     const owner = window;
     if (!owner || fixtureMode || storage.sessionOnly) throw new Error('Open a window with saved history to import chats.');
     return historyReview.choose(expectText(request, 64), state, async (ids, signal) => {
-      const selected = await dialog.showOpenDialog(owner, { title: 'Choose conversations.json',
-        properties: ['openFile', 'dontAddToRecent'], filters: [{ name: 'Conversation file', extensions: ['json'] }] });
+      const selected = await dialog.showOpenDialog(owner, { title: nativeText('Choose conversations.json'),
+        properties: ['openFile', 'dontAddToRecent'], filters: [{ name: nativeText('Conversation file'), extensions: ['json'] }] });
       if (!selected.canceled && selected.filePaths[0] && !signal.aborted) return historyWorker(selected.filePaths[0], ids, signal);
     });
   });
@@ -2283,8 +2286,8 @@ function handleIpc() {
   channel('confirmHistory', token => historyReview.confirm(expectText(token, 64), state, next => storage.write(next)));
   channel('importBackup', async () => {
     if (!window || fixtureMode) return undefined;
-    const selected = await dialog.showOpenDialog(window, { title: 'Open an Orbit chat backup', properties: ['openFile'],
-      filters: [{ name: 'Orbit chat backup', extensions: ['json'] }] });
+    const selected = await dialog.showOpenDialog(window, { title: nativeText('Open an Orbit chat backup'), properties: ['openFile'],
+      filters: [{ name: nativeText('Orbit chat backup'), extensions: ['json'] }] });
     if (selected.canceled || !selected.filePaths[0]) return undefined;
     const source = selected.filePaths[0];
     if (isSecret(basename(source))) throw new Error('Orbit skips secret files.');
@@ -2299,8 +2302,8 @@ function handleIpc() {
   });
   channel('importSession', async () => {
     if (!window || fixtureMode) return undefined;
-    const selected = await dialog.showOpenDialog(window, { title: 'Open a Claude Code or Codex session', properties: ['openFile'],
-      filters: [{ name: 'Agent session', extensions: ['jsonl'] }] });
+    const selected = await dialog.showOpenDialog(window, { title: nativeText('Open a Claude Code or Codex session'), properties: ['openFile'],
+      filters: [{ name: nativeText('Agent session'), extensions: ['jsonl'] }] });
     if (selected.canceled || !selected.filePaths[0]) return undefined;
     const source = selected.filePaths[0];
     if (isSecret(basename(source))) throw new Error('Orbit skips secret files.');
@@ -2332,7 +2335,7 @@ function handleIpc() {
   channel('phoneAddFolder', async () => {
     const shared = requireBridge();
     if (!window) throw new Error('Open Orbit first.');
-    const selection = await dialog.showOpenDialog(window, { title: 'Choose a folder your phone can work in', properties: ['openDirectory'] });
+    const selection = await dialog.showOpenDialog(window, { title: nativeText('Choose a folder your phone can work in'), properties: ['openDirectory'] });
     if (selection.canceled || !selection.filePaths[0]) return phoneStatus();
     const scope = await Workspace.open(selection.filePaths[0]);
     await shared.addFolder(scope.directory, basename(scope.directory), scope.id);
@@ -2370,7 +2373,7 @@ function handleIpc() {
   });
   channel('fleetPickWorkspace', async purpose => {
     const owner = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
-    const picked = { title: 'Choose a folder for this task', properties: ['openDirectory' as const] };
+    const picked = { title: nativeText('Choose a folder for this task'), properties: ['openDirectory' as const] };
     const selection = owner ? await dialog.showOpenDialog(owner, picked) : await dialog.showOpenDialog(picked);
     const chosen = selection.canceled || !selection.filePaths[0] ? undefined : selection.filePaths[0];
     if (purpose === 'plan' && chosen) requireFleet().goalReview.picked(chosen);
@@ -2426,7 +2429,7 @@ function handleIpc() {
     if (format !== 'code' && format !== 'markdown') throw new Error('Unknown export format.');
     if (!window || fixtureMode) return undefined;
     const result = await dialog.showSaveDialog(window, {
-      title: 'Choose an export destination', defaultPath: format === 'code' ? 'orbit-code.txt' : 'orbit-conversation.md',
+      title: nativeText('Choose an export destination'), defaultPath: format === 'code' ? 'orbit-code.txt' : 'orbit-conversation.md',
     });
     if (result.canceled || !result.filePath) return undefined;
     const id = randomUUID();
@@ -2443,8 +2446,8 @@ function handleIpc() {
     if (!window || fixtureMode) return undefined;
     const file = screenshotFile(result);
     const csv = result.kind === 'receipts';
-    const choice = await dialog.showSaveDialog(window, { title: 'Choose an export destination', defaultPath: file.name,
-      filters: [csv ? { name: 'CSV', extensions: ['csv'] } : { name: 'Text', extensions: ['txt'] }] });
+    const choice = await dialog.showSaveDialog(window, { title: nativeText('Choose an export destination'), defaultPath: file.name,
+      filters: [csv ? { name: 'CSV', extensions: ['csv'] } : { name: nativeText('Text'), extensions: ['txt'] }] });
     if (choice.canceled || !choice.filePath) return undefined;
     const id = randomUUID();
     saveProposals.clear();
@@ -2473,7 +2476,7 @@ function handleIpc() {
     if (thread.temporary) throw new Error('This temporary chat will not be saved.');
     if (!window || fixtureMode) return undefined;
     const result = await dialog.showSaveDialog(window, {
-      title: 'Choose an export destination',
+      title: nativeText('Choose an export destination'),
       defaultPath: format === 'json' ? chatFileName(thread.title).replace(/\\.md$/, '.json') : chatFileName(thread.title),
       filters: format === 'json' ? [{ name: 'JSON', extensions: ['json'] }] : [{ name: 'Markdown', extensions: ['md'] }],
     });
@@ -2506,7 +2509,7 @@ function handleIpc() {
     const { file, data } = await uploads.image(expectText(id, 32));
     const extension = file.mime === 'image/png' ? '.png' : '.jpg';
     const name = file.name.replace(/\.[^.]+$/, '') + extension;
-    const result = await dialog.showSaveDialog(window, { title: 'Choose an export destination', defaultPath: name });
+    const result = await dialog.showSaveDialog(window, { title: nativeText('Choose an export destination'), defaultPath: name });
     if (result.canceled || !result.filePath) return undefined;
     const proposal = randomUUID();
     saveProposals.clear();
@@ -2536,10 +2539,9 @@ async function describeWindow(thread: Thread, message: Message, connection: Conn
     const answer = await drive.answer(connection, (id, binding) => storage.key(id, binding), controller.signal, {
       async consent(recipient) {
         const choice = await dialog.showMessageBox(owner, {
-          type: 'question', title: 'Ask about this window', message: 'Share the window behind Orbit once?',
-          detail: 'This sends a masked screenshot and short control labels to ' + recipient +
-            '. No typing or clicking. Only the question and answer are saved in this chat.',
-          buttons: ['Cancel', 'Share once'], defaultId: 0, cancelId: 0,
+          type: 'question', title: nativeText('Ask about this window'), message: nativeText('Share the window behind Orbit once?'),
+          detail: nativeText('This sends a masked screenshot and short control labels to {0}. No typing or clicking. Only the question and answer are saved in this chat.', recipient),
+          buttons: [nativeText('Cancel'), nativeText('Share once')], defaultId: 0, cancelId: 0,
         });
         return choice.response === 1;
       },
@@ -2803,9 +2805,9 @@ function makeWindow() {
     const word = params.misspelledWord;
     Menu.buildFromTemplate([
       ...params.dictionarySuggestions.slice(0, 6).map(suggestion => ({ label: suggestion, click: () => result.webContents.replaceMisspelling(suggestion) })),
-      ...(params.dictionarySuggestions.length ? [] : [{ label: 'No suggestions', enabled: false }]),
+      ...(params.dictionarySuggestions.length ? [] : [{ label: nativeText('No suggestions'), enabled: false }]),
       { type: 'separator' as const },
-      { label: 'Add to dictionary', click: () => { result.webContents.session.addWordToSpellCheckerDictionary(word); } },
+      { label: nativeText('Add to dictionary'), click: () => { result.webContents.session.addWordToSpellCheckerDictionary(word); } },
     ]).popup({ window: result });
   });
   result.webContents.on('render-process-gone', (_event, details) => {
@@ -3431,8 +3433,8 @@ function offerReload(target: BrowserWindow, message: string, reload: string | un
   const now = Date.now();
   if (now - (shownProblems.get(message) ?? 0) < 60_000) return;
   shownProblems.set(message, now);
-  const buttons = reload ? [reload, dismiss] : [dismiss];
-  void dialog.showMessageBox(target, { type: 'warning', title: 'Orbit', message, buttons, defaultId: dismiss === 'Wait' ? 1 : 0,
+  const buttons = (reload ? [reload, dismiss] : [dismiss]).map(label => nativeText(label));
+  void dialog.showMessageBox(target, { type: 'warning', title: 'Orbit', message: nativeText(message), buttons, defaultId: dismiss === 'Wait' ? 1 : 0,
     cancelId: buttons.length - 1, noLink: true })
     .then(({ response }) => {
       if (target.isDestroyed()) return;

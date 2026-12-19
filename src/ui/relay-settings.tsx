@@ -40,7 +40,7 @@ export default function RelaySettings({ connections, active, saved, disabled, co
     {count < 2 ? <p className="muted">{uiText(en.save_two_text_connections_on_different_servers_first_use)}</p> : <>
       <p className="muted">{uiText(en.for_saved_chats_without_web_search_or_personal_context)}</p>
       {rows.map((choice, index) => <div key={index} className="relay-setting">
-        <label>{index === 0 ? uiText(en.first_choice) : 'Next choice ' + (index + 1)}
+        <label>{index === 0 ? uiText(en.first_choice) : uiText(en.l10n_next_choice_0, index + 1)}
           <select disabled={unavailable} value={choice?.id ?? ''} onChange={event => {
             const id = event.target.value;
             const other = order.indexOf(id);
@@ -57,7 +57,7 @@ export default function RelaySettings({ connections, active, saved, disabled, co
         </label>
         {choice && <span className="muted"><bdi>{choice.model}</bdi> · <bdi>{choice.url}</bdi>
           {choice.contextTokens ? ' · ' + choice.contextTokens.toLocaleString() + ' tokens' : ''}</span>}
-        {order.length > 2 && <button type="button" className="secondary" disabled={unavailable} aria-label={'Remove choice ' + (index + 1)}
+        {order.length > 2 && <button type="button" className="secondary" disabled={unavailable} aria-label={uiText(en.l10n_remove_choice_0, index + 1)}
           onClick={() => { setOrder(order.filter((_, i) => i !== index)); setCache(false); setNotice(''); }}>{uiText(en.remove)}</button>}
       </div>)}
       {!next && rows.every(Boolean) && <p role="status" className="error">{uiText(en.choose_different_services_not_two_connections_on_the_same)}</p>}

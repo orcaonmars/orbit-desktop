@@ -99,7 +99,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
       const result = await window.orbit.quickPreferences(options);
       if (result.ok) update({ ...data, quickAsk: result.value.options, quickAskNotice: result.value.notice });
       else update({ ...data, quickAskNotice: /available shortcuts/i.test(result.error) ? shortcutMessage('invalid', options.key) : result.error });
-    } catch { update({ ...data, quickAskNotice: 'Quick ask could not save that shortcut. Try again.' }); }
+    } catch { update({ ...data, quickAskNotice: uiText(en.l10n_quick_ask_could_not_save_that_shortcut_try_again) }); }
     finally { setQuickBusy(false); }
   }
   const quickNotice = data.quickAskNotice === quickConflict ? shortcutMessage('taken', quick.key) : data.quickAskNotice;
@@ -172,7 +172,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
   async function setFonts(next: FontPrefs) {
     setPreferenceError('');
     const result = await window.orbit.setFonts(next).catch(() => undefined);
-    if (!result) return 'The font could not be saved. Try again.';
+    if (!result) return uiText(en.l10n_the_font_could_not_be_saved_try_again);
     if (result.ok) { update({ ...data, fonts: result.value }); return undefined; }
     return result.error;
   }

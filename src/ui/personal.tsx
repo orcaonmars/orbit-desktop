@@ -68,7 +68,7 @@ export function Memory({ data, update }: SettingsProps) {
         void change(() => toggle(value));
       }}/>{uiText(en.use_memory_in_chats)}</label>
     <div className="memory-list" aria-busy={busy}>{data.memory?.map(item => <div key={item.id}><p>{item.text}</p>
-      <button type="button" className="icon-plain danger-text" aria-label={'Delete memory ' + itemName(item.text)} title={uiText(en.delete_memory)}
+      <button type="button" className="icon-plain danger-text" aria-label={uiText(en.l10n_delete_memory_0, itemName(item.text))} title={uiText(en.delete_memory)}
         disabled={busy} onClick={() => void change(() => remove(item))}><Icon name="close" size={16}/></button>
     </div>)}</div>
     {busy && <p className="muted" role="status">{uiText(en.updating_memory)}</p>}
@@ -94,8 +94,8 @@ export function ArchivedChats({ chats, unarchive, remove }: {
     {busy && <p className="muted" role="status">{uiText(en.restoring_chat)}</p>}
     {error && <ErrorNote error={error}/>}
     {chats.map(chat => <div className="archived-chat" key={chat.id}><span>{chat.title}</span>
-      <button type="button" className="secondary" aria-label={'Unarchive chat ' + itemName(chat.title)} disabled={busy} onClick={() => void restore(chat)}>{uiText(en.unarchive)}</button>
-      <button type="button" className="secondary danger-text" aria-label={'Delete chat ' + itemName(chat.title)} disabled={busy} onClick={() => remove(chat)}>{uiText(en.msg_delete)}</button>
+      <button type="button" className="secondary" aria-label={uiText(en.l10n_unarchive_chat_0, itemName(chat.title))} disabled={busy} onClick={() => void restore(chat)}>{uiText(en.unarchive)}</button>
+      <button type="button" className="secondary danger-text" aria-label={uiText(en.l10n_delete_chat_0, itemName(chat.title))} disabled={busy} onClick={() => remove(chat)}>{uiText(en.msg_delete)}</button>
     </div>)}
     {!chats.length && <p className="muted">{uiText(en.no_archived_chats_choose_archive_in_a_chat_s)}</p>}
   </section>;

@@ -31,7 +31,7 @@ export function stageUploads(files: readonly File[], existing: readonly UploadRo
     const row = { key: crypto.randomUUID(), name: file.name };
     const limit = isImage(file) ? ++photos > maxDraftPhotos : ++documents > maxDraftUploads;
     if (limit) return { ...row, error: isImage(file)
-      ? file.name + " wasn't added. Choose up to " + maxDraftPhotos + ' photos.'
+      ? uiText(en.l10n_0_wasn_t_added_choose_up_to_1_photos, file.name, maxDraftPhotos)
       : attachRejectionMessage(file.name, 'too-many', maxDraftUploads) };
     return { ...row, source: file, stage: 'reading' };
   });
@@ -174,9 +174,9 @@ function shortName(name: string) {
 function fileType(name: string, file?: Attachment) {
   const extension = fileExtension(name);
   if (file?.kind === 'pdf' || extension === 'pdf') return 'PDF';
-  if (file?.kind === 'docx' || extension === 'docx') return 'Word';
-  if (extension === 'csv' || extension === 'tsv') return 'Sheet';
-  return 'Text';
+  if (file?.kind === 'docx' || extension === 'docx') return uiText(en.l10n_word);
+  if (extension === 'csv' || extension === 'tsv') return uiText(en.l10n_sheet);
+  return uiText(en.l10n_text);
 }
 
 export function sizeLabel(size: number) {
@@ -200,14 +200,14 @@ export function AttachmentList({ rows, remove, removeMany, retry, open, sent = f
       onClick={() => removeMany(failures.map(row => row.key))}>{uiText(en.remove_failed_files, failures.length)}</button>}
     {chips.map(({ key, name, file, error, source, stage }) => {
       const kind = fileType(name, file);
-      const summary = file?.pages ? kind + ' · ' + file.pages + (file.pages === 1 ? ' page' : ' pages')
+      const summary = file?.pages ? (file.pages === 1 ? uiText(en.l10n_0_1_page, kind) : uiText(en.l10n_0_1_pages, kind, file.pages))
         : file ? kind + ' · ' + sizeLabel(file.size) : '';
       const detail = file?.kind === 'pdf' && file.truncated && file.pages
-        ? 'Only the first ' + file.pages + ' pages of ' + name + ' were added.' : summary;
+        ? uiText(en.l10n_only_the_first_0_pages_of_1_were_added, file.pages, name) : summary;
       return <div className={'upload-item' + (file?.kind === 'image' ? ' upload-image' : '') + (single ? ' single-upload' : '')} key={key}>
         {file?.kind === 'image' ? <button type="button" className="thumbnail-button"
-          title={firstPhoto ? 'Photo ' + firstPhoto + ': ' + name : name}
-          aria-label={firstPhoto ? 'View photo ' + firstPhoto + ': ' + name : 'View ' + name} onClick={() => open(file)}>
+          title={firstPhoto ? uiText(en.l10n_photo_0_1, firstPhoto, name) : name}
+          aria-label={firstPhoto ? uiText(en.l10n_view_photo_0_1, firstPhoto, name) : uiText(en.l10n_view_0, name)} onClick={() => open(file)}>
           <img src={imageUrl(file, !single)} alt={name} width={file.width} height={file.height}/>
         </button> : <button type="button" className={'upload-chip' + (error ? ' upload-error' : '')}
           title={error || name} disabled={!file} onClick={() => file && open(file)}>

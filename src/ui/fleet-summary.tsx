@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
+import { localFleetNote } from './fleet-notes';
 import { useId, useState } from 'react';
 import type { FleetGoalCombine, FleetGoalEdit, FleetGoalPart, FleetGoalStatus, FleetTask } from '../fleet-types';
 import type { WorkspaceChange } from '../shared';
@@ -20,9 +21,9 @@ function Edit({ edit, number }: { edit: FleetGoalEdit; number: number }) {
     } catch { setValue('failed'); }
   }
 
-  const label = number + '. ' + (edit.created ? 'Created ' : 'Edited ') + plain(edit.path);
+  const label = number + '. ' + uiText(edit.created ? en.l10n_created_0 : en.activity_edited_path, plain(edit.path));
   const opened = typeof value === 'object';
-  const action = opened ? 'Hide edit' : value === 'failed' ? 'Try again' : 'Review edit';
+  const action = uiText(opened ? en.l10n_hide_edit : value === 'failed' ? en.try_again : en.l10n_review_edit);
   return <div className="fleet-result-edit">
     <bdi>{label}</bdi>
     {edit.preview ? <button className="secondary" aria-expanded={opened} aria-controls={target}
@@ -59,9 +60,9 @@ function TaskReport({ task, edits }: { task: FleetTask; edits: FleetGoalEdit[] }
   </details>;
 }
 
-const partState: Record<FleetGoalPart['state'], string> = {
-  combined: 'Combined', unchanged: 'No changes', skipped: 'Left out', refused: 'Didn’t pass the check', conflict: 'Conflict',
-};
+const partState = {
+  combined: en.l10n_combined, unchanged: en.l10n_no_changes, skipped: en.l10n_left_out, refused: en.l10n_didn_t_pass_the_check, conflict: en.changes_state_conflict,
+} as const satisfies Record<FleetGoalPart['state'], string>;
 
 function CombineResult({ result }: { result: FleetGoalCombine }) {
   const conflicts = result.parts.filter(part => part.state === 'conflict').length;
@@ -70,7 +71,7 @@ function CombineResult({ result }: { result: FleetGoalCombine }) {
       {conflicts > 0 && ` ${conflicts} ${conflicts === 1 ? 'task has a conflict' : 'tasks have conflicts'}.`}</p>
     <ul>{result.parts.map(part => <li key={part.number} data-state={part.state}>
       <strong>{part.number}. <bdi>{plain(part.name)}</bdi></strong> · {partState[part.state]}
-      {part.note && <span className="fleet-note"> {plain(part.note)}</span>}
+      {part.note && <span className="fleet-note"> {plain(localFleetNote(part.note))}</span>}
       {part.paths && part.paths.length > 0 && <span className="fleet-note"> <bdi>{part.paths.map(plain).join(', ')}</bdi></span>}
     </li>)}</ul>
     {result.branch && <p className="fleet-note">{uiText(en.your_working_folder_and_current_branch_didn_t_change)}</p>}
@@ -89,7 +90,7 @@ function Combine({ status }: { status: FleetGoalStatus }) {
     try {
       const reply = await window.orbit.fleetCombineGoal(status.id!);
       if (!reply.ok) throw Error(reply.error);
-    } catch (error) { setProblem(error instanceof Error && error.message ? error.message : 'Couldn’t combine this plan.'); }
+    } catch (error) { setProblem(error instanceof Error && error.message ? error.message : uiText(en.l10n_couldn_t_combine_this_plan)); }
     finally { setBusy(false); }
   }
   return <div className="fleet-combine">
@@ -107,7 +108,7 @@ export function FleetSummary({ status, tasks }: { status: FleetGoalStatus; tasks
   return <section className="fleet-results" aria-label={uiText(en.plan_results)}>
     {rows.length ? <>
       <strong>{uiText(en.plan_results_494304)}{finished} {finished === 1 ? uiText(en.report) : uiText(en.reports)}{uiText(en.available)}</strong>
-      <p className="fleet-note">{uiText(en.edits_show_what_you_approved_not_the_current_files)}{!status.combined?.branch && ' Nothing was merged into your project.'}</p>
+      <p className="fleet-note">{uiText(en.edits_show_what_you_approved_not_the_current_files)}{!status.combined?.branch && uiText(en.l10n_nothing_was_merged_into_your_project)}</p>
       {rows.map(task => <TaskReport key={task.id} task={task}
         edits={status.edits?.filter(edit => edit.taskId === task.id) ?? []}/>)}
       <Combine status={status}/>

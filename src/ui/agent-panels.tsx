@@ -13,7 +13,7 @@ export function RiskList({ risks }: { risks?: readonly string[] }) {
   </div>;
 }
 
-const stateLabel: Record<Todo['state'], string> = { pending: 'Not started', active: 'In progress', done: 'Done' };
+const stateLabel = { pending: en.l10n_not_started, active: en.l10n_in_progress, done: en.flow_copy_19 } as const;
 
 const roomy = () => typeof matchMedia !== 'function' || !matchMedia('(max-height: 620px)').matches;
 
@@ -48,7 +48,7 @@ export function TodoPanel({ todos }: { todos?: readonly Todo[] }) {
         {todos.map((todo, index) => <li key={index + todo.text} className={'todo-item ' + todo.state}>
           <span className="todo-box" aria-hidden="true">{todo.state === 'done' ? <Icon name="check" size={12}/> : null}</span>
           <span className="todo-text">{todo.text}</span>
-          <span className="visually-hidden">{stateLabel[todo.state]}</span>
+          <span className="visually-hidden">{uiText(stateLabel[todo.state])}</span>
         </li>)}
       </ol>
     </details>

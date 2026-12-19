@@ -16,6 +16,6 @@ export default function ShortcutsSheet({ close }: { close: () => void }) {
   return <div className="overlay" onKeyDown={keepDialogFocus}><section className="modal shortcuts-sheet" role="dialog" aria-modal="true" aria-label={uiText(en.keyboard_shortcuts)}>
     <header><h2>{uiText(en.keyboard_shortcuts)}</h2><button className="icon-plain" type="button" ref={exit}
       aria-label={uiText(en.close_keyboard_shortcuts)} title={uiText(en.close_keyboard_shortcuts)} onClick={close}><Icon name="close" size={18}/></button></header>
-    <dl className="scroll">{shortcutRows.map(([keys, label]) => <div key={keys}><dt>{label}</dt><dd><kbd>{keys}</kbd></dd></div>)}</dl>
+    <dl className="scroll">{shortcutRows.map(([keys, label]) => <div key={keys}><dt>{uiText(label)}</dt><dd><kbd>{keys === 'Up arrow' ? uiText(en.l10n_up_arrow) : keys}</kbd></dd></div>)}</dl>
   </section></div>;
 }

@@ -10,21 +10,21 @@ type Card = { model: string; reply?: Message; streaming?: boolean; waiting?: boo
 type Actions = { keep: () => void; busy: boolean; save: (text: string) => void; canvas: (item: CanvasItem) => void };
 
 /** Why Keep this one is unavailable while a reply is still arriving or being kept. */
-export const keepWait = 'Available once both replies finish';
+export const keepWait = en.l10n_available_once_both_replies_finish;
 
 function ReplyCard({ model, reply, streaming, waiting, error, keep, busy, save, canvas }: Card & Actions) {
   const characters = [...model];
   const suffixLength = characters.length > 16 ? 8 : 0;
   const split = characters.length - suffixLength;
-  const failure = error ?? (reply?.status === 'error' ? reply.error ?? 'Orbit could not finish the reply. Try again.' : undefined);
+  const failure = error ?? (reply?.status === 'error' ? reply.error ?? uiText(en.quick_reply_did_not_finish) : undefined);
 
   return <article className="compare-card" aria-label={model}>
     <header className="compare-head">
       <span className="compare-name" title={model} aria-hidden="true">
         <span>{characters.slice(0, split).join('')}</span><span>{characters.slice(split).join('')}</span>
       </span>
-      <button type="button" className="secondary" disabled={busy} onClick={keep} aria-label={'Keep this one, the reply from ' + model}
-        title={busy ? keepWait : undefined}>{uiText(en.keep_this_one)}</button>
+      <button type="button" className="secondary" disabled={busy} onClick={keep} aria-label={uiText(en.l10n_keep_this_one_the_reply_from_0, model)}
+        title={busy ? uiText(keepWait) : undefined}>{uiText(en.keep_this_one)}</button>
     </header>
     <div className="compare-body">
       {streaming && <OrbitIndicator writing={Boolean(reply?.text)} size={18}/>}

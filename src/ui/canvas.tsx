@@ -50,11 +50,11 @@ export function Canvas({ versions, selected, change, close, copy, save, resize, 
     let id = '';
     setPreviewId(''); setError(''); setPreviewError('');
     if (previewing) void window.orbit.previewCanvas(source).then(result => {
-      if (!result.ok) { if (alive) setPreviewError(result.error || 'The preview could not load.'); return; }
+      if (!result.ok) { if (alive) setPreviewError(result.error || uiText(en.l10n_the_preview_could_not_load)); return; }
       id = result.value;
       if (alive) setPreviewId(id); else void window.orbit.releaseCanvas(id);
     }, (problem: unknown) => {
-      if (alive) setPreviewError(problem instanceof Error && problem.message ? problem.message : 'The preview could not load.');
+      if (alive) setPreviewError(problem instanceof Error && problem.message ? problem.message : uiText(en.l10n_the_preview_could_not_load));
     });
     return () => {
       alive = false;

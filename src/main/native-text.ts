@@ -1,0 +1,80 @@
+import { mainProblemMessage, rendererGoneMessage, rendererUnresponsiveMessage, saveErrorMessage } from '../friendly-error';
+
+export type NativeLanguage = 'en' | 'zh-CN';
+
+// Native menus, dialogs and notifications follow the language the window resolved.
+// Until the window reports one, everything stays English, so English startup is unchanged.
+let language: NativeLanguage = 'en';
+
+export function setNativeLanguage(value: unknown): void {
+  if (value !== 'en' && value !== 'zh-CN') throw new Error('Unknown language.');
+  language = value;
+}
+
+export const nativeLanguage = () => language;
+
+const keep = '请保持 Orbit 打开，下次有更改时会再次保存。';
+const chinese = new Map<string, string>([
+  // Drive tray
+  ['Orbit Drive · {0}', 'Orbit Drive · {0}'],
+  ['Drive · {0}', 'Drive · {0}'],
+  ['Open Drive Settings', '打开 Drive 设置'],
+  ['Stop Drive', '停止 Drive'],
+  ['Reading the window', '正在读取窗口'],
+  ['Choosing a step', '正在选择下一步'],
+  ['Paused', '已暂停'],
+  ['Showing Guide', '正在显示引导'],
+  ['Waiting for your review', '等待你审核'],
+  ['Running', '运行中'],
+  ['Idle', '空闲'],
+  // Notifications
+  ['Your reply is ready.', '回复已就绪。'],
+  ['A fleet task finished.', '一项 Fleet 任务已完成。'],
+  // Update restart
+  ['Restart Orbit', '重启 Orbit'],
+  ['Unsent drafts and attachments will be lost.', '未发送的草稿和附件将会丢失。'],
+  ['Cancel', '取消'],
+  ['Restart to update', '重启以更新'],
+  // File pickers
+  ['Choose an Orbit workspace', '选择 Orbit 工作区'],
+  ['Choose an Orbit plugin folder', '选择 Orbit 插件文件夹'],
+  ['Choose conversations.json', '选择 conversations.json'],
+  ['Open an Orbit chat backup', '打开 Orbit 聊天备份'],
+  ['Open a Claude Code or Codex session', '打开 Claude Code 或 Codex 会话'],
+  ['Choose a folder your phone can work in', '选择手机可以使用的文件夹'],
+  ['Choose a folder for this task', '为此任务选择文件夹'],
+  ['Choose an export destination', '选择导出位置'],
+  ['Conversation file', '对话文件'],
+  ['Orbit chat backup', 'Orbit 聊天备份'],
+  ['Agent session', '代理会话'],
+  ['Text', '文本'],
+  // Screen question consent
+  ['Ask about this window', '询问此窗口'],
+  ['Share the window behind Orbit once?', '要分享 Orbit 后面的窗口一次吗？'],
+  ['This sends a masked screenshot and short control labels to {0}. No typing or clicking. Only the question and answer are saved in this chat.',
+    '将向 {0} 发送一张已遮挡敏感内容的截图和简短的控件标签，不会输入或点击。此聊天只保存问题和回答。'],
+  ['Share once', '仅分享一次'],
+  // Spelling menu
+  ['No suggestions', '没有拼写建议'],
+  ['Add to dictionary', '添加到词典'],
+  // Recovery and save warnings
+  ['Reload', '重新加载'],
+  ['Close', '关闭'],
+  ['Wait', '等待'],
+  ['OK', '确定'],
+  ['Keep working', '继续工作'],
+  [mainProblemMessage, 'Orbit 出现了问题。如果界面显示异常，请重新加载窗口。已保存的聊天不受影响。'],
+  [rendererGoneMessage('oom'), '此窗口内存不足，已停止运行。聊天已保存，重新加载即可继续工作。'],
+  [rendererGoneMessage(), '此窗口已停止运行。聊天已保存，重新加载即可继续工作。'],
+  [rendererUnresponsiveMessage, 'Orbit 暂时没有响应。你可以等待，也可以重新加载窗口。聊天已保存。'],
+  [saveErrorMessage({ code: 'ENOSPC' }), '磁盘已满，最近的更改未能保存。请释放一些空间。' + keep],
+  [saveErrorMessage({ code: 'EACCES' }), 'Orbit 无法写入其数据文件夹，最近的更改未能保存。请检查该文件夹的权限。' + keep],
+  [saveErrorMessage({ code: 'EBUSY' }), '另一个应用（例如备份工具）正在使用 Orbit 的文件，最近的更改未能保存。' + keep],
+  [saveErrorMessage(undefined), '最近的更改未能保存。' + keep],
+]);
+
+/** Translate one fixed English sentence written by Orbit. Unknown text, such as a provider's name, stays verbatim. */
+export function nativeText(english: string, ...args: readonly string[]): string {
+  const pattern = language === 'zh-CN' ? chinese.get(english) ?? english : english;
+  return pattern.replace(/\{(\d+)\}/g, (placeholder, index: string) => args[Number(index)] ?? placeholder);
+}

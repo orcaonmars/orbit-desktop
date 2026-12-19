@@ -228,7 +228,7 @@ function App() {
   const connection = data.connections.find(item => item.id === (thread?.model ? thread.connectionId : data.activeConnection));
   const destination = connection && thread ? selectedModel(thread, { ...connection, model: thread.model ?? connection.model }) : connection;
   const reviewFiles = localizedUploadReview(uploadDraft.rows.some(row => row.error)
-    ? { note: 'Some files could not be prepared. Retry or remove them before sending.', confirmation: undefined }
+    ? { note: uiText(en.upload_cannot_prepare), confirmation: undefined }
     : uploadReview(uploadDraft.files, destination), uploadDraft.files.length, destination);
   const needsConsent = reviewFiles && (!reviewFiles.confirmation || reviewFiles.confirmation !== uploadConfirmation);
   useEffect(() => { confirmUpload(undefined); }, [reviewFiles?.confirmation]);
@@ -468,7 +468,7 @@ function App() {
       if (fixture === 'command' || fixture === 'blocked-command') setActive('fixture-' + fixture);
       if (fixture === 'file-preview') setPreview({ title: 'docs/onboarding.md', text: '1: # Onboarding\n2: \n3: Choose a model source.\n4: Connect and test.\n5: Start a chat.' });
     }).catch(() => {
-      if (alive) { setOpening(false); setLoadError('Orbit could not open its local data.'); }
+      if (alive) { setOpening(false); setLoadError(uiText(en.l10n_orbit_could_not_open_its_local_data)); }
     });
     return () => { alive = false; };
   }, [loadAttempt]);
@@ -766,9 +766,9 @@ function App() {
     if (name === 'controls') { if (thread || await newThread('chat')) setControlsOpen(true); return true; }
     if (name === 'status') {
       setStatus([mode === 'plan' && thread?.options?.plan || thread?.model || connection?.model || 'No model',
-        thread?.usedTokens ? thread.usedTokens.toLocaleString() + ' tokens used' : 'No usage reported',
+        thread?.usedTokens ? uiText(en.l10n_0_tokens_used, thread.usedTokens.toLocaleString()) : uiText(en.l10n_no_usage_reported),
         ...(thread ? chatTimes(thread) : []),
-        connection?.contextTokens ? connection.contextTokens.toLocaleString() + ' context limit' : ''].filter(Boolean).join(' · '));
+        connection?.contextTokens ? uiText(en.l10n_0_context_limit, connection.contextTokens.toLocaleString()) : ''].filter(Boolean).join(' · '));
       return true;
     }
     if (['branch', 'fork', 'export', 'recap', 'side'].includes(name)) {
@@ -789,7 +789,7 @@ function App() {
         if (activeThreadRef.current === thread.id) {
           if (answer.ok) {
             setFiles(undefined); setCanvas(undefined); setDiffOpen(false); setStatus('');
-            setPreview({ title: name === 'recap' ? 'Conversation recap' : 'Side question', text: answer.value });
+            setPreview({ title: uiText(name === 'recap' ? en.l10n_conversation_recap : en.l10n_side_question), text: answer.value });
           } else setStatus(answer.error);
         }
       }
@@ -809,7 +809,7 @@ function App() {
     if (name === 'prompts') { setPromptMenu(true); return true; }
     if (name === 'help') {
       setFiles(undefined); setDiffOpen(false); setCanvas(undefined);
-      setPreview({ title: 'What you can type', text: helpText(slashCommands, inTask) });
+      setPreview({ title: uiText(en.l10n_what_you_can_type), text: helpText(slashCommands, inTask) });
       return true;
     }
     return false;
@@ -824,12 +824,12 @@ function App() {
     if (activeThreadRef.current !== id) return;
     if (!reply.ok) { setStatus(reply.error); return; }
     const { files, skipped, truncated } = reply.value;
-    const notes = [skipped.length ? 'Not reviewed: ' + skipped.join(', ') + '.' : '', truncated ? 'The changes were too long to review in full.' : ''].filter(Boolean);
+    const notes = [skipped.length ? uiText(en.l10n_not_reviewed_0, skipped.join(', ')) : '', truncated ? uiText(en.l10n_the_changes_were_too_long_to_review_in_full) : ''].filter(Boolean);
     setFiles(undefined); setCanvas(undefined); setDiffOpen(false); setStatus('');
     const branch = reply.value.branch;
     setPreview({ title: branch
-      ? `Review of ${branch.commits === 1 ? '1 commit' : branch.commits + ' commits'} on ${branch.name} against ${branch.base}`
-      : 'Review of ' + (files === 1 ? '1 changed file' : files + ' changed files'),
+      ? uiText(en.l10n_review_of_0_on_1_against_2, branch.commits === 1 ? uiText(en.l10n_1_commit) : uiText(en.l10n_0_commits, branch.commits), branch.name, branch.base)
+      : files === 1 ? uiText(en.l10n_review_of_1_changed_file) : uiText(en.l10n_review_of_0_changed_files, files),
       text: reply.value.text + (notes.length ? '\n\n---\n\n' + notes.join(' ') : ''), rich: true });
   }
   function changeThread(id: string, discardCommand = false) {
@@ -885,7 +885,7 @@ function App() {
   }
   async function changeChatFlags(item: Thread, action: 'pin' | 'archive' | 'project', value: boolean | string | null) {
     const result = await window.orbit.updateChat(item.id, action, value)
-      .catch(() => ({ ok: false as const, error: 'The chat did not update. Try again.' }));
+      .catch(() => ({ ok: false as const, error: uiText(en.l10n_the_chat_did_not_update_try_again) }));
     if (!result.ok) {
       if (view === 'settings' && action === 'archive' && !value) return result.error;
       setStatus(result.error);
@@ -957,7 +957,7 @@ function App() {
         ...request, ...(result.ok ? { candidateId: result.value.candidateId } : { error: result.error }),
       } : current);
     } catch {
-      setComparison(current => current === request ? { ...request, error: 'Orbit could not finish the reply. Try again.' } : current);
+      setComparison(current => current === request ? { ...request, error: uiText(en.quick_reply_did_not_finish) } : current);
     } finally {
       if (stream.current.frame) cancelAnimationFrame(stream.current.frame);
       stream.current = { frame: 0, text: '', thinking: '', threadId: '' };
@@ -1153,7 +1153,7 @@ function App() {
     setStreamText(''); setPending(thread.id); setStatus('');
     const result = await Promise.resolve(approved ? review?.selection?.(thread.id) : undefined)
       .then(selection => window.orbit.decideTool(thread.id, step.id, approved, feedback, confirmRisk, selection, pageReceipt))
-      .catch(() => ({ ok: false as const, error: 'Orbit could not confirm the decision. Check the task before trying again.' }));
+      .catch(() => ({ ok: false as const, error: uiText(en.l10n_orbit_could_not_confirm_the_decision_check_the_t) }));
     if (result.ok) record(result.value); else setStatus(result.error);
     if (stream.current.frame) cancelAnimationFrame(stream.current.frame);
     stream.current = { frame: 0, text: '', thinking: '', threadId: '' };
@@ -1177,7 +1177,7 @@ function App() {
   async function rewind(message: Message, scope: RewindScope) {
     if (!thread || pending) return;
     const result = await window.orbit.rewind(thread.id, message.id, scope)
-      .catch(() => ({ ok: false as const, error: "Orbit couldn't rewind this chat. Nothing was changed. Try again." }));
+      .catch(() => ({ ok: false as const, error: uiText(en.l10n_orbit_couldn_t_rewind_this_chat_nothing_was_chan) }));
     if (!result.ok) { setStatus(result.error); return; }
     record(result.value.thread);
     const text = result.value.text;
@@ -1207,7 +1207,7 @@ function App() {
   async function saveScreenshots(answerId: string) {
     if (!thread) return;
     const result = await window.orbit.proposeScreenshotSave(thread.id, answerId)
-      .catch(() => ({ ok: false as const, error: 'Orbit couldn’t prepare this file. Try again.' }));
+      .catch(() => ({ ok: false as const, error: uiText(en.l10n_orbit_couldn_t_prepare_this_file_try_again) }));
     if (result.ok) setSaveProposal(result.value); else setStatus(result.error);
   }
   async function shareThread(item: Thread, kind: 'markdown' | 'file' | 'json' | 'code') {
@@ -1548,7 +1548,7 @@ function App() {
           view === 'fleet' ? <Suspense fallback={<section className="settings"><div className="page-inner" role="status">{uiText(en.loading_fleet)}</div></section>}><Fleet policy={data.externalPolicy} browsePages={Boolean(data.browsePages)} change={(key, permission) => setData(old => ({ ...old,
             externalPolicy: { ...old.externalPolicy, [key]: permission } }))} close={() => setView('thread')}/></Suspense> : <>
           {thread?.temporary && <div className="temporary-banner"><span><Icon name="temporary" size={16}/>{uiText(en.temporary_chat_it_won_t_be_saved)}</span></div>}
-          {thread?.workspace && <div className="scope-bar"><Icon name="folder" size={16}/><span title={thread.workspace}>{thread.workspace}</span><button className="secondary" onClick={() => void showFiles()}>{uiText(en.browse_files)}</button>{thread.instructions && <button className="secondary" onClick={() => { setFiles(undefined); setPreview({ title: 'Notes for Orbit', text: thread.instructions! }); }}>{uiText(en.notes)}</button>}</div>}
+          {thread?.workspace && <div className="scope-bar"><Icon name="folder" size={16}/><span title={thread.workspace}>{thread.workspace}</span><button className="secondary" onClick={() => void showFiles()}>{uiText(en.browse_files)}</button>{thread.instructions && <button className="secondary" onClick={() => { setFiles(undefined); setPreview({ title: uiText(en.l10n_notes_for_orbit), text: thread.instructions! }); }}>{uiText(en.notes)}</button>}</div>}
           {!historyDismissed && data.historyNotice && <div className="history-notice voice-notice" role="status">
             <p className="error">{data.historyNotice.message}</p>
             <div className="history-notice-actions">
@@ -1652,7 +1652,7 @@ function App() {
                         retryAt={thread?.resume?.messageId === message.id ? thread.resume.retryAt : undefined}/>
                       {message.relay?.map((receipt, index) => <p className="muted relay-receipt" key={index}>
                         <bdi>{receipt.from}</bdi>{uiText(en.to)}<bdi>{receipt.to}</bdi> · <bdi>{receipt.model}</bdi> · <bdi>{receipt.host}</bdi><br/>{uiText(en.estimated_tokens)}{receipt.carried.toLocaleString()}{uiText(en.approved)}{receipt.full.toLocaleString()}{uiText(en.msg_for)}{message.photoBatch ? uiText(en.all_notes) : uiText(en.full_history)}.
-                        {receipt.cache && ' Five-minute cache requested.'}
+                        {receipt.cache && uiText(en.l10n_five_minute_cache_requested)}
                       </p>)}
                       <ThoughtLine text={message.thinking} milliseconds={message.thinkingMs}/>
                       {message.text && (() => {

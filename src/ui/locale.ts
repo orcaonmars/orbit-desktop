@@ -57,6 +57,8 @@ async function resolveLanguage(): Promise<void> {
   if (token !== request) return;
   language = target;
   if (typeof document !== 'undefined') document.documentElement.lang = target;
+  // Native menus and dialogs follow the same language. Older or test bridges may not offer it.
+  if (typeof window !== 'undefined') void window.orbit?.setInterfaceLanguage?.(target)?.catch(() => {});
   version++;
   listeners.forEach(listener => listener());
 }
@@ -94,6 +96,11 @@ export function message(english: English, ...args: readonly unknown[]): string {
 /** Match only our completed error templates; unknown provider diagnostics stay verbatim. */
 export function translatedIssue(original: string, provider = 'the model server'): string {
   return language === 'zh-CN' ? chinese?.localizeIssue(original, provider, interpolate) ?? original : original;
+}
+
+/** Only the rewind sentences written by ../rewind are translated. */
+export function translatedRewind(original: string): string {
+  return language === 'zh-CN' ? chinese?.localizeRewind(original, interpolate) ?? original : original;
 }
 
 export function translatedWatch(original: string): string {

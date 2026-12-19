@@ -24,7 +24,7 @@ export function UpdateAction({ busy, hasDrafts, notify }: {
     try {
       const result = await window.orbit.restartToUpdate(hasDrafts());
       if (!result.ok) notify(result.error);
-    } catch { notify('Orbit couldn’t restart. Try again later.'); }
+    } catch { notify(uiText(en.l10n_orbit_couldn_t_restart_try_again_later)); }
     finally { setRestarting(false); }
   }
   return ready ? <button type="button" className="restart-update" disabled={busy || restarting}

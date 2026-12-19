@@ -10,9 +10,9 @@ function Preview({ plan, slots, edit, started, drafter }: { plan: FleetPlan; slo
   const [receipt, setReceipt] = useState('');
   async function copy() {
     try {
-      if ((await window.orbit.copy(text)).ok) { setReceipt('Copied without the project folder.'); return; }
+      if ((await window.orbit.copy(text)).ok) { setReceipt(uiText(en.l10n_copied_without_the_project_folder)); return; }
     } catch { /* Use the same recovery message for a disconnected window. */ }
-    setReceipt('Could not copy. Select the plan text to copy it manually.');
+    setReceipt(uiText(en.l10n_could_not_copy_select_the_plan_text_to_copy_it_m));
   }
   return <>
     <div className="fleet-plan-summary">
@@ -86,7 +86,7 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
       let name = chosen;
       if (!name) {
         const reply = await window.orbit.probeLocal('lmstudio');
-        if (!reply.ok || !reply.value.length) throw Error('Load a local model in LM Studio, then try again.');
+        if (!reply.ok || !reply.value.length) throw Error(uiText(en.l10n_load_a_local_model_in_lm_studio_then_try_again));
         setHelpers(reply.value);
         if (reply.value.length > 1) { requestAnimationFrame(() => modelPicker.current?.focus()); return; }
         name = reply.value[0];
@@ -134,7 +134,7 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
         </div>
         {helpers.length > 1 && !helper && !drafting && <p id="plan-model-hint" className="fleet-note" role="status">{uiText(en.lm_studio_has_several_models_loaded_choose_one_then)}</p>}
         <p className="fleet-note">{uiText(en.a_local_model_sees_the_goal_and_the_project)}</p>
-        {drafting && <p className="fleet-note" role="status">{helper ? 'Drafting a plan with ' + helper + '…' : uiText(en.drafting_a_plan)}</p>}
+        {drafting && <p className="fleet-note" role="status">{helper ? uiText(en.l10n_drafting_a_plan_with_0, helper) : uiText(en.drafting_a_plan)}</p>}
       </> : <>
         {plan.tasks.map((task, index) => <fieldset className="fleet-task" key={index}>
           <legend>{uiText(en.task_724742, index + 1)}</legend>
@@ -144,16 +144,16 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
             <label>{uiText(en.path_in_project)}<input maxLength={planLimits.scope} placeholder={uiText(en.src_view)} spellCheck={false}
               value={task.scope} onChange={event => edit(index, { scope: event.target.value })}/></label>
           </div>
-          {index > 0 && <div className="fleet-folder-row" role="group" aria-label={'Dependencies of task ' + (index + 1)}>
+          {index > 0 && <div className="fleet-folder-row" role="group" aria-label={uiText(en.l10n_dependencies_of_task_0, index + 1)}>
             <span className="fleet-note">{uiText(en.wait_for)}</span>
             {plan.tasks.slice(0, index).map((_, i) => <label className="fleet-choice" key={i}>
               <input type="checkbox" checked={task.after.includes(i + 1)}
                 onChange={event => edit(index, { after: event.target.checked ? [...task.after, i + 1] : task.after.filter(n => n !== i + 1) })}/>{uiText(en.task)}{i + 1}
             </label>)}
           </div>}
-          {plan.tasks.length > 2 && <button className="fleet-toggle" aria-label={'Remove task ' + (index + 1)} onClick={() => {
+          {plan.tasks.length > 2 && <button className="fleet-toggle" aria-label={uiText(en.l10n_remove_task_0, index + 1)} onClick={() => {
             if (plan.tasks.some(row => row.after.includes(index + 1))) {
-              setNotice(`Other tasks wait for task ${index + 1}. Uncheck those dependencies first.`); return;
+              setNotice(uiText(en.l10n_other_tasks_wait_for_task_0_uncheck_those_depend, index + 1)); return;
             }
             change({ tasks: plan.tasks.filter((_, i) => index !== i).map(row => ({
               ...row, after: row.after.map(n => n > index + 1 ? n - 1 : n),
@@ -204,7 +204,7 @@ function LocalPlanCheck({ plan, started, drafter }: { plan: FleetPlan; started: 
         choose('');
         setModels([]);
         const reply = await window.orbit.probeLocal('lmstudio');
-        if (!reply.ok || !reply.value.length) throw Error('Load a local model in LM Studio, then try again.');
+        if (!reply.ok || !reply.value.length) throw Error(uiText(en.l10n_load_a_local_model_in_lm_studio_then_try_again));
         setModels(reply.value);
       } else if (action === 'check') {
         checking.current = true;

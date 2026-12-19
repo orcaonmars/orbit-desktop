@@ -96,7 +96,7 @@ function CodeBlock({ code, language, save, canvas }: {
 }) {
   const [wrap, setWrap] = useState(false);
   return <div className="code-block"><div className="code-head"><span>{language}</span><div>
-    <CopyButton label={uiText(en.copy)} name={language && language !== 'text' ? 'Copy ' + language + ' code' : 'Copy code'} read={() => code}/>
+    <CopyButton label={uiText(en.copy)} name={language && language !== 'text' ? uiText(en.l10n_copy_0_code, language) : uiText(en.copy_code)} read={() => code}/>
     {save && <button className="text-action" type="button" onClick={() => save(code)}>{uiText(en.save)}</button>}
     {canvas && <button className="text-action" type="button" onClick={canvas}>{uiText(en.canvas)}</button>}
     <details>
@@ -107,7 +107,7 @@ function CodeBlock({ code, language, save, canvas }: {
         if (details) details.open = false;
       }}>{wrap ? uiText(en.turn_off_line_wrap) : uiText(en.wrap_lines)}</button></div>
     </details>
-  </div></div><pre tabIndex={0} role="region" aria-label={language ? language + ' code' : uiText(en.code)} className={wrap ? 'wrap-code' : ''}><code><Syntax code={code} language={language}/></code></pre></div>;
+  </div></div><pre tabIndex={0} role="region" aria-label={language ? uiText(en.l10n_0_code, language) : uiText(en.code)} className={wrap ? 'wrap-code' : ''}><code><Syntax code={code} language={language}/></code></pre></div>;
 }
 
 /** Name an image without alt text after its file, so it is never announced as a bare "Image". */
@@ -149,7 +149,7 @@ function MessageMarkdown({ text, save, canvas, math, photos, openPhoto }: Messag
     button: ({ node, children }) => {
       const number = Number(node?.properties.value);
       const file = photos?.get(number);
-      return file && openPhoto ? <button type="button" className="photo-reference" aria-label={'Open photo ' + number}
+      return file && openPhoto ? <button type="button" className="photo-reference" aria-label={uiText(en.l10n_open_photo_0, number)}
         onClick={() => openPhoto(file)}>{children}</button> : <>{children}</>;
     },
     a: ({ children }) => <span className="text-link">{children}</span>,
@@ -182,7 +182,7 @@ export function ThoughtLine({ text, milliseconds, running }: { text?: string; mi
   const seconds = Math.round((milliseconds ?? 0) / 1000);
   return <div className="thought-line" style={{ display: 'block' }}>
     <button type="button" style={thoughtToggle} aria-expanded={open} aria-controls={panel} onClick={() => setOpen(value => !value)}>
-      {(milliseconds ?? 0) < 2000 ? uiText(en.thought_for_a_moment) : 'Thought for ' + seconds + ' seconds'}
+      {(milliseconds ?? 0) < 2000 ? uiText(en.thought_for_a_moment) : uiText(en.l10n_thought_for_0_seconds, seconds)}
       <Icon name="down" size={14}/></button>
     <div id={panel} className="thought-text scroll" hidden={!open}>{text}</div>
   </div>;

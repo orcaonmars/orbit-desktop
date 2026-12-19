@@ -22,7 +22,7 @@ export function photoProgress(photos: readonly UploadRow[], documents = 0) {
   }
   return {
     bytes, fit, ready: ready.length, total,
-    range: next < 0 ? undefined : 'Preparing ' + (start + 1) + ' to ' + Math.min(total, start + localBatch) + ' of ' + total + ' on this PC',
+    range: next < 0 ? undefined : uiText(en.l10n_preparing_0_to_1_of_2_on_this_pc, start + 1, Math.min(total, start + localBatch), total),
   };
 }
 
@@ -54,7 +54,7 @@ export default function PhotoStack({ photos, open, remove, documents, firstPhoto
           <span aria-hidden="true" className="photo-fan">{photos.slice(0, 3).reverse().map(({ key, file }) =>
             <span key={key}>{file && <Thumb file={file}/>}</span>)}</span>
           <span className="photo-summary"><strong>{title}</strong>
-            <span>{range ?? sizeLabel(bytes) + ' · View photos'}</span></span>
+            <span>{range ?? sizeLabel(bytes) + uiText(en.l10n_view_photos)}</span></span>
         </>}
         {!range && <Icon name={expanded ? 'down' : 'right'} size={17}/>}
       </button>
@@ -73,7 +73,7 @@ export default function PhotoStack({ photos, open, remove, documents, firstPhoto
           <circle cx="16" cy="16" r="12" pathLength="100" strokeDasharray={(100 * ready / total) + ' 100'}/>
       </svg>}
       {range && <span role="status" className="visually-hidden">{range}</span>}
-      {remove && <button type="button" className="icon-plain" aria-label={'Remove all ' + total + ' photos'}
+      {remove && <button type="button" className="icon-plain" aria-label={uiText(en.l10n_remove_all_0_photos, total)}
         title={uiText(en.remove_all_photos)} onClick={() => remove(photos.map(row => row.key))}><Icon name="close" size={16}/></button>}
     </div>
     <div id={panel} hidden={!expanded}>
@@ -81,12 +81,12 @@ export default function PhotoStack({ photos, open, remove, documents, firstPhoto
           {photos.slice(start, start + pageSize).map(({ key, name, file }, i) => {
             const number = firstPhoto + start + i;
             return <li key={key}>
-              <button type="button" className="photo-thumb" title={name} aria-label={'View photo ' + number + ': ' + name}
+              <button type="button" className="photo-thumb" title={name} aria-label={uiText(en.l10n_view_photo_0_1, number, name)}
                 disabled={!file} onClick={() => file && open(file)}>
                 {file ? <Thumb file={file}/> : <span>{uiText(en.preparing)}</span>}
                 <b>{number}</b>
               </button>
-              {remove && <button type="button" className="photo-remove" aria-label={'Remove photo ' + number + ': ' + name}
+              {remove && <button type="button" className="photo-remove" aria-label={uiText(en.l10n_remove_photo_0_1, number, name)}
                 onClick={() => { remove([key]); toggle.current?.focus(); }}><Icon name="close" size={15}/></button>}
             </li>;
           })}

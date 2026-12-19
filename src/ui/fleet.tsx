@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { dateLocale, message as uiText } from './locale';
+import { localFleetNote } from './fleet-notes';
 import { externalKey, permissions, type Permission } from '../preferences';
 import { useEffect, useRef, useState } from 'react';
 import type { ProviderKind } from '../shared';
@@ -47,7 +48,7 @@ export function budgetProblem(value: string): string | undefined {
   if (!text) return undefined;
   const hours = Number(text);
   if (!Number.isFinite(hours) || hours < fleetLimits.minBudgetHours || hours > fleetLimits.maxBudgetHours) {
-    return `Enter a time budget from ${fleetLimits.minBudgetHours} to ${fleetLimits.maxBudgetHours} hours, or leave it empty for no limit.`;
+    return uiText(en.time_budget_input_problem, fleetLimits.minBudgetHours, fleetLimits.maxBudgetHours);
   }
   return undefined;
 }
@@ -60,7 +61,7 @@ export function formatRunTime(at: number, now: number): string {
   return date.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' }) + ' ' + clock;
 }
 
-const runLabels: Record<FleetSchedule['runs'][number]['result'], string> = { started: 'Started', skipped: 'Skipped', failed: 'Could not start' };
+const runLabels = { started: en.l10n_started, skipped: en.l10n_skipped, failed: en.l10n_could_not_start } as const satisfies Record<FleetSchedule['runs'][number]['result'], string>;
 
 // Stable within each group, so a poll doesn't shuffle peers or change the source snapshot.
 function taskPriority(task: FleetTask) {
@@ -247,7 +248,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
       if (result.ok) { setMcp(result.value); setServerError(''); }
       else setServerError(result.error);
     } catch {
-      if (request === serverRequest.current) setServerError('Orbit could not load your servers.');
+      if (request === serverRequest.current) setServerError(uiText(en.l10n_orbit_could_not_load_your_servers));
     }
   }
 
@@ -265,13 +266,13 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
       if (result.ok) { setSnapshot(result.value); setLoadError(''); }
       else setLoadError(result.error);
     } catch {
-      setLoadError('Orbit could not refresh Fleet. It will try again.');
+      setLoadError(uiText(en.l10n_orbit_could_not_refresh_fleet_it_will_try_again));
     } finally { refreshing.current = false; }
   }
   async function run<T>(work: () => Promise<Result<T>>, done?: (value: T) => void) {
     setBusy(true);
     try { apply(await work(), done); await refresh(); }
-    catch { setNotice('Orbit could not confirm the change. Check Fleet before trying again.'); }
+    catch { setNotice(uiText(en.l10n_orbit_could_not_confirm_the_change_check_fleet_b)); }
     finally { setBusy(false); }
   }
 
@@ -305,7 +306,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
   const needsYou = tasks.filter(task => taskPriority(task) < 2).length;
   const schedules = snapshot?.schedules ?? [];
   const totals = snapshot?.totals;
-  const missing = loadError ? 'Unknown' : '…';
+  const missing = loadError ? uiText(en.l10n_unknown) : '…';
   const providerChoices = [...new Set(keys.map(key => key.provider))];
 
   return <section className="settings scroll fleet"><div className="page-inner">
@@ -324,7 +325,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
     </div>}
 
     <nav className="fleet-nav" aria-label={uiText(en.fleet_sections)} onKeyDown={event => moveFocus(event, 'horizontal')}>
-      {Object.entries({ tasks: 'Tasks', schedules: 'Schedules', keys: 'Keys', mcp: 'MCP servers', plan: 'Plan a goal', create: 'New task' }).map(([id, name]) =>
+      {Object.entries({ tasks: uiText(en.tasks), schedules: uiText(en.schedules), keys: uiText(en.keys), mcp: uiText(en.mcp_servers), plan: uiText(en.plan_a_goal), create: uiText(en.new_task) }).map(([id, name]) =>
         <button key={id} data-fleet={id} aria-pressed={section === id} onClick={() => setSection(id)}>{name}</button>)}
     </nav>
 
@@ -351,7 +352,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
       {snapshot?.savedKeys?.length ? <ul className="fleet-keys fleet-saved-keys" aria-label={uiText(en.keys_saved_in_settings)}>
         {snapshot.savedKeys.map(saved => <li key={saved.connectionId}>
           <span className="fleet-key-name"><strong>{saved.name}</strong><small>{uiText(en.saved_in_settings, presets[saved.provider].label, saved.mask)}</small></span>
-          <span className="fleet-row-actions"><button className="secondary" disabled={busy} onClick={() => void run(() => window.orbit.fleetUseSavedKey(saved.connectionId), () => setConfirmation(`Fleet can now use the key saved for ${saved.name}.`))}>{uiText(en.use_in_fleet)}</button></span>
+          <span className="fleet-row-actions"><button className="secondary" disabled={busy} onClick={() => void run(() => window.orbit.fleetUseSavedKey(saved.connectionId), () => setConfirmation(uiText(en.l10n_fleet_can_now_use_the_key_saved_for_0, saved.name)))}>{uiText(en.use_in_fleet)}</button></span>
         </li>)}
       </ul> : null}
       <div className="fleet-form">
@@ -381,7 +382,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
           <span className="fleet-key-name"><strong>{key.label}</strong><small>{presets[key.provider].label} · {key.mask}{key.connectionId ? uiText(en.from_settings) : ''}</small></span>
           <span className={'fleet-pill ' + key.state} title={key.state === "cooling" || key.state === "disabled" ? uiText(keyHints[key.state]) : undefined}>{uiText(keyLabels[key.state])}{key.state === 'cooling' && key.cooldownUntil ? ` · ${formatWait(key.cooldownUntil - now)}` : ''}</span>
           <span className="fleet-key-usage">{key.requests}{uiText(en.requests)}{compact.format(key.tokens)}{uiText(en.tokens)}{key.rateLimits ? uiText(en.fleet_key_limit_count, key.rateLimits) : ''}</span>
-          {key.disabledReason && <span className="fleet-key-note">{key.disabledReason}</span>}
+          {key.disabledReason && <span className="fleet-key-note">{localFleetNote(key.disabledReason)}</span>}
           <span className="fleet-row-actions">
             <button className="secondary" aria-label={uiText(key.enabled ? en.fleet_key_turn_off : en.fleet_key_turn_on, key.label)} disabled={busy} onClick={() => void run(() => window.orbit.fleetUpdateKey(key.id, { enabled: !key.enabled }))}>{key.enabled ? uiText(en.turn_off) : uiText(en.turn_on)}</button>
             <button className="secondary" aria-label={uiText(en.flow_copy_27, key.label)} disabled={busy || key.state === 'busy'} title={key.state === 'busy' ? uiText(en.stop_the_task_using_this_key_first) : uiText(en.remove_this_key)} onClick={() => void run(() => window.orbit.fleetRemoveKey(key.id))}>{uiText(en.remove)}</button>
@@ -389,7 +390,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
         </li>)}
       </ul>}
       <details className="fleet-options">
-        <summary>{uiText(en.concurrency)}<span>{snapshot ? String(snapshot.concurrency) + ' tasks at once' : missing}</span></summary>
+        <summary>{uiText(en.concurrency)}<span>{snapshot ? uiText(en.l10n_0_tasks_at_once, snapshot.concurrency) : missing}</span></summary>
         <label className="fleet-concurrency">{uiText(en.tasks_at_once)}<input type="range" min={fleetLimits.minConcurrency} max={fleetLimits.maxConcurrency} value={snapshot?.concurrency ?? fleetLimits.defaultConcurrency}
             onChange={event => void run(() => window.orbit.fleetConcurrency(Number(event.target.value)))}/>
           <strong>{snapshot?.concurrency ?? fleetLimits.defaultConcurrency}</strong>
@@ -402,7 +403,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
     {section === 'create' && <section className="setting-card">
       <div className="section-label"><span className="section-icon"><Icon name="plus"/></span><div><h2>{uiText(en.new_task)}</h2>
         <p>{taskProvider === 'codex' ? uiText(en.sign_in_to_chatgpt_in_settings_use_default_or)
-          : isLocalProvider(taskProvider) ? `Start ${presets[taskProvider].label} on this computer. No API key is needed.` : uiText(en.choose_a_model_and_describe_the_result_you_want)}{uiText(en.add_a_folder_to_work_with_files)}</p></div></div>
+          : isLocalProvider(taskProvider) ? uiText(en.l10n_start_0_on_this_computer_no_api_key_is_needed, presets[taskProvider].label) : uiText(en.choose_a_model_and_describe_the_result_you_want)}{uiText(en.add_a_folder_to_work_with_files)}</p></div></div>
       <div className="fleet-form">
         <label className="fleet-wide">{uiText(en.goal)}<textarea className="fleet-goal" rows={3} aria-required="true" value={goal} maxLength={fleetLimits.maxGoalLength} placeholder={uiText(en.review_the_billing_service_and_summarize_any_retry_issues)} onChange={event => setGoal(event.target.value)}/>
         </label>
@@ -462,7 +463,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
         </fieldset>}
         <details className="fleet-wide fleet-options">
           <summary>{uiText(en.title_limits_and_schedule)}<span>{budgetError ? uiText(en.check_the_time_budget) : [title.trim(), maxTurns + ' turns',
-              budgetHours && budgetHours + ' h', repeat === 'once' ? 'Run once' : describeRepeat({ repeat, time, day })].filter(Boolean).join(' · ')}</span>
+              budgetHours && budgetHours + ' h', repeat === 'once' ? uiText(en.l10n_run_once) : describeRepeat({ repeat, time, day })].filter(Boolean).join(' · ')}</span>
           </summary>
           <div className="fleet-form">
             <label className="fleet-wide">{uiText(en.title_optional)}<input value={title} maxLength={fleetLimits.maxTitleLength} onChange={event => setTitle(event.target.value)}/>
@@ -534,23 +535,23 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
               setChecking(server.name);
               void window.orbit.mcpCheck(server.name, server.revision)
                 .then(result => { if (!result.ok) setNotice(result.error); })
-                .catch(() => setNotice('Orbit lost contact with the server. Check its status and try again.'))
+                .catch(() => setNotice(uiText(en.l10n_orbit_lost_contact_with_the_server_check_its_sta)))
                 .finally(() => { setChecking(undefined); void refreshMcp(); });
             }}>{checking === server.name ? uiText(en.checking) : uiText(en.check)}</button>
             {signingIn === server.name
-              ? <button className="secondary" aria-label={'Cancel sign-in to ' + server.name} onClick={() => { void window.orbit.mcpCancelSignIn(server.name); }}>{uiText(en.cancel_sign_in)}</button>
+              ? <button className="secondary" aria-label={uiText(en.l10n_cancel_sign_in_to_0, server.name)} onClick={() => { void window.orbit.mcpCancelSignIn(server.name); }}>{uiText(en.cancel_sign_in)}</button>
               : server.signIn === 'needed'
-                ? <button className="primary" aria-label={'Sign in to ' + server.name} disabled={busy || checking !== undefined || signingIn !== undefined} onClick={() => {
+                ? <button className="primary" aria-label={uiText(en.l10n_sign_in_to_0, server.name)} disabled={busy || checking !== undefined || signingIn !== undefined} onClick={() => {
                   setSigningIn(server.name);
                   void window.orbit.mcpSignIn(server.name, server.revision)
                     .then(result => { if (!result.ok) setNotice(result.error); })
-                    .catch(() => setNotice('Orbit lost contact with the server. Check its status and try again.'))
+                    .catch(() => setNotice(uiText(en.l10n_orbit_lost_contact_with_the_server_check_its_sta)))
                     .finally(() => { setSigningIn(undefined); void refreshMcp(); });
                 }}>{uiText(en.sign_in)}</button>
-                : server.signIn === 'signed-in' && <button className="secondary" aria-label={'Sign out of ' + server.name} disabled={busy || checking !== undefined || signingIn !== undefined} onClick={() => {
+                : server.signIn === 'signed-in' && <button className="secondary" aria-label={uiText(en.l10n_sign_out_of_0, server.name)} disabled={busy || checking !== undefined || signingIn !== undefined} onClick={() => {
                   void window.orbit.mcpSignOut(server.name)
                     .then(result => { if (!result.ok) setNotice(result.error); })
-                    .catch(() => setNotice('Orbit lost contact with the server. Check its status and try again.'))
+                    .catch(() => setNotice(uiText(en.l10n_orbit_lost_contact_with_the_server_check_its_sta)))
                     .finally(() => { void refreshMcp(); });
                 }}>{uiText(en.sign_out)}</button>}
           </span>
@@ -582,9 +583,9 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
         return <article key={schedule.id} className={'fleet-task ' + (schedule.enabled ? 'idle' : 'done')}>
           <header>
             <div className="fleet-task-title"><strong>{schedule.title}</strong>
-              <small>{describeRepeat(schedule)} · {schedule.enabled ? 'Next run ' + formatRunTime(schedule.nextRun, now) : uiText(en.off)}</small>
+              <small>{describeRepeat(schedule)} · {schedule.enabled ? uiText(en.l10n_next_run_0, formatRunTime(schedule.nextRun, now)) : uiText(en.off)}</small>
               {schedule.task.readPage && <small>{uiText(en.review_on_this_pc_each_run, schedule.task.readPage)}</small>}
-              <small>{schedule.task.model}{schedule.task.budgetHours ? ` · ${schedule.task.budgetHours} h budget per run` : ''}{schedule.task.workspace ? (schedule.task.separate ? ' · Separate copy of ' : ' · ') + schedule.task.workspace : ''}</small>
+              <small>{schedule.task.model}{schedule.task.budgetHours ? uiText(en.l10n_0_h_budget_per_run, schedule.task.budgetHours) : ''}{schedule.task.workspace ? (schedule.task.separate ? uiText(en.l10n_separate_copy_of_0, schedule.task.workspace) : ' · ' + schedule.task.workspace) : ''}</small>
             </div>
             <span className="fleet-row-actions">
               <button className="secondary" disabled={busy} onClick={() => void run(() => window.orbit.fleetScheduleControl(schedule.id, 'run'))}>{uiText(en.run_now)}</button>
@@ -592,10 +593,10 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
               <button className="secondary" disabled={busy} title={uiText(en.tasks_this_schedule_started_stay_in_tasks)} onClick={() => void run(() => window.orbit.fleetScheduleControl(schedule.id, 'remove'))}>{uiText(en.remove)}</button>
             </span>
           </header>
-          {last ? <p className={'fleet-run ' + last.result}>{uiText(en.last_run)}{formatRunTime(last.at, now)}: {runLabels[last.result]}{last.note ? '. ' + last.note : '.'}</p>
+          {last ? <p className={'fleet-run ' + last.result}>{uiText(en.last_run)}{formatRunTime(last.at, now)}: {uiText(runLabels[last.result])}{last.note ? '. ' + last.note : '.'}</p>
             : <p className="fleet-run">{uiText(en.no_runs_yet)}</p>}
           {schedule.runs.length > 1 && <details className="fleet-runs"><summary>{uiText(en.run_history, schedule.runs.length)}</summary>
-            <ol>{[...schedule.runs].reverse().map(item => <li key={item.at + item.result}>{formatRunTime(item.at, now)} · {runLabels[item.result]}{item.note ? ' · ' + item.note : ''}</li>)}</ol>
+            <ol>{[...schedule.runs].reverse().map(item => <li key={item.at + item.result}>{formatRunTime(item.at, now)} · {uiText(runLabels[item.result])}{item.note ? ' · ' + item.note : ''}</li>)}</ol>
           </details>}
         </article>;
       })}
@@ -603,7 +604,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
 
     {section === 'tasks' && <section className="fleet-tasks" aria-label={uiText(en.tasks)}>
       <div className="fleet-list-label">
-        <h2>{needsYou ? (needsYou === 1 ? uiText(en.n_1_task_needs_you) : `${needsYou} tasks need you`) : uiText(en.tasks)}</h2>
+        <h2>{needsYou ? (needsYou === 1 ? uiText(en.n_1_task_needs_you) : uiText(en.l10n_0_tasks_need_you, needsYou)) : uiText(en.tasks)}</h2>
         <button type="button" className="fleet-details" aria-controls="fleet-totals" aria-expanded={details}
           onClick={() => setDetails(!details)}>{uiText(en.details)}<Icon name="down" size={15}/></button>
       </div>
@@ -683,7 +684,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
             <button className="secondary" disabled={busy} onClick={() => void run(() => window.orbit.fleetDecide(task.id, task.approval!.id, false))}>{task.readPage ? uiText(en.decline_and_stop) : uiText(en.decline)}</button>
           </span>
         </div>}
-        {task.healthNote && <p className="fleet-note">{task.healthNote}</p>}
+        {task.healthNote && <p className="fleet-note">{localFleetNote(task.healthNote)}</p>}
         {task.error && <ErrorNote error={task.error}/>}
         {task.checkpoint && <p className="fleet-checkpoint"><strong>{uiText(en.checkpoint)}</strong> {excerpt(task.checkpoint, 260)}</p>}
         <div className="fleet-task-tools">
@@ -693,7 +694,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
               event.preventDefault();
               void run(() => window.orbit.fleetSteer(task.id, answers['steer:' + task.id]), () => setAnswers(old => ({ ...old, ['steer:' + task.id]: '' })));
             }}>
-              <textarea aria-label={'Guidance for ' + task.title} maxLength={2000} rows={2} value={answers['steer:' + task.id] ?? ''}
+              <textarea aria-label={uiText(en.l10n_guidance_for_0, task.title)} maxLength={2000} rows={2} value={answers['steer:' + task.id] ?? ''}
                 placeholder={uiText(en.for_example_keep_the_public_api_as_it_is)}
                 onChange={event => setAnswers({ ...answers, ['steer:' + task.id]: event.target.value })}/>
               <span className="fleet-steer-row"><small>{uiText(en.the_task_reads_it_at_its_next_step_and)}</small>
@@ -703,10 +704,10 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
           {task.guidance?.length ? <div className="fleet-guidance" role="status"><strong>{uiText(en.waiting_for_the_next_step)}</strong>
             <ul>{task.guidance.map((item, index) => <li key={index}>{item}</li>)}</ul></div> : null}
           <button className="fleet-toggle" aria-controls={open === task.id ? `fleet-task-${task.id}-turns` : undefined} aria-expanded={open === task.id} onClick={() => setOpen(open === task.id ? undefined : task.id)}>
-            {open === task.id ? uiText(en.hide_turns) : `Show turns (${task.turns.length})`}
+            {open === task.id ? uiText(en.hide_turns) : uiText(en.l10n_show_turns_0, task.turns.length)}
           </button>
         </div>
-        {open === task.id && <ol className="fleet-turns" id={`fleet-task-${task.id}-turns`} aria-label={'Turns for ' + task.title}>
+        {open === task.id && <ol className="fleet-turns" id={`fleet-task-${task.id}-turns`} aria-label={uiText(en.l10n_turns_for_0, task.title)}>
           {task.turns.length === 0 && <li className="fleet-turn-empty">{uiText(en.no_turns_yet)}</li>}
           {task.turns.slice(-12).reverse().map(turn => <li key={turn.index}>
             <span className="fleet-turn-meta">{uiText(en.turn)}{turn.index} · {turn.keyLabel} · {turn.status === 'done' ? uiText(en.finished) : turn.status === 'stalled' ? uiText(en.no_response_retried) : uiText(en.failed)}</span>
@@ -718,10 +719,10 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
       </div>}
       <span id="fleet-tasks-end" className="visually-hidden" tabIndex={-1}>{uiText(en.end_of_tasks)}</span>
       {snapshot && keys.length === 0 && snapshot.savedKeys?.length ? <div className="fleet-offer" role="note">
-        <p>{snapshot.savedKeys.length === 1 ? `The key you saved for ${snapshot.savedKeys[0].name} in Settings can run tasks here too.` : uiText(en.keys_you_saved_in_settings_can_run_tasks_here)}</p>
+        <p>{snapshot.savedKeys.length === 1 ? uiText(en.l10n_the_key_you_saved_for_0_in_settings_can_run_task, snapshot.savedKeys[0].name) : uiText(en.keys_you_saved_in_settings_can_run_tasks_here)}</p>
         {snapshot.savedKeys.length === 1
           ? <button className="secondary" disabled={busy} onClick={() => void run(() => window.orbit.fleetUseSavedKey(snapshot.savedKeys![0].connectionId),
-            () => setConfirmation(`Fleet can now use the key saved for ${snapshot.savedKeys![0].name}.`))}>{uiText(en.use_this_key)}</button>
+            () => setConfirmation(uiText(en.l10n_fleet_can_now_use_the_key_saved_for_0, snapshot.savedKeys![0].name)))}>{uiText(en.use_this_key)}</button>
           : <button className="secondary" onClick={() => setSection('keys')}>{uiText(en.choose_keys)}</button>}
       </div> : null}
     </section>}

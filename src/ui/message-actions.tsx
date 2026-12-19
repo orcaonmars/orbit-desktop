@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { message as uiText } from './locale';
+import { message as uiText, translatedRewind } from './locale';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import type { Connection } from '../shared';
 import { replyModels } from '../comparison';
@@ -21,7 +21,7 @@ export function BranchArrows({ siblings, id, onMove, disabled }: {
   </span>;
 }
 
-export function CopyMessage({ text, label = 'Copy' }: { text: string; label?: string }) {
+export function CopyMessage({ text, label = uiText(en.copy) }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -116,14 +116,14 @@ export function RewindMenu({ messages, checkpoints, blocked, rewind }: {
     opener.current?.focus();
   }
   return <details ref={menu} className="message-menu" onToggle={event => { if (!event.currentTarget.open) setChoice(undefined); }}>
-    <summary ref={opener} className="icon-plain" aria-label={uiText(en.rewind_to_here)} title={blocked ?? uiText(en.rewind_to_here)}
+    <summary ref={opener} className="icon-plain" aria-label={uiText(en.rewind_to_here)} title={blocked ? translatedRewind(blocked) : uiText(en.rewind_to_here)}
       aria-disabled={Boolean(blocked)} onClick={event => { if (blocked) event.preventDefault(); }}>
       <Icon name="rewind" size={17}/>
     </summary>
     <div className="flyout" role="group" aria-label={choice ? undefined : uiText(en.rewind_chat_files_or_both)}
       onKeyDown={event => moveFocus(event)}>
       {choice ? <div className="rewind-confirm" role="group" aria-label={uiText(en.confirm_rewind)} aria-describedby={summaryId}>
-        <p id={summaryId}>{rewindSummary(choice, messages, checkpoints)}</p>
+        <p id={summaryId}>{translatedRewind(rewindSummary(choice, messages, checkpoints))}</p>
         <div>
           <button type="button" className="secondary" onClick={close}>{uiText(en.cancel)}</button>
           <button type="button" className="primary" autoFocus disabled={Boolean(blocked)} onClick={() => { close(); rewind(choice); }}>{uiText(en.rewind)}</button>

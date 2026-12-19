@@ -13,7 +13,7 @@ export function SearchAnswer({ text, report }: { text: string; report: SearchRep
       <summary>{report.cited ? uiText(en.cited_pages) : uiText(en.pages_found_not_cited)} · {sources.length}</summary>
       <ol>{sources.map(({ title, url }, index) => <li key={index}>
         <strong>{title}</strong>
-        <div><span dir="ltr">{url}</span><CopyMessage text={url} label={'Copy address for ' + title}/></div>
+        <div><span dir="ltr">{url}</span><CopyMessage text={url} label={uiText(en.l10n_copy_address_for_0, title)}/></div>
       </li>)}</ol>
     </details> : <small>{uiText(en.no_sources_returned_this_answer_may_not_reflect_a)}</small>}
   </div>;
