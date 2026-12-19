@@ -30,8 +30,8 @@ export default function RelaySettings({ connections, active, saved, disabled, co
     try {
       const result = await commit(route);
       if (result.ok && !result.value) setCache(false);
-      setNotice(result.ok ? result.value ? 'Saved. Choose the first model in chat to use this order.' : 'Provider relay is off.' : result.error);
-    } catch { setNotice('Could not save this order. Try again.'); }
+      setNotice(result.ok ? result.value ? uiText(en.relay_saved_order) : uiText(en.relay_disabled) : result.error);
+    } catch { setNotice(uiText(en.relay_save_error)); }
     finally { setSaving(false); }
   }
   return <details className="settings-options relay-settings">

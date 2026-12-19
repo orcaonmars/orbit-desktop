@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { message as uiText, startLocale, subscribeLocale } from './locale';
+import { message as uiText, startLocale, subscribeLocale, translatedIssue, translatedWatch } from './locale';
 import { afterRelayEdit } from '../relay';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -34,7 +34,6 @@ import { replyWatch } from '../continuity-status';
 import { chatMarkdown } from '../chat-export';
 import type { ChatMatch } from './chat-search';
 import { ErrorNote } from './error-note';
-import { translatedIssue } from './locale';
 import { connectionSettings, copyFailedMessage, friendlyError } from '../friendly-error';
 
 /** A plain status line for one reply: Watching, Restarted, Needs you, Paused or Done. */
@@ -46,16 +45,17 @@ function ReplyWatch({ message, settings, retryAt, provider }: { message: Partial
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [retryAt]);
+  const error = message.error && friendlyError(message.error).message;
   const watch = replyWatch({ enabled: settings.autoContinue, status: message.status, restarts: message.restarts,
     continuation: message.continuation, pausedAtLimit: message.pausedAtLimit,
     // Plain words for provider and network failures; messages Orbit wrote itself pass through unchanged.
-    error: message.error && friendlyError(message.error).message,
+    error,
     resumed: message.resumed, budgetReached: message.budgetReached, outputLimit: message.outputLimit,
     retryInSeconds: retryAt ? Math.max(1, Math.ceil((retryAt - now) / 1000)) : message.retryInSeconds, stallSeconds: settings.stallSeconds });
   if (!watch) return null;
   const label = watch.label === 'Needs you' ? en.flow_copy_17 : watch.label === 'Restarted' ? en.flow_copy_16
     : watch.label === 'Watching' ? en.flow_copy_15 : watch.label === 'Paused' ? en.paused : watch.label === 'Off' ? en.off : en.flow_copy_19;
-  return <small className={'watch-status ' + watch.tone} data-watch={watch.label}><b role="status">{uiText(label)}</b><span>{translatedIssue(watch.detail, message.provider ?? provider)}</span></small>;
+  return <small className={'watch-status ' + watch.tone} data-watch={watch.label}><b role="status">{uiText(label)}</b><span>{watch.detail === error ? translatedIssue(watch.detail, message.provider ?? provider) : translatedWatch(watch.detail)}</span></small>;
 }
 import { ContextRing, StepStatus } from './utility-panels';
 import { WorkActivity, siteName, stepTitle } from './work-activity';

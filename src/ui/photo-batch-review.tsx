@@ -27,7 +27,7 @@ function Approval({ review, question, cancel, send }: {
     <details>
       <summary>{uiText(en.check_the_groups)}</summary>
       <ol>{review.ranges.map(({ first, last }) => <li key={first}>
-        {first === last ? 'Photo ' + first : 'Photos ' + first + ' to ' + last}
+        {first === last ? uiText(en.photo_range_one, first) : uiText(en.photo_range_many, first, last)}
       </li>)}</ol>
     </details>
     <p><strong>{uiText(en.n_1_text_request)}</strong>{uiText(en.the_same_model_gets_your_question_and_its_numbered)}</p>
@@ -75,7 +75,7 @@ function Review({ chat, question, connection, files, note, send }: Composer) {
     if (!result.ok) setError(result.error);
     else if (result.value.model !== connection.model || result.value.connection !== connection.name) {
       void window.orbit.cancelPhotoReview(result.value.token);
-      setError('The connection changed. Review it again.');
+      setError(uiText(en.photo_review_changed));
     } else {
       token.current = result.value.token;
       setPreview(result.value);
@@ -83,8 +83,8 @@ function Review({ chat, question, connection, files, note, send }: Composer) {
   }
   return <>
     <div className="upload-review photo-batch-control">
-      <span role="status">{error || (question.trim() ? files.length + ' photos on this PC. Nothing sent.'
-        : 'Add a question to review all ' + files.length + ' photos.')}</span>
+      <span role="status">{error || (question.trim() ? uiText(en.photo_review_nothing_sent, files.length)
+        : uiText(en.photo_review_add_question, files.length))}</span>
       <button type="button" className="secondary" aria-haspopup="dialog" ref={trigger}
         disabled={busy || !question.trim()} onClick={() => void prepare()}>{uiText(en.review_batches)}</button>
     </div>
@@ -110,7 +110,7 @@ export default function PhotoBatches(props: Composer | { progress: PhotoBatchPro
       <circle cx="16" cy="16" r="12"/>
       <circle cx="16" cy="16" r="12" pathLength="100" strokeDasharray={(100 * completed / total) + ' 100'}/>
     </svg>
-    <span role="status">{last ? 'Reading ' + (completed + 1) + ' to ' + last + ' of ' + total
-      : 'Combining notes from ' + total + ' photos'}</span>
+    <span role="status">{last ? uiText(en.photo_read_range, completed + 1, last, total)
+      : uiText(en.photo_combining_notes, total)}</span>
   </div>;
 }

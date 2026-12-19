@@ -1,9 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import { defaultData } from '../src/main/history-codec';
-import { asChoice, chooseLanguage, interpolate, matchLanguage, message, translatedIssue } from '../src/ui/locale';
+import { asChoice, chooseLanguage, interpolate, matchLanguage, message, translatedIssue, translatedWatch } from '../src/ui/locale';
 import { providerError } from '../src/main/provider';
 import { reachErrorMessage } from '../src/friendly-error';
+import { replyWatch } from '../src/continuity-status';
+import { TalkButton } from '../src/ui/drive-voice';
+import PhotoBatches from '../src/ui/photo-batch-review';
 import BrowserPreviewCard from '../src/ui/browser-preview';
 import { OllamaSetup } from '../src/ui/ollama-setup';
 import * as english from '../src/ui/locales/en';
@@ -148,4 +151,30 @@ it('localizes the local model check and keeps screenshot sharing disabled until 
   expect(browser).toContain('test.example');
   expect(browser).toMatch(/<button[^>]*disabled=""[^>]*>仅分享一次<\/button>/);
   expect(browser).not.toContain('<img');
+});
+
+it('keeps real reply countdowns, completion counts, and photo batches readable', async () => {
+  vi.stubGlobal('localStorage', { setItem: noop });
+  await chooseLanguage('zh-CN');
+  const normal = replyWatch({ enabled: true, status: 'streaming', stallSeconds: 20 })!;
+  const retry = replyWatch({ enabled: true, status: 'streaming', stallSeconds: 20, retryInSeconds: 5 })!;
+  const finished = replyWatch({ enabled: true, status: 'done', stallSeconds: 20, restarts: 1, continuation: 2 })!;
+  expect(translatedWatch(normal.detail)).toBe('如果回复在 20 秒内无响应，Orbit 会重启回复。');
+  expect(translatedWatch(retry.detail)).toBe('将在 5 秒后重试。');
+  expect(translatedWatch(finished.detail)).toBe('自动执行 2 步并重启 1 次后已完成。');
+  expect(renderToStaticMarkup(<PhotoBatches progress={{ completed: 80, last: 120, total: 214 }}/>))
+    .toContain('正在读取第 81 至 120 张，共 214 张');
+  await chooseLanguage('en');
+  expect(translatedWatch(normal.detail)).toBe(normal.detail);
+});
+
+it('keeps on-PC transcription selected and audio sharing unavailable before review in Chinese', async () => {
+  vi.stubGlobal('localStorage', { setItem: noop });
+  await chooseLanguage('zh-CN');
+  const html = renderToStaticMarkup(<TalkButton
+    connection={{ kind: 'openai', id: 'demo', name: 'Demo', model: 'fixture', url: '' }}
+    setGoal={noop} setActive={noop}/>);
+  expect(html).toContain('<option value="pc" selected="">在这台电脑上</option>');
+  expect(html).toContain('按住说话');
+  expect(html).not.toContain('发送音频以转成文字');
 });

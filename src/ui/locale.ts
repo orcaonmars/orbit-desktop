@@ -94,3 +94,7 @@ export function message(english: English, ...args: readonly unknown[]): string {
 export function translatedIssue(original: string, provider = 'the model server'): string {
   return language === 'zh-CN' ? chinese?.localizeIssue(original, provider, interpolate) ?? original : original;
 }
+
+export function translatedWatch(original: string): string {
+  return language === 'zh-CN' ? chinese?.localizeWatch(original, interpolate) ?? original : original;
+}
