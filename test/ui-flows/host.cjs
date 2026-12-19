@@ -34,7 +34,7 @@ const samples = {
 };
 let resolvePick;
 let notifyPick;
-const quickFailure = flow === 'quick-request-error' ? 'request' : flow === 'quick-reply-error' ? 'reply' : undefined;
+const quickFailure = flow === 'quick-request-error' || flow === 'quick-request-error-empty' ? 'request' : flow === 'quick-reply-error' ? 'reply' : undefined;
 let releaseQuickFailure;
 let window;
 const register = (name, fn) => ipcMain.handle('orbit:' + name, (event,...args) => {

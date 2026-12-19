@@ -91,15 +91,17 @@ export default function QuickPanel() {
     setCopied('');
     setDraft(''); setQuestion(text); setReply(undefined); setThread(undefined); setError(''); setBusy(true);
     setSnip(undefined); setSnipProblem('');
+    // A failed request puts the question back only into an empty composer, never over a newer draft.
+    const restore = () => setDraft(current => current.trim() ? current : text);
     try {
       const result = await window.orbit.quickSend(text, image?.id);
       if (job.current !== id) return;
       if (result.ok) {
         setThread(result.value);
         setReply(result.value.messages.at(-1));
-      } else { setError(result.error); setDraft(text); }
+      } else { setError(result.error); restore(); }
     } catch {
-      if (job.current === id) { setError(uiText(en.quick_reply_did_not_finish)); setDraft(text); }
+      if (job.current === id) { setError(uiText(en.quick_reply_did_not_finish)); restore(); }
     } finally { if (job.current === id) setBusy(false); }
   }
 
