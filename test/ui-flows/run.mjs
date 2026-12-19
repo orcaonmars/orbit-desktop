@@ -1,13 +1,49 @@
 import assert from 'node:assert/strict';
 import { builtinModules } from 'node:module';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { _electron as electron } from 'playwright-core';
+import ts from 'typescript';
 import { build } from 'vite';
 
-// Only the share-code encoder needs a test bundle. The UI and preload are the production build.
+// This is a source precondition, not a native-dialog test. If main starts handling
+// the decode error differently, the fixture must not silently keep #262 current.
+function assertBackupErrorHandoff(source) {
+  const parsed = ts.createSourceFile('index.ts',source,ts.ScriptTarget.Latest,true);
+  const printer = ts.createPrinter({removeComments:true});
+  const printed = node => node && printer.printNode(ts.EmitHint.Unspecified,node,parsed).replace(/\s+/g,' ').trim();
+  const body = name => parsed.statements.find(
+    node=>ts.isFunctionDeclaration(node) && node.name?.text===name)?.body?.statements ?? [];
+  const calls = (statements,name) => statements.flatMap(node=>
+    ts.isExpressionStatement(node) && ts.isCallExpression(node.expression) && printed(node.expression.expression)===name
+      ? [node.expression.arguments] : []);
+  const callback = args => {
+    const fn = args?.[1];
+    return fn && ts.isArrowFunction(fn) && ts.isBlock(fn.body) ? fn.body.statements : [];
+  };
+  const changed = 'Known failure #262 must be reviewed: the native backup error handoff no longer matches the synthetic picker.';
+  const registrations = calls(body('handleIpc'),'channel').filter(([name])=>name && ts.isStringLiteral(name) && name.text==='importBackup');
+  assert.equal(registrations.length,1,changed);
+  const [backup] = registrations;
+  assert.equal(backup.length,2,changed);
+  const declaration = callback(backup).filter(ts.isVariableStatement).flatMap(node=>node.declarationList.declarations)
+    .find(node=>printed(node.name)==='imported');
+  assert.equal(printed(declaration?.initializer),"decodeChatBackup(await readFile(source, 'utf8'))",changed);
+
+  const channels = calls(body('channel'),'ipcMain.handle');
+  assert.equal(channels.length,1,changed);
+  const forward = callback(channels[0]).at(-1);
+  assert.ok(forward && ts.isTryStatement(forward) && !forward.finallyBlock,changed);
+  assert.equal(printed(forward.tryBlock),'{ return { ok: true, value: await handle(...args) }; }',changed);
+  assert.equal(printed(forward.catchClause?.block.statements[0]),
+    "if (error instanceof Error && !('code' in error)) return { ok: false, error: error.message };",changed);
+}
+assertBackupErrorHandoff(await readFile(resolve('src/main/index.ts'),'utf8'));
+
+// The share-code encoder and backup decoder come from a test bundle.
+// The UI and preload are the production build.
 await build({configFile:false, logLevel:'error', build:{outDir:'.cache/ui-flows',lib:{entry:resolve('src/main/phone.ts'),formats:['cjs'],fileName:()=> 'codec.cjs'},rollupOptions:{external:id=>id.startsWith('node:')||builtinModules.includes(id)},target:'node24',minify:false}});
 const executablePath = process.env.ORBIT_E2E_ELECTRON || (process.platform === 'win32' ?
   join(execFileSync(process.execPath,['scripts/run-electron.mjs','--prepare'],{encoding:'utf8'}).trim(),'electron.exe') : undefined);
