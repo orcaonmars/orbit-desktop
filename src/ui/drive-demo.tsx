@@ -4,10 +4,16 @@ import { useRef, useState } from 'react';
 import type { DriveDemo, DriveDemoChoice } from '../drive-types';
 
 const examples = {
-  navigation: 'Point at Plus in Calculator',
-  change: 'Review Save in a sample editor',
-  refused: 'Try a blocked window',
-} satisfies Record<DriveDemoChoice, string>;
+  navigation: en.demo_guide_calculator,
+  change: en.demo_review_editor,
+  refused: en.demo_refused_window,
+} as const satisfies Record<DriveDemoChoice, string>;
+
+const sampleLabels = [en.demo_window_calculator, en.demo_window_editor, en.demo_window_system, en.demo_request_save, en.demo_request_plus, en.demo_request_window, en.demo_label_plus, en.save] as const;
+export function localizedDemoLabel(label: string): string {
+  const sample = sampleLabels.find(value => value === label);
+  return sample ? uiText(sample) : label;
+}
 
 export function DriveDemoPanel() {
   const [example, setExample] = useState<DriveDemoChoice>('navigation');
@@ -41,16 +47,16 @@ export function DriveDemoPanel() {
       setTrial(undefined);
       setStatus('');
     }}>
-      {Object.entries(examples).map(([key, title]) => <option key={key} value={key}>{title}</option>)}
+      {Object.entries(examples).map(([key, title]) => <option key={key} value={key}>{uiText(title)}</option>)}
     </select></label>
     <div className="form-actions"><button type="button" className="secondary" disabled={busy}
       onClick={() => void show()}>{uiText(en.run_demo)}</button></div>
     {trial && <dl className="form-grid" aria-label={uiText(en.demo_result)}>
-      <div><dt>{uiText(en.window)}</dt><dd>{trial.window}</dd></div>
-      <div><dt>{uiText(en.request)}</dt><dd>{trial.request}</dd></div>
+      <div><dt>{uiText(en.window)}</dt><dd>{localizedDemoLabel(trial.window)}</dd></div>
+      <div><dt>{uiText(en.request)}</dt><dd>{localizedDemoLabel(trial.request)}</dd></div>
       <div><dt>{uiText(en.would_happen)}</dt><dd>{trial.proposed ? trial.asks
-        ? trial.proposed + ' waits for your F8 approval in a live session.'
-        : 'Drive points out ' + trial.proposed + '. You click it in Guide.'
+        ? uiText(en.demo_live_requires_approval, localizedDemoLabel(trial.proposed))
+        : uiText(en.demo_guide_points_only, localizedDemoLabel(trial.proposed))
         : uiText(en.drive_refuses_this_window_without_reading_its_controls)}</dd></div>
       <div><dt>{uiText(en.did_happen)}</dt><dd>{uiText(en.preview_only)}</dd></div>
     </dl>}

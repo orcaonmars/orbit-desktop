@@ -8,6 +8,8 @@ import { pairingExpired, pairingExpiredNote } from '../src/ui/library';
 import { replyWatch } from '../src/continuity-status';
 import { WorkActivity } from '../src/ui/work-activity';
 import { changesSummary } from '../src/ui/changes-panel';
+import { ChangePreview } from '../src/ui/diff';
+import { DriveDemoPanel, localizedDemoLabel } from '../src/ui/drive-demo';
 import { CodexSignIn } from '../src/ui/codex-sign-in';
 import { VoiceNotice } from '../src/ui/voice-input';
 import { Palette } from '../src/ui/palette';
@@ -244,4 +246,19 @@ it('translates consent and help without changing approval values or a custom ski
   expect(commandOptions([custom])[0]).toMatchObject({ label: '/review', detail: 'My exact skill description', note: '项目技能' });
   expect(commandOptions(builtInCommands)).toContainEqual(expect.objectContaining({ label: '/status', detail: '查看模型和上下文用量' }));
   expect(helpText([custom], true)).toContain('/review  My exact skill description（项目）');
+});
+
+it('labels diff lines and offline demo choices without changing files or demo IDs', async () => {
+  vi.stubGlobal('localStorage', { setItem: noop });
+  await chooseLanguage('zh-CN');
+  const diff = renderToStaticMarkup(<ChangePreview changes={[{ path: 'example.txt', before: null, after: 'Exact file content' }]}/>);
+  expect(diff).toContain('aria-label="新增行"');
+  expect(diff).toContain('（文件不存在）');
+  expect(diff).toContain('example.txt');
+  expect(diff).toContain('Exact file content');
+  const demo = renderToStaticMarkup(<DriveDemoPanel/>);
+  expect(demo).toContain('<option value="navigation" selected="">指出计算器中的加号按钮</option>');
+  expect(demo).toContain('<option value="refused">试用被禁止的窗口</option>');
+  expect(localizedDemoLabel('Calculator')).toBe('计算器');
+  expect(localizedDemoLabel('External label remains exact')).toBe('External label remains exact');
 });

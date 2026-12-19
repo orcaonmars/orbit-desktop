@@ -37,7 +37,7 @@ describe('review before sending a photo or document', () => {
       const review = uploadReview(files, model)!;
       const translated = localizedUploadReview(review, files.length, model)!;
       expect(translated.confirmation).toBe(review.confirmation);
-      expect(translated.note).toBe('将 2 个文件共享给 127.0.0.1:8910 的 reader。此对话最多六轮可使用这些文件。');
+      expect(translated.note).toBe('将 2 个文件共享给 reader（127.0.0.1:8910）。此对话最多六轮可使用这些文件。');
       expect(localizedUploadReview(review, files.length, { ...model, model: 'another' })).toEqual(review);
       expect(localizedUploadReview(review, files.length, { ...model, url: 'http://127.0.0.1:9999/v1' })).toEqual(review);
       const markup = renderToStaticMarkup(<UploadReview review={translated} confirmed={false} change={() => {}}/>);

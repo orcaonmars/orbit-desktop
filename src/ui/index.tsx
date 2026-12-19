@@ -1787,10 +1787,10 @@ function App() {
                 ? <Suspense fallback={null}><PhotoBatches chat={thread?.id} question={draft} files={uploadDraft.files}
                     connection={destination} note={reviewFiles.note} send={review => void submit(undefined, false, review)}/></Suspense>
                 : <UploadReview review={reviewFiles} confirmed={!needsConsent} change={confirmUpload}/>)}
-              {attachments.length > 0 && <div className="attached">{attachments.map(file => <button type="button" key={file} aria-label={'Remove ' + file} title={'Remove ' + file} onClick={() => setAttachments(current => current.filter(item => item !== file))}><Icon name="file" size={14}/>{file}<Icon name="close" size={12}/></button>)}</div>}
+              {attachments.length > 0 && <div className="attached">{attachments.map(file => <button type="button" key={file} aria-label={uiText(en.flow_copy_27, file)} title={uiText(en.flow_copy_27, file)} onClick={() => setAttachments(current => current.filter(item => item !== file))}><Icon name="file" size={14}/>{file}<Icon name="close" size={12}/></button>)}</div>}
               {voice.recording ? <VoiceDraft recording={voice.recording}/> : <textarea ref={compose} value={draft} onChange={event => { setDraft(event.target.value); setCursor(event.target.selectionStart); setMenuClosed(undefined); voice.clearError(); }} onKeyDown={composerKey}
                 onSelect={event => setCursor(event.currentTarget.selectionStart)} aria-autocomplete="list"
-                aria-controls={token ? composerMenuId : undefined} aria-activedescendant={token && menuOptions.length ? optionId(menuSelected) : undefined} placeholder={thread?.temporary ? uiText(en.message_orbit_temporary) : inTask ? uiText(en.describe_the_work_type_for_commands_or_for_files) : project ? 'Message Orbit in ' + project.name : uiText(en.message_orbit)}
+                aria-controls={token ? composerMenuId : undefined} aria-activedescendant={token && menuOptions.length ? optionId(menuSelected) : undefined} placeholder={thread?.temporary ? uiText(en.message_orbit_temporary) : inTask ? uiText(en.describe_the_work_type_for_commands_or_for_files) : project ? uiText(en.project_composer_placeholder, project.name) : uiText(en.message_orbit)}
                 id="message-box" aria-label={uiText(en.message_orbit)} rows={1} maxLength={64000}/>}
               {voice.recording ? <VoiceToolbar recording={voice.recording} stop={voice.stop}/> : <div className="composer-actions">
                 <div className="composer-tools">
