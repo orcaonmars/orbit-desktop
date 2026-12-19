@@ -43,11 +43,14 @@ for (const kind of httpKinds) {
     await expect(send(part => chunks.push(part))).rejects.toThrow(/cut off|ended|interrupted/i);
     expect(chunks).toEqual(['第一段 🌙']);
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect((await send(() => {})).content).toBe('第二次');
+    const retryChunks: string[] = [];
+    expect((await send(part => retryChunks.push(part))).content).toBe('第二次');
+    expect(retryChunks).toEqual(['第二次']);
+    expect(chunks).toEqual(['第一段 🌙']);
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it(kind + ' distinguishes an elapsed deadline from Stop without contacting the service', async () => {
+  it(kind + ' maps synthetic timeout and Stop aborts without contacting the service', async () => {
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
     await expect(send(() => {}, AbortSignal.abort(new DOMException('Fixture deadline', 'TimeoutError')))).rejects.toThrow(/too long/i);
