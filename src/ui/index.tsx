@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { message as uiText, startLocale, subscribeLocale, translatedIssue, translatedWatch } from './locale';
+import { localizedUploadReview, message as uiText, startLocale, subscribeLocale, translatedIssue, translatedWatch } from './locale';
 import { afterRelayEdit } from '../relay';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -227,9 +227,9 @@ function App() {
   const pending = pendingAction ?? (recovering ? active : undefined);
   const connection = data.connections.find(item => item.id === (thread?.model ? thread.connectionId : data.activeConnection));
   const destination = connection && thread ? selectedModel(thread, { ...connection, model: thread.model ?? connection.model }) : connection;
-  const reviewFiles = uploadDraft.rows.some(row => row.error)
+  const reviewFiles = localizedUploadReview(uploadDraft.rows.some(row => row.error)
     ? { note: 'Some files could not be prepared. Retry or remove them before sending.', confirmation: undefined }
-    : uploadReview(uploadDraft.files, destination);
+    : uploadReview(uploadDraft.files, destination), uploadDraft.files.length, destination);
   const needsConsent = reviewFiles && (!reviewFiles.confirmation || reviewFiles.confirmation !== uploadConfirmation);
   useEffect(() => { confirmUpload(undefined); }, [reviewFiles?.confirmation]);
   const managed = data.threads.find(item => item.id === managedId);
@@ -894,7 +894,7 @@ function App() {
     record(result.value);
     if (action === 'archive' && value === true) {
       if (active === item.id) { switchDraft(); setActive(undefined); uploadDraft.clear(true); }
-      setToast({ text: 'Chat archived.', action: () => void changeChatFlags(result.value, 'archive', false) });
+      setToast({ text: uiText(en.toast_chat_archived), action: () => void changeChatFlags(result.value, 'archive', false) });
     }
   }
   function pickFiles() {
@@ -1011,7 +1011,7 @@ function App() {
       const item = result.value;
       setData(previous => ({ ...previous, memory: [item, ...(previous.memory ?? [])] }));
       setMemoryDraft(undefined);
-      setToast({ text: 'Saved to memory' });
+      setToast({ text: uiText(en.toast_memory_saved) });
     } else setStatus(result.error);
   }
   function openCanvas(item: CanvasItem) {
@@ -1055,11 +1055,11 @@ function App() {
     const key = canvas.key;
     setData(previous => ({ ...previous, threads: previous.threads.map(chat =>
       chat.id === currentChatId ? { ...chat, artifactEdits: { ...chat.artifactEdits, [key]: result.value } } : chat) }));
-    setToast({ text: 'Artifact copy saved in this chat' });
+    setToast({ text: uiText(en.toast_canvas_saved) });
     return true;
   }
   async function copyCanvas(text: string) {
-    if (await copyWith(window.orbit.copy, text) === 'done') setToast({ text: 'Copied' });
+    if (await copyWith(window.orbit.copy, text) === 'done') setToast({ text: uiText(en.copied) });
     else setStatus(copyFailedMessage);
   }
   async function showUpload(file: Attachment) {
@@ -1217,7 +1217,7 @@ function App() {
       return;
     }
     const result = kind === 'markdown' ? await window.orbit.copy(chatMarkdown(item)) : await window.orbit.copyChatCode(item.id);
-    if (result.ok) setToast({ text: 'Copied' }); else setStatus(result.error);
+    if (result.ok) setToast({ text: uiText(en.copied) }); else setStatus(result.error);
   }
   function openChatMatch(match: ChatMatch) {
     changeThread(match.id);
@@ -1376,7 +1376,7 @@ function App() {
     const result = await window.orbit.decideSave(saveProposal.id, approved);
     setSaveProposal(undefined);
     if (!result.ok) setStatus(result.error);
-    else if (approved) setToast({ text: 'Saved' });
+    else if (approved) setToast({ text: uiText(en.flow_copy_0) });
   }
   /** A key, address or model problem is fixed in Settings. Open it at the connection, not at the top. */
   function openConnectionSettings() {

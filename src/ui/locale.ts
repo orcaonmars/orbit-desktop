@@ -1,3 +1,4 @@
+import type { Connection } from '../shared';
 import type * as en from './locales/en';
 export type Language = 'en' | 'zh-CN';
 export type LanguageChoice = 'system' | Language;
@@ -101,4 +102,11 @@ export function translatedWatch(original: string): string {
 
 export function translatedCommandDescription(original: string): string {
   return language === 'zh-CN' ? chinese?.localizeCommandDescription(original) ?? original : original;
+}
+
+export function localizedUploadReview<T extends { note: string; confirmation?: string }>(
+  review: T | undefined, count: number, connection?: Connection,
+): T | undefined {
+  if (!review || language !== 'zh-CN' || !chinese) return review;
+  return { ...review, note: chinese.localizeUploadNote(review, count, connection, interpolate) };
 }

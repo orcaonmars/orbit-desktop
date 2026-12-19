@@ -1,4 +1,5 @@
 import * as en from './en';
+import { maxDraftUploads, presets, type Connection } from '../../shared';
 import type * as english from './en';
 
 // The English tuple indexes in braces identify arguments, not pieces of translated content.
@@ -1527,6 +1528,30 @@ const catalog = {
   "{0} is off.": "已停用 {0}。",
   "Removed {0}.": "已移除 {0}。",
   "Enter a time budget from {0} to {1} hours, or leave it empty for no limit.": "请输入 {0} 至 {1} 小时的时间上限；留空则不限制。",
+  "{0} files on this PC. Choose up to {1} per message, with up to 12 MB of photos. Nothing has been sent.": "这台电脑上有 {0} 个文件。每条消息最多可选择 {1} 个文件，其中照片最多 12 MB。尚未发送任何内容。",
+  "Choose a model before sending files.": "发送文件前请选择模型。",
+  "Choose a model without web search before sharing files.": "分享文件前，请选择不使用网页搜索的模型。",
+  "Turn off web search before sharing files.": "分享文件前请关闭网页搜索。",
+  "Choose a model that accepts images, or remove the photos.": "请选择支持图片的模型，或移除照片。",
+  "Send up to 12 MB of images at a time. Remove a photo or use a smaller copy.": "一次最多发送 12 MB 的图片。请移除照片或改用较小的副本。",
+  "Some files could not be prepared. Retry or remove them before sending.": "部分文件无法准备就绪。请重试或移除这些文件后再发送。",
+  "the signed-in CLI": "已登录的 CLI",
+  "Share 1 file with {0} at {1} for up to six turns in this chat.": "将 1 个文件共享给 {1} 的 {0}。此对话最多六轮可使用该文件。",
+  "Share {0} files with {1} at {2} for up to six turns in this chat.": "将 {0} 个文件共享给 {2} 的 {1}。此对话最多六轮可使用这些文件。",
+  "Chat archived.": "对话已归档。",
+  "Saved to memory": "已存入记忆",
+  "Artifact copy saved in this chat": "已将副本保存到此对话",
+  "Ready": "可用",
+  "Resting": "等待中",
+  "The provider asked Orbit to wait. Orbit uses this key again when the wait ends.": "服务商要求 Orbit 等待。等待结束后，Orbit 会再次使用此密钥。",
+  "Orbit does not use this key. Choose Turn on to use it again.": "Orbit 不会使用此密钥。选择「开启」可重新使用。",
+  "Added {0} key.": "已添加 {0} 个密钥。",
+  "Added {0} keys.": "已添加 {0} 个密钥。",
+  " {0} already in the pool.": " 密钥池中已有 {0} 个。",
+  " {0} lines were skipped.": " 已跳过 {0} 行。",
+  "Turn off {0}": "关闭 {0}",
+  "Turn on {0}": "开启 {0}",
+  " · {0} limits": " · 受限 {0} 次",
 } satisfies Record<(typeof english)[keyof typeof english], string>;
 
 export default catalog;
@@ -1626,4 +1651,37 @@ export function localizeCommandDescription(text: string): string {
     en.builtin_command_help,
   ] as const).find(item => item === text);
   return label ? catalog[label] : text;
+}
+
+/** Translate only the exact note authored by the existing review, never its confirmation token. */
+export function localizeUploadNote(
+  review: { note: string; confirmation?: string }, files: number, connection: Connection | undefined,
+  render: (english: string, args: readonly unknown[]) => string,
+): string {
+  const original = review.note;
+  if (!review.confirmation) {
+    const fixed = ([
+      en.upload_choose_model,
+    en.upload_choose_model_without_search,
+    en.upload_disable_search,
+    en.upload_choose_vision,
+    en.upload_too_large_review,
+    en.upload_cannot_prepare,
+    ] as const).find(note => note === original);
+    if (fixed) return catalog[fixed];
+    const exceeded = en.upload_too_many_review;
+    const count = [files, maxDraftUploads];
+    return original === render(exceeded, count) ? render(catalog[exceeded], count) : original;
+  }
+  if (!connection || files < 1) return original;
+  try {
+    const cli = connection.kind === 'codex';
+    const target = cli ? en.upload_review_signed_cli : new URL(connection.kind === 'custom' ? connection.url : presets[connection.kind].url).host;
+    const translated = cli ? catalog[en.upload_review_signed_cli] : target;
+    const format = files === 1 ? en.upload_review_one : en.upload_review_many;
+    const text = (at: string): readonly unknown[] => files === 1 ? [connection.model, at] : [files, connection.model, at];
+    return original === render(format, text(target)) ? render(catalog[format], text(translated)) : original;
+  } catch {
+    return original;
+  }
 }

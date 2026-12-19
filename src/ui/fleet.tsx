@@ -22,18 +22,15 @@ const healthLabels = {
   looping: en.fleet_looping,
 } as const satisfies Partial<Record<FleetHealth, string>>;
 
-const keyLabels: Record<FleetKey['state'], string> = {
-  ready: 'Ready',
-  busy: 'In use',
-  cooling: 'Resting',
-  disabled: 'Off',
-};
+const keyLabels = {
+  ready: en.fleet_key_ready,
+  busy: en.in_use,
+  cooling: en.fleet_key_cooling,
+  disabled: en.off,
+} as const satisfies Record<FleetKey['state'], string>;
 
 /** Tooltips that say what each key state means and what happens next. */
-export const keyHints: Partial<Record<FleetKey['state'], string>> = {
-  cooling: 'The provider asked Orbit to wait. Orbit uses this key again when the wait ends.',
-  disabled: 'Orbit does not use this key. Choose Turn on to use it again.',
-};
+export const keyHints = { cooling: en.fleet_key_cooldown_hint, disabled: en.fleet_key_disabled_hint } as const;
 
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 
@@ -371,7 +368,9 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
         <div className="fleet-actions">
           <button className="primary" disabled={busy || !keysText.trim()} onClick={() => void run(() => window.orbit.fleetAddKeys({ provider, text: keysText, baseUrl, label }), result => {
             setKeysText('');
-            setConfirmation(`Added ${result.added} ${result.added === 1 ? 'key' : 'keys'}.${result.duplicates ? ` ${result.duplicates} already in the pool.` : ''}${result.rejected ? ` ${result.rejected} lines were skipped.` : ''}`);
+            setConfirmation(uiText(result.added === 1 ? en.fleet_one_key_added : en.fleet_more_keys_added, result.added)
+              + (result.duplicates ? uiText(en.fleet_key_already_present, result.duplicates) : '')
+              + (result.rejected ? uiText(en.fleet_key_rows_skipped, result.rejected) : ''));
           })}>{uiText(en.add_keys)}</button>
         </div>
       </div>
@@ -380,12 +379,12 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
       {keys.length > 0 && <ul className="fleet-keys" aria-label={uiText(en.saved_keys)}>
         {keys.map(key => <li key={key.id}>
           <span className="fleet-key-name"><strong>{key.label}</strong><small>{presets[key.provider].label} · {key.mask}{key.connectionId ? uiText(en.from_settings) : ''}</small></span>
-          <span className={'fleet-pill ' + key.state} title={keyHints[key.state]}>{keyLabels[key.state]}{key.state === 'cooling' && key.cooldownUntil ? ` · ${formatWait(key.cooldownUntil - now)}` : ''}</span>
-          <span className="fleet-key-usage">{key.requests}{uiText(en.requests)}{compact.format(key.tokens)}{uiText(en.tokens)}{key.rateLimits ? ` · ${key.rateLimits} limits` : ''}</span>
+          <span className={'fleet-pill ' + key.state} title={key.state === "cooling" || key.state === "disabled" ? uiText(keyHints[key.state]) : undefined}>{uiText(keyLabels[key.state])}{key.state === 'cooling' && key.cooldownUntil ? ` · ${formatWait(key.cooldownUntil - now)}` : ''}</span>
+          <span className="fleet-key-usage">{key.requests}{uiText(en.requests)}{compact.format(key.tokens)}{uiText(en.tokens)}{key.rateLimits ? uiText(en.fleet_key_limit_count, key.rateLimits) : ''}</span>
           {key.disabledReason && <span className="fleet-key-note">{key.disabledReason}</span>}
           <span className="fleet-row-actions">
-            <button className="secondary" aria-label={(key.enabled ? 'Turn off ' : 'Turn on ') + key.label} disabled={busy} onClick={() => void run(() => window.orbit.fleetUpdateKey(key.id, { enabled: !key.enabled }))}>{key.enabled ? uiText(en.turn_off) : uiText(en.turn_on)}</button>
-            <button className="secondary" aria-label={'Remove ' + key.label} disabled={busy || key.state === 'busy'} title={key.state === 'busy' ? uiText(en.stop_the_task_using_this_key_first) : uiText(en.remove_this_key)} onClick={() => void run(() => window.orbit.fleetRemoveKey(key.id))}>{uiText(en.remove)}</button>
+            <button className="secondary" aria-label={uiText(key.enabled ? en.fleet_key_turn_off : en.fleet_key_turn_on, key.label)} disabled={busy} onClick={() => void run(() => window.orbit.fleetUpdateKey(key.id, { enabled: !key.enabled }))}>{key.enabled ? uiText(en.turn_off) : uiText(en.turn_on)}</button>
+            <button className="secondary" aria-label={uiText(en.flow_copy_27, key.label)} disabled={busy || key.state === 'busy'} title={key.state === 'busy' ? uiText(en.stop_the_task_using_this_key_first) : uiText(en.remove_this_key)} onClick={() => void run(() => window.orbit.fleetRemoveKey(key.id))}>{uiText(en.remove)}</button>
           </span>
         </li>)}
       </ul>}
