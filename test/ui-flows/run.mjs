@@ -142,10 +142,9 @@ async function quickAskFailure(client,page,requestError,typeNext=true){
   await visible(button(page,'Stop'));
   // The fixture emits this only once the offline request has reached its release gate.
   await visible(page.getByText('Still waiting for the model.',{exact:true}));
-  if (typeNext) {
-    await composer.fill(next);
-    assert.equal(await composer.inputValue(),next);
-  }
+  // With nothing new typed, leave only spaces behind: they are not a draft worth keeping.
+  await composer.fill(typeNext ? next : '   ');
+  assert.equal(await composer.inputValue(),typeNext ? next : '   ');
   assert.deepEqual((await stats(client)).quickQuestions,[first]);
   await client.evaluate(({app})=>app.flowProbe.failQuickRequest());
 

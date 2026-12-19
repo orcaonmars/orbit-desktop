@@ -102,7 +102,7 @@ export default function QuickPanel() {
     setDraft(''); setQuestion(text); setReply(undefined); setThread(undefined); setError(''); setBusy(true);
     setSnip(undefined); setSnipProblem('');
     // A failed request puts the question back only into an empty composer, never over a newer draft.
-    const restore = () => setDraft(current => current || text);
+    const restore = () => setDraft(current => current?.trim() ? current : text);
     try {
       const result = await window.orbit.quickSend(text, image?.id);
       if (job.current !== id) return;

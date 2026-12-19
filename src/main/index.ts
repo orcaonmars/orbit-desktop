@@ -3527,7 +3527,8 @@ if (headless) {
     driveLauncher.close();
     quickWindow.close();
     companion.close();
-    if (!uploads) return;
+    // Startup never reached storage, so there is nothing to flush. A cancelled quit must not block the next one.
+    if (!uploads) { readyToQuit = true; return; }
     event.preventDefault();
     canvasPreviews.clear();
     for (const stream of streams.values()) stream.abort(closingReply);
