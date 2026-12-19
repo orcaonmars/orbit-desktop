@@ -1,7 +1,8 @@
 // Written by the exact 0.1.0 alpha app extracted from the preserved Portable payload.
 // An isolated harness called its original preload and app handlers against a loopback SSE stub.
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { decodeHistory } from '../src/main/history-codec';
 import { Storage } from '../src/main/storage';
@@ -33,7 +34,7 @@ it('loads both alpha chats and their original turns, settings and local connecti
 });
 
 it('preserves the same alpha data after a load, save and load', async () => {
-  const profile = await mkdtemp(join(resolve('.cache'), 'h2-roundtrip-'));
+  const profile = await mkdtemp(join(tmpdir(), 'orbit-upgrade-'));
   try {
     await writeFile(join(profile, 'orbit-v1.json'), await readFile(fixture));
     const before = await new Storage(profile).loadProfile();
