@@ -39,6 +39,7 @@ const orbit: Orbit = {
   showHistoryFile: () => ipcRenderer.invoke('orbit:showHistoryFile'),
   quickPreferences: options => ipcRenderer.invoke('orbit:quickPreferences', options),
   quickInfo: () => ipcRenderer.invoke('orbit:quickInfo'),
+  quickDraft: text => ipcRenderer.invoke('orbit:quickDraft', text),
   quickResize: height => ipcRenderer.invoke('orbit:quickResize', height),
   quickHide: () => ipcRenderer.invoke('orbit:quickHide'),
   quickSend: (text, snip) => ipcRenderer.invoke('orbit:quickSend', snip ? { text, snip } : text),
@@ -75,6 +76,7 @@ const orbit: Orbit = {
     return () => ipcRenderer.removeListener('orbit:dictation', handler);
   },
   initial: () => ipcRenderer.invoke('orbit:initial'),
+  chatDraft: (slot, text) => ipcRenderer.invoke('orbit:chatDraft', slot, text),
   updateReady: () => ipcRenderer.invoke('orbit:updateReady'),
   onUpdateReady(listener) {
     const handler = (_event: unknown, ready: boolean) => listener(ready);

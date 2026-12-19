@@ -32,7 +32,7 @@ const chinese = new Map<string, string>([
   ['A fleet task finished.', '一项 Fleet 任务已完成。'],
   // Update restart
   ['Restart Orbit', '重启 Orbit'],
-  ['Unsent drafts and attachments will be lost.', '未发送的草稿和附件将会丢失。'],
+  ['Unsaved text and attachments will be lost.', '未保存的文字和附件将会丢失。'],
   ['Cancel', '取消'],
   ['Restart to update', '重启以更新'],
   // File pickers
@@ -63,6 +63,7 @@ const chinese = new Map<string, string>([
   ['Wait', '等待'],
   ['OK', '确定'],
   ['Keep working', '继续工作'],
+  ['Orbit couldn’t open saved drafts. Copy any new drafts before closing Orbit, then try again.', 'Orbit 无法打开已保存的草稿。请先复制新草稿，再关闭 Orbit 并重试。'],
   [mainProblemMessage, 'Orbit 出现了问题。如果界面显示异常，请重新加载窗口。已保存的聊天不受影响。'],
   [rendererGoneMessage('oom'), '此窗口内存不足，已停止运行。聊天已保存，重新加载即可继续工作。'],
   [rendererGoneMessage(), '此窗口已停止运行。聊天已保存，重新加载即可继续工作。'],

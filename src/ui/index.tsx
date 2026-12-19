@@ -13,7 +13,7 @@ import { messageEntries, useMessageEntry, usePanelEntry } from './use-message-en
 import { shouldShowJumpToLatest } from './chat-scroll';
 import { clampSidebarWidth, SIDEBAR_DEFAULT } from './sidebar-width';
 import { UpdateAction } from './update-action';
-import { DraftCache, draftSlot } from './draft-cache';
+import { DraftCache, draftSlot } from '../draft-cache';
 import { AttachmentList, DropOverlay, ImageViewer, markDroppedFolders, SentAttachments, UploadReview, useUploads } from './uploads';
 import { photoLinks } from './photo-links';
 import { copyWith } from './copy-status';
@@ -27,7 +27,6 @@ import { SearchAnswer } from './search-answer';
 import { ChatUsage } from './chat-usage';
 import { followUps } from '../follow-up';
 import { FollowUpChips, followUpText } from './follow-up-chips';
-import { ScreenshotPresets, ScreenshotReview } from './screenshot-review';
 import { screenshotResult } from '../screenshot-results';
 import { chatTimes } from './chat-times';
 import { replyWatch } from '../continuity-status';
@@ -97,6 +96,8 @@ const Library = lazy(() => import('./library').then(({ Library }) => ({ default:
 const Phone = lazy(() => import('./library').then(({ Phone }) => ({ default: Phone })));
 const Settings = lazy(() => import('./settings'));
 const PhotoBatches = lazy(() => import('./photo-batch-review'));
+const ScreenshotPresets = lazy(() => import('./screenshot-review').then(({ ScreenshotPresets }) => ({ default: ScreenshotPresets })));
+const ScreenshotReview = lazy(() => import('./screenshot-review').then(({ ScreenshotReview }) => ({ default: ScreenshotReview })));
 const RelayDialog = lazy(() => import('./relay-review'));
 const Canvas = lazy(() => import('./canvas').then(({ Canvas }) => ({ default: Canvas })));
 const ShortcutsSheet = lazy(() => import('./shortcuts-sheet'));
@@ -144,7 +145,6 @@ function App() {
   const [draft, setDraft] = useState('');
   const drafts = useRef(new DraftCache());
   const activeThreadRef = useRef<string>();
-  useEffect(() => { activeThreadRef.current = active; }, [active]);
   const [phoneHealth, setPhoneHealth] = useState<PhoneHealth>();
   const [modelOpen, setModelOpen] = useState(false);
   const [modelQuery, setModelQuery] = useState('');
@@ -223,6 +223,11 @@ function App() {
   const log = useRef<HTMLDivElement>(null);
   const stream = useRef({ frame: 0, text: '', thinking: '', threadId: '' });
   const thread = data.threads.find(item => item.id === active);
+  useLayoutEffect(() => {
+    activeThreadRef.current = active;
+    if (opening || loadError || (active && !thread) || thread?.temporary) return;
+    drafts.current.save(draftSlot(active, openProjectId), draft);
+  }, [opening, loadError, active, openProjectId, thread?.id, thread?.temporary, draft]);
   const recovering = thread?.mode === 'chat' && thread.messages.at(-1)?.status === 'streaming';
   const pending = pendingAction ?? (recovering ? active : undefined);
   const connection = data.connections.find(item => item.id === (thread?.model ? thread.connectionId : data.activeConnection));
@@ -438,11 +443,16 @@ function App() {
       if (!alive) return;
       setOpening(false);
       if (!result.ok) { setLoadError(result.error); return; }
-      setData(result.value);
+      const { chatDrafts, ...profile } = result.value;
+      setData(profile);
+      drafts.current = new DraftCache((slot, text) => {
+        void window.orbit.chatDraft(slot, text).catch(() => undefined);
+      }, chatDrafts);
       // Follow-ups queued before Orbit closed wait in their chats again and send after the reply finishes.
       setQueue(result.value.threads.flatMap(item => (item.queued ?? []).map(value => ({ id: item.id, value }))));
       const resumed = result.value.threads.find(item => item.resume) ?? result.value.threads.find(item => item.queued?.length);
       if (resumed) setActive(resumed.id);
+      setDraft(drafts.current.read(draftSlot(resumed?.id)));
       setWhatsNewAvailable(result.value.whatsNew.available);
       setUpgradedCleanly(!result.value.historyNotice);
       if (result.value.whatsNew.show) setWhatsNew('update');
@@ -526,7 +536,7 @@ function App() {
     if (active === id) {
       drafts.current.discard(draftSlot(id));
       activeThreadRef.current = undefined;
-      setDraft('');
+      setDraft(drafts.current.read(draftSlot()));
       setActive(undefined);
     }
   }, [activeTemporary, active, view]);
@@ -534,7 +544,6 @@ function App() {
   function switchDraft(nextThreadId?: string, nextProjectId?: string, discardCurrent = false) {
     const current = draftSlot(active, openProjectId);
     if (discardCurrent || thread?.temporary) drafts.current.discard(current);
-    else drafts.current.save(current, draft);
     activeThreadRef.current = nextThreadId;
     setDraft(drafts.current.read(draftSlot(nextThreadId, nextProjectId)));
   }
@@ -879,6 +888,8 @@ function App() {
     } else if (project) {
       const result = await window.orbit.deleteProject(project.id);
       if (!result.ok) { setStatus(result.error); return; }
+      drafts.current.discard(draftSlot(undefined, project.id));
+      if (!activeThreadRef.current) setDraft(drafts.current.read(draftSlot()));
       setData(result.value); setOpenProjectId(undefined);
     }
     setProjectDialog(undefined);
@@ -893,7 +904,7 @@ function App() {
     }
     record(result.value);
     if (action === 'archive' && value === true) {
-      if (active === item.id) { switchDraft(); setActive(undefined); uploadDraft.clear(true); }
+      if (active === item.id) { switchDraft(); setActive(undefined); setOpenProjectId(undefined); uploadDraft.clear(true); }
       setToast({ text: uiText(en.toast_chat_archived), action: () => void changeChatFlags(result.value, 'archive', false) });
     }
   }
@@ -1200,7 +1211,7 @@ function App() {
       setData(previous => ({ ...previous, threads: previous.threads.filter(item => item.id !== managed.id) }));
       drafts.current.discard(draftSlot(managed.id));
       // Another chat may have opened while the removal was saving. Only leave the chat that was removed.
-      if (activeThreadRef.current === managed.id) { switchDraft(undefined, undefined, true); setActive(undefined); }
+      if (activeThreadRef.current === managed.id) { switchDraft(); setActive(undefined); setOpenProjectId(undefined); }
     }
     setTaskDialog(undefined);
   }
@@ -1512,7 +1523,7 @@ function App() {
               settings={() => { setView('settings'); setModelOpen(false); }}/>}
           </div>
           <UpdateAction busy={Boolean(pending || approval || voice.recording || uploadDraft.reading)}
-            hasDrafts={() => Boolean(draft || drafts.current.hasDrafts || attachments.length || uploadDraft.files.length)}
+            hasDrafts={() => Boolean((thread?.temporary && draft) || attachments.length || uploadDraft.files.length || canvasDrafts.current.size)}
             notify={text => setToast({ text })}/>
           {view === 'thread' && <div className="header-actions">
             <button type="button" className="icon-plain" disabled={Boolean(pending || approval)}
@@ -1708,7 +1719,7 @@ function App() {
                       {mode === 'chat' && thread && (() => {
                         const index = visibleMessages.indexOf(message);
                         const result = index > 0 ? screenshotResult(thread.id, visibleMessages[index - 1], message) : undefined;
-                        return result && <ScreenshotReview result={result} canSave={!thread.temporary} save={() => void saveScreenshots(message.id)}/>;
+                        return result && <Suspense fallback={null}><ScreenshotReview result={result} canSave={!thread.temporary} save={() => void saveScreenshots(message.id)}/></Suspense>;
                       })()}
                       {message.id === lastReply && !pending && !data.hideFollowUps && <FollowUpChips
                         questions={followUps(thread, visibleMessages, visibleMessages.indexOf(message), followUpText)} draft={draft}
@@ -1780,7 +1791,7 @@ function App() {
               {/* A result needs one request, so a larger photo batch gets no presets. */}
               {!visiblePending && mode === 'chat' && uploadDraft.files.length > 0
                 && uploadDraft.files.length <= maxDraftUploads && uploadDraft.files.every(file => file.kind === 'image')
-                && <ScreenshotPresets draft={draft} setDraft={text => { setDraft(text); compose.current?.focus(); }}/>}
+                && <Suspense fallback={null}><ScreenshotPresets draft={draft} setDraft={text => { setDraft(text); compose.current?.focus(); }}/></Suspense>}
               {!visiblePending && !uploadDraft.reading && reviewFiles && (mode === 'chat' && destination?.kind === 'openai'
                 && !destination.webSearch && uploadDraft.files.length > maxDraftUploads
                 && uploadDraft.rows.every(row => row.file?.kind === 'image' && !row.error)

@@ -29,7 +29,7 @@ for (const [name, value] of Object.entries({
     whatsNew: { available: false, show: false }, sidebarCollapsed: false,
   },
   sidebarCollapsed: true, dictationProbe: { available: false }, commands: [], skillProblem: undefined,
-  updateReady: false, phoneStatus: { devices: [], listening: false },
+  updateReady: false, phoneStatus: { devices: [], listening: false }, chatDraft: undefined,
 })) ipcMain.handle('orbit:' + name, async () => {
   if (name === 'initial') await ready;
   return ok(value);

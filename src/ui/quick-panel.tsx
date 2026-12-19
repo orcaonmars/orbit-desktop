@@ -11,7 +11,13 @@ const idleInfo: QuickInfo = { theme: 'system' };
 
 export default function QuickPanel() {
   const [info, setInfo] = useState(idleInfo);
-  const [draft, setDraft] = useState('');
+  // Only the first successful load can hydrate an untouched composer. A late
+  // quickInfo response must not undo a keystroke, a send or a deliberate clear.
+  const [value, setDraft] = useState<string>();
+  const draft = value ?? '';
+  useLayoutEffect(() => {
+    if (value !== undefined) void window.orbit.quickDraft(value).catch(() => undefined);
+  }, [value]);
   const [question, setQuestion] = useState('');
   const [reply, setReply] = useState<Message>();
   const [thread, setThread] = useState<Thread>();
@@ -25,21 +31,25 @@ export default function QuickPanel() {
   const input = useRef<HTMLTextAreaElement>(null);
   const job = useRef(0);
 
-  function clear() {
+  function clear(keepDraft = false) {
     job.current++;
-    setDraft(''); setQuestion(''); setReply(undefined); setThread(undefined); setBusy(false); setWaiting(false); setError(''); setCopied('');
+    if (!keepDraft) setDraft('');
+    setQuestion(''); setReply(undefined); setThread(undefined); setBusy(false); setWaiting(false); setError(''); setCopied('');
     setSnip(undefined); setSnipProblem('');
     input.current?.focus();
   }
   useEffect(() => {
     async function focus() {
       const result = await window.orbit.quickInfo();
-      if (result.ok) setInfo(result.value);
+      if (result.ok) {
+        setInfo(result.value);
+        setDraft(current => current ?? result.value.draft ?? '');
+      }
       input.current?.focus();
     }
     void focus();
     const unsubShown = window.orbit.onQuickShown(() => void focus());
-    const unsubReset = window.orbit.onQuickReset(clear);
+    const unsubReset = window.orbit.onQuickReset(() => clear(true));
     const unsubSnip = window.orbit.onQuickSnip((file, problem) => {
       job.current++;
       setQuestion(''); setReply(undefined); setThread(undefined); setError(''); setBusy(false);
@@ -92,7 +102,7 @@ export default function QuickPanel() {
     setDraft(''); setQuestion(text); setReply(undefined); setThread(undefined); setError(''); setBusy(true);
     setSnip(undefined); setSnipProblem('');
     // A failed request puts the question back only into an empty composer, never over a newer draft.
-    const restore = () => setDraft(current => current.trim() ? current : text);
+    const restore = () => setDraft(current => current?.trim() ? current : text);
     try {
       const result = await window.orbit.quickSend(text, image?.id);
       if (job.current !== id) return;

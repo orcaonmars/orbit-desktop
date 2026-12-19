@@ -15,6 +15,8 @@ import { app, Notification, BrowserWindow, clipboard, dialog, globalShortcut, ip
 import { QuickRegistration, quickConflict, quickDefault, quickOptions, quickThread, snipConflict, snipOptions, type SnipKey } from '../quick-ask';
 import { chooseRegion, pickFailed } from './quick-snip/picker';
 import { QuickWindow } from './quick-window';
+import { ComposerDrafts } from './composer-drafts';
+import { draftSlot } from '../draft-cache';
 import { createShellWindow } from './window-material';
 import { checkConversation, checkKeyboard, checkNarrowApproval, largeChat, measureLargeChat, namedButtons, waitFor } from './polish-fixture';
 import { restartNote, retryDelayMs } from '../continuity-status';
@@ -160,6 +162,7 @@ const relayReviews = new RelayReviews(review => {
 });
 let closingUploads = false;
 let state: AppData;
+let drafts: ComposerDrafts;
 let openedHistory: HistoryStartup | undefined;
 let whatsNewPending = false;
 const quickWindow = new QuickWindow();
@@ -1492,10 +1495,12 @@ function handleIpc() {
   });
   channel('initial', () => {
     const message = historyNotice(openedHistory?.problem, openedHistory?.sessionOnly);
-    return { ...state, quickAskNotice: quickNotice,
+    return { ...state, quickAskNotice: quickNotice, chatDrafts: drafts.chatDrafts,
       whatsNew: { show: whatsNewPending, available: !openedHistory?.sessionOnly }, historyNotice: message
       ? { message, canShowFile: Boolean(openedHistory?.keptCopy) } : undefined };
   });
+  channel('chatDraft', (slot, text) => drafts.setChat(slot, text));
+  channel('quickDraft', text => drafts.setQuick(text), 'quick');
   channel('dismissWhatsNew', async () => {
     if (!whatsNewPending) return;
     await applyWhatsNewDecision(true);
@@ -1524,6 +1529,7 @@ function handleIpc() {
   });
   channel('quickInfo', () => ({
     theme: state.theme, accent: state.accent, readingFont: state.readingFont,
+    draft: drafts.quickDraft,
     model: state.connections.find(item => item.id === state.activeConnection)?.model,
   }), 'quick');
   channel('quickResize', height => {
@@ -1565,13 +1571,14 @@ function handleIpc() {
   channel('restartToUpdate', async hasDrafts => {
     const owner = window;
     if (!owner?.isFocused() || !updates?.ready || typeof hasDrafts !== 'boolean') throw new Error('No update is ready.');
-    if (hasDrafts) {
+    if (hasDrafts || (storage.draftsReadOnly && (drafts.chatDrafts.length || drafts.quickDraft))) {
       const result = await dialog.showMessageBox(owner, {
-        type: 'question', title: nativeText('Restart Orbit'), message: nativeText('Unsent drafts and attachments will be lost.'),
+        type: 'question', title: nativeText('Restart Orbit'), message: nativeText('Unsaved text and attachments will be lost.'),
         buttons: [nativeText('Cancel'), nativeText('Restart to update')], defaultId: 0, cancelId: 0,
       });
       if (result.response !== 1) return;
     }
+    await drafts.flush();
     await persist();
     await updates.restart(() => Boolean(!owner.isFocused() || streams.size || commands.size || sending.size
       || quickActive || retryWaits.size || uploadJobs.size || projectJobs.size || dictationSession !== undefined
@@ -1716,6 +1723,7 @@ function handleIpc() {
     for (const thread of state.threads) if (thread.projectId === id) delete thread.projectId;
     state.projects = state.projects?.filter(item => item !== project);
     await persist();
+    drafts.discard(draftSlot(undefined, project.id));
     await uploads.removeChat(project.files);
     return state;
   });
@@ -2228,6 +2236,7 @@ function handleIpc() {
     // Pin cleanup to this save, not to a second deletion that may still be pending.
     const retired = unreferencedUploads(thread, state);
     await persist();
+    drafts.discard(draftSlot(thread.id));
     await uploads.removeChat(retired);
   });
   channel('savePrompt', async input => {
@@ -3358,6 +3367,11 @@ async function ready() {
   }, uploadTemp);
   openedHistory = !fixtureMode || historyFixture || upgradeFixture ? await storage.loadProfile() : undefined;
   state = openedHistory?.data ?? defaultData();
+  drafts = new ComposerDrafts(state, snapshot => fixtureMode ? Promise.resolve() : storage.writeDrafts(snapshot), error => {
+    diagnostics?.record('save-failed');
+    if (window && !closingUploads && error instanceof SaveError) offerReload(window, error.message, undefined, 'OK');
+  });
+  if (!fixtureMode) drafts.restore(await storage.readDrafts());
   session.defaultSession.setSpellCheckerEnabled(Boolean(state.spellcheck));
   await applyWhatsNewDecision().catch(() => undefined);
   for (const thread of state.threads) uploads.register(allTurns(thread).flatMap(message => message.attachments ?? []));
@@ -3415,6 +3429,9 @@ async function ready() {
       await persist().catch(() => undefined);
     }
     await window.loadURL(origin + '/');
+    if (storage.draftsReadOnly && !storage.sessionOnly) {
+      offerReload(window, 'Orbit couldn’t open saved drafts. Copy any new drafts before closing Orbit, then try again.', undefined, 'OK');
+    }
     if (state.zoom && zoomLevels.includes(state.zoom)) window.webContents.setZoomFactor(state.zoom);
     void recoverChats().catch(() => undefined);
     if (!isolatedProfile && await installedBuild(app.isPackaged, process.platform, process.execPath, process.env.LOCALAPPDATA)) {
@@ -3490,7 +3507,13 @@ if (headless) {
   app.on('child-process-gone', () => diagnostics?.record('child-process-exited'));
   app.on('second-instance', () => { if (window?.isMinimized()) window.restore(); window?.focus(); });
   app.on('window-all-closed', () => { if (!fixtureMode) app.quit(); });
+  let readyToQuit = false;
   app.on('before-quit', event => {
+    // The main window's closed event and window-all-closed can both request
+    // quit. Only the quit after the last atomic writes may pass through.
+    if (readyToQuit) return;
+    if (closingUploads) { event.preventDefault(); return; }
+    closingUploads = true;
     disableDrive();
     closeAllPages();
     dictation.close();
@@ -3504,13 +3527,13 @@ if (headless) {
     driveLauncher.close();
     quickWindow.close();
     companion.close();
-    if (!uploads || closingUploads) return;
+    // Startup never reached storage, so there is nothing to flush. A cancelled quit must not block the next one.
+    if (!uploads) { readyToQuit = true; return; }
     event.preventDefault();
-    closingUploads = true;
     canvasPreviews.clear();
     for (const stream of streams.values()) stream.abort(closingReply);
-    void Promise.allSettled([openedHistory && persist(), ...uploadJobs, temporaryClosing, fleet?.dispose() ?? Promise.resolve()]).then(() => uploads.close())
-      .catch(() => undefined).finally(() => app.quit());
+    void Promise.allSettled([drafts?.flush(), openedHistory && persist(), ...uploadJobs, temporaryClosing, fleet?.dispose() ?? Promise.resolve()]).then(() => uploads.close())
+      .catch(() => undefined).finally(() => { readyToQuit = true; app.quit(); });
   });
   void app.whenReady().then(ready).catch(error => {
     if (fixtureMode && error instanceof Error) process.stderr.write('Fixture check: ' + error.message + '\n');

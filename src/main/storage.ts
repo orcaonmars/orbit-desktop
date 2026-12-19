@@ -47,6 +47,7 @@ export class SaveError extends Error {
 }
 
 const historyName = 'orbit-v1.json';
+const draftsName = 'orbit-drafts-v1.json';
 const credentialPrefix = 'orbit-credential-v1:';
 
 function credentialName(id: string) {
@@ -62,10 +63,12 @@ export class Storage {
   readonly #dir: string;
   #queue: Promise<unknown> = Promise.resolve();
   #sessionOnly = false;
+  #draftsReadOnly = false;
 
   constructor(directory: string, private readonly files: HistoryFiles = historyFiles, private readonly platform: string = process.platform) { this.#dir = directory; }
 
   get sessionOnly() { return this.#sessionOnly; }
+  get draftsReadOnly() { return this.#sessionOnly || this.#draftsReadOnly; }
 
   private inMemory(data: AppData = defaultData(), hadSavedData = false): HistoryStartup {
     this.#sessionOnly = true;
@@ -74,18 +77,24 @@ export class Storage {
 
   async load(): Promise<AppData> { return (await this.loadProfile()).data; }
 
-  async loadProfile(): Promise<HistoryStartup> {
-    if (this.#sessionOnly) return this.inMemory();
-    const path = join(this.#dir, historyName);
-    let bytes: Buffer | undefined;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try { bytes = await this.files.read(path); break; }
+  async #readSaved(name: string) {
+    const path = join(this.#dir, name);
+    for (let attempt = 0; ; attempt++) {
+      try { return await this.files.read(path); }
       catch (error) {
-        if (!attempt && errorCode(error) === 'ENOENT') return { data: defaultData(), hadSavedData: false, sessionOnly: false };
-        if (attempt < 2) await this.files.pause(150);
+        if (!attempt && errorCode(error) === 'ENOENT') return;
+        if (attempt >= 2) throw error;
+        await this.files.pause(150);
       }
     }
-    if (!bytes) return this.inMemory();
+  }
+
+  async loadProfile(): Promise<HistoryStartup> {
+    if (this.#sessionOnly) return this.inMemory();
+    let bytes: Buffer | undefined;
+    try { bytes = await this.#readSaved(historyName); }
+    catch { return this.inMemory(); }
+    if (!bytes) return { data: defaultData(), hadSavedData: false, sessionOnly: false };
     let raw = '';
     try { raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
     catch { /* Invalid text takes the same path as invalid JSON. Keep the original bytes. */ }
@@ -113,10 +122,10 @@ export class Storage {
     return (await this.readOnlyProfile())?.browsePages === true;
   }
 
-  private async keepProfile(bytes: Buffer): Promise<string | undefined> {
+  private async keepProfile(bytes: Buffer, stem = 'orbit-v1'): Promise<string | undefined> {
     const epoch = Date.now();
     for (let index = 0; index < 128; index++) {
-      const destination = join(this.#dir, 'orbit-v1.unreadable-' + (epoch + index) + '.json');
+      const destination = join(this.#dir, stem + '.unreadable-' + (epoch + index) + '.json');
       try {
         await this.files.writeExclusive(destination, bytes);
         return destination;
@@ -132,8 +141,28 @@ export class Storage {
   write(data: AppData): Promise<void> {
     if (this.#sessionOnly) return Promise.resolve();
     const snapshot = JSON.stringify({ ...data, threads: data.threads.filter(thread => !thread.temporary) });
+    return this.#enqueue(historyName, snapshot);
+  }
+
+  async readDrafts(): Promise<unknown> {
+    try {
+      const bytes = await this.#readSaved(draftsName);
+      if (!bytes) return;
+      try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
+      catch {
+        if (await this.keepProfile(bytes, 'orbit-drafts-v1')) return;
+      }
+    } catch { /* A locked file may still contain other chats' drafts. */ }
+    this.#draftsReadOnly = true;
+  }
+
+  writeDrafts(snapshot: string) {
+    return this.draftsReadOnly ? Promise.resolve() : this.#enqueue(draftsName, snapshot);
+  }
+
+  #enqueue(name: string, snapshot: string): Promise<void> {
     // The app keeps the data in memory, so a failed save is retried with the next change.
-    const pending = this.#queue.then(() => this.#atomic(historyName, snapshot))
+    const pending = this.#queue.then(() => this.#atomic(name, snapshot))
       .catch((error: unknown) => { throw new SaveError(error); });
     this.#queue = pending.catch(() => undefined);
     return pending;
@@ -184,7 +213,7 @@ export class Storage {
       await writeFile(temp, contents, { flag: 'wx' });
       // On Windows a reader can briefly prevent replacing the history file. Keep the old
       // snapshot intact and retry only the rename, in the original save queue.
-      if (name !== historyName) return await rename(temp, destination);
+      if (name !== historyName && name !== draftsName) return await rename(temp, destination);
       for (let attempt = 0; ; attempt++) {
         try { await this.files.rename(temp, destination); break; }
         catch (error) {
