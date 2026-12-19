@@ -95,7 +95,51 @@ async function snip(client,page){
   await visible(page.getByText('A painted sundial.',{exact:true}));
   assert.equal((await stats(client)).calls.filter(x=>x==='quickSend').length,1);
 }
+async function quickAskFailure(client,page,requestError){
+  const first = 'Where is the sundial?';
+  const next = 'Tell me about the telescope.';
+  const composer = page.getByRole('textbox',{name:'Ask Orbit',exact:true});
+  const alert = page.getByRole('alert');
+  await visible(page.getByText('Museum fixture',{exact:true}));
+  await composer.fill(first);
+  await button(page,'Send message').click();
+  await visible(button(page,'Stop'));
+  // The fixture emits this only once the offline request has reached its release gate.
+  await visible(page.getByText('Still waiting for the model.',{exact:true}));
+  await composer.fill(next);
+  assert.equal(await composer.inputValue(),next);
+  assert.deepEqual((await stats(client)).quickQuestions,[first]);
+  await client.evaluate(({app})=>app.flowProbe.failQuickRequest());
+
+  await visible(alert);
+  await visible(button(page,'Send message'));
+  const retry = button(page,'Try again');
+  assert.equal(await page.locator('.user-bubble').innerText(),first);
+  assert.deepEqual((await stats(client)).quickQuestions,[first],'The unsent draft must never be dispatched');
+  if (requestError) {
+    assert.equal(await alert.innerText(),'Orbit could not save the reply.');
+    const draft = await composer.inputValue();
+    // Known failure: https://github.com/orcaonmars/orbit-desktop/issues/260.
+    // Only this exact wrong value counts. A fixed renderer makes this gate fail.
+    assert.throws(() => assert.equal(draft,next,'A late request failure must preserve the new draft'),
+      {code:'ERR_ASSERTION',actual:first,expected:next},
+      '#260 must fail for the original question overwriting the new draft; remove the marker if fixed');
+    return;
+  }
+  assert.equal(await alert.innerText(),'The museum model stopped responding.');
+  assert.equal(await composer.inputValue(),next);
+  await visible(retry);
+  assert.equal(await retry.isEnabled(),false,'Retry must not act while the new draft is present');
+  await composer.fill('');
+  await retry.click();
+  await visible(page.getByText('The sundial is in room 7.',{exact:true}));
+  assert.deepEqual((await stats(client)).quickQuestions,[first,first],'Explicit Retry must resend only the original question');
+}
 // Fresh processes, storage and provider state on every pass. A failed pass is never retried.
 for(let pass=1;pass<=3;pass++){
-  await run('app',setupAndChat);await run('snip',snip);console.log('Desktop UI flows passed: '+pass+'/3');
+  await run('app',setupAndChat);
+  await run('snip',snip);
+  await run('quick-reply-error',(client,page)=>quickAskFailure(client,page,false));
+  await run('quick-request-error',(client,page)=>quickAskFailure(client,page,true));
+  console.log('Desktop UI flows passed: '+pass+'/3 (including expected draft overwrite #260)');
 }
