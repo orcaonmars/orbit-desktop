@@ -300,3 +300,21 @@ it('keeps English rewind wording and translates fleet notes, shortcuts and nativ
   expect(actions).toContain('批准');
   expect(actions).not.toMatch(/>(Approve|Reject|Feedback)</);
 });
+
+it('translates the three fixed phone notices without altering other diagnostic text', async () => {
+  const { ErrorNote } = await import('../src/ui/error-note');
+  const notices = [
+    ['Phone access is starting.', '正在启动手机连接。'],
+    ['Phone access is unavailable.', '目前无法连接手机。'],
+    ['Windows could not protect the phone key, so phone access is unavailable.', 'Windows 无法保护手机配对密钥，暂时无法连接手机。'],
+  ] as const;
+  const show = (text: string) => renderToStaticMarkup(<ErrorNote error={text}/>);
+  for (const [english] of notices) expect(show(english)).toContain(english);
+  vi.stubGlobal('localStorage', { setItem: noop });
+  await chooseLanguage('zh-CN');
+  for (const [english, chinese] of notices) {
+    expect(show(english)).toContain(chinese);
+    expect(show(english)).not.toContain(english);
+  }
+  expect(show('Phone access is unavailable. Fixture detail remains as written.')).toContain('Fixture detail remains as written.');
+});
