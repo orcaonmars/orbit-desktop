@@ -10,7 +10,7 @@ export function budgetHoursProblem(value: string): string | undefined {
   if (!value.trim()) return undefined;
   const hours = Number(value);
   if (!Number.isFinite(hours) || hours < fleetLimits.minBudgetHours || hours > fleetLimits.maxBudgetHours) {
-    return `Enter a time budget from ${fleetLimits.minBudgetHours} to ${fleetLimits.maxBudgetHours} hours, or leave it empty for no limit.`;
+    return uiText(en.time_budget_input_problem, fleetLimits.minBudgetHours, fleetLimits.maxBudgetHours);
   }
   return undefined;
 }

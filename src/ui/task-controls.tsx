@@ -7,8 +7,22 @@ import { efforts, modelKey, permissions, permissionFor, type Options, type Proje
 import { ErrorNote } from './error-note';
 import { keepDialogFocus } from './keyboard';
 
-const tools = { list_files: 'List files', read_file: 'Read files', search_files: 'Search files',
-  edit_file: 'Edit files', write_file: 'Write files', run_command: 'Run read-only inspections', delegate: 'Ask a sub-agent', use_skill: 'Read a skill', browse_page: 'Open web pages', browser_action: 'Click and type on web pages' };
+const tools = {
+  list_files: en.permission_tool_list_files,
+  read_file: en.permission_tool_read_file,
+  search_files: en.permission_tool_search_files,
+  edit_file: en.permission_tool_edit_file,
+  write_file: en.permission_tool_write_file,
+  run_command: en.permission_tool_run_command,
+  delegate: en.permission_tool_delegate,
+  use_skill: en.permission_tool_use_skill,
+  browse_page: en.permission_tool_browse_page,
+  browser_action: en.permission_tool_browser_action,
+} as const;
+
+const permissionLabels = { ask: en.permission_ask, allow: en.permission_allow, deny: en.deny } as const;
+const effortLabels = { low: en.reasoning_low, medium: en.reasoning_medium, high: en.reasoning_high } as const;
+const searchCopy = [en.task_connect_a_model, en.task_search_unsupported_model, en.task_search_cli, en.task_search_connection, en.task_search_local] as const;
 
 // The same arc runs from dawn to full light at each effort level. No idle loop.
 function EffortOrbit({ level }: { level?: Effort }) {
@@ -41,6 +55,7 @@ export function TaskControls({ thread, connection, close, save, reads }: {
   const model = thread.mode === 'plan' && value.plan?.trim() || thread.model || connection?.model || '';
   const key = modelKey(connection?.id ?? '', model);
   const searchProblem = connection ? webSearchProblem(connection.kind, model) : 'Connect a model first.';
+  const searchLabel = searchCopy.find(text => text === searchProblem);
   useEffect(() => {
     if (!task) return;
     let current = true;
@@ -52,7 +67,7 @@ export function TaskControls({ thread, connection, close, save, reads }: {
       setInfo(result.value);
       set(options => options.trusted && options.trusted !== result.value.digest ? { ...options, trusted: undefined } : options);
     }).catch(() => {
-      if (current) { setLoading(false); setAccessError('Orbit could not read these project settings. Try again.'); }
+      if (current) { setLoading(false); setAccessError(uiText(en.task_settings_failed)); }
     });
     return () => { current = false; };
   }, [thread.id, task, attempt]);
@@ -65,7 +80,7 @@ export function TaskControls({ thread, connection, close, save, reads }: {
       setSaving(true); setError('');
       void window.orbit.preferences(thread.id, value).then(result => {
         if (result.ok) { save(result.value); close(); } else setError(result.error);
-      }).catch(() => setError('Orbit could not save these settings. Try again.')).finally(() => setSaving(false));
+      }).catch(() => setError(uiText(en.task_settings_save_failed))).finally(() => setSaving(false));
     }}>
     <header><h2>{task ? uiText(en.task_controls) : uiText(en.chat_controls)}</h2><button type="button" autoFocus className="secondary" onClick={close}>{uiText(en.cancel)}</button></header>
     {model && connection && connection.kind !== 'anthropic' && <label>{uiText(en.reasoning_effort)}<EffortOrbit level={value.effort?.[key]}/><select value={value.effort?.[key] ?? ''}
@@ -73,13 +88,13 @@ export function TaskControls({ thread, connection, close, save, reads }: {
         const effort = { ...value.effort };
         if (!event.target.value) delete effort[key]; else effort[key] = event.target.value as Effort;
         set({ ...value, effort });
-      }}><option value="">{uiText(en.model_default)}</option>{efforts.map(level => <option value={level} key={level}>{level[0].toUpperCase() + level.slice(1)}</option>)}</select></label>}
+      }}><option value="">{uiText(en.model_default)}</option>{efforts.map(level => <option value={level} key={level}>{uiText(effortLabels[level])}</option>)}</select></label>}
     {model && <small>{uiText(en.current_model, model)}</small>}
     <TimeBudget minutes={value.budgetMinutes} change={budgetMinutes => set({ ...value, budgetMinutes })}/>
     <small>{uiText(en.each_run_includes_retries)}{task ? uiText(en.the_clock_pauses_for_approvals) : ''}{uiText(en.resume_starts_a_fresh_budget)}</small>
     <label>{uiText(en.search_the_web)}<input type="checkbox" checked={Boolean(value.webSearch)} disabled={Boolean(searchProblem) && !value.webSearch}
       aria-describedby="web-search-note" onChange={event => set({ ...value, webSearch: event.target.checked || undefined })}/></label>
-    <small id="web-search-note">{searchProblem ? searchProblem : uiText(en.the_provider_runs_the_search_and_may_charge_for)}</small>
+    <small id="web-search-note">{searchProblem ? searchLabel ? uiText(searchLabel) : searchProblem : uiText(en.the_provider_runs_the_search_and_may_charge_for)}</small>
     <label>{uiText(en.reply_style)}<select value={value.output ?? ''} onChange={event => set({ ...value, output: event.target.value as Options['output'] })}>
       <option value="">{uiText(en.msg_default)}</option><option value="concise">{uiText(en.concise)}</option><option value="detailed">{uiText(en.detailed)}</option></select></label>
     <details className="task-model-options">
@@ -95,11 +110,11 @@ export function TaskControls({ thread, connection, close, save, reads }: {
     {task && <>
       <h3>{uiText(en.tool_permissions)}</h3>
       <small>{uiText(en.allow_skips_routine_reviews_commands_page_input_and_sensitive)}</small>
-      {Object.entries(tools).map(([name, label]) => <label key={name}>{label}
+      {Object.entries(tools).map(([name, label]) => <label key={name}>{uiText(label)}
         <select value={permissionFor(value, name, reads)} onChange={event => set({ ...value,
           policy: { ...value.policy, [name]: event.target.value as typeof permissions[number] } })}>
           {permissions.filter(mode => (name !== 'use_skill' || mode !== 'ask')
-            && (mode !== 'allow' || (name !== 'browser_action' && name !== 'run_command'))).map(mode => <option value={mode} key={mode}>{mode[0].toUpperCase() + mode.slice(1)}</option>)}
+            && (mode !== 'allow' || (name !== 'browser_action' && name !== 'run_command'))).map(mode => <option value={mode} key={mode}>{uiText(permissionLabels[mode])}</option>)}
         </select></label>)}
       <h3>{uiText(en.instructions)}</h3>
       {!info && (accessError ? <div className="task-options-retry"><ErrorNote error={accessError}/>

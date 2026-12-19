@@ -11,6 +11,9 @@ import { changesSummary } from '../src/ui/changes-panel';
 import { CodexSignIn } from '../src/ui/codex-sign-in';
 import { VoiceNotice } from '../src/ui/voice-input';
 import { Palette } from '../src/ui/palette';
+import { TaskControls } from '../src/ui/task-controls';
+import { commandOptions, helpText } from '../src/ui/composer-menu';
+import { builtInCommands } from '../src/composer';
 import { TalkButton } from '../src/ui/drive-voice';
 import PhotoBatches from '../src/ui/photo-batch-review';
 import BrowserPreviewCard from '../src/ui/browser-preview';
@@ -219,4 +222,26 @@ it('localizes the renderer action history, sign-in and voice labels without rewr
   expect(voice).toContain('打开麦克风设置');
   const palette = renderToStaticMarkup(<Palette actions={[]} chats={[]} openChat={noop} close={noop}/>);
   expect(palette).toContain('aria-label="查找对话或操作"');
+});
+
+it('translates consent and help without changing approval values or a custom skill', async () => {
+  vi.stubGlobal('localStorage', { setItem: noop });
+  await chooseLanguage('zh-CN');
+  const settings = renderToStaticMarkup(<TaskControls
+    thread={{ id: 'test', title: 'Demo', mode: 'plan', updated: 1, messages: [], options: { policy: { run_command: 'deny' } } }}
+    close={noop} save={noop} reads/>);
+  const inspections = settings.match(/执行只读检查<select[^>]*>(.*?)<\/select>/)?.[1];
+  expect(inspections).toContain('<option value="deny" selected="">不允许</option>');
+  expect(inspections).not.toContain('value="allow"');
+  const browser = settings.match(/在网页上点击和输入<select[^>]*>(.*?)<\/select>/)?.[1];
+  expect(browser).toContain('value="ask"');
+  expect(browser).not.toContain('value="allow"');
+  expect(message(english.approval_private_page, 'test.example')).toContain('不使用已保存登录信息');
+  expect(message(english.approval_site_submission, 'test.example')).toContain('可能向网站发送内容');
+  expect(message(english.library_share_copy_failure, message(english.library_share_code_noun))).toBe('无法复制分享码，请重试。');
+  expect(message(english.phone_copy_code_failed)).toBe('无法复制配对码，请重试。');
+  const custom = { name: 'review', description: 'My exact skill description', source: 'workspace' as const, skill: true, body: 'demo' };
+  expect(commandOptions([custom])[0]).toMatchObject({ label: '/review', detail: 'My exact skill description', note: '项目技能' });
+  expect(commandOptions(builtInCommands)).toContainEqual(expect.objectContaining({ label: '/status', detail: '查看模型和上下文用量' }));
+  expect(helpText([custom], true)).toContain('/review  My exact skill description（项目）');
 });

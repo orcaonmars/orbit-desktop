@@ -98,3 +98,7 @@ export function translatedIssue(original: string, provider = 'the model server')
 export function translatedWatch(original: string): string {
   return language === 'zh-CN' ? chinese?.localizeWatch(original, interpolate) ?? original : original;
 }
+
+export function translatedCommandDescription(original: string): string {
+  return language === 'zh-CN' ? chinese?.localizeCommandDescription(original) ?? original : original;
+}

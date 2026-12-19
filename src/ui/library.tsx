@@ -44,7 +44,7 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
   }
   async function copy(type: 'prompts' | 'persona', name?: string) {
     const result = await window.orbit.copyShareCode(type, name)
-      .catch(() => ({ ok: false as const, error: uiText(en.phone_copy_code_failed) }));
+      .catch(() => ({ ok: false as const, error: uiText(en.library_share_copy_failure, uiText(en.library_share_code_noun)) }));
     note(result.ok ? uiText(en.library_code_copied) : result.error, !result.ok);
   }
   async function importSession() {
