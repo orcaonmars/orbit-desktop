@@ -4,12 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import type { DictationError, DictationEvent } from '../dictation-types';
 import { Icon } from './visuals';
 
-const errors: Record<DictationError, string> = {
-  no_recognizer: 'Voice typing needs a Windows speech recognizer for your language. Add one in Windows Settings, Time and language, Speech.',
-  no_microphone: "Orbit can't use a microphone. Check that one is connected, and that microphone access for desktop apps is on in Windows Settings, Privacy and security.",
-  failed: 'The Windows speech service stopped. Try again, and if it keeps happening, restart Orbit.',
-  silence: "Didn't catch that. Try again.",
-};
+const errors = {
+  no_recognizer: en.voice_needs_recognizer,
+  no_microphone: en.voice_microphone_unavailable,
+  failed: en.voice_service_stopped,
+  silence: en.voice_silence,
+} as const satisfies Record<DictationError, string>;
 
 export const voiceHint = errors.no_recognizer;
 export const voiceEnabled = (count: number | undefined) => Boolean(count && count > 0);
@@ -133,7 +133,7 @@ export function VoiceDraft({ recording }: { recording: Recording }) {
 }
 
 export function VoiceNotice({ error }: { error: DictationError }) {
-  return <div className="voice-notice" role="status"><p className="error">{errors[error]}</p>
+  return <div className="voice-notice" role="status"><p className="error">{uiText(errors[error])}</p>
     {error === 'no_microphone' && <button type="button" className="secondary"
       onClick={() => void window.orbit.openMicrophoneSettings()}>{uiText(en.open_microphone_settings)}</button>}
   </div>;

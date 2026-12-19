@@ -6,6 +6,11 @@ import { providerError } from '../src/main/provider';
 import { connectionTestMessage, reachErrorMessage } from '../src/friendly-error';
 import { pairingExpired, pairingExpiredNote } from '../src/ui/library';
 import { replyWatch } from '../src/continuity-status';
+import { WorkActivity } from '../src/ui/work-activity';
+import { changesSummary } from '../src/ui/changes-panel';
+import { CodexSignIn } from '../src/ui/codex-sign-in';
+import { VoiceNotice } from '../src/ui/voice-input';
+import { Palette } from '../src/ui/palette';
 import { TalkButton } from '../src/ui/drive-voice';
 import PhotoBatches from '../src/ui/photo-batch-review';
 import BrowserPreviewCard from '../src/ui/browser-preview';
@@ -195,4 +200,23 @@ it('localizes real setup output and the code expiry notice without changing targ
   expect(english.phone_revoke_access).toBe('Revoke phone {0}');
   expect(chinese[english.phone_revoke_access]).toBe('撤销手机 {0} 的访问权限');
   expect(chinese[pairingExpiredNote]).toBe('该配对码已过期。选择「显示配对码」可获取新的配对码。');
+});
+
+it('localizes the renderer action history, sign-in and voice labels without rewriting paths', async () => {
+  vi.stubGlobal('localStorage', { setItem: noop });
+  await chooseLanguage('zh-CN');
+  const title = 'Project notes';
+  const activity = renderToStaticMarkup(<WorkActivity steps={[
+    { id: 'read', name: 'read_file', params: { path: title }, status: 'approved' },
+  ]}/>);
+  expect(activity).toContain('读取了 Project notes');
+  expect(activity).toContain('已完成');
+  expect(changesSummary({ repository: true, branch: 'review/demo', files: [] }))
+    .toBe('没有未提交的更改，分支：review/demo');
+  expect(renderToStaticMarkup(<CodexSignIn/>)).toContain('正在检查 Codex CLI…');
+  const voice = renderToStaticMarkup(<VoiceNotice error="no_microphone"/>);
+  expect(voice).toContain('Orbit 无法使用麦克风');
+  expect(voice).toContain('打开麦克风设置');
+  const palette = renderToStaticMarkup(<Palette actions={[]} chats={[]} openChat={noop} close={noop}/>);
+  expect(palette).toContain('aria-label="查找对话或操作"');
 });

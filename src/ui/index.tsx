@@ -1769,7 +1769,7 @@ function App() {
               }}>{uiText(en.edit)}</button></div>)}</div>
             <form className="composer" onSubmit={event => { event.preventDefault(); void submit(); }}>
               {token && <ComposerMenu label={token.kind === 'command' ? uiText(en.commands) : uiText(en.files_and_folders)} options={menuOptions} selected={menuSelected}
-                empty={token.kind === 'command' ? 'No command or skill starts with /' + token.query + '. Press Enter to send it as text.' : mentionFiles ? 'No matching file or folder in this task.' : 'Reading the folder'}
+                empty={token.kind === 'command' ? uiText(en.composer_no_commands, token.query) : mentionFiles ? uiText(en.composer_no_matching_files) : uiText(en.composer_reading_folder)}
                 problem={token.kind === 'command' ? skillProblem : undefined} choose={chooseMenu} hover={setMenuIndex}/>}
               {promptMenu && <div className="prompt-popover flyout" role="group" aria-label={uiText(en.saved_prompts)} onKeyDown={event => {
                 if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setPromptMenu(false); compose.current?.focus(); return; }

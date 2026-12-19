@@ -99,7 +99,7 @@ export default function QuickPanel() {
         setReply(result.value.messages.at(-1));
       } else { setError(result.error); setDraft(text); }
     } catch {
-      if (job.current === id) { setError('Orbit could not finish the reply. Try again.'); setDraft(text); }
+      if (job.current === id) { setError(uiText(en.quick_reply_did_not_finish)); setDraft(text); }
     } finally { if (job.current === id) setBusy(false); }
   }
 
@@ -115,7 +115,7 @@ export default function QuickPanel() {
       {snip ? <>
         <img src={'orbit-file://attachments/' + snip.id + '.thumb.jpg'} alt={snip.name}/>
         <span>{uiText(en.ask_a_question_about_it, snip.name)}</span>
-        <button type="button" className="secondary" aria-label={'Remove ' + snip.name}
+        <button type="button" className="secondary" aria-label={uiText(en.flow_copy_27, snip.name)}
           onClick={() => { setSnip(undefined); void window.orbit.quickDropSnip(); input.current?.focus(); }}>{uiText(en.remove)}</button>
       </> : <p className="error" role="alert">{snipProblem}</p>}
     </div>}

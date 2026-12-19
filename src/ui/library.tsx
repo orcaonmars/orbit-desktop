@@ -32,7 +32,7 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
     setSaving(true);
     note(message);
     try { await work(); }
-    catch { note('Orbit could not confirm this change. Check the library and try again.', true); }
+    catch { note(uiText(en.library_change_unconfirmed), true); }
     finally { setSaving(false); }
   }
   async function fromCode() {
@@ -40,35 +40,37 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
     const result = await window.orbit.importCode(tab, code);
     if (!result.ok) { note(result.error, true); setCodeInvalid(true); codeField.current?.focus(); return; }
     setCodeInvalid(false);
-    update(result.value); setCode(''); note(tab === 'prompts' ? 'Prompt pack imported.' : 'Persona added to the library.');
+    update(result.value); setCode(''); note(tab === 'prompts' ? uiText(en.library_prompt_pack_imported) : uiText(en.library_persona_added));
   }
   async function copy(type: 'prompts' | 'persona', name?: string) {
     const result = await window.orbit.copyShareCode(type, name)
-      .catch(() => ({ ok: false as const, error: 'The code could not be copied. Try again.' }));
-    note(result.ok ? 'Share code copied.' : result.error, !result.ok);
+      .catch(() => ({ ok: false as const, error: uiText(en.phone_copy_code_failed) }));
+    note(result.ok ? uiText(en.library_code_copied) : result.error, !result.ok);
   }
   async function importSession() {
+    const openError = uiText(en.library_file_not_open);
     setBackupPending(true);
-    note('Choose a Claude Code or Codex session to import…');
+    note(uiText(en.library_choose_session));
     const result = await window.orbit.importSession()
-      .catch(() => ({ ok: false as const, error: 'The file did not open. Choose a file and try again.' }));
+      .catch(() => ({ ok: false as const, error: openError }));
     setBackupPending(false);
     if (!result.ok) { note(result.error, true); return; }
     if (!result.value) { note(''); return; }
     update(result.value.data);
     if (result.value.added && openChat) { openChat(result.value.id); return; }
-    note(result.value.added ? 'Imported ' + result.value.title + '.' : result.value.title + ' is already in your history.');
+    note(result.value.added ? uiText(en.review_copy_56, result.value.title) : uiText(en.library_title_in_history, result.value.title));
   }
   async function importBackup() {
+    const openError = uiText(en.library_file_not_open);
     setBackupPending(true);
-    note('Choose a backup file to import…');
+    note(uiText(en.library_choose_backup));
     const result = await window.orbit.importBackup()
-      .catch(() => ({ ok: false as const, error: 'The file did not open. Choose a file and try again.' }));
+      .catch(() => ({ ok: false as const, error: openError }));
     setBackupPending(false);
     if (!result.ok) { note(result.error, true); return; }
     if (result.value) {
       update(result.value.data);
-      note('Imported ' + result.value.added + ' chats. Skipped ' + result.value.skipped + ' already in your history.');
+      note(uiText(en.library_imported_backup_count, result.value.added, result.value.skipped));
     } else note('');
   }
   return <section className="settings scroll library-page" aria-labelledby="library-title"><div className="page-inner">
@@ -77,14 +79,14 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
     {status && (error ? <ErrorNote id="library-error" error={status}/> : <p className="page-notice" role="status">{status}</p>)}
     {tab === 'prompts' && <>
       <section className="setting-card"><div className="section-label"><span className="section-icon"><Icon name="book"/></span><div><h2>{uiText(en.saved_prompts)}</h2><p>{uiText(en.use_a_prompt_to_put_it_in_the_composer)}</p></div></div>
-        <div className="saved-list" aria-busy={saving}>{data.prompts.map(prompt => <button key={prompt.text} className="saved-item" aria-label={'Use prompt ' + itemName(prompt.title || prompt.text)} onClick={() => usePrompt(prompt.text)}><span><strong>{prompt.title}</strong><small>{prompt.text}</small></span><Icon name="send" size={16}/></button>)}
+        <div className="saved-list" aria-busy={saving}>{data.prompts.map(prompt => <button key={prompt.text} className="saved-item" aria-label={uiText(en.library_use_prompt, itemName(prompt.title || prompt.text))} onClick={() => usePrompt(prompt.text)}><span><strong>{prompt.title}</strong><small>{prompt.text}</small></span><Icon name="send" size={16}/></button>)}
           {!data.prompts.length && <p className="muted library-empty">{uiText(en.no_saved_prompts_yet_write_one_and_choose_save)}</p>}</div>
         <form className="prompt-editor" onSubmit={event => {
           event.preventDefault();
-          void submit('Saving prompt…', async () => {
+          void submit(uiText(en.library_saving_prompt), async () => {
             const result = await window.orbit.savePrompt({ title, text: body });
             if (!result.ok) { note(result.error, true); return; }
-            update(result.value); setTitle(''); setBody(''); note('Prompt saved.');
+            update(result.value); setTitle(''); setBody(''); note(uiText(en.library_prompt_saved));
           });
         }}>
           <label>{uiText(en.title)}<input disabled={saving} value={title} onChange={event => setTitle(event.target.value)} maxLength={60} placeholder={uiText(en.optional_name)}/></label>
@@ -96,8 +98,8 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
       </section>
     </>}
     {tab === 'persona' && <section className="setting-card"><div className="section-label"><span className="section-icon"><Icon name="bulb"/></span><div><h2>{uiText(en.personas)}</h2><p>{uiText(en.choose_the_instructions_to_use_for_new_chats)}</p></div></div><div className="saved-list">
-      {data.personas.map(persona => <div className="persona-item" key={persona.name}><span><strong>{persona.name}</strong><small>{persona.tagline || uiText(en.imported_orbit_persona)}</small></span><button className="secondary" disabled={saving} aria-label={'Copy code for persona ' + itemName(persona.name)} onClick={() => void copy('persona', persona.name)}>{uiText(en.copy_code)}</button><button className="primary" disabled={saving} aria-label={(persona.name === data.activePersona ? 'In use: ' : 'Use in new chats: ') + itemName(persona.name)} aria-pressed={persona.name === data.activePersona} onClick={() => {
-        void submit('Updating persona…', async () => {
+      {data.personas.map(persona => <div className="persona-item" key={persona.name}><span><strong>{persona.name}</strong><small>{persona.tagline || uiText(en.imported_orbit_persona)}</small></span><button className="secondary" disabled={saving} aria-label={uiText(en.library_copy_persona, itemName(persona.name))} onClick={() => void copy('persona', persona.name)}>{uiText(en.copy_code)}</button><button className="primary" disabled={saving} aria-label={uiText(persona.name === data.activePersona ? en.library_persona_in_use : en.library_persona_use_new, itemName(persona.name))} aria-pressed={persona.name === data.activePersona} onClick={() => {
+        void submit(uiText(en.library_persona_updating), async () => {
           const result = await window.orbit.persona(persona.name === data.activePersona ? undefined : persona.name);
           if (result.ok) { update(result.value); note(''); }
           else note(result.error, true);

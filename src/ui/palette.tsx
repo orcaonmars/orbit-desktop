@@ -14,7 +14,7 @@ export function Palette({ actions, chats, openChat, close, resume }: {
   actions: PaletteAction[]; chats: Thread[]; openChat: (chat: ChatMatch) => void; close: () => void;
 }) {
   const onlySessions = resume !== undefined;
-  const label = onlySessions ? 'Resume a saved chat or task' : 'Find a chat or action';
+  const label = uiText(onlySessions ? en.palette_resume_saved : en.palette_find_action);
   const [query, setQuery] = useState(resume ?? '');
   const [selected, select] = useState(0);
   const search = useRef<HTMLInputElement>(null);
@@ -56,7 +56,7 @@ export function Palette({ actions, chats, openChat, close, resume }: {
     {!list.length && <p className="palette-empty muted" role="status">{onlySessions
       ? query.trim() ? uiText(en.no_saved_sessions_match_try_fewer_words) : uiText(en.your_saved_chats_and_tasks_will_appear_here)
       : query.trim()
-      ? 'No chats or actions match “' + query + '”. Try fewer or different words.'
+      ? uiText(en.palette_no_matches, query)
       : uiText(en.no_chats_or_actions_to_show_yet)}</p>}
   </section></div>;
 }

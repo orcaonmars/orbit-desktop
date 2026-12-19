@@ -166,7 +166,8 @@ describe('skills in the slash menu', () => {
   });
 
   it('mentions skills when nothing matches what was typed', () => {
-    expect(source('ui/index.tsx')).toContain("'No command or skill starts with /' + token.query");
+    expect(source('ui/index.tsx')).toContain('uiText(en.composer_no_commands, token.query)');
+    expect(source('ui/locales/en.ts')).toContain('No command or skill starts with /{0}. Press Enter to send it as text.');
   });
 });
 

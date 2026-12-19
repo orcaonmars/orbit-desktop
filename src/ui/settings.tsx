@@ -113,7 +113,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
   const [busy, setBusy] = useState(false);
   const failed = bad && !busy && Boolean(notice);
   const [preferenceError, setPreferenceError] = useState('');
-  const preferenceFailed = () => setPreferenceError('That setting did not save. Try again.');
+  const preferenceFailed = () => setPreferenceError(uiText(en.preference_save_failed));
   const connectionFailed = () => {
     setBusy(false); setBad(true);
     setNotice(uiText(en.settings_connection_confirm_failed));
@@ -121,9 +121,10 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
   async function connect() {
     if (busy || disabled) return;
     setBusy(true); setBad(false); setNotice('');
-    const provider = edit.kind === 'custom' ? edit.name.trim() || 'Your server' : presets[edit.kind].label;
+    const provider = edit.kind === 'custom' ? edit.name.trim() || en.setup_your_server : presets[edit.kind].label;
+    const displayProvider = edit.kind === 'custom' && !edit.name.trim() ? uiText(en.setup_your_server) : provider;
     const model = edit.model.trim();
-    const fail = (error: string) => { setBusy(false); setBad(true); setNotice(edit.kind === 'codex' ? error : localizedConnectionFailure(connectionTestMessage(error, provider, model), provider, model)); };
+    const fail = (error: string) => { setBusy(false); setBad(true); setNotice(edit.kind === 'codex' ? error : localizedConnectionFailure(connectionTestMessage(error, provider, model), provider, model, displayProvider)); };
     const result = edit.kind === 'ollama' ? await window.orbit.probeLocal('ollama') : await window.orbit.models(edit, key);
     if (!result.ok) return fail(result.error);
     setModels(result.value);
@@ -135,7 +136,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
     }
     setBusy(false);
     setNotice(interfaceLanguage() === 'en' ? connectionTestSuccess(provider, model || undefined, result.value.length)
-      : uiText(model ? en.settings_connection_answered : result.value.length ? en.settings_connection_listed_models : en.settings_connection_no_list, provider, model));
+      : uiText(model ? en.settings_connection_answered : result.value.length ? en.settings_connection_listed_models : en.settings_connection_no_list, displayProvider, model));
   }
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -243,7 +244,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
             if (snipKey) void updateQuick({ ...quick, snipKey });
           }}>{snipKeys.map(key => <option key={key}>{key}</option>)}</select></label>
         </div>
-        {voiceMissing && <p className="muted">{voiceHint}</p>}
+        {voiceMissing && <p className="muted">{uiText(voiceHint)}</p>}
         {openWhatsNew && <button type="button" className="secondary whats-new-reopen" onClick={openWhatsNew}>{uiText(en.what_s_new)}</button>}
       </section>
       <section className="setting-card" role="group" aria-labelledby="settings-connection">
@@ -319,7 +320,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
         <label className="field-inline">{uiText(en.restart_a_silent_reply_after)}<select disabled={!(data.continuity ?? defaultContinuity).autoContinue} value={(data.continuity ?? defaultContinuity).stallSeconds} onChange={event => {
           const next = { ...(data.continuity ?? defaultContinuity), stallSeconds: Number(event.target.value) };
           void window.orbit.continuity(next).then(result => result.ok ? update({ ...data, continuity: next }) : setPreferenceError(result.error)).catch(preferenceFailed);
-        }}>{stallChoices.map(seconds => <option key={seconds} value={seconds}>{seconds < 120 ? seconds + ' seconds' : seconds / 60 + ' minutes'}</option>)}</select></label>
+        }}>{stallChoices.map(seconds => <option key={seconds} value={seconds}>{seconds < 120 ? uiText(en.continuity_seconds, seconds) : uiText(en.continuity_minutes, seconds / 60)}</option>)}</select></label>
       </section>
       <section className="setting-card appearance" role="group" aria-labelledby="settings-appearance">
         <div className="section-label"><span className="section-icon"><Icon name="sun"/></span><div><h2 id="settings-appearance">{uiText(en.appearance)}</h2></div></div>
@@ -392,7 +393,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
   </section>;
 }
 
-export function localizedConnectionFailure(message: string, provider: string, model: string): string {
+export function localizedConnectionFailure(message: string, provider: string, model: string, displayProvider = provider): string {
   const englishModel = model ? interpolate(en.settings_known_model, [model]) : en.settings_unknown_model;
   const args = [provider, englishModel] as const;
   const pattern = ([
@@ -408,5 +409,5 @@ export function localizedConnectionFailure(message: string, provider: string, mo
     en.settings_connection_refused_local,
     en.settings_connection_refused,
   ] as const).find(key => interpolate(key, args) === message);
-  return pattern ? uiText(pattern, provider, uiText(model ? en.settings_known_model : en.settings_unknown_model, model)) : translatedIssue(message, provider);
+  return pattern ? uiText(pattern, displayProvider, uiText(model ? en.settings_known_model : en.settings_unknown_model, model)) : translatedIssue(message, provider);
 }
