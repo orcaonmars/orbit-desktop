@@ -131,7 +131,7 @@ async function snip(client,page){
   await visible(page.getByText('A painted sundial.',{exact:true}));
   assert.equal((await stats(client)).calls.filter(x=>x==='quickSend').length,1);
 }
-async function quickAskFailure(client,page,requestError){
+async function quickAskFailure(client,page,requestError,typeNext=true){
   const first = 'Where is the sundial?';
   const next = 'Tell me about the telescope.';
   const composer = page.getByRole('textbox',{name:'Ask Orbit',exact:true});
@@ -142,8 +142,10 @@ async function quickAskFailure(client,page,requestError){
   await visible(button(page,'Stop'));
   // The fixture emits this only once the offline request has reached its release gate.
   await visible(page.getByText('Still waiting for the model.',{exact:true}));
-  await composer.fill(next);
-  assert.equal(await composer.inputValue(),next);
+  if (typeNext) {
+    await composer.fill(next);
+    assert.equal(await composer.inputValue(),next);
+  }
   assert.deepEqual((await stats(client)).quickQuestions,[first]);
   await client.evaluate(({app})=>app.flowProbe.failQuickRequest());
 
@@ -154,12 +156,15 @@ async function quickAskFailure(client,page,requestError){
   assert.deepEqual((await stats(client)).quickQuestions,[first],'The unsent draft must never be dispatched');
   if (requestError) {
     assert.equal(await alert.innerText(),'Orbit could not save the reply.');
-    const draft = await composer.inputValue();
-    // Known failure: https://github.com/orcaonmars/orbit-desktop/issues/260.
-    // Only this exact wrong value counts. A fixed renderer makes this gate fail.
-    assert.throws(() => assert.equal(draft,next,'A late request failure must preserve the new draft'),
-      {code:'ERR_ASSERTION',actual:first,expected:next},
-      '#260 must fail for the original question overwriting the new draft; remove the marker if fixed');
+    if (!typeNext) {
+      // With nothing new typed, the failed question goes back into the composer to edit or resend.
+      assert.equal(await composer.inputValue(),first,'A failed request must restore its question to an empty composer');
+      assert.deepEqual((await stats(client)).quickQuestions,[first]);
+      return;
+    }
+    // Guard for https://github.com/orcaonmars/orbit-desktop/issues/260: a late request failure keeps the new draft.
+    assert.equal(await composer.inputValue(),next,'A late request failure must preserve the new draft');
+    assert.deepEqual((await stats(client)).quickQuestions,[first],'The preserved draft must not be sent automatically');
     return;
   }
   assert.equal(await alert.innerText(),'The museum model stopped responding.');
@@ -252,6 +257,7 @@ for(let pass=1;pass<=3;pass++){
   await run('snip',snip);
   await run('quick-reply-error',(client,page)=>quickAskFailure(client,page,false));
   await run('quick-request-error',(client,page)=>quickAskFailure(client,page,true));
+  await run('quick-request-error-empty',(client,page)=>quickAskFailure(client,page,true,false));
   await run('backup-import',backupImport);
-  console.log('Desktop UI flows passed: '+pass+'/3 (including known failure #260)');
+  console.log('Desktop UI flows passed: '+pass+'/3');
 }
