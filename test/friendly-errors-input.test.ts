@@ -86,7 +86,8 @@ describe('imported codes', () => {
     expect(() => decodePrompts(promptPrefix + ' ')).toThrow('This prompt pack code is empty.');
     expect(() => decodePersona(personaPrefix + 'a'.repeat(16_001))).toThrow('This persona code is too large to import.');
     expect(() => decodeChatBackup(pack(chatPrefix, { format: 'hydrogen-chat-backup', conversations: [{ id: 'a', messages: 'x' }] })))
-      .toThrow('This chat backup is damaged or incomplete.');
+      .toThrow('This chat backup file is damaged or incomplete. Export a new backup, then choose that file.');
+    expect(() => decodeChatBackup('  ')).toThrow('This chat backup file is empty. Export a new backup, then choose that file.');
     expect(() => decodeChatBackup('x'.repeat(20_000_001))).toThrow('This chat backup is too large to import.');
   });
 

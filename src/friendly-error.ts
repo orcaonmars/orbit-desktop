@@ -369,6 +369,9 @@ export type CodeFailure = 'damaged' | 'wrong-kind' | 'newer' | 'too-large' | 'em
 /** A calm message for an imported code or backup that Orbit can't use. */
 export function importCodeMessage(kind: CodeKind, failure: CodeFailure, found?: CodeKind): string {
   const article = kind === 'persona' ? 'This persona code' : kind === 'prompt pack' ? 'This prompt pack code' : 'This chat backup';
+  // Chat backups only arrive through the file picker, so their recovery points back to it.
+  if (kind === 'chat backup' && failure === 'damaged') return 'This chat backup file is damaged or incomplete. Export a new backup, then choose that file.';
+  if (kind === 'chat backup' && failure === 'empty') return 'This chat backup file is empty. Export a new backup, then choose that file.';
   switch (failure) {
     case 'damaged': return `${article} is damaged or incomplete. Copy the whole code again, then paste it.`;
     case 'wrong-kind': return `This looks like a ${found ?? 'different'} code, not a ${kind}. Paste it where Orbit imports a ${found ?? 'code of that kind'}.`;

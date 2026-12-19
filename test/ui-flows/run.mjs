@@ -9,7 +9,7 @@ import ts from 'typescript';
 import { build } from 'vite';
 
 // This is a source precondition, not a native-dialog test. If main starts handling
-// the decode error differently, the fixture must not silently keep #262 current.
+// the decode error differently, the fixture must not silently keep the #262 guard current.
 function assertBackupErrorHandoff(source) {
   const parsed = ts.createSourceFile('index.ts',source,ts.ScriptTarget.Latest,true);
   const printer = ts.createPrinter({removeComments:true});
@@ -23,7 +23,7 @@ function assertBackupErrorHandoff(source) {
     const fn = args?.[1];
     return fn && ts.isArrowFunction(fn) && ts.isBlock(fn.body) ? fn.body.statements : [];
   };
-  const changed = 'Known failure #262 must be reviewed: the native backup error handoff no longer matches the synthetic picker.';
+  const changed = 'The #262 guard must be reviewed: the native backup error handoff no longer matches the synthetic picker.';
   const registrations = calls(body('handleIpc'),'channel').filter(([name])=>name && ts.isStringLiteral(name) && name.text==='importBackup');
   assert.equal(registrations.length,1,changed);
   const [backup] = registrations;
@@ -240,11 +240,10 @@ async function backupImport(client, page) {
   const {calls}=await stats(client);
   assert.equal(calls.filter(call=>call==='importBackup').length,4);
   assert.ok(!calls.includes('send') && !calls.includes('quickSend'));
-  // Known failure: https://github.com/orcaonmars/orbit-desktop/issues/262.
-  // The correct recovery points back to the file picker. Match only the exact current wrong instruction.
+  // Guard for https://github.com/orcaonmars/orbit-desktop/issues/262: the recovery points back to the file picker.
   assert.equal(error,
-    'This chat backup is damaged or incomplete. Copy the whole code again, then paste it.',
-    'Known failure #262 changed or was fixed: remove this marker once the backup error explains how to choose a new file.');
+    'This chat backup file is damaged or incomplete. Export a new backup, then choose that file.',
+    'A damaged backup file must explain how to choose a new file, not ask for a pasted code');
 }
 
 // Fresh processes, storage and provider state on every pass. A failed pass is never retried.
@@ -254,5 +253,5 @@ for(let pass=1;pass<=3;pass++){
   await run('quick-reply-error',(client,page)=>quickAskFailure(client,page,false));
   await run('quick-request-error',(client,page)=>quickAskFailure(client,page,true));
   await run('backup-import',backupImport);
-  console.log('Desktop UI flows passed: '+pass+'/3 (including known failures #260 and #262)');
+  console.log('Desktop UI flows passed: '+pass+'/3 (including known failure #260)');
 }

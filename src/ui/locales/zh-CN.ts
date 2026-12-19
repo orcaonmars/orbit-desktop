@@ -1699,6 +1699,8 @@ const catalog = {
   "No response for {0} seconds. Retrying with the checkpoint.": "{0} 秒内没有响应，正在从检查点重试。",
   "All keys are resting. The next one is free in {0} seconds.": "所有密钥都在冷却中，下一个将在 {0} 秒后可用。",
   "{0} code": "{0} 代码",
+  "This chat backup file is damaged or incomplete. Export a new backup, then choose that file.": "此对话备份文件已损坏或不完整。请重新导出备份，然后选择该文件。",
+  "This chat backup file is empty. Export a new backup, then choose that file.": "此对话备份文件为空。请重新导出备份，然后选择该文件。",
 } satisfies Record<(typeof english)[keyof typeof english], string>;
 
 export default catalog;
@@ -1716,6 +1718,8 @@ export function localizeIssue(original: string, name: string, render: (english: 
     en.provider_configured_server_unreachable,
     en.quick_reply_did_not_finish,
     en.provider_partial_reply_cut_off,
+    en.chat_backup_file_damaged,
+    en.chat_backup_file_empty,
   ] as const).find(english => english === original);
   if (fixed) return catalog[fixed];
   const title = name.charAt(0).toUpperCase() + name.slice(1);
