@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { useEffect, useState } from 'react';
 import type { Orbit } from '../shared';
 
@@ -26,6 +28,6 @@ export function UpdateAction({ busy, hasDrafts, notify }: {
     finally { setRestarting(false); }
   }
   return ready ? <button type="button" className="restart-update" disabled={busy || restarting}
-    title={busy ? 'Finish or pause your work before restarting.' : 'Restart Orbit to install the downloaded update.'}
-    onClick={() => void restart()}>{restarting ? 'Restarting…' : 'Restart to update'}</button> : null;
+    title={busy ? uiText(en.finish_or_pause_your_work_before_restarting) : uiText(en.restart_orbit_to_install_the_downloaded_update)}
+    onClick={() => void restart()}>{restarting ? uiText(en.restarting) : uiText(en.restart_to_update)}</button> : null;
 }

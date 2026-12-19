@@ -98,7 +98,7 @@ describe('rewind to here', () => {
     for (const label of ['Chat only', 'Files only', 'Chat and files']) expect(screen).toContain(`>${label}</button>`);
     const text = source('ui/message-actions.tsx');
     expect(text).toContain('onKeyDown={event => moveFocus(event)}');
-    expect(text).toContain('aria-label="Confirm rewind" aria-describedby={summaryId}');
+    expect(text).toContain('aria-label={uiText(en.confirm_rewind)} aria-describedby={summaryId}');
     expect(text).toContain('opener.current?.focus()');
   });
 

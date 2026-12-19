@@ -12,23 +12,23 @@ describe('chat transcript structure', () => {
   const app = source('index.tsx');
 
   it('marks the message list as a named log that is busy while a reply streams', () => {
-    expect(app).toMatch(/className="messages" role="log" aria-label="Messages" aria-relevant="additions"\s+aria-busy=\{Boolean\(visiblePending\)\}/);
+    expect(app).toMatch(/className="messages" role="log" aria-label=\{uiText\(en\.messages\)\} aria-relevant="additions"\s+aria-busy=\{Boolean\(visiblePending\)\}/);
   });
 
   it('names each message after who sent it', () => {
-    expect(app.match(/className="user-row" role="article" aria-label="You"/g)?.length).toBe(2);
+    expect(app.match(/className="user-row" role="article" aria-label=\{uiText\(en\.you\)\}/g)?.length).toBe(2);
     expect(app).toContain('aria-label={[message.model ?? thread?.model ?? connection?.model ?? \'Orbit\', message.provider].filter(Boolean).join(\', \')}');
-    expect(app).toMatch(/className="assistant-row" role="article" aria-busy="true"\s+aria-label=\{thread\?\.model \?\? connection\?\.model \?\? 'Orbit'\}/);
+    expect(app).toMatch(/className="assistant-row" role="article" aria-busy="true"\s+aria-label=\{thread\?\.model \?\? connection\?\.model \?\? uiText\(en\.orbit\)\}/);
   });
 
   it('names message copy buttons with what they copy', () => {
-    expect(app).toContain('<CopyMessage text={message.text} label="Copy message"/>');
-    expect(app).toContain('<CopyMessage text={message.text} label="Copy reply"/>');
+    expect(app).toContain('<CopyMessage text={message.text} label={uiText(en.copy_message)}/>');
+    expect(app).toContain('<CopyMessage text={message.text} label={uiText(en.copy_reply)}/>');
     expect(app).not.toMatch(/<CopyMessage text=\{message\.text\}\/>/);
   });
 
   it('keeps jump to latest a named button and moves focus to the newest message', () => {
-    expect(app).toMatch(/<button type="button" className="jump-latest" aria-label="Jump to latest message"/);
+    expect(app).toMatch(/<button type="button" className="jump-latest" aria-label=\{uiText\(en\.jump_to_latest_message\)\}/);
     const jump = app.slice(app.indexOf('function jumpToLatest()'), app.indexOf('function showOlder()'));
     expect(jump).toContain("querySelectorAll<HTMLElement>('[data-message-id]')");
     expect(jump).toContain('focus({ preventScroll: true })');

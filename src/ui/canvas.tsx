@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon, RenderMessage } from './visuals';
 import { Syntax } from './syntax';
@@ -10,7 +12,7 @@ import type { CanvasItem } from './canvas-content';
 export function PreviewProblem({ detail, retry }: { detail?: string; retry?: () => void }) {
   return <div className="canvas-preview-problem" role="alert">
     <p title={detail}>{previewErrorMessage(Boolean(retry))}</p>
-    {retry && <button type="button" className="secondary" onClick={retry}>Retry</button>}
+    {retry && <button type="button" className="secondary" onClick={retry}>{uiText(en.retry)}</button>}
   </div>;
 }
 
@@ -77,8 +79,8 @@ export function Canvas({ versions, selected, change, close, copy, save, resize, 
   }
   const lines = source.split('\n').length;
 
-  return <aside className="canvas-panel" aria-label="Canvas" ref={panelEntry}>
-    <div className="canvas-handle" tabIndex={0} role="separator" aria-label="Resize canvas" aria-orientation="vertical"
+  return <aside className="canvas-panel" aria-label={uiText(en.canvas)} ref={panelEntry}>
+    <div className="canvas-handle" tabIndex={0} role="separator" aria-label={uiText(en.resize_canvas)} aria-orientation="vertical"
       onPointerDown={event => {
         if (!panel.current || event.button !== 0) return;
         drag.current = { x: event.clientX, width: panel.current.clientWidth };
@@ -94,54 +96,54 @@ export function Canvas({ versions, selected, change, close, copy, save, resize, 
         }
       }}/>
     <header className="canvas-header">
-      <h2 title={item.fileName}>{item.fileName ?? (item.kind === 'page' ? 'Page' : item.kind === 'document' ? 'Document' : 'Code')}</h2>
-      {versions.length > 1 && <div className="branch-arrows" role="group" aria-label="Canvas versions">
+      <h2 title={item.fileName}>{item.fileName ?? (item.kind === 'page' ? uiText(en.page) : item.kind === 'document' ? uiText(en.document) : uiText(en.code))}</h2>
+      {versions.length > 1 && <div className="branch-arrows" role="group" aria-label={uiText(en.canvas_versions)}>
         <button type="button" className="icon-plain" disabled={selected === 0 || dirty} onClick={() => change(selected - 1)}
-          aria-label="Previous canvas version" title="Previous canvas version"><Icon name="left" size={14}/></button>
-        <span>v{selected + 1}</span>
+          aria-label={uiText(en.previous_canvas_version)} title={uiText(en.previous_canvas_version)}><Icon name="left" size={14}/></button>
+        <span>{uiText(en.v, selected + 1)}</span>
         <button type="button" className="icon-plain" disabled={selected === versions.length - 1 || dirty} onClick={() => change(selected + 1)}
-          aria-label="Next canvas version" title="Next canvas version"><Icon name="right" size={14}/></button>
+          aria-label={uiText(en.next_canvas_version)} title={uiText(en.next_canvas_version)}><Icon name="right" size={14}/></button>
       </div>}
       <div className="canvas-actions">
         {editing ? <>
-          <button className="text-action" type="button" disabled={saving} onClick={discard}>Discard</button>
+          <button className="text-action" type="button" disabled={saving} onClick={discard}>{uiText(en.discard)}</button>
           <button className="text-action canvas-save-edit" type="button" disabled={saving || !dirty} onClick={() => void commit()}>
-            {saving ? 'Saving…' : 'Save changes'}
+            {saving ? uiText(en.saving) : uiText(en.save_changes)}
           </button>
         </> : <>
-          <button className="text-action" type="button" onClick={() => copy(source)}>Copy</button>
-          <button className="text-action" type="button" onClick={() => save(source, item.kind === 'document')}>Export</button>
-          <button className="text-action" type="button" onClick={() => { saveDraft(undefined); setDraft(source); setEditing(true); setMode('code'); }}>Edit</button>
-          {item.kind === 'page' && <div className="canvas-mode" role="group" aria-label="Canvas view">
-            <button className="text-action" type="button" aria-pressed={mode === 'code'} onClick={() => setMode('code')}>Code</button>
-            <button className="text-action" type="button" aria-pressed={mode === 'preview'} onClick={() => setMode('preview')}>Preview</button>
+          <button className="text-action" type="button" onClick={() => copy(source)}>{uiText(en.copy)}</button>
+          <button className="text-action" type="button" onClick={() => save(source, item.kind === 'document')}>{uiText(en.msg_export)}</button>
+          <button className="text-action" type="button" onClick={() => { saveDraft(undefined); setDraft(source); setEditing(true); setMode('code'); }}>{uiText(en.edit)}</button>
+          {item.kind === 'page' && <div className="canvas-mode" role="group" aria-label={uiText(en.canvas_view)}>
+            <button className="text-action" type="button" aria-pressed={mode === 'code'} onClick={() => setMode('code')}>{uiText(en.code)}</button>
+            <button className="text-action" type="button" aria-pressed={mode === 'preview'} onClick={() => setMode('preview')}>{uiText(en.preview)}</button>
           </div>}
           {previewing && <button className="text-action" type="button" onClick={() => setRefresh(value => value + 1)}
-            aria-label="Refresh canvas preview">Refresh</button>}
+            aria-label={uiText(en.refresh_canvas_preview)}>{uiText(en.refresh)}</button>}
         </>}
-        <button type="button" className="icon-plain" aria-label="Close canvas" title="Close canvas"
+        <button type="button" className="icon-plain" aria-label={uiText(en.close_canvas)} title={uiText(en.close_canvas)}
           disabled={dirty || saving} onClick={close}><Icon name="close" size={18}/></button>
       </div>
     </header>
     <div className="canvas-meta" role="status">
-      <span>{editing ? (dirty ? 'Unsaved changes' : 'Editing local copy') :
-        savedSource !== undefined ? 'Saved local copy' : 'Original response · read only'}</span>
-      <span>{lines.toLocaleString()} lines · {source.length.toLocaleString()} characters</span>
+      <span>{editing ? (dirty ? uiText(en.unsaved_changes) : uiText(en.editing_local_copy)) :
+        savedSource !== undefined ? uiText(en.saved_local_copy) : uiText(en.original_response_read_only)}</span>
+      <span>{lines.toLocaleString()}{uiText(en.lines)}{source.length.toLocaleString()}{uiText(en.characters)}</span>
     </div>
     {error && <ErrorNote error={error}/>}
     {editing ? <div className="canvas-editor-wrap">
-      <p>Unsaved changes stay in this window when switching chats. Save to keep them after restart. The original answer and workspace are unchanged.</p>
-      <textarea aria-label="Edit artifact source" spellCheck={false} value={draft} maxLength={1_000_000}
+      <p>{uiText(en.unsaved_changes_stay_in_this_window_when_switching_chats)}</p>
+      <textarea aria-label={uiText(en.edit_artifact_source)} spellCheck={false} value={draft} maxLength={1_000_000}
         onChange={event => { setDraft(event.target.value); saveDraft(event.target.value); }} onKeyDown={editorKey}/>
-      <p>Ctrl+S saves this local version. Esc discards unsaved changes.</p>
+      <p>{uiText(en.ctrl_s_saves_this_local_version_esc_discards_unsaved)}</p>
     </div> : previewing ? <div className="canvas-preview">
-      <p>Preview runs offline in a sandbox with no Orbit access.</p>
-      {!previewId && !error && !previewError && <p className="muted" role="status">Loading the preview…</p>}
+      <p>{uiText(en.preview_runs_offline_in_a_sandbox_with_no_orbit)}</p>
+      {!previewId && !error && !previewError && <p className="muted" role="status">{uiText(en.loading_the_preview)}</p>}
       {previewError && <PreviewProblem detail={previewError} retry={() => setRefresh(value => value + 1)}/>}
-      {previewId && <iframe title="Canvas preview" sandbox="allow-scripts" src={'orbit-preview://' + previewId + '/'}/>}
+      {previewId && <iframe title={uiText(en.canvas_preview)} sandbox="allow-scripts" src={'orbit-preview://' + previewId + '/'}/>}
     </div> : item.kind === 'document'
       ? <div className="canvas-document markdown scroll"><RenderMessage text={source}/></div>
-      : <div className="canvas-source scroll" tabIndex={0} role="region" aria-label="Code">
+      : <div className="canvas-source scroll" tabIndex={0} role="region" aria-label={uiText(en.code)}>
         <pre className="canvas-numbers" aria-hidden="true">{source.split('\n').map((_line, index) => index + 1).join('\n')}</pre>
         <pre><code><Syntax code={source} language={item.language}/></code></pre>
       </div>}

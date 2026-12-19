@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { TimeBudget } from './time-budget';
 import { useEffect, useState } from 'react';
 import { webSearchProblem, type Connection, type Thread } from '../shared';
@@ -57,7 +59,7 @@ export function TaskControls({ thread, connection, close, save, reads }: {
   const disabled = value.disabled ?? [];
   return <div className="overlay" onKeyDown={keepDialogFocus}><form className="modal task-controls scroll" aria-modal="true" role="dialog"
     aria-busy={saving}
-    aria-label={task ? "Task controls" : "Chat controls"} onSubmit={event => {
+    aria-label={task ? uiText(en.task_controls) : uiText(en.chat_controls)} onSubmit={event => {
       event.preventDefault();
       if (saving) return;
       setSaving(true); setError('');
@@ -65,62 +67,61 @@ export function TaskControls({ thread, connection, close, save, reads }: {
         if (result.ok) { save(result.value); close(); } else setError(result.error);
       }).catch(() => setError('Orbit could not save these settings. Try again.')).finally(() => setSaving(false));
     }}>
-    <header><h2>{task ? 'Task controls' : 'Chat controls'}</h2><button type="button" autoFocus className="secondary" onClick={close}>Cancel</button></header>
-    {model && connection && connection.kind !== 'anthropic' && <label>Reasoning effort<EffortOrbit level={value.effort?.[key]}/><select value={value.effort?.[key] ?? ''}
+    <header><h2>{task ? uiText(en.task_controls) : uiText(en.chat_controls)}</h2><button type="button" autoFocus className="secondary" onClick={close}>{uiText(en.cancel)}</button></header>
+    {model && connection && connection.kind !== 'anthropic' && <label>{uiText(en.reasoning_effort)}<EffortOrbit level={value.effort?.[key]}/><select value={value.effort?.[key] ?? ''}
       onChange={event => {
         const effort = { ...value.effort };
         if (!event.target.value) delete effort[key]; else effort[key] = event.target.value as Effort;
         set({ ...value, effort });
-      }}><option value="">Model default</option>{efforts.map(level => <option value={level} key={level}>{level[0].toUpperCase() + level.slice(1)}</option>)}</select></label>}
-    {model && <small>Current model · {model}</small>}
+      }}><option value="">{uiText(en.model_default)}</option>{efforts.map(level => <option value={level} key={level}>{level[0].toUpperCase() + level.slice(1)}</option>)}</select></label>}
+    {model && <small>{uiText(en.current_model, model)}</small>}
     <TimeBudget minutes={value.budgetMinutes} change={budgetMinutes => set({ ...value, budgetMinutes })}/>
-    <small>Each run includes retries.{task ? ' The clock pauses for approvals.' : ''} Resume starts a fresh budget.</small>
-    <label>Search the web<input type="checkbox" checked={Boolean(value.webSearch)} disabled={Boolean(searchProblem) && !value.webSearch}
+    <small>{uiText(en.each_run_includes_retries)}{task ? uiText(en.the_clock_pauses_for_approvals) : ''}{uiText(en.resume_starts_a_fresh_budget)}</small>
+    <label>{uiText(en.search_the_web)}<input type="checkbox" checked={Boolean(value.webSearch)} disabled={Boolean(searchProblem) && !value.webSearch}
       aria-describedby="web-search-note" onChange={event => set({ ...value, webSearch: event.target.checked || undefined })}/></label>
-    <small id="web-search-note">{searchProblem ? searchProblem : 'The provider runs the search and may charge for it. Only your question is shared. No chat history, files or actions.'}</small>
-    <label>Reply style<select value={value.output ?? ''} onChange={event => set({ ...value, output: event.target.value as Options['output'] })}>
-      <option value="">Default</option><option value="concise">Concise</option><option value="detailed">Detailed</option></select></label>
+    <small id="web-search-note">{searchProblem ? searchProblem : uiText(en.the_provider_runs_the_search_and_may_charge_for)}</small>
+    <label>{uiText(en.reply_style)}<select value={value.output ?? ''} onChange={event => set({ ...value, output: event.target.value as Options['output'] })}>
+      <option value="">{uiText(en.msg_default)}</option><option value="concise">{uiText(en.concise)}</option><option value="detailed">{uiText(en.detailed)}</option></select></label>
     <details className="task-model-options">
-      <summary>Model overrides{(task && value.plan?.trim() || value.fallback?.trim()) && <span className="muted">Set</span>}</summary>
+      <summary>{uiText(en.model_overrides)}{(task && value.plan?.trim() || value.fallback?.trim()) && <span className="muted">{uiText(en.set)}</span>}</summary>
       <div className="task-options-fields">
-        {task && <label>Planning model<input value={value.plan ?? ''} maxLength={200} placeholder="Use the current model"
+        {task && <label>{uiText(en.planning_model)}<input value={value.plan ?? ''} maxLength={200} placeholder={uiText(en.use_the_current_model)}
           onChange={event => set({ ...value, plan: event.target.value })}/></label>}
-        <label>Rate limit fallback<input value={value.fallback ?? ''} maxLength={200} placeholder="Optional model ID"
+        <label>{uiText(en.rate_limit_fallback)}<input value={value.fallback ?? ''} maxLength={200} placeholder={uiText(en.optional_model_id)}
           onChange={event => set({ ...value, fallback: event.target.value })}/></label>
-        <small>Models use the current provider. Orbit tries the fallback once if the provider is busy.</small>
+        <small>{uiText(en.models_use_the_current_provider_orbit_tries_the_fallback)}</small>
       </div>
     </details>
     {task && <>
-      <h3>Tool permissions</h3>
-      <small>Allow skips routine reviews. Commands, page input and sensitive file changes always need approval.</small>
+      <h3>{uiText(en.tool_permissions)}</h3>
+      <small>{uiText(en.allow_skips_routine_reviews_commands_page_input_and_sensitive)}</small>
       {Object.entries(tools).map(([name, label]) => <label key={name}>{label}
         <select value={permissionFor(value, name, reads)} onChange={event => set({ ...value,
           policy: { ...value.policy, [name]: event.target.value as typeof permissions[number] } })}>
           {permissions.filter(mode => (name !== 'use_skill' || mode !== 'ask')
             && (mode !== 'allow' || (name !== 'browser_action' && name !== 'run_command'))).map(mode => <option value={mode} key={mode}>{mode[0].toUpperCase() + mode.slice(1)}</option>)}
         </select></label>)}
-      <h3>Instructions</h3>
+      <h3>{uiText(en.instructions)}</h3>
       {!info && (accessError ? <div className="task-options-retry"><ErrorNote error={accessError}/>
-        <button type="button" className="secondary" onClick={() => setAttempt(value => value + 1)}>Try again</button>
-      </div> : <small role="status">{loading ? 'Loading project settings…' : 'Checking project settings…'}</small>)}
-      {info && !info.rules.length && <small>Add ORBIT.md to the project to share instructions.</small>}
+        <button type="button" className="secondary" onClick={() => setAttempt(value => value + 1)}>{uiText(en.try_again)}</button>
+      </div> : <small role="status">{loading ? uiText(en.loading_project_settings) : uiText(en.checking_project_settings)}</small>)}
+      {info && !info.rules.length && <small>{uiText(en.add_orbit_md_to_the_project_to_share_instructions)}</small>}
       {info?.rules.map(rule => <label key={rule.id}>{rule.name} {rule.paths.join(', ')}
         <input type="checkbox" checked={!disabled.includes(rule.id)} onChange={event => set({ ...value,
           disabled: event.target.checked ? disabled.filter(id => id !== rule.id) : [...disabled, rule.id] })}/></label>)}
-      <h3>Sub-agents</h3>
-      {info && <small>{info.agents.join(' · ') || 'Add a Markdown file to .orbit/agents to delegate a read-only question.'}</small>}
-      <h3>Project hooks</h3>
-      {info && !info.hooks.length && <small>Add commands to .orbit/hooks.json to check tools or continue a task.</small>}
-      {info?.hooks.map((hook, index) => <div key={index}>{hook.event} · {hook.timeout / 1000} s<pre>{hook.command}</pre></div>)}
-      {!!info?.hooks.length && <small id="hook-trust-note">Trusted commands run locally with your account and can change files. Review the scripts they call.</small>}
-      {info && (!!info.hooks.length || value.trusted) && <label>Trust these hooks for this task
-        <input type="checkbox" checked={!!value.trusted && value.trusted === info.digest}
+      <h3>{uiText(en.sub_agents)}</h3>
+      {info && <small>{info.agents.join(' · ') || uiText(en.add_a_markdown_file_to_orbit_agents_to_delegate)}</small>}
+      <h3>{uiText(en.project_hooks)}</h3>
+      {info && !info.hooks.length && <small>{uiText(en.add_commands_to_orbit_hooks_json_to_check_tools)}</small>}
+      {info?.hooks.map((hook, index) => <div key={index}>{hook.event} · {hook.timeout / 1000}{uiText(en.s)}<pre>{hook.command}</pre></div>)}
+      {!!info?.hooks.length && <small id="hook-trust-note">{uiText(en.trusted_commands_run_locally_with_your_account_and_can)}</small>}
+      {info && (!!info.hooks.length || value.trusted) && <label>{uiText(en.trust_these_hooks_for_this_task)}<input type="checkbox" checked={!!value.trusted && value.trusted === info.digest}
           aria-describedby={info.hooks.length ? 'hook-trust-note' : undefined}
           onChange={event => set({ ...value, trusted: event.target.checked ? info.digest : undefined })}/></label>}
     </>}
     <footer>
       {error && <ErrorNote error={error}/>}
-      <button type="submit" className="primary" disabled={saving}>{saving ? 'Saving changes…' : 'Save changes'}</button>
+      <button type="submit" className="primary" disabled={saving}>{saving ? uiText(en.saving_changes) : uiText(en.save_changes)}</button>
     </footer>
   </form></div>;
 }

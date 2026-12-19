@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { useRef, useState } from 'react';
 import type { DriveDemo, DriveDemoChoice } from '../drive-types';
 
@@ -32,9 +34,9 @@ export function DriveDemoPanel() {
   return <details className="quick-settings" onToggle={event => {
     if (!event.currentTarget.open) { turn.current++; setStatus(''); setBusy(false); setTrial(undefined); }
   }}>
-    <summary>Try Drive without sharing your screen</summary>
-    <p className="muted">These are sample windows. No model, screen capture, microphone or input is used.</p>
-    <label>Demo example<select value={example} disabled={busy} onChange={event => {
+    <summary>{uiText(en.try_drive_without_sharing_your_screen)}</summary>
+    <p className="muted">{uiText(en.these_are_sample_windows_no_model_screen_capture_microphone)}</p>
+    <label>{uiText(en.demo_example)}<select value={example} disabled={busy} onChange={event => {
       setExample(event.target.value as DriveDemoChoice);
       setTrial(undefined);
       setStatus('');
@@ -42,15 +44,15 @@ export function DriveDemoPanel() {
       {Object.entries(examples).map(([key, title]) => <option key={key} value={key}>{title}</option>)}
     </select></label>
     <div className="form-actions"><button type="button" className="secondary" disabled={busy}
-      onClick={() => void show()}>Run demo</button></div>
-    {trial && <dl className="form-grid" aria-label="Demo result">
-      <div><dt>Window</dt><dd>{trial.window}</dd></div>
-      <div><dt>Request</dt><dd>{trial.request}</dd></div>
-      <div><dt>Would happen</dt><dd>{trial.proposed ? trial.asks
+      onClick={() => void show()}>{uiText(en.run_demo)}</button></div>
+    {trial && <dl className="form-grid" aria-label={uiText(en.demo_result)}>
+      <div><dt>{uiText(en.window)}</dt><dd>{trial.window}</dd></div>
+      <div><dt>{uiText(en.request)}</dt><dd>{trial.request}</dd></div>
+      <div><dt>{uiText(en.would_happen)}</dt><dd>{trial.proposed ? trial.asks
         ? trial.proposed + ' waits for your F8 approval in a live session.'
         : 'Drive points out ' + trial.proposed + '. You click it in Guide.'
-        : 'Drive refuses this window without reading its controls.'}</dd></div>
-      <div><dt>Did happen</dt><dd>Preview only.</dd></div>
+        : uiText(en.drive_refuses_this_window_without_reading_its_controls)}</dd></div>
+      <div><dt>{uiText(en.did_happen)}</dt><dd>{uiText(en.preview_only)}</dd></div>
     </dl>}
     {status && <p className="muted" role="status">{status}</p>}
   </details>;

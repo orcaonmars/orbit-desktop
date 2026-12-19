@@ -3,9 +3,13 @@ import { resolve } from 'node:path';
 import { builtinModules } from 'node:module';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { orbitIcon } from './icon.mjs';
+import { checkLocaleStartup, inlineEnglishMessages } from './locale-build.mjs';
 
 const external = id => id === 'electron' || id.startsWith('node:') || builtinModules.includes(id);
-await build({ configFile: false, base: './', build: { outDir: 'dist/ui', assetsInlineLimit: 0 } });
+await build({ configFile: false, base: './', plugins: [inlineEnglishMessages(), checkLocaleStartup()], build: {
+  outDir: 'dist/ui', assetsInlineLimit: 0,
+
+} });
 await import('./check-bundle.mjs');
 await mkdir('.cache/build', { recursive: true });
 const icon = orbitIcon();

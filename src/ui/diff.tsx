@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { diffLines } from 'diff';
 import type { WorkspaceChange } from '../shared';
 
@@ -22,7 +24,7 @@ function changesBetween(before: string | null, after: string | null): Row[] | un
 function DiffRows({ rows, side, empty }: {
   rows: Row[]; side?: 'before' | 'after'; empty: string;
 }) {
-  return <pre className="scroll diff-code" tabIndex={0} role="region" aria-label={side === 'before' ? 'Before' : side === 'after' ? 'After' : 'Inline diff'}>
+  return <pre className="scroll diff-code" tabIndex={0} role="region" aria-label={side === 'before' ? uiText(en.before) : side === 'after' ? uiText(en.after) : uiText(en.inline_diff)}>
     {rows.length ? rows.map((row, index) => <span className={['diff-row', row.kind, side ? 'diff-one-number' : 'diff-two-numbers'].filter(Boolean).join(' ')} key={index}>
       {side
         ? <span className="diff-line-number" aria-hidden="true">{row[side]}</span>
@@ -41,10 +43,10 @@ export function ChangePreview({ changes }: { changes: WorkspaceChange[] }) {
     const after = rows?.filter(row => row.after !== undefined) ??
       lines(change.after ?? '').map((text, index) => ({ text, after: index + 1 }));
     return <section className="diff-file" key={change.path}>
-      <div className="diff-label"><strong role="heading" aria-level={3}>{change.path}</strong><span>{change.before === null ? 'New file' : change.after === null ? 'Remove file' : 'Edit'}</span></div>
+      <div className="diff-label"><strong role="heading" aria-level={3}>{change.path}</strong><span>{change.before === null ? uiText(en.new_file) : change.after === null ? uiText(en.remove_file) : uiText(en.edit)}</span></div>
       <div className="diff-columns">
-        <div><p>Before</p><DiffRows rows={before} side="before" empty={change.before === null ? '(file does not exist)' : '(empty file)'}/></div>
-        <div><p>After</p><DiffRows rows={after} side="after" empty={change.after === null ? '(file does not exist)' : '(empty file)'}/></div>
+        <div><p>{uiText(en.before)}</p><DiffRows rows={before} side="before" empty={change.before === null ? '(file does not exist)' : '(empty file)'}/></div>
+        <div><p>{uiText(en.after)}</p><DiffRows rows={after} side="after" empty={change.after === null ? '(file does not exist)' : '(empty file)'}/></div>
       </div>
       <div className="diff-inline">
         <DiffRows rows={rows ?? []} empty={rows ? '(empty file)' : 'Diff is too large for inline display.'}/>

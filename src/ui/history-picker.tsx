@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { AppData, HistoryPreview } from '../shared';
 import { ErrorNote } from './error-note';
@@ -67,27 +69,26 @@ export function HistoryPicker({ blocked, busy, update, open }: {
   }} onKeyDown={event => {
     if (event.key === 'Escape' && request.current) { event.preventDefault(); event.stopPropagation(); cancel(); }
   }}>
-    <summary>Import ChatGPT history</summary>
+    <summary>{uiText(en.import_chatgpt_history)}</summary>
     <div className="section-label"><span className="section-icon"><Icon name="file"/></span>
-      <div><h2>Bring your chats to this PC</h2>
-        <p>Extract your export, then choose conversations.json or one numbered file. Orbit keeps visible text from the selected branch, not files or tools. Imported messages stay out of model requests.</p>
+      <div><h2>{uiText(en.bring_your_chats_to_this_pc)}</h2>
+        <p>{uiText(en.extract_your_export_then_choose_conversations_json_or_one)}</p>
       </div>
     </div>
     <div role="status">
       {notice && <p>{notice}</p>}
-      {preview && <p id="history-counts">{number(preview.count, 'new chat')} · {number(preview.messages, 'message')} · {number(preview.duplicates, 'duplicate')} · {preview.skipped.toLocaleString()} skipped
-        {preview.latest ? ' · Latest: ' + new Date(preview.latest).toLocaleDateString() : ''}</p>}
-      {!!preview?.skipped && <p>Some chats had no visible text or no clear conversation path.</p>}
+      {preview && <p id="history-counts">{number(preview.count, 'new chat')} · {number(preview.messages, 'message')} · {number(preview.duplicates, 'duplicate')} · {preview.skipped.toLocaleString()}{uiText(en.skipped)}{preview.latest ? ' · Latest: ' + new Date(preview.latest).toLocaleDateString() : ''}</p>}
+      {!!preview?.skipped && <p>{uiText(en.some_chats_had_no_visible_text_or_no_clear)}</p>}
     </div>
     {error && <ErrorNote error={error}/>}
     <div className="form-actions">
       {request.current ? <>
-        <button type="button" className="secondary" ref={cancelButton} disabled={saving} onClick={cancel}>Cancel</button>
+        <button type="button" className="secondary" ref={cancelButton} disabled={saving} onClick={cancel}>{uiText(en.cancel)}</button>
         {preview?.token && <button type="button" className="primary" aria-describedby="history-counts" disabled={saving}
-          onClick={() => void save()}>Import {number(preview.count, 'chat')}</button>}
+          onClick={() => void save()}>{uiText(en.msg_import)}{number(preview.count, 'chat')}</button>}
       </> : <>
-        <button type="button" className="secondary" disabled={blocked} ref={chooseButton} onClick={() => void choose()}>Choose JSON file</button>
-        {latest && open && <button type="button" className="primary" onClick={() => open(latest)}>Open latest chat</button>}
+        <button type="button" className="secondary" disabled={blocked} ref={chooseButton} onClick={() => void choose()}>{uiText(en.choose_json_file)}</button>
+        {latest && open && <button type="button" className="primary" onClick={() => open(latest)}>{uiText(en.open_latest_chat)}</button>}
       </>}
     </div>
   </details>;

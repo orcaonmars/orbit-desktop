@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { fileExtension, imageExtensions, maxDraftPhotos, maxDraftUploads, uploadSizeMB, uploadTooLarge, unreadableFile,
   type Attachment, type Reply } from '../shared';
@@ -191,11 +193,11 @@ export function AttachmentList({ rows, remove, removeMany, retry, open, sent = f
   const stack = photos.length > 1;
   const chips = stack ? rows.filter(row => row.error || !isPhotoRow(row)) : rows;
   return <div className={'upload-list' + (sent ? ' sent-uploads' : '')}>
-    {stack && <Suspense fallback={<span role="status">{photos.length} photos</span>}>
+    {stack && <Suspense fallback={<span role="status">{uiText(en.photos_42ef83, photos.length)}</span>}>
       <PhotoStack photos={photos} firstPhoto={firstPhoto} open={open} remove={removeMany} documents={rows.length - photos.length - failures.length}/>
     </Suspense>}
     {removeMany && failures.length > 1 && <button type="button" className="secondary"
-      onClick={() => removeMany(failures.map(row => row.key))}>Remove {failures.length} failed files</button>}
+      onClick={() => removeMany(failures.map(row => row.key))}>{uiText(en.remove_failed_files, failures.length)}</button>}
     {chips.map(({ key, name, file, error, source, stage }) => {
       const kind = fileType(name, file);
       const summary = file?.pages ? kind + ' · ' + file.pages + (file.pages === 1 ? ' page' : ' pages')
@@ -211,10 +213,10 @@ export function AttachmentList({ rows, remove, removeMany, retry, open, sent = f
           title={error || name} disabled={!file} onClick={() => file && open(file)}>
           <span className="upload-tile" data-type={kind}>{!file && !error ? <OrbitIndicator size={16}/> : kind}</span>
           <span className="upload-info"><strong><span aria-hidden="true">{shortName(name)}</span><span className="visually-hidden">{name}</span></strong>
-            <small>{error ?? (file ? detail : stage === 'processing' ? 'Extracting file' : 'Preparing file')}</small></span>
+            <small>{error ?? (file ? detail : stage === 'processing' ? uiText(en.extracting_file) : uiText(en.preparing_file))}</small></span>
         </button>}
         {error && source && retry && <button type="button" className="retry-upload" aria-label={'Retry ' + name}
-          title={'Retry ' + name} onClick={() => retry(key)}>Retry</button>}
+          title={'Retry ' + name} onClick={() => retry(key)}>{uiText(en.retry)}</button>}
         {remove && <button type="button" className="remove-upload" aria-label={'Remove ' + name} title={'Remove ' + name}
           onClick={() => remove(key)}><Icon name="close" size={12}/></button>}
       </div>;
@@ -238,8 +240,8 @@ export function SentAttachments({ files, open, firstPhoto }: { firstPhoto?: numb
 
 export function DropOverlay() {
   return <div className="drop-scrim" aria-hidden="true"><div><div className="drop-instructions">
-    <Mark size={36}/><strong>Drop files here</strong>
-    <span>Prepare up to {maxDraftPhotos} photos. Send up to {maxDraftUploads} files and 12 MB of photos at once. Supported models can review larger sets in batches.</span>
+    <Mark size={36}/><strong>{uiText(en.drop_files_here)}</strong>
+    <span>{uiText(en.prepare_up_to_photos_send_up_to_files_and, maxDraftPhotos, maxDraftUploads)}</span>
   </div></div></div>;
 }
 
@@ -253,11 +255,11 @@ export function ImageViewer({ file, close, save }: { file: Attachment; close: ()
   }, []);
   return <div className="image-viewer overlay" onClick={event => { if (event.target === event.currentTarget) close(); }}>
     <section role="dialog" aria-modal="true" aria-label={file.name}>
-      {missing ? <p role="status">This photo is no longer available on this PC.</p>
+      {missing ? <p role="status">{uiText(en.this_photo_is_no_longer_available_on_this_pc)}</p>
         : <img src={imageUrl(file)} alt={file.name} onError={() => setMissing(true)}/>}
       <div><small>{file.width && file.height ? file.width + ' × ' + file.height + ' · ' : ''}{sizeLabel(file.size)}</small>
-        <button className="secondary" type="button" onClick={save} disabled={missing}>Save</button>
-        <button ref={dismiss} className="icon-plain" type="button" aria-label="Close image" title="Close image" onClick={close}><Icon name="close" size={16}/></button></div>
+        <button className="secondary" type="button" onClick={save} disabled={missing}>{uiText(en.save)}</button>
+        <button ref={dismiss} className="icon-plain" type="button" aria-label={uiText(en.close_image)} title={uiText(en.close_image)} onClick={close}><Icon name="close" size={16}/></button></div>
     </section>
   </div>;
 }

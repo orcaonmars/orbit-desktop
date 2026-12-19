@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import type { ToolStep } from '../shared';
 import { StepStatus } from './utility-panels';
 import { ChangePreview } from './diff';
@@ -70,14 +72,14 @@ const stepLabels: Record<ToolStep['status'], string> = {
 
 export function WorkActivity({ steps }: { steps: readonly ToolStep[] }) {
   const summary = activitySummary(steps);
-  return <section className="work-activity" aria-label="Work activity">
+  return <section className="work-activity" aria-label={uiText(en.work_activity)}>
     <details>
       <summary>
-        <span className="work-activity-heading">Work activity</span>
-        <span className="work-activity-count">{summary.completed}/{summary.total} completed</span>
-        {summary.awaiting > 0 && <span className="work-activity-alert">{summary.awaiting} awaiting approval</span>}
-        {summary.running > 0 && <span className="work-activity-alert">{summary.running} running</span>}
-        {summary.problems > 0 && <span className="work-activity-alert">{summary.problems} needs attention</span>}
+        <span className="work-activity-heading">{uiText(en.work_activity)}</span>
+        <span className="work-activity-count">{uiText(en.completed, summary.completed, summary.total)}</span>
+        {summary.awaiting > 0 && <span className="work-activity-alert">{uiText(en.awaiting_approval, summary.awaiting)}</span>}
+        {summary.running > 0 && <span className="work-activity-alert">{uiText(en.running_84978d, summary.running)}</span>}
+        {summary.problems > 0 && <span className="work-activity-alert">{uiText(en.needs_attention, summary.problems)}</span>}
       </summary>
       {steps.length ? <ol className="work-step-list">
         {steps.map((step, index) => <li key={step.id} className="work-step">
@@ -90,16 +92,16 @@ export function WorkActivity({ steps }: { steps: readonly ToolStep[] }) {
             </summary>
             <div className="work-step-detail">
               {step.name === 'delegate' && <p>{step.params.task}</p>}
-              {step.params.path && <p>File: <code>{String(step.params.path)}</code></p>}
-              {step.params.command && <p>Command: <code>{String(step.params.command)}</code></p>}
+              {step.params.path && <p>{uiText(en.file)}<code>{String(step.params.path)}</code></p>}
+              {step.params.command && <p>{uiText(en.command)}<code>{String(step.params.command)}</code></p>}
               {step.changes?.length ? <ChangePreview changes={step.changes}/> : null}
               {step.name === 'delegate' && step.status === 'failed' && step.output ? <SubagentFailure name={String(step.params.agent)} error={step.output}/>
                 : step.output && <pre className="scroll">{step.output}</pre>}
-              {step.status === 'pending' && <p>Review the exact action below before granting approval.</p>}
+              {step.status === 'pending' && <p>{uiText(en.review_the_exact_action_below_before_granting_approval)}</p>}
             </div>
           </details>
         </li>)}
-      </ol> : <p className="work-empty-activity">No computer actions yet. Plans and reviewable steps appear here as they happen.</p>}
+      </ol> : <p className="work-empty-activity">{uiText(en.no_computer_actions_yet_plans_and_reviewable_steps_appear)}</p>}
     </details>
   </section>;
 }

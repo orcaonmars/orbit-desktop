@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { useMemo, useState } from 'react';
 import { projectHunks, reviewHunks, selectionText, type Hunk, type HunkSelection } from '../hunks';
 import type { ToolStep, WorkspaceChange } from '../shared';
@@ -13,8 +15,8 @@ export function HunkChoices({ changes, hunks, indices, toggle }: {
   changes: WorkspaceChange[]; hunks: Hunk[]; indices: number[]; toggle: (index: number) => void;
 }) {
   return <details className="tool-output">
-    <summary>Choose changes · {indices.length} of {hunks.length} selected</summary>
-    <div role="group" aria-label="Changes to include">
+    <summary>{uiText(en.choose_changes_of_selected, indices.length, hunks.length)}</summary>
+    <div role="group" aria-label={uiText(en.changes_to_include)}>
       {hunks.map(({ file, line, cut, add }, index) => {
         const source = changes[file];
         const where = source.before === null ? 'new file' : source.after === null ? 'remove file' : 'line ' + line;
@@ -25,7 +27,7 @@ export function HunkChoices({ changes, hunks, indices, toggle }: {
         </label>;
       })}
     </div>
-    <p className="muted">Only the checked changes appear in the preview. Nothing changes until you approve.</p>
+    <p className="muted">{uiText(en.only_the_checked_changes_appear_in_the_preview_nothing)}</p>
   </details>;
 }
 
@@ -38,7 +40,7 @@ export function useHunkReview(step?: ToolStep) {
   if (hunks.length < 2 && !chosen) return;
   // A timed-out re-diff must never widen a prior selection to the full proposal.
   if (chosen && (choice?.source !== JSON.stringify(source) || hunks.length < 2 || chosen.some(index => index >= hunks.length))) {
-    return { preview: [], choices: <p role="alert">This preview changed. Reject it and request a fresh review.</p> };
+    return { preview: [], choices: <p role="alert">{uiText(en.this_preview_changed_reject_it_and_request_a_fresh)}</p> };
   }
   const all = hunks.map((_, index) => index);
   const indices = chosen ?? all;

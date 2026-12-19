@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { useState } from 'react';
 import { maxRelayTargets, relayCache, relayRoute, relayService, relayTarget, type RelayCarry, type RelayRoute } from '../relay';
 import type { Connection, Reply } from '../shared';
@@ -33,12 +35,12 @@ export default function RelaySettings({ connections, active, saved, disabled, co
     finally { setSaving(false); }
   }
   return <details className="settings-options relay-settings">
-    <summary>Provider relay · {current ? 'On' : 'Off'}</summary>
-    <p>When the first service is busy, out of credits or over its limit, review the exact text before sharing it elsewhere. Each request may cost money.</p>
-    {count < 2 ? <p className="muted">Save two text connections on different servers first. Use HTTPS or a server on this PC.</p> : <>
-      <p className="muted">For saved chats without web search or personal context. Files never switch providers. Photo batches can offer a separate review of numbered notes. For a full context window, set a larger context length on another connection.</p>
+    <summary>{uiText(en.provider_relay)}{current ? uiText(en.on_130011) : uiText(en.off)}</summary>
+    <p>{uiText(en.when_the_first_service_is_busy_out_of_credits)}</p>
+    {count < 2 ? <p className="muted">{uiText(en.save_two_text_connections_on_different_servers_first_use)}</p> : <>
+      <p className="muted">{uiText(en.for_saved_chats_without_web_search_or_personal_context)}</p>
       {rows.map((choice, index) => <div key={index} className="relay-setting">
-        <label>{index === 0 ? 'First choice' : 'Next choice ' + (index + 1)}
+        <label>{index === 0 ? uiText(en.first_choice) : 'Next choice ' + (index + 1)}
           <select disabled={unavailable} value={choice?.id ?? ''} onChange={event => {
             const id = event.target.value;
             const other = order.indexOf(id);
@@ -49,34 +51,31 @@ export default function RelaySettings({ connections, active, saved, disabled, co
             setCache(false);
             setNotice('');
           }}>
-            <option value="">Choose a connection</option>
+            <option value="">{uiText(en.choose_a_connection)}</option>
             {options.map(item => <option key={item.id} value={item.id}>{item.name} · {item.model} · {new URL(item.url).host}</option>)}
           </select>
         </label>
         {choice && <span className="muted"><bdi>{choice.model}</bdi> · <bdi>{choice.url}</bdi>
           {choice.contextTokens ? ' · ' + choice.contextTokens.toLocaleString() + ' tokens' : ''}</span>}
         {order.length > 2 && <button type="button" className="secondary" disabled={unavailable} aria-label={'Remove choice ' + (index + 1)}
-          onClick={() => { setOrder(order.filter((_, i) => i !== index)); setCache(false); setNotice(''); }}>Remove</button>}
+          onClick={() => { setOrder(order.filter((_, i) => i !== index)); setCache(false); setNotice(''); }}>{uiText(en.remove)}</button>}
       </div>)}
-      {!next && rows.every(Boolean) && <p role="status" className="error">Choose different services, not two connections on the same server.</p>}
+      {!next && rows.every(Boolean) && <p role="status" className="error">{uiText(en.choose_different_services_not_two_connections_on_the_same)}</p>}
       {order.length < Math.min(maxRelayTargets, count) && <button type="button" className="secondary" disabled={unavailable || !next}
-        onClick={() => { setOrder([...order, '']); setNotice(''); }}>Add another connection</button>}
-      <label>Carry into the next provider
-        <select disabled={unavailable} value={carry} onChange={event => { setCarry(event.target.value as RelayCarry); setNotice(''); }}>
-          <option value="light">Light · summary and last 4 turns</option>
-          <option value="balanced">Balanced · summary and last 10 turns</option>
-          <option value="full">Full · all chat text</option>
+        onClick={() => { setOrder([...order, '']); setNotice(''); }}>{uiText(en.add_another_connection)}</button>}
+      <label>{uiText(en.carry_into_the_next_provider)}<select disabled={unavailable} value={carry} onChange={event => { setCarry(event.target.value as RelayCarry); setNotice(''); }}>
+          <option value="light">{uiText(en.light_summary_and_last_4_turns)}</option>
+          <option value="balanced">{uiText(en.balanced_summary_and_last_10_turns)}</option>
+          <option value="full">{uiText(en.full_all_chat_text)}</option>
         </select>
       </label>
       {supportsCache && <label className="checkbox">
-        <input type="checkbox" checked={cache} disabled={unavailable} onChange={event => { setCache(event.target.checked); setNotice(''); }}/>
-        Ask Anthropic models to cache shared text for five minutes, directly or through OpenRouter. Writes can cost extra. Reuse refreshes the timer.
-      </label>}
-      <p className="muted">Orbit summarizes locally with excerpts. It can retry a busy first service once, never a silent or interrupted request. Each change of provider needs your approval. Editing a connection in this list turns relay off.</p>
+        <input type="checkbox" checked={cache} disabled={unavailable} onChange={event => { setCache(event.target.checked); setNotice(''); }}/>{uiText(en.ask_anthropic_models_to_cache_shared_text_for_five)}</label>}
+      <p className="muted">{uiText(en.orbit_summarizes_locally_with_excerpts_it_can_retry_a)}</p>
       <div className="form-actions">
-        {current && <button type="button" className="secondary" disabled={unavailable} onClick={() => void save(null)}>Turn off</button>}
+        {current && <button type="button" className="secondary" disabled={unavailable} onClick={() => void save(null)}>{uiText(en.turn_off)}</button>}
         <button type="button" className="primary" disabled={unavailable || !next} onClick={() => next && void save(next)}>
-          {current ? 'Save order' : 'Turn on relay'}</button>
+          {current ? uiText(en.save_order) : uiText(en.turn_on_relay)}</button>
       </div>
     </>}
     {notice && <p role="status">{notice}</p>}

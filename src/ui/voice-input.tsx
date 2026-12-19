@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { useEffect, useRef, useState } from 'react';
 import type { DictationError, DictationEvent } from '../dictation-types';
 import { Icon } from './visuals';
@@ -112,12 +114,12 @@ export function VoiceToolbar({ recording, stop }: { recording: Recording; stop: 
   const stopping = recording.phase === 'stopping';
   const time = Math.floor(elapsed / 60) + ':' + String(elapsed % 60).padStart(2, '0');
   return <div className="voice-toolbar">
-    <button type="button" className="icon-plain" aria-label="Cancel recording" title="Cancel recording"
+    <button type="button" className="icon-plain" aria-label={uiText(en.cancel_recording)} title={uiText(en.cancel_recording)}
       disabled={stopping} onClick={() => stop(true)}><Icon name="close" size={19}/></button>
     <div className="voice-wave" aria-hidden="true">{recording.levels.map((value, index) =>
       <i key={index} style={{ height: Math.max(12, value) + '%' }}/>)}</div>
     <time>{time}</time>
-    <button ref={done} type="button" className="send-button" aria-label="Stop and keep words" title="Stop and keep words"
+    <button ref={done} type="button" className="send-button" aria-label={uiText(en.stop_and_keep_words)} title={uiText(en.stop_and_keep_words)}
       disabled={stopping} onClick={() => stop(false)}><Icon name="check" size={19}/></button>
   </div>;
 }
@@ -125,14 +127,14 @@ export function VoiceToolbar({ recording, stop }: { recording: Recording; stop: 
 export function VoiceDraft({ recording }: { recording: Recording }) {
   const text = withWords(recording.base, recording.words);
   const preview = withWords(text, recording.guess).slice(text.length);
-  return <div className="voice-draft" role="textbox" aria-label="Message Orbit" aria-readonly="true">
-    {text || preview ? <>{text}<span>{preview}</span></> : <span>{recording.phase === 'starting' ? 'Starting the microphone…' : 'Listening…'}</span>}
+  return <div className="voice-draft" role="textbox" aria-label={uiText(en.message_orbit)} aria-readonly="true">
+    {text || preview ? <>{text}<span>{preview}</span></> : <span>{recording.phase === 'starting' ? uiText(en.starting_the_microphone) : uiText(en.listening)}</span>}
   </div>;
 }
 
 export function VoiceNotice({ error }: { error: DictationError }) {
   return <div className="voice-notice" role="status"><p className="error">{errors[error]}</p>
     {error === 'no_microphone' && <button type="button" className="secondary"
-      onClick={() => void window.orbit.openMicrophoneSettings()}>Open microphone settings</button>}
+      onClick={() => void window.orbit.openMicrophoneSettings()}>{uiText(en.open_microphone_settings)}</button>}
   </div>;
 }

@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { GitChange, GitChanges, WorkspaceChange } from '../shared';
 import { ChangePreview } from './diff';
@@ -77,12 +79,12 @@ export function ChangesPanel({ threadId, refresh, busy, onReview }: { threadId: 
   if (!changes?.repository && !error) return null;
   const files = changes?.files ?? [];
   const ready = chosen.size > 0 && Boolean(message.trim()) && !busy && !committing;
-  return <section className="work-activity changes-panel" aria-label="Changes">
+  return <section className="work-activity changes-panel" aria-label={uiText(en.changes)}>
     <details onToggle={event => { if (event.currentTarget.open) void load(true); }}>
       <summary>
-        <span className="work-activity-heading">Changes</span>
-        <span className="work-activity-count">{changes ? changesSummary(changes) : error ? 'Unavailable. Open for details.' : ''}</span>
-        {files.some(file => file.state === 'conflicted') && <span className="work-activity-alert">Conflicts to resolve</span>}
+        <span className="work-activity-heading">{uiText(en.changes)}</span>
+        <span className="work-activity-count">{changes ? changesSummary(changes) : error ? uiText(en.unavailable_open_for_details) : ''}</span>
+        {files.some(file => file.state === 'conflicted') && <span className="work-activity-alert">{uiText(en.conflicts_to_resolve)}</span>}
       </summary>
       {error && <ErrorNote error={error} className="error changes-error"/>}
       {files.length ? <>
@@ -96,28 +98,28 @@ export function ChangesPanel({ threadId, refresh, busy, onReview }: { threadId: 
                 return next;
               })}/>
             <button type="button" className="changes-name" aria-expanded={shown?.path === file.path}
-              disabled={file.secret} title={file.secret ? 'Orbit does not show files that may hold secrets.' : file.from ? 'Renamed from ' + file.from : undefined}
+              disabled={file.secret} title={file.secret ? uiText(en.orbit_does_not_show_files_that_may_hold_secrets) : file.from ? 'Renamed from ' + file.from : undefined}
               onClick={() => void show(file.path)}>{file.path}</button>
-            <span className={'changes-state ' + file.state}>{file.secret ? 'May hold a secret' : stateLabels[file.state]}</span>
+            <span className={'changes-state ' + file.state}>{file.secret ? uiText(en.may_hold_a_secret) : stateLabels[file.state]}</span>
           </li>)}
         </ul>
         {shown && <div className="changes-diff">
-          {shown.change ? <ChangePreview changes={[shown.change]}/> : shown.error ? <ErrorNote error={shown.error}/> : <p className="muted" role="status">Loading the diff…</p>}
+          {shown.change ? <ChangePreview changes={[shown.change]}/> : shown.error ? <ErrorNote error={shown.error}/> : <p className="muted" role="status">{uiText(en.loading_the_diff)}</p>}
         </div>}
         <div className="changes-commit">
-          <label htmlFor={messageId}>Commit message</label>
-          <textarea id={messageId} rows={2} maxLength={5000} value={message} placeholder="Describe what changed and why"
+          <label htmlFor={messageId}>{uiText(en.commit_message)}</label>
+          <textarea id={messageId} rows={2} maxLength={5000} value={message} placeholder={uiText(en.describe_what_changed_and_why)}
             onChange={event => setMessage(event.target.value)}
             onKeyDown={event => { if (event.key === 'Enter' && event.ctrlKey && ready) { event.preventDefault(); void commit(); } }}/>
           <div className="changes-actions">
-            <small>{chosen.size === 1 ? '1 file chosen' : chosen.size + ' files chosen'}{busy ? ' · Commit when the task finishes its step' : ''}</small>
-            {onReview && <button type="button" className="secondary" disabled={busy || committing} title="Ask the model to look for problems before you commit" onClick={onReview}>Review</button>}
-            <button type="button" className="primary" disabled={!ready} onClick={() => void commit()}>{committing ? 'Committing…' : 'Commit'}</button>
+            <small>{chosen.size === 1 ? uiText(en.n_1_file_chosen) : chosen.size + ' files chosen'}{busy ? uiText(en.commit_when_the_task_finishes_its_step) : ''}</small>
+            {onReview && <button type="button" className="secondary" disabled={busy || committing} title={uiText(en.ask_the_model_to_look_for_problems_before_you)} onClick={onReview}>{uiText(en.review)}</button>}
+            <button type="button" className="primary" disabled={!ready} onClick={() => void commit()}>{committing ? uiText(en.committing) : uiText(en.commit)}</button>
           </div>
         </div>
       </> : changes?.repository && <div className="changes-empty">
-        <p className="work-empty-activity">Nothing to commit. Changes the task makes in this folder appear here.</p>
-        {onReview && <button type="button" className="secondary" disabled={busy} title="Review the commits this branch adds to its base branch" onClick={onReview}>Review this branch</button>}
+        <p className="work-empty-activity">{uiText(en.nothing_to_commit_changes_the_task_makes_in_this)}</p>
+        {onReview && <button type="button" className="secondary" disabled={busy} title={uiText(en.review_the_commits_this_branch_adds_to_its_base)} onClick={onReview}>{uiText(en.review_this_branch)}</button>}
       </div>}
       {note && <p className="changes-note" role="status">{note}</p>}
     </details>

@@ -1,3 +1,7 @@
+import { useSyncExternalStore } from 'react';
+import { subscribeLocale, localeVersion } from './locale';
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { memo } from 'react';
 import type { Message, ReplyUsage } from '../shared';
 
@@ -7,16 +11,16 @@ const cost = (n?: number) => valid(n) && n <= 1_000_000 ? n : undefined;
 const quantity = (n: number) => n.toLocaleString('en-US');
 const amount = (n: number) => n > 0 && n < .000001 ? '<0.000001' : n.toLocaleString('en-US', { maximumFractionDigits: 6 });
 
-function label(usage: ReplyUsage, missing = 'Usage not reported') {
+function label(usage: ReplyUsage, missing = uiText(en.label_usage_not_reported)) {
   const values: string[] = [];
-  if (usage.total !== undefined) values.push(quantity(usage.total) + ' tokens');
-  if (usage.input !== undefined) values.push(quantity(usage.input) + ' in');
-  if (usage.cached) values.push(quantity(usage.cached) + ' cached');
-  if (usage.output !== undefined) values.push(quantity(usage.output) + ' out');
+  if (usage.total !== undefined) values.push(uiText(en.label_0_tokens, quantity(usage.total)));
+  if (usage.input !== undefined) values.push(uiText(en.label_0_in, quantity(usage.input)));
+  if (usage.cached) values.push(uiText(en.label_0_cached, quantity(usage.cached)));
+  if (usage.output !== undefined) values.push(uiText(en.label_0_out, quantity(usage.output)));
   if (usage.estimatedUsd !== undefined) values.push(usage.estimatedUsd > 0 && usage.estimatedUsd < .000001
-    ? 'Est. under US$0.000001' : 'Est. US$' + amount(usage.estimatedUsd));
-  if (usage.credits !== undefined) values.push(amount(usage.credits) + ' credits');
-  if (usage.savedUsd) values.push('Cache saved US$' + amount(usage.savedUsd));
+    ? uiText(en.label_est_under_us_0_000001) : uiText(en.label_est_us_0, amount(usage.estimatedUsd)));
+  if (usage.credits !== undefined) values.push(uiText(en.label_0_credits, amount(usage.credits)));
+  if (usage.savedUsd) values.push(uiText(en.label_cache_saved_us_0, amount(usage.savedUsd)));
   return values.join(' · ') || missing;
 }
 
@@ -39,21 +43,22 @@ export function usageSummary(messages: readonly Message[]) {
     if (usage.savedUsd) totals.savedUsd = (totals.savedUsd ?? 0) + usage.savedUsd;
     completed++;
     const provider = typeof item.provider === 'string' && item.provider.trim() ? item.provider.trim().slice(0, 80) : undefined;
-    if (rows.length < 30) rows.push({ model: typeof item.model === 'string' && item.model || 'Reply', provider, usage });
+    if (rows.length < 30) rows.push({ model: typeof item.model === 'string' && item.model || uiText(en.reply), provider, usage });
   }
   return { rows, totals, priced, counted, completed };
 }
 
 export const ChatUsage = memo(function ChatUsage({ messages }: { messages: readonly Message[] }) {
+  useSyncExternalStore(subscribeLocale, localeVersion, localeVersion);
   const { rows, totals, priced, counted, completed } = usageSummary(messages);
   // Nothing counted and nothing priced (a local model that reports no usage): no panel to open.
   if (!rows.length || (!counted && !priced && !totals.savedUsd)) return null;
   return <details className="chat-usage">
-    <summary>Usage · {label(totals, 'No totals reported')}</summary>
-    <p>Current branch, completed replies only. Token totals for {counted} of {completed}; costs for {priced} of {completed}.</p>
-    <p>Credits come from the provider. Dollar estimates use standard paid rates, not your bill. Free tiers, discounts and fees can change the cost. Cache savings compare cached input with the full input price.</p>
+    <summary>{uiText(en.usage)}{label(totals, uiText(en.label_no_totals_reported))}</summary>
+    <p>{uiText(en.current_branch_completed_replies_only_token_totals_for_of, counted, completed, priced, completed)}</p>
+    <p>{uiText(en.credits_come_from_the_provider_dollar_estimates_use_standard)}</p>
     <ol reversed start={completed}>{rows.map(({ model, provider, usage }, index) =>
       <li key={completed - index}><strong>{model}</strong>{provider && <small>{provider} ·</small>}<span>{label(usage)}</span></li>)}</ol>
-    {completed > rows.length && <p>Showing the latest 30 replies. Totals include all reports on this branch.</p>}
+    {completed > rows.length && <p>{uiText(en.showing_the_latest_30_replies_totals_include_all_reports)}</p>}
   </details>;
 });

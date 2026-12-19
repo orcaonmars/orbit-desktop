@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { activeBuiltIns, type SlashCommand } from '../composer';
 import { Icon } from './visuals';
 
@@ -23,7 +25,7 @@ export function ComposerMenu({ label, options, selected, empty, problem, choose,
       {option.note && <span className="composer-option-note">{option.note}</span>}
     </div>) : <p className="composer-menu-empty">{empty}</p>}
     {problem && <p className="composer-menu-empty error" role="alert" title={problem.detail && problem.detail !== problem.message ? problem.detail : undefined}>{problem.message}</p>}
-    <p className="composer-menu-keys" aria-hidden="true"><kbd>Up</kbd> <kbd>Down</kbd> to move, <kbd>Enter</kbd> to choose, <kbd>Esc</kbd> to close</p>
+    <p className="composer-menu-keys" aria-hidden="true"><kbd>{uiText(en.up)}</kbd> <kbd>{uiText(en.down)}</kbd>{uiText(en.to_move)}<kbd>{uiText(en.enter)}</kbd>{uiText(en.to_choose)}<kbd>{uiText(en.esc)}</kbd>{uiText(en.to_close)}</p>
   </div>;
 }
 

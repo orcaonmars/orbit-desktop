@@ -1,0 +1,74 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, expect, it, vi } from 'vitest';
+import { defaultData } from '../src/main/history-codec';
+import { asChoice, chooseLanguage, interpolate, matchLanguage, message } from '../src/ui/locale';
+import * as english from '../src/ui/locales/en';
+import chinese from '../src/ui/locales/zh-CN';
+import Settings from '../src/ui/settings';
+import { EmptyChat } from '../src/ui/empty-chat';
+
+const noop = () => {};
+afterEach(async () => {
+  vi.stubGlobal('localStorage', { setItem: noop });
+  await chooseLanguage('en');
+  vi.unstubAllGlobals();
+});
+
+it('ships a nonempty translation with the same slots for every source string', () => {
+  const phrases = [...new Set(Object.values(english))].sort();
+  expect(Object.keys(chinese).sort()).toEqual(phrases);
+  for (const phrase of phrases) {
+    const translation = chinese[phrase];
+    expect(translation.trim(), phrase).not.toBe('');
+    const slots = (text: string) => (text.match(/\{\d+\}/g) ?? []).sort();
+    expect(slots(translation), phrase).toEqual(slots(phrase));
+  }
+});
+
+it('follows the renderer language with a safe English fallback and honors overrides', () => {
+  expect(matchLanguage('system', 'zh-Hans-SG')).toBe('zh-CN');
+  expect(matchLanguage('system', 'zh-CN')).toBe('zh-CN');
+  expect(matchLanguage('system', 'zh-Hant-TW')).toBe('en');
+  expect(matchLanguage('system', 'en-GB')).toBe('en');
+  expect(matchLanguage('system', 'fr-CA')).toBe('en');
+  expect(matchLanguage('system', undefined)).toBe('en');
+  expect(matchLanguage('system', 'nonsense?')).toBe('en');
+  expect(matchLanguage('en', 'zh-CN')).toBe('en');
+  expect(matchLanguage('zh-CN', 'en-US')).toBe('zh-CN');
+  expect(asChoice('not a language')).toBe('system');
+});
+
+it('keeps substitution data opaque, even if it looks like a label or another placeholder', () => {
+  expect(interpolate('{1} / {0}', ['Close {1}', '{0}<b>'])).toBe('{0}<b> / Close {1}');
+});
+
+it('renders actual Settings labels in Chinese without changing stable IDs, names or chat titles', async () => {
+  const save = vi.fn();
+  vi.stubGlobal('localStorage', { setItem: save });
+  await chooseLanguage('zh-CN');
+  expect(save).toHaveBeenCalledWith('orbit.interface-language.v1', 'zh-CN');
+  expect(message(english.settings)).toBe('设置');
+  const data = defaultData();
+  const page = renderToStaticMarkup(<Settings data={data} voiceMissing={false} update={noop} close={noop}
+    runSetup={noop} unarchive={noop} deleteChat={noop}/>);
+  expect(page).toContain('id="interface-language"');
+  expect(page).toContain('跟随系统');
+  expect(page).toContain('设置分类');
+  expect(page).toContain('id="font-interface-font"');
+  expect(page).toContain('id="font-code-font"');
+  const chat = renderToStaticMarkup(<EmptyChat setPrompt={noop} openChat={noop}
+    recent={[{ id: 'one', title: 'Close settings', updated: 1 }]}/>);
+  expect(chat).toContain('Close settings');
+  expect(chat).toContain('继续上次的对话');
+});
+
+
+it('uses navigator.language when following the system without a main-process hook', async () => {
+  vi.stubGlobal('localStorage', { setItem: noop });
+  vi.stubGlobal('navigator', { language: 'zh-Hans-CN', languages: ['en-US'] });
+  await chooseLanguage('system');
+  expect(message(english.settings)).toBe('设置');
+  vi.stubGlobal('navigator', {});
+  await chooseLanguage('system');
+  expect(message(english.settings)).toBe('Settings');
+});

@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { useState } from 'react';
 import type { DriveDraft } from '../drive-types';
 
@@ -19,25 +21,24 @@ export function DriveDraftsPanel({ values = [], draft, busy, onLoad, onSaved }: 
   }
 
   return <details className="quick-settings">
-    <summary>Saved dry runs</summary>
-    <p className="muted">Save a request you wrote, not a recording of Drive’s steps.
-      Loading it only fills a new Dry-run. Nothing starts until you choose Start.</p>
-    {values.length > 0 ? <ul aria-label="Saved Drive drafts">
+    <summary>{uiText(en.saved_dry_runs)}</summary>
+    <p className="muted">{uiText(en.save_a_request_you_wrote_not_a_recording_of)}</p>
+    {values.length > 0 ? <ul aria-label={uiText(en.saved_drive_drafts)}>
       {values.map(item => <li key={item.name}><strong>{item.name}</strong>{' '}
         <button type="button" className="secondary" disabled={busy || saving} aria-label={'Load ' + item.name + ' as a dry run'}
-          onClick={() => onLoad(item.goal)}>Load</button>{' '}
+          onClick={() => onLoad(item.goal)}>{uiText(en.load)}</button>{' '}
         <button type="button" className="secondary" disabled={busy || saving} aria-label={'Remove saved draft ' + item.name}
-          onClick={() => void save(values.filter(v => v.name !== item.name), 'Saved dry run removed.')}>Remove</button>
+          onClick={() => void save(values.filter(v => v.name !== item.name), 'Saved dry run removed.')}>{uiText(en.remove)}</button>
       </li>)}
-    </ul> : <p className="muted">No saved dry runs yet.</p>}
-    <label>Draft name<input maxLength={32} value={name} disabled={busy || saving} placeholder="Check a menu"
+    </ul> : <p className="muted">{uiText(en.no_saved_dry_runs_yet)}</p>}
+    <label>{uiText(en.draft_name)}<input maxLength={32} value={name} disabled={busy || saving} placeholder={uiText(en.check_a_menu)}
       onChange={e => setName(e.target.value)}/></label>
     <div className="form-actions"><button type="button" className="secondary" disabled={busy || saving || !name.trim() || !draft.trim()}
       onClick={() => {
         const label = name.trim();
         void save([...values.filter(v => v.name.toLowerCase() !== label.toLowerCase()), { name: label, goal: draft.trim() }],
           'Saved as a dry-run draft.');
-      }}>Save current request</button></div>
+      }}>{uiText(en.save_current_request)}</button></div>
     {notice && <p className="muted" role="status">{notice}</p>}
   </details>;
 }

@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { asChoice, chooseLanguage, languageChoice, message as uiText } from './locale';
 import { afterRelayEdit } from '../relay';
 import { useEffect, useRef, useState, type FormEvent, type UIEvent } from 'react';
 import { OllamaSetup } from './ollama-setup';
@@ -16,21 +18,26 @@ import { DriveSettings } from './drive-settings';
 import { codeFonts, codeSizes, fontNameLimit, interfaceFonts, sanitizeFontName, type FontPrefs } from '../preferences';
 
 const otherFont = '\u0000other';
-function FontPicker({ label, value, choices, save }: {
-  label: string; value?: string; choices: readonly string[]; save: (name: string | undefined) => Promise<string | undefined>;
+const translatedThemeNames = { system: en.label_system, dark: en.label_night, light: en.label_paper, midnight: en.label_midnight } as const;
+
+const translatedAccentNames = { sun: en.label_sun, tide: en.label_tide, nebula: en.label_nebula, ember: en.label_ember, glacier: en.label_glacier } as const;
+
+const translatedReadingFontNames = { sans: en.label_sans, serif: en.label_serif } as const;
+
+function FontPicker({ id, label, value, choices, save }: {
+  id: 'font-interface-font' | 'font-code-font'; label: string; value?: string; choices: readonly string[]; save: (name: string | undefined) => Promise<string | undefined>;
 }) {
   const listed = !value || choices.includes(value);
   const [other, setOther] = useState(!listed);
   const [text, setText] = useState(listed ? '' : value ?? '');
   const [error, setError] = useState('');
-  const id = 'font-' + label.toLowerCase().replace(/\W+/g, '-');
   async function choose(name: string | undefined) {
     setError((await save(name)) ?? '');
   }
   function applyOther(event: FormEvent) {
     event.preventDefault();
     const name = sanitizeFontName(text);
-    if (!name) { setError('Use up to ' + fontNameLimit + ' letters, digits, spaces or hyphens.'); return; }
+    if (!name) { setError(uiText(en.label_use_up_to_0_letters_digits_spaces_or_hyphens, fontNameLimit)); return; }
     setText(name);
     void choose(name);
   }
@@ -42,14 +49,14 @@ function FontPicker({ label, value, choices, save }: {
       setOther(false); setText('');
       void choose(next || undefined);
     }}>
-      <option value="">Default</option>
+      <option value="">{uiText(en.msg_default)}</option>
       {choices.map(name => <option key={name} value={name} style={{ fontFamily: '"' + name + '"' }}>{name}</option>)}
-      <option value={otherFont}>Other installed font</option>
+      <option value={otherFont}>{uiText(en.other_installed_font)}</option>
     </select>
     {other && <form className="font-other" onSubmit={applyOther}>
-      <input aria-label={label + ' name'} value={text} maxLength={fontNameLimit} placeholder="Font name, for example Aptos"
+      <input aria-label={uiText(en.label_0_name, label)} value={text} maxLength={fontNameLimit} placeholder={uiText(en.font_name_for_example_aptos)}
         aria-invalid={Boolean(error)} aria-describedby={error ? id + '-error' : undefined} onChange={event => { setText(event.target.value); setError(''); }}/>
-      <button className="secondary">Use font</button>
+      <button className="secondary">{uiText(en.use_font)}</button>
     </form>}
     {error && <ErrorNote id={id + '-error'} error={error}/>}
   </div>;
@@ -62,9 +69,9 @@ function draftConnection(kind: Connection['kind'] = 'lmstudio'): Connection {
 
 /** Heading ids of the settings sections, in page order, with their names in the section list. */
 export const settingsSections = [
-  ['settings-general', 'General'], ['settings-connection', 'Model connection'], ['drive-title', 'Drive for Windows'],
-  ['settings-approvals', 'Workspace approvals'], ['settings-continuity', 'Keep work going'], ['settings-appearance', 'Appearance'],
-  ['settings-profile', 'Personal'], ['settings-memory', 'Memory'], ['settings-archive', 'Archived chats'],
+  ['settings-general', en.general], ['settings-connection', en.model_connection], ['drive-title', en.drive_for_windows],
+  ['settings-approvals', en.workspace_approvals], ['settings-continuity', en.keep_work_going], ['settings-appearance', en.appearance],
+  ['settings-profile', en.personal], ['settings-memory', en.memory], ['settings-archive', en.archived_chats],
 ] as const;
 
 export default function Settings({ data, voiceMissing, update, close, runSetup, unarchive, deleteChat, openWhatsNew, focusDrive, onDriveFocus, focusConnection, onConnectionFocus }: {
@@ -199,82 +206,81 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
   }, []);
   return <section className="settings scroll" aria-labelledby="settings-heading" onScroll={follow}>
     <div className="page-inner">
-      <div className="page-heading"><div><h1 id="settings-heading" tabIndex={-1} ref={heading}>Settings</h1><p>Manage your model connections and Orbit’s appearance.</p></div>
-        <button className="icon-plain" aria-label="Close settings" title="Close settings" onClick={close}><Icon name="close"/></button>
+      <div className="page-heading"><div><h1 id="settings-heading" tabIndex={-1} ref={heading}>{uiText(en.settings)}</h1><p>{uiText(en.manage_your_model_connections_and_orbit_s_appearance)}</p></div>
+        <button className="icon-plain" aria-label={uiText(en.close_settings)} title={uiText(en.close_settings)} onClick={close}><Icon name="close"/></button>
       </div>
       {preferenceError && <div className="preference-error">
         <ErrorNote error={preferenceError}/>
-        <button type="button" className="secondary" onClick={() => setPreferenceError('')}>Dismiss</button>
+        <button type="button" className="secondary" onClick={() => setPreferenceError('')}>{uiText(en.dismiss)}</button>
       </div>}
       <div className="settings-layout">
-      <nav className="settings-nav" aria-label="Settings sections">
+      <nav className="settings-nav" aria-label={uiText(en.settings_sections)}>
         {settingsSections.map(([id, label]) => <button type="button" key={id} aria-current={current === id ? 'true' : undefined}
-          onClick={() => jump(id)}>{label}</button>)}
+          onClick={() => jump(id)}>{uiText(label)}</button>)}
       </nav>
       <div className="settings-sections">
       <section className="setting-card general-settings" role="group" aria-labelledby="settings-general">
-        <div className="section-label"><span className="section-icon"><Icon name="gear"/></span><div><h2 id="settings-general">General</h2></div></div>
-        <div className="quick-settings" role="group" aria-label="Quick ask">
+        <div className="section-label"><span className="section-icon"><Icon name="gear"/></span><div><h2 id="settings-general">{uiText(en.general)}</h2></div></div>
+        <div className="quick-settings" role="group" aria-label={uiText(en.quick_ask_8d5bfa)}>
           <label className="checkbox"><input type="checkbox" role="switch" checked={quick.enabled} disabled={quickBusy}
-            onChange={event => void updateQuick({ ...quick, enabled: event.target.checked })}/> Quick ask</label>
-          <p className="muted">Open a small Orbit window from any app with a shortcut. Orbit has to be running.</p>
-          <label>Quick ask shortcut<select value={quick.key} disabled={quickBusy}
+            onChange={event => void updateQuick({ ...quick, enabled: event.target.checked })}/>{uiText(en.quick_ask)}</label>
+          <p className="muted">{uiText(en.open_a_small_orbit_window_from_any_app_with)}</p>
+          <label>{uiText(en.quick_ask_shortcut)}<select value={quick.key} disabled={quickBusy}
             aria-describedby={data.quickAskNotice ? 'quick-ask-notice' : undefined} onChange={event => {
             const key = quickKeys.find(item => item === event.target.value);
             if (key) void updateQuick({ ...quick, key });
           }}>{quickKeys.map(key => <option key={key}>{key}</option>)}</select></label>
           {quickNotice && <p className="error" role="alert" id="quick-ask-notice">{quickNotice}</p>}
         </div>
-        <div className="quick-settings" role="group" aria-label="Snip to ask">
+        <div className="quick-settings" role="group" aria-label={uiText(en.snip_to_ask_9a8320)}>
           <label className="checkbox"><input type="checkbox" role="switch" checked={quick.enabled && quick.snip === true}
-            disabled={quickBusy || !quick.enabled} onChange={event => void updateQuick({ ...quick, snip: event.target.checked })}/> Snip to ask</label>
-          <p className="muted">{quick.enabled ? '' : 'Turn on Quick ask first. '}Drag over part of the window you're using, then ask about
-            it in Quick ask. Nothing is sent until you ask. The app lists in Drive for Windows apply here too.</p>
-          <label>Snip shortcut<select value={quick.snipKey ?? snipKeys[0]} disabled={quickBusy || !quick.enabled}
+            disabled={quickBusy || !quick.enabled} onChange={event => void updateQuick({ ...quick, snip: event.target.checked })}/>{uiText(en.snip_to_ask)}</label>
+          <p className="muted">{quick.enabled ? '' : uiText(en.turn_on_quick_ask_first)}{uiText(en.drag_over_part_of_the_window_you_re_using)}</p>
+          <label>{uiText(en.snip_shortcut)}<select value={quick.snipKey ?? snipKeys[0]} disabled={quickBusy || !quick.enabled}
             aria-describedby={data.quickAskNotice ? 'quick-ask-notice' : undefined} onChange={event => {
             const snipKey = snipKeys.find(item => item === event.target.value);
             if (snipKey) void updateQuick({ ...quick, snipKey });
           }}>{snipKeys.map(key => <option key={key}>{key}</option>)}</select></label>
         </div>
         {voiceMissing && <p className="muted">{voiceHint}</p>}
-        {openWhatsNew && <button type="button" className="secondary whats-new-reopen" onClick={openWhatsNew}>What's new</button>}
+        {openWhatsNew && <button type="button" className="secondary whats-new-reopen" onClick={openWhatsNew}>{uiText(en.what_s_new)}</button>}
       </section>
       <section className="setting-card" role="group" aria-labelledby="settings-connection">
-        <div className="section-label"><span className="section-icon"><Icon name="bolt"/></span><div><h2 id="settings-connection">Model connection</h2><p>Connect to a model you already use.</p></div></div>
+        <div className="section-label"><span className="section-icon"><Icon name="bolt"/></span><div><h2 id="settings-connection">{uiText(en.model_connection)}</h2><p>{uiText(en.connect_to_a_model_you_already_use)}</p></div></div>
         <form onSubmit={event => void save(event).catch(connectionFailed)} onChange={() => setNotice('')}>
-          <div className="form-grid" role="group" aria-label="Connection details" aria-busy={busy}>
-            <label>Provider<select disabled={busy} value={edit.kind} onChange={event => { setEdit(draftConnection(event.target.value as Connection['kind'])); setKey(''); setSignedIn(false); setModels([]); setNotice(''); }}>
+          <div className="form-grid" role="group" aria-label={uiText(en.connection_details)} aria-busy={busy}>
+            <label>{uiText(en.provider)}<select disabled={busy} value={edit.kind} onChange={event => { setEdit(draftConnection(event.target.value as Connection['kind'])); setKey(''); setSignedIn(false); setModels([]); setNotice(''); }}>
               {Object.entries(presets).map(([kind, spec]) => <option key={kind} value={kind}>{spec.label}</option>)}
             </select></label>
-            <label>Connection name<input value={edit.name} maxLength={80} onChange={event => setEdit({ ...edit, name: event.target.value })}/></label>
-            {edit.kind === 'codex' ? <CodexSignIn disabled={busy} onReady={setSignedIn}/> : <label className="wide">Base URL<input value={edit.url} aria-describedby={failed ? 'connection-notice' : undefined} readOnly={edit.kind !== 'custom'} placeholder="http://localhost:8000/v1" onChange={event => setEdit({ ...edit, url: event.target.value })}/></label>}
+            <label>{uiText(en.connection_name)}<input value={edit.name} maxLength={80} onChange={event => setEdit({ ...edit, name: event.target.value })}/></label>
+            {edit.kind === 'codex' ? <CodexSignIn disabled={busy} onReady={setSignedIn}/> : <label className="wide">{uiText(en.base_url)}<input value={edit.url} aria-describedby={failed ? 'connection-notice' : undefined} readOnly={edit.kind !== 'custom'} placeholder={uiText(en.http_localhost_8000_v1)} onChange={event => setEdit({ ...edit, url: event.target.value })}/></label>}
             {edit.kind === 'ollama' ? <>
               <OllamaSetup disabled={busy} onModels={(list, preferred) => {
                 setModels(list); setNotice('');
                 if (list.length) setEdit(current => ({ ...current, model: preferred ?? (list.includes(current.model) ? current.model : list[0]) }));
               }}/>
-              <label className="wide">Installed model<select disabled={busy || !models.length}
+              <label className="wide">{uiText(en.installed_model)}<select disabled={busy || !models.length}
                 value={models.includes(edit.model) ? edit.model : ''}
                 onChange={event => { setEdit({ ...edit, model: event.target.value }); setNotice(''); }}>
-                <option value="" disabled>Choose a model</option>
+                <option value="" disabled>{uiText(en.choose_a_model)}</option>
                 {models.map(model => <option key={model} value={model}>{model}</option>)}
               </select></label>
             </> : <>
-            <label>Model<input value={edit.model} aria-describedby={failed ? 'connection-notice' : undefined} list="available-models" placeholder="Enter a model ID" maxLength={256} onChange={event => setEdit({ ...edit, model: event.target.value })}/><datalist id="available-models">{models.map(model => <option key={model} value={model}/>)}</datalist></label>
-            {edit.kind === 'codex' ? <p className="muted">Use default to let the CLI choose, or enter a model ID.</p> : <label>API key <span className="muted">{requiresProviderKey(edit.kind) ? '(required)' : '(optional)'}</span><input type="password" name="provider-pass" autoComplete="off"
-              aria-required={requiresProviderKey(edit.kind) && !edit.keyMask} aria-describedby={failed ? 'connection-notice' : undefined} maxLength={4096} value={key} placeholder={edit.keyMask ? 'Saved ' + edit.keyMask : 'Enter an API key'} onChange={event => setKey(event.target.value)}/></label>}
+            <label>{uiText(en.model)}<input value={edit.model} aria-describedby={failed ? 'connection-notice' : undefined} list="available-models" placeholder={uiText(en.enter_a_model_id)} maxLength={256} onChange={event => setEdit({ ...edit, model: event.target.value })}/><datalist id="available-models">{models.map(model => <option key={model} value={model}/>)}</datalist></label>
+            {edit.kind === 'codex' ? <p className="muted">{uiText(en.use_default_to_let_the_cli_choose_or_enter)}</p> : <label>{uiText(en.api_key)}<span className="muted">{requiresProviderKey(edit.kind) ? uiText(en.required) : uiText(en.optional)}</span><input type="password" name="provider-pass" autoComplete="off"
+              aria-required={requiresProviderKey(edit.kind) && !edit.keyMask} aria-describedby={failed ? 'connection-notice' : undefined} maxLength={4096} value={key} placeholder={edit.keyMask ? 'Saved ' + edit.keyMask : uiText(en.enter_an_api_key)} onChange={event => setKey(event.target.value)}/></label>}
             </>}
             <details className="wide settings-options" onInvalid={event => { event.currentTarget.open = true; }}>
-              <summary>Advanced connection settings</summary>
+              <summary>{uiText(en.advanced_connection_settings)}</summary>
               <div className="form-grid">
-                <label>Context length (tokens)<input type="number" min={1} max={1000000000} step={1} value={edit.contextTokens ?? ''}
+                <label>{uiText(en.context_length_tokens)}<input type="number" min={1} max={1000000000} step={1} value={edit.contextTokens ?? ''}
                   onChange={event => setEdit({ ...edit, contextTokens: event.target.value ? Number(event.target.value) : undefined })}/></label>
-                {edit.kind !== 'codex' && <label>Agent tool protocol<select value={edit.toolProtocol ?? 'native'} onChange={event => setEdit({ ...edit, toolProtocol: event.target.value as Connection['toolProtocol'] })}><option value="native">Native tool calling</option><option value="text">Text block fallback</option></select></label>}
+                {edit.kind !== 'codex' && <label>{uiText(en.agent_tool_protocol)}<select value={edit.toolProtocol ?? 'native'} onChange={event => setEdit({ ...edit, toolProtocol: event.target.value as Connection['toolProtocol'] })}><option value="native">{uiText(en.native_tool_calling)}</option><option value="text">{uiText(en.text_block_fallback)}</option></select></label>}
               </div>
             </details>
           </div>
-          {(notice || busy) && <p id="connection-notice" className={failed ? 'error' : 'muted'} role={failed ? 'alert' : 'status'}>{busy ? 'Working with the model connection…' : notice}</p>}
-          <div className="form-actions"><button type="button" disabled={busy || disabled} onClick={() => void connect().catch(connectionFailed)} className="secondary"><Icon name="bolt" size={16}/> Test connection</button><button className="primary" disabled={busy || disabled}>Save connection</button></div>
+          {(notice || busy) && <p id="connection-notice" className={failed ? 'error' : 'muted'} role={failed ? 'alert' : 'status'}>{busy ? uiText(en.working_with_the_model_connection) : notice}</p>}
+          <div className="form-actions"><button type="button" disabled={busy || disabled} onClick={() => void connect().catch(connectionFailed)} className="secondary"><Icon name="bolt" size={16}/>{uiText(en.test_connection)}</button><button className="primary" disabled={busy || disabled}>{uiText(en.save_connection)}</button></div>
         </form>
         <RelaySettings key={JSON.stringify(data.connections.map(c => [c.id, c.url, c.name, c.model, c.contextTokens]))}
           active={data.activeConnection} connections={data.connections} saved={data.relay} disabled={busy} commit={async choice => {
@@ -282,7 +288,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
             if (result.ok) update(current => ({ ...current, relay: result.value }));
             return result;
           }}/>
-        <button className="setup-again" onClick={runSetup}>Run setup again</button>
+        <button className="setup-again" onClick={runSetup}>{uiText(en.run_setup_again)}</button>
       </section>
       <DriveSettings connection={data.connections.find(item => item.id === data.activeConnection)}
         apps={data.driveApps} onApps={driveApps => update({ ...data, driveApps })}
@@ -291,44 +297,51 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
         drafts={data.driveDrafts} onDrafts={driveDrafts => update({ ...data, driveDrafts })}
         launcherOptions={data.driveLauncher} onLauncher={driveLauncher => update({ ...data, driveLauncher })}/>
       <section className="setting-card" role="group" aria-labelledby="settings-approvals">
-        <div className="section-label"><span className="section-icon"><Icon name="folder"/></span><div><h2 id="settings-approvals">Workspace approvals</h2><p>Choose which edits can proceed in Task controls. Commands always wait for approval.</p></div></div>
+        <div className="section-label"><span className="section-icon"><Icon name="folder"/></span><div><h2 id="settings-approvals">{uiText(en.workspace_approvals)}</h2><p>{uiText(en.choose_which_edits_can_proceed_in_task_controls_commands)}</p></div></div>
         <label className="checkbox"><input type="checkbox" checked={Boolean(data.approveReads)} onChange={event => {
           const value = event.target.checked;
           void window.orbit.approveReads(value).then(result => result.ok ? update({ ...data, approveReads: value }) : setPreferenceError(result.error)).catch(preferenceFailed);
-        }}/> Allow read-only tools inside the chosen workspace without asking</label>
+        }}/>{uiText(en.allow_read_only_tools_inside_the_chosen_workspace_without)}</label>
         <label className="checkbox"><input type="checkbox" checked={Boolean(data.browsePages)} aria-describedby="browse-pages-note" onChange={event => {
           const value = event.target.checked;
           void window.orbit.browsePages(value).then(result => result.ok ? update({ ...data, browsePages: value }) : setPreferenceError(result.error)).catch(preferenceFailed);
-        }}/> Let tasks open public web pages</label>
-        <p id="browse-pages-note" className="muted">Pages open in a private, hidden window with no saved sign-ins, and the task can click and type on them. You can allow page opens in Task controls. Confirm every click, entry or menu choice. Password fields and local addresses are off limits.</p>
-        <p id="sandbox-note" className="muted">Approved PowerShell commands run in a separate write sandbox for each folder.
-          They can still read files and use the network. Temporary files and caches go in that folder's sandbox.</p>
+        }}/>{uiText(en.let_tasks_open_public_web_pages)}</label>
+        <p id="browse-pages-note" className="muted">{uiText(en.pages_open_in_a_private_hidden_window_with_no)}</p>
+        <p id="sandbox-note" className="muted">{uiText(en.approved_powershell_commands_run_in_a_separate_write_sandbox)}</p>
       </section>
       <section className="setting-card continuity" role="group" aria-labelledby="settings-continuity">
-        <div className="section-label"><span className="section-icon"><Icon name="bolt"/></span><div><h2 id="settings-continuity">Keep work going</h2><p>Retry silent replies and continue interrupted chats when Orbit opens. Each retry sends a request to the same provider and may use credits.</p></div></div>
+        <div className="section-label"><span className="section-icon"><Icon name="bolt"/></span><div><h2 id="settings-continuity">{uiText(en.keep_work_going)}</h2><p>{uiText(en.retry_silent_replies_and_continue_interrupted_chats_when_orbit)}</p></div></div>
         <label className="checkbox"><input type="checkbox" checked={(data.continuity ?? defaultContinuity).autoContinue} onChange={event => {
           const next = { ...(data.continuity ?? defaultContinuity), autoContinue: event.target.checked };
           void window.orbit.continuity(next).then(result => result.ok ? update({ ...data, continuity: next }) : setPreferenceError(result.error)).catch(preferenceFailed);
-        }}/> Keep work going on its own</label>
-        <label className="field-inline">Restart a silent reply after <select disabled={!(data.continuity ?? defaultContinuity).autoContinue} value={(data.continuity ?? defaultContinuity).stallSeconds} onChange={event => {
+        }}/>{uiText(en.keep_work_going_on_its_own)}</label>
+        <label className="field-inline">{uiText(en.restart_a_silent_reply_after)}<select disabled={!(data.continuity ?? defaultContinuity).autoContinue} value={(data.continuity ?? defaultContinuity).stallSeconds} onChange={event => {
           const next = { ...(data.continuity ?? defaultContinuity), stallSeconds: Number(event.target.value) };
           void window.orbit.continuity(next).then(result => result.ok ? update({ ...data, continuity: next }) : setPreferenceError(result.error)).catch(preferenceFailed);
         }}>{stallChoices.map(seconds => <option key={seconds} value={seconds}>{seconds < 120 ? seconds + ' seconds' : seconds / 60 + ' minutes'}</option>)}</select></label>
       </section>
       <section className="setting-card appearance" role="group" aria-labelledby="settings-appearance">
-        <div className="section-label"><span className="section-icon"><Icon name="sun"/></span><div><h2 id="settings-appearance">Appearance</h2></div></div>
-        <div className="appearance-row"><strong>Theme</strong><div className="segment" role="group" aria-label="Theme">
-          {(Object.keys(themeNames) as Theme[]).map(value => <button key={value} onClick={() => void theme(value).catch(preferenceFailed)} aria-pressed={data.theme === value} className={data.theme === value ? 'selected' : ''}>{themeNames[value]}</button>)}
+        <div className="section-label"><span className="section-icon"><Icon name="sun"/></span><div><h2 id="settings-appearance">{uiText(en.appearance)}</h2></div></div>
+        <div className="appearance-row"><strong><label htmlFor="interface-language">{uiText(en.language)}</label></strong>
+          <select id="interface-language" value={languageChoice()} onChange={event => {
+            void chooseLanguage(asChoice(event.target.value)).catch(() => setPreferenceError(uiText(en.language_preference_could_not_be_saved)));
+          }}>
+            <option value="system">{uiText(en.system_language)}</option>
+            <option value="en" lang="en">English</option>
+            <option value="zh-CN" lang="zh-CN">简体中文</option>
+          </select></div>
+        <div className="appearance-row"><strong>{uiText(en.theme)}</strong><div className="segment" role="group" aria-label={uiText(en.theme)}>
+          {(Object.keys(themeNames) as Theme[]).map(value => <button key={value} onClick={() => void theme(value).catch(preferenceFailed)} aria-pressed={data.theme === value} className={data.theme === value ? 'selected' : ''}>{uiText(translatedThemeNames[value])}</button>)}
         </div></div>
-        <div className="appearance-row"><strong>Accent</strong><div className="accent-choices" role="group" aria-label="Accent">
+        <div className="appearance-row"><strong>{uiText(en.accent)}</strong><div className="accent-choices" role="group" aria-label={uiText(en.accent)}>
           {(Object.keys(accentNames) as Accent[]).map(value => <button key={value} data-swatch={value} onClick={() => void accent(value).catch(preferenceFailed)} aria-pressed={(data.accent ?? 'sun') === value}>
-            <i aria-hidden="true"/>{accentNames[value]}
+            <i aria-hidden="true"/>{uiText(translatedAccentNames[value])}
           </button>)}
         </div></div>
-        <div className="appearance-row"><strong>Reading font</strong><div className="segment" role="group" aria-label="Reading font">
-          {(Object.keys(readingFontNames) as ReadingFont[]).map(value => <button key={value} onClick={() => void readingFont(value).catch(preferenceFailed)} aria-pressed={(data.readingFont ?? 'sans') === value} className={(data.readingFont ?? 'sans') === value ? 'selected' : ''}>{readingFontNames[value]}</button>)}
+        <div className="appearance-row"><strong>{uiText(en.reading_font)}</strong><div className="segment" role="group" aria-label={uiText(en.reading_font)}>
+          {(Object.keys(readingFontNames) as ReadingFont[]).map(value => <button key={value} onClick={() => void readingFont(value).catch(preferenceFailed)} aria-pressed={(data.readingFont ?? 'sans') === value} className={(data.readingFont ?? 'sans') === value ? 'selected' : ''}>{uiText(translatedReadingFontNames[value])}</button>)}
         </div></div>
-        <div className="appearance-row"><strong>Text size</strong><div className="segment" role="group" aria-label="Text size">
+        <div className="appearance-row"><strong>{uiText(en.text_size)}</strong><div className="segment" role="group" aria-label={uiText(en.text_size)}>
           {zoomLevels.map(value => <button key={value} onClick={() => void zoom(value).catch(preferenceFailed)} aria-pressed={(data.zoom ?? 1) === value}
             className={(data.zoom ?? 1) === value ? 'selected' : ''}>{value * 100}%</button>)}
         </div></div>
@@ -336,36 +349,36 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
           <label className="checkbox"><input type="checkbox" checked={!data.hideFollowUps} onChange={event => {
             const hide = !event.target.checked;
             void window.orbit.hideFollowUps(hide).then(result => result.ok ? update({ ...data, hideFollowUps: hide }) : setPreferenceError(result.error)).catch(preferenceFailed);
-          }}/> Suggest follow-up questions</label>
-          <p className="muted font-note">Two short questions under a finished chat reply. Orbit picks them on this PC, and choosing one only fills the message box.</p>
+          }}/>{uiText(en.suggest_follow_up_questions)}</label>
+          <p className="muted font-note">{uiText(en.two_short_questions_under_a_finished_chat_reply_orbit)}</p>
         </div>
         <details className="settings-options">
-          <summary>Fonts and typing</summary>
-          <FontPicker label="Interface font" value={fonts.ui} choices={interfaceFonts} save={name => setFonts({ ...fonts, ui: name })}/>
-          <FontPicker label="Code font" value={fonts.code} choices={codeFonts} save={name => setFonts({ ...fonts, code: name })}/>
-          <div className="appearance-row"><strong><label htmlFor="code-size">Code size</label></strong>
+          <summary>{uiText(en.fonts_and_typing)}</summary>
+          <FontPicker id="font-interface-font" label={uiText(en.interface_font)} value={fonts.ui} choices={interfaceFonts} save={name => setFonts({ ...fonts, ui: name })}/>
+          <FontPicker id="font-code-font" label={uiText(en.code_font)} value={fonts.code} choices={codeFonts} save={name => setFonts({ ...fonts, code: name })}/>
+          <div className="appearance-row"><strong><label htmlFor="code-size">{uiText(en.code_size)}</label></strong>
             <select id="code-size" value={fonts.codeSize ?? ''} onChange={event => {
               const size = codeSizes.find(item => String(item) === event.target.value);
               void setFonts({ ...fonts, codeSize: size }).then(error => { if (error) setPreferenceError(error); });
             }}>
-              <option value="">Default</option>
-              {codeSizes.map(size => <option key={size} value={size}>{size} px</option>)}
+              <option value="">{uiText(en.msg_default)}</option>
+              {codeSizes.map(size => <option key={size} value={size}>{uiText(en.px, size)}</option>)}
             </select>
           </div>
-          <p className="muted font-note">Orbit uses the font only if it is installed. If it is missing, the default font shows instead.</p>
+          <p className="muted font-note">{uiText(en.orbit_uses_the_font_only_if_it_is_installed)}</p>
           <div className="settings-toggle">
             <label className="checkbox"><input type="checkbox" checked={Boolean(data.spellcheck)} onChange={event => {
               const value = event.target.checked;
               void window.orbit.spellcheck(value).then(result => result.ok ? update({ ...data, spellcheck: value }) : setPreferenceError(result.error)).catch(preferenceFailed);
-            }}/> Check spelling as I type</label>
-            <p className="muted font-note">Uses the Windows spell checker on this computer. Right-click an underlined word for suggestions.</p>
+            }}/>{uiText(en.check_spelling_as_i_type)}</label>
+            <p className="muted font-note">{uiText(en.uses_the_windows_spell_checker_on_this_computer_right)}</p>
           </div>
           <div className="settings-toggle">
             <label className="checkbox"><input type="checkbox" checked={Boolean(data.vimKeys)} onChange={event => {
               const value = event.target.checked;
               void window.orbit.vimKeys(value).then(result => result.ok ? update({ ...data, vimKeys: value }) : setPreferenceError(result.error)).catch(preferenceFailed);
-            }}/> Vim keys in the message box</label>
-            <p className="muted font-note">Escape switches to Normal mode for moving and editing with keys such as h, j, k, l, w, b, x and dd. Press i to type again.</p>
+            }}/>{uiText(en.vim_keys_in_the_message_box)}</label>
+            <p className="muted font-note">{uiText(en.escape_switches_to_normal_mode_for_moving_and_editing)}</p>
           </div>
         </details>
       </section>

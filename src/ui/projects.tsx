@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { useRef, useState } from 'react';
 import { accentNames, projectColors, uploadAccept, type Attachment, type Project, type ProjectColor, type Thread } from '../shared';
 import { AttachmentList, prepareUpload } from './uploads';
@@ -9,10 +11,10 @@ export const projectNameError = 'Enter a project name to save.';
 export const projectHint = "How should Orbit work in this project? For example: \"I'm writing my thesis on coral reefs. Keep answers short and cite sources.\"";
 
 export function ProjectColors({ value, change }: { value: ProjectColor; change: (value: ProjectColor) => void }) {
-  return <div className="accent-choices" role="group" aria-label="Project color">
+  return <div className="accent-choices" role="group" aria-label={uiText(en.project_color)}>
     {projectColors.map(color => <button key={color} type="button" data-swatch={color}
       onClick={() => change(color)} aria-pressed={color === value}>
-      <i aria-hidden="true"/>{color === 'stone' ? 'Stone' : accentNames[color]}
+      <i aria-hidden="true"/>{color === 'stone' ? uiText(en.stone) : accentNames[color]}
     </button>)}
   </div>;
 }
@@ -32,7 +34,7 @@ export function ProjectPage({ project, chats, update, openChat, openFile, delete
 
   async function save() {
     if (!name.trim()) {
-      setNameError(projectNameError);
+      setNameError(uiText(projectNameError));
       nameField.current?.focus();
       return;
     }
@@ -52,7 +54,7 @@ export function ProjectPage({ project, chats, update, openChat, openFile, delete
         update(result.value);
       }
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Orbit could not read the project file.');
+      setError(failure instanceof Error ? failure.message : uiText(en.label_orbit_could_not_read_the_project_file));
     } finally { setBusy(false); }
   }
   async function remove(id: string) {
@@ -64,35 +66,35 @@ export function ProjectPage({ project, chats, update, openChat, openFile, delete
     } finally { setBusy(false); }
   }
   return <section className="project-page">
-    <div className="page-heading"><div><h1>{project.name}</h1><p>Chats here use this project's instructions and files.</p></div></div>
+    <div className="page-heading"><div><h1>{project.name}</h1><p>{uiText(en.chats_here_use_this_project_s_instructions_and_files)}</p></div></div>
     <form className="setting-card project-instructions" onSubmit={event => { event.preventDefault(); void save(); }}>
-      <label>Name<input ref={nameField} value={name} aria-required="true" maxLength={100}
+      <label>{uiText(en.name)}<input ref={nameField} value={name} aria-required="true" maxLength={100}
         aria-invalid={nameError ? true : undefined} aria-describedby={nameError ? 'project-name-error' : undefined}
         onChange={event => { setName(event.target.value); if (event.target.value.trim()) setNameError(''); }}/></label>
       {nameError && <p id="project-name-error" className="error" role="alert">{nameError}</p>}
       <ProjectColors value={color} change={setColor}/>
-      <label>Instructions<textarea value={instructions} placeholder={projectHint}
+      <label>{uiText(en.instructions)}<textarea value={instructions} placeholder={uiText(projectHint)}
         rows={2} maxLength={12000} onChange={event => setInstructions(event.target.value)}/></label>
-      <div className="form-actions"><button className="secondary danger-text" type="button" disabled={busy} onClick={deleteProject}>Delete project</button>
-        <button className="primary" disabled={busy}>Save</button></div>
+      <div className="form-actions"><button className="secondary danger-text" type="button" disabled={busy} onClick={deleteProject}>{uiText(en.delete_project)}</button>
+        <button className="primary" disabled={busy}>{uiText(en.save)}</button></div>
     </form>
     <section className="setting-card">
-      <div className="project-section"><h2>Files</h2><button type="button" className="secondary" disabled={busy || project.files.length >= 20}
-        onClick={() => input.current?.click()}><Icon name="plus" size={16}/> Add files</button></div>
+      <div className="project-section"><h2>{uiText(en.files)}</h2><button type="button" className="secondary" disabled={busy || project.files.length >= 20}
+        onClick={() => input.current?.click()}><Icon name="plus" size={16}/>{uiText(en.add_files)}</button></div>
       <input type="file" ref={input} accept={uploadAccept} hidden multiple onChange={event => {
         const files = Array.from(event.currentTarget.files ?? []);
         event.currentTarget.value = '';
         if (files.length) void add(files);
       }}/>
       <AttachmentList rows={project.files.map(file => ({ key: file.id, name: file.name, file }))} remove={id => void remove(id)} open={openFile}/>
-      {!project.files.length && !busy && <p className="muted">No files yet. Choose Add files to give this project's chats the same reference material.</p>}
-      {busy && <p className="muted" role="status">Working with project files</p>}
+      {!project.files.length && !busy && <p className="muted">{uiText(en.no_files_yet_choose_add_files_to_give_this)}</p>}
+      {busy && <p className="muted" role="status">{uiText(en.working_with_project_files)}</p>}
       {error && <ErrorNote error={error}/>}
     </section>
     <section className="setting-card">
-      <div className="project-section"><h2>Chats</h2></div>
+      <div className="project-section"><h2>{uiText(en.chats)}</h2></div>
       {chats.map(chat => <button type="button" className="sidebar-row" key={chat.id} onClick={() => openChat(chat.id)}>{chat.title}</button>)}
-      {!chats.length && <p className="muted">No chats in this project yet. Choose Move to project in a chat's actions menu to add one.</p>}
+      {!chats.length && <p className="muted">{uiText(en.no_chats_in_this_project_yet_choose_move_to)}</p>}
     </section>
   </section>;
 }

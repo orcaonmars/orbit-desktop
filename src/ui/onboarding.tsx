@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { isLocalProvider, keyedConnections, presets, requiresProviderKey, type Connection, type ProviderKind } from '../shared';
 import { OllamaSetup } from './ollama-setup';
@@ -177,11 +179,11 @@ export function Onboarding({ connections, onFinish, onSkip }: {
               fill={reply ? 'var(--accent)' : 'var(--bg)'}/>
           </g>
         </svg>
-        <div><p className="onboard-step">Welcome to Orbit <span aria-hidden="true">·</span> Step {choice ? 2 : 1} of 2</p>
-          <h1 id="onboard-heading" tabIndex={-1} ref={title}>{choice?.title ?? 'How do you want to connect?'}</h1>
-          <p>{reply ? 'You’re connected. Start chatting to edit the example in your first chat.'
-            : choice ? 'Send a short greeting to test your connection. Your first chat will have an example you can edit.'
-              : 'You can switch any time in Settings.'}</p>
+        <div><p className="onboard-step">{uiText(en.welcome_to_orbit)}<span aria-hidden="true">·</span>{uiText(en.step)}{choice ? 2 : 1}{uiText(en.of_2)}</p>
+          <h1 id="onboard-heading" tabIndex={-1} ref={title}>{choice?.title ?? uiText(en.how_do_you_want_to_connect)}</h1>
+          <p>{reply ? uiText(en.you_re_connected_start_chatting_to_edit_the_example)
+            : choice ? uiText(en.send_a_short_greeting_to_test_your_connection_your)
+              : uiText(en.you_can_switch_any_time_in_settings)}</p>
         </div>
       </header>
       <div className="onboard-actions">
@@ -193,40 +195,40 @@ export function Onboarding({ connections, onFinish, onSkip }: {
         </button>)}</div>}
         {choice && connection && <form className="onboard-panel" noValidate onSubmit={event => void test(event)}>
           <div className="form-grid onboard-fields">
-            {choice.id !== 'plan' && <label className="wide">Provider<select data-provider value={kind} disabled={waiting}
+            {choice.id !== 'plan' && <label className="wide">{uiText(en.provider)}<select data-provider value={kind} disabled={waiting}
               onChange={event => choose(choice, event.target.value as ProviderKind)}>
               {choice.providers.map(provider => <option key={provider} value={provider}>{presets[provider].label}</option>)}
             </select></label>}
-            {kind === 'custom' && <label className="wide">Base URL<input type="url" required maxLength={2048}
-              placeholder="http://localhost:8000/v1" value={connection.url} disabled={waiting} ref={urlField} {...problemProps('url')}
+            {kind === 'custom' && <label className="wide">{uiText(en.base_url)}<input type="url" required maxLength={2048}
+              placeholder={uiText(en.http_localhost_8000_v1)} value={connection.url} disabled={waiting} ref={urlField} {...problemProps('url')}
               onChange={event => { setConnection({ ...connection, url: event.target.value }); setModels([]); clearResult(); }}/></label>}
             {kind === 'codex' && <CodexSignIn disabled={waiting} onReady={ready => { setSignedIn(ready); clearResult(); }}/>}
             {kind === 'ollama' && <OllamaSetup disabled={waiting} onModels={loadedModels}/>}
-            {local ? <label className="wide">Model<select value={loaded ? connection.model : ''} disabled={waiting || !models.length}
+            {local ? <label className="wide">{uiText(en.model)}<select value={loaded ? connection.model : ''} disabled={waiting || !models.length}
               ref={modelSelect} {...problemProps('model')} aria-describedby={!models.length ? 'onboard-models-reason' : undefined}
               onChange={event => { setConnection({ ...connection, model: event.target.value }); clearResult(); }}>
-              <option value="" disabled>{waiting ? 'Looking for models…' : models.length ? 'Choose a model' : 'No model selected'}</option>
+              <option value="" disabled>{waiting ? uiText(en.looking_for_models) : models.length ? uiText(en.choose_a_model) : uiText(en.no_model_selected)}</option>
               {models.map(model => <option key={model} value={model}>{model}</option>)}
             </select></label> : kind !== 'codex' && <>
-              <label>Model ID<input required value={connection.model} list="onboard-models" maxLength={256}
-                disabled={waiting} placeholder="Enter a model ID" ref={modelInput} {...problemProps('model')}
+              <label>{uiText(en.model_id)}<input required value={connection.model} list="onboard-models" maxLength={256}
+                disabled={waiting} placeholder={uiText(en.enter_a_model_id)} ref={modelInput} {...problemProps('model')}
                 onChange={event => { setConnection({ ...connection, model: event.target.value }); clearResult(); }}/>
                 <datalist id="onboard-models">{models.map(model => <option key={model} value={model}/>)}</datalist>
               </label>
-              <label>API key {kind === 'custom' && '(optional)'}<input type="password" autoComplete="off"
+              <label>{uiText(en.api_key)}{kind === 'custom' && '(optional)'}<input type="password" autoComplete="off"
                 required={requiresProviderKey(connection.kind) && !connection.keyMask} maxLength={4096} value={key}
-                placeholder={connection.keyMask ? 'Saved key' : 'Enter your API key'} disabled={waiting} ref={keyField} {...problemProps('key')}
+                placeholder={connection.keyMask ? uiText(en.saved_key) : uiText(en.enter_your_api_key)} disabled={waiting} ref={keyField} {...problemProps('key')}
                 onChange={event => { setKey(event.target.value); setModels([]); clearResult(); }}/></label>
             </>}
           </div>
-          {local && !models.length && <p id="onboard-models-reason" className="visually-hidden">Select an installed model after the server responds.</p>}
-          {reply && <div className="onboard-reply" role="status"><strong><Icon name="check" size={16}/> Connected</strong><p>{reply}</p></div>}
+          {local && !models.length && <p id="onboard-models-reason" className="visually-hidden">{uiText(en.select_an_installed_model_after_the_server_responds)}</p>}
+          {reply && <div className="onboard-reply" role="status"><strong><Icon name="check" size={16}/>{uiText(en.connected)}</strong><p>{reply}</p></div>}
           <div className="form-actions onboard-controls">
             {!reply && kind !== 'codex' && kind !== 'ollama' && <button className="secondary" type="button" disabled={waiting}
-              onClick={() => void detect(connection)}>{local ? 'Refresh models' : 'Load models'}</button>}
+              onClick={() => void detect(connection)}>{local ? uiText(en.refresh_models) : uiText(en.load_models)}</button>}
             <button className={reply ? 'secondary' : 'primary'} type="submit" data-test disabled={unavailable}>
-              {reply ? 'Test again' : 'Test connection'}</button>
-            {reply && <button type="button" className="primary" data-start disabled={unavailable} onClick={() => void save()}>Start chatting</button>}
+              {reply ? uiText(en.test_again) : uiText(en.test_connection_5bcf31)}</button>
+            {reply && <button type="button" className="primary" data-start disabled={unavailable} onClick={() => void save()}>{uiText(en.start_chatting)}</button>}
           </div>
         </form>}
         {busy && <p className="onboard-status" role="status">{busy}</p>}
@@ -234,8 +236,8 @@ export function Onboarding({ connections, onFinish, onSkip }: {
         <footer className="onboard-footer">
           {choice && <button type="button" className="secondary" disabled={waiting} onClick={() => {
             setChoice(undefined); setConnection(undefined); setKey(''); setModels([]); clearResult();
-          }}>Back</button>}
-          <button type="button" className="setup-later" disabled={waiting} onClick={() => void skip()}>Skip setup</button>
+          }}>{uiText(en.back)}</button>}
+          <button type="button" className="setup-later" disabled={waiting} onClick={() => void skip()}>{uiText(en.skip_setup)}</button>
         </footer>
       </div>
     </div>

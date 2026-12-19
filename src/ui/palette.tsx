@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { useEffect, useRef, useState } from 'react';
 import { chatSearch, resumeMatches, type ChatMatch } from './chat-search';
 import type { Thread } from '../shared';
@@ -34,7 +36,7 @@ export function Palette({ actions, chats, openChat, close, resume }: {
     navigatingToChat.current = Boolean(action.id);
     close(); action.run();
   }
-  return <div className="overlay palette-overlay" onKeyDown={keepDialogFocus}><section className="modal palette" role="dialog" aria-modal="true" aria-label={onlySessions ? 'Resume session' : 'Command palette'}>
+  return <div className="overlay palette-overlay" onKeyDown={keepDialogFocus}><section className="modal palette" role="dialog" aria-modal="true" aria-label={onlySessions ? uiText(en.resume_session) : uiText(en.command_palette)}>
     <div className="palette-search"><Icon name="search"/><input ref={search} type="search" value={query} placeholder={label} aria-label={label}
       role="combobox" aria-expanded={list.length > 0} aria-controls="palette-list" aria-autocomplete="list"
       aria-activedescendant={list.length ? paletteOptionId(current) : undefined} onChange={event => { setQuery(event.target.value); select(0); }} onKeyDown={event => {
@@ -45,16 +47,16 @@ export function Palette({ actions, chats, openChat, close, resume }: {
         select(next);
         document.getElementById(paletteOptionId(next))?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
       } else if (event.key === 'Enter') { event.preventDefault(); run(list[current]); }
-    }}/><button className="icon-plain" aria-label="Close command palette" title="Close command palette" onClick={close}><Icon name="close" size={16}/></button></div>
-    <div className="palette-list scroll" id="palette-list" role="listbox" aria-label="Results">{list.map((action, index) => <button key={action.id ?? action.label}
+    }}/><button className="icon-plain" aria-label={uiText(en.close_command_palette)} title={uiText(en.close_command_palette)} onClick={close}><Icon name="close" size={16}/></button></div>
+    <div className="palette-list scroll" id="palette-list" role="listbox" aria-label={uiText(en.results)}>{list.map((action, index) => <button key={action.id ?? action.label}
       id={paletteOptionId(index)} role="option" aria-selected={index === current} className={index === current ? 'current' : ''} onMouseEnter={() => select(index)} onClick={() => run(action)}>
       <Icon name={action.icon} size={17}/><span>{action.label}{action.snippet && <small>{action.snippet.before}
         <mark>{action.snippet.match}</mark>{action.snippet.after}</small>}</span>{action.keys && <kbd>{action.keys}</kbd>}</button>)}
     </div>
     {!list.length && <p className="palette-empty muted" role="status">{onlySessions
-      ? query.trim() ? 'No saved sessions match. Try fewer words.' : 'Your saved chats and tasks will appear here.'
+      ? query.trim() ? uiText(en.no_saved_sessions_match_try_fewer_words) : uiText(en.your_saved_chats_and_tasks_will_appear_here)
       : query.trim()
       ? 'No chats or actions match “' + query + '”. Try fewer or different words.'
-      : 'No chats or actions to show yet.'}</p>}
+      : uiText(en.no_chats_or_actions_to_show_yet)}</p>}
   </section></div>;
 }

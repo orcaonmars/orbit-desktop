@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { useEffect, useRef, useState } from 'react';
 import { recommendedOllamaModel, type OllamaProgress, type OllamaStatus } from '../shared';
 
@@ -63,8 +65,8 @@ export function OllamaSetup({ onModels, disabled }: {
   return <div className="wide provider-setup">
     {progress ? <>
       <p className="muted" role="status">{message}</p>
-      <progress aria-label="Model download" max={100} value={progress.percent}/>
-      <button type="button" className="secondary" onClick={() => void window.orbit.ollamaCancel()}>Cancel download</button>
+      <progress aria-label={uiText(en.model_download)} max={100} value={progress.percent}/>
+      <button type="button" className="secondary" onClick={() => void window.orbit.ollamaCancel()}>{uiText(en.cancel_download)}</button>
     </> : <>
       {(!error || status) && <p className="muted" role="status">{labels[status?.state ?? 'checking']}
         {status?.state === 'running' && !status.models.length && ' No models installed yet.'}
@@ -72,11 +74,11 @@ export function OllamaSetup({ onModels, disabled }: {
       {error && <p className="error" role="alert">{error}</p>}
       <div className="form-actions">
         {status?.state === 'missing' && <button type="button" className="secondary" disabled={disabled}
-          onClick={() => void window.orbit.ollamaDownload().then(result => { if (!result.ok) setError('Visit https://ollama.com/download/windows to install Ollama.'); })}>Download Ollama ↗</button>}
+          onClick={() => void window.orbit.ollamaDownload().then(result => { if (!result.ok) setError('Visit https://ollama.com/download/windows to install Ollama.'); })}>{uiText(en.download_ollama)}</button>}
         {canPull && <button type="button" className="primary" data-pull disabled={disabled}
-          onClick={() => void refresh(true)}>Get {recommendedOllamaModel} · 2 GB</button>}
+          onClick={() => void refresh(true)}>{uiText(en.get_2_gb, recommendedOllamaModel)}</button>}
         <button type="button" className="secondary" disabled={disabled || (!status && !error)}
-          onClick={() => void refresh()}>Refresh models</button>
+          onClick={() => void refresh()}>{uiText(en.refresh_models)}</button>
       </div>
     </>}
   </div>;

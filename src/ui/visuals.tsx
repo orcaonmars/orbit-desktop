@@ -1,3 +1,7 @@
+import { useSyncExternalStore } from 'react';
+import { subscribeLocale, localeVersion } from './locale';
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { lazy, memo, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Options } from 'react-markdown';
 import type { Attachment } from '../shared';
@@ -54,8 +58,8 @@ export function Mark({ size = 22, orbiting = false }: { size?: number; orbiting?
 }
 
 export function OrbitIndicator({ writing = false, size = 22 }: { writing?: boolean; size?: number }) {
-  return <span className="orbit-indicator" role="status" aria-label={writing ? 'Orbit is writing' : 'Thinking'}>
-    <Mark size={size} orbiting/><span className="orbit-fallback" aria-hidden="true">{writing ? 'Writing' : 'Thinking'}</span>
+  return <span className="orbit-indicator" role="status" aria-label={writing ? uiText(en.orbit_is_writing) : uiText(en.thinking)}>
+    <Mark size={size} orbiting/><span className="orbit-fallback" aria-hidden="true">{writing ? uiText(en.writing) : uiText(en.thinking)}</span>
   </span>;
 }
 
@@ -73,17 +77,17 @@ function CopyButton({ read, label, name }: { read: () => string; label: string; 
   return <>
     <button className="text-action" aria-label={name ?? label} type="button" onClick={() => void copy()}>
       {copied ? <Icon name="check" size={16}/> : <Icon name="copy" size={16}/>}
-      <span aria-hidden="true">{copied ? 'Copied' : label}</span>
+      <span aria-hidden="true">{copied ? uiText(en.copied) : label}</span>
     </button>
-    <span className="visually-hidden" role="status" aria-live="polite">{copied ? 'Copied' : ''}</span>
+    <span className="visually-hidden" role="status" aria-live="polite">{copied ? uiText(en.copied) : ''}</span>
   </>;
 }
 
 function TableBlock({ children }: { children: ReactNode }) {
   const table = useRef<HTMLTableElement>(null);
   return <div className="markdown-table">
-    <div className="table-copy"><CopyButton label="Copy as CSV" read={() => table.current ? toCsv(table.current) : ''}/></div>
-    <div className="table-wrap" tabIndex={0} role="region" aria-label="Table"><table ref={table}>{children}</table></div>
+    <div className="table-copy"><CopyButton label={uiText(en.copy_as_csv)} read={() => table.current ? toCsv(table.current) : ''}/></div>
+    <div className="table-wrap" tabIndex={0} role="region" aria-label={uiText(en.table)}><table ref={table}>{children}</table></div>
   </div>;
 }
 
@@ -92,18 +96,18 @@ function CodeBlock({ code, language, save, canvas }: {
 }) {
   const [wrap, setWrap] = useState(false);
   return <div className="code-block"><div className="code-head"><span>{language}</span><div>
-    <CopyButton label="Copy" name={language && language !== 'text' ? 'Copy ' + language + ' code' : 'Copy code'} read={() => code}/>
-    {save && <button className="text-action" type="button" onClick={() => save(code)}>Save</button>}
-    {canvas && <button className="text-action" type="button" onClick={canvas}>Canvas</button>}
+    <CopyButton label={uiText(en.copy)} name={language && language !== 'text' ? 'Copy ' + language + ' code' : 'Copy code'} read={() => code}/>
+    {save && <button className="text-action" type="button" onClick={() => save(code)}>{uiText(en.save)}</button>}
+    {canvas && <button className="text-action" type="button" onClick={canvas}>{uiText(en.canvas)}</button>}
     <details>
-      <summary className="icon-plain" aria-label="Code options" title="Code options"><Icon name="more" size={16}/></summary>
+      <summary className="icon-plain" aria-label={uiText(en.code_options)} title={uiText(en.code_options)}><Icon name="more" size={16}/></summary>
       <div className="flyout"><button type="button" onClick={event => {
         setWrap(value => !value);
         const details = event.currentTarget.closest('details');
         if (details) details.open = false;
-      }}>{wrap ? 'Turn off line wrap' : 'Wrap lines'}</button></div>
+      }}>{wrap ? uiText(en.turn_off_line_wrap) : uiText(en.wrap_lines)}</button></div>
     </details>
-  </div></div><pre tabIndex={0} role="region" aria-label={language ? language + ' code' : 'Code'} className={wrap ? 'wrap-code' : ''}><code><Syntax code={code} language={language}/></code></pre></div>;
+  </div></div><pre tabIndex={0} role="region" aria-label={language ? language + ' code' : uiText(en.code)} className={wrap ? 'wrap-code' : ''}><code><Syntax code={code} language={language}/></code></pre></div>;
 }
 
 /** Name an image without alt text after its file, so it is never announced as a bare "Image". */
@@ -131,6 +135,7 @@ const MathMessage = lazy(async () => {
 });
 
 export const RenderMessage = memo(function RenderMessage(props: MessageProps) {
+  useSyncExternalStore(subscribeLocale, localeVersion, localeVersion);
   if (props.streaming) return streamingBlocks(props.text).map((text, index) =>
     <RenderMessage key={index} text={text}/>);
   if (!/\$|\\[([]/.test(props.text)) return <MessageMarkdown {...props}/>;
@@ -148,7 +153,7 @@ function MessageMarkdown({ text, save, canvas, math, photos, openPhoto }: Messag
         onClick={() => openPhoto(file)}>{children}</button> : <>{children}</>;
     },
     a: ({ children }) => <span className="text-link">{children}</span>,
-    img: ({ alt, src }) => <span className="muted">{alt || imageName(src) || 'Image'}</span>,
+    img: ({ alt, src }) => <span className="muted">{alt || imageName(src) || uiText(en.image)}</span>,
     table: ({ children }) => <TableBlock>{children}</TableBlock>,
     pre: ({ node, children }) => {
       const child = node?.children[0];
@@ -172,12 +177,12 @@ const thoughtToggle = {
 export function ThoughtLine({ text, milliseconds, running }: { text?: string; milliseconds?: number; running?: boolean }) {
   const [open, setOpen] = useState(false);
   const panel = useId();
-  if (running) return <div className="thought-line" aria-hidden="true">Thinking</div>;
+  if (running) return <div className="thought-line" aria-hidden="true">{uiText(en.thinking)}</div>;
   if (!text) return null;
   const seconds = Math.round((milliseconds ?? 0) / 1000);
   return <div className="thought-line" style={{ display: 'block' }}>
     <button type="button" style={thoughtToggle} aria-expanded={open} aria-controls={panel} onClick={() => setOpen(value => !value)}>
-      {(milliseconds ?? 0) < 2000 ? 'Thought for a moment' : 'Thought for ' + seconds + ' seconds'}
+      {(milliseconds ?? 0) < 2000 ? uiText(en.thought_for_a_moment) : 'Thought for ' + seconds + ' seconds'}
       <Icon name="down" size={14}/></button>
     <div id={panel} className="thought-text scroll" hidden={!open}>{text}</div>
   </div>;

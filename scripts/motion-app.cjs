@@ -297,6 +297,25 @@ app.whenReady().then(async () => {
     await viewport(2000, 1040);
     await wait("!document.querySelector('.sidebar[aria-modal=true]') && !document.querySelector('main').inert", 'wide workspace remains nonmodal');
   }
+  // Exercise the real selector, renderer and CSS at 200% with a 400 CSS-pixel viewport.
+  // The disposable profile contains only the synthetic history above.
+  if (zoom === 2) {
+    if (!await run("!!document.querySelector('[aria-label=\"Settings\"]')")) await click('[aria-label="Show sidebar"]');
+    await click('[aria-label="Settings"]');
+    await wait("!!document.getElementById('interface-language')", 'language choice');
+    await run("const select = document.getElementById('interface-language'); select.value = 'zh-CN'; select.dispatchEvent(new Event('change', {bubbles:true}));");
+    await wait("document.documentElement.lang === 'zh-CN' && document.getElementById('settings-heading')?.textContent === '设置'", 'Chinese Settings');
+    await contents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', {width:800, height:600, deviceScaleFactor:1, mobile:false});
+    await wait("innerWidth === 400", 'narrow Chinese Settings');
+    await run("document.getElementById('interface-language').scrollIntoView({block:'center'})");
+    await wait(`(() => { const field = document.getElementById('interface-language');
+      const label = field.labels[0]; const rect = field.getBoundingClientRect();
+      return field.value === 'zh-CN' && label.textContent === '语言' && rect.width > 0 && rect.left >= -1 && rect.right <= innerWidth + 1 &&
+        document.documentElement.scrollWidth <= innerWidth + 1 && label.scrollWidth <= label.clientWidth + 1;
+    })()`, 'language picker fits at double size');
+    await run("document.getElementById('interface-language').value = 'en'; document.getElementById('interface-language').dispatchEvent(new Event('change', {bubbles:true}));");
+    await wait("document.documentElement.lang === 'en' && document.getElementById('settings-heading')?.textContent === 'Settings'", 'switch back without restarting');
+  }
   console.log('Renderer motion: instant and streamed replies, history, three panels, focus and accessibility passed.');
   app.exit(0);
 }).catch(error => { console.error(error.stack); app.exit(1); });

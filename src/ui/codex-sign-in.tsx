@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { useEffect, useRef, useState } from 'react';
 import type { CodexStatus } from '../shared';
 
@@ -41,8 +43,8 @@ export function CodexSignIn({ onReady, disabled }: { onReady?: (ready: boolean) 
     <p className={error ? 'error' : 'muted'} role={error ? 'alert' : 'status'}>{error || labels[status]}</p>
     <div className="form-actions">
       {status !== 'signed-in' && <button type="button" className="primary" disabled={waiting || status === 'missing'}
-        onClick={() => void refresh(true)}>Sign in</button>}
-      <button type="button" className="secondary" disabled={waiting} onClick={() => void refresh()}>Check again</button>
+        onClick={() => void refresh(true)}>{uiText(en.sign_in)}</button>}
+      <button type="button" className="secondary" disabled={waiting} onClick={() => void refresh()}>{uiText(en.check_again)}</button>
     </div>
   </div>;
 }

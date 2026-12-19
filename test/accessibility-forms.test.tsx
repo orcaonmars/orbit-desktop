@@ -117,7 +117,7 @@ describe('form validation', () => {
     expect(html).toContain('<button class="primary">Save</button>');
     expect(html).not.toContain('aria-invalid');
     const projects = source('projects.tsx');
-    expect(projects).toMatch(/setNameError\(projectNameError\);\n\s*nameField\.current\?\.focus\(\);/);
+    expect(projects).toMatch(/setNameError\(uiText\(projectNameError\)\);\n\s*nameField\.current\?\.focus\(\);/);
     expect(projects).toContain("aria-describedby={nameError ? 'project-name-error' : undefined}");
     expect(projectNameError).toBe('Enter a project name to save.');
   });

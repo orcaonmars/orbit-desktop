@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { useEffect, useState } from 'react';
 import type { DriveAppNote, DriveApps, DriveDraft, DriveLauncherOptions, DriveRequest, DriveSetup, DriveTiming } from '../drive-types';
 import type { Connection } from '../shared';
@@ -26,13 +28,11 @@ export function DriveAppLists({ apps, onSaved }: { apps?: DriveApps; onSaved: (a
     onSaved(result.value);
   }
   return <div className="form-grid drive-apps">
-    <label>Only these apps<textarea rows={3} value={only} spellCheck={false} placeholder="Any app"
+    <label>{uiText(en.only_these_apps)}<textarea rows={3} value={only} spellCheck={false} placeholder={uiText(en.any_app)}
       aria-describedby="drive-apps-note" onChange={event => setOnly(event.target.value)} onBlur={() => void save()}/></label>
-    <label>Never these apps<textarea rows={3} value={never} spellCheck={false} placeholder="Outlook"
+    <label>{uiText(en.never_these_apps)}<textarea rows={3} value={never} spellCheck={false} placeholder={uiText(en.outlook)}
       aria-describedby="drive-apps-note" onChange={event => setNever(event.target.value)} onBlur={() => void save()}/></label>
-    <p id="drive-apps-note" className="muted wide">One app per line, by name or program file, such as Notepad or chrome.exe.
-      Leave the first box empty to allow any app. Terminals, sign-in and permission prompts, password managers, remote
-      desktops and Orbit itself are always refused.</p>
+    <p id="drive-apps-note" className="muted wide">{uiText(en.one_app_per_line_by_name_or_program_file)}</p>
     {notice && <p className="muted wide" role="status">{notice}</p>}
   </div>;
 }
@@ -90,7 +90,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
 
   return <section className="setting-card" aria-labelledby="drive-title">
     <div className="section-label"><span className="section-icon"><Icon name="desktop"/></span>
-      <div><h2 id="drive-title" tabIndex={-1}>Drive for Windows</h2><p>Plan a step or control the app directly behind Orbit.</p></div>
+      <div><h2 id="drive-title" tabIndex={-1}>{uiText(en.drive_for_windows)}</h2><p>{uiText(en.plan_a_step_or_control_the_app_directly_behind)}</p></div>
     </div>
     <DriveDemoPanel/>
     <DriveSetupPanel revision={connectionRevision} onChange={(value, revision) => setSetup({ value, revision })}/>
@@ -108,42 +108,40 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
     <label className="checkbox"><input type="checkbox" checked={Boolean(tasks)} aria-describedby="drive-tasks-note" onChange={event => {
       const value = event.target.checked;
       void window.orbit.driveTasks(value).then(result => result.ok ? onTasks?.(value) : setNotice(result.error));
-    }}/> Let tasks use Drive</label>
-    <p id="drive-tasks-note" className="muted">In Act, the model can ask to control the app behind Orbit for one short goal.
-      Tasks preview by default. Confirm each request in Orbit and each click or keystroke with F8 on the PC.</p>
+    }}/>{uiText(en.let_tasks_use_drive)}</label>
+    <p id="drive-tasks-note" className="muted">{uiText(en.in_act_the_model_can_ask_to_control_the)}</p>
     <label className="checkbox"><input type="checkbox" role="switch" checked={enabled}
-      onChange={event => void toggle(event.target.checked)}/> Enable Drive until I leave Settings</label>
+      onChange={event => void toggle(event.target.checked)}/>{uiText(en.enable_drive_until_i_leave_settings)}</label>
     {enabled && <>
-      <p className="muted">Open the app you want directly behind Orbit. Start minimizes Orbit.
-        {mode === 'semantic' ? ' Pointer-free checks the named control locally. No model or image is used.'
+      <p className="muted">{uiText(en.open_the_app_you_want_directly_behind_orbit_start)}{mode === 'semantic' ? uiText(en.pointer_free_checks_the_named_control_locally_no_model)
           : ' Your request and the window’s numbered controls (never their contents) go to '
             + (connection ? connection.name + ' · ' + connection.model : 'the selected model') + '.'}
-        {' '}Never include passwords or private information.</p>
-      {mode !== 'semantic' && recipient && <p className="muted">Request destination: <strong>{recipient}</strong></p>}
+        {' '}{uiText(en.never_include_passwords_or_private_information)}</p>
+      {mode !== 'semantic' && recipient && <p className="muted">{uiText(en.request_destination)}<strong>{recipient}</strong></p>}
       <div className="form-grid">
-        <label>Mode<select disabled={busy} value={mode} onChange={event => setMode(event.target.value as DriveRequest['mode'])}>
-          <option value="dry">Dry-run</option><option value="guide">Guide</option><option value="ask">Ask each step</option><option value="drive">Drive</option>
-          <option value="semantic">Pointer-free</option>
+        <label>{uiText(en.mode)}<select disabled={busy} value={mode} onChange={event => setMode(event.target.value as DriveRequest['mode'])}>
+          <option value="dry">{uiText(en.dry_run)}</option><option value="guide">{uiText(en.guide)}</option><option value="ask">{uiText(en.ask_each_step)}</option><option value="drive">{uiText(en.drive)}</option>
+          <option value="semantic">{uiText(en.pointer_free)}</option>
         </select></label>
-        <label className="wide">What should Drive do?<input disabled={busy} value={goal} autoComplete="off" spellCheck={false}
-          maxLength={240} placeholder="Click plus" onChange={event => setGoal(event.target.value)}/></label>
+        <label className="wide">{uiText(en.what_should_drive_do)}<input disabled={busy} value={goal} autoComplete="off" spellCheck={false}
+          maxLength={240} placeholder={uiText(en.click_plus)} onChange={event => setGoal(event.target.value)}/></label>
       </div>
       {!busy && <TalkButton connection={connection} setGoal={setGoal} setActive={setSpeaking}/>}
       {mode !== 'semantic' && Boolean(notes?.length) && <label className="checkbox"><input type="checkbox" checked={useNotes} disabled={busy}
-        onChange={event => setNoteConsent(event.target.checked ? notesScope : '')}/> Share the matching app note for this request</label>}
+        onChange={event => setNoteConsent(event.target.checked ? notesScope : '')}/>{uiText(en.share_the_matching_app_note_for_this_request)}</label>}
       {mode !== 'semantic' && <label className="checkbox"><input type="checkbox" checked={vision} disabled={busy}
-        onChange={event => setVision(event.target.checked)}/> Include changed, masked images for a vision model</label>}
+        onChange={event => setVision(event.target.checked)}/>{uiText(en.include_changed_masked_images_for_a_vision_model)}</label>}
       {mode === 'guide' && <label className="checkbox"><input type="checkbox" checked={speakGuide} disabled={busy}
-        onChange={event => setSpeakGuide(event.target.checked)}/> Read the Guide marks aloud on this PC</label>}
-      <p className="muted">{mode === 'dry' ? 'Preview one step without sending input.'
-        : mode === 'guide' ? 'Mark up to three controls in order. You do the clicking.'
-        : mode === 'semantic' ? 'Name a visible navigation button or tab, such as “Click Back”. F8 uses it without moving the pointer.'
-        : mode === 'ask' ? 'Press F8 to confirm each step.' : 'Drive can scroll or follow a simple click you name. Confirm each planned step with F8 or reject it in the corner.'}
-        {' '}Move to pause. Press Esc twice to stop. Sessions end after 12 steps or two minutes.</p>
+        onChange={event => setSpeakGuide(event.target.checked)}/>{uiText(en.read_the_guide_marks_aloud_on_this_pc)}</label>}
+      <p className="muted">{mode === 'dry' ? uiText(en.preview_one_step_without_sending_input)
+        : mode === 'guide' ? uiText(en.mark_up_to_three_controls_in_order_you_do)
+        : mode === 'semantic' ? uiText(en.name_a_visible_navigation_button_or_tab_such_as)
+        : mode === 'ask' ? uiText(en.press_f8_to_confirm_each_step) : uiText(en.drive_can_scroll_or_follow_a_simple_click_you)}
+        {' '}{uiText(en.move_to_pause_press_esc_twice_to_stop_sessions)}</p>
       <div className="form-actions">
-        {busy ? <button className="secondary" onClick={() => void window.orbit.driveStop()}>Stop Drive</button>
+        {busy ? <button className="secondary" onClick={() => void window.orbit.driveStop()}>{uiText(en.stop_drive)}</button>
           : <button className="primary" disabled={speaking || !goal.trim() || (mode !== 'semantic' && !connection?.model)} onClick={() => void start()}>
-            {mode === 'dry' ? 'Start dry-run' : mode === 'guide' ? 'Show me where' : mode === 'ask' ? 'Start with approvals' : mode === 'semantic' ? 'Review one control' : 'Start Drive'}</button>}
+            {mode === 'dry' ? uiText(en.start_dry_run) : mode === 'guide' ? uiText(en.show_me_where) : mode === 'ask' ? uiText(en.start_with_approvals) : mode === 'semantic' ? uiText(en.review_one_control) : uiText(en.start_drive)}</button>}
       </div>
     </>}
     {notice && <p className="muted" role="status">{notice}</p>}
