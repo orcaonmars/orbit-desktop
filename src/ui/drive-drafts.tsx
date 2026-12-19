@@ -16,7 +16,7 @@ export function DriveDraftsPanel({ values = [], draft, busy, onLoad, onSaved }: 
       const result = await window.orbit.driveDrafts(next);
       if (result.ok) { setName(''); onSaved?.(result.value); }
       setNotice(result.ok ? message : result.error);
-    } catch { setNotice('Couldn’t save your Drive drafts. Try again.'); }
+    } catch { setNotice(uiText(en.drive_drafts_save_failed)); }
     finally { setSaving(false); }
   }
 
@@ -25,10 +25,10 @@ export function DriveDraftsPanel({ values = [], draft, busy, onLoad, onSaved }: 
     <p className="muted">{uiText(en.save_a_request_you_wrote_not_a_recording_of)}</p>
     {values.length > 0 ? <ul aria-label={uiText(en.saved_drive_drafts)}>
       {values.map(item => <li key={item.name}><strong>{item.name}</strong>{' '}
-        <button type="button" className="secondary" disabled={busy || saving} aria-label={'Load ' + item.name + ' as a dry run'}
+        <button type="button" className="secondary" disabled={busy || saving} aria-label={uiText(en.drive_load_draft, item.name)}
           onClick={() => onLoad(item.goal)}>{uiText(en.load)}</button>{' '}
-        <button type="button" className="secondary" disabled={busy || saving} aria-label={'Remove saved draft ' + item.name}
-          onClick={() => void save(values.filter(v => v.name !== item.name), 'Saved dry run removed.')}>{uiText(en.remove)}</button>
+        <button type="button" className="secondary" disabled={busy || saving} aria-label={uiText(en.drive_remove_draft, item.name)}
+          onClick={() => void save(values.filter(v => v.name !== item.name), uiText(en.drive_dry_removed))}>{uiText(en.remove)}</button>
       </li>)}
     </ul> : <p className="muted">{uiText(en.no_saved_dry_runs_yet)}</p>}
     <label>{uiText(en.draft_name)}<input maxLength={32} value={name} disabled={busy || saving} placeholder={uiText(en.check_a_menu)}
@@ -37,7 +37,7 @@ export function DriveDraftsPanel({ values = [], draft, busy, onLoad, onSaved }: 
       onClick={() => {
         const label = name.trim();
         void save([...values.filter(v => v.name.toLowerCase() !== label.toLowerCase()), { name: label, goal: draft.trim() }],
-          'Saved as a dry-run draft.');
+          uiText(en.drive_dry_saved));
       }}>{uiText(en.save_current_request)}</button></div>
     {notice && <p className="muted" role="status">{notice}</p>}
   </details>;

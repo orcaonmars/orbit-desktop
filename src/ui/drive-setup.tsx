@@ -28,7 +28,7 @@ export function DriveSetupPanel({ revision, onChange }: { revision: string; onCh
   async function read(check: boolean) {
     const id = ++token.current;
     setBusy(check);
-    if (check) setNotice('Checking Windows…');
+    if (check) setNotice(uiText(en.drive_checking_windows));
     try {
       const result = await window.orbit.driveSetup(check);
       if (token.current !== id) return;
@@ -37,7 +37,7 @@ export function DriveSetupPanel({ revision, onChange }: { revision: string; onCh
         onResult.current(result.value, revision);
         setNotice('');
       } else setNotice(result.error);
-    } catch { if (token.current === id) setNotice('Couldn’t check Drive. Try again.'); }
+    } catch { if (token.current === id) setNotice(uiText(en.drive_check_failed)); }
     finally { if (token.current === id) setBusy(false); }
   }
   useEffect(() => { void read(false); return () => { token.current++; }; }, [revision]);

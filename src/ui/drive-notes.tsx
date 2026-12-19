@@ -17,7 +17,7 @@ export function DriveNotesEditor({ notes = [], onSaved }: {
       const result = await window.orbit.driveAppNotes(values);
       if (result.ok) { onSaved?.(result.value); setProgram(''); setNote(''); }
       setStatus(result.ok ? summary : result.error);
-    } catch { setStatus('Couldn’t save the app notes. Try again.'); }
+    } catch { setStatus(uiText(en.drive_notes_save_failed)); }
     finally { setBusy(false); }
   }
 
@@ -27,10 +27,10 @@ export function DriveNotesEditor({ notes = [], onSaved }: {
     {notes.length > 0 && <ul aria-label={uiText(en.saved_app_notes)}>
       {notes.map(item => <li key={item.program}>
         <strong>{item.program}</strong>{' · '}{item.note}{' '}
-        <button className="secondary" type="button" disabled={busy} aria-label={'Edit note for ' + item.program}
+        <button className="secondary" type="button" disabled={busy} aria-label={uiText(en.drive_edit_note, item.program)}
           onClick={() => { setProgram(item.program); setNote(item.note); }}>{uiText(en.edit)}</button>{' '}
-        <button className="secondary" type="button" disabled={busy} aria-label={'Remove note for ' + item.program}
-          onClick={() => void save(notes.filter(n => n.program !== item.program), 'App note removed.')}>{uiText(en.remove)}</button>
+        <button className="secondary" type="button" disabled={busy} aria-label={uiText(en.drive_remove_note, item.program)}
+          onClick={() => void save(notes.filter(n => n.program !== item.program), uiText(en.drive_note_removed))}>{uiText(en.remove)}</button>
       </li>)}
     </ul>}
     <div className="form-grid">
@@ -42,7 +42,7 @@ export function DriveNotesEditor({ notes = [], onSaved }: {
     <div className="form-actions"><button type="button" className="secondary" disabled={busy || !program.trim() || !note.trim()}
       onClick={() => {
         const name = program.trim().toLowerCase();
-        void save([...notes.filter(n => n.program !== name), { program: name, note: note.trim() }], 'App note saved.');
+        void save([...notes.filter(n => n.program !== name), { program: name, note: note.trim() }], uiText(en.drive_note_saved));
       }}>{uiText(en.save_app_note)}</button></div>
     {status && <p role="status" className="muted">{status}</p>}
   </details>;

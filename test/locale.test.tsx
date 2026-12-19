@@ -3,7 +3,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { defaultData } from '../src/main/history-codec';
 import { asChoice, chooseLanguage, interpolate, matchLanguage, message, translatedIssue, translatedWatch } from '../src/ui/locale';
 import { providerError } from '../src/main/provider';
-import { reachErrorMessage } from '../src/friendly-error';
+import { connectionTestMessage, reachErrorMessage } from '../src/friendly-error';
+import { pairingExpired, pairingExpiredNote } from '../src/ui/library';
 import { replyWatch } from '../src/continuity-status';
 import { TalkButton } from '../src/ui/drive-voice';
 import PhotoBatches from '../src/ui/photo-batch-review';
@@ -11,7 +12,7 @@ import BrowserPreviewCard from '../src/ui/browser-preview';
 import { OllamaSetup } from '../src/ui/ollama-setup';
 import * as english from '../src/ui/locales/en';
 import chinese from '../src/ui/locales/zh-CN';
-import Settings from '../src/ui/settings';
+import Settings, { localizedConnectionFailure } from '../src/ui/settings';
 import { Onboarding, setupProblem } from '../src/ui/onboarding';
 import { EmptyChat } from '../src/ui/empty-chat';
 
@@ -177,4 +178,21 @@ it('keeps on-PC transcription selected and audio sharing unavailable before revi
   expect(html).toContain('<option value="pc" selected="">在这台电脑上</option>');
   expect(html).toContain('按住说话');
   expect(html).not.toContain('发送音频以转成文字');
+});
+
+it('localizes real setup output and the code expiry notice without changing targets or validity', async () => {
+  vi.stubGlobal('localStorage', { setItem: noop });
+  await chooseLanguage('zh-CN');
+  const message = connectionTestMessage('HTTP 401', 'Demo service', 'Demo model');
+  expect(localizedConnectionFailure(message, 'Demo service', 'Demo model'))
+    .toBe('Demo service 拒绝了 API 密钥。请检查「API 密钥」栏，再次测试。');
+  const wrongModel = connectionTestMessage('model_not_found', 'Demo service', 'Demo model');
+  expect(localizedConnectionFailure(wrongModel, 'Demo service', 'Demo model'))
+    .toBe('Demo service 没有模型 Demo model。请检查「模型」栏，或从列表中选择。');
+  expect(localizedConnectionFailure('Unknown diagnostic text', 'Demo service', '')).toBe('Unknown diagnostic text');
+  expect(pairingExpired(false, 1, 100)).toBe(true);
+  expect(pairingExpired(true, 1, 100)).toBe(false);
+  expect(english.phone_revoke_access).toBe('Revoke phone {0}');
+  expect(chinese[english.phone_revoke_access]).toBe('撤销手机 {0} 的访问权限');
+  expect(chinese[pairingExpiredNote]).toBe('该配对码已过期。选择「显示配对码」可获取新的配对码。');
 });

@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { message as uiText } from './locale';
+import { interfaceLanguage, message as uiText } from './locale';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type { AppData, PhoneHealth, PhoneStatus } from '../shared';
 import { Icon } from './visuals';
@@ -110,7 +110,7 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
       open={tab === 'persona' && !data.personas.length}>
       <summary>{tab === 'prompts' ? uiText(en.import_a_prompt_pack) : uiText(en.import_a_persona)}</summary>
       <form className="prompt-editor" onSubmit={event => {
-        event.preventDefault(); void submit('Checking your code…', fromCode);
+        event.preventDefault(); void submit(uiText(en.library_checking_code), fromCode);
       }}>
         <label>{tab === 'prompts' ? uiText(en.import_an_orbit_prompt_pack) : uiText(en.import_an_orbit_persona)}<textarea ref={codeField} readOnly={saving} value={code} aria-invalid={codeInvalid || undefined} aria-describedby={codeInvalid && error ? 'library-error' : undefined}
           onChange={event => { setCode(event.target.value); setCodeInvalid(false); }} placeholder={tab === 'prompts' ? uiText(en.orbit_prompts_v1) : uiText(en.orbit_persona_v1)} rows={2} maxLength={124000}/></label>
@@ -124,15 +124,16 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
 }
 
 type PhoneResult = { ok: true; value: PhoneStatus } | { ok: false; error: string };
-const phoneRefreshFailed = 'Orbit could not check phone access. Try again.';
+const phoneRefreshFailed = en.phone_refresh_failed;
 
 function ago(time?: number) {
-  if (!time) return 'Never connected';
+  if (!time) return uiText(en.phone_never_connected);
   const minutes = Math.round((Date.now() - time) / 60_000);
-  return minutes < 1 ? 'Seen just now' : minutes < 60 ? 'Seen ' + minutes + ' min ago' : 'Seen ' + new Date(time).toLocaleDateString();
+  return minutes < 1 ? uiText(en.phone_seen_now) : minutes < 60 ? uiText(en.phone_seen_minutes, minutes)
+    : uiText(en.phone_seen_date, new Date(time).toLocaleDateString(interfaceLanguage() === 'zh-CN' ? 'zh-CN' : undefined));
 }
 
-export const pairingExpiredNote = 'That pairing code expired. Choose Show pairing code to get a new one.';
+export const pairingExpiredNote = en.phone_pairing_expired;
 
 /** True once a pairing code that was on screen has run out without a phone using it. */
 export function pairingExpired(showing: boolean, shownUntil: number | undefined, now: number) {
@@ -159,7 +160,7 @@ export function Phone({ close, onHealth }: { close: () => void; onHealth?: (valu
   }
   async function refresh() {
     const order = ++request.current;
-    const result = await window.orbit.phoneStatus().catch(() => ({ ok: false as const, error: phoneRefreshFailed }));
+    const result = await window.orbit.phoneStatus().catch(() => ({ ok: false as const, error: uiText(phoneRefreshFailed) }));
     if (request.current !== order) return;
     setRefreshFailed(!result.ok);
     show(result);
@@ -169,7 +170,7 @@ export function Phone({ close, onHealth }: { close: () => void; onHealth?: (valu
     request.current++;
     setBusy(true);
     try {
-      const result = await work().catch(() => ({ ok: false as const, error: 'That change did not finish. Check the connection and try again.' }));
+      const result = await work().catch(() => ({ ok: false as const, error: uiText(en.phone_change_failed) }));
       if (result.ok) {
         request.current++;
         setRefreshFailed(false);
@@ -219,10 +220,10 @@ export function Phone({ close, onHealth }: { close: () => void; onHealth?: (valu
           {!status.hosts?.length && <p className="error" role="alert">{uiText(en.this_pc_has_no_local_network_address_connect_to)}</p>}
           <div className="form-actions"><button className="secondary" onClick={() => void window.orbit.copy(offer.qr).then(result => {
             setNotice(result.ok ? '' : result.error);
-          }).catch(() => setNotice('The code could not be copied. Try again.'))}><Icon name="copy"/>{uiText(en.copy_as_text)}</button>
+          }).catch(() => setNotice(uiText(en.phone_copy_code_failed)))}><Icon name="copy"/>{uiText(en.copy_as_text)}</button>
             <button className="secondary" disabled={busy} onClick={() => void act(() => window.orbit.phoneCancelPair())}>{uiText(en.cancel)}</button></div></div>
       </div> : <>
-        {expired && <p className="muted" role="status">{pairingExpiredNote}</p>}
+        {expired && <p className="muted" role="status">{uiText(pairingExpiredNote)}</p>}
         <button className="primary" disabled={busy || !status?.listening} aria-describedby={status?.listening ? undefined : 'pair-reason'}
           onClick={() => void act(() => window.orbit.phonePair())}>{uiText(en.show_pairing_code)}</button></>}
       {!status?.listening && <p id="pair-reason" className="muted">{uiText(en.turn_on_let_paired_phones_connect_to_show_a)}</p>}
@@ -231,13 +232,13 @@ export function Phone({ close, onHealth }: { close: () => void; onHealth?: (valu
       <div className="section-label"><span className="section-icon"><Icon name="phone"/></span><div><h2>{uiText(en.paired_phones)}</h2><p>{uiText(en.check_that_the_code_matches_the_one_your_phone)}</p></div></div>
       {status?.devices?.length ? <ul className="phone-list">{status.devices.map(device => <li key={device.id}><span><strong>{device.name}</strong>
         <span className="muted">{device.connected ? uiText(en.connected_now) : ago(device.lastSeen)} · {device.fingerprint}</span></span>
-        <button className="secondary danger-text" disabled={busy} aria-label={'Revoke phone ' + itemName(device.name)} onClick={() => void act(() => window.orbit.phoneRevoke(device.id))}>{uiText(en.revoke)}</button></li>)}</ul>
+        <button className="secondary danger-text" disabled={busy} aria-label={uiText(en.phone_revoke_access, itemName(device.name))} onClick={() => void act(() => window.orbit.phoneRevoke(device.id))}>{uiText(en.revoke)}</button></li>)}</ul>
         : <p className="muted">{uiText(en.no_phones_are_paired)}</p>}
     </section>
     <section className="setting-card">
       <div className="section-label"><span className="section-icon"><Icon name="folder"/></span><div><h2>{uiText(en.folders_your_phone_can_use)}</h2><p>{uiText(en.phone_coding_tasks_stay_in_shared_folders_task_controls)}</p></div></div>
       {status?.folders?.length ? <ul className="phone-list">{status.folders.map(folder => <li key={folder.id}><span><strong>{folder.name}</strong><span className="muted">{folder.path}</span></span>
-        <button className="secondary" disabled={busy} aria-label={'Remove folder ' + itemName(folder.name)} onClick={() => void act(() => window.orbit.phoneRemoveFolder(folder.id))}>{uiText(en.remove)}</button></li>)}</ul>
+        <button className="secondary" disabled={busy} aria-label={uiText(en.phone_remove_folder, itemName(folder.name))} onClick={() => void act(() => window.orbit.phoneRemoveFolder(folder.id))}>{uiText(en.remove)}</button></li>)}</ul>
         : <p className="muted">{uiText(en.no_folders_yet_choose_add_a_folder_to_let)}</p>}
       <button className="secondary phone-add-folder" disabled={busy || !status} onClick={() => void act(() => window.orbit.phoneAddFolder())}><Icon name="plus"/>{uiText(en.add_a_folder)}</button>
     </section>

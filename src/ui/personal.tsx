@@ -48,7 +48,7 @@ export function Memory({ data, update }: SettingsProps) {
     if (busy) return;
     setBusy(true); setError('');
     try { await work(); }
-    catch { setError('Memory did not update. Try again.'); }
+    catch { setError(uiText(en.memory_update_failed)); }
     finally { setBusy(false); }
   }
   async function toggle(value: boolean) {
@@ -86,7 +86,7 @@ export function ArchivedChats({ chats, unarchive, remove }: {
     if (busy) return;
     setBusy(true); setError('');
     try { setError((await unarchive(chat)) || ''); }
-    catch { setError('This chat could not be restored. Try again.'); }
+    catch { setError(uiText(en.chat_could_not_restore)); }
     finally { setBusy(false); }
   }
   return <section className="setting-card" role="group" aria-labelledby="settings-archive"><div className="section-label">

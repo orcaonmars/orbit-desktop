@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { asChoice, chooseLanguage, languageChoice, message as uiText } from './locale';
+import { asChoice, chooseLanguage, interfaceLanguage, interpolate, languageChoice, message as uiText, translatedIssue } from './locale';
 import { afterRelayEdit } from '../relay';
 import { useEffect, useRef, useState, type FormEvent, type UIEvent } from 'react';
 import { OllamaSetup } from './ollama-setup';
@@ -116,14 +116,14 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
   const preferenceFailed = () => setPreferenceError('That setting did not save. Try again.');
   const connectionFailed = () => {
     setBusy(false); setBad(true);
-    setNotice('Orbit could not confirm this connection. Check the provider and try again.');
+    setNotice(uiText(en.settings_connection_confirm_failed));
   };
   async function connect() {
     if (busy || disabled) return;
     setBusy(true); setBad(false); setNotice('');
     const provider = edit.kind === 'custom' ? edit.name.trim() || 'Your server' : presets[edit.kind].label;
     const model = edit.model.trim();
-    const fail = (error: string) => { setBusy(false); setBad(true); setNotice(edit.kind === 'codex' ? error : connectionTestMessage(error, provider, model)); };
+    const fail = (error: string) => { setBusy(false); setBad(true); setNotice(edit.kind === 'codex' ? error : localizedConnectionFailure(connectionTestMessage(error, provider, model), provider, model)); };
     const result = edit.kind === 'ollama' ? await window.orbit.probeLocal('ollama') : await window.orbit.models(edit, key);
     if (!result.ok) return fail(result.error);
     setModels(result.value);
@@ -134,7 +134,8 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
       if (!reply.ok) return fail(reply.error);
     }
     setBusy(false);
-    setNotice(connectionTestSuccess(provider, model || undefined, result.value.length));
+    setNotice(interfaceLanguage() === 'en' ? connectionTestSuccess(provider, model || undefined, result.value.length)
+      : uiText(model ? en.settings_connection_answered : result.value.length ? en.settings_connection_listed_models : en.settings_connection_no_list, provider, model));
   }
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -389,4 +390,23 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
       </div>
     </div>
   </section>;
+}
+
+export function localizedConnectionFailure(message: string, provider: string, model: string): string {
+  const englishModel = model ? interpolate(en.settings_known_model, [model]) : en.settings_unknown_model;
+  const args = [provider, englishModel] as const;
+  const pattern = ([
+    en.settings_connection_key_needed,
+    en.settings_connection_proxy,
+    en.settings_connection_certificate,
+    en.settings_connection_model_missing,
+    en.settings_connection_key_rejected,
+    en.settings_connection_no_answer_local,
+    en.settings_connection_no_answer,
+    en.settings_connection_timeout_local,
+    en.settings_connection_timeout,
+    en.settings_connection_refused_local,
+    en.settings_connection_refused,
+  ] as const).find(key => interpolate(key, args) === message);
+  return pattern ? uiText(pattern, provider, uiText(model ? en.settings_known_model : en.settings_unknown_model, model)) : translatedIssue(message, provider);
 }

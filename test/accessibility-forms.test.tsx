@@ -51,8 +51,8 @@ describe('item names on list actions', () => {
 
   it('names phone folders and paired phones on Remove and Revoke', () => {
     const library = source('library.tsx');
-    expect(library).toContain("aria-label={'Remove folder ' + itemName(folder.name)}");
-    expect(library).toContain("aria-label={'Revoke phone ' + itemName(device.name)}");
+    expect(library).toContain("aria-label={uiText(en.phone_remove_folder, itemName(folder.name))}");
+    expect(library).toContain("aria-label={uiText(en.phone_revoke_access, itemName(device.name))}");
   });
 
   it('names the reply each Keep this one button keeps and explains when it is unavailable', () => {

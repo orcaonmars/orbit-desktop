@@ -19,15 +19,15 @@ export function DriveDemoPanel() {
   async function show() {
     const id = ++turn.current;
     setBusy(true);
-    setStatus('Checking the demo…');
+    setStatus(uiText(en.drive_checking_demo));
     setTrial(undefined);
     try {
       const result = await window.orbit.driveDemo(example);
       if (id !== turn.current) return;
       if (!result.ok) setStatus(result.error);
-      else { setTrial(result.value); setStatus('Demo complete. No input sent.'); }
+      else { setTrial(result.value); setStatus(uiText(en.drive_demo_complete_no_input)); }
     } catch {
-      if (id === turn.current) setStatus('Couldn’t open the demo. Try again.');
+      if (id === turn.current) setStatus(uiText(en.drive_demo_failed));
     } finally { if (id === turn.current) setBusy(false); }
   }
 

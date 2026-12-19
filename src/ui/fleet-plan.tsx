@@ -74,7 +74,7 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
       const result = await window.orbit.fleetPickWorkspace('plan');
       if (!result.ok) throw Error();
       if (result.value) change({ folder: result.value });
-    } catch { setNotice('Could not choose a folder. Try again.'); }
+    } catch { setNotice(uiText(en.fleet_pick_folder_failed)); }
     finally { setPicking(false); }
   }
 
@@ -97,7 +97,7 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
       setReview(undefined);
       setPlan(reply.value);
       setDrafted(true);
-    } catch (error) { setNotice(error instanceof Error && error.message ? error.message : 'Couldn’t draft a plan. Try again.'); }
+    } catch (error) { setNotice(error instanceof Error && error.message ? error.message : uiText(en.fleet_could_not_draft)); }
     finally { setDrafting(false); }
   }
 
@@ -216,7 +216,7 @@ function LocalPlanCheck({ plan, started, drafter }: { plan: FleetPlan; started: 
         if (!reply.ok) throw Error(reply.error);
         started();
       }
-    } catch (error) { setProblem(error instanceof Error ? error.message : 'Check this plan again.'); }
+    } catch (error) { setProblem(error instanceof Error ? error.message : uiText(en.fleet_check_plan_again)); }
     finally { setBusy(false); }
   }
   return <section className="fleet-task fleet-plan-local">

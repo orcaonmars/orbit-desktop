@@ -67,7 +67,7 @@ export function Canvas({ versions, selected, change, close, copy, save, resize, 
     setSaving(true);
     try {
       if (await saveEdit(draft)) { saveDraft(undefined); setEditing(false); }
-      else setError('Changes were not saved. You can try again or discard them.');
+      else setError(uiText(en.canvas_changes_not_saved));
     } finally { setSaving(false); }
   }
   function discard() { saveDraft(undefined); setDraft(source); setEditing(false); setError(''); }

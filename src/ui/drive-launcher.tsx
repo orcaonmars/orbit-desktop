@@ -14,7 +14,7 @@ export function DriveLauncherPanel({ value = { tray: false, shortcut: false }, o
       const result = await window.orbit.driveLauncher(options);
       if (result.ok) onSaved?.(result.value.options);
       setNotice(result.ok ? result.value.notice : result.error);
-    } catch { setNotice('Couldn’t change Drive’s Windows shortcuts. Try again.'); }
+    } catch { setNotice(uiText(en.drive_shortcut_update_failed)); }
     finally { setBusy(false); }
   }
   return <details className="quick-settings">
