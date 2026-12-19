@@ -604,6 +604,9 @@ const catalog = {
   "Personas": "角色",
   "Phone": "手机",
   "Phone access": "手机访问",
+  "Phone access is starting.": "正在启动手机连接。",
+  "Phone access is unavailable.": "目前无法连接手机。",
+  "Windows could not protect the phone key, so phone access is unavailable.": "Windows 无法保护手机配对密钥，暂时无法连接手机。",
   "Phone coding tasks stay in shared folders. Task controls determine which tools require approval.": "手机发起的编程任务仅在共享文件夹内运行。哪些工具需要批准取决于“任务控制”的设置。",
   "Phone pairing is not available on this PC.": "这台电脑无法使用手机配对。",
   "photo": "照片",
@@ -1720,6 +1723,9 @@ export function localizeIssue(original: string, name: string, render: (english: 
     en.provider_partial_reply_cut_off,
     en.chat_backup_file_damaged,
     en.chat_backup_file_empty,
+    en.phone_access_starting,
+    en.phone_access_unavailable,
+    en.phone_access_protection_failed,
   ] as const).find(english => english === original);
   if (fixed) return catalog[fixed];
   const title = name.charAt(0).toUpperCase() + name.slice(1);
