@@ -13,11 +13,11 @@ export function matchLanguage(choice: LanguageChoice, systemLanguage: string | u
 }
 
 type English = (typeof en)[keyof typeof en];
-type Catalog = Record<English, string>;
+type ChineseModule = typeof import('./locales/zh-CN');
 const key = 'orbit.interface-language.v1';
 const listeners = new Set<() => void>();
-let chinese: Catalog | undefined;
-let loading: Promise<Catalog> | undefined;
+let chinese: ChineseModule | undefined;
+let loading: Promise<ChineseModule> | undefined;
 let version = 0;
 let request = 0;
 
@@ -50,7 +50,7 @@ async function resolveLanguage(): Promise<void> {
   const token = ++request;
   const target = matchLanguage(choice, rendererLanguage());
   if (target === 'zh-CN' && !chinese) {
-    loading ??= import('./locales/zh-CN').then(module => module.default).catch(error => { loading = undefined; throw error; });
+    loading ??= import('./locales/zh-CN').catch(error => { loading = undefined; throw error; });
     chinese = await loading;
   }
   if (token !== request) return;
@@ -87,5 +87,10 @@ export function interpolate(pattern: string, args: readonly unknown[]): string {
 
 /** Call with catalog constants only, never arbitrary text from conversations, files or a provider. */
 export function message(english: English, ...args: readonly unknown[]): string {
-  return interpolate(language === 'zh-CN' ? chinese?.[english] ?? english : english, args);
+  return interpolate(language === 'zh-CN' ? chinese?.default[english] ?? english : english, args);
+}
+
+/** Match only our completed error templates; unknown provider diagnostics stay verbatim. */
+export function translatedIssue(original: string, provider = 'the model server'): string {
+  return language === 'zh-CN' ? chinese?.localizeIssue(original, provider, interpolate) ?? original : original;
 }

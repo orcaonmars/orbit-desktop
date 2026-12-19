@@ -16,12 +16,11 @@ import { ErrorNote } from './error-note';
 
 const poolProviders = keyedConnections;
 
-const healthLabels: Partial<Record<FleetHealth, string>> = {
-  stalled: 'Stalled',
-  drifting: 'Drifting from the goal',
-  looping: 'Repeating itself',
-  finished: 'Finished',
-};
+const healthLabels = {
+  stalled: en.fleet_stalled,
+  drifting: en.fleet_drifting,
+  looping: en.fleet_looping,
+} as const satisfies Partial<Record<FleetHealth, string>>;
 
 const keyLabels: Record<FleetKey['state'], string> = {
   ready: 'Ready',
@@ -639,7 +638,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
             <TurnArc task={task} stale={Boolean(loadError)}/>
             <small className={'watch-status ' + watch.tone} data-watch={watch.label} title={task.approval || task.question ? undefined : localDetail(watch.detail)}>
               <b>{localStatus(cardStatus(task, watch))}</b>
-              <span id={`fleet-budget-${task.id}`}>{task.health !== 'finished' && healthLabels[task.health] ? `${healthLabels[task.health]} · ` : ''}{turnCount(task)}{task.budgetMs ? ` · ${formatBudget(task)}` : ''} · {task.model}</span>
+              <span id={`fleet-budget-${task.id}`}>{task.health in healthLabels ? `${uiText(healthLabels[task.health as keyof typeof healthLabels])} · ` : ''}{turnCount(task)}{task.budgetMs ? ` · ${formatBudget(task)}` : ''} · {task.model}</span>
             </small>
             {watch.label === 'Restarted' && <small>{localDetail(watch.detail)}</small>}
           </div>
@@ -677,7 +676,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
           <button className="primary" disabled={busy || !revision || !answers[draft]?.trim()}>{uiText(en.send_answer)}</button>
         </form>}
         {task.approval && <div className="fleet-approval" role="group" id={`fleet-approval-${task.id}`} tabIndex={-1}
-          aria-label={'Approval for ' + task.title}>
+          aria-label={uiText(en.fleet_approval_for, task.title)}>
           <strong>{task.approval.summary}</strong>
           <pre>{task.approval.detail}</pre>
           <span className="fleet-row-actions">

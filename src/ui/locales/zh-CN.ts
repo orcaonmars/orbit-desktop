@@ -1,7 +1,8 @@
+import * as en from './en';
 import type * as english from './en';
 
 // The English tuple indexes in braces identify arguments, not pieces of translated content.
-export default {
+const catalog = {
   "A local model sees the goal and the project’s committed folder names, not file contents. It runs in LM Studio on this PC. You still edit and approve every task.": "本地模型只会看到目标和项目中已提交的文件夹名称，不会看到文件内容。模型在这台电脑的 LM Studio 中运行，每项任务仍由你编辑和批准。",
   "A plan was interrupted. Nothing restarted. Check your Git worktrees before starting again.": "上次计划中断，任务没有自动重启。请先检查 Git 工作树，再重新开始。",
   "A plugin adds skills and sub-agents from a folder. They are instructions only: a plugin never runs code, and Task controls still decide what needs approval.": "从文件夹添加插件，即可使用其中的技能和子代理。插件仅提供指令，不会执行代码；需要批准的操作仍由任务控制设置决定。",
@@ -1213,4 +1214,83 @@ export default {
   "The connection to {0} dropped. Try again.": "与 {0} 的连接已中断，请重试。",
   "the model server": "模型服务器",
   "Couldn't find the model server at that address. Check the address and model in Settings > Model connection.": "在此地址找不到模型服务器。请在「设置 → 模型连接」中检查地址和模型。",
+  "{0} turned down the API key. Check it in Settings > Model connection.": "{0} 拒绝了 API 密钥。请在「设置 → 模型连接」中检查密钥。",
+  "{0} says this key is out of credit. Add credit with the provider or use another key.": "{0} 的密钥额度已用完。请向服务商充值，或改用另一枚密钥。",
+  "{0} rejected the request. Check the model in Settings > Model connection.": "{0} 拒绝了请求。请在「设置 → 模型连接」中检查模型。",
+  "Can't reach {0}. Make sure it's running, then try again.": "无法连接 {0}。确认服务正在运行，然后重试。",
+  "{0} is running, but no model is loaded. Load one, then try again.": "{0} 正在运行，但尚未加载模型。请加载模型后重试。",
+  "Orbit couldn't find {0}. Check your connection and the address in Settings > Model connection.": "Orbit 找不到 {0}。请检查网络和「设置 → 模型连接」中的地址。",
+  "A proxy on your network blocked the connection to {0}. Check your proxy settings, then try again.": "网络代理阻止了与 {0} 的连接。请检查代理设置后重试。",
+  "Orbit couldn't make a secure connection to {0} because its certificate has expired. Check the address in Settings > Model connection.": "由于证书已过期，Orbit 无法安全连接 {0}。请检查「设置 → 模型连接」中的地址。",
+  "Orbit couldn't make a secure connection to {0} because its certificate isn't trusted. Check the address in Settings > Model connection, and if your network inspects traffic, its certificate.": "由于证书不受信任，Orbit 无法安全连接 {0}。请检查「设置 → 模型连接」中的地址。如果网络会检查流量，也请检查它使用的证书。",
+  "This model can't read images. Pick a vision model, or remove the image.": "此模型无法读取图片。请选择支持图片的模型，或移除图片。",
+  "The server rejected the API key.": "服务器拒绝了 API 密钥。",
+  "The server denied access to this model.": "服务器拒绝了对该模型的访问。",
+  "The server is rate limited. Try again later.": "服务器请求次数已达上限，请稍后重试。",
+  "Could not reach the configured model server. Check its address and connection.": "无法连接已设置的模型服务器。请检查服务器地址和网络。",
+  "Orbit could not finish the reply. Try again.": "Orbit 未能完成回复，请重试。",
+  "The reply was cut off before it finished. Choose Try again for a full reply.": "回复尚未完成就中断了。选择「重试」可重新获取完整回复。",
+  "Preview expired. Check the tab again before sharing.": "预览已过期。共享前请重新查看此标签页。",
+  "Orbit could not preview this tab. Reject this step to keep working with text.": "Orbit 无法预览此标签页。拒绝这一步即可继续使用文字。",
+  "The preview could not be displayed.": "无法显示预览。",
+  "Tab preview from {0}": "来自 {0} 的标签页预览",
+  "Checking for Ollama…": "正在检查 Ollama…",
+  "Ollama wasn’t found. Install it, then refresh models.": "未找到 Ollama。请安装后刷新模型列表。",
+  "Ollama is installed but not responding. Open Ollama, then refresh models.": "已安装 Ollama，但无响应。请打开 Ollama 后刷新模型列表。",
+  "Ollama is running on this PC.": "Ollama 正在这台电脑上运行。",
+  "Couldn’t check Ollama. Refresh models to try again.": "无法检查 Ollama。请刷新模型列表后重试。",
+  "Verifying download…": "正在验证下载…",
+  "Model ready.": "模型已就绪。",
+  "Downloading {0}…": "正在下载 {0}…",
+  "Downloading {0} · {1}%": "正在下载 {0} · {1}%",
+  " No models installed yet.": " 尚未安装模型。",
+  " Recommended: Llama 3.2 (3B).": " 推荐：Llama 3.2（3B）。",
+  "Visit https://ollama.com/download/windows to install Ollama.": "请访问 https://ollama.com/download/windows 安装 Ollama。",
+  "Stalled": "已停滞",
+  "Drifting from the goal": "正在偏离目标",
+  "Repeating itself": "发生重复",
+  "Approval for {0}": "审批：{0}",
 } satisfies Record<(typeof english)[keyof typeof english], string>;
+
+export default catalog;
+
+/** Provider details stay verbatim unless they match an entire sentence written by Orbit. */
+export function localizeIssue(original: string, name: string, render: (english: string, args: readonly unknown[]) => string): string {
+  const fixed = ([
+    en.flow_copy_37,
+    en.flow_copy_38,
+    en.flow_copy_46,
+    en.provider_requires_vision,
+    en.provider_server_rejected_key,
+    en.provider_server_denied_model,
+    en.provider_server_rate_limited,
+    en.provider_configured_server_unreachable,
+    en.quick_reply_did_not_finish,
+    en.provider_partial_reply_cut_off,
+  ] as const).find(english => english === original);
+  if (fixed) return catalog[fixed];
+  const title = name.charAt(0).toUpperCase() + name.slice(1);
+  for (const pattern of [
+    en.flow_copy_39,
+    en.flow_copy_40,
+    en.flow_copy_41,
+    en.flow_copy_42,
+    en.flow_copy_43,
+    en.flow_copy_44,
+    en.provider_key_rejected,
+    en.provider_out_of_credit,
+    en.provider_request_rejected,
+    en.provider_not_reachable,
+    en.provider_model_unloaded,
+    en.provider_dns_failure,
+    en.provider_proxy_failure,
+    en.provider_certificate_expired,
+    en.provider_certificate_untrusted,
+  ] as const) {
+    for (const expected of [name, title]) {
+      if (render(pattern, [expected]) !== original) continue;
+      return render(catalog[pattern], [name === en.flow_copy_45 ? catalog[en.flow_copy_45] : expected]);
+    }
+  }
+  return original;
+}

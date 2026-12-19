@@ -34,10 +34,11 @@ import { replyWatch } from '../continuity-status';
 import { chatMarkdown } from '../chat-export';
 import type { ChatMatch } from './chat-search';
 import { ErrorNote } from './error-note';
+import { translatedIssue } from './locale';
 import { connectionSettings, copyFailedMessage, friendlyError } from '../friendly-error';
 
 /** A plain status line for one reply: Watching, Restarted, Needs you, Paused or Done. */
-function ReplyWatch({ message, settings, retryAt }: { message: Partial<Message>; settings: ContinuitySettings; retryAt?: number }) {
+function ReplyWatch({ message, settings, retryAt, provider }: { message: Partial<Message>; settings: ContinuitySettings; retryAt?: number; provider?: string }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (!retryAt) return;
@@ -52,7 +53,9 @@ function ReplyWatch({ message, settings, retryAt }: { message: Partial<Message>;
     resumed: message.resumed, budgetReached: message.budgetReached, outputLimit: message.outputLimit,
     retryInSeconds: retryAt ? Math.max(1, Math.ceil((retryAt - now) / 1000)) : message.retryInSeconds, stallSeconds: settings.stallSeconds });
   if (!watch) return null;
-  return <small className={'watch-status ' + watch.tone} data-watch={watch.label}><b role="status">{watch.label}</b><span>{watch.detail}</span></small>;
+  const label = watch.label === 'Needs you' ? en.flow_copy_17 : watch.label === 'Restarted' ? en.flow_copy_16
+    : watch.label === 'Watching' ? en.flow_copy_15 : watch.label === 'Paused' ? en.paused : watch.label === 'Off' ? en.off : en.flow_copy_19;
+  return <small className={'watch-status ' + watch.tone} data-watch={watch.label}><b role="status">{uiText(label)}</b><span>{translatedIssue(watch.detail, message.provider ?? provider)}</span></small>;
 }
 import { ContextRing, StepStatus } from './utility-panels';
 import { WorkActivity, siteName, stepTitle } from './work-activity';
@@ -1645,7 +1648,7 @@ function App() {
                         {message.model ?? thread?.model ?? connection?.model}
                       </small>}
                     </span><div className="answer">
-                      <ReplyWatch message={message} settings={data.continuity ?? defaultContinuity}
+                      <ReplyWatch message={message} provider={connection?.name} settings={data.continuity ?? defaultContinuity}
                         retryAt={thread?.resume?.messageId === message.id ? thread.resume.retryAt : undefined}/>
                       {message.relay?.map((receipt, index) => <p className="muted relay-receipt" key={index}>
                         <bdi>{receipt.from}</bdi>{uiText(en.to)}<bdi>{receipt.to}</bdi> · <bdi>{receipt.model}</bdi> · <bdi>{receipt.host}</bdi><br/>{uiText(en.estimated_tokens)}{receipt.carried.toLocaleString()}{uiText(en.approved)}{receipt.full.toLocaleString()}{uiText(en.msg_for)}{message.photoBatch ? uiText(en.all_notes) : uiText(en.full_history)}.

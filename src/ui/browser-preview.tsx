@@ -20,7 +20,7 @@ export default function BrowserPreviewCard({ thread, step, feedback, setFeedback
     if (!picture) return;
     const timer = setTimeout(() => {
       setPicture(undefined);
-      setNotice('Preview expired. Check the tab again before sharing.');
+      setNotice(uiText(en.tab_preview_expired));
     }, Math.max(0, picture.expiresAt - Date.now()));
     return () => clearTimeout(timer);
   }, [picture]);
@@ -32,7 +32,7 @@ export default function BrowserPreviewCard({ thread, step, feedback, setFeedback
     try {
       const result = await window.orbit.previewBrowser(thread, step.id);
       if (result.ok) setPicture(result.value); else setNotice(result.error);
-    } catch { setNotice('Orbit could not preview this tab. Reject this step to keep working with text.'); }
+    } catch { setNotice(uiText(en.tab_preview_rejected)); }
     finally { setLoading(false); }
   }
   return <section className="approval review-card" aria-labelledby="review-browser-title">
@@ -40,8 +40,8 @@ export default function BrowserPreviewCard({ thread, step, feedback, setFeedback
     <h2 id="review-browser-title">{uiText(en.share_a_screenshot_of, step.params.site)}</h2>
     <p className="muted">{uiText(en.only_this_private_tab_not_your_desktop_check_for)}</p>
     {picture && <>
-      <img className="browser-preview" src={picture.image} alt={'Tab preview from ' + step.params.site}
-        onLoad={() => setShown(picture.receipt)} onError={() => { setPicture(undefined); setNotice('The preview could not be displayed.'); }}/>
+      <img className="browser-preview" src={picture.image} alt={uiText(en.tab_preview_from, step.params.site)}
+        onLoad={() => setShown(picture.receipt)} onError={() => { setPicture(undefined); setNotice(uiText(en.tab_preview_unreadable)); }}/>
       <p className="path-text">{uiText(en.send_once_to)}<bdi>{picture.model}</bdi>{uiText(en.at)}<bdi>{picture.host}</bdi>{uiText(en.the_description_not_the_picture_stays_in_the_task)}</p>
     </>}
     {notice && <p role="alert">{notice}</p>}
@@ -49,6 +49,6 @@ export default function BrowserPreviewCard({ thread, step, feedback, setFeedback
       {loading ? uiText(en.preparing_preview) : picture ? uiText(en.refresh_preview) : uiText(en.preview_on_this_pc)}
     </button>
     <ApprovalActions feedback={feedback} setFeedback={setFeedback} confirming={false} setConfirming={() => {}} requiresConfirmation={false}
-      noSelection={!picture || shown !== picture.receipt} approvalLabel="Share once" decide={yes => decide(yes, yes ? picture?.receipt : undefined)}/>
+      noSelection={!picture || shown !== picture.receipt} approvalLabel={uiText(en.share_once)} decide={yes => decide(yes, yes ? picture?.receipt : undefined)}/>
   </section>;
 }

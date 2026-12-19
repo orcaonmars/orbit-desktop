@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { recommendedOllamaModel, type OllamaProgress, type OllamaStatus } from '../shared';
 
 const labels = {
-  checking: 'Checking for Ollama…',
-  missing: 'Ollama wasn’t found. Install it, then refresh models.',
-  stopped: 'Ollama is installed but not responding. Open Ollama, then refresh models.',
-  running: 'Ollama is running on this PC.',
-};
+  checking: en.ollama_checking,
+  missing: en.ollama_missing,
+  stopped: en.ollama_stopped,
+  running: en.ollama_running,
+} as const;
 
 export function OllamaSetup({ onModels, disabled }: {
   onModels: (models: string[], preferred?: string) => void; disabled?: boolean;
@@ -40,7 +40,7 @@ export function OllamaSetup({ onModels, disabled }: {
     } catch {
       if (id === revision.current) {
         if (pull) changed.current(status?.models ?? []);
-        setError('Couldn’t check Ollama. Refresh models to try again.');
+        setError(uiText(en.ollama_check_failed));
       }
     } finally {
       if (id === revision.current) {
@@ -60,21 +60,22 @@ export function OllamaSetup({ onModels, disabled }: {
     };
   }, []);
   const canPull = status?.state === 'running' && !status.models.includes(recommendedOllamaModel);
-  const message = progress?.phase === 'verifying' ? 'Verifying download…' : progress?.phase === 'ready'
-    ? 'Model ready.' : 'Downloading ' + recommendedOllamaModel + (progress?.percent === undefined ? '…' : ' · ' + progress.percent + '%');
+  const message = progress?.phase === 'verifying' ? uiText(en.ollama_verifying) : progress?.phase === 'ready'
+    ? uiText(en.ollama_model_ready) : progress?.percent === undefined ? uiText(en.ollama_downloading, recommendedOllamaModel)
+      : uiText(en.ollama_downloading_progress, recommendedOllamaModel, progress.percent);
   return <div className="wide provider-setup">
     {progress ? <>
       <p className="muted" role="status">{message}</p>
       <progress aria-label={uiText(en.model_download)} max={100} value={progress.percent}/>
       <button type="button" className="secondary" onClick={() => void window.orbit.ollamaCancel()}>{uiText(en.cancel_download)}</button>
     </> : <>
-      {(!error || status) && <p className="muted" role="status">{labels[status?.state ?? 'checking']}
-        {status?.state === 'running' && !status.models.length && ' No models installed yet.'}
-        {canPull && ' Recommended: Llama 3.2 (3B).'}</p>}
+      {(!error || status) && <p className="muted" role="status">{uiText(labels[status?.state ?? 'checking'])}
+        {status?.state === 'running' && !status.models.length && uiText(en.ollama_no_models)}
+        {canPull && uiText(en.ollama_recommended)}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="form-actions">
         {status?.state === 'missing' && <button type="button" className="secondary" disabled={disabled}
-          onClick={() => void window.orbit.ollamaDownload().then(result => { if (!result.ok) setError('Visit https://ollama.com/download/windows to install Ollama.'); })}>{uiText(en.download_ollama)}</button>}
+          onClick={() => void window.orbit.ollamaDownload().then(result => { if (!result.ok) setError(uiText(en.ollama_install_fallback)); })}>{uiText(en.download_ollama)}</button>}
         {canPull && <button type="button" className="primary" data-pull disabled={disabled}
           onClick={() => void refresh(true)}>{uiText(en.get_2_gb, recommendedOllamaModel)}</button>}
         <button type="button" className="secondary" disabled={disabled || (!status && !error)}

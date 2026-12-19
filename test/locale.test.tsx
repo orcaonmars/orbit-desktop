@@ -1,7 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import { defaultData } from '../src/main/history-codec';
-import { asChoice, chooseLanguage, interpolate, matchLanguage, message } from '../src/ui/locale';
+import { asChoice, chooseLanguage, interpolate, matchLanguage, message, translatedIssue } from '../src/ui/locale';
+import { providerError } from '../src/main/provider';
+import { reachErrorMessage } from '../src/friendly-error';
+import BrowserPreviewCard from '../src/ui/browser-preview';
+import { OllamaSetup } from '../src/ui/ollama-setup';
 import * as english from '../src/ui/locales/en';
 import chinese from '../src/ui/locales/zh-CN';
 import Settings from '../src/ui/settings';
@@ -117,4 +121,31 @@ it('uses navigator.language when following the system without a main-process hoo
   vi.stubGlobal('navigator', {});
   await chooseLanguage('system');
   expect(message(english.settings)).toBe('Settings');
+});
+
+it('translates real normalized provider errors before showing the chat status', async () => {
+  vi.stubGlobal('localStorage', { setItem: noop });
+  await chooseLanguage('zh-CN');
+  const name = 'demo provider';
+  const limited = providerError(name, 429);
+  const key = providerError(name, 401);
+  const dropped = reachErrorMessage(new Error('Connection reset', { cause: { code: 'ECONNRESET' } }), name)!;
+  expect(translatedIssue(limited, name)).toBe('demo provider 已达到请求上限。请等一分钟后再试。');
+  expect(translatedIssue(dropped, name)).toBe('与 demo provider 的连接已中断，请重试。');
+  expect(translatedIssue(key, 'other model')).toBe(key);
+  expect(renderToStaticMarkup(<ErrorNote error={key} name={name}/>)).toContain('demo provider 拒绝了 API 密钥');
+  await chooseLanguage('en');
+  expect(translatedIssue(limited, name)).toBe(limited);
+});
+
+it('localizes the local model check and keeps screenshot sharing disabled until a preview', async () => {
+  vi.stubGlobal('localStorage', { setItem: noop });
+  await chooseLanguage('zh-CN');
+  expect(renderToStaticMarkup(<OllamaSetup onModels={noop}/>)).toContain('正在检查 Ollama…');
+  const browser = renderToStaticMarkup(<BrowserPreviewCard thread="demo"
+    step={{ id: 'preview', name: 'browser_action', params: { action: 'screenshot', site: 'test.example' }, status: 'pending' }}
+    setFeedback={noop} decide={noop}/>);
+  expect(browser).toContain('test.example');
+  expect(browser).toMatch(/<button[^>]*disabled=""[^>]*>仅分享一次<\/button>/);
+  expect(browser).not.toContain('<img');
 });
