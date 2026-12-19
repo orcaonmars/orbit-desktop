@@ -29,9 +29,9 @@ export function displayName(value: unknown): string {
   const name = value.split(/[\\/]/).at(-1)?.replace(/[\p{Cc}\p{Cf}]/gu, '').trim() ?? '';
   const extension = fileExtension(name);
   if (name.length > 120 && extension && extension.length < 12) {
-    return name.slice(0, 119 - extension.length) + '.' + extension;
+    return limitText(name, 119 - extension.length).text + '.' + extension;
   }
-  return name.slice(0, 120) || 'File';
+  return limitText(name, 120).text || 'File';
 }
 
 export function attachmentImageUrl(raw: string) {

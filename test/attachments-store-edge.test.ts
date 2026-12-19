@@ -42,6 +42,16 @@ it('keeps long names within 120 characters and preserves a short extension', () 
   expect(displayName('   ')).toBe('File');
 });
 
+it('keeps a long Unicode upload name well formed without losing its extension', async () => {
+  const folder = await fixture();
+  const store = new AttachmentStore(folder, () => { throw Error('No images'); });
+  const prefix = '旅行' + 'a'.repeat(113);
+  const item = await store.add(prefix + '🌙旅行笔记.txt', Buffer.from('demo'), false);
+  expect(item.name).toBe(prefix + '.txt');
+  expect(await store.text(item.id)).toBe('demo');
+  expect(displayName('字'.repeat(119) + '🌙旅行笔记')).toBe('字'.repeat(119));
+});
+
 it('reads JPEG dimensions past padding and skips truncated or zero-length segments', () => {
   const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x00, 0x00, 0xff, 0xff, 0xc0, 0x00, 0x08, 0x08, 0x01, 0x40, 0x02, 0x80, 0x03]);
   expect(uploadImageDimensions(jpeg)).toEqual({ width: 640, height: 320 });
