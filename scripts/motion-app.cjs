@@ -268,15 +268,15 @@ app.whenReady().then(async () => {
     assert.deepEqual(await events(), ['panel']);
     await run('window.pausePanel = false');
   }
+  const key = async (key, windowsVirtualKeyCode, modifiers = 0) => {
+    const event = { key, code: key, windowsVirtualKeyCode, modifiers };
+    await contents.debugger.sendCommand('Input.dispatchKeyEvent', { ...event, type: 'rawKeyDown' });
+    if (key === 'Enter') await contents.debugger.sendCommand('Input.dispatchKeyEvent', { ...event, type: 'char', text: '\r' });
+    await contents.debugger.sendCommand('Input.dispatchKeyEvent', { ...event, type: 'keyUp' });
+  };
   if (narrow) {
     const viewport = (width, height) => contents.debugger.sendCommand('Emulation.setDeviceMetricsOverride',
       { width, height, deviceScaleFactor: 1, mobile: false });
-    const key = async (key, windowsVirtualKeyCode, modifiers = 0) => {
-      const event = { key, code: key, windowsVirtualKeyCode, modifiers };
-      await contents.debugger.sendCommand('Input.dispatchKeyEvent', { ...event, type: 'rawKeyDown' });
-      if (key === 'Enter') await contents.debugger.sendCommand('Input.dispatchKeyEvent', { ...event, type: 'char', text: '\r' });
-      await contents.debugger.sendCommand('Input.dispatchKeyEvent', { ...event, type: 'keyUp' });
-    };
     await click('[aria-label="Collapse sidebar"]');
     await viewport(800, 600);
     contents.focus();
@@ -313,6 +313,8 @@ app.whenReady().then(async () => {
       return field.value === 'zh-CN' && label.textContent === '语言' && rect.width > 0 && rect.left >= -1 && rect.right <= innerWidth + 1 &&
         document.documentElement.scrollWidth <= innerWidth + 1 && label.scrollWidth <= label.clientWidth + 1;
     })()`, 'language picker fits at double size');
+    contents.focus();
+    await contents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
     await wait("document.getElementById('thread-sidebar-toggle')?.getAttribute('aria-label') === '显示侧边栏'", 'Chinese sidebar toggle');
     await run("document.getElementById('thread-sidebar-toggle').focus()");
     await key('Enter', 13);
