@@ -10,7 +10,7 @@ const root = resolve(__dirname, '../../dist/ui');
 const fresh = () => ({firstRun:true, theme:'dark', connections:[], threads:[], prompts:[], personas:[], whatsNew:{available:false, show:false}});
 const state = fresh();
 const phone = {available:true,enabled:true,listening:true,hosts:['127.0.0.1'],port:19881,devices:[],folders:[]};
-const stats = {calls:[], clipboard:'', network:[], phoneCode:''};
+const stats = {calls:[], clipboard:'', network:[], languages:[], phoneCode:''};
 let window;
 const handle = (name, fn) => ipcMain.handle('orbit:' + name, (event,...args) => {
   assert.equal(event.sender,window.webContents);
@@ -18,6 +18,7 @@ const handle = (name, fn) => ipcMain.handle('orbit:' + name, (event,...args) => 
   return {ok:true,value:fn(...args)};
 });
 handle('initial',()=>state);
+handle('interfaceLanguage',locale=>{assert.ok(['en','zh-CN'].includes(locale));stats.languages.push(locale);});
 handle('updateReady',()=>false);
 handle('phoneStatus',()=>phone);
 handle('ollamaStatus',()=>({state:'running',models:['Museum fixture']}));
@@ -50,6 +51,7 @@ app.flowProbe = {
 };
 app.enableSandbox();
 app.disableHardwareAcceleration();
+app.commandLine.appendSwitch('lang','en-US');
 app.commandLine.appendSwitch('disable-background-networking');
 protocol.registerSchemesAsPrivileged([{scheme:'orbit',privileges:{standard:true,secure:true,supportFetchAPI:true}},{scheme:'orbit-file',privileges:{standard:true,secure:true}}]);
 app.whenReady().then(async()=>{

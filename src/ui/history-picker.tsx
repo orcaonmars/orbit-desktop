@@ -1,9 +1,17 @@
+import * as en from './locales/en';
+import { interfaceLanguage, message as uiText } from './locale';
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { AppData, HistoryPreview } from '../shared';
 import { ErrorNote } from './error-note';
 import { Icon } from './visuals';
 
-const number = (n: number, noun: string) => n.toLocaleString() + ' ' + noun + (n === 1 ? '' : 's');
+const counts = {
+  'new chat': [en.review_copy_41, en.review_copy_42],
+  'message': [en.review_copy_43, en.review_copy_44],
+  'duplicate': [en.review_copy_45, en.review_copy_46],
+  'chat': [en.review_copy_47, en.review_copy_48],
+} as const;
+const number = (n: number, noun: keyof typeof counts) => uiText(counts[noun][n === 1 ? 0 : 1], n.toLocaleString(interfaceLanguage()));
 
 export function HistoryPicker({ blocked, busy, update, open }: {
   blocked: boolean; busy: (pending: boolean) => void; update: Dispatch<SetStateAction<AppData>>; open?: (id: string) => void;
@@ -30,27 +38,27 @@ export function HistoryPicker({ blocked, busy, update, open }: {
   function cancel() {
     if (!request.current || saving) return;
     release();
-    finish('Nothing was imported.');
+    finish(uiText(en.review_copy_50));
   }
   async function choose() {
     if (blocked || request.current) return;
     const id = request.current = crypto.randomUUID();
-    busy(true); setPreview(undefined); setLatest(undefined); setError(''); setNotice('Reading on this PC…');
+    busy(true); setPreview(undefined); setLatest(undefined); setError(''); setNotice(uiText(en.review_copy_51));
     requestAnimationFrame(() => cancelButton.current?.focus());
     const result = await window.orbit.chooseHistory(id)
-      .catch(() => ({ ok: false as const, error: 'The file didn’t open. Choose it again.' }));
+      .catch(() => ({ ok: false as const, error: uiText(en.review_copy_52) }));
     if (id !== request.current) return;
     if (!result.ok) { finish('', result.error); return; }
     if (!result.value) { finish(''); return; }
-    if (!result.value.token) finish('No new chats.');
+    if (!result.value.token) finish(uiText(en.review_copy_53));
     else setNotice('');
     setPreview(result.value);
   }
   async function save() {
     if (!preview?.token || saving) return;
-    setSaving(true); setNotice('Saving chats…');
+    setSaving(true); setNotice(uiText(en.review_copy_54));
     const result = await window.orbit.confirmHistory(preview.token)
-      .catch(() => ({ ok: false as const, error: 'Check your history before trying again. Orbit couldn’t confirm the save.' }));
+      .catch(() => ({ ok: false as const, error: uiText(en.review_copy_55) }));
     if (!result.ok) { finish('', result.error); return; }
     // Keep any other chat or setting that changed while the save was in progress.
     update(current => {
@@ -59,7 +67,7 @@ export function HistoryPicker({ blocked, busy, update, open }: {
     });
     setLatest(result.value.find(chat => !chat.archived)?.id);
     const archived = result.value.some(chat => chat.archived);
-    finish('Imported ' + number(result.value.length, 'chat') + '.' + (archived ? ' Archived chats are in Settings.' : ''));
+    finish(uiText(en.review_copy_56, number(result.value.length, 'chat')) + (archived ? uiText(en.review_copy_57) : ''));
   }
 
   return <details className="setting-card library-import history-picker" onToggle={event => {
@@ -67,27 +75,26 @@ export function HistoryPicker({ blocked, busy, update, open }: {
   }} onKeyDown={event => {
     if (event.key === 'Escape' && request.current) { event.preventDefault(); event.stopPropagation(); cancel(); }
   }}>
-    <summary>Import ChatGPT history</summary>
+    <summary>{uiText(en.import_chatgpt_history)}</summary>
     <div className="section-label"><span className="section-icon"><Icon name="file"/></span>
-      <div><h2>Bring your chats to this PC</h2>
-        <p>Extract your export, then choose conversations.json or one numbered file. Orbit keeps visible text from the selected branch, not files or tools. Imported messages stay out of model requests.</p>
+      <div><h2>{uiText(en.bring_your_chats_to_this_pc)}</h2>
+        <p>{uiText(en.extract_your_export_then_choose_conversations_json_or_one)}</p>
       </div>
     </div>
     <div role="status">
       {notice && <p>{notice}</p>}
-      {preview && <p id="history-counts">{number(preview.count, 'new chat')} · {number(preview.messages, 'message')} · {number(preview.duplicates, 'duplicate')} · {preview.skipped.toLocaleString()} skipped
-        {preview.latest ? ' · Latest: ' + new Date(preview.latest).toLocaleDateString() : ''}</p>}
-      {!!preview?.skipped && <p>Some chats had no visible text or no clear conversation path.</p>}
+      {preview && <p id="history-counts">{number(preview.count, 'new chat')} · {number(preview.messages, 'message')} · {number(preview.duplicates, 'duplicate')} · {preview.skipped.toLocaleString()}{uiText(en.skipped)}{preview.latest ? uiText(en.review_copy_49, new Date(preview.latest).toLocaleDateString(interfaceLanguage())) : ''}</p>}
+      {!!preview?.skipped && <p>{uiText(en.some_chats_had_no_visible_text_or_no_clear)}</p>}
     </div>
     {error && <ErrorNote error={error}/>}
     <div className="form-actions">
       {request.current ? <>
-        <button type="button" className="secondary" ref={cancelButton} disabled={saving} onClick={cancel}>Cancel</button>
+        <button type="button" className="secondary" ref={cancelButton} disabled={saving} onClick={cancel}>{uiText(en.cancel)}</button>
         {preview?.token && <button type="button" className="primary" aria-describedby="history-counts" disabled={saving}
-          onClick={() => void save()}>Import {number(preview.count, 'chat')}</button>}
+          onClick={() => void save()}>{uiText(en.msg_import)}{number(preview.count, 'chat')}</button>}
       </> : <>
-        <button type="button" className="secondary" disabled={blocked} ref={chooseButton} onClick={() => void choose()}>Choose JSON file</button>
-        {latest && open && <button type="button" className="primary" onClick={() => open(latest)}>Open latest chat</button>}
+        <button type="button" className="secondary" disabled={blocked} ref={chooseButton} onClick={() => void choose()}>{uiText(en.choose_json_file)}</button>
+        {latest && open && <button type="button" className="primary" onClick={() => open(latest)}>{uiText(en.open_latest_chat)}</button>}
       </>}
     </div>
   </details>;

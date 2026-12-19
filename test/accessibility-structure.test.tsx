@@ -82,12 +82,12 @@ describe('app shell landmarks', () => {
 
   it('uses aside, nav and main with skip links to the workspace and the message box', () => {
     expect(app).toMatch(/<aside className="sidebar"/);
-    expect(app).toMatch(/<nav className="history scroll" aria-label="Chats">/);
+    expect(app).toMatch(/<nav className="history scroll" aria-label=\{uiText\(en\.chats\)\}>/);
     expect(app).toMatch(/<main id="orbit-main" tabIndex=\{-1\}/);
-    expect(app).toContain('>Skip to workspace</a>');
-    expect(app).toContain('>Skip to message box</a>');
+    expect(app).toContain('>{uiText(en.skip_to_workspace)}</a>');
+    expect(app).toContain('>{uiText(en.skip_to_message_box)}</a>');
     expect(app).toMatch(/href="#message-box"/);
-    expect(app).toMatch(/id="message-box" aria-label="Message Orbit"/);
+    expect(app).toMatch(/id="message-box" aria-label=\{uiText\(en\.message_orbit\)\}/);
   });
 
   it('gives a chat with messages a hidden h1', () => {

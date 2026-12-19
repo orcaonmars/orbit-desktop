@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { OrbitIndicator } from './visuals';
 import type { ToolStep } from '../shared';
 
@@ -7,8 +9,9 @@ export function contextPercent(used?: number, limit?: number): number | undefine
 }
 
 export function contextLabel(used: number, limit: number, percent: number, summarizes: boolean) {
-  const counts = 'About ' + Math.round(used).toLocaleString('en-US') + ' of ' + Math.round(limit).toLocaleString('en-US') + ' tokens used (' + percent + '%).';
-  return counts + (summarizes ? ' Orbit summarizes older work at 80%. Select to summarize now.' : ' Older messages may be left out.');
+  return uiText(summarizes ? en.review_copy_35
+    : en.review_copy_36,
+  Math.round(used).toLocaleString('en-US'), Math.round(limit).toLocaleString('en-US'), percent);
 }
 
 export function ContextRing({ used, limit, onSummarize }: { used?: number; limit?: number; onSummarize?: () => void }) {

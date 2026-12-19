@@ -1,14 +1,16 @@
+import * as en from './locales/en';
+
 export type Shortcut = 'palette' | 'new-chat' | 'new-task' | 'focus' | 'escape' | 'sidebar' | 'attach' | 'temporary' | 'canvas'
   | 'voice' | 'settings' | 'shortcuts' | 'copy-reply' | 'copy-code' | 'edit-last' | 'export' | 'fork';
 
-export const shortcutRows: [string, string][] = [
-  ['Ctrl+N', 'New chat'], ['Ctrl+Shift+N', 'New Plan/Act task'], ['Ctrl+Shift+T', 'Temporary chat'],
-  ['Ctrl+K', 'Search'], ['Ctrl+L', 'Focus composer'], ['Ctrl+B', 'Toggle sidebar'], ['Ctrl+.', 'Canvas'],
-  ['Ctrl+U', 'Add photos and files'], ['Ctrl+Shift+C', 'Copy last reply'], ['Ctrl+Shift+;', 'Copy last code block'],
-  ['Ctrl+,', 'Settings'], ['Ctrl+/', 'Keyboard shortcuts'], ['Esc', 'Stop the reply or close the dialog'],
-  ['Ctrl+Shift+E', 'Export Markdown'], ['Ctrl+Shift+F', 'Fork chat'], ['Tab', 'Queue a follow-up during a reply'],
-  ['Up arrow', 'Edit last message'], ['Ctrl+Shift+Space', 'Voice typing'],
-];
+export const shortcutRows = [
+  ['Ctrl+N', en.new_chat], ['Ctrl+Shift+N', en.l10n_new_plan_act_task], ['Ctrl+Shift+T', en.temporary_chat],
+  ['Ctrl+K', en.search], ['Ctrl+L', en.review_copy_30], ['Ctrl+B', en.l10n_toggle_sidebar], ['Ctrl+.', en.canvas],
+  ['Ctrl+U', en.add_photos_and_files], ['Ctrl+Shift+C', en.l10n_copy_last_reply], ['Ctrl+Shift+;', en.l10n_copy_last_code_block],
+  ['Ctrl+,', en.settings], ['Ctrl+/', en.keyboard_shortcuts], ['Esc', en.l10n_stop_the_reply_or_close_the_dialog],
+  ['Ctrl+Shift+E', en.l10n_export_markdown], ['Ctrl+Shift+F', en.fork_chat], ['Tab', en.l10n_queue_a_follow_up_during_a_reply],
+  ['Up arrow', en.l10n_edit_last_message], ['Ctrl+Shift+Space', en.voice_typing],
+] as const satisfies readonly (readonly [string, string])[];
 
 type Key = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey' | 'isComposing'>;
 export function shortcut(event: Key): Shortcut | undefined {

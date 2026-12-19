@@ -1,3 +1,6 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
+import { localFleetNote } from './fleet-notes';
 import { useId, useState } from 'react';
 import type { FleetGoalCombine, FleetGoalEdit, FleetGoalPart, FleetGoalStatus, FleetTask } from '../fleet-types';
 import type { WorkspaceChange } from '../shared';
@@ -18,24 +21,24 @@ function Edit({ edit, number }: { edit: FleetGoalEdit; number: number }) {
     } catch { setValue('failed'); }
   }
 
-  const label = number + '. ' + (edit.created ? 'Created ' : 'Edited ') + plain(edit.path);
+  const label = number + '. ' + uiText(edit.created ? en.l10n_created_0 : en.activity_edited_path, plain(edit.path));
   const opened = typeof value === 'object';
-  const action = opened ? 'Hide edit' : value === 'failed' ? 'Try again' : 'Review edit';
+  const action = uiText(opened ? en.l10n_hide_edit : value === 'failed' ? en.try_again : en.l10n_review_edit);
   return <div className="fleet-result-edit">
     <bdi>{label}</bdi>
     {edit.preview ? <button className="secondary" aria-expanded={opened} aria-controls={target}
       aria-disabled={value === 'loading'} aria-label={action + ': ' + label}
       onClick={() => void show()}>{action}</button> :
-      <span className="fleet-note">Check the file in its copy.</span>}
+      <span className="fleet-note">{uiText(en.check_the_file_in_its_copy)}</span>}
     <div id={target}>
-      {value === 'loading' && <span role="status">Opening preview…</span>}
-      {value === 'failed' && <span role="status">Couldn’t show this edit. Check the copy instead.</span>}
+      {value === 'loading' && <span role="status">{uiText(en.opening_preview)}</span>}
+      {value === 'failed' && <span role="status">{uiText(en.couldn_t_show_this_edit_check_the_copy_instead)}</span>}
       {opened && <>
-        <strong>Before</strong>
-        {value.before ? <pre tabIndex={0} aria-label="Before edit">{value.before}</pre>
-          : <p className="fleet-note">{value.before === null ? 'New file' : 'Empty file'}</p>}
-        <strong>After</strong>
-        {value.after ? <pre tabIndex={0} aria-label="After edit">{value.after}</pre> : <p className="fleet-note">Empty file</p>}
+        <strong>{uiText(en.before)}</strong>
+        {value.before ? <pre tabIndex={0} aria-label={uiText(en.before_edit)}>{value.before}</pre>
+          : <p className="fleet-note">{value.before === null ? uiText(en.new_file) : uiText(en.empty_file)}</p>}
+        <strong>{uiText(en.after)}</strong>
+        {value.after ? <pre tabIndex={0} aria-label={uiText(en.after_edit)}>{value.after}</pre> : <p className="fleet-note">{uiText(en.empty_file)}</p>}
       </>}
     </div>
   </div>;
@@ -46,33 +49,32 @@ function TaskReport({ task, edits }: { task: FleetTask; edits: FleetGoalEdit[] }
   const finished = task.status === 'done';
   const report = finished && task.turns.at(-1)?.text.replace(/(?:^|\n)STATUS:\s*DONE\s*$/i, '').trim();
   return <details onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>{task.group!.number}. <bdi>{task.title}</bdi> · {finished ? 'Reported back' : 'Stopped'}</summary>
+    <summary>{task.group!.number}. <bdi>{task.title}</bdi> · {finished ? uiText(en.reported_back) : uiText(en.stopped)}</summary>
     {open && <div className="fleet-result-body">
-      <p className="fleet-note">Folder · <bdi>{task.group!.scope}</bdi></p>
-      {finished && <><strong>Task report</strong><p dir="auto">{report ? plain(report) : 'No summary was returned.'}</p></>}
-      <strong>Confirmed copy edits</strong>
+      <p className="fleet-note">{uiText(en.folder_1d16ae)}<bdi>{task.group!.scope}</bdi></p>
+      {finished && <><strong>{uiText(en.task_report)}</strong><p dir="auto">{report ? plain(report) : uiText(en.no_summary_was_returned)}</p></>}
+      <strong>{uiText(en.confirmed_copy_edits)}</strong>
       {edits.length ? edits.map((edit, index) => <Edit key={edit.id} edit={edit} number={index + 1}/>) :
-        <p className="fleet-note">No completed edits recorded.</p>}
+        <p className="fleet-note">{uiText(en.no_completed_edits_recorded)}</p>}
     </div>}
   </details>;
 }
 
-const partState: Record<FleetGoalPart['state'], string> = {
-  combined: 'Combined', unchanged: 'No changes', skipped: 'Left out', refused: 'Didn’t pass the check', conflict: 'Conflict',
-};
+const partState = {
+  combined: en.l10n_combined, unchanged: en.l10n_no_changes, skipped: en.l10n_left_out, refused: en.l10n_didn_t_pass_the_check, conflict: en.changes_state_conflict,
+} as const satisfies Record<FleetGoalPart['state'], string>;
 
 function CombineResult({ result }: { result: FleetGoalCombine }) {
   const conflicts = result.parts.filter(part => part.state === 'conflict').length;
   return <div className="fleet-combine-result">
-    <p role="status">{result.branch ? <>Combined into <code>{result.branch}</code>.</> : 'Nothing was combined.'}
+    <p role="status">{result.branch ? <>{uiText(en.combined_into)}<code>{result.branch}</code>.</> : uiText(en.nothing_was_combined)}
       {conflicts > 0 && ` ${conflicts} ${conflicts === 1 ? 'task has a conflict' : 'tasks have conflicts'}.`}</p>
     <ul>{result.parts.map(part => <li key={part.number} data-state={part.state}>
       <strong>{part.number}. <bdi>{plain(part.name)}</bdi></strong> · {partState[part.state]}
-      {part.note && <span className="fleet-note"> {plain(part.note)}</span>}
+      {part.note && <span className="fleet-note"> {plain(localFleetNote(part.note))}</span>}
       {part.paths && part.paths.length > 0 && <span className="fleet-note"> <bdi>{part.paths.map(plain).join(', ')}</bdi></span>}
     </li>)}</ul>
-    {result.branch && <p className="fleet-note">Your working folder and current branch didn’t change. Review the branch,
-      then merge or push it yourself.</p>}
+    {result.branch && <p className="fleet-note">{uiText(en.your_working_folder_and_current_branch_didn_t_change)}</p>}
   </div>;
 }
 
@@ -88,14 +90,13 @@ function Combine({ status }: { status: FleetGoalStatus }) {
     try {
       const reply = await window.orbit.fleetCombineGoal(status.id!);
       if (!reply.ok) throw Error(reply.error);
-    } catch (error) { setProblem(error instanceof Error && error.message ? error.message : 'Couldn’t combine this plan.'); }
+    } catch (error) { setProblem(error instanceof Error && error.message ? error.message : uiText(en.l10n_couldn_t_combine_this_plan)); }
     finally { setBusy(false); }
   }
   return <div className="fleet-combine">
-    <p className="fleet-note">Combine checks each finished task’s copy and commits the passing ones, in plan order, onto a
-      new branch from the plan’s commit. Tasks that change the same file are flagged and left out.</p>
-    <button className="primary" disabled={busy} onClick={() => void combine()}>Combine into a goal branch</button>
-    {busy && <p role="status" className="fleet-note">Combining…</p>}
+    <p className="fleet-note">{uiText(en.combine_checks_each_finished_task_s_copy_and_commits)}</p>
+    <button className="primary" disabled={busy} onClick={() => void combine()}>{uiText(en.combine_into_a_goal_branch)}</button>
+    {busy && <p role="status" className="fleet-note">{uiText(en.combining)}</p>}
     {problem && <p role="alert" className="error">{problem}</p>}
   </div>;
 }
@@ -104,14 +105,13 @@ export function FleetSummary({ status, tasks }: { status: FleetGoalStatus; tasks
   if (!status.id || status.state === 'running' || status.state === 'interrupted') return null;
   const rows = tasks.filter(task => task.group?.id === status.id).sort((a, b) => a.group!.number - b.group!.number);
   const finished = rows.filter(task => task.status === 'done').length;
-  return <section className="fleet-results" aria-label="Plan results">
+  return <section className="fleet-results" aria-label={uiText(en.plan_results)}>
     {rows.length ? <>
-      <strong>Plan results · {finished} {finished === 1 ? 'report' : 'reports'} available</strong>
-      <p className="fleet-note">Edits show what you approved, not the current files.
-        {!status.combined?.branch && ' Nothing was merged into your project.'}</p>
+      <strong>{uiText(en.plan_results_494304)}{finished} {finished === 1 ? uiText(en.report) : uiText(en.reports)}{uiText(en.available)}</strong>
+      <p className="fleet-note">{uiText(en.edits_show_what_you_approved_not_the_current_files)}{!status.combined?.branch && uiText(en.l10n_nothing_was_merged_into_your_project)}</p>
       {rows.map(task => <TaskReport key={task.id} task={task}
         edits={status.edits?.filter(edit => edit.taskId === task.id) ?? []}/>)}
       <Combine status={status}/>
-    </> : <p className="fleet-note">No task reports are available.</p>}
+    </> : <p className="fleet-note">{uiText(en.no_task_reports_are_available)}</p>}
   </section>;
 }

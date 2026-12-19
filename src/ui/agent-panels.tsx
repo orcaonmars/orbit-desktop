@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { useEffect, useRef, useState } from 'react';
 import type { Todo } from '../todos';
 import { todoProgress } from '../todos';
@@ -5,13 +7,13 @@ import { Icon, RenderMessage } from './visuals';
 
 export function RiskList({ risks }: { risks?: readonly string[] }) {
   if (!risks?.length) return null;
-  return <div className="risk-box" role="note" aria-label="Why this command is risky">
-    <p className="risk-heading"><span className="risk-label">Risky</span>Orbit asks twice before it runs this command.</p>
+  return <div className="risk-box" role="note" aria-label={uiText(en.why_this_command_is_risky)}>
+    <p className="risk-heading"><span className="risk-label">{uiText(en.risky)}</span>{uiText(en.orbit_asks_twice_before_it_runs_this_command)}</p>
     <ul>{risks.map(risk => <li key={risk}>{risk}</li>)}</ul>
   </div>;
 }
 
-const stateLabel: Record<Todo['state'], string> = { pending: 'Not started', active: 'In progress', done: 'Done' };
+const stateLabel = { pending: en.l10n_not_started, active: en.l10n_in_progress, done: en.flow_copy_19 } as const;
 
 const roomy = () => typeof matchMedia !== 'function' || !matchMedia('(max-height: 620px)').matches;
 
@@ -31,14 +33,14 @@ export function TodoPanel({ todos }: { todos?: readonly Todo[] }) {
   if (!todos?.length) return null;
   const progress = todoProgress(todos);
   const percent = Math.round((progress.done / progress.total) * 100);
-  return <section className="todo-panel" aria-label="Task checklist">
+  return <section className="todo-panel" aria-label={uiText(en.task_checklist)}>
     <details open={expanded} onToggle={event => setExpanded(event.currentTarget.open)}>
       <summary>
         <Icon name="down" size={15}/>
-        <span className="todo-heading">Checklist</span>
-        <span className="todo-count">{progress.done} of {progress.total} done</span>
+        <span className="todo-heading">{uiText(en.checklist)}</span>
+        <span className="todo-count">{uiText(en.of_done, progress.done, progress.total)}</span>
         {progress.active && <span className="todo-current" title={progress.active}>{progress.active}</span>}
-        <span className="todo-meter" role="progressbar" aria-label="Checklist progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+        <span className="todo-meter" role="progressbar" aria-label={uiText(en.checklist_progress)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
           <span style={{ width: percent + '%' }}/>
         </span>
       </summary>
@@ -46,7 +48,7 @@ export function TodoPanel({ todos }: { todos?: readonly Todo[] }) {
         {todos.map((todo, index) => <li key={index + todo.text} className={'todo-item ' + todo.state}>
           <span className="todo-box" aria-hidden="true">{todo.state === 'done' ? <Icon name="check" size={12}/> : null}</span>
           <span className="todo-text">{todo.text}</span>
-          <span className="visually-hidden">{stateLabel[todo.state]}</span>
+          <span className="visually-hidden">{uiText(stateLabel[todo.state])}</span>
         </li>)}
       </ol>
     </details>
@@ -57,10 +59,10 @@ export function SummaryNotice({ text, replaced }: { text: string; replaced?: num
   return <details className="summary-notice">
     <summary>
       <span className="summary-rule" aria-hidden="true"/>
-      <span className="summary-title">Earlier work summarized{replaced ? ', ' + replaced + ' messages' : ''}</span>
+      <span className="summary-title">{uiText(en.earlier_work_summarized)}{replaced ? ', ' + replaced + ' messages' : ''}</span>
       <span className="summary-rule" aria-hidden="true"/>
     </summary>
-    <p className="muted">Orbit now sends these notes to the model in place of the older messages. The full history stays here.</p>
+    <p className="muted">{uiText(en.orbit_now_sends_these_notes_to_the_model_in)}</p>
     <div className="summary-text markdown"><RenderMessage text={text}/></div>
   </details>;
 }

@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { interpolate, message as uiText } from './locale';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { isLocalProvider, keyedConnections, presets, requiresProviderKey, type Connection, type ProviderKind } from '../shared';
 import { OllamaSetup } from './ollama-setup';
@@ -5,35 +7,39 @@ import { CodexSignIn } from './codex-sign-in';
 import { Icon } from './visuals';
 
 export const setupChoices = [
-  { id: 'plan', title: 'Sign in with ChatGPT', hint: 'Use your plan through the installed Codex CLI.', icon: 'chat', providers: ['codex'] },
-  { id: 'key', title: 'Use an API key', hint: 'Connect to a hosted provider or a compatible server.', icon: 'key',
+  { id: 'plan', title: en.setup_copy_2, hint: en.setup_copy_3, icon: 'chat', providers: ['codex'] },
+  { id: 'key', title: en.setup_copy_4, hint: en.setup_copy_5, icon: 'key',
     providers: keyedConnections },
-  { id: 'local', title: 'Use a local model', hint: 'Get a model in Ollama or choose one in LM Studio.', icon: 'desktop',
+  { id: 'local', title: en.setup_copy_6, hint: en.setup_copy_7, icon: 'desktop',
     providers: ['ollama', 'lmstudio'] },
 ] as const;
 type Choice = (typeof setupChoices)[number];
 
-function setupError(message: string, kind: ProviderKind) {
-  if (/rate limited|hit a limit|429/.test(message)) return 'The provider is rate limited or out of quota. Check your quota or try again later.';
-  if (/rejected the API key|turned down the API key|denied access/.test(message)) return 'The provider rejected access. Check your API key and whether it can use this model.';
-  if (/rejected the request \(404\)/.test(message)) return 'The model or endpoint was not found. Check the base URL and the model ID.';
-  if (isLocalProvider(kind) && /not listening|nothing is listening|too long|could not reach/i.test(message)) {
-    return 'Could not reach ' + presets[kind].label + '. Start its local server and try again.';
+function setupError(message: string, kind: ProviderKind): { message: string; field?: SetupField } {
+  if (/rate limited|hit a limit|429/.test(message)) return { message: uiText(en.setup_copy_8) };
+  if (/rejected the API key|turned down the API key|denied access/.test(message)) {
+    return { message: uiText(en.setup_copy_9), field: 'key' };
   }
-  return message;
+  if (/rejected the request \(404\)/.test(message)) {
+    return { message: uiText(en.setup_copy_10), field: 'url' };
+  }
+  if (isLocalProvider(kind) && /not listening|nothing is listening|too long|could not reach/i.test(message)) {
+    return { message: uiText(en.setup_copy_11, presets[kind].label) };
+  }
+  return { message, field: errorField(message) };
 }
 
 export type SetupField = 'url' | 'model' | 'key';
 
 /** The first field that prevents a connection test, in the order the fields appear, with the message to show. */
-export function setupProblem(connection: Connection, key: string, models: string[]): { field: SetupField; message: string } | undefined {
+export function setupProblem(connection: Connection, key: string, models: string[], render: typeof uiText = (text, ...args) => interpolate(text, args)): { field: SetupField; message: string } | undefined {
   const local = isLocalProvider(connection.kind);
-  if (connection.kind === 'custom' && !connection.url.trim()) return { field: 'url', message: 'Enter the base URL of your server.' };
+  if (connection.kind === 'custom' && !connection.url.trim()) return { field: 'url', message: render(en.setup_copy_12) };
   if (local && !models.includes(connection.model)) {
-    return { field: 'model', message: models.length ? 'Choose a model to continue.' : 'No model is loaded yet. Choose Refresh models after starting ' + presets[connection.kind].label + '.' };
+    return { field: 'model', message: models.length ? render(en.setup_copy_13) : render(en.setup_copy_14, presets[connection.kind].label) };
   }
-  if (!local && !connection.model.trim()) return { field: 'model', message: 'Enter a model ID, or choose Load models to pick one.' };
-  if (!local && requiresProviderKey(connection.kind) && !connection.keyMask && !key.trim()) return { field: 'key', message: 'Enter your API key.' };
+  if (!local && !connection.model.trim()) return { field: 'model', message: render(en.setup_copy_15) };
+  if (!local && requiresProviderKey(connection.kind) && !connection.keyMask && !key.trim()) return { field: 'key', message: render(en.setup_copy_16) };
   return undefined;
 }
 
@@ -87,18 +93,18 @@ export function Onboarding({ connections, onFinish, onSkip }: {
   async function detect(picked: Connection) {
     clearResult();
     setModels([]);
-    setBusy('Checking for models…');
+    setBusy(uiText(en.setup_copy_17));
     try {
       const result = isLocalProvider(picked.kind)
         ? await window.orbit.probeLocal(picked.kind) : await window.orbit.models(picked, key);
       if (!result.ok) {
-        const message = setupError(result.error, picked.kind);
-        problemAt(message, errorField(message));
+        const problem = setupError(result.error, picked.kind);
+        problemAt(problem.message, problem.field);
       } else if (!result.value.length) {
-        setError(picked.kind === 'lmstudio' ? 'Load a model in LM Studio, then choose Refresh models.'
-          : 'This server returned no models. Enter a model ID or check the server.');
+        setError(picked.kind === 'lmstudio' ? uiText(en.setup_copy_18)
+          : uiText(en.setup_copy_19));
       } else loadedModels(result.value);
-    } catch { setError('Couldn’t check models. Try again.'); }
+    } catch { setError(uiText(en.setup_copy_20)); }
     finally { setBusy(''); }
   }
 
@@ -123,41 +129,41 @@ export function Onboarding({ connections, onFinish, onSkip }: {
   async function test(event?: FormEvent) {
     event?.preventDefault();
     if (!connection || unavailable) return;
-    const problem = setupProblem(connection, key, models);
+    const problem = setupProblem(connection, key, models, uiText);
     if (problem) { problemAt(problem.message, problem.field); return; }
     clearResult();
-    setBusy('Waiting for the model…');
+    setBusy(uiText(en.setup_copy_21));
     try {
       const result = await window.orbit.testConnection(connection, key);
       if (!result.ok) {
-        const message = setupError(result.error, connection.kind);
-        problemAt(message, errorField(message));
+        const problem = setupError(result.error, connection.kind);
+        problemAt(problem.message, problem.field);
       } else setReply(result.value);
-    } catch { setError('Couldn’t complete the connection test. Try again.'); }
+    } catch { setError(uiText(en.setup_copy_22)); }
     finally { setBusy(''); }
   }
 
   async function save() {
     if (!connection || !reply || unavailable) return;
     setError('');
-    setBusy('Saving the connection…');
+    setBusy(uiText(en.setup_copy_23));
     try {
       const result = await window.orbit.saveConnection(connection, key);
       if (result.ok) { setKey(''); onFinish(result.value); }
       else setError(result.error);
-    } catch { setError('Couldn’t save the connection. Try again.'); }
+    } catch { setError(uiText(en.setup_copy_24)); }
     finally { setBusy(''); }
   }
 
   async function skip() {
     if (waiting) return;
     setError('');
-    setBusy('Opening Orbit…');
+    setBusy(uiText(en.opening_orbit));
     try {
       const result = await window.orbit.dismissSetup();
       if (result.ok) { setKey(''); onSkip(); }
       else setError(result.error);
-    } catch { setError('Couldn’t save your choice. Try again.'); }
+    } catch { setError(uiText(en.setup_copy_26)); }
     finally { setBusy(''); }
   }
 
@@ -177,56 +183,56 @@ export function Onboarding({ connections, onFinish, onSkip }: {
               fill={reply ? 'var(--accent)' : 'var(--bg)'}/>
           </g>
         </svg>
-        <div><p className="onboard-step">Welcome to Orbit <span aria-hidden="true">·</span> Step {choice ? 2 : 1} of 2</p>
-          <h1 id="onboard-heading" tabIndex={-1} ref={title}>{choice?.title ?? 'How do you want to connect?'}</h1>
-          <p>{reply ? 'You’re connected. Start chatting to edit the example in your first chat.'
-            : choice ? 'Send a short greeting to test your connection. Your first chat will have an example you can edit.'
-              : 'You can switch any time in Settings.'}</p>
+        <div><p className="onboard-step">{uiText(en.welcome_to_orbit)}<span aria-hidden="true">·</span>{uiText(en.step)}{choice ? 2 : 1}{uiText(en.of_2)}</p>
+          <h1 id="onboard-heading" tabIndex={-1} ref={title}>{choice ? uiText(choice.title) : uiText(en.how_do_you_want_to_connect)}</h1>
+          <p>{reply ? uiText(en.you_re_connected_start_chatting_to_edit_the_example)
+            : choice ? uiText(en.send_a_short_greeting_to_test_your_connection_your)
+              : uiText(en.you_can_switch_any_time_in_settings)}</p>
         </div>
       </header>
       <div className="onboard-actions">
         {!choice && <div className="provider-choices" role="group" aria-labelledby="onboard-heading">{setupChoices.map(route => <button type="button" key={route.id}
           className="provider-choice" data-route={route.id} disabled={waiting} onClick={() => choose(route)}>
           <span className="section-icon"><Icon name={route.icon}/></span>
-          <span><strong>{route.title}</strong><small>{route.hint}</small></span>
+          <span><strong>{uiText(route.title)}</strong><small>{uiText(route.hint)}</small></span>
           <Icon name="right" size={18}/>
         </button>)}</div>}
         {choice && connection && <form className="onboard-panel" noValidate onSubmit={event => void test(event)}>
           <div className="form-grid onboard-fields">
-            {choice.id !== 'plan' && <label className="wide">Provider<select data-provider value={kind} disabled={waiting}
+            {choice.id !== 'plan' && <label className="wide">{uiText(en.provider)}<select data-provider value={kind} disabled={waiting}
               onChange={event => choose(choice, event.target.value as ProviderKind)}>
               {choice.providers.map(provider => <option key={provider} value={provider}>{presets[provider].label}</option>)}
             </select></label>}
-            {kind === 'custom' && <label className="wide">Base URL<input type="url" required maxLength={2048}
-              placeholder="http://localhost:8000/v1" value={connection.url} disabled={waiting} ref={urlField} {...problemProps('url')}
+            {kind === 'custom' && <label className="wide">{uiText(en.base_url)}<input type="url" required maxLength={2048}
+              placeholder={uiText(en.http_localhost_8000_v1)} value={connection.url} disabled={waiting} ref={urlField} {...problemProps('url')}
               onChange={event => { setConnection({ ...connection, url: event.target.value }); setModels([]); clearResult(); }}/></label>}
             {kind === 'codex' && <CodexSignIn disabled={waiting} onReady={ready => { setSignedIn(ready); clearResult(); }}/>}
             {kind === 'ollama' && <OllamaSetup disabled={waiting} onModels={loadedModels}/>}
-            {local ? <label className="wide">Model<select value={loaded ? connection.model : ''} disabled={waiting || !models.length}
+            {local ? <label className="wide">{uiText(en.model)}<select value={loaded ? connection.model : ''} disabled={waiting || !models.length}
               ref={modelSelect} {...problemProps('model')} aria-describedby={!models.length ? 'onboard-models-reason' : undefined}
               onChange={event => { setConnection({ ...connection, model: event.target.value }); clearResult(); }}>
-              <option value="" disabled>{waiting ? 'Looking for models…' : models.length ? 'Choose a model' : 'No model selected'}</option>
+              <option value="" disabled>{waiting ? uiText(en.looking_for_models) : models.length ? uiText(en.choose_a_model) : uiText(en.no_model_selected)}</option>
               {models.map(model => <option key={model} value={model}>{model}</option>)}
             </select></label> : kind !== 'codex' && <>
-              <label>Model ID<input required value={connection.model} list="onboard-models" maxLength={256}
-                disabled={waiting} placeholder="Enter a model ID" ref={modelInput} {...problemProps('model')}
+              <label>{uiText(en.model_id)}<input required value={connection.model} list="onboard-models" maxLength={256}
+                disabled={waiting} placeholder={uiText(en.enter_a_model_id)} ref={modelInput} {...problemProps('model')}
                 onChange={event => { setConnection({ ...connection, model: event.target.value }); clearResult(); }}/>
                 <datalist id="onboard-models">{models.map(model => <option key={model} value={model}/>)}</datalist>
               </label>
-              <label>API key {kind === 'custom' && '(optional)'}<input type="password" autoComplete="off"
+              <label>{uiText(en.api_key)}{kind === 'custom' && '(optional)'}<input type="password" autoComplete="off"
                 required={requiresProviderKey(connection.kind) && !connection.keyMask} maxLength={4096} value={key}
-                placeholder={connection.keyMask ? 'Saved key' : 'Enter your API key'} disabled={waiting} ref={keyField} {...problemProps('key')}
+                placeholder={connection.keyMask ? uiText(en.saved_key) : uiText(en.enter_your_api_key)} disabled={waiting} ref={keyField} {...problemProps('key')}
                 onChange={event => { setKey(event.target.value); setModels([]); clearResult(); }}/></label>
             </>}
           </div>
-          {local && !models.length && <p id="onboard-models-reason" className="visually-hidden">Select an installed model after the server responds.</p>}
-          {reply && <div className="onboard-reply" role="status"><strong><Icon name="check" size={16}/> Connected</strong><p>{reply}</p></div>}
+          {local && !models.length && <p id="onboard-models-reason" className="visually-hidden">{uiText(en.select_an_installed_model_after_the_server_responds)}</p>}
+          {reply && <div className="onboard-reply" role="status"><strong><Icon name="check" size={16}/>{uiText(en.connected)}</strong><p>{reply}</p></div>}
           <div className="form-actions onboard-controls">
             {!reply && kind !== 'codex' && kind !== 'ollama' && <button className="secondary" type="button" disabled={waiting}
-              onClick={() => void detect(connection)}>{local ? 'Refresh models' : 'Load models'}</button>}
+              onClick={() => void detect(connection)}>{local ? uiText(en.refresh_models) : uiText(en.load_models)}</button>}
             <button className={reply ? 'secondary' : 'primary'} type="submit" data-test disabled={unavailable}>
-              {reply ? 'Test again' : 'Test connection'}</button>
-            {reply && <button type="button" className="primary" data-start disabled={unavailable} onClick={() => void save()}>Start chatting</button>}
+              {reply ? uiText(en.test_again) : uiText(en.test_connection_5bcf31)}</button>
+            {reply && <button type="button" className="primary" data-start disabled={unavailable} onClick={() => void save()}>{uiText(en.start_chatting)}</button>}
           </div>
         </form>}
         {busy && <p className="onboard-status" role="status">{busy}</p>}
@@ -234,8 +240,8 @@ export function Onboarding({ connections, onFinish, onSkip }: {
         <footer className="onboard-footer">
           {choice && <button type="button" className="secondary" disabled={waiting} onClick={() => {
             setChoice(undefined); setConnection(undefined); setKey(''); setModels([]); clearResult();
-          }}>Back</button>}
-          <button type="button" className="setup-later" disabled={waiting} onClick={() => void skip()}>Skip setup</button>
+          }}>{uiText(en.back)}</button>}
+          <button type="button" className="setup-later" disabled={waiting} onClick={() => void skip()}>{uiText(en.skip_setup)}</button>
         </footer>
       </div>
     </div>

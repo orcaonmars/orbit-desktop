@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { Component, useState, type ErrorInfo, type ReactNode } from 'react';
 import { screenErrorMarker, screenErrorMessage } from '../friendly-error';
 import './error-boundary.css';
@@ -20,12 +22,12 @@ export function ScreenError({ details, reload, copy }: FallbackProps) {
   };
   return <main className="screen-error" role="alert" aria-labelledby="screen-error-title">
     <h1 id="screen-error-title">{screenErrorMessage}</h1>
-    <p className="muted">Reload to keep working. If it happens again, copy the details and include them when you report it.</p>
+    <p className="muted">{uiText(en.reload_to_keep_working_if_it_happens_again_copy)}</p>
     <div className="form-actions">
-      <button type="button" className="secondary" onClick={copyDetails}>{copied === 'done' ? 'Copied' : 'Copy details'}</button>
-      <button type="button" className="primary" autoFocus onClick={reload}>Reload</button>
+      <button type="button" className="secondary" onClick={copyDetails}>{copied === 'done' ? uiText(en.copied) : uiText(en.copy_details)}</button>
+      <button type="button" className="primary" autoFocus onClick={reload}>{uiText(en.reload)}</button>
     </div>
-    {copied === 'failed' && <p className="muted" role="status">Orbit couldn't copy the details. Try again.</p>}
+    {copied === 'failed' && <p className="muted" role="status">{uiText(en.orbit_couldn_t_copy_the_details_try_again)}</p>}
   </main>;
 }
 

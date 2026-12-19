@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { useEffect, useId, useState } from 'react';
 import { fleetLimits } from '../fleet-types';
 import { maxBudgetMinutes } from '../time-budget';
@@ -8,7 +10,7 @@ export function budgetHoursProblem(value: string): string | undefined {
   if (!value.trim()) return undefined;
   const hours = Number(value);
   if (!Number.isFinite(hours) || hours < fleetLimits.minBudgetHours || hours > fleetLimits.maxBudgetHours) {
-    return `Enter a time budget from ${fleetLimits.minBudgetHours} to ${fleetLimits.maxBudgetHours} hours, or leave it empty for no limit.`;
+    return uiText(en.time_budget_input_problem, fleetLimits.minBudgetHours, fleetLimits.maxBudgetHours);
   }
   return undefined;
 }
@@ -28,8 +30,7 @@ export function TimeBudget({ minutes, change }: { minutes?: number; change(value
   // Follow outside changes, such as opening another chat, without rewriting what is being typed.
   useEffect(() => setText(current => minutesOf(current) === minutes ? current : hoursOf(minutes)), [minutes]);
   const problem = budgetHoursProblem(text);
-  return <label>Time budget in hours (optional)
-    <input type="number" min={fleetLimits.minBudgetHours} max={fleetLimits.maxBudgetHours} step={0.1} value={text} placeholder="No limit"
+  return <label>{uiText(en.time_budget_in_hours_optional)}<input type="number" min={fleetLimits.minBudgetHours} max={fleetLimits.maxBudgetHours} step={0.1} value={text} placeholder={uiText(en.no_limit)}
       aria-invalid={problem ? true : undefined} aria-describedby={problem ? errorId : undefined}
       onChange={event => {
         const next = event.target.value;

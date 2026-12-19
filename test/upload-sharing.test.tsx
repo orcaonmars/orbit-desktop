@@ -7,6 +7,8 @@ import { AttachmentStore } from '../src/main/attachments';
 import { attachmentContent, confirmUploads, uploadsForReply } from '../src/main/attachment-turns';
 import { imageBatchLimit, uploadReview } from '../src/upload-sharing';
 import { ImageViewer, UploadReview } from '../src/ui/uploads';
+import { chooseLanguage, localizedUploadReview } from '../src/ui/locale';
+import { maxDraftUploads } from '../src/shared';
 import type { Attachment, Connection, Message } from '../src/shared';
 
 const model: Connection = { id: 'local', name: 'Local', kind: 'custom', url: 'http://127.0.0.1:8910/v1', model: 'reader' };
@@ -25,6 +27,32 @@ describe('review before sending a photo or document', () => {
     expect(markup).toContain('type="checkbox"');
     expect(markup).not.toContain('checked');
     expect(renderToStaticMarkup(<ImageViewer file={photo} close={() => {}} save={() => {}}/>)).toContain('24 × 32');
+  });
+
+  it('localizes the exact consent without widening the file, destination or time scope', async () => {
+    vi.stubGlobal('localStorage', { setItem: vi.fn() });
+    try {
+      await chooseLanguage('zh-CN');
+      const files = [photo, note];
+      const review = uploadReview(files, model)!;
+      const translated = localizedUploadReview(review, files.length, model)!;
+      expect(translated.confirmation).toBe(review.confirmation);
+      expect(translated.note).toBe('将 2 个文件共享给 reader（127.0.0.1:8910）。此对话最多六轮可使用这些文件。');
+      expect(localizedUploadReview(review, files.length, { ...model, model: 'another' })).toEqual(review);
+      expect(localizedUploadReview(review, files.length, { ...model, url: 'http://127.0.0.1:9999/v1' })).toEqual(review);
+      const markup = renderToStaticMarkup(<UploadReview review={translated} confirmed={false} change={() => {}}/>);
+      expect(markup).toContain(translated.note);
+      expect(markup).not.toContain('checked');
+      expect(() => confirmUploads(files, model, false, translated.confirmation)).toThrow(/Check the files/);
+      const search = { ...model, webSearch: true };
+      const blocked = localizedUploadReview(uploadReview(files, search), files.length, search);
+      expect(blocked).toEqual({ note: '分享文件前请关闭网页搜索。' });
+      const many = Array.from({ length: maxDraftUploads + 1 }, (_, id) => ({ ...photo, id: String(id) }));
+      expect(localizedUploadReview(uploadReview(many, model), many.length, model)?.note).toContain('尚未发送任何内容。');
+    } finally {
+      await chooseLanguage('en');
+      vi.unstubAllGlobals();
+    }
   });
 
   it('requires a direct confirmation for that file list and destination', () => {

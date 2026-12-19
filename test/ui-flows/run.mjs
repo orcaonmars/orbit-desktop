@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { builtinModules } from 'node:module';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -68,22 +68,21 @@ async function setupAndChat(client,page){
   await visible(page.getByText('Museum phone',{exact:true})); await button(page,'Revoke phone Museum phone').click();
   await visible(page.getByText('No phones are paired.',{exact:true}));
   await button(page,'Settings').click(); await visible(page.getByRole('heading',{name:'Settings',exact:true}));
-  await languages(page);
+  await languages(client,page);
 }
-async function languages(page){
-  // Inspect the checked-out source, not build output: if bundling drops the locale, the UI must fail.
-  // Remove this pre-feature gate after the language setting first lands on main.
-  const uiFiles=await readdir('src/ui',{recursive:true});
-  const settings=await readFile('src/ui/settings.tsx','utf8');
-  const localeSource=uiFiles.some(name=>/(?:i18n|locales?|zh[-_]?cn)(?:[./\\_-]|$)/i.test(name));
-  if(!localeSource&&!/zh[-_]cn|简体中文|setLanguage|LanguageSelect/i.test(settings)){
-    console.log('PENDING: Chinese selection has not landed in the checked-out source.');return;
-  }
-  const language=page.getByRole('combobox',{name:/Language|语言/});
+async function languages(client,page){
+  const language=page.getByRole('combobox',{name:'Language',exact:true});
+  assert.equal(await language.inputValue(),'system');
   await language.selectOption('zh-CN');
   await visible(page.getByRole('heading',{name:'设置',exact:true}));
-  await page.getByRole('combobox',{name:/Language|语言/}).selectOption('en');
+  const chinese=page.getByRole('combobox',{name:'语言',exact:true});
+  assert.equal(await chinese.inputValue(),'zh-CN');
+  assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
+  await chinese.selectOption('en');
   await visible(page.getByRole('heading',{name:'Settings',exact:true}));
+  assert.equal(await language.inputValue(),'en');
+  assert.equal(await page.locator('html').getAttribute('lang'),'en');
+  assert.deepEqual((await stats(client)).languages.slice(-2),['zh-CN','en']);
 }
 async function snip(client,page){
   await visible(page.getByText('Museum fixture',{exact:true}));

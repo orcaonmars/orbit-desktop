@@ -98,7 +98,7 @@ describe('rewind to here', () => {
     for (const label of ['Chat only', 'Files only', 'Chat and files']) expect(screen).toContain(`>${label}</button>`);
     const text = source('ui/message-actions.tsx');
     expect(text).toContain('onKeyDown={event => moveFocus(event)}');
-    expect(text).toContain('aria-label="Confirm rewind" aria-describedby={summaryId}');
+    expect(text).toContain('aria-label={uiText(en.confirm_rewind)} aria-describedby={summaryId}');
     expect(text).toContain('opener.current?.focus()');
   });
 
@@ -166,7 +166,8 @@ describe('skills in the slash menu', () => {
   });
 
   it('mentions skills when nothing matches what was typed', () => {
-    expect(source('ui/index.tsx')).toContain("'No command or skill starts with /' + token.query");
+    expect(source('ui/index.tsx')).toContain('uiText(en.composer_no_commands, token.query)');
+    expect(source('ui/locales/en.ts')).toContain('No command or skill starts with /{0}. Press Enter to send it as text.');
   });
 });
 

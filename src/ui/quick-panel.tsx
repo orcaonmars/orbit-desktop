@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Attachment, Message, Thread } from '../shared';
 import type { QuickInfo } from '../quick-ask';
@@ -41,7 +43,7 @@ export default function QuickPanel() {
     const unsubSnip = window.orbit.onQuickSnip((file, problem) => {
       job.current++;
       setQuestion(''); setReply(undefined); setThread(undefined); setError(''); setBusy(false);
-      setSnip(file); setSnipProblem(file ? '' : problem ?? 'Could not snip this window.');
+      setSnip(file); setSnipProblem(file ? '' : problem ?? uiText(en.l10n_could_not_snip_this_window));
       input.current?.focus();
     });
     const unsub = window.orbit.onStream(event => {
@@ -97,11 +99,11 @@ export default function QuickPanel() {
         setReply(result.value.messages.at(-1));
       } else { setError(result.error); setDraft(text); }
     } catch {
-      if (job.current === id) { setError('Orbit could not finish the reply. Try again.'); setDraft(text); }
+      if (job.current === id) { setError(uiText(en.quick_reply_did_not_finish)); setDraft(text); }
     } finally { if (job.current === id) setBusy(false); }
   }
 
-  return <main className="quick-panel" ref={root} aria-label="Quick ask" onKeyDown={event => {
+  return <main className="quick-panel" ref={root} aria-label={uiText(en.quick_ask_8d5bfa)} onKeyDown={event => {
     if (event.key === 'Escape') { event.preventDefault(); void window.orbit.quickHide(); }
     if (event.ctrlKey && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'n') {
       event.preventDefault();
@@ -112,39 +114,39 @@ export default function QuickPanel() {
     {(snip || snipProblem) && <div className="quick-snip">
       {snip ? <>
         <img src={'orbit-file://attachments/' + snip.id + '.thumb.jpg'} alt={snip.name}/>
-        <span>{snip.name}. Ask a question about it.</span>
-        <button type="button" className="secondary" aria-label={'Remove ' + snip.name}
-          onClick={() => { setSnip(undefined); void window.orbit.quickDropSnip(); input.current?.focus(); }}>Remove</button>
+        <span>{uiText(en.ask_a_question_about_it, snip.name)}</span>
+        <button type="button" className="secondary" aria-label={uiText(en.flow_copy_27, snip.name)}
+          onClick={() => { setSnip(undefined); void window.orbit.quickDropSnip(); input.current?.focus(); }}>{uiText(en.remove)}</button>
       </> : <p className="error" role="alert">{snipProblem}</p>}
     </div>}
     <form className="quick-compose" onSubmit={event => { event.preventDefault(); void send(); }}>
-      <span className="quick-model" title={info.model}>{info.model ?? 'No model selected'}</span>
-      <textarea ref={input} rows={1} maxLength={64_000} aria-label={snip ? 'Ask about the snip' : 'Ask Orbit'}
-        placeholder={snip ? 'Ask about this snip' : 'Ask Orbit'} value={draft}
+      <span className="quick-model" title={info.model}>{info.model ?? uiText(en.no_model_selected)}</span>
+      <textarea ref={input} rows={1} maxLength={64_000} aria-label={snip ? uiText(en.ask_about_the_snip) : uiText(en.ask_orbit)}
+        placeholder={snip ? uiText(en.ask_about_this_snip) : uiText(en.ask_orbit)} value={draft}
         onChange={event => setDraft(event.target.value)} onKeyDown={event => {
           if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
             event.preventDefault();
             void send();
           }
         }}/>
-      {busy ? <button type="button" className="send-button" title="Stop" aria-label="Stop" onClick={() => void window.orbit.quickStop()}>
-        <Icon name="stop" size={16}/></button> : <button className="send-button" title="Send message" aria-label="Send message"
+      {busy ? <button type="button" className="send-button" title={uiText(en.stop)} aria-label={uiText(en.stop)} onClick={() => void window.orbit.quickStop()}>
+        <Icon name="stop" size={16}/></button> : <button className="send-button" title={uiText(en.send_message)} aria-label={uiText(en.send_message)}
           disabled={!draft.trim() || !info.model}><Icon name="send" size={17}/></button>}
     </form>
     {showingReply && <div className="quick-content scroll"><div className="quick-body">
       {question && <div className="user-bubble">{question}</div>}
       {busy && <OrbitIndicator writing={Boolean(reply?.text)}/>}
-      {busy && waiting && <p className="muted" role="status">Still waiting for the model.</p>}
+      {busy && waiting && <p className="muted" role="status">{uiText(en.still_waiting_for_the_model)}</p>}
       <ThoughtLine text={reply?.thinking} milliseconds={reply?.thinkingMs}/>
       {reply?.role === 'assistant' && reply.text && <div className="markdown" aria-live="polite" aria-busy={busy}><RenderMessage text={reply.text} streaming={busy}/></div>}
-      {reply?.status === 'cancelled' && <p className="stopped-reply" role="status">Stopped</p>}
+      {reply?.status === 'cancelled' && <p className="stopped-reply" role="status">{uiText(en.stopped)}</p>}
       {(error || reply?.error) && <ErrorNote error={error || reply?.error || ''} name={info.model} className="reply-error"/>}
       {thread && !busy && <div className="quick-actions">
         {reply?.status === 'error' && <button type="button" className="secondary" disabled={Boolean(draft.trim())}
-          onClick={() => void send(question)}>Try again</button>}
+          onClick={() => void send(question)}>{uiText(en.try_again)}</button>}
         {reply?.text && <button type="button" className="secondary"
-          onClick={() => void copyWith(window.orbit.copy, reply.text).then(setCopied)}>{copied === 'done' ? 'Copied' : 'Copy'}</button>}
-        <button type="button" className="secondary" onClick={() => void window.orbit.quickOpen(thread.id)}>Open in Orbit</button>
+          onClick={() => void copyWith(window.orbit.copy, reply.text).then(setCopied)}>{copied === 'done' ? uiText(en.copied) : uiText(en.copy)}</button>}
+        <button type="button" className="secondary" onClick={() => void window.orbit.quickOpen(thread.id)}>{uiText(en.open_in_orbit)}</button>
       </div>}
       <CopyNote state={copied}/>
     </div></div>}

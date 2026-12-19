@@ -268,15 +268,15 @@ app.whenReady().then(async () => {
     assert.deepEqual(await events(), ['panel']);
     await run('window.pausePanel = false');
   }
+  const key = async (key, windowsVirtualKeyCode, modifiers = 0) => {
+    const event = { key, code: key, windowsVirtualKeyCode, modifiers };
+    await contents.debugger.sendCommand('Input.dispatchKeyEvent', { ...event, type: 'rawKeyDown' });
+    if (key === 'Enter') await contents.debugger.sendCommand('Input.dispatchKeyEvent', { ...event, type: 'char', text: '\r' });
+    await contents.debugger.sendCommand('Input.dispatchKeyEvent', { ...event, type: 'keyUp' });
+  };
   if (narrow) {
     const viewport = (width, height) => contents.debugger.sendCommand('Emulation.setDeviceMetricsOverride',
       { width, height, deviceScaleFactor: 1, mobile: false });
-    const key = async (key, windowsVirtualKeyCode, modifiers = 0) => {
-      const event = { key, code: key, windowsVirtualKeyCode, modifiers };
-      await contents.debugger.sendCommand('Input.dispatchKeyEvent', { ...event, type: 'rawKeyDown' });
-      if (key === 'Enter') await contents.debugger.sendCommand('Input.dispatchKeyEvent', { ...event, type: 'char', text: '\r' });
-      await contents.debugger.sendCommand('Input.dispatchKeyEvent', { ...event, type: 'keyUp' });
-    };
     await click('[aria-label="Collapse sidebar"]');
     await viewport(800, 600);
     contents.focus();
@@ -296,6 +296,33 @@ app.whenReady().then(async () => {
     await wait("document.querySelector('.sidebar[aria-modal=true]')", 'reopen navigation');
     await viewport(2000, 1040);
     await wait("!document.querySelector('.sidebar[aria-modal=true]') && !document.querySelector('main').inert", 'wide workspace remains nonmodal');
+  }
+  // Exercise the real selector, renderer and CSS at 200% with a 400 CSS-pixel viewport.
+  // The disposable profile contains only the synthetic history above.
+  if (zoom === 2) {
+    if (!await run("!!document.querySelector('[aria-label=\"Settings\"]')")) await click('[aria-label="Show sidebar"]');
+    await click('[aria-label="Settings"]');
+    await wait("!!document.getElementById('interface-language')", 'language choice');
+    await run("const select = document.getElementById('interface-language'); select.value = 'zh-CN'; select.dispatchEvent(new Event('change', {bubbles:true}));");
+    await wait("document.documentElement.lang === 'zh-CN' && document.getElementById('settings-heading')?.textContent === '设置'", 'Chinese Settings');
+    await contents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', {width:800, height:600, deviceScaleFactor:1, mobile:false});
+    await wait("innerWidth === 400", 'narrow Chinese Settings');
+    await run("document.getElementById('interface-language').scrollIntoView({block:'center'})");
+    await wait(`(() => { const field = document.getElementById('interface-language');
+      const label = field.labels[0]; const rect = field.getBoundingClientRect();
+      return field.value === 'zh-CN' && label.textContent === '语言' && rect.width > 0 && rect.left >= -1 && rect.right <= innerWidth + 1 &&
+        document.documentElement.scrollWidth <= innerWidth + 1 && label.scrollWidth <= label.clientWidth + 1;
+    })()`, 'language picker fits at double size');
+    contents.focus();
+    await contents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
+    await wait("document.getElementById('thread-sidebar-toggle')?.getAttribute('aria-label') === '显示侧边栏'", 'Chinese sidebar toggle');
+    await run("document.getElementById('thread-sidebar-toggle').focus()");
+    await key('Enter', 13);
+    await wait("document.activeElement.closest('.sidebar[aria-modal=true]') && document.querySelector('main').inert", 'Chinese sidebar receives focus');
+    await key('Escape', 27);
+    await wait("document.activeElement.id === 'thread-sidebar-toggle' && !document.querySelector('main').inert", 'Chinese sidebar returns focus at 200%');
+    await run("document.getElementById('interface-language').value = 'en'; document.getElementById('interface-language').dispatchEvent(new Event('change', {bubbles:true}));");
+    await wait("document.documentElement.lang === 'en' && document.getElementById('settings-heading')?.textContent === 'Settings'", 'switch back without restarting');
   }
   console.log('Renderer motion: instant and streamed replies, history, three panels, focus and accessibility passed.');
   app.exit(0);

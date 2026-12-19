@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { useEffect, useRef, useState } from 'react';
 import type { Connection } from '../shared';
 import { moveFocus } from './keyboard';
@@ -31,7 +33,7 @@ export function ModelMenu({ connections, selected, model, open, toggle, choose, 
     }
   }}>
     <button ref={chip} type="button" className="model-chip" aria-haspopup="true" aria-expanded={open} onClick={toggle}>
-      <span>{model ?? selected?.model ?? 'Choose a model'}</span><Icon name="down" size={16}/>
+      <span>{model ?? selected?.model ?? uiText(en.choose_a_model)}</span><Icon name="down" size={16}/>
     </button>
     {open && <ModelGroups connections={connections} selected={selected} model={model} choose={choose} settings={settings} query={query}/>}
   </div>;
@@ -65,9 +67,9 @@ function ModelGroups({ connections, selected, model, choose, settings, query: in
   const filter = query.trim().toLocaleLowerCase();
   const allReady = connections.length > 0 && connections.every(item => available[item.id]?.status === 'ready');
   const anyMatch = connections.some(item => names(item, available[item.id]).some(name => name.toLocaleLowerCase().includes(filter)));
-  return <div className="flyout model-groups" role="group" aria-label="Models" onKeyDown={event => moveFocus(event)}>
+  return <div className="flyout model-groups" role="group" aria-label={uiText(en.models)} onKeyDown={event => moveFocus(event)}>
     {connections.length > 0 && <label className="model-search"><Icon name="search" size={16}/>
-      <input aria-label="Search models" placeholder="Search available models" value={query} autoFocus={Boolean(initialQuery)} onChange={event => setQuery(event.target.value)}/>
+      <input aria-label={uiText(en.search_models)} placeholder={uiText(en.search_available_models)} value={query} autoFocus={Boolean(initialQuery)} onChange={event => setQuery(event.target.value)}/>
     </label>}
     <div className="model-results scroll">
       {connections.map(item => {
@@ -75,24 +77,24 @@ function ModelGroups({ connections, selected, model, choose, settings, query: in
         const rows = names(item, group).filter(name => name.toLocaleLowerCase().includes(filter));
         if (filter && group?.status === 'ready' && !rows.length) return null;
         return <section key={item.id} aria-label={item.name}>
-          <h2 className="model-provider-heading">{item.name}{selected?.id === item.id && <small>Current connection</small>}</h2>
-          {(!group || group.status === 'loading') && <div className="model-state" role="status"><span aria-hidden="true"><OrbitIndicator size={16}/></span><span>Loading models…</span></div>}
-          {group?.status === 'error' && <div className="model-state"><span role="alert">Couldn’t load models for this connection.</span>
-            <button type="button" onClick={() => void load(item)}>Try again</button>
+          <h2 className="model-provider-heading">{item.name}{selected?.id === item.id && <small>{uiText(en.current_connection)}</small>}</h2>
+          {(!group || group.status === 'loading') && <div className="model-state" role="status"><span aria-hidden="true"><OrbitIndicator size={16}/></span><span>{uiText(en.loading_models_cc8b46)}</span></div>}
+          {group?.status === 'error' && <div className="model-state"><span role="alert">{uiText(en.couldn_t_load_models_for_this_connection)}</span>
+            <button type="button" onClick={() => void load(item)}>{uiText(en.try_again)}</button>
           </div>}
-          {!filter && group?.status === 'ready' && !rows.length && <p className="model-empty">No models here yet. Check this connection in Settings.</p>}
+          {!filter && group?.status === 'ready' && !rows.length && <p className="model-empty">{uiText(en.no_models_here_yet_check_this_connection_in_settings)}</p>}
           {rows.length > 0 && <div role="radiogroup" aria-label={item.name + ' models'}>{rows.map(name => <button type="button" role="radio" key={name}
             aria-checked={selected?.id === item.id && name === (model ?? selected.model)} onClick={() => choose(item.id, name)}>
             <span>{name}{selected?.id === item.id && name === (model ?? selected.model) && item.contextTokens
-              ? <small className="model-context-hint">Context: {item.contextTokens.toLocaleString()} tokens</small> : null}</span>
+              ? <small className="model-context-hint">{uiText(en.context)}{item.contextTokens.toLocaleString()}{uiText(en.tokens)}</small> : null}</span>
             {selected?.id === item.id && name === (model ?? selected.model) && <Icon name="check" size={16}/>}
           </button>)}</div>}
         </section>;
       })}
-      {connections.length === 0 && <p className="model-empty">No model connections yet. Add a local model or provider in Settings.</p>}
+      {connections.length === 0 && <p className="model-empty">{uiText(en.no_model_connections_yet_add_a_local_model_or)}</p>}
       {allReady && filter && !anyMatch &&
-        <p className="model-empty" role="status">No available model matches this search. Try a shorter name.</p>}
+        <p className="model-empty" role="status">{uiText(en.no_available_model_matches_this_search_try_a_shorter)}</p>}
     </div>
-    <button className="manage-models" type="button" onClick={settings}>Manage connections</button>
+    <button className="manage-models" type="button" onClick={settings}>{uiText(en.manage_connections)}</button>
   </div>;
 }

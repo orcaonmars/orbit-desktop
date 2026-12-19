@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { useEffect, useRef, useState } from 'react';
 import { planLimits, planProblem, previewPlan, proposePlan, type FleetPlan, type PlanPart } from '../fleet-plan';
 import { Icon } from './visuals';
@@ -8,9 +10,9 @@ function Preview({ plan, slots, edit, started, drafter }: { plan: FleetPlan; slo
   const [receipt, setReceipt] = useState('');
   async function copy() {
     try {
-      if ((await window.orbit.copy(text)).ok) { setReceipt('Copied without the project folder.'); return; }
+      if ((await window.orbit.copy(text)).ok) { setReceipt(uiText(en.l10n_copied_without_the_project_folder)); return; }
     } catch { /* Use the same recovery message for a disconnected window. */ }
-    setReceipt('Could not copy. Select the plan text to copy it manually.');
+    setReceipt(uiText(en.l10n_could_not_copy_select_the_plan_text_to_copy_it_m));
   }
   return <>
     <div className="fleet-plan-summary">
@@ -19,7 +21,7 @@ function Preview({ plan, slots, edit, started, drafter }: { plan: FleetPlan; slo
       <p>{budget}</p><p className="fleet-note">{limits}</p>
     </div>
     {waves.map((wave, step) => <section className="fleet-task" key={step}>
-      <h3>Step {step + 1}{wave.length > 1 ? ' · in parallel' : ''}</h3>
+      <h3>{uiText(en.step_474a98)}{step + 1}{wave.length > 1 ? uiText(en.in_parallel) : ''}</h3>
       {wave.map(n => {
         const task = plan.tasks[n - 1];
         return <div className="fleet-task-title" key={n}>
@@ -28,11 +30,10 @@ function Preview({ plan, slots, edit, started, drafter }: { plan: FleetPlan; slo
         </div>;
       })}
     </section>)}
-    <p className="fleet-note">Each task would use its own copy of the last commit, without uncommitted files.
-      Review changes on this PC before merging. Nothing has started.</p>
+    <p className="fleet-note">{uiText(en.each_task_would_use_its_own_copy_of_the)}</p>
     <div className="fleet-row-actions">
-      <button className="secondary" onClick={edit}>Edit plan</button>
-      <button className="primary" onClick={() => void copy()}>Copy plan</button>
+      <button className="secondary" onClick={edit}>{uiText(en.edit_plan)}</button>
+      <button className="primary" onClick={() => void copy()}>{uiText(en.copy_plan)}</button>
     </div>
     {receipt && <p role="status" className="fleet-note">{receipt}</p>}
     <LocalPlanCheck plan={plan} started={started} drafter={drafter}/>
@@ -73,7 +74,7 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
       const result = await window.orbit.fleetPickWorkspace('plan');
       if (!result.ok) throw Error();
       if (result.value) change({ folder: result.value });
-    } catch { setNotice('Could not choose a folder. Try again.'); }
+    } catch { setNotice(uiText(en.fleet_pick_folder_failed)); }
     finally { setPicking(false); }
   }
 
@@ -85,7 +86,7 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
       let name = chosen;
       if (!name) {
         const reply = await window.orbit.probeLocal('lmstudio');
-        if (!reply.ok || !reply.value.length) throw Error('Load a local model in LM Studio, then try again.');
+        if (!reply.ok || !reply.value.length) throw Error(uiText(en.l10n_load_a_local_model_in_lm_studio_then_try_again));
         setHelpers(reply.value);
         if (reply.value.length > 1) { requestAnimationFrame(() => modelPicker.current?.focus()); return; }
         name = reply.value[0];
@@ -96,87 +97,83 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
       setReview(undefined);
       setPlan(reply.value);
       setDrafted(true);
-    } catch (error) { setNotice(error instanceof Error && error.message ? error.message : 'Couldn’t draft a plan. Try again.'); }
+    } catch (error) { setNotice(error instanceof Error && error.message ? error.message : uiText(en.fleet_could_not_draft)); }
     finally { setDrafting(false); }
   }
 
   return <section className="setting-card fleet-plan" aria-labelledby="plan-heading">
     <div className="section-label"><span className="section-icon"><Icon name="fleet"/></span><div>
-      <h2 id="plan-heading" ref={heading} tabIndex={-1}>{preview ? 'Plan preview' : first ? 'Plan a goal' : 'Divide the work'}</h2>
-      <p>{first ? 'Split a project change into tasks. Draft plan suggests tasks without reading the folder or contacting a model.' :
-        preview ? 'Check the order and limits. Copy the outline or run it locally.' : 'Adjust the suggested paths to match your project. Give each task its own area.'}</p>
+      <h2 id="plan-heading" ref={heading} tabIndex={-1}>{preview ? uiText(en.plan_preview) : first ? uiText(en.plan_a_goal) : uiText(en.divide_the_work)}</h2>
+      <p>{first ? uiText(en.split_a_project_change_into_tasks_draft_plan_suggests) :
+        preview ? uiText(en.check_the_order_and_limits_copy_the_outline_or) : uiText(en.adjust_the_suggested_paths_to_match_your_project_give)}</p>
     </div></div>
     {preview ? <Preview plan={plan} slots={slots} edit={() => setReview(undefined)} started={() => { setReview(undefined); started(); }}
       drafter={drafted && helper ? { models: helpers, model: helper } : undefined}/> : <>
       <div className="fleet-form">
-        <label className="fleet-wide">Goal
-          <input id="plan-goal" maxLength={planLimits.goal} placeholder="Export selected receipts as a CSV"
+        <label className="fleet-wide">{uiText(en.goal)}<input id="plan-goal" maxLength={planLimits.goal} placeholder={uiText(en.export_selected_receipts_as_a_csv)}
             value={plan.goal} onChange={event => change({ goal: event.target.value })}/>
         </label>
         <div className="fleet-folder-row fleet-wide">
-          <button className="secondary" disabled={picking} onClick={() => void pick()}>{plan.folder ? 'Change folder' : 'Choose folder'}</button>
-          <span className="fleet-folder-path">{plan.folder || 'Local Git project'}</span>
+          <button className="secondary" disabled={picking} onClick={() => void pick()}>{plan.folder ? uiText(en.change_folder) : uiText(en.choose_folder)}</button>
+          <span className="fleet-folder-path">{plan.folder || uiText(en.local_git_project)}</span>
         </div>
       </div>
       {notice && <p className="error" role="alert">{notice}</p>}
-      {first && !slots && <p className="fleet-note" role="status">Waiting for Fleet capacity…</p>}
+      {first && !slots && <p className="fleet-note" role="status">{uiText(en.waiting_for_fleet_capacity)}</p>}
       {first ? <>
         <div className="fleet-row-actions">
           <button className="primary" disabled={picking || drafting || !slots || !plan.folder || !plan.goal.trim()}
-            onClick={() => { setDrafted(false); setPlan(proposePlan(plan.goal, plan.folder, slots)); }}>Draft plan</button>
+            onClick={() => { setDrafted(false); setPlan(proposePlan(plan.goal, plan.folder, slots)); }}>{uiText(en.draft_plan)}</button>
           <button className="secondary" disabled={picking || drafting || !slots || !plan.folder || !plan.goal.trim()}
-            onClick={() => void askModel()}>Draft with a local model</button>
-          {helpers.length > 1 && <label>Local model <select ref={modelPicker} disabled={drafting} value={helper}
+            onClick={() => void askModel()}>{uiText(en.draft_with_a_local_model)}</button>
+          {helpers.length > 1 && <label>{uiText(en.local_model)}<select ref={modelPicker} disabled={drafting} value={helper}
             aria-describedby={helper ? undefined : 'plan-model-hint'} onChange={event => setHelper(event.target.value)}>
-            <option value="">Choose a model</option>
+            <option value="">{uiText(en.choose_a_model)}</option>
             {helpers.map(name => <option key={name}>{name}</option>)}
           </select></label>}
         </div>
-        {helpers.length > 1 && !helper && !drafting && <p id="plan-model-hint" className="fleet-note" role="status">
-          LM Studio has several models loaded. Choose one, then select Draft with a local model.</p>}
-        <p className="fleet-note">A local model sees the goal and the project’s committed folder names, not file contents.
-          It runs in LM Studio on this PC. You still edit and approve every task.</p>
-        {drafting && <p className="fleet-note" role="status">{helper ? 'Drafting a plan with ' + helper + '…' : 'Drafting a plan…'}</p>}
+        {helpers.length > 1 && !helper && !drafting && <p id="plan-model-hint" className="fleet-note" role="status">{uiText(en.lm_studio_has_several_models_loaded_choose_one_then)}</p>}
+        <p className="fleet-note">{uiText(en.a_local_model_sees_the_goal_and_the_project)}</p>
+        {drafting && <p className="fleet-note" role="status">{helper ? uiText(en.l10n_drafting_a_plan_with_0, helper) : uiText(en.drafting_a_plan)}</p>}
       </> : <>
         {plan.tasks.map((task, index) => <fieldset className="fleet-task" key={index}>
-          <legend>Task {index + 1}</legend>
+          <legend>{uiText(en.task_724742, index + 1)}</legend>
           <div className="fleet-form">
-            <label>Task name<input maxLength={planLimits.name} value={task.name}
+            <label>{uiText(en.task_name)}<input maxLength={planLimits.name} value={task.name}
               onChange={event => edit(index, { name: event.target.value })}/></label>
-            <label>Path in project<input maxLength={planLimits.scope} placeholder="src/view" spellCheck={false}
+            <label>{uiText(en.path_in_project)}<input maxLength={planLimits.scope} placeholder={uiText(en.src_view)} spellCheck={false}
               value={task.scope} onChange={event => edit(index, { scope: event.target.value })}/></label>
           </div>
-          {index > 0 && <div className="fleet-folder-row" role="group" aria-label={'Dependencies of task ' + (index + 1)}>
-            <span className="fleet-note">Wait for</span>
+          {index > 0 && <div className="fleet-folder-row" role="group" aria-label={uiText(en.l10n_dependencies_of_task_0, index + 1)}>
+            <span className="fleet-note">{uiText(en.wait_for)}</span>
             {plan.tasks.slice(0, index).map((_, i) => <label className="fleet-choice" key={i}>
               <input type="checkbox" checked={task.after.includes(i + 1)}
-                onChange={event => edit(index, { after: event.target.checked ? [...task.after, i + 1] : task.after.filter(n => n !== i + 1) })}/>
-              Task {i + 1}
+                onChange={event => edit(index, { after: event.target.checked ? [...task.after, i + 1] : task.after.filter(n => n !== i + 1) })}/>{uiText(en.task)}{i + 1}
             </label>)}
           </div>}
-          {plan.tasks.length > 2 && <button className="fleet-toggle" aria-label={'Remove task ' + (index + 1)} onClick={() => {
+          {plan.tasks.length > 2 && <button className="fleet-toggle" aria-label={uiText(en.l10n_remove_task_0, index + 1)} onClick={() => {
             if (plan.tasks.some(row => row.after.includes(index + 1))) {
-              setNotice(`Other tasks wait for task ${index + 1}. Uncheck those dependencies first.`); return;
+              setNotice(uiText(en.l10n_other_tasks_wait_for_task_0_uncheck_those_depend, index + 1)); return;
             }
             change({ tasks: plan.tasks.filter((_, i) => index !== i).map(row => ({
               ...row, after: row.after.map(n => n > index + 1 ? n - 1 : n),
             })) });
-          }}>Remove</button>}
+          }}>{uiText(en.remove)}</button>}
         </fieldset>)}
         {plan.tasks.length < planLimits.tasks && <button className="secondary" onClick={() =>
-          change({ tasks: [...plan.tasks, { name: '', scope: '', after: [] }] })}>Add task</button>}
+          change({ tasks: [...plan.tasks, { name: '', scope: '', after: [] }] })}>{uiText(en.add_task)}</button>}
         <div className="fleet-form fleet-plan-limits">
-          <label>Tasks at once<input type="number" min={1} max={Math.min(slots, planLimits.parallel, plan.tasks.length)}
+          <label>{uiText(en.tasks_at_once)}<input type="number" min={1} max={Math.min(slots, planLimits.parallel, plan.tasks.length)}
             value={plan.parallel || ''} onChange={event => change({ parallel: Number(event.target.value) })}/></label>
-          <label>Turns per task<input type="number" min={1} max={planLimits.turns} value={plan.turns || ''}
+          <label>{uiText(en.turns_per_task)}<input type="number" min={1} max={planLimits.turns} value={plan.turns || ''}
             onChange={event => change({ turns: Number(event.target.value) })}/></label>
-          <label>Minutes per task<input type="number" min={6} max={planLimits.minutes} value={plan.minutes || ''}
+          <label>{uiText(en.minutes_per_task)}<input type="number" min={6} max={planLimits.minutes} value={plan.minutes || ''}
             onChange={event => change({ minutes: Number(event.target.value) })}/></label>
         </div>
         {issue && <p className="error" role="status">{issue}</p>}
         <div className="fleet-row-actions">
-          <button className="secondary" disabled={picking} onClick={() => change({ tasks: [] })}>Discard tasks</button>
-          <button className="primary" disabled={picking || !!issue} onClick={() => setReview(plan)}>Preview plan</button>
+          <button className="secondary" disabled={picking} onClick={() => change({ tasks: [] })}>{uiText(en.discard_tasks)}</button>
+          <button className="primary" disabled={picking || !!issue} onClick={() => setReview(plan)}>{uiText(en.preview_plan)}</button>
         </div>
       </>}
     </>}
@@ -207,7 +204,7 @@ function LocalPlanCheck({ plan, started, drafter }: { plan: FleetPlan; started: 
         choose('');
         setModels([]);
         const reply = await window.orbit.probeLocal('lmstudio');
-        if (!reply.ok || !reply.value.length) throw Error('Load a local model in LM Studio, then try again.');
+        if (!reply.ok || !reply.value.length) throw Error(uiText(en.l10n_load_a_local_model_in_lm_studio_then_try_again));
         setModels(reply.value);
       } else if (action === 'check') {
         checking.current = true;
@@ -219,29 +216,27 @@ function LocalPlanCheck({ plan, started, drafter }: { plan: FleetPlan; started: 
         if (!reply.ok) throw Error(reply.error);
         started();
       }
-    } catch (error) { setProblem(error instanceof Error ? error.message : 'Check this plan again.'); }
+    } catch (error) { setProblem(error instanceof Error ? error.message : uiText(en.fleet_check_plan_again)); }
     finally { setBusy(false); }
   }
   return <section className="fleet-task fleet-plan-local">
     <div className="fleet-task-title">
-      <strong>Run on this PC</strong>
-      <p className="fleet-note">Use a model running locally in LM Studio. Orbit checks the last commit and available slots.
-        Starting creates a separate Git worktree per task. Each sees only its folder’s text files, up to 128 files and 4 MB.
-        Hidden names, known secret filenames, binary and large files are skipped. Only choose projects you trust. Every change asks on this PC. No commands or web access.</p>
+      <strong>{uiText(en.run_on_this_pc)}</strong>
+      <p className="fleet-note">{uiText(en.use_a_model_running_locally_in_lm_studio_orbit)}</p>
       <div className="fleet-row-actions">
-        <button className="secondary" disabled={busy} onClick={() => void act('list')}>{models.length ? 'Refresh models' : 'List local models'}</button>
-        {models.length > 0 && <label>Local model <select disabled={busy} value={model}
+        <button className="secondary" disabled={busy} onClick={() => void act('list')}>{models.length ? uiText(en.refresh_models) : uiText(en.list_local_models)}</button>
+        {models.length > 0 && <label>{uiText(en.local_model)}<select disabled={busy} value={model}
           onChange={e => { forget(); choose(e.target.value); setReceipt(undefined); setProblem(''); }}>
-          <option value="">Choose a model</option>
+          <option value="">{uiText(en.choose_a_model)}</option>
           {models.map(name => <option key={name}>{name}</option>)}
         </select></label>}
-        {!!model && !receipt && <button className="secondary" disabled={busy} onClick={() => void act('check')}>Check project</button>}
+        {!!model && !receipt && <button className="secondary" disabled={busy} onClick={() => void act('check')}>{uiText(en.check_project)}</button>}
       </div>
-      {busy && <p role="status">Checking…</p>}
+      {busy && <p role="status">{uiText(en.checking_ec963f)}</p>}
       {problem && <p role="alert" className="error">{problem}</p>}
       {receipt && <div className="fleet-row-actions">
-        <span role="status">Use commit <code>{receipt.commit.slice(0, 12)}</code> with {model}. Copies stay on this PC.</span>
-        <button className="primary" disabled={busy} onClick={() => void act('start')}>Start plan</button>
+        <span role="status">{uiText(en.use_commit)}<code>{receipt.commit.slice(0, 12)}</code>{uiText(en.msg_with)}{model}{uiText(en.copies_stay_on_this_pc)}</span>
+        <button className="primary" disabled={busy} onClick={() => void act('start')}>{uiText(en.start_plan)}</button>
       </div>}
     </div>
   </section>;

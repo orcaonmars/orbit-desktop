@@ -1,10 +1,11 @@
+import * as en from './locales/en';
+import { localizedUploadReview, message as uiText, startLocale, subscribeLocale, translatedIssue, translatedWatch } from './locale';
 import { afterRelayEdit } from '../relay';
-import { WhatsNew } from './whats-new';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { currentPlan, planRevision, uploadAccept, type Attachment, type PhoneHealth, type AppData, type Connection, type StreamEvent, type Thread, type ToolStep } from '../shared';
 import { Icon, Mark, OrbitIndicator, RenderMessage, ThoughtLine } from './visuals';
-import { groupChats } from './groups';
+import { chatGroupLabel, groupChats } from './groups';
 import { ModelMenu } from './model-menu';
 import { EmptyChat, EmptyTask } from './empty-chat';
 import { useChatFollow } from './use-chat-follow';
@@ -25,7 +26,7 @@ import { defaultContinuity, maxDraftUploads, maxQueued, searchConfirmation, sear
 import { SearchAnswer } from './search-answer';
 import { ChatUsage } from './chat-usage';
 import { followUps } from '../follow-up';
-import { FollowUpChips } from './follow-up-chips';
+import { FollowUpChips, followUpText } from './follow-up-chips';
 import { ScreenshotPresets, ScreenshotReview } from './screenshot-review';
 import { screenshotResult } from '../screenshot-results';
 import { chatTimes } from './chat-times';
@@ -36,7 +37,7 @@ import { ErrorNote } from './error-note';
 import { connectionSettings, copyFailedMessage, friendlyError } from '../friendly-error';
 
 /** A plain status line for one reply: Watching, Restarted, Needs you, Paused or Done. */
-function ReplyWatch({ message, settings, retryAt }: { message: Partial<Message>; settings: ContinuitySettings; retryAt?: number }) {
+function ReplyWatch({ message, settings, retryAt, provider }: { message: Partial<Message>; settings: ContinuitySettings; retryAt?: number; provider?: string }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (!retryAt) return;
@@ -44,16 +45,18 @@ function ReplyWatch({ message, settings, retryAt }: { message: Partial<Message>;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [retryAt]);
+  const error = message.error && friendlyError(message.error).message;
   const watch = replyWatch({ enabled: settings.autoContinue, status: message.status, restarts: message.restarts,
     continuation: message.continuation, pausedAtLimit: message.pausedAtLimit,
     // Plain words for provider and network failures; messages Orbit wrote itself pass through unchanged.
-    error: message.error && friendlyError(message.error).message,
+    error,
     resumed: message.resumed, budgetReached: message.budgetReached, outputLimit: message.outputLimit,
     retryInSeconds: retryAt ? Math.max(1, Math.ceil((retryAt - now) / 1000)) : message.retryInSeconds, stallSeconds: settings.stallSeconds });
   if (!watch) return null;
-  return <small className={'watch-status ' + watch.tone} data-watch={watch.label}><b role="status">{watch.label}</b><span>{watch.detail}</span></small>;
+  const label = watch.label === 'Needs you' ? en.flow_copy_17 : watch.label === 'Restarted' ? en.flow_copy_16
+    : watch.label === 'Watching' ? en.flow_copy_15 : watch.label === 'Paused' ? en.paused : watch.label === 'Off' ? en.off : en.flow_copy_19;
+  return <small className={'watch-status ' + watch.tone} data-watch={watch.label}><b role="status">{uiText(label)}</b><span>{watch.detail === error ? translatedIssue(watch.detail, message.provider ?? provider) : translatedWatch(watch.detail)}</span></small>;
 }
-import { ProjectColors, ProjectPage } from './projects';
 import { ContextRing, StepStatus } from './utility-panels';
 import { WorkActivity, siteName, stepTitle } from './work-activity';
 import { canvasVersions, codeCanvases, latestCanvas, replyCanvas, type CanvasItem } from './canvas-content';
@@ -78,9 +81,13 @@ import { ErrorBoundary } from './error-boundary';
 
 /** A tool result inside the transcript, named for the file, search or command it came from. */
 function ToolOutput({ step, text }: { step?: ToolStep; text: string }) {
-  return <details className="tool-output"><summary><StepStatus state={step?.status}/> {step ? stepTitle(step) : 'Tool result'}</summary><pre>{text}</pre></details>;
+  return <details className="tool-output"><summary><StepStatus state={step?.status}/> {step ? stepTitle(step) : uiText(en.tool_result)}</summary><pre>{text}</pre></details>;
 }
 
+// These are only opened after a user chooses a project or checks the update notes.
+const ProjectPage = lazy(() => import('./projects').then(({ ProjectPage }) => ({ default: ProjectPage })));
+const ProjectColors = lazy(() => import('./projects').then(({ ProjectColors }) => ({ default: ProjectColors })));
+const WhatsNew = lazy(() => import('./whats-new').then(({ WhatsNew }) => ({ default: WhatsNew })));
 const QuickPanel = lazy(() => import('./quick-panel'));
 const DriveCompanion = lazy(() => import('./drive-companion'));
 const ComparisonView = lazy(() => import('./comparison-view').then(({ ComparisonView }) => ({ default: ComparisonView })));
@@ -127,6 +134,7 @@ function App() {
     setDriveFocus(true);
   }), []);
   const [narrowSidebar, setNarrowSidebar] = useState(false);
+  const sidebarToggle = useRef<HTMLButtonElement>(null);
   const [sidebarWidth, setSidebarWidth] = useState<number>();
   const sidebarResize = useRef<{ x: number; width: number }>();
   const liveSidebarWidth = useRef<number>();
@@ -219,9 +227,9 @@ function App() {
   const pending = pendingAction ?? (recovering ? active : undefined);
   const connection = data.connections.find(item => item.id === (thread?.model ? thread.connectionId : data.activeConnection));
   const destination = connection && thread ? selectedModel(thread, { ...connection, model: thread.model ?? connection.model }) : connection;
-  const reviewFiles = uploadDraft.rows.some(row => row.error)
-    ? { note: 'Some files could not be prepared. Retry or remove them before sending.', confirmation: undefined }
-    : uploadReview(uploadDraft.files, destination);
+  const reviewFiles = localizedUploadReview(uploadDraft.rows.some(row => row.error)
+    ? { note: uiText(en.upload_cannot_prepare), confirmation: undefined }
+    : uploadReview(uploadDraft.files, destination), uploadDraft.files.length, destination);
   const needsConsent = reviewFiles && (!reviewFiles.confirmation || reviewFiles.confirmation !== uploadConfirmation);
   useEffect(() => { confirmUpload(undefined); }, [reviewFiles?.confirmation]);
   const managed = data.threads.find(item => item.id === managedId);
@@ -271,7 +279,7 @@ function App() {
   const wasSidebarModal = useRef(false);
   useLayoutEffect(() => {
     if (wasSidebarModal.current && !sidebarModal && document.activeElement === document.body) {
-      document.querySelector<HTMLElement>('[aria-label="Show sidebar"], .sidebar button')?.focus();
+      (sidebarToggle.current ?? document.querySelector<HTMLElement>('.sidebar button'))?.focus();
     }
     wasSidebarModal.current = sidebarModal;
   }, [sidebarModal]);
@@ -460,7 +468,7 @@ function App() {
       if (fixture === 'command' || fixture === 'blocked-command') setActive('fixture-' + fixture);
       if (fixture === 'file-preview') setPreview({ title: 'docs/onboarding.md', text: '1: # Onboarding\n2: \n3: Choose a model source.\n4: Connect and test.\n5: Start a chat.' });
     }).catch(() => {
-      if (alive) { setOpening(false); setLoadError('Orbit could not open its local data.'); }
+      if (alive) { setOpening(false); setLoadError(uiText(en.l10n_orbit_could_not_open_its_local_data)); }
     });
     return () => { alive = false; };
   }, [loadAttempt]);
@@ -558,10 +566,10 @@ function App() {
     if (!thread || pending) return;
     const target = thread.id;
     setOutgoing(''); setOutgoingFiles([]); setStreamText(''); setPending(target);
-    setStatus('Summarizing older messages');
+    setStatus(uiText(en.review_copy_0));
     const result = await window.orbit.compact(target);
     setPending(undefined);
-    if (result.ok) { record(result.value); setStatus('Older messages summarized'); }
+    if (result.ok) { record(result.value); setStatus(uiText(en.review_copy_1)); }
     else setStatus(result.error);
   }
   useEffect(() => {
@@ -579,13 +587,13 @@ function App() {
     const uploads = queued ? [] : uploadDraft.files;
     if ((!value && !uploads.length) || pending || approval || uploadDraft.reading || keeping || voice.recording) return;
     if (photoReview && (queued || mode !== 'chat' || !value || /^[!/]/.test(value) || destination?.webSearch)) return;
-    if (!queued && !photoReview && needsConsent) { setStatus('Review the attached files before sending.'); return; }
+    if (!queued && !photoReview && needsConsent) { setStatus(uiText(en.review_copy_2)); return; }
     if (destination?.webSearch) {
       const issue = searchInputIssue(value, supplied === undefined && !queued);
       if (issue) { setStatus(issue); return; }
     }
     if (!queued && value.startsWith('!')) {
-      if (!thread || thread.mode !== 'act') { setStatus('Open an Act task to request a command.'); return; }
+      if (!thread || thread.mode !== 'act') { setStatus(uiText(en.review_copy_3)); return; }
       const result = await window.orbit.command(thread.id, value.slice(1));
       if (result.ok) { record(result.value); setDraft(''); } else setStatus(result.error);
       return;
@@ -605,7 +613,7 @@ function App() {
       value = route.expanded ?? value;
     }
     setComparison(undefined);
-    if (!connection) { setStatus('Choose a model connection to start chatting.'); setView('settings'); return; }
+    if (!connection) { setStatus(uiText(en.review_copy_4)); setView('settings'); return; }
     const target = thread ?? await newThread('chat', true, { projectId: project?.id });
     if (!target) return;
     stream.current.threadId = target.id;
@@ -676,12 +684,12 @@ function App() {
   function composerKey(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === 'Tab' && !event.shiftKey && !event.altKey && !event.ctrlKey && visiblePending && thread && draft.trim() && !token && !event.nativeEvent.isComposing) {
       event.preventDefault();
-      if (draft.trim().startsWith('/') || draft.trim().startsWith('!')) { setStatus('Queue a message without a command.'); return; }
-      if (destination?.webSearch) { setStatus('Wait for the current search, then send your question.'); return; }
-      if (attachments.length || uploadDraft.files.length) { setStatus('Remove attachments before queuing a text follow-up.'); return; }
+      if (draft.trim().startsWith('/') || draft.trim().startsWith('!')) { setStatus(uiText(en.review_copy_5)); return; }
+      if (destination?.webSearch) { setStatus(uiText(en.review_copy_6)); return; }
+      if (attachments.length || uploadDraft.files.length) { setStatus(uiText(en.review_copy_7)); return; }
       setStatus('');
       const waiting = queue.filter(item => item.id === thread.id).map(item => item.value);
-      if (waiting.length >= maxQueued) { setStatus('Up to ' + maxQueued + ' follow-ups can wait. Send one after this reply.'); return; }
+      if (waiting.length >= maxQueued) { setStatus(uiText(en.review_copy_8, maxQueued)); return; }
       setQueue(items => [...items, { id: thread.id, value: draft.trim() }]);
       void window.orbit.setQueued(thread.id, [...waiting, draft.trim()]);
       setDraft('');
@@ -744,27 +752,27 @@ function App() {
     setPromptMenu(false);
     if (name === 'resume') { setPaletteOpen({ resume: args.trim().slice(0, 200) }); return true; }
     if (name === 'instructions') {
-      if (inTask) setControlsOpen(true); else setStatus('Open a folder task to choose project notes.');
+      if (inTask) setControlsOpen(true); else setStatus(uiText(en.review_copy_9));
       return true;
     }
     if (name === 'undo') {
       const checkpoint = [...(thread?.steps ?? [])].reverse().find(step => step.checkpoint && step.status === 'approved');
-      if (!checkpoint || mode !== 'act') setStatus('There are no file changes to undo in this task.');
+      if (!checkpoint || mode !== 'act') setStatus(uiText(en.review_copy_10));
       else await restore(checkpoint.id);
       return true;
     }
     if (name === 'clear') { await newThread('chat'); return true; }
-    if (name === 'act') { if (planReady) await startAct(); else setStatus('Request a numbered plan before starting Act.'); return true; }
+    if (name === 'act') { if (planReady) await startAct(); else setStatus(uiText(en.review_copy_11)); return true; }
     if (name === 'controls') { if (thread || await newThread('chat')) setControlsOpen(true); return true; }
     if (name === 'status') {
       setStatus([mode === 'plan' && thread?.options?.plan || thread?.model || connection?.model || 'No model',
-        thread?.usedTokens ? thread.usedTokens.toLocaleString() + ' tokens used' : 'No usage reported',
+        thread?.usedTokens ? uiText(en.l10n_0_tokens_used, thread.usedTokens.toLocaleString()) : uiText(en.l10n_no_usage_reported),
         ...(thread ? chatTimes(thread) : []),
-        connection?.contextTokens ? connection.contextTokens.toLocaleString() + ' context limit' : ''].filter(Boolean).join(' · '));
+        connection?.contextTokens ? uiText(en.l10n_0_context_limit, connection.contextTokens.toLocaleString()) : ''].filter(Boolean).join(' · '));
       return true;
     }
     if (['branch', 'fork', 'export', 'recap', 'side'].includes(name)) {
-      if (!thread || pending) { setStatus('Open an idle conversation first.'); return true; }
+      if (!thread || pending) { setStatus(uiText(en.review_copy_12)); return true; }
       if (name === 'fork' || name === 'branch') {
         const result = name === 'branch' ? await window.orbit.branch(thread.id, args) : await window.orbit.fork(thread.id);
         if (result.ok) {
@@ -775,13 +783,13 @@ function App() {
       else {
         const question = name === 'recap' ? 'Summarize the main decisions, open questions and next steps.' : args.trim();
         if (!question) { setDraft('/side '); return true; }
-        setPending(thread.id); setStatus('Reading this conversation…');
+        setPending(thread.id); setStatus(uiText(en.review_copy_13));
         const answer = await window.orbit.aside(thread.id, question);
         setPending(undefined);
         if (activeThreadRef.current === thread.id) {
           if (answer.ok) {
             setFiles(undefined); setCanvas(undefined); setDiffOpen(false); setStatus('');
-            setPreview({ title: name === 'recap' ? 'Conversation recap' : 'Side question', text: answer.value });
+            setPreview({ title: uiText(name === 'recap' ? en.l10n_conversation_recap : en.l10n_side_question), text: answer.value });
           } else setStatus(answer.error);
         }
       }
@@ -789,39 +797,39 @@ function App() {
     }
     if (name === 'compact') { await summarizeOlder(); return true; }
     if (name === 'init') {
-      if (!inTask) { setStatus('Open a folder in a Plan or Act task first, then use /init.'); return true; }
+      if (!inTask) { setStatus(uiText(en.review_copy_14)); return true; }
       await submit(initPrompt + (args ? '\n\nAlso: ' + args : ''));
       return true;
     }
     if (name === 'new') { await newThread(mode === 'chat' ? 'chat' : 'plan', false, { projectId: project?.id }); return true; }
     if (name === 'plan') { await newThread('plan'); return true; }
     if (name === 'model') { setModelQuery(args.trim().slice(0, 100)); setModelOpen(true); return true; }
-    if (name === 'review') { if (inTask) await reviewChanges(args); else setStatus('Open a folder in a Plan or Act task, then use /review.'); return true; }
-    if (name === 'files') { if (inTask) await showFiles(); else setStatus('Open a folder in a Plan or Act task to browse files.'); return true; }
+    if (name === 'review') { if (inTask) await reviewChanges(args); else setStatus(uiText(en.review_copy_15)); return true; }
+    if (name === 'files') { if (inTask) await showFiles(); else setStatus(uiText(en.review_copy_16)); return true; }
     if (name === 'prompts') { setPromptMenu(true); return true; }
     if (name === 'help') {
       setFiles(undefined); setDiffOpen(false); setCanvas(undefined);
-      setPreview({ title: 'What you can type', text: helpText(slashCommands, inTask) });
+      setPreview({ title: uiText(en.l10n_what_you_can_type), text: helpText(slashCommands, inTask) });
       return true;
     }
     return false;
   }
   /** Asks the model for a findings-first review of the folder's uncommitted work and shows it beside the chat. */
   async function reviewChanges(focus = '') {
-    if (!thread || pending) { setStatus('Wait for the task to finish its current step, then review.'); return; }
+    if (!thread || pending) { setStatus(uiText(en.review_copy_17)); return; }
     const id = thread.id;
-    setPending(id); setStatus('Reviewing the changes…');
+    setPending(id); setStatus(uiText(en.review_copy_18));
     const reply = await window.orbit.review(id, focus.trim() || undefined);
     setPending(undefined);
     if (activeThreadRef.current !== id) return;
     if (!reply.ok) { setStatus(reply.error); return; }
     const { files, skipped, truncated } = reply.value;
-    const notes = [skipped.length ? 'Not reviewed: ' + skipped.join(', ') + '.' : '', truncated ? 'The changes were too long to review in full.' : ''].filter(Boolean);
+    const notes = [skipped.length ? uiText(en.l10n_not_reviewed_0, skipped.join(', ')) : '', truncated ? uiText(en.l10n_the_changes_were_too_long_to_review_in_full) : ''].filter(Boolean);
     setFiles(undefined); setCanvas(undefined); setDiffOpen(false); setStatus('');
     const branch = reply.value.branch;
     setPreview({ title: branch
-      ? `Review of ${branch.commits === 1 ? '1 commit' : branch.commits + ' commits'} on ${branch.name} against ${branch.base}`
-      : 'Review of ' + (files === 1 ? '1 changed file' : files + ' changed files'),
+      ? uiText(en.l10n_review_of_0_on_1_against_2, branch.commits === 1 ? uiText(en.l10n_1_commit) : uiText(en.l10n_0_commits, branch.commits), branch.name, branch.base)
+      : files === 1 ? uiText(en.l10n_review_of_1_changed_file) : uiText(en.l10n_review_of_0_changed_files, files),
       text: reply.value.text + (notes.length ? '\n\n---\n\n' + notes.join(' ') : ''), rich: true });
   }
   function changeThread(id: string, discardCommand = false) {
@@ -877,7 +885,7 @@ function App() {
   }
   async function changeChatFlags(item: Thread, action: 'pin' | 'archive' | 'project', value: boolean | string | null) {
     const result = await window.orbit.updateChat(item.id, action, value)
-      .catch(() => ({ ok: false as const, error: 'The chat did not update. Try again.' }));
+      .catch(() => ({ ok: false as const, error: uiText(en.l10n_the_chat_did_not_update_try_again) }));
     if (!result.ok) {
       if (view === 'settings' && action === 'archive' && !value) return result.error;
       setStatus(result.error);
@@ -886,7 +894,7 @@ function App() {
     record(result.value);
     if (action === 'archive' && value === true) {
       if (active === item.id) { switchDraft(); setActive(undefined); uploadDraft.clear(true); }
-      setToast({ text: 'Chat archived.', action: () => void changeChatFlags(result.value, 'archive', false) });
+      setToast({ text: uiText(en.toast_chat_archived), action: () => void changeChatFlags(result.value, 'archive', false) });
     }
   }
   function pickFiles() {
@@ -949,7 +957,7 @@ function App() {
         ...request, ...(result.ok ? { candidateId: result.value.candidateId } : { error: result.error }),
       } : current);
     } catch {
-      setComparison(current => current === request ? { ...request, error: 'Orbit could not finish the reply. Try again.' } : current);
+      setComparison(current => current === request ? { ...request, error: uiText(en.quick_reply_did_not_finish) } : current);
     } finally {
       if (stream.current.frame) cancelAnimationFrame(stream.current.frame);
       stream.current = { frame: 0, text: '', thinking: '', threadId: '' };
@@ -976,7 +984,7 @@ function App() {
       record(result.value);
       setComparison(undefined);
       requestAnimationFrame(() => compose.current?.focus());
-    } catch { setStatus('Orbit could not keep that reply. Try again.'); }
+    } catch { setStatus(uiText(en.review_copy_19)); }
     finally { setKeeping(false); }
   }
   function startReading(message: Message) {
@@ -985,7 +993,7 @@ function App() {
     if (reading === message.id) { setReading(undefined); return; }
     const text = speakable(message.text);
     const voice = localVoice(synthesis.getVoices(), navigator.language);
-    if (!voice || !text) { setReading(undefined); if (!voice) setStatus('No local voice is available.'); return; }
+    if (!voice || !text) { setReading(undefined); if (!voice) setStatus(uiText(en.review_copy_20)); return; }
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = voice;
     utterance.lang = voice.lang;
@@ -1003,7 +1011,7 @@ function App() {
       const item = result.value;
       setData(previous => ({ ...previous, memory: [item, ...(previous.memory ?? [])] }));
       setMemoryDraft(undefined);
-      setToast({ text: 'Saved to memory' });
+      setToast({ text: uiText(en.toast_memory_saved) });
     } else setStatus(result.error);
   }
   function openCanvas(item: CanvasItem) {
@@ -1040,18 +1048,18 @@ function App() {
     });
   }
   async function saveCanvasEdit(source: string): Promise<boolean> {
-    if (!canvas || !thread) { setStatus('Open a chat artifact first.'); return false; }
+    if (!canvas || !thread) { setStatus(uiText(en.review_copy_21)); return false; }
     const result = await window.orbit.saveArtifactEdit(thread.id, canvas.key, source);
     if (!result.ok) { setStatus(result.error); return false; }
     const currentChatId = thread.id;
     const key = canvas.key;
     setData(previous => ({ ...previous, threads: previous.threads.map(chat =>
       chat.id === currentChatId ? { ...chat, artifactEdits: { ...chat.artifactEdits, [key]: result.value } } : chat) }));
-    setToast({ text: 'Artifact copy saved in this chat' });
+    setToast({ text: uiText(en.toast_canvas_saved) });
     return true;
   }
   async function copyCanvas(text: string) {
-    if (await copyWith(window.orbit.copy, text) === 'done') setToast({ text: 'Copied' });
+    if (await copyWith(window.orbit.copy, text) === 'done') setToast({ text: uiText(en.copied) });
     else setStatus(copyFailedMessage);
   }
   async function showUpload(file: Attachment) {
@@ -1145,7 +1153,7 @@ function App() {
     setStreamText(''); setPending(thread.id); setStatus('');
     const result = await Promise.resolve(approved ? review?.selection?.(thread.id) : undefined)
       .then(selection => window.orbit.decideTool(thread.id, step.id, approved, feedback, confirmRisk, selection, pageReceipt))
-      .catch(() => ({ ok: false as const, error: 'Orbit could not confirm the decision. Check the task before trying again.' }));
+      .catch(() => ({ ok: false as const, error: uiText(en.l10n_orbit_could_not_confirm_the_decision_check_the_t) }));
     if (result.ok) record(result.value); else setStatus(result.error);
     if (stream.current.frame) cancelAnimationFrame(stream.current.frame);
     stream.current = { frame: 0, text: '', thinking: '', threadId: '' };
@@ -1169,7 +1177,7 @@ function App() {
   async function rewind(message: Message, scope: RewindScope) {
     if (!thread || pending) return;
     const result = await window.orbit.rewind(thread.id, message.id, scope)
-      .catch(() => ({ ok: false as const, error: "Orbit couldn't rewind this chat. Nothing was changed. Try again." }));
+      .catch(() => ({ ok: false as const, error: uiText(en.l10n_orbit_couldn_t_rewind_this_chat_nothing_was_chan) }));
     if (!result.ok) { setStatus(result.error); return; }
     record(result.value.thread);
     const text = result.value.text;
@@ -1199,7 +1207,7 @@ function App() {
   async function saveScreenshots(answerId: string) {
     if (!thread) return;
     const result = await window.orbit.proposeScreenshotSave(thread.id, answerId)
-      .catch(() => ({ ok: false as const, error: 'Orbit couldn’t prepare this file. Try again.' }));
+      .catch(() => ({ ok: false as const, error: uiText(en.l10n_orbit_couldn_t_prepare_this_file_try_again) }));
     if (result.ok) setSaveProposal(result.value); else setStatus(result.error);
   }
   async function shareThread(item: Thread, kind: 'markdown' | 'file' | 'json' | 'code') {
@@ -1209,7 +1217,7 @@ function App() {
       return;
     }
     const result = kind === 'markdown' ? await window.orbit.copy(chatMarkdown(item)) : await window.orbit.copyChatCode(item.id);
-    if (result.ok) setToast({ text: 'Copied' }); else setStatus(result.error);
+    if (result.ok) setToast({ text: uiText(en.copied) }); else setStatus(result.error);
   }
   function openChatMatch(match: ChatMatch) {
     changeThread(match.id);
@@ -1239,14 +1247,14 @@ function App() {
     setTaskDialog(kind);
   }
   const actions: PaletteAction[] = [
-    { label: 'New chat', icon: 'plus', keys: 'Ctrl+N', run: () => void newThread('chat') },
-    { label: 'New task', icon: 'task', keys: 'Ctrl+Shift+N', run: () => void newThread('plan') },
-    { label: 'Open folder', icon: 'folder', run: () => void openFolderTask() },
-    { label: 'Switch model', icon: 'bolt', run: () => { setView('thread'); setModelOpen(true); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.model-menu .flyout button')?.focus()); } },
-    { label: 'Settings', icon: 'gear', keys: 'Ctrl+,', run: () => setView('settings') },
-    { label: 'Keyboard shortcuts', icon: 'keyboard', keys: 'Ctrl+/', run: () => setShortcutsOpen(true) },
-    { label: 'Toggle theme', icon: 'sun', run: () => void switchTheme() },
-    { label: 'Focus composer', icon: 'chat', keys: 'Ctrl+L', run: focusComposer },
+    { label: uiText(en.new_chat), icon: 'plus', keys: 'Ctrl+N', run: () => void newThread('chat') },
+    { label: uiText(en.new_task), icon: 'task', keys: 'Ctrl+Shift+N', run: () => void newThread('plan') },
+    { label: uiText(en.review_copy_25), icon: 'folder', run: () => void openFolderTask() },
+    { label: uiText(en.review_copy_26), icon: 'bolt', run: () => { setView('thread'); setModelOpen(true); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.model-menu .flyout button')?.focus()); } },
+    { label: uiText(en.settings), icon: 'gear', keys: 'Ctrl+,', run: () => setView('settings') },
+    { label: uiText(en.keyboard_shortcuts), icon: 'keyboard', keys: 'Ctrl+/', run: () => setShortcutsOpen(true) },
+    { label: uiText(en.review_copy_29), icon: 'sun', run: () => void switchTheme() },
+    { label: uiText(en.review_copy_30), icon: 'chat', keys: 'Ctrl+L', run: focusComposer },
   ];
   useEffect(() => {
     const handle = (event: globalThis.KeyboardEvent) => {
@@ -1368,7 +1376,7 @@ function App() {
     const result = await window.orbit.decideSave(saveProposal.id, approved);
     setSaveProposal(undefined);
     if (!result.ok) setStatus(result.error);
-    else if (approved) setToast({ text: 'Saved' });
+    else if (approved) setToast({ text: uiText(en.flow_copy_0) });
   }
   /** A key, address or model problem is fixed in Settings. Open it at the connection, not at the top. */
   function openConnectionSettings() {
@@ -1378,21 +1386,21 @@ function App() {
   const groups = groupChats(data.threads, new Date());
   const hosted = connection && !['127.0.0.1', 'localhost'].includes(new URL(connection.url).hostname);
   if (setup || opening || loadError) return <div className="app-shell">
-    <header className="thread-bar startup-header"><div className="title-brand"><Mark/><strong>Orbit</strong></div></header>
+    <header className="thread-bar startup-header"><div className="title-brand"><Mark/><strong>{uiText(en.orbit)}</strong></div></header>
     {opening || loadError ? <main className="startup-state">
-      {opening ? <p role="status">Opening Orbit…</p> : <><p role="alert">{loadError}</p>
-        <button className="primary" onClick={() => { setLoadError(''); setOpening(true); setLoadAttempt(loadAttempt + 1); }}>Try again</button></>}
-    </main> : <Suspense fallback={<p role="status">Opening Orbit…</p>}><Onboarding connections={data.connections} onFinish={finishSetup} onSkip={() => finishSetup()}/></Suspense>}
+      {opening ? <p role="status">{uiText(en.opening_orbit)}</p> : <><p role="alert">{loadError}</p>
+        <button className="primary" onClick={() => { setLoadError(''); setOpening(true); setLoadAttempt(loadAttempt + 1); }}>{uiText(en.try_again)}</button></>}
+    </main> : <Suspense fallback={<p role="status">{uiText(en.opening_orbit)}</p>}><Onboarding connections={data.connections} onFinish={finishSetup} onSkip={() => finishSetup()}/></Suspense>}
   </div>;
   return <div className="app-shell">
     <a tabIndex={sidebarModal ? -1 : undefined} className="skip-workspace" href="#orbit-main" onClick={event => {
       event.preventDefault();
       document.getElementById('orbit-main')?.focus();
-    }}>Skip to workspace</a>
+    }}>{uiText(en.skip_to_workspace)}</a>
     {view === 'thread' && !voice.recording && <a tabIndex={sidebarModal ? -1 : undefined} className="skip-workspace" href="#message-box" onClick={event => {
       event.preventDefault();
       compose.current?.focus();
-    }}>Skip to message box</a>}
+    }}>{uiText(en.skip_to_message_box)}</a>}
     <input ref={fileInput} type="file" accept={uploadAccept} hidden multiple onChange={event => {
       const files = Array.from(event.target.files ?? []);
       event.currentTarget.value = '';
@@ -1402,71 +1410,70 @@ function App() {
       {narrow && narrowSidebar && <button type="button" className="sidebar-scrim" tabIndex={-1} aria-hidden="true"
         onClick={() => setNarrowSidebar(false)}/>}
       {!sidebarHidden && <aside className="sidebar" ref={sidebarEntry} role={sidebarModal ? 'dialog' : undefined}
-        aria-modal={sidebarModal || undefined} aria-label={sidebarModal ? 'Navigation' : undefined}
+        aria-modal={sidebarModal || undefined} aria-label={sidebarModal ? uiText(en.navigation) : undefined}
         style={{ '--sidebar-sized': (sidebarWidth ?? data.sidebarWidth ?? SIDEBAR_DEFAULT) + 'px' } as CSSProperties}>
-        <div className="sidebar-brand"><div className="title-brand"><Mark size={26}/><strong>Orbit</strong></div>
-          <button className="icon-plain" aria-label="Collapse sidebar" title="Collapse sidebar (Ctrl+B)" onClick={() => void toggleSidebar()}><Icon name="sidebar" size={18}/></button>
+        <div className="sidebar-brand"><div className="title-brand"><Mark size={26}/><strong>{uiText(en.orbit)}</strong></div>
+          <button className="icon-plain" aria-label={uiText(en.collapse_sidebar)} title={uiText(en.collapse_sidebar_ctrl_b)} onClick={() => void toggleSidebar()}><Icon name="sidebar" size={18}/></button>
         </div>
         <div className="sidebar-top">
-          <button className="sidebar-row new-chat" onClick={() => void newThread('chat')}><Icon name="plus" size={18}/><span>New chat</span><kbd>Ctrl N</kbd></button>
-          <button className={'sidebar-row' + (view === 'fleet' ? ' active' : '')} aria-current={view === 'fleet' ? 'page' : undefined} onClick={() => navigate('fleet')}><Icon name="fleet" size={18}/><span>Task fleet</span></button>
-          <button className="sidebar-row" onClick={() => setPaletteOpen(true)}><Icon name="search" size={18}/><span>Search</span><kbd>Ctrl K</kbd></button>
-          <button className={'sidebar-row' + (view === 'library' ? ' active' : '')} aria-current={view === 'library' ? 'page' : undefined} onClick={() => navigate('library')}><Icon name="book" size={18}/><span>Library</span></button>
+          <button className="sidebar-row new-chat" onClick={() => void newThread('chat')}><Icon name="plus" size={18}/><span>{uiText(en.new_chat)}</span><kbd>{uiText(en.ctrl_n)}</kbd></button>
+          <button className={'sidebar-row' + (view === 'fleet' ? ' active' : '')} aria-current={view === 'fleet' ? 'page' : undefined} onClick={() => navigate('fleet')}><Icon name="fleet" size={18}/><span>{uiText(en.task_fleet)}</span></button>
+          <button className="sidebar-row" onClick={() => setPaletteOpen(true)}><Icon name="search" size={18}/><span>{uiText(en.search)}</span><kbd>{uiText(en.ctrl_k)}</kbd></button>
+          <button className={'sidebar-row' + (view === 'library' ? ' active' : '')} aria-current={view === 'library' ? 'page' : undefined} onClick={() => navigate('library')}><Icon name="book" size={18}/><span>{uiText(en.library)}</span></button>
         </div>
-        <nav className="history scroll" aria-label="Chats">
-          <section><div className="projects-label"><h2>Projects</h2>
-            <button type="button" className="icon-plain" aria-label="New project" title="New project" onClick={() => {
+        <nav className="history scroll" aria-label={uiText(en.chats)}>
+          <section><div className="projects-label"><h2>{uiText(en.projects)}</h2>
+            <button type="button" className="icon-plain" aria-label={uiText(en.new_project)} title={uiText(en.new_project)} onClick={() => {
               setNewProjectName(''); setNewProjectColor('stone'); setProjectDialog('new');
             }}><Icon name="plus" size={16}/></button></div>
             {data.projects?.map(item => <button className={'sidebar-row project-row' + (project?.id === item.id ? ' active' : '')}
               type="button" key={item.id} title={item.name} aria-current={project?.id === item.id ? 'page' : undefined} onClick={() => showProject(item)}>
               <i className="project-color" data-swatch={item.color}/><span>{item.name}</span></button>)}
-            {!data.projects?.length && <p className="muted sidebar-empty">No projects yet. Choose the + button to group related chats.</p>}
+            {!data.projects?.length && <p className="muted sidebar-empty">{uiText(en.no_projects_yet_choose_the_button_to_group_related)}</p>}
           </section>
-          {!groups.length && <p className="muted sidebar-empty">No chats yet. Choose New chat to start one.</p>}
+          {!groups.length && <p className="muted sidebar-empty">{uiText(en.no_chats_yet_choose_new_chat_to_start_one)}</p>}
           {groups.map(group => <section key={group.label}>
-            <h2>{group.label}</h2>{group.chats.map(item => <div key={item.id} className={'chat-history-row' + (item.id === active && view === 'thread' ? ' active' : '')}>
+            <h2>{chatGroupLabel(group.label)}</h2>{group.chats.map(item => <div key={item.id} className={'chat-history-row' + (item.id === active && view === 'thread' ? ' active' : '')}>
               <button className="chat-history-title" title={item.title} aria-current={item.id === active && view === 'thread' ? 'page' : undefined} onClick={() => changeThread(item.id)}>{item.title}</button>
               <details className="thread-actions" name="chat-actions" onToggle={event => {
                 const target = event.currentTarget;
                 setChatMenu(previous => target.open ? target : previous === target ? undefined : previous);
                 setChatMenuId(previous => target.open ? item.id : previous === item.id ? undefined : previous);
                 if (!target.open) setMoveChat(previous => previous === item.id ? undefined : previous);
-              }}><summary aria-label="Chat actions" title="Chat actions"><Icon name="more" size={16}/></summary>
+              }}><summary aria-label={uiText(en.chat_actions)} title={uiText(en.chat_actions)}><Icon name="more" size={16}/></summary>
                 {/* Built only when open: a long chat list stays light. */}
                 {chatMenuId === item.id && <div className="flyout">
                   {chatTimes(item).length > 0 && <p className="chat-times">{chatTimes(item).map(line => <span key={line}>{line}</span>)}</p>}
                   <button type="button" onClick={event => {
                     event.currentTarget.closest('details')!.open = false; void changeChatFlags(item, 'pin', !item.pinned);
-                  }}>{item.pinned ? 'Unpin' : 'Pin'}</button>
-                  <button onClick={event => { event.currentTarget.closest('details')!.open = false; openChatDialog('rename', item); }}>Rename</button>
-                  <button type="button" aria-expanded={moveChat === item.id} onClick={() => setMoveChat(moveChat === item.id ? undefined : item.id)}>
-                    Move to project <Icon name="right" size={14}/></button>
+                  }}>{item.pinned ? uiText(en.unpin) : uiText(en.pin)}</button>
+                  <button onClick={event => { event.currentTarget.closest('details')!.open = false; openChatDialog('rename', item); }}>{uiText(en.rename)}</button>
+                  <button type="button" aria-expanded={moveChat === item.id} onClick={() => setMoveChat(moveChat === item.id ? undefined : item.id)}>{uiText(en.move_to_project)}<Icon name="right" size={14}/></button>
                   {moveChat === item.id && <div className="move-project-list scroll">
                     <button type="button" onClick={event => { event.currentTarget.closest('details')!.open = false;
                       setMoveChat(undefined); void changeChatFlags(item, 'project', null);
-                    }}>No project</button>
+                    }}>{uiText(en.no_project)}</button>
                     {data.projects?.map(target => <button key={target.id} type="button" onClick={event => {
                       event.currentTarget.closest('details')!.open = false; setMoveChat(undefined);
                       void changeChatFlags(item, 'project', target.id);
                     }}>{target.name}</button>)}
                   </div>}
-                  <button onClick={event => { event.currentTarget.closest('details')!.open = false; void shareThread(item, 'file'); }}>Export</button>
-                  <button onClick={event => { event.currentTarget.closest('details')!.open = false; void changeChatFlags(item, 'archive', true); }}>Archive</button>
-                  <button className="danger-text" onClick={event => { event.currentTarget.closest('details')!.open = false; openChatDialog('delete', item); }}>Delete</button>
+                  <button onClick={event => { event.currentTarget.closest('details')!.open = false; void shareThread(item, 'file'); }}>{uiText(en.msg_export)}</button>
+                  <button onClick={event => { event.currentTarget.closest('details')!.open = false; void changeChatFlags(item, 'archive', true); }}>{uiText(en.archive)}</button>
+                  <button className="danger-text" onClick={event => { event.currentTarget.closest('details')!.open = false; openChatDialog('delete', item); }}>{uiText(en.msg_delete)}</button>
                 </div>}
               </details>
             </div>)}
           </section>)}
         </nav>
         <div className="sidebar-foot">
-          <button className={'sidebar-row' + (view === 'phone' ? ' active' : '')} aria-current={view === 'phone' ? 'page' : undefined} onClick={() => navigate('phone')}><Icon name="phone" size={18}/><span>Phone</span><i className={phoneHealth?.status === 'paired' ? 'phone-dot paired' : 'phone-dot'}/></button>
+          <button className={'sidebar-row' + (view === 'phone' ? ' active' : '')} aria-current={view === 'phone' ? 'page' : undefined} onClick={() => navigate('phone')}><Icon name="phone" size={18}/><span>{uiText(en.phone)}</span><i className={phoneHealth?.status === 'paired' ? 'phone-dot paired' : 'phone-dot'}/></button>
           <div className="profile-row"><span className="profile-letter">{(data.personal?.name || 'Orbit')[0].toUpperCase()}</span>
-            <span>{data.personal?.name || 'Orbit'}</span>
-            <button className="icon-plain" aria-label="Settings" title="Settings" onClick={() => navigate('settings')}><Icon name="gear" size={18}/></button>
+            <span>{data.personal?.name || uiText(en.orbit)}</span>
+            <button className="icon-plain" aria-label={uiText(en.settings)} title={uiText(en.settings)} onClick={() => navigate('settings')}><Icon name="gear" size={18}/></button>
           </div>
         </div>
-        {!narrow && <div className="sidebar-resizer" role="separator" aria-label="Resize navigation"
+        {!narrow && <div className="sidebar-resizer" role="separator" aria-label={uiText(en.resize_navigation)}
           aria-orientation="vertical" aria-valuemin={220} aria-valuemax={420}
           aria-valuenow={sidebarWidth ?? data.sidebarWidth ?? SIDEBAR_DEFAULT} tabIndex={0}
           onPointerDown={event => {
@@ -1497,8 +1504,8 @@ function App() {
         <header className="thread-bar">
           <div className="thread-bar-controls">
             {sidebarHidden && <>
-              <button className="icon-plain" aria-label="Show sidebar" title="Show sidebar (Ctrl+B)" onClick={() => void toggleSidebar()}><Icon name="sidebar" size={18}/></button>
-              <button className="icon-plain" aria-label="New chat" title="New chat (Ctrl+N)" onClick={() => void newThread('chat')}><Icon name="plus" size={18}/></button>
+              <button id="thread-sidebar-toggle" ref={sidebarToggle} className="icon-plain" aria-label={uiText(en.show_sidebar)} title={uiText(en.show_sidebar_ctrl_b)} onClick={() => void toggleSidebar()}><Icon name="sidebar" size={18}/></button>
+              <button className="icon-plain" aria-label={uiText(en.new_chat)} title={uiText(en.new_chat_ctrl_n)} onClick={() => void newThread('chat')}><Icon name="plus" size={18}/></button>
             </>}
             {view === 'thread' && <ModelMenu connections={data.connections} selected={connection} model={mode === 'plan' && thread?.options?.plan || thread?.model}
               open={modelOpen} toggle={() => { setModelQuery(''); setModelOpen(value => !value); }} choose={(id, name) => void choose(id, name)} query={modelQuery}
@@ -1509,26 +1516,26 @@ function App() {
             notify={text => setToast({ text })}/>
           {view === 'thread' && <div className="header-actions">
             <button type="button" className="icon-plain" disabled={Boolean(pending || approval)}
-              aria-label="Task controls" title="Models and permissions" onClick={() => void runCommand('controls', '')}><Icon name="controls" size={18}/></button>
+              aria-label={uiText(en.task_controls)} title={uiText(en.models_and_permissions)} onClick={() => void runCommand('controls', '')}><Icon name="controls" size={18}/></button>
             <button type="button" className={'icon-plain' + (thread?.temporary ? ' active' : '')}
-              aria-label="Temporary chat" title="Temporary chat (Ctrl+Shift+T)"
+              aria-label={uiText(en.temporary_chat)} title={uiText(en.temporary_chat_ctrl_shift_t)}
               aria-pressed={Boolean(thread?.temporary)} onClick={toggleTemporary}><Icon name="temporary" size={18}/></button>
             {(canvas || currentCanvas) && <button type="button" className={'icon-plain' + (canvas ? ' active' : '')}
-              aria-label="Canvas" aria-pressed={Boolean(canvas)} title="Canvas (Ctrl+.)"
+              aria-label={uiText(en.canvas)} aria-pressed={Boolean(canvas)} title={uiText(en.canvas_ctrl)}
               onClick={toggleCanvas}><Icon name="canvas" size={18}/></button>}
             {thread && !thread.temporary && <details className="share-menu">
-              <summary className="icon-plain" aria-label="Share" title="Share"><Icon name="share" size={18}/></summary>
+              <summary className="icon-plain" aria-label={uiText(en.share)} title={uiText(en.share)}><Icon name="share" size={18}/></summary>
               <div className="flyout">
                 {mode === 'chat' && <button type="button" disabled={Boolean(pending)} onClick={event => {
                   event.currentTarget.closest('details')!.open = false; void runCommand('fork', '');
-                }}>Fork chat</button>}
+                }}>{uiText(en.fork_chat)}</button>}
                 {(['markdown', 'file', 'json', 'code'] as const).map(kind => <button type="button" key={kind} onClick={event => {
                 event.currentTarget.closest('details')!.open = false; void shareThread(thread, kind);
-              }}>{kind === 'markdown' ? 'Copy as Markdown' : kind === 'file' ? 'Export as Markdown file' : kind === 'json' ? 'Export as JSON' : 'Copy share code'}</button>)}</div>
+              }}>{kind === 'markdown' ? uiText(en.copy_as_markdown) : kind === 'file' ? uiText(en.export_as_markdown_file) : kind === 'json' ? uiText(en.export_as_json) : uiText(en.copy_share_code)}</button>)}</div>
             </details>}
           </div>}
         </header>
-        {view === 'settings' ? <Suspense fallback={<section className="settings"><div className="page-inner" role="status">Loading settings…</div></section>}>
+        {view === 'settings' ? <Suspense fallback={<section className="settings"><div className="page-inner" role="status">{uiText(en.loading_settings)}</div></section>}>
             <Settings data={data} focusDrive={driveFocus} onDriveFocus={() => setDriveFocus(false)}
               focusConnection={connectionFocus} onConnectionFocus={() => setConnectionFocus(false)} voiceMissing={voice.count === 0}
               update={next => setData(current => typeof next === 'function' ? next(current)
@@ -1536,18 +1543,18 @@ function App() {
               close={() => setView('thread')} runSetup={() => setSetup(true)}
             openWhatsNew={whatsNewAvailable ? () => setWhatsNew('settings') : undefined}
           unarchive={item => changeChatFlags(item, 'archive', false)} deleteChat={item => openChatDialog('delete', item)}/></Suspense> :
-          view === 'library' ? <Suspense fallback={<p className="startup-state" role="status">Opening library…</p>}><Library data={data} update={setData} openChat={changeThread} initial={fixture === 'personas' ? 'persona' : fixture === 'backups' ? 'backups' : fixture === 'plugins' ? 'plugins' : 'prompts'} reviewPlugin={fixture === 'plugins'} close={() => setView('thread')} usePrompt={value => { setDraft(value); setView('thread'); requestAnimationFrame(() => compose.current?.focus()); }}/></Suspense> :
-          view === 'phone' ? <Suspense fallback={<p className="startup-state" role="status">Opening phone…</p>}><Phone close={() => setView('thread')} onHealth={setPhoneHealth}/></Suspense> :
-          view === 'fleet' ? <Suspense fallback={<section className="settings"><div className="page-inner" role="status">Loading fleet…</div></section>}><Fleet policy={data.externalPolicy} browsePages={Boolean(data.browsePages)} change={(key, permission) => setData(old => ({ ...old,
+          view === 'library' ? <Suspense fallback={<p className="startup-state" role="status">{uiText(en.opening_library)}</p>}><Library data={data} update={setData} openChat={changeThread} initial={fixture === 'personas' ? 'persona' : fixture === 'backups' ? 'backups' : fixture === 'plugins' ? 'plugins' : 'prompts'} reviewPlugin={fixture === 'plugins'} close={() => setView('thread')} usePrompt={value => { setDraft(value); setView('thread'); requestAnimationFrame(() => compose.current?.focus()); }}/></Suspense> :
+          view === 'phone' ? <Suspense fallback={<p className="startup-state" role="status">{uiText(en.opening_phone)}</p>}><Phone close={() => setView('thread')} onHealth={setPhoneHealth}/></Suspense> :
+          view === 'fleet' ? <Suspense fallback={<section className="settings"><div className="page-inner" role="status">{uiText(en.loading_fleet)}</div></section>}><Fleet policy={data.externalPolicy} browsePages={Boolean(data.browsePages)} change={(key, permission) => setData(old => ({ ...old,
             externalPolicy: { ...old.externalPolicy, [key]: permission } }))} close={() => setView('thread')}/></Suspense> : <>
-          {thread?.temporary && <div className="temporary-banner"><span><Icon name="temporary" size={16}/>Temporary chat. It won't be saved.</span></div>}
-          {thread?.workspace && <div className="scope-bar"><Icon name="folder" size={16}/><span title={thread.workspace}>{thread.workspace}</span><button className="secondary" onClick={() => void showFiles()}>Browse files</button>{thread.instructions && <button className="secondary" onClick={() => { setFiles(undefined); setPreview({ title: 'Notes for Orbit', text: thread.instructions! }); }}>Notes</button>}</div>}
+          {thread?.temporary && <div className="temporary-banner"><span><Icon name="temporary" size={16}/>{uiText(en.temporary_chat_it_won_t_be_saved)}</span></div>}
+          {thread?.workspace && <div className="scope-bar"><Icon name="folder" size={16}/><span title={thread.workspace}>{thread.workspace}</span><button className="secondary" onClick={() => void showFiles()}>{uiText(en.browse_files)}</button>{thread.instructions && <button className="secondary" onClick={() => { setFiles(undefined); setPreview({ title: uiText(en.l10n_notes_for_orbit), text: thread.instructions! }); }}>{uiText(en.notes)}</button>}</div>}
           {!historyDismissed && data.historyNotice && <div className="history-notice voice-notice" role="status">
             <p className="error">{data.historyNotice.message}</p>
             <div className="history-notice-actions">
               {data.historyNotice.canShowFile && <button type="button" className="secondary"
-                onClick={() => void window.orbit.showHistoryFile()}>Show file</button>}
-              <button type="button" className="icon-plain" aria-label="Dismiss" title="Dismiss"
+                onClick={() => void window.orbit.showHistoryFile()}>{uiText(en.show_file)}</button>}
+              <button type="button" className="icon-plain" aria-label={uiText(en.dismiss)} title={uiText(en.dismiss)}
                 onClick={() => setHistoryDismissed(true)}><Icon name="close" size={18}/></button>
             </div>
           </div>}
@@ -1564,9 +1571,9 @@ function App() {
               if (element.scrollTop < 32) showOlder();
             });
           }}>
-            {project && !thread && !visiblePending ? <ProjectPage key={project.id} project={project} update={updateProject}
+            {project && !thread && !visiblePending ? <Suspense fallback={null}><ProjectPage key={project.id} project={project} update={updateProject}
               chats={data.threads.filter(item => item.projectId === project.id && !item.archived)}
-              openChat={changeThread} openFile={file => void showUpload(file)} deleteProject={() => setProjectDialog('delete')}/>
+              openChat={changeThread} openFile={file => void showUpload(file)} deleteProject={() => setProjectDialog('delete')}/></Suspense>
             : !thread?.messages.length && !visiblePending ? mode === 'chat' ? <EmptyChat key={active ?? 'new'}
               persona={data.personas.find(persona => persona.name === (thread?.persona ?? data.activePersona))}
               name={thread?.temporary ? undefined : data.personal?.name} projectName={project?.name}
@@ -1575,48 +1582,48 @@ function App() {
                 .sort((a, b) => b.updated - a.updated).slice(0, 3)}
               openChat={id => changeThread(id)} phonePaired={phoneHealth?.status === 'paired'} openPhone={() => navigate('phone')}/>
             : <EmptyTask hasWorkspace={inTask} openFolder={() => void chooseWorkspace()}/>
-            : <div className="messages" role="log" aria-label="Messages" aria-relevant="additions"
+            : <div className="messages" role="log" aria-label={uiText(en.messages)} aria-relevant="additions"
               aria-busy={Boolean(visiblePending)} key={active}
               data-photo-result={!visiblePending && visibleMessages.at(-1)?.photoBatch ? '' : undefined}>
-              <h1 className="visually-hidden">{thread?.title || 'Chat'}</h1>
-              {historyStart > 0 && <button type="button" className="secondary earlier-messages" onClick={showOlder}>Show earlier messages</button>}
+              <h1 className="visually-hidden">{thread?.title || uiText(en.chat)}</h1>
+              {historyStart > 0 && <button type="button" className="secondary earlier-messages" onClick={showOlder}>{uiText(en.show_earlier_messages)}</button>}
               {paintedMessages.map(message => message.notice === 'summary'
                 ? <SummaryNotice key={message.id} text={message.text} replaced={thread?.summary?.text === message.text ? thread.summary.replaced : undefined}/>
                 : message.inherited && message.displayOnly
                 ? <div key={message.id} className={message.role === 'user' ? 'user-row' : 'assistant-row'}
-                    role="article" aria-label={message.role === 'user' ? 'You, imported' : 'Imported reply'} data-message-id={message.id} tabIndex={-1}>
+                    role="article" aria-label={message.role === 'user' ? uiText(en.you_imported) : uiText(en.imported_reply)} data-message-id={message.id} tabIndex={-1}>
                     <div className={message.role === 'user' ? 'user-bubble' : 'answer markdown'}>
                       <div className="plain-reply">{message.text}</div>
                     </div>
-                    <div className="message-actions"><span className="muted">Imported text</span>
-                      <CopyMessage text={message.text} label={message.role === 'user' ? 'Copy message' : 'Copy reply'}/>
+                    <div className="message-actions"><span className="muted">{uiText(en.imported_text)}</span>
+                      <CopyMessage text={message.text} label={message.role === 'user' ? uiText(en.copy_message) : uiText(en.copy_reply)}/>
                     </div>
                   </div>
                 : message.search && message.role === 'assistant'
-                ? <div key={message.id} className="assistant-row" role="article" aria-label="Web search" data-message-id={message.id} tabIndex={-1}>
+                ? <div key={message.id} className="assistant-row" role="article" aria-label={uiText(en.web_search)} data-message-id={message.id} tabIndex={-1}>
                     <span className="assistant-marker"><Icon name="search"/></span>
                     <div className="answer"><SearchAnswer text={message.text} report={message.search}/></div>
                   </div>
                 : message.role === 'tool'
                 ? <ToolOutput key={message.id} step={thread?.steps?.find(step => step.callId === message.toolId)} text={message.text}/>
-                : message.role === 'user' ? <div key={message.id} className="user-row" role="article" aria-label="You" data-message-id={message.id} tabIndex={-1}>
+                : message.role === 'user' ? <div key={message.id} className="user-row" role="article" aria-label={uiText(en.you)} data-message-id={message.id} tabIndex={-1}>
                   {message.attachments?.length ? <SentAttachments files={message.attachments} firstPhoto={message.firstPhoto} open={file => void showUpload(file)}/> : null}
                   {editingMessage?.id === message.id && thread ? <form className="edit-message" onSubmit={event => {
                     event.preventDefault();
                     const text = editingMessage.text;
                     void streamBranch(message, () => window.orbit.editMessage(thread.id, message.id, text), text);
                   }}>
-                    <textarea autoFocus aria-label="Edit message" maxLength={64000} value={editingMessage.text}
+                    <textarea autoFocus aria-label={uiText(en.edit_message)} maxLength={64000} value={editingMessage.text}
                       onChange={event => setEditingMessage({ id: message.id, text: event.target.value })}/>
-                    <div><button type="button" className="secondary" onClick={() => setEditingMessage(undefined)}>Cancel</button>
-                      <button className="primary" disabled={(!editingMessage.text.trim() && !message.attachments?.length) || Boolean(pending)}>Send</button></div>
+                    <div><button type="button" className="secondary" onClick={() => setEditingMessage(undefined)}>{uiText(en.cancel)}</button>
+                      <button className="primary" disabled={(!editingMessage.text.trim() && !message.attachments?.length) || Boolean(pending)}>{uiText(en.send)}</button></div>
                   </form> : <>
                     {message.text && <div className="user-bubble">{message.text}</div>}
                     <div className="message-actions">
                       {activeTree && <BranchArrows siblings={siblingsOf(activeTree, message.id)} id={message.id}
                         onMove={offset => void changeBranch(message, offset)} disabled={Boolean(pending)}/>}
-                      <CopyMessage text={message.text} label="Copy message"/>
-                      {mode === 'chat' && !message.displayOnly && <button type="button" className="icon-plain" aria-label="Edit" title="Edit"
+                      <CopyMessage text={message.text} label={uiText(en.copy_message)}/>
+                      {mode === 'chat' && !message.displayOnly && <button type="button" className="icon-plain" aria-label={uiText(en.edit)} title={uiText(en.edit)}
                         disabled={Boolean(pending)} onClick={() => setEditingMessage({ id: message.id, text: message.text })}><Icon name="edit" size={17}/></button>}
                       {activeTree && thread && <RewindMenu checkpoints={rewindCheckpoints(activeTree, thread.steps ?? [], message.id).length}
                         messages={rewoundMessages(activeTree, message.id).filter(turn => turn.role !== 'tool' && !turn.displayOnly).length}
@@ -1641,12 +1648,11 @@ function App() {
                         {message.model ?? thread?.model ?? connection?.model}
                       </small>}
                     </span><div className="answer">
-                      <ReplyWatch message={message} settings={data.continuity ?? defaultContinuity}
+                      <ReplyWatch message={message} provider={connection?.name} settings={data.continuity ?? defaultContinuity}
                         retryAt={thread?.resume?.messageId === message.id ? thread.resume.retryAt : undefined}/>
                       {message.relay?.map((receipt, index) => <p className="muted relay-receipt" key={index}>
-                        <bdi>{receipt.from}</bdi> to <bdi>{receipt.to}</bdi> · <bdi>{receipt.model}</bdi> · <bdi>{receipt.host}</bdi><br/>
-                        Estimated tokens: {receipt.carried.toLocaleString()} approved, {receipt.full.toLocaleString()} for {message.photoBatch ? 'all notes' : 'full history'}.
-                        {receipt.cache && ' Five-minute cache requested.'}
+                        <bdi>{receipt.from}</bdi>{uiText(en.to)}<bdi>{receipt.to}</bdi> · <bdi>{receipt.model}</bdi> · <bdi>{receipt.host}</bdi><br/>{uiText(en.estimated_tokens)}{receipt.carried.toLocaleString()}{uiText(en.approved)}{receipt.full.toLocaleString()}{uiText(en.msg_for)}{message.photoBatch ? uiText(en.all_notes) : uiText(en.full_history)}.
+                        {receipt.cache && uiText(en.l10n_five_minute_cache_requested)}
                       </p>)}
                       <ThoughtLine text={message.thinking} milliseconds={message.thinkingMs}/>
                       {message.text && (() => {
@@ -1655,24 +1661,24 @@ function App() {
                         // A reply that became a reviewed table below would only repeat it as rows of | signs.
                         const index = visibleMessages.indexOf(message);
                         const table = mode === 'chat' && thread && index > 0 && screenshotResult(thread.id, visibleMessages[index - 1], message);
-                        return table ? <details className="screenshot-raw"><summary>Reply text</summary>{body}</details> : body;
+                        return table ? <details className="screenshot-raw"><summary>{uiText(en.reply_text)}</summary>{body}</details> : body;
                       })()}
                       {message.status === 'error' && <div className="reply-error">
                         {message.budgetReached && message.budgetSource && thread?.messages.at(-1)?.id === message.id
                           ? <button className="secondary" disabled={Boolean(pending || approval)}
-                              onClick={() => void streamBranch(message, () => window.orbit.resumeBudget(thread.id), '', message.text)}>Resume</button>
+                              onClick={() => void streamBranch(message, () => window.orbit.resumeBudget(thread.id), '', message.text)}>{uiText(en.resume)}</button>
                           : <button className="secondary" disabled={Boolean(pending || approval)}
-                              onClick={() => retryMessage(message)}>Try again</button>}
+                              onClick={() => retryMessage(message)}>{uiText(en.try_again)}</button>}
                         {message.error && friendlyError(message.error).message.includes(connectionSettings) &&
-                          <button className="secondary" onClick={openConnectionSettings}>Open Settings</button>}
+                          <button className="secondary" onClick={openConnectionSettings}>{uiText(en.open_settings)}</button>}
                       </div>}
                       <div className="message-actions">
                         {activeTree && <BranchArrows siblings={siblingsOf(activeTree, message.id)} id={message.id}
                           onMove={offset => void changeBranch(message, offset)} disabled={Boolean(pending)}/>}
                         {message.text && <>
-                          <CopyMessage text={message.text} label="Copy reply"/>
-                          <button type="button" className="icon-plain" aria-label={reading === message.id ? 'Stop reading' : 'Read aloud'}
-                            title={reading === message.id ? 'Stop reading' : 'Read aloud'} onClick={() => startReading(message)}>
+                          <CopyMessage text={message.text} label={uiText(en.copy_reply)}/>
+                          <button type="button" className="icon-plain" aria-label={reading === message.id ? uiText(en.stop_reading) : uiText(en.read_aloud)}
+                            title={reading === message.id ? uiText(en.stop_reading) : uiText(en.read_aloud)} onClick={() => startReading(message)}>
                             <Icon name={reading === message.id ? 'stop' : 'speak'} size={17}/>
                           </button>
                         </>}
@@ -1681,21 +1687,21 @@ function App() {
                           disabled={Boolean(pending || openComparison || keeping)} retry={(style, model) => retryMessage(message, style, model)}
                           compare={model => void startComparison(message, model)}/>}
                         {message.text && <details className="message-menu">
-                          <summary className="icon-plain" aria-label="More reply actions" title="More reply actions"><Icon name="more" size={17}/></summary>
+                          <summary className="icon-plain" aria-label={uiText(en.more_reply_actions)} title={uiText(en.more_reply_actions)}><Icon name="more" size={17}/></summary>
                           <div className="flyout">
                             <button type="button" onClick={event => {
                               event.currentTarget.closest('details')!.open = false;
                               void window.orbit.copy(message.text);
-                            }}>Copy as Markdown</button>
+                            }}>{uiText(en.copy_as_markdown)}</button>
                             {replyCanvas(message.text) && <button type="button" onClick={event => {
                               event.currentTarget.closest('details')!.open = false;
                               const item = replyCanvas(message.text);
                               if (item) openCanvas(item);
-                            }}>Open in canvas</button>}
+                            }}>{uiText(en.open_in_canvas)}</button>}
                             <button type="button" onClick={event => {
                               event.currentTarget.closest('details')!.open = false;
                               setMemoryDraft((window.getSelection()?.toString() || message.text).slice(0, 300));
-                            }}>Remember this</button>
+                            }}>{uiText(en.remember_this)}</button>
                           </div>
                         </details>}
                       </div>
@@ -1705,43 +1711,43 @@ function App() {
                         return result && <ScreenshotReview result={result} canSave={!thread.temporary} save={() => void saveScreenshots(message.id)}/>;
                       })()}
                       {message.id === lastReply && !pending && !data.hideFollowUps && <FollowUpChips
-                        questions={followUps(thread, visibleMessages, visibleMessages.indexOf(message))} draft={draft}
+                        questions={followUps(thread, visibleMessages, visibleMessages.indexOf(message), followUpText)} draft={draft}
                         use={question => { setDraft(question); focusComposer(); }}/>}
                     </div>
                   </div> : null)}
               {!visiblePending && paintedMessages.at(-1)?.inherited && paintedMessages.at(-1)?.displayOnly &&
-                <p className="history-reference muted" role="note">Imported messages stay out of model requests.</p>}
-              {visiblePending && comparing !== thread?.id && <>{(outgoing || outgoingFiles.length > 0) && <div ref={sentEntry} className="user-row" role="article" aria-label="You">
+                <p className="history-reference muted" role="note">{uiText(en.imported_messages_stay_out_of_model_requests)}</p>}
+              {visiblePending && comparing !== thread?.id && <>{(outgoing || outgoingFiles.length > 0) && <div ref={sentEntry} className="user-row" role="article" aria-label={uiText(en.you)}>
                 <SentAttachments files={outgoingFiles} open={file => void showUpload(file)}/>
                 {outgoing && <div className="user-bubble">{outgoing}</div>}
-              </div>}{runningCommand && <section className="approval" aria-labelledby="command-output-title"><div className="section-label"><StepStatus state="running"/><div><h2 id="command-output-title">Command output</h2><p className="path-text">{approval?.params.command}</p></div></div>{commandOutput ? <pre className="command-console scroll">{commandOutput}</pre> : <p className="muted" role="status">Waiting for command output…</p>}</section>}
+              </div>}{runningCommand && <section className="approval" aria-labelledby="command-output-title"><div className="section-label"><StepStatus state="running"/><div><h2 id="command-output-title">{uiText(en.command_output)}</h2><p className="path-text">{approval?.params.command}</p></div></div>{commandOutput ? <pre className="command-console scroll">{commandOutput}</pre> : <p className="muted" role="status">{uiText(en.waiting_for_command_output)}</p>}</section>}
               {!runningCommand || streamText ? <div className="assistant-row" role="article" aria-busy="true"
-                aria-label={thread?.model ?? connection?.model ?? 'Orbit'}>
+                aria-label={thread?.model ?? connection?.model ?? uiText(en.orbit)}>
                 <span className="assistant-marker"><OrbitIndicator writing={Boolean(streamText)}/></span>
                 <div className="answer">
                   {watch && <ReplyWatch message={{ status: 'streaming', ...watch }} settings={data.continuity ?? defaultContinuity} retryAt={watch.retryAt}/>}
                   {photoProgress ? <Suspense fallback={null}><PhotoBatches progress={photoProgress}/></Suspense>
                     : !streamText && !watch?.retryAt && <ThoughtLine running/>}
-                  {waitingForModel && <p className="muted" role="status">Still waiting for the model.</p>}
+                  {waitingForModel && <p className="muted" role="status">{uiText(en.still_waiting_for_the_model)}</p>}
                   {destination?.webSearch
-                    ? streamText ? <div ref={replyEntry} className="web-answer-text">{streamText}</div> : <p role="status">Waiting for search results…</p>
+                    ? streamText ? <div ref={replyEntry} className="web-answer-text">{streamText}</div> : <p role="status">{uiText(en.waiting_for_search_results)}</p>
                     : streamText && <><ThoughtLine text={streamThinking}/><div ref={replyEntry} className="markdown"><RenderMessage text={streamText} streaming/></div></>}
                   <div className="message-actions" aria-hidden="true"/>
                 </div>
               </div> : null}</>}
               {!visiblePending && !approval && <ChatUsage messages={visibleMessages}/>}
-              {thread?.steps?.filter(step => step.status === 'blocked').map(step => <section key={step.id} className="approval blocked"><div className="section-label"><StepStatus state="blocked"/><div><h2>{step.name === 'run_command' ? 'Command blocked' : 'Tool blocked'}</h2><p>{step.output}</p></div></div>{step.params.command && <pre className="command-console">{step.params.command}</pre>}</section>)}
-              {thread?.steps?.filter(step => step.checkpoint).map(step => <details key={step.id} className="tool-output"><summary>{step.output}</summary><button className="secondary" disabled={Boolean(approval) || visiblePending} onClick={() => void restore(step.id)}>Restore to before this step</button></details>)}
-              {planReady && <section className="approval plan-start" aria-labelledby="review-plan-title"><div><p className="review-step" role="status">Plan ready</p><h2 id="review-plan-title">Ready to start?</h2><p className="muted">Act follows the permissions in Task controls.</p></div><button className="primary" onClick={() => void startAct()}>Start</button></section>}
+              {thread?.steps?.filter(step => step.status === 'blocked').map(step => <section key={step.id} className="approval blocked"><div className="section-label"><StepStatus state="blocked"/><div><h2>{step.name === 'run_command' ? uiText(en.command_blocked) : uiText(en.tool_blocked)}</h2><p>{step.output}</p></div></div>{step.params.command && <pre className="command-console">{step.params.command}</pre>}</section>)}
+              {thread?.steps?.filter(step => step.checkpoint).map(step => <details key={step.id} className="tool-output"><summary>{step.output}</summary><button className="secondary" disabled={Boolean(approval) || visiblePending} onClick={() => void restore(step.id)}>{uiText(en.restore_to_before_this_step)}</button></details>)}
+              {planReady && <section className="approval plan-start" aria-labelledby="review-plan-title"><div><p className="review-step" role="status">{uiText(en.plan_ready)}</p><h2 id="review-plan-title">{uiText(en.ready_to_start)}</h2><p className="muted">{uiText(en.act_follows_the_permissions_in_task_controls)}</p></div><button className="primary" onClick={() => void startAct()}>{uiText(en.start)}</button></section>}
               {approval && !visiblePending && (thread && approval.name === 'browser_action' && approval.params.action === 'screenshot'
-                ? <Suspense fallback={<p role="status">Opening preview controls…</p>}>
+                ? <Suspense fallback={<p role="status">{uiText(en.opening_preview_controls)}</p>}>
                   <BrowserPreviewCard key={approval.id} thread={thread.id} step={approval} feedback={feedback} setFeedback={setFeedback}
                     decide={(yes, receipt) => void decideTool(approval, yes, false, receipt)}/>
                 </Suspense> : <section className="approval review-card" aria-labelledby="review-operation-title">
-                <p className="review-step" role="status">Waiting for your approval</p>
-                <div className="section-label"><div><h2 id="review-operation-title">{approval.changes ? (approval.name === 'restore' ? 'Restore workspace files' : approval.name === 'edit_file' ? 'Edit a workspace file' : 'Write a workspace file') : approval.name === 'delegate' ? 'Ask ' + approval.params.agent : approval.name === 'browse_page' ? 'Open a web page' : approval.name === 'browser_action' ? (approval.params.action === 'type' ? 'Type on a web page' : approval.params.action === 'select' ? 'Choose on a web page' : 'Click on a web page') : approval.name === 'drive_app' ? (approval.params.preview !== 'no' ? 'Preview a step with Drive' : 'Control an app with Drive') : approval.name.startsWith('mcp__') ? 'Call an external tool' : approval.name === 'run_command' ? (approval.shell ? 'Run a PowerShell command' : 'Run a workspace inspection') : approval.name === 'read_file' ? 'Read a workspace file' : approval.name === 'search_files' ? 'Search the workspace' : 'List workspace files'}</h2><p>{approval.changes ? 'Review the proposed changes before approving' : approval.name === 'delegate' ? approval.params.provider + ' · ' + approval.params.model : approval.name === 'browse_page' ? siteName(approval.params.url) + ' · Opens in a private window with no saved sign-ins' : approval.name === 'browser_action' ? String(approval.params.site ?? 'The open page') + ' · This can send something to the site' : approval.name === 'drive_app' ? 'The window directly behind Orbit · Orbit minimizes while Drive works' : approval.name.startsWith('mcp__') ? approval.params.server + ' · ' + approval.params.tool : approval.name === 'run_command' ? (thread?.workspace ?? '') + (approval.shell ? ' · Runs in the sandbox' : '') : 'Read only'}</p></div></div>
-                {previewChanges ? <>{review?.choices}{previewChanges.length ? <ChangePreview changes={previewChanges}/> : <p role="status">Choose at least one change or reject the proposal.</p>}<button className="secondary diff-button" onClick={() => { setFiles(undefined); setPreview(undefined); setCanvas(undefined); setDiffOpen(!diffOpen); }}>{diffOpen ? 'Close review panel' : 'Open review panel'}</button></> : approval.name === 'delegate' ? <pre className="command-console">{approval.params.task}</pre> : approval.name === 'browse_page' ? <p className="path-text">{approval.params.url}</p> : approval.name === 'browser_action' ? <><p className="path-text">{approval.params.label}</p>{(approval.params.action === 'type' || approval.params.action === 'select') && <pre className="command-console">{approval.params.text}</pre>}{approval.params.submit === 'yes' && <p className="muted">Then presses Enter.</p>}</> : approval.name === 'drive_app' ? <><pre className="command-console">{approval.params.goal}</pre><p className="muted">{approval.params.preview !== 'no' ? 'Plans one step without touching the app.' : 'Confirm each click or keystroke with F8 on the PC. Move the mouse to pause, or press Esc twice to stop.'}</p></> : approval.name.startsWith('mcp__') ? <pre className="command-console">{approval.params.arguments}</pre> : approval.name === 'run_command' ? <><pre className="command-console">{approval.params.command}</pre><RiskList risks={approval.risks}/></> : <p className="path-text">{approval.params.path ?? '.'}</p>}{approval.params.pattern && <p className="muted">{approval.params.pattern}</p>}
-                <Suspense fallback={<p className="muted" role="status">Opening review controls…</p>}>
+                <p className="review-step" role="status">{uiText(en.waiting_for_your_approval)}</p>
+                <div className="section-label"><div><h2 id="review-operation-title">{approval.changes ? (approval.name === 'restore' ? uiText(en.restore_workspace_files) : approval.name === 'edit_file' ? uiText(en.edit_a_workspace_file) : uiText(en.write_a_workspace_file)) : approval.name === 'delegate' ? uiText(en.activity_asked_agent, approval.params.agent) : approval.name === 'browse_page' ? uiText(en.open_a_web_page) : approval.name === 'browser_action' ? (approval.params.action === 'type' ? uiText(en.type_on_a_web_page) : approval.params.action === 'select' ? uiText(en.choose_on_a_web_page) : uiText(en.click_on_a_web_page)) : approval.name === 'drive_app' ? (approval.params.preview !== 'no' ? uiText(en.preview_a_step_with_drive) : uiText(en.control_an_app_with_drive)) : approval.name.startsWith('mcp__') ? uiText(en.call_an_external_tool) : approval.name === 'run_command' ? (approval.shell ? uiText(en.run_a_powershell_command) : uiText(en.run_a_workspace_inspection)) : approval.name === 'read_file' ? uiText(en.read_a_workspace_file) : approval.name === 'search_files' ? uiText(en.search_the_workspace) : uiText(en.list_workspace_files)}</h2><p>{approval.changes ? uiText(en.review_the_proposed_changes_before_approving) : approval.name === 'delegate' ? approval.params.provider + ' · ' + approval.params.model : approval.name === 'browse_page' ? uiText(en.approval_private_page, siteName(approval.params.url)) : approval.name === 'browser_action' ? uiText(en.approval_site_submission, String(approval.params.site ?? uiText(en.approval_open_page))) : approval.name === 'drive_app' ? uiText(en.the_window_directly_behind_orbit_orbit_minimizes_while_drive) : approval.name.startsWith('mcp__') ? approval.params.server + ' · ' + approval.params.tool : approval.name === 'run_command' ? (thread?.workspace ?? '') + (approval.shell ? uiText(en.approval_runs_in_sandbox) : '') : uiText(en.read_only)}</p></div></div>
+                {previewChanges ? <>{review?.choices}{previewChanges.length ? <ChangePreview changes={previewChanges}/> : <p role="status">{uiText(en.choose_at_least_one_change_or_reject_the_proposal)}</p>}<button className="secondary diff-button" onClick={() => { setFiles(undefined); setPreview(undefined); setCanvas(undefined); setDiffOpen(!diffOpen); }}>{diffOpen ? uiText(en.close_review_panel) : uiText(en.open_review_panel)}</button></> : approval.name === 'delegate' ? <pre className="command-console">{approval.params.task}</pre> : approval.name === 'browse_page' ? <p className="path-text">{approval.params.url}</p> : approval.name === 'browser_action' ? <><p className="path-text">{approval.params.label}</p>{(approval.params.action === 'type' || approval.params.action === 'select') && <pre className="command-console">{approval.params.text}</pre>}{approval.params.submit === 'yes' && <p className="muted">{uiText(en.then_presses_enter)}</p>}</> : approval.name === 'drive_app' ? <><pre className="command-console">{approval.params.goal}</pre><p className="muted">{approval.params.preview !== 'no' ? uiText(en.plans_one_step_without_touching_the_app) : uiText(en.confirm_each_click_or_keystroke_with_f8_on_the)}</p></> : approval.name.startsWith('mcp__') ? <pre className="command-console">{approval.params.arguments}</pre> : approval.name === 'run_command' ? <><pre className="command-console">{approval.params.command}</pre><RiskList risks={approval.risks}/></> : <p className="path-text">{approval.params.path ?? '.'}</p>}{approval.params.pattern && <p className="muted">{approval.params.pattern}</p>}
+                <Suspense fallback={<p className="muted" role="status">{uiText(en.opening_review_controls)}</p>}>
                   <ApprovalActions key={approval.id} feedback={feedback} setFeedback={setFeedback}
                     approvalLabel={review?.label} noSelection={previewChanges?.length === 0}
                     confirming={riskConfirm?.threadId === thread?.id && riskConfirm?.stepId === approval.id}
@@ -1752,23 +1758,23 @@ function App() {
             </div>}
           </div>
           <div className="composer-zone"><div className="composer-wrap">
-            {showJumpToLatest && <button type="button" className="jump-latest" aria-label="Jump to latest message"
-              title="Jump to latest message" onClick={jumpToLatest}><Icon name="down" size={16}/>Latest</button>}
+            {showJumpToLatest && <button type="button" className="jump-latest" aria-label={uiText(en.jump_to_latest_message)}
+              title={uiText(en.jump_to_latest_message)} onClick={jumpToLatest}><Icon name="down" size={16}/>{uiText(en.latest)}</button>}
             {status && <ErrorNote error={status}/>}
             {voice.error && <VoiceNotice error={voice.error}/>}
             <div className="queued-list scroll" aria-live="polite">{queue.filter(item => item.id === active).map((item, index) => <div className="queued-note" key={index}>
-              <span>Queued · {item.value}</span><button className="secondary" onClick={() => {
+              <span>{uiText(en.queued_4cec69, item.value)}</span><button className="secondary" onClick={() => {
                 setQueue(items => items.filter(entry => entry !== item));
                 void window.orbit.setQueued(item.id, queue.filter(entry => entry.id === item.id && entry !== item).map(entry => entry.value)); focusComposer(); setDraft(old => [old, item.value].filter(Boolean).join('\n'));
-              }}>Edit</button></div>)}</div>
+              }}>{uiText(en.edit)}</button></div>)}</div>
             <form className="composer" onSubmit={event => { event.preventDefault(); void submit(); }}>
-              {token && <ComposerMenu label={token.kind === 'command' ? 'Commands' : 'Files and folders'} options={menuOptions} selected={menuSelected}
-                empty={token.kind === 'command' ? 'No command or skill starts with /' + token.query + '. Press Enter to send it as text.' : mentionFiles ? 'No matching file or folder in this task.' : 'Reading the folder'}
+              {token && <ComposerMenu label={token.kind === 'command' ? uiText(en.commands) : uiText(en.files_and_folders)} options={menuOptions} selected={menuSelected}
+                empty={token.kind === 'command' ? uiText(en.composer_no_commands, token.query) : mentionFiles ? uiText(en.composer_no_matching_files) : uiText(en.composer_reading_folder)}
                 problem={token.kind === 'command' ? skillProblem : undefined} choose={chooseMenu} hover={setMenuIndex}/>}
-              {promptMenu && <div className="prompt-popover flyout" role="group" aria-label="Saved prompts" onKeyDown={event => {
+              {promptMenu && <div className="prompt-popover flyout" role="group" aria-label={uiText(en.saved_prompts)} onKeyDown={event => {
                 if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setPromptMenu(false); compose.current?.focus(); return; }
                 moveFocus(event);
-              }}>{data.prompts.map(prompt => <button type="button" key={prompt.text} onClick={() => { setDraft(prompt.text); setPromptMenu(false); compose.current?.focus(); }}><strong>{prompt.title}</strong></button>)}<button type="button" onClick={() => { setPromptMenu(false); setView('library'); }}>Open prompt library</button></div>}
+              }}>{data.prompts.map(prompt => <button type="button" key={prompt.text} onClick={() => { setDraft(prompt.text); setPromptMenu(false); compose.current?.focus(); }}><strong>{prompt.title}</strong></button>)}<button type="button" onClick={() => { setPromptMenu(false); setView('library'); }}>{uiText(en.open_prompt_library)}</button></div>}
               {!visiblePending && <AttachmentList rows={uploadDraft.rows} remove={uploadDraft.remove} removeMany={uploadDraft.removeMany}
                 retry={key => void uploadDraft.retry(key, thread?.id)} open={file => void showUpload(file)}/>}
               {/* A result needs one request, so a larger photo batch gets no presets. */}
@@ -1781,11 +1787,11 @@ function App() {
                 ? <Suspense fallback={null}><PhotoBatches chat={thread?.id} question={draft} files={uploadDraft.files}
                     connection={destination} note={reviewFiles.note} send={review => void submit(undefined, false, review)}/></Suspense>
                 : <UploadReview review={reviewFiles} confirmed={!needsConsent} change={confirmUpload}/>)}
-              {attachments.length > 0 && <div className="attached">{attachments.map(file => <button type="button" key={file} aria-label={'Remove ' + file} title={'Remove ' + file} onClick={() => setAttachments(current => current.filter(item => item !== file))}><Icon name="file" size={14}/>{file}<Icon name="close" size={12}/></button>)}</div>}
+              {attachments.length > 0 && <div className="attached">{attachments.map(file => <button type="button" key={file} aria-label={uiText(en.flow_copy_27, file)} title={uiText(en.flow_copy_27, file)} onClick={() => setAttachments(current => current.filter(item => item !== file))}><Icon name="file" size={14}/>{file}<Icon name="close" size={12}/></button>)}</div>}
               {voice.recording ? <VoiceDraft recording={voice.recording}/> : <textarea ref={compose} value={draft} onChange={event => { setDraft(event.target.value); setCursor(event.target.selectionStart); setMenuClosed(undefined); voice.clearError(); }} onKeyDown={composerKey}
                 onSelect={event => setCursor(event.currentTarget.selectionStart)} aria-autocomplete="list"
-                aria-controls={token ? composerMenuId : undefined} aria-activedescendant={token && menuOptions.length ? optionId(menuSelected) : undefined} placeholder={thread?.temporary ? 'Message Orbit (temporary)' : inTask ? 'Describe the work. Type / for commands or @ for files' : project ? 'Message Orbit in ' + project.name : 'Message Orbit'}
-                id="message-box" aria-label="Message Orbit" rows={1} maxLength={64000}/>}
+                aria-controls={token ? composerMenuId : undefined} aria-activedescendant={token && menuOptions.length ? optionId(menuSelected) : undefined} placeholder={thread?.temporary ? uiText(en.message_orbit_temporary) : inTask ? uiText(en.describe_the_work_type_for_commands_or_for_files) : project ? uiText(en.project_composer_placeholder, project.name) : uiText(en.message_orbit)}
+                id="message-box" aria-label={uiText(en.message_orbit)} rows={1} maxLength={64000}/>}
               {voice.recording ? <VoiceToolbar recording={voice.recording} stop={voice.stop}/> : <div className="composer-actions">
                 <div className="composer-tools">
                   <div className="add-menu" onKeyDown={event => {
@@ -1797,14 +1803,14 @@ function App() {
                     }
                     moveFocus(event);
                   }}>
-                    <button type="button" className="add-button icon-plain" aria-label="Add to message" title="Add to message"
+                    <button type="button" className="add-button icon-plain" aria-label={uiText(en.add_to_message)} title={uiText(en.add_to_message)}
                       aria-expanded={addOpen} onClick={() => setAddOpen(value => !value)}><Icon name="plus" size={18}/></button>
                     {addOpen && <div className="flyout">
-                      <button type="button" onClick={pickFiles}>Add photos and files</button>
+                      <button type="button" onClick={pickFiles}>{uiText(en.add_photos_and_files)}</button>
                       {mode !== 'chat' && <button type="button" disabled={!thread?.workspace} onClick={() => {
                         setAddOpen(false); void showFiles();
-                      }}>Add from workspace</button>}
-                      <button type="button" onClick={() => { setAddOpen(false); setView('library'); }}>Use a prompt</button>
+                      }}>{uiText(en.add_from_workspace)}</button>}
+                      <button type="button" onClick={() => { setAddOpen(false); setView('library'); }}>{uiText(en.use_a_prompt)}</button>
                     </div>}
                   </div>
                   <details className="mode-menu" onKeyDown={event => {
@@ -1816,7 +1822,7 @@ function App() {
                     }
                     moveFocus(event);
                   }}>
-                    <summary className={mode !== 'chat' ? 'active' : ''} aria-label="Mode">{mode === 'chat' ? 'Chat' : mode === 'plan' ? 'Plan' : 'Act'}<Icon name="down" size={14}/></summary>
+                    <summary className={mode !== 'chat' ? 'active' : ''} aria-label={uiText(en.mode)}>{mode === 'chat' ? uiText(en.chat) : mode === 'plan' ? uiText(en.plan) : uiText(en.act)}<Icon name="down" size={14}/></summary>
                     <div className="flyout">
                       {(['chat', 'plan', 'act'] as const).map(next => <button type="button" key={next}
                         disabled={next !== mode && next === 'act' && !planReady} onClick={event => {
@@ -1824,22 +1830,22 @@ function App() {
                           if (menu) menu.open = false;
                           if (next === mode) return;
                           if (next === 'act') void startAct(); else void newThread(next);
-                        }}>{next === 'chat' ? 'Chat' : next === 'plan' ? 'Plan' : 'Act'}{next === mode && <Icon name="check" size={16}/>}</button>)}
+                        }}>{next === 'chat' ? uiText(en.chat) : next === 'plan' ? uiText(en.plan) : uiText(en.act)}{next === mode && <Icon name="check" size={16}/>}</button>)}
                     </div>
                   </details>
                 </div>
                 <div className="composer-right">
                   <ContextRing used={thread?.usedTokens} limit={connection?.contextTokens}
                     onSummarize={thread && !pending && !approval ? () => void summarizeOlder() : undefined}/>
-                  {voiceEnabled(voice.count) && <button type="button" className="icon-plain" aria-label="Voice typing"
-                    title="Voice typing (Ctrl+Shift+Space)" disabled={Boolean(pending || approval)}
+                  {voiceEnabled(voice.count) && <button type="button" className="icon-plain" aria-label={uiText(en.voice_typing)}
+                    title={uiText(en.voice_typing_ctrl_shift_space)} disabled={Boolean(pending || approval)}
                     onClick={() => { setAddOpen(false); setPromptMenu(false); void voice.toggle(); }}><Icon name="microphone" size={18}/></button>}
-                  {visiblePending || recovering ? <button type="button" className="send-button" aria-label="Stop" title="Stop" onClick={() => void window.orbit.stop(recovering ? thread!.id : pending!)}><span className="stop-orbit"><Mark size={34} orbiting/></span><Icon name="stop" size={17}/></button> : <button className="send-button" aria-label="Send message" title="Send message" disabled={(!draft.trim() && !uploadDraft.files.length) || needsConsent || uploadDraft.reading || Boolean(pending || keeping) || Boolean(approval) || (mode !== 'chat' && !thread?.workspace)}><Icon name="send"/></button>}
+                  {visiblePending || recovering ? <button type="button" className="send-button" aria-label={uiText(en.stop)} title={uiText(en.stop)} onClick={() => void window.orbit.stop(recovering ? thread!.id : pending!)}><span className="stop-orbit"><Mark size={34} orbiting/></span><Icon name="stop" size={17}/></button> : <button className="send-button" aria-label={uiText(en.send_message)} title={uiText(en.send_message)} disabled={(!draft.trim() && !uploadDraft.files.length) || needsConsent || uploadDraft.reading || Boolean(pending || keeping) || Boolean(approval) || (mode !== 'chat' && !thread?.workspace)}><Icon name="send"/></button>}
                 </div>
               </div>}
-            </form><div className="composer-caption">{destination?.webSearch ? 'Web search · Only your question goes to ' + destination.name + '. No chat history, files or actions.' : data.vimKeys && vim.mode === 'normal' ? 'Normal mode. Press i to type.' : visiblePending ? 'Press Tab to queue a follow-up.' : hosted && connection ? 'Using ' + connection.name + '. Your messages and files go to ' + connection.name + '.' : 'Answers can be wrong. Double-check anything important.'}</div>
+            </form><div className="composer-caption">{destination?.webSearch ? uiText(en.setup_copy_0, destination.name) : data.vimKeys && vim.mode === 'normal' ? uiText(en.normal_mode_press_i_to_type) : visiblePending ? uiText(en.press_tab_to_queue_a_follow_up) : hosted && connection ? uiText(en.setup_copy_1, connection.name, connection.name) : uiText(en.answers_can_be_wrong_double_check_anything_important)}</div>
           </div></div>
-          {(files || preview) && <aside className="side-panel" ref={previewEntry} aria-label="Workspace file preview"><div className="panel-heading"><h2>{preview?.title ?? 'Workspace files'}</h2><button className="icon-plain" aria-label="Close preview" title="Close preview" onClick={() => { setFiles(undefined); setPreview(undefined); }}><Icon name="close" size={16}/></button></div>{preview ? <>{preview.rich ? <div className="markdown side-review scroll"><RenderMessage text={preview.text}/></div> : <pre className="scroll">{preview.text}</pre>}{files && <div className="approval-actions"><button className="secondary" onClick={() => setPreview(undefined)}>Back to files</button><button className="primary" disabled={attachments.length >= 4 || attachments.includes(preview.title)} onClick={() => { setAttachments(current => [...current, preview.title]); setPreview(undefined); setFiles(undefined); }}>Attach</button></div>}</> : <div className="panel-files scroll">{files?.filter(item => item.kind === 'file').map(item => <button key={item.path} onClick={() => void showFile(item.path)}><Icon name="file" size={16}/>{item.path}</button>)}{!files?.some(item => item.kind === 'file') && <p className="muted">No files to preview.</p>}</div>}</aside>}
+          {(files || preview) && <aside className="side-panel" ref={previewEntry} aria-label={uiText(en.workspace_file_preview)}><div className="panel-heading"><h2>{preview?.title ?? uiText(en.workspace_files)}</h2><button className="icon-plain" aria-label={uiText(en.close_preview)} title={uiText(en.close_preview)} onClick={() => { setFiles(undefined); setPreview(undefined); }}><Icon name="close" size={16}/></button></div>{preview ? <>{preview.rich ? <div className="markdown side-review scroll"><RenderMessage text={preview.text}/></div> : <pre className="scroll">{preview.text}</pre>}{files && <div className="approval-actions"><button className="secondary" onClick={() => setPreview(undefined)}>{uiText(en.back_to_files)}</button><button className="primary" disabled={attachments.length >= 4 || attachments.includes(preview.title)} onClick={() => { setAttachments(current => [...current, preview.title]); setPreview(undefined); setFiles(undefined); }}>{uiText(en.attach)}</button></div>}</> : <div className="panel-files scroll">{files?.filter(item => item.kind === 'file').map(item => <button key={item.path} onClick={() => void showFile(item.path)}><Icon name="file" size={16}/>{item.path}</button>)}{!files?.some(item => item.kind === 'file') && <p className="muted">{uiText(en.no_files_to_preview)}</p>}</div>}</aside>}
           {canvas && versions.length > 0 && <Suspense fallback={null}><Canvas key={canvas.key} versions={versions} selected={canvasIndex}
             change={index => setCanvas(versions[index])} close={() => setCanvas(undefined)}
             copy={text => void copyCanvas(text)} save={(text, document) => void saveCode(text, document)}
@@ -1852,52 +1858,58 @@ function App() {
               else canvasDrafts.current.set(key, source);
             }}
             resize={resizeCanvas} storeWidth={rememberCanvasWidth}/></Suspense>}
-          {diffOpen && previewChanges && <aside className="side-panel diff-panel" ref={reviewEntry} aria-label="Change review"><div className="panel-heading"><h2>Review changes</h2><button className="icon-plain" aria-label="Close review panel" title="Close review panel" onClick={() => setDiffOpen(false)}><Icon name="close" size={16}/></button></div><div className="scroll">{previewChanges.length ? <ChangePreview changes={previewChanges}/> : <p role="status">No changes selected.</p>}</div></aside>}
+          {diffOpen && previewChanges && <aside className="side-panel diff-panel" ref={reviewEntry} aria-label={uiText(en.change_review)}><div className="panel-heading"><h2>{uiText(en.review_changes)}</h2><button className="icon-plain" aria-label={uiText(en.close_review_panel)} title={uiText(en.close_review_panel)} onClick={() => setDiffOpen(false)}><Icon name="close" size={16}/></button></div><div className="scroll">{previewChanges.length ? <ChangePreview changes={previewChanges}/> : <p role="status">{uiText(en.no_changes_selected)}</p>}</div></aside>}
         </>}
       </main>
     </div>
     {relayReview && view === 'thread' && active === relayReview.chat && <Suspense fallback={null}>
       <RelayDialog key={relayReview.token} review={relayReview} answer={(token, approve) => {
-        void window.orbit.relayDecision(token, approve).catch(() => setStatus('Could not confirm sharing. Stop and try again.'));
+        void window.orbit.relayDecision(token, approve).catch(() => setStatus(uiText(en.review_copy_22)));
       }}/>
     </Suspense>}
-    {whatsNew && <WhatsNew carriedSettings={upgradedCleanly} close={closeWhatsNew}/>}
+    {whatsNew && <Suspense fallback={null}><WhatsNew carriedSettings={upgradedCleanly} close={closeWhatsNew}/></Suspense>}
     {dropping && <DropOverlay/>}
     {viewImage && !saveProposal && <ImageViewer file={viewImage} close={() => setViewImage(undefined)} save={() => void saveImage()}/>}
-    {saveProposal && <div className="overlay" onKeyDown={keepDialogFocus}><section className="modal" role="dialog" aria-modal="true" aria-label="Approve file export"><h2>Save this file?</h2><p className="path-text">{saveProposal.path}</p><div className="form-actions"><button type="button" className="secondary" onClick={() => void decideSave(false)}>Cancel</button><button type="button" className="primary" onClick={() => void decideSave(true)}>Approve</button></div></section></div>}
-    {memoryDraft !== undefined && <div className="overlay" onKeyDown={keepDialogFocus}><form className="modal" role="dialog" aria-modal="true" aria-label="Remember this"
+    {saveProposal && <div className="overlay" onKeyDown={keepDialogFocus}><section className="modal" role="dialog" aria-modal="true" aria-label={uiText(en.approve_file_export)}><h2>{uiText(en.save_this_file)}</h2><p className="path-text">{saveProposal.path}</p><div className="form-actions"><button type="button" className="secondary" onClick={() => void decideSave(false)}>{uiText(en.cancel)}</button><button type="button" className="primary" onClick={() => void decideSave(true)}>{uiText(en.approve)}</button></div></section></div>}
+    {memoryDraft !== undefined && <div className="overlay" onKeyDown={keepDialogFocus}><form className="modal" role="dialog" aria-modal="true" aria-label={uiText(en.remember_this)}
       onSubmit={event => { event.preventDefault(); void remember(); }}>
-      <h2>Remember this</h2>
-      <p className="muted memory-help" id="memory-help">Orbit uses this in every chat. Keep the part it should know.</p>
-      <textarea aria-label="Memory" aria-describedby="memory-help memory-count" autoFocus rows={5} maxLength={300} value={memoryDraft}
+      <h2>{uiText(en.remember_this)}</h2>
+      <p className="muted memory-help" id="memory-help">{uiText(en.orbit_uses_this_in_every_chat_keep_the_part)}</p>
+      <textarea aria-label={uiText(en.memory)} aria-describedby="memory-help memory-count" autoFocus rows={5} maxLength={300} value={memoryDraft}
         onChange={event => setMemoryDraft(event.target.value)}/>
-      <small className="muted memory-count" id="memory-count">{memoryDraft.length} of 300 characters</small>
-      <div className="form-actions"><button type="button" className="secondary" onClick={() => setMemoryDraft(undefined)}>Cancel</button>
-        <button className="primary" disabled={!memoryDraft.trim()}>Save</button></div>
+      <small className="muted memory-count" id="memory-count">{uiText(en.of_300_characters, memoryDraft.length)}</small>
+      <div className="form-actions"><button type="button" className="secondary" onClick={() => setMemoryDraft(undefined)}>{uiText(en.cancel)}</button>
+        <button className="primary" disabled={!memoryDraft.trim()}>{uiText(en.save)}</button></div>
     </form></div>}
-    {taskDialog && <div className="overlay" onKeyDown={keepDialogFocus}><form className="modal" role="dialog" aria-modal="true" aria-label={taskDialog === 'rename' ? 'Rename chat' : 'Delete chat?'} onSubmit={event => { event.preventDefault(); void manageTask(); }}><h2>{taskDialog === 'rename' ? 'Rename chat' : 'Delete chat?'}</h2>{taskDialog === 'rename' ? <label className="feedback">Title<input value={titleDraft} maxLength={100} onChange={event => setTitleDraft(event.target.value)}/></label> : <p className="muted">This deletes "{managed?.title}" and its files. You can't undo this.</p>}<div className="form-actions"><button type="button" className="secondary" onClick={() => setTaskDialog(undefined)}>Cancel</button><button className={'primary' + (taskDialog === 'delete' ? ' destructive' : '')} disabled={taskDialog === 'rename' && !titleDraft.trim()}>{taskDialog === 'rename' ? 'Rename' : 'Delete'}</button></div></form></div>}
+    {taskDialog && <div className="overlay" onKeyDown={keepDialogFocus}><form className="modal" role="dialog" aria-modal="true" aria-label={taskDialog === 'rename' ? uiText(en.rename_chat) : uiText(en.delete_chat)} onSubmit={event => { event.preventDefault(); void manageTask(); }}><h2>{taskDialog === 'rename' ? uiText(en.rename_chat) : uiText(en.delete_chat)}</h2>{taskDialog === 'rename' ? <label className="feedback">{uiText(en.title)}<input value={titleDraft} maxLength={100} onChange={event => setTitleDraft(event.target.value)}/></label> : <p className="muted">{uiText(en.this_deletes_and_its_files_you_can_t_undo, managed?.title)}</p>}<div className="form-actions"><button type="button" className="secondary" onClick={() => setTaskDialog(undefined)}>{uiText(en.cancel)}</button><button className={'primary' + (taskDialog === 'delete' ? ' destructive' : '')} disabled={taskDialog === 'rename' && !titleDraft.trim()}>{taskDialog === 'rename' ? uiText(en.rename) : uiText(en.msg_delete)}</button></div></form></div>}
     {projectDialog && <div className="overlay" onKeyDown={keepDialogFocus}><form className="modal" role="dialog" aria-modal="true"
-      aria-label={projectDialog === 'new' ? 'New project' : 'Delete project?'} onSubmit={event => { event.preventDefault(); void manageProject(); }}>
-      <h2>{projectDialog === 'new' ? 'New project' : 'Delete project?'}</h2>
-      {projectDialog === 'new' ? <><label className="feedback">Name<input value={newProjectName} onChange={event => setNewProjectName(event.target.value)}
-        maxLength={100}/></label><ProjectColors value={newProjectColor} change={setNewProjectColor}/></> : <p className="muted">Its chats stay in your chat list.</p>}
-      <div className="form-actions"><button type="button" className="secondary" onClick={() => setProjectDialog(undefined)}>Cancel</button>
+      aria-label={projectDialog === 'new' ? uiText(en.new_project) : uiText(en.delete_project_493a27)} onSubmit={event => { event.preventDefault(); void manageProject(); }}>
+      <h2>{projectDialog === 'new' ? uiText(en.new_project) : uiText(en.delete_project_493a27)}</h2>
+      {projectDialog === 'new' ? <><label className="feedback">{uiText(en.name)}<input value={newProjectName} onChange={event => setNewProjectName(event.target.value)}
+        maxLength={100}/></label><Suspense fallback={null}><ProjectColors value={newProjectColor} change={setNewProjectColor}/></Suspense></> : <p className="muted">{uiText(en.its_chats_stay_in_your_chat_list)}</p>}
+      <div className="form-actions"><button type="button" className="secondary" onClick={() => setProjectDialog(undefined)}>{uiText(en.cancel)}</button>
         <button className={'primary' + (projectDialog === 'delete' ? ' destructive' : '')}
-          disabled={projectDialog === 'new' && !newProjectName.trim()}>{projectDialog === 'new' ? 'Create' : 'Delete'}</button>
+          disabled={projectDialog === 'new' && !newProjectName.trim()}>{projectDialog === 'new' ? uiText(en.create) : uiText(en.msg_delete)}</button>
       </div>
     </form></div>}
-    {paletteOpen && <Suspense fallback={<div className="overlay"><p className="modal muted" role="status">Opening search…</p></div>}>
+    {paletteOpen && <Suspense fallback={<div className="overlay"><p className="modal muted" role="status">{uiText(en.opening_search)}</p></div>}>
       <Palette actions={actions} resume={typeof paletteOpen === 'object' ? paletteOpen.resume : undefined} chats={data.threads} openChat={openChatMatch} close={() => setPaletteOpen(false)}/>
     </Suspense>}
     {controlsOpen && thread && <Suspense fallback={null}><TaskControls key={thread.id} thread={thread} reads={!!data.approveReads} connection={connection}
       save={record} close={() => { setControlsOpen(false); focusComposer(); }}/></Suspense>}
     {shortcutsOpen && <Suspense fallback={null}><ShortcutsSheet close={() => setShortcutsOpen(false)}/></Suspense>}
     {toast && <div className="toast" role="status">{toast.text}
-      {toast.action && <button type="button" onClick={() => { toast.action?.(); setToast(undefined); }}>Undo</button>}</div>}
+      {toast.action && <button type="button" onClick={() => { toast.action?.(); setToast(undefined); }}>{uiText(en.undo)}</button>}</div>}
   </div>;
 }
 
 const route = new URLSearchParams(location.search);
-createRoot(document.getElementById('root')!).render(<ErrorBoundary>{route.has('quick-ask')
+const root = createRoot(document.getElementById('root')!);
+const renderOrbit = () => root.render(<ErrorBoundary>{route.has('quick-ask')
   ? <Suspense fallback={null}><QuickPanel/></Suspense>
   : route.has('drive-companion') ? <Suspense fallback={null}><DriveCompanion/></Suspense> : <App/>}</ErrorBoundary>);
+
+void startLocale().catch(() => {}).then(() => {
+  subscribeLocale(renderOrbit);
+  renderOrbit();
+});

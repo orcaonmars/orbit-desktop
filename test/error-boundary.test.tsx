@@ -55,7 +55,9 @@ it('logs the crash with the marker the main process counts', () => {
 
 it('wraps the app root in the boundary', () => {
   const source = readFileSync(resolve('src/ui/index.tsx'), 'utf8').replace(/\r\n/g, '\n');
-  expect(source).toMatch(/\.render\(<ErrorBoundary>[\s\S]*<\/ErrorBoundary>\);\s*$/);
+  expect(source).toMatch(/const renderOrbit = \(\) => root\.render\(<ErrorBoundary>[\s\S]*<\/ErrorBoundary>\);/);
+  expect(source).toContain('subscribeLocale(renderOrbit)');
+  expect(source).toContain('renderOrbit();');
 });
 
 it('counts a logged screen crash in diagnostics', () => {

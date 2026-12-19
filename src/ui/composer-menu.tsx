@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText, translatedCommandDescription } from './locale';
 import { activeBuiltIns, type SlashCommand } from '../composer';
 import { Icon } from './visuals';
 
@@ -23,20 +25,23 @@ export function ComposerMenu({ label, options, selected, empty, problem, choose,
       {option.note && <span className="composer-option-note">{option.note}</span>}
     </div>) : <p className="composer-menu-empty">{empty}</p>}
     {problem && <p className="composer-menu-empty error" role="alert" title={problem.detail && problem.detail !== problem.message ? problem.detail : undefined}>{problem.message}</p>}
-    <p className="composer-menu-keys" aria-hidden="true"><kbd>Up</kbd> <kbd>Down</kbd> to move, <kbd>Enter</kbd> to choose, <kbd>Esc</kbd> to close</p>
+    <p className="composer-menu-keys" aria-hidden="true"><kbd>{uiText(en.up)}</kbd> <kbd>{uiText(en.down)}</kbd>{uiText(en.to_move)}<kbd>{uiText(en.enter)}</kbd>{uiText(en.to_choose)}<kbd>{uiText(en.esc)}</kbd>{uiText(en.to_close)}</p>
   </div>;
 }
 
-const sourceNote: Record<SlashCommand['source'], string | undefined> = { 'built-in': undefined, workspace: 'Project', personal: 'Personal' };
+function commandDescription(command: SlashCommand) {
+  return command.source === 'built-in' ? translatedCommandDescription(command.description) : command.description;
+}
 
 export function commandNote(command: SlashCommand) {
-  const note = sourceNote[command.source];
-  return command.skill && note ? note + ' skill' : note;
+  if (command.source === 'built-in') return undefined;
+  if (command.source === 'workspace') return uiText(command.skill ? en.command_workspace_skill : en.command_workspace);
+  return uiText(command.skill ? en.command_personal_skill : en.personal);
 }
 
 export function commandOptions(commands: readonly SlashCommand[]): ComposerOption[] {
   return commands.map(command => ({ key: command.source + ':' + (command.skill ? 'skill:' : '') + command.name, label: '/' + command.name,
-    detail: command.description, note: commandNote(command), icon: 'bolt' }));
+    detail: commandDescription(command), note: commandNote(command), icon: 'bolt' }));
 }
 
 export function pathOptions(paths: readonly { path: string; kind: string }[]): ComposerOption[] {
@@ -49,28 +54,28 @@ export function pathOptions(paths: readonly { path: string; kind: string }[]): C
 }
 
 export function helpText(custom: readonly SlashCommand[], inTask: boolean) {
-  const lines = ['# What you can type', '', '## Commands', ''];
-  for (const command of activeBuiltIns(custom)) if (inTask || !command.task) lines.push('/' + command.name + '  ' + command.description);
+  const lines = [uiText(en.command_help_top), '', uiText(en.command_help_top_commands), ''];
+  for (const command of activeBuiltIns(custom)) if (inTask || !command.task) lines.push('/' + command.name + '  ' + commandDescription(command));
   const commands = custom.filter(command => !command.skill);
   const skills = custom.filter(command => command.skill);
-  const tag = (command: SlashCommand) => command.source === 'workspace' ? ' (project)' : ' (personal)';
+  const tag = (command: SlashCommand) => uiText(command.source === 'workspace' ? en.command_workspace_tag : en.command_personal_tag);
   if (commands.length) {
-    lines.push('', '## Your commands', '');
+    lines.push('', uiText(en.command_help_own_commands), '');
     for (const command of commands) lines.push('/' + command.name + '  ' + command.description + tag(command));
   }
-  lines.push('', '## Your skills', '');
+  lines.push('', uiText(en.command_help_own_skills), '');
   if (skills.length) for (const skill of skills) lines.push('/' + skill.name + '  ' + skill.description + tag(skill));
-  else lines.push('No skills found yet. See Skills below to add one.');
-  lines.push('', '## Mentions', '',
-    inTask ? 'Type @ and a file or folder name to attach it from the task folder. Files are sent as text and folders as a list of their contents.'
-      : 'In a Plan or Act task, type @ and a file or folder name to attach it from the task folder.',
-    '', '## Making your own commands', '',
-    'Save a Markdown file in .orbit/commands in a project, or in the commands folder inside Orbit\'s data folder. The file name is the command name.',
-    'An optional first line "description: ..." sets the text shown in the menu. Write $ARGUMENTS where the words after the command should go.',
-    '', '## Skills', '',
-    'A skill is a folder with a SKILL.md file in .orbit/skills in a project, or in the skills folder inside Orbit\'s data folder.',
-    'Front matter "name" and "description" set the menu entry. Orbit uses a skill only when you choose it, for that one message, and never runs files in the folder.',
-    '', '## Notes for Orbit', '',
-    'Orbit reads ORBIT.md (or AGENTS.md) at the top of the task folder before each reply, plus a personal ORBIT.md in Orbit\'s data folder. Use /init to draft one.');
+  else lines.push(uiText(en.command_help_no_skills));
+  lines.push('', uiText(en.command_help_mentions), '',
+    inTask ? uiText(en.command_help_task_mentions)
+      : uiText(en.command_help_chat_mentions),
+    '', uiText(en.command_help_custom), '',
+    uiText(en.command_help_custom_path),
+    uiText(en.command_help_custom_parameters),
+    '', uiText(en.command_help_skills), '',
+    uiText(en.command_help_skill_path),
+    uiText(en.command_help_skill_details),
+    '', uiText(en.command_help_notes), '',
+    uiText(en.command_help_notes_path));
   return lines.join('\n');
 }

@@ -83,6 +83,7 @@ const orbit: Orbit = {
   },
   restartToUpdate: hasDrafts => ipcRenderer.invoke('orbit:restartToUpdate', hasDrafts),
   dismissWhatsNew: () => ipcRenderer.invoke('orbit:dismissWhatsNew'),
+  setInterfaceLanguage: language => ipcRenderer.invoke('orbit:interfaceLanguage', language),
   setTheme: theme => ipcRenderer.invoke('orbit:theme', theme),
   setAccent: accent => ipcRenderer.invoke('orbit:accent', accent),
   setReadingFont: font => ipcRenderer.invoke('orbit:readingFont', font),
