@@ -5,7 +5,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { createRoot } from 'react-dom/client';
 import { currentPlan, planRevision, uploadAccept, type Attachment, type PhoneHealth, type AppData, type Connection, type StreamEvent, type Thread, type ToolStep } from '../shared';
 import { Icon, Mark, OrbitIndicator, RenderMessage, ThoughtLine } from './visuals';
-import { groupChats } from './groups';
+import { chatGroupLabel, groupChats } from './groups';
 import { ModelMenu } from './model-menu';
 import { EmptyChat, EmptyTask } from './empty-chat';
 import { useChatFollow } from './use-chat-follow';
@@ -563,10 +563,10 @@ function App() {
     if (!thread || pending) return;
     const target = thread.id;
     setOutgoing(''); setOutgoingFiles([]); setStreamText(''); setPending(target);
-    setStatus('Summarizing older messages');
+    setStatus(uiText(en.review_copy_0));
     const result = await window.orbit.compact(target);
     setPending(undefined);
-    if (result.ok) { record(result.value); setStatus('Older messages summarized'); }
+    if (result.ok) { record(result.value); setStatus(uiText(en.review_copy_1)); }
     else setStatus(result.error);
   }
   useEffect(() => {
@@ -584,13 +584,13 @@ function App() {
     const uploads = queued ? [] : uploadDraft.files;
     if ((!value && !uploads.length) || pending || approval || uploadDraft.reading || keeping || voice.recording) return;
     if (photoReview && (queued || mode !== 'chat' || !value || /^[!/]/.test(value) || destination?.webSearch)) return;
-    if (!queued && !photoReview && needsConsent) { setStatus('Review the attached files before sending.'); return; }
+    if (!queued && !photoReview && needsConsent) { setStatus(uiText(en.review_copy_2)); return; }
     if (destination?.webSearch) {
       const issue = searchInputIssue(value, supplied === undefined && !queued);
       if (issue) { setStatus(issue); return; }
     }
     if (!queued && value.startsWith('!')) {
-      if (!thread || thread.mode !== 'act') { setStatus('Open an Act task to request a command.'); return; }
+      if (!thread || thread.mode !== 'act') { setStatus(uiText(en.review_copy_3)); return; }
       const result = await window.orbit.command(thread.id, value.slice(1));
       if (result.ok) { record(result.value); setDraft(''); } else setStatus(result.error);
       return;
@@ -610,7 +610,7 @@ function App() {
       value = route.expanded ?? value;
     }
     setComparison(undefined);
-    if (!connection) { setStatus('Choose a model connection to start chatting.'); setView('settings'); return; }
+    if (!connection) { setStatus(uiText(en.review_copy_4)); setView('settings'); return; }
     const target = thread ?? await newThread('chat', true, { projectId: project?.id });
     if (!target) return;
     stream.current.threadId = target.id;
@@ -681,12 +681,12 @@ function App() {
   function composerKey(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === 'Tab' && !event.shiftKey && !event.altKey && !event.ctrlKey && visiblePending && thread && draft.trim() && !token && !event.nativeEvent.isComposing) {
       event.preventDefault();
-      if (draft.trim().startsWith('/') || draft.trim().startsWith('!')) { setStatus('Queue a message without a command.'); return; }
-      if (destination?.webSearch) { setStatus('Wait for the current search, then send your question.'); return; }
-      if (attachments.length || uploadDraft.files.length) { setStatus('Remove attachments before queuing a text follow-up.'); return; }
+      if (draft.trim().startsWith('/') || draft.trim().startsWith('!')) { setStatus(uiText(en.review_copy_5)); return; }
+      if (destination?.webSearch) { setStatus(uiText(en.review_copy_6)); return; }
+      if (attachments.length || uploadDraft.files.length) { setStatus(uiText(en.review_copy_7)); return; }
       setStatus('');
       const waiting = queue.filter(item => item.id === thread.id).map(item => item.value);
-      if (waiting.length >= maxQueued) { setStatus('Up to ' + maxQueued + ' follow-ups can wait. Send one after this reply.'); return; }
+      if (waiting.length >= maxQueued) { setStatus(uiText(en.review_copy_8, maxQueued)); return; }
       setQueue(items => [...items, { id: thread.id, value: draft.trim() }]);
       void window.orbit.setQueued(thread.id, [...waiting, draft.trim()]);
       setDraft('');
@@ -749,17 +749,17 @@ function App() {
     setPromptMenu(false);
     if (name === 'resume') { setPaletteOpen({ resume: args.trim().slice(0, 200) }); return true; }
     if (name === 'instructions') {
-      if (inTask) setControlsOpen(true); else setStatus('Open a folder task to choose project notes.');
+      if (inTask) setControlsOpen(true); else setStatus(uiText(en.review_copy_9));
       return true;
     }
     if (name === 'undo') {
       const checkpoint = [...(thread?.steps ?? [])].reverse().find(step => step.checkpoint && step.status === 'approved');
-      if (!checkpoint || mode !== 'act') setStatus('There are no file changes to undo in this task.');
+      if (!checkpoint || mode !== 'act') setStatus(uiText(en.review_copy_10));
       else await restore(checkpoint.id);
       return true;
     }
     if (name === 'clear') { await newThread('chat'); return true; }
-    if (name === 'act') { if (planReady) await startAct(); else setStatus('Request a numbered plan before starting Act.'); return true; }
+    if (name === 'act') { if (planReady) await startAct(); else setStatus(uiText(en.review_copy_11)); return true; }
     if (name === 'controls') { if (thread || await newThread('chat')) setControlsOpen(true); return true; }
     if (name === 'status') {
       setStatus([mode === 'plan' && thread?.options?.plan || thread?.model || connection?.model || 'No model',
@@ -769,7 +769,7 @@ function App() {
       return true;
     }
     if (['branch', 'fork', 'export', 'recap', 'side'].includes(name)) {
-      if (!thread || pending) { setStatus('Open an idle conversation first.'); return true; }
+      if (!thread || pending) { setStatus(uiText(en.review_copy_12)); return true; }
       if (name === 'fork' || name === 'branch') {
         const result = name === 'branch' ? await window.orbit.branch(thread.id, args) : await window.orbit.fork(thread.id);
         if (result.ok) {
@@ -780,7 +780,7 @@ function App() {
       else {
         const question = name === 'recap' ? 'Summarize the main decisions, open questions and next steps.' : args.trim();
         if (!question) { setDraft('/side '); return true; }
-        setPending(thread.id); setStatus('Reading this conversation…');
+        setPending(thread.id); setStatus(uiText(en.review_copy_13));
         const answer = await window.orbit.aside(thread.id, question);
         setPending(undefined);
         if (activeThreadRef.current === thread.id) {
@@ -794,15 +794,15 @@ function App() {
     }
     if (name === 'compact') { await summarizeOlder(); return true; }
     if (name === 'init') {
-      if (!inTask) { setStatus('Open a folder in a Plan or Act task first, then use /init.'); return true; }
+      if (!inTask) { setStatus(uiText(en.review_copy_14)); return true; }
       await submit(initPrompt + (args ? '\n\nAlso: ' + args : ''));
       return true;
     }
     if (name === 'new') { await newThread(mode === 'chat' ? 'chat' : 'plan', false, { projectId: project?.id }); return true; }
     if (name === 'plan') { await newThread('plan'); return true; }
     if (name === 'model') { setModelQuery(args.trim().slice(0, 100)); setModelOpen(true); return true; }
-    if (name === 'review') { if (inTask) await reviewChanges(args); else setStatus('Open a folder in a Plan or Act task, then use /review.'); return true; }
-    if (name === 'files') { if (inTask) await showFiles(); else setStatus('Open a folder in a Plan or Act task to browse files.'); return true; }
+    if (name === 'review') { if (inTask) await reviewChanges(args); else setStatus(uiText(en.review_copy_15)); return true; }
+    if (name === 'files') { if (inTask) await showFiles(); else setStatus(uiText(en.review_copy_16)); return true; }
     if (name === 'prompts') { setPromptMenu(true); return true; }
     if (name === 'help') {
       setFiles(undefined); setDiffOpen(false); setCanvas(undefined);
@@ -813,9 +813,9 @@ function App() {
   }
   /** Asks the model for a findings-first review of the folder's uncommitted work and shows it beside the chat. */
   async function reviewChanges(focus = '') {
-    if (!thread || pending) { setStatus('Wait for the task to finish its current step, then review.'); return; }
+    if (!thread || pending) { setStatus(uiText(en.review_copy_17)); return; }
     const id = thread.id;
-    setPending(id); setStatus('Reviewing the changes…');
+    setPending(id); setStatus(uiText(en.review_copy_18));
     const reply = await window.orbit.review(id, focus.trim() || undefined);
     setPending(undefined);
     if (activeThreadRef.current !== id) return;
@@ -981,7 +981,7 @@ function App() {
       record(result.value);
       setComparison(undefined);
       requestAnimationFrame(() => compose.current?.focus());
-    } catch { setStatus('Orbit could not keep that reply. Try again.'); }
+    } catch { setStatus(uiText(en.review_copy_19)); }
     finally { setKeeping(false); }
   }
   function startReading(message: Message) {
@@ -990,7 +990,7 @@ function App() {
     if (reading === message.id) { setReading(undefined); return; }
     const text = speakable(message.text);
     const voice = localVoice(synthesis.getVoices(), navigator.language);
-    if (!voice || !text) { setReading(undefined); if (!voice) setStatus('No local voice is available.'); return; }
+    if (!voice || !text) { setReading(undefined); if (!voice) setStatus(uiText(en.review_copy_20)); return; }
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = voice;
     utterance.lang = voice.lang;
@@ -1045,7 +1045,7 @@ function App() {
     });
   }
   async function saveCanvasEdit(source: string): Promise<boolean> {
-    if (!canvas || !thread) { setStatus('Open a chat artifact first.'); return false; }
+    if (!canvas || !thread) { setStatus(uiText(en.review_copy_21)); return false; }
     const result = await window.orbit.saveArtifactEdit(thread.id, canvas.key, source);
     if (!result.ok) { setStatus(result.error); return false; }
     const currentChatId = thread.id;
@@ -1244,14 +1244,14 @@ function App() {
     setTaskDialog(kind);
   }
   const actions: PaletteAction[] = [
-    { label: 'New chat', icon: 'plus', keys: 'Ctrl+N', run: () => void newThread('chat') },
-    { label: 'New task', icon: 'task', keys: 'Ctrl+Shift+N', run: () => void newThread('plan') },
-    { label: 'Open folder', icon: 'folder', run: () => void openFolderTask() },
-    { label: 'Switch model', icon: 'bolt', run: () => { setView('thread'); setModelOpen(true); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.model-menu .flyout button')?.focus()); } },
-    { label: 'Settings', icon: 'gear', keys: 'Ctrl+,', run: () => setView('settings') },
-    { label: 'Keyboard shortcuts', icon: 'keyboard', keys: 'Ctrl+/', run: () => setShortcutsOpen(true) },
-    { label: 'Toggle theme', icon: 'sun', run: () => void switchTheme() },
-    { label: 'Focus composer', icon: 'chat', keys: 'Ctrl+L', run: focusComposer },
+    { label: uiText(en.new_chat), icon: 'plus', keys: 'Ctrl+N', run: () => void newThread('chat') },
+    { label: uiText(en.new_task), icon: 'task', keys: 'Ctrl+Shift+N', run: () => void newThread('plan') },
+    { label: uiText(en.review_copy_25), icon: 'folder', run: () => void openFolderTask() },
+    { label: uiText(en.review_copy_26), icon: 'bolt', run: () => { setView('thread'); setModelOpen(true); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.model-menu .flyout button')?.focus()); } },
+    { label: uiText(en.settings), icon: 'gear', keys: 'Ctrl+,', run: () => setView('settings') },
+    { label: uiText(en.keyboard_shortcuts), icon: 'keyboard', keys: 'Ctrl+/', run: () => setShortcutsOpen(true) },
+    { label: uiText(en.review_copy_29), icon: 'sun', run: () => void switchTheme() },
+    { label: uiText(en.review_copy_30), icon: 'chat', keys: 'Ctrl+L', run: focusComposer },
   ];
   useEffect(() => {
     const handle = (event: globalThis.KeyboardEvent) => {
@@ -1430,7 +1430,7 @@ function App() {
           </section>
           {!groups.length && <p className="muted sidebar-empty">{uiText(en.no_chats_yet_choose_new_chat_to_start_one)}</p>}
           {groups.map(group => <section key={group.label}>
-            <h2>{group.label}</h2>{group.chats.map(item => <div key={item.id} className={'chat-history-row' + (item.id === active && view === 'thread' ? ' active' : '')}>
+            <h2>{chatGroupLabel(group.label)}</h2>{group.chats.map(item => <div key={item.id} className={'chat-history-row' + (item.id === active && view === 'thread' ? ' active' : '')}>
               <button className="chat-history-title" title={item.title} aria-current={item.id === active && view === 'thread' ? 'page' : undefined} onClick={() => changeThread(item.id)}>{item.title}</button>
               <details className="thread-actions" name="chat-actions" onToggle={event => {
                 const target = event.currentTarget;
@@ -1861,7 +1861,7 @@ function App() {
     </div>
     {relayReview && view === 'thread' && active === relayReview.chat && <Suspense fallback={null}>
       <RelayDialog key={relayReview.token} review={relayReview} answer={(token, approve) => {
-        void window.orbit.relayDecision(token, approve).catch(() => setStatus('Could not confirm sharing. Stop and try again.'));
+        void window.orbit.relayDecision(token, approve).catch(() => setStatus(uiText(en.review_copy_22)));
       }}/>
     </Suspense>}
     {whatsNew && <Suspense fallback={null}><WhatsNew carriedSettings={upgradedCleanly} close={closeWhatsNew}/></Suspense>}

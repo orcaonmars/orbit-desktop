@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { message as uiText } from './locale';
+import { dateLocale, message as uiText } from './locale';
 import { externalKey, permissions, type Permission } from '../preferences';
 import { useEffect, useRef, useState } from 'react';
 import type { ProviderKind } from '../shared';
@@ -59,9 +59,9 @@ export function budgetProblem(value: string): string | undefined {
 /** "Mon 09:00" for a run within the week, with the date for anything further out. */
 export function formatRunTime(at: number, now: number): string {
   const date = new Date(at);
-  const clock = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  if (Math.abs(at - now) < 6 * 86_400_000) return date.toLocaleDateString('en-GB', { weekday: 'short' }) + ' ' + clock;
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ' + clock;
+  const clock = date.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
+  if (Math.abs(at - now) < 6 * 86_400_000) return date.toLocaleDateString(dateLocale(), { weekday: 'short' }) + ' ' + clock;
+  return date.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' }) + ' ' + clock;
 }
 
 const runLabels: Record<FleetSchedule['runs'][number]['result'], string> = { started: 'Started', skipped: 'Skipped', failed: 'Could not start' };

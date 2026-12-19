@@ -8,6 +8,11 @@ import Settings from '../src/ui/settings';
 import { Onboarding, setupProblem } from '../src/ui/onboarding';
 import { EmptyChat } from '../src/ui/empty-chat';
 
+import { followUpText, FollowUpChips } from '../src/ui/follow-up-chips';
+import { contextLabel } from '../src/ui/utility-panels';
+import { chatTime } from '../src/ui/chat-times';
+import { chatGroupLabel } from '../src/ui/groups';
+
 const noop = () => {};
 afterEach(async () => {
   vi.stubGlobal('localStorage', { setItem: noop });
@@ -72,6 +77,20 @@ it('localizes first-run setup while keeping field routing and connection values 
   expect(html).toContain('data-route="local"');
   expect(setupProblem({ id: '', kind: 'custom', name: 'Example', model: 'demo', url: '' }, '', [], message))
     .toEqual({ field: 'url', message: '请输入服务器的基础网址。' });
+});
+
+it('renders localized suggestions, context disclosures and dates without rewriting custom content', async () => {
+  vi.stubGlobal('localStorage', { setItem: noop });
+  await chooseLanguage('zh-CN');
+  expect(followUpText('What’s an example?')).toBe('能举个例子吗？');
+  expect(followUpText('Demo content stays exact')).toBe('Demo content stays exact');
+  const html = renderToStaticMarkup(<FollowUpChips questions={['What’s an example?']} draft="" use={noop}/>);
+  expect(html).toContain('能举个例子吗？');
+  expect(contextLabel(5400, 10000, 54, false)).toContain('较早的消息可能不再发给模型');
+  const now = new Date(2026, 10, 18, 9, 5).getTime();
+  expect(chatTime(now, now)).toBe('今天 09:05');
+  expect(chatGroupLabel('October')).toMatch(/月/);
+  expect(chatGroupLabel('2020')).toBe('2020');
 });
 
 it('uses navigator.language when following the system without a main-process hook', async () => {

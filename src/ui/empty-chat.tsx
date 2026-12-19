@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { message as uiText } from './locale';
+import { interfaceLanguage, message as uiText } from './locale';
 import { useEffect, useState } from 'react';
 import type { Persona } from '../shared';
 import { greeting } from './horizon';
@@ -14,7 +14,7 @@ export function when(updated: number, now: number): string {
   if (minutes < 60) return uiText(en.label_0_min_ago, minutes);
   if (minutes < 24 * 60) return uiText(en.label_0_h_ago, Math.round(minutes / 60));
   if (minutes < 48 * 60) return uiText(en.label_yesterday);
-  return new Date(updated).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return new Date(updated).toLocaleDateString(interfaceLanguage(), { month: 'short', day: 'numeric' });
 }
 
 export function EmptyTask({ hasWorkspace, openFolder }: { hasWorkspace: boolean; openFolder: () => void }) {

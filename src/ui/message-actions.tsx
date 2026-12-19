@@ -95,10 +95,10 @@ export function RetryMenu({ connection, model, retry, compare, disabled }: {
   </details>;
 }
 
-const rewindChoices: { scope: RewindScope; label: string }[] = [
-  { scope: 'chat', label: 'Chat only' },
-  { scope: 'files', label: 'Files only' },
-  { scope: 'both', label: 'Chat and files' },
+const rewindChoices: { scope: RewindScope; label: Parameters<typeof uiText>[0] }[] = [
+  { scope: 'chat', label: en.review_copy_32 },
+  { scope: 'files', label: en.review_copy_33 },
+  { scope: 'both', label: en.review_copy_34 },
 ];
 
 /** "Rewind to here" on a user message: pick chat, files or both, then confirm. */
@@ -131,7 +131,7 @@ export function RewindMenu({ messages, checkpoints, blocked, rewind }: {
       </div> : rewindChoices.map(item => <button type="button" key={item.scope}
         disabled={Boolean(blocked) || (item.scope !== 'chat' && !checkpoints)}
         title={item.scope !== 'chat' && !checkpoints ? uiText(en.no_files_were_changed_after_this_message) : undefined}
-        onClick={() => setChoice(item.scope)}>{item.label}</button>)}
+        onClick={() => setChoice(item.scope)}>{uiText(item.label)}</button>)}
     </div>
   </details>;
 }

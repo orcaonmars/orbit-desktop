@@ -51,7 +51,7 @@ export function useHunkReview(step?: ToolStep) {
   };
   return {
     choices: <HunkChoices changes={source} hunks={hunks} indices={indices} toggle={toggle}/>,
-    preview, label: 'Approve ' + indices.length + ' of ' + hunks.length,
+    preview, label: uiText(en.review_copy_31, indices.length, hunks.length),
     selection: chosen ? (thread: string) => reviewSelection(thread, step.id, source, indices, preview) : undefined,
   };
 }

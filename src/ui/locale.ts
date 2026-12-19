@@ -38,6 +38,8 @@ function rendererLanguage(): string | undefined {
 let choice = readChoice();
 let language: Language = 'en';
 export const languageChoice = () => choice;
+export const interfaceLanguage = () => language;
+export const dateLocale = () => language === 'zh-CN' ? 'zh-CN' : 'en-GB';
 export const localeVersion = () => version;
 export function subscribeLocale(listener: () => void) {
   listeners.add(listener);

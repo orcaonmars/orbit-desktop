@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { interfaceLanguage, message as uiText } from './locale';
 import type { Thread } from '../shared';
 
 export interface ChatGroup {
@@ -35,4 +37,25 @@ export function groupChats(threads: readonly Thread[], now: Date): ChatGroup[] {
   const pinned = groups.findIndex(group => group.label === 'Pinned');
   if (pinned > 0) groups.unshift(...groups.splice(pinned, 1));
   return groups;
+}
+
+
+// Dates and headings are display-only. Keep group keys and sorting stable while changing language.
+export function chatGroupLabel(label: string): string {
+  switch (label) {
+    case 'Pinned': return uiText(en.calendar_copy_5);
+    case 'Undated': return uiText(en.calendar_copy_6);
+    case 'Today': return uiText(en.calendar_copy_7);
+    case 'Yesterday': return uiText(en.label_yesterday);
+    case 'Previous 7 days': return uiText(en.calendar_copy_9);
+    case 'Previous 30 days': return uiText(en.calendar_copy_10);
+  }
+  if (interfaceLanguage() !== 'zh-CN') return label;
+  const english = new Intl.DateTimeFormat('en', { month: 'long', timeZone: 'UTC' });
+  const chinese = new Intl.DateTimeFormat('zh-CN', { month: 'long', timeZone: 'UTC' });
+  for (let month = 0; month < 12; month++) {
+    const date = new Date(Date.UTC(2020, month, 1));
+    if (english.format(date) === label) return chinese.format(date);
+  }
+  return label;
 }
