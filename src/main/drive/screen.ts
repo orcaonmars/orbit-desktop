@@ -7,6 +7,7 @@ import { review, reviewSemantic } from './gate';
 import { guideTargets, type GuideMark } from './guide';
 import { driveLimits, privateText, type Action } from './planner';
 import { decodeNativeTiming } from './timing';
+import { nativeLanguage } from '../native-text';
 
 export interface Control {
   id: number;
@@ -94,13 +95,18 @@ export class ScreenReader {
   }
 }
 
+/** The helper gets only what it needs: the Windows folder and the language for its on-screen captions. */
+export function helperEnvironment(): NodeJS.ProcessEnv {
+  return { SystemRoot: process.env.SystemRoot, ORBIT_LANGUAGE: nativeLanguage() };
+}
+
 // One short-lived child per explicit session. No filesystem or chat history is involved.
 export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (reason?: 'pause') => void = () => {},
   app = 'any', dry: boolean | 'guide' | 'semantic' | 'guide-voice' = true, apps: () => DriveApps = () => ({ only: [], never: [] })) {
   if (!enabled || signal.aborted || process.platform !== 'win32' || (app !== 'any' && !appName(app))) throw invalid();
   const preview = dry === true || dry === 'guide' || dry === 'guide-voice';
   const child = spawn(join(__dirname, 'OrbitDrive.exe'), ['--session', app, typeof dry === 'string' ? dry : dry ? 'preview' : 'input'], {
-    windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], env: { SystemRoot: process.env.SystemRoot },
+    windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], env: helperEnvironment(),
   });
   const reader = new ScreenReader();
   let buffer = '';

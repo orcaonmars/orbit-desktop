@@ -152,6 +152,16 @@ it('translates real normalized provider errors before showing the chat status', 
   expect(translatedIssue(limited, name)).toBe(limited);
 });
 
+it('translates the fixed update restart errors shown in the toast', async () => {
+  vi.stubGlobal('localStorage', { setItem: noop });
+  await chooseLanguage('zh-CN');
+  expect(translatedIssue('The downloaded update changed. Orbit will check again later.')).toBe('已下载的更新发生了变化。Orbit 稍后会重新检查。');
+  expect(translatedIssue('Finish or pause your work before restarting Orbit.')).toBe('重启 Orbit 前请完成或暂停当前工作。');
+  expect(translatedIssue('No update is ready.')).toBe('没有可安装的更新。');
+  await chooseLanguage('en');
+  expect(translatedIssue('No update is ready.')).toBe('No update is ready.');
+});
+
 it('localizes the local model check and keeps screenshot sharing disabled until a preview', async () => {
   vi.stubGlobal('localStorage', { setItem: noop });
   await chooseLanguage('zh-CN');

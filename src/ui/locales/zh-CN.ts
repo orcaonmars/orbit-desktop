@@ -1702,6 +1702,9 @@ const catalog = {
   "No response for {0} seconds. Retrying with the checkpoint.": "{0} 秒内没有响应，正在从检查点重试。",
   "All keys are resting. The next one is free in {0} seconds.": "所有密钥都在冷却中，下一个将在 {0} 秒后可用。",
   "{0} code": "{0} 代码",
+  "No update is ready.": "没有可安装的更新。",
+  "The downloaded update changed. Orbit will check again later.": "已下载的更新发生了变化。Orbit 稍后会重新检查。",
+  "Finish or pause your work before restarting Orbit.": "重启 Orbit 前请完成或暂停当前工作。",
   "This chat backup file is damaged or incomplete. Export a new backup, then choose that file.": "此对话备份文件已损坏或不完整。请重新导出备份，然后选择该文件。",
   "This chat backup file is empty. Export a new backup, then choose that file.": "此对话备份文件为空。请重新导出备份，然后选择该文件。",
 } satisfies Record<(typeof english)[keyof typeof english], string>;
@@ -1726,6 +1729,9 @@ export function localizeIssue(original: string, name: string, render: (english: 
     en.phone_access_starting,
     en.phone_access_unavailable,
     en.phone_access_protection_failed,
+    en.update_not_ready,
+    en.update_download_changed,
+    en.update_finish_work_first,
   ] as const).find(english => english === original);
   if (fixed) return catalog[fixed];
   const title = name.charAt(0).toUpperCase() + name.slice(1);

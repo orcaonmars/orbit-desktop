@@ -98,7 +98,7 @@ internal static partial class Drive {
         guideFrames.Clear();
         ClearGuideVoice();
         ThreadPool.QueueUserWorkItem(delegate {
-            Show("Paused");
+            Show(T("Paused"));
             Emit(new { paused = true });
         });
     }
@@ -119,13 +119,13 @@ internal static partial class Drive {
             paused = false;
         });
         Ready();
-        Show("Screen on");
+        Show(T("Screen on"));
         Require(!paused);
         Emit(new { resumed = true }, true);
     }
     static void Show(string text) {
         indicator.Invoke((Action)delegate {
-            indicator.Status.Text = "Orbit Drive   /   " + (paused ? "Paused" : text);
+            indicator.Status.Text = "Orbit Drive   /   " + (paused ? T("Paused") : text);
             indicator.Refresh();
         });
     }
@@ -139,13 +139,13 @@ internal static partial class Drive {
         Answer.Reset();
         approved = false;
         Ready();
-        Show("Screen on   /   Press F8 to approve once\n" + app + " - " + text);
+        Show(T("Screen on") + "   /   " + T("Press F8 to approve once") + "\n" + app + " - " + text);
         Require(GetAsyncKeyState(119) >= 0 && !paused);
         reviewing = true;
         Require(Answer.Wait(20000) && approved && !paused);
         approved = false;
         Answer.Reset();
-        Show("Screen on");
+        Show(T("Screen on"));
     }
 
     static readonly Dictionary<string, ushort> Navigation = new Dictionary<string, ushort> {
@@ -251,7 +251,7 @@ internal static partial class Drive {
         Require(SemanticTarget(item));
         SemanticPattern(item, Hit(item, false));
         long reviewed = Clock.ElapsedMilliseconds;
-        Review("Use " + item.kind + " " + item.label + " without moving the pointer");
+        Review(T("Use {0} {1} without moving the pointer", item.kind, item.label));
         long action = Clock.ElapsedMilliseconds;
         Require(Fingerprint(Inspect()) == snapshot);
         var pattern = SemanticPattern(item, Hit(item, false));
@@ -277,7 +277,7 @@ internal static partial class Drive {
             Require(id >= 100 && id <= 3000 && arg == "");
             if (ask) {
                 long began = Clock.ElapsedMilliseconds;
-                Review("Wait " + id + " ms");
+                Review(T("Wait {0} ms", id));
                 reviewMs = Clock.ElapsedMilliseconds - began;
             }
             actionAt = Clock.ElapsedMilliseconds;

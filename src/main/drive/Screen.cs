@@ -20,7 +20,7 @@ internal sealed class Indicator : Form {
         get { var p = base.CreateParams; p.ExStyle |= 0x08080020; return p; }
     }
     internal readonly Label Status = new Label {
-        Text = "Orbit Drive   /   Screen on", Dock = DockStyle.Fill,
+        Text = "Orbit Drive   /   " + Drive.T("Screen on"), Dock = DockStyle.Fill,
         TextAlign = ContentAlignment.MiddleCenter, UseMnemonic = false
     };
     internal Indicator() {
@@ -82,6 +82,26 @@ internal sealed class GuideFrame : Form {
 }
 
 internal static partial class Drive {
+    // Overlay captions follow the language Orbit passes in ORBIT_LANGUAGE. App names and control labels stay as read.
+    static bool chinese = Environment.GetEnvironmentVariable("ORBIT_LANGUAGE") == "zh-CN";
+    static readonly Dictionary<string, string> Chinese = new Dictionary<string, string> {
+        {"Screen on", "屏幕会话已开启"},
+        {"App behind Orbit", "Orbit 后方的应用"},
+        {"Guide", "引导"},
+        {"Dry-run", "仅预演"},
+        {"Pointer-free", "不移动指针"},
+        {"Move to pause   /   Esc twice to stop", "移动鼠标可暂停   /   连按两次 Esc 可停止"},
+        {"Paused", "已暂停"},
+        {"Press F8 to approve once", "按 F8 批准一次"},
+        {"Click here", "点击此处"},
+        {"Use {0} {1} without moving the pointer", "不移动指针，使用 {0} {1}"},
+        {"Wait {0} ms", "等待 {0} 毫秒"},
+    };
+    internal static string T(string english, params object[] args) {
+        string pattern;
+        if (!chinese || !Chinese.TryGetValue(english, out pattern)) pattern = english;
+        return args.Length == 0 ? pattern : String.Format(pattern, args);
+    }
     [DllImport("user32")] static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint access);
     [DllImport("user32")] static extern bool CloseDesktop(IntPtr desktop);
     [DllImport("user32")] static extern IntPtr GetThreadDesktop(uint thread);
@@ -429,7 +449,7 @@ internal static partial class Drive {
             for (int i = 0; i < marks.Count; i++) {
                 var bounds = positions[i];
                 var frame = new GuideFrame(bounds[0], bounds[1], marks[i].Shape,
-                    marks.Count == 1 ? "Click here" : (i + 1).ToString());
+                    marks.Count == 1 ? T("Click here") : (i + 1).ToString());
                 guideFrames.Add(frame);
                 frame.Show();
                 frame.Refresh();
@@ -502,8 +522,9 @@ internal static partial class Drive {
             Desktop();
             Require(SetProcessDpiAwarenessContext(new IntPtr(-4)));
             indicator = new Indicator();
-            indicator.Status.Text = "Orbit Drive   /   Screen on   /   " + (requestedApp == "any" ? "App behind Orbit" : requestedApp)
-                + (guideOnly ? "   /   Guide" : preview ? "   /   Dry-run" : semanticOnly ? "   /   Pointer-free" : "") + "\nMove to pause   /   Esc twice to stop";
+            indicator.Status.Text = "Orbit Drive   /   " + T("Screen on") + "   /   " + (requestedApp == "any" ? T("App behind Orbit") : requestedApp)
+                + (guideOnly ? "   /   " + T("Guide") : preview ? "   /   " + T("Dry-run") : semanticOnly ? "   /   " + T("Pointer-free") : "")
+                + "\n" + T("Move to pause   /   Esc twice to stop");
             var watch = new System.Windows.Forms.Timer { Interval = 150 };
             watch.Tick += delegate {
                 if (paused) return;

@@ -45,7 +45,22 @@ internal static partial class Drive {
         try { Normalize(0, 0, 65537); } catch (InvalidOperationException) { unsupported = true; }
         Check(unsupported);
     }
+    static void VerifyCaptions() {
+        bool before = chinese;
+        try {
+            chinese = false;
+            Check(T("Screen on") == "Screen on" && T("Wait {0} ms", 300) == "Wait 300 ms");
+            Check(T("Use {0} {1} without moving the pointer", "button", "Back {x}") == "Use button Back {x} without moving the pointer");
+            chinese = true;
+            Check(T("Screen on") == "屏幕会话已开启" && T("Paused") == "已暂停" && T("Click here") == "点击此处");
+            Check(T("Wait {0} ms", 300) == "等待 300 毫秒");
+            // Control labels stay exactly as read, braces included.
+            Check(T("Use {0} {1} without moving the pointer", "button", "Back {x}") == "不移动指针，使用 button Back {x}");
+            Check(T("Not a caption") == "Not a caption");
+        } finally { chinese = before; }
+    }
     internal static void TestScreen() {
+        VerifyCaptions();
         Check(System.Runtime.InteropServices.Marshal.SizeOf(typeof(WaveHeader)) == 48);
         Check(System.Runtime.InteropServices.Marshal.SizeOf(typeof(WaveFormat)) == 18);
         Check(System.Runtime.InteropServices.Marshal.SizeOf(typeof(Input)) == 40);

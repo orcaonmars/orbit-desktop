@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { message as uiText } from './locale';
+import { message as uiText, translatedIssue } from './locale';
 import { useEffect, useState } from 'react';
 import type { Orbit } from '../shared';
 
@@ -23,7 +23,8 @@ export function UpdateAction({ busy, hasDrafts, notify }: {
     setRestarting(true);
     try {
       const result = await window.orbit.restartToUpdate(hasDrafts());
-      if (!result.ok) notify(result.error);
+      // Main reports a fixed English sentence. The Chinese catalog translates the known ones.
+      if (!result.ok) notify(translatedIssue(result.error));
     } catch { notify(uiText(en.l10n_orbit_couldn_t_restart_try_again_later)); }
     finally { setRestarting(false); }
   }

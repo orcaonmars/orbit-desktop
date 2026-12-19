@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it, vi } from 'vitest';
 import { screenTurn } from '../src/main/drive/context';
-import { cleanLabel, openScreen, ScreenReader } from '../src/main/drive/screen';
+import { cleanLabel, helperEnvironment, openScreen, ScreenReader } from '../src/main/drive/screen';
+import { setNativeLanguage } from '../src/main/native-text';
 
 const item = { kind: 'button', label: 'Plus', focused: false, x: 9, y: 10, width: 40, height: 22 };
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aS9kAAAAASUVORK5CYII=';
@@ -80,4 +81,12 @@ it('requires the two-field identity and refuses blocked programs even if explici
 it('uses plain, single-line labels in screen data and review prompts', () => {
   expect(cleanLabel('Lin\u200be\tTwo')).toBe('Line Two');
   expect(cleanLabel('  One\n Two ')).toBe('One Two');
+});
+
+it('tells the helper which language its overlay captions use, and nothing else', () => {
+  try {
+    expect(helperEnvironment()).toEqual({ SystemRoot: process.env.SystemRoot, ORBIT_LANGUAGE: 'en' });
+    setNativeLanguage('zh-CN');
+    expect(helperEnvironment()).toEqual({ SystemRoot: process.env.SystemRoot, ORBIT_LANGUAGE: 'zh-CN' });
+  } finally { setNativeLanguage('en'); }
 });
