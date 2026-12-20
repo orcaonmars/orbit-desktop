@@ -126,6 +126,7 @@ const orbit: Orbit = {
   ollamaPull: () => ipcRenderer.invoke('orbit:ollamaPull'),
   ollamaCancel: () => ipcRenderer.invoke('orbit:ollamaCancel'),
   ollamaDownload: () => ipcRenderer.invoke('orbit:ollamaDownload'),
+  openLink: (url: unknown) => ipcRenderer.invoke('orbit:openLink', url),
   onOllamaProgress(listener) {
     const handler = (_event: unknown, progress: OllamaProgress) => listener(progress);
     ipcRenderer.on('orbit:ollamaProgress', handler);

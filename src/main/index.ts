@@ -21,6 +21,7 @@ import { createShellWindow } from './window-material';
 import { checkConversation, checkKeyboard, checkNarrowApproval, largeChat, measureLargeChat, namedButtons, waitFor } from './polish-fixture';
 import { restartNote, retryDelayMs } from '../continuity-status';
 import { continuationFor, continuationLimit, continuityOptions, instructionFor, lastGoal, stallRetries, stalledNudge, stripStatus, StallWatch, pauseFor } from './continuity';
+import { answerLink } from '../answer-links';
 import { defaultContinuity, maxDraftPhotos, maxQueued, recommendedOllamaModel } from '../shared';
 import { parseStatus, type TurnSummary } from './fleet/monitor';
 import { parseMcpArguments, qualifyMcpTools, type QualifiedMcpTool } from './mcp/names';
@@ -1822,6 +1823,17 @@ function handleIpc() {
   channel('ollamaCancel', cancelOllamaPull);
   channel('ollamaDownload', () => {
     if (!fixtureMode && window?.isFocused()) return shell.openExternal('https://ollama.com/download/windows');
+  });
+  channel('openLink', async value => {
+    const address = answerLink(value);
+    const owner = window;
+    if (!address) throw new Error('Only https links can be opened.');
+    if (fixtureMode || !owner?.isFocused()) return;
+    const result = await dialog.showMessageBox(owner, {
+      type: 'question', title: nativeText('Open link'), message: nativeText('Open this address in your browser?'),
+      detail: address, buttons: [nativeText('Cancel'), nativeText('Open')], defaultId: 0, cancelId: 0, noLink: true,
+    });
+    if (result.response === 1) await shell.openExternal(address);
   });
   channel('probeLocal', kind => {
     if (kind !== 'lmstudio' && kind !== 'ollama') throw new Error('Choose LM Studio or Ollama.');

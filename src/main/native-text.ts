@@ -35,6 +35,9 @@ const chinese = new Map<string, string>([
   ['Unsaved text and attachments will be lost.', '未保存的文字和附件将会丢失。'],
   ['Cancel', '取消'],
   ['Restart to update', '重启以更新'],
+  ['Open link', '打开链接'],
+  ['Open this address in your browser?', '要在浏览器中打开这个地址吗？'],
+  ['Open', '打开'],
   // File pickers
   ['Choose an Orbit workspace', '选择 Orbit 工作区'],
   ['Choose an Orbit plugin folder', '选择 Orbit 插件文件夹'],

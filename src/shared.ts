@@ -491,6 +491,8 @@ export interface Orbit {
   ollamaPull(): Promise<Reply<OllamaStatus>>;
   ollamaCancel(): Promise<Reply<void>>;
   ollamaDownload(): Promise<Reply<void>>;
+  /** Asks in a native dialog that shows the real address, then opens an https link from an answer. */
+  openLink(url: string): Promise<Reply<void>>;
   onOllamaProgress(listener: (event: OllamaProgress) => void): () => void;
   probeLocal(kind: LocalProviderKind): Promise<Reply<string[]>>;
   testConnection(connection: Connection, key: string): Promise<Reply<string>>;
