@@ -1,7 +1,7 @@
 import * as en from './locales/en';
 import { interpolate, message as uiText } from './locale';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { isLocalProvider, keyedConnections, presets, requiresProviderKey, type Connection, type ProviderKind } from '../shared';
+import { isLocalProvider, keyPages, keyedConnections, presets, requiresProviderKey, type Connection, type ProviderKind } from '../shared';
 import { OllamaSetup } from './ollama-setup';
 import { CodexSignIn } from './codex-sign-in';
 import { Icon } from './visuals';
@@ -223,6 +223,8 @@ export function Onboarding({ connections, onFinish, onSkip }: {
                 required={requiresProviderKey(connection.kind) && !connection.keyMask} maxLength={4096} value={key}
                 placeholder={connection.keyMask ? uiText(en.saved_key) : uiText(en.enter_your_api_key)} disabled={waiting} ref={keyField} {...problemProps('key')}
                 onChange={event => { setKey(event.target.value); setModels([]); clearResult(); }}/></label>
+              {kind && keyPages[kind] && !connection.keyMask && <button type="button" className="key-page" disabled={waiting}
+                onClick={() => void window.orbit.openKeyPage(kind)}>{uiText(en.get_an_api_key, presets[kind].label)}</button>}
             </>}
           </div>
           {local && !models.length && <p id="onboard-models-reason" className="visually-hidden">{uiText(en.select_an_installed_model_after_the_server_responds)}</p>}
