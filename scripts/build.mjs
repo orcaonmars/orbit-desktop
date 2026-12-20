@@ -18,8 +18,7 @@ for (const [name, entry] of [['main', 'src/main/index.ts'], ['preload', 'src/pre
   ['history-reader', 'src/main/history-file-worker.ts']]) {
   await build({
     configFile: false,
-    // Minified to shrink the installer; names are kept so error kinds and stack traces stay readable.
-    esbuild: { keepNames: true },
+    // Minified to shrink the installer. No keepNames: its helper would break functions sent to the renderer as source.
     build: {
       outDir: 'dist/' + name,
       lib: { entry: resolve(entry), formats: ['cjs'], fileName: () => 'index.cjs' },
