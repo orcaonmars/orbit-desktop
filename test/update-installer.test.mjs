@@ -1,6 +1,6 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
@@ -41,12 +41,33 @@ it.runIf(process.platform === 'win32')('updates only a marked per-user fixture a
     ]);
     run(setup, [...mount, '--verify-package']);
     run(setup, update, 1);
+
+    // An earlier update left a replaced copy because Windows briefly held its Orbit.exe.
+    // Install retries through a short lock and removes it; look-alike folders stay.
+    const programs = join(root, 'Programs');
+    const stale = join(programs, 'Orbit-previous-' + randomUUID().replaceAll('-', ''));
+    const unmarked = join(programs, 'Orbit-previous-' + randomUUID().replaceAll('-', ''));
+    const unnamed = join(programs, 'Orbit-previous-keep');
+    for (const folder of [stale, unmarked, unnamed]) await mkdir(folder, { recursive: true });
+    await writeFile(join(stale, 'Orbit.exe'), 'replaced');
+    await writeFile(join(stale, '.orbit-install'), 'Orbit Desktop');
+    await writeFile(join(unmarked, 'notes.txt'), 'not Orbit');
+    await writeFile(join(unnamed, '.orbit-install'), 'Orbit Desktop');
+    const holder = spawn(join(windows, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command',
+      "$f = [IO.File]::Open($env:ORBIT_LOCKED, 'Open', 'Read', 'None'); 'locked'; Start-Sleep -Milliseconds 1500; $f.Close()"],
+    { env: { ...process.env, ORBIT_LOCKED: join(stale, 'Orbit.exe') }, windowsHide: true });
+    await new Promise((ready, fail) => { holder.stdout.on('data', ready); holder.on('exit', fail); });
     run(setup, mount);
+    await new Promise(done => holder.exitCode === null ? holder.on('exit', done) : done());
+    await expect(access(stale)).rejects.toThrow();
+    await access(join(unmarked, 'notes.txt'));
+    await access(join(unnamed, '.orbit-install'));
     expect(await readFile(join(install, '.orbit-install'), 'utf8')).toBe('Orbit Desktop');
     run(setup, [...mount, '--updated'], 2);
     await writeFile(join(install, 'Orbit.exe'), 'previous');
     run(setup, update);
     expect(await readFile(join(install, 'Orbit.exe'), 'utf8')).toBe('fixture');
+    expect((await readdir(programs)).sort()).toEqual(['Orbit', 'Orbit-previous-keep', unmarked.slice(programs.length + 1)].sort());
     expect(await readFile(join(install, 'resources', 'app-update.yml'), 'utf8')).toBe(updateConfig);
     expect(await readFile(join(root, 'user-data', 'sentinel'), 'utf8')).toBe('keep');
     await writeFile(join(install, '.orbit-install'), 'not Orbit');

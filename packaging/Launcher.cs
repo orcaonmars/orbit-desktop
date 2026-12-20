@@ -330,6 +330,7 @@ internal static class OrbitLauncher
         }
         finally { CleanStage(staging, locations.Programs, "Orbit-staging-"); }
         CleanStage(previous, locations.Programs, "Orbit-previous-");
+        RemovePreviousCopies(locations);
 
         SetShortcut(locations, locations.Menu, "Orbit.lnk", AppFile, true);
         if (createDesktop) SetShortcut(locations, locations.Desktop, "Orbit.lnk", AppFile, true);
@@ -500,6 +501,7 @@ internal static class OrbitLauncher
         SetShortcut(locations, locations.Desktop, "Orbit.lnk", AppFile, false);
         SetShortcut(locations, locations.Menu, "Uninstall Orbit.lnk", Uninstaller, false);
         SetRegistry(locations, false);
+        RemovePreviousCopies(locations);
         if (removeData && Directory.Exists(locations.Data)) DeleteTree(locations.Data);
         if (locations.Fixture != null) File.WriteAllText(Path.Combine(locations.Fixture, "uninstall-complete"), "Orbit uninstalled");
     }
@@ -516,17 +518,40 @@ internal static class OrbitLauncher
         Directory.Delete(directory);
     }
 
+    // Right after Orbit quits, Windows can keep its executable open for a moment, so one
+    // attempt could strand a partial copy. Retry briefly; a later install or uninstall sweeps it.
     private static void CleanStage(string directory, string parent, string prefix)
     {
-        try
+        for (int attempt = 0; ; attempt++)
         {
-            var target = Path.GetFullPath(directory);
-            if (!SamePath(Path.GetDirectoryName(target), parent) ||
-                !Path.GetFileName(target).StartsWith(prefix, StringComparison.Ordinal)) return;
-            if (Directory.Exists(target) && IsPlainPath(target)) DeleteTree(target);
+            try
+            {
+                var target = Path.GetFullPath(directory);
+                if (!SamePath(Path.GetDirectoryName(target), parent) ||
+                    !Path.GetFileName(target).StartsWith(prefix, StringComparison.Ordinal)) return;
+                if (Directory.Exists(target) && IsPlainPath(target)) DeleteTree(target);
+                return;
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            if (attempt == 25) return;
+            Thread.Sleep(200);
         }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
+    }
+
+    /// Removes replaced copies an earlier update could not delete. Only marked Orbit folders qualify.
+    private static void RemovePreviousCopies(Locations locations)
+    {
+        const string prefix = "Orbit-previous-";
+        if (!Directory.Exists(locations.Programs)) return;
+        foreach (string folder in Directory.GetDirectories(locations.Programs, prefix + "*"))
+        {
+            Guid nonce;
+            string name = Path.GetFileName(folder);
+            if (!Guid.TryParseExact(name.Substring(prefix.Length), "N", out nonce) || name != prefix + nonce.ToString("N")) continue;
+            if (!IsPlainPath(folder) || !HasMarker(folder, Marker, MarkerValue)) continue;
+            CleanStage(folder, locations.Programs, prefix);
+        }
     }
 
     private static void ScheduleWorkerCleanup(string worker)
