@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FleetPlan } from '../src/fleet-plan';
-import { createLeadRun, leadAvailableMicros, reduceLeadRun, type LeadEvent, type LeadRun } from '../src/main/fleet/lead-reducer';
+import { createLeadRun, reduceLeadRun, type LeadEvent, type LeadRun } from '../src/main/fleet/lead-reducer';
 
 const plan = (): FleetPlan => ({
   goal: 'Improve the sample project', folder: '/sample', parallel: 2, turns: 8, minutes: 15,
@@ -10,16 +10,16 @@ const plan = (): FleetPlan => ({
     { name: 'Record the example', scope: 'docs', after: [1, 2] },
   ],
 });
-const fresh = (input = plan(), budgetMicros = 100) =>
-  createLeadRun({ job: 'sample-a', plan: input, now: 10, deadline: 500, budgetMicros })!;
+const fresh = (input = plan()) =>
+  createLeadRun({ job: 'sample-a', plan: input, now: 10, deadline: 500 })!;
 type Data<E extends LeadEvent = LeadEvent> = E extends LeadEvent ? Omit<E, 'job' | 'now' | 'revision'> : never;
 const send = (run: LeadRun, change: Data, revision = run.revision, now = run.now + 1, job = run.job) =>
   reduceLeadRun(run, { job, revision, now, ...change });
 const approve = (run = fresh()) => send(run, { type: 'approve-plan' });
-const begin = (run: LeadRun, task: number, attempt = 1, ceilingMicros = 25) =>
-  send(run, { type: 'begin', task, attempt, ceilingMicros });
-const settle = (run: LeadRun, task: number, ok: boolean, attempt = 1, chargedMicros: number | null = 10) =>
-  send(run, { type: 'settle', task, attempt, ok, chargedMicros });
+const begin = (run: LeadRun, task: number, attempt = 1) =>
+  send(run, { type: 'begin', task, attempt });
+const settle = (run: LeadRun, task: number, ok: boolean, attempt = 1) =>
+  send(run, { type: 'settle', task, attempt, ok });
 const review = (run: LeadRun, task: number, accepted = true, attempt = 1) =>
   send(run, { type: 'review', task, attempt, accepted });
 
@@ -67,7 +67,6 @@ describe('Fleet lead decisions (no external effects)', () => {
     state = review(settle(begin(state, 3), 3, true), 3);
     expect(state.phase).toBe('awaiting-final-review');
     expect(state.tasks.map(task => task.phase)).toEqual(['reviewed', 'reviewed', 'reviewed']);
-    expect(state.spentMicros).toBe(30);
     expect(send(state, { type: 'approve-plan' })).toBe(state);
     expect(state.log.map(item => item.seq)).toEqual(state.log.map((_, i) => i + 1));
     expect(JSON.stringify(state.log)).not.toContain('/sample');
@@ -96,7 +95,6 @@ describe('Fleet lead decisions (no external effects)', () => {
     expect(settle(state, 1, false, 2)).toBe(state);
     expect(send(state, { type: 'retry', task: 1, attempt: 2 })).toBe(state);
     expect(state.tasks[1].phase).toBe('reviewed');
-    expect(state.spentMicros).toBe(30);
   });
 
   it('requires another attempt if review rejects the result', () => {
@@ -105,51 +103,6 @@ describe('Fleet lead decisions (no external effects)', () => {
     expect(review(state, 1)).toBe(state);
     state = send(state, { type: 'retry', task: 1, attempt: 1 });
     expect(begin(state, 1, 2).tasks[0].number).toBe(2);
-  });
-
-  it('reserves exact worst-case costs without creating headroom from duplicate receipts', () => {
-    let state = begin(approve(fresh(plan(), 60)), 1, 1, 45);
-    expect(leadAvailableMicros(state)).toBe(15);
-    const denied = begin(state, 2, 1, 16);
-    expect(denied.log.at(-1)?.reason).toBe('budget-insufficient');
-    expect(denied.tasks[1].phase).toBe('pending');
-    state = begin(denied, 2, 1, 15);
-    expect(leadAvailableMicros(state)).toBe(0);
-    state = settle(state, 1, true, 1, 20);
-    expect(leadAvailableMicros(state)).toBe(25);
-    expect(settle(state, 1, true, 1, 20)).toBe(state);
-    expect(state.spentMicros).toBe(20);
-  });
-
-  it('keeps unverified charges reserved, and does not resume automatically after a receipt', () => {
-    let state = begin(approve(), 1, 1, 45);
-    state = settle(state, 1, true, 1, null);
-    expect(state.phase).toBe('paused-budget');
-    expect(state.log.at(-1)?.reason).toBe('receipt-unverified');
-    expect(leadAvailableMicros(state)).toBe(55);
-    expect(begin(state, 2)).toBe(state);
-    state = settle(state, 1, true, 1, 10);
-    expect(state.phase).toBe('paused-budget');
-    expect(leadAvailableMicros(state)).toBe(90);
-    expect(begin(state, 2)).toBe(state);
-  });
-
-  it('records a charge beyond reservation and blocks new work', () => {
-    const charged = settle(begin(approve(), 1, 1, 20), 1, true, 1, 21);
-    expect(charged.phase).toBe('paused-budget');
-    expect(charged.spentMicros).toBe(21);
-    expect(charged.log.at(-1)?.reason).toBe('reservation-exceeded');
-    expect(begin(charged, 2)).toBe(charged);
-  });
-
-  it('rejects noninteger costs and accepts an attested zero only within its approved quote', () => {
-    const state = approve(fresh(plan(), 0));
-    expect(begin(state, 1, 1, -1)).toBe(state);
-    expect(begin(state, 1, 1, 0.1)).toBe(state);
-    expect(begin(state, 1, 1, Number.NaN)).toBe(state);
-    const zero = begin(state, 1, 1, 0);
-    expect(settle(zero, 1, true, 1, 0).phase).toBe('running');
-    expect(settle(zero, 1, true, 1, 1).phase).toBe('paused-budget');
   });
 
   it('rejects out-of-order clocks and holds after stop or the exact deadline', () => {
@@ -167,8 +120,8 @@ describe('Fleet lead decisions (no external effects)', () => {
   });
 
   it('caps the timeline without resetting its cursor', () => {
-    let state = approve(fresh(plan(), 0));
-    for (let i = 0; i < 80; i++) state = begin(state, 1);
+    let state = fresh();
+    for (let i = 0; i < 81; i++) state = send(state, { type: 'revise', plan: plan() });
     expect(state.log).toHaveLength(64);
     expect(state.log[0].seq).toBe(18);
     expect(state.log.at(-1)?.seq).toBe(81);
