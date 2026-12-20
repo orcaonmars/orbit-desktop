@@ -83,10 +83,14 @@ describe('reasoning disclosure', () => {
 });
 
 describe('Markdown links and images', () => {
-  it('never renders a live link that could open outside the app', async () => {
+  it('links only https addresses, which open after a confirm that shows the real address', async () => {
     const html = await renderReady(<RenderMessage text="[docs](https://example.com/docs)"/>);
-    expect(html).not.toContain('<a ');
-    expect(html).not.toContain('href=');
+    expect(html).toContain('<a class="text-link" href="https://example.com/docs" title="https://example.com/docs" draggable="false">docs</a>');
+    for (const unsafe of ['http://example.com', 'javascript:alert(1)', 'file:///C:/secret.txt']) {
+      const plain = await renderReady(<RenderMessage text={'[x](' + unsafe + ')'}/>);
+      expect(plain).not.toContain('<a ');
+      expect(plain).not.toContain('href=');
+    }
   });
 
   it('describes images by alt text, then by file name', async () => {

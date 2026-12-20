@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { listModels, probeLocalModels } from '../src/main/provider';
 import { presets, type Connection, type ProviderKind } from '../src/shared';
 
+const attribution = { 'HTTP-Referer': 'https://github.com/orcaonmars/orbit-desktop', 'X-Title': 'Orbit' };
+
 // CLI connections have no HTTP endpoint; exercised with a fake executable in codex-provider.test.ts.
 const kinds = (Object.keys(presets) as ProviderKind[]).filter(kind => kind !== 'codex');
 const json = (value: unknown) => new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } });
@@ -27,7 +29,7 @@ describe('model list requests', () => {
       expect(seen[0].init.method).toBe('GET');
       expect(seen[0].init.body).toBeUndefined();
       expect(seen[0].init.redirect).toBe('error');
-      expect(seen[0].init.headers).toEqual({ Authorization: 'Bearer ' + key });
+      expect(seen[0].init.headers).toEqual({ Authorization: 'Bearer ' + key, ...(kind === 'openrouter' ? attribution : {}) });
     });
   }
 
