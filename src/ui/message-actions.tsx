@@ -12,7 +12,7 @@ export function BranchArrows({ siblings, id, onMove, disabled }: {
 }) {
   if (siblings.length < 2) return null;
   const index = siblings.indexOf(id);
-  return <span className="branch-arrows" role="group" aria-label={'Version ' + (index + 1) + ' of ' + siblings.length}>
+  return <span className="branch-arrows" role="group" aria-label={uiText(en.branch_version_position, index + 1, siblings.length)}>
     <button className="icon-plain" type="button" aria-label={uiText(en.previous_version)} title={uiText(en.previous_version)}
       disabled={disabled || index < 1} onClick={() => onMove(-1)}><Icon name="left" size={14}/></button>
     <span>{index + 1} / {siblings.length}</span>

@@ -120,6 +120,18 @@ async function languages(client,page){
   assert.equal(await page.locator('html').getAttribute('lang'),'en');
   assert.deepEqual((await stats(client)).languages.slice(-2),['zh-CN','en']);
 }
+async function summaryLocale(client,page){
+  await page.getByRole('button',{name:/^Museum notes /}).click();
+  const summary=page.locator('.summary-notice summary');
+  assert.equal(await summary.innerText(),'Earlier work summarized, 1 message');
+  await button(page,'Settings').click();
+  await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('zh-CN');
+  await button(page,'关闭设置').click();
+  assert.equal(await summary.innerText(),'此前的工作已整理为摘要，共 1 条消息');
+  await summary.click();
+  await visible(page.getByText('The museum visit starts in the courtyard.',{exact:true}));
+  assert.equal((await stats(client)).calls.includes('send'),false);
+}
 async function snip(client,page){
   await visible(page.getByText('Museum fixture',{exact:true}));
   await client.evaluate(({app})=>app.flowProbe.deliverDemoSnip());
@@ -263,6 +275,7 @@ async function backupImport(client, page) {
 // Fresh processes, storage and provider state on every pass. A failed pass is never retried.
 for(let pass=1;pass<=3;pass++){
   await run('app',setupAndChat);
+  await run('summary-locale',summaryLocale);
   await run('snip',snip);
   await run('quick-reply-error',(client,page)=>quickAskFailure(client,page,false));
   await run('quick-request-error',(client,page)=>quickAskFailure(client,page,true));

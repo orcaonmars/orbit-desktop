@@ -215,9 +215,9 @@ export function AttachmentList({ rows, remove, removeMany, retry, open, sent = f
           <span className="upload-info"><strong><span aria-hidden="true">{shortName(name)}</span><span className="visually-hidden">{name}</span></strong>
             <small>{error ?? (file ? detail : stage === 'processing' ? uiText(en.extracting_file) : uiText(en.preparing_file))}</small></span>
         </button>}
-        {error && source && retry && <button type="button" className="retry-upload" aria-label={'Retry ' + name}
-          title={'Retry ' + name} onClick={() => retry(key)}>{uiText(en.retry)}</button>}
-        {remove && <button type="button" className="remove-upload" aria-label={'Remove ' + name} title={'Remove ' + name}
+        {error && source && retry && <button type="button" className="retry-upload" aria-label={uiText(en.retry_file, name)}
+          title={uiText(en.retry_file, name)} onClick={() => retry(key)}>{uiText(en.retry)}</button>}
+        {remove && <button type="button" className="remove-upload" aria-label={uiText(en.flow_copy_27, name)} title={uiText(en.flow_copy_27, name)}
           onClick={() => remove(key)}><Icon name="close" size={12}/></button>}
       </div>;
     })}

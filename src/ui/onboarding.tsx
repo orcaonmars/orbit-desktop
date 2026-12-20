@@ -219,7 +219,7 @@ export function Onboarding({ connections, onFinish, onSkip }: {
                 onChange={event => { setConnection({ ...connection, model: event.target.value }); clearResult(); }}/>
                 <datalist id="onboard-models">{models.map(model => <option key={model} value={model}/>)}</datalist>
               </label>
-              <label>{uiText(en.api_key)}{kind === 'custom' && '(optional)'}<input type="password" autoComplete="off"
+              <label>{uiText(en.api_key)}{kind === 'custom' && uiText(en.optional)}<input type="password" autoComplete="off"
                 required={requiresProviderKey(connection.kind) && !connection.keyMask} maxLength={4096} value={key}
                 placeholder={connection.keyMask ? uiText(en.saved_key) : uiText(en.enter_your_api_key)} disabled={waiting} ref={keyField} {...problemProps('key')}
                 onChange={event => { setKey(event.target.value); setModels([]); clearResult(); }}/></label>

@@ -56,7 +56,7 @@ export default function RelaySettings({ connections, active, saved, disabled, co
           </select>
         </label>
         {choice && <span className="muted"><bdi>{choice.model}</bdi> · <bdi>{choice.url}</bdi>
-          {choice.contextTokens ? ' · ' + choice.contextTokens.toLocaleString() + ' tokens' : ''}</span>}
+          {choice.contextTokens ? ' · ' + uiText(en.label_0_tokens, choice.contextTokens.toLocaleString()) : ''}</span>}
         {order.length > 2 && <button type="button" className="secondary" disabled={unavailable} aria-label={uiText(en.l10n_remove_choice_0, index + 1)}
           onClick={() => { setOrder(order.filter((_, i) => i !== index)); setCache(false); setNotice(''); }}>{uiText(en.remove)}</button>}
       </div>)}

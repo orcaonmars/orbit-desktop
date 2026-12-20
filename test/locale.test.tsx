@@ -89,6 +89,19 @@ it('renders actual Settings labels in Chinese without changing stable IDs, names
 });
 
 
+it('shows a saved key placeholder in Chinese and keeps the mask as stored', async () => {
+  vi.stubGlobal('localStorage', { setItem: noop });
+  await chooseLanguage('zh-CN');
+  const saved = { id: 'saved', kind: 'custom', name: 'Local server', model: 'demo', url: 'http://127.0.0.1:8000/v1', keyMask: '••••0000' } as const;
+  const page = renderToStaticMarkup(<Settings data={{ ...defaultData(), connections: [saved], activeConnection: saved.id }}
+    voiceMissing={false} update={noop} close={noop} runSetup={noop} unarchive={noop} deleteChat={noop}/>);
+  expect(page).toContain('placeholder="已保存 ••••0000"');
+  expect(page).not.toContain('Saved ••••0000');
+  await chooseLanguage('en');
+  expect(renderToStaticMarkup(<Settings data={{ ...defaultData(), connections: [saved], activeConnection: saved.id }}
+    voiceMissing={false} update={noop} close={noop} runSetup={noop} unarchive={noop} deleteChat={noop}/>)).toContain('placeholder="Saved ••••0000"');
+});
+
 it('localizes first-run setup while keeping field routing and connection values stable', async () => {
   vi.stubGlobal('localStorage', { setItem: noop });
   await chooseLanguage('zh-CN');

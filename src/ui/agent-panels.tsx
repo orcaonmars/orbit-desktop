@@ -59,7 +59,7 @@ export function SummaryNotice({ text, replaced }: { text: string; replaced?: num
   return <details className="summary-notice">
     <summary>
       <span className="summary-rule" aria-hidden="true"/>
-      <span className="summary-title">{uiText(en.earlier_work_summarized)}{replaced ? ', ' + replaced + ' messages' : ''}</span>
+      <span className="summary-title">{replaced === 1 ? uiText(en.earlier_work_summarized_one) : replaced ? uiText(en.earlier_work_summarized_count, replaced) : uiText(en.earlier_work_summarized)}</span>
       <span className="summary-rule" aria-hidden="true"/>
     </summary>
     <p className="muted">{uiText(en.orbit_now_sends_these_notes_to_the_model_in)}</p>
