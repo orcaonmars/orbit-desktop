@@ -37,6 +37,16 @@ async function verifyLongChat(client, page) {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await log.locator('[data-formatting]').first().waitFor({ state: 'detached' });
 
+  const composer = page.locator('#message-box');
+  const draft = 'Unsent note: bring the star chart.';
+  await composer.fill(draft);
+  assert.equal(await composer.inputValue(), draft, 'The normal composer contains an unsent draft before scrolling');
+  await page.waitForFunction(latestId => {
+    const viewport = document.querySelector(`[data-message-id="${latestId}"]`)?.closest('.thread.scroll');
+    return viewport && Math.abs(viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop) <= 2;
+  }, id(size));
+  assert.equal(await rows.count(), windowSize, 'Typing a draft does not load older history');
+
   const edge = await pane.evaluate(element => {
     const row = element.querySelector('[data-message-id]');
     const reference = row.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop;
@@ -54,6 +64,7 @@ async function verifyLongChat(client, page) {
     element.querySelector(selector).getBoundingClientRect().top - element.getBoundingClientRect().top,
   `[data-message-id="${id(size - windowSize + 1)}"]`);
   assert.ok(Math.abs(anchored - edge.reference) <= 2, 'Prepending older history must preserve the reader’s position');
+  assert.equal(await composer.inputValue(), draft, 'Prepending older history preserves the exact draft');
 
   const jump = page.getByRole('button', { name: 'Jump to latest message', exact: true });
   await jump.focus();
@@ -63,6 +74,7 @@ async function verifyLongChat(client, page) {
   const gap = await pane.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop);
   assert.ok(gap <= 2, 'The latest reply is visible again');
   assert.equal(await rows.count(), windowSize * 2, 'Jumping to latest does not load more history');
+  assert.equal(await composer.inputValue(), draft, 'Keyboard Jump to latest preserves the exact draft');
   const { calls } = await client.evaluate(({ app }) => app.flowProbe.stats());
   assert.ok(!calls.includes('send'), 'Reading old messages never sends a new one');
 
