@@ -500,8 +500,16 @@ module.exports = async ({ win, run, click, until }) => {
     await pressPlan('Start plan');
     return (await entered)[0];
   };
+  const openDraftPreview = async () => {
+    await until('!!document.querySelector("#plan-heading") && !!(' + planButton('Preview plan') + ')', 'editable plan can be previewed');
+    await pressPlan('Preview plan');
+    await until("!!document.querySelector('.fleet-plan-local')", 'fresh plan preview before the project check');
+  };
   await click('[data-fleet=plan]');
-  await pressPlan('Preview plan');
+  // Switching Fleet tabs preserves the selected preview, not its unmounted local Check.
+  await until('!!document.querySelector(".fleet-plan-local") && !!(' + planButton('Edit plan') + ')', 'retained redraft preview');
+  await pressPlan('Edit plan');
+  await openDraftPreview();
   const refusedCheck = await checked();
   const refuse = await clickStart();
   assert.equal(await run('!!' + handoff), false, 'a pending reply cannot claim a handoff');
@@ -585,7 +593,7 @@ module.exports = async ({ win, run, click, until }) => {
   assert.deepEqual(startReceipts, [refusedCheck, malformedCheck, expiredCheck, obsoleteCheck, exactCheck]);
 
   await click('[data-fleet=plan]');
-  await pressPlan('Preview plan');
+  await openDraftPreview();
   const ordinaryCheck = await checked(false);
   const ordinary = await clickStart();
   ordinary({ ok: true, value: otherId });
