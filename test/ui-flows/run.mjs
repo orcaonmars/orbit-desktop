@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { _electron as electron } from 'playwright-core';
 import ts from 'typescript';
 import { build } from 'vite';
+import longChat from './long-chat.cjs';
 
 // This is a source precondition, not a native-dialog test. If main starts handling
 // the decode error differently, the fixture must not silently keep the #262 guard current.
@@ -281,5 +282,6 @@ for(let pass=1;pass<=3;pass++){
   await run('quick-request-error',(client,page)=>quickAskFailure(client,page,true));
   await run('quick-request-error-empty',(client,page)=>quickAskFailure(client,page,true,false));
   await run('backup-import',backupImport);
+  await run('long-chat',longChat.verifyLongChat);
   console.log('Desktop UI flows passed: '+pass+'/3');
 }

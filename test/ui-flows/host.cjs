@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
 const { resolve, relative, extname, isAbsolute } = require('node:path');
 const { encodeChatCode, decodeChatBackup, mergeChats } = require('../../.cache/ui-flows/codec.cjs');
+const { longChat } = require('./long-chat.cjs');
 const demoPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AP/MAP8HZALLHq9xLwAAAABJRU5ErkJggg==', 'base64');
 const root = resolve(__dirname, '../../dist/ui');
 const fresh = () => ({firstRun:true, theme:'dark', connections:[], threads:[], prompts:[], personas:[], whatsNew:{available:false, show:false}});
@@ -12,6 +13,10 @@ const state = fresh();
 const phone = {available:true,enabled:true,listening:true,hosts:['127.0.0.1'],port:19881,devices:[],folders:[]};
 const stats = {calls:[], clipboard:'', network:[], languages:[], phoneCode:'', quickQuestions:[]};
 const flow = process.argv.find(value => value.startsWith('--flow='))?.slice('--flow='.length);
+if (flow === 'long-chat') {
+  state.firstRun = false;
+  state.threads = [longChat()];
+}
 if (flow === 'summary-locale') {
   const text='The museum visit starts in the courtyard.';
   state.firstRun=false;
