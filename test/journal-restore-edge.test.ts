@@ -2,6 +2,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
+import { saveCheckpoint } from '../src/main/checkpoints';
 import { Workspace } from '../src/main/workspace';
 import { applyChanges, prepareRestore, previewWrite, textDigest } from '../src/main/journal';
 
@@ -79,6 +80,31 @@ it('refuses a checkpoint from another workspace and an edited file at restore ti
   await expect(prepareRestore(scope, profile, task, [first])).rejects.toThrow('changed since review');
   await writeFile(receipt, JSON.stringify({ ...saved, workspace: 'someone-else' }));
   await expect(prepareRestore(scope, profile, task, [first])).rejects.toThrow('different workspace');
+});
+
+it('previews only the task-owned receipt and refuses a later edit without writing', async () => {
+  const { scope, directory, profile } = await setup();
+  const other = '12345678-1234-4567-8123-123456789abc';
+  const a = { path: 'alpha.txt', before: 'alpha original', after: 'alpha reviewed' };
+  const b = { path: 'beta.txt', before: 'beta original', after: 'beta reviewed' };
+  // Seed inert text and receipts in the fixture only. Neither forward nor restore applies run.
+  for (const change of [a, b]) await writeFile(path.join(directory, change.path), change.after);
+  await saveCheckpoint(scope, profile, task, first, [a]);
+  await saveCheckpoint(scope, profile, other, first, [b]);
+
+  await expect(prepareRestore(scope, profile, task, [first])).resolves.toEqual([
+    { path: a.path, before: a.after, after: a.before },
+  ]);
+  await expect(prepareRestore(scope, profile, other, [first])).resolves.toEqual([
+    { path: b.path, before: b.after, after: b.before },
+  ]);
+  expect(await scope.text(a.path)).toBe(a.after);
+  expect(await scope.text(b.path)).toBe(b.after);
+
+  await writeFile(path.join(directory, a.path), 'newer fixture text');
+  await expect(prepareRestore(scope, profile, task, [first])).rejects.toThrow('changed since review');
+  expect(await scope.text(a.path)).toBe('newer fixture text');
+  expect(await scope.text(b.path)).toBe(b.after);
 });
 
 it('refuses discontinuous history between two receipts', async () => {
