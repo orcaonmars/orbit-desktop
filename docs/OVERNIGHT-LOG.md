@@ -40,3 +40,24 @@ On main, [app CI](https://github.com/orcaonmars/orbit-desktop/actions/runs/50606
 - [#302](https://github.com/orcaonmars/orbit-desktop/pull/302): The read-only Fleet timeline remains unwired. Native packaging and the Fleet fixtures passed; app CI was still running at the cutoff.
 
 Owner: No action needed this interval.
+
+## 2026-12-20, 09:36–11:36 UTC
+
+### Merged
+
+- [#302](https://github.com/orcaonmars/orbit-desktop/pull/302): Added a read-only Fleet timeline that shows a bounded set of redacted decisions and worker details. The view is not connected to the app.
+- [#303](https://github.com/orcaonmars/orbit-desktop/pull/303): Recorded the second overnight progress window without changing the first.
+- [#304](https://github.com/orcaonmars/orbit-desktop/pull/304): Added a standalone projection for redacted Fleet timeline data. Missing or unresolved state does not appear as active work or known spend.
+- [#305](https://github.com/orcaonmars/orbit-desktop/pull/305): Added a classifier for automation, package, build and script files. It supplies a review reason; it does not change which edits are approved.
+- [#306](https://github.com/orcaonmars/orbit-desktop/pull/306): The offline 1,000-message Desktop fixture now checks that the exact unsent draft survives loading older history and keyboard Jump to latest. The hosted Windows Electron runs passed.
+- [#307](https://github.com/orcaonmars/orbit-desktop/pull/307): Updated the roadmap to prioritize a default-off Fleet lead, scoped phone review, and offline end-to-end tests. The lead is not running.
+
+### Verification
+
+On main, [app CI](https://github.com/orcaonmars/orbit-desktop/actions/runs/50618368564), [Fleet fixtures](https://github.com/orcaonmars/orbit-desktop/actions/runs/50618368621), [Windows packaging](https://github.com/orcaonmars/orbit-desktop/actions/runs/50618368611) and [native packaging](https://github.com/orcaonmars/orbit-desktop/actions/runs/50618368650) passed.
+
+### In progress
+
+- Large-text coverage for long chats is in preparation. The new case has not yet been verified in Electron.
+
+Owner: No action needed this interval.
