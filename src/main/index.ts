@@ -73,6 +73,7 @@ import { HistoryReview, historyWorker } from './history-review';
 import { HistoryImportProblem, historyImportFailure } from './history-import-problem';
 import { chatExportFailure, chatExportRequest } from './chat-export-problem';
 import { appendImportedPersona, libraryImportFailure } from './library-import-problem';
+import { LibraryFileImportProblem, libraryFileImportFailure } from './library-file-import-problem';
 import { importLimits, parseAgentSession } from './agent-import';
 import { readPublicPage } from './read-page';
 import { parseHeadlessArgs, runHeadless } from './headless';
@@ -1374,7 +1375,7 @@ function channel(channelName: string, handle: (...args: unknown[]) => unknown, u
     try { return { ok: true, value: await handle(...args) }; }
     catch (error) {
       const keyedFailure = historyImportFailure(channelName, error) ?? chatExportFailure(channelName, error)
-        ?? libraryImportFailure(channelName, error);
+        ?? libraryImportFailure(channelName, error) ?? libraryFileImportFailure(channelName, error);
       if (keyedFailure) return keyedFailure;
       if (error instanceof Error && !('code' in error)) return { ok: false, error: error.message };
       return { ok: false, error: reachErrorMessage(error) ?? fileErrorMessage(error) ?? 'Orbit could not complete this operation. Try again.' };
@@ -2322,9 +2323,9 @@ function handleIpc() {
       filters: [{ name: nativeText('Orbit chat backup'), extensions: ['json'] }] });
     if (selected.canceled || !selected.filePaths[0]) return undefined;
     const source = selected.filePaths[0];
-    if (isSecret(basename(source))) throw new Error('Orbit skips secret files.');
+    if (isSecret(basename(source))) throw new LibraryFileImportProblem('libraryFileImport.sensitiveFile');
     const info = await lstat(source);
-    if (!info.isFile() || info.size > 80_000_000) throw new Error('Choose a regular Orbit chat backup under 80 MB.');
+    if (!info.isFile() || info.size > 80_000_000) throw new LibraryFileImportProblem('libraryFileImport.backupFile');
     const imported = decodeChatBackup(await readFile(source, 'utf8'));
     if (historyReview.saving) throw new Error('Finish saving the current import first.');
     const merged = mergeChats(state.threads, imported);
@@ -2338,9 +2339,9 @@ function handleIpc() {
       filters: [{ name: nativeText('Agent session'), extensions: ['jsonl'] }] });
     if (selected.canceled || !selected.filePaths[0]) return undefined;
     const source = selected.filePaths[0];
-    if (isSecret(basename(source))) throw new Error('Orbit skips secret files.');
+    if (isSecret(basename(source))) throw new LibraryFileImportProblem('libraryFileImport.sensitiveFile');
     const info = await lstat(source);
-    if (!info.isFile() || info.size > importLimits.bytes) throw new Error('Choose a regular session file under 80 MB.');
+    if (!info.isFile() || info.size > importLimits.bytes) throw new LibraryFileImportProblem('libraryFileImport.sessionFile');
     const chat = parseAgentSession(await readFile(source, 'utf8'));
     if (historyReview.saving) throw new Error('Finish saving the current import first.');
     const merged = mergeChats(state.threads, [chat]);

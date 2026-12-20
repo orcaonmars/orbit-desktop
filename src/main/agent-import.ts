@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Message, Thread } from '../shared';
+import { LibraryFileImportProblem } from './library-file-import-problem';
 
 export const importLimits = { bytes: 80_000_000, messages: 2000, messageLength: 100_000 } as const;
 
@@ -37,7 +38,7 @@ function time(value: unknown) {
  * with any model.
  */
 export function parseAgentSession(text: string, now = Date.now()): Thread {
-  if (text.length > importLimits.bytes) throw new Error('Choose a session file under 80 MB.');
+  if (text.length > importLimits.bytes) throw new LibraryFileImportProblem('libraryFileImport.sessionTooLarge');
   const lines: Line[] = [];
   for (const raw of text.replace(/^﻿/, '').split(/\r?\n/)) {
     if (!raw.trim()) continue;
@@ -45,7 +46,7 @@ export function parseAgentSession(text: string, now = Date.now()): Thread {
   }
   const codex = lines.some(line => line.type === 'session_meta' || line.type === 'response_item');
   const claude = !codex && lines.some(line => (line.type === 'user' || line.type === 'assistant') && object(line.message).role);
-  if (!codex && !claude) throw new Error('This file is not a Claude Code or Codex session. Choose a .jsonl session file.');
+  if (!codex && !claude) throw new LibraryFileImportProblem('libraryFileImport.sessionFormat');
   const source: Source = codex ? 'Codex' : 'Claude Code';
 
   const messages: Message[] = [];
@@ -79,7 +80,7 @@ export function parseAgentSession(text: string, now = Date.now()): Thread {
       else if (line.type === 'assistant' && message.role === 'assistant') add('assistant', textOf(message.content, ['text']), time(line.timestamp));
     }
   }
-  if (!messages.some(message => message.role === 'user')) throw new Error('This session has no conversation to import.');
+  if (!messages.some(message => message.role === 'user')) throw new LibraryFileImportProblem('libraryFileImport.sessionEmpty');
   const first = messages.find(message => message.role === 'user')!.text.split('\n')[0].trim();
   const key = sessionId && /^[\w-]{1,100}$/.test(sessionId) ? sessionId : createHash('sha256').update(text).digest('hex').slice(0, 32);
   return {

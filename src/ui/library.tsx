@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { interfaceLanguage, message as uiText, translatedLibraryImportIssue } from './locale';
+import { interfaceLanguage, message as uiText, translatedLibraryFileImportIssue, translatedLibraryImportIssue } from './locale';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type { AppData, PhoneHealth, PhoneStatus } from '../shared';
 import { Icon } from './visuals';
@@ -54,7 +54,7 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
     const result = await window.orbit.importSession()
       .catch(() => ({ ok: false as const, error: openError }));
     setBackupPending(false);
-    if (!result.ok) { note(result.error, true); return; }
+    if (!result.ok) { note(translatedLibraryFileImportIssue(result), true); return; }
     if (!result.value) { note(''); return; }
     update(result.value.data);
     if (result.value.added && openChat) { openChat(result.value.id); return; }
@@ -67,7 +67,7 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
     const result = await window.orbit.importBackup()
       .catch(() => ({ ok: false as const, error: openError }));
     setBackupPending(false);
-    if (!result.ok) { note(result.error, true); return; }
+    if (!result.ok) { note(translatedLibraryFileImportIssue(result), true); return; }
     if (result.value) {
       update(result.value.data);
       note(uiText(en.library_imported_backup_count, result.value.added, result.value.skipped));

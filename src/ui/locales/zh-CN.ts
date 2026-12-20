@@ -1,5 +1,5 @@
 import * as en from './en';
-import { maxDraftUploads, presets, type ChatExportErrorKey, type Connection, type HistoryImportErrorKey, type LibraryImportErrorKey } from '../../shared';
+import { maxDraftUploads, presets, type ChatExportErrorKey, type Connection, type HistoryImportErrorKey, type LibraryFileImportErrorKey, type LibraryImportErrorKey } from '../../shared';
 import type * as english from './en';
 
 // The English tuple indexes in braces identify arguments, not pieces of translated content.
@@ -1780,6 +1780,19 @@ const libraryImportIssues = {
 
 export function localizeLibraryImportIssue(key: LibraryImportErrorKey): string | undefined {
   return Object.hasOwn(libraryImportIssues, key) ? libraryImportIssues[key] : undefined;
+}
+
+const libraryFileImportIssues = {
+  'libraryFileImport.sensitiveFile': 'Orbit 会跳过可能含有敏感信息的文件。',
+  'libraryFileImport.backupFile': '请选择不超过 80 MB 的普通 Orbit 聊天备份文件。',
+  'libraryFileImport.sessionFile': '请选择不超过 80 MB 的普通会话文件。',
+  'libraryFileImport.sessionTooLarge': '请选择不超过 80 MB 的会话文件。',
+  'libraryFileImport.sessionFormat': '这不是 Claude Code 或 Codex 的会话文件。请选择 .jsonl 会话文件。',
+  'libraryFileImport.sessionEmpty': '此会话没有可导入的对话。',
+} satisfies Record<LibraryFileImportErrorKey, string>;
+
+export function localizeLibraryFileImportIssue(key: LibraryFileImportErrorKey): string | undefined {
+  return Object.hasOwn(libraryFileImportIssues, key) ? libraryFileImportIssues[key] : undefined;
 }
 
 /** Provider details stay verbatim unless they match an entire sentence written by Orbit. */

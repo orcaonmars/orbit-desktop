@@ -425,6 +425,11 @@ export type ChatExportErrorKey = 'chatExport.unsupportedFormat' | 'chatExport.te
 export type ChatExportFailure = { ok: false; error: string; errorKey?: ChatExportErrorKey };
 export type LibraryImportErrorKey = 'libraryImport.duplicatePersona' | 'libraryImport.personaCapacity';
 export type LibraryImportFailure = { ok: false; error: string; errorKey?: LibraryImportErrorKey };
+export type LibraryFileImportErrorKey = 'libraryFileImport.sensitiveFile' | 'libraryFileImport.backupFile'
+  | 'libraryFileImport.sessionFile' | 'libraryFileImport.sessionTooLarge' | 'libraryFileImport.sessionFormat'
+  | 'libraryFileImport.sessionEmpty';
+export type LibraryFileImportFailure = { ok: false; error: string; errorKey?: LibraryFileImportErrorKey };
+type LibraryFileImportReply<T> = { ok: true; value: T } | LibraryFileImportFailure;
 export interface Orbit {
   driveEnable(enabled: boolean): Promise<Reply<void>>;
   driveDemo(example: import('./drive-types').DriveDemoChoice): Promise<Reply<import('./drive-types').DriveDemo>>;
@@ -587,12 +592,12 @@ export interface Orbit {
   importCode(type: 'prompts' | 'persona', code: string): Promise<{ ok: true; value: AppData } | LibraryImportFailure>;
   copyShareCode(type: 'prompts' | 'persona', name?: string): Promise<Reply<void>>;
   persona(name: string | undefined): Promise<Reply<AppData>>;
-  importBackup(): Promise<Reply<{ added: number; skipped: number; data: AppData } | undefined>>;
+  importBackup(): Promise<LibraryFileImportReply<{ added: number; skipped: number; data: AppData } | undefined>>;
   chooseHistory(request: string): Promise<HistoryReply<HistoryPreview | undefined>>;
   cancelHistory(request: string): Promise<Reply<void>>;
   confirmHistory(token: string): Promise<HistoryReply<Thread[]>>;
   /** Opens a Claude Code or Codex session file and adds its conversation as a chat. */
-  importSession(): Promise<Reply<{ added: number; title: string; id: string; data: AppData } | undefined>>;
+  importSession(): Promise<LibraryFileImportReply<{ added: number; title: string; id: string; data: AppData } | undefined>>;
   phoneHealth(): Promise<Reply<PhoneHealth>>;
   fleetSnapshot(): Promise<Reply<FleetSnapshot>>;
   fleetAddKeys(input: { provider: ProviderKind; text: string; baseUrl?: string; label?: string }): Promise<Reply<{ added: number; duplicates: number; rejected: number }>>;
