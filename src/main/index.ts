@@ -72,6 +72,7 @@ import { checkSearch, searchQuestion } from './search-question';
 import { HistoryReview, historyWorker } from './history-review';
 import { HistoryImportProblem, historyImportFailure } from './history-import-problem';
 import { chatExportFailure, chatExportRequest } from './chat-export-problem';
+import { appendImportedPersona, libraryImportFailure } from './library-import-problem';
 import { importLimits, parseAgentSession } from './agent-import';
 import { readPublicPage } from './read-page';
 import { parseHeadlessArgs, runHeadless } from './headless';
@@ -1372,7 +1373,8 @@ function channel(channelName: string, handle: (...args: unknown[]) => unknown, u
     }
     try { return { ok: true, value: await handle(...args) }; }
     catch (error) {
-      const keyedFailure = historyImportFailure(channelName, error) ?? chatExportFailure(channelName, error);
+      const keyedFailure = historyImportFailure(channelName, error) ?? chatExportFailure(channelName, error)
+        ?? libraryImportFailure(channelName, error);
       if (keyedFailure) return keyedFailure;
       if (error instanceof Error && !('code' in error)) return { ok: false, error: error.message };
       return { ok: false, error: reachErrorMessage(error) ?? fileErrorMessage(error) ?? 'Orbit could not complete this operation. Try again.' };
@@ -2281,9 +2283,7 @@ function handleIpc() {
       state.prompts = [...merged, ...state.prompts].slice(0, 20);
     } else if (type === 'persona') {
       const persona = decodePersona(code);
-      if (state.personas.some(item => item.name.toLowerCase() === persona.name.toLowerCase())) throw new Error('A persona with this name is already in your library.');
-      if (state.personas.length >= 20) throw new Error('The persona library is full.');
-      state.personas = [...state.personas, persona];
+      state.personas = appendImportedPersona(state.personas, persona);
     } else throw new Error('Unknown share code type.');
     await persist();
     return state;

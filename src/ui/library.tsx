@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { interfaceLanguage, message as uiText } from './locale';
+import { interfaceLanguage, message as uiText, translatedLibraryImportIssue } from './locale';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type { AppData, PhoneHealth, PhoneStatus } from '../shared';
 import { Icon } from './visuals';
@@ -38,7 +38,7 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
   async function fromCode() {
     if (tab === 'backups' || tab === 'plugins') return;
     const result = await window.orbit.importCode(tab, code);
-    if (!result.ok) { note(result.error, true); setCodeInvalid(true); codeField.current?.focus(); return; }
+    if (!result.ok) { note(translatedLibraryImportIssue(result), true); setCodeInvalid(true); codeField.current?.focus(); return; }
     setCodeInvalid(false);
     update(result.value); setCode(''); note(tab === 'prompts' ? uiText(en.library_prompt_pack_imported) : uiText(en.library_persona_added));
   }

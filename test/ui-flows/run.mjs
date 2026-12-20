@@ -11,7 +11,7 @@ import longChat from './long-chat.cjs';
 
 // This is a source precondition, not a native-dialog test. If main starts handling
 // the decode error differently, the fixture must not silently keep the #262 guard current.
-function assertBackupErrorHandoff(source,historySource,chatExportSource) {
+function assertBackupErrorHandoff(source,historySource,chatExportSource,libraryImportSource) {
   const parsed = ts.createSourceFile('index.ts',source,ts.ScriptTarget.Latest,true);
   const printer = ts.createPrinter({removeComments:true});
   const printed = (node,file=parsed) => node && printer.printNode(ts.EmitHint.Unspecified,node,file).replace(/\s+/g,' ').trim();
@@ -39,7 +39,7 @@ function assertBackupErrorHandoff(source,historySource,chatExportSource) {
   assert.ok(forward && ts.isTryStatement(forward) && !forward.finallyBlock,changed);
   assert.equal(printed(forward.tryBlock),'{ return { ok: true, value: await handle(...args) }; }',changed);
   assert.deepEqual(forward.catchClause?.block.statements.map(node=>printed(node)),[
-    'const keyedFailure = historyImportFailure(channelName, error) ?? chatExportFailure(channelName, error);',
+    'const keyedFailure = historyImportFailure(channelName, error) ?? chatExportFailure(channelName, error) ?? libraryImportFailure(channelName, error);',
     'if (keyedFailure) return keyedFailure;',
     "if (error instanceof Error && !('code' in error)) return { ok: false, error: error.message };",
     "return { ok: false, error: reachErrorMessage(error) ?? fileErrorMessage(error) ?? 'Orbit could not complete this operation. Try again.' };"
@@ -54,6 +54,24 @@ function assertBackupErrorHandoff(source,historySource,chatExportSource) {
     'const { errorKey } = error;',
     'if (Object.hasOwn(chatExportEnglish, errorKey)) return { ok: false, error: chatExportEnglish[errorKey], errorKey };'
   ]);
+  assertKeyedScope('library-import-problem',libraryImportSource,'libraryImportFailure',[
+    "if (channel !== 'importCode' || !(error instanceof LibraryImportProblem)) return;",
+    'const { errorKey } = error;',
+    'if (Object.hasOwn(libraryImportEnglish, errorKey)) return { ok: false, error: libraryImportEnglish[errorKey], errorKey };'
+  ]);
+  const libraryRegistrations = calls(body('handleIpc'),'channel').filter(([name])=>name && ts.isStringLiteral(name) && name.text==='importCode');
+  assert.equal(libraryRegistrations.length,1,changed);
+  assert.equal(libraryRegistrations[0].length,2,changed);
+  const libraryBody = callback(libraryRegistrations[0]);
+  assert.equal(libraryBody.length,4,changed);
+  const [input,dispatch,save,reply] = libraryBody;
+  assert.equal(printed(input),'const code = expectText(value, 124000);',changed);
+  assert.ok(dispatch && ts.isIfStatement(dispatch) && dispatch.elseStatement && ts.isIfStatement(dispatch.elseStatement),changed);
+  assert.equal(printed(dispatch.elseStatement.expression),"type === 'persona'",changed);
+  assert.equal(printed(dispatch.elseStatement.thenStatement),
+    '{ const persona = decodePersona(code); state.personas = appendImportedPersona(state.personas, persona); }',changed);
+  assert.equal(printed(save),'await persist();',changed);
+  assert.equal(printed(reply),'return state;',changed);
   function assertKeyedScope(file,sourceText,name,expected) {
     const imported = parsed.statements.find(node=>ts.isImportDeclaration(node)
       && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text==='./'+file);
@@ -67,7 +85,8 @@ function assertBackupErrorHandoff(source,historySource,chatExportSource) {
 }
 assertBackupErrorHandoff(await readFile(resolve('src/main/index.ts'),'utf8'),
   await readFile(resolve('src/main/history-import-problem.ts'),'utf8'),
-  await readFile(resolve('src/main/chat-export-problem.ts'),'utf8'));
+  await readFile(resolve('src/main/chat-export-problem.ts'),'utf8'),
+  await readFile(resolve('src/main/library-import-problem.ts'),'utf8'));
 
 // The share-code encoder and backup decoder come from a test bundle.
 // The UI and preload are the production build.

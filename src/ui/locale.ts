@@ -1,4 +1,4 @@
-import type { ChatExportFailure, Connection, HistoryImportFailure } from '../shared';
+import type { ChatExportFailure, Connection, HistoryImportFailure, LibraryImportFailure } from '../shared';
 import type * as en from './locales/en';
 export type Language = 'en' | 'zh-CN';
 export type LanguageChoice = 'system' | Language;
@@ -106,6 +106,11 @@ export function translatedHistoryIssue({ error, errorKey }: HistoryImportFailure
 /** Only the Save chat action receives these keys. Older and unknown errors keep their original copy. */
 export function translatedChatExportIssue({ error, errorKey }: ChatExportFailure): string {
   return language === 'zh-CN' && errorKey ? chinese?.localizeChatExportIssue(errorKey) ?? error : error;
+}
+
+/** Only Library import-code replies carry these keys; other alerts keep their original wording. */
+export function translatedLibraryImportIssue({ error, errorKey }: LibraryImportFailure): string {
+  return language === 'zh-CN' && errorKey ? chinese?.localizeLibraryImportIssue(errorKey) ?? error : error;
 }
 
 /** Only the rewind sentences written by ../rewind are translated. */

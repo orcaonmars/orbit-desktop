@@ -1,5 +1,5 @@
 import * as en from './en';
-import { maxDraftUploads, presets, type ChatExportErrorKey, type Connection, type HistoryImportErrorKey } from '../../shared';
+import { maxDraftUploads, presets, type ChatExportErrorKey, type Connection, type HistoryImportErrorKey, type LibraryImportErrorKey } from '../../shared';
 import type * as english from './en';
 
 // The English tuple indexes in braces identify arguments, not pieces of translated content.
@@ -1771,6 +1771,15 @@ const chatExportIssues = {
 
 export function localizeChatExportIssue(key: ChatExportErrorKey): string | undefined {
   return Object.hasOwn(chatExportIssues, key) ? chatExportIssues[key] : undefined;
+}
+
+const libraryImportIssues = {
+  'libraryImport.duplicatePersona': '资料库中已有同名角色。',
+  'libraryImport.personaCapacity': '角色库已满。',
+} satisfies Record<LibraryImportErrorKey, string>;
+
+export function localizeLibraryImportIssue(key: LibraryImportErrorKey): string | undefined {
+  return Object.hasOwn(libraryImportIssues, key) ? libraryImportIssues[key] : undefined;
 }
 
 /** Provider details stay verbatim unless they match an entire sentence written by Orbit. */

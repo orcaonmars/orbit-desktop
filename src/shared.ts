@@ -423,6 +423,8 @@ export type HistoryImportFailure = { ok: false; error: string; errorKey?: Histor
 type HistoryReply<T> = { ok: true; value: T } | HistoryImportFailure;
 export type ChatExportErrorKey = 'chatExport.unsupportedFormat' | 'chatExport.temporaryChat';
 export type ChatExportFailure = { ok: false; error: string; errorKey?: ChatExportErrorKey };
+export type LibraryImportErrorKey = 'libraryImport.duplicatePersona' | 'libraryImport.personaCapacity';
+export type LibraryImportFailure = { ok: false; error: string; errorKey?: LibraryImportErrorKey };
 export interface Orbit {
   driveEnable(enabled: boolean): Promise<Reply<void>>;
   driveDemo(example: import('./drive-types').DriveDemoChoice): Promise<Reply<import('./drive-types').DriveDemo>>;
@@ -582,7 +584,7 @@ export interface Orbit {
   rename(id: string, title: string): Promise<Reply<Thread>>;
   remove(id: string): Promise<Reply<void>>;
   savePrompt(prompt: Prompt): Promise<Reply<AppData>>;
-  importCode(type: 'prompts' | 'persona', code: string): Promise<Reply<AppData>>;
+  importCode(type: 'prompts' | 'persona', code: string): Promise<{ ok: true; value: AppData } | LibraryImportFailure>;
   copyShareCode(type: 'prompts' | 'persona', name?: string): Promise<Reply<void>>;
   persona(name: string | undefined): Promise<Reply<AppData>>;
   importBackup(): Promise<Reply<{ added: number; skipped: number; data: AppData } | undefined>>;
