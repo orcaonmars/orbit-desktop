@@ -502,6 +502,8 @@ export interface Orbit {
   ollamaPull(): Promise<Reply<OllamaStatus>>;
   ollamaCancel(): Promise<Reply<void>>;
   ollamaDownload(): Promise<Reply<void>>;
+  /** Asks in a native dialog that shows the real address, then opens an https link from an answer. */
+  openLink(url: string): Promise<Reply<void>>;
   /** Opens the provider's own API key page in the browser. */
   openKeyPage(kind: ProviderKind): Promise<Reply<void>>;
   onOllamaProgress(listener: (event: OllamaProgress) => void): () => void;

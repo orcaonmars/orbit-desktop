@@ -101,6 +101,20 @@ async function errorDetail(response: Response, signal: AbortSignal, relay: boole
   }
 }
 
+/**
+ * OpenRouter's app attribution, so usage shows under Orbit in its app rankings. Only https requests to
+ * openrouter.ai get it, and it names the app and its public repository, nothing about the person or chat.
+ */
+export function openRouterAppHeaders(url: string): Record<string, string> {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === 'https:' && parsed.hostname === 'openrouter.ai') {
+      return { 'HTTP-Referer': 'https://github.com/orcaonmars/orbit-desktop', 'X-Title': 'Orbit' };
+    }
+  } catch { /* An invalid address gets no extra headers. */ }
+  return {};
+}
+
 async function requestAt(url: string, key: string | undefined, signal: AbortSignal, body?: object,
   fetcher = fetch, connection?: Connection, auth?: Record<string, string>, relay = false) {
   checkSignal(signal, connection?.name);
@@ -108,7 +122,8 @@ async function requestAt(url: string, key: string | undefined, signal: AbortSign
   try {
     response = await fetcher(url, {
       redirect: 'error', signal, method: body ? 'POST' : 'GET',
-      headers: { ...(auth ?? (key ? { Authorization: 'Bearer ' + key } : {})), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { ...(auth ?? (key ? { Authorization: 'Bearer ' + key } : {})), ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...openRouterAppHeaders(url) },
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch (error) {
