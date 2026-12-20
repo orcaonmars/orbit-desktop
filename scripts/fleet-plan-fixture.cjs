@@ -1,10 +1,94 @@
 // Drive the real renderer; the picker and clipboard are isolated and no Fleet task may start.
 const assert = require('node:assert/strict');
 const { dialog, ipcMain } = require('electron');
+const { once, EventEmitter } = require('node:events');
+
+/** Deferred IPC at the real renderer boundary; no model server or task execution. */
+async function checkDraftReplies({ run, click, until, fill, changeFolder, folder }) {
+  const gates = new EventEmitter();
+  const waitFor = event => once(gates, event, { signal: AbortSignal.timeout(10_000) }).then(([release]) => release);
+  const goal = text => fill('#plan-goal', text);
+  const draftButton = '.fleet-plan .fleet-row-actions > button.secondary';
+  const drafting = () => click(draftButton);
+  const settled = () => until(
+    '!!document.querySelector(' + JSON.stringify(draftButton + ':enabled') + ') || !!document.querySelector(".fleet-plan fieldset")',
+    'draft request settled');
+  const readGoal = () => run('document.querySelector("#plan-goal").value');
+  const tasks = () => run('document.querySelectorAll(".fleet-plan fieldset").length');
+  const suggestions = (goal, folder) => ({ ok: true, value: {
+    goal, folder, parallel: 1, turns: 8, minutes: 15,
+    tasks: [{ name: 'Check the list', scope: 'src', after: [] }, { name: 'Update the guide', scope: 'docs', after: [] }],
+  } });
+  const model = 'Example model';
+  const firstGoal = await readGoal();
+  let probes = 0;
+  const drafts = [];
+  ipcMain.removeHandler('orbit:probeLocal');
+  ipcMain.handle('orbit:probeLocal', (_, kind) => {
+    assert.equal(kind, 'lmstudio');
+    if (++probes === 1) return new Promise(release => gates.emit('probe', release));
+    return { ok: true, value: [model] };
+  });
+  ipcMain.removeHandler('orbit:fleetDraftGoal');
+  ipcMain.handle('orbit:fleetDraftGoal', (_, requestedGoal, requestedFolder, requestedModel) => {
+    drafts.push([requestedGoal, requestedFolder, requestedModel]);
+    // Let an incorrect obsolete draft finish so the baseline fails on its actual behavior.
+    if (requestedGoal === firstGoal) return suggestions(requestedGoal, requestedFolder);
+    return new Promise(release => gates.emit('draft', release));
+  });
+
+  const probe = waitFor('probe');
+  await drafting();
+  const finishProbe = await probe;
+  const secondGoal = 'Export receipts and notes';
+  await goal(secondGoal);
+  finishProbe({ ok: true, value: [model] });
+  await settled();
+  assert.deepEqual(drafts, [], 'An old model lookup must not request a draft for superseded inputs');
+  assert.equal(await readGoal(), secondGoal);
+
+  let pending = waitFor('draft');
+  await drafting();
+  let finish = await pending;
+  assert.equal(probes, 2, 'The obsolete lookup must not populate the model picker');
+  assert.deepEqual(drafts.at(-1), [secondGoal, folder, model]);
+  const latestGoal = '整理最新收据';
+  await goal(latestGoal);
+  finish(suggestions(secondGoal, folder));
+  await settled();
+  assert.equal(await readGoal(), latestGoal, 'A late suggestion must not replace the new goal');
+  assert.equal(await tasks(), 0);
+
+  pending = waitFor('draft');
+  await drafting();
+  finish = await pending;
+  assert.deepEqual(drafts.at(-1), [latestGoal, folder, model]);
+  const latestFolder = folder + '-new';
+  await changeFolder(latestFolder);
+  finish({ ok: false, error: 'The old project could not be drafted.' });
+  await settled();
+  assert.equal(await run('document.querySelector(".fleet-plan [role=alert]")?.textContent ?? ""'), '',
+    'An obsolete error must not be announced for the new folder');
+  assert.equal(await readGoal(), latestGoal);
+  assert.equal(await tasks(), 0);
+
+  pending = waitFor('draft');
+  await drafting();
+  finish = await pending;
+  assert.deepEqual(drafts, [[secondGoal, folder, model], [latestGoal, folder, model], [latestGoal, latestFolder, model]]);
+  finish(suggestions(latestGoal, latestFolder));
+  await until('document.querySelectorAll(".fleet-plan fieldset").length === 2', 'current suggestions');
+  assert.equal(await readGoal(), latestGoal);
+  assert.equal(await run('document.querySelector(".fleet-plan fieldset input").value'), 'Check the list');
+  await click(draftButton); // Discard the fixture suggestions before the existing manual-plan flow.
+  await changeFolder(folder);
+  await goal(firstGoal);
+}
 
 module.exports = async ({ win, run, click, until }) => {
   const folder = 'D:\\Projects\\Example';
-  dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
+  let selectedFolder = folder;
+  dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [selectedFolder] });
   let copy;
   ipcMain.removeHandler('orbit:copy');
   ipcMain.handle('orbit:copy', (_, text) => { copy = text; return { ok: true }; });
@@ -25,6 +109,13 @@ module.exports = async ({ win, run, click, until }) => {
   await click('.fleet-plan .fleet-folder-row button');
   const ready = "!!document.querySelector('.fleet-plan .primary:enabled')";
   await until(ready, 'project chosen');
+  const changeFolder = async path => {
+    selectedFolder = path;
+    await click('.fleet-plan .fleet-folder-row button');
+    await until('document.querySelector(".fleet-plan .fleet-folder-path").textContent === ' + JSON.stringify(path), 'project changed');
+  };
+  await checkDraftReplies({ run, click, until, fill, changeFolder, folder });
+  await until(ready, 'manual draft ready');
   await click('.fleet-plan .primary');
   await until("document.querySelectorAll('.fleet-plan fieldset').length === 3", 'editable tasks');
   const path = '.fleet-plan fieldset label:nth-child(2) input';

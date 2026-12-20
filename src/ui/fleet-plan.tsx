@@ -52,14 +52,17 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
   const [drafted, setDrafted] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const modelPicker = useRef<HTMLSelectElement>(null);
+  const draftRevision = useRef(0);
   const first = !plan.tasks.length;
   const issue = first ? undefined : planProblem(plan, slots);
   const preview = review === plan && !issue;
   useEffect(() => { if (review && issue) setReview(undefined); }, [issue, review]);
   useEffect(() => { if (active) heading.current?.focus(); }, [first, preview]);
+  useEffect(() => () => { draftRevision.current++; }, []);
   if (!active) return null;
 
   function change(update: Partial<FleetPlan>) {
+    if (update.goal !== undefined || update.folder !== undefined) draftRevision.current++;
     setReview(undefined);
     setNotice('');
     setPlan(previous => ({ ...previous, ...update }));
@@ -68,6 +71,8 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
     change({ tasks: plan.tasks.map((task, i) => index === i ? { ...task, ...update } : task) });
   }
   async function pick() {
+    // A suggestion for the previous folder must not land while the picker is open.
+    draftRevision.current++;
     setPicking(true);
     setNotice('');
     try {
@@ -80,25 +85,33 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
 
   /** List the loaded LM Studio models first; with one, draft straight away. */
   async function askModel(chosen = helper) {
+    const revision = ++draftRevision.current;
+    const isCurrent = () => revision === draftRevision.current;
     setDrafting(true);
     setNotice('');
     try {
       let name = chosen;
       if (!name) {
         const reply = await window.orbit.probeLocal('lmstudio');
+        if (!isCurrent()) return;
         if (!reply.ok || !reply.value.length) throw Error(uiText(en.l10n_load_a_local_model_in_lm_studio_then_try_again));
         setHelpers(reply.value);
-        if (reply.value.length > 1) { requestAnimationFrame(() => modelPicker.current?.focus()); return; }
+        if (reply.value.length > 1) {
+          requestAnimationFrame(() => { if (isCurrent()) modelPicker.current?.focus(); });
+          return;
+        }
         name = reply.value[0];
         setHelper(name);
       }
       const reply = await window.orbit.fleetDraftGoal(plan.goal, plan.folder, name);
+      if (!isCurrent()) return;
       if (!reply.ok) throw Error(reply.error);
       setReview(undefined);
       setPlan(reply.value);
       setDrafted(true);
-    } catch (error) { setNotice(error instanceof Error && error.message ? error.message : uiText(en.fleet_could_not_draft)); }
-    finally { setDrafting(false); }
+    } catch (error) {
+      if (isCurrent()) setNotice(error instanceof Error && error.message ? error.message : uiText(en.fleet_could_not_draft));
+    } finally { setDrafting(false); }
   }
 
   return <section className="setting-card fleet-plan" aria-labelledby="plan-heading">
