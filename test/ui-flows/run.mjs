@@ -114,11 +114,20 @@ async function languages(client,page){
   const chinese=page.getByRole('combobox',{name:'语言',exact:true});
   assert.equal(await chinese.inputValue(),'zh-CN');
   assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
+  await button(page,'关闭设置').click();
+  await page.locator('.model-chip').click();
+  const modelGroup=page.getByRole('radiogroup',{name:/ 的模型$/});
+  await visible(modelGroup.getByRole('radio',{name:/Museum fixture/}));
+  await page.locator('.model-chip').press('Escape');
+  await button(page,'设置').click();
   await chinese.selectOption('en');
   await visible(page.getByRole('heading',{name:'Settings',exact:true}));
   assert.equal(await language.inputValue(),'en');
   assert.equal(await page.locator('html').getAttribute('lang'),'en');
   assert.deepEqual((await stats(client)).languages.slice(-2),['zh-CN','en']);
+  await button(page,'Close settings').click();
+  await page.locator('.model-chip').click();
+  await visible(page.getByRole('radiogroup',{name:/ models$/}).getByRole('radio',{name:/Museum fixture/}));
 }
 async function snip(client,page){
   await visible(page.getByText('Museum fixture',{exact:true}));
