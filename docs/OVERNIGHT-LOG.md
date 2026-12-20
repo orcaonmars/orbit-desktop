@@ -13,3 +13,9 @@
 ### Verification
 
 After #289, [app CI](https://github.com/orcaonmars/orbit-desktop/actions/runs/50596498615), [Windows packaging](https://github.com/orcaonmars/orbit-desktop/actions/runs/50596498580) and [native packaging](https://github.com/orcaonmars/orbit-desktop/actions/runs/50596498597) passed on main. No live providers, real pairing or manual Windows install were tested in this work.
+
+### In progress
+
+- The [#290](https://github.com/orcaonmars/orbit-desktop/pull/290) long-chat fixture was still in verification and had not merged. The Fleet coordinator was not wired into the app.
+
+Owner: No action needed this interval.
