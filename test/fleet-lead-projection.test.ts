@@ -28,9 +28,9 @@ describe('Read-only Fleet lead projection', () => {
   it('keeps only fixed metadata from the actual coordinator and is assignable to the leaf DTO', () => {
     const state = reserved();
     const result: LeadConversationView = projectLeadTimeline(state);
-    expect(result).toEqual({ state: 'ready', phase: 'running', decisions: [
-      { seq: 1, at: 1001, decision: 'plan-approved' }, { seq: 2, at: 1002, decision: 'worker-started', worker: 1 },
-    ], workers: [{ number: 1, state: 'working', attempt: 1 }, { number: 2, state: 'waiting', attempt: 0 }] });
+    expect(result).toEqual({ state: 'ready', phase: 'approved', decisions: [
+      { seq: 1, at: 1001, decision: 'plan-approved' }, { seq: 2, at: 1002, decision: 'attempt-reserved', worker: 1 },
+    ], workers: [{ number: 1, state: 'unconfirmed', attempt: 1 }, { number: 2, state: 'waiting', attempt: 0 }] });
     expect(JSON.stringify(result)).not.toMatch(/private|personal|paths|logs|budgetMicros|attemptId/);
     expect(Object.isFrozen(result)).toBe(true);
     if (result.state !== 'ready') throw new Error('expected ready');
@@ -39,15 +39,32 @@ describe('Read-only Fleet lead projection', () => {
     expect(result.decisions[0]).not.toBe(state.run.log[0]);
   });
 
-  it('shows a retry only once a replacement attempt starts, not when it is requested', () => {
+  it('shows a retry reservation only when a replacement reservation is accepted', () => {
     let state = recordLeadReceipt(reserved(), { ...first, processedAt: 1003, actualMicros: 4, ok: false });
     state = advanceLeadCoordinator(state, { ...ctx, now: 1004, type: 'retry', task: 1, attempt: 1 });
     expect(projectLeadTimeline(state)).not.toMatchObject({
-      decisions: expect.arrayContaining([expect.objectContaining({ decision: 'worker-retried' })]),
+      decisions: expect.arrayContaining([expect.objectContaining({ decision: 'retry-reserved' })]),
     });
-    state = reserved(state, { ...first, attempt: 2, attemptId: 'private-retry-marker' }, 1005);
+    const retry = { ...first, attempt: 2, attemptId: 'private-retry-marker' };
+    const held = proposeLeadAttempt(state, { ...retry, now: 1005, quoteMicros: null });
+    expect(held).toMatchObject({ status: 'held', reason: 'unknown-price' });
+    expect(projectLeadTimeline(held.state)).toEqual(projectLeadTimeline(state));
+    state = reserved(held.state, retry, 1006);
     expect(projectLeadTimeline(state)).toMatchObject({
-      decisions: expect.arrayContaining([{ seq: 5, at: 1005, decision: 'worker-retried', worker: 1 }]),
+      decisions: [{ seq: 1, at: 1001, decision: 'plan-approved' },
+        { seq: 2, at: 1002, decision: 'attempt-reserved', worker: 1 },
+        { seq: 5, at: 1006, decision: 'retry-reserved', worker: 1 }],
+      workers: [{ number: 1, state: 'unconfirmed', attempt: 2 }, { number: 2, state: 'waiting', attempt: 0 }],
+    });
+  });
+
+  it('keeps progress unconfirmed when a late receipt only settles accounting', () => {
+    const state = advanceLeadCoordinator(reserved(), { ...ctx, now: 1005, type: 'tick' });
+    const settled = recordLeadReceipt(state, { ...first, processedAt: 1003, actualMicros: 4, ok: true });
+    expect(settled.budget.attempts.get(first.attemptId)).toMatchObject({ state: 'settled', actualMicros: 4 });
+    expect(projectLeadTimeline(settled)).toEqual(projectLeadTimeline(state));
+    expect(projectLeadTimeline(settled)).toMatchObject({
+      workers: [{ number: 1, state: 'unconfirmed', attempt: 1 }, { number: 2, state: 'waiting', attempt: 0 }],
     });
   });
 
@@ -59,7 +76,7 @@ describe('Read-only Fleet lead projection', () => {
     expect(projectLeadTimeline(incident)).toEqual({ state: 'unavailable' });
   });
 
-  it('does not show unsettled attempts as working after Stop or expiry', () => {
+  it('does not show unsettled attempts as active after Stop or expiry', () => {
     const state = reserved();
     const stopped = advanceLeadCoordinator(state, { ...ctx, now: 1006, type: 'stop' });
     const expired = advanceLeadCoordinator(state, { ...ctx, now: 2000, type: 'tick' });
@@ -75,7 +92,7 @@ describe('Read-only Fleet lead projection', () => {
     let state = reserved(reserved(), second, 1003);
     for (const [task, receipt] of [first, second].entries()) {
       state = recordLeadReceipt(state, { ...receipt, processedAt: 1010 + task * 2, actualMicros: 3, ok: true });
-      expect(projectLeadTimeline(state)).toMatchObject({ state: 'ready', phase: 'running' });
+      expect(projectLeadTimeline(state)).toMatchObject({ state: 'ready', phase: 'approved' });
       state = advanceLeadCoordinator(state, { ...ctx, type: 'review', now: 1011 + task * 2,
         task: task + 1, attempt: 1, accepted: true });
     }

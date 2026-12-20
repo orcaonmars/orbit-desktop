@@ -1,20 +1,20 @@
 import type { LeadCoordinator } from './lead-coordinator';
 import type { LeadRun } from './lead-reducer';
 
-type TimelineDecision = 'plan-approved' | 'worker-started' | 'worker-retried' | 'worker-finished' | 'stopped';
+type TimelineDecision = 'plan-approved' | 'attempt-reserved' | 'retry-reserved' | 'worker-finished' | 'stopped';
 type TimelineEntry = Readonly<{ seq: number; at: number; decision: TimelineDecision; worker?: number }>;
-type WorkerStatus = 'waiting' | 'working' | 'failed' | 'reviewed';
+type WorkerStatus = 'waiting' | 'unconfirmed' | 'failed' | 'reviewed';
 type WorkerRow = Readonly<{ number: number; state: WorkerStatus; attempt: number }>;
 
 const phases = {
-  'awaiting-plan': 'draft', running: 'running', stopped: 'stopped', expired: 'stopped',
+  'awaiting-plan': 'draft', running: 'approved', stopped: 'stopped', expired: 'stopped',
   'awaiting-final-review': 'ready-for-pc-review',
 } as const satisfies Record<LeadRun['phase'], string>;
 const workerStatus = {
-  pending: 'waiting', running: 'working', succeeded: 'waiting', failed: 'failed', reviewed: 'reviewed',
+  pending: 'waiting', running: 'unconfirmed', succeeded: 'waiting', failed: 'failed', reviewed: 'reviewed',
 } as const satisfies Record<LeadRun['tasks'][number]['phase'], WorkerStatus>;
 const reasons = {
-  'plan-revised': undefined, 'plan-approved': 'plan-approved', 'attempt-started': 'worker-started',
+  'plan-revised': undefined, 'plan-approved': 'plan-approved', 'attempt-started': 'attempt-reserved',
   'attempt-succeeded': 'worker-finished', 'attempt-failed': undefined, 'result-accepted': undefined,
   'result-rejected': undefined, 'retry-requested': undefined, 'stop-requested': 'stopped', 'deadline-reached': 'stopped',
 } as const satisfies Record<LeadRun['log'][number]['reason'], TimelineDecision | undefined>;
@@ -60,9 +60,10 @@ export function projectLeadTimeline(coordinator: LeadCoordinator | undefined): L
     if (entry.revision !== run.revision) continue;
     let decision: TimelineDecision | undefined = reasons[entry.reason];
     if (!decision) continue;
-    const isWorker = decision === 'worker-started' || decision === 'worker-finished';
+    const isWorker = decision === 'attempt-reserved' || decision === 'worker-finished';
     if (isWorker && (!integer(entry.task, 1, run.tasks.length) || !integer(entry.attempt, 1, 2))) return unavailable;
-    if (decision === 'worker-started' && entry.attempt === 2) decision = 'worker-retried';
+    // The reducer records begin at reservation, before any dispatch can be confirmed.
+    if (decision === 'attempt-reserved' && entry.attempt === 2) decision = 'retry-reserved';
     decisions.push(Object.freeze({ seq, at: entry.now, decision, ...(isWorker ? { worker: entry.task } : {}) }));
   }
   return Object.freeze({ state: 'ready', phase, decisions: Object.freeze(decisions), workers: Object.freeze(workers) });

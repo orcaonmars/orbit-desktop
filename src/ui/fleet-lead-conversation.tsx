@@ -1,8 +1,8 @@
 import { Icon } from './visuals';
 
-type Phase = 'draft' | 'running' | 'waiting-review' | 'budget-paused' | 'stopped' | 'ready-for-pc-review';
-type Decision = 'plan-approved' | 'worker-started' | 'worker-retried' | 'worker-finished' | 'budget-paused' | 'stopped';
-type WorkerState = 'waiting' | 'working' | 'failed' | 'reviewed';
+type Phase = 'draft' | 'approved' | 'waiting-review' | 'budget-paused' | 'stopped' | 'ready-for-pc-review';
+type Decision = 'plan-approved' | 'attempt-reserved' | 'retry-reserved' | 'worker-finished' | 'budget-paused' | 'stopped';
+type WorkerState = 'waiting' | 'unconfirmed' | 'failed' | 'reviewed';
 
 type Entry = Readonly<{ seq: number; at: number; decision: Decision; worker?: number }>;
 type Worker = Readonly<{ number: number; state: WorkerState; attempt: number }>;

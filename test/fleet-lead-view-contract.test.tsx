@@ -10,22 +10,22 @@ const en: LeadConversationLabels = {
   locale: 'en-US', heading: 'Fleet lead', loading: 'Loading conversation', unavailable: 'Lead conversation unavailable',
   stale: 'Last known status:', timeline: 'Timeline', noUpdates: 'No decisions yet', timelineUnavailable: 'Timeline unavailable',
   workerDetails: 'Worker details', noWorkers: 'No worker details yet', worker: 'Worker', attempt: 'Attempt',
-  phases: { draft: 'Drafting a plan', running: 'Work in progress', 'waiting-review': 'Waiting for review',
+  phases: { draft: 'Drafting a plan', approved: 'Approved plan', 'waiting-review': 'Waiting for review',
     'budget-paused': 'Paused at the budget limit', stopped: 'Stopped', 'ready-for-pc-review': 'Ready for PC review' },
-  decisions: { 'plan-approved': 'Plan approved', 'worker-started': 'Worker started', 'worker-retried': 'Worker retried',
+  decisions: { 'plan-approved': 'Plan approved', 'attempt-reserved': 'Budget reserved for attempt', 'retry-reserved': 'Budget reserved for retry',
     'worker-finished': 'Worker finished', 'budget-paused': 'Budget reached', stopped: 'Lead stopped' },
-  workers: { waiting: 'Waiting', working: 'Working', failed: 'Failed', reviewed: 'Reviewed' },
+  workers: { waiting: 'Waiting', unconfirmed: 'Progress unconfirmed', failed: 'Failed', reviewed: 'Reviewed' },
 };
 
 const zh: LeadConversationLabels = {
   locale: 'zh-CN', heading: '任务领队', loading: '正在加载领队对话', unavailable: '暂时无法查看领队对话',
   stale: '上次状态：', timeline: '进度记录', noUpdates: '还没有进度记录', timelineUnavailable: '暂时无法查看进度记录',
   workerDetails: '任务详情', noWorkers: '还没有任务详情', worker: '任务', attempt: '尝试次数',
-  phases: { draft: '正在拟定计划', running: '正在执行', 'waiting-review': '等待审核',
+  phases: { draft: '正在拟定计划', approved: '计划已获批准', 'waiting-review': '等待审核',
     'budget-paused': '已达到预算上限，任务暂停', stopped: '已停止', 'ready-for-pc-review': '等待在电脑上审核' },
-  decisions: { 'plan-approved': '计划已批准', 'worker-started': '任务已开始', 'worker-retried': '任务已重试',
+  decisions: { 'plan-approved': '计划已批准', 'attempt-reserved': '已为本次尝试预留额度', 'retry-reserved': '已为重试预留额度',
     'worker-finished': '任务已完成', 'budget-paused': '已达到预算上限', stopped: '领队已停止' },
-  workers: { waiting: '等待中', working: '执行中', failed: '失败', reviewed: '已审核' },
+  workers: { waiting: '等待中', unconfirmed: '进度待确认', failed: '失败', reviewed: '已审核' },
 };
 
 const ctx = { job: 'private-marker-job', revision: 1 };
@@ -57,20 +57,27 @@ const render = (state: LeadCoordinator, labels: LeadConversationLabels) =>
   renderToStaticMarkup(<FleetLeadConversation view={projectLeadTimeline(state)} labels={labels}/>);
 
 describe.each([en, zh])('Lead state-to-view contract in $locale', labels => {
-  it('renders actual retry chronology, then keeps Stop after a late reconciled receipt', () => {
+  it('reports reserved attempts, then keeps Stop after a late reconciled receipt', () => {
     let state = admit(startState(), first, 1002);
+    const initial = render(state, labels);
+    expect(initial).toContain(labels.phases.approved);
+    expect(initial).toContain(labels.decisions['attempt-reserved']);
+    expect(initial).toContain(labels.workers.unconfirmed);
+    expect(initial).not.toMatch(/Worker started|Worker retried|Work in progress|\bWorking\b|任务已开始|任务已重试|正在执行|执行中/);
     state = recordLeadReceipt(state, { ...first, processedAt: 1003, actualMicros: 4, ok: false });
     expect(render(state, labels)).toContain(labels.workers.failed);
     state = advanceLeadCoordinator(state, { ...ctx, now: 1004, type: 'retry', task: 1, attempt: 1 });
-    expect(render(state, labels)).not.toContain(labels.decisions['worker-retried']);
+    expect(render(state, labels)).not.toContain(labels.decisions['retry-reserved']);
     state = admit(state, retry, 1005);
-    const running = render(state, labels);
-    expect(running).toContain(labels.workerDetails);
-    const started = labels.decisions['worker-started'];
-    const retried = labels.decisions['worker-retried'];
-    expect(running).toContain(started);
-    expect(running).toContain(retried);
-    expect(running.indexOf(started)).toBeLessThan(running.indexOf(retried));
+    const pending = render(state, labels);
+    expect(pending).toContain(labels.workerDetails);
+    expect(pending).toContain(labels.workers.unconfirmed);
+    const firstReservation = labels.decisions['attempt-reserved'];
+    const retryReservation = labels.decisions['retry-reserved'];
+    expect(pending).toContain(firstReservation);
+    expect(pending).toContain(retryReservation);
+    expect(pending.indexOf(firstReservation)).toBeLessThan(pending.indexOf(retryReservation));
+    expect(pending).not.toMatch(/Worker started|Worker retried|Work in progress|\bWorking\b|任务已开始|任务已重试|正在执行|执行中/);
     state = advanceLeadCoordinator(state, { ...ctx, now: 1006, type: 'stop' });
     const stopped = render(state, labels);
     state = recordLeadReceipt(state, { ...retry, processedAt: 1007, actualMicros: 7, ok: true });
@@ -79,6 +86,7 @@ describe.each([en, zh])('Lead state-to-view contract in $locale', labels => {
     expect(stopped).toContain(labels.phases.stopped);
     expect(stopped).toContain(labels.decisions.stopped);
     expect(stopped).not.toContain(labels.decisions['worker-finished']);
+    expect(stopped).not.toContain(labels.workers.unconfirmed);
     expect(stopped).not.toMatch(/private-marker|<(?:button|input|textarea|form)(?:\s|>)/i);
     expect(stopped.match(/role="status"/g)).toHaveLength(1);
   });
