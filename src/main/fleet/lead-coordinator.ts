@@ -69,7 +69,9 @@ export function recordLeadReceipt(state: LeadCoordinator, input: AttemptContext 
   const settlement = settleLeadCost(tick.budget, attemptId, actualMicros);
   // A repeated receipt may still reveal an accounting incident, but cannot publish a result again.
   const wasSettled = tick.budget.attempts.get(attemptId)?.state === 'settled';
-  const run = settlement.status === 'settled' && !wasSettled && settlement.budget.incident?.attemptId !== attemptId
+  const canProject = settlement.status === 'settled' && !wasSettled &&
+    !settlement.budget.attempts.get(attemptId)?.incident && settlement.budget.incident?.attemptId !== attemptId;
+  const run = canProject
     ? reduceLeadRun(tick.run, { type: 'settle', job, revision, task, attempt, now, ok })
     : tick.run;
   if (run === tick.run && settlement.budget === tick.budget) return tick;

@@ -7,10 +7,10 @@ const whole = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const identifier = (id: string) => typeof id === 'string' && /^[a-z0-9_-]{1,128}$/i.test(id);
 
-type Attempt = Readonly<{ taskId: string; reservedMicros: number } & (
+type Incident = Readonly<{ reason: 'over-quote' | 'receipt-conflict'; attemptId: string; reportedMicros: number }>;
+type Attempt = Readonly<{ taskId: string; reservedMicros: number; incident?: Incident } & (
   { state: 'reserved' | 'uncertain' } | { state: 'settled'; actualMicros: number }
 )>;
-type Incident = Readonly<{ reason: 'over-quote' | 'receipt-conflict'; attemptId: string; reportedMicros: number }>;
 
 export interface LeadBudget {
   readonly jobCapMicros: number;
@@ -88,21 +88,25 @@ export function settleLeadCost(
 ): Settled | Pause {
   const attempt = budget.attempts.get(attemptId);
   if (!attempt) return pause(budget, 'invalid-attempt');
-  // Continue accounting for already-dispatched attempts even while a job is frozen.
+  // Continue accounting for already-dispatched siblings even while a job is frozen.
+  if (attempt.state === 'settled' && (!whole(actualMicros) || actualMicros === attempt.actualMicros)) {
+    return { status: 'settled', budget };
+  }
+  // A later number is not a reconciliation of this attempt's conflicting evidence.
+  if (attempt.incident) return pause(budget, attempt.incident.reason);
   if (!whole(actualMicros)) {
-    if (attempt.state === 'settled') return { status: 'settled', budget };
     return pause(attempt.state === 'uncertain' ? budget : withAttempt(budget, attemptId, {
       ...attempt, state: 'uncertain',
     }), 'unsettled-cost');
   }
-  if (attempt.state === 'settled' && actualMicros === attempt.actualMicros) return { status: 'settled', budget };
   if (attempt.state === 'settled' || actualMicros > attempt.reservedMicros) {
     // The quote's guarantee failed, or the receipts disagree. Keep the evidence,
     // fail closed, and do not pretend that a larger provider bill was prevented.
     const reason = attempt.state === 'settled' ? 'receipt-conflict' : 'over-quote';
-    return pause(budget.incident ? budget : { ...budget, incident: {
-      reason, attemptId, reportedMicros: actualMicros,
-    } }, reason);
+    // Retain one incident per already-booked attempt; keep the first as the job-wide latch.
+    const incident: Incident = Object.freeze({ reason, attemptId, reportedMicros: actualMicros });
+    return pause({ ...withAttempt(budget, attemptId, { ...attempt, incident }),
+      incident: budget.incident ?? incident }, reason);
   }
   return { status: 'settled', budget: withAttempt(budget, attemptId, {
     ...attempt, state: 'settled', actualMicros,

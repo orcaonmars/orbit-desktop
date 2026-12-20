@@ -123,6 +123,42 @@ describe('Fleet lead budget coordination (proposal only)', () => {
     });
   });
 
+  it('never projects success for a second unresolved receipt anomaly', () => {
+    const plan = { ...draft().plan, tasks: [...scope, { name: 'Check notes', scope: 'docs', after: [] }], parallel: 3 };
+    const fresh = createLeadRun({ job: ctx.job, now: 10, deadline: 100, plan })!;
+    const unaffected = { ...ctx, task: 3, attempt: 1, attemptId: 'opaque-c' };
+    const approved = reduceLeadRun(fresh, { ...ctx, type: 'approve-plan', now: 11 });
+    const initial = createLeadCoordinator(approved, 100, [...caps, { id: 'part-three', capMicros: 30 }])!;
+    const a = proposeLeadAttempt(initial, { ...first, now: 12, quoteMicros: 40 });
+    const b = proposeLeadAttempt(a.state, { ...other, now: 13, quoteMicros: 30 });
+    const c = proposeLeadAttempt(b.state, { ...unaffected, now: 14, quoteMicros: 20 });
+    expect([a.status, b.status, c.status]).toEqual(['reserved', 'reserved', 'reserved']);
+
+    let state = recordLeadReceipt(c.state, { ...first, processedAt: 15, actualMicros: 20, ok: true });
+    state = recordLeadReceipt(state, { ...first, processedAt: 16, actualMicros: 21, ok: true });
+    const firstIncident = state.budget.incident;
+    expect(firstIncident).toEqual({ attemptId: first.attemptId, reason: 'receipt-conflict', reportedMicros: 21 });
+    expect(state.budget.attempts.get(first.attemptId)).toMatchObject({ state: 'settled', actualMicros: 20, incident: firstIncident });
+    state = recordLeadReceipt(state, { ...other, processedAt: 17, actualMicros: 31, ok: true });
+    expect(state.budget.incident).toBe(firstIncident);
+    const secondAttempt = state.budget.attempts.get(other.attemptId);
+    expect(secondAttempt).toMatchObject({ state: 'reserved', reservedMicros: 30, incident: {
+      attemptId: other.attemptId, reason: 'over-quote', reportedMicros: 31,
+    } });
+    expect(state.run.tasks[1].phase).toBe('running');
+
+    const unaffectedReceipt = { ...unaffected, processedAt: 18, actualMicros: 12, ok: true };
+    state = recordLeadReceipt(state, unaffectedReceipt);
+    expect(state.budget.attempts.get(unaffected.attemptId)).toMatchObject({ state: 'settled', actualMicros: 12 });
+    expect(recordLeadReceipt(state, unaffectedReceipt)).toBe(state);
+
+    const inconsistent = recordLeadReceipt(state, { ...other, processedAt: 19, actualMicros: 25, ok: true });
+    expect(inconsistent.run.tasks[1].phase).not.toBe('succeeded');
+    expect(inconsistent.budget.attempts.get(other.attemptId)).toBe(secondAttempt);
+    expect(inconsistent.budget.incident).toBe(firstIncident);
+    expect(remainingLeadBudget(inconsistent.budget, caps[1].id)).toEqual({ jobMicros: 0, taskMicros: 0 });
+  });
+
   it('checks job, revision, row and attempt before recording any receipt', () => {
     const { booked } = fixture();
     for (const wrong of [{ job: 'other-job' }, { revision: 2 }, { task: 2 }, { attempt: 2 }, { attemptId: 'wrong' }]) {
