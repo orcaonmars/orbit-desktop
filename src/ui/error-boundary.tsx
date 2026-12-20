@@ -34,7 +34,7 @@ export function ScreenError({ details, reload, copy }: FallbackProps) {
 type BoundaryProps = { children: ReactNode; reload?: () => void };
 type BoundaryState = { error?: unknown; componentStack?: string | null };
 
-/** Catches a screen that throws while rendering, logs it for diagnostics and shows ScreenError instead of a blank window. */
+/** Catches a screen that throws while rendering, records a diagnostic marker and shows ScreenError instead of a blank window. */
 export class ErrorBoundary extends Component<BoundaryProps, BoundaryState> {
   state: BoundaryState = {};
 
@@ -42,10 +42,10 @@ export class ErrorBoundary extends Component<BoundaryProps, BoundaryState> {
     return { error };
   }
 
-  componentDidCatch(error: unknown, info: ErrorInfo) {
+  componentDidCatch(_error: unknown, info: ErrorInfo) {
     this.setState({ componentStack: info.componentStack });
-    // The main process counts lines that start with the marker. The rest stays in the renderer's console.
-    console.error(screenErrorMarker, errorDetails(error, info.componentStack));
+    // Count the failure without logging details that are only for explicit copying.
+    console.error(screenErrorMarker);
   }
 
   render() {

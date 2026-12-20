@@ -1,9 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { Children, isValidElement, useState, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import { screenErrorMarker, screenErrorMessage } from '../src/friendly-error';
 import { ErrorBoundary, errorDetails, ScreenError } from '../src/ui/error-boundary';
+
+vi.mock('react', async importOriginal => {
+  const react = await importOriginal<typeof import('react')>();
+  return { ...react, useState: vi.fn(react.useState) };
+});
 
 afterEach(() => { vi.restoreAllMocks(); });
 
@@ -42,15 +48,41 @@ it('falls back even when a screen throws undefined', () => {
   expect(renderToStaticMarkup(<>{boundary.render()}</>)).toContain(screenErrorMessage);
 });
 
-it('logs the crash with the marker the main process counts', () => {
+it.each([
+  { kind: 'Error', thrown: new Error('fixture-only-error-message') },
+  { kind: 'string', thrown: 'fixture-only-thrown-string' },
+])('logs only the fixed marker for a thrown $kind', ({ thrown }) => {
   const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
   const boundary = new ErrorBoundary({ children: null });
   const setState = vi.spyOn(boundary, 'setState').mockImplementation(() => {});
-  boundary.componentDidCatch(new Error('Broken screen'), { componentStack: stack });
-  expect(setState).toHaveBeenCalledWith({ componentStack: stack });
-  expect(logged).toHaveBeenCalledOnce();
-  expect(logged.mock.calls[0][0]).toBe(screenErrorMarker);
-  expect(String(logged.mock.calls[0][1])).toContain('Broken screen');
+  const fixtureStack = '\n    at FixtureOnlyScreen (fixture-only.tsx:5:7)\n';
+  boundary.componentDidCatch(thrown, { componentStack: fixtureStack });
+  expect(setState).toHaveBeenCalledExactlyOnceWith({ componentStack: fixtureStack });
+  expect(logged.mock.calls).toEqual([[screenErrorMarker]]);
+});
+
+function findCopyDetailsClick(node: ReactNode): (() => void) | undefined {
+  for (const child of Children.toArray(node)) {
+    if (!isValidElement<{ children?: ReactNode; onClick?: () => void }>(child)) continue;
+    if (child.type === 'button' && child.props.children === 'Copy details') return child.props.onClick;
+    const nested = findCopyDetailsClick(child.props.children);
+    if (nested) return nested;
+  }
+}
+
+it('passes unchanged details to the copy sink only when Copy details is clicked', async () => {
+  const details = errorDetails(new Error('fixture-only-copy-details'), stack);
+  const copy = vi.fn(async (_text: string) => {});
+  const setCopyStatus = vi.fn();
+  vi.mocked(useState).mockReturnValueOnce([undefined, setCopyStatus]);
+
+  const click = findCopyDetailsClick(ScreenError({ details, reload: () => {}, copy }));
+  expect(copy).not.toHaveBeenCalled();
+  if (!click) throw new Error('Copy details control missing');
+  click();
+  await Promise.resolve();
+  expect(copy).toHaveBeenCalledExactlyOnceWith(details);
+  expect(setCopyStatus).toHaveBeenCalledWith('done');
 });
 
 it('wraps the app root in the boundary', () => {
