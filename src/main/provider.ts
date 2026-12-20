@@ -11,6 +11,7 @@ import { UsageMeter } from './usage-meter';
 import type { ReplyUsage } from '../shared';
 import { addSource, reportSources, type ReportSources } from './search-sources';
 import { presets, requiresWebSearch, webSearchProblem, maxDraftUploads, type Attachment, type Connection, type LocalProviderKind, type Message, type ProviderKind, type ToolCall } from '../shared';
+import { photoModel, strictPhotoNotes } from '../photo-models';
 
 type ToolDefinition = { type: 'function'; function: { name: string; description: string; parameters: object } };
 type Packet = { choices?: { finish_reason?: unknown; delta?: {
@@ -100,6 +101,20 @@ async function errorDetail(response: Response, signal: AbortSignal, relay: boole
   }
 }
 
+/**
+ * OpenRouter's app attribution, so usage shows under Orbit in its app rankings. Only https requests to
+ * openrouter.ai get it, and it names the app and its public repository, nothing about the person or chat.
+ */
+export function openRouterAppHeaders(url: string): Record<string, string> {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === 'https:' && parsed.hostname === 'openrouter.ai') {
+      return { 'HTTP-Referer': 'https://github.com/orcaonmars/orbit-desktop', 'X-Title': 'Orbit' };
+    }
+  } catch { /* An invalid address gets no extra headers. */ }
+  return {};
+}
+
 async function requestAt(url: string, key: string | undefined, signal: AbortSignal, body?: object,
   fetcher = fetch, connection?: Connection, auth?: Record<string, string>, relay = false) {
   checkSignal(signal, connection?.name);
@@ -107,7 +122,8 @@ async function requestAt(url: string, key: string | undefined, signal: AbortSign
   try {
     response = await fetcher(url, {
       redirect: 'error', signal, method: body ? 'POST' : 'GET',
-      headers: { ...(auth ?? (key ? { Authorization: 'Bearer ' + key } : {})), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { ...(auth ?? (key ? { Authorization: 'Bearer ' + key } : {})), ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...openRouterAppHeaders(url) },
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch (error) {
@@ -485,20 +501,30 @@ export async function streamChat(connection: Connection, key: string | undefined
 }
 
 /** Exactly one approved request, with no tools, search, retries, or continuation. */
+/** Servers without strict structured output are asked for the same JSON object in words. */
+function jsonNotes(labels: string[]) {
+  return 'Reply with only a JSON object, no code fence, whose keys are exactly ' + labels.map(label => JSON.stringify(label)).join(', ')
+    + ' and whose values are the notes as strings.';
+}
+
 export async function photoCompletion(connection: Connection, key: string | undefined, text: string, system: string,
   signal: AbortSignal, outputLimit: number, photos?: { files: Attachment[]; labels: string[]; reader: UploadReader }, reviewNotes = false) {
-  if (connection.kind !== 'openai' || connection.webSearch || connection.url !== presets.openai.url ||
+  if (!photoModel(connection) ||
     photos && (!photos.files.length || photos.files.length > maxDraftUploads || photos.files.length !== photos.labels.length ||
       photos.files.some(file => file.kind !== 'image'))) throw new Error('Review the photo destination again.');
   const [content] = await attachmentContent([{ role: 'user', id: 'photos', text, attachments: photos?.files }], photos?.reader);
-  if (Array.isArray(content)) {
+  const strict = strictPhotoNotes(connection);
+  if (Array.isArray(content) && strict) {
     for (const part of content) if (part.type === 'image_url') Object.assign(part.image_url, { detail: 'high' });
   }
-  const schema = photos && { type: 'object', additionalProperties: false, required: photos.labels,
+  const schema = photos && strict && { type: 'object', additionalProperties: false, required: photos.labels,
     properties: Object.fromEntries(photos.labels.map(label => [label, { type: 'string' }])) };
   const response = await request(connection, 'chat/completions', key, signal, {
-    model: connection.model, ...reasoning(connection), stream: true, stream_options: { include_usage: true },
-    max_completion_tokens: outputLimit, messages: [{ role: 'system', content: system }, { role: 'user', content }],
+    model: connection.model, ...reasoning(connection), stream: true,
+    ...(['openai', 'google', 'anthropic', 'ollama'].includes(connection.kind)
+      || providerUrl(connection.kind, connection.url) === presets.lmstudio.url ? { stream_options: { include_usage: true } } : {}),
+    ...(strict ? { max_completion_tokens: outputLimit } : { max_tokens: outputLimit }),
+    messages: [{ role: 'system', content: photos && !strict ? system + ' ' + jsonNotes(photos.labels) : system }, { role: 'user', content }],
     ...(schema ? { response_format: { type: 'json_schema', json_schema: { name: 'photo_notes', strict: true, schema } } } : {}),
   }, !photos && reviewNotes);
   if (!response.body || !response.headers.get('content-type')?.includes('text/event-stream')) {

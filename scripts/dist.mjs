@@ -1,5 +1,6 @@
 import { windowsPackage } from './windows-artifacts.mjs';
 import { copyReleaseNotices } from './release-notices.mjs';
+import { includeInPayload } from './payload-filter.mjs';
 import { spawnSync } from 'node:child_process';
 import { updateConfig, writeUpdateFeed } from './update-feed.mjs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
@@ -28,8 +29,6 @@ const unpacked = join(stage, 'app');
 const payload = join(stage, 'payload.zip');
 const outputs = [{ name: setup, setup: true },
   { name: 'Orbit-Portable-' + version + '-x64.exe', setup: false }];
-const excludeFromPayload = new Set(['.cache', 'default_app.asar']);
-const includeInPayload = source => !excludeFromPayload.has(basename(source).toLowerCase());
 
 try {
   await cp(runtime, unpacked, { recursive: true, filter: includeInPayload });

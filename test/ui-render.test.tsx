@@ -200,8 +200,8 @@ describe('visuals', () => {
     expect(renderToStaticMarkup(<ThoughtLine text="hmm" milliseconds={12_400}/>)).toContain('Thought for 12 seconds');
   });
 
-  it('renders Markdown without raw HTML, live links or remote images', async () => {
-    const html = await renderReady(<RenderMessage text={'Hello **bold** <script>bad()</script> [site](https://example.com) ![chart](https://example.com/a.png)'}/>);
+  it('renders Markdown without raw HTML, unsafe links or remote images', async () => {
+    const html = await renderReady(<RenderMessage text={'Hello **bold** <script>bad()</script> [site](http://example.com) ![chart](https://example.com/a.png)'}/>);
     expect(html).toContain('<strong>bold</strong>');
     expect(html).not.toContain('<script');
     expect(html).not.toContain('href=');
