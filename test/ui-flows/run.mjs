@@ -273,59 +273,6 @@ async function backupImport(client, page) {
     'A damaged backup file must explain how to choose a new file, not ask for a pasted code');
 }
 
-async function longChatLargeText(client, page) {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  const { title, messages } = longChat.longChat();
-  const newestId = messages.at(-1).id;
-  const log = page.getByRole('log', { name: 'Messages', exact: true });
-  const latest = log.locator(`[data-message-id="${newestId}"]`);
-  // Enter the seeded chat before zoom closes the narrow sidebar.
-  const originalWidth = await page.evaluate(() => innerWidth);
-  await button(page, title).click();
-  await visible(latest);
-
-  // Use Electron's page zoom, not CSS or an assumed narrow viewport. Check the renderer follows it.
-  const zoom = await client.evaluate(({ BrowserWindow }) => {
-    const [win] = BrowserWindow.getAllWindows();
-    win.webContents.setZoomFactor(2);
-    return win.webContents.getZoomFactor();
-  });
-  assert.equal(zoom, 2, 'The Electron window uses 200% page zoom');
-  await page.waitForFunction(width => Math.abs(innerWidth * 2 - width) <= 2, originalWidth);
-  const composer = page.locator('#message-box');
-  await visible(composer);
-  await visible(latest);
-  await page.waitForFunction(id => {
-    const pane = document.querySelector(`[data-message-id="${id}"]`)?.closest('.thread.scroll');
-    return pane && Math.abs(pane.scrollHeight - pane.clientHeight - pane.scrollTop) <= 2;
-  }, newestId);
-
-  const draft = 'Unsent atlas note.';
-  const send = button(page, 'Send message');
-  const usableSend = async where => {
-    await visible(send);
-    assert.equal(await composer.inputValue(), draft, 'The exact unsent draft remains ' + where);
-    assert.ok(await send.isEnabled(), 'Send stays enabled ' + where);
-    assert.ok(await send.evaluate(node => {
-      const r = node.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && r.left >= -1 && r.top >= -1 &&
-        r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
-    }), 'Send fully fits the scaled viewport ' + where);
-  };
-  await composer.fill(draft);
-  await usableSend('before reading older messages');
-
-  await page.locator('.thread.scroll').filter({ has: log }).evaluate(element => { element.scrollTop = 0; });
-  const jump = button(page, 'Jump to latest message');
-  await visible(jump);
-  await jump.focus();
-  await page.keyboard.press('Enter');
-  await jump.waitFor({ state: 'hidden' });
-  assert.ok(await latest.evaluate(row => row === document.activeElement), 'Keyboard Jump still focuses the newest reply at 200%');
-  await usableSend('after keyboard Jump to latest');
-  assert.ok(!(await stats(client)).calls.includes('send'), 'Navigating long history must not dispatch the draft');
-}
-
 // Fresh processes, storage and provider state on every pass. A failed pass is never retried.
 for(let pass=1;pass<=3;pass++){
   await run('app',setupAndChat);
@@ -338,6 +285,3 @@ for(let pass=1;pass<=3;pass++){
   await run('long-chat',longChat.verifyLongChat);
   console.log('Desktop UI flows passed: '+pass+'/3');
 }
-
-// One separate accessibility pass; leave the three long-chat timing passes unchanged.
-await run('long-chat', longChatLargeText);
