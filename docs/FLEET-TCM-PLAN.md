@@ -1,0 +1,23 @@
+# Fleet and Task Continuity plan
+
+Fleet lead rounds come first. The goal is one conversation that plans the work, keeps it moving, and asks for a decision only when it cannot safely answer from the approved goal, plan, or workspace.
+
+## Where things stand
+
+The current Fleet plan is still a separate workflow. The user reviews the plan before starting; the PC checks task scopes and reviews edits and combined results. The Android companion can already show existing plans and tasks. [Task Continuity](CONTINUITY.md) can keep supported tasks moving, but this does not mean an in-flight lead job can resume after a crash.
+
+The lead foundations are on main, not available as a live feature:
+
+- [#292](https://github.com/orcaonmars/orbit-desktop/pull/292) models plan revisions, worker attempts, review and the wait for final PC review. It does not dispatch.
+- [#299](https://github.com/orcaonmars/orbit-desktop/pull/299) uses one budget ledger and associates each receipt with its original attempt.
+- [#301](https://github.com/orcaonmars/orbit-desktop/pull/301) tests checkpoint ordering with a fake storage cell. It does not provide production restart.
+- [#302](https://github.com/orcaonmars/orbit-desktop/pull/302) adds the unwired timeline and worker disclosure. [#304](https://github.com/orcaonmars/orbit-desktop/pull/304) adds the read-only projection without paths, prompts, provider output or tool logs.
+
+## Next rounds, in order
+
+1. **Trusted lead on the PC, off by default.** Show the goal, task inputs and outputs, nonoverlapping file scopes, model choices, cost estimate and limits before asking for one exact plan approval. Keep the lead's conversation short and worker details available on demand. Add bounded dispatch only after workspace and budget checks can be verified. Pin the lead and worker models separately; do not silently switch destinations. Keep later questions, retries and steering tied to the current goal and record why decisions changed.
+2. **Safe continuation within that run.** Verify and reconcile each attempt before combining accepted work on the goal branch. Keep missing receipts reserved; never assume a restart can replay an ambiguous attempt. Pause for risk, scope or budget changes. The user still confirms the exact candidate before the final merge into their branch on the PC.
+3. **Typed phone review.** Add a redacted timeline first. Then allow a paired phone to approve the exact plan it can fully show and answer specific questions. An ordinary chat reply is not an approval. Editing approvals and the final merge stay on the PC.
+4. **Test before enabling.** Use fake providers and synthetic projects to prove one plan approval, dispatch, independent worker progress, failure and re-plan, a real candidate conflict, and final review. Include cap/deadline, stale phone responses, stop/restart and duplicate-receipt cases. Keep the setting off by default until that full flow passes. Follow [DESIGN.md](DESIGN.md) and add Simplified Chinese for each display label.
+
+**Task Continuity after the lead rounds:** make loss of connection, stale drafts and overlapping PC/phone changes explicit. Prove which checkpoint can safely resume and which needs review. Then add a compact history and portable export with clear scope. Do not claim crash recovery or physical pairing until separately verified.
