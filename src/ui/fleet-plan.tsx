@@ -2,10 +2,15 @@ import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { planLimits, planProblem, previewPlan, proposePlan, type FleetPlan, type PlanPart } from '../fleet-plan';
+import { checkedPlanDisplayDeadline, type FleetCheckedPlanPreview, type FleetGoalCheckResult } from '../fleet-types';
 import { Icon } from './visuals';
 
-function Preview({ plan, slots, edit, started, drafter }: { plan: FleetPlan; slots: number; edit: () => void; started: () => void;
-  drafter?: { models: string[]; model: string } }) {
+type CheckedPlanObservation = Readonly<{ facts: FleetCheckedPlanPreview; sampledAt: number }>;
+
+function Preview({ plan, slots, edit, started, drafter, checkedPlanObservation }: {
+  plan: FleetPlan; slots: number; edit: () => void; started: () => void;
+  drafter?: { models: string[]; model: string }; checkedPlanObservation?: CheckedPlanObservation;
+}) {
   const { budget, limits, waves, text } = previewPlan(plan, slots);
   const [receipt, setReceipt] = useState('');
   async function copy() {
@@ -36,12 +41,14 @@ function Preview({ plan, slots, edit, started, drafter }: { plan: FleetPlan; slo
       <button className="primary" onClick={() => void copy()}>{uiText(en.copy_plan)}</button>
     </div>
     {receipt && <p role="status" className="fleet-note">{receipt}</p>}
-    <LocalPlanCheck plan={plan} started={started} drafter={drafter}/>
+    <LocalPlanCheck plan={plan} started={started} drafter={drafter} checkedPlanObservation={checkedPlanObservation}/>
   </>;
 }
 
 /** Keep this draft across Fleet tabs, never in saved task history or a phone snapshot. */
-export function FleetPlanEditor({ active, slots, started = () => {} }: { active: boolean; slots: number; started?: () => void }) {
+export function FleetPlanEditor({ active, slots, started = () => {}, checkedPlanObservation }: {
+  active: boolean; slots: number; started?: () => void; checkedPlanObservation?: CheckedPlanObservation;
+}) {
   const [plan, setPlan] = useState<FleetPlan>({ goal: '', folder: '', tasks: [], parallel: 1, turns: 8, minutes: 15 });
   const [review, setReview] = useState<FleetPlan>();
   const [picking, setPicking] = useState(false);
@@ -160,7 +167,7 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
         preview ? uiText(en.check_the_order_and_limits_copy_the_outline_or) : uiText(en.adjust_the_suggested_paths_to_match_your_project_give)}</p>
     </div></div>
     {preview ? <Preview plan={plan} slots={slots} edit={() => setReview(undefined)} started={() => { setReview(undefined); started(); }}
-      drafter={drafted && helper ? { models: helpers, model: helper } : undefined}/> : <>
+      drafter={drafted && helper ? { models: helpers, model: helper } : undefined} checkedPlanObservation={checkedPlanObservation}/> : <>
       <div className="fleet-form">
         <label className="fleet-wide">{uiText(en.goal)}<input id="plan-goal" maxLength={planLimits.goal} placeholder={uiText(en.export_selected_receipts_as_a_csv)}
             value={draftGoal} onChange={event => changeGoal(event.target.value)}/>
@@ -235,10 +242,12 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
 }
 
 /** A plan drafted by a local model starts with that model chosen. The project check still runs first. */
-function LocalPlanCheck({ plan, started, drafter }: { plan: FleetPlan; started: () => void; drafter?: { models: string[]; model: string } }) {
+function LocalPlanCheck({ plan, started, drafter, checkedPlanObservation }: {
+  plan: FleetPlan; started: () => void; drafter?: { models: string[]; model: string }; checkedPlanObservation?: CheckedPlanObservation;
+}) {
   const [models, setModels] = useState<string[]>(drafter?.models ?? []);
   const [model, choose] = useState(drafter?.model ?? '');
-  const [receipt, setReceipt] = useState<{ id: string; commit: string }>();
+  const [receipt, setReceipt] = useState<FleetGoalCheckResult>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const checking = useRef(false);
@@ -273,6 +282,10 @@ function LocalPlanCheck({ plan, started, drafter }: { plan: FleetPlan; started: 
     } catch (error) { setProblem(error instanceof Error ? error.message : uiText(en.fleet_check_plan_again)); }
     finally { setBusy(false); }
   }
+  const revision = receipt?.displayRevision;
+  const observed = checkedPlanObservation?.facts;
+  const exact = revision && observed?.displayRevision === revision &&
+    observed.taskCount === plan.tasks.length && observed.parallel === plan.parallel ? checkedPlanObservation : undefined;
   return <section className="fleet-task fleet-plan-local">
     <div className="fleet-task-title">
       <strong>{uiText(en.run_on_this_pc)}</strong>
@@ -292,6 +305,47 @@ function LocalPlanCheck({ plan, started, drafter }: { plan: FleetPlan; started: 
         <span role="status">{uiText(en.use_commit)}<code>{receipt.commit.slice(0, 12)}</code>{uiText(en.msg_with)}{model}{uiText(en.copies_stay_on_this_pc)}</span>
         <button className="primary" disabled={busy} onClick={() => void act('start')}>{uiText(en.start_plan)}</button>
       </div>}
+      <PlanAssistant observation={exact}/>
     </div>
   </section>;
+}
+
+/** A view of one observed PC check, not an action, grant, or live receipt. */
+function PlanAssistant({ observation }: { observation?: CheckedPlanObservation }) {
+  const [open, setOpen] = useState(false);
+  const [clock, setClock] = useState(0);
+  const sampledAt = observation?.sampledAt;
+  const deadline = observation && checkedPlanDisplayDeadline(observation.sampledAt, observation.facts.validUntil);
+  useLayoutEffect(() => {
+    if (!open || sampledAt === undefined || deadline === undefined) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = () => {
+      clearTimeout(timer);
+      const now = Date.now();
+      setClock(now);
+      if (Number.isSafeInteger(now) && now >= sampledAt && now < deadline) timer = setTimeout(refresh, deadline - now);
+    };
+    // This only expires text locally. A new observation still comes from the ordinary Fleet refresh.
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [open, sampledAt, deadline]);
+  const facts = open && sampledAt !== undefined && deadline !== undefined && Number.isSafeInteger(clock) &&
+    clock >= sampledAt && clock < deadline ? observation?.facts : undefined;
+  return <div className="todo-panel"><details data-plan-assistant="" onToggle={event => {
+    const opened = event.currentTarget.open;
+    setClock(opened ? Date.now() : 0);
+    setOpen(opened);
+  }}>
+    <summary><Icon name="down" size={15}/><span className="todo-heading">{uiText(en.fleet_plan_assistant_preview)}</span></summary>
+    {open && (facts ? <div className="fleet-note" role="status">
+      <p>{uiText(en.fleet_plan_assistant_checked)} {uiText(en.fleet_plan_assistant_task_count, facts.taskCount, facts.parallel)}</p>
+      <p>{uiText(en.fleet_plan_assistant_next)}</p>
+    </div> : <p className="fleet-note" role="status">{uiText(en.fleet_plan_assistant_unavailable)}</p>)}
+  </details></div>;
 }

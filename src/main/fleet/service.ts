@@ -164,7 +164,10 @@ export class FleetService {
     const linked = new Set(snapshot.keys.map(key => key.connectionId).filter(Boolean));
     const savedKeys = this.#savedKeyList().filter(item => !linked.has(item.connectionId))
       .map(({ connectionId, provider, name, mask }) => ({ connectionId, provider, name, mask }));
-    return { ...snapshot, ...(this.#goalRun.status ? { goalRun: this.#goalRun.status } : {}), schedules: structuredClone(this.#schedules), ...(savedKeys.length ? { savedKeys } : {}) };
+    const checkedPlanPreview = this.goalReview.checkedPlanPreview();
+    return { ...snapshot, ...(this.#goalRun.status ? { goalRun: this.#goalRun.status } : {}),
+      ...(checkedPlanPreview ? { checkedPlanPreview } : {}), schedules: structuredClone(this.#schedules),
+      ...(savedKeys.length ? { savedKeys } : {}) };
   }
 
   async startGoal(id: unknown, focused: () => boolean) {

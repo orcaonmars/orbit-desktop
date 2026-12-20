@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { proposePlan } from '../src/fleet-plan';
+import { checkedPlanDisplayDeadline } from '../src/fleet-types';
 import { GoalReview } from '../src/main/fleet/goal-review';
 import { FleetService } from '../src/main/fleet/service';
 import { FleetStore } from '../src/main/fleet/store';
@@ -50,7 +51,7 @@ it('checks only the chosen local project, retains the approved plan and consumes
   await writeFile(join(root, 'src', 'notes.md'), 'owner draft');
   const receipt = await review.check(draft, model);
   expect(receipt.commit).toBe(git('rev-parse', 'HEAD'));
-  expect(Object.keys(receipt).sort()).toEqual(['commit', 'id']);
+  expect(Object.keys(receipt).sort()).toEqual(['commit', 'displayRevision', 'id']);
   draft.tasks[0].scope = 'other';
   const first = review.take(receipt.id);
   await expect(review.take(receipt.id)).rejects.toThrow(/changed/);
@@ -58,6 +59,62 @@ it('checks only the chosen local project, retains the approved plan and consumes
   expect(models).toHaveBeenCalledTimes(2);
   expect(git('worktree', 'list', '--porcelain').match(/^worktree /gm)).toHaveLength(1);
   expect(await readFile(join(root, 'src', 'notes.md'), 'utf8')).toBe('owner draft');
+});
+
+it('projects only the current checked display revision and never treats it as a receipt', async () => {
+  const { review, now } = owner();
+  expect(review.checkedPlanPreview()).toBeUndefined();
+  const first = await review.check(plan(), model);
+  expect(first.displayRevision).not.toBe(first.id);
+  expect(review.checkedPlanPreview()).toEqual({
+    displayRevision: first.displayRevision, taskCount: 3, parallel: 2, validUntil: 120_001,
+  });
+
+  const changed = { ...plan(), goal: 'Review only the examples', parallel: 1 };
+  const replacing = review.check(changed, model);
+  expect(review.checkedPlanPreview()).toBeUndefined();
+  const second = await replacing;
+  expect(second.displayRevision).not.toBe(first.displayRevision);
+  expect(review.checkedPlanPreview()).toEqual({
+    displayRevision: second.displayRevision, taskCount: 3, parallel: 1, validUntil: 120_001,
+  });
+  await expect(review.take(second.displayRevision)).rejects.toThrow(/changed/);
+  expect(review.checkedPlanPreview()).toBeUndefined();
+
+  await review.check(plan(), model);
+  review.cancel();
+  expect(review.checkedPlanPreview()).toBeUndefined();
+  await review.check(plan(), model);
+  review.picked(root);
+  expect(review.checkedPlanPreview()).toBeUndefined();
+  await review.check(plan(), model);
+  now.mockReturnValue(120_001);
+  expect(review.checkedPlanPreview()).toBeUndefined();
+
+  const fresh = await review.check(plan(), model);
+  const taking = review.take(fresh.id);
+  expect(review.checkedPlanPreview()).toBeUndefined();
+  expect(await taking).toMatchObject({ plan: plan(), model });
+  expect(git('worktree', 'list', '--porcelain').match(/^worktree /gm)).toHaveLength(1);
+});
+
+it('bounds a display observation by the earlier check expiry or snapshot age, and refuses invalid clocks', async () => {
+  expect(checkedPlanDisplayDeadline(1000, 2000)).toBe(2000);
+  expect(checkedPlanDisplayDeadline(1000, 121_000)).toBe(5500);
+  for (const invalid of [Infinity, -Infinity, NaN, -1, 0, -0, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
+    expect(checkedPlanDisplayDeadline(invalid, 2000)).toBeUndefined();
+    expect(checkedPlanDisplayDeadline(1000, invalid)).toBeUndefined();
+  }
+  expect(checkedPlanDisplayDeadline(1000, 1000)).toBeUndefined();
+  expect(checkedPlanDisplayDeadline(1000, 121_001)).toBeUndefined();
+  const { review, now } = owner();
+  await review.check(plan(), model);
+  now.mockReturnValue(Infinity);
+  expect(review.checkedPlanPreview()).toBeUndefined();
+  review.cancel();
+  await review.check(plan(), model);
+  now.mockReturnValue(1);
+  expect(review.checkedPlanPreview()).toBeUndefined();
 });
 
 it('refuses an unpicked path, unknown operations, extra task fields, and unsuitable scopes before model discovery', async () => {

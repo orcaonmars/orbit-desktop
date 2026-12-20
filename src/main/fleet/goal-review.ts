@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { lstat } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { planLimits, previewPlan, type FleetPlan } from '../../fleet-plan';
+import { checkedPlanDisplayDeadline, type FleetCheckedPlanPreview, type FleetGoalCheckResult } from '../../fleet-types';
 import { execFile } from 'node:child_process';
 import { Workspace } from '../workspace';
 
@@ -61,7 +62,7 @@ function parsePlan(input: unknown, slots: number) {
   return { plan: structuredClone(plan), waves };
 }
 
-type Receipt = CheckedGoal & { id: string; expires: number };
+type Receipt = CheckedGoal & { id: string; displayRevision: string; expires: number };
 
 /** A PC-only, single-use review. No calls to a provider or project until the owner chooses Check. */
 export class GoalReview {
@@ -85,7 +86,17 @@ export class GoalReview {
     this.#sequence++;
   }
 
-  async check(input: unknown, model: unknown) {
+  /** Project only a current completed check, without returning its one-use receipt. */
+  checkedPlanPreview(): FleetCheckedPlanPreview | undefined {
+    const receipt = this.#receipt;
+    if (!receipt || receipt.plan.folder !== this.#selected || !checkedPlanDisplayDeadline(this.now(), receipt.expires)) return;
+    return {
+      displayRevision: receipt.displayRevision, taskCount: receipt.plan.tasks.length,
+      parallel: receipt.plan.parallel, validUntil: receipt.expires,
+    };
+  }
+
+  async check(input: unknown, model: unknown): Promise<FleetGoalCheckResult> {
     this.#receipt = undefined;
     const sequence = ++this.#sequence;
     const { plan, waves } = parsePlan(input, this.capacity());
@@ -96,9 +107,9 @@ export class GoalReview {
     if (sequence !== this.#sequence) throw stale();
     if (!(await this.models()).includes(model)) throw new Error('Choose a model currently loaded in LM Studio.');
     if (sequence !== this.#sequence) throw stale();
-    const id = randomUUID();
-    this.#receipt = { id, plan, waves, model, pin, expires: this.now() + 120_000 };
-    return { id, commit: pin.commit };
+    const id = randomUUID(), displayRevision = randomUUID();
+    this.#receipt = { id, displayRevision, plan, waves, model, pin, expires: this.now() + 120_000 };
+    return { id, commit: pin.commit, displayRevision };
   }
 
   async take(id: unknown): Promise<CheckedGoal> {

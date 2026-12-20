@@ -215,8 +215,23 @@ export interface FleetTotals {
   queued: number;
 }
 
+/** Desktop display only. The revision is not a project-check receipt or a permission. */
+export type FleetCheckedPlanPreview = Readonly<{
+  displayRevision: string; taskCount: number; parallel: number; validUntil: number;
+}>;
+
+/** Earliest wall-clock deadline for a checked-plan observation; not a receipt check. */
+export function checkedPlanDisplayDeadline(sampledAt: number, validUntil: number): number | undefined {
+  if (!Number.isSafeInteger(sampledAt) || sampledAt <= 0 || !Number.isSafeInteger(validUntil) ||
+    validUntil <= sampledAt || validUntil - sampledAt > 120_000) return;
+  return Math.min(validUntil, sampledAt + 4500);
+}
+
+export type FleetGoalCheckResult = Readonly<{ id: string; commit: string; displayRevision: string }>;
+
 export interface FleetSnapshot {
   goalRun?: FleetGoalStatus;
+  checkedPlanPreview?: FleetCheckedPlanPreview;
   now: number;
   concurrency: number;
   keys: FleetKey[];

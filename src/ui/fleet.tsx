@@ -17,6 +17,7 @@ import { FleetSummary } from './fleet-summary';
 import { ErrorNote } from './error-note';
 
 const poolProviders = keyedConnections;
+const fleetPollMs = 1500;
 
 const healthLabels = {
   stalled: en.fleet_stalled,
@@ -352,7 +353,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
   useEffect(() => {
     void refresh();
     void refreshMcp();
-    const poll = setInterval(() => { setNow(Date.now()); void refresh(); }, 1500);
+    const poll = setInterval(() => { setNow(Date.now()); void refresh(); }, fleetPollMs);
     return () => clearInterval(poll);
   }, []);
 
@@ -375,6 +376,8 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
   }, [snapshot]);
 
   const runStatus = snapshot?.goalRun;
+  const checkedPlanObservation = !loadError && snapshot?.checkedPlanPreview
+    ? { facts: snapshot.checkedPlanPreview, sampledAt: snapshot.now } : undefined;
   const keys = snapshot?.keys ?? [];
   const rawTasks = snapshot?.tasks;
   const taskRows = Array.isArray(rawTasks) ? rawTasks : undefined;
@@ -476,7 +479,8 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
       </details>
     </section>}
 
-    <FleetPlanEditor started={() => setSection('tasks')} active={section === 'plan'} slots={loadError ? 0 : snapshot?.concurrency ?? 0}/>
+    <FleetPlanEditor started={() => setSection('tasks')} active={section === 'plan'} slots={loadError ? 0 : snapshot?.concurrency ?? 0}
+      checkedPlanObservation={checkedPlanObservation}/>
 
     {section === 'create' && <section className="setting-card">
       <div className="section-label"><span className="section-icon"><Icon name="plus"/></span><div><h2>{uiText(en.new_task)}</h2>

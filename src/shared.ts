@@ -2,7 +2,7 @@ import type { HistoryNoticeInfo } from './history-notice';
 import type { QuickInfo, QuickOptions } from './quick-ask';
 import type { DictationEvent, SpeechProbe } from './dictation-types';
 import type { DriveView } from './drive-types';
-import type { FleetSchedule, FleetSnapshot, FleetTask, ScheduleRepeat } from './fleet-types';
+import type { FleetGoalCheckResult, FleetSchedule, FleetSnapshot, FleetTask, ScheduleRepeat } from './fleet-types';
 import type { McpServerStatus, McpStatus } from './main/mcp/registry';
 import type { FontPrefs } from './preferences';
 export type Theme = 'system' | 'dark' | 'light' | 'midnight';
@@ -598,7 +598,7 @@ export interface Orbit {
   fleetCreateSchedule(input: Parameters<Orbit['fleetCreateTask']>[0] & { repeat: ScheduleRepeat; time: string; day?: number }): Promise<Reply<FleetSchedule>>;
   fleetScheduleControl(id: string, action: 'enable' | 'disable' | 'run' | 'remove'): Promise<Reply<void>>;
   fleetDecide(id: string, approvalId: string, approved: boolean): Promise<Reply<void>>;
-  fleetCheckGoal(plan: import('./fleet-plan').FleetPlan, model: string): Promise<Reply<{ id: string; commit: string }>>;
+  fleetCheckGoal(plan: import('./fleet-plan').FleetPlan, model: string): Promise<Reply<FleetGoalCheckResult>>;
   fleetForgetGoal(): Promise<Reply<void>>;
   fleetDraftGoal(goal: string, folder: string, model: string): Promise<Reply<import('./fleet-plan').FleetPlan>>;
   fleetCombineGoal(id: string): Promise<Reply<import('./fleet-types').FleetGoalCombine>>;

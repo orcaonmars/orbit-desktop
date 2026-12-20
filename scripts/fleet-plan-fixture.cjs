@@ -99,6 +99,18 @@ module.exports = async ({ win, run, click, until }) => {
       node.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
   };
+  // Freeze only Fleet's regular renderer poll for the wall-clock controls below. Other timers stay real.
+  await run(`(() => {
+    const interval = window.setInterval, wall = Date.now;
+    const clock = window.fleetPreviewFixtureClock = { time: undefined, frozen: false, skipped: 0, restore() {
+      window.setInterval = interval; Date.now = wall; delete window.fleetPreviewFixtureClock;
+    } };
+    Date.now = () => clock.time ?? wall();
+    window.setInterval = (callback, delay, ...args) => interval.call(window,
+      typeof callback === 'function' && delay === 1500 ? (...values) => {
+        if (clock.frozen) clock.skipped++; else callback(...values);
+      } : callback, delay, ...args);
+  })()`);
   await until("[...document.querySelectorAll('.sidebar-row')].some(n => n.textContent === 'Task fleet')", 'Fleet navigation');
   await run("[...document.querySelectorAll('.sidebar-row')].find(n => n.textContent === 'Task fleet').click()");
   await until("!!document.querySelector('[data-fleet=plan]')", 'local plan tab');
@@ -145,14 +157,27 @@ module.exports = async ({ win, run, click, until }) => {
   let forgotten = 0;
   let starts = 0;
   let modelLists = 0;
-  for (const name of ['probeLocal', 'fleetCheckGoal', 'fleetForgetGoal', 'fleetStartGoal']) ipcMain.removeHandler('orbit:' + name);
+  const beforeRedraft = await run("window.orbit.fleetSnapshot().then(reply => reply.value)");
+  let capacity = beforeRedraft.concurrency, checkedPreview, sampleOffset = 0, fixedSample, snapshotReads = 0;
+  for (const name of ['probeLocal', 'fleetCheckGoal', 'fleetForgetGoal', 'fleetStartGoal', 'fleetSnapshot']) ipcMain.removeHandler('orbit:' + name);
+  ipcMain.handle('orbit:fleetSnapshot', () => {
+    snapshotReads++;
+    return { ok: true, value: { ...beforeRedraft, concurrency: capacity,
+      now: fixedSample ?? (Date.now() + sampleOffset), checkedPlanPreview: checkedPreview } };
+  });
   ipcMain.handle('orbit:probeLocal', (_, kind) => { modelLists++; return { ok: kind === 'lmstudio', value: models }; });
   ipcMain.handle('orbit:fleetCheckGoal', (_, checked, model) => {
-    const id = 'fixture-' + (checks.length + 1);
+    const id = 'fixture-' + (checks.length + 1), displayRevision = 'display-' + (checks.length + 1);
     checks.push({ checked, model, id });
-    return { ok: true, value: { id, commit: 'a'.repeat(40) } };
+    checkedPreview = { displayRevision, taskCount: checked.tasks.length, parallel: checked.parallel, validUntil: Date.now() + 120_000 };
+    return { ok: true, value: { id, commit: 'a'.repeat(40), displayRevision } };
   });
-  ipcMain.handle('orbit:fleetForgetGoal', () => { forgotten++; receiptEvents.emit('forgotten'); return { ok: true }; });
+  ipcMain.handle('orbit:fleetForgetGoal', () => {
+    forgotten++;
+    checkedPreview = undefined;
+    receiptEvents.emit('forgotten');
+    return { ok: true };
+  });
   ipcMain.handle('orbit:fleetStartGoal', () => { starts++; return { ok: false, error: 'Fixture only.' }; });
   const choose = index => run('(() => { const select = document.querySelector(".fleet-plan-local select"); select.selectedIndex = ' +
     index + '; select.dispatchEvent(new Event("change", { bubbles: true })); })()');
@@ -167,11 +192,95 @@ module.exports = async ({ win, run, click, until }) => {
     assert.equal(checks.at(-1).checked.tasks[0].scope, 'src/receipts');
     assert.equal(checks.at(-1).model, models[index - 1]);
   };
+  const assistant = "document.querySelector('details[data-plan-assistant]')";
+  const unavailable = assistant + "?.textContent.includes('Verified plan details unavailable.')";
+  const verified = assistant + "?.textContent.includes('3 tasks, up to 2 at once.')";
+  assert.equal(await run(assistant + '.open'), false, 'The preview starts closed');
+  const beforeAssist = modelLists;
+  await click('details[data-plan-assistant] summary');
+  assert.equal(await run(assistant + '.open'), true);
+  await until(unavailable, 'no checked details before Check');
+  assert.equal(checks.length, 0);
+  assert.equal(modelLists, beforeAssist);
+  assert.equal(starts, 0);
+
   await check(1);
+  await until(verified, 'matching checked plan details');
+  const oldPreview = checkedPreview;
+  const help = await run(assistant + '.textContent');
+  assert.ok(!help.includes(folder) && !help.includes(checks.at(-1).id) && !help.includes(models[0]));
   assert.equal(await run("document.querySelector('.fleet').scrollWidth <= document.querySelector('.fleet').clientWidth + 1"), true);
   await choose(2);
-  await until("!document.querySelector('.fleet-plan-local .primary')", 'model invalidates receipt');
+  await until("!document.querySelector('.fleet-plan-local .primary') && (" + unavailable + ")", 'model invalidates receipt and help');
   await check(2);
+  await until(verified, 'fresh exact check');
+  const freshPreview = checkedPreview;
+  checkedPreview = oldPreview;
+  await until(unavailable, 'another check revision can never describe this plan');
+  checkedPreview = freshPreview;
+  await until(verified, 'latest matching check is visible');
+  checkedPreview = { ...freshPreview, validUntil: Date.now() - 1 };
+  await until(unavailable, 'the matching expired check is unavailable');
+  checkedPreview = freshPreview;
+  await until(verified, 'latest unexpired check is visible');
+  sampleOffset = -30_000;
+  await until(unavailable, 'a stale snapshot cannot describe the current check');
+  sampleOffset = 0;
+  await until(verified, 'fresh snapshot again');
+  sampleOffset = 30_000;
+  await until(unavailable, 'a future snapshot cannot describe the current check');
+  sampleOffset = 0;
+  await until(verified, 'matching snapshot before invalid expiry');
+  checkedPreview = { ...freshPreview, validUntil: Infinity };
+  await until(unavailable, 'non-finite expiry cannot describe the current check');
+
+  const controlsBefore = () => [checks.length, modelLists, forgotten, starts];
+  const controls = controlsBefore();
+  const clock = (time, frozen) => run(`(() => {
+    const clock = window.fleetPreviewFixtureClock;
+    clock.time = ${time}; clock.frozen = ${frozen};
+  })()`);
+  const disclosure = 'details[data-plan-assistant] summary';
+  try {
+    // First let a valid exact observation show. Then close, let it expire with no refresh, and reopen.
+    fixedSample = Date.now();
+    checkedPreview = { ...freshPreview, validUntil: fixedSample + 2200 };
+    await clock(fixedSample, false);
+    await until(verified, 'short exact observation before closing');
+    await clock(fixedSample, true);
+    const beforeReopen = snapshotReads;
+    await click(disclosure);
+    await until('!' + assistant + '.open && !(' + verified + ')', 'closed preview removes checked facts');
+    await clock(fixedSample + 2200, true);
+    await click(disclosure);
+    await until(assistant + '.open && (' + unavailable + ')', 'reopening expired observations without a poll hides facts');
+    assert.equal(await run(verified), false);
+    assert.equal(snapshotReads, beforeReopen);
+
+    // Start a second valid observation already open. Test both possible earliest deadlines.
+    for (const [lease, limit] of [[2200, 2200], [120_000, 4500]]) {
+      fixedSample = Date.now();
+      checkedPreview = { ...freshPreview, validUntil: fixedSample + lease };
+      await clock(fixedSample, false);
+      await until(verified, 'open preview shows a freshly observed exact check');
+      const skipped = await run('window.fleetPreviewFixtureClock.skipped');
+      await clock(fixedSample, true);
+      const beforeExpiry = snapshotReads;
+      await until('window.fleetPreviewFixtureClock.skipped > ' + skipped, 'the ordinary Fleet timer skips a poll');
+      await clock(fixedSample + limit, true);
+      await until(assistant + '.open && (' + unavailable + ')', 'open preview expires while the periodic refresh is frozen');
+      assert.equal(await run(verified), false);
+      assert.equal(snapshotReads, beforeExpiry);
+    }
+    assert.deepEqual(controlsBefore(), controls, 'opening or expiring the preview cannot affect model, Check, forget or Start calls');
+  } finally {
+    fixedSample = undefined;
+    checkedPreview = { ...freshPreview, validUntil: Date.now() + 120_000 };
+    await clock(undefined, false);
+    await run('window.fleetPreviewFixtureClock.restore()');
+  }
+  await until(verified, 'fresh snapshot again');
+  assert.equal(starts, 0);
   await click('.fleet-plan-local .secondary');
   await until("!document.querySelector('.fleet-plan-local .primary') && document.querySelector('.fleet-plan-local select:enabled')?.value === ''", 'refresh resets choice');
   assert.equal(forgotten, 2);
@@ -205,10 +314,6 @@ module.exports = async ({ win, run, click, until }) => {
 
   const drafts = new EventEmitter();
   const proposedGoals = [];
-  const beforeRedraft = await run("window.orbit.fleetSnapshot().then(reply => reply.value)");
-  let capacity = beforeRedraft.concurrency;
-  ipcMain.removeHandler('orbit:fleetSnapshot');
-  ipcMain.handle('orbit:fleetSnapshot', () => ({ ok: true, value: { ...beforeRedraft, concurrency: capacity } }));
   ipcMain.removeHandler('orbit:fleetDraftGoal');
   ipcMain.handle('orbit:fleetDraftGoal', (_, goal, project, model) => {
     assert.equal(project, folder);
@@ -286,6 +391,9 @@ module.exports = async ({ win, run, click, until }) => {
   assert.equal(newCheck.checked.tasks[0].scope, 'src/revised');
   assert.equal(newCheck.checked.turns, 9);
   assert.equal(newCheck.checked.minutes, 16);
+  assert.equal(await run(assistant + '.open'), false, 'A replacement preview starts closed again');
+  await click('details[data-plan-assistant] summary');
+  await until(assistant + "?.textContent.includes('2 tasks, up to 2 at once.')", 'the fresh recheck describes only the replacement');
   assert.equal(starts, 0);
 
   // Synthetic plan results only. No real files, providers or task execution.
