@@ -39,8 +39,8 @@ function plan({ chat, question, files, connection }: Input) {
     } else last.last++;
     bytes += file.size;
   }
-  // Reserve 10k tokens per normalized image at OpenAI's high detail (3k elsewhere) and one token per UTF-8 text byte.
-  const perImage = strictPhotoNotes(connection) ? 10_000 : 3_000;
+  // Reserve 10k tokens per normalized image at OpenAI's high detail (6k elsewhere, for large Qwen-VL tiles) and one token per UTF-8 text byte.
+  const perImage = strictPhotoNotes(connection) ? 10_000 : 6_000;
   const context = Math.min(connection.contextTokens ?? maximumContext, maximumContext);
   const textLimit = context - answerTokens - contextReserve;
   if (!Number.isSafeInteger(context) || ranges.some(({ first, last }) =>
@@ -99,8 +99,9 @@ function readNotes(content: string, labels: string[]) {
   if (Buffer.byteLength(content) > 16_384) throw new BatchProblem('The notes exceeded the size limit.');
   let row;
   // Servers without strict output may wrap the object in a code fence or a sentence; read the one object only.
-  const start = content.indexOf('{'), end = content.lastIndexOf('}');
-  try { row = JSON.parse(start >= 0 && end > start ? content.slice(start, end + 1) : content); } catch { /* Fail closed without retry. */ }
+  const text = content.replace(/<think>[\s\S]*?<\/think>/g, '');
+  const start = text.indexOf('{'), end = text.lastIndexOf('}');
+  try { row = JSON.parse(start >= 0 && end > start ? text.slice(start, end + 1) : text); } catch { /* Fail closed without retry. */ }
   if (!row || typeof row !== 'object' || Array.isArray(row) || Object.keys(row).length !== labels.length
     || !labels.every(label => typeof row[label] === 'string' && row[label].trim())) {
     throw new BatchProblem('The model did not return a note for every photo.');

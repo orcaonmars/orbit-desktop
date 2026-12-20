@@ -78,7 +78,8 @@ it('plans only reviewed images, preserving bytes, order and exact boundaries up 
 it('refuses models that do not read images, search and context overflow without sending anything', () => {
   const { input, reviews, requests } = setup();
   for (const change of [{ kind: 'codex', url: presets.codex.url }, { kind: 'deepseek', url: presets.deepseek.url, model: 'deepseek-chat' },
-    { url: 'https://example.org/v1' }, { model: 'gpt-3.5-turbo' }, { model: 'unknown' }, { model: ' ' },
+    { url: 'https://example.org/v1' }, { model: 'gpt-3.5-turbo' }, { model: 'o3-mini' }, { kind: 'openrouter', url: presets.openrouter.url, model: 'x-ai/grok-3-mini' },
+    { kind: 'ollama', url: presets.ollama.url, model: 'gemma3:1b' }, { model: 'unknown' }, { model: ' ' },
     { kind: 'custom', url: 'http://127.0.0.1:8080/v1', model: 'qwen3-coder' }, { kind: 'openrouter', url: presets.openrouter.url, model: 'meta-llama/llama-3.1-8b' },
     { webSearch: true }, { contextTokens: 32_000 }] as Partial<Connection>[]) {
     expect(() => reviews.prepare({ ...input, connection: { ...input.connection, ...change } })).toThrow();
@@ -370,7 +371,8 @@ it('accepts vision models from other providers and local servers', () => {
     { kind: 'openrouter', url: presets.openrouter.url, model: 'google/gemini-3.5-flash' },
     { kind: 'ollama', url: presets.ollama.url, model: 'qwen2.5vl:7b' },
     { kind: 'lmstudio', url: presets.lmstudio.url, model: 'gemma-3-12b-it' },
-    { kind: 'custom', url: 'http://192.168.1.20:8000/v1', model: 'llava-1.6' }] as Partial<Connection>[]) {
+    { kind: 'custom', url: 'http://192.168.1.20:8000/v1', model: 'llava-1.6' },
+    { kind: 'ollama', url: presets.ollama.url, model: 'gemma3:12b' }, { kind: 'lmstudio', url: presets.lmstudio.url, model: 'glm-4.5v' }] as Partial<Connection>[]) {
     const input = draft();
     Object.assign(input.connection, change);
     expect(reviews.prepare(input).ranges.length, change.model).toBeGreaterThan(0);
@@ -378,7 +380,7 @@ it('accepts vision models from other providers and local servers', () => {
 });
 
 it('asks servers without strict output for plain JSON and reads it from a code fence', async () => {
-  const notes = (n: number) => '```json\n' + JSON.stringify(Object.fromEntries(
+  const notes = (n: number) => '<think>{draft}</think>```json\n' + JSON.stringify(Object.fromEntries(
     Array.from({ length: n === 1 ? 10 : 1 }, (_, i) => ['photo ' + (n === 1 ? i + 1 : 11), 'Note ' + (i + 1)]))) + '\n```';
   const { take, run, requests } = setup(11, n => n <= 2 ? response(notes(n)) : undefined,
     { kind: 'ollama', url: presets.ollama.url, model: 'qwen2.5vl:7b' });
