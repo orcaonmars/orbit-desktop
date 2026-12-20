@@ -1,6 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { planLimits, planProblem, previewPlan, proposePlan, type FleetPlan, type PlanPart } from '../fleet-plan';
 import { Icon } from './visuals';
 
@@ -50,15 +50,24 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
   const [helper, setHelper] = useState('');
   const [drafting, setDrafting] = useState(false);
   const [drafted, setDrafted] = useState(false);
+  const [redraft, setRedraft] = useState<{ goal: string; helpers: string[]; model: string }>();
   const heading = useRef<HTMLHeadingElement>(null);
   const modelPicker = useRef<HTMLSelectElement>(null);
   const draftRevision = useRef(0);
+  const activeDraft = useRef(0);
+  const committedSlots = useRef<number | undefined>(undefined);
   const first = !plan.tasks.length;
+  const editingGoal = first || Boolean(redraft);
+  const draftGoal = redraft?.goal ?? plan.goal;
   const issue = first ? undefined : planProblem(plan, slots);
   const preview = review === plan && !issue;
   useEffect(() => { if (review && issue) setReview(undefined); }, [issue, review]);
-  useEffect(() => { if (active) heading.current?.focus(); }, [first, preview]);
+  useEffect(() => { if (active) heading.current?.focus(); }, [editingGoal, preview]);
   useEffect(() => () => { draftRevision.current++; }, []);
+  useLayoutEffect(() => {
+    committedSlots.current = active && Number.isSafeInteger(slots) && slots > 0 ? slots : undefined;
+    return () => { committedSlots.current = undefined; };
+  }, [active, slots]);
   if (!active) return null;
 
   function change(update: Partial<FleetPlan>) {
@@ -66,6 +75,27 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
     setReview(undefined);
     setNotice('');
     setPlan(previous => ({ ...previous, ...update }));
+  }
+  function beginRedraft() {
+    ++draftRevision.current;
+    setReview(undefined);
+    setNotice('');
+    setRedraft({ goal: plan.goal, helpers, model: helper });
+  }
+  function cancelRedraft() {
+    if (!redraft) return;
+    ++draftRevision.current;
+    setDrafting(false);
+    setHelpers(redraft.helpers);
+    setHelper(redraft.model);
+    setNotice('');
+    setRedraft(undefined);
+  }
+  function changeGoal(goal: string) {
+    if (!redraft) { change({ goal }); return; }
+    ++draftRevision.current;
+    setNotice('');
+    setRedraft({ ...redraft, goal });
   }
   function edit(index: number, update: Partial<PlanPart>) {
     change({ tasks: plan.tasks.map((task, i) => index === i ? { ...task, ...update } : task) });
@@ -86,6 +116,7 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
   /** List the loaded LM Studio models first; with one, draft straight away. */
   async function askModel(chosen = helper) {
     const revision = ++draftRevision.current;
+    activeDraft.current = revision;
     const isCurrent = () => revision === draftRevision.current;
     setDrafting(true);
     setNotice('');
@@ -103,42 +134,51 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
         name = reply.value[0];
         setHelper(name);
       }
-      const reply = await window.orbit.fleetDraftGoal(plan.goal, plan.folder, name);
+      const reply = await window.orbit.fleetDraftGoal(draftGoal, plan.folder, name);
       if (!isCurrent()) return;
       if (!reply.ok) throw Error(reply.error);
+      const next = redraft ? { ...reply.value, parallel: plan.parallel, turns: plan.turns, minutes: plan.minutes } : reply.value;
+      const currentSlots = committedSlots.current;
+      if (redraft && (currentSlots === undefined || next.goal !== draftGoal.trim() || next.folder !== plan.folder ||
+          planProblem(next, currentSlots))) {
+        throw Error(uiText(en.fleet_redraft_unusable));
+      }
       setReview(undefined);
-      setPlan(reply.value);
+      setPlan(next);
+      setRedraft(undefined);
       setDrafted(true);
     } catch (error) {
       if (isCurrent()) setNotice(error instanceof Error && error.message ? error.message : uiText(en.fleet_could_not_draft));
-    } finally { setDrafting(false); }
+    } finally { if (activeDraft.current === revision) setDrafting(false); }
   }
 
   return <section className="setting-card fleet-plan" aria-labelledby="plan-heading">
     <div className="section-label"><span className="section-icon"><Icon name="fleet"/></span><div>
-      <h2 id="plan-heading" ref={heading} tabIndex={-1}>{preview ? uiText(en.plan_preview) : first ? uiText(en.plan_a_goal) : uiText(en.divide_the_work)}</h2>
-      <p>{first ? uiText(en.split_a_project_change_into_tasks_draft_plan_suggests) :
+      <h2 id="plan-heading" ref={heading} tabIndex={-1}>{preview ? uiText(en.plan_preview) : redraft ? uiText(en.fleet_draft_new_outline) :
+        first ? uiText(en.plan_a_goal) : uiText(en.divide_the_work)}</h2>
+      <p>{redraft ? uiText(en.fleet_redraft_full_goal) : first ? uiText(en.split_a_project_change_into_tasks_draft_plan_suggests) :
         preview ? uiText(en.check_the_order_and_limits_copy_the_outline_or) : uiText(en.adjust_the_suggested_paths_to_match_your_project_give)}</p>
     </div></div>
     {preview ? <Preview plan={plan} slots={slots} edit={() => setReview(undefined)} started={() => { setReview(undefined); started(); }}
       drafter={drafted && helper ? { models: helpers, model: helper } : undefined}/> : <>
       <div className="fleet-form">
         <label className="fleet-wide">{uiText(en.goal)}<input id="plan-goal" maxLength={planLimits.goal} placeholder={uiText(en.export_selected_receipts_as_a_csv)}
-            value={plan.goal} onChange={event => change({ goal: event.target.value })}/>
+            value={draftGoal} onChange={event => changeGoal(event.target.value)}/>
         </label>
         <div className="fleet-folder-row fleet-wide">
-          <button className="secondary" disabled={picking} onClick={() => void pick()}>{plan.folder ? uiText(en.change_folder) : uiText(en.choose_folder)}</button>
+          {!redraft && <button className="secondary" disabled={picking} onClick={() => void pick()}>{plan.folder ? uiText(en.change_folder) : uiText(en.choose_folder)}</button>}
           <span className="fleet-folder-path">{plan.folder || uiText(en.local_git_project)}</span>
         </div>
       </div>
       {notice && <p className="error" role="alert">{notice}</p>}
-      {first && !slots && <p className="fleet-note" role="status">{uiText(en.waiting_for_fleet_capacity)}</p>}
-      {first ? <>
+      {editingGoal && !slots && <p className="fleet-note" role="status">{uiText(en.waiting_for_fleet_capacity)}</p>}
+      {editingGoal ? <>
         <div className="fleet-row-actions">
-          <button className="primary" disabled={picking || drafting || !slots || !plan.folder || !plan.goal.trim()}
-            onClick={() => { setDrafted(false); setPlan(proposePlan(plan.goal, plan.folder, slots)); }}>{uiText(en.draft_plan)}</button>
-          <button className="secondary" disabled={picking || drafting || !slots || !plan.folder || !plan.goal.trim()}
+          {!redraft && <button className="primary" disabled={picking || drafting || !slots || !plan.folder || !draftGoal.trim()}
+            onClick={() => { setDrafted(false); setPlan(proposePlan(plan.goal, plan.folder, slots)); }}>{uiText(en.draft_plan)}</button>}
+          <button className={redraft ? 'primary' : 'secondary'} disabled={picking || drafting || !slots || !plan.folder || !draftGoal.trim()}
             onClick={() => void askModel()}>{uiText(en.draft_with_a_local_model)}</button>
+          {redraft && <button className="secondary" onClick={cancelRedraft}>{uiText(en.cancel)}</button>}
           {helpers.length > 1 && <label>{uiText(en.local_model)}<select ref={modelPicker} disabled={drafting} value={helper}
             aria-describedby={helper ? undefined : 'plan-model-hint'} onChange={event => setHelper(event.target.value)}>
             <option value="">{uiText(en.choose_a_model)}</option>
@@ -186,6 +226,7 @@ export function FleetPlanEditor({ active, slots, started = () => {} }: { active:
         {issue && <p className="error" role="status">{issue}</p>}
         <div className="fleet-row-actions">
           <button className="secondary" disabled={picking} onClick={() => change({ tasks: [] })}>{uiText(en.discard_tasks)}</button>
+          <button className="secondary" disabled={picking} onClick={beginRedraft}>{uiText(en.fleet_draft_new_outline)}</button>
           <button className="primary" disabled={picking || !!issue} onClick={() => setReview(plan)}>{uiText(en.preview_plan)}</button>
         </div>
       </>}

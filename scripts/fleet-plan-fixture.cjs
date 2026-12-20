@@ -141,15 +141,18 @@ module.exports = async ({ win, run, click, until }) => {
   // Local discovery and the review are mocked. Nothing can start, even if the renderer regresses.
   const models = ['local/' + 'a'.repeat(120), 'local/second'];
   const checks = [];
+  const receiptEvents = new EventEmitter();
   let forgotten = 0;
   let starts = 0;
+  let modelLists = 0;
   for (const name of ['probeLocal', 'fleetCheckGoal', 'fleetForgetGoal', 'fleetStartGoal']) ipcMain.removeHandler('orbit:' + name);
-  ipcMain.handle('orbit:probeLocal', (_, kind) => ({ ok: kind === 'lmstudio', value: models }));
+  ipcMain.handle('orbit:probeLocal', (_, kind) => { modelLists++; return { ok: kind === 'lmstudio', value: models }; });
   ipcMain.handle('orbit:fleetCheckGoal', (_, checked, model) => {
-    checks.push({ checked, model });
-    return { ok: true, value: { id: 'fixture', commit: 'a'.repeat(40) } };
+    const id = 'fixture-' + (checks.length + 1);
+    checks.push({ checked, model, id });
+    return { ok: true, value: { id, commit: 'a'.repeat(40) } };
   });
-  ipcMain.handle('orbit:fleetForgetGoal', () => { forgotten++; return { ok: true }; });
+  ipcMain.handle('orbit:fleetForgetGoal', () => { forgotten++; receiptEvents.emit('forgotten'); return { ok: true }; });
   ipcMain.handle('orbit:fleetStartGoal', () => { starts++; return { ok: false, error: 'Fixture only.' }; });
   const choose = index => run('(() => { const select = document.querySelector(".fleet-plan-local select"); select.selectedIndex = ' +
     index + '; select.dispatchEvent(new Event("change", { bubbles: true })); })()');
@@ -180,6 +183,111 @@ module.exports = async ({ win, run, click, until }) => {
   await fill(path, 'test');
   await until("document.querySelector('.fleet-plan .primary')?.disabled", 'earlier preview no longer valid');
   assert.equal(await run("window.orbit.fleetSnapshot().then(reply => reply.value.tasks.length)"), 0);
+  const planButton = label => "[...document.querySelectorAll('.fleet-plan button:enabled')].find(b => b.textContent.trim() === " +
+    JSON.stringify(label) + ")";
+  const pressPlan = async label => assert.equal(await run('(() => { const b = ' + planButton(label) +
+    '; if (!b) return false; b.click(); return true; })()'), true, label);
+  const outline = () => run("[...document.querySelectorAll('.fleet-plan fieldset input, .fleet-plan-limits input')].map(n => n.type === 'checkbox' ? n.checked : n.value)");
+  const noStart = () => run("!!document.querySelector('.fleet-plan-local .primary')").then(visible => assert.equal(visible, false));
+  const oldGoal = await run("document.querySelector('#plan-goal').value");
+  await fill(path, 'src/receipts');
+  await fill('.fleet-plan-limits label:nth-child(2) input', '9');
+  await fill('.fleet-plan-limits label:nth-child(3) input', '16');
+  const original = await outline();
+  await pressPlan('Preview plan');
+  await pressPlan('List local models');
+  await until("!!document.querySelector('.fleet-plan-local select:enabled')", 'models for the original plan');
+  await check(1);
+  const oldReceipt = checks.at(-1).id;
+  const retired = once(receiptEvents, 'forgotten', { signal: AbortSignal.timeout(10_000) });
+  await pressPlan('Edit plan');
+  await retired;
+
+  const drafts = new EventEmitter();
+  const proposedGoals = [];
+  const beforeRedraft = await run("window.orbit.fleetSnapshot().then(reply => reply.value)");
+  let capacity = beforeRedraft.concurrency;
+  ipcMain.removeHandler('orbit:fleetSnapshot');
+  ipcMain.handle('orbit:fleetSnapshot', () => ({ ok: true, value: { ...beforeRedraft, concurrency: capacity } }));
+  ipcMain.removeHandler('orbit:fleetDraftGoal');
+  ipcMain.handle('orbit:fleetDraftGoal', (_, goal, project, model) => {
+    assert.equal(project, folder);
+    assert.ok(model);
+    proposedGoals.push(goal);
+    return new Promise(release => drafts.emit('draft', release));
+  });
+  const openAgain = () => pressPlan('Draft a new outline');
+  const begin = async (goal, alreadyOpen = false) => {
+    if (!alreadyOpen) await openAgain();
+    await fill('#plan-goal', goal);
+    const pending = once(drafts, 'draft', { signal: AbortSignal.timeout(10_000) });
+    await until('!!(' + planButton('Draft with a local model') + ')', 'redraft button ready');
+    await pressPlan('Draft with a local model');
+    return (await pending)[0];
+  };
+  const revised = goal => ({ ok: true, value: { goal, folder, parallel: 1, turns: 8, minutes: 15, tasks: [
+    { name: 'Check revised receipts', scope: 'src/revised', after: [] }, { name: 'Update the guide', scope: 'docs', after: [] },
+  ] } });
+  const listsBefore = modelLists;
+  await openAgain();
+  assert.equal(await run("document.querySelector('#plan-goal').value"), oldGoal);
+  assert.equal(modelLists, listsBefore);
+  assert.deepEqual(proposedGoals, []);
+  const stale = await begin('Obsolete full goal', true);
+  await pressPlan('Cancel');
+  assert.deepEqual(proposedGoals, ['Obsolete full goal']);
+  assert.deepEqual(await outline(), original);
+  const fail = await begin('Full goal that cannot be drafted');
+  stale(revised('Obsolete full goal'));
+  await run("window.orbit.fleetSnapshot().then(() => new Promise(done => requestAnimationFrame(() => done(true))))");
+  assert.equal(await run("document.querySelector('#plan-goal').value"), 'Full goal that cannot be drafted');
+  assert.equal(await run('!!(' + planButton('Draft with a local model') + ')'), false, 'An obsolete reply cannot clear the active draft');
+  fail({ ok: false, error: 'The revised goal could not be drafted.' });
+  await until("document.querySelector('.fleet-plan [role=alert]')?.textContent === 'The revised goal could not be drafted.'", 'current redraft failure');
+  await pressPlan('Cancel');
+  assert.deepEqual(await outline(), original, 'Failure and obsolete replies leave the prior outline and limits');
+  assert.equal(await run("document.querySelector('#plan-goal').value"), oldGoal);
+  await noStart();
+
+  const capacityGoal = 'Revised goal while capacity changes', invalidGoal = 'Revised goal with an invalid outline';
+  for (const rejectedGoal of [capacityGoal, invalidGoal]) {
+    const pending = await begin(rejectedGoal);
+    const reply = revised(rejectedGoal);
+    if (rejectedGoal === capacityGoal) {
+      capacity = 0;
+      await until("[...document.querySelectorAll('.fleet-plan [role=status]')].some(p => p.textContent === 'Waiting for Fleet capacity…')",
+        'reduced capacity displayed while the draft waits');
+    } else {
+      reply.value.tasks[1].scope = reply.value.tasks[0].scope;
+    }
+    pending(reply);
+    await until("document.querySelector('.fleet-plan [role=alert]')?.textContent === " +
+      JSON.stringify('The new outline doesn’t fit this plan. Edit the goal or keep the current outline.'), 'unusable redraft left uncommitted');
+    await noStart();
+    await pressPlan('Cancel');
+    assert.deepEqual(await outline(), original, 'Even a successful but unusable reply keeps the outline and limits');
+    capacity = beforeRedraft.concurrency;
+  }
+
+  const latestGoal = '整理本月收据并更新说明';
+  const success = await begin(latestGoal);
+  success(revised(latestGoal));
+  await until("document.querySelector('.fleet-plan fieldset input')?.value === 'Check revised receipts'", 'latest redraft');
+  assert.deepEqual(proposedGoals, ['Obsolete full goal', 'Full goal that cannot be drafted', capacityGoal, invalidGoal, latestGoal]);
+  assert.deepEqual((await outline()).slice(-3), original.slice(-3), 'A new outline preserves chosen limits');
+  await noStart();
+  await pressPlan('Preview plan');
+  await noStart();
+  await pressPlan('Check project');
+  await until("!!document.querySelector('.fleet-plan-local .primary:enabled')", 'fresh check for the revised plan');
+  const newCheck = checks.at(-1);
+  assert.notEqual(newCheck.id, oldReceipt);
+  assert.equal(newCheck.checked.goal, latestGoal);
+  assert.equal(newCheck.checked.tasks[0].scope, 'src/revised');
+  assert.equal(newCheck.checked.turns, 9);
+  assert.equal(newCheck.checked.minutes, 16);
+  assert.equal(starts, 0);
+
   // Synthetic plan results only. No real files, providers or task execution.
   const current = await run("window.orbit.fleetSnapshot().then(reply => reply.value)");
   const file = { id: 'first', taskId: 'one', path: 'docs/' + 'long'.repeat(22) + '.md', created: false, preview: true };
