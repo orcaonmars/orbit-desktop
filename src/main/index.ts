@@ -22,7 +22,7 @@ import { checkConversation, checkKeyboard, checkNarrowApproval, largeChat, measu
 import { restartNote, retryDelayMs } from '../continuity-status';
 import { continuationFor, continuationLimit, continuityOptions, instructionFor, lastGoal, stallRetries, stalledNudge, stripStatus, StallWatch, pauseFor } from './continuity';
 import { answerLink } from '../answer-links';
-import { defaultContinuity, maxDraftPhotos, maxQueued, recommendedOllamaModel } from '../shared';
+import { defaultContinuity, keyPages, maxDraftPhotos, maxQueued, recommendedOllamaModel } from '../shared';
 import { parseStatus, type TurnSummary } from './fleet/monitor';
 import { parseMcpArguments, qualifyMcpTools, type QualifiedMcpTool } from './mcp/names';
 import { browseTool, pageActions, delegateTool, driveTool } from './tools';
@@ -1836,6 +1836,11 @@ function handleIpc() {
     });
     if (result.response === 1) await shell.openExternal(address);
   }, 'either');
+  channel('openKeyPage', kind => {
+    const page = typeof kind === 'string' && Object.hasOwn(keyPages, kind) ? keyPages[kind as ProviderKind] : undefined;
+    if (!page) throw new Error('This provider has no key page.');
+    if (!fixtureMode && window?.isFocused()) return shell.openExternal(page);
+  });
   channel('probeLocal', kind => {
     if (kind !== 'lmstudio' && kind !== 'ollama') throw new Error('Choose LM Studio or Ollama.');
     if (fixtureMode) return kind === 'lmstudio' ? ['gemma-orbit', 'local-coder'] : fixtureLocalModels;

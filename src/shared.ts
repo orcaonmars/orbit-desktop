@@ -17,6 +17,17 @@ export type Mode = 'chat' | 'plan' | 'act';
 export const hostedProviders = ['openai', 'anthropic', 'google', 'openrouter', 'mistral', 'groq', 'deepseek'] as const;
 /** Fleet and setup also accept a custom server, where a key is optional. */
 export const keyedConnections = [...hostedProviders, 'custom'] as const;
+
+/** Each hosted provider's own page for creating an API key. Only these fixed addresses are ever opened. */
+export const keyPages: Partial<Record<ProviderKind, string>> = {
+  openai: 'https://platform.openai.com/api-keys',
+  anthropic: 'https://console.anthropic.com/settings/keys',
+  google: 'https://aistudio.google.com/apikey',
+  mistral: 'https://console.mistral.ai/api-keys',
+  groq: 'https://console.groq.com/keys',
+  deepseek: 'https://platform.deepseek.com/api_keys',
+  openrouter: 'https://openrouter.ai/keys',
+};
 export type ProviderKind = 'codex' | 'lmstudio' | 'ollama' | (typeof keyedConnections)[number];
 export type LocalProviderKind = 'lmstudio' | 'ollama';
 export function isLocalProvider(value: unknown): value is LocalProviderKind {
@@ -493,6 +504,8 @@ export interface Orbit {
   ollamaDownload(): Promise<Reply<void>>;
   /** Asks in a native dialog that shows the real address, then opens an https link from an answer. */
   openLink(url: string): Promise<Reply<void>>;
+  /** Opens the provider's own API key page in the browser. */
+  openKeyPage(kind: ProviderKind): Promise<Reply<void>>;
   onOllamaProgress(listener: (event: OllamaProgress) => void): () => void;
   probeLocal(kind: LocalProviderKind): Promise<Reply<string[]>>;
   testConnection(connection: Connection, key: string): Promise<Reply<string>>;
