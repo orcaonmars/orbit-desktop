@@ -25,7 +25,7 @@ Connect directly to a [supported OpenAI model](docs/PHOTO-BATCHES.md#capability-
 ## Why Orbit Desktop
 
 - **Fleet planner:** turn a goal into reviewed tasks in separate worktrees. [See Fleet](docs/screenshots/showcase/fleet.png).
-- [Steer a task](docs/ENGINEERING.md) from a paired Android phone. Review changes on your PC.
+- [Steer a task](docs/PAIRING.md) from a paired Android phone. Review changes on your PC.
 - **Snip to Ask and screenshot results:** choose a region and ask about it, or turn batches into CSV, timelines and notes. [See a snip](docs/screenshots/showcase/snip.png) · [Feature guide](docs/FEATURES.md).
 
 ## Download · Windows x64

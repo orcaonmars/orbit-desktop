@@ -2,7 +2,8 @@
 
 Pick a [good first issue](https://github.com/orcaonmars/orbit-desktop/labels/good%20first%20issue)
 or [describe a problem](https://github.com/orcaonmars/orbit-desktop/issues/new/choose).
-Check existing issues and pull requests first. For a larger change, describe the
+Check existing issues and pull requests first. Please follow the
+[code of conduct](CODE_OF_CONDUCT.md). For a larger change, describe the
 workflow you want to improve before writing code.
 
 ## Try a change
