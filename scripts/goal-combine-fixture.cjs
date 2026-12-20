@@ -30,10 +30,13 @@ const call = (name, args) => stream([{ choices: [{ delta: { tool_calls: [{ index
 
 module.exports = async ({ win, run, click, until, profile, showcase = async () => undefined }) => {
   const { folder, git } = project(profile);
+  const ownerHead = git('rev-parse', 'HEAD').trim();
+  const goalBranches = () => git('branch', '--format=%(refname:short)', '--list', 'orbit/goal-*').trim().split(/\r?\n/).filter(Boolean);
   const requests = { models: 0, drafts: 0, turns: 0 };
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
-  // Only this test window counts as the focused PC window. The focus checks themselves stay in place.
-  win.isFocused = () => true;
+  // The fixture controls the result of the real PC focus check without bypassing it.
+  let focused = true;
+  win.isFocused = () => focused;
   globalThis.fetch = async (url, init = {}) => {
     const address = String(url);
     assert.ok(address.startsWith('http://127.0.0.1:1234/v1/'), 'Unexpected request to ' + address);
@@ -92,7 +95,8 @@ module.exports = async ({ win, run, click, until, profile, showcase = async () =
   await press('Check project');
   await until(has('Start plan'), 'checked project', 30_000);
   await showcase('goal-plan');
-  await press('Start plan');
+  assert.equal(requests.turns, 0, 'Checking the project does not start workers');
+  assert.equal(await press('Start plan'), true);
 
   const end = Date.now() + 90_000;
   let approved = 0;
@@ -102,14 +106,26 @@ module.exports = async ({ win, run, click, until, profile, showcase = async () =
     await new Promise(resolve => setTimeout(resolve, 300));
   }
   assert.equal(approved, 2, 'Each change waited for approval on this PC');
-  await press('Combine into a goal branch');
+
+  // Reporting the PC window as unfocused must prevent candidate creation.
+  focused = false;
+  assert.equal(await press('Combine into a goal branch'), true);
+  await until("document.querySelector('.fleet-combine [role=alert]')?.textContent === 'Combine this plan on the PC.'", 'unfocused combine refused');
+  assert.deepEqual(goalBranches(), [], 'A refused Combine creates no goal branch');
+  assert.equal(git('rev-parse', 'HEAD').trim(), ownerHead);
+
+  focused = true;
+  await until(has('Combine into a goal branch'), 'Combine ready after refusal');
+  assert.equal(await press('Combine into a goal branch'), true);
   await until("!!document.querySelector('.fleet-combine-result code')", 'combined branch', 30_000);
   await showcase('goal-combine');
   const branch = await run("document.querySelector('.fleet-combine-result code').textContent");
   assert.match(branch, /^orbit\/goal-[0-9a-f]{8}$/);
+  assert.deepEqual(goalBranches(), [branch], 'The focused click creates one candidate branch');
   assert.equal(git('show', branch + ':src/view/notes.txt'), 'view notes\n');
   assert.equal(git('show', branch + ':src/data/notes.txt'), 'data notes\n');
   assert.equal(git('rev-parse', '--abbrev-ref', 'HEAD').trim(), 'main', 'The checkout stays on its branch');
+  assert.equal(git('rev-parse', 'HEAD').trim(), ownerHead, 'Combining never advances the owner branch');
   assert.equal(git('status', '--porcelain'), '', 'The working folder is untouched');
   assert.equal(requests.drafts, 1);
   assert.equal(requests.turns, 4);
