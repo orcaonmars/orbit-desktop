@@ -28,8 +28,9 @@ function response(content: string, finish: string | null = 'stop', extra = {}) {
     { headers: { 'content-type': 'text/event-stream' } });
 }
 
-function setup(count = 11, intercept?: (n: number) => Response | undefined) {
+function setup(count = 11, intercept?: (n: number) => Response | undefined, change: Partial<Connection> = {}) {
   const input = draft(count);
+  Object.assign(input.connection, change);
   const reviews = new PhotoReviews();
   const controller = new AbortController();
   const checkpoints: PhotoBatchProgress[] = [];
@@ -74,10 +75,12 @@ it('plans only reviewed images, preserving bytes, order and exact boundaries up 
   for (const question of ['', '!run', '/do', '📷'.repeat(1025)]) expect(() => reviews.prepare({ ...input, question })).toThrow(/question/);
 });
 
-it('refuses gateways, aliases, unsupported destinations, search and context overflow without sending anything', () => {
+it('refuses models that do not read images, search and context overflow without sending anything', () => {
   const { input, reviews, requests } = setup();
-  for (const change of [{ kind: 'openrouter' }, { kind: 'custom' }, { url: 'https://example.org/v1' },
-    { model: 'gpt-5-mini-custom' }, { model: 'unknown' }, { webSearch: true }, { contextTokens: 32_000 }] as Partial<Connection>[]) {
+  for (const change of [{ kind: 'codex', url: presets.codex.url }, { kind: 'deepseek', url: presets.deepseek.url, model: 'deepseek-chat' },
+    { url: 'https://example.org/v1' }, { model: 'gpt-3.5-turbo' }, { model: 'unknown' }, { model: ' ' },
+    { kind: 'custom', url: 'http://127.0.0.1:8080/v1', model: 'qwen3-coder' }, { kind: 'openrouter', url: presets.openrouter.url, model: 'meta-llama/llama-3.1-8b' },
+    { webSearch: true }, { contextTokens: 32_000 }] as Partial<Connection>[]) {
     expect(() => reviews.prepare({ ...input, connection: { ...input.connection, ...change } })).toThrow();
   }
   expect(requests).toEqual([]);
@@ -358,4 +361,36 @@ it('applies the reviewed cache choice to numbered notes only, never to the origi
   expect(app.requests[3].body).toEqual({ model: target.model, stream: true, max_tokens: 16_384,
     system: reviewed.system, messages: [{ role: 'user', content: reviewed.messages[0].text }], cache_control: { type: 'ephemeral' } });
   expect(JSON.stringify(app.requests[3].body)).not.toMatch(/private-name|image_url|base64|Earlier conversation/);
+});
+
+it('accepts vision models from other providers and local servers', () => {
+  const reviews = new PhotoReviews();
+  for (const change of [{ kind: 'anthropic', url: presets.anthropic.url, model: 'claude-sonnet-5-5' },
+    { kind: 'google', url: presets.google.url, model: 'gemini-3.5-flash' },
+    { kind: 'openrouter', url: presets.openrouter.url, model: 'google/gemini-3.5-flash' },
+    { kind: 'ollama', url: presets.ollama.url, model: 'qwen2.5vl:7b' },
+    { kind: 'lmstudio', url: presets.lmstudio.url, model: 'gemma-3-12b-it' },
+    { kind: 'custom', url: 'http://192.168.1.20:8000/v1', model: 'llava-1.6' }] as Partial<Connection>[]) {
+    const input = draft();
+    Object.assign(input.connection, change);
+    expect(reviews.prepare(input).ranges.length, change.model).toBeGreaterThan(0);
+  }
+});
+
+it('asks servers without strict output for plain JSON and reads it from a code fence', async () => {
+  const notes = (n: number) => '```json\n' + JSON.stringify(Object.fromEntries(
+    Array.from({ length: n === 1 ? 10 : 1 }, (_, i) => ['photo ' + (n === 1 ? i + 1 : 11), 'Note ' + (i + 1)]))) + '\n```';
+  const { take, run, requests } = setup(11, n => n <= 2 ? response(notes(n)) : undefined,
+    { kind: 'ollama', url: presets.ollama.url, model: 'qwen2.5vl:7b' });
+  const outcome = await take().run(run);
+  expect(outcome).toMatchObject({ complete: true, text: 'Earliest receipt: photo 37.' });
+  expect(requests).toHaveLength(3);
+  const [first] = requests;
+  expect(first.url).toBe(presets.ollama.url + '/chat/completions');
+  expect(first.body).not.toHaveProperty('response_format');
+  expect(first.body).not.toHaveProperty('max_completion_tokens');
+  expect(first.body).toMatchObject({ max_tokens: 8192 });
+  const messages = first.body.messages as { role: string; content: { type: string; image_url?: object }[] | string }[];
+  expect(messages[0].content).toContain('"photo 1"');
+  expect((messages[1].content as { image_url?: object }[]).some(part => part.image_url && 'detail' in part.image_url)).toBe(false);
 });

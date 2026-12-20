@@ -5,7 +5,7 @@ import { imageBatchLimit, imageBytes } from '../upload-sharing';
 import type { UploadReader } from './attachment-turns';
 import { HttpStatusError, photoCompletion } from './provider';
 import type { NoteTransfer } from './relay-notes';
-import { photoModel } from '../photo-models';
+import { photoModel, strictPhotoNotes } from '../photo-models';
 
 const expired = 'The photos, question or connection changed. Review the batches again.';
 const readTokens = 8192;
@@ -19,7 +19,7 @@ type Run = { transfer?: NoteTransfer; reader: Pick<UploadReader, 'image'>; signa
   checkpoint: (progress: PhotoBatchProgress) => Promise<void> };
 
 function plan({ chat, question, files, connection }: Input) {
-  if (!photoModel(connection)) throw new Error('Choose a supported direct photo model without web search, such as gpt-5-mini.');
+  if (!photoModel(connection)) throw new Error('Choose a model that reads images, with web search off.');
   if (!question.trim() || /^[!/]/.test(question.trim()) || Buffer.byteLength(question) > maxQuestionBytes) {
     throw new Error('Write a short question about the photos, without a command.');
   }
@@ -39,11 +39,12 @@ function plan({ chat, question, files, connection }: Input) {
     } else last.last++;
     bytes += file.size;
   }
-  // Reserve 10k tokens per normalized image at high detail and one token per UTF-8 text byte.
+  // Reserve 10k tokens per normalized image at OpenAI's high detail (3k elsewhere) and one token per UTF-8 text byte.
+  const perImage = strictPhotoNotes(connection) ? 10_000 : 3_000;
   const context = Math.min(connection.contextTokens ?? maximumContext, maximumContext);
   const textLimit = context - answerTokens - contextReserve;
   if (!Number.isSafeInteger(context) || ranges.some(({ first, last }) =>
-    (last - first + 1) * 10_000 + readTokens + maxQuestionBytes + contextReserve > context)
+    (last - first + 1) * perImage + readTokens + maxQuestionBytes + contextReserve > context)
     || textLimit < maxQuestionBytes + 128 * files.length) {
     throw new Error('These photos need more context. Choose fewer photos or a larger context before reviewing.');
   }
@@ -97,7 +98,9 @@ class BatchProblem extends Error {}
 function readNotes(content: string, labels: string[]) {
   if (Buffer.byteLength(content) > 16_384) throw new BatchProblem('The notes exceeded the size limit.');
   let row;
-  try { row = JSON.parse(content); } catch { /* Fail closed without retry. */ }
+  // Servers without strict output may wrap the object in a code fence or a sentence; read the one object only.
+  const start = content.indexOf('{'), end = content.lastIndexOf('}');
+  try { row = JSON.parse(start >= 0 && end > start ? content.slice(start, end + 1) : content); } catch { /* Fail closed without retry. */ }
   if (!row || typeof row !== 'object' || Array.isArray(row) || Object.keys(row).length !== labels.length
     || !labels.every(label => typeof row[label] === 'string' && row[label].trim())) {
     throw new BatchProblem('The model did not return a note for every photo.');
@@ -179,7 +182,8 @@ async function dispatch(approved: ReturnType<typeof plan>, { signal, reader, che
     return { complete: true as const, text: answer.content, usage: totalUsage([...usage, answer.usage]) };
   } catch (error) {
     const reason = signal.aborted ? 'Stopped.' : revision.aborted ? 'The connection changed.'
-      : error instanceof BatchProblem ? error.message : error instanceof HttpStatusError ? 'The provider returned HTTP ' + error.status + '.'
+      : error instanceof BatchProblem ? error.message : error instanceof HttpStatusError
+        ? /can't read images/.test(error.message) ? error.message : 'The provider returned HTTP ' + error.status + '.'
       : 'Orbit could not confirm the last reply.';
     const status = reason + ' Confirmed notes for ' + notes.length + ' of ' + files.length + ' photos. '
       + (last && notes.length < last ? 'Photos ' + (notes.length + 1) + ' to ' + last + ' may have been received. ' : '')

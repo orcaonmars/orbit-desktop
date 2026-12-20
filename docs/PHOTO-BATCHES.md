@@ -22,12 +22,8 @@ The photo review never lets a second service see the images. If you enabled **Pr
 
 ## Capability check
 
-Only direct chat completions at `api.openai.com/v1` with the following exact IDs are included. The provider's model pages list image input, streaming, structured output, at least 400,000 tokens of context and 128,000 maximum output tokens:
-[gpt-5-mini](https://developers.openai.com/api/docs/models/gpt-5-mini),
-[gpt-5.4-mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini),
-[gpt-5.4](https://developers.openai.com/api/docs/models/gpt-5.4),
-[gpt-5.5](https://developers.openai.com/api/docs/models/gpt-5.5) and
-[gpt-6.3-astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra).
-See also the [image sizing rules](https://developers.openai.com/api/docs/guides/images-vision?api-mode=chat). Recheck these capabilities and the request limits before adding a provider or alias. A saved model name alone cannot establish support for a different endpoint.
+Photo batches work with any connection whose model reads images, with web search off: OpenAI GPT-4o, GPT-4.1, GPT-5 and later, Claude, Gemini, Mistral's Pixtral and recent Small, Medium and Large models, Llama 4 on Groq, the same families through OpenRouter, and vision models on Ollama, LM Studio or another local server (names with "vision", "vl", LLaVA, Gemma 3, MiniCPM-V, Moondream and similar). Orbit goes by the model's name, so a model it doesn't recognize is left out. If a recognized model turns out not to read images, the first group fails with the provider's own message and nothing else is sent.
+
+OpenAI's own endpoint gets strict structured output and high-detail images. Other servers are asked for the same JSON notes in words, and Orbit reads the one JSON object in the reply. If any photo's note is missing, the run stops there, as before. Context is planned at 10,000 tokens per image on OpenAI and 3,000 elsewhere; set the connection's context size if your local model has a small window.
 
 `npm test -- test/photo-batches.test.ts` uses only synthetic inputs and an in-process fake transport. It checks ordering, request counts, budget limits, cancellation, revocation, partial results, and a 200-photo run with 20 reads and one text request. It does not test a live account.
