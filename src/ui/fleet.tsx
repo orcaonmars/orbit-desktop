@@ -2,7 +2,7 @@ import * as en from './locales/en';
 import { dateLocale, message as uiText } from './locale';
 import { localFleetNote } from './fleet-notes';
 import { externalKey, permissions, type Permission } from '../preferences';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ProviderKind } from '../shared';
 import { isLocalProvider, keyedConnections, presets } from '../shared';
 export { formatBudget } from '../fleet-types';
@@ -12,12 +12,13 @@ import { Icon } from './visuals';
 import { moveFocus } from './keyboard';
 import { fleetWatch } from '../continuity-status';
 import type { McpStatus } from '../main/mcp/registry';
-import { FleetPlanEditor } from './fleet-plan';
+import { FleetPlanEditor, type PlanAssistantHandoff } from './fleet-plan';
 import { FleetSummary } from './fleet-summary';
 import { ErrorNote } from './error-note';
 
 const poolProviders = keyedConnections;
 const fleetPollMs = 1500;
+const planHandoffFreshMs = 3 * fleetPollMs;
 
 const healthLabels = {
   stalled: en.fleet_stalled,
@@ -246,6 +247,73 @@ function PlanReviews({ plan, tasks, stale }: { plan: FleetGoalStatus; tasks: rea
   </details></div>;
 }
 
+type HandoffSnapshot = Pick<FleetSnapshot, 'now' | 'goalRun' | 'tasks'>;
+const handoffText = {
+  pending: en.fleet_plan_handoff_pending, unavailable: en.fleet_plan_handoff_unavailable,
+  running: en.fleet_plan_handoff_running, needsReview: en.fleet_plan_handoff_review,
+  complete: en.fleet_plan_handoff_complete, stopped: en.fleet_plan_handoff_stopped, failed: en.fleet_plan_handoff_failed,
+} as const;
+
+function freshHandoffSample(sample: number, clock: number) {
+  return Number.isSafeInteger(sample) && Number.isSafeInteger(clock) && sample > 0 && sample <= clock && clock - sample < planHandoffFreshMs;
+}
+
+/** Fixed next steps from the exact PC run, never guesses or a duplicate of its review list. */
+export function planHandoffState(handoff: PlanAssistantHandoff, snapshot: HandoffSnapshot | undefined,
+  clock: number, loadError: boolean, retired = false): keyof typeof handoffText {
+  if (retired || loadError || !Number.isSafeInteger(clock) || clock < handoff.confirmedAt) return 'unavailable';
+  const pending = clock - handoff.confirmedAt < planHandoffFreshMs ? 'pending' : 'unavailable';
+  if (!snapshot) return pending;
+  if (!freshHandoffSample(snapshot.now, clock)) return 'unavailable';
+  const run = snapshot.goalRun;
+  if (snapshot.now < handoff.requestedAt || run?.id !== handoff.runId) {
+    return snapshot.now <= handoff.confirmedAt ? pending : 'unavailable';
+  }
+  if (run.total !== handoff.expectedTotal || run.completed === undefined || !Number.isInteger(run.completed) ||
+    run.completed < 0 || run.completed > run.total) return 'unavailable';
+  switch (run.state) {
+    case 'running': return currentPlanReviews(run, Array.isArray(snapshot.tasks) ? snapshot.tasks : undefined, false)?.length ? 'needsReview' : 'running';
+    case 'complete': return run.completed === run.total ? 'complete' : 'unavailable';
+    case 'stopped': return 'stopped';
+    case 'failed': return 'failed';
+    default: return 'unavailable';
+  }
+}
+
+function PlanHandoff({ handoff, snapshot, loadError }: {
+  handoff: PlanAssistantHandoff; snapshot?: HandoffSnapshot; loadError: boolean;
+}) {
+  const [clock, setClock] = useState(0);
+  const [retired, retire] = useState(false);
+  const lastClock = useRef(0);
+  const sampledAt = snapshot?.now;
+  useLayoutEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    function refresh() {
+      clearTimeout(timer);
+      const now = Date.now();
+      if (!Number.isSafeInteger(now) || now < handoff.confirmedAt || now < lastClock.current) { setClock(0); return; }
+      lastClock.current = now;
+      setClock(now);
+      const pendingEnd = handoff.confirmedAt + planHandoffFreshMs;
+      const sampleEnd = sampledAt !== undefined && freshHandoffSample(sampledAt, now) ? sampledAt + planHandoffFreshMs : now;
+      const deadlines = [pendingEnd, sampleEnd].filter(end => end > now);
+      if (deadlines.length) timer = setTimeout(refresh, Math.min(...deadlines) - now);
+    }
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', refresh); window.removeEventListener('focus', refresh); };
+  }, [handoff.confirmedAt, sampledAt]);
+  const run = snapshot?.goalRun;
+  const replaced = !loadError && sampledAt !== undefined && sampledAt > handoff.confirmedAt && freshHandoffSample(sampledAt, clock) &&
+    (run?.id ? run.id !== handoff.runId : run?.state === 'interrupted');
+  useLayoutEffect(() => { if (replaced) retire(true); }, [replaced]);
+  const state = planHandoffState(handoff, snapshot, clock, loadError, retired || replaced);
+  return <p className="fleet-note" data-plan-assistant-handoff="" role="status" aria-label={uiText(en.fleet_plan_assistant_preview)}>
+    {uiText(handoffText[state])}</p>;
+}
+
 /** One polite announcement for the tasks whose status changed since the last snapshot. Empty when none changed. */
 export function fleetAnnouncement(before: ReadonlyMap<string, string> | undefined, tasks: readonly FleetTask[]): string {
   if (!before) return '';
@@ -310,7 +378,9 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
   const [announcement, setAnnouncement] = useState('');
   const [serverError, setServerError] = useState('');
   const [details, setDetails] = useState(false);
+  const [assistantHandoff, setAssistantHandoff] = useState<PlanAssistantHandoff>();
   const refreshing = useRef(false);
+  const handoffArrival = useRef<{ snapshot: FleetSnapshot; at: number }>();
   const serverRequest = useRef(0);
   const seen = useRef<{ status: Map<string, string>; prompts: Map<string, string> }>();
 
@@ -337,8 +407,11 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
     refreshing.current = true;
     try {
       const result = await window.orbit.fleetSnapshot();
-      if (result.ok) { setSnapshot(result.value); setLoadError(''); }
-      else setLoadError(result.error);
+      if (result.ok) {
+        handoffArrival.current = { snapshot: result.value, at: Date.now() };
+        setSnapshot(result.value);
+        setLoadError('');
+      } else setLoadError(result.error);
     } catch {
       setLoadError(uiText(en.l10n_orbit_could_not_refresh_fleet_it_will_try_again));
     } finally { refreshing.current = false; }
@@ -376,6 +449,8 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
   }, [snapshot]);
 
   const runStatus = snapshot?.goalRun;
+  const arrival = handoffArrival.current;
+  const invalidHandoffSample = Boolean(snapshot && (!arrival || arrival.snapshot !== snapshot || !freshHandoffSample(snapshot.now, arrival.at)));
   const checkedPlanObservation = !loadError && snapshot?.checkedPlanPreview
     ? { facts: snapshot.checkedPlanPreview, sampledAt: snapshot.now } : undefined;
   const keys = snapshot?.keys ?? [];
@@ -405,7 +480,10 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
 
     <nav className="fleet-nav" aria-label={uiText(en.fleet_sections)} onKeyDown={event => moveFocus(event, 'horizontal')}>
       {Object.entries({ tasks: uiText(en.tasks), schedules: uiText(en.schedules), keys: uiText(en.keys), mcp: uiText(en.mcp_servers), plan: uiText(en.plan_a_goal), create: uiText(en.new_task) }).map(([id, name]) =>
-        <button key={id} data-fleet={id} aria-pressed={section === id} onClick={() => setSection(id)}>{name}</button>)}
+        <button key={id} data-fleet={id} aria-pressed={section === id} onClick={() => {
+          if (id !== 'tasks') setAssistantHandoff(undefined);
+          setSection(id);
+        }}>{name}</button>)}
     </nav>
 
     {runStatus && <section className="setting-card fleet-plan">
@@ -426,6 +504,9 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
       {runStatus.state === 'running' && runStatus.id && <button className="secondary"
         onClick={() => void run(() => window.orbit.fleetStopGoal(runStatus.id!))}>{uiText(en.stop_plan)}</button>}
     </section>}
+
+    {section === 'tasks' && assistantHandoff && <PlanHandoff key={assistantHandoff.displayRevision + ':' + assistantHandoff.runId}
+      handoff={assistantHandoff} snapshot={snapshot} loadError={Boolean(loadError) || invalidHandoffSample}/>}
 
     {section === 'keys' && <section className="setting-card">
       <div className="section-label"><span className="section-icon"><Icon name="key"/></span><div><h2>{uiText(en.keys)}</h2>
@@ -479,7 +560,8 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
       </details>
     </section>}
 
-    <FleetPlanEditor started={() => setSection('tasks')} active={section === 'plan'} slots={loadError ? 0 : snapshot?.concurrency ?? 0}
+    <FleetPlanEditor started={handoff => { setAssistantHandoff(handoff); setSection('tasks'); }}
+      active={section === 'plan'} slots={loadError ? 0 : snapshot?.concurrency ?? 0}
       checkedPlanObservation={checkedPlanObservation}/>
 
     {section === 'create' && <section className="setting-card">

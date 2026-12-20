@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { McpStatus } from '../src/main/mcp/registry';
 import { externalKey, type Permission } from '../src/preferences';
 import { fleetLimits, type FleetKey, type FleetSchedule, type FleetSnapshot, type FleetTask } from '../src/fleet-types';
-import { Fleet, formatBudget } from '../src/ui/fleet';
+import { Fleet, formatBudget, planHandoffState } from '../src/ui/fleet';
+import type { PlanAssistantHandoff } from '../src/ui/fleet-plan';
+import * as zh from '../src/ui/locales/zh-CN';
 import { chooseLanguage, languageChoice } from '../src/ui/locale';
 
 // The fleet loads its data in effects, which never run in a server render. To show real data, each
@@ -22,7 +24,7 @@ vi.mock('react', async importOriginal => {
 });
 
 const stateOrder = ['section', 'answers', 'snapshot', 'notice', 'busy', 'provider', 'keysText', 'baseUrl', 'label', 'title', 'goal',
-  'model', 'taskProvider', 'maxTurns', 'budgetHours', 'open', 'now', 'folder', 'autonomy', 'autoAccepted', 'separate', 'browse', 'readPage', 'discarding', 'repeat', 'time', 'day', 'mcp', 'checking', 'signingIn', 'loadError', 'confirmation', 'announcement', 'serverError', 'details'] as const;
+  'model', 'taskProvider', 'maxTurns', 'budgetHours', 'open', 'now', 'folder', 'autonomy', 'autoAccepted', 'separate', 'browse', 'readPage', 'discarding', 'repeat', 'time', 'day', 'mcp', 'checking', 'signingIn', 'loadError', 'confirmation', 'announcement', 'serverError', 'details', 'assistantHandoff'] as const;
 type StateName = (typeof stateOrder)[number];
 
 const noop = () => {};
@@ -59,6 +61,45 @@ function article(html: string, title: string) {
   const start = html.lastIndexOf('<article', at);
   return html.slice(start, html.indexOf('</article>', at));
 }
+
+describe('read-only handoff from an opted-in PC plan', () => {
+  const handoff: PlanAssistantHandoff = { runId: 'returned-run-id', displayRevision: 'checked-preview-only',
+    expectedTotal: 2, requestedAt: 20_000, confirmedAt: 20_100 };
+  const run = { id: handoff.runId, goal: 'Same named plan', state: 'running' as const, total: 2, completed: 0 };
+  const state = (goalRun: FleetSnapshot['goalRun'], tasks: FleetTask[] = []) => snapshot({ now: 20_200, goalRun, tasks });
+  const decision = (id: string) => task('ask', 'needs-attention', {
+    group: { id, number: 1, total: 2, scope: 'notes', source: '/example', commit: 'b'.repeat(40) },
+    question: 'A private prompt', questionRevision: 'fixture-question',
+  });
+
+  it('has no default handoff and never recovers scope from the names or current run alone', () => {
+    expect(render({ snapshot: state(run) })).not.toContain('data-plan-assistant-handoff');
+    expect(render({ snapshot: state(run), section: 'plan', assistantHandoff: handoff })).not.toContain('data-plan-assistant-handoff');
+    expect(planHandoffState(handoff, undefined, 20_150, false)).toBe('pending');
+    expect(planHandoffState(handoff, snapshot({ now: 19_999, goalRun: run }), 20_210, false)).toBe('pending');
+    expect(planHandoffState(handoff, undefined, 24_600, false)).toBe('unavailable');
+    expect(planHandoffState(handoff, state({ ...run, id: 'different-plan' }), 20_210, false)).toBe('unavailable');
+    expect(planHandoffState(handoff, state(undefined), 20_210, false)).toBe('unavailable');
+    expect(planHandoffState(handoff, state(run), 20_210, false, true)).toBe('unavailable');
+  });
+
+  it('only uses fresh exact host statuses and sends people to the existing review or reports', () => {
+    expect(planHandoffState(handoff, state(run, [decision('different-plan')]), 20_210, false)).toBe('running');
+    expect(planHandoffState(handoff, state(run, [decision(run.id)]), 20_210, false)).toBe('needsReview');
+    expect(planHandoffState(handoff, state({ ...run, state: 'complete', completed: 2 }), 20_210, false)).toBe('complete');
+    expect(planHandoffState(handoff, state({ ...run, state: 'complete' }), 20_210, false)).toBe('unavailable');
+    expect(planHandoffState(handoff, state({ ...run, state: 'stopped' }), 20_210, false)).toBe('stopped');
+    expect(planHandoffState(handoff, state({ ...run, state: 'failed' }), 20_210, false)).toBe('failed');
+    expect(planHandoffState(handoff, state({ state: 'interrupted' }), 20_210, false)).toBe('unavailable');
+    expect(planHandoffState(handoff, state({ ...run, total: 3 }), 20_210, false)).toBe('unavailable');
+    expect(planHandoffState(handoff, state(run), 20_210, true)).toBe('unavailable');
+    expect(planHandoffState(handoff, state(run), 24_699, false)).toBe('running');
+    expect(planHandoffState(handoff, state(run), 24_700, false)).toBe('unavailable');
+    expect(planHandoffState(handoff, snapshot({ now: Infinity, goalRun: run }), 20_210, false)).toBe('unavailable');
+    expect(planHandoffState(handoff, state(run), 20_199, false)).toBe('unavailable');
+    expect(zh.default['This plan needs your input. See the review queue in Tasks.']).toBe('这份计划需要你处理。请查看任务列表中的待处理事项。');
+  });
+});
 
 describe('fleet state seeding', () => {
   it('matches the order of state in the fleet source', () => {

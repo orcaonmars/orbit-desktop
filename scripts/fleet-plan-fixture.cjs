@@ -458,6 +458,143 @@ module.exports = async ({ win, run, click, until }) => {
   assert.equal(await run("!!document.querySelector('.fleet-results pre')"), false);
   assert.deepEqual(requests, ['first', 'first', 'first']);
   assert.equal(starts, 0);
+
+  // No real Start handler, providers, project operations, or task effects run in this handoff scenario.
+  const startGate = new EventEmitter();
+  const startReceipts = [], effects = [];
+  const handoff = "document.querySelector('[data-plan-assistant-handoff]')";
+  const hint = text => handoff + '?.textContent.trim() === ' + JSON.stringify(text);
+  const unavailableHint = 'This plan’s current status is unavailable.';
+  const runId = '00000000-0000-4000-8000-00000000000a';
+  const otherId = '00000000-0000-4000-8000-00000000000b';
+  const active = { id: runId, state: 'running', goal: latestGoal, total: 2, completed: 0 };
+  const oldSameName = { ...active, id: otherId, state: 'complete', completed: 2 };
+  let handoffRun, handoffTasks = [], heldSample;
+  for (const name of ['fleetSnapshot', 'fleetStartGoal', 'fleetDecide', 'fleetAnswer', 'fleetStopGoal', 'fleetCombineGoal']) {
+    ipcMain.removeHandler('orbit:' + name);
+  }
+  ipcMain.handle('orbit:fleetSnapshot', () => ({ ok: true, value: {
+    ...beforeRedraft, now: heldSample ?? Date.now(), goalRun: handoffRun, tasks: handoffTasks, checkedPlanPreview: checkedPreview,
+  } }));
+  ipcMain.handle('orbit:fleetStartGoal', (_, receipt) => {
+    startReceipts.push(receipt);
+    checkedPreview = undefined;
+    return new Promise(finish => startGate.emit('start', finish));
+  });
+  for (const name of ['fleetDecide', 'fleetAnswer', 'fleetStopGoal', 'fleetCombineGoal']) {
+    ipcMain.handle('orbit:' + name, () => { effects.push(name); return { ok: false, error: 'Fixture only.' }; });
+  }
+  const checked = async (optIn = true) => {
+    const before = startReceipts.length;
+    await until('!!(' + planButton('Check project') + ')', 'fresh Check after the old receipt');
+    await pressPlan('Check project');
+    await until("!!document.querySelector('.fleet-plan-local .primary:enabled')", 'explicit Start after the fresh Check');
+    if (await run(assistant + '.open') !== optIn) await click('details[data-plan-assistant] summary');
+    if (optIn) await until(assistant + "?.textContent.includes('2 tasks, up to 2 at once.')", 'opted into this exact Check');
+    else assert.equal(await run(assistant + '.open'), false, 'the ordinary Start does not opt into the preview');
+    assert.equal(startReceipts.length, before, 'Check and opening the preview never start anything');
+    return checks.at(-1).id;
+  };
+  const clickStart = async () => {
+    const entered = once(startGate, 'start', { signal: AbortSignal.timeout(10_000) });
+    await pressPlan('Start plan');
+    return (await entered)[0];
+  };
+  await click('[data-fleet=plan]');
+  await pressPlan('Preview plan');
+  const refusedCheck = await checked();
+  const refuse = await clickStart();
+  assert.equal(await run('!!' + handoff), false, 'a pending reply cannot claim a handoff');
+  refuse({ ok: false, error: 'Start was not accepted.' });
+  await until("document.querySelector('.fleet-plan-local [role=alert]')?.textContent === 'Start was not accepted.'", 'existing Start failure');
+  assert.equal(await run('!!' + handoff), false);
+  assert.equal(await run("!!document.querySelector('[data-plan-handoff-unavailable]')"), false,
+    'a rejected Start remains an error, not a successful Start without details');
+
+  const unmatched = async () => {
+    await until("document.querySelector('[data-plan-handoff-unavailable]')?.textContent === " +
+      JSON.stringify('This PC reported a successful start, but the matching run isn’t available here. Check Tasks.'), 'successful Start without a safe handoff');
+    assert.equal(await run("document.querySelector('[data-fleet=plan]').getAttribute('aria-pressed')"), 'true');
+    assert.equal(await run('!!' + handoff), false);
+    assert.equal(await run("!!document.querySelector('.fleet-plan-local [role=alert]')"), false);
+    await noStart();
+  };
+  const malformedCheck = await checked();
+  const malformed = await clickStart();
+  malformed({ ok: true, value: 'not-a-run-id' });
+  await unmatched();
+  assert.deepEqual(startReceipts, [refusedCheck, malformedCheck]);
+
+  const expiredCheck = await checked();
+  const expiry = checkedPreview.validUntil;
+  const expired = await clickStart();
+  await run(`(() => {
+    const wall = Date.now;
+    window.restoreFleetStartWall = () => { Date.now = wall; delete window.restoreFleetStartWall; };
+    Date.now = () => ${expiry};
+  })()`);
+  try {
+    expired({ ok: true, value: runId });
+    await unmatched();
+  } finally { await run('window.restoreFleetStartWall()'); }
+  assert.deepEqual(startReceipts, [refusedCheck, malformedCheck, expiredCheck]);
+
+  const obsoleteCheck = await checked();
+  const obsolete = await clickStart();
+  await click('[data-fleet=schedules]');
+  // A fabricated successful reply from the previous view must not navigate or create a handoff.
+  obsolete({ ok: true, value: otherId });
+  await run("window.orbit.fleetSnapshot().then(() => new Promise(done => requestAnimationFrame(() => done(true))))");
+  assert.equal(await run("document.querySelector('[data-fleet=schedules]').getAttribute('aria-pressed')"), 'true');
+  assert.equal(await run('!!' + handoff), false, 'leaving the plan invalidates an outstanding view reply');
+  await click('[data-fleet=plan]');
+  await until("!!document.querySelector('.fleet-plan-local')", 'current plan preview after changing tabs');
+  assert.equal(await run("document.querySelector('.fleet-plan-local [role=alert]')?.textContent ?? ''"), '');
+  const exactCheck = await checked();
+  assert.notEqual(exactCheck, refusedCheck);
+  assert.notEqual(exactCheck, obsoleteCheck);
+  const accept = await clickStart();
+  assert.deepEqual(startReceipts, [refusedCheck, malformedCheck, expiredCheck, obsoleteCheck, exactCheck],
+    'one explicit Start for each independently checked receipt');
+  heldSample = Date.now() - 200;
+  handoffRun = oldSameName;
+  accept({ ok: true, value: runId });
+  await until(hint('Waiting for this plan to appear in Tasks.'), 'a successful Start does not use the older same-name run');
+  heldSample = Date.now() - 30_000;
+  handoffRun = { ...active, state: 'complete', completed: 2 };
+  await until(hint(unavailableHint), 'an exact run in a stale snapshot is unavailable');
+  heldSample = undefined;
+  handoffRun = active;
+  await until(hint('This PC accepted the plan. Watch Tasks for progress.'), 'only the fresh matching host run is described');
+  handoffTasks = [{ ...example, status: 'needs-attention', question: 'Review this sample?', questionRevision: 'question-1',
+    group: { ...example.group, id: runId } }];
+  await until(hint('This plan needs your input. See the review queue in Tasks.'), 'a real same-plan question points to the existing queue');
+  assert.equal(await run("document.querySelector('details[data-plan-reviews]')?.open"), false, 'the handoff does not open or focus the review queue');
+  handoffTasks = [];
+  handoffRun = { ...active, state: 'complete', completed: 2 };
+  await until(hint('This plan finished. Check Tasks for available reports.'), 'completed host status gives review next steps, not a merge claim');
+  handoffRun = oldSameName;
+  await until(hint(unavailableHint), 'a fresh same-name replacement retires the handoff');
+  handoffRun = { ...active, state: 'stopped' };
+  await until("document.querySelector('.fleet-plan > p[role=status]')?.textContent === 'Plan stopped. Existing copies have been kept.'",
+    'the ordinary view observed the delayed old run');
+  assert.equal(await run(hint(unavailableHint)), true, 'the delayed old run cannot revive the retired handoff');
+  await click('[data-fleet=plan]');
+  await click('[data-fleet=tasks]');
+  assert.equal(await run('!!' + handoff), false, 'manual navigation cannot restore the previous checked preview');
+  assert.deepEqual(startReceipts, [refusedCheck, malformedCheck, expiredCheck, obsoleteCheck, exactCheck]);
+
+  await click('[data-fleet=plan]');
+  await pressPlan('Preview plan');
+  const ordinaryCheck = await checked(false);
+  const ordinary = await clickStart();
+  ordinary({ ok: true, value: otherId });
+  await until("document.querySelector('[data-fleet=tasks]').getAttribute('aria-pressed') === 'true'", 'unopened manual Start still navigates to Tasks');
+  assert.equal(await run('!!' + handoff), false, 'the ordinary success has no assistant handoff');
+  assert.deepEqual(startReceipts, [refusedCheck, malformedCheck, expiredCheck, obsoleteCheck, exactCheck, ordinaryCheck]);
+  assert.equal(new Set(startReceipts).size, startReceipts.length, 'consumed receipts were never retried');
+  assert.deepEqual(effects, [], 'the assistant never calls answer, approval, Stop, or Combine');
+  assert.deepEqual(requests, ['first', 'first', 'first'], 'the assistant never opens an edit preview');
   win.webContents.setZoomFactor(1);
   return win.close();
 };
