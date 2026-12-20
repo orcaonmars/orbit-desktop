@@ -279,6 +279,7 @@ export const enter_a_prompt_to_save_it = "Enter a prompt to save it.";
 export const enter_a_prompt_you_use_often = "Enter a prompt you use often";
 export const enter_an_api_key = "Enter an API key";
 export const enter_your_api_key = "Enter your API key";
+export const get_an_api_key = "Get an API key from {0}";
 export const esc = "Esc";
 export const escape_switches_to_normal_mode_for_moving_and_editing = "Escape switches to Normal mode for moving and editing with keys such as h, j, k, l, w, b, x and dd. Press i to type again.";
 export const estimated_tokens = "Estimated tokens: ";
