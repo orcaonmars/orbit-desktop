@@ -6,7 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { ProviderKind } from '../shared';
 import { isLocalProvider, keyedConnections, presets } from '../shared';
 export { formatBudget } from '../fleet-types';
-import { dayNames, formatBudget, describeRepeat, fleetLimits, type FleetHealth, type FleetKey, type FleetSchedule, type FleetSnapshot, type FleetTask, type ScheduleRepeat } from '../fleet-types';
+import { dayNames, formatBudget, describeRepeat, fleetLimits, type FleetGoalStatus, type FleetHealth, type FleetKey, type FleetSchedule, type FleetSnapshot, type FleetTask, type ScheduleRepeat } from '../fleet-types';
+import { planLimits } from '../fleet-plan';
 import { Icon } from './visuals';
 import { moveFocus } from './keyboard';
 import { fleetWatch } from '../continuity-status';
@@ -172,6 +173,28 @@ export function fleetTaskStatus(task: FleetTask): string {
   return cardStatus(task, fleetWatch(task.status, task.turns.filter(turn => turn.status === 'stalled').length));
 }
 
+/** The host counter advances after a whole wave; current rows can verify progress sooner. */
+function manualPlanProgress(plan: FleetGoalStatus, tasks: readonly FleetTask[], stale: boolean) {
+  const { id, completed, total } = plan;
+  const unavailable = () => uiText(en.fleet_plan_progress_unavailable);
+  if (stale || !id || total === undefined || !Number.isInteger(total) || total < 2 || total > planLimits.tasks ||
+      completed === undefined || !Number.isInteger(completed) || completed < 0 || completed > total) return unavailable();
+
+  const rows = new Map<number, FleetTask['status']>(), numbers = new Map<string, number>();
+  for (const { id: taskId, group, status, approval, question, error } of tasks) {
+    if (!group || group.id !== id || group.total !== total || !Number.isInteger(group.number) ||
+        group.number < 1 || group.number > total) continue;
+    const previousNumber = numbers.get(taskId), previousStatus = rows.get(group.number);
+    if ((previousNumber !== undefined && previousNumber !== group.number) ||
+        (previousStatus !== undefined && previousStatus !== status) ||
+        (status === 'done' && (approval || question || error))) return unavailable();
+    numbers.set(taskId, group.number);
+    rows.set(group.number, status);
+  }
+  const finished = [...rows.values()].filter(status => status === 'done').length;
+  return finished < completed ? unavailable() : uiText(en.fleet_plan_tasks_finished, finished, total);
+}
+
 /** One polite announcement for the tasks whose status changed since the last snapshot. Empty when none changed. */
 export function fleetAnnouncement(before: ReadonlyMap<string, string> | undefined, tasks: readonly FleetTask[]): string {
   if (!before) return '';
@@ -330,7 +353,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
     </nav>
 
     {runStatus && <section className="setting-card fleet-plan">
-      <p role="status">{runStatus.state === 'running' ? 'Plan · ' + runStatus.completed + ' of ' + runStatus.total + ' complete' :
+      <p role="status">{runStatus.state === 'running' ? manualPlanProgress(runStatus, tasks, Boolean(loadError)) :
         runStatus.state === 'complete' ? uiText(en.plan_complete_review_the_results_in_tasks) :
         runStatus.state === 'interrupted' ? uiText(en.a_plan_was_interrupted_nothing_restarted_check_your_git) :
         runStatus.state === 'failed' ? uiText(en.the_plan_stopped_check_task_limits_available_slots_and) :

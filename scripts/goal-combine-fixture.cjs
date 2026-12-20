@@ -51,7 +51,7 @@ module.exports = async ({ win, run, click, until, profile, showcase = async () =
       const asked = body.messages.at(-1).content;
       assert.ok(asked.includes('src/view') && asked.includes('src/data') && !asked.includes('starts here'), 'Folder names only');
       return Response.json({ choices: [{ message: { content: JSON.stringify({ tasks: [
-        { name: 'Write the view notes', folder: 'src/view' }, { name: 'Write the data notes', folder: 'src/data', after: [1] }] }) } }] });
+        { name: 'Write the view notes', folder: 'src/view' }, { name: 'Write the data notes', folder: 'src/data' }] }) } }] });
     }
     requests.turns++;
     const text = JSON.stringify(body.messages);
@@ -89,7 +89,7 @@ module.exports = async ({ win, run, click, until, profile, showcase = async () =
   assert.deepEqual(await run("Array.from(document.querySelectorAll('.fleet-plan fieldset input[spellcheck=false]'), i => i.value)"),
     ['src/view', 'src/data']);
   await press('Preview plan');
-  await until("document.querySelectorAll('.fleet-plan h3').length === 2", 'two ordered steps');
+  await until("document.querySelectorAll('.fleet-plan h3').length === 1", 'two tasks in one parallel step');
   // The drafting model is already chosen, so the next step is the project check.
   assert.equal(await run("document.querySelector('.fleet-plan-local select')?.value"), model);
   await press('Check project');
@@ -100,9 +100,14 @@ module.exports = async ({ win, run, click, until, profile, showcase = async () =
 
   const end = Date.now() + 90_000;
   let approved = 0;
+  const remainingReviews = "[...document.querySelectorAll('.fleet-approval button:enabled')].filter(button => button.textContent.trim() === 'Approve').length";
+  const progress = "document.querySelector('.fleet-plan > p[role=status]')?.textContent";
   while (!(await run(has('Combine into a goal branch')))) {
-    assert.ok(Date.now() < end, 'The plan did not finish. Approved ' + approved + ' changes.');
-    if (await press('Approve')) approved++;
+    assert.ok(Date.now() < end, 'The plan or its progress did not finish. Approved ' + approved + ' changes.');
+    // Wait on the existing PC reviews. Before the second review, the whole wave is still open.
+    if (approved < 2 && await run(remainingReviews + ' === ' + (2 - approved) + ' && ' + progress +
+      ' === ' + JSON.stringify('Plan · ' + approved + ' of 2 tasks finished')) &&
+      await press('Approve')) approved++;
     await new Promise(resolve => setTimeout(resolve, 300));
   }
   assert.equal(approved, 2, 'Each change waited for approval on this PC');

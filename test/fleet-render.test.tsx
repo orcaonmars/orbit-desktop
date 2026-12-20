@@ -6,6 +6,7 @@ import type { McpStatus } from '../src/main/mcp/registry';
 import { externalKey, type Permission } from '../src/preferences';
 import { fleetLimits, type FleetKey, type FleetSchedule, type FleetSnapshot, type FleetTask } from '../src/fleet-types';
 import { Fleet, formatBudget } from '../src/ui/fleet';
+import { chooseLanguage, languageChoice } from '../src/ui/locale';
 
 // The fleet loads its data in effects, which never run in a server render. To show real data, each
 // useState call in Fleet is given a starting value by its position. The first test checks that the
@@ -93,6 +94,87 @@ describe('fleet web pages', () => {
     expect(html).toContain('Decline and stop');
     expect(html).toContain(readPage);
     expect(html).toContain('ollama / sample');
+  });
+});
+
+describe('current manual Fleet plan progress', () => {
+  const goalRun = { id: 'current-plan', state: 'running' as const, goal: 'Sample plan', completed: 0, total: 3 };
+  const group = (number: number, id = goalRun.id, total = goalRun.total) =>
+    ({ id, number, total, scope: 'notes', source: '/example', commit: 'a'.repeat(40) });
+  const finished = task('finished', 'done', { group: group(1) });
+  const awaiting = task('awaiting', 'needs-attention', { group: group(2),
+    approval: { id: 'review', kind: 'write_file', summary: 'Review this copy edit', detail: 'Sample text', params: {}, requestedAt: 1 },
+  });
+
+  it('updates from verified rows before a wave finishes without hiding the next review', () => {
+    const working = { ...finished, status: 'running' as const };
+    const first = render({ snapshot: snapshot({ goalRun, tasks: [working, awaiting] }) });
+    expect(first).toContain('<p role="status">Plan · 0 of 3 tasks finished</p>');
+    const progressed = render({ snapshot: snapshot({ goalRun, tasks: [finished, awaiting] }) });
+    expect(progressed).toContain('<p role="status">Plan · 1 of 3 tasks finished</p>');
+    expect(progressed).toContain('Review this copy edit');
+    expect(progressed).toContain('>Approve</button>');
+    expect(progressed).not.toContain('Combine into a goal branch');
+  });
+
+  it('does not count other plans, duplicate numbers, failed or invalid rows as more success', () => {
+    const tasks = [finished, { ...finished, id: 'duplicate' }, task('old', 'done', { group: group(2, 'old-plan') }),
+      task('ordinary', 'done'), task('failed', 'needs-attention', { group: group(3), error: 'Synthetic failure' }),
+      task('wrong-total', 'done', { group: group(2, goalRun.id, 4) }),
+      task('invalid-number', 'done', { group: group(4) })];
+    const html = render({ snapshot: snapshot({ goalRun, tasks }) });
+    expect(html).toContain('<p role="status">Plan · 1 of 3 tasks finished</p>');
+  });
+
+  it('does not present cached, conflicting, or missing confirmed rows as current progress', () => {
+    const snapshotWithProgress = snapshot({ goalRun, tasks: [finished, awaiting] });
+    const stale = render({ snapshot: snapshotWithProgress, loadError: 'Could not refresh' });
+    expect(stale).toContain('<p role="status">Plan progress unavailable.</p>');
+    expect(stale).not.toMatch(/Plan · \d+ of \d+ tasks finished/);
+    const conflicting = snapshot({ goalRun, tasks: [finished, { ...finished, id: 'conflict', status: 'paused' }] });
+    expect(render({ snapshot: conflicting })).toContain('<p role="status">Plan progress unavailable.</p>');
+    const missing = snapshot({ goalRun: { ...goalRun, completed: 1 }, tasks: [awaiting] });
+    expect(render({ snapshot: missing })).toContain('<p role="status">Plan progress unavailable.</p>');
+    expect(render({ snapshot: snapshot() })).not.toMatch(/Plan ·|Plan progress unavailable/);
+  });
+
+  it('makes progress unavailable when one task ID claims two valid plan numbers', () => {
+    const data = snapshot({ goalRun, tasks: [finished, { ...finished, group: group(3) }, awaiting] });
+    const html = render({ snapshot: data });
+    expect(html).toContain('<p role="status">Plan progress unavailable.</p>');
+    expect(html).not.toMatch(/Plan · \d+ of \d+ tasks finished/);
+    expect(html).toContain('Review this copy edit');
+    expect(html).toContain('>Approve</button>');
+  });
+
+  it.each([
+    [{ approval: { ...awaiting.approval!, id: 'additional-review' } }, 'Approval for Task finished'],
+    [{ question: 'Which sample should be used?', questionRevision: 'question-revision' }, 'Which sample should be used?'],
+    [{ error: 'Synthetic conflicting error' }, 'Synthetic conflicting error'],
+  ] as const)('does not count a done row with a contradictory pending issue (%j)', (extra, detail) => {
+    const contradictory = { ...finished, ...extra };
+    const html = render({ snapshot: snapshot({ goalRun, tasks: [contradictory, awaiting] }) });
+    expect(html).toContain('<p role="status">Plan progress unavailable.</p>');
+    expect(html).not.toMatch(/Plan · \d+ of \d+ tasks finished/);
+    expect(html).toContain(detail);
+    expect(html).toContain('Review this copy edit');
+    expect(html).toContain('>Approve</button>');
+  });
+
+  it('renders the same verified and unavailable statuses in Simplified Chinese', async () => {
+    const previous = languageChoice();
+    vi.stubGlobal('localStorage', { setItem: vi.fn() });
+    try {
+      await chooseLanguage('zh-CN');
+      const data = snapshot({ goalRun, tasks: [finished, awaiting] });
+      const current = render({ snapshot: data });
+      expect(current).toContain('<p role="status">计划：已完成 1/3 项任务</p>');
+      expect(current).not.toContain('tasks finished');
+      expect(render({ snapshot: data, loadError: 'Could not refresh' })).toContain('暂时无法查看计划进度。');
+    } finally {
+      await chooseLanguage(previous);
+      vi.unstubAllGlobals();
+    }
   });
 });
 

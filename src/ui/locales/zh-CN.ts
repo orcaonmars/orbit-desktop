@@ -625,6 +625,8 @@ const catalog = {
   "Plan a goal": "规划目标",
   "Plan a step or control the app directly behind Orbit.": "预演一个步骤，或操作 Orbit 后方的应用。",
   "Plan complete. Review the results in Tasks.": "计划已完成。请在“任务”中查看结果。",
+  "Plan · {0} of {1} tasks finished": "计划：已完成 {0}/{1} 项任务",
+  "Plan progress unavailable.": "暂时无法查看计划进度。",
   "Plan preview": "计划预览",
   "Plan ready": "计划已就绪",
   "Plan results": "计划结果",
