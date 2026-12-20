@@ -61,3 +61,23 @@ On main, [app CI](https://github.com/orcaonmars/orbit-desktop/actions/runs/50618
 - Large-text coverage for long chats is in preparation. The new case has not yet been verified in Electron.
 
 Owner: No action needed this interval.
+
+## 2026-12-20, 11:36–13:36 UTC
+
+### Merged
+
+- [#308](https://github.com/orcaonmars/orbit-desktop/pull/308): Recorded the third overnight progress window without changing earlier entries.
+- [#309](https://github.com/orcaonmars/orbit-desktop/pull/309): Added a fixture for the Fleet lead's plan, coordinator and redacted summary in English and Simplified Chinese. It does not launch workers or connect the lead to the app.
+- [#310](https://github.com/orcaonmars/orbit-desktop/pull/310): The offline Electron fixture checks that Combine is refused when the window reports it is unfocused. With simulated focus, Combine creates one candidate branch without moving the original branch.
+- [#311](https://github.com/orcaonmars/orbit-desktop/pull/311): Added a read-only journal preview test. Tasks with the same step ID use their own receipts, and a later file change stops the preview without changing either file.
+- [#312](https://github.com/orcaonmars/orbit-desktop/pull/312) and [#313](https://github.com/orcaonmars/orbit-desktop/pull/313): The 200% long-chat fixture passed PR checks but timed out in the [Windows app run on main](https://github.com/orcaonmars/orbit-desktop/actions/runs/50629433895). The reviewed rollback passed PR checks and restored the prior tree byte-for-byte. The original long-chat tests remain; the new 200% case does not.
+
+### Verification
+
+After the rollback, [Fleet fixtures](https://github.com/orcaonmars/orbit-desktop/actions/runs/50631384856), [Windows packaging](https://github.com/orcaonmars/orbit-desktop/actions/runs/50631384816) and [native packaging](https://github.com/orcaonmars/orbit-desktop/actions/runs/50631384797) passed on main. [App CI](https://github.com/orcaonmars/orbit-desktop/actions/runs/50631384910) was still running at the cutoff.
+
+### In progress
+
+- Synthetic screenshot fixtures are in preparation. No model or OCR measurements ran.
+
+Owner: No action needed this interval.
