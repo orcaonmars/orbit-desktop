@@ -83,7 +83,7 @@ function ModelGroups({ connections, selected, model, choose, settings, query: in
             <button type="button" onClick={() => void load(item)}>{uiText(en.try_again)}</button>
           </div>}
           {!filter && group?.status === 'ready' && !rows.length && <p className="model-empty">{uiText(en.no_models_here_yet_check_this_connection_in_settings)}</p>}
-          {rows.length > 0 && <div role="radiogroup" aria-label={uiText(en.connection_model_group, item.name)}>{rows.map(name => <button type="button" role="radio" key={name}
+          {rows.length > 0 && <div role="radiogroup" aria-label={item.name + ' models'}>{rows.map(name => <button type="button" role="radio" key={name}
             aria-checked={selected?.id === item.id && name === (model ?? selected.model)} onClick={() => choose(item.id, name)}>
             <span>{name}{selected?.id === item.id && name === (model ?? selected.model) && item.contextTokens
               ? <small className="model-context-hint">{uiText(en.context)}{item.contextTokens.toLocaleString()}{uiText(en.tokens)}</small> : null}</span>

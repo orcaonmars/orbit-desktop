@@ -1709,7 +1709,6 @@ const catalog = {
   "This chat backup file is damaged or incomplete. Export a new backup, then choose that file.": "此对话备份文件已损坏或不完整。请重新导出备份，然后选择该文件。",
   "This chat backup file is empty. Export a new backup, then choose that file.": "此对话备份文件为空。请重新导出备份，然后选择该文件。",
   "Earlier work summarized, 1 message": "此前的工作已整理为摘要，共 1 条消息",
-  "{0} models": "{0} 的模型",
   "Earlier work summarized, {0} messages": "此前的工作已整理为摘要，共 {0} 条消息",
   "Version {0} of {1}": "第 {0} 个版本，共 {1} 个",
   "Retry {0}": "重试 {0}",

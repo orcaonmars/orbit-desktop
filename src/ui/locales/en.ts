@@ -1704,7 +1704,6 @@ export const l10n_no_response_for_0_seconds_retrying_with_the_chec = "No respons
 export const l10n_all_keys_are_resting_the_next_one_is_free_in_0_s = "All keys are resting. The next one is free in {0} seconds.";
 export const l10n_0_code = "{0} code";
 export const earlier_work_summarized_one = "Earlier work summarized, 1 message";
-export const connection_model_group = "{0} models";
 export const earlier_work_summarized_count = "Earlier work summarized, {0} messages";
 export const branch_version_position = "Version {0} of {1}";
 export const retry_file = "Retry {0}";

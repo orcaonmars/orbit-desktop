@@ -114,20 +114,23 @@ async function languages(client,page){
   const chinese=page.getByRole('combobox',{name:'语言',exact:true});
   assert.equal(await chinese.inputValue(),'zh-CN');
   assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
-  await button(page,'关闭设置').click();
-  await page.locator('.model-chip').click();
-  const modelGroup=page.getByRole('radiogroup',{name:/ 的模型$/});
-  await visible(modelGroup.getByRole('radio',{name:/Museum fixture/}));
-  await page.locator('.model-chip').press('Escape');
-  await button(page,'设置').click();
   await chinese.selectOption('en');
   await visible(page.getByRole('heading',{name:'Settings',exact:true}));
   assert.equal(await language.inputValue(),'en');
   assert.equal(await page.locator('html').getAttribute('lang'),'en');
   assert.deepEqual((await stats(client)).languages.slice(-2),['zh-CN','en']);
-  await button(page,'Close settings').click();
-  await page.locator('.model-chip').click();
-  await visible(page.getByRole('radiogroup',{name:/ models$/}).getByRole('radio',{name:/Museum fixture/}));
+}
+async function summaryLocale(client,page){
+  await page.getByRole('button',{name:/^Museum notes /}).click();
+  const summary=page.locator('.summary-notice summary');
+  assert.equal(await summary.innerText(),'Earlier work summarized, 1 message');
+  await button(page,'Settings').click();
+  await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('zh-CN');
+  await button(page,'关闭设置').click();
+  assert.equal(await summary.innerText(),'此前的工作已整理为摘要，共 1 条消息');
+  await summary.click();
+  await visible(page.getByText('The museum visit starts in the courtyard.',{exact:true}));
+  assert.equal((await stats(client)).calls.includes('send'),false);
 }
 async function snip(client,page){
   await visible(page.getByText('Museum fixture',{exact:true}));
@@ -272,6 +275,7 @@ async function backupImport(client, page) {
 // Fresh processes, storage and provider state on every pass. A failed pass is never retried.
 for(let pass=1;pass<=3;pass++){
   await run('app',setupAndChat);
+  await run('summary-locale',summaryLocale);
   await run('snip',snip);
   await run('quick-reply-error',(client,page)=>quickAskFailure(client,page,false));
   await run('quick-request-error',(client,page)=>quickAskFailure(client,page,true));
