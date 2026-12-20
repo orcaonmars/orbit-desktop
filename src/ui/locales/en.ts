@@ -772,6 +772,7 @@ export const saved_drive_drafts = "Saved Drive drafts";
 export const saved_dry_runs = "Saved dry runs";
 export const saved_in_settings = "Saved in Settings · {0} · {1}";
 export const saved_key = "Saved key";
+export const saved_key_mask = "Saved {0}";
 export const saved_keys = "Saved keys";
 export const saved_local_copy = "Saved local copy";
 export const saved_prompts = "Saved prompts";

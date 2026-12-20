@@ -1702,6 +1702,7 @@ const catalog = {
   "No response for {0} seconds. Retrying with the checkpoint.": "{0} 秒内没有响应，正在从检查点重试。",
   "All keys are resting. The next one is free in {0} seconds.": "所有密钥都在冷却中，下一个将在 {0} 秒后可用。",
   "{0} code": "{0} 代码",
+  "Saved {0}": "已保存 {0}",
   "No update is ready.": "没有可安装的更新。",
   "The downloaded update changed. Orbit will check again later.": "已下载的更新发生了变化。Orbit 稍后会重新检查。",
   "Finish or pause your work before restarting Orbit.": "重启 Orbit 前请完成或暂停当前工作。",
