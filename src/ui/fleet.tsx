@@ -195,6 +195,56 @@ function manualPlanProgress(plan: FleetGoalStatus, tasks: readonly FleetTask[], 
   return finished < completed ? unavailable() : uiText(en.fleet_plan_tasks_finished, finished, total);
 }
 
+function currentPlanReviews(plan: FleetGoalStatus, tasks: readonly FleetTask[] | undefined, stale: boolean) {
+  const { id, total, completed } = plan;
+  if (stale || !tasks || plan.state !== 'running' || !id || total === undefined || !Number.isInteger(total) ||
+      total < 2 || total > planLimits.tasks || completed === undefined || !Number.isInteger(completed) ||
+      completed < 0 || completed > total) return;
+
+  const seen = new Set<string>(), duplicate = new Set<string>(), numbers = new Set<number>();
+  for (const task of tasks) {
+    if (seen.has(task.id)) duplicate.add(task.id);
+    seen.add(task.id);
+  }
+  const reviews: { number: number; target: string; approval: boolean }[] = [];
+  let finished = 0;
+  for (const task of tasks) {
+    const { group, status, approval, question, questionRevision, error } = task;
+    if (group?.id !== id) continue;
+    if (!task.id || duplicate.has(task.id) || group.total !== total || !Number.isInteger(group.number) ||
+        group.number < 1 || group.number > total || numbers.has(group.number)) return;
+    numbers.add(group.number);
+    if (status === 'done') {
+      if (approval || question || error) return;
+      finished++;
+    }
+    if (!approval && !question) continue;
+    const target = fleetPromptTarget(task);
+    if (!target || status !== 'needs-attention' || error || (approval && (!approval.id || question)) ||
+        (question && !questionRevision)) return;
+    reviews.push({ number: group.number, target, approval: Boolean(approval) });
+  }
+  return finished >= completed ? reviews.sort((a, b) => a.number - b.number) : undefined;
+}
+
+function PlanReviews({ plan, tasks, stale }: { plan: FleetGoalStatus; tasks: readonly FleetTask[] | undefined; stale: boolean }) {
+  const reviews = currentPlanReviews(plan, tasks, stale);
+  const label = uiText(en.fleet_plan_attention);
+  return <div className="todo-panel"><details data-plan-reviews="">
+    <summary><Icon name="down" size={15}/><span className="todo-heading">{label}</span></summary>
+    {reviews === undefined ? <p className="fleet-note" role="status">{uiText(en.fleet_plan_reviews_unavailable)}</p> :
+      !reviews.length ? <p className="fleet-note">{uiText(en.fleet_plan_no_pending_reviews)}</p> :
+      <ul className="todo-list" aria-label={label}>
+        {reviews.map(review => <li className="todo-item" key={review.number}>
+          <span>{uiText(en.task_724742, review.number)} · {uiText(review.approval ? en.waiting_for_your_approval : en.flow_copy_22)}</span>
+          <button type="button" className="secondary" onClick={() => document.getElementById(review.target)?.focus()}>
+            {uiText(en.fleet_go_to_plan_task, review.number)}
+          </button>
+        </li>)}
+      </ul>}
+  </details></div>;
+}
+
 /** One polite announcement for the tasks whose status changed since the last snapshot. Empty when none changed. */
 export function fleetAnnouncement(before: ReadonlyMap<string, string> | undefined, tasks: readonly FleetTask[]): string {
   if (!before) return '';
@@ -307,16 +357,17 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
   }, []);
 
   useEffect(() => {
-    if (!snapshot) return;
+    const currentTasks = snapshot?.tasks;
+    if (!Array.isArray(currentTasks)) return;
     const before = seen.current;
     seen.current = {
-      status: new Map(snapshot.tasks.map(task => [task.id, fleetTaskStatus(task)])),
-      prompts: new Map(snapshot.tasks.map(task => [task.id, promptKey(task)])),
+      status: new Map(currentTasks.map(task => [task.id, fleetTaskStatus(task)])),
+      prompts: new Map(currentTasks.map(task => [task.id, promptKey(task)])),
     };
-    const message = fleetAnnouncement(before?.status, snapshot.tasks);
+    const message = fleetAnnouncement(before?.status, currentTasks);
     if (message) setAnnouncement(message);
     if (!before || section !== 'tasks') return;
-    const fresh = snapshot.tasks.find(task => promptKey(task) && before.prompts.get(task.id) !== promptKey(task));
+    const fresh = currentTasks.find(task => promptKey(task) && before.prompts.get(task.id) !== promptKey(task));
     const target = fresh && fleetPromptTarget(fresh);
     const active = document.activeElement;
     const typing = active instanceof HTMLElement && (active.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName));
@@ -325,7 +376,9 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
 
   const runStatus = snapshot?.goalRun;
   const keys = snapshot?.keys ?? [];
-  const tasks = [...(snapshot?.tasks ?? [])].sort((a, b) => taskPriority(a) - taskPriority(b));
+  const rawTasks = snapshot?.tasks;
+  const taskRows = Array.isArray(rawTasks) ? rawTasks : undefined;
+  const tasks = [...(taskRows ?? [])].sort((a, b) => taskPriority(a) - taskPriority(b));
   const needsYou = tasks.filter(task => taskPriority(task) < 2).length;
   const schedules = snapshot?.schedules ?? [];
   const totals = snapshot?.totals;
@@ -353,13 +406,15 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
     </nav>
 
     {runStatus && <section className="setting-card fleet-plan">
-      <p role="status">{runStatus.state === 'running' ? manualPlanProgress(runStatus, tasks, Boolean(loadError)) :
+      <p role="status">{runStatus.state === 'running' ? manualPlanProgress(runStatus, tasks, Boolean(loadError) || !taskRows) :
         runStatus.state === 'complete' ? uiText(en.plan_complete_review_the_results_in_tasks) :
         runStatus.state === 'interrupted' ? uiText(en.a_plan_was_interrupted_nothing_restarted_check_your_git) :
         runStatus.state === 'failed' ? uiText(en.the_plan_stopped_check_task_limits_available_slots_and) :
         uiText(en.plan_stopped_existing_copies_have_been_kept)}</p>
       {runStatus.goal && <span>{runStatus.goal}</span>}
-      {section === 'tasks' && <FleetSummary key={runStatus.id} status={runStatus} tasks={tasks}/>}
+      {section === 'tasks' && runStatus.state === 'running' && runStatus.id &&
+        <PlanReviews key={'reviews-' + runStatus.id} plan={runStatus} tasks={taskRows} stale={Boolean(loadError)}/>}
+      {section === 'tasks' && <FleetSummary key={'results-' + runStatus.id} status={runStatus} tasks={tasks}/>}
       {runStatus.copies && <details>
         <summary>{uiText(en.where_are_the_copies)}</summary>
         <p className="fleet-note">{uiText(en.each_task_has_a_folder_here_changes_stay_in)}</p>

@@ -178,6 +178,73 @@ describe('current manual Fleet plan progress', () => {
   });
 });
 
+describe('current manual Fleet plan reviews', () => {
+  const running = { id: 'active-plan', state: 'running' as const, completed: 0, total: 3 };
+  const group = (number: number, id = running.id) =>
+    ({ id, number, total: running.total, scope: 'notes', source: '/example', commit: 'b'.repeat(40) });
+  const review = { id: 'review', kind: 'write_file' as const, summary: 'Review the sample', detail: 'Sample only', params: {}, requestedAt: 1 };
+  const approving = task('active-review', 'needs-attention', { group: group(1), approval: review });
+  const asking = task('active-question', 'needs-attention', { group: group(2), question: 'Which sample?', questionRevision: 'question-1' });
+  const extract = (html: string) => html.match(/<details data-plan-reviews=""[^>]*>[\s\S]*?<\/details>/)?.[0] ?? '';
+  const queue = (tasks: FleetTask[], goalRun: FleetSnapshot['goalRun'] = running, loadError = '') =>
+    extract(render({ snapshot: snapshot({ goalRun, tasks }), loadError }));
+
+  it('starts closed and only points to pending questions and approvals belonging to the current plan', () => {
+    const old = task('old-review', 'needs-attention', { group: group(3, 'old-plan'), approval: review });
+    const unrelated = task('ordinary-review', 'needs-attention', { approval: review });
+    const html = render({ snapshot: snapshot({ goalRun: running, tasks: [asking, old, unrelated, approving] }) });
+    const reviews = extract(html);
+    expect(reviews).toContain('What needs my attention in this plan?');
+    expect(reviews).not.toMatch(/<details[^>]*\bopen/);
+    expect(reviews).toContain('Task 1 · Waiting for your approval');
+    expect(reviews).toContain('Task 2 · Has a question for you');
+    expect(reviews).toContain('Go to task 1');
+    expect(reviews).toContain('Go to task 2');
+    expect(reviews.indexOf('Go to task 1')).toBeLessThan(reviews.indexOf('Go to task 2'));
+    expect(reviews).not.toMatch(/Go to task 3|Which sample\?|Sample only|>Approve</);
+    expect(html).toContain('Approval for Task old-review');
+  });
+
+  it('distinguishes fresh empty, pending data unavailable, terminal and replaced plans', () => {
+    const empty = 'No approvals or questions in this plan right now.';
+    const unavailable = 'Plan reviews unavailable.';
+    expect(extract(render({}))).toBe('');
+    expect(queue([approving], { ...running, state: 'stopped' })).toBe('');
+    expect(queue([approving], { ...running, id: 'replacement' })).toContain(empty);
+    expect(queue([approving], { ...running, id: 'replacement' })).not.toContain('Go to task');
+    expect(queue([])).toContain(empty);
+    const snapshotWithoutRows = { ...snapshot({ goalRun: running }), tasks: undefined };
+    const missing = render({ snapshot: snapshotWithoutRows });
+    expect(extract(missing)).toContain(unavailable);
+    expect(extract(missing)).not.toMatch(/Go to task|No approvals/);
+    expect(missing).toContain('Plan progress unavailable.');
+    expect(queue([approving], running, 'Could not refresh')).toContain(unavailable);
+    expect(queue([approving], running, 'Could not refresh')).not.toMatch(/Go to task|No approvals/);
+    expect(queue([approving], { ...running, completed: 1 })).toContain(unavailable);
+    expect(queue([approving, { ...asking, group: group(1) }])).toContain(unavailable);
+    expect(queue([approving, { ...approving, group: group(3, 'old-plan') }])).toContain(unavailable);
+    expect(queue([{ ...asking, questionRevision: undefined }])).toContain(unavailable);
+  });
+
+  it('localizes the queue, pending labels, links and empty state in Simplified Chinese', async () => {
+    const previous = languageChoice();
+    vi.stubGlobal('localStorage', { setItem: vi.fn() });
+    try {
+      await chooseLanguage('zh-CN');
+      const html = queue([approving, asking]);
+      expect(html).toContain('这个计划中有哪些任务需要我处理？');
+      expect(html).toContain('等待你批准');
+      expect(html).toContain('有问题等你回答');
+      expect(html).toContain('前往任务 2');
+      expect(queue([])).toContain('这个计划目前没有待批准的事项或待回答的问题。');
+      expect(queue([approving], running, 'Could not refresh')).toContain('暂时无法查看计划中待处理的事项。');
+    } finally {
+      await chooseLanguage(previous);
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe('fleet totals', () => {
   it('shows a confirmation calmly, not as an alert', () => {
     const html = render({ snapshot: snapshot(), confirmation: 'Added 2 keys.' });

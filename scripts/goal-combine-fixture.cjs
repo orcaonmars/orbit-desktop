@@ -106,8 +106,26 @@ module.exports = async ({ win, run, click, until, profile, showcase = async () =
     assert.ok(Date.now() < end, 'The plan or its progress did not finish. Approved ' + approved + ' changes.');
     // Wait on the existing PC reviews. Before the second review, the whole wave is still open.
     if (approved < 2 && await run(remainingReviews + ' === ' + (2 - approved) + ' && ' + progress +
-      ' === ' + JSON.stringify('Plan · ' + approved + ' of 2 tasks finished')) &&
-      await press('Approve')) approved++;
+      ' === ' + JSON.stringify('Plan · ' + approved + ' of 2 tasks finished'))) {
+      const queue = 'details[data-plan-reviews]';
+      const queueButtons = "document.querySelectorAll('details[data-plan-reviews] button').length";
+      if (approved === 0) {
+        assert.equal(await run("document.querySelector('details[data-plan-reviews]').open"), false);
+        await click(queue + ' summary');
+        assert.equal(await run("document.querySelector('details[data-plan-reviews]').open"), true);
+        assert.equal(await run(queueButtons), 2);
+        const beforeFocus = requests.turns;
+        const target = await run("document.querySelector('.fleet-approval[aria-label=\"Approval for Write the view notes\"]')?.id");
+        assert.match(target ?? '', /^fleet-approval-/);
+        await click(queue + ' button');
+        assert.equal(await run("document.activeElement.id"), target, 'Jumping focuses the first plan task’s review');
+        assert.equal(await run(remainingReviews), 2, 'Jumping does not approve either change');
+        assert.equal(requests.turns, beforeFocus, 'Jumping does not start a turn');
+      } else {
+        assert.equal(await run(queueButtons), 1, 'Only the remaining review is in the queue');
+      }
+      if (await press('Approve')) approved++;
+    }
     await new Promise(resolve => setTimeout(resolve, 300));
   }
   assert.equal(approved, 2, 'Each change waited for approval on this PC');
