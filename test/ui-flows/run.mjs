@@ -11,9 +11,8 @@ import longChat from './long-chat.cjs';
 
 // This is a source precondition, not a native-dialog test. If main starts handling
 // the decode error differently, the fixture must not silently keep the #262 guard current.
-function assertBackupErrorHandoff(source,historySource) {
+function assertBackupErrorHandoff(source,historySource,chatExportSource) {
   const parsed = ts.createSourceFile('index.ts',source,ts.ScriptTarget.Latest,true);
-  const history = ts.createSourceFile('history-import-problem.ts',historySource,ts.ScriptTarget.Latest,true);
   const printer = ts.createPrinter({removeComments:true});
   const printed = (node,file=parsed) => node && printer.printNode(ts.EmitHint.Unspecified,node,file).replace(/\s+/g,' ').trim();
   const body = name => parsed.statements.find(
@@ -40,27 +39,35 @@ function assertBackupErrorHandoff(source,historySource) {
   assert.ok(forward && ts.isTryStatement(forward) && !forward.finallyBlock,changed);
   assert.equal(printed(forward.tryBlock),'{ return { ok: true, value: await handle(...args) }; }',changed);
   assert.deepEqual(forward.catchClause?.block.statements.map(node=>printed(node)),[
-    'const historyFailure = historyImportFailure(channelName, error);',
-    'if (historyFailure) return historyFailure;',
+    'const keyedFailure = historyImportFailure(channelName, error) ?? chatExportFailure(channelName, error);',
+    'if (keyedFailure) return keyedFailure;',
     "if (error instanceof Error && !('code' in error)) return { ok: false, error: error.message };",
     "return { ok: false, error: reachErrorMessage(error) ?? fileErrorMessage(error) ?? 'Orbit could not complete this operation. Try again.' };"
   ],changed);
-  const scopedImport = parsed.statements.find(node=>ts.isImportDeclaration(node)
-    && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text==='./history-import-problem');
-  assert.ok(scopedImport && scopeNamedImport(scopedImport,'historyImportFailure'),changed);
-  const scoped = history.statements.find(node=>ts.isFunctionDeclaration(node) && node.name?.text==='historyImportFailure');
-  assert.deepEqual(scoped?.body?.statements.map(node=>printed(node,history)),[
+  assertKeyedScope('history-import-problem',historySource,'historyImportFailure',[
     "if ((channel !== 'chooseHistory' && channel !== 'confirmHistory') || !(error instanceof HistoryImportProblem)) return;",
     'const { errorKey } = error;',
     'if (Object.hasOwn(historyImportEnglish, errorKey)) return { ok: false, error: historyImportEnglish[errorKey], errorKey };'
-  ],changed);
-  function scopeNamedImport(node,name) {
-    const bindings = node.importClause?.namedBindings;
-    return Boolean(bindings && ts.isNamedImports(bindings) && bindings.elements.some(entry=>!entry.propertyName && entry.name.text===name));
+  ]);
+  assertKeyedScope('chat-export-problem',chatExportSource,'chatExportFailure',[
+    "if (channel !== 'proposeChatExport' || !(error instanceof ChatExportProblem)) return;",
+    'const { errorKey } = error;',
+    'if (Object.hasOwn(chatExportEnglish, errorKey)) return { ok: false, error: chatExportEnglish[errorKey], errorKey };'
+  ]);
+  function assertKeyedScope(file,sourceText,name,expected) {
+    const imported = parsed.statements.find(node=>ts.isImportDeclaration(node)
+      && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text==='./'+file);
+    const bindings = imported?.importClause?.namedBindings;
+    assert.ok(bindings && ts.isNamedImports(bindings)
+      && bindings.elements.some(entry=>!entry.propertyName && entry.name.text===name),changed);
+    const parsedFile = ts.createSourceFile(file+'.ts',sourceText,ts.ScriptTarget.Latest,true);
+    const scoped = parsedFile.statements.find(node=>ts.isFunctionDeclaration(node) && node.name?.text===name);
+    assert.deepEqual(scoped?.body?.statements.map(node=>printed(node,parsedFile)),expected,changed);
   }
 }
 assertBackupErrorHandoff(await readFile(resolve('src/main/index.ts'),'utf8'),
-  await readFile(resolve('src/main/history-import-problem.ts'),'utf8'));
+  await readFile(resolve('src/main/history-import-problem.ts'),'utf8'),
+  await readFile(resolve('src/main/chat-export-problem.ts'),'utf8'));
 
 // The share-code encoder and backup decoder come from a test bundle.
 // The UI and preload are the production build.

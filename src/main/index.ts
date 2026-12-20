@@ -71,6 +71,7 @@ import { checkUploadBudget, confirmUploads, mentionedPhotos, photoReply, uploads
 import { checkSearch, searchQuestion } from './search-question';
 import { HistoryReview, historyWorker } from './history-review';
 import { HistoryImportProblem, historyImportFailure } from './history-import-problem';
+import { chatExportFailure, chatExportRequest } from './chat-export-problem';
 import { importLimits, parseAgentSession } from './agent-import';
 import { readPublicPage } from './read-page';
 import { parseHeadlessArgs, runHeadless } from './headless';
@@ -1371,8 +1372,8 @@ function channel(channelName: string, handle: (...args: unknown[]) => unknown, u
     }
     try { return { ok: true, value: await handle(...args) }; }
     catch (error) {
-      const historyFailure = historyImportFailure(channelName, error);
-      if (historyFailure) return historyFailure;
+      const keyedFailure = historyImportFailure(channelName, error) ?? chatExportFailure(channelName, error);
+      if (keyedFailure) return keyedFailure;
       if (error instanceof Error && !('code' in error)) return { ok: false, error: error.message };
       return { ok: false, error: reachErrorMessage(error) ?? fileErrorMessage(error) ?? 'Orbit could not complete this operation. Try again.' };
     }
@@ -2501,10 +2502,8 @@ function handleIpc() {
     threadId !== undefined && Boolean(findThread(threadId).temporary))));
   channel('removeUpload', id => uploads.remove(expectText(id, 32), true));
   channel('attachmentText', id => uploads.text(expectText(id, 32)));
-  channel('proposeChatExport', async (id, format = 'markdown') => {
-    if (format !== 'markdown' && format !== 'json') throw new Error('Choose Markdown or JSON.');
-    const thread = findThread(id);
-    if (thread.temporary) throw new Error('This temporary chat will not be saved.');
+  channel('proposeChatExport', async (id, requestedFormat = 'markdown') => {
+    const { format, thread } = chatExportRequest(requestedFormat, () => findThread(id));
     if (!window || fixtureMode) return undefined;
     const result = await dialog.showSaveDialog(window, {
       title: nativeText('Choose an export destination'),

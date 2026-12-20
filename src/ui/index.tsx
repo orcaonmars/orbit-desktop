@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { localizedUploadReview, message as uiText, startLocale, subscribeLocale, translatedIssue, translatedWatch } from './locale';
+import { localizedUploadReview, message as uiText, startLocale, subscribeLocale, translatedChatExportIssue, translatedIssue, translatedWatch } from './locale';
 import { afterRelayEdit } from '../relay';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -1224,7 +1224,7 @@ function App() {
   async function shareThread(item: Thread, kind: 'markdown' | 'file' | 'json' | 'code') {
     if (kind === 'file' || kind === 'json') {
       const result = await window.orbit.proposeChatExport(item.id, kind === 'json' ? 'json' : 'markdown');
-      if (result.ok) setSaveProposal(result.value); else setStatus(result.error);
+      if (result.ok) setSaveProposal(result.value); else setStatus(translatedChatExportIssue(result));
       return;
     }
     const result = kind === 'markdown' ? await window.orbit.copy(chatMarkdown(item)) : await window.orbit.copyChatCode(item.id);

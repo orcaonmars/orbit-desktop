@@ -1,5 +1,5 @@
 import * as en from './en';
-import { maxDraftUploads, presets, type Connection, type HistoryImportErrorKey } from '../../shared';
+import { maxDraftUploads, presets, type ChatExportErrorKey, type Connection, type HistoryImportErrorKey } from '../../shared';
 import type * as english from './en';
 
 // The English tuple indexes in braces identify arguments, not pieces of translated content.
@@ -1762,6 +1762,15 @@ const historyImportIssues = {
 
 export function localizeHistoryIssue(key: HistoryImportErrorKey): string | undefined {
   return Object.hasOwn(historyImportIssues, key) ? historyImportIssues[key] : undefined;
+}
+
+const chatExportIssues = {
+  'chatExport.unsupportedFormat': '请选择 Markdown 或 JSON。',
+  'chatExport.temporaryChat': '临时聊天不会保存。',
+} satisfies Record<ChatExportErrorKey, string>;
+
+export function localizeChatExportIssue(key: ChatExportErrorKey): string | undefined {
+  return Object.hasOwn(chatExportIssues, key) ? chatExportIssues[key] : undefined;
 }
 
 /** Provider details stay verbatim unless they match an entire sentence written by Orbit. */

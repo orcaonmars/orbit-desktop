@@ -421,6 +421,8 @@ export type Reply<T> = { ok: true; value: T } | { ok: false; error: string };
 export type HistoryImportErrorKey = 'historyImport.windowUnavailable' | 'historyImport.previewExpired' | 'historyImport.savePending';
 export type HistoryImportFailure = { ok: false; error: string; errorKey?: HistoryImportErrorKey };
 type HistoryReply<T> = { ok: true; value: T } | HistoryImportFailure;
+export type ChatExportErrorKey = 'chatExport.unsupportedFormat' | 'chatExport.temporaryChat';
+export type ChatExportFailure = { ok: false; error: string; errorKey?: ChatExportErrorKey };
 export interface Orbit {
   driveEnable(enabled: boolean): Promise<Reply<void>>;
   driveDemo(example: import('./drive-types').DriveDemoChoice): Promise<Reply<import('./drive-types').DriveDemo>>;
@@ -487,7 +489,9 @@ export interface Orbit {
   deleteProject(id: string): Promise<Reply<AppData>>;
   addProjectFile(id: string, name: string, bytes: Uint8Array, image: boolean): Promise<Reply<Project>>;
   removeProjectFile(id: string, attachmentId: string): Promise<Reply<Project>>;
-  proposeChatExport(id: string, format?: 'markdown' | 'json'): Promise<Reply<{ id: string; path: string } | undefined>>;
+  proposeChatExport(id: string, format?: 'markdown' | 'json'): Promise<
+    { ok: true; value: { id: string; path: string } | undefined } | ChatExportFailure
+  >;
   copyChatCode(id: string): Promise<Reply<void>>;
   previewCanvas(source: string): Promise<Reply<string>>;
   releaseCanvas(id: string): Promise<Reply<void>>;

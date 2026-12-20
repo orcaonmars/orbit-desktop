@@ -1,4 +1,4 @@
-import type { Connection, HistoryImportFailure } from '../shared';
+import type { ChatExportFailure, Connection, HistoryImportFailure } from '../shared';
 import type * as en from './locales/en';
 export type Language = 'en' | 'zh-CN';
 export type LanguageChoice = 'system' | Language;
@@ -101,6 +101,11 @@ export function translatedIssue(original: string, provider = 'the model server')
 /** Only this picker receives history import keys. Keep older or unknown replies readable verbatim. */
 export function translatedHistoryIssue({ error, errorKey }: HistoryImportFailure): string {
   return language === 'zh-CN' && errorKey ? chinese?.localizeHistoryIssue(errorKey) ?? error : error;
+}
+
+/** Only the Save chat action receives these keys. Older and unknown errors keep their original copy. */
+export function translatedChatExportIssue({ error, errorKey }: ChatExportFailure): string {
+  return language === 'zh-CN' && errorKey ? chinese?.localizeChatExportIssue(errorKey) ?? error : error;
 }
 
 /** Only the rewind sentences written by ../rewind are translated. */
