@@ -128,6 +128,59 @@ describe('Fleet lead checkpoint protocol (fake memory, no runtime dispatch)', ()
     });
   });
 
+  it('keeps both receipt incidents across a fake restart without replaying the clean sibling', () => {
+    const cell = fixture(), observed = vi.fn();
+    for (const [intent, now, quoteMicros] of [[pending, 5, 30], [fresh, 6, 20]] as const) {
+      const before = cell.read();
+      const proposal = proposeLeadAttempt(before.state, { ...intent, now, quoteMicros });
+      expect(observeCommitted(cell, before, proposal, observed)).toBe(true);
+    }
+    expect(observed.mock.calls).toEqual([[pending], [fresh]]);
+
+    const before = cell.read();
+    const conflict = recordLeadReceipt(before.state, { ...prior, processedAt: 7, actualMicros: 21, ok: true });
+    const both = recordLeadReceipt(conflict, { ...pending, processedAt: 8, actualMicros: 31, ok: true });
+    expect(cell.commit(before.generation, both, before.intent)).toBe(true);
+
+    const restarted = cell.copy(), loaded = restarted.read(), replayed = vi.fn();
+    const firstIncident = { reason: 'receipt-conflict', attemptId: prior.attemptId, reportedMicros: 21 };
+    const secondIncident = { reason: 'over-quote', attemptId: pending.attemptId, reportedMicros: 31 };
+    const affected = { state: 'reserved', reservedMicros: 30, incident: secondIncident };
+    expect(loaded.state.budget.incident).toEqual(firstIncident);
+    expect(loaded.state.budget.attempts.get(prior.attemptId)).toMatchObject({
+      state: 'settled', actualMicros: 20, incident: firstIncident,
+    });
+    expect(loaded.state.budget.attempts.get(pending.attemptId)).toMatchObject(affected);
+    expect(loaded.intent).toEqual(fresh);
+    expect(loaded.state.bindings.get(fresh.attemptId)).toEqual(fresh);
+    if (!loaded.intent) throw new Error('fixture lost its pending intent');
+    const stale = proposeLeadAttempt(loaded.state, { ...loaded.intent, now: 9, quoteMicros: 20 });
+    expect(stale).toMatchObject({ status: 'held', reason: 'ineligible' });
+    expect(observeCommitted(restarted, loaded, stale, replayed)).toBe(false);
+    expect(restarted.read().generation).toBe(loaded.generation);
+    expect(replayed).not.toHaveBeenCalled();
+
+    const results = (state: LeadCoordinator, task: number) => state.run.log.filter(entry =>
+      entry.task === task && (entry.reason === 'attempt-succeeded' || entry.reason === 'attempt-failed'));
+    const held = recordLeadReceipt(loaded.state, { ...pending, processedAt: 10, actualMicros: 25, ok: true });
+    expect(held.budget.attempts.get(pending.attemptId)).toMatchObject(affected);
+    expect(held.run.tasks[1]).toEqual(loaded.state.run.tasks[1]);
+    expect(results(held, 2)).toHaveLength(0);
+    expect(results(held, 1)).toHaveLength(1); // the result earned before the conflict
+
+    const receipt = { ...fresh, processedAt: 11, actualMicros: 12, ok: true };
+    const settled = recordLeadReceipt(held, receipt);
+    expect(settled.budget.incident).toEqual(firstIncident);
+    expect(settled.budget.attempts.get(fresh.attemptId)).toMatchObject({ state: 'settled', actualMicros: 12 });
+    expect(results(settled, 3)).toMatchObject([{ reason: 'attempt-succeeded', attempt: 1 }]);
+    expect(restarted.commit(loaded.generation, settled)).toBe(true);
+
+    const saved = restarted.copy().read();
+    expect(saved.intent).toBeUndefined();
+    expect(saved.state.budget.attempts.get(fresh.attemptId)).toMatchObject({ state: 'settled', actualMicros: 12 });
+    expect(recordLeadReceipt(saved.state, receipt)).toBe(saved.state);
+  });
+
   it.each(['running', 'stopped', 'expired'] as const)('an attested receipt settles cost once without revival (%s)', status => {
     const cell = fixture(), before = cell.read();
     const proposed = proposeLeadAttempt(before.state, { ...pending, now: 5, quoteMicros: 25 });
