@@ -1,5 +1,5 @@
 import * as en from './en';
-import { maxDraftUploads, presets, type Connection } from '../../shared';
+import { maxDraftUploads, presets, type Connection, type HistoryImportErrorKey } from '../../shared';
 import type * as english from './en';
 
 // The English tuple indexes in braces identify arguments, not pieces of translated content.
@@ -1753,6 +1753,16 @@ const catalog = {
 } satisfies Record<(typeof english)[keyof typeof english], string>;
 
 export default catalog;
+
+const historyImportIssues = {
+  'historyImport.windowUnavailable': '请在可以查看已保存聊天记录的窗口中导入。',
+  'historyImport.previewExpired': '此预览已失效，请重新选择文件。',
+  'historyImport.savePending': '请等当前导入保存完成后再试。',
+} satisfies Record<HistoryImportErrorKey, string>;
+
+export function localizeHistoryIssue(key: HistoryImportErrorKey): string | undefined {
+  return Object.hasOwn(historyImportIssues, key) ? historyImportIssues[key] : undefined;
+}
 
 /** Provider details stay verbatim unless they match an entire sentence written by Orbit. */
 export function localizeIssue(original: string, name: string, render: (english: string, args: readonly unknown[]) => string): string {

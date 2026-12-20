@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import type { AppData, HistoryPreview, Thread } from '../shared';
 import type { HistoryBatch } from './history-import';
+import { HistoryImportProblem } from './history-import-problem';
 
 const reviewLifetime = 300_000;
-const expired = 'This preview is out of date. Choose the file again.';
 const failed = 'Orbit couldn’t finish reading this history. Try a smaller conversation file.';
 
 export function historyWorker(source: string, ids: string[], signal: AbortSignal): Promise<HistoryBatch | undefined> {
@@ -52,7 +52,7 @@ export class HistoryReview {
   }
 
   async choose(request: string, data: AppData, pick: Pick): Promise<HistoryPreview | undefined> {
-    if (this.pending) throw new Error('Finish saving the current import first.');
+    if (this.pending) throw new HistoryImportProblem('historyImport.savePending');
     this.cancel();
     const selected: Selection = { request, controller: new AbortController() };
     this.selection = selected;
@@ -62,7 +62,7 @@ export class HistoryReview {
     try {
       const batch = await pick([...ids].filter(id => id.startsWith('import-')), selected.controller.signal);
       if (this.selection !== selected || !batch) return;
-      if (!current(data)) throw new Error(expired);
+      if (!current(data)) throw new HistoryImportProblem('historyImport.previewExpired');
       const { chats, duplicates, skipped } = batch;
       const token = chats.length ? randomUUID() : undefined;
       if (token) {
@@ -78,9 +78,9 @@ export class HistoryReview {
 
   async confirm(token: string, data: AppData, save: (next: AppData) => Promise<void>): Promise<Thread[]> {
     const review = this.selection?.review;
-    if (!review || token !== review.token) throw new Error(expired);
+    if (!review || token !== review.token) throw new HistoryImportProblem('historyImport.previewExpired');
     this.cancel();
-    if (Date.now() >= review.expires || !review.current(data)) throw new Error(expired);
+    if (Date.now() >= review.expires || !review.current(data)) throw new HistoryImportProblem('historyImport.previewExpired');
     const chats = review.chats;
     // Publish only after the atomic profile replacement. Normal writes wait for this
     // result, then snapshot live state, so concurrent edits cannot drop or leak a batch.

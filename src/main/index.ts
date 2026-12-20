@@ -70,6 +70,7 @@ import { AttachmentStore, attachmentImageUrl, cleanTemporaryUploads, uploadImage
 import { checkUploadBudget, confirmUploads, mentionedPhotos, photoReply, uploadsForReply } from './attachment-turns';
 import { checkSearch, searchQuestion } from './search-question';
 import { HistoryReview, historyWorker } from './history-review';
+import { HistoryImportProblem, historyImportFailure } from './history-import-problem';
 import { importLimits, parseAgentSession } from './agent-import';
 import { readPublicPage } from './read-page';
 import { parseHeadlessArgs, runHeadless } from './headless';
@@ -1370,6 +1371,8 @@ function channel(channelName: string, handle: (...args: unknown[]) => unknown, u
     }
     try { return { ok: true, value: await handle(...args) }; }
     catch (error) {
+      const historyFailure = historyImportFailure(channelName, error);
+      if (historyFailure) return historyFailure;
       if (error instanceof Error && !('code' in error)) return { ok: false, error: error.message };
       return { ok: false, error: reachErrorMessage(error) ?? fileErrorMessage(error) ?? 'Orbit could not complete this operation. Try again.' };
     }
@@ -2303,7 +2306,7 @@ function handleIpc() {
   });
   channel('chooseHistory', request => {
     const owner = window;
-    if (!owner || fixtureMode || storage.sessionOnly) throw new Error('Open a window with saved history to import chats.');
+    if (!owner || fixtureMode || storage.sessionOnly) throw new HistoryImportProblem('historyImport.windowUnavailable');
     return historyReview.choose(expectText(request, 64), state, async (ids, signal) => {
       const selected = await dialog.showOpenDialog(owner, { title: nativeText('Choose conversations.json'),
         properties: ['openFile', 'dontAddToRecent'], filters: [{ name: nativeText('Conversation file'), extensions: ['json'] }] });

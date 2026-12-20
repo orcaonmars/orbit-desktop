@@ -1,4 +1,4 @@
-import type { Connection } from '../shared';
+import type { Connection, HistoryImportFailure } from '../shared';
 import type * as en from './locales/en';
 export type Language = 'en' | 'zh-CN';
 export type LanguageChoice = 'system' | Language;
@@ -96,6 +96,11 @@ export function message(english: English, ...args: readonly unknown[]): string {
 /** Match only our completed error templates; unknown provider diagnostics stay verbatim. */
 export function translatedIssue(original: string, provider = 'the model server'): string {
   return language === 'zh-CN' ? chinese?.localizeIssue(original, provider, interpolate) ?? original : original;
+}
+
+/** Only this picker receives history import keys. Keep older or unknown replies readable verbatim. */
+export function translatedHistoryIssue({ error, errorKey }: HistoryImportFailure): string {
+  return language === 'zh-CN' && errorKey ? chinese?.localizeHistoryIssue(errorKey) ?? error : error;
 }
 
 /** Only the rewind sentences written by ../rewind are translated. */

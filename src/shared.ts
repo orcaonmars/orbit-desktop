@@ -418,6 +418,9 @@ export interface StreamEvent {
   watch?: { restarts: number; resumed?: boolean; retryAt?: number };
 }
 export type Reply<T> = { ok: true; value: T } | { ok: false; error: string };
+export type HistoryImportErrorKey = 'historyImport.windowUnavailable' | 'historyImport.previewExpired' | 'historyImport.savePending';
+export type HistoryImportFailure = { ok: false; error: string; errorKey?: HistoryImportErrorKey };
+type HistoryReply<T> = { ok: true; value: T } | HistoryImportFailure;
 export interface Orbit {
   driveEnable(enabled: boolean): Promise<Reply<void>>;
   driveDemo(example: import('./drive-types').DriveDemoChoice): Promise<Reply<import('./drive-types').DriveDemo>>;
@@ -579,9 +582,9 @@ export interface Orbit {
   copyShareCode(type: 'prompts' | 'persona', name?: string): Promise<Reply<void>>;
   persona(name: string | undefined): Promise<Reply<AppData>>;
   importBackup(): Promise<Reply<{ added: number; skipped: number; data: AppData } | undefined>>;
-  chooseHistory(request: string): Promise<Reply<HistoryPreview | undefined>>;
+  chooseHistory(request: string): Promise<HistoryReply<HistoryPreview | undefined>>;
   cancelHistory(request: string): Promise<Reply<void>>;
-  confirmHistory(token: string): Promise<Reply<Thread[]>>;
+  confirmHistory(token: string): Promise<HistoryReply<Thread[]>>;
   /** Opens a Claude Code or Codex session file and adds its conversation as a chat. */
   importSession(): Promise<Reply<{ added: number; title: string; id: string; data: AppData } | undefined>>;
   phoneHealth(): Promise<Reply<PhoneHealth>>;

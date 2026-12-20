@@ -1,7 +1,7 @@
 import * as en from './locales/en';
-import { interfaceLanguage, message as uiText } from './locale';
+import { interfaceLanguage, message as uiText, translatedHistoryIssue } from './locale';
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
-import type { AppData, HistoryPreview } from '../shared';
+import type { AppData, HistoryImportFailure, HistoryPreview } from '../shared';
 import { ErrorNote } from './error-note';
 import { Icon } from './visuals';
 
@@ -18,7 +18,7 @@ export function HistoryPicker({ blocked, busy, update, open }: {
 }) {
   const [preview, setPreview] = useState<HistoryPreview>();
   const [notice, setNotice] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<HistoryImportFailure>();
   const [saving, setSaving] = useState(false);
   const [latest, setLatest] = useState<string>();
   const request = useRef<string>();
@@ -30,7 +30,7 @@ export function HistoryPicker({ blocked, busy, update, open }: {
     request.current = undefined;
   }
   useEffect(() => release, []);
-  function finish(message: string, problem = '') {
+  function finish(message: string, problem?: HistoryImportFailure) {
     request.current = undefined;
     setPreview(undefined); setSaving(false); setNotice(message); setError(problem); busy(false);
     requestAnimationFrame(() => chooseButton.current?.focus());
@@ -43,12 +43,12 @@ export function HistoryPicker({ blocked, busy, update, open }: {
   async function choose() {
     if (blocked || request.current) return;
     const id = request.current = crypto.randomUUID();
-    busy(true); setPreview(undefined); setLatest(undefined); setError(''); setNotice(uiText(en.review_copy_51));
+    busy(true); setPreview(undefined); setLatest(undefined); setError(undefined); setNotice(uiText(en.review_copy_51));
     requestAnimationFrame(() => cancelButton.current?.focus());
     const result = await window.orbit.chooseHistory(id)
       .catch(() => ({ ok: false as const, error: uiText(en.review_copy_52) }));
     if (id !== request.current) return;
-    if (!result.ok) { finish('', result.error); return; }
+    if (!result.ok) { finish('', result); return; }
     if (!result.value) { finish(''); return; }
     if (!result.value.token) finish(uiText(en.review_copy_53));
     else setNotice('');
@@ -59,7 +59,7 @@ export function HistoryPicker({ blocked, busy, update, open }: {
     setSaving(true); setNotice(uiText(en.review_copy_54));
     const result = await window.orbit.confirmHistory(preview.token)
       .catch(() => ({ ok: false as const, error: uiText(en.review_copy_55) }));
-    if (!result.ok) { finish('', result.error); return; }
+    if (!result.ok) { finish('', result); return; }
     // Keep any other chat or setting that changed while the save was in progress.
     update(current => {
       const ids = new Set(current.threads.map(item => item.id));
@@ -86,7 +86,7 @@ export function HistoryPicker({ blocked, busy, update, open }: {
       {preview && <p id="history-counts">{number(preview.count, 'new chat')} · {number(preview.messages, 'message')} · {number(preview.duplicates, 'duplicate')} · {preview.skipped.toLocaleString()}{uiText(en.skipped)}{preview.latest ? uiText(en.review_copy_49, new Date(preview.latest).toLocaleDateString(interfaceLanguage())) : ''}</p>}
       {!!preview?.skipped && <p>{uiText(en.some_chats_had_no_visible_text_or_no_clear)}</p>}
     </div>
-    {error && <ErrorNote error={error}/>}
+    {error?.error && <ErrorNote error={translatedHistoryIssue(error)}/>}
     <div className="form-actions">
       {request.current ? <>
         <button type="button" className="secondary" ref={cancelButton} disabled={saving} onClick={cancel}>{uiText(en.cancel)}</button>
