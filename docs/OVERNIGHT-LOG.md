@@ -19,3 +19,24 @@ After #289, [app CI](https://github.com/orcaonmars/orbit-desktop/actions/runs/50
 - The [#290](https://github.com/orcaonmars/orbit-desktop/pull/290) long-chat fixture was still in verification and had not merged. The Fleet coordinator was not wired into the app.
 
 Owner: No action needed this interval.
+
+## 2026-12-20, 07:36–09:36 UTC
+
+### Merged
+
+- [#290](https://github.com/orcaonmars/orbit-desktop/pull/290): Added an offline 1,000-message Electron fixture for history prepending, scroll position, and keyboard focus when jumping to the latest message. It passed three fresh runs without sending a message.
+- [#298](https://github.com/orcaonmars/orbit-desktop/pull/298): Recorded the first overnight progress window.
+- [#299](https://github.com/orcaonmars/orbit-desktop/pull/299): Put Fleet lead budgeting behind one ledger. Unknown charges block new attempts, and late receipts can settle costs without applying stale results. The coordinator does not start workers.
+- [#295](https://github.com/orcaonmars/orbit-desktop/pull/295): Added Linux and macOS CI for the existing offline Fleet goal fixtures. Both hosted jobs passed; they do not test native UI.
+- [#300](https://github.com/orcaonmars/orbit-desktop/pull/300): Orbit’s screen error handler now logs only a fixed marker. Explicit Copy details is unchanged. This does not change framework logging, crash reports, or telemetry.
+- [#301](https://github.com/orcaonmars/orbit-desktop/pull/301): In-memory checkpoint tests cover reservation ordering and late receipts without restarting stopped work. They do not test production restart, disk durability, or worker dispatch.
+
+### Verification
+
+On main, [app CI](https://github.com/orcaonmars/orbit-desktop/actions/runs/50606973616), [Windows packaging](https://github.com/orcaonmars/orbit-desktop/actions/runs/50606973628), [native packaging](https://github.com/orcaonmars/orbit-desktop/actions/runs/50606973653), and [Fleet fixtures](https://github.com/orcaonmars/orbit-desktop/actions/runs/50606973669) passed.
+
+### In progress
+
+- [#302](https://github.com/orcaonmars/orbit-desktop/pull/302): The read-only Fleet timeline remains unwired. Native packaging and the Fleet fixtures passed; app CI was still running at the cutoff.
+
+Owner: No action needed this interval.
