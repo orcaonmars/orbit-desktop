@@ -284,7 +284,7 @@ const catalog = {
   "Enter a prompt you use often": "输入你常用的提示词",
   "Enter an API key": "输入 API 密钥",
   "Enter your API key": "输入你的 API 密钥",
-  "Get a {0} API key": "获取 {0} API 密钥",
+  "Get an API key from {0}": "从 {0} 获取 API 密钥",
   "Esc": "Esc",
   "Escape switches to Normal mode for moving and editing with keys such as h, j, k, l, w, b, x and dd. Press i to type again.": "按 Esc 进入普通模式，可用 h、j、k、l、w、b、x 和 dd 等按键移动或编辑。按 i 恢复输入。",
   "Estimated tokens: ": "预计 token 数： ",
