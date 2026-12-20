@@ -169,7 +169,7 @@ Some remote servers ask you to sign in instead of taking a key in a header. When
 
 ## Design references
 
-The Plan and Act split, approval before every write, and checkpoints were compared with the design of [Cline](https://github.com/cline/cline) (Apache License 2.0) while this release was prepared. No Cline source code is included. The stall, continuation and drift handling in the task fleet is adapted from the Task Continuity Agent by orcaonmars (MIT), reimplemented in TypeScript.
+The stall, continuation and drift handling in the task fleet is adapted from the Task Continuity Agent by orcaonmars (MIT), reimplemented in TypeScript.
 
 ## License
 

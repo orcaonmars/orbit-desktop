@@ -25,7 +25,7 @@
 ## 为什么选 Orbit Desktop
 
 - **Fleet 计划：** 把目标拆成可审核的任务，在独立工作副本中运行。[查看 Fleet](docs/screenshots/showcase/fleet.png)。
-- 从配对的 Android 手机[指挥任务](docs/ENGINEERING.md)，在电脑上审核改动。
+- 从配对的 Android 手机[指挥任务](docs/PAIRING.md)，在电脑上审核改动。
 - **截屏提问与截图整理：** 选择区域后直接提问；批量截图可整理成 CSV、时间线和笔记。[截屏示例](docs/screenshots/showcase/snip.png) · [功能说明（英文）](docs/FEATURES.md)。
 
 ## 安装到 Windows x64
