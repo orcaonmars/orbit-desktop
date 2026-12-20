@@ -1,0 +1,44 @@
+name: Fleet goal fixtures
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fleet-goal-fixtures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fixtures:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check local Git fixture support
+        run: git --no-lazy-fetch --no-replace-objects --version
+      - name: Install test dependencies without scripts
+        run: npm ci --ignore-scripts
+      - name: Run Fleet goal fixtures with fake providers
+        # This allowlist does not launch Electron or use provider credentials.
+        run: >-
+          npm test -- --testTimeout=60000
+          test/fleet-plan.test.tsx
+          test/fleet-goal-planner.test.ts
+          test/fleet-goal-review.test.ts
+          test/fleet-goal-git.test.ts
+          test/fleet-goal-edits.test.ts
+          test/fleet-goal-merge.test.ts
