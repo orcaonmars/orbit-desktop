@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { streamChat } from '../src/main/provider';
 import { presets, type Attachment, type Connection, type Message, type ProviderKind } from '../src/shared';
 
+const attribution = { 'HTTP-Referer': 'https://github.com/orcaonmars/orbit-desktop', 'X-Title': 'Orbit' };
+
 type Captured = { url: string; init: RequestInit; body: Record<string, unknown> };
 
 function fakeKey() {
@@ -50,7 +52,7 @@ describe('request building per provider kind', () => {
       expect(url).not.toMatch(/[?#]/);
       expect(init.method).toBe('POST');
       expect(init.redirect).toBe('error');
-      expect(init.headers).toEqual({ Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' });
+      expect(init.headers).toEqual({ Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', ...(kind === 'openrouter' ? attribution : {}) });
       expect(String(init.body)).toContain('"model":"model-x"');
     });
   }
