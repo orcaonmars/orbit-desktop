@@ -85,7 +85,7 @@ describe('reasoning disclosure', () => {
 describe('Markdown links and images', () => {
   it('links only https addresses, which open after a confirm that shows the real address', async () => {
     const html = await renderReady(<RenderMessage text="[docs](https://example.com/docs)"/>);
-    expect(html).toContain('<a class="text-link" href="https://example.com/docs" title="https://example.com/docs">docs</a>');
+    expect(html).toContain('<a class="text-link" href="https://example.com/docs" title="https://example.com/docs" draggable="false">docs</a>');
     for (const unsafe of ['http://example.com', 'javascript:alert(1)', 'file:///C:/secret.txt']) {
       const plain = await renderReady(<RenderMessage text={'[x](' + unsafe + ')'}/>);
       expect(plain).not.toContain('<a ');

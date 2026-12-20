@@ -1826,15 +1826,16 @@ function handleIpc() {
   });
   channel('openLink', async value => {
     const address = answerLink(value);
-    const owner = window;
+    // The quick panel shows answers too, so the dialog belongs to whichever of the two windows asked.
+    const owner = BrowserWindow.getFocusedWindow();
     if (!address) throw new Error('Only https links can be opened.');
-    if (fixtureMode || !owner?.isFocused()) return;
+    if (fixtureMode || !owner || (owner !== window && !quickWindow.controlled(owner.webContents))) return;
     const result = await dialog.showMessageBox(owner, {
       type: 'question', title: nativeText('Open link'), message: nativeText('Open this address in your browser?'),
-      detail: address, buttons: [nativeText('Cancel'), nativeText('Open')], defaultId: 0, cancelId: 0, noLink: true,
+      detail: new URL(address).hostname + '\n\n' + address, buttons: [nativeText('Cancel'), nativeText('Open')], defaultId: 0, cancelId: 0, noLink: true,
     });
     if (result.response === 1) await shell.openExternal(address);
-  });
+  }, 'either');
   channel('probeLocal', kind => {
     if (kind !== 'lmstudio' && kind !== 'ollama') throw new Error('Choose LM Studio or Ollama.');
     if (fixtureMode) return kind === 'lmstudio' ? ['gemma-orbit', 'local-coder'] : fixtureLocalModels;

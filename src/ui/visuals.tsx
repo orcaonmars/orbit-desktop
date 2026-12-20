@@ -156,7 +156,7 @@ function MessageMarkdown({ text, save, canvas, math, photos, openPhoto }: Messag
     a: ({ href, children }) => {
       const address = answerLink(href);
       // Only https links open, and only after a native dialog shows the real address.
-      return address ? <a className="text-link" href={address} title={address}
+      return address ? <a className="text-link" href={address} title={address} draggable={false}
         onClick={event => { event.preventDefault(); void window.orbit.openLink(address); }}
         onAuxClick={event => event.preventDefault()}>{children}</a> : <span className="text-link">{children}</span>;
     },
