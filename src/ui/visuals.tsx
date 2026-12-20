@@ -4,6 +4,7 @@ import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { lazy, memo, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Options } from 'react-markdown';
+import { answerLink } from '../answer-links';
 import type { Attachment } from '../shared';
 import { linkPhotos, type PhotoLinks } from './photo-links';
 import { streamingBlocks } from './streaming';
@@ -152,7 +153,13 @@ function MessageMarkdown({ text, save, canvas, math, photos, openPhoto }: Messag
       return file && openPhoto ? <button type="button" className="photo-reference" aria-label={uiText(en.l10n_open_photo_0, number)}
         onClick={() => openPhoto(file)}>{children}</button> : <>{children}</>;
     },
-    a: ({ children }) => <span className="text-link">{children}</span>,
+    a: ({ href, children }) => {
+      const address = answerLink(href);
+      // Only https links open, and only after a native dialog shows the real address.
+      return address ? <a className="text-link" href={address} title={address} draggable={false}
+        onClick={event => { event.preventDefault(); void window.orbit.openLink(address); }}
+        onAuxClick={event => event.preventDefault()}>{children}</a> : <span className="text-link">{children}</span>;
+    },
     img: ({ alt, src }) => <span className="muted">{alt || imageName(src) || uiText(en.image)}</span>,
     table: ({ children }) => <TableBlock>{children}</TableBlock>,
     pre: ({ node, children }) => {

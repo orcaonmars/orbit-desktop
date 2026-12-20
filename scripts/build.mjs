@@ -18,11 +18,12 @@ for (const [name, entry] of [['main', 'src/main/index.ts'], ['preload', 'src/pre
   ['history-reader', 'src/main/history-file-worker.ts']]) {
   await build({
     configFile: false,
+    // Minified to shrink the installer. No keepNames: its helper would break functions sent to the renderer as source.
     build: {
       outDir: 'dist/' + name,
       lib: { entry: resolve(entry), formats: ['cjs'], fileName: () => 'index.cjs' },
       rollupOptions: { external },
-      minify: false,
+      minify: 'esbuild',
       target: 'node24'
     }
   });
