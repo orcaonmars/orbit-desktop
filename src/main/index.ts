@@ -27,6 +27,8 @@ import { ollamaDownloadUrl } from '../ollama-download';
 import { parseStatus, type TurnSummary } from './fleet/monitor';
 import { LeadDrafts } from './fleet/lead-drafts';
 import { ManualFleetHistory, ManualFleetHistoryFile } from './fleet/manual-goal-history';
+import { fleetLeadNativeProof } from '../fleet-lead-native-proof';
+import { openLeadNativeProof, type LeadNativeProof } from './fleet/lead-native-host';
 import { parseMcpArguments, qualifyMcpTools, type QualifiedMcpTool } from './mcp/names';
 import { browseTool, pageActions, delegateTool, driveTool } from './tools';
 import { acceptsFrame, describeBrowserFrame } from './browser-vision';
@@ -133,6 +135,15 @@ const requestedProfile = app.commandLine.getSwitchValue('user-data-dir');
 // A relative folder is resolved against where Orbit was started, so it is never ignored without a word.
 const overrideProfile = requestedProfile ? resolve(requestedProfile) : '';
 const isolatedProfile = Boolean(overrideProfile);
+const nativeLeadProof = fleetLeadNativeProof ? openLeadNativeProof({
+  packaged: app.isPackaged, stage: app.commandLine.getSwitchValue('stage'), entry: process.argv[1],
+  root: process.cwd(), profile: overrideProfile,
+}) : undefined;
+if (fleetLeadNativeProof && !nativeLeadProof) {
+  // A rejected proof build never falls through to app profile initialization.
+  process.stderr.write('Lead proof refused before profile startup.\n');
+  process.exit(73);
+}
 if (requestedProfile && !isAbsolute(requestedProfile)) process.stderr.write('Using the profile folder ' + overrideProfile + '.\n');
 const captureScale = fixtureMode && process.argv.includes('--orbit-capture-hires') ? 2 : 1;
 const historyFixture = fixtureMode && process.argv.includes('--orbit-history-fixture');
@@ -1380,7 +1391,27 @@ function channel(channelName: string, handle: (...args: unknown[]) => unknown, u
   });
 }
 
-function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory) {
+function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, leadProof?: LeadNativeProof) {
+  if (fleetLeadNativeProof && leadProof) {
+    channel('leadNativeProofCheck', (plan, model, policy) => {
+      if (!window?.isFocused()) throw new Error('lead native proof unavailable');
+      const owner = requireFleet();
+      return leadProof.check(owner.goalReview, () => {
+        const { concurrency, totals } = owner.snapshot();
+        return Math.max(0, concurrency - totals.running - totals.queued);
+      }, () => probeLocalModels('lmstudio'), plan, model, policy);
+    });
+    channel('leadNativeProofStart', async id => {
+      if (!window?.isFocused()) throw new Error('lead native proof unavailable');
+      const checked = await leadProof.take(id);
+      if (!window?.isFocused()) throw new Error('lead native proof unavailable');
+      return leadProof.start(checked);
+    });
+    channel('leadNativeProofStatus', () => {
+      if (!window?.isFocused()) throw new Error('lead native proof unavailable');
+      return leadProof.status();
+    });
+  }
   channel('driveDemo', driveDemo);
   channel('driveEnable', value => {
     if (value !== false && (value !== true || fixtureMode || process.platform !== 'win32' || !window?.isFocused()))
@@ -3420,7 +3451,7 @@ async function ready() {
   }
   nativeTheme.themeSource = state.theme === 'midnight' ? 'dark' : state.theme;
   const manualHistory = new ManualFleetHistory(new ManualFleetHistoryFile(dataPath));
-  handleIpc(new LeadDrafts(dataPath, () => Boolean(window?.isFocused()), () => requireFleet().goalReview), manualHistory);
+  handleIpc(new LeadDrafts(dataPath, () => Boolean(window?.isFocused()), () => requireFleet().goalReview), manualHistory, nativeLeadProof);
   fleet = new FleetService({
     onFinished: () => notify('A fleet task finished.'),
     onChange: () => manualHistory.observe(() => requireFleet().snapshot()),
@@ -3447,7 +3478,7 @@ async function ready() {
   }));
   if (fixtureMode) fleet.useFixture(fleetFixture(Date.now()));
   if (!fixtureMode) await fleet.start().catch(() => diagnostics?.record('fleet-failed'));
-  if (!fixtureMode) await startBridge().catch(() => undefined);
+  if (!fixtureMode && !fleetLeadNativeProof) await startBridge().catch(() => undefined);
   if (fixtureMode) await screenshots();
   else {
     window = makeWindow();

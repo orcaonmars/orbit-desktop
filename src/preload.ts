@@ -1,5 +1,6 @@
 import type { DictationEvent } from './dictation-types';
 import type { DriveView } from './drive-types';
+import { fleetLeadNativeProof } from './fleet-lead-native-proof';
 import { contextBridge, ipcRenderer } from 'electron';
 import type { OllamaProgress, Orbit, StreamEvent, Thread } from './shared';
 
@@ -261,3 +262,11 @@ const orbit: Orbit = {
   },
 };
 contextBridge.exposeInMainWorld('orbit', orbit);
+if (fleetLeadNativeProof) {
+  // Only the separately built proof preload contains these names. There is no generic invoke hook.
+  contextBridge.exposeInMainWorld('orbitLeadNativeProof', {
+    check: (plan: unknown, model: unknown, policy: unknown) => ipcRenderer.invoke('orbit:leadNativeProofCheck', plan, model, policy),
+    start: (receipt: unknown) => ipcRenderer.invoke('orbit:leadNativeProofStart', receipt),
+    status: () => ipcRenderer.invoke('orbit:leadNativeProofStatus'),
+  });
+}

@@ -2,16 +2,18 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { once } from 'node:events';
+import { allocateLeadProofRuns, buildFleetLeadNativeProof } from './fleet-lead-native-proof-build.mjs';
 
 const root = resolve('.cache');
 await mkdir(root, { recursive: true });
 const electron = join(execFileSync(process.execPath, ['scripts/run-electron.mjs', '--prepare'], { encoding: 'utf8' }).trim(), 'electron.exe');
 const profile = await mkdtemp(join(root, 'continuity-test-'));
 const file = join(profile, 'orbit-v1.json');
+const ownedLeadProofProfiles = new Set();
 const counts = new Map();
 let unexpected = 0;
 let greetings = 0;
@@ -94,8 +96,9 @@ const config = {
     url: 'http://127.0.0.1:' + server.address().port + '/v1' }],
   continuity: { autoContinue: true, stallSeconds: 30 }, threads: [],
 };
-async function stage(name, enabled = true, seed) {
-  const data = seed ? structuredClone(seed) : JSON.parse(await readFile(file, 'utf8'));
+async function stage(name, enabled = true, seed, currentProfile = profile) {
+  const dataFile = join(currentProfile, 'orbit-v1.json');
+  const data = seed ? structuredClone(seed) : JSON.parse(await readFile(dataFile, 'utf8'));
   data.continuity.autoContinue = enabled;
   // The verify stage moves the default to another endpoint. Later stages must use the original one again.
   if (name === 'changed') data.connections[0].url += '/different';
@@ -108,21 +111,26 @@ async function stage(name, enabled = true, seed) {
     options: { budgetMinutes: 1 }, connectionId: 'local', messages: [] });
   // Compact checks persist their window width separately from history. Reset it for
   // independent scenarios, but keep it for real reopen / recovery checks.
-  if (seed) await writeFile(join(profile, 'window.json'), JSON.stringify({ width: 1280, height: 800 }));
-  await writeFile(file, JSON.stringify(data));
-  await runElectron('scripts/continuity-app.cjs', '--stage=' + name,
+  if (seed) await writeFile(join(currentProfile, 'window.json'), JSON.stringify({ width: 1280, height: 800 }));
+  await writeFile(dataFile, JSON.stringify(data));
+  await runElectronIn(currentProfile, 0, 'scripts/continuity-app.cjs',
+    name === 'fleet-lead-normal-denied' ? '--stage=fleet-lead-pass' : '--stage=' + name,
+    ...(name === 'fleet-lead-normal-denied' ? ['--orbit-use-normal-proof-negative'] : []),
     ...(['photo-stack', 'photo-batch', 'fleet-plan', 'history-import', 'provider-relay'].includes(name) ? ['--force-high-contrast'] : []));
 }
 
 async function runElectron(script, flag, ...options) {
+  return runElectronIn(profile, 0, script, flag, ...options);
+}
+async function runElectronIn(currentProfile, expectedExit, script, flag, ...options) {
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
-  const child = spawn(electron, [resolve(script), '--user-data-dir=' + profile, flag, ...options],
+  const child = spawn(electron, [resolve(script), '--user-data-dir=' + currentProfile, flag, ...options],
     { env, stdio: 'inherit', windowsHide: true });
   const timer = setTimeout(() => child.kill(), 125_000);
   try {
     const [code] = await once(child, 'exit');
-    assert.equal(code, 0, 'Electron did not finish ' + flag);
+    assert.equal(code, expectedExit, 'Unexpected Electron exit for ' + flag);
   } finally { clearTimeout(timer); }
 }
 try {
@@ -150,6 +158,29 @@ try {
   console.log('Chat and Quick Ask drafts survived a restart. Sent and deleted drafts stayed cleared.');
   await stage('fleet-plan', true, config);
   await stage('goal-combine', true, config);
+  await buildFleetLeadNativeProof();
+  const leadRuns = await allocateLeadProofRuns(async () => {
+    const created = await mkdtemp(join(root, 'continuity-test-'));
+    ownedLeadProofProfiles.add(created);
+    return created;
+  });
+  for (const run of leadRuns) {
+    if (!run.deniedExit) {
+      await stage(run.stage, true, run.seed ? config : undefined, run.profile);
+      continue;
+    }
+    // Rejected proof process must not proceed into the regular application profile startup.
+    const sentinel = join(run.profile, 'orbit-v1.json');
+    const exact = JSON.stringify({ ...config, threads: [] });
+    await writeFile(sentinel, exact);
+    await runElectronIn(run.profile, run.deniedExit, 'scripts/continuity-app.cjs', '--stage=' + run.stage);
+    assert.equal(await readFile(sentinel, 'utf8'), exact);
+    const entries = await readdir(run.profile);
+    for (const name of ['orbit.log', 'fleet', 'uploads', 'temporary-uploads', 'orbit-drafts-v1.json', 'fleet-lead-native-proof.json']) {
+      assert.ok(!entries.includes(name), 'Rejected proof process wrote application profile item: ' + name);
+    }
+    console.log('Invalid native proof exited before application profile startup.');
+  }
   assert.equal(counts.size + unexpected + photoRequests, 0, 'Drafting a Fleet plan sends nothing');
   await stage('history-import', true, config);
   await stage('history-reopen');
@@ -254,5 +285,10 @@ try {
 } finally {
   server.closeAllConnections();
   server.close();
+  for (const owned of ownedLeadProofProfiles) {
+    assert.equal(dirname(owned), root);
+    assert.match(basename(owned), /^continuity-test-[A-Za-z0-9]+$/);
+    await rm(owned, { recursive: true, force: true, maxRetries: 5 });
+  }
   await rm(profile, { recursive: true, force: true, maxRetries: 5 });
 }

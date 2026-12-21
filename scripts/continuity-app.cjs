@@ -5,7 +5,19 @@ const { readFile, writeFile, mkdir } = require('node:fs/promises');
 const assert = require('node:assert/strict');
 const root = resolve('.cache');
 const profile = app.commandLine.getSwitchValue('user-data-dir');
-const stage = app.commandLine.getSwitchValue('stage');
+const requestedStage = app.commandLine.getSwitchValue('stage');
+// The negative uses the exact otherwise-valid proof stage but launches regular shipped code.
+const deniedLeadProof = requestedStage === 'fleet-lead-pass' && app.commandLine.hasSwitch('orbit-use-normal-proof-negative');
+const stage = deniedLeadProof ? 'fleet-lead-normal-denied' : requestedStage;
+const leadProof = ['fleet-lead-pass', 'fleet-lead-held', 'fleet-lead-crash', 'fleet-lead-reopen', 'fleet-lead-invalid-stage'].includes(stage);
+let proofMetadata = 0;
+if (leadProof) globalThis.fetch = async (url, init) => {
+  assert.equal(String(url), 'http://127.0.0.1:1234/v1/models', 'Proof blocks every real model/HTTP call');
+  assert.equal(init?.method, 'GET');
+  assert.equal(new Headers(init?.headers).get('authorization'), null);
+  proofMetadata++;
+  return Response.json({ data: [{ id: 'orbit-lead-proof-local' }] });
+};
 const drafts = stage.startsWith('drafts-') && require('./drafts-fixture.cjs')();
 const photoBatches = stage.startsWith('photo-batch') && require('./photo-batch-fixture.cjs')();
 const providerRelay = stage === 'provider-relay' && require('./relay-fixture.cjs')();
@@ -34,7 +46,7 @@ app.once('browser-window-created', (_event, win) => {
     app.exit(1);
   }));
 });
-require('../dist/main/index.cjs');
+require(leadProof ? '../.cache/fleet-lead-native-proof/main/index.cjs' : '../dist/main/index.cjs');
 
 async function check(win) {
   const contents = win.webContents;
@@ -153,6 +165,9 @@ async function check(win) {
   if (drafts) return drafts({ win, run, contents, click, until, wait, saved, stage });
   if (stage === 'fleet-plan') return require('./fleet-plan-fixture.cjs')({ win, run, click, until });
   if (stage === 'goal-combine') return require('./goal-combine-fixture.cjs')({ win, run, click, until, profile, showcase });
+  if (leadProof || stage === 'fleet-lead-normal-denied') return require('./fleet-lead-native-fixture.cjs')({
+    win, run, click, until, profile, stage, metadataCalls: () => proofMetadata,
+  });
   if (stage === 'error-paths') return require('./error-paths-fixture.cjs')({ win, run, contents, click, until });
   if (stage.startsWith('history-')) return require('./history-import-fixture.cjs')({ win, run, click, until, saved, profile, stage });
   const dropReceipts = (first, count) => run(`(() => {
