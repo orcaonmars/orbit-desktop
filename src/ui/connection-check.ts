@@ -27,3 +27,12 @@ export async function checkConnection(edit: Connection, key: string, api: CheckA
   return { ok: false, error: models?.length && !models.includes(model) ? 'model not found' : answer.error, models };
 }
 
+
+export type ConnectionDraft = { edit: Connection; key: string };
+
+/** Keep a result only while the form still shows the connection that was tested. */
+export async function checkDraft(draft: ConnectionDraft, current: () => ConnectionDraft, api: CheckApi): Promise<ConnectionCheck | 'changed'> {
+  const result = await checkConnection(draft.edit, draft.key, api);
+  const now = current();
+  return now.edit === draft.edit && now.key === draft.key ? result : 'changed';
+}
