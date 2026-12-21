@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
+const { once } = require('node:events');
 const { readFileSync, realpathSync } = require('node:fs');
 const { mkdir, readFile, writeFile } = require('node:fs/promises');
 const { join } = require('node:path');
@@ -345,6 +346,47 @@ module.exports = async ({ win, run, click, until, profile, stage, metadataCalls 
         metadata: metadataCalls(),
       });
       const unchanged = await snapshot();
+      if (app.commandLine.hasSwitch('orbit-proof-final-review-reload')) {
+        // This child has its own disposable repository. Do not record or discard the pending review before reloading.
+        const unsubmitted = await value('checkFinalReview');
+        assert.match(unsubmitted.id, jobId);
+        assert.equal(unsubmitted.targetRef, 'refs/heads/' + original.branch);
+        assert.deepEqual(unsubmitted.resolution, next);
+        assert.ok(Number.isSafeInteger(unsubmitted.until) && Date.now() < unsubmitted.until);
+        const contents = win.webContents;
+        const windowIdentity = { pid: process.pid, window: win.id, contents: contents.id, url: contents.getURL() };
+        assert.equal(await run('window.top === window && (window.nativeFinalReviewOriginalDocument = true)'), true);
+        let observed = false;
+        const mainNavigation = details => {
+          if (details.isMainFrame && !details.isSameDocument && details.url === windowIdentity.url) observed = true;
+        };
+        contents.on('did-start-navigation', mainNavigation);
+        const loaded = Promise.all([once(contents, 'did-finish-load'), once(contents, 'did-stop-loading')]);
+        try {
+          contents.reload();
+          await loaded;
+        } finally { contents.off('did-start-navigation', mainNavigation); }
+        assert.ok(observed, 'The same URL must have been loaded in a new main document');
+        assert.deepEqual({ pid: process.pid, window: win.id, contents: win.webContents.id,
+          url: contents.getURL() }, windowIdentity);
+        assert.equal(contents.isLoadingMainFrame(), false);
+        assert.equal(await run('window.top === window && typeof window.nativeFinalReviewOriginalDocument === "undefined"'), true);
+        assert.deepEqual(await run('[typeof window.orbitLeadNativeProof.checkFinalReview, typeof window.orbitLeadNativeProof.confirmFinalReview]'),
+          ['function', 'function'], 'The new top document has the real proof preload');
+        assert.deepEqual(await value('status'), unchanged.reviewStatus, 'A focused proof IPC still works after reload');
+        const afterReload = await snapshot();
+        assert.deepEqual({ ...afterReload, metadata: unchanged.metadata }, unchanged, 'Reload must preserve durable Fleet and Git state');
+        assert.ok(Date.now() < unsubmitted.until, 'The unsubmitted review must not have expired by time');
+        await refused('confirmFinalReview', [unsubmitted.id]);
+        await refused('checkFinalReview');
+        assert.ok(Date.now() < unsubmitted.until, 'Time expiry is not the reason for rejection');
+        for (const key of [unsubmitted.id, next.ref]) {
+          assert.equal((await run('window.orbit.fleetCombineGoal(' + JSON.stringify(key) + ')')).ok, false);
+        }
+        assert.deepEqual(await snapshot(), afterReload, 'Rejected review IPC must not rebind the document or change checkout, checkpoint or workers');
+        console.log('Lead native reload rejected the pending final review and kept the checkout unchanged.');
+        return win.close();
+      }
       assert.equal(await run('window.top === window'), true);
       assert.deepEqual(await run('[typeof window.orbit.checkFinalReview, typeof window.orbit.confirmFinalReview]'),
         ['undefined', 'undefined'], 'The ordinary manual bridge has no final-review operations');

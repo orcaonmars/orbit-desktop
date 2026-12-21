@@ -6,7 +6,7 @@ import { allocateLeadProofRuns } from '../scripts/fleet-lead-native-proof-build.
 it('isolates sibling proof profiles and reuses them only for three explicit recoveries', async () => {
   let minted = 0;
   const plans = await allocateLeadProofRuns(async () => 'continuity-test-' + (++minted));
-  expect(minted).toBe(7);
+  expect(minted).toBe(8);
   expect(plans).toEqual([
     { stage: 'fleet-lead-normal-denied', profile: 'continuity-test-1', seed: true },
     { stage: 'fleet-lead-invalid-stage', profile: 'continuity-test-2', seed: false, deniedExit: 73 },
@@ -18,6 +18,7 @@ it('isolates sibling proof profiles and reuses them only for three explicit reco
     { stage: 'fleet-lead-candidate', profile: 'continuity-test-6', seed: false, reopenResolution: true },
     { stage: 'fleet-lead-candidate', profile: 'continuity-test-7', seed: true, interruptResolution: true },
     { stage: 'fleet-lead-candidate', profile: 'continuity-test-7', seed: false, reopenInterruptedResolution: true },
+    { stage: 'fleet-lead-candidate', profile: 'continuity-test-8', seed: true, reloadFinalReview: true },
   ]);
   await expect(allocateLeadProofRuns(async () => 'shared-by-mistake')).rejects.toThrow();
 });

@@ -273,6 +273,13 @@ try {
       console.log('Separate Electron restart preserved the resolved preview and checkout without replay.');
       continue;
     }
+    if (run.reloadFinalReview) {
+      assert.equal(run.stage, 'fleet-lead-candidate');
+      assert.equal(run.seed, true);
+      await stage(run.stage, true, config, run.profile, (...args) =>
+        runElectronIn(...args, '--orbit-proof-final-review-reload'));
+      continue;
+    }
     if (!run.deniedExit) {
       await stage(run.stage, true, run.seed ? config : undefined, run.profile);
       continue;
