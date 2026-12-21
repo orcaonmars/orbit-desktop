@@ -52,7 +52,7 @@ function errorField(message: string): SetupField | undefined {
 }
 
 export function Onboarding({ connections, onFinish, onSkip }: {
-  connections: Connection[]; onFinish: (connection: Connection) => void; onSkip: () => void;
+  connections: Connection[]; onFinish: (connection: Connection, next?: 'phone') => void; onSkip: () => void;
 }) {
   const [choice, setChoice] = useState<Choice>();
   const [connection, setConnection] = useState<Connection>();
@@ -145,13 +145,13 @@ export function Onboarding({ connections, onFinish, onSkip }: {
     finally { setBusy(''); }
   }
 
-  async function save() {
+  async function save(next?: 'phone') {
     if (!connection || !reply || unavailable) return;
     setError('');
     setBusy(uiText(en.setup_copy_23));
     try {
       const result = await window.orbit.saveConnection(connection, key);
-      if (result.ok) { setKey(''); onFinish(result.value); }
+      if (result.ok) { setKey(''); onFinish(result.value, next); }
       else setError(result.error);
     } catch { setError(uiText(en.setup_copy_24)); }
     finally { setBusy(''); }
@@ -236,6 +236,7 @@ export function Onboarding({ connections, onFinish, onSkip }: {
               onClick={() => void detect(connection)}>{local ? uiText(en.refresh_models) : uiText(en.load_models)}</button>}
             <button className={reply ? 'secondary' : 'primary'} type="submit" data-test disabled={unavailable}>
               {reply ? uiText(en.test_again) : uiText(en.test_connection_5bcf31)}</button>
+            {reply && <button type="button" className="secondary" data-pair disabled={unavailable} onClick={() => void save('phone')}>{uiText(en.pair_your_phone)}</button>}
             {reply && <button type="button" className="primary" data-start disabled={unavailable} onClick={() => void save()}>{uiText(en.start_chatting)}</button>}
           </div>
         </form>}

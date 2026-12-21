@@ -160,6 +160,20 @@ async function setupAndChat(client,page){
   await button(page,'Settings').click(); await visible(page.getByRole('heading',{name:'Settings',exact:true}));
   await languages(client,page);
 }
+async function setupThenPhone(client,page){
+  await page.locator('[data-route="local"]').click();
+  await page.locator('[data-provider]').selectOption('lmstudio');
+  assert.equal(await button(page,'Pair your phone').count(),0,'Pairing is offered only after the model answers');
+  await button(page,'Test connection').click();
+  await button(page,'Pair your phone').click();
+  await visible(page.getByRole('heading',{name:'Phone',exact:true}));
+  await visible(page.getByText('No phones are paired.',{exact:true}));
+  const {calls,phoneCode}=await stats(client);
+  assert.ok(calls.includes('saveConnection'),'The model connection is saved first');
+  assert.equal(phoneCode,'','No pairing code is made until the person asks for one');
+  await button(page,'Close phone').click();
+  assert.match(await page.locator('#message-box').inputValue(),/small project/);
+}
 async function languages(client,page){
   const language=page.getByRole('combobox',{name:'Language',exact:true});
   assert.equal(await language.inputValue(),'system');
@@ -329,6 +343,7 @@ async function backupImport(client, page) {
 // Fresh processes, storage and provider state on every pass. A failed pass is never retried.
 for(let pass=1;pass<=3;pass++){
   await run('app',setupAndChat);
+  await run('app',setupThenPhone);
   await run('summary-locale',summaryLocale);
   await run('snip',snip);
   await run('quick-reply-error',(client,page)=>quickAskFailure(client,page,false));

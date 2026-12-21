@@ -678,7 +678,7 @@ function App() {
     if (result.ok) setData(previous => ({ ...previous, sidebarCollapsed: value }));
     else setStatus(result.error);
   }
-  async function finishSetup(candidate?: Connection) {
+  async function finishSetup(candidate?: Connection, next?: 'phone') {
     setData(previous => candidate ? {
       ...previous, firstRun: false, activeConnection: candidate.id, relay: afterRelayEdit(previous.relay, candidate.id),
       connections: [...previous.connections.filter(item => item.id !== candidate.id), candidate],
@@ -690,8 +690,8 @@ function App() {
       if (chat) setDraft('Help me plan a small project. Ask me three questions, then suggest a first step.');
     }
     setSetup(false);
-    setView('thread');
-    requestAnimationFrame(() => compose.current?.focus());
+    setView(next ?? 'thread');
+    requestAnimationFrame(() => (next ? document.getElementById('orbit-main') : compose.current)?.focus());
   }
   function composerKey(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === 'Tab' && !event.shiftKey && !event.altKey && !event.ctrlKey && visiblePending && thread && draft.trim() && !token && !event.nativeEvent.isComposing) {

@@ -1040,7 +1040,7 @@ const catalog = {
   "You": "你",
   "You can switch any time in Settings.": "随时可在设置中切换。",
   "You, imported": "你（已导入）",
-  "You’re connected. Start chatting to edit the example in your first chat.": "已连接。开始对话后即可编辑首条示例。",
+  "You’re connected. Start chatting to edit the example in your first chat, or pair your Android phone to follow tasks away from your desk.": "已连接。你可以开始对话并编辑首条示例，也可以先配对 Android 手机，离开电脑时也能跟进任务。",
   "Your chats and settings came with you.": "你的对话和设置均已保留。",
   "Your own skills and sub-agents win over a plugin's with the same name, and a project's win over both.": "同名时，你自己的技能和子代理优先于插件；项目中的设置又优先于这两者。",
   "Your phone is paired": "手机已配对",
