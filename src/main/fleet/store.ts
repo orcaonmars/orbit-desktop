@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { keyedConnections, type ProviderKind } from '../../shared';
-import { fleetLimits, steerLimits, type FleetApproval, type FleetHealth, type FleetTask, type FleetTaskStatus, type FleetTurn, type FleetWorktree, type FleetSchedule, type FleetScheduleRun, scheduleRepeats } from '../../fleet-types';
+import { fleetApprovalFlags, fleetLimits, steerLimits, type FleetApproval, type FleetApprovalFlag, type FleetHealth, type FleetTask, type FleetTaskStatus, type FleetTurn, type FleetWorktree, type FleetSchedule, type FleetScheduleRun, scheduleRepeats } from '../../fleet-types';
 import { pageProposal, pageReview } from '../page-scope';
 import type { PoolRecord } from './keys';
 import { interruptionNote, interruptionNudge } from './monitor';
@@ -146,6 +146,12 @@ function sanitizeTurn(value: unknown): FleetTurn | undefined {
   };
 }
 
+function approvalFlags(value: unknown): { flags?: FleetApprovalFlag[] } {
+  if (!Array.isArray(value)) return {};
+  const flags = fleetApprovalFlags.filter(flag => value.includes(flag));
+  return flags.length ? { flags } : {};
+}
+
 /** Rebuild a task from disk. Anything that was running is marked paused so the owner decides when to resume. */
 function sanitizeApproval(value: unknown): FleetApproval | undefined {
   if (!value || typeof value !== 'object') return undefined;
@@ -167,6 +173,7 @@ function sanitizeApproval(value: unknown): FleetApproval | undefined {
     ...(typeof approval.digest === 'string' && /^[a-f0-9]{64}$/.test(approval.digest) ? { digest: approval.digest } : {}),
     params,
     requestedAt: count(approval.requestedAt),
+    ...approvalFlags(approval.flags),
   };
 }
 

@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ProviderKind } from '../shared';
 import { isLocalProvider, keyedConnections, presets } from '../shared';
 export { formatBudget } from '../fleet-types';
-import { dayNames, formatBudget, describeRepeat, fleetLimits, type FleetGoalStatus, type FleetHealth, type FleetKey, type FleetSchedule, type FleetSnapshot, type FleetTask, type ScheduleRepeat } from '../fleet-types';
+import { dayNames, formatBudget, describeRepeat, fleetLimits, type FleetApprovalFlag, type FleetGoalStatus, type FleetHealth, type FleetKey, type FleetSchedule, type FleetSnapshot, type FleetTask, type ScheduleRepeat } from '../fleet-types';
 import { planLimits } from '../fleet-plan';
 import { Icon } from './visuals';
 import { moveFocus } from './keyboard';
@@ -15,6 +15,11 @@ import type { McpStatus } from '../main/mcp/registry';
 import { FleetPlanEditor, type PlanAssistantHandoff } from './fleet-plan';
 import { FleetSummary } from './fleet-summary';
 import { ErrorNote } from './error-note';
+
+const approvalFlagText = {
+  network: en.fleet_flag_network, automation: en.fleet_flag_automation, package: en.fleet_flag_package,
+  build: en.fleet_flag_build, script: en.fleet_flag_script,
+} as const satisfies Record<FleetApprovalFlag, string>;
 
 const poolProviders = keyedConnections;
 const fleetPollMs = 1500;
@@ -842,6 +847,10 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
         {task.approval && <div className="fleet-approval" role="group" id={`fleet-approval-${task.id}`} tabIndex={-1}
           aria-label={uiText(en.fleet_approval_for, task.title)}>
           <strong>{task.approval.summary}</strong>
+          {task.approval.flags?.length ? <div className="fleet-warning fleet-approval-flags" role="note">
+            <p>{uiText(en.fleet_approval_flags)}</p>
+            <ul>{task.approval.flags.map(flag => <li key={flag}>{uiText(approvalFlagText[flag])}</li>)}</ul>
+          </div> : null}
           <pre>{task.approval.detail}</pre>
           <span className="fleet-row-actions">
             <button className="primary" disabled={busy} onClick={() => void run(() => window.orbit.fleetDecide(task.id, task.approval!.id, true))}>{task.readPage ? uiText(en.read_and_share_once) : uiText(en.approve)}</button>

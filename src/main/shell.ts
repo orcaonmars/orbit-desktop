@@ -55,6 +55,26 @@ export function reviewShellCommand(source: string, workspace: string): ShellRevi
   return { risks };
 }
 
+// Commands that reach the internet or another machine. Only a flag for the review card: it never allows or blocks.
+const networkUse = new RegExp([
+  String.raw`\b(?:iwr|irm|invoke-webrequest|invoke-restmethod|start-bitstransfer|curl(?:\.exe)?|wget|downloadstring|downloadfile)\b`,
+  String.raw`\bnet\.webclient\b|\bsystem\.net\.http\b`,
+  String.raw`\bgit\s+(?:clone|fetch|pull|push|ls-remote|submodule\s+update|remote\s+update)\b`,
+  String.raw`\b(?:npm|pnpm|yarn|bun)\s+(?:install|i|add|ci|update|upgrade|up|publish|dlx|create|x)\b|\b(?:npx|pnpx|bunx)\b`,
+  String.raw`\b(?:pip3?|pipx|uv)\s+(?:install|download|sync|add)\b|\bpython3?\s+-m\s+pip\s+install\b|\bpoetry\s+(?:install|add|update)\b`,
+  String.raw`\bcargo\s+(?:install|fetch|update|add|publish)\b|\bgo\s+(?:get|install|mod\s+download)\b`,
+  String.raw`\bdotnet\s+(?:restore|add\s+package|tool\s+install)\b|\bnuget\b|\b(?:install|save|find|update)-(?:module|package|script)\b`,
+  String.raw`\b(?:winget|choco|scoop|gh|ssh|scp|sftp|ftp|telnet|tnc|test-netconnection|test-connection|nslookup|resolve-dnsname|ping)\b`,
+  String.raw`\bhttps?://`,
+].join('|'), 'i');
+
+export const networkRisk = 'Uses the network';
+
+/** True when a command looks like it downloads, uploads or contacts another machine. */
+export function usesNetwork(source: string): boolean {
+  return typeof source === 'string' && networkUse.test(source);
+}
+
 /** Task commands must stay inside the chosen folder and away from credential files. */
 export function reviewTaskCommand(source: string, directory: string): ShellReview {
   const review = reviewShellCommand(source, directory);

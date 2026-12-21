@@ -1,14 +1,15 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { ToolName, WorkspaceChange } from '../../shared';
-import type { FleetApproval, FleetAutonomy, FleetTask } from '../../fleet-types';
+import type { FleetApproval, FleetApprovalFlag, FleetAutonomy, FleetTask } from '../../fleet-types';
 import { actionProblem, checkBrowseUrl, controlActions, controlKey, controlLine, pageForModel, quietBrowserActions, siteOf,
   type BrowserAction, type PageControl, type PageRead } from '../browse';
 import { reviewCommand, runApprovedCommand } from '../command';
 import { applyChanges, previewWrite } from '../journal';
-import { reviewTaskCommand, runShellCommand, outputForModel } from '../shell';
+import { reviewTaskCommand, runShellCommand, outputForModel, usesNetwork } from '../shell';
 import { prepareSandbox } from '../sandbox';
 import { parseTool } from '../tools';
 import { requiresReview, Workspace } from '../workspace';
+import { criticalEditReason } from './edit-review-policy';
 import type { TurnOutcome } from './fleet';
 
 /** Tools a fleet task may use. General shell commands always require separate review. */
@@ -123,13 +124,15 @@ export async function runStep(context: StepContext): Promise<StepOutcome> {
       case 'edit_file': {
         const change = await preview(workspace, call.name, params);
         const summary = (call.name === 'write_file' ? 'Write ' : 'Edit ') + String(params.path);
-        if (!task.group && task.autonomy === 'auto' && !requiresReview(change.path)) {
+        // change.path is the workspace-checked relative path, never the model's spelling of it.
+        const critical = criticalEditReason(change.path);
+        if (!task.group && task.autonomy === 'auto' && !requiresReview(change.path) && !critical) {
           await context.beforeEffect?.();
           context.signal.throwIfAborted();
           await apply(workspace, context.userData, task.id, [change]);
           return { toolResult: 'Updated ' + String(params.path) + '.' };
         }
-        return { approval: approvalFor(call.name, summary, change, params), toolResult: undefined };
+        return { approval: approvalFor(call.name, summary, change, params, critical ? [critical] : []), toolResult: undefined };
       }
       case 'run_command': {
         const command = String(params.command);
@@ -138,7 +141,7 @@ export async function runStep(context: StepContext): Promise<StepOutcome> {
           const shell = reviewTaskCommand(command, workspace.directory);
           if (shell.blocked || shell.risks?.length) return { toolResult: 'Fleet cannot run that command. ' + (shell.blocked || shell.risks?.join('. ')) };
           return { approval: { id: randomUUID(), kind: 'run_command', summary: 'Review a PowerShell command',
-            detail: command, params: { command }, requestedAt: Date.now() } };
+            detail: command, params: { command }, requestedAt: Date.now(), ...flagged(usesNetwork(command) ? ['network'] : []) } };
         }
         return { approval: { id: randomUUID(), kind: 'run_command', summary: 'Run a workspace inspection',
           detail: command, params, requestedAt: Date.now() } };
@@ -252,8 +255,13 @@ function changeDigest(change: WorkspaceChange) {
   return createHash('sha256').update(JSON.stringify([change.path, change.before, change.after])).digest('hex');
 }
 
-function approvalFor(kind: 'write_file' | 'edit_file', summary: string, change: WorkspaceChange, params: Record<string, string | number>): FleetApproval {
-  return { id: randomUUID(), kind, summary, detail: changeDetail(change), digest: changeDigest(change), params, requestedAt: Date.now() };
+function flagged(flags: FleetApprovalFlag[]) {
+  return flags.length ? { flags } : {};
+}
+
+function approvalFor(kind: 'write_file' | 'edit_file', summary: string, change: WorkspaceChange, params: Record<string, string | number>,
+  flags: FleetApprovalFlag[] = []): FleetApproval {
+  return { id: randomUUID(), kind, summary, detail: changeDetail(change), digest: changeDigest(change), params, requestedAt: Date.now(), ...flagged(flags) };
 }
 
 /** Autonomy values are checked here so a malformed stored value never enables automatic changes. */

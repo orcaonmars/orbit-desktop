@@ -59,7 +59,12 @@ export interface FleetApproval {
   detail: string;
   params: Record<string, string | number>;
   requestedAt: number;
+  /** Extra reasons to read this card closely, shown on the PC. A flag never allows or skips review. */
+  flags?: FleetApprovalFlag[];
 }
+
+export type FleetApprovalFlag = 'network' | 'automation' | 'package' | 'build' | 'script';
+export const fleetApprovalFlags: readonly FleetApprovalFlag[] = ['network', 'automation', 'package', 'build', 'script'];
 
 /** A task's own checkout: a git worktree on its own branch, made from the owner's folder. */
 export interface FleetWorktree {

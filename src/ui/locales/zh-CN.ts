@@ -312,7 +312,7 @@ const catalog = {
   "Finish signing in to {0} in your browser. Orbit checks the server when you come back.": "请在浏览器中完成 {0} 登录。回到 Orbit 时会检查服务器。",
   "Finished": "已完成",
   "First choice": "首选",
-  "Fleet can edit files in this folder. Commands always need your approval.": "Fleet 可以编辑此文件夹中的文件。运行命令始终需要你批准。",
+  "Fleet can edit files in this folder. Commands and changes to build, package, script and CI files always need your approval.": "Fleet 可以编辑此文件夹中的文件。运行命令以及更改构建、依赖包、脚本和 CI 文件始终需要你批准。",
   "Fleet can read many pages. Confirm each click, entry or menu choice.": "Fleet 可以读取多个网页。请逐一确认点击、输入和菜单选择。",
   "Fleet sections": "Fleet 分区",
   "Fleet totals": "Fleet 统计",
@@ -1752,6 +1752,12 @@ const catalog = {
   "Speaker": "发言人",
   "Heading": "标题",
   "Paragraph": "段落",
+  "Uses the network: it can download or send data.": "会使用网络：可能下载或发送数据。",
+  "Changes CI or Git hook settings, which run code on other machines.": "会更改 CI 或 Git 钩子设置，这些设置会在其他机器上运行代码。",
+  "Changes a package or dependency file, which can install new code.": "会更改依赖包文件，可能因此安装新的代码。",
+  "Changes a build file, which runs the next time you build.": "会更改构建文件，下次构建时就会运行。",
+  "Changes a script, which can run commands on this PC.": "会更改脚本，脚本可以在这台电脑上运行命令。",
+  "Why to look closely": "需要仔细查看的原因",
 } satisfies Record<(typeof english)[keyof typeof english], string>;
 
 export default catalog;
