@@ -15,9 +15,11 @@ export const setupChoices = [
 ] as const;
 type Choice = (typeof setupChoices)[number];
 
-function setupError(message: string, kind: ProviderKind): { message: string; field?: SetupField } {
+export function setupError(message: string, kind: ProviderKind): { message: string; field?: SetupField } {
   if (/rate limited|hit a limit|429/.test(message)) return { message: uiText(en.setup_copy_8) };
   if (/rejected the API key|turned down the API key|denied access/.test(message)) {
+    // Local providers have no API key field here.
+    if (isLocalProvider(kind)) return { message: uiText(en.setup_local_access_refused, presets[kind].label), field: 'model' };
     return { message: uiText(en.setup_copy_9), field: 'key' };
   }
   if (/rejected the request \(404\)/.test(message)) {

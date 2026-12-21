@@ -2,6 +2,8 @@ import { maxDraftUploads, presets, requiresWebSearch, type Attachment, type Conn
 
 // Match a standalone reference, not a filename, range, decimal or fragment of another word.
 export const photoReference = /(?<![\p{L}\p{N}_/@.\\])photo[ \t]+#?([1-9]\d{0,8})(?![\p{L}\p{N}_/\\]|[.,:][\p{L}\p{N}]|[ \t]*[-\u2013\u2014][ \t]*\d)/giu;
+// The same reference in raw Markdown, where a model may embolden only the number: "photo **1**".
+export const markdownPhotoReference = /(?<![\p{L}\p{N}_/@.\\])photo[ \t]+(\*{1,2}|_{1,2})?#?([1-9]\d{0,8})\1(?![\p{L}\p{N}_/\\]|[.,:][\p{L}\p{N}]|[ \t]*[-\u2013\u2014][ \t]*\d)/giu;
 
 // A 12 MiB image batch already becomes 16 MiB of base64 before request serialization.
 export const imageBatchLimit = 12 * 1024 * 1024;

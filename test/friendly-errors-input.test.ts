@@ -35,6 +35,15 @@ describe('Settings test connection', () => {
     expect(message.length).toBeLessThan(180);
   });
 
+  it('does not point a keyless connection at an API key field', () => {
+    for (const error of [{ status: 401, message: '' }, { status: 403, message: '' }, 'Ollama turned down the API key. Check it in Settings > Model connection.']) {
+      const message = connectionTestMessage(error, 'Ollama', 'llama3.2', false);
+      expect(message).toBe('Ollama refused access. Check that Ollama is running on this PC and has the model llama3.2, then test again.');
+      expect(message).not.toMatch(/API key/);
+    }
+    expect(connectionTestMessage({ status: 403, message: '' }, 'LM Studio', 'qwen9')).toMatch(/Check the API key field/);
+  });
+
   it('passes other messages through the shared friendly wording', () => {
     expect(connectionTestMessage('LM Studio is running, but no model is loaded. Load one, then try again.', 'LM Studio'))
       .toBe('LM Studio is running, but no model is loaded. Load one, then try again.');
@@ -49,8 +58,9 @@ describe('Settings test connection', () => {
 
   it('is wired into the Settings view', () => {
     const settings = source('src/ui/settings.tsx');
-    expect(settings).toContain('connectionTestMessage(error, provider, model)');
-    expect(settings).toContain('window.orbit.testConnection(edit, key)');
+    expect(settings).toContain("connectionTestMessage(error, provider, model, edit.kind !== 'ollama')");
+    expect(settings).toContain('checkDraft({ edit, key }, () => shown.current, window.orbit)');
+    expect(source('src/ui/connection-check.ts')).toContain('api.testConnection(edit, key)');
     expect(settings).toContain('connectionTestSuccess(provider');
   });
 });

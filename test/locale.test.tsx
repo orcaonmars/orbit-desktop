@@ -219,6 +219,9 @@ it('localizes real setup output and the code expiry notice without changing targ
   const message = connectionTestMessage('HTTP 401', 'Demo service', 'Demo model');
   expect(localizedConnectionFailure(message, 'Demo service', 'Demo model'))
     .toBe('Demo service 拒绝了 API 密钥。请检查「API 密钥」栏，再次测试。');
+  const refused = connectionTestMessage('HTTP 403', 'Ollama', 'llama3.2', false);
+  expect(localizedConnectionFailure(refused, 'Ollama', 'llama3.2'))
+    .toBe('Ollama 拒绝了访问。请确认 Ollama 正在这台电脑上运行并且有模型 llama3.2，再次测试。');
   const wrongModel = connectionTestMessage('model_not_found', 'Demo service', 'Demo model');
   expect(localizedConnectionFailure(wrongModel, 'Demo service', 'Demo model'))
     .toBe('Demo service 没有模型 Demo model。请检查「模型」栏，或从列表中选择。');
