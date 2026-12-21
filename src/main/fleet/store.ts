@@ -12,6 +12,8 @@ const healthValues: FleetHealth[] = ['healthy', 'stalled', 'drifting', 'looping'
 const providerValues: (ProviderKind | 'any')[] = ['any', 'codex', 'lmstudio', 'ollama', ...keyedConnections];
 const idPattern = /^[a-zA-Z0-9_-]{1,64}$/;
 
+type SharedFile = 'pool.json' | 'schedules.json';
+
 export interface PoolFile {
   concurrency: number;
   keys: PoolRecord[];
@@ -20,9 +22,32 @@ export interface PoolFile {
 /** Saves fleet tasks and key metadata in the Orbit profile. Secrets are never written here. */
 export class FleetStore {
   readonly #dir: string;
+  /** Files that exist but could not be read this session. They are never replaced. */
+  readonly #unread = new Set<SharedFile>();
 
   constructor(directory: string) {
     this.#dir = join(directory, 'fleet');
+  }
+
+  /** Throws while a saved file is waiting to be read, so an empty list cannot replace it. */
+  checkReadable(name: SharedFile) {
+    if (this.#unread.has(name)) throw new Error(`Orbit could not read the saved Fleet ${name === 'pool.json' ? 'keys' : 'schedules'}, so it left the file alone. Restart Orbit to try again.`);
+  }
+
+  /** Reads one shared file. A damaged file is set aside, and one that cannot be opened is locked against saving. */
+  async #shared<T>(name: SharedFile, valid: (value: unknown) => value is T): Promise<T | undefined> {
+    const path = join(this.#dir, name);
+    try {
+      const contents = await readFile(path, 'utf8');
+      try {
+        const value: unknown = JSON.parse(contents);
+        if (valid(value)) return value;
+      } catch { /* set aside below */ }
+      await rename(path, `${path}.${randomUUID()}.damaged`);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') this.#unread.add(name);
+    }
+    return undefined;
   }
 
   async loadTasks(): Promise<FleetTask[]> {
@@ -63,32 +88,26 @@ export class FleetStore {
   }
 
   async loadPool(): Promise<PoolFile | undefined> {
-    try {
-      const value = JSON.parse(await readFile(join(this.#dir, 'pool.json'), 'utf8')) as Partial<PoolFile>;
-      if (!value || typeof value !== 'object' || !Array.isArray(value.keys)) return undefined;
-      return {
-        concurrency: Number.isSafeInteger(value.concurrency) ? value.concurrency as number : 8,
-        keys: value.keys.filter(isPoolRecord),
-      };
-    } catch {
-      return undefined;
-    }
+    const value = await this.#shared('pool.json', (item): item is { concurrency?: unknown; keys: unknown[] } =>
+      Boolean(item) && Array.isArray((item as { keys?: unknown }).keys));
+    return value && {
+      concurrency: Number.isSafeInteger(value.concurrency) ? value.concurrency as number : 8,
+      keys: value.keys.filter(isPoolRecord),
+    };
   }
 
   async savePool(pool: PoolFile): Promise<void> {
+    this.checkReadable('pool.json');
     await this.#atomic(this.#dir, 'pool.json', JSON.stringify(pool, null, 2));
   }
 
   async loadSchedules(): Promise<FleetSchedule[]> {
-    try {
-      const value = JSON.parse(await readFile(join(this.#dir, 'schedules.json'), 'utf8')) as unknown;
-      return Array.isArray(value) ? value.map(sanitizeSchedule).filter((item): item is FleetSchedule => Boolean(item)).slice(0, 50) : [];
-    } catch {
-      return [];
-    }
+    const value = await this.#shared('schedules.json', (item): item is unknown[] => Array.isArray(item));
+    return (value ?? []).map(sanitizeSchedule).filter((item): item is FleetSchedule => Boolean(item)).slice(0, 50);
   }
 
   async saveSchedules(schedules: FleetSchedule[]): Promise<void> {
+    this.checkReadable('schedules.json');
     await this.#atomic(this.#dir, 'schedules.json', JSON.stringify(schedules, null, 2));
   }
 

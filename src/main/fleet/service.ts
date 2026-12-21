@@ -111,7 +111,7 @@ export class FleetService {
     this.#fleet = new Fleet({
       pool: this.#pool,
       runTurn: request => this.#runTurn(request),
-      persist: task => this.#enqueue(() => this.#store.saveTask(task).then(() => this.#savePool())).then(() => undefined),
+      persist: task => this.#enqueue(() => this.#store.saveTask(task).then(() => this.#updatePool())).then(() => undefined),
       forget: id => this.#enqueue(() => this.#store.deleteTask(id)).then(() => undefined),
       onError: this.#onError,
       onFinished: options.onFinished,
@@ -139,6 +139,9 @@ export class FleetService {
     if (interrupted) this.#goalRun.interrupted(interrupted);
     this.#fleet.load(await this.#store.loadTasks());
     this.#schedules = await this.#store.loadSchedules();
+    for (const name of ['pool.json', 'schedules.json'] as const) {
+      try { this.#store.checkReadable(name); } catch (error) { this.#onError(error); }
+    }
     await this.#recoverRuns();
     this.#fleet.start(1000);
     await this.checkSchedules();
@@ -157,7 +160,7 @@ export class FleetService {
     this.#pages.clear();
     await this.#fleet.drain().catch(() => undefined);
     await this.#writes.catch(() => undefined);
-    await this.#savePool().catch(this.#onError);
+    await this.#updatePool().catch(this.#onError);
   }
 
   snapshot(): FleetSnapshot {
@@ -220,6 +223,7 @@ export class FleetService {
       ...(workspace && input.autonomy === 'auto' ? { autonomy: 'auto' as const, confirmedWorkspace: workspace.directory } : {}),
       ...(workspace && input.separate === true ? { separate: true } : {}),
     }, repeat, this.#now());
+    this.#store.checkReadable('schedules.json');
     this.#schedules.push(schedule);
     await this.#saveSchedules();
     this.#onChange();
@@ -342,6 +346,7 @@ export class FleetService {
     if (this.#pool.size + fresh.length > fleetLimits.maxKeys) {
       throw new Error(`The pool holds up to ${fleetLimits.maxKeys} keys. ${Math.max(0, fleetLimits.maxKeys - this.#pool.size)} more fit.`);
     }
+    this.#store.checkReadable('pool.json');
     const label = typeof input.label === 'string' ? input.label.trim().slice(0, 40) : '';
     let added = 0;
     for (const secret of fresh) {
@@ -375,6 +380,7 @@ export class FleetService {
     if (!saved) throw new Error('That saved key is no longer in Settings.');
     if (this.#pool.records().some(record => record.connectionId === saved.connectionId)) throw new Error('That saved key is already in the pool.');
     if (this.#pool.size >= fleetLimits.maxKeys) throw new Error(`The pool holds up to ${fleetLimits.maxKeys} keys.`);
+    this.#store.checkReadable('pool.json');
     this.#pool.add({
       provider: saved.provider,
       secretFingerprint: 'connection:' + saved.connectionId,
@@ -666,6 +672,12 @@ export class FleetService {
     const browser = approval.kind === 'browse_page' || approval.kind === 'browser_action' ? this.#browsers.forTask(task) : undefined;
     this.#fleet.runApprovedStep(id, signal => executeApproval(snapshot, approval, this.#userData, signal, browser,
       task.group ? change => this.#goalRun.edits.record(task, change) : undefined));
+  }
+
+  /** Key counters are saved along with other work. Unreadable saved keys must not hold that work back. */
+  async #updatePool() {
+    try { this.#store.checkReadable('pool.json'); } catch { return; }
+    await this.#savePool();
   }
 
   #savePool() {

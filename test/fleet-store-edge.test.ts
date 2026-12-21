@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, rmdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -92,6 +92,36 @@ describe('fleet store files', () => {
     const store = new FleetStore(dir);
     expect(await store.loadTasks()).toEqual([]);
     expect(await store.loadPool()).toBeUndefined();
+  });
+
+  it('sets a damaged keys or schedules file aside instead of saving over it', async () => {
+    const folder = join(dir, 'fleet');
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, 'pool.json'), '{"concurrency": 4, "keys": [{"id"');
+    await writeFile(join(folder, 'schedules.json'), '{"not": "a list"}');
+    const store = new FleetStore(dir);
+    expect(await store.loadPool()).toBeUndefined();
+    expect(await store.loadSchedules()).toEqual([]);
+    await store.savePool({ concurrency: 3, keys: [] });
+    await store.saveSchedules([]);
+    const aside = (await readdir(folder)).filter(name => name.endsWith('.damaged')).sort();
+    expect(aside).toHaveLength(2);
+    expect(await readFile(join(folder, aside[0]), 'utf8')).toContain('"concurrency": 4');
+    expect(await new FleetStore(dir).loadPool()).toEqual({ concurrency: 3, keys: [] });
+  });
+
+  it('never replaces keys or schedules that could not be read', async () => {
+    // A folder in the file's place fails to read the way a locked file does, on every system.
+    for (const name of ['pool.json', 'schedules.json']) await mkdir(join(dir, 'fleet', name), { recursive: true });
+    const store = new FleetStore(dir);
+    expect(await store.loadPool()).toBeUndefined();
+    expect(await store.loadSchedules()).toEqual([]);
+    for (const name of ['pool.json', 'schedules.json']) await rmdir(join(dir, 'fleet', name));
+    await writeFile(join(dir, 'fleet', 'pool.json'), '{"concurrency":5,"keys":[]}');
+    await writeFile(join(dir, 'fleet', 'schedules.json'), '[]');
+    await expect(store.savePool({ concurrency: 8, keys: [] })).rejects.toThrow('left the file alone');
+    await expect(store.saveSchedules([])).rejects.toThrow('left the file alone');
+    expect(await readFile(join(dir, 'fleet', 'pool.json'), 'utf8')).toContain('"concurrency":5');
   });
 
   it('loads tasks oldest first and ignores other files', async () => {

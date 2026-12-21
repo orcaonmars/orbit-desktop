@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
@@ -41,6 +41,28 @@ it('runs local workspace tasks against the fixed loopback servers without access
     vi.unstubAllGlobals();
     await rm(directory, { recursive: true, force: true });
   }
+}, 10000);
+
+it('keeps saved keys that could not be read when it starts, saves a task and closes', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'orbit-fleet-'));
+  const pool = join(directory, 'fleet', 'pool.json');
+  await mkdir(pool, { recursive: true });
+  const store = vi.fn();
+  const errors: unknown[] = [];
+  const service = new FleetService({ directory, userData: directory, onError: error => errors.push(error),
+    secrets: { read: vi.fn(), store, forget: vi.fn() } });
+  try {
+    await service.start();
+    expect(String(errors[0])).toContain('could not read the saved Fleet keys');
+    await rmdir(pool);
+    await writeFile(pool, 'saved keys');
+    await expect(service.addKeys({ provider: 'openai', text: 'sk-' + 'a'.repeat(40) })).rejects.toThrow('left the file alone');
+    expect(store).not.toHaveBeenCalled();
+    service.setConcurrency(1);
+    await service.createTask({ provider: 'openai', goal: 'Review notes', model: 'm' });
+  } finally { await service.dispose(); }
+  expect(await readFile(pool, 'utf8')).toBe('saved keys');
+  await rm(directory, { recursive: true, force: true });
 }, 10000);
 
 it('rotates on Retry-After, receives a native question and returns the answer once', async () => {
