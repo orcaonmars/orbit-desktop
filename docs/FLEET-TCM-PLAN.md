@@ -4,16 +4,20 @@ Fleet lead rounds come first. The goal is one conversation that plans the work, 
 
 ## Where things stand
 
-The current Fleet plan is still a separate workflow. The user reviews the plan before starting; the PC checks task scopes and reviews edits and combined results. The Android companion can already show existing plans and tasks. [Task Continuity](CONTINUITY.md) can keep supported tasks moving, but this does not mean an in-flight lead job can resume after a crash.
+The Fleet lead now runs end to end on the PC: one goal, one exact plan approval, isolated workers, a separate candidate branch and a final PC review. It keeps a cap for the whole run, continues after a restart from accepted work, and lets a paired phone view, approve, decline, stop or continue it. Full autonomy is a separate setting, off by default. See [Fleet lead](../HANDOFF.md#fleet-lead) for its limits. Workers still can't run tests, the lead and workers share one model, and there is no hosted-model or physical-phone check yet.
 
-The lead foundations are on main, not available as a live feature:
+**Plan a goal** is still a separate workflow. The user reviews the plan before starting; the PC checks task scopes and reviews edits and combined results. The Android companion can already show existing plans and tasks. [Task Continuity](CONTINUITY.md) can keep supported tasks moving, but this does not mean an in-flight lead job can resume after a crash.
+
+The live lead uses its own small engine. These earlier foundations are on main but not connected to it. Decide whether to remove them:
 
 - [#292](https://github.com/orcaonmars/orbit-desktop/pull/292) models plan revisions, worker attempts, review and the wait for final PC review. It does not dispatch.
 - [#299](https://github.com/orcaonmars/orbit-desktop/pull/299) uses one budget ledger and associates each receipt with its original attempt.
 - [#301](https://github.com/orcaonmars/orbit-desktop/pull/301) tests checkpoint ordering with a fake storage cell. It does not provide production restart.
 - [#302](https://github.com/orcaonmars/orbit-desktop/pull/302) adds the unwired timeline and worker disclosure. [#304](https://github.com/orcaonmars/orbit-desktop/pull/304) adds the read-only projection without paths, prompts, provider output or tool logs.
 
-## Next rounds, in order
+## Original rounds, in order
+
+These describe the intent before the lead was enabled. Where they differ, [Where things stand](#where-things-stand) is current.
 
 1. **Trusted lead on the PC, off by default.** Show the goal, task inputs and outputs, nonoverlapping file scopes, model choices, a cost estimate, and whole-job spending and time caps in addition to each task’s caps before asking for one exact plan approval. Keep the lead's conversation short and worker details available on demand. Add bounded dispatch only after workspace and budget checks can be verified. Support local models and every supported provider. Choose and pin the lead and worker models independently; do not silently switch destinations. Keep later questions, retries and steering tied to the current goal and record why decisions changed.
 2. **Safe continuation within that run.** Have the lead review each result, run the tests, combine accepted work on the goal branch, and resolve ordinary conflicts within scope. Existing PC gates still apply to edits. Keep missing receipts reserved; never assume a restart can replay an ambiguous attempt. Pause for risk, scope or budget changes. The user still confirms the exact candidate before the final merge into their branch on the PC.

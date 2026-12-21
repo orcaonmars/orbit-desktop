@@ -54,6 +54,7 @@ const version = 1;
 const file = 'fleet-lead.json';
 const diffLimit = 24_000;
 const approvalRetryMs = 1000;
+const tipChanged = 'The saved results changed outside Orbit. Start a new run.';
 const message = (error: unknown) => (error instanceof Error ? error.message : 'The step failed.').slice(0, 300);
 const clean = (value: string, limit: number = leadLimits.note) => value.replace(/[\p{Cc}\p{Bidi_Control}]+/gu, ' ').trim().slice(0, limit);
 const terminal = (state: LeadTaskState) => state === 'done' || state === 'unchanged' || state === 'failed' || state === 'skipped';
@@ -128,6 +129,9 @@ export class LeadEngine {
 
   get active() { return Boolean(this.#run && leadActive(this.#run.phase)); }
 
+  /** Work is happening now, so an update should wait. A plan or saved run that waits for the owner survives a restart. */
+  get busy() { return this.#applying || this.#starting || this.#run?.phase === 'planning' || this.#run?.phase === 'running'; }
+
   /** Only a folder chosen in the PC's own picker can start a run. */
   picked(folder?: string) { this.#picked = folder; }
 
@@ -156,14 +160,15 @@ export class LeadEngine {
       }
     }
     if (run.phase === 'interrupted') {
-      try { await this.#recoverTip(run); } catch (error) { this.#end(run, 'failed', message(error)); }
+      // A project that can't be read right now, such as on a drive that isn't ready, keeps its run. Continue checks again.
+      try { if (!await this.#recoverTip(run)) this.#end(run, 'failed', tipChanged); } catch (error) { this.#options.onError?.(error); }
     }
     await this.#save();
     if (run.phase === 'interrupted' && run.full) await this.resume('lead').catch(error => this.#options.onError?.(error));
     this.#options.changed();
   }
 
-  /** The ref either moved to the commit this run was about to record, or it never moved. Anything else is not ours. */
+  /** The ref either moved to the commit this run was about to record, or it never moved. Anything else is not ours, and returns false. */
   async #recoverTip(run: LeadRun) {
     const actual = await readRef(run.pin.folder, leadRef(run.id));
     if (run.next && actual === run.next.commit) {
@@ -171,8 +176,9 @@ export class LeadEngine {
       const task = run.tasks[run.next.task - 1];
       task.state = 'done';
       task.note = undefined;
-    } else if (actual !== run.tip) throw new Error('The saved results changed outside Orbit. Start a new run.');
+    } else if (actual !== run.tip) return false;
     run.next = undefined;
+    return true;
   }
 
   /** Turning this on takes the owner's explicit confirmation on the PC and counts from the next run. Off works at once, also mid-run. */
@@ -194,6 +200,8 @@ export class LeadEngine {
     if (typeof goal !== 'string' || !goal.trim() || goal.length > planLimits.goal || /[\p{Cc}\p{Bidi_Control}]/u.test(goal)) throw new Error('Write one goal on a single line.');
     if (typeof folder !== 'string' || !folder || folder !== this.#picked) throw new Error('Choose the project folder again.');
     if (!isLocalProvider(provider) && !(keyedConnections as readonly unknown[]).includes(provider)) throw new Error('Choose a provider for this run.');
+    // Orbit has no prices for a custom server, so its cap could not hold.
+    if (provider === 'custom') throw new Error('Orbit can’t price a custom server, so it can’t keep a spending cap. Choose another provider.');
     if (typeof model !== 'string' || !model.trim() || model.length > 256) throw new Error('Enter the model name for this run.');
     const capMicros = spendCapFromUsd(capUsd);
     if (!capMicros) throw new Error('Set a spending cap for the whole run.');
@@ -285,7 +293,14 @@ export class LeadEngine {
     const run = this.#at('interrupted');
     if (by === 'lead' && !run.full) throw new Error('Continue this run yourself.');
     await openPinned(run.pin);
+    const ours = await this.#recoverTip(run);
     if (this.#run !== run || run.phase !== 'interrupted') throw new Error('This run is no longer waiting.');
+    if (!ours) {
+      this.#end(run, 'failed', tipChanged);
+      await this.#save();
+      this.#options.changed();
+      throw new Error(tipChanged);
+    }
     this.#controller = new AbortController();
     run.phase = 'running';
     this.#log(run, by, 'continued');
@@ -517,8 +532,9 @@ export class LeadEngine {
       return async () => { this.#settle(run, task, worker); this.#fail(run, task, number, 'The worker was stopped.', false); };
     }
     if (worker.approval) {
-      const { id, summary } = worker.approval;
-      if (!run.full || this.#now() < (this.#approvals.get(id) ?? 0)) return;
+      const { id, kind, summary } = worker.approval;
+      // Workers have no commands or web pages. If one is ever offered, it waits for the owner in every mode.
+      if (!run.full || (kind !== 'write_file' && kind !== 'edit_file') || this.#now() < (this.#approvals.get(id) ?? 0)) return;
       return async () => {
         // A busy slot leaves the request waiting. Try again on a later Fleet update, not in a loop.
         this.#approvals.set(id, this.#now() + approvalRetryMs);

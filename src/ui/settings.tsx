@@ -15,6 +15,7 @@ import { quickConflict, quickDefault, quickKeys, snipKeys, type QuickOptions } f
 import { connectionTestMessage, connectionTestSuccess, shortcutMessage } from '../friendly-error';
 import { voiceHint } from './voice-input';
 import { DriveSettings } from './drive-settings';
+import { FullAutonomySetting } from './fleet-lead';
 import { checkDraft } from './connection-check';
 import { codeFonts, codeSizes, fontNameLimit, interfaceFonts, sanitizeFontName, type FontPrefs } from '../preferences';
 
@@ -310,6 +311,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
         <p id="browse-pages-note" className="muted">{uiText(en.pages_open_in_a_private_hidden_window_with_no)}</p>
         <p id="sandbox-note" className="muted">{uiText(en.approved_powershell_commands_run_in_a_separate_write_sandbox)}</p>
       </section>
+      <FullAutonomySetting/>
       <section className="setting-card continuity" role="group" aria-labelledby="settings-continuity">
         <div className="section-label"><span className="section-icon"><Icon name="bolt"/></span><div><h2 id="settings-continuity">{uiText(en.keep_work_going)}</h2><p>{uiText(en.retry_silent_replies_and_continue_interrupted_chats_when_orbit)}</p></div></div>
         <label className="checkbox"><input type="checkbox" checked={(data.continuity ?? defaultContinuity).autoContinue} onChange={event => {

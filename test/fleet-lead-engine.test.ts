@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -207,6 +207,25 @@ it('recovers accepted work when Orbit closed between moving the ref and saving i
   expect(third.run()).toMatchObject({ phase: 'failed', problem: expect.stringMatching(/changed outside Orbit/) });
 }, 60_000);
 
+it('keeps an interrupted run whose project cannot be read at startup, and continues once it can', async () => {
+  const first = await boot(async request => {
+    if (request.task.title.startsWith('Add')) return write(request, 'new.md', 'column\n');
+    await new Promise((_, reject) => request.signal.addEventListener('abort', () => reject(new Error('closed'))));
+  }, messages => ({ text: isPlan(messages) ? apart : accept }));
+  await begin(first);
+  await until(() => first.run().tasks[0].state === 'done');
+  await quit(first);
+  await rename(root, root + '-away');
+  const second = await boot(async request => write(request, 'new.md', 'test\n'), () => ({ text: accept }));
+  expect(second.run().phase).toBe('interrupted');
+  await expect(second.engine.resume('owner')).rejects.toThrow();
+  expect(second.run().phase).toBe('interrupted');
+  await rename(root + '-away', root);
+  await second.engine.resume('owner');
+  await phase(second, 'ready');
+  expect(states(second)).toEqual(['done', 'done']);
+}, 60_000);
+
 it('redoes the later of two workers that edit the same file, on top of the first', async () => {
   const seen: string[] = [];
   let both = 0;
@@ -396,5 +415,6 @@ it('starts empty with Full autonomy off when the saved run is damaged', async ()
   expect((await boot(async () => {}, () => ({ text: apart }))).engine.status()).toEqual({ full: false });
   await expect(env.engine.start(input({ folder: directory }))).rejects.toThrow(/Choose the project folder/);
   await expect(env.engine.start(input({ provider: 'codex' }))).rejects.toThrow(/Choose a provider/);
+  await expect(env.engine.start(input({ provider: 'custom' }))).rejects.toThrow(/can’t price/);
   await expect(env.engine.start(input({ capUsd: 0 }))).rejects.toThrow(/spending cap/);
 });

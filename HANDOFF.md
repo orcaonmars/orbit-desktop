@@ -50,6 +50,37 @@ Commits use the project's local Git name and email, or "Orbit Fleet" when it has
 A branch with the same name stops the step. Copy roots are kept for the session only, so an
 interrupted plan can't be combined. `test/fleet-goal-merge.test.ts` uses real worktrees.
 
+### Fleet lead
+
+**Task fleet → Fleet lead** takes one goal. The lead model drafts 2 to 6 tasks, the owner approves
+that exact plan, and workers run it in their own copies of the commit it was reviewed against. The
+lead reviews each result and Orbit commits accepted work to `orbit/lead-<id>`. The owner's
+branch, index and files don't change. **Review changes** shows the diff, and **Apply to my branch**
+opens a system prompt on the PC. That review works once and expires after five minutes.
+
+- A failed worker starts again in a fresh copy. When it keeps failing, its task and the ones waiting
+  for it are left out, and finished work is kept.
+- When two workers edit the same file, the first accepted result stays and the other task is
+  redone on top of it.
+- After a restart the run is marked interrupted. **Continue** checks the branch and starts from the
+  accepted work. With Full autonomy on, it continues by itself.
+- Workers read and edit files in their task's folder. They have no shell, web access or push.
+  Sensitive files, such as package settings, wait for the owner.
+- The cap covers planning, workers and reviews. Money for a reply is set aside before it starts, but
+  the last reply can end slightly over. Models without a known price, custom endpoints and Codex are refused
+  or end the run. LM Studio and Ollama cost nothing.
+
+**Settings → Full autonomy** is off by default and needs its red warning confirmed. The lead then
+approves its own plans, sensitive edits and questions. The cap, the separate branch and the project
+folder still limit it, and applying the result still needs the PC prompt. A badge shows while it is
+on, and the decision log lists who decided what.
+
+`src/main/fleet/lead-engine.ts` owns the run and `lead-git.ts` the branch. The earlier
+`lead-reducer`, `lead-coordinator`, `lead-draft-review-slot` and related modules are not used by it.
+Tests: `test/fleet-lead-engine.test.ts`, `test/fleet-lead-service.test.ts`,
+`test/fleet-lead-panel.test.tsx` and `test/bridge-fleet-lead.test.ts`. They use fake models; no hosted
+model or physical phone has been used yet.
+
 ### A provider that stops responding
 
 Stopping a task or detecting a stall releases its Fleet slot even if a provider

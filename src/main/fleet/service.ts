@@ -1,11 +1,13 @@
 import { browseTool, browserActionTool, toolDefinitions } from '../tools';
 import { randomUUID } from 'node:crypto';
-import { isKeylessProvider, keyedConnections, presets, type Connection, type Message, type ProviderKind, type ReplyUsage } from '../../shared';
+import { setTimeout as wait } from 'node:timers/promises';
+import { isKeylessProvider, isLocalProvider, keyedConnections, presets, type Connection, type Message, type ProviderKind, type ReplyUsage } from '../../shared';
 import { budgetFromHours, fleetLimits, spendCapFromUsd, type FleetSavedKey, type FleetSchedule, type FleetSnapshot, type FleetTask } from '../../fleet-types';
 import { probeLocalModels, streamChat, providerBinding, providerUrl } from '../provider';
 import { maskKey } from '../storage';
 import { Fleet, observe, type CreateTaskInput, type TurnRequest, type TurnResult } from './fleet';
-import { KeyPool, fingerprintOf, parseKeyLines, type PoolRecord } from './keys';
+import { classifyStatus, KeyPool, fingerprintOf, parseKeyLines, type Lease, type PoolRecord } from './keys';
+import { LeadEngine, type LeadMessage, type LeadReply } from './lead-engine';
 import { FleetStore } from './store';
 import { autonomyOf, executeApproval, fleetRules, fleetToolNames, runStep, type FleetBrowser } from './steps';
 import { browseNote } from '../browse';
@@ -61,6 +63,8 @@ export interface SavedKeys {
 }
 
 const secretName = (keyId: string) => 'fleet-' + keyId;
+/** The longest one lead request may take, including the wait for a free key. */
+const leadRequestMs = 5 * 60_000;
 
 function taskProvider(value: unknown): ProviderKind | 'any' {
   if (value === 'any' || isPooled(value) || isKeylessProvider(value)) return value;
@@ -88,6 +92,8 @@ export class FleetService {
   readonly #fleet: Fleet;
   readonly #goalRun: GoalRun;
   readonly goalReview: GoalReview;
+  /** Plans one goal, runs its workers and builds a candidate branch. */
+  readonly lead: LeadEngine;
   readonly #onChange: () => void;
   readonly #onError: (error: unknown) => void;
   #writes: Promise<unknown> = Promise.resolve();
@@ -118,6 +124,9 @@ export class FleetService {
     });
     this.goalReview = new GoalReview(() => availableForGoal(this.#fleet), () => probeLocalModels('lmstudio'), this.#now);
     this.#goalRun = new GoalRun(this.#fleet, this.#userData, id => this.#store.markGoal(id), this.#onChange);
+    this.lead = new LeadEngine({ fleet: this.#fleet, directory: this.#userData, changed: this.#onChange, onError: this.#onError, now: this.#now,
+      approve: (id, approvalId) => this.approve(id, approvalId, true),
+      ask: (provider, model, messages, signal) => this.#askLead(provider, model, messages, signal) });
     this.#fleet.subscribe(() => {
       this.#browsers.releaseEnded(id => this.#fleet.task(id));
       for (const id of this.#pages.keys()) {
@@ -141,6 +150,7 @@ export class FleetService {
     this.#schedules = await this.#store.loadSchedules();
     await this.#recoverRuns();
     this.#fleet.start(1000);
+    await this.lead.load().catch(this.#onError);
     await this.checkSchedules();
     this.#scheduleTimer = setInterval(() => { void this.checkSchedules(); }, 15_000);
   }
@@ -150,6 +160,7 @@ export class FleetService {
     clearInterval(this.#scheduleTimer);
     this.goalReview.picked();
     await this.#goalRun.dispose();
+    await this.lead.dispose();
     await this.#checking?.catch(() => undefined);
     await Promise.allSettled(this.#starting.values());
     this.#fleet.dispose();
@@ -166,8 +177,9 @@ export class FleetService {
     const savedKeys = this.#savedKeyList().filter(item => !linked.has(item.connectionId))
       .map(({ connectionId, provider, name, mask }) => ({ connectionId, provider, name, mask }));
     const checkedPlanPreview = this.goalReview.checkedPlanPreview();
+    const lead = this.lead.status();
     return { ...snapshot, ...(this.#goalRun.status ? { goalRun: this.#goalRun.status } : {}),
-      ...(checkedPlanPreview ? { checkedPlanPreview } : {}), schedules: structuredClone(this.#schedules),
+      ...(checkedPlanPreview ? { checkedPlanPreview } : {}), ...(lead.full || lead.run ? { lead } : {}), schedules: structuredClone(this.#schedules),
       ...(savedKeys.length ? { savedKeys } : {}) };
   }
 
@@ -524,6 +536,7 @@ export class FleetService {
       if (action === 'stop' && task.status !== 'done') return this.#goalRun.stop(task.group.id);
       if (action === 'remove') throw new Error('Stop the plan before removing a task.');
     }
+    if (action === 'remove' && task.group?.lead && this.lead.active) throw new Error('Stop the plan before removing a task.');
     switch (action) {
       case 'pause': return this.#fleet.pause(id);
       case 'resume': return this.#fleet.resume(id);
@@ -563,21 +576,13 @@ export class FleetService {
 
   async #runTurn(request: TurnRequest): Promise<TurnResult> {
     const { key, task } = request;
-    if (task.group && (task.provider !== 'lmstudio' || key || !task.workspace || task.autonomy !== 'review' ||
-        task.browse || task.readPage || task.worktree)) throw new Error('Check this plan on the PC.');
+    const lead = task.group?.lead === true;
+    if (task.group && (!task.workspace || task.browse || task.readPage || task.worktree || (lead
+      ? task.autonomy !== 'auto' || task.spendCapMicros === undefined || (key ? key.provider !== task.provider : !isLocalProvider(task.provider))
+      : task.provider !== 'lmstudio' || key || task.autonomy !== 'review'))) throw new Error('Check this plan on the PC.');
     const kind = isKeylessProvider(task.provider) ? task.provider : key?.provider;
     if (!kind) throw new Error('Choose a provider for this task.');
-    const connection: Connection = {
-      id: 'fleet-' + (key?.id ?? kind),
-      kind,
-      name: presets[kind].label,
-      url: key?.baseUrl ?? presets[kind].url,
-      model: task.model,
-      toolProtocol: kind === 'custom' ? 'text' : 'native',
-    };
-    const secret = !key || isKeylessProvider(kind) ? undefined
-      : key.connectionId ? await this.#readSavedKey(key.connectionId)
-      : await this.#secrets.read(secretName(key.id), providerBinding(connection));
+    const { connection, secret } = await this.#connect(kind, task.model, key);
     request.signal.throwIfAborted();
     const messages: Message[] = request.history.map((item, index) => ({ id: `turn-${index}`, role: item.role, text: item.text }));
     if (task.readPage) {
@@ -610,6 +615,46 @@ export class FleetService {
     const step = await runStep({ task, text, calls: result.calls, userData: this.#userData, signal: request.signal, browser,
       beforeEffect: request.beforeEffect });
     return { ...step, text: step.text ?? text, tokens: result.tokens ?? 0, ...costField(costMicros) };
+  }
+
+  async #connect(kind: ProviderKind, model: string, key?: Lease['key']) {
+    const connection: Connection = {
+      id: 'fleet-' + (key?.id ?? kind),
+      kind,
+      name: presets[kind].label,
+      url: key?.baseUrl ?? presets[kind].url,
+      model,
+      toolProtocol: kind === 'custom' ? 'text' : 'native',
+    };
+    const secret = !key || isKeylessProvider(kind) ? undefined
+      : key.connectionId ? await this.#readSavedKey(key.connectionId)
+      : await this.#secrets.read(secretName(key.id), providerBinding(connection));
+    return { connection, secret };
+  }
+
+  /** One request for the lead, with no tools. It takes a key from the same pool, so it follows the same limits as the workers. */
+  async #askLead(kind: ProviderKind, model: string, messages: LeadMessage[], stop: AbortSignal): Promise<LeadReply> {
+    const signal = AbortSignal.any([stop, AbortSignal.timeout(leadRequestMs)]);
+    let lease: Lease | undefined;
+    while (!isLocalProvider(kind) && !(lease = this.#pool.lease(kind))) {
+      if (!this.#pool.hasUsableKey(kind)) throw new Error(`No enabled key for ${presets[kind].label}. Add a key for this provider in Keys.`);
+      await wait(500, undefined, { signal });
+    }
+    try {
+      const { connection, secret } = await this.#connect(kind, model, lease?.key);
+      signal.throwIfAborted();
+      let usage: ReplyUsage | undefined;
+      const result = await streamChat(connection, secret, messages.filter(item => item.role === 'user').map((item, index) => ({ id: 'lead-' + index, role: 'user', text: item.content })),
+        signal, () => {}, messages.filter(item => item.role === 'system').map(item => item.content).join('\n\n'), undefined, () => {}, undefined,
+        { change: () => {}, usage: value => { usage = value; } });
+      this.#pool.settle(lease, { kind: 'ok', tokens: result.tokens ?? 0 });
+      return { text: result.content, ...costField(turnCostMicros(kind, usage)) };
+    } catch (error) {
+      const { status, retryAfter } = (error ?? {}) as { status?: unknown; retryAfter?: unknown };
+      this.#pool.settle(lease, stop.aborted ? { kind: 'released' } : typeof status === 'number'
+        ? classifyStatus(status, typeof retryAfter === 'string' ? retryAfter : undefined, this.#now()) : { kind: 'failed' });
+      throw error;
+    }
   }
 
   async #readSavedKey(connectionId: string) {
@@ -665,7 +710,7 @@ export class FleetService {
     // Bind before the checkpoint write. A later Settings change invalidates this exact browser instance.
     const browser = approval.kind === 'browse_page' || approval.kind === 'browser_action' ? this.#browsers.forTask(task) : undefined;
     this.#fleet.runApprovedStep(id, signal => executeApproval(snapshot, approval, this.#userData, signal, browser,
-      task.group ? change => this.#goalRun.edits.record(task, change) : undefined));
+      task.group && !task.group.lead ? change => this.#goalRun.edits.record(task, change) : undefined));
   }
 
   #savePool() {

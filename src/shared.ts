@@ -631,7 +631,15 @@ export interface Orbit {
   fleetDeleteManualRecord(): Promise<Reply<void>>;
   fleetStopGoal(id: string): Promise<Reply<void>>;
   fleetGoalEdit(id: string): Promise<Reply<WorkspaceChange>>;
-  fleetPickWorkspace(purpose?: 'plan'): Promise<Reply<string | undefined>>;
+  /** Start a lead run. The folder must be the one last chosen with fleetPickWorkspace('lead'). */
+  fleetLeadStart(input: import('./fleet-lead').LeadStartInput): Promise<Reply<string>>;
+  fleetLeadAct(action: 'approve' | 'decline' | 'continue' | 'stop' | 'dismiss', revision?: string, note?: string): Promise<Reply<void>>;
+  /** What applying the candidate would change. Nothing changes yet. */
+  fleetLeadReview(): Promise<Reply<import('./fleet-lead').LeadApplyReview | 'applied'>>;
+  /** Asks once more in a native prompt. False means the owner cancelled. */
+  fleetLeadApply(id: string): Promise<Reply<boolean>>;
+  fleetLeadFull(on: boolean, confirmed?: true): Promise<Reply<void>>;
+  fleetPickWorkspace(purpose?: 'plan' | 'lead'): Promise<Reply<string | undefined>>;
   fleetControl(id: string, action: 'pause' | 'resume' | 'stop' | 'remove'): Promise<Reply<void>>;
   fleetConcurrency(value: number): Promise<Reply<void>>;
   mcpStatus(): Promise<Reply<McpStatus>>;

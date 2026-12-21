@@ -38,6 +38,11 @@ const chinese = new Map<string, string>([
   ['Open link', '打开链接'],
   ['Open this address in your browser?', '要在浏览器中打开这个地址吗？'],
   ['Open', '打开'],
+  // Fleet lead apply
+  ['Apply Fleet work', '应用 Fleet 的成果'],
+  ['Change your branch {0}?', '要更改你的分支 {0} 吗？'],
+  ['{0} files will change in your project folder. Nothing is pushed.', '项目文件夹中将有 {0} 个文件发生更改。不会推送任何内容。'],
+  ['Apply to my branch', '应用到我的分支'],
   // File pickers
   ['Choose an Orbit workspace', '选择 Orbit 工作区'],
   ['Choose an Orbit plugin folder', '选择 Orbit 插件文件夹'],

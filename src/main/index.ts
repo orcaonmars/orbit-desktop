@@ -104,6 +104,7 @@ import { parseTodos, todoProgress } from '../todos';
 import type { Attachment, PhoneStatus } from '../shared';
 import { decodeChatBackup, encodeChatCode, decodePersona, decodePrompts, encodePersona, encodePrompts, mergeChats, phoneHealth, validatePrompt } from './phone';
 import { FleetService } from './fleet/service';
+import { leadApplyDialog } from './fleet/lead-apply-dialog';
 import { fleetFixture } from './fleet/fixture';
 import { McpRegistry } from './mcp/registry';
 import { createMcpClient } from './mcp/http';
@@ -1671,7 +1672,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     await persist();
     await updates.restart(() => Boolean(!owner.isFocused() || streams.size || commands.size || sending.size
       || quickActive || retryWaits.size || uploadJobs.size || projectJobs.size || dictationSession !== undefined
-      || fleet?.snapshot().tasks.some(task => task.status === 'running' || task.status === 'queued')));
+      || fleet?.lead.busy || fleet?.snapshot().tasks.some(task => task.status === 'running' || task.status === 'queued')));
   });
   // The window sends only the resolved language enum, never any text.
   channel('interfaceLanguage', value => { setNativeLanguage(value); }, 'either');
@@ -2506,7 +2507,30 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const selection = owner ? await dialog.showOpenDialog(owner, picked) : await dialog.showOpenDialog(picked);
     const chosen = selection.canceled || !selection.filePaths[0] ? undefined : selection.filePaths[0];
     if (purpose === 'plan' && chosen) requireFleet().goalReview.picked(chosen);
+    if (purpose === 'lead' && chosen) requireFleet().lead.picked(chosen);
     return chosen;
+  });
+  const onPc = () => { if (!window?.isFocused()) throw new Error('Do this in Orbit on the PC.'); };
+  channel('fleetLeadStart', input => { onPc(); return requireFleet().lead.start(input as Parameters<FleetService['lead']['start']>[0]); });
+  channel('fleetLeadAct', (action, revision, note) => {
+    const { lead } = requireFleet();
+    if (action === 'stop') return lead.stop('owner');
+    onPc();
+    if (action === 'approve') return lead.approve(revision, 'owner');
+    if (action === 'decline') return lead.decline(revision, 'owner', note);
+    if (action === 'continue') return lead.resume('owner');
+    if (action === 'dismiss') return lead.dismiss();
+    throw new Error('Unknown plan action.');
+  });
+  channel('fleetLeadReview', () => { onPc(); return requireFleet().lead.review(); });
+  // Both the click and the native prompt happen here. The phone bridge has no route to either.
+  channel('fleetLeadApply', id => {
+    onPc();
+    return requireFleet().lead.apply(id, leadApplyDialog(() => window, (owner, options) => dialog.showMessageBox(owner, options)));
+  });
+  channel('fleetLeadFull', (on, confirmed) => {
+    if (on === true) onPc();
+    return requireFleet().lead.setFull(on, confirmed);
   });
   channel('fleetControl', (id, action) => requireFleet().control(id, action));
   channel('fleetCreateSchedule', input => requireFleet().createSchedule((input ?? {}) as Parameters<FleetService['createSchedule']>[0]));
