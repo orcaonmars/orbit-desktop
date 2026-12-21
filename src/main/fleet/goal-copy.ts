@@ -37,9 +37,16 @@ async function files(goal: CheckedGoal, scope: string, signal: AbortSignal) {
  */
 export async function makeGoalCopy(goal: CheckedGoal, number: number, data: string, signal: AbortSignal) {
   signal.throwIfAborted();
+  await pinProject(goal.plan, goal.pin);
+  return materializePinnedScope(goal, number, data, signal);
+}
+
+// Internal plumbing: callers must verify their own pinned workspace and commit first.
+// The ordinary PC caller above still requires its original HEAD.
+export async function materializePinnedScope(goal: CheckedGoal, number: number, data: string, signal: AbortSignal) {
+  signal.throwIfAborted();
   const { plan, pin } = goal;
   const { scope } = plan.tasks[number - 1];
-  await pinProject(plan, pin);
   const selected = await files(goal, scope, signal);
   signal.throwIfAborted();
   const parent = await mkdtemp(join(data, 'task-' + number + '-'));

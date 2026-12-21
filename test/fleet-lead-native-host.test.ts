@@ -212,3 +212,249 @@ it('serializes status inspection with a pending atomic checkpoint replacement', 
     vi.mocked(lstat).mockImplementation(actualLstat);
   }
 });
+
+async function checkedCandidate(now = () => 1000) {
+  const owner = review(), host = openLeadNativeProof(gate('fleet-lead-candidate'), now)!;
+  const checked = await check(host, owner);
+  const job = await host.start(await host.take(checked.id));
+  const status = await vi.waitFor(async () => {
+    const status = await host.status();
+    expect(status).toMatchObject({ job, state: 'pc-review', candidatePermit: { id: expect.any(String) } });
+    return status;
+  });
+  if (!('candidatePermit' in status) || !status.candidatePermit) throw new Error('No candidate proof permit');
+  return { host, status, permit: status.candidatePermit, planReceipt: checked.id, job };
+}
+const branches = () => git('for-each-ref', '--format=%(refname)', 'refs/orbit/candidates/');
+
+it('reviews exact worker bytes, retries one rejected result and creates only the separately approved candidate', async () => {
+  const head = git('rev-parse', 'HEAD');
+  await writeFile(join(project, 'owned.txt'), 'original unsaved draft');
+  await writeFile(join(project, 'staged.txt'), 'original staged draft');
+  git('add', 'staged.txt');
+  const index = git('ls-files', '--stage'), dirty = git('status', '--porcelain');
+  const { host, status, permit, planReceipt, job } = await checkedCandidate();
+  expect(status).toMatchObject({ events: expect.arrayContaining([
+    { kind: 'fake-rejected', task: 1, attempt: 1 }, { kind: 'fake-reviewed', task: 2, attempt: 1 },
+    { kind: 'retry', task: 1, attempt: 2, reason: 'fixture-output-rejected' }, { kind: 'fake-reviewed', task: 1, attempt: 2 },
+  ]), fakeCalls: 3, reservations: [] });
+  expect(permit.base).toBe(head);
+  expect(permit.files).toEqual([{ path: 'guide/lead-result.txt', text: 'Reviewed guide result.\n' },
+    { path: 'examples/lead-result.txt', text: 'Reviewed examples result.\n' }]);
+  const persisted = join(profile, 'fleet-lead-native-proof.json');
+  expect(await readFile(persisted, 'utf8')).not.toContain(permit.id);
+  await expect(host.approveCandidate(planReceipt, () => true)).rejects.toThrow();
+  await expect(host.approveCandidate(job, () => true)).rejects.toThrow();
+  await expect(host.approveCandidate(permit.id, () => false)).rejects.toThrow();
+  expect(branches()).toBe('');
+  expect(git('worktree', 'list', '--porcelain').match(/^worktree /gm)).toHaveLength(1);
+  // Attacker-controlled renderer copies of previews are not inputs to the host approval.
+  permit.files[0].text = 'Edited renderer preview';
+  const pending = host.approveCandidate(permit.id, () => true);
+  await expect(host.approveCandidate(permit.id, () => true)).rejects.toThrow();
+  const combined = await pending;
+  expect(branches()).toBe(combined.ref);
+  expect(git('rev-parse', combined.ref)).toBe(combined.commit);
+  expect(git('diff', '--name-only', head, combined.ref).split(/\r?\n/)).toEqual(['examples/lead-result.txt', 'guide/lead-result.txt']);
+  expect(git('show', combined.ref + ':guide/lead-result.txt')).toBe('Reviewed guide result.');
+  expect(git('show', combined.ref + ':examples/lead-result.txt')).toBe('Reviewed examples result.');
+  expect(git('rev-list', '--count', head + '..' + combined.ref)).toBe('2');
+  expect(git('rev-parse', 'HEAD')).toBe(head);
+  expect(git('branch', '--show-current')).toBe('main');
+  expect(git('ls-files', '--stage')).toBe(index);
+  expect(git('status', '--porcelain')).toBe(dirty);
+  expect(await readFile(join(project, 'owned.txt'), 'utf8')).toBe('original unsaved draft');
+  expect(await host.status()).toMatchObject({ state: 'candidate-ready', candidate: combined });
+  expect(await readFile(persisted, 'utf8')).not.toMatch(/Reviewed guide|Reviewed examples|Rejected fixture|fleet-lead-candidate-/);
+});
+
+it('builds the candidate from the reviewed base after a switch, leaving the current checkout and both reflogs alone', async () => {
+  const { host, permit } = await checkedCandidate();
+  git('switch', '--quiet', '-c', 'owner-edits');
+  await writeFile(join(project, 'another.txt'), 'later commit');
+  git('add', 'another.txt');
+  git('commit', '--quiet', '-m', 'Changed branch after review');
+  await writeFile(join(project, 'another.txt'), 'not staged');
+  await writeFile(join(project, 'staged.txt'), 'staged');
+  git('add', 'staged.txt');
+  const snapshot = async () => Promise.all(['HEAD', 'index', 'refs/heads/main', 'refs/heads/owner-edits',
+    'logs/HEAD', 'logs/refs/heads/main', 'logs/refs/heads/owner-edits'].map(path => readFile(join(project, '.git', path))));
+  const before = await snapshot();
+  const result = await host.approveCandidate(permit.id, () => true);
+  expect(result.reviewedCommit).toBe(permit.base);
+  expect(result.ref).toMatch(/^refs\/orbit\/candidates\//);
+  expect(git('rev-parse', result.ref + '~2')).toBe(permit.base);
+  expect(git('ls-tree', '--name-only', result.ref, 'another.txt')).toBe('');
+  expect(await snapshot()).toEqual(before);
+  expect(await readFile(join(project, 'another.txt'), 'utf8')).toBe('not staged');
+  expect(await readFile(join(project, 'staged.txt'), 'utf8')).toBe('staged');
+  await expect(host.approveCandidate(permit.id, () => true)).rejects.toThrow();
+});
+
+it('never replaces an existing candidate ref or reuses the spent permit', async () => {
+  const { host, permit, job } = await checkedCandidate();
+  const ref = 'refs/orbit/candidates/' + job;
+  git('update-ref', ref, permit.base);
+  await expect(host.approveCandidate(permit.id, () => true)).rejects.toThrow();
+  expect(git('rev-parse', ref)).toBe(permit.base);
+  await expect(host.approveCandidate(permit.id, () => true)).rejects.toThrow();
+});
+
+it('leaves no candidate if PC focus is lost during ref-free preparation', async () => {
+  const { host, permit } = await checkedCandidate();
+  let focused = true;
+  const merge = await import('../src/main/fleet/goal-merge');
+  const original = merge.prepareGoal;
+  const prepare = vi.spyOn(merge, 'prepareGoal').mockImplementationOnce(async input => {
+    const result = await original(input);
+    focused = false;
+    return result;
+  });
+  try {
+    await expect(host.approveCandidate(permit.id, () => focused)).rejects.toThrow();
+    expect(prepare).toHaveBeenCalledOnce();
+    expect(branches()).toBe('');
+  } finally { prepare.mockRestore(); }
+});
+
+it('does not publish or replay if elapsed time expires during preparation despite an earlier wall clock', async () => {
+  let now = 1000;
+  const { host, permit } = await checkedCandidate(() => now);
+  const merge = await import('../src/main/fleet/goal-merge');
+  const original = merge.prepareGoal;
+  // Advance only the elapsed-time timer. The independent wall clock remains within its deadline.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const prepare = vi.spyOn(merge, 'prepareGoal').mockImplementationOnce(async input => {
+    const result = await original(input);
+    now += 1;
+    vi.advanceTimersByTime(permit.until - 1000);
+    return result;
+  });
+  try {
+    await expect(host.approveCandidate(permit.id, () => true)).rejects.toThrow();
+    expect(prepare).toHaveBeenCalledOnce();
+    expect(now).toBeLessThan(permit.until);
+    expect(branches()).toBe('');
+    expect(await host.status()).toMatchObject({ state: 'interrupted' });
+    await expect(host.approveCandidate(permit.id, () => true)).rejects.toThrow();
+    const restarted = openLeadNativeProof(gate('fleet-lead-reopen'), () => now)!;
+    expect(await restarted.status()).toMatchObject({ state: 'interrupted', fakeCalls: 0 });
+    await expect(restarted.approveCandidate(permit.id, () => true)).rejects.toThrow();
+    expect(branches()).toBe('');
+  } finally { prepare.mockRestore(); vi.useRealTimers(); }
+});
+
+it('refuses a partial combine when the second reviewed change conflicts with the first', async () => {
+  const { host, permit } = await checkedCandidate();
+  const merge = await import('../src/main/fleet/goal-merge');
+  const original = merge.prepareGoal;
+  const prepare = vi.spyOn(merge, 'prepareGoal').mockImplementationOnce(async input => {
+    // Simulate two results for the same file at the real shared combiner boundary.
+    const [first, second] = input.tasks;
+    const result = await original({ ...input, tasks: [first, { ...second, root: first.root, scope: first.scope }] });
+    expect(result.parts.map(part => part.state)).toEqual(['combined', 'conflict']);
+    return result;
+  });
+  try {
+    await expect(host.approveCandidate(permit.id, () => true)).rejects.toThrow();
+    expect(prepare).toHaveBeenCalledOnce();
+    expect(branches()).toBe('');
+    await expect(host.approveCandidate(permit.id, () => true)).rejects.toThrow();
+  } finally { prepare.mockRestore(); }
+});
+
+it('holds an unknown publication outcome without replay when its final checkpoint is lost', async () => {
+  const { host, permit, job } = await checkedCandidate();
+  const original = vi.mocked(rename).getMockImplementation()!;
+  vi.mocked(rename).mockImplementationOnce(original).mockImplementationOnce(async () => { throw new Error('fixture lost ack'); });
+  await expect(host.approveCandidate(permit.id, () => true)).rejects.toThrow();
+  const ref = 'refs/orbit/candidates/' + job;
+  expect(branches()).toBe(ref);
+  const commit = git('rev-parse', ref);
+  const restart = openLeadNativeProof(gate('fleet-lead-reopen'), () => 1000)!;
+  expect(await restart.status()).toMatchObject({ state: 'interrupted', fakeCalls: 0 });
+  await expect(restart.approveCandidate(permit.id, () => true)).rejects.toThrow();
+  expect(git('rev-parse', ref)).toBe(commit);
+});
+
+it('fails closed without a candidate copy after the permit expires while its intent write is blocked', async () => {
+  let now = 1000;
+  const { host, permit } = await checkedCandidate(() => now);
+  const renameOriginal = vi.mocked(rename).getMockImplementation()!;
+  let entered!: () => void, resume!: () => void;
+  const atIntentWrite = new Promise<void>(resolve => { entered = resolve; });
+  const continueWriting = new Promise<void>(resolve => { resume = resolve; });
+  vi.mocked(rename).mockImplementationOnce(async (from, to) => {
+    entered();
+    await continueWriting;
+    return renameOriginal(from, to);
+  });
+  const pending = host.approveCandidate(permit.id, () => true);
+  await atIntentWrite;
+  now = permit.until;
+  resume();
+  await expect(pending).rejects.toThrow();
+  now--;
+  await expect(host.approveCandidate(permit.id, () => true)).rejects.toThrow();
+  expect(branches()).toBe('');
+  expect((await readdir(profile)).some(name => name.startsWith('fleet-lead-candidate-'))).toBe(false);
+  const reopened = openLeadNativeProof(gate('fleet-lead-reopen'), () => now)!;
+  expect(await reopened.status()).toMatchObject({ state: 'interrupted', fakeCalls: 0 });
+  await expect(reopened.approveCandidate(permit.id, () => true)).rejects.toThrow();
+});
+
+it('refuses linked project metadata before checking the synthetic candidate plan', async () => {
+  const host = openLeadNativeProof(gate('fleet-lead-candidate'))!;
+  await writeFile(join(project, '.git', 'commondir'), '../../not-a-proof-project\n');
+  await expect(check(host, review())).rejects.toThrow();
+  expect(await host.status()).toMatchObject({ state: 'empty', fakeCalls: 0 });
+});
+
+it('queues status reads behind the candidate-ready marker and never reopens its permission', async () => {
+  const { host, permit, job } = await checkedCandidate();
+  const originalRename = vi.mocked(rename).getMockImplementation()!;
+  const originalLstat = vi.mocked(lstat).getMockImplementation()!;
+  const filename = join(profile, 'fleet-lead-native-proof.json');
+  let enter!: () => void, resume!: () => void;
+  const replacing = new Promise<void>(resolve => { enter = resolve; });
+  const allowed = new Promise<void>(resolve => { resume = resolve; });
+  let inReplace = false;
+  let overlapped = false;
+  vi.mocked(lstat).mockImplementation((...args) => {
+    if (inReplace && args[0] === filename) overlapped = true;
+    return originalLstat(...args);
+  });
+  vi.mocked(rename).mockImplementationOnce(originalRename).mockImplementationOnce(async (from, to) => {
+    // The second write is candidate-ready, after the actual synthetic branch already exists.
+    inReplace = true;
+    enter();
+    try {
+      await allowed;
+      return await originalRename(from, to);
+    } finally { inReplace = false; }
+  });
+  try {
+    const approval = host.approveCandidate(permit.id, () => true);
+    const barrier = await Promise.race([replacing.then(() => 'replace'), approval.then(() => 'missing marker')]);
+    expect(barrier).toBe('replace');
+    const view = host.status();
+    resume();
+    const [candidate, snapshot] = await Promise.all([approval, view]);
+    expect(overlapped).toBe(false);
+    expect(snapshot).toMatchObject({ job, state: 'candidate-ready', candidate, fakeCalls: 3 });
+    expect(await host.status()).toEqual(snapshot);
+    const saved = await readFile(filename, 'utf8');
+    expect(saved).not.toContain(permit.id);
+    const reopened = openLeadNativeProof(gate('fleet-lead-reopen'), () => 1000)!;
+    const restored = await reopened.status();
+    expect(restored).toMatchObject({ job, state: 'candidate-ready', fakeCalls: 0 });
+    expect(restored).not.toHaveProperty('candidatePermit');
+    expect(restored).not.toHaveProperty('candidate');
+    await expect(reopened.approveCandidate(permit.id, () => true)).rejects.toThrow();
+    expect(await readFile(filename, 'utf8')).toBe(saved);
+    expect(branches()).toBe(candidate.ref);
+  } finally {
+    resume();
+    vi.mocked(lstat).mockImplementation(originalLstat);
+  }
+});

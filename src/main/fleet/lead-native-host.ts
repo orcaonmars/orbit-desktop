@@ -1,30 +1,41 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { constants, lstatSync, realpathSync } from 'node:fs';
-import { lstat, open, rename, unlink } from 'node:fs/promises';
+import { lstat, mkdtemp, open, rename, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { advanceLeadCoordinator, createLeadCoordinator, proposeLeadAttempt, recordLeadReceipt, type LeadCoordinator } from './lead-coordinator';
 import { createLeadRun, reduceLeadRun } from './lead-reducer';
-import { GoalReview, type CheckedGoal } from './goal-review';
+import type { CombineTask } from './goal-merge';
+import { GoalReview, projectGit, type CheckedGoal } from './goal-review';
 
-export const nativeLeadStage = (value: string) =>
-  value === 'fleet-lead-pass' || value === 'fleet-lead-held' || value === 'fleet-lead-crash' || value === 'fleet-lead-reopen';
-type Mode = 'fleet-lead-pass' | 'fleet-lead-held' | 'fleet-lead-crash' | 'fleet-lead-reopen';
+import { Workspace } from '../workspace';
+
+const proofStages = ['fleet-lead-pass', 'fleet-lead-held', 'fleet-lead-crash', 'fleet-lead-reopen', 'fleet-lead-candidate'] as const;
+type Mode = typeof proofStages[number];
+export const nativeLeadStage = (value: string): value is Mode => (proofStages as readonly string[]).includes(value);
 type Gate = Readonly<{ packaged: boolean; stage: string; entry?: string; root: string; profile: string }>;
 type Intent = Extract<ReturnType<typeof proposeLeadAttempt>, { status: 'reserved' }>['intent'];
 type Event = Readonly<{
-  kind: 'approved' | 'intent' | 'fake-start' | 'fake-failed' | 'fake-reviewed' | 'retry' | 'held' | 'pc-review';
+  kind: 'approved' | 'intent' | 'fake-start' | 'fake-failed' | 'fake-reviewed' | 'fake-rejected' |
+    'retry' | 'held' | 'pc-review' | 'candidate-intent' | 'candidate-ready';
   task?: number; attempt?: number; reason?: string;
 }>;
-type Phase = 'running' | 'held' | 'pc-review' | 'error';
+type Phase = 'running' | 'held' | 'pc-review' | 'error' | 'candidate-preparing' | 'candidate-ready';
 type Checkpoint = Readonly<{
   version: 1; job: string; revision: number; binding: string; deadline: number;
   jobMicros: number; taskMicros: readonly number[];
   bookings: readonly { intent: Intent; reservedMicros: number; state: 'reserved' | 'uncertain' | 'settled' }[];
-  phase: Phase; events: readonly Event[];
+  phase: Phase; events: readonly Event[]; candidateBinding?: string;
 }>;
 const maxSize = 16 * 1024;
 const same = (a: string, b: string) => relative(a, b) === '';
 const refused = () => new Error('lead native proof unavailable');
+const fixedScopes = ['guide', 'examples'] as const;
+const fixedText = ['Reviewed guide result.\n', 'Reviewed examples result.\n'] as const;
+const candidateFile = 'lead-result.txt';
+const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+type Reviewed = Readonly<{ intent: Readonly<Intent>; path: string; text: string }>;
+type CandidatePermit = Readonly<{ id: string; binding: string; until: number; reviewed: readonly Reviewed[] }>;
+type Candidate = Readonly<{ ref: string; commit: string; reviewedCommit: string }>;
 type ProofPolicy = Readonly<{ jobMicros: number; taskMicros: readonly number[]; totalMinutes: number }>;
 type CheckedLeadProof = CheckedGoal & { policy: ProofPolicy };
 function proofPolicy(input: unknown, terms: unknown): ProofPolicy {
@@ -50,7 +61,7 @@ export function leadNativeGate(gate: Gate): Mode | undefined {
     const profile = lstatSync(gate.profile);
     if (!profile.isDirectory() || profile.isSymbolicLink() ||
         !same(realpathSync(gate.profile), join(realpathSync(gate.root), '.cache', basename(gate.profile)))) return;
-    return gate.stage as Mode;
+    return gate.stage;
   } catch { return; }
 }
 
@@ -84,7 +95,7 @@ class CheckpointFile {
       parsed = JSON.parse(buffer.subarray(0, bytesRead).toString('utf8')) as Checkpoint;
     } finally { await handle.close(); }
     if (parsed?.version !== 1 || !/^[a-f0-9-]{36}$/.test(parsed.job) ||
-        !['running', 'held', 'pc-review', 'error'].includes(parsed.phase) ||
+        !['running', 'held', 'pc-review', 'error', 'candidate-preparing', 'candidate-ready'].includes(parsed.phase) ||
         !Array.isArray(parsed.events) || parsed.events.length > 32 ||
         !Array.isArray(parsed.bookings) || parsed.bookings.length > 4) throw refused();
     return parsed;
@@ -104,7 +115,7 @@ class CheckpointFile {
   }
 }
 
-type FakeResult = Readonly<{ actualMicros: number; ok: boolean }>;
+type FakeResult = Readonly<{ actualMicros: number; ok: boolean; output?: Readonly<{ attemptId: string; text: string }> }>;
 
 /** In-process fixture only: no transport, tool definitions, workspace, model output, subprocess or file effects. */
 class FakeWorkers {
@@ -119,7 +130,13 @@ class FakeWorkers {
     this.calls++;
     if (this.mode === 'fleet-lead-crash') return { settled: new Promise(() => undefined) };
     if (intent.attempt === 1 && ++this.#initial === 2) this.#release?.();
-    return { settled: this.#firstWave.then(() => ({ actualMicros: 1, ok: intent.task !== 1 || intent.attempt === 2 })) };
+    return { settled: this.#firstWave.then(() => {
+      if (this.mode === 'fleet-lead-candidate') {
+        const text = intent.task === 1 && intent.attempt === 1 ? 'Rejected fixture output.\n' : fixedText[intent.task - 1];
+        return { actualMicros: 1, ok: true, output: { attemptId: intent.attemptId, text } };
+      }
+      return { actualMicros: 1, ok: intent.task !== 1 || intent.attempt === 2 };
+    }) };
   }
 }
 
@@ -132,6 +149,13 @@ export class LeadNativeProof {
   readonly #file: CheckpointFile;
   readonly #adapter: FakeWorkers;
   #checkRevision = 0;
+  #candidatePlan?: CheckedLeadProof;
+  #candidatePermit?: CandidatePermit;
+  #candidateBinding?: string;
+  #candidate?: Candidate;
+  #candidateObserved = 0;
+  #buildingCandidate = false;
+  readonly #reviewed = new Map<number, Reviewed>();
   #receipt?: { id: string; review: GoalReview; claim: () => boolean; policy: ProofPolicy };
   constructor(private readonly mode: Mode, private readonly profile: string, private readonly now: () => number) {
     this.#file = new CheckpointFile(profile);
@@ -146,6 +170,10 @@ export class LeadNativeProof {
   async check(owner: GoalReview, capacity: () => number, models: () => Promise<string[]>,
     plan: unknown, model: unknown, terms: unknown) {
     if (!this.accepts(plan) || model !== this.model || owner.selected === undefined || this.mode === 'fleet-lead-reopen') throw refused();
+    if (this.mode === 'fleet-lead-candidate') {
+      const folder = this.#candidateFolder();
+      if (!same(folder, owner.selected)) throw refused();
+    }
     const policy = proofPolicy(plan, terms);
     const revision = ++this.#checkRevision;
     this.#receipt = undefined;
@@ -173,6 +201,11 @@ export class LeadNativeProof {
   async start(checked: CheckedLeadProof) {
     if (this.mode === 'fleet-lead-reopen' || this.#run || checked.model !== this.model || !this.accepts(checked.plan) ||
         checked.plan.tasks.length !== 2 || checked.plan.parallel !== 2 || checked.plan.tasks.some(t => t.after.length)) throw refused();
+    if (this.mode === 'fleet-lead-candidate') {
+      if (checked.plan.tasks.some((task, index) => task.scope !== fixedScopes[index])) throw refused();
+      if (!same(this.#candidateFolder(), checked.pin.folder)) throw refused();
+      this.#candidatePlan = structuredClone(checked);
+    }
     const now = this.now(), job = randomUUID();
     const run = createLeadRun({ job, plan: checked.plan, now, deadline: now + 60_000 * checked.policy.totalMinutes });
     if (!run) throw refused();
@@ -181,7 +214,7 @@ export class LeadNativeProof {
       checked.policy.taskMicros.map((capMicros, i) => ({ id: 'task-' + (i + 1), capMicros })));
     if (!this.#run) throw refused();
     // This digest is only an exact audit binding, not a durable approval or access credential.
-    this.#binding = createHash('sha256').update(JSON.stringify(checked)).digest('hex');
+    this.#binding = digest(checked);
     this.#events.push({ kind: 'approved' });
     await this.#write();
     void this.#drive().catch(async (error: unknown) => {
@@ -236,8 +269,16 @@ export class LeadNativeProof {
     const now = this.now();
     this.#run = recordLeadReceipt(this.#run!, { ...intent, processedAt: now, ...result });
     if (this.#run.run.tasks[intent.task - 1]?.phase === 'succeeded') {
-      this.#run = advanceLeadCoordinator(this.#run, { ...intent, type: 'review', now, accepted: true });
-      this.#events.push({ kind: 'fake-reviewed', task: intent.task, attempt: intent.attempt });
+      let accepted = true;
+      if (this.mode === 'fleet-lead-candidate') {
+        const output = result.output;
+        accepted = !!output && output.attemptId === intent.attemptId && output.text === fixedText[intent.task - 1];
+        if (accepted && output) this.#reviewed.set(intent.task, Object.freeze({
+          intent: Object.freeze({ ...intent }), path: fixedScopes[intent.task - 1] + '/' + candidateFile, text: output.text,
+        }));
+      }
+      this.#run = advanceLeadCoordinator(this.#run, { ...intent, type: 'review', now, accepted });
+      this.#events.push({ kind: accepted ? 'fake-reviewed' : 'fake-rejected', task: intent.task, attempt: intent.attempt });
     } else if (this.#run.run.tasks[intent.task - 1]?.phase === 'failed') {
       this.#events.push({ kind: 'fake-failed', task: intent.task, attempt: intent.attempt });
     } else {
@@ -262,16 +303,150 @@ export class LeadNativeProof {
       task: 1, attempt: 1, now: this.now() });
     if (retry === current || retry.run.tasks[0].phase !== 'pending') throw refused();
     this.#run = retry;
-    this.#events.push({ kind: 'retry', task: 1, attempt: 2, reason: 'fake-worker-failed' });
+    this.#events.push({ kind: 'retry', task: 1, attempt: 2,
+      reason: this.mode === 'fleet-lead-candidate' ? 'fixture-output-rejected' : 'fake-worker-failed' });
     await this.#write();
     const next = await this.#launch(1, 2);
     if (!next) return;
     await this.#finish(next.intent, await next.settled);
     if (this.#run.run.phase === 'awaiting-final-review') {
+      if (this.mode === 'fleet-lead-candidate') {
+        const reviewed = [this.#reviewed.get(1), this.#reviewed.get(2)];
+        if (!reviewed[0] || !reviewed[1]) throw refused();
+        this.#candidateObserved = this.now();
+        const until = Math.min(this.#candidateObserved + 120_000, this.#run.run.deadline);
+        this.#candidatePermit = Object.freeze({ id: randomUUID(), until,
+          binding: this.#candidateDigest(reviewed, until), reviewed: Object.freeze([reviewed[0], reviewed[1]]) });
+      }
       this.#phase = 'pc-review';
       this.#events.push({ kind: 'pc-review' });
       await this.#write();
     }
+  }
+
+  #candidateDigest(reviewed: readonly (Reviewed | undefined)[], until: number) {
+    const run = this.#run!;
+    return digest({ plan: this.#binding, job: run.run.job, revision: run.run.revision, until,
+      deadline: run.run.deadline, reviewed });
+  }
+
+  #candidateFolder() {
+    const folder = join(this.profile, 'fleet-lead-proof-project');
+    const cacheProfile = lstatSync(this.profile);
+    const metadata = join(folder, '.git');
+    if (!cacheProfile.isDirectory() || cacheProfile.isSymbolicLink() || !same(realpathSync(this.profile), this.profile) ||
+        ![folder, metadata, join(metadata, 'objects')].every(path =>
+          lstatSync(path).isDirectory() && !lstatSync(path).isSymbolicLink() && same(realpathSync(path), path))) throw refused();
+    for (const name of ['commondir', 'objects/info/alternates', 'objects/info/http-alternates']) {
+      if (lstatSync(join(metadata, name), { throwIfNoEntry: false })) throw refused();
+    }
+    return folder;
+  }
+
+  async #pinCandidate(checked: CheckedLeadProof) {
+    const folder = this.#candidateFolder();
+    if (!same(folder, checked.pin.folder)) throw refused();
+    await Workspace.open(folder, checked.pin.workspaceId);
+    const git = projectGit(folder);
+    const base = checked.pin.commit;
+    if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(base) ||
+        (await git(['rev-parse', '--verify', base + '^{commit}'])).trim() !== base) throw refused();
+    return git;
+  }
+
+  /** The proof accepts no commands, renderer paths, reviewed bytes or manual receipts. */
+  async approveCandidate(id: unknown, focused: () => boolean) {
+    const permit = this.#candidatePermit;
+    const checked = this.#candidatePlan;
+    const run = this.#run;
+    if (this.mode !== 'fleet-lead-candidate' || !permit || !checked || !run || id !== permit.id ||
+        this.#phase !== 'pc-review' || !focused()) throw refused();
+    const guard = () => {
+      const now = this.now();
+      if (!Number.isSafeInteger(now) || now < this.#candidateObserved || now >= permit.until || now >= run.run.deadline) {
+        this.#candidatePermit = undefined;
+        throw refused();
+      }
+      this.#candidateObserved = now;
+      if (!focused() || run !== this.#run || this.#candidateDigest(permit.reviewed, permit.until) !== permit.binding ||
+          permit.reviewed.some((value, index) => {
+            const intent = value.intent;
+            const bound = run.bindings.get(intent.attemptId);
+            return run.run.tasks[index]?.phase !== 'reviewed' || run.run.tasks[index].number !== intent.attempt ||
+              !bound || bound.job !== run.run.job || intent.job !== bound.job || bound.revision !== run.run.revision ||
+              intent.revision !== bound.revision || intent.task !== bound.task || intent.attempt !== bound.attempt ||
+              intent.task !== index + 1 || value.path !== fixedScopes[index] + '/' + candidateFile || value.text !== fixedText[index];
+          })) throw refused();
+    };
+    guard();
+    this.#candidatePermit = undefined; // one-use even if the pin, focus or deadline changes underneath it
+    this.#buildingCandidate = true;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), Math.max(0, permit.until - this.#candidateObserved));
+    timeout.unref();
+    const admit = () => { controller.signal.throwIfAborted(); guard(); };
+    try { return await this.#prepareCandidate(checked, run, permit, admit, controller.signal); }
+    finally { clearTimeout(timeout); this.#buildingCandidate = false; }
+  }
+
+  async #prepareCandidate(checked: CheckedLeadProof, run: LeadCoordinator, permit: CandidatePermit, guard: () => void, signal: AbortSignal) {
+    const git = await this.#pinCandidate(checked);
+    guard();
+    this.#candidateBinding = permit.binding;
+    this.#phase = 'candidate-preparing';
+    this.#events.push({ kind: 'candidate-intent' });
+    await this.#write();
+    const saved = await this.#file.read();
+    if (saved?.phase !== 'candidate-preparing' || saved.binding !== this.#binding ||
+        saved.candidateBinding !== permit.binding || saved.job !== run.run.job || saved.revision !== run.run.revision ||
+        saved.deadline !== run.run.deadline || saved.events.at(-1)?.kind !== 'candidate-intent') throw refused();
+    const [{ materializePinnedScope }, { prepareGoal, goalBranch }] = await Promise.all([import('./goal-copy'), import('./goal-merge')]);
+    await this.#pinCandidate(checked);
+    guard(); // no copy, write or branch is attempted after a delayed or stale permit
+    const base = await mkdtemp(join(this.profile, 'fleet-lead-candidate-'));
+    const tasks: CombineTask[] = [];
+    for (const reviewed of permit.reviewed) {
+      const number = reviewed.intent.task;
+      const part = checked.plan.tasks[number - 1];
+      await this.#pinCandidate(checked);
+      guard();
+      const { root, workspace } = await materializePinnedScope(checked, number, base, signal);
+      const { location, stat } = await workspace.resolve(candidateFile, true);
+      if (stat) throw refused();
+      guard();
+      await writeFile(location, reviewed.text, { flag: 'wx', mode: 0o600 });
+      const changes = await projectGit(root, true)(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames']);
+      if (changes !== '?? ' + reviewed.path + '\0' || await workspace.text(candidateFile, 256) !== reviewed.text) throw refused();
+      tasks.push({ number, name: part.name, scope: part.scope, after: part.after, root, done: true });
+    }
+    await this.#pinCandidate(checked);
+    guard(); // the checked base, not the current HEAD, is the only permitted parent
+    const result = await prepareGoal({ id: run.run.job, folder: checked.pin.folder, commit: checked.pin.commit, tasks });
+    if (!result.commit || result.branch !== goalBranch(run.run.job) || result.parts.length !== permit.reviewed.length ||
+        result.parts.some((part, index) => part.number !== index + 1 || part.state !== 'combined' ||
+          part.paths?.length !== 1 || part.paths[0] !== permit.reviewed[index].path)) throw refused();
+    // Check each immutable intermediate commit, not only the reported list of paths.
+    // Each commit must have one parent, add its single reviewed regular file and nothing else.
+    let child = result.commit;
+    for (const reviewed of [...permit.reviewed].reverse()) {
+      const parents = (await git(['rev-list', '--parents', '-1', child])).trim().split(' ');
+      if (parents.length !== 2 || parents[0] !== child) throw refused();
+      const raw = await git(['diff-tree', '--no-renames', '--no-commit-id', '-r', '--raw', '--no-abbrev', '-z', parents[1], child]);
+      const [entry, path, tail, ...extra] = raw.split('\0');
+      if (!/^:000000 100644 0+ [a-f0-9]+ A$/.test(entry) || path !== reviewed.path || tail !== '' || extra.length ||
+          await git(['show', child + ':' + reviewed.path]) !== reviewed.text) throw refused();
+      child = parents[1];
+    }
+    if (child !== checked.pin.commit) throw refused();
+    const ref = 'refs/orbit/candidates/' + run.run.job;
+    await this.#pinCandidate(checked);
+    guard(); // last admission check immediately before the only reachable ref write
+    await git(['update-ref', '--no-deref', ref, result.commit, '']);
+    this.#candidate = { ref, commit: result.commit, reviewedCommit: checked.pin.commit };
+    this.#phase = 'candidate-ready';
+    this.#events.push({ kind: 'candidate-ready' });
+    await this.#write();
+    return this.#candidate; // candidate only; no owner-branch merge capability
   }
 
   #write() {
@@ -281,15 +456,22 @@ export class LeadNativeProof {
     return this.#file.write({ version: 1, job: run.run.job, revision: run.run.revision, binding: this.#binding,
       deadline: run.run.deadline, jobMicros: run.budget.jobCapMicros,
       taskMicros: run.taskIds.map(id => run.budget.taskCapsMicros.get(id)!),
-      phase: this.#phase, bookings, events: [...this.#events] });
+      phase: this.#phase, bookings, events: [...this.#events],
+      ...(this.#candidateBinding ? { candidateBinding: this.#candidateBinding } : {}) });
   }
 
   async status() {
     const saved = await this.#file.read();
     if (!saved) return { state: 'empty' as const, fakeCalls: this.#adapter.calls };
-    return { job: saved.job, state: saved.phase === 'running' && !this.#run ? 'interrupted' as const : saved.phase,
+    const permit = this.#candidatePermit;
+    return { job: saved.job,
+      state: (saved.phase === 'running' && !this.#run) || (saved.phase === 'candidate-preparing' && !this.#buildingCandidate)
+        ? 'interrupted' as const : saved.phase,
       reservations: saved.bookings.filter(a => a.state !== 'settled').map(a => a.reservedMicros),
-      events: saved.events, fakeCalls: this.#adapter.calls };
+      events: saved.events, fakeCalls: this.#adapter.calls,
+      ...(saved.phase === 'pc-review' && permit ? { candidatePermit: { id: permit.id, until: permit.until, base: this.#candidatePlan!.pin.commit,
+        files: permit.reviewed.map(({ path, text }) => ({ path, text })) } } : {}),
+      ...(saved.phase === 'candidate-ready' && this.#candidate ? { candidate: this.#candidate } : {}) };
   }
 }
 

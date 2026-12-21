@@ -268,5 +268,6 @@ if (fleetLeadNativeProof) {
     check: (plan: unknown, model: unknown, policy: unknown) => ipcRenderer.invoke('orbit:leadNativeProofCheck', plan, model, policy),
     start: (receipt: unknown) => ipcRenderer.invoke('orbit:leadNativeProofStart', receipt),
     status: () => ipcRenderer.invoke('orbit:leadNativeProofStatus'),
+    approveCandidate: (receipt: unknown) => ipcRenderer.invoke('orbit:leadNativeProofApproveCandidate', receipt),
   });
 }

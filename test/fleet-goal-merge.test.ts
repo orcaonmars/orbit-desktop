@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { previewPlan, proposePlan } from '../src/fleet-plan';
 import { GoalReview, type CheckedGoal } from '../src/main/fleet/goal-review';
-import { combineGoal, goalBranch, type CombineTask } from '../src/main/fleet/goal-merge';
+import { combineGoal, goalBranch, prepareGoal, type CombineTask } from '../src/main/fleet/goal-merge';
 
 vi.mock('electron', () => ({ safeStorage: {} }));
 import { makeGoalCopy } from '../src/main/fleet/goal-copy';
@@ -133,4 +133,49 @@ it('refuses a copy that changed files outside its folder', async () => {
   const result = await combine([task(1, first.root), task(2, second.root)]);
   expect(result.parts[0]).toMatchObject({ state: 'refused', note: 'Changed files outside its folder.' });
   expect(result.parts[1]).toMatchObject({ state: 'combined' });
+});
+
+it('prepares the real candidate objects without creating a ref or modifying the owner checkout and index', async () => {
+  const first = await copy(1);
+  const second = await copy(2);
+  await writeFile(join(first.made.workspace.directory, 'notes.md'), 'prepared first\n');
+  await writeFile(join(second.made.workspace.directory, 'notes.md'), 'prepared second\n');
+  await writeFile(join(root, 'owner-staged.txt'), 'already staged\n');
+  git('add', 'owner-staged.txt');
+  await writeFile(join(root, 'src', 'notes.md'), 'uncommitted owner draft\n');
+  const ownerHead = git('rev-parse', 'HEAD'), branch = git('branch', '--show-current');
+  const ownerRefs = git('for-each-ref', '--format=%(refname) %(objectname)');
+  const ownerIndex = await readFile(join(root, '.git', 'index'));
+  const candidate = await prepareGoal({
+    id, folder: checked.pin.folder, commit: checked.pin.commit, tasks: [task(1, first.root), task(2, second.root)],
+  });
+  expect(candidate.branch).toBe(goalBranch(id));
+  expect(candidate.commit).toMatch(/^[a-f0-9]{40}$/);
+  expect(git('cat-file', '-t', candidate.commit!)).toBe('commit');
+  expect(git('rev-list', '--count', checked.pin.commit + '..' + candidate.commit)).toBe('2');
+  expect(git('diff-tree', '--no-commit-id', '--name-only', '-r', checked.pin.commit, candidate.commit!).split(/\r?\n/))
+    .toEqual(['src/notes.md', 'test/notes.md']);
+  expect(git('show', candidate.commit + ':src/notes.md')).toBe('prepared first');
+  expect(git('show', candidate.commit + ':test/notes.md')).toBe('prepared second');
+  expect(git('for-each-ref', '--format=%(refname) %(objectname)')).toBe(ownerRefs);
+  expect(git('branch', '--show-current')).toBe(branch);
+  expect(git('rev-parse', 'HEAD')).toBe(ownerHead);
+  expect(await readFile(join(root, '.git', 'index'))).toEqual(ownerIndex);
+  expect(await readFile(join(root, 'src', 'notes.md'), 'utf8')).toBe('uncommitted owner draft\n');
+});
+
+it('preserves ordinary Combine from the checked base after the owner has detached at another commit', async () => {
+  const first = await copy(1);
+  await writeFile(join(first.made.workspace.directory, 'notes.md'), 'approved legacy candidate\n');
+  git('commit', '--allow-empty', '--quiet', '-m', 'Newer original branch change');
+  const live = git('rev-parse', 'HEAD');
+  git('checkout', '--quiet', '--detach', live);
+  const before = await readFile(join(root, '.git', 'index'));
+  const result = await combine([task(1, first.root)]);
+  expect(result).toMatchObject({ branch: goalBranch(id), at: 7 });
+  expect(git('rev-parse', result.branch + '^')).toBe(checked.pin.commit);
+  expect(git('rev-parse', 'HEAD')).toBe(live);
+  expect(git('branch', '--show-current')).toBe('');
+  expect(git('rev-parse', 'refs/heads/main')).toBe(live);
+  expect(await readFile(join(root, '.git', 'index'))).toEqual(before);
 });

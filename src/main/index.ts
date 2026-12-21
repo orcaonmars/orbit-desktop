@@ -1411,6 +1411,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
       if (!window?.isFocused()) throw new Error('lead native proof unavailable');
       return leadProof.status();
     });
+    channel('leadNativeProofApproveCandidate', id => leadProof.approveCandidate(id, () => Boolean(window?.isFocused())));
   }
   channel('driveDemo', driveDemo);
   channel('driveEnable', value => {

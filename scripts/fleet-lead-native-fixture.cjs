@@ -52,6 +52,21 @@ module.exports = async ({ win, run, click, until, profile, stage, metadataCalls 
   git('add', '.');
   if (git('status', '--porcelain')) git('commit', '--quiet', '--no-gpg-sign', '-m', 'Fixture only');
   const before = git('rev-parse', 'HEAD');
+  const candidateMode = stage === 'fleet-lead-candidate';
+  const dirtyFile = join(folder, 'owner-dirty.txt');
+  const stagedFile = join(folder, 'owner-staged.txt');
+  let original;
+  const snapshotOriginal = async () => ({
+    head: git('rev-parse', 'HEAD'), branch: git('branch', '--show-current'),
+    status: git('status', '--porcelain=v1'), index: git('ls-files', '--stage'),
+    dirty: await readFile(dirtyFile, 'utf8'), staged: await readFile(stagedFile, 'utf8'),
+  });
+  if (candidateMode) {
+    await writeFile(dirtyFile, 'Unstaged original draft.\n');
+    await writeFile(stagedFile, 'Staged original draft.\n');
+    git('add', 'owner-staged.txt');
+    original = await snapshotOriginal();
+  }
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
   await until("[...document.querySelectorAll('.sidebar-row')].some(n => n.textContent === 'Task fleet')", 'Fleet navigation');
   await run("[...document.querySelectorAll('.sidebar-row')].find(n => n.textContent === 'Task fleet').click()");
@@ -95,7 +110,7 @@ module.exports = async ({ win, run, click, until, profile, stage, metadataCalls 
   assert.equal(accepted.ok, true, accepted.error);
   await refused('start', [checked.id]);
 
-  const expected = stage === 'fleet-lead-pass' ? 'pc-review' : 'held';
+  const expected = stage === 'fleet-lead-pass' || candidateMode ? 'pc-review' : 'held';
   if (stage === 'fleet-lead-crash') {
     await until('window.orbitLeadNativeProof.status().then(reply => reply.ok && reply.value.fakeCalls === 2)', 'two attested fake launches');
     const stored = JSON.parse(await readFile(checkpoint, 'utf8'));
@@ -113,6 +128,71 @@ module.exports = async ({ win, run, click, until, profile, stage, metadataCalls 
     JSON.stringify(expected) + ')', expected);
   const result = await value('status');
   assert.equal(result.job, accepted.value);
+  if (candidateMode) {
+    const permit = result.candidatePermit;
+    const files = [{ path: 'guide/lead-result.txt', text: 'Reviewed guide result.\n' },
+      { path: 'examples/lead-result.txt', text: 'Reviewed examples result.\n' }];
+    assert.equal(permit.base, before);
+    assert.deepEqual(permit.files, files);
+    assert.equal(result.fakeCalls, 3);
+    assert.deepEqual(result.reservations, []);
+    assert.deepEqual(result.events.filter(event => ['fake-rejected', 'fake-reviewed', 'retry'].includes(event.kind)), [
+      { kind: 'fake-rejected', task: 1, attempt: 1 },
+      { kind: 'fake-reviewed', task: 2, attempt: 1 },
+      { kind: 'retry', task: 1, attempt: 2, reason: 'fixture-output-rejected' },
+      { kind: 'fake-reviewed', task: 1, attempt: 2 },
+    ]);
+    const candidateRefs = () => git('for-each-ref', '--format=%(refname)', 'refs/orbit/candidates/').split(/\r?\n/).filter(Boolean);
+    await refused('approveCandidate', [manual.value.id]);
+    await refused('approveCandidate', [checked.id]);
+    await refused('approveCandidate', [result.job]);
+    assert.equal((await run('window.orbit.fleetCombineGoal(' + JSON.stringify(result.job) + ')')).ok, false);
+    focused = false;
+    await refused('approveCandidate', [permit.id]);
+    focused = true;
+    assert.deepEqual(candidateRefs(), []);
+    assert.equal(git('worktree', 'list', '--porcelain').match(/^worktree /gm).length, 1);
+    assert.deepEqual(await snapshotOriginal(), original);
+
+    git('switch', '--quiet', '-c', 'owner-work');
+    git('commit', '--quiet', '--no-gpg-sign', '--allow-empty', '--only', '-m', 'Moved since review');
+    assert.notEqual(git('rev-parse', 'HEAD'), before);
+    original = await snapshotOriginal();
+    // The displayed permit is new and distinct from the worker-start approval.
+    await run('(() => { const panel = document.createElement("section"); const terms = document.createElement("pre");' +
+      'terms.textContent = ' + JSON.stringify(JSON.stringify({ base: permit.base, files: permit.files, until: permit.until })) +
+      '; const button = document.createElement("button"); button.id = "native-lead-proof-candidate"; button.textContent = "仅创建候选版本";' +
+      'button.onclick = () => { const id = ' + JSON.stringify(permit.id) + '; window.nativeCandidateResults = Promise.all([' +
+      'window.orbitLeadNativeProof.approveCandidate(id), window.orbitLeadNativeProof.approveCandidate(id)]).then(results => {' +
+      'if (results[0].ok) { const output = document.createElement("output"); output.id = "lead-candidate-result";' +
+      'output.textContent = "已审阅的提交：" + results[0].value.reviewedCommit + "。应用到当前分支前，需要在电脑上重新批准。";' +
+      'panel.append(output); } return results; }); };' +
+      'panel.append(terms, button); document.querySelector(".fleet-plan").append(panel); })()');
+    await click('#native-lead-proof-candidate');
+    const [candidate, duplicate] = await run('window.nativeCandidateResults');
+    assert.equal(candidate.ok, true, candidate.error);
+    assert.equal(duplicate.ok, false, 'A concurrent duplicate cannot reuse the one-use approval');
+    const { ref, commit, reviewedCommit } = candidate.value;
+    assert.equal(reviewedCommit, before);
+    assert.equal(await run('document.getElementById("lead-candidate-result").textContent'),
+      '已审阅的提交：' + before + '。应用到当前分支前，需要在电脑上重新批准。');
+    assert.equal(ref, 'refs/orbit/candidates/' + result.job);
+    assert.deepEqual(candidateRefs(), [ref]);
+    assert.equal(git('rev-parse', ref), commit);
+    assert.deepEqual(git('diff', '--name-only', before, ref).split(/\r?\n/), files.map(file => file.path).sort());
+    for (const file of files) assert.equal(git('show', ref + ':' + file.path), file.text.trimEnd());
+    assert.equal(git('rev-list', '--count', before + '..' + ref), '2');
+    assert.deepEqual(await snapshotOriginal(), original);
+    assert.equal((await run('window.orbit.fleetCombineGoal(' + JSON.stringify(result.job) + ')')).ok, false);
+    await refused('approveCandidate', [permit.id]);
+    const finished = await value('status');
+    assert.equal(finished.state, 'candidate-ready');
+    assert.deepEqual(finished.candidate, { ref, commit, reviewedCommit });
+    assert.ok(!finished.candidatePermit);
+    assert.ok(metadataCalls() > 0, 'Only synthetic model catalog checks are used');
+    console.log('Lead proof rejected one exact fake result, retried its scope, and prepared only one reviewed candidate after PC approval; original HEAD, index and draft stayed intact.');
+    return win.close();
+  }
   if (stage === 'fleet-lead-held') {
     assert.equal(result.fakeCalls, 0);
     assert.ok(result.events.some(item => item.kind === 'held' && item.reason === 'job-cap'));

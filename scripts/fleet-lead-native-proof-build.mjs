@@ -13,7 +13,8 @@ export async function allocateLeadProofRuns(allocate) {
   const pass = await allocate();
   const held = await allocate();
   const crash = await allocate();
-  assert.equal(new Set([normal, invalid, pass, held, crash]).size, 5);
+  const candidate = await allocate();
+  assert.equal(new Set([normal, invalid, pass, held, crash, candidate]).size, 6);
   return [
     { stage: 'fleet-lead-normal-denied', profile: normal, seed: true },
     { stage: 'fleet-lead-invalid-stage', profile: invalid, seed: false, deniedExit: 73 },
@@ -21,6 +22,7 @@ export async function allocateLeadProofRuns(allocate) {
     { stage: 'fleet-lead-held', profile: held, seed: true },
     { stage: 'fleet-lead-crash', profile: crash, seed: true },
     { stage: 'fleet-lead-reopen', profile: crash, seed: false },
+    { stage: 'fleet-lead-candidate', profile: candidate, seed: true },
   ];
 }
 
@@ -30,7 +32,7 @@ export async function buildFleetLeadNativeProof() {
     for (const file of await readdir(dir)) {
       if (!/\.(?:js|cjs)$/.test(file)) continue;
       const content = await readFile(resolve(dir, file), 'utf8');
-      assert.doesNotMatch(content, /orbitLeadNativeProof|leadNativeProof(?:Check|Start|Status)|fleet-lead-native-proof\.json|checkLeadProof|takeLeadProof|lead proof terms unavailable|jobMicros|taskMicros/,
+      assert.doesNotMatch(content, /orbitLeadNativeProof|leadNativeProof(?:Check|Start|Status|ApproveCandidate)|fleet-lead-native-proof\.json|fixture-output-rejected|fleet-lead-candidate|candidate-preparing|Rejected fixture output|lead-result\.txt|checkLeadProof|takeLeadProof|lead proof terms unavailable|jobMicros|taskMicros/,
         'The shipped app must not contain the proof IPC, storage or fake worker runtime');
     }
   }

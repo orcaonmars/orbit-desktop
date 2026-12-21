@@ -114,7 +114,7 @@ async function stage(name, enabled = true, seed, currentProfile = profile) {
   if (seed) await writeFile(join(currentProfile, 'window.json'), JSON.stringify({ width: 1280, height: 800 }));
   await writeFile(dataFile, JSON.stringify(data));
   await runElectronIn(currentProfile, 0, 'scripts/continuity-app.cjs',
-    name === 'fleet-lead-normal-denied' ? '--stage=fleet-lead-pass' : '--stage=' + name,
+    name === 'fleet-lead-normal-denied' ? '--stage=fleet-lead-candidate' : '--stage=' + name,
     ...(name === 'fleet-lead-normal-denied' ? ['--orbit-use-normal-proof-negative'] : []),
     ...(['photo-stack', 'photo-batch', 'fleet-plan', 'history-import', 'provider-relay'].includes(name) ? ['--force-high-contrast'] : []));
 }

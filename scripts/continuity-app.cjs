@@ -7,9 +7,9 @@ const root = resolve('.cache');
 const profile = app.commandLine.getSwitchValue('user-data-dir');
 const requestedStage = app.commandLine.getSwitchValue('stage');
 // The negative uses the exact otherwise-valid proof stage but launches regular shipped code.
-const deniedLeadProof = requestedStage === 'fleet-lead-pass' && app.commandLine.hasSwitch('orbit-use-normal-proof-negative');
+const deniedLeadProof = requestedStage === 'fleet-lead-candidate' && app.commandLine.hasSwitch('orbit-use-normal-proof-negative');
 const stage = deniedLeadProof ? 'fleet-lead-normal-denied' : requestedStage;
-const leadProof = ['fleet-lead-pass', 'fleet-lead-held', 'fleet-lead-crash', 'fleet-lead-reopen', 'fleet-lead-invalid-stage'].includes(stage);
+const leadProof = ['fleet-lead-pass', 'fleet-lead-held', 'fleet-lead-crash', 'fleet-lead-reopen', 'fleet-lead-candidate', 'fleet-lead-invalid-stage'].includes(stage);
 let proofMetadata = 0;
 if (leadProof) globalThis.fetch = async (url, init) => {
   assert.equal(String(url), 'http://127.0.0.1:1234/v1/models', 'Proof blocks every real model/HTTP call');
