@@ -40,12 +40,38 @@ export function photoLinks(chat: string, messages: readonly Message[]) {
 const prose = new Set(['p', 'em', 'strong', 'del', 'blockquote', 'ol', 'ul', 'li', 'table', 'thead', 'tbody',
   'tr', 'th', 'td', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
 
+// "photo **1**" renders as the text "photo " followed by <strong>1</strong>.
+const splitLabel = /(?<![\p{L}\p{N}_/@.\\])photo[ \t]+$/iu;
+const splitNumber = /^#?([1-9]\d{0,8})$/u;
+const splitEnd = /^(?:[\p{L}\p{N}_/\\]|[.,:][\p{L}\p{N}]|[ \t]*[-\u2013\u2014][ \t]*\d)/u;
+
+/** Join a label whose number alone is emphasised into one reference, applying the same boundary rules. */
+function joinSplit(children: ElementContent[], photos: PhotoLinks) {
+  const joined: ElementContent[] = [];
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i], number = children[i + 1], after = children[i + 2];
+    const label = child.type === 'text' ? splitLabel.exec(child.value) : null;
+    const digits = label && number?.type === 'element' && (number.tagName === 'strong' || number.tagName === 'em') &&
+      number.children.length === 1 && number.children[0].type === 'text' ? splitNumber.exec(number.children[0].value) : null;
+    if (child.type !== 'text' || !label || !digits || number?.type !== 'element' || !photos.has(Number(digits[1])) ||
+      (after?.type === 'text' && splitEnd.test(after.value))) {
+      joined.push(child);
+      continue;
+    }
+    if (label.index) joined.push({ type: 'text', value: child.value.slice(0, label.index) });
+    joined.push({ type: 'element', tagName: 'button', properties: { value: digits[1] },
+      children: [{ type: 'text', value: label[0] }, number] });
+    i++;
+  }
+  return joined;
+}
+
 /** Transform text nodes only. No HTML parsing, dynamic href, inline script or file path. */
 export function linkPhotos(photos: PhotoLinks) {
   return () => (root: Root) => {
     function visit(parent: Element) {
       if (!prose.has(parent.tagName) || parent.children.some(child => child.type !== 'text' && child.type !== 'element')) return;
-      parent.children = parent.children.flatMap((child): ElementContent[] => {
+      parent.children = joinSplit(parent.children, photos).flatMap((child): ElementContent[] => {
         if (child.type === 'element') visit(child);
         if (child.type !== 'text') return [child];
         let start = 0;
