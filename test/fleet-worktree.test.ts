@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FleetService } from '../src/main/fleet/service';
+import { gitIn } from '../src/main/git';
 import { branchFor, branchSlug, createWorktree, finishWorktree } from '../src/main/fleet/worktree';
 
 vi.mock('electron', () => ({ safeStorage: {} }));
@@ -83,6 +84,44 @@ describe('a separate copy', () => {
     await finishWorktree(worktree, 'Gone', 'keep');
     expect(git(root, 'worktree', 'list')).not.toContain('55556666');
     expect(git(root, 'branch', '--list', worktree.branch)).toContain(worktree.branch);
+  });
+
+  it.each(['keep', 'discard'] as const)('removes nothing when Git cannot read a copy that still exists (%s)', async mode => {
+    const { worktree } = await createWorktree(root, data, '99990000', 'Unreadable');
+    await writeFile(join(worktree.root, 'unsaved.md'), 'only copy\n');
+    const failing: typeof gitIn = cwd => {
+      const run = gitIn(cwd);
+      return (args, options) => cwd === worktree.root && args[0] === 'rev-parse' ? Promise.reject(new Error('Git timed out')) : run(args, options);
+    };
+    await expect(finishWorktree(worktree, 'Unreadable', mode, failing)).rejects.toThrow('nothing was removed');
+    expect(await readFile(join(worktree.root, 'unsaved.md'), 'utf8')).toBe('only copy\n');
+    expect(git(root, 'branch', '--list', worktree.branch)).toContain(worktree.branch);
+    // Once Git can read it again, the same action still saves the work.
+    if (mode === 'keep') expect(await finishWorktree(worktree, 'Unreadable', mode)).toMatchObject({ committed: true });
+  });
+
+  it('finishes when Git drops its record but leaves the folder behind', async () => {
+    const { worktree } = await createWorktree(root, data, '12121212', 'Leftover');
+    await writeFile(join(worktree.root, 'work.md'), 'work\n');
+    const partial: typeof gitIn = cwd => {
+      const run = gitIn(cwd);
+      return async (args, options) => {
+        const result = await run(args, options);
+        if (args[0] !== 'worktree' || args[1] !== 'remove') return result;
+        await mkdir(worktree.root);
+        await writeFile(join(worktree.root, 'locked.md'), 'left behind\n');
+        throw new Error('failed to delete');
+      };
+    };
+    expect(await finishWorktree(worktree, 'Leftover', 'keep', partial)).toMatchObject({ committed: true });
+    expect(existsSync(worktree.root)).toBe(false);
+    expect(git(root, 'show', worktree.branch + ':work.md')).toBe('work');
+
+    // A leftover folder from an earlier attempt can be discarded, but is never treated as saved work.
+    await mkdir(worktree.root);
+    await expect(finishWorktree(worktree, 'Leftover', 'keep')).rejects.toThrow('nothing was removed');
+    await finishWorktree(worktree, 'Leftover', 'discard');
+    expect(existsSync(worktree.root)).toBe(false);
   });
 
   it('explains folders that cannot have a copy', async () => {

@@ -1,5 +1,5 @@
-import { mkdir, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { lstat, mkdir, rm } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import type { FleetWorktree } from '../../fleet-types';
 import { gitIn } from '../git';
 
@@ -48,12 +48,27 @@ export async function createWorktree(source: string, userData: string, taskId: s
  */
 export async function finishWorktree(worktree: FleetWorktree, title: string, mode: 'keep' | 'discard', git = gitIn) {
   const inCopy = git(worktree.root);
+  const inSource = git(worktree.source);
+  const removeFolder = () => rm(worktree.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  // Git can drop its record of a copy and still leave the folder behind, for example when a file in it is open.
+  const forgotten = async () => {
+    const lines = (await inSource(['worktree', 'list', '--porcelain'])).split(/\r?\n/);
+    return !lines.some(line => line.startsWith('worktree ') && basename(line.slice(9)) === basename(worktree.root));
+  };
   let committed = false;
-  let exists = true;
-  try {
-    await inCopy(['rev-parse', '--show-toplevel']);
-  } catch {
-    exists = false;
+  // Only a missing folder means the copy is gone. Any other failure could hide unsaved work, so nothing is removed.
+  let exists = await lstat(worktree.root).then(() => true, (error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  });
+  if (exists) {
+    try {
+      await inCopy(['rev-parse', '--show-toplevel']);
+    } catch (error) {
+      if (mode !== 'discard' || !await forgotten()) throw new Error('Git could not read the separate copy, so nothing was removed. Check the copy\'s folder, then try again.', { cause: error });
+      await removeFolder();
+      exists = false;
+    }
   }
   if (mode === 'keep' && exists) {
     if ((await inCopy(['status', '--porcelain', '--untracked-files=all'])).trim()) {
@@ -62,12 +77,15 @@ export async function finishWorktree(worktree: FleetWorktree, title: string, mod
       committed = true;
     }
   }
-  const inSource = git(worktree.source);
-  if (exists) await inSource(['worktree', 'remove', ...(mode === 'discard' ? ['--force'] : []), worktree.root], { timeout: 120_000 });
-  else {
-    await rm(worktree.root, { recursive: true, force: true, maxRetries: 3 });
-    await inSource(['worktree', 'prune']);
-  }
+  if (exists) {
+    try {
+      await inSource(['worktree', 'remove', ...(mode === 'discard' ? ['--force'] : []), worktree.root], { timeout: 120_000 });
+    } catch (error) {
+      // Git checks for unsaved work before it drops its record, so what is left here is safe to delete.
+      if (!await forgotten()) throw error;
+      await removeFolder();
+    }
+  } else await inSource(['worktree', 'prune']);
   if (mode === 'discard') {
     try { await inSource(['branch', '-D', worktree.branch]); } catch (error) { if (!(error instanceof Error && 'git' in error)) throw error; }
   }
