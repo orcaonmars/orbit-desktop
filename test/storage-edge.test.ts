@@ -108,6 +108,7 @@ describe('Storage credentials', () => {
     expect(await storage.key('conn-1')).toBe(secret);
     await storage.forgetKey('conn-1');
     await expect(storage.key('conn-1')).rejects.toThrow('Orbit could not open this saved credential.');
+    await expect(storage.key('conn-1')).rejects.toMatchObject({ cause: { code: 'ENOENT' } });
   });
 
   it('refuses unsafe ids before touching any file', async () => {

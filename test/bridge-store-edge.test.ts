@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -78,12 +78,23 @@ describe('phone settings files', () => {
     expect(JSON.parse(await readFile(join(nested, 'phone-bridge.json'), 'utf8')).port).toBe(20000);
   });
 
-  it('returns defaults for a missing folder or a damaged file', async () => {
+  it('returns defaults for a missing folder, and sets a damaged file aside', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'orbit-bridge-'));
     directories.push(directory);
     expect(await loadBridgeConfig(join(directory, 'missing'))).toEqual(defaultBridgeConfig());
     await writeFile(join(directory, 'phone-bridge.json'), '{broken');
     expect(await loadBridgeConfig(directory)).toEqual(defaultBridgeConfig());
+    const [aside] = await readdir(directory);
+    expect(aside).toMatch(/^phone-bridge\.json\..+\.damaged$/);
+    expect(await readFile(join(directory, aside), 'utf8')).toBe('{broken');
+  });
+
+  it('refuses to start from empty settings when the saved ones cannot be read', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'orbit-bridge-'));
+    directories.push(directory);
+    // A folder in the file's place fails to read the way a locked file does, on every system.
+    await mkdir(join(directory, 'phone-bridge.json'));
+    await expect(loadBridgeConfig(directory)).rejects.toThrow('could not read the phone settings');
   });
 });
 
@@ -95,6 +106,18 @@ describe('PC identity', () => {
     expect(pair.privateKey.equals(privateKey)).toBe(true);
     expect(pair.publicKey.equals(publicKeyFor(privateKey))).toBe(true);
     expect(write).not.toHaveBeenCalled();
+  });
+
+  it('keeps a key that cannot be opened while a phone is paired', async () => {
+    const write = vi.fn(async () => undefined);
+    const locked = async () => { throw new Error('locked', { cause: Object.assign(new Error(), { code: 'EBUSY' }) }); };
+    const missing = async () => { throw new Error('missing', { cause: Object.assign(new Error(), { code: 'ENOENT' }) }); };
+    await expect(loadIdentity(locked, write, true)).rejects.toThrow('left your paired phones alone');
+    await expect(loadIdentity(async () => { throw new Error('could not unlock'); }, write, true)).rejects.toThrow('left your paired phones alone');
+    expect(write).not.toHaveBeenCalled();
+    await loadIdentity(locked, write, false);
+    await loadIdentity(missing, write, true);
+    expect(write).toHaveBeenCalledTimes(2);
   });
 
   it('makes and stores a new key when the saved one is missing or the wrong size', async () => {

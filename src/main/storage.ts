@@ -186,8 +186,9 @@ export class Storage {
     if (this.platform === 'linux') throw new Error('Opening saved credentials on Linux is not supported. Choose a keyless local server.');
     let encrypted: Buffer;
     try { encrypted = await readFile(join(this.#dir, credentialName(id))); }
-    catch {
-      throw new Error('Orbit could not open this saved credential.');
+    catch (error) {
+      // The cause lets a caller tell a missing credential from one that is briefly locked.
+      throw new Error('Orbit could not open this saved credential.', { cause: error });
     }
     try {
       const decrypted = await safeStorage.decryptStringAsync(encrypted);

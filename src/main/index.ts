@@ -1304,10 +1304,15 @@ const phoneLogEvents: Record<string, DiagnosticEvent> = {
 let bridgeError: string | undefined;
 async function startBridge() {
   const directory = app.getPath('userData');
-  const config = await loadBridgeConfig(directory);
-  let identity;
-  try { identity = await loadIdentity(() => storage.key('phone-identity'), value => storage.storeKey('phone-identity', value)); }
-  catch { bridgeError = 'Windows could not protect the phone key, so phone access is unavailable.'; return; }
+  let config, identity;
+  try {
+    config = await loadBridgeConfig(directory);
+    identity = await loadIdentity(() => storage.key('phone-identity'), value => storage.storeKey('phone-identity', value), config.devices.length > 0);
+  } catch (error) {
+    bridgeError = error instanceof Error && error.message.startsWith('Orbit could not') ? error.message
+      : 'Windows could not protect the phone key, so phone access is unavailable.';
+    return;
+  }
   phoneHost = new PhoneHost({
     name: () => hostname().slice(0, 60) || 'Orbit PC',
     version: () => app.getVersion(),
