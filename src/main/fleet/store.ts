@@ -178,6 +178,15 @@ function sanitizeApproval(value: unknown): FleetApproval | undefined {
 }
 
 /** A saved budget is kept only when it is in range; the used time never exceeds it. */
+/** A damaged cap never turns into no cap: it reads as already spent, so the task can't take another paid turn. */
+function spendOf(task: Partial<FleetTask>): Pick<FleetTask, 'spendCapMicros' | 'spentMicros'> {
+  const spentMicros = count(task.spentMicros);
+  if (task.spendCapMicros === undefined) return spentMicros ? { spentMicros } : {};
+  const cap = task.spendCapMicros;
+  const valid = Number.isSafeInteger(cap) && cap >= fleetLimits.minSpendCapUsd * 1_000_000 && cap <= fleetLimits.maxSpendCapUsd * 1_000_000;
+  return { spendCapMicros: valid ? cap : 0, spentMicros };
+}
+
 function budgetOf(task: Partial<FleetTask>): Pick<FleetTask, 'budgetMs' | 'budgetUsedMs'> {
   const budgetMs = count(task.budgetMs);
   if (budgetMs < fleetLimits.minBudgetHours * 3_600_000 || budgetMs > fleetLimits.maxBudgetHours * 3_600_000) return {};
@@ -224,6 +233,7 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
     maxTurns: Math.min(Math.max(count(task.maxTurns) || 40, 1), 200),
     ...(count(task.turnGrant) > 0 ? { turnGrant: Math.min(count(task.turnGrant), 200) } : {}),
     ...budgetOf(task),
+    ...spendOf(task),
     status: waiting || (uncertain && status !== 'stopped') ? 'needs-attention' : resumes ? 'queued' : interrupted ? 'paused' : status,
     health: healthValues.includes(task.health as FleetHealth) ? task.health as FleetHealth : 'healthy',
     healthNote: readPage && approval ? 'Waiting for page review on the PC.' : note ?? text(task.healthNote, 300),

@@ -132,6 +132,10 @@ export interface FleetTask {
   budgetMs?: number;
   /** Active time used from the current budget. Reset to zero on Resume. */
   budgetUsedMs?: number;
+  /** Optional spending cap for the whole task in millionths of a US dollar. Resume never raises or resets it. */
+  spendCapMicros?: number;
+  /** Estimated spend so far in millionths of a US dollar, counted from each reply's reported usage. */
+  spentMicros?: number;
   status: FleetTaskStatus;
   health: FleetHealth;
   healthNote: string;
@@ -268,7 +272,27 @@ export const fleetLimits = {
   maxKeyLength: 512,
   minBudgetHours: 0.1,
   maxBudgetHours: 72,
+  minSpendCapUsd: 0.01,
+  maxSpendCapUsd: 1000,
 } as const;
+
+/** The plain notes shown when a task pauses to keep its spending cap. */
+export const spendCapNote = 'Spending cap reached.';
+export const spendUnpricedNote = 'Paused to keep the spending cap: this model reported no usage Orbit can price.';
+
+/** A dollar amount for a spending cap, as millionths of a dollar. Undefined means no cap. */
+export function spendCapFromUsd(usd: unknown): number | undefined {
+  if (usd === undefined || usd === null || usd === '' || usd === 0) return undefined;
+  if (typeof usd !== 'number' || !Number.isFinite(usd) || usd < fleetLimits.minSpendCapUsd || usd > fleetLimits.maxSpendCapUsd) {
+    throw new Error(`Choose a spending cap from US$${fleetLimits.minSpendCapUsd} to US$${fleetLimits.maxSpendCapUsd}.`);
+  }
+  return Math.round(usd * 1_000_000);
+}
+
+/** True once a capped task has nothing left to spend. */
+export function spendCapReached(task: Pick<FleetTask, 'spendCapMicros' | 'spentMicros'>): boolean {
+  return task.spendCapMicros !== undefined && (task.spentMicros ?? 0) >= task.spendCapMicros;
+}
 
 /** The plain note shown when a task pauses because its time budget ran out. */
 export const budgetUsedNote = 'Time budget used.';

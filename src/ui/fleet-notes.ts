@@ -7,7 +7,7 @@ const FLEET_NOTES = [
   en.l10n_the_goal_is_complete, en.l10n_this_key_is_rate_limited_trying_another_key, en.l10n_the_model_reported_the_goal_as_complete,
   en.l10n_the_last_three_replies_repeat_each_other, en.l10n_the_last_two_replies_do_not_mention_the_goal,
   en.l10n_the_provider_rejected_this_key_check_it_then_cho, en.l10n_this_key_is_out_of_credit_add_credit_with_the_pr,
-  en.l10n_the_task_didn_t_finish,
+  en.l10n_the_task_didn_t_finish, en.fleet_spend_cap_reached, en.fleet_spend_unpriced,
 ] as const;
 /** Fleet writes these notes in English. Only whole sentences Orbit wrote are translated; anything else stays verbatim. */
 export function localFleetNote(text: string): string {

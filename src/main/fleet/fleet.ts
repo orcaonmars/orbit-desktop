@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { isKeylessProvider, presets, type KeylessProviderKind, type ProviderKind } from '../../shared';
-import { budgetFromHours, budgetUsedNote, fleetLimits, steerLimits, type FleetApproval, type FleetAutonomy, type FleetBrowse, type FleetKey, type FleetSnapshot, type FleetTask, type FleetTotals, type FleetTurn, type FleetWorktree } from '../../fleet-types';
+import { budgetFromHours, budgetUsedNote, fleetLimits, spendCapFromUsd, spendCapNote, spendCapReached, spendUnpricedNote, steerLimits, type FleetApproval, type FleetAutonomy, type FleetBrowse, type FleetKey, type FleetSnapshot, type FleetTask, type FleetTotals, type FleetTurn, type FleetWorktree } from '../../fleet-types';
 import { classifyStatus, type KeyOutcome, type KeyPool, type Lease } from './keys';
 import { assess, extractCheckpoint, interruptionNote, interruptionNudge, nudgeFor, nudges, parseStatus } from './monitor';
 import { retryDelayMs } from '../../continuity-status';
@@ -23,6 +23,8 @@ export interface TurnRequest {
 export interface TurnResult extends TurnOutcome {
   text: string;
   tokens: number;
+  /** Estimated cost of this turn in millionths of a dollar. Absent when the reply's usage can't be priced. */
+  costMicros?: number;
 }
 
 export type TurnRunner = (request: TurnRequest) => Promise<TurnResult>;
@@ -90,6 +92,8 @@ export interface CreateTaskInput {
   readPage?: string;
   /** Optional time budget in hours (0.1 to 72). Absent or zero means no budget. */
   budgetHours?: number;
+  /** Optional spending cap for the whole task in US dollars. Absent or zero means no cap. */
+  spendCapUsd?: number;
 }
 
 /** A tick that arrives much later than expected (for example after sleep) counts at most this much budget time. */
@@ -179,6 +183,7 @@ export class Fleet {
     const now = this.#clock();
     const maxTurns = Math.min(Math.max(Math.floor(input.maxTurns ?? fleetLimits.defaultTurns), 1), fleetLimits.maxTurns);
     const budgetMs = budgetFromHours(input.budgetHours);
+    const spendCapMicros = spendCapFromUsd(input.spendCapUsd);
     const task: FleetTask = {
       id: input.id ?? randomUUID(),
       ...(input.group ? { group: input.group } : {}),
@@ -193,6 +198,7 @@ export class Fleet {
       ...(input.readPage ? { readPage: input.readPage } : {}),
       maxTurns,
       ...(budgetMs ? { budgetMs, budgetUsedMs: 0 } : {}),
+      ...(spendCapMicros !== undefined ? { spendCapMicros, spentMicros: 0 } : {}),
       status: 'queued',
       health: 'healthy',
       healthNote: '',
@@ -236,6 +242,8 @@ export class Fleet {
     const reach = Math.min(task.turns.length + 20, fleetLimits.maxTurns);
     if (task.turns.length >= turnLimitOf(task) && reach > turnLimitOf(task)) task.turnGrant = reach - task.maxTurns;
     if (task.turns.length >= fleetLimits.maxTurns) throw new Error('This task reached the maximum number of turns.');
+    // A hard cap: Resume never grants more money. Start a new task to spend more.
+    if (spendCapReached(task)) throw new Error('This task reached its spending cap. Start a new task to spend more.');
     task.status = 'queued';
     task.health = 'healthy';
     task.healthNote = '';
@@ -350,6 +358,10 @@ export class Fleet {
       if (running >= this.#concurrency) {
         continue;
       }
+      if (spendCapReached(task)) {
+        this.#pauseForSpend(task, spendCapNote);
+        continue;
+      }
       const source = isKeylessProvider(task.provider) ? task.provider : this.#pool.lease(task.provider);
       if (!source) {
         this.#markWaiting(task, now);
@@ -393,6 +405,23 @@ export class Fleet {
   subscribe(listener: () => void): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
+  }
+
+  /** Count a finished turn's cost. Returns the pause note when a capped task must not take another turn. */
+  #chargeSpend(task: FleetTask, result: TurnResult): string | undefined {
+    const cost = result.costMicros;
+    if (cost !== undefined && Number.isFinite(cost) && cost > 0) task.spentMicros = (task.spentMicros ?? 0) + Math.ceil(cost);
+    if (task.spendCapMicros === undefined) return;
+    if (cost === undefined || !Number.isFinite(cost)) return spendUnpricedNote;
+    return spendCapReached(task) ? spendCapNote : undefined;
+  }
+
+  #pauseForSpend(task: FleetTask, note: string) {
+    task.status = 'paused';
+    task.health = 'healthy';
+    task.healthNote = note;
+    task.retryAt = undefined;
+    this.#save(task);
   }
 
   /** Charge active time to each budgeted task, and pause any task whose budget is used up. */
@@ -470,6 +499,7 @@ export class Fleet {
       const result = await waitForTurn(turn, task, signal);
       signal.throwIfAborted();
       this.#pool.settle(lease, { kind: 'ok', tokens: result.tokens });
+      const spendStop = this.#chargeSpend(task, result);
       // Usage can include reasoning even when the model returned no visible answer or action.
       if (!result.text.trim() && !result.approval && result.question === undefined && result.toolResult === undefined) {
         task.turns.push({ index: task.turns.length + 1, at: this.#clock(), keyLabel, nudge: sent, status: 'failed',
@@ -489,6 +519,10 @@ export class Fleet {
       }
       this.#completeTurn(task, sent, keyLabel, result);
       this.#applyOutcome(task, result);
+      // The step this turn asked for still waits for review; only the next turn is held back.
+      if (spendStop && task.status !== 'done' && task.status !== 'stopped' && !task.approval && task.question === undefined) {
+        this.#pauseForSpend(task, spendStop);
+      }
     } catch (error) {
       if (task.effectInFlight) {
         this.#pool.settle(lease, { kind: 'released' });

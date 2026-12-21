@@ -51,6 +51,22 @@ function formatWait(ms: number) {
 
 /** Remaining time budget for the task row, such as "1 h 20 min left". Empty when the task has no budget. */
 /** A calm message when the time budget field holds a value Fleet cannot use. Empty means no limit. */
+export function spendCapProblem(value: string): string | undefined {
+  const text = value.trim();
+  if (!text) return undefined;
+  const usd = Number(text);
+  if (!Number.isFinite(usd) || usd < fleetLimits.minSpendCapUsd || usd > fleetLimits.maxSpendCapUsd) {
+    return uiText(en.fleet_spend_cap_problem, fleetLimits.minSpendCapUsd, fleetLimits.maxSpendCapUsd);
+  }
+  return undefined;
+}
+
+function spendLine(task: FleetTask): string {
+  const usd = (micros: number) => (micros / 1_000_000).toFixed(2);
+  if (task.spendCapMicros !== undefined) return uiText(en.fleet_spent_of_cap, usd(task.spentMicros ?? 0), usd(task.spendCapMicros));
+  return task.spentMicros ? uiText(en.fleet_spent, usd(task.spentMicros)) : '';
+}
+
 export function budgetProblem(value: string): string | undefined {
   const text = value.trim();
   if (!text) return undefined;
@@ -360,6 +376,8 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
   const [maxTurns, setMaxTurns] = useState(40);
   const [budgetHours, setBudgetHours] = useState('');
   const budgetError = budgetProblem(budgetHours);
+  const [spendCap, setSpendCap] = useState('');
+  const spendError = spendCapProblem(spendCap);
   const [open, setOpen] = useState<string>();
   const [now, setNow] = useState(Date.now());
   const [folder, setFolder] = useState('');
@@ -631,8 +649,8 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
             <span><strong>{uiText(en.open_pages_without_asking)}</strong> <small>{uiText(en.fleet_can_read_many_pages_confirm_each_click_entry)}</small></span></label></>}
         </fieldset>}
         <details className="fleet-wide fleet-options">
-          <summary>{uiText(en.title_limits_and_schedule)}<span>{budgetError ? uiText(en.check_the_time_budget) : [title.trim(), maxTurns + ' turns',
-              budgetHours && budgetHours + ' h', repeat === 'once' ? uiText(en.l10n_run_once) : describeRepeat({ repeat, time, day })].filter(Boolean).join(' · ')}</span>
+          <summary>{uiText(en.title_limits_and_schedule)}<span>{budgetError ? uiText(en.check_the_time_budget) : spendError ? uiText(en.check_the_spending_cap) : [title.trim(), maxTurns + ' turns',
+              budgetHours && budgetHours + ' h', spendCap.trim() && 'US$' + spendCap.trim(), repeat === 'once' ? uiText(en.l10n_run_once) : describeRepeat({ repeat, time, day })].filter(Boolean).join(' · ')}</span>
           </summary>
           <div className="fleet-form">
             <label className="fleet-wide">{uiText(en.title_optional)}<input value={title} maxLength={fleetLimits.maxTitleLength} onChange={event => setTitle(event.target.value)}/>
@@ -644,6 +662,11 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
                 onChange={event => setBudgetHours(event.target.value)}/>
               {budgetError && <ErrorNote id="fleet-budget-error" error={budgetError}/>}
             </label>
+            {repeat === 'once' && <label>{uiText(en.fleet_spend_cap_optional)}<input type="number" min={fleetLimits.minSpendCapUsd} max={fleetLimits.maxSpendCapUsd} step={0.01} value={spendCap}
+                placeholder={uiText(en.no_limit)} aria-invalid={spendError ? true : undefined} aria-describedby={spendError ? 'fleet-spend-error' : 'fleet-spend-help'}
+                onChange={event => setSpendCap(event.target.value)}/>
+              {spendError ? <ErrorNote id="fleet-spend-error" error={spendError}/> : <small id="fleet-spend-help">{uiText(en.fleet_spend_cap_help)}</small>}
+            </label>}
             <div className="fleet-wide fleet-repeat">
               <label>{uiText(en.repeat)}<select value={repeat} onChange={event => {
                   setRepeat(event.target.value as ScheduleRepeat | 'once');
@@ -668,15 +691,16 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
           </div>
         </details>
         <div className="fleet-actions">
-          <button className="primary" disabled={busy || Boolean(budgetError) || !goal.trim() || !model.trim() || (reading && (!readPage.trim() || needsProvider)) || (repeat !== 'once' && !time) || (folder !== '' && autonomy === 'auto' && !autoAccepted)} onClick={() => {
+          <button className="primary" disabled={busy || Boolean(budgetError) || (repeat === 'once' && Boolean(spendError)) || !goal.trim() || !model.trim() || (reading && (!readPage.trim() || needsProvider)) || (repeat !== 'once' && !time) || (folder !== '' && autonomy === 'auto' && !autoAccepted)} onClick={() => {
             const input = {
               title, goal, model, provider: taskProvider, maxTurns,
               ...(budgetHours.trim() && Number(budgetHours) > 0 ? { budgetHours: Number(budgetHours) } : {}),
+              ...(repeat === 'once' && spendCap.trim() ? { spendCapUsd: Number(spendCap) } : {}),
               ...(folder ? { workspace: folder, autonomy, confirmedWorkspace: autoAccepted ? folder : undefined, ...(separate ? { separate: true } : {}) } : {}),
               ...(reading ? { readPage: readPage.trim() } : {}),
               ...(browsePages && repeat === 'once' && (browse === 'ask' || browse === 'allow') ? { browse } : {}),
             };
-            const done = () => { setBrowse('off'); setReadPage(''); setGoal(''); setTitle(''); setBudgetHours(''); setAutoAccepted(false); setSection(repeat === 'once' ? 'tasks' : 'schedules'); setRepeat('once'); };
+            const done = () => { setBrowse('off'); setReadPage(''); setGoal(''); setTitle(''); setBudgetHours(''); setSpendCap(''); setAutoAccepted(false); setSection(repeat === 'once' ? 'tasks' : 'schedules'); setRepeat('once'); };
             if (repeat === 'once') void run(() => window.orbit.fleetCreateTask(input), done);
             else void run(() => window.orbit.fleetCreateSchedule({ ...input, repeat, time, ...(repeat === 'weekly' ? { day } : {}) }), done);
           }}>{repeat === 'once' ? uiText(en.start_task) : uiText(en.save_schedule)}</button>
@@ -807,7 +831,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
             <TurnArc task={task} stale={Boolean(loadError)}/>
             <small className={'watch-status ' + watch.tone} data-watch={watch.label} title={task.approval || task.question ? undefined : localDetail(watch.detail)}>
               <b>{localStatus(cardStatus(task, watch))}</b>
-              <span id={`fleet-budget-${task.id}`}>{task.health in healthLabels ? `${uiText(healthLabels[task.health as keyof typeof healthLabels])} · ` : ''}{turnCount(task)}{task.budgetMs ? ` · ${formatBudget(task)}` : ''} · {task.model}</span>
+              <span id={`fleet-budget-${task.id}`}>{task.health in healthLabels ? `${uiText(healthLabels[task.health as keyof typeof healthLabels])} · ` : ''}{turnCount(task)}{task.budgetMs ? ` · ${formatBudget(task)}` : ''}{spendLine(task)} · {task.model}</span>
             </small>
             {watch.label === 'Restarted' && <small>{localDetail(watch.detail)}</small>}
           </div>

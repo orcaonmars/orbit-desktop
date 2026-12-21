@@ -605,7 +605,7 @@ export interface Orbit {
   fleetUpdateKey(id: string, patch: { enabled?: boolean; label?: string }): Promise<Reply<void>>;
   fleetRemoveKey(id: string): Promise<Reply<void>>;
   fleetCreateTask(input: { title?: string; goal: string; provider: ProviderKind | 'any'; model: string; maxTurns?: number;
-    workspace?: string; confirmedWorkspace?: string; autonomy?: 'review' | 'auto'; budgetHours?: number; separate?: boolean; browse?: 'ask' | 'allow'; readPage?: string }): Promise<Reply<FleetTask>>;
+    workspace?: string; confirmedWorkspace?: string; autonomy?: 'review' | 'auto'; budgetHours?: number; spendCapUsd?: number; separate?: boolean; browse?: 'ask' | 'allow'; readPage?: string }): Promise<Reply<FleetTask>>;
   /** Ends a fleet task's separate copy: keep its work on the branch, or discard both. */
   fleetFinishCopy(id: string, mode: 'keep' | 'discard'): Promise<Reply<{ branch: string; committed: boolean }>>;
   /** Saves a schedule that starts the task again and again while Orbit is open. */

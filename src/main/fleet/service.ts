@@ -1,7 +1,7 @@
 import { browseTool, browserActionTool, toolDefinitions } from '../tools';
 import { randomUUID } from 'node:crypto';
-import { isKeylessProvider, keyedConnections, presets, type Connection, type Message, type ProviderKind } from '../../shared';
-import { budgetFromHours, fleetLimits, type FleetSavedKey, type FleetSchedule, type FleetSnapshot, type FleetTask } from '../../fleet-types';
+import { isKeylessProvider, keyedConnections, presets, type Connection, type Message, type ProviderKind, type ReplyUsage } from '../../shared';
+import { budgetFromHours, fleetLimits, spendCapFromUsd, type FleetSavedKey, type FleetSchedule, type FleetSnapshot, type FleetTask } from '../../fleet-types';
 import { probeLocalModels, streamChat, providerBinding, providerUrl } from '../provider';
 import { maskKey } from '../storage';
 import { Fleet, observe, type CreateTaskInput, type TurnRequest, type TurnResult } from './fleet';
@@ -13,6 +13,7 @@ import { FleetBrowsers } from './browser-lifetime';
 import { matchesPageReview, pageProposal } from '../page-scope';
 import type { PageReader } from '../read-page';
 import { Workspace } from '../workspace';
+import { costField, turnCostMicros } from './spend';
 import { GoalReview } from './goal-review';
 import { draftGoalPlan } from './goal-planner';
 import { availableForGoal, GoalRun } from './goal-run';
@@ -417,7 +418,7 @@ export class FleetService {
   }
 
   async createTask(input: { title?: unknown; goal?: unknown; provider?: unknown; model?: unknown; maxTurns?: unknown;
-    workspace?: unknown; autonomy?: unknown; confirmedWorkspace?: unknown; budgetHours?: unknown; separate?: unknown; browse?: unknown; readPage?: unknown }): Promise<FleetTask> {
+    workspace?: unknown; autonomy?: unknown; confirmedWorkspace?: unknown; budgetHours?: unknown; spendCapUsd?: unknown; separate?: unknown; browse?: unknown; readPage?: unknown }): Promise<FleetTask> {
     return this.#createTask(input, randomUUID());
   }
 
@@ -427,6 +428,7 @@ export class FleetService {
     if (readPage && !this.#pageReader()) throw new Error('Turn on web pages in Settings first.');
     const provider = taskProvider(input.provider);
     if (typeof input.model !== 'string' || !input.model.trim() || input.model.length > 256) throw new Error('Enter the model name for this task.');
+    spendCapFromUsd(input.spendCapUsd === '' || input.spendCapUsd === null ? undefined : input.spendCapUsd);
     let workspace: Workspace | undefined;
     if (typeof input.workspace === 'string' && input.workspace.trim()) {
       workspace = await Workspace.open(input.workspace.trim());
@@ -457,6 +459,7 @@ export class FleetService {
       ...(typeof input.title === 'string' ? { title: input.title } : {}),
       ...(typeof input.maxTurns === 'number' ? { maxTurns: input.maxTurns } : {}),
       ...(typeof input.budgetHours === 'number' ? { budgetHours: input.budgetHours } : {}),
+      ...(input.spendCapUsd !== undefined && input.spendCapUsd !== null && input.spendCapUsd !== '' ? { spendCapUsd: input.spendCapUsd as number } : {}),
     };
     try {
       return this.#fleet.create(create);
@@ -591,15 +594,18 @@ export class FleetService {
     const tools = native ? toolDefinitions('act', 5, browser ? [browseTool, browserActionTool] : []).filter(tool => allowed.some(name => name === tool.function.name)) : undefined;
     const rules = native ? ['Call one tool per turn. Wait for the result before continuing.'] : fleetRules(task, Boolean(browser));
     const system = [request.system, ...rules, ...(browser ? [browseNote] : [])].join('\n\n');
+    let usage: ReplyUsage | undefined;
     const result = await streamChat(connection, secret, messages, request.signal,
-      () => request.onProgress(), system, tools, () => request.onProgress());
+      () => request.onProgress(), system, tools, () => request.onProgress(), undefined,
+      { change: () => {}, usage: value => { usage = value; } });
+    const costMicros = turnCostMicros(kind, usage);
     const text = result.content || (result.calls.length ? 'Requested ' + result.calls[0].name : '');
     request.signal.throwIfAborted();
     // A fixed page task never interprets calls or commands in either the response or the page.
-    if (task.readPage) return { text: result.content || '', tokens: result.tokens ?? 0 };
+    if (task.readPage) return { text: result.content || '', tokens: result.tokens ?? 0, ...costField(costMicros) };
     const step = await runStep({ task, text, calls: result.calls, userData: this.#userData, signal: request.signal, browser,
       beforeEffect: request.beforeEffect });
-    return { ...step, text: step.text ?? text, tokens: result.tokens ?? 0 };
+    return { ...step, text: step.text ?? text, tokens: result.tokens ?? 0, ...costField(costMicros) };
   }
 
   async #readSavedKey(connectionId: string) {

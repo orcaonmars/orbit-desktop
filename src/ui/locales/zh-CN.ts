@@ -1758,6 +1758,14 @@ const catalog = {
   "Changes a build file, which runs the next time you build.": "会更改构建文件，下次构建时就会运行。",
   "Changes a script, which can run commands on this PC.": "会更改脚本，脚本可以在这台电脑上运行命令。",
   "Why to look closely": "需要仔细查看的原因",
+  "Spending cap in US$ (optional)": "花费上限（美元，选填）",
+  "Enter a spending cap from US${0} to US${1}, or leave it empty for no cap.": "请输入 {0} 至 {1} 美元的花费上限；留空则不限制。",
+  "The task pauses once its spending reaches the cap, and Resume won't raise it. One step can go slightly past it. A model that reports no priced usage pauses after each step.": "花费达到上限后任务会暂停，“继续”也不会提高上限。单个步骤可能会略微超出上限。如果模型没有返回可计价的用量，任务会在每一步后暂停。",
+  "Check the spending cap": "检查花费上限",
+  " · US${0} of US${1} spent": " · 已花费 {0} 美元，上限 {1} 美元",
+  " · US${0} spent": " · 已花费 {0} 美元",
+  "Spending cap reached.": "已达到花费上限。",
+  "Paused to keep the spending cap: this model reported no usage Orbit can price.": "为遵守花费上限已暂停：此模型没有返回 Orbit 可以计价的用量。",
 } satisfies Record<(typeof english)[keyof typeof english], string>;
 
 export default catalog;
