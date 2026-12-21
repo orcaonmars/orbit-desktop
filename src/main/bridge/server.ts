@@ -11,6 +11,7 @@ import { basename, relative, resolve, isAbsolute, sep } from 'node:path';
 import { Assembler, frame, FrameReader, pieces } from './frames';
 import { HandshakeState, hmacSha256, type KeyPair, type Transport } from './noise';
 import { AddressGuard, allowedReach, Bucket, normalizeAddress, reachOf } from './policy';
+import type { LeadPhoneView } from './fleet-lead';
 import type { FleetAction, FleetStartInput, FleetTaskView, SharedFleetStart } from './protocol';
 import { defaultPort, encodeQr, pairingProofInput, parseRequest, prologue, protocolVersion, ProtocolError,
   type FolderView, type Request, type TaskEvent, type TaskSnapshot, type TaskSummary } from './protocol';
@@ -39,6 +40,10 @@ export interface DeskHost {
   controlFleet(task: string, action: FleetAction): void;
   steerFleet(task: string, text: string): void;
   answerFleet(task: string, text: string, revision?: string): void;
+  hasLead?(): boolean;
+  /** `label` names a project folder only while it is shared for Fleet. */
+  leadRun?(label: (path: string) => string | undefined): { run?: LeadPhoneView };
+  actOnLead?(input: Omit<Extract<Request, { type: 'fleet.lead.act' }>, 'id' | 'type'>, label: (path: string) => string | undefined): Promise<void>;
 }
 
 export type BridgeLog = (entry: { event: string; device?: string; reach?: string; reason?: string }) => void;
@@ -436,6 +441,11 @@ export class DeskBridge {
     return this.#config.fleetAccess && this.pinnedFolder(folder);
   }
 
+  /** The label of the shared folder that is exactly this project. A shared parent folder is not enough. */
+  private leadFolder(path: string) {
+    return this.#config.folders.find(folder => folder.path === path && this.sharedForFleet(folder))?.name;
+  }
+
   private browsable(folder: BridgeFolder) {
     return this.#files && this.pinnedFolder(folder) && shareableName(folder.name);
   }
@@ -492,7 +502,7 @@ export class DeskBridge {
     switch (request.type) {
       case 'hello':
         if (request.protocol !== protocolVersion) throw new ProtocolError('unsupported', 'Update Orbit on this phone or PC so both speak the same version.');
-        return { protocol: protocolVersion, fleetReadPage: true, ...(this.#files ? { fileReview: true } : {}),
+        return { protocol: protocolVersion, fleetReadPage: true, ...(host.hasLead?.() ? { fleetLead: true } : {}), ...(this.#files ? { fileReview: true } : {}),
           ...(this.#fixtureTimeline && this.leadTimelineScope(session, this.#fixtureTimeline.source) ? { fleetLeadTimeline: true } : {}),
           desk: { name: host.name(), version: host.version() }, device: { id: session.device!.id, name: session.device!.name }, folders: this.folders() };
       case 'ping': return {};
@@ -570,6 +580,16 @@ export class DeskBridge {
             && session.authenticated && !session.socket.destroyed && this.#sessions.has(session)
             && this.#config.devices.some(device => device.key === session.device?.key),
         });
+      }
+      case 'fleet.lead.get':
+        if (!host.leadRun) throw new ProtocolError('unsupported', 'Update Orbit on the PC to use the Fleet lead.');
+        return host.leadRun(path => this.leadFolder(path));
+      case 'fleet.lead.act': {
+        if (!host.actOnLead) throw new ProtocolError('unsupported', 'Update Orbit on the PC to use the Fleet lead.');
+        const { run, action, revision, note } = request;
+        await host.actOnLead({ run, action, revision, note }, path => this.leadFolder(path));
+        if (action === 'approve' || action === 'decline') this.log({ event: action === 'approve' ? 'approved' : 'rejected', device: session.device!.id });
+        return {};
       }
       case 'fleet.control': host.controlFleet(request.task, request.action); return {};
       case 'fleet.steer': host.steerFleet(request.task, request.text); return {};

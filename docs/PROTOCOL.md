@@ -274,3 +274,34 @@ is present (including older desktops or a partial preview), answer on the PC.
 Older phones may still view, steer and stop tasks but must update to send answers.
 Fleet approvals stay on the PC. Missing Fleet access returns `fleet-disabled`;
 a PC without Fleet returns `unsupported`.
+
+### Steering the Fleet lead
+
+A PC with the Fleet lead adds `fleetLead: true` to its `hello` reply. This signals support, not
+permission. Both requests need Fleet access, and the run's project must be exactly one of the folders
+shared with `fleet: true`. A shared parent folder isn't enough.
+
+| Request | Fields | Result |
+|---|---|---|
+| `fleet.lead.get` | none | `{ run? }`. No `run` means there is none, or its project isn't shared. |
+| `fleet.lead.act` | `run` (id), `action`: `approve`, `decline`, `stop` or `continue`; `revision` (required for `approve` and `decline`, refused otherwise); `note?` (up to 500 characters, `decline` only) | `{}` |
+
+`run` has `run` (id), `phase` (`planning`, `plan-review`, `running`, `interrupted`, `ready`, `failed`,
+`stopped` or `applied`), `goal`, `folder` (the shared label), `commit` (12 characters), `provider`,
+`model`, `parallel`, `turns`, `minutes`, `full`, `tasks`, `log` (the last 40 decisions), and optionally
+`capUsd` and `spentUsd` (absent for a model on the PC), `branch`, `problem`, and `revision` or `reviewOnPc`.
+A task has `number`, `name`, `scope`, `after`, `state` and `attempt`. A decision has `seq`, `at`, `by`
+(`owner`, `phone`, `lead` or `orbit`), `kind`, `task?` and `detail?`. Show an unknown value as text.
+
+`revision` names one exact plan. It is sent only while that plan waits and only when nothing in it was
+hidden or shortened. Otherwise `reviewOnPc: true` says to review it on the PC. Send back the revision
+that was on screen. A changed plan returns `denied`, and an earlier or unshared run returns `not-found`.
+Declining with a note asks for a new plan; without one it ends the run.
+
+```json
+{ "id": 14, "type": "fleet.lead.act", "run": "0b0e", "action": "approve", "revision": "5a1c" }
+```
+
+After a disconnect, read the run again. Never resend an action automatically. Local paths, worker notes
+and changes stay on the PC. A phone can't start a run, apply its result, approve a sensitive edit or turn
+on Full autonomy.

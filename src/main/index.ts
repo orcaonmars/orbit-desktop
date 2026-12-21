@@ -1338,6 +1338,13 @@ async function startBridge() {
       control: (id, action) => requireFleet().control(id, action),
       steer: (id, text) => requireFleet().steer(id, text),
       answer: (id, text, revision) => requireFleet().answer(id, text, revision),
+      lead: {
+        status: () => requireFleet().lead.status(),
+        approve: revision => requireFleet().lead.approve(revision, 'phone'),
+        decline: (revision, note) => requireFleet().lead.decline(revision, 'phone', note),
+        resume: () => requireFleet().lead.resume('phone'),
+        stop: () => requireFleet().lead.stop('phone'),
+      },
     },
   });
   bridge = new DeskBridge({

@@ -94,6 +94,8 @@ export type Request =
   | { id: number; type: 'task.stop'; task: string }
   | { id: number; type: 'fleet.list' }
   | { id: number; type: 'fleet.lead.timeline' }
+  | { id: number; type: 'fleet.lead.get' }
+  | { id: number; type: 'fleet.lead.act'; run: string; action: 'approve' | 'decline' | 'stop' | 'continue'; revision?: string; note?: string }
   | ({ id: number; type: 'fleet.start'; readPage?: string } & FleetText)
   | ({ id: number; type: 'fleet.startCappedText'; spendCapUsd: number } & FleetText)
   | ({ id: number; type: 'fleet.startShared'; folder: string; folderName: string } & SharedFleetStart)
@@ -163,6 +165,17 @@ export function parseRequest(raw: Buffer, fixtureLeadTimeline = false): Request 
       return { ...base, type: input.type, ticket: reference(input.ticket) };
     case 'fleet.list':
       return { ...base, type: 'fleet.list' };
+    case 'fleet.lead.get':
+      return { ...base, type: 'fleet.lead.get' };
+    case 'fleet.lead.act': {
+      const { action } = input;
+      if (Object.keys(input).some(key => !['id', 'type', 'run', 'action', 'revision', 'note'].includes(key))) throw new ProtocolError('bad-request', 'Choose one action for this run.');
+      if (action !== 'approve' && action !== 'decline' && action !== 'stop' && action !== 'continue') throw new ProtocolError('bad-request', 'Choose approve, decline, stop or continue.');
+      const decision = action === 'approve' || action === 'decline';
+      if (decision !== (input.revision !== undefined) || (input.note !== undefined && action !== 'decline')) throw new ProtocolError('bad-request', 'Review the current plan first.');
+      return { ...base, type: 'fleet.lead.act', run: id(input.run, 'run'), action,
+        ...(decision ? { revision: id(input.revision, 'plan revision') } : {}), ...(input.note === undefined ? {} : { note: text(input.note, 500, 'note') }) };
+    }
     case 'fleet.lead.timeline':
       if (!fixtureLeadTimeline) throw new ProtocolError('unsupported', 'This request type is not supported.');
       if (Object.keys(input).some(key => key !== 'id' && key !== 'type')) throw new ProtocolError('bad-request', 'Check one request.');
