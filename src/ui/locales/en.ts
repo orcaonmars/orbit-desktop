@@ -1761,3 +1761,4 @@ export const fleet_spent_of_cap = " · US${0} of US${1} spent";
 export const fleet_spent = " · US${0} spent";
 export const fleet_spend_cap_reached = "Spending cap reached.";
 export const fleet_spend_unpriced = "Paused to keep the spending cap: this model reported no usage Orbit can price.";
+export const fleet_spend_cap_per_run = " · US${0} cap per run";

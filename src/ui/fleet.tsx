@@ -662,11 +662,11 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
                 onChange={event => setBudgetHours(event.target.value)}/>
               {budgetError && <ErrorNote id="fleet-budget-error" error={budgetError}/>}
             </label>
-            {repeat === 'once' && <label>{uiText(en.fleet_spend_cap_optional)}<input type="number" min={fleetLimits.minSpendCapUsd} max={fleetLimits.maxSpendCapUsd} step={0.01} value={spendCap}
+            <label>{uiText(en.fleet_spend_cap_optional)}<input type="number" min={fleetLimits.minSpendCapUsd} max={fleetLimits.maxSpendCapUsd} step={0.01} value={spendCap}
                 placeholder={uiText(en.no_limit)} aria-invalid={spendError ? true : undefined} aria-describedby={spendError ? 'fleet-spend-error' : 'fleet-spend-help'}
                 onChange={event => setSpendCap(event.target.value)}/>
               {spendError ? <ErrorNote id="fleet-spend-error" error={spendError}/> : <small id="fleet-spend-help">{uiText(en.fleet_spend_cap_help)}</small>}
-            </label>}
+            </label>
             <div className="fleet-wide fleet-repeat">
               <label>{uiText(en.repeat)}<select value={repeat} onChange={event => {
                   setRepeat(event.target.value as ScheduleRepeat | 'once');
@@ -691,11 +691,11 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
           </div>
         </details>
         <div className="fleet-actions">
-          <button className="primary" disabled={busy || Boolean(budgetError) || (repeat === 'once' && Boolean(spendError)) || !goal.trim() || !model.trim() || (reading && (!readPage.trim() || needsProvider)) || (repeat !== 'once' && !time) || (folder !== '' && autonomy === 'auto' && !autoAccepted)} onClick={() => {
+          <button className="primary" disabled={busy || Boolean(budgetError) || Boolean(spendError) || !goal.trim() || !model.trim() || (reading && (!readPage.trim() || needsProvider)) || (repeat !== 'once' && !time) || (folder !== '' && autonomy === 'auto' && !autoAccepted)} onClick={() => {
             const input = {
               title, goal, model, provider: taskProvider, maxTurns,
               ...(budgetHours.trim() && Number(budgetHours) > 0 ? { budgetHours: Number(budgetHours) } : {}),
-              ...(repeat === 'once' && spendCap.trim() ? { spendCapUsd: Number(spendCap) } : {}),
+              ...(spendCap.trim() ? { spendCapUsd: Number(spendCap) } : {}),
               ...(folder ? { workspace: folder, autonomy, confirmedWorkspace: autoAccepted ? folder : undefined, ...(separate ? { separate: true } : {}) } : {}),
               ...(reading ? { readPage: readPage.trim() } : {}),
               ...(browsePages && repeat === 'once' && (browse === 'ask' || browse === 'allow') ? { browse } : {}),
@@ -778,7 +778,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
             <div className="fleet-task-title"><strong>{schedule.title}</strong>
               <small>{describeRepeat(schedule)} · {schedule.enabled ? uiText(en.l10n_next_run_0, formatRunTime(schedule.nextRun, now)) : uiText(en.off)}</small>
               {schedule.task.readPage && <small>{uiText(en.review_on_this_pc_each_run, schedule.task.readPage)}</small>}
-              <small>{schedule.task.model}{schedule.task.budgetHours ? uiText(en.l10n_0_h_budget_per_run, schedule.task.budgetHours) : ''}{schedule.task.workspace ? (schedule.task.separate ? uiText(en.l10n_separate_copy_of_0, schedule.task.workspace) : ' · ' + schedule.task.workspace) : ''}</small>
+              <small>{schedule.task.model}{schedule.task.budgetHours ? uiText(en.l10n_0_h_budget_per_run, schedule.task.budgetHours) : ''}{schedule.task.spendCapUsd ? uiText(en.fleet_spend_cap_per_run, schedule.task.spendCapUsd.toFixed(2)) : ''}{schedule.task.workspace ? (schedule.task.separate ? uiText(en.l10n_separate_copy_of_0, schedule.task.workspace) : ' · ' + schedule.task.workspace) : ''}</small>
             </div>
             <span className="fleet-row-actions">
               <button className="secondary" disabled={busy} onClick={() => void run(() => window.orbit.fleetScheduleControl(schedule.id, 'run'))}>{uiText(en.run_now)}</button>

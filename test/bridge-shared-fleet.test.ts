@@ -19,8 +19,10 @@ it('accepts only explicit selections and bounded limits, not extra permissions',
   const request = (extra: Record<string, unknown>) =>
     parseRequest(Buffer.from(JSON.stringify({ id: 1, type: 'fleet.startShared', ...draft, ...extra })));
   expect(request({ maxTurns: 200, budgetHours: 0.1 })).toMatchObject({ ...draft, provider: 'any', maxTurns: 200, budgetHours: 0.1 });
+  expect(request({ spendCapUsd: 2.5 })).toMatchObject({ ...draft, spendCapUsd: 2.5 });
   for (const extra of [{ folder: '' }, { folderName: undefined }, { workspace: 'other' }, { autonomy: 'auto' }, { separate: true },
-    { browse: 'allow' }, { maxTurns: 0 }, { maxTurns: 1.5 }, { maxTurns: 201 }, { budgetHours: 0 }, { budgetHours: 73 }]) {
+    { browse: 'allow' }, { maxTurns: 0 }, { maxTurns: 1.5 }, { maxTurns: 201 }, { budgetHours: 0 }, { budgetHours: 73 },
+    { spendCapUsd: 0 }, { spendCapUsd: 0.001 }, { spendCapUsd: 1001 }, { spendCapUsd: '2' }]) {
     expect(() => request(extra)).toThrow(ProtocolError);
   }
 });
@@ -76,12 +78,13 @@ describe('explicit Fleet folders over a paired connection', () => {
   it('pins the selected folder, grants review only, and hides the path and disk identity', async () => {
     expect(parseBridgeConfig(JSON.stringify(bridge.config)).folders[1].workspaceId).toBe(workspace.id);
     expect(await phone.request('folders.list')).toEqual([{ id: 'legacy', name: 'Old' }, { id: request.folder, name: 'Project', fleet: true }]);
-    const result = await phone.request<FleetTaskView>('fleet.startShared', { ...request, maxTurns: 9, budgetHours: 0.5 });
+    const result = await phone.request<FleetTaskView>('fleet.startShared', { ...request, maxTurns: 9, budgetHours: 0.5, spendCapUsd: 3 });
     expect(result).toMatchObject({ status: 'queued', maxTurns: 9 });
     expect(result).not.toHaveProperty('workspace');
     expect(result).not.toHaveProperty('workspaceId');
     const [task] = fleet.snapshot().tasks;
-    expect(task).toMatchObject({ id: result.id, workspace: workspace.directory, workspaceId: workspace.id, autonomy: 'review', budgetMs: 1_800_000 });
+    expect(task).toMatchObject({ id: result.id, workspace: workspace.directory, workspaceId: workspace.id, autonomy: 'review', budgetMs: 1_800_000,
+      spendCapMicros: 3_000_000, spentMicros: 0 });
     expect(task.browse).toBeUndefined();
     expect(task.worktree).toBeUndefined();
     await bridge.removeFolder(request.folder);

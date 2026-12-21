@@ -178,6 +178,13 @@ function sanitizeApproval(value: unknown): FleetApproval | undefined {
 }
 
 /** A saved budget is kept only when it is in range; the used time never exceeds it. */
+/** A damaged saved schedule cap becomes the smallest cap, so each run stops after its first paid step. */
+function scheduleSpendCap(value: unknown): { spendCapUsd?: number } {
+  if (value === undefined) return {};
+  const valid = typeof value === 'number' && Number.isFinite(value) && value >= fleetLimits.minSpendCapUsd && value <= fleetLimits.maxSpendCapUsd;
+  return { spendCapUsd: valid ? value : fleetLimits.minSpendCapUsd };
+}
+
 /** A damaged cap never turns into no cap: it reads as already spent, so the task can't take another paid turn. */
 function spendOf(task: Partial<FleetTask>): Pick<FleetTask, 'spendCapMicros' | 'spentMicros'> {
   const spentMicros = count(task.spentMicros);
@@ -294,6 +301,7 @@ export function sanitizeSchedule(value: unknown): FleetSchedule | undefined {
       model: text(task.model, 256),
       ...(Number.isSafeInteger(task.maxTurns) ? { maxTurns: task.maxTurns } : {}),
       ...(typeof task.budgetHours === 'number' && Number.isFinite(task.budgetHours) && task.budgetHours > 0 ? { budgetHours: task.budgetHours } : {}),
+      ...scheduleSpendCap(task.spendCapUsd),
       ...(workspace ? { workspace } : {}),
       ...(workspace && task.autonomy === 'auto' && task.confirmedWorkspace === workspace ? { autonomy: 'auto' as const, confirmedWorkspace: workspace } : {}),
       ...(workspace && task.separate === true ? { separate: true } : {}),

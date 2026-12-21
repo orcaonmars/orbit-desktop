@@ -75,6 +75,13 @@ describe('due schedules', () => {
     expect(saved?.runs).toEqual([{ at: 2, result: 'failed', note: 'No key' }]);
     expect(sanitizeSchedule({ ...schedule(), task: { goal: 'g', provider: 'any', model: 'm', workspace: 'C:\\work', autonomy: 'auto', confirmedWorkspace: 'C:\\work' } })?.task.autonomy).toBe('auto');
   });
+
+  it('keeps a valid run cap and turns a damaged one into the smallest cap, never into no cap', () => {
+    const capped = (spendCapUsd: unknown) => sanitizeSchedule({ ...schedule(), task: { goal: 'g', provider: 'any', model: 'm', spendCapUsd } })?.task;
+    expect(capped(2)?.spendCapUsd).toBe(2);
+    for (const bad of [-1, 0, 5000, '2', null]) expect(capped(bad)?.spendCapUsd).toBe(0.01);
+    expect(capped(undefined)).not.toHaveProperty('spendCapUsd');
+  });
 });
 
 describe('the fleet service runs schedules', () => {
@@ -91,9 +98,12 @@ describe('the fleet service runs schedules', () => {
     await fleet.start();
     let id = '';
     try {
-      const schedule = await fleet.createSchedule({ title: 'Morning check', goal: 'Check the build', provider: 'any', model: 'm', budgetHours: 0.5, repeat: 'daily', time: '09:00' });
+      const schedule = await fleet.createSchedule({ title: 'Morning check', goal: 'Check the build', provider: 'any', model: 'm', budgetHours: 0.5, spendCapUsd: 1.25, repeat: 'daily', time: '09:00' });
       id = schedule.id;
       expect(schedule.nextRun).toBe(at(14, 9));
+      expect(schedule.task.spendCapUsd).toBe(1.25);
+      await expect(fleet.createSchedule({ goal: 'Check the build', provider: 'any', model: 'm', spendCapUsd: 5000, repeat: 'daily', time: '09:00' }))
+        .rejects.toThrow(/spending cap/);
       await fleet.checkSchedules();
       expect(fleet.snapshot().tasks).toHaveLength(0);
 
@@ -101,7 +111,7 @@ describe('the fleet service runs schedules', () => {
       await fleet.checkSchedules();
       const first = fleet.snapshot();
       expect(first.tasks).toHaveLength(1);
-      expect(first.tasks[0]).toMatchObject({ title: 'Morning check', goal: 'Check the build', budgetMs: 1_800_000 });
+      expect(first.tasks[0]).toMatchObject({ title: 'Morning check', goal: 'Check the build', budgetMs: 1_800_000, spendCapMicros: 1_250_000, spentMicros: 0 });
       expect(first.schedules?.[0]).toMatchObject({ nextRun: at(15, 9), runs: [{ at: at(14, 9), result: 'started', taskId: first.tasks[0].id }] });
 
       // No keys, so the first run is still waiting for one: the next run is skipped, not stacked.

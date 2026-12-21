@@ -187,6 +187,8 @@ export interface FleetSchedule {
     model: string;
     maxTurns?: number;
     budgetHours?: number;
+    /** Spending cap for each run, in US dollars. */
+    spendCapUsd?: number;
     readPage?: string;
     workspace?: string;
     autonomy?: FleetAutonomy;

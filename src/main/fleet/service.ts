@@ -200,6 +200,8 @@ export class FleetService {
     const provider = taskProvider(input.provider);
     if (typeof input.model !== 'string' || !input.model.trim() || input.model.length > 256) throw new Error('Enter the model name for this task.');
     const budgetHours = budgetFromHours(input.budgetHours) ? input.budgetHours as number : undefined;
+    const spendCapUsd = spendCapFromUsd(input.spendCapUsd === '' || input.spendCapUsd === null ? undefined : input.spendCapUsd)
+      ? input.spendCapUsd as number : undefined;
     let workspace: Workspace | undefined;
     if (typeof input.workspace === 'string' && input.workspace.trim()) {
       workspace = await Workspace.open(input.workspace.trim());
@@ -212,6 +214,7 @@ export class FleetService {
       model: input.model.trim(),
       ...(typeof input.maxTurns === 'number' && Number.isFinite(input.maxTurns) ? { maxTurns: Math.floor(input.maxTurns) } : {}),
       ...(budgetHours ? { budgetHours } : {}),
+      ...(spendCapUsd ? { spendCapUsd } : {}),
       ...(readPage ? { readPage } : {}),
       ...(workspace ? { workspace: workspace.directory } : {}),
       ...(workspace && input.autonomy === 'auto' ? { autonomy: 'auto' as const, confirmedWorkspace: workspace.directory } : {}),
@@ -405,7 +408,7 @@ export class FleetService {
   }
 
   /** Start in an already shared folder; the phone can never grant edit or browser permission. */
-  async createSharedTask(input: { goal: string; provider: string; model: string; title?: string; maxTurns?: number; budgetHours?: number },
+  async createSharedTask(input: { goal: string; provider: string; model: string; title?: string; maxTurns?: number; budgetHours?: number; spendCapUsd?: number },
     grant: FleetFolderGrant): Promise<FleetTask> {
     if (!grant.workspaceId || !grant.current()) throw new Error('This folder is no longer shared.');
     const workspace = await Workspace.open(grant.path, grant.workspaceId);
@@ -414,7 +417,8 @@ export class FleetService {
     }
     // No await between the final grant check and the synchronous enqueue.
     return this.#fleet.create({ goal: input.goal, provider: taskProvider(input.provider), model: input.model, title: input.title,
-      maxTurns: input.maxTurns, budgetHours: input.budgetHours, autonomy: 'review', workspace: workspace.directory, workspaceId: workspace.id });
+      maxTurns: input.maxTurns, budgetHours: input.budgetHours, spendCapUsd: input.spendCapUsd, autonomy: 'review',
+      workspace: workspace.directory, workspaceId: workspace.id });
   }
 
   async createTask(input: { title?: unknown; goal?: unknown; provider?: unknown; model?: unknown; maxTurns?: unknown;

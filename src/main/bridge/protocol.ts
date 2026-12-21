@@ -52,7 +52,7 @@ export interface FleetTaskView {
 }
 export interface FleetStartInput { goal: string; title?: string; model: string; provider: string; readPage?: string }
 export interface SharedFleetStart {
-  goal: string; model: string; provider: string; title?: string; maxTurns?: number; budgetHours?: number;
+  goal: string; model: string; provider: string; title?: string; maxTurns?: number; budgetHours?: number; spendCapUsd?: number;
 }
 export type FleetAction = 'pause' | 'resume' | 'stop';
 
@@ -167,9 +167,9 @@ export function parseRequest(raw: Buffer): Request {
         ...(input.title === undefined ? {} : { title: text(input.title, 120, 'title', true) }) };
     }
     case 'fleet.startShared': {
-      const allowed = ['id', 'type', 'goal', 'model', 'provider', 'title', 'folder', 'folderName', 'maxTurns', 'budgetHours'];
+      const allowed = ['id', 'type', 'goal', 'model', 'provider', 'title', 'folder', 'folderName', 'maxTurns', 'budgetHours', 'spendCapUsd'];
       if (Object.keys(input).some(key => !allowed.includes(key))) throw new ProtocolError('bad-request', 'Choose a shared folder without extra permissions.');
-      const { maxTurns, budgetHours } = input;
+      const { maxTurns, budgetHours, spendCapUsd } = input;
       if (maxTurns !== undefined && (typeof maxTurns !== 'number' || !Number.isInteger(maxTurns) || maxTurns < 1 || maxTurns > fleetLimits.maxTurns)) {
         throw new ProtocolError('bad-request', 'Choose a valid turn limit.');
       }
@@ -177,11 +177,16 @@ export function parseRequest(raw: Buffer): Request {
           || budgetHours < fleetLimits.minBudgetHours || budgetHours > fleetLimits.maxBudgetHours)) {
         throw new ProtocolError('bad-request', 'Choose a valid time budget.');
       }
+      if (spendCapUsd !== undefined && (typeof spendCapUsd !== 'number' || !Number.isFinite(spendCapUsd)
+          || spendCapUsd < fleetLimits.minSpendCapUsd || spendCapUsd > fleetLimits.maxSpendCapUsd)) {
+        throw new ProtocolError('bad-request', 'Choose a valid spending cap.');
+      }
       return { ...base, type: 'fleet.startShared', folder: id(input.folder, 'folder'), folderName: text(input.folderName, 80, 'folder name'),
         goal: text(input.goal, fleetLimits.maxGoalLength, 'goal'), model: text(input.model, 256, 'model'),
         provider: input.provider === undefined ? 'any' : text(input.provider, 32, 'provider'),
         ...(input.title === undefined ? {} : { title: text(input.title, fleetLimits.maxTitleLength, 'title', true) }),
-        ...(maxTurns !== undefined ? { maxTurns } : {}), ...(budgetHours !== undefined ? { budgetHours } : {}) };
+        ...(maxTurns !== undefined ? { maxTurns } : {}), ...(budgetHours !== undefined ? { budgetHours } : {}),
+        ...(spendCapUsd !== undefined ? { spendCapUsd } : {}) };
     }
     case 'fleet.control': {
       if (input.action !== 'pause' && input.action !== 'resume' && input.action !== 'stop') throw new ProtocolError('bad-request', 'Choose pause, resume or stop.');

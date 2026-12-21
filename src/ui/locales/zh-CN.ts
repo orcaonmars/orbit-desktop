@@ -1766,6 +1766,7 @@ const catalog = {
   " · US${0} spent": " · 已花费 {0} 美元",
   "Spending cap reached.": "已达到花费上限。",
   "Paused to keep the spending cap: this model reported no usage Orbit can price.": "为遵守花费上限已暂停：此模型没有返回 Orbit 可以计价的用量。",
+  " · US${0} cap per run": " · 每次运行上限 {0} 美元",
 } satisfies Record<(typeof english)[keyof typeof english], string>;
 
 export default catalog;

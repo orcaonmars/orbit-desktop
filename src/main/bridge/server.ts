@@ -502,7 +502,7 @@ export class DeskBridge {
         const epoch = this.#fleetEpoch;
         const { path, workspaceId } = folder;
         return host.startSharedFleet({ goal: request.goal, model: request.model, provider: request.provider, title: request.title,
-          maxTurns: request.maxTurns, budgetHours: request.budgetHours }, {
+          maxTurns: request.maxTurns, budgetHours: request.budgetHours, spendCapUsd: request.spendCapUsd }, {
           path, workspaceId,
           current: () => this.#config.enabled && this.#fleetEpoch === epoch && this.sharedForFleet(folder)
             && this.folder(request.folder) === folder && folder.path === path && folder.workspaceId === workspaceId && folder.name === request.folderName
