@@ -2914,7 +2914,7 @@ function makeWindow() {
   const { target: result, refresh } = createShellWindow({
     ...savedBounds, useContentSize: true, minWidth: 800, minHeight: 600,
     show: false,
-    icon: join(__dirname, '..', 'ui', 'orbit.ico'),
+    icon: join(__dirname, '..', 'ui', process.platform === 'linux' ? 'orbit.png' : 'orbit.ico'),
     webPreferences: {
       preload: join(__dirname, '..', 'preload', 'index.cjs'),
       sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true,

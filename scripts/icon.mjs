@@ -208,6 +208,26 @@ export function iconPng(size) {
   ]);
 }
 
+/** The macOS icon family. Each entry's type code fixes its pixel size; ic11 to ic14 are the Retina versions. */
+export const macImages = [['ic11', 32], ['ic12', 64], ['ic07', 128], ['ic13', 256], ['ic08', 256], ['ic14', 512], ['ic09', 512], ['ic10', 1024]];
+
+export function orbitIcns() {
+  const drawn = new Map();
+  const entries = macImages.map(([type, size]) => {
+    if (!drawn.has(size)) drawn.set(size, iconPng(size));
+    const image = drawn.get(size);
+    const header = Buffer.alloc(8);
+    header.write(type, 0, 4, 'ascii');
+    header.writeUInt32BE(image.length + 8, 4);
+    return Buffer.concat([header, image]);
+  });
+  const body = Buffer.concat(entries);
+  const header = Buffer.alloc(8);
+  header.write('icns', 0, 4, 'ascii');
+  header.writeUInt32BE(body.length + 8, 4);
+  return Buffer.concat([header, body]);
+}
+
 export function orbitIcon() {
   const directory = Buffer.alloc(6 + 16 * sizes.length);
   directory.writeUInt16LE(1, 2);

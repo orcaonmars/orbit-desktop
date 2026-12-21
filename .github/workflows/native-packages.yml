@@ -1,7 +1,7 @@
 name: Native desktop packages
 on:
   pull_request:
-    paths: ['.github/workflows/native-packages.yml', 'scripts/native-package.mjs', 'scripts/smoke-native.sh', 'package*.json', 'src/**']
+    paths: ['.github/workflows/native-packages.yml', 'scripts/native-package.mjs', 'scripts/icon.mjs', 'scripts/smoke-native.sh', 'package*.json', 'src/**']
   push:
     branches: [main]
 permissions:
@@ -31,7 +31,7 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y xvfb xdotool ./native-artifacts/*.deb
+          sudo apt-get install -y xvfb xdotool x11-utils ./native-artifacts/*.deb
           xvfb-run -a bash scripts/smoke-native.sh /opt/orbit-desktop/electron
       - name: Install the macOS package and observe its window
         if: runner.os == 'macOS'

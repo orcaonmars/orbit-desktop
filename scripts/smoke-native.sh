@@ -21,8 +21,10 @@ for _ in $(seq 1 45); do
   kill -0 "$pid" 2>/dev/null || { echo "The installed application exited without opening a window."; exit 1; }
   if [ "$(uname -s)" = Darwin ]; then
     if "$profile/window" "$pid"; then exit 0; fi
-  elif xdotool search --onlyvisible --pid "$pid" >/dev/null 2>&1; then
-    exit 0
+  elif window="$(xdotool search --onlyvisible --pid "$pid" 2>/dev/null | head -n 1)" && [ -n "$window" ]; then
+    # The window must carry an icon, or the taskbar shows a blank or generic one.
+    if xprop -id "$window" _NET_WM_ICON | grep -q 'Icon ('; then exit 0; fi
+    echo "The window opened without an icon."; exit 1
   fi
   sleep 1
 done

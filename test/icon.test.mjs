@@ -1,6 +1,6 @@
 import { crc32, inflateSync } from 'node:zlib';
 import { expect, it } from 'vitest';
-import { orbitIcon } from '../scripts/icon.mjs';
+import { macImages, orbitIcns, orbitIcon } from '../scripts/icon.mjs';
 
 const sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
 const ico = orbitIcon();
@@ -74,6 +74,22 @@ it.each(images)('draws a decoded $size px Orbit tile, ring, tail and sun', ({ si
   expect(Array.from({ length: size }, (_, x) => pixel(x, Math.floor(size * .18))[3])
     .some(alpha => alpha > 0 && alpha < 255)).toBe(true);
 });
+
+it('writes a macOS icon whose entries match the size their type stands for', () => {
+  const icns = orbitIcns();
+  expect(icns.toString('ascii', 0, 4)).toBe('icns');
+  expect(icns.readUInt32BE(4)).toBe(icns.length);
+  const found = [];
+  for (let pos = 8; pos < icns.length; pos += icns.readUInt32BE(pos + 4)) {
+    const image = icns.subarray(pos + 8, pos + icns.readUInt32BE(pos + 4));
+    const size = image.readUInt32BE(16);
+    found.push([icns.toString('ascii', pos, pos + 4), size]);
+    decodePng(image, size);
+  }
+  expect(found).toEqual(macImages);
+  // Apple's fixed sizes for these type codes.
+  expect(Object.fromEntries(found)).toEqual({ ic07: 128, ic08: 256, ic09: 512, ic10: 1024, ic11: 32, ic12: 64, ic13: 256, ic14: 512 });
+}, 60_000);
 
 it('keeps clear field between the ring ends and the sun', () => {
   const pixel = decodePng(images.at(-1).bytes, 256);
