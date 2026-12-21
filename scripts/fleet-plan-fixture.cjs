@@ -3,15 +3,22 @@ const assert = require('node:assert/strict');
 const { dialog, ipcMain } = require('electron');
 const { once, EventEmitter } = require('node:events');
 
+// Ignore controls nested inside other panels, including closed details whose buttons can still be clicked from the DOM.
+const directPlanButton = label => '(() => { const label = ' + JSON.stringify(label) +
+  '; const matches = [...document.querySelectorAll(".fleet-plan > .fleet-row-actions > button:enabled")]' +
+  '.filter(b => b.textContent.trim() === label && b.checkVisibility({ visibilityProperty: true }));' +
+  'if (matches.length > 1) throw new Error("Duplicate plan action: " + label); return matches[0]; })()';
+const pressDirectPlanButton = async (run, label) => assert.equal(await run('(() => { const b = ' + directPlanButton(label) +
+  '; if (!b) return false; b.click(); return true; })()'), true, 'Visible plan action: ' + label);
+
 /** Deferred IPC at the real renderer boundary; no model server or task execution. */
-async function checkDraftReplies({ run, click, until, fill, changeFolder, folder }) {
+async function checkDraftReplies({ run, until, fill, changeFolder, folder }) {
   const gates = new EventEmitter();
   const waitFor = event => once(gates, event, { signal: AbortSignal.timeout(10_000) }).then(([release]) => release);
   const goal = text => fill('#plan-goal', text);
-  const draftButton = '.fleet-plan .fleet-row-actions > button.secondary';
-  const drafting = () => click(draftButton);
-  const settled = () => until(
-    '!!document.querySelector(' + JSON.stringify(draftButton + ':enabled') + ') || !!document.querySelector(".fleet-plan fieldset")',
+  const draftLabel = 'Draft with a local model';
+  const drafting = () => pressDirectPlanButton(run, draftLabel);
+  const settled = () => until('!!(' + directPlanButton(draftLabel) + ') || !!document.querySelector(".fleet-plan fieldset")',
     'draft request settled');
   const readGoal = () => run('document.querySelector("#plan-goal").value');
   const tasks = () => run('document.querySelectorAll(".fleet-plan fieldset").length');
@@ -80,7 +87,7 @@ async function checkDraftReplies({ run, click, until, fill, changeFolder, folder
   await until('document.querySelectorAll(".fleet-plan fieldset").length === 2', 'current suggestions');
   assert.equal(await readGoal(), latestGoal);
   assert.equal(await run('document.querySelector(".fleet-plan fieldset input").value'), 'Check the list');
-  await click(draftButton); // Discard the fixture suggestions before the existing manual-plan flow.
+  await pressDirectPlanButton(run, 'Discard tasks'); // Discard the fixture suggestions before the existing manual-plan flow.
   await changeFolder(folder);
   await goal(firstGoal);
 }
@@ -155,7 +162,7 @@ module.exports = async ({ win, run, click, until }) => {
     await click('.fleet-plan .fleet-folder-row button');
     await until('document.querySelector(".fleet-plan .fleet-folder-path").textContent === ' + JSON.stringify(path), 'project changed');
   };
-  await checkDraftReplies({ run, click, until, fill, changeFolder, folder });
+  await checkDraftReplies({ run, until, fill, changeFolder, folder });
   await until(ready, 'manual draft ready');
   await click('.fleet-plan .primary');
   await until("document.querySelectorAll('.fleet-plan fieldset').length === 3", 'editable tasks');
@@ -316,7 +323,7 @@ module.exports = async ({ win, run, click, until }) => {
   await until("!document.querySelector('.fleet-plan-local .primary') && document.querySelector('.fleet-plan-local select:enabled')?.value === ''", 'refresh resets choice');
   assert.equal(forgotten, 2);
   assert.equal(starts, 0);
-  await click('.fleet-plan .secondary');
+  await pressDirectPlanButton(run, 'Edit plan');
   await until("!!document.querySelector('.fleet-plan fieldset') && !document.querySelector('.fleet-plan h3')", 'preview dismissed');
   await fill('#plan-goal', 'Export receipts in order');
   assert.equal(await run("document.querySelector(" + JSON.stringify(path) + ").value"), 'src/receipts');
