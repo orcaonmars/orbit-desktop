@@ -6,7 +6,7 @@ import { defaultData } from '../src/main/history-codec';
 import { presets, type Connection, type Thread } from '../src/shared';
 import { ComparisonView, keepWait } from '../src/ui/comparison-view';
 import { Library, Phone } from '../src/ui/library';
-import { setupProblem } from '../src/ui/onboarding';
+import { setupError, setupProblem } from '../src/ui/onboarding';
 import { ArchivedChats, itemName, Memory } from '../src/ui/personal';
 import { ProjectPage, projectNameError } from '../src/ui/projects';
 import ShortcutsSheet from '../src/ui/shortcuts-sheet';
@@ -98,6 +98,18 @@ describe('form validation', () => {
     expect(setupProblem(connection('openai', { model: 'gpt' }), 'k', [])).toBeUndefined();
     expect(setupProblem(connection('ollama', { model: 'small' }), '', [])?.message).toContain('Refresh models');
     expect(setupProblem(connection('ollama', { model: 'small' }), '', ['small'])).toBeUndefined();
+  });
+
+  it('only sends a refused connection to the API key field when the screen has one', () => {
+    const refused = 'Ollama turned down the API key. Check it in Settings > Model connection.';
+    for (const kind of ['ollama', 'lmstudio'] as const) {
+      const problem = setupError(refused, kind);
+      expect(problem.field).toBe('model');
+      expect(problem.message).not.toMatch(/API key/);
+      expect(problem.message).toContain(kind === 'ollama' ? 'Ollama refused access' : 'LM Studio refused access');
+    }
+    expect(setupError('OpenAI turned down the API key.', 'openai')).toEqual({ field: 'key',
+      message: 'The provider rejected access. Check your API key and whether it can use this model.' });
   });
 
   it('marks the onboarding field invalid, links the message and moves focus there', () => {
