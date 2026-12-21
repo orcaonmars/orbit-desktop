@@ -141,6 +141,20 @@ describe('reviewing uncommitted changes', () => {
     expect(prompt).toContain('Left out (secrets, binary or conflicted): .env, logo.bin');
   });
 
+  it('keeps a renamed secrets file out of the review and the diff view', async () => {
+    const lines = Array.from({ length: 20 }, (_, index) => 'KEY_' + index + '=do-not-send-' + index);
+    await writeFile(join(folder, '.env'), lines.join('\n') + '\n');
+    git('add', '--force', '-A');
+    git('commit', '--quiet', '-m', 'Add settings');
+    git('mv', 'app/.env', 'app/settings.txt');
+    await writeFile(join(folder, 'settings.txt'), lines.join('\n').replace('KEY_3=do-not-send-3', 'KEY_3=') + '\n');
+    expect((await gitChanges(folder)).files).toEqual([{ path: 'settings.txt', state: 'modified', from: '.env', secret: true }]);
+    const diff = await gitReviewDiff(folder);
+    expect(diff.text).not.toContain('do-not-send');
+    expect(diff.skipped).toEqual(['settings.txt']);
+    await expect(gitDiff(folder, 'settings.txt')).rejects.toThrow('may hold secrets');
+  });
+
   it('cuts very long diffs and keeps code fences from closing early', async () => {
     await writeFile(join(folder, 'big.md'), '```\n' + 'x'.repeat(reviewLimit + 10) + '\n');
     const diff = await gitReviewDiff(folder);
