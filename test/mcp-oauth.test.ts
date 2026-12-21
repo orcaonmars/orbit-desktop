@@ -173,6 +173,19 @@ describe('MCP OAuth sign-in', () => {
       .toEqual(['authorization_code', 'refresh_token']);
   });
 
+  it('stays signed out when a refresh finishes after signing out', async () => {
+    const { server, auth, config, store, advance } = await setup({ lifetime: 3600 });
+    await auth.signIn(config);
+    advance(3600_000);
+    const token = auth.token(config);
+    // Sign out while the sign-in server is answering the refresh.
+    while (server.log.filter(entry => entry.path === '/token').length < 2) await new Promise(resolve => setImmediate(resolve));
+    await auth.signOut(config);
+    expect(await token).toBeUndefined();
+    expect(store.items.size).toBe(0);
+    expect(await auth.signedIn(config)).toBe(false);
+  });
+
   it('stops waiting when the sign-in is cancelled', async () => {
     const { auth, config } = await setup();
     const slow = new McpOAuth({ store: new MemoryStore(), openBrowser: async () => { setTimeout(() => slow.cancel(config), 50); } });

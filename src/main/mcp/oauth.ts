@@ -285,6 +285,9 @@ export class McpOAuth {
   readonly #timeoutMs: number;
   readonly #pending = new Map<string, AbortController>();
   readonly #refreshing = new Map<string, Promise<string | undefined>>();
+  /** How often each URL was signed out, so a refresh that finishes later cannot bring the sign-in back. */
+  readonly #signOuts = new Map<string, number>();
+  readonly #writes = new Map<string, Promise<void>>();
 
   constructor(options: McpOAuthOptions) {
     this.#store = options.store;
@@ -306,7 +309,9 @@ export class McpOAuth {
 
   async #write(record: OAuthRecord) {
     const slot = tokenSlot(record.url);
-    await this.#store.storeKey(slot.id, JSON.stringify(record), slot.binding);
+    const write = this.#store.storeKey(slot.id, JSON.stringify(record), slot.binding);
+    this.#writes.set(record.url, write);
+    try { await write; } finally { if (this.#writes.get(record.url) === write) this.#writes.delete(record.url); }
   }
 
   /** Whether Orbit holds a sign-in for this server. Servers with their own Authorization header never use one. */
@@ -317,8 +322,10 @@ export class McpOAuth {
   /** The access token to send, refreshed when it is about to run out. Undefined means no usable sign-in. */
   async token(config: McpHttpServerConfig): Promise<string | undefined> {
     if (hasAuthorization(config)) return undefined;
+    const signOuts = this.#signOuts.get(config.url);
+    const signedOut = () => this.#signOuts.get(config.url) !== signOuts;
     const record = await this.#read(config);
-    if (!record) return undefined;
+    if (!record || signedOut()) return undefined;
     if (record.tokens.expiresAt === undefined || record.tokens.expiresAt - refreshMarginMs > this.#now()) return record.tokens.access;
     if (!record.tokens.refresh) return undefined;
     const running = this.#refreshing.get(config.url);
@@ -327,8 +334,9 @@ export class McpOAuth {
       try {
         const body = await tokenRequest(this.#fetch, record, { grant_type: 'refresh_token', refresh_token: record.tokens.refresh!, resource: resourceOf(config.url) });
         const tokens = readTokens(body, this.#now(), record.tokens);
+        if (signedOut()) return undefined;
         await this.#write({ ...record, tokens });
-        return tokens.access;
+        return signedOut() ? undefined : tokens.access;
       } catch {
         return undefined;
       } finally {
@@ -365,7 +373,9 @@ export class McpOAuth {
         code_verifier: verifier,
         resource,
       });
-      await this.#write({ ...record, tokens: readTokens(body, this.#now()) });
+      const tokens = readTokens(body, this.#now());
+      if (controller.signal.aborted) throw new SignInError('Sign-in was cancelled.');
+      await this.#write({ ...record, tokens });
     } catch (error) {
       if (timedOut) throw new SignInError('Sign-in took too long. Choose Sign in to try again.');
       if (controller.signal.aborted && !(error instanceof SignInError)) throw new SignInError('Sign-in was cancelled.');
@@ -386,6 +396,8 @@ export class McpOAuth {
 
   async signOut(config: McpHttpServerConfig) {
     this.cancel(config);
+    this.#signOuts.set(config.url, (this.#signOuts.get(config.url) ?? 0) + 1);
+    await this.#writes.get(config.url)?.catch(() => undefined);
     await this.#store.forgetKey(tokenSlot(config.url).id);
   }
 }

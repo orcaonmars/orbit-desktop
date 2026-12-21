@@ -168,8 +168,10 @@ export class McpRegistry {
     if (this.#disposed || checked?.config !== expectedConfig || !checked.tools?.includes(tool)) {
       throw new Error('Check this server in Fleet before using its tools.');
     }
+    const token = await this.#token(config);
+    // Refreshing the token can take a while. Nothing starts if the owner pressed Stop meanwhile.
     signal?.throwIfAborted();
-    const client = this.#start(config, callTimeoutMs, await this.#token(config));
+    const client = this.#start(config, callTimeoutMs, token);
     this.#active.add(client);
     const abort = () => client.close();
     signal?.addEventListener('abort', abort, { once: true });

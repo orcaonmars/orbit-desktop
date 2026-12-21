@@ -2,6 +2,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { McpSession } from '../src/main/mcp/client';
+import type { McpOAuth } from '../src/main/mcp/oauth';
 import { McpRegistry } from '../src/main/mcp/registry';
 
 let dir: string;
@@ -67,6 +69,21 @@ describe('MCP registry', () => {
     await expect(registry.check('echo', original.revision)).rejects.toThrow('changed');
     await registry.check('echo');
     expect((await registry.discover())[0].config).not.toBe(first.config);
+  });
+
+  it('does not start a call that was stopped while its token was refreshed', async () => {
+    await writeSettings({ remote: { type: 'http', url: 'https://mcp.example.invalid/mcp' } });
+    const calls: string[] = [];
+    const session = { start: async () => undefined, close: () => undefined, listTools: async () => [{ name: 'send', description: '', inputSchema: {} }],
+      callTool: async (name: string) => { calls.push(name); return { text: 'sent', isError: false }; } };
+    let refreshing: (() => void) | undefined;
+    const auth = { signedIn: async () => true, token: async () => { refreshing?.(); return 'token'; } };
+    const registry = new McpRegistry(dir, () => session as unknown as McpSession, auth as unknown as McpOAuth);
+    const { revision } = await registry.check('remote');
+    const controller = new AbortController();
+    refreshing = () => controller.abort();
+    await expect(registry.call('remote', 'send', {}, revision, controller.signal)).rejects.toThrow();
+    expect(calls).toEqual([]);
   });
 
   it('reports no servers when there is no settings file', async () => {
