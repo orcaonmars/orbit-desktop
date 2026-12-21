@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, realpath, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readFile, realpath, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -7,7 +7,7 @@ import { leadNativeGate, openLeadNativeProof, type LeadNativeProof } from '../sr
 
 vi.mock('node:fs/promises', async importOriginal => {
   const actual = await importOriginal<typeof import('node:fs/promises')>();
-  return { ...actual, rename: vi.fn(actual.rename) };
+  return { ...actual, lstat: vi.fn(actual.lstat), rename: vi.fn(actual.rename) };
 });
 import { GoalReview } from '../src/main/fleet/goal-review';
 
@@ -170,4 +170,45 @@ it('shows interrupted durable intents as reserved after re-opening, without repl
   await expect(check(resumed, owner)).rejects.toThrow();
   await expect(resumed.take(checked.id)).rejects.toThrow();
   expect(await readFile(filename, 'utf8')).toBe(bytes);
+});
+
+it('serializes status inspection with a pending atomic checkpoint replacement', async () => {
+  const owner = review(), host = openLeadNativeProof(gate())!;
+  const checked = await check(host, owner);
+  const filename = join(profile, 'fleet-lead-native-proof.json');
+  const actualRename = vi.mocked(rename).getMockImplementation()!;
+  const actualLstat = vi.mocked(lstat).getMockImplementation()!;
+  let reached!: () => void, finish!: () => void;
+  const pending = new Promise<void>(resolve => { reached = resolve; });
+  const allowed = new Promise<void>(resolve => { finish = resolve; });
+  let replacing = false;
+  let overlapped = false;
+  vi.mocked(lstat).mockImplementation((...args) => {
+    if (replacing && args[0] === filename) overlapped = true;
+    return actualLstat(...args);
+  });
+  vi.mocked(rename).mockImplementationOnce(actualRename).mockImplementationOnce(async (from, to) => {
+    // This is the first intent after the approved checkpoint, not a fake timer or sleep.
+    replacing = true;
+    reached();
+    try {
+      await allowed;
+      return await actualRename(from, to);
+    } finally { replacing = false; }
+  });
+  try {
+    await host.start(await host.take(checked.id));
+    await pending;
+    const observe = host.status();
+    finish();
+    const snapshot = await observe;
+    await vi.waitFor(async () => expect(await host.status()).toMatchObject({ state: 'pc-review', fakeCalls: 3 }));
+    expect(overlapped, 'status must not inspect the previous inode during replacement').toBe(false);
+    expect(snapshot).toMatchObject({ state: 'running', fakeCalls: 0, reservations: [3], events: [
+      { kind: 'approved' }, { kind: 'intent', task: 1, attempt: 1 },
+    ] });
+  } finally {
+    finish();
+    vi.mocked(lstat).mockImplementation(actualLstat);
+  }
 });

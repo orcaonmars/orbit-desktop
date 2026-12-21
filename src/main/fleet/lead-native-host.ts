@@ -56,8 +56,20 @@ export function leadNativeGate(gate: Gate): Mode | undefined {
 
 class CheckpointFile {
   readonly #path: string;
+  #pending = Promise.resolve();
   constructor(profile: string) { this.#path = join(profile, 'fleet-lead-native-proof.json'); }
-  async read(): Promise<Checkpoint | undefined> {
+
+  // Status polling must not open the old file while the proof replaces it.
+  // Keep validation and fsync/rename intact; a failed operation does not poison the queue.
+  #serialize<T>(operation: () => Promise<T>) {
+    const current = this.#pending.then(operation);
+    this.#pending = current.then(() => undefined, () => undefined);
+    return current;
+  }
+
+  read() { return this.#serialize(() => this.#read()); }
+
+  async #read(): Promise<Checkpoint | undefined> {
     const file = await lstat(this.#path).catch(() => undefined);
     if (!file) return;
     if (!file.isFile() || file.nlink !== 1 || file.size > maxSize) throw refused();
@@ -77,7 +89,9 @@ class CheckpointFile {
         !Array.isArray(parsed.bookings) || parsed.bookings.length > 4) throw refused();
     return parsed;
   }
-  async write(record: Checkpoint) {
+  write(record: Checkpoint) { return this.#serialize(() => this.#write(record)); }
+
+  async #write(record: Checkpoint) {
     const data = JSON.stringify(record);
     if (Buffer.byteLength(data) > maxSize) throw refused();
     const staged = this.#path + '.' + randomUUID() + '.tmp';
@@ -170,7 +184,10 @@ export class LeadNativeProof {
     this.#binding = createHash('sha256').update(JSON.stringify(checked)).digest('hex');
     this.#events.push({ kind: 'approved' });
     await this.#write();
-    void this.#drive().catch(async () => {
+    void this.#drive().catch(async (error: unknown) => {
+      if (error instanceof Error && 'code' in error && typeof error.code === 'string' && /^E[A-Z0-9]{2,20}$/.test(error.code)) {
+        process.stderr.write('Lead proof checkpoint error: ' + error.code + '\n');
+      }
       this.#phase = 'error';
       await this.#write().catch(() => undefined);
     });
