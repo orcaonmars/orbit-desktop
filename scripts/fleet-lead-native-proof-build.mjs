@@ -14,7 +14,8 @@ export async function allocateLeadProofRuns(allocate) {
   const held = await allocate();
   const crash = await allocate();
   const candidate = await allocate();
-  assert.equal(new Set([normal, invalid, pass, held, crash, candidate]).size, 6);
+  const interruptedResolution = await allocate();
+  assert.equal(new Set([normal, invalid, pass, held, crash, candidate, interruptedResolution]).size, 7);
   return [
     { stage: 'fleet-lead-normal-denied', profile: normal, seed: true },
     { stage: 'fleet-lead-invalid-stage', profile: invalid, seed: false, deniedExit: 73 },
@@ -24,6 +25,8 @@ export async function allocateLeadProofRuns(allocate) {
     { stage: 'fleet-lead-reopen', profile: crash, seed: false },
     { stage: 'fleet-lead-candidate', profile: candidate, seed: true },
     { stage: 'fleet-lead-candidate', profile: candidate, seed: false, reopenResolution: true },
+    { stage: 'fleet-lead-candidate', profile: interruptedResolution, seed: true, interruptResolution: true },
+    { stage: 'fleet-lead-candidate', profile: interruptedResolution, seed: false, reopenInterruptedResolution: true },
   ];
 }
 

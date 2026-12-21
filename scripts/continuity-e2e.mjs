@@ -6,6 +6,8 @@ import { lstat, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs
 import { randomUUID } from 'node:crypto';
 import { basename, dirname, join, resolve } from 'node:path';
 import { once } from 'node:events';
+import { createInterface } from 'node:readline';
+import interruptionFixture from './fleet-lead-native-fixture.cjs';
 import { allocateLeadProofRuns, buildFleetLeadNativeProof } from './fleet-lead-native-proof-build.mjs';
 
 const root = resolve('.cache');
@@ -96,7 +98,7 @@ const config = {
     url: 'http://127.0.0.1:' + server.address().port + '/v1' }],
   continuity: { autoContinue: true, stallSeconds: 30 }, threads: [],
 };
-async function stage(name, enabled = true, seed, currentProfile = profile) {
+async function stage(name, enabled = true, seed, currentProfile = profile, launch = runElectronIn) {
   const dataFile = join(currentProfile, 'orbit-v1.json');
   const data = seed ? structuredClone(seed) : JSON.parse(await readFile(dataFile, 'utf8'));
   data.continuity.autoContinue = enabled;
@@ -113,7 +115,7 @@ async function stage(name, enabled = true, seed, currentProfile = profile) {
   // independent scenarios, but keep it for real reopen / recovery checks.
   if (seed) await writeFile(join(currentProfile, 'window.json'), JSON.stringify({ width: 1280, height: 800 }));
   await writeFile(dataFile, JSON.stringify(data));
-  await runElectronIn(currentProfile, 0, 'scripts/continuity-app.cjs',
+  return launch(currentProfile, 0, 'scripts/continuity-app.cjs',
     name === 'fleet-lead-normal-denied' ? '--stage=fleet-lead-candidate' : '--stage=' + name,
     ...(name === 'fleet-lead-normal-denied' ? ['--orbit-use-normal-proof-negative'] : []),
     ...(['photo-stack', 'photo-batch', 'fleet-plan', 'history-import', 'provider-relay'].includes(name) ? ['--force-high-contrast'] : []));
@@ -134,13 +136,48 @@ async function runElectronIn(currentProfile, expectedExit, script, flag, ...opti
   } finally { clearTimeout(timer); }
 }
 
-async function snapshotLeadResolution(runProfile) {
+async function interruptResolutionProcess(currentProfile, _expectedExit, script, flag, ...options) {
+  assert.ok(ownedLeadProofProfiles.has(currentProfile));
+  assert.equal(flag, '--stage=fleet-lead-candidate');
+  const env = { ...process.env };
+  delete env.ELECTRON_RUN_AS_NODE;
+  const child = spawn(electron, [resolve(script), '--user-data-dir=' + currentProfile, flag, ...options,
+    '--orbit-proof-resolution-interrupt'], { env, stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true });
+  const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
+  let evidence, invalid = false, stopped = false, timedOut = false;
+  lines.on('line', line => {
+    if (!line.startsWith(interruptionFixture.marker)) { console.log(line); return; }
+    const [prefix, commit, digest, extra] = line.split(' ');
+    if (prefix !== interruptionFixture.marker || evidence || extra !== undefined ||
+        !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(commit) || !/^[a-f0-9]{64}$/.test(digest)) {
+      invalid = true;
+    } else evidence = { commit, digest };
+    // This is the only interruption target: the disposable Electron process spawned above.
+    if (!child.killed) stopped = child.kill('SIGKILL');
+  });
+  const timer = setTimeout(() => {
+    timedOut = true;
+    if (!child.killed) child.kill('SIGKILL');
+  }, 125_000);
+  try {
+    const [code, signal] = await once(child, 'close');
+    assert.ok(evidence && stopped && !invalid && !timedOut, 'Exact post-ref interruption marker was not observed');
+    assert.equal(code, null);
+    assert.equal(signal, 'SIGKILL', 'The supervised process did not terminate forcibly');
+    return evidence;
+  } finally {
+    clearTimeout(timer);
+    lines.close();
+  }
+}
+
+async function snapshotLeadResolution(runProfile, evidence) {
   assert.ok(ownedLeadProofProfiles.has(runProfile));
   const folder = join(runProfile, 'fleet-lead-proof-project');
   const checkpoint = await readFile(join(runProfile, 'fleet-lead-native-proof.json'));
   const saved = JSON.parse(checkpoint);
-  assert.equal(saved.phase, 'resolution-ready');
-  assert.equal(saved.events.at(-1)?.kind, 'resolution-ready');
+  assert.equal(saved.phase, evidence ? 'resolution-preparing' : 'resolution-ready');
+  assert.equal(saved.events.at(-1)?.kind, evidence ? 'resolution-intent' : 'resolution-ready');
   assert.match(saved.job, /^[a-f0-9-]{36}$/);
   const git = (...args) => execFileSync('git', ['--no-optional-locks', '-C', folder, ...args], { encoding: 'utf8' });
   const refs = git('for-each-ref', '--format=%(refname)%00%(objectname)%00%(symref)');
@@ -155,6 +192,17 @@ async function snapshotLeadResolution(runProfile) {
     if (error.code !== 'ENOENT') throw error;
     return null;
   })));
+  if (evidence) {
+    assert.match(saved.resolutionBinding, /^[a-f0-9]{64}$/);
+    assert.ok(!saved.events.some(event => event.kind === 'resolution-ready'));
+    const ref = 'refs/orbit/resolutions/' + saved.job;
+    assert.equal(interruptionFixture.ownerDigest(folder, saved.job), evidence.digest, 'Publication changed the original checkout');
+    assert.equal(git('rev-parse', '--verify', ref).trim(), evidence.commit);
+    const target = git('rev-parse', '--verify', 'refs/heads/owner-work').trim();
+    assert.equal(git('rev-list', '--parents', '-1', ref).trim(), evidence.commit + ' ' + target);
+    assert.equal(git('show', ref + ':guide/lead-result.txt'), 'Current guide note.\nReviewed guide result.\n');
+    assert.equal(git('show', ref + ':examples/lead-result.txt'), 'Reviewed examples result.\n');
+  }
   return { checkpoint, refs, files, logs, status: git('status', '--porcelain=v1') };
 }
 
@@ -189,7 +237,29 @@ try {
     ownedLeadProofProfiles.add(created);
     return created;
   });
+  let interruptedResolution;
   for (const run of leadRuns) {
+    if (run.interruptResolution) {
+      assert.equal(run.seed, true);
+      assert.equal(interruptedResolution, undefined);
+      const evidence = await stage(run.stage, true, config, run.profile, interruptResolutionProcess);
+      interruptedResolution = { profile: run.profile, evidence };
+      continue;
+    }
+    if (run.reopenInterruptedResolution) {
+      assert.equal(run.stage, 'fleet-lead-candidate');
+      assert.equal(run.seed, false);
+      assert.equal(interruptedResolution?.profile, run.profile);
+      const evidence = interruptedResolution.evidence;
+      const before = await snapshotLeadResolution(run.profile, evidence);
+      const providerBefore = { counts: [...counts], unexpected, photoRequests, screenshotRequests, greetings, drafts: [...draftRequests] };
+      await runElectronIn(run.profile, 0, 'scripts/continuity-app.cjs', '--stage=' + run.stage, '--orbit-proof-resolution-interrupted-reopen');
+      assert.deepEqual(await snapshotLeadResolution(run.profile, evidence), before, 'Interrupted resolution replayed or changed the checkout');
+      assert.deepEqual({ counts: [...counts], unexpected, photoRequests, screenshotRequests, greetings, drafts: [...draftRequests] },
+        providerBefore, 'Interrupted resolution restart contacted the loopback provider');
+      console.log('Forced Electron interruption after resolution ref creation preserved the checkout without replay.');
+      continue;
+    }
     if (run.reopenResolution) {
       assert.equal(run.stage, 'fleet-lead-candidate');
       assert.equal(run.seed, false);

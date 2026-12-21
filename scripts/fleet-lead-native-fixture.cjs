@@ -1,11 +1,63 @@
 // Real PC renderer, standard main-frame/sender IPC, real disposable Git pin, in-process fake workers only.
 const assert = require('node:assert/strict');
-const { app, dialog } = require('electron');
+const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
+const { readFileSync, realpathSync } = require('node:fs');
 const { mkdir, readFile, writeFile } = require('node:fs/promises');
 const { join } = require('node:path');
 
+const marker = 'ORBIT_TEST_RESOLUTION_REF_WRITTEN';
+const oid = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+const jobId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+
+function ownerDigest(folder, job) {
+  assert.match(job, jobId);
+  const hash = createHash('sha256');
+  const add = (key, bytes) => hash.update(JSON.stringify([key, bytes?.length ?? -1])).update(bytes ?? '');
+  const refs = execFileSync('git', ['--no-optional-locks', '-C', folder, 'for-each-ref',
+    '--format=%(refname)%00%(objectname)%00%(symref)', 'refs/heads/', 'refs/orbit/candidates/' + job]);
+  add('refs', refs);
+  for (const path of ['.git/HEAD', '.git/index', 'owner-staged.txt', 'owner-dirty.txt']) {
+    add(path, readFileSync(join(folder, path)));
+  }
+  for (const path of ['.git/logs/HEAD', '.git/logs/refs/heads/main', '.git/logs/refs/heads/owner-work',
+    '.git/logs/refs/orbit/candidates/' + job]) {
+    let bytes;
+    try { bytes = readFileSync(join(folder, path)); }
+    catch (error) { if (error.code !== 'ENOENT') throw error; }
+    add(path, bytes);
+  }
+  return hash.digest('hex');
+}
+
+// Hold only the successful callback for the one create-only resolution ref in the sealed repository.
+// Every other invocation, including a failed Git update, completes unchanged.
+function holdResolutionReceipt(execFile, folder, job, onPublished) {
+  assert.match(job, jobId);
+  const fixed = ['--no-lazy-fetch', '--no-replace-objects', '-C', folder,
+    '--git-dir=' + join(folder, '.git'), '--work-tree=' + folder,
+    '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'protocol.allow=never',
+    '-c', 'submodule.recurse=false', '-c', 'core.sparseCheckout=false',
+    'update-ref', '--no-deref', 'refs/orbit/resolutions/' + job];
+  let seen = false;
+  return function (file, args, options, callback) {
+    if (file !== 'git' || !Array.isArray(args) || typeof callback !== 'function' ||
+        args.length !== fixed.length + 2 || !fixed.every((item, index) => args[index] === item) ||
+        typeof args.at(-2) !== 'string' || !oid.test(args.at(-2)) || args.at(-1) !== '') {
+      return execFile.apply(this, arguments);
+    }
+    assert.equal(seen, false, 'Unexpected repeat resolution publication in the interruption fixture');
+    seen = true;
+    return execFile.call(this, file, args, options, function (error, ...output) {
+      if (error) return callback.call(this, error, ...output);
+      onPublished(args.at(-2));
+      // The supervising fixture must terminate this process before the host sees the Git receipt.
+    });
+  };
+}
+
 module.exports = async ({ win, run, click, until, profile, stage, metadataCalls }) => {
+  const { app, dialog } = require('electron');
   if (stage === 'fleet-lead-normal-denied') {
     assert.equal(await run("typeof window.orbitLeadNativeProof"), 'undefined', 'Ordinary app exposes no proof channel');
     console.log('Normal app offers no Lead proof surface.');
@@ -23,12 +75,14 @@ module.exports = async ({ win, run, click, until, profile, stage, metadataCalls 
   const refused = async (method, args) => assert.equal((await invoke(method, args)).ok, false);
   const checkpoint = join(profile, 'fleet-lead-native-proof.json');
 
-  if (app.commandLine.hasSwitch('orbit-proof-resolution-reopen')) {
+  const interruptedReopen = app.commandLine.hasSwitch('orbit-proof-resolution-interrupted-reopen');
+  if (interruptedReopen || app.commandLine.hasSwitch('orbit-proof-resolution-reopen')) {
     assert.equal(stage, 'fleet-lead-candidate', 'Reopen must use the same candidate-capable process mode');
     const saved = JSON.parse(await readFile(checkpoint, 'utf8'));
-    assert.equal(saved.phase, 'resolution-ready');
-    assert.equal(saved.events.at(-1)?.kind, 'resolution-ready');
-    const history = { job: saved.job, state: 'resolution-ready', reservations: [], events: saved.events, fakeCalls: 0 };
+    assert.equal(saved.phase, interruptedReopen ? 'resolution-preparing' : 'resolution-ready');
+    assert.equal(saved.events.at(-1)?.kind, interruptedReopen ? 'resolution-intent' : 'resolution-ready');
+    const history = { job: saved.job, state: interruptedReopen ? 'interrupted' : 'resolution-ready',
+      reservations: [], events: saved.events, fakeCalls: 0 };
     assert.deepEqual(await value('status'), history, 'Reopen exposes history, not a candidate, resolution or receipt');
     await refused('start', [saved.job]);
     await refused('approveCandidate', [saved.job]);
@@ -245,6 +299,17 @@ module.exports = async ({ win, run, click, until, profile, stage, metadataCalls 
       ' "。已审阅的目标快照：" + results[0].value.targetCommit + "（不一定是当前分支）。应用前需在电脑上重新批准。"; panel.append(output); } return results; }); };' +
       'panel.append(detail, button); document.querySelector(".fleet-plan").append(panel); })()');
     assert.equal(await run('document.getElementById("lead-conflict-review").textContent'), terms);
+    if (app.commandLine.hasSwitch('orbit-proof-resolution-interrupt')) {
+      const childProcess = require('node:child_process');
+      const canonicalFolder = realpathSync(folder);
+      assert.equal(canonicalFolder, join(realpathSync(profile), 'fleet-lead-proof-project'));
+      const originalDigest = ownerDigest(canonicalFolder, result.job);
+      const execFile = childProcess.execFile;
+      childProcess.execFile = holdResolutionReceipt(execFile, canonicalFolder, result.job, commit => {
+        childProcess.execFile = execFile;
+        console.log(marker + ' ' + commit + ' ' + originalDigest);
+      });
+    }
     await click('#native-lead-resolution');
     const [resolved, reused] = await run('window.nativeResolutionResults');
     assert.equal(resolved.ok, true, resolved.error);
@@ -290,3 +355,5 @@ module.exports = async ({ win, run, click, until, profile, stage, metadataCalls 
     'Lead proof held before any fake worker launch when its exact job cap could not admit the quote.');
   return win.close();
 };
+
+Object.assign(module.exports, { marker, ownerDigest, holdResolutionReceipt });
