@@ -3652,7 +3652,9 @@ if (headless) {
     event.preventDefault();
     canvasPreviews.clear();
     for (const stream of streams.values()) stream.abort(closingReply);
-    void Promise.allSettled([drafts?.flush(), openedHistory && persist(), ...uploadJobs, temporaryClosing, fleet?.dispose() ?? Promise.resolve()]).then(() => uploads.close())
+    // A snip that was never sent is not part of any chat, so its image must not stay behind.
+    snipping?.abort();
+    void Promise.allSettled([dropSnip(), drafts?.flush(), openedHistory && persist(), ...uploadJobs, temporaryClosing, fleet?.dispose() ?? Promise.resolve()]).then(() => uploads.close())
       .catch(() => undefined).finally(() => { readyToQuit = true; app.quit(); });
   });
   void app.whenReady().then(ready).catch(error => {

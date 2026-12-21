@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { QuickRegistration, QuickVisibility, quickBounds, quickDefault, quickOptions, quickThread, snipKeys, snipOptions } from '../src/quick-ask';
 
@@ -86,4 +88,11 @@ it('attaches a snip to the quick question as an image', () => {
     { id: 'local', model: 'Test', url: 'http://127.0.0.1:1/v1', kind: 'lmstudio', name: 'Local' }, undefined, 7, [snip]);
   expect(thread.messages).toEqual([{ id: 'ask', role: 'user', text: 'What does this say?', status: 'done', attachments: [snip] }]);
   expect(thread.created).toBe(7);
+});
+
+it('removes an unsent snip before the attachment store closes on quit', () => {
+  // The store clears unsent files only when they are message drafts. A waiting snip is not one, so quit has to drop it.
+  const source = readFileSync(resolve('src/main/index.ts'), 'utf8').replace(/\r\n/g, '\n');
+  const quit = source.slice(source.indexOf("app.on('before-quit'"));
+  expect(quit).toMatch(/snipping\?\.abort\(\);\n\s*void Promise\.allSettled\(\[dropSnip\(\),[^\n]*\)\.then\(\(\) => uploads\.close\(\)\)/);
 });
