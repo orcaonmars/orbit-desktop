@@ -58,8 +58,9 @@ export function checkLocaleStartup() {
       throw Error('The Chinese catalog must be loaded on demand, never in the English startup graph.');
     const bytes = [...visited].reduce((sum, name) => sum + Buffer.byteLength(byName.get(name).code), 0);
     // Full English startup graph before adding language selection (main 854826e), plus 1 KB for clickable
-    // answer links and their address check (#294), plus 0.5 KB for photo citations with an emphasised number (#329).
-    if (bytes > 470400) throw Error('English startup grew beyond the pre-localization baseline: ' + bytes);
+    // answer links and their address check (#294), plus 0.5 KB for photo citations with an emphasised number (#329)
+    // and 0.2 KB for keyless local setup advice (#334).
+    if (bytes > 470600) throw Error('English startup grew beyond the pre-localization baseline: ' + bytes);
     console.log('English startup: ' + bytes + ' bytes; Chinese is a separate on-demand chunk.');
   } };
 }
