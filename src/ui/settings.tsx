@@ -15,6 +15,7 @@ import { quickConflict, quickDefault, quickKeys, snipKeys, type QuickOptions } f
 import { connectionTestMessage, connectionTestSuccess, shortcutMessage } from '../friendly-error';
 import { voiceHint } from './voice-input';
 import { DriveSettings } from './drive-settings';
+import { checkDraft } from './connection-check';
 import { codeFonts, codeSizes, fontNameLimit, interfaceFonts, sanitizeFontName, type FontPrefs } from '../preferences';
 
 const otherFont = '\u0000other';
@@ -105,6 +106,8 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
   const quickNotice = data.quickAskNotice === quickConflict ? shortcutMessage('taken', quick.key) : data.quickAskNotice;
   const [edit, setEdit] = useState(() => data.connections.find(item => item.id === data.activeConnection) ?? draftConnection());
   const [key, setKey] = useState('');
+  // A test that finishes after the form changed describes a connection that is no longer on screen.
+  const shown = useRef({ edit, key: '' });
   const [signedIn, setSignedIn] = useState(false);
   const [models, setModels] = useState<string[]>([]);
   const disabled = edit.kind === 'codex' ? !signedIn : edit.kind === 'ollama' && !models.includes(edit.model);
@@ -118,25 +121,21 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
     setBusy(false); setBad(true);
     setNotice(uiText(en.settings_connection_confirm_failed));
   };
+  shown.current = { edit, key };
   async function connect() {
     if (busy || disabled) return;
     setBusy(true); setBad(false); setNotice('');
     const provider = edit.kind === 'custom' ? edit.name.trim() || en.setup_your_server : presets[edit.kind].label;
     const displayProvider = edit.kind === 'custom' && !edit.name.trim() ? uiText(en.setup_your_server) : provider;
     const model = edit.model.trim();
-    const fail = (error: string) => { setBusy(false); setBad(true); setNotice(edit.kind === 'codex' ? error : localizedConnectionFailure(connectionTestMessage(error, provider, model), provider, model, displayProvider)); };
-    const result = edit.kind === 'ollama' ? await window.orbit.probeLocal('ollama') : await window.orbit.models(edit, key);
+    const fail = (error: string) => { setBusy(false); setBad(true); setNotice(edit.kind === 'codex' ? error : localizedConnectionFailure(connectionTestMessage(error, provider, model, edit.kind !== 'ollama'), provider, model, displayProvider)); };
+    const result = await checkDraft({ edit, key }, () => shown.current, window.orbit);
+    if (result === 'changed') return setBusy(false);
+    if (result.models) setModels(result.models);
     if (!result.ok) return fail(result.error);
-    setModels(result.value);
-    if (edit.kind === 'ollama' && !result.value.length) return fail('model not found');
-    if (model && result.value.length && !result.value.includes(model)) return fail('model not found');
-    if (model) {
-      const reply = await window.orbit.testConnection(edit, key);
-      if (!reply.ok) return fail(reply.error);
-    }
     setBusy(false);
-    setNotice(interfaceLanguage() === 'en' ? connectionTestSuccess(provider, model || undefined, result.value.length)
-      : uiText(model ? en.settings_connection_answered : result.value.length ? en.settings_connection_listed_models : en.settings_connection_no_list, displayProvider, model));
+    setNotice(interfaceLanguage() === 'en' ? connectionTestSuccess(provider, model || undefined, result.models.length)
+      : uiText(model ? en.settings_connection_answered : result.models.length ? en.settings_connection_listed_models : en.settings_connection_no_list, displayProvider, model));
   }
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -402,6 +401,7 @@ export function localizedConnectionFailure(message: string, provider: string, mo
     en.settings_connection_certificate,
     en.settings_connection_model_missing,
     en.settings_connection_key_rejected,
+    en.settings_connection_access_refused_local,
     en.settings_connection_no_answer_local,
     en.settings_connection_no_answer,
     en.settings_connection_timeout_local,

@@ -316,7 +316,7 @@ const localProviders = new Set(['LM Studio', 'Ollama']);
  * A short message for a failed Settings > Test connection, naming the provider and the field to check.
  * It takes the text the main process sent back and leaves messages it cannot place to friendlyError.
  */
-export function connectionTestMessage(error: unknown, provider: string, model = ''): string {
+export function connectionTestMessage(error: unknown, provider: string, model = '', keyField = true): string {
   const raw = textOf(error).trim();
   const code = codeOf(error) ?? raw.match(/\b([A-Z][A-Z_]{3,})\b/)?.[1] ?? '';
   const local = localProviders.has(provider);
@@ -333,6 +333,8 @@ export function connectionTestMessage(error: unknown, provider: string, model = 
     return `${provider} doesn't have ${model ? `the model ${model}` : 'that model'}. Check the Model field, or pick one from the list.`;
   }
   if (status === 401 || status === 403 || /\b(?:API key|unauthori[sz]ed|invalid[_ ]api[_ ]key)\b/i.test(raw)) {
+    // A keyless connection, such as Ollama, has no API key field to check.
+    if (!keyField) return `${provider} refused access. Check that ${provider} is running on this PC and has ${model ? `the model ${model}` : 'that model'}, then test again.`;
     return `${provider} turned down the API key. Check the API key field, then test again.`;
   }
   if (status === 404 || code === 'ENOTFOUND' || /couldn't find the model server|^Orbit couldn't find |did not return an OpenAI-compatible model list/i.test(raw)) {
