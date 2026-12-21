@@ -3,9 +3,11 @@ import { message as uiText } from './locale';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { photoModel } from '../photo-models';
 import type { Attachment, Connection, PhotoBatchProgress, PhotoBatchReview, SendOptions } from '../shared';
+import { ScreenshotPresets } from './screenshot-review';
 import './photo-batch-review.css';
 
 type Composer = { chat?: string; question: string; connection: Connection; files: Attachment[]; note: string;
+  setQuestion: (text: string) => void;
   send: (review: NonNullable<SendOptions['photoReview']>) => void };
 
 function Approval({ review, question, cancel, send }: {
@@ -40,7 +42,7 @@ function Approval({ review, question, cancel, send }: {
   </dialog>;
 }
 
-function Review({ chat, question, connection, files, note, send }: Composer) {
+function Review({ chat, question, setQuestion, connection, files, send }: Composer) {
   const [preview, setPreview] = useState<PhotoBatchReview>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -52,7 +54,7 @@ function Review({ chat, question, connection, files, note, send }: Composer) {
   }
   const trigger = useRef<HTMLButtonElement>(null);
   const ids = files.map(file => file.id);
-  const snapshot = JSON.stringify([chat, question, connection.id, connection.name, connection.model, connection.url, connection.effort,
+  const snapshot = JSON.stringify([chat, question, connection.id, connection.name, connection.kind, connection.model, connection.url, connection.effort,
     connection.contextTokens, files.map(file => [file.id, file.checksum, file.size])]);
   useLayoutEffect(() => {
     request.current++;
@@ -61,7 +63,6 @@ function Review({ chat, question, connection, files, note, send }: Composer) {
     setError('');
     return () => { request.current++; forget(); };
   }, [snapshot]);
-  if (!photoModel(connection)) return <p className="upload-review" role="status">{note}</p>;
   async function prepare() {
     const version = ++request.current;
     setBusy(true);
@@ -82,6 +83,7 @@ function Review({ chat, question, connection, files, note, send }: Composer) {
     }
   }
   return <>
+    <ScreenshotPresets draft={question} setDraft={setQuestion}/>
     <div className="upload-review photo-batch-control">
       <span role="status">{error || (question.trim() ? uiText(en.photo_review_nothing_sent, files.length)
         : uiText(en.photo_review_add_question, files.length))}</span>
@@ -102,7 +104,10 @@ function Review({ chat, question, connection, files, note, send }: Composer) {
 }
 
 export default function PhotoBatches(props: Composer | { progress: PhotoBatchProgress }) {
-  if (!('progress' in props)) return <Review {...props}/>;
+  if (!('progress' in props)) {
+    if (!photoModel(props.connection)) return <p className="upload-review" role="status">{props.note}</p>;
+    return <Review {...props}/>;
+  }
   const { completed, total, last } = props.progress;
   return <div className="photo-read">
     <svg className="photo-progress" width="32" height="32" viewBox="0 0 32 32" role="progressbar"

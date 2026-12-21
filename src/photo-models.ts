@@ -1,4 +1,4 @@
-import { presets, type Connection } from './shared';
+import { presets, requiresWebSearch, type Connection } from './shared';
 
 // Models whose names say they read images, by provider. Hosted families are matched on their own endpoints;
 // local and custom servers are matched on common vision model names. A wrong guess fails on the first group
@@ -15,7 +15,8 @@ const families: Partial<Record<Connection['kind'], RegExp>> = {
 
 /** True when photo batches can use this connection: a model that reads images, without web search. */
 export function photoModel(connection: Connection) {
-  if (connection.webSearch || !connection.model.trim() || connection.kind === 'codex' || connection.kind === 'deepseek') return false;
+  if (connection.webSearch || requiresWebSearch(connection.kind, connection.model) || !connection.model.trim()
+    || connection.kind === 'codex' || connection.kind === 'deepseek') return false;
   const hosted = families[connection.kind];
   if (hosted) return connection.url === presets[connection.kind].url && hosted.test(connection.model) || local.test(connection.model);
   return local.test(connection.model);

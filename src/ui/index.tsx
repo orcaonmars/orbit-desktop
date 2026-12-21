@@ -380,6 +380,9 @@ function App() {
   useEffect(() => { if (view !== 'thread') setCanvas(undefined); }, [view]);
   const visiblePending = Boolean(pendingAction && pendingAction === active);
   const mode = thread?.mode ?? 'chat';
+  const photoDraft = !visiblePending && mode === 'chat' && uploadDraft.rows.length > 0
+    && uploadDraft.rows.every(row => row.file?.kind === 'image' && !row.error);
+  const applyPreset = (text: string) => { setDraft(text); compose.current?.focus(); };
   const approval = thread?.steps?.find(step => step.status === 'pending');
   const review = useHunkReview(approval);
   const previewChanges = review?.preview ?? approval?.changes;
@@ -1788,14 +1791,10 @@ function App() {
               }}>{data.prompts.map(prompt => <button type="button" key={prompt.text} onClick={() => { setDraft(prompt.text); setPromptMenu(false); compose.current?.focus(); }}><strong>{prompt.title}</strong></button>)}<button type="button" onClick={() => { setPromptMenu(false); setView('library'); }}>{uiText(en.open_prompt_library)}</button></div>}
               {!visiblePending && <AttachmentList rows={uploadDraft.rows} remove={uploadDraft.remove} removeMany={uploadDraft.removeMany}
                 retry={key => void uploadDraft.retry(key, thread?.id)} open={file => void showUpload(file)}/>}
-              {/* A result needs one request, so a larger photo batch gets no presets. */}
-              {!visiblePending && mode === 'chat' && uploadDraft.files.length > 0
-                && uploadDraft.files.length <= maxDraftUploads && uploadDraft.files.every(file => file.kind === 'image')
-                && <Suspense fallback={null}><ScreenshotPresets draft={draft} setDraft={text => { setDraft(text); compose.current?.focus(); }}/></Suspense>}
-              {!visiblePending && !uploadDraft.reading && reviewFiles && (mode === 'chat' && destination?.kind === 'openai'
-                && !destination.webSearch && uploadDraft.files.length > maxDraftUploads
-                && uploadDraft.rows.every(row => row.file?.kind === 'image' && !row.error)
-                ? <Suspense fallback={null}><PhotoBatches chat={thread?.id} question={draft} files={uploadDraft.files}
+              {photoDraft && uploadDraft.files.length <= maxDraftUploads
+                && <Suspense fallback={null}><ScreenshotPresets draft={draft} setDraft={applyPreset}/></Suspense>}
+              {!visiblePending && !uploadDraft.reading && reviewFiles && (photoDraft && destination && uploadDraft.files.length > maxDraftUploads
+                ? <Suspense fallback={null}><PhotoBatches chat={thread?.id} question={draft} setQuestion={applyPreset} files={uploadDraft.files}
                     connection={destination} note={reviewFiles.note} send={review => void submit(undefined, false, review)}/></Suspense>
                 : <UploadReview review={reviewFiles} confirmed={!needsConsent} change={confirmUpload}/>)}
               {attachments.length > 0 && <div className="attached">{attachments.map(file => <button type="button" key={file} aria-label={uiText(en.flow_copy_27, file)} title={uiText(en.flow_copy_27, file)} onClick={() => setAttachments(current => current.filter(item => item !== file))}><Icon name="file" size={14}/>{file}<Icon name="close" size={12}/></button>)}</div>}

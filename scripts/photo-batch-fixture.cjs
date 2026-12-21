@@ -75,6 +75,41 @@ module.exports = function offlinePhotos() {
       await run("document.querySelector('#message-box').focus()");
       await contents.insertText(text);
     };
+    const presets = async () => {
+      await until("!!document.querySelector('.screenshot-presets button')", 'screenshot presets');
+      assert.deepEqual(await run("[...document.querySelectorAll('.screenshot-presets button')].map(b => b.textContent)"),
+        ['Receipts', 'Chat timeline', 'Notes']);
+    };
+    if (stage === 'photo-batch-unsupported') {
+      await dropReceipts(1, 11);
+      await until("document.querySelector('.upload-review')?.textContent.includes('11 files on this PC')", 'ordinary file limit');
+      assert.equal(await run("!!document.querySelector('.photo-batch-control, .screenshot-presets')"), false);
+      assert.equal(await run("document.querySelector('.send-button').disabled"), true);
+      check(0);
+      return win.close();
+    }
+    if (stage === 'photo-batch-local') {
+      await dropReceipts(1, 10);
+      await presets();
+      await dropReceipts(11, 1);
+      await until("!!document.querySelector('.photo-batch-control button:disabled')", 'batch awaiting a question');
+      await presets();
+      await click('.screenshot-presets button');
+      await open();
+      const review = await run("document.querySelector('.photo-review-dialog').textContent");
+      assert.ok(review.includes((await saved()).connections[0].model));
+      assert.match(review, /List each receipt once/);
+      assert.match(review, /Photos 1 to 10/);
+      assert.match(review, /Photo 11/);
+      assert.match(review, /Send all 3 requests/);
+      assert.equal(await run("document.querySelector('.send-button').disabled"), true);
+      await click('.photo-review-dialog .secondary');
+      await until("!!document.activeElement?.closest('.photo-batch-control')", 'cancel returns focus');
+      await click('.screenshot-presets button');
+      await until("document.querySelector('#message-box').value === ''", 'restore the empty draft');
+      check(0);
+      return win.close();
+    }
     if (stage === 'photo-batch-reopen') {
       if (await run(`!!document.querySelector('[aria-label="Show sidebar"]')`)) await click('[aria-label="Show sidebar"]');
       await until("!!document.querySelector('.chat-history-title')", 'saved chat');
@@ -89,6 +124,7 @@ module.exports = function offlinePhotos() {
     await type(question);
     await dropReceipts(1, 200);
     await open();
+    await presets();
     const review = await run("document.querySelector('.photo-review-dialog').textContent");
     assert.match(review, /200 photos/);
     assert.match(review, /api\.openai\.com/);

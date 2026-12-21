@@ -162,6 +162,15 @@ try {
   await stage('photo-results', true, config);
   await stage('error-paths', true, config);
   assert.equal(screenshotRequests, 1, 'One request for three screenshots and nothing when saving the table');
+  await stage('photo-batch-unsupported', true, config);
+  for (const [kind, model, url] of [
+    ['ollama', 'qwen2.5vl:7b', 'http://127.0.0.1:11434/v1'],
+    ['lmstudio', 'glm-4.5v', 'http://127.0.0.1:1234/v1'],
+  ]) {
+    await stage('photo-batch-local', true, { ...config, connections: [
+      { id: 'local', name: 'Offline photos', kind, model, url, contextTokens: 128_000 },
+    ] });
+  }
   await stage('photo-batch', true, { ...config, connections: [{ id: 'local', name: 'Offline photos', kind: 'openai',
     model: 'gpt-5-mini', url: 'https://api.openai.com/v1' }] });
   await stage('photo-batch-reopen');

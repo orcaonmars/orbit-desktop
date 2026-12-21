@@ -80,6 +80,7 @@ it('refuses models that do not read images, search and context overflow without 
   for (const change of [{ kind: 'codex', url: presets.codex.url }, { kind: 'deepseek', url: presets.deepseek.url, model: 'deepseek-chat' },
     { url: 'https://example.org/v1' }, { model: 'gpt-3.5-turbo' }, { model: 'o3-mini' }, { kind: 'openrouter', url: presets.openrouter.url, model: 'x-ai/grok-3-mini' },
     { kind: 'ollama', url: presets.ollama.url, model: 'gemma3:1b' }, { model: 'unknown' }, { model: ' ' },
+    { model: 'gpt-4o-search-preview' }, { kind: 'openrouter', url: presets.openrouter.url, model: 'openai/gpt-4o:online' },
     { kind: 'custom', url: 'http://127.0.0.1:8080/v1', model: 'qwen3-coder' }, { kind: 'openrouter', url: presets.openrouter.url, model: 'meta-llama/llama-3.1-8b' },
     { webSearch: true }, { contextTokens: 32_000 }] as Partial<Connection>[]) {
     expect(() => reviews.prepare({ ...input, connection: { ...input.connection, ...change } })).toThrow();
