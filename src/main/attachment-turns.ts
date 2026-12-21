@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Attachment, Connection, Message } from '../shared';
-import { imageBatchLimit, imageBatchProblem, imageBytes, photoReference, uploadReview } from '../upload-sharing';
+import { imageBatchLimit, imageBatchProblem, imageBytes, markdownPhotoReference, uploadReview } from '../upload-sharing';
 
 function receipt(confirmation: string) {
   return createHash('sha256').update(confirmation).digest('hex');
@@ -84,7 +84,7 @@ export function photoReply(messages: Message[], connection: Connection, chat: st
 // Keep only the groups needed to resolve this reply's citations, never image data.
 export function mentionedPhotos(sources: Message['photoSources'], text: string) {
   if (!sources) return;
-  const mentioned = new Set(Array.from(text.matchAll(photoReference), match => Number(match[1])));
+  const mentioned = new Set(Array.from(text.matchAll(markdownPhotoReference), match => Number(match[2])));
   const groups = sources.groups.filter(group => group.ids.some((_, i) => mentioned.has(group.first + i)));
   return groups.length ? { ...sources, groups } : undefined;
 }

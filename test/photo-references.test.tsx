@@ -146,6 +146,23 @@ describe('numbered photo references in an answer', () => {
     expect(html).not.toContain('orbit-file:');
     expect(html).not.toContain(image(37).id);
   });
+  it('opens a reference whose number alone is emphasised', async () => {
+    for (const [text, label] of [['See photo **37**.', 'photo <strong>37</strong>'], ['See photo *37*.', 'photo <em>37</em>'],
+      ['See photo **#37** and photo 3.', 'photo <strong>#37</strong>']]) {
+      const html = await render(text);
+      expect(html).toContain('aria-label="Open photo 37"');
+      expect(html).toContain('>' + label + '</button>');
+    }
+    expect(await render('See photo **41**.')).not.toContain('photo-reference');
+    expect(await render('See photo **37**b, photo **3**.4, photo **3**-9 and [photo **3**](https://example.org).')).not.toContain('photo-reference');
+  });
+  it('keeps the source group when the model emboldens only the number', () => {
+    const { reply } = conversation();
+    expect(mentionedPhotos(reply.sources, 'See photo **37**.')?.groups.map(group => group.first)).toEqual([31]);
+    expect(mentionedPhotos(reply.sources, 'See photo __#37__ and **photo 38**.')?.groups.map(group => group.first)).toEqual([31]);
+    expect(mentionedPhotos(reply.sources, 'See photo **37*.')).toBeUndefined();
+    expect(mentionedPhotos(reply.sources, 'See photo **47**.')).toBeUndefined();
+  });
   it('does not activate links, markup, code, prefixes, ranges or partial streamed numbers', async () => {
     expect(await render('photo 3', true)).not.toContain('photo-reference');
     expect(await render('photo 0 / photo 03 / photo 3.4 / photo 3-9 / photo 3.png / photo 3b / snapshotphoto 3')).not.toContain('photo-reference');
