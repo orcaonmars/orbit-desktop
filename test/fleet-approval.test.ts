@@ -151,7 +151,7 @@ describe('fleet approvals and tool results', () => {
     let now = 1;
     let entered!: () => void;
     const ready = new Promise<void>(resolve => { entered = resolve; });
-    const fleet = new Fleet({ pool: new KeyPool(), clock: () => now, stallMs: 10,
+    const fleet = new Fleet({ pool: new KeyPool(), clock: () => now, stallMs: 10, effectStallMs: 50,
       runTurn: async ({ beforeEffect, signal }) => {
         await beforeEffect();
         entered();
@@ -168,6 +168,38 @@ describe('fleet approvals and tool results', () => {
     expect(task).toMatchObject({ status: 'needs-attention', autonomy: 'review', browse: 'ask' });
     expect(task.healthNote).toContain('interrupted');
     expect(task.retryAt).toBeUndefined();
+  });
+
+  it.each(['approved', 'automatic'] as const)('lets a quiet %s command run for its full ten minutes', async kind => {
+    let now = 1;
+    let entered!: () => void;
+    let finish!: () => void;
+    let stopped = false;
+    const ready = new Promise<void>(resolve => { entered = resolve; });
+    const command = (signal: AbortSignal) => new Promise<void>((resolve, reject) => {
+      finish = resolve;
+      signal.addEventListener('abort', () => { stopped = true; reject(signal.reason); });
+      entered();
+    });
+    const fleet = new Fleet({ pool: new KeyPool(), clock: () => now, runTurn: async ({ beforeEffect, signal }) => {
+      if (kind === 'approved') return { text: longReply, tokens: 5, approval };
+      await beforeEffect();
+      await command(signal);
+      return { text: longReply, tokens: 5, toolResult: 'Built.' };
+    } });
+    const task = fleet.create({ goal: 'Update the notes in the workspace folder', provider: 'ollama', model: 'm', autonomy: kind === 'automatic' ? 'auto' : 'review' });
+    fleet.tick();
+    if (kind === 'approved') {
+      await fleet.drain();
+      fleet.runApprovedStep(task.id, async signal => { await command(signal); return 'Built.'; });
+    }
+    await ready;
+    for (let minute = 0; minute < 10; minute++) { now += 60_000; fleet.tick(); }
+    expect(stopped).toBe(false);
+    finish();
+    await fleet.drain();
+    expect(task.status).toBe('queued');
+    expect(task.pendingNudge).toContain('Built.');
   });
 
   it('notifies once on completion and never when checking finished tasks', async () => {

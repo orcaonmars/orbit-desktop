@@ -53,6 +53,8 @@ export interface FleetOptions {
   concurrency?: number;
   /** A request with no output for this long is cancelled and retried with the checkpoint. */
   stallMs?: number;
+  /** A command or change reports nothing while it runs, so it gets longer than any step is allowed to take. */
+  effectStallMs?: number;
   maxInterventions?: number;
   maxStalls?: number;
   maxErrors?: number;
@@ -129,6 +131,7 @@ export class Fleet {
   readonly #onFinished?: () => void;
   readonly #onError: (error: unknown) => void;
   readonly #stallMs: number;
+  readonly #effectStallMs: number;
   readonly #maxInterventions: number;
   readonly #maxStalls: number;
   readonly #maxErrors: number;
@@ -150,6 +153,8 @@ export class Fleet {
     this.#onFinished = options.onFinished;
     this.#onError = error => observe(() => options.onError?.(error));
     this.#stallMs = options.stallMs ?? 120_000;
+    // Commands stop themselves after ten minutes. This only frees a slot if that fails.
+    this.#effectStallMs = Math.max(this.#stallMs, options.effectStallMs ?? 660_000);
     this.#maxInterventions = options.maxInterventions ?? 6;
     this.#maxStalls = options.maxStalls ?? 3;
     this.#maxErrors = options.maxErrors ?? 4;
@@ -331,7 +336,7 @@ export class Fleet {
     for (const [id, controller] of this.#controllers) {
       const task = this.#tasks.get(id);
       if (!task || controller.signal.aborted) continue;
-      if (now - task.lastActivity > this.#stallMs) controller.abort(new StallError('stalled'));
+      if (now - task.lastActivity > (task.effectInFlight ? this.#effectStallMs : this.#stallMs)) controller.abort(new StallError('stalled'));
     }
     let running = this.#controllers.size;
     // Tasks with fewer turns go first, then the least recently active, so no task monopolises a key.
@@ -577,6 +582,7 @@ export class Fleet {
     controller.signal.throwIfAborted();
     if (this.#controllers.get(task.id) !== controller || task.status !== 'running') throw new PauseError('Turn ended.');
     task.effectInFlight = true;
+    task.lastActivity = this.#clock();
     task.updatedAt = this.#clock();
     try {
       await this.#persist(structuredClone(task));
