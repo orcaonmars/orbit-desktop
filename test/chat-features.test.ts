@@ -61,6 +61,9 @@ it('exports a portable JSON chat without thinking, workspace tool messages or at
   const payload = JSON.parse(chatJson({ ...chat, messages: [...chat.messages,
     { id: 'secret-tool', role: 'tool', text: 'PRIVATE-WORKSPACE-OUTPUT' }] }));
   expect(payload.format).toBe('orbit-chat-export');
+  expect(chatFileName('Field notes', 'json')).toBe('Field notes.json');
+  expect(chatFileName('Readme.md', 'json')).toBe('Readme.md.json');
+  expect(chatFileName('CON', 'json')).toBe('orbit-chat.json');
   expect(payload.messages).toHaveLength(2);
   expect(payload.messages[0].attachments).toEqual([{
     name: 'notes.pdf', kind: 'pdf', size: 32, mime: 'application/pdf',

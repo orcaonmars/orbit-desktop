@@ -25,8 +25,8 @@ export function chatJson(thread: Thread): string {
   }, null, 2) + '\n';
 }
 
-export function chatFileName(title: string) {
+export function chatFileName(title: string, format: 'markdown' | 'json' = 'markdown') {
   const cleaned = title.replace(/[<>:"/\\|?*\p{Cc}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 92).replace(/[ .]+$/, '');
   const reserved = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(cleaned);
-  return (cleaned && !reserved ? cleaned : 'orbit-chat') + '.md';
+  return (cleaned && !reserved ? cleaned : 'orbit-chat') + (format === 'json' ? '.json' : '.md');
 }

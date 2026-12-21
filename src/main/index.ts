@@ -2604,7 +2604,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     if (!window || fixtureMode) return undefined;
     const result = await dialog.showSaveDialog(window, {
       title: nativeText('Choose an export destination'),
-      defaultPath: format === 'json' ? chatFileName(thread.title).replace(/\\.md$/, '.json') : chatFileName(thread.title),
+      defaultPath: chatFileName(thread.title, format),
       filters: format === 'json' ? [{ name: 'JSON', extensions: ['json'] }] : [{ name: 'Markdown', extensions: ['md'] }],
     });
     if (result.canceled || !result.filePath) return undefined;
