@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { allocateLeadProofRuns } from '../scripts/fleet-lead-native-proof-build.mjs';
 
-it('routes all sibling proof scenarios to distinct disposable profiles and shares only crash/reopen state', async () => {
+it('isolates sibling proof profiles and reuses them only for two explicit recoveries', async () => {
   let minted = 0;
   const plans = await allocateLeadProofRuns(async () => 'continuity-test-' + (++minted));
   expect(minted).toBe(6);
@@ -13,6 +13,7 @@ it('routes all sibling proof scenarios to distinct disposable profiles and share
     { stage: 'fleet-lead-crash', profile: 'continuity-test-5', seed: true },
     { stage: 'fleet-lead-reopen', profile: 'continuity-test-5', seed: false },
     { stage: 'fleet-lead-candidate', profile: 'continuity-test-6', seed: true },
+    { stage: 'fleet-lead-candidate', profile: 'continuity-test-6', seed: false, reopenResolution: true },
   ]);
   await expect(allocateLeadProofRuns(async () => 'shared-by-mistake')).rejects.toThrow();
 });

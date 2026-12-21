@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 
-/** Only the simulated crash and reopen are permitted to share durable proof state. */
+/** Only explicit recovery pairs may share durable proof state. */
 export async function allocateLeadProofRuns(allocate) {
   const normal = await allocate();
   const invalid = await allocate();
@@ -23,6 +23,7 @@ export async function allocateLeadProofRuns(allocate) {
     { stage: 'fleet-lead-crash', profile: crash, seed: true },
     { stage: 'fleet-lead-reopen', profile: crash, seed: false },
     { stage: 'fleet-lead-candidate', profile: candidate, seed: true },
+    { stage: 'fleet-lead-candidate', profile: candidate, seed: false, reopenResolution: true },
   ];
 }
 

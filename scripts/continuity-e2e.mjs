@@ -133,6 +133,31 @@ async function runElectronIn(currentProfile, expectedExit, script, flag, ...opti
     assert.equal(code, expectedExit, 'Unexpected Electron exit for ' + flag);
   } finally { clearTimeout(timer); }
 }
+
+async function snapshotLeadResolution(runProfile) {
+  assert.ok(ownedLeadProofProfiles.has(runProfile));
+  const folder = join(runProfile, 'fleet-lead-proof-project');
+  const checkpoint = await readFile(join(runProfile, 'fleet-lead-native-proof.json'));
+  const saved = JSON.parse(checkpoint);
+  assert.equal(saved.phase, 'resolution-ready');
+  assert.equal(saved.events.at(-1)?.kind, 'resolution-ready');
+  assert.match(saved.job, /^[a-f0-9-]{36}$/);
+  const git = (...args) => execFileSync('git', ['--no-optional-locks', '-C', folder, ...args], { encoding: 'utf8' });
+  const refs = git('for-each-ref', '--format=%(refname)%00%(objectname)%00%(symref)');
+  const refNames = refs.trimEnd().split(/\r?\n/).map(line => line.split('\0')[0]);
+  assert.deepEqual(refNames, ['refs/heads/main', 'refs/heads/owner-work',
+    'refs/orbit/candidates/' + saved.job, 'refs/orbit/resolutions/' + saved.job]);
+  const mandatory = ['.git/HEAD', '.git/index', 'owner-staged.txt', 'owner-dirty.txt'];
+  const reflogs = ['.git/logs/HEAD', '.git/logs/refs/heads/main', '.git/logs/refs/heads/owner-work',
+    '.git/logs/refs/orbit/candidates/' + saved.job, '.git/logs/refs/orbit/resolutions/' + saved.job];
+  const files = await Promise.all(mandatory.map(path => readFile(join(folder, path))));
+  const logs = await Promise.all(reflogs.map(path => readFile(join(folder, path)).catch(error => {
+    if (error.code !== 'ENOENT') throw error;
+    return null;
+  })));
+  return { checkpoint, refs, files, logs, status: git('status', '--porcelain=v1') };
+}
+
 try {
   const fresh = { ...config, firstRun: true };
   await stage('setup-skip', true, { ...fresh, activeConnection: undefined, connections: [] });
@@ -165,6 +190,19 @@ try {
     return created;
   });
   for (const run of leadRuns) {
+    if (run.reopenResolution) {
+      assert.equal(run.stage, 'fleet-lead-candidate');
+      assert.equal(run.seed, false);
+      const before = await snapshotLeadResolution(run.profile);
+      const providerBefore = { counts: [...counts], unexpected, photoRequests, screenshotRequests, greetings, drafts: [...draftRequests] };
+      // Bypass the seeding helper, not the app's startup: never rewrite the profile on reopen.
+      await runElectronIn(run.profile, 0, 'scripts/continuity-app.cjs', '--stage=' + run.stage, '--orbit-proof-resolution-reopen');
+      assert.deepEqual(await snapshotLeadResolution(run.profile), before, 'Reopening changed resolution or checkout bytes');
+      assert.deepEqual({ counts: [...counts], unexpected, photoRequests, screenshotRequests, greetings, drafts: [...draftRequests] },
+        providerBefore, 'Reopening contacted the loopback provider');
+      console.log('Separate Electron restart preserved the resolved preview and checkout without replay.');
+      continue;
+    }
     if (!run.deniedExit) {
       await stage(run.stage, true, run.seed ? config : undefined, run.profile);
       continue;

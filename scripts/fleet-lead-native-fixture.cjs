@@ -23,6 +23,26 @@ module.exports = async ({ win, run, click, until, profile, stage, metadataCalls 
   const refused = async (method, args) => assert.equal((await invoke(method, args)).ok, false);
   const checkpoint = join(profile, 'fleet-lead-native-proof.json');
 
+  if (app.commandLine.hasSwitch('orbit-proof-resolution-reopen')) {
+    assert.equal(stage, 'fleet-lead-candidate', 'Reopen must use the same candidate-capable process mode');
+    const saved = JSON.parse(await readFile(checkpoint, 'utf8'));
+    assert.equal(saved.phase, 'resolution-ready');
+    assert.equal(saved.events.at(-1)?.kind, 'resolution-ready');
+    const history = { job: saved.job, state: 'resolution-ready', reservations: [], events: saved.events, fakeCalls: 0 };
+    assert.deepEqual(await value('status'), history, 'Reopen exposes history, not a candidate, resolution or receipt');
+    await refused('start', [saved.job]);
+    await refused('approveCandidate', [saved.job]);
+    await refused('checkConflict');
+    await refused('approveResolution', [saved.job]);
+    for (const id of [saved.job, 'refs/orbit/candidates/' + saved.job, 'refs/orbit/resolutions/' + saved.job]) {
+      assert.equal((await run('window.orbit.fleetCombineGoal(' + JSON.stringify(id) + ')')).ok, false,
+        'Reopened proof identifiers confer no manual combine authority');
+    }
+    assert.deepEqual(await value('status'), history);
+    assert.equal(metadataCalls(), 0, 'Reopening did not even fetch the model catalog');
+    return win.close();
+  }
+
   if (stage === 'fleet-lead-reopen') {
     const before = await readFile(checkpoint, 'utf8');
     const saved = JSON.parse(before);
