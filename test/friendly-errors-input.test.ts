@@ -59,7 +59,8 @@ describe('Settings test connection', () => {
   it('is wired into the Settings view', () => {
     const settings = source('src/ui/settings.tsx');
     expect(settings).toContain("connectionTestMessage(error, provider, model, edit.kind !== 'ollama')");
-    expect(settings).toContain('window.orbit.testConnection(edit, key)');
+    expect(settings).toContain('checkConnection(edit, key, window.orbit)');
+    expect(source('src/ui/connection-check.ts')).toContain('api.testConnection(edit, key)');
     expect(settings).toContain('connectionTestSuccess(provider');
   });
 });

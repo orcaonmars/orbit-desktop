@@ -15,6 +15,7 @@ import { quickConflict, quickDefault, quickKeys, snipKeys, type QuickOptions } f
 import { connectionTestMessage, connectionTestSuccess, shortcutMessage } from '../friendly-error';
 import { voiceHint } from './voice-input';
 import { DriveSettings } from './drive-settings';
+import { checkConnection } from './connection-check';
 import { codeFonts, codeSizes, fontNameLimit, interfaceFonts, sanitizeFontName, type FontPrefs } from '../preferences';
 
 const otherFont = '\u0000other';
@@ -125,18 +126,12 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
     const displayProvider = edit.kind === 'custom' && !edit.name.trim() ? uiText(en.setup_your_server) : provider;
     const model = edit.model.trim();
     const fail = (error: string) => { setBusy(false); setBad(true); setNotice(edit.kind === 'codex' ? error : localizedConnectionFailure(connectionTestMessage(error, provider, model, edit.kind !== 'ollama'), provider, model, displayProvider)); };
-    const result = edit.kind === 'ollama' ? await window.orbit.probeLocal('ollama') : await window.orbit.models(edit, key);
+    const result = await checkConnection(edit, key, window.orbit);
+    if (result.models) setModels(result.models);
     if (!result.ok) return fail(result.error);
-    setModels(result.value);
-    if (edit.kind === 'ollama' && !result.value.length) return fail('model not found');
-    if (model && result.value.length && !result.value.includes(model)) return fail('model not found');
-    if (model) {
-      const reply = await window.orbit.testConnection(edit, key);
-      if (!reply.ok) return fail(reply.error);
-    }
     setBusy(false);
-    setNotice(interfaceLanguage() === 'en' ? connectionTestSuccess(provider, model || undefined, result.value.length)
-      : uiText(model ? en.settings_connection_answered : result.value.length ? en.settings_connection_listed_models : en.settings_connection_no_list, displayProvider, model));
+    setNotice(interfaceLanguage() === 'en' ? connectionTestSuccess(provider, model || undefined, result.models.length)
+      : uiText(model ? en.settings_connection_answered : result.models.length ? en.settings_connection_listed_models : en.settings_connection_no_list, displayProvider, model));
   }
   async function save(event: FormEvent) {
     event.preventDefault();
