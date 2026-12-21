@@ -204,7 +204,7 @@ export class DeskBridge {
   async removeFolder(id: string) {
     this.#config.folders = this.#config.folders.filter(folder => folder.id !== id);
     for (const session of this.#sessions) this.#files?.clear(session);
-    this.#journals.clear();
+    this.clearJournals();
     await this.persist();
     this.changed();
   }
@@ -260,7 +260,7 @@ export class DeskBridge {
     const server = this.#server;
     this.#server = undefined;
     this.#offer = undefined;
-    this.#journals.clear();
+    this.clearJournals();
     for (const session of this.#sessions) {
       this.#files?.clear(session);
       session.socket.destroy();
@@ -271,12 +271,20 @@ export class DeskBridge {
 
   private changed() { this.options.onChange?.(); }
 
+  /** Drops saved events but keeps each task's last number. A phone ignores numbers it has already passed. */
+  private clearJournals() {
+    for (const journal of this.#journals.values()) { journal.events = []; journal.bytes = 0; }
+  }
+
   /** Records a task event and sends it to every phone following that task. */
   publish(task: string, event: TaskEvent) {
-    let journal = this.#journals.get(task);
-    if (!journal) {
-      if (this.#journals.size >= limits.journalTasks) this.#journals.delete(this.#journals.keys().next().value!);
-      this.#journals.set(task, journal = { bytes: 0, seq: 0, events: [] });
+    const journal = this.#journals.get(task) ?? { bytes: 0, seq: 0, events: [] };
+    if (!journal.events.length) {
+      const held = [...this.#journals.values()].filter(item => item.events.length);
+      if (held.length >= limits.journalTasks) { held[0].events = []; held[0].bytes = 0; }
+      // Move it to the end, so the task that has held events longest goes first.
+      this.#journals.delete(task);
+      this.#journals.set(task, journal);
     }
     const seq = ++journal.seq;
     const data = phoneJson({ type: 'event', task, seq, ...event });

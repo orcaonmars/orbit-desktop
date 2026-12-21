@@ -333,6 +333,22 @@ describe('protocol', () => {
     expect(snapshot.task.steps[0]!.id).toBe(step.id);
   });
 
+  it.each(['a folder is removed', 'other tasks push it out'] as const)('keeps event numbers rising after %s', async reason => {
+    const setupResult = await setup();
+    const { client } = await pairPhone(setupResult);
+    const { task } = await client.request<{ task: { id: string } }>('task.start', { folder: 'site', prompt: 'Run the tests' });
+    for (let index = 0; index < 5; index++) setupResult.bridge.publish(task.id, { event: 'output', delta: 'before' });
+    const { seq } = await client.request<{ seq: number }>('task.get', { task: task.id });
+    expect(seq).toBeGreaterThanOrEqual(5);
+    if (reason === 'a folder is removed') await setupResult.bridge.removeFolder('other');
+    else for (let index = 0; index < 50; index++) setupResult.bridge.publish('other-' + index, { event: 'output', delta: 'x' });
+    // The saved events are gone, so a phone that missed some needs a fresh copy. One that is up to date does not.
+    expect(await client.request('task.subscribe', { task: task.id, after: seq - 1 })).toEqual({ reset: true, seq });
+    expect(await client.request('task.subscribe', { task: task.id, after: seq })).toEqual({ reset: false, seq });
+    setupResult.bridge.publish(task.id, { event: 'output', delta: 'after' });
+    expect((await client.waitFor(item => item.delta === 'after')).seq).toBe(seq + 1);
+  });
+
   it('answers malformed and unknown requests without dropping the session', async () => {
     const setupResult = await setup();
     const { client } = await pairPhone(setupResult);
