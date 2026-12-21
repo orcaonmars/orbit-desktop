@@ -8,7 +8,10 @@ import type { CombineTask } from './goal-merge';
 import { GoalReview, projectGit, type CheckedGoal } from './goal-review';
 
 import { Workspace } from '../workspace';
-import { captureConflict, fixtureExamples, fixtureGuide, inspectConflict, prepareResolution, type Candidate, type Resolution } from './lead-native-conflict';
+import {
+  assertFinalReviewRefs, captureConflict, fixtureExamples, fixtureGuide, inspectConflict, inspectFinalReview, prepareResolution,
+  type Candidate, type FinalReviewSnapshot, type Resolution, type ResolutionPreview,
+} from './lead-native-conflict';
 
 const proofStages = ['fleet-lead-pass', 'fleet-lead-held', 'fleet-lead-crash', 'fleet-lead-reopen', 'fleet-lead-candidate'] as const;
 type Mode = typeof proofStages[number];
@@ -38,8 +41,18 @@ type Reviewed = Readonly<{ intent: Readonly<Intent>; path: string; text: string 
 type CandidatePermit = Readonly<{ id: string; binding: string; until: number; reviewed: readonly Reviewed[] }>;
 type ResolutionPermit = Readonly<{ id: string; binding: string; observed: number; until: number;
   elapsedDeadline: number; proposal: Resolution }>;
-type Resolved = Readonly<{ ref: string; commit: string; reviewedCommit: string;
-  candidateCommit: string; targetCommit: string }>;
+// Trusted test-side session identity, never a renderer-supplied value or a key written to disk.
+type FinalReviewSession = Readonly<{ active: () => boolean }>;
+type FinalReviewWindow = {
+  until: number; elapsedUntil: number; latestWall: number; latestElapsed: number;
+};
+type FinalReviewPermit = Readonly<{
+  id: string; owner: FinalReviewSession; window: Readonly<FinalReviewWindow>; observation: string;
+}>;
+type FinalReviewInput = { run: LeadCoordinator; checked: CheckedLeadProof; candidate: Candidate; resolved: ResolutionPreview };
+type FinalReviewRecord = Readonly<{
+  state: 'reviewed-snapshot'; targetRef: string; targetCommit: string; previewCommit: string;
+}>;
 type ProofPolicy = Readonly<{ jobMicros: number; taskMicros: readonly number[]; totalMinutes: number }>;
 type CheckedLeadProof = CheckedGoal & { policy: ProofPolicy };
 function proofPolicy(input: unknown, terms: unknown): ProofPolicy {
@@ -164,7 +177,13 @@ export class LeadNativeProof {
   #resolving = false;
   #resolutionPermit?: ResolutionPermit;
   #resolutionBinding?: string;
-  #resolved?: Resolved;
+  #resolved?: ResolutionPreview;
+  #finalReviewJobElapsedUntil = NaN;
+  #resolvedReviewFloor?: Readonly<{ wall: number; elapsed: number }>;
+  #checkingFinalReview = false;
+  #confirmingFinalReview = false;
+  #finalReviewPermit?: FinalReviewPermit;
+  #recordedFinalReview?: FinalReviewRecord;
   readonly #reviewed = new Map<number, Reviewed>();
   #receipt?: { id: string; review: GoalReview; claim: () => boolean; policy: ProofPolicy };
   constructor(private readonly mode: Mode, private readonly profile: string, private readonly now: () => number, private readonly elapsed: () => number) {
@@ -219,6 +238,10 @@ export class LeadNativeProof {
     const now = this.now(), job = randomUUID();
     const run = createLeadRun({ job, plan: checked.plan, now, deadline: now + 60_000 * checked.policy.totalMinutes });
     if (!run) throw refused();
+    if (this.mode === 'fleet-lead-candidate') {
+      const elapsed = this.elapsed();
+      if (Number.isFinite(elapsed) && elapsed >= 0) this.#finalReviewJobElapsedUntil = elapsed + (run.deadline - now);
+    }
     const approved = reduceLeadRun(run, { type: 'approve-plan', job, revision: run.revision, now });
     this.#run = createLeadCoordinator(approved, checked.policy.jobMicros,
       checked.policy.taskMicros.map((capMicros, i) => ({ id: 'task-' + (i + 1), capMicros })));
@@ -452,7 +475,7 @@ export class LeadNativeProof {
     await this.#pinCandidate(checked);
     guard(); // last admission check immediately before the only reachable ref write
     await git(['update-ref', '--no-deref', ref, result.commit, '']);
-    this.#candidate = { ref, commit: result.commit, reviewedCommit: checked.pin.commit };
+    this.#candidate = Object.freeze({ ref, commit: result.commit, reviewedCommit: checked.pin.commit });
     this.#phase = 'candidate-ready';
     this.#events.push({ kind: 'candidate-ready' });
     await this.#write();
@@ -525,8 +548,9 @@ export class LeadNativeProof {
       const ref = 'refs/orbit/resolutions/' + run.run.job;
       admit(); // fixed create-only ref; no command targets HEAD or either owner's branch
       await git(['update-ref', '--no-deref', ref, commit, '']);
-      this.#resolved = { ref, commit, reviewedCommit: checked.pin.commit,
-        candidateCommit: proposal.candidate.commit, targetCommit: proposal.targetCommit };
+      this.#resolved = Object.freeze({ ref, commit, reviewedCommit: checked.pin.commit,
+        candidateCommit: proposal.candidate.commit, targetCommit: proposal.targetCommit });
+      this.#resolvedReviewFloor = { wall: this.now(), elapsed: this.elapsed() };
       this.#phase = 'resolution-ready';
       this.#events.push({ kind: 'resolution-ready' });
       await this.#write();
@@ -534,17 +558,106 @@ export class LeadNativeProof {
     } finally { this.#resolving = false; }
   }
 
-  #write() {
-    const run = this.#run!;
+  #finalReviewInput(): FinalReviewInput {
+    const run = this.#run, checked = this.#candidatePlan, candidate = this.#candidate, resolved = this.#resolved;
+    if (this.mode !== 'fleet-lead-candidate' || this.#phase !== 'resolution-ready' ||
+        !run || !checked || !candidate || !resolved || !this.#candidateBinding || !this.#resolutionBinding ||
+        candidate.reviewedCommit !== checked.pin.commit || this.#events.at(-1)?.kind !== 'resolution-ready' ||
+        this.#resolving || this.#recordedFinalReview) throw refused();
+    return { run, checked, candidate, resolved };
+  }
+
+  #finalReviewGuard(input: FinalReviewInput, owner: FinalReviewSession, window: FinalReviewWindow) {
+    const { run, checked, candidate, resolved } = this.#finalReviewInput();
+    const wall = this.now(), elapsed = this.elapsed();
+    if (!owner.active() || run !== input.run || checked !== input.checked || candidate !== input.candidate || resolved !== input.resolved ||
+        !Number.isSafeInteger(wall) || wall < window.latestWall || wall >= window.until || wall >= run.run.deadline ||
+        !Number.isFinite(elapsed) || elapsed < window.latestElapsed || elapsed >= window.elapsedUntil) throw refused();
+    window.latestWall = wall;
+    window.latestElapsed = elapsed;
+  }
+
+  async #observeFinalReview(input: FinalReviewInput, guard: () => void) {
+    guard();
+    const git = await this.#pinCandidate(input.checked);
+    guard();
+    const checkedGit = async (args: string[]) => {
+      guard();
+      const result = await git(args);
+      guard();
+      return result;
+    };
+    const expected = digest(this.#checkpoint(input.run));
+    const checkDisk = async () => {
+      guard();
+      const saved = await this.#file.read();
+      guard();
+      if (!saved || digest(saved) !== expected) throw refused();
+    };
+    await checkDisk();
+    const snapshot: FinalReviewSnapshot = await inspectFinalReview(checkedGit, input.candidate, input.resolved);
+    await checkDisk();
+    await assertFinalReviewRefs(checkedGit, snapshot);
+    guard();
+    return { snapshot, observation: digest({ checkpoint: expected, snapshot }) };
+  }
+
+  /** Sealed host test only. No IPC, changes to the repository, or authority to apply a preview. */
+  async checkFinalReview(owner: FinalReviewSession) {
+    const input = this.#finalReviewInput();
+    if (this.#checkingFinalReview || this.#confirmingFinalReview || this.#finalReviewPermit || !owner.active()) throw refused();
+    const wall = this.now(), elapsed = this.elapsed();
+    const until = Math.min(wall + 120_000, input.run.run.deadline);
+    const elapsedUntil = Math.min(this.#finalReviewJobElapsedUntil, elapsed + (until - wall));
+    const floor = this.#resolvedReviewFloor;
+    if (!floor || !Number.isSafeInteger(floor.wall) || !Number.isFinite(floor.elapsed) || floor.elapsed < 0 ||
+        !Number.isSafeInteger(wall) || wall < Math.max(floor.wall, this.#candidateObserved) || !Number.isSafeInteger(until) || until <= wall ||
+        !Number.isFinite(elapsed) || elapsed < floor.elapsed || !Number.isFinite(elapsedUntil) || elapsedUntil <= elapsed) throw refused();
+    const window = { until, elapsedUntil, latestWall: wall, latestElapsed: elapsed };
+    const guard = () => this.#finalReviewGuard(input, owner, window);
+    this.#checkingFinalReview = true;
+    try {
+      const { snapshot, observation } = await this.#observeFinalReview(input, guard);
+      guard();
+      const id = randomUUID();
+      this.#finalReviewPermit = Object.freeze({ id, owner, window: Object.freeze({ ...window }), observation });
+      return { id, until, ...structuredClone(snapshot) };
+    } finally { this.#checkingFinalReview = false; }
+  }
+
+  /** Consume the current session's receipt before awaits; even success just records a reviewed snapshot in memory. */
+  async confirmFinalReview(id: unknown, owner: FinalReviewSession) {
+    const permit = this.#finalReviewPermit;
+    if (!permit || permit.id !== id || permit.owner !== owner || this.#confirmingFinalReview) throw refused();
+    this.#finalReviewPermit = undefined;
+    this.#confirmingFinalReview = true;
+    try {
+      const input = this.#finalReviewInput();
+      const window = { ...permit.window };
+      const guard = () => this.#finalReviewGuard(input, owner, window);
+      const { snapshot, observation } = await this.#observeFinalReview(input, guard);
+      guard();
+      if (observation !== permit.observation) throw refused();
+      // Re-sampling cannot lock or guarantee the current checkout. The receipt names only what was observed.
+      const record: FinalReviewRecord = Object.freeze({ state: 'reviewed-snapshot', targetRef: snapshot.targetRef,
+        targetCommit: snapshot.resolution.targetCommit, previewCommit: snapshot.resolution.commit });
+      this.#recordedFinalReview = record;
+      return record;
+    } finally { this.#confirmingFinalReview = false; }
+  }
+
+  #checkpoint(run: LeadCoordinator): Checkpoint {
     const bookings = [...run.budget.attempts].map(([id, attempt]) => ({ intent: run.bindings.get(id)!,
       reservedMicros: attempt.reservedMicros, state: attempt.state }));
-    return this.#file.write({ version: 1, job: run.run.job, revision: run.run.revision, binding: this.#binding,
+    return { version: 1, job: run.run.job, revision: run.run.revision, binding: this.#binding,
       deadline: run.run.deadline, jobMicros: run.budget.jobCapMicros,
       taskMicros: run.taskIds.map(id => run.budget.taskCapsMicros.get(id)!),
       phase: this.#phase, bookings, events: [...this.#events],
       ...(this.#candidateBinding ? { candidateBinding: this.#candidateBinding } : {}),
-      ...(this.#resolutionBinding ? { resolutionBinding: this.#resolutionBinding } : {}) });
+      ...(this.#resolutionBinding ? { resolutionBinding: this.#resolutionBinding } : {}) };
   }
+
+  #write() { return this.#file.write(this.#checkpoint(this.#run!)); }
 
   async status() {
     const saved = await this.#file.read();

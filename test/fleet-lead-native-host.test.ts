@@ -462,8 +462,8 @@ it('queues status reads behind the candidate-ready marker and never reopens its 
 const resolvedRefs = () => git('for-each-ref', '--format=%(refname)', 'refs/orbit/resolutions/');
 const guideConflictPath = 'guide/lead-result.txt';
 
-async function openedConflict(elapsed = () => 0) {
-  const { host, permit, job } = await checkedCandidate(() => 1000, elapsed);
+async function openedConflict(elapsed = () => 0, now = () => 1000) {
+  const { host, permit, job } = await checkedCandidate(now, elapsed);
   git('switch', '--quiet', '-c', 'owner-target');
   await writeFile(join(project, guideConflictPath), 'Current guide note.\n');
   git('add', '--', guideConflictPath);
@@ -613,3 +613,136 @@ it('does not replace an existing isolated resolution ref', async () => {
   expect(git('rev-parse', ref)).toBe(target);
   await expect(host.approveResolution(review.id, () => true)).rejects.toThrow();
 });
+
+
+const finalCheckpoint = () => join(profile, 'fleet-lead-native-proof.json');
+async function finalReviewBytes() {
+  const read = (...args: string[]) => execFileSync('git', ['--no-optional-locks', '-C', project, ...args], { encoding: 'utf8' });
+  return {
+    refs: read('for-each-ref', '--format=%(refname)%00%(objectname)%00%(symref)'),
+    status: read('status', '--porcelain=v1'),
+    objects: read('count-objects', '-v'),
+    checkpoint: await readFile(finalCheckpoint()),
+    checkout: await Promise.all(['.git/HEAD', '.git/index', '.git/logs/HEAD', '.git/logs/refs/heads/main',
+      '.git/logs/refs/heads/owner-target', 'not-staged.txt', 'staged.txt'].map(path => readFile(join(project, path)))),
+  };
+}
+
+async function reviewedResolution(now = () => 1000, elapsed = () => 0) {
+  const opened = await openedConflict(elapsed, now);
+  const proposal = await opened.host.checkConflict(() => true);
+  const resolution = await opened.host.approveResolution(proposal.id, () => true);
+  return { ...opened, proposal, resolution };
+}
+
+it('records only an exact final review in memory and never accepts other or restarted receipts', async () => {
+  const { host, candidate, permit, proposal, resolution, target } = await reviewedResolution();
+  const owner = { active: () => true };
+  const before = await finalReviewBytes();
+  await expect(host.checkFinalReview({ active: () => false })).rejects.toThrow();
+  const review = await host.checkFinalReview(owner);
+  expect(review).toMatchObject({ id: expect.any(String), until: 121_000, targetRef: 'refs/heads/owner-target',
+    candidate, resolution, tree: git('rev-parse', resolution.commit + '^{tree}'),
+    files: [
+      { path: guideConflictPath, mode: '100644', blob: git('rev-parse', resolution.commit + ':' + guideConflictPath),
+        text: 'Current guide note.\nReviewed guide result.\n' },
+      { path: 'examples/lead-result.txt', mode: '100644', blob: git('rev-parse', resolution.commit + ':examples/lead-result.txt'),
+        text: 'Reviewed examples result.\n' },
+    ] });
+  await expect(host.checkFinalReview(owner)).rejects.toThrow();
+  for (const id of [permit.id, proposal.id, candidate.ref, resolution.ref, { id: review.id, target }]) {
+    await expect(host.confirmFinalReview(id, owner)).rejects.toThrow();
+  }
+  await expect(host.confirmFinalReview(review.id, { active: () => true })).rejects.toThrow();
+  const reopened = openLeadNativeProof(gate('fleet-lead-candidate'), () => 1000, () => 0)!;
+  await expect(reopened.checkFinalReview(owner)).rejects.toThrow();
+  await expect(reopened.confirmFinalReview(review.id, owner)).rejects.toThrow();
+  expect(await reopened.status()).toMatchObject({ state: 'resolution-ready', fakeCalls: 0 });
+  expect(await reopened.status()).not.toHaveProperty('resolution');
+
+  (review.files[0] as { text: string }).text = 'not the approved preview';
+  const pending = host.confirmFinalReview(review.id, owner);
+  await expect(host.confirmFinalReview(review.id, owner)).rejects.toThrow();
+  expect(await pending).toEqual({ state: 'reviewed-snapshot', targetRef: 'refs/heads/owner-target',
+    targetCommit: target, previewCommit: resolution.commit });
+  await expect(host.checkFinalReview(owner)).rejects.toThrow();
+  const after = openLeadNativeProof(gate('fleet-lead-candidate'), () => 1000, () => 0)!;
+  await expect(after.checkFinalReview(owner)).rejects.toThrow();
+  await expect(after.confirmFinalReview(review.id, owner)).rejects.toThrow();
+  expect(await after.status()).toMatchObject({ state: 'resolution-ready', fakeCalls: 0 });
+  expect(await host.status()).toMatchObject({ state: 'resolution-ready', fakeCalls: 3 });
+  expect(await finalReviewBytes()).toEqual(before);
+});
+
+it.each(['same-commit-branch', 'advanced-target', 'detached', 'candidate-ref', 'resolution-ref', 'checkpoint'] as const)(
+  'refuses a stale final review after %s changed', async which => {
+    const { host, candidate, resolution, target } = await reviewedResolution();
+    const owner = { active: () => true };
+    const review = await host.checkFinalReview(owner);
+    if (which === 'same-commit-branch') {
+      git('switch', '--quiet', '-c', 'owner-same-commit');
+      expect(git('rev-parse', 'HEAD')).toBe(target);
+    } else if (which === 'advanced-target') {
+      git('commit', '--quiet', '--allow-empty', '--only', '-m', 'Owner moved before recording review');
+    } else if (which === 'detached') {
+      git('switch', '--quiet', '--detach', target);
+    } else if (which === 'candidate-ref') {
+      git('update-ref', candidate.ref, candidate.reviewedCommit);
+    } else if (which === 'resolution-ref') {
+      git('update-ref', resolution.ref, target);
+    } else {
+      const saved = JSON.parse(await readFile(finalCheckpoint(), 'utf8'));
+      await writeFile(finalCheckpoint(), JSON.stringify({ ...saved, revision: saved.revision + 1 }));
+    }
+    const before = await finalReviewBytes();
+    await expect(host.confirmFinalReview(review.id, owner)).rejects.toThrow();
+    await expect(host.confirmFinalReview(review.id, owner)).rejects.toThrow();
+    expect(await finalReviewBytes()).toEqual(before);
+  });
+
+it('rejects the final review after the job elapsed deadline even if the wall clock never advanced', async () => {
+  let elapsed = 0;
+  const { host } = await reviewedResolution(() => 1000, () => elapsed);
+  const before = await finalReviewBytes();
+  elapsed = policy.totalMinutes * 60_000;
+  await expect(host.checkFinalReview({ active: () => true })).rejects.toThrow();
+  expect(await finalReviewBytes()).toEqual(before);
+});
+
+it.each(['focus', 'wall', 'wall-regressed', 'elapsed', 'elapsed-regressed', 'invalid-elapsed', 'same-commit-branch'] as const)(
+  'fails closed when %s changes during the final observation', async which => {
+    let wall = 1000, elapsed = 10, focused = true, observed = false;
+    const { host, target } = await reviewedResolution(() => wall, () => elapsed);
+    const owner = { active: () => focused };
+    const review = await host.checkFinalReview(owner);
+    let before = await finalReviewBytes();
+    const conflict = await import('../src/main/fleet/lead-native-conflict');
+    const checkRefs = conflict.assertFinalReviewRefs;
+    const fixture = vi.spyOn(conflict, 'assertFinalReviewRefs').mockImplementationOnce(async (execute, snapshot) =>
+      checkRefs(async args => {
+        const result = await execute(args);
+        if (!observed && args[0] === 'for-each-ref') {
+          observed = true;
+          if (which === 'focus') focused = false;
+          else if (which === 'wall') wall = review.until;
+          else if (which === 'wall-regressed') wall--;
+          else if (which === 'elapsed') elapsed = 10 + review.until - wall;
+          else if (which === 'elapsed-regressed') elapsed--;
+          else if (which === 'invalid-elapsed') elapsed = NaN;
+          else {
+            git('switch', '--quiet', '-c', 'owner-moved-during-check');
+            expect(git('rev-parse', 'HEAD')).toBe(target);
+            before = await finalReviewBytes();
+          }
+        }
+        return result;
+      }, snapshot));
+    try {
+      await expect(host.confirmFinalReview(review.id, owner)).rejects.toThrow();
+      expect(observed).toBe(true);
+      expect(fixture).toHaveBeenCalledOnce();
+      wall = 1000; elapsed = 10; focused = true;
+      await expect(host.confirmFinalReview(review.id, owner)).rejects.toThrow();
+      expect(await finalReviewBytes()).toEqual(before);
+    } finally { fixture.mockRestore(); }
+  });
