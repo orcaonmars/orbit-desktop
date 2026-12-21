@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { presets, type Connection, type Reply } from '../src/shared';
-import { checkConnection } from '../src/ui/connection-check';
+import { checkConnection, checkDraft, type ConnectionDraft } from '../src/ui/connection-check';
 
 const custom: Connection = { id: '', kind: 'custom', name: 'Local stub', url: 'http://127.0.0.1:9000/v1', model: 'mock-A' };
 
@@ -47,5 +49,24 @@ describe('testing a connection in Settings', () => {
     const installed = api({ ok: true, value: ['llama3'] });
     expect(await checkConnection(ollama, '', installed)).toEqual({ ok: true, models: ['llama3'] });
     expect(installed.models).not.toHaveBeenCalled();
+  });
+
+  it('drops a late result once the form shows a different server or key', async () => {
+    const tested: ConnectionDraft = { edit: custom, key: 'k' };
+    let shown = tested;
+    const moved = { ...custom, url: 'http://127.0.0.1:9001/v1' };
+    const stub = api({ ok: true, value: ['mock-A'] });
+    stub.testConnection.mockImplementation(async () => { shown = { edit: moved, key: 'k' }; return { ok: true, value: 'Hi' }; });
+    expect(await checkDraft(tested, () => shown, stub)).toBe('changed');
+    stub.testConnection.mockImplementation(async () => { shown = { edit: custom, key: 'other' }; return { ok: true, value: 'Hi' }; });
+    expect(await checkDraft(tested, () => shown, stub)).toBe('changed');
+    stub.testConnection.mockImplementation(async () => { shown = { ...tested }; return { ok: false, error: 'HTTP 500' }; });
+    expect(await checkDraft(tested, () => shown, stub)).toEqual({ ok: false, error: 'HTTP 500', models: ['mock-A'] });
+  });
+
+  it('is wired so Settings ignores a test the form has moved past', () => {
+    const settings = readFileSync(join(process.cwd(), 'src/ui/settings.tsx'), 'utf8');
+    expect(settings).toContain('checkDraft({ edit, key }, () => shown.current, window.orbit)');
+    expect(settings).toContain("if (result === 'changed') return setBusy(false);");
   });
 });
