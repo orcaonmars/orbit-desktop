@@ -93,6 +93,7 @@ export type Request =
   | { id: number; type: 'step.decide'; task: string; step: string; approve: boolean; note?: string; confirmRisk?: boolean }
   | { id: number; type: 'task.stop'; task: string }
   | { id: number; type: 'fleet.list' }
+  | { id: number; type: 'fleet.lead.timeline' }
   | ({ id: number; type: 'fleet.start'; readPage?: string } & FleetText)
   | ({ id: number; type: 'fleet.startCappedText'; spendCapUsd: number } & FleetText)
   | ({ id: number; type: 'fleet.startShared'; folder: string; folderName: string } & SharedFleetStart)
@@ -134,8 +135,8 @@ function reference(value: unknown) {
   return value;
 }
 
-/** Parses one request from the phone. Unknown fields are ignored; wrong types are refused. */
-export function parseRequest(raw: Buffer): Request {
+/** The loopback-only fixture has its own strict request shape and is not enabled by default. */
+export function parseRequest(raw: Buffer, fixtureLeadTimeline = false): Request {
   let value: unknown;
   try { value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw)); }
   catch { throw new ProtocolError('bad-request', 'The request is not valid JSON.'); }
@@ -162,6 +163,10 @@ export function parseRequest(raw: Buffer): Request {
       return { ...base, type: input.type, ticket: reference(input.ticket) };
     case 'fleet.list':
       return { ...base, type: 'fleet.list' };
+    case 'fleet.lead.timeline':
+      if (!fixtureLeadTimeline) throw new ProtocolError('unsupported', 'This request type is not supported.');
+      if (Object.keys(input).some(key => key !== 'id' && key !== 'type')) throw new ProtocolError('bad-request', 'Check one request.');
+      return { ...base, type: input.type };
     case 'fleet.startCappedText': {
       const allowed = ['id', 'type', 'goal', 'title', 'model', 'provider', 'spendCapUsd'];
       if (Object.keys(input).some(key => !allowed.includes(key))) throw new ProtocolError('bad-request', 'Choose a valid spending cap.');
