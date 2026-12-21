@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +6,15 @@ import { Workspace } from '../src/main/workspace';
 import { installPlugin, listPlugins, pluginContent, readPlugin, removePlugin, reviewPlugin, setPluginEnabled } from '../src/main/plugins';
 import { taskSkills } from '../src/main/skills';
 import { loadSubAgents } from '../src/main/subagents';
+
+const files = vi.hoisted(() => ({ failRename: undefined as undefined | ((from: string) => boolean) }));
+vi.mock('node:fs/promises', async original => {
+  const real = await original<typeof import('node:fs/promises')>();
+  return { ...real, rename: async (from: string, to: string) => {
+    if (files.failRename?.(from)) throw Object.assign(new Error('locked'), { code: 'EPERM' });
+    return real.rename(from, to);
+  } };
+});
 
 let base: string;
 let data: string;
@@ -30,7 +39,7 @@ beforeEach(async () => {
   await put('skills/tide-log/SKILL.md', skill());
   await put('agents/reviewer.md', agent);
 });
-afterEach(async () => { await rm(base, { recursive: true, force: true }); });
+afterEach(async () => { files.failRename = undefined; await rm(base, { recursive: true, force: true }); });
 
 describe('reading a plugin folder', () => {
   it('lists what it adds and counts what stays behind', async () => {
@@ -134,6 +143,30 @@ describe('installed plugins', () => {
     await writeFile(path.join(data, 'skills', 'tide-log', 'SKILL.md'), skill('My own tide log.'));
     const skills = await taskSkills(data, undefined, (await pluginContent(data)).skills);
     expect(skills.find(item => item.name === 'tide-log')?.description).toBe('My own tide log.');
+  });
+
+  it('keeps the working version when an update cannot be put in place', async () => {
+    await installPlugin(data, source, (await reviewPlugin(data, source)).digest);
+    await put('orbit-plugin.json', manifest({ version: '1.1.0' }));
+    const { digest } = await reviewPlugin(data, source);
+    files.failRename = from => path.basename(from).startsWith('.staging-');
+    await expect(installPlugin(data, source, digest)).rejects.toThrow('locked');
+    expect(await listPlugins(data)).toMatchObject([{ version: '1.0.0', status: 'ready' }]);
+    files.failRename = undefined;
+    await installPlugin(data, source, digest);
+    expect(await listPlugins(data)).toMatchObject([{ version: '1.1.0', status: 'ready' }]);
+    expect((await readdir(path.join(data, 'plugins'))).sort()).toEqual(['field-notes', 'plugins.json']);
+  });
+
+  it('changes nothing while the list of installed plugins cannot be read', async () => {
+    const { digest } = await reviewPlugin(data, source);
+    // A folder in the file's place fails to read the way a locked file does, on every system.
+    await mkdir(path.join(data, 'plugins', 'plugins.json'), { recursive: true });
+    await expect(installPlugin(data, source, digest)).rejects.toThrow('nothing was changed');
+    await expect(removePlugin(data, 'field-notes')).rejects.toThrow('nothing was changed');
+    await expect(setPluginEnabled(data, 'field-notes', false)).rejects.toThrow('nothing was changed');
+    expect(await listPlugins(data)).toEqual([]);
+    expect(await readdir(path.join(data, 'plugins'))).toEqual(['plugins.json']);
   });
 
   it('ignores a damaged index', async () => {

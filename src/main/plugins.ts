@@ -122,13 +122,23 @@ export async function readPlugin(folder: string): Promise<Bundle> {
 
 const root = (dataFolder: string) => path.join(dataFolder, pluginsFolder);
 
-async function readIndex(dataFolder: string): Promise<IndexEntry[]> {
+/** Reads the list for a change. An unreadable list must not look empty, or saving would drop every other plugin. */
+async function readIndexToChange(dataFolder: string) {
+  return readIndex(dataFolder, () => { throw new Error('Orbit could not read the list of installed plugins, so nothing was changed. Try again.'); });
+}
+
+async function readIndex(dataFolder: string, unreadable = (): IndexEntry[] => []): Promise<IndexEntry[]> {
   let raw: unknown;
   try {
     if (!await realFolder(root(dataFolder))) return [];
     const scope = await Workspace.open(root(dataFolder));
     raw = JSON.parse((await scope.bytes(indexFile, 64_000)).toString('utf8'));
-  } catch { return []; }
+  } catch (error) {
+    // A missing or damaged list starts again from empty. One that is only locked or blocked may still be good.
+    if (error instanceof SyntaxError) return [];
+    const missing = await lstat(path.join(root(dataFolder), indexFile)).then(() => false, (reason: NodeJS.ErrnoException) => reason.code === 'ENOENT');
+    return missing ? [] : unreadable();
+  }
   const list = (raw as { plugins?: unknown })?.plugins;
   if (!Array.isArray(list)) return [];
   const seen = new Set<string>();
@@ -163,19 +173,28 @@ export async function reviewPlugin(dataFolder: string, folder: string): Promise<
 export async function installPlugin(dataFolder: string, folder: string, digest: string): Promise<PluginReview> {
   const bundle = await readPlugin(folder);
   if (bundle.review.digest !== digest) throw new Error('The plugin changed after you reviewed it. Review it again before installing.');
-  const entries = await readIndex(dataFolder);
+  const entries = await readIndexToChange(dataFolder);
   const others = entries.filter(entry => entry.name !== bundle.review.name);
   if (others.length >= pluginLimits.plugins) throw new Error('Orbit holds up to ' + pluginLimits.plugins + ' plugins. Remove one first.');
   await ensureStore(dataFolder);
   const target = path.join(root(dataFolder), bundle.review.name);
   const staging = path.join(root(dataFolder), '.staging-' + randomUUID());
+  const previous = path.join(root(dataFolder), '.previous-' + randomUUID());
   try {
     for (const file of bundle.files) {
       await mkdir(path.dirname(path.join(staging, file.path)), { recursive: true });
       await writeFile(path.join(staging, file.path), file.data);
     }
-    await rm(target, { recursive: true, force: true });
-    await rename(staging, target);
+    // Keep the working version until the new one is in place.
+    const replaced = await rename(target, previous).then(() => true, (error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return false;
+      throw error;
+    });
+    try { await rename(staging, target); } catch (error) {
+      if (replaced) await rename(previous, target);
+      throw error;
+    }
+    await rm(previous, { recursive: true, force: true }).catch(() => undefined);
   } finally {
     await rm(staging, { recursive: true, force: true });
   }
@@ -216,7 +235,7 @@ export async function pluginContent(dataFolder: string): Promise<{ skills: Slash
 }
 
 export async function setPluginEnabled(dataFolder: string, name: string, enabled: boolean) {
-  const entries = await readIndex(dataFolder);
+  const entries = await readIndexToChange(dataFolder);
   const entry = entries.find(item => item.name === name);
   if (!entry) throw new Error('That plugin is not installed.');
   if (enabled) {
@@ -229,7 +248,7 @@ export async function setPluginEnabled(dataFolder: string, name: string, enabled
 }
 
 export async function removePlugin(dataFolder: string, name: string) {
-  const entries = await readIndex(dataFolder);
+  const entries = await readIndexToChange(dataFolder);
   if (!entries.some(entry => entry.name === name)) throw new Error('That plugin is not installed.');
   await writeIndex(dataFolder, entries.filter(entry => entry.name !== name));
   await rm(path.join(root(dataFolder), name), { recursive: true, force: true });
