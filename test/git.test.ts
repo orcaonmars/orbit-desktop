@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, rmdir, symlink, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { rmdir, symlink } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { gitChanges, gitCommit, gitDiff, gitBranchReviewDiff, gitMessage, gitReviewDiff, branchReviewInstructions, reviewInstructions, parseStatus, reviewLimit, reviewPrompt } from '../src/main/git';
 import { changesSummary, defaultChoice } from '../src/ui/changes-panel';
@@ -42,6 +43,29 @@ describe('parseStatus', () => {
 });
 
 describe('a task folder inside a repository', () => {
+  it('does not follow links out of the folder', async () => {
+    const outside = await mkdtemp(join(tmpdir(), 'orbit-private-'));
+    try {
+      await writeFile(join(outside, 'private.txt'), 'do-not-send\n');
+      // Windows allows folder links without extra rights. Git lists what is inside them as new files.
+      await symlink(outside, join(folder, 'linked'), 'junction');
+      let fileLink = true;
+      try { await symlink(join(outside, 'private.txt'), join(folder, 'notes.txt'), 'file'); } catch { fileLink = false; }
+      const { files } = await gitChanges(folder);
+      expect(files.some(file => file.path.startsWith('linked'))).toBe(true);
+      const diff = await gitReviewDiff(folder);
+      expect(diff.text).not.toContain('do-not-send');
+      for (const file of files) {
+        const shown = await gitDiff(folder, file.path).then(change => change.after, () => null);
+        expect(shown ?? '').not.toContain('do-not-send');
+      }
+      if (fileLink) expect((await gitDiff(folder, 'notes.txt')).after).toContain('private.txt');
+    } finally {
+      await unlink(join(folder, 'linked')).catch(() => rmdir(join(folder, 'linked')));
+      await rm(outside, { recursive: true, force: true });
+    }
+  });
+
   it('lists only changes in the folder, with the branch', async () => {
     await writeFile(join(folder, 'src', 'kept.ts'), 'export const kept = 2;\n');
     await writeFile(join(folder, 'added.ts'), 'export {};\n');
@@ -139,29 +163,6 @@ describe('reviewing uncommitted changes', () => {
     const prompt = reviewPrompt(diff, 'error handling');
     expect(prompt).toMatch(/^Focus on: error handling\n/);
     expect(prompt).toContain('Left out (secrets, binary or conflicted): .env, logo.bin');
-  });
-
-  it('does not follow links out of the folder', async () => {
-    const outside = await mkdtemp(join(tmpdir(), 'orbit-private-'));
-    try {
-      await writeFile(join(outside, 'private.txt'), 'do-not-send\n');
-      // Windows allows folder links without extra rights. Git lists what is inside them as new files.
-      await symlink(outside, join(folder, 'linked'), 'junction');
-      let fileLink = true;
-      try { await symlink(join(outside, 'private.txt'), join(folder, 'notes.txt'), 'file'); } catch { fileLink = false; }
-      const { files } = await gitChanges(folder);
-      expect(files.some(file => file.path.startsWith('linked'))).toBe(true);
-      const diff = await gitReviewDiff(folder);
-      expect(diff.text).not.toContain('do-not-send');
-      for (const file of files) {
-        const shown = await gitDiff(folder, file.path).then(change => change.after, () => null);
-        expect(shown ?? '').not.toContain('do-not-send');
-      }
-      if (fileLink) expect((await gitDiff(folder, 'notes.txt')).after).toContain('private.txt');
-    } finally {
-      await unlink(join(folder, 'linked')).catch(() => rmdir(join(folder, 'linked')));
-      await rm(outside, { recursive: true, force: true });
-    }
   });
 
   it('cuts very long diffs and keeps code fences from closing early', async () => {
