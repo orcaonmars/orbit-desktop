@@ -116,6 +116,35 @@ module.exports = async ({ win, run, click, until }) => {
   await until("!!document.querySelector('[data-fleet=plan]')", 'local plan tab');
   await click('[data-fleet=plan]');
   await until("!!document.querySelector('#plan-goal')", 'goal');
+
+  // Delay a synthetic open at the renderer boundary; the host's actual disk and review race is tested separately.
+  const draftToggle = '.fleet-plan > label input[type=checkbox]';
+  const draftOpen = new EventEmitter();
+  let optedIn = false;
+  ipcMain.removeHandler('orbit:fleetLeadDraft');
+  ipcMain.handle('orbit:fleetLeadDraft', (_, action) => {
+    if (action === 'enable' || action === 'disable') {
+      optedIn = action === 'enable';
+      return { ok: true };
+    }
+    assert.equal(optedIn, true);
+    assert.equal(action, 'open');
+    return new Promise(resolve => draftOpen.emit('waiting', resolve));
+  });
+  await click(draftToggle);
+  const openButton = "[...document.querySelectorAll('.fleet-plan button')].find(b => b.textContent.trim() === 'Open saved plan draft')";
+  await until('!!' + openButton, 'can open a saved plan draft');
+  const opening = once(draftOpen, 'waiting', { signal: AbortSignal.timeout(10_000) });
+  await run(openButton + '.click()');
+  const [completeOpen] = await opening;
+  await until("document.querySelector('#plan-goal').disabled && document.querySelector('.fleet-plan .fleet-folder-row button').disabled",
+    'opening temporarily blocks goal edits and folder selection');
+  completeOpen({ ok: true });
+  await until("!document.querySelector('#plan-goal').disabled && !document.querySelector('.fleet-plan .fleet-folder-row button').disabled",
+    'the original blank editor is available after opening');
+  await click(draftToggle);
+  await until("!document.querySelector(" + JSON.stringify(draftToggle) + ").checked", 'draft saving disabled again');
+
   await fill('#plan-goal', 'Export selected receipts');
   assert.equal(await run("document.querySelector('.fleet-plan .primary').disabled"), true);
   await click('.fleet-plan .fleet-folder-row button');
@@ -135,7 +164,9 @@ module.exports = async ({ win, run, click, until }) => {
   await until("document.querySelector('.fleet-plan .error')?.textContent.includes('overlap')", 'overlap surfaced');
   assert.equal(await run(ready), false);
   await fill(path, 'src/receipts');
-  await click('.fleet-plan input[type=checkbox]');
+  assert.equal(await run("document.querySelector('.fleet-plan > label input[type=checkbox]').checked"), false,
+    'Saving checked drafts is off before the owner opts in');
+  await click('.fleet-plan fieldset input[type=checkbox]');
   await click('[data-fleet=tasks]');
   await click('[data-fleet=plan]');
   await until(ready, 'draft preserved');

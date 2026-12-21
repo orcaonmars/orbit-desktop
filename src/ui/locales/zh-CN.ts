@@ -1767,6 +1767,16 @@ const catalog = {
   "Spending cap reached.": "已达到花费上限。",
   "Paused to keep the spending cap: this model reported no usage Orbit can price.": "为遵守花费上限已暂停：此模型没有返回 Orbit 可以计价的用量。",
   " · US${0} cap per run": " · 每次运行上限 {0} 美元",
+  "Enable saving checked plan drafts": "启用计划草稿保存功能",
+  "The saved goal, tasks and limits stay on this PC until you delete the draft. The project folder and approvals are not saved. Turn this setting on again after restarting Orbit.": "目标、任务和限额会保留在这台电脑上，直到你删除草稿。项目文件夹和批准记录不会保存。重启 Orbit 后，需要重新启用此设置。",
+  "Open saved plan draft": "打开已保存的计划草稿",
+  "Save checked plan draft": "保存已检查的计划草稿",
+  "Delete saved plan draft": "删除已保存的计划草稿",
+  "Plan draft saved on this PC.": "计划草稿已保存在这台电脑上。",
+  "Draft opened. Choose the project and check the plan again before starting.": "已打开草稿。开始前，请选择项目并重新检查计划。",
+  "No plan draft is saved on this PC.": "这台电脑上没有已保存的计划草稿。",
+  "No plan draft is saved on this PC now.": "这台电脑上已没有计划草稿。",
+  "Could not use the saved draft. Make sure this window is active and check the plan again if you are saving.": "暂时无法操作草稿。请确认此窗口处于活动状态；如果要保存，请重新检查计划。",
 } satisfies Record<(typeof english)[keyof typeof english], string>;
 
 export default catalog;

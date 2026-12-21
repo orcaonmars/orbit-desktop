@@ -217,6 +217,7 @@ const orbit: Orbit = {
   fleetDecide: (id, approvalId, approved) => ipcRenderer.invoke('orbit:fleetDecide', id, approvalId, approved),
   fleetCheckGoal: (plan, model) => ipcRenderer.invoke('orbit:fleetCheckGoal', plan, model),
   fleetForgetGoal: () => ipcRenderer.invoke('orbit:fleetForgetGoal'),
+  fleetLeadDraft: (action, displayRevision) => ipcRenderer.invoke('orbit:fleetLeadDraft', action, displayRevision),
   fleetDraftGoal: (goal, folder, model) => ipcRenderer.invoke('orbit:fleetDraftGoal', goal, folder, model),
   fleetCombineGoal: id => ipcRenderer.invoke('orbit:fleetCombineGoal', id),
   fleetStartGoal: id => ipcRenderer.invoke('orbit:fleetStartGoal', id),

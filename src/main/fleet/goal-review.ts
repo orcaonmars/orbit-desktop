@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { lstat } from 'node:fs/promises';
 import { join, relative } from 'node:path';
-import { planLimits, previewPlan, type FleetPlan } from '../../fleet-plan';
+import { planLimits, previewPlan, type FleetPlan, type FleetPlanDraft } from '../../fleet-plan';
 import { checkedPlanDisplayDeadline, type FleetCheckedPlanPreview, type FleetGoalCheckResult } from '../../fleet-types';
 import { execFile } from 'node:child_process';
 import { Workspace } from '../workspace';
@@ -93,6 +93,25 @@ export class GoalReview {
     return {
       displayRevision: receipt.displayRevision, taskCount: receipt.plan.tasks.length,
       parallel: receipt.plan.parallel, validUntil: receipt.expires,
+    };
+  }
+
+  /** Save only the exact current outline. An outline carries no workspace, model, pin or approval. */
+  checkedDraft(displayRevision: unknown): FleetPlanDraft | undefined {
+    const receipt = this.#receipt;
+    if (!receipt || !displayRevision || receipt.displayRevision !== displayRevision || !this.checkedPlanPreview()) return;
+    const { goal, tasks, parallel, turns, minutes } = receipt.plan;
+    return structuredClone({ goal, tasks, parallel, turns, minutes });
+  }
+
+  /** A disk read cannot revoke a project selected or a receipt completed after the read started. */
+  prepareDraftReopen(): () => boolean {
+    const sequence = this.#sequence;
+    const receipt = this.#receipt;
+    return () => {
+      if (this.#sequence !== sequence || this.#receipt !== receipt) return false;
+      this.picked();
+      return true;
     };
   }
 

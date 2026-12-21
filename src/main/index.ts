@@ -25,6 +25,7 @@ import { answerLink } from '../answer-links';
 import { defaultContinuity, keyPages, maxDraftPhotos, maxQueued, recommendedOllamaModel } from '../shared';
 import { ollamaDownloadUrl } from '../ollama-download';
 import { parseStatus, type TurnSummary } from './fleet/monitor';
+import { LeadDrafts } from './fleet/lead-drafts';
 import { parseMcpArguments, qualifyMcpTools, type QualifiedMcpTool } from './mcp/names';
 import { browseTool, pageActions, delegateTool, driveTool } from './tools';
 import { acceptsFrame, describeBrowserFrame } from './browser-vision';
@@ -1378,7 +1379,7 @@ function channel(channelName: string, handle: (...args: unknown[]) => unknown, u
   });
 }
 
-function handleIpc() {
+function handleIpc(leadDrafts: LeadDrafts) {
   channel('driveDemo', driveDemo);
   channel('driveEnable', value => {
     if (value !== false && (value !== true || fixtureMode || process.platform !== 'win32' || !window?.isFocused()))
@@ -2388,6 +2389,10 @@ function handleIpc() {
     return requireFleet().goalReview.check(plan, model);
   });
   channel('fleetForgetGoal', () => requireFleet().goalReview.cancel());
+  channel('fleetLeadDraft', (action, revision) => {
+    requireFleet();
+    return leadDrafts.handle(action, revision);
+  });
   channel('fleetDraftGoal', (goal, folder, model) => requireFleet().draftGoal(goal, folder, model));
   channel('fleetCombineGoal', id => {
     if (!window?.isFocused()) throw new Error('Combine this plan on the PC.');
@@ -3401,7 +3406,7 @@ async function ready() {
     } catch { /* Use default size for a new window. */ }
   }
   nativeTheme.themeSource = state.theme === 'midnight' ? 'dark' : state.theme;
-  handleIpc();
+  handleIpc(new LeadDrafts(dataPath, () => Boolean(window?.isFocused()), () => requireFleet().goalReview));
   fleet = new FleetService({
     onFinished: () => notify('A fleet task finished.'),
     directory: app.getPath('userData'),
