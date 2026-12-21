@@ -23,16 +23,17 @@ for _ in $(seq 1 45); do
     if "$profile/window" "$pid"; then exit 0; fi
   else
     # A visible window must carry an icon, or the taskbar shows a blank or generic one.
+    # xprop shows nothing for an icon over its default read limit, which a 256 px one exceeds.
     windows="$(xdotool search --onlyvisible --pid "$pid" 2>/dev/null || true)"
     for window in $windows; do
-      if xprop -id "$window" _NET_WM_ICON 2>/dev/null | grep -q 'Icon ('; then exit 0; fi
+      if xprop -len 4000000 -id "$window" _NET_WM_ICON 2>/dev/null | grep -q 'Icon ('; then exit 0; fi
     done
   fi
   sleep 1
 done
 for window in ${windows:-}; do
   echo "Window $window opened without an icon:"
-  xprop -id "$window" WM_CLASS WM_NAME _NET_WM_ICON 2>&1 | cut -c1-200 | head -n 8
+  xprop -len 4000000 -id "$window" WM_CLASS WM_NAME _NET_WM_ICON 2>&1 | cut -c1-200 | head -n 8
 done
 echo "No visible window from the installed app within 45 seconds, or none with an icon."
 exit 1
