@@ -328,6 +328,78 @@ module.exports = async ({ win, run, click, until, profile, stage, metadataCalls 
     assert.equal(git('rev-parse', ref), commit);
     assert.deepEqual(await snapshotOriginal(), original);
     assert.equal((await run('window.orbit.fleetCombineGoal(' + JSON.stringify(next.ref) + ')')).ok, false);
+    if (!app.commandLine.hasSwitch('orbit-proof-resolution-interrupt')) {
+      // Only the acknowledged, ordinary proof child reaches this block. Both existing reopen paths return early.
+      const readGit = (...args) => execFileSync('git', ['--no-optional-locks', '-C', folder, ...args], { encoding: 'utf8' });
+      const snapshot = async () => ({
+        checkout: ownerDigest(folder, result.job),
+        refs: readGit('for-each-ref', '--format=%(refname)%00%(objectname)%00%(symref)'),
+        objects: readGit('count-objects', '-v'),
+        status: readGit('status', '--porcelain=v1'),
+        checkpoint: await readFile(checkpoint),
+        resolutionLog: await readFile(join(folder, '.git/logs', next.ref)).catch(error => {
+          if (error.code !== 'ENOENT') throw error;
+          return null;
+        }),
+        reviewStatus: await value('status'),
+        metadata: metadataCalls(),
+      });
+      const unchanged = await snapshot();
+      assert.equal(await run('window.top === window'), true);
+      assert.deepEqual(await run('[typeof window.orbit.checkFinalReview, typeof window.orbit.confirmFinalReview]'),
+        ['undefined', 'undefined'], 'The ordinary manual bridge has no final-review operations');
+      focused = false;
+      await refused('checkFinalReview');
+      focused = true;
+      const blurred = await value('checkFinalReview');
+      focused = false;
+      win.emit('blur'); // deterministic fixture signal, not a physical focus transition
+      focused = true;
+      await refused('confirmFinalReview', [blurred.id]);
+      await refused('confirmFinalReview', [blurred.id]);
+      const checkedFinal = await value('checkFinalReview');
+      const { id, until, ...shown } = checkedFinal;
+      assert.match(id, jobId);
+      assert.notEqual(id, blurred.id);
+      assert.ok(Number.isSafeInteger(until));
+      assert.deepEqual(shown, {
+        targetRef: 'refs/heads/' + original.branch,
+        candidate: { ref, commit, reviewedCommit },
+        resolution: next,
+        tree: git('rev-parse', next.commit + '^{tree}'),
+        files: files.map(({ path }) => ({ path, mode: '100644', blob: git('rev-parse', next.commit + ':' + path),
+          text: readGit('show', next.commit + ':' + path) })),
+      });
+      await refused('confirmFinalReview', [resolution.id]);
+      for (const key of [id, next.ref]) {
+        assert.equal((await run('window.orbit.fleetCombineGoal(' + JSON.stringify(key) + ')')).ok, false,
+          'Neither a review ID nor a resolution ref authorizes manual combine');
+      }
+      const reviewedText = '目标分支：' + shown.targetRef + '\n目标提交：' + next.targetCommit +
+        '\n计划审阅基准：' + reviewedCommit + '\n候选提交：' + commit + '\n解决预览：' + next.commit +
+        '\n预览文件树：' + shown.tree +
+        '\n' + shown.files.map(file => file.path + '（' + file.mode + '，' + file.blob + '）\n' + file.text).join('\n');
+      await run('(() => { const panel = document.createElement("section"); const detail = document.createElement("pre");' +
+        'detail.id = "native-final-review"; detail.textContent = ' + JSON.stringify(reviewedText) +
+        '; const button = document.createElement("button"); button.id = "native-record-final-review";' +
+        'button.textContent = "仅记录审阅，不应用改动"; button.onclick = () => { button.disabled = true;' +
+        'window.nativeFinalReviewResult = window.orbitLeadNativeProof.confirmFinalReview(' + JSON.stringify(id) +
+        ').then(reply => { if (reply.ok) { const output = document.createElement("output"); output.id = "native-final-reviewed";' +
+        'output.textContent = "已记录审阅，未应用任何改动。"; panel.append(output); } return reply; }); };' +
+        'panel.append(detail, button); document.querySelector(".fleet-plan").append(panel); })()');
+      assert.equal(await run('document.getElementById("native-final-review").textContent'), reviewedText);
+      await click('#native-record-final-review');
+      const recorded = await run('window.nativeFinalReviewResult');
+      assert.equal(recorded.ok, true, recorded.error);
+      assert.deepEqual(recorded.value, { state: 'reviewed-snapshot', targetRef: shown.targetRef,
+        targetCommit: next.targetCommit, previewCommit: next.commit });
+      assert.equal(await run('document.getElementById("native-final-reviewed").textContent'), '已记录审阅，未应用任何改动。');
+      await refused('confirmFinalReview', [id]);
+      await refused('checkFinalReview');
+      assert.equal((await run('window.orbit.fleetCombineGoal(' + JSON.stringify(id) + ')')).ok, false);
+      assert.deepEqual(await snapshot(), unchanged, 'Recording inert review must not change checkout, refs, objects, checkpoint or workers');
+      console.log('Lead native final review rejected a blurred receipt, recorded one fresh snapshot, and changed nothing.');
+    }
     console.log('Lead fixture resolved a real add/add without applying to either owner branch.');
     assert.ok(metadataCalls() > 0, 'Only synthetic model catalog checks are used');
     console.log('Lead proof rejected one exact fake result, retried its scope, and prepared only one reviewed candidate after PC approval; original HEAD, index and draft stayed intact.');

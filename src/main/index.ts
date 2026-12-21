@@ -1414,6 +1414,55 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     channel('leadNativeProofApproveCandidate', id => leadProof.approveCandidate(id, () => Boolean(window?.isFocused())));
     channel('leadNativeProofCheckConflict', () => leadProof.checkConflict(() => Boolean(window?.isFocused())));
     channel('leadNativeProofApproveResolution', id => leadProof.approveResolution(id, () => Boolean(window?.isFocused())));
+    if (app.commandLine.getSwitchValue('stage') === 'fleet-lead-candidate') {
+      type ReviewOwner = Readonly<{ active: () => boolean }>;
+      let reviewDocument: Readonly<{ sameDocument: () => boolean; captureOwner: () => ReviewOwner }> | undefined;
+      let checkingReview = false;
+      let pendingReview: Readonly<{ id: string; owner: ReviewOwner }> | undefined;
+      const unavailable = () => new Error('lead native proof unavailable');
+      const currentReviewDocument = () => {
+        if (reviewDocument) return reviewDocument;
+        const owner = window;
+        if (!owner || owner.isDestroyed()) throw unavailable();
+        const contents = owner.webContents;
+        if (contents.isDestroyed() || contents.isLoadingMainFrame()) throw unavailable();
+        const frame = contents.mainFrame, url = frame.url;
+        if (!url.startsWith(origin + '/')) throw unavailable();
+        // The shared IPC gate already checked this exact main sender synchronously. Never rebind after navigation.
+        let current = true, focusEpoch = Symbol();
+        const invalidate = () => { current = false; };
+        owner.on('blur', () => { focusEpoch = Symbol(); });
+        contents.on('did-start-navigation', event => { if (event.isMainFrame) invalidate(); });
+        contents.once('render-process-gone', invalidate);
+        contents.once('destroyed', invalidate);
+        owner.once('closed', invalidate);
+        const sameDocument = () => current && window === owner && !owner.isDestroyed() && !contents.isDestroyed() &&
+          !contents.isLoadingMainFrame() && contents.mainFrame === frame && frame.url === url;
+        return reviewDocument = Object.freeze({ sameDocument, captureOwner: () => {
+          const reviewedEpoch = focusEpoch;
+          return Object.freeze({ active: () => sameDocument() && focusEpoch === reviewedEpoch && owner.isFocused() });
+        } });
+      };
+      channel('leadNativeProofCheckFinalReview', async (...args) => {
+        if (args.length || checkingReview || pendingReview) throw unavailable();
+        const document = currentReviewDocument();
+        const owner = document.captureOwner();
+        checkingReview = true;
+        try {
+          const checked = await leadProof.checkFinalReview(owner);
+          pendingReview = { id: checked.id, owner };
+          if (!document.sameDocument()) throw unavailable();
+          return checked;
+        } finally { checkingReview = false; }
+      });
+      channel('leadNativeProofConfirmFinalReview', (...args) => {
+        const pending = pendingReview;
+        if (args.length !== 1 || !pending || args[0] !== pending.id || !reviewDocument?.sameDocument()) throw unavailable();
+        pendingReview = undefined;
+        // The same document submits the stale owner object so the host consumes and rejects after a blur.
+        return leadProof.confirmFinalReview(pending.id, pending.owner);
+      });
+    }
   }
   channel('driveDemo', driveDemo);
   channel('driveEnable', value => {

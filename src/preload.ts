@@ -271,5 +271,7 @@ if (fleetLeadNativeProof) {
     approveCandidate: (receipt: unknown) => ipcRenderer.invoke('orbit:leadNativeProofApproveCandidate', receipt),
     checkConflict: () => ipcRenderer.invoke('orbit:leadNativeProofCheckConflict'),
     approveResolution: (receipt: unknown) => ipcRenderer.invoke('orbit:leadNativeProofApproveResolution', receipt),
+    checkFinalReview: () => ipcRenderer.invoke('orbit:leadNativeProofCheckFinalReview'),
+    confirmFinalReview: (receipt: unknown) => ipcRenderer.invoke('orbit:leadNativeProofConfirmFinalReview', receipt),
   });
 }
