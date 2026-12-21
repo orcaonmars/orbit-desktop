@@ -161,6 +161,11 @@ export async function runShellCommand(
       if (forced || finished) return;
       forced = reason;
       stopCommandTree(child);
+      // A program the command left in the background keeps the output open after PowerShell exits. It is no
+      // longer in the process tree, so close our end rather than wait for it.
+      const release = () => { child.stdout.destroy(); child.stderr.destroy(); };
+      if (child.exitCode !== null || child.signalCode !== null) release();
+      else child.once('exit', release);
     };
     const abort = () => interrupt('stopped');
     const timeout = setTimeout(() => interrupt('timed-out'), timeoutMs);

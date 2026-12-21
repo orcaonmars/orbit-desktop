@@ -137,6 +137,20 @@ it.runIf(process.platform === 'win32')('stops a long command and its child proce
   expect(Date.now() - started).toBeLessThan(15_000);
 }, 30_000);
 
+it.runIf(process.platform === 'win32')('stops and times out while a background program holds the output open', async () => {
+  const cwd = await folder();
+  // PowerShell exits at once; ping keeps the inherited output open for about 25 seconds.
+  const command = "Start-Process -NoNewWindow -WorkingDirectory $env:SystemRoot -FilePath ping.exe -ArgumentList '-n','25','127.0.0.1'; 'started'";
+  const controller = new AbortController();
+  const run = runShellCommand(cwd, command, controller.signal, () => undefined);
+  const timed = runShellCommand(cwd, command, new AbortController().signal, () => undefined, 6000);
+  setTimeout(() => controller.abort(), 6000);
+  const started = Date.now();
+  expect((await run).state).toBe('stopped');
+  expect((await timed).state).toBe('timed-out');
+  expect(Date.now() - started).toBeLessThan(15_000);
+}, 60_000);
+
 it.runIf(process.platform === 'win32')('times out and caps output', async () => {
   const cwd = await folder();
   const timed = await runShellCommand(cwd, 'Start-Sleep -Seconds 30', new AbortController().signal, () => undefined, 700);
