@@ -2,7 +2,7 @@
 // LM Studio is replaced inside this process. Nothing listens on its port and nothing leaves the machine.
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
-const { mkdirSync, writeFileSync } = require('node:fs');
+const { existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { dialog } = require('electron');
 
@@ -96,6 +96,10 @@ module.exports = async ({ win, run, click, until, profile, showcase = async () =
   await until(has('Start plan'), 'checked project', 30_000);
   await showcase('goal-plan');
   assert.equal(requests.turns, 0, 'Checking the project does not start workers');
+  const record = join(profile, 'fleet-manual-record.json');
+  assert.equal(await run("document.querySelector('[data-manual-record-opt-in]').checked"), false);
+  assert.equal(existsSync(record), false, 'A checked plan has not written a run record');
+  await click('[data-manual-record-opt-in]');
   assert.equal(await press('Start plan'), true);
 
   const end = Date.now() + 90_000;
@@ -152,6 +156,23 @@ module.exports = async ({ win, run, click, until, profile, showcase = async () =
   assert.equal(git('status', '--porcelain'), '', 'The working folder is untouched');
   assert.equal(requests.drafts, 1);
   assert.equal(requests.turns, 4);
+  const openedRun = await run("window.orbit.fleetSnapshot().then(reply => reply.value.goalRun.id)");
+  await click('[data-fleet=plan]');
+  await until("!!document.querySelector('[data-manual-fleet-record] summary')", 'manual run record control');
+  await click('[data-manual-fleet-record] summary');
+  const status = 'document.querySelector("[data-manual-fleet-record] [role=status]")?.textContent';
+  await until(status + " === 'The manual plan finished.'", 'actual completed manual run recorded');
+  const storedRecord = JSON.parse(readFileSync(record, 'utf8'));
+  assert.equal(storedRecord.run, openedRun);
+  assert.equal(storedRecord.state, 'complete');
+  assert.deepEqual(Object.keys(storedRecord).sort(), ['events', 'run', 'startedAt', 'state', 'total', 'updatedAt', 'version']);
+  assert.equal(storedRecord.events.filter(event => event.status === 'done').length, 2);
+  assert.equal(JSON.stringify(storedRecord).includes(folder), false);
+  assert.equal(await press('Delete saved run record'), true);
+  await until(status + " === 'No manual run record is saved on this PC.'", 'manual record deleted');
+  assert.equal(existsSync(record), false);
+  assert.equal(requests.turns, 4, 'Reading and deleting the manual record do not start workers');
+  assert.equal(git('rev-parse', 'HEAD').trim(), ownerHead);
   console.log('Goal plan drafted, approved twice and combined into ' + branch + '.');
   return win.close();
 };

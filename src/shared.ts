@@ -417,6 +417,14 @@ export interface StreamEvent {
   photoProgress?: PhotoBatchProgress;
   watch?: { restarts: number; resumed?: boolean; retryAt?: number };
 }
+export type ManualFleetWorkerState = 'queued' | 'done' | 'stopped' | 'needs-attention';
+export type ManualFleetRunState = 'running' | 'complete' | 'stopped' | 'failed';
+export type ManualFleetRecordView =
+  | { state: 'empty' }
+  | { state: 'unavailable' }
+  | { state: ManualFleetRunState | 'interrupted'; startedAt: number; updatedAt: number;
+      events: readonly { at: number; number: number; status: ManualFleetWorkerState }[] };
+
 export type Reply<T> = { ok: true; value: T } | { ok: false; error: string };
 export type HistoryImportErrorKey = 'historyImport.windowUnavailable' | 'historyImport.previewExpired' | 'historyImport.savePending';
 export type HistoryImportFailure = { ok: false; error: string; errorKey?: HistoryImportErrorKey };
@@ -618,7 +626,9 @@ export interface Orbit {
     Promise<Reply<import('./fleet-plan').FleetPlanDraft | undefined>>;
   fleetDraftGoal(goal: string, folder: string, model: string): Promise<Reply<import('./fleet-plan').FleetPlan>>;
   fleetCombineGoal(id: string): Promise<Reply<import('./fleet-types').FleetGoalCombine>>;
-  fleetStartGoal(id: string): Promise<Reply<string>>;
+  fleetStartGoal(id: string, keepManualRecord?: boolean): Promise<Reply<string>>;
+  fleetManualRecord(): Promise<Reply<ManualFleetRecordView>>;
+  fleetDeleteManualRecord(): Promise<Reply<void>>;
   fleetStopGoal(id: string): Promise<Reply<void>>;
   fleetGoalEdit(id: string): Promise<Reply<WorkspaceChange>>;
   fleetPickWorkspace(purpose?: 'plan'): Promise<Reply<string | undefined>>;

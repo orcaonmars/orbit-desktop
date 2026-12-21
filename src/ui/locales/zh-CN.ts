@@ -1777,6 +1777,23 @@ const catalog = {
   "No plan draft is saved on this PC.": "这台电脑上没有已保存的计划草稿。",
   "No plan draft is saved on this PC now.": "这台电脑上已没有计划草稿。",
   "Could not use the saved draft. Make sure this window is active and check the plan again if you are saving.": "暂时无法操作草稿。请确认此窗口处于活动状态；如果要保存，请重新检查计划。",
+  "Keep a short record of this manual run on this PC": "在这台电脑上保留本次手动运行的简要记录",
+  "Last saved manual run": "上次保存的手动运行记录",
+  "Orbit keeps at most one manual run record on this PC until you replace or delete it. It does not save project paths, prompts or approvals.": "Orbit 在这台电脑上最多保留一份手动运行记录，直到你用新记录替换或将其删除。项目路径、提示词和批准记录不会保存。",
+  "Refresh saved record": "刷新已保存的记录",
+  "Delete saved run record": "删除已保存的运行记录",
+  "No manual run record is saved on this PC.": "这台电脑上没有已保存的手动运行记录。",
+  "The saved run record is unavailable. This does not tell you whether the plan ran.": "暂时无法操作运行记录。这不代表计划没有运行。",
+  "The last record was taken while the manual plan was in progress.": "保存最后一条记录时，手动计划仍在运行。",
+  "The manual plan finished.": "手动计划已结束。",
+  "The manual plan stopped.": "手动计划已停止。",
+  "The manual plan ended with an error.": "手动计划因错误结束。",
+  "Orbit stopped recording this run. The outcome of unfinished tasks is unknown.": "Orbit 已停止记录本次运行。未完成任务的结果未知。",
+  "Last recorded at {0}": "最后记录时间：{0}",
+  "Task {0} entered the queue at {1}.": "任务 {0} 于 {1} 进入队列。",
+  "Task {0} reported completion at {1}.": "任务 {0} 于 {1} 报告已完成。",
+  "Task {0} stopped at {1}.": "任务 {0} 于 {1} 停止。",
+  "Task {0} needed attention at {1}.": "任务 {0} 于 {1} 需要处理。",
 } satisfies Record<(typeof english)[keyof typeof english], string>;
 
 export default catalog;

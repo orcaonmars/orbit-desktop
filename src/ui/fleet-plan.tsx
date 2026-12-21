@@ -1,5 +1,6 @@
 import * as en from './locales/en';
-import { message as uiText } from './locale';
+import { dateLocale, message as uiText } from './locale';
+import type { ManualFleetRecordView } from '../shared';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { planLimits, planProblem, previewPlan, proposePlan, type FleetPlan, type PlanPart } from '../fleet-plan';
 import { checkedPlanDisplayDeadline, type FleetCheckedPlanPreview, type FleetGoalCheckResult } from '../fleet-types';
@@ -224,6 +225,7 @@ export function FleetPlanEditor({ active, slots, started = () => {}, checkedPlan
       </div>
     </>}
     {draftStatus && <p role="status" className="fleet-note">{draftStatus}</p>}
+    <ManualRunRecord/>
     {preview ? <Preview plan={plan} slots={slots} edit={() => setReview(undefined)} started={handoff => { setReview(undefined); started(handoff); }}
       drafter={drafted && helper ? { models: helpers, model: helper } : undefined} checkedPlanObservation={checkedPlanObservation}
       saveDraft={keepDraft ? { busy: draftActionBusy, save: revision => void checkedDraft('save', revision) } : undefined}/> : <>
@@ -308,6 +310,7 @@ function LocalPlanCheck({ plan, started, drafter, checkedPlanObservation, saveDr
   const [models, setModels] = useState<string[]>(drafter?.models ?? []);
   const [model, choose] = useState(drafter?.model ?? '');
   const [receipt, setReceipt] = useState<FleetGoalCheckResult>();
+  const [keepRecord, setKeepRecord] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [handoffUnavailable, setHandoffUnavailable] = useState(false);
@@ -330,6 +333,7 @@ function LocalPlanCheck({ plan, started, drafter, checkedPlanObservation, saveDr
     setProblem('');
     setHandoffUnavailable(false);
     setReceipt(undefined);
+    if (action !== 'start') setKeepRecord(false);
     try {
       if (action === 'list') {
         forget();
@@ -350,7 +354,9 @@ function LocalPlanCheck({ plan, started, drafter, checkedPlanObservation, saveDr
         const deadline = exact && checkedPlanDisplayDeadline(exact.sampledAt, exact.facts.validUntil);
         const follow = optedIn && exact && deadline !== undefined && Number.isSafeInteger(requestedAt) &&
           requestedAt >= exact.sampledAt && requestedAt < deadline ? exact.facts : undefined;
-        const reply = await window.orbit.fleetStartGoal(receipt.id);
+        const recordThisRun = keepRecord;
+        setKeepRecord(false);
+        const reply = await window.orbit.fleetStartGoal(receipt.id, recordThisRun);
         if (!currentPreview.current || sequence !== startSequence.current) return;
         if (!reply.ok) throw Error(reply.error);
         // The ordinary manual route is unchanged when the user did not open the assistant.
@@ -386,6 +392,8 @@ function LocalPlanCheck({ plan, started, drafter, checkedPlanObservation, saveDr
       {busy && <p role="status">{uiText(en.checking_ec963f)}</p>}
       {problem && <p role="alert" className="error">{problem}</p>}
       {handoffUnavailable && <p className="fleet-note" data-plan-handoff-unavailable="" role="status">{uiText(en.fleet_plan_handoff_start_unavailable)}</p>}
+      {receipt && <label className="fleet-choice"><input data-manual-record-opt-in="" type="checkbox" checked={keepRecord}
+        disabled={busy} onChange={event => setKeepRecord(event.target.checked)}/>{uiText(en.fleet_manual_record_opt_in)}</label>}
       {receipt && <div className="fleet-row-actions">
         <span role="status">{uiText(en.use_commit)}<code>{receipt.commit.slice(0, 12)}</code>{uiText(en.msg_with)}{model}{uiText(en.copies_stay_on_this_pc)}</span>
         {saveDraft && <button className="secondary" disabled={busy || saveDraft.busy}
@@ -395,6 +403,56 @@ function LocalPlanCheck({ plan, started, drafter, checkedPlanObservation, saveDr
       <PlanAssistant observation={exact} onToggle={opened => { assistantOpen.current = opened; }}/>
     </div>
   </section>;
+}
+
+const manualPhases = {
+  empty: en.fleet_manual_record_empty, unavailable: en.fleet_manual_record_failed_to_save,
+  running: en.fleet_manual_record_running, complete: en.fleet_manual_record_complete, stopped: en.fleet_manual_record_stopped,
+  failed: en.fleet_manual_record_failed, interrupted: en.fleet_manual_record_interrupted,
+} as const;
+const manualEvents = {
+  queued: en.fleet_manual_record_queue, done: en.fleet_manual_record_worker_done,
+  stopped: en.fleet_manual_record_worker_stopped, 'needs-attention': en.fleet_manual_record_attention,
+} as const;
+
+/** PC-only view of a saved manual run, with no operation to resume or control it. */
+function ManualRunRecord() {
+  const [view, setView] = useState<ManualFleetRecordView>();
+  const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
+  async function update(action: 'read' | 'delete') {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    try {
+      if (action === 'delete') {
+        const reply = await window.orbit.fleetDeleteManualRecord();
+        if (!reply.ok) throw Error();
+        setView({ state: 'empty' });
+      } else {
+        const reply = await window.orbit.fleetManualRecord();
+        if (!reply.ok) throw Error();
+        setView(reply.value);
+      }
+    } catch { setView({ state: 'unavailable' }); }
+    finally { pending.current = false; setBusy(false); }
+  }
+  return <details className="todo-panel" data-manual-fleet-record="" onToggle={event => {
+    if (event.currentTarget.open) void update('read');
+  }}>
+    <summary>{uiText(en.fleet_manual_record_title)}</summary>
+    <p className="fleet-note">{uiText(en.fleet_manual_record_help)}</p>
+    <div className="fleet-row-actions">
+      <button className="secondary" disabled={busy} onClick={() => void update('read')}>{uiText(en.fleet_manual_record_refresh)}</button>
+      <button className="secondary" disabled={busy} onClick={() => void update('delete')}>{uiText(en.fleet_manual_record_delete)}</button>
+    </div>
+    {view && <p className="fleet-note" role="status">{uiText(manualPhases[view.state])}</p>}
+    {view && 'events' in view && <>
+      <p className="fleet-note">{uiText(en.fleet_manual_record_time, new Date(view.updatedAt).toLocaleString(dateLocale()))}</p>
+      <ul>{view.events.map((event, index) => <li key={index}>{uiText(manualEvents[event.status], event.number,
+        new Date(event.at).toLocaleTimeString(dateLocale()))}</li>)}</ul>
+    </>}
+  </details>;
 }
 
 /** A view of one observed PC check, not an action, grant, or live receipt. */

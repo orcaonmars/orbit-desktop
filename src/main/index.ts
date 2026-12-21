@@ -26,6 +26,7 @@ import { defaultContinuity, keyPages, maxDraftPhotos, maxQueued, recommendedOlla
 import { ollamaDownloadUrl } from '../ollama-download';
 import { parseStatus, type TurnSummary } from './fleet/monitor';
 import { LeadDrafts } from './fleet/lead-drafts';
+import { ManualFleetHistory, ManualFleetHistoryFile } from './fleet/manual-goal-history';
 import { parseMcpArguments, qualifyMcpTools, type QualifiedMcpTool } from './mcp/names';
 import { browseTool, pageActions, delegateTool, driveTool } from './tools';
 import { acceptsFrame, describeBrowserFrame } from './browser-vision';
@@ -1379,7 +1380,7 @@ function channel(channelName: string, handle: (...args: unknown[]) => unknown, u
   });
 }
 
-function handleIpc(leadDrafts: LeadDrafts) {
+function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory) {
   channel('driveDemo', driveDemo);
   channel('driveEnable', value => {
     if (value !== false && (value !== true || fixtureMode || process.platform !== 'win32' || !window?.isFocused()))
@@ -2398,7 +2399,19 @@ function handleIpc(leadDrafts: LeadDrafts) {
     if (!window?.isFocused()) throw new Error('Combine this plan on the PC.');
     return requireFleet().combineGoal(id);
   });
-  channel('fleetStartGoal', id => requireFleet().startGoal(id, () => Boolean(window?.isFocused())));
+  channel('fleetStartGoal', (id, keepManualRecord) => {
+    const owner = requireFleet();
+    return manualHistory.start(() => owner.startGoal(id, () => Boolean(window?.isFocused())), keepManualRecord,
+      () => owner.snapshot());
+  });
+  channel('fleetManualRecord', () => {
+    if (!window?.isFocused()) throw new Error('manual-fleet-record-unavailable');
+    return manualHistory.latest();
+  });
+  channel('fleetDeleteManualRecord', () => {
+    if (!window?.isFocused()) throw new Error('manual-fleet-record-unavailable');
+    return manualHistory.remove();
+  });
   channel('fleetStopGoal', id => requireFleet().stopGoal(id));
   channel('fleetGoalEdit', id => {
     if (!window?.isFocused()) throw new Error('Review this edit on the PC.');
@@ -3406,9 +3419,11 @@ async function ready() {
     } catch { /* Use default size for a new window. */ }
   }
   nativeTheme.themeSource = state.theme === 'midnight' ? 'dark' : state.theme;
-  handleIpc(new LeadDrafts(dataPath, () => Boolean(window?.isFocused()), () => requireFleet().goalReview));
+  const manualHistory = new ManualFleetHistory(new ManualFleetHistoryFile(dataPath));
+  handleIpc(new LeadDrafts(dataPath, () => Boolean(window?.isFocused()), () => requireFleet().goalReview), manualHistory);
   fleet = new FleetService({
     onFinished: () => notify('A fleet task finished.'),
+    onChange: () => manualHistory.observe(() => requireFleet().snapshot()),
     directory: app.getPath('userData'),
     userData: app.getPath('userData'),
     // Fleet tasks share the chat browser and its guards, and only while web pages are on in Settings.
