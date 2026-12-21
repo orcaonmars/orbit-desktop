@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "vectors": {
+    "unavailable": {
+      "state": "unavailable"
+    },
+    "approved": {
+      "state": "ready",
+      "phase": "approved",
+      "decisions": [
+        {
+          "seq": 1,
+          "at": 1001,
+          "decision": "plan-approved"
+        }
+      ],
+      "workers": [
+        {
+          "number": 1,
+          "state": "waiting",
+          "attempt": 0
+        },
+        {
+          "number": 2,
+          "state": "waiting",
+          "attempt": 0
+        }
+      ]
+    },
+    "retry": {
+      "state": "ready",
+      "phase": "approved",
+      "decisions": [
+        {
+          "seq": 1,
+          "at": 1001,
+          "decision": "plan-approved"
+        },
+        {
+          "seq": 2,
+          "at": 1002,
+          "decision": "attempt-reserved",
+          "worker": 1
+        },
+        {
+          "seq": 5,
+          "at": 1006,
+          "decision": "retry-reserved",
+          "worker": 1
+        }
+      ],
+      "workers": [
+        {
+          "number": 1,
+          "state": "unconfirmed",
+          "attempt": 2
+        },
+        {
+          "number": 2,
+          "state": "waiting",
+          "attempt": 0
+        }
+      ]
+    },
+    "final-review": {
+      "state": "ready",
+      "phase": "ready-for-pc-review",
+      "decisions": [
+        {
+          "seq": 1,
+          "at": 1001,
+          "decision": "plan-approved"
+        },
+        {
+          "seq": 2,
+          "at": 1002,
+          "decision": "attempt-reserved",
+          "worker": 1
+        },
+        {
+          "seq": 3,
+          "at": 1003,
+          "decision": "attempt-reserved",
+          "worker": 2
+        },
+        {
+          "seq": 4,
+          "at": 1010,
+          "decision": "worker-finished",
+          "worker": 1
+        },
+        {
+          "seq": 6,
+          "at": 1012,
+          "decision": "worker-finished",
+          "worker": 2
+        }
+      ],
+      "workers": [
+        {
+          "number": 1,
+          "state": "reviewed",
+          "attempt": 1
+        },
+        {
+          "number": 2,
+          "state": "reviewed",
+          "attempt": 1
+        }
+      ]
+    },
+    "stopped": {
+      "state": "ready",
+      "phase": "stopped",
+      "decisions": [
+        {
+          "seq": 1,
+          "at": 1001,
+          "decision": "plan-approved"
+        },
+        {
+          "seq": 2,
+          "at": 1002,
+          "decision": "attempt-reserved",
+          "worker": 1
+        },
+        {
+          "seq": 3,
+          "at": 1006,
+          "decision": "stopped"
+        }
+      ],
+      "workers": [
+        {
+          "number": 2,
+          "state": "waiting",
+          "attempt": 0
+        }
+      ]
+    }
+  }
+}
