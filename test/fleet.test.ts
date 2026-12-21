@@ -228,6 +228,18 @@ describe('fleet scheduler', () => {
     expect(env.pool.list()[0].failures).toBe(0);
   });
 
+  it('starts at once when the owner pauses and resumes during a retry wait', async () => {
+    const env = setup();
+    env.respondWith(async () => { throw new Error('Connection lost'); });
+    const task = env.fleet.create({ goal, provider: 'openai', model: 'm' });
+    await settle(env.fleet);
+    expect(task.retryAt).toBeGreaterThan(env.clock.now);
+    env.fleet.pause(task.id);
+    env.fleet.resume(task.id);
+    await settle(env.fleet);
+    expect(env.requests).toHaveLength(2);
+  });
+
   it('gives up on a task that keeps stalling and asks the owner', async () => {
     const env = setup({ stallMs: 1_000 });
     env.respondWith(request => new Promise((_resolve, reject) => {

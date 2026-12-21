@@ -244,6 +244,8 @@ export class Fleet {
     if (task.turns.length >= fleetLimits.maxTurns) throw new Error('This task reached the maximum number of turns.');
     // A hard cap: Resume never grants more money. Start a new task to spend more.
     if (spendCapReached(task)) throw new Error('This task reached its spending cap. Start a new task to spend more.');
+    // The owner asked to go on now, so a wait left from an earlier failure no longer applies.
+    task.retryAt = undefined;
     task.status = 'queued';
     task.health = 'healthy';
     task.healthNote = '';
