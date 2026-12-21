@@ -96,6 +96,19 @@ describe('a task folder inside a repository', () => {
     expect(git('show', '--name-status', '--format=', 'HEAD').trim()).toBe('D\tapp/old.txt');
   });
 
+  it('commits removals and renames that were already staged', async () => {
+    git('rm', '--quiet', 'app/old.txt');
+    git('mv', 'app/src/kept.ts', 'app/src/moved.ts');
+    await writeFile(join(folder, 'src', 'moved.ts'), 'export const kept = 1;\nexport const moved = true;\n');
+    await gitCommit(folder, 'Remove old', ['old.txt']);
+    expect(git('show', '--no-renames', '--name-status', '--format=', 'HEAD').trim()).toBe('D\tapp/old.txt');
+    await gitCommit(folder, 'Move kept', ['src/moved.ts']);
+    expect(git('show', '--no-renames', '--name-status', '--format=', 'HEAD').trim().split('\n').sort())
+      .toEqual(['A\tapp/src/moved.ts', 'D\tapp/src/kept.ts']);
+    expect(git('show', 'HEAD:app/src/moved.ts')).toContain('moved = true');
+    expect((await gitChanges(folder)).files).toEqual([]);
+  });
+
   it('does not run a configured fsmonitor command while reading changes', async () => {
     const marker = join(root, 'fsmonitor-ran');
     await writeFile(join(root, '.git', 'monitor.sh'), '#!/bin/sh\necho ran > "' + marker.replaceAll('\\', '/') + '"\n');

@@ -132,7 +132,10 @@ export async function gitCommit(directory: string, message: unknown, paths: unkn
   if (chosen.some(file => file.state === 'conflicted')) throw new Error('Resolve the merge conflicts in the chosen files before committing.');
   // Literal pathspecs, so a file name is never read as a glob or an option.
   const specs = chosen.flatMap(file => [file.path, ...(file.from ? [file.from] : [])]).map(path => ':(literal)' + path);
-  await git(['add', '-A', '--', ...specs]);
+  // A staged removal or the old name of a staged rename is in neither the index nor the folder, so `git add`
+  // would refuse it. The commit below records removals by itself; only files that exist need staging.
+  const present = chosen.filter(file => file.state !== 'deleted').map(file => ':(literal)' + file.path);
+  if (present.length) await git(['add', '-A', '--', ...present]);
   await git(['commit', '--quiet', '-m', message.trim(), '--', ...specs], { timeout: 120_000 });
   const [hash, subject] = (await git(['log', '-1', '--format=%h%n%s'])).split(/\r?\n/);
   return { hash, subject };
