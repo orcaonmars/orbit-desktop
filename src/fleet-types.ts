@@ -1,4 +1,5 @@
 import type { ProviderKind } from './shared';
+import type { LeadStatus } from './fleet-lead';
 
 export type FleetKeyState = 'ready' | 'busy' | 'cooling' | 'disabled';
 
@@ -102,7 +103,7 @@ export interface FleetGoalStatus {
 
 export interface FleetTask {
   /** Only created by the local plan scheduler. Never serialized as a restartable task. */
-  group?: { id: string; number: number; total: number; scope: string; source: string; commit: string };
+  group?: { id: string; number: number; total: number; scope: string; source: string; commit: string; lead?: true };
   id: string;
   title: string;
   goal: string;
@@ -241,6 +242,7 @@ export function checkedPlanDisplayDeadline(sampledAt: number, validUntil: number
 export type FleetGoalCheckResult = Readonly<{ id: string; commit: string; displayRevision: string }>;
 
 export interface FleetSnapshot {
+  lead?: LeadStatus;
   goalRun?: FleetGoalStatus;
   checkedPlanPreview?: FleetCheckedPlanPreview;
   now: number;

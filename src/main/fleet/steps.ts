@@ -125,8 +125,11 @@ export async function runStep(context: StepContext): Promise<StepOutcome> {
         const change = await preview(workspace, call.name, params);
         const summary = (call.name === 'write_file' ? 'Write ' : 'Edit ') + String(params.path);
         // change.path is the workspace-checked relative path, never the model's spelling of it.
-        const critical = criticalEditReason(change.path);
-        if (!task.group && task.autonomy === 'auto' && !requiresReview(change.path) && !critical) {
+        // A plan task's workspace is one folder of the project, so judge the path from the project root.
+        const projectPath = task.group ? task.group.scope + '/' + change.path : change.path;
+        const critical = criticalEditReason(projectPath);
+        // A lead worker edits its own copy. Nothing there reaches the owner's branch without a separate review.
+        if ((!task.group || task.group.lead) && task.autonomy === 'auto' && !requiresReview(projectPath) && !critical) {
           await context.beforeEffect?.();
           context.signal.throwIfAborted();
           await apply(workspace, context.userData, task.id, [change]);

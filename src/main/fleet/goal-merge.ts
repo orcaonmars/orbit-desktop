@@ -8,13 +8,13 @@ import { projectGit } from './goal-review';
 export interface CombineTask { number: number; name: string; scope: string; after: number[]; root?: string; done: boolean }
 export interface CombineInput { id: string; folder: string; commit: string; tasks: CombineTask[] }
 
-type Change = { path: string; hash?: string; mode?: string };
+export type Change = { path: string; hash?: string; mode?: string };
 
 const fileLimit = 4 * 1024 * 1024;
 const listLimit = 512;
 
 /** Read a copy's changes against its own index. Skipped files stay out of status, so only real edits appear. */
-async function changes(task: CombineTask): Promise<Change[] | string> {
+export async function changes(task: Pick<CombineTask, 'root' | 'scope'>): Promise<Change[] | string> {
   const git = projectGit(task.root!, true);
   const status = (await git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames'])).split('\0').filter(Boolean);
   if (status.length > listLimit) return 'Too many changed files to combine here. Check the copy yourself.';
@@ -36,7 +36,7 @@ async function changes(task: CombineTask): Promise<Change[] | string> {
 }
 
 /** Local identity if the project sets one; global settings stay unread, like every other plan step. */
-async function identity(git: ReturnType<typeof projectGit>) {
+export async function identity(git: ReturnType<typeof projectGit>) {
   const read = async (key: string) => (await git(['config', '--get', key]).catch(() => '')).trim();
   const [name, email] = await Promise.all([read('user.name'), read('user.email')]);
   const safe = (value: string, fallback: string) => value && value.length <= 200 && !/[\p{Cc}<>]/u.test(value) ? value : fallback;
