@@ -216,14 +216,31 @@ it('serializes status inspection with a pending atomic checkpoint replacement', 
 async function checkedCandidate(now = () => 1000, elapsed = () => 0) {
   const owner = review(), host = openLeadNativeProof(gate('fleet-lead-candidate'), now, elapsed)!;
   const checked = await check(host, owner);
-  const job = await host.start(await host.take(checked.id));
-  const status = await vi.waitFor(async () => {
+  const start = await host.take(checked.id);
+  const checkpoint = join(profile, 'fleet-lead-native-proof.json');
+  const original = vi.mocked(rename).getMockImplementation()!;
+  let committed!: (phase: string) => void, failed!: (error: unknown) => void;
+  const milestone = new Promise<string>((resolve, reject) => { committed = resolve; failed = reject; });
+  // Worker setup is complete only after the real terminal checkpoint replacement, not after a polling interval.
+  vi.mocked(rename).mockImplementation(async (from, to) => {
+    if (to !== checkpoint) return original(from, to);
+    try {
+      const { phase } = JSON.parse(await readFile(from, 'utf8')) as { phase: string };
+      await original(from, to);
+      if (phase !== 'running') committed(phase);
+    } catch (error) {
+      failed(error);
+      throw error;
+    }
+  });
+  try {
+    const [job, phase] = await Promise.all([host.start(start), milestone]);
+    expect(phase).toBe('pc-review');
     const status = await host.status();
     expect(status).toMatchObject({ job, state: 'pc-review', candidatePermit: { id: expect.any(String) } });
-    return status;
-  });
-  if (!('candidatePermit' in status) || !status.candidatePermit) throw new Error('No candidate proof permit');
-  return { host, status, permit: status.candidatePermit, planReceipt: checked.id, job };
+    if (!('candidatePermit' in status) || !status.candidatePermit) throw new Error('No candidate proof permit');
+    return { host, status, permit: status.candidatePermit, planReceipt: checked.id, job };
+  } finally { vi.mocked(rename).mockImplementation(original); }
 }
 const branches = () => git('for-each-ref', '--format=%(refname)', 'refs/orbit/candidates/');
 
