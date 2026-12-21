@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { lstat, readFile, readlink } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { isSecret } from './workspace';
 import type { GitChange, GitChanges, WorkspaceChange } from '../shared';
@@ -99,6 +99,21 @@ function text(bytes: Buffer, label: string) {
   return bytes.toString('utf8');
 }
 
+/**
+ * A changed file's current bytes. A link is read as Git stores it, as the path it points to, and a file
+ * reached through a linked folder is refused. Either could lead outside this folder.
+ */
+async function currentBytes(directory: string, path: string) {
+  const parts = path.split('/');
+  for (let count = 1; count <= parts.length; count++) {
+    const place = join(directory, ...parts.slice(0, count));
+    if (!(await lstat(place)).isSymbolicLink()) continue;
+    if (count < parts.length) throw new Error(basename(path) + ' is inside a linked folder, so Orbit does not read it.');
+    return Buffer.from(await readlink(place), 'utf8');
+  }
+  return readFile(join(directory, ...parts));
+}
+
 /** The committed and current text of one changed file, for the same diff view as a proposed edit. */
 export async function gitDiff(directory: string, path: string, git = gitIn(directory)): Promise<WorkspaceChange> {
   const changes = await gitChanges(directory, git);
@@ -116,7 +131,7 @@ export async function gitDiff(directory: string, path: string, git = gitIn(direc
     }
   }
   let after: string | null = null;
-  if (change.state !== 'deleted') after = text(await readFile(join(directory, ...path.split('/'))), label);
+  if (change.state !== 'deleted') after = text(await currentBytes(directory, path), label);
   return { path, before, after };
 }
 
@@ -172,7 +187,7 @@ export async function gitReviewDiff(directory: string, git = gitIn(directory)): 
   for (const file of created) {
     let content: string;
     try {
-      content = text(await readFile(join(directory, ...file.path.split('/'))), basename(file.path));
+      content = text(await currentBytes(directory, file.path), basename(file.path));
     } catch {
       skipped.push(file.path);
       continue;
