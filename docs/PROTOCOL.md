@@ -195,10 +195,13 @@ The phone can see and control the desktop task fleet through the same paired, en
 | --- | --- | --- |
 | `fleet.list` | none | An array of fleet task views (up to 50) |
 | `fleet.start` | `goal` (text, up to 8000 characters), `model` (text), `provider` (optional, default `any`), `title` (optional, up to 120 characters), `readPage` (optional, see below) | The new task view. Starts are rate limited with the same limit as coding tasks. This route has no workspace or interactive browser. |
-| `fleet.startShared` | `goal`, `model`, `provider?`, `title?` as above, `folder`, `folderName`, `maxTurns?`, `budgetHours?`, `spendCapUsd?` (US$0.01 to 1000, a hard cap for the whole task) | A new task in the explicitly selected shared folder. See below. |
+| `fleet.startCappedText` | `goal`, `model`, `provider?`, `title?` as above; required numeric `spendCapUsd` (US$0.01–1000) | A text-only task with the same Fleet access and start rate limit. No folder, page or additional permissions. Older PCs return `unsupported`. Never retry as `fleet.start`. |
+| `fleet.startShared` | `goal`, `model`, `provider?`, `title?` as above, `folder`, `folderName`, `maxTurns?`, `budgetHours?`, `spendCapUsd?` (US$0.01 to 1000) | A new task in the explicitly selected shared folder. See below. |
 | `fleet.control` | `task` (id), `action`: `pause`, `resume` or `stop` | `{}` |
 | `fleet.steer` | `task` (id), `text` (up to 2000 characters) | `{}`. The task reads the guidance on its next turn and keeps it in its instructions, as when it is added on the desktop. Refused with `denied` and a plain reason when the task has ended, is waiting for an answer, or already has five unread notes. Older desktops answer `unsupported`. |
 | `fleet.answer` | `task` (id), `questionRevision` (id), `text` (up to 4000 characters) | `{}`. One explicit answer for the current question. A missing, stale or already used revision returns `denied`. |
+
+A spending cap stops **the next turn** when recorded spend reaches the limit. The final turn can take spending over it. If a turn cannot be priced, the task pauses for review. An omitted cap retains the ordinary start behavior.
 
 A fleet task view has these fields: `id`, `title`, `goal` (up to 500 characters), `provider`, `model`, `status` (`queued`, `waiting-key`, `running`, `paused`, `needs-attention`, `done` or `stopped`), `health` (`healthy`, `stalled`, `drifting`, `looping` or `finished`), `healthNote` (up to 200 characters), `turns`, `maxTurns` and `updated` (a time in milliseconds), and, when they apply, `budget` (the time left, in words) and `question` (up to 1000 characters, only while the task waits for an answer).
 

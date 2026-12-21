@@ -21,6 +21,13 @@ export interface FleetBridge {
   answer(id: string, text: string, revision: string): void;
 }
 
+/** Only these ordinary fields reach the queue. Folder starts have their own grant and adapter. */
+export function startPhoneFleet(input: FleetStartInput, pages: boolean, create: FleetBridge['start']) {
+  if (input.readPage && !pages) throw new ProtocolError('denied', 'Turn on web pages in Settings on the PC first.');
+  return create({ goal: input.goal, title: input.title, model: input.model, provider: input.provider,
+    ...(input.spendCapUsd !== undefined ? { spendCapUsd: input.spendCapUsd } : input.readPage ? { readPage: input.readPage } : {}) });
+}
+
 export interface HostDeps {
   fleet?: FleetBridge;
   name(): string;

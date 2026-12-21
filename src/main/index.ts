@@ -106,8 +106,7 @@ import { createMcpClient } from './mcp/http';
 import { McpOAuth, safeEndpoint } from './mcp/oauth';
 import { DeskBridge, type BridgeStatus } from './bridge/server';
 import { fileReviewDialog } from './bridge/file-review-dialog';
-import { PhoneHost } from './bridge/host';
-import { ProtocolError } from './bridge/protocol';
+import { PhoneHost, startPhoneFleet } from './bridge/host';
 import { loadBridgeConfig, loadIdentity, qrPath, saveBridgeConfig } from './bridge/store';
 import { homedir, hostname } from 'node:os';
 import { accentNames, presets, requiresProviderKey, readingFontNames, projectColors, themeNames, zoomLevels, type Project, type ProjectColor, type Accent, type ReadingFont, type AppData, type ChatTree, type Connection, type Message, type ProviderKind, type Reply, type Theme, type Thread, type ToolName, type ToolStep, type Zoom } from '../shared';
@@ -1320,11 +1319,7 @@ async function startBridge() {
     publish: (task, event) => bridge?.publish(task, event),
     fleet: {
       tasks: () => requireFleet().snapshot().tasks,
-      start: input => {
-        if (input.readPage && !state.browsePages) throw new ProtocolError('denied', 'Turn on web pages in Settings on the PC first.');
-        return requireFleet().createTask({ goal: input.goal, title: input.title, model: input.model, provider: input.provider,
-          ...(input.readPage ? { readPage: input.readPage } : {}) });
-      },
+      start: input => startPhoneFleet(input, Boolean(state.browsePages), task => requireFleet().createTask(task)),
       startShared: (input, grant) => requireFleet().createSharedTask(input, grant),
       control: (id, action) => requireFleet().control(id, action),
       steer: (id, text) => requireFleet().steer(id, text),

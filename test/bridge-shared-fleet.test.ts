@@ -3,12 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeskClient } from '../src/main/bridge/client';
-import { PhoneHost, type HostDeps } from '../src/main/bridge/host';
+import { PhoneHost, startPhoneFleet, type HostDeps } from '../src/main/bridge/host';
 import { generateKeyPair } from '../src/main/bridge/noise';
 import { decodeQr, parseRequest, ProtocolError, type FleetTaskView, type FolderView } from '../src/main/bridge/protocol';
 import { defaultBridgeConfig, DeskBridge } from '../src/main/bridge/server';
 import { parseBridgeConfig } from '../src/main/bridge/store';
 import { FleetService } from '../src/main/fleet/service';
+import * as providers from '../src/main/provider';
 import { Workspace } from '../src/main/workspace';
 
 vi.mock('electron', () => ({ safeStorage: {} }));
@@ -46,7 +47,7 @@ describe('explicit Fleet folders over a paired connection', () => {
       name: () => 'Desktop', version: () => '1', allows: path => bridge.allows(path),
       fleet: {
         tasks: () => fleet.snapshot().tasks,
-        start: input => fleet.createTask(input),
+        start: input => startPhoneFleet(input, false, task => fleet.createTask(task)),
         startShared: (input, grant) => fleet.createSharedTask(input, grant),
         control: (id, action) => fleet.control(id, action),
         steer: (id, text) => fleet.steer(id, text),
@@ -73,6 +74,47 @@ describe('explicit Fleet folders over a paired connection', () => {
     await bridge?.close();
     await fleet?.dispose();
     await rm(data, { recursive: true, force: true, maxRetries: 3 });
+  });
+
+  it('runs a capped text start through the production adapter and pauses before another provider turn', async () => {
+    const stream = vi.spyOn(providers, 'streamChat').mockImplementation(async (...args) => {
+      args[9]?.usage?.({ total: 25, credits: 0.03 });
+      return { content: 'Reviewed the first part of the report. More notes remain.\nSTATUS: CONTINUE', tokens: 25, calls: [] };
+    });
+    await fleet.start();
+    await fleet.addKeys({ provider: 'openrouter', text: 'offline-fixture-not-a-real-key' });
+    const text = { goal: draft.goal, model: 'fixture', provider: 'openrouter' };
+    const view = await phone.request<FleetTaskView>('fleet.startCappedText', { ...text, spendCapUsd: 0.02 });
+    await vi.waitFor(() => expect(fleet.snapshot().tasks[0]).toMatchObject({ id: view.id, autonomy: 'review',
+      status: 'paused', spendCapMicros: 20_000, spentMicros: 30_000 }), { timeout: 4000 });
+    await expect(phone.request('fleet.control', { task: view.id, action: 'resume' })).rejects.toThrow();
+    expect(stream).toHaveBeenCalledTimes(1);
+    const [task] = fleet.snapshot().tasks;
+    for (const field of ['workspace', 'readPage', 'browse', 'worktree']) expect(task).not.toHaveProperty(field, expect.anything());
+    expect((await phone.request<FleetTaskView>('fleet.start', text)).id).not.toBe(view.id);
+    expect(fleet.snapshot().tasks.find(other => other.id !== view.id)?.spendCapMicros).toBeUndefined();
+  });
+
+  it('does not create a capped task without a valid limit or with a folder or a page', async () => {
+    const text = { goal: draft.goal, model: 'fixture' };
+    for (const extra of [{}, { spendCapUsd: null }, { spendCapUsd: '2' }, { spendCapUsd: 0 }, { spendCapUsd: 0.009 },
+      { spendCapUsd: 1001 }, { spendCapUsd: 2, folder: 'project' }, { spendCapUsd: 2, readPage: 'https://example.com/' },
+      { spendCapUsd: 2, autonomy: 'auto' }]) {
+      await expect(phone.request('fleet.startCappedText', { ...text, ...extra })).rejects.toMatchObject({ code: 'bad-request' });
+    }
+    await expect(phone.request('fleet.start', { ...text, spendCapUsd: 2 })).rejects.toMatchObject({ code: 'bad-request' });
+    await bridge.update({ fleetAccess: false });
+    await expect(phone.request('fleet.startCappedText', { ...text, spendCapUsd: 2 })).rejects.toMatchObject({ code: 'fleet-disabled' });
+    expect(fleet.snapshot().tasks).toHaveLength(0);
+  });
+
+  it('shares the same per-phone start limit as uncapped starts', async () => {
+    const text = { goal: draft.goal, model: 'fixture' };
+    for (let i = 0; i < 5; i++) await phone.request('fleet.start', text);
+    await phone.request('fleet.startCappedText', { ...text, spendCapUsd: 0.01 });
+    await expect(phone.request('fleet.startCappedText', { ...text, spendCapUsd: 1000 })).rejects.toMatchObject({ code: 'rate-limited' });
+    await expect(phone.request('fleet.start', text)).rejects.toMatchObject({ code: 'rate-limited' });
+    expect(fleet.snapshot().tasks).toHaveLength(6);
   });
 
   it('pins the selected folder, grants review only, and hides the path and disk identity', async () => {

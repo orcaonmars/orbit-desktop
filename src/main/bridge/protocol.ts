@@ -50,7 +50,8 @@ export interface FleetTaskView {
   /** Present for a task from a Fleet goal plan. Stopping any running plan task stops the whole plan. */
   plan?: { id: string; number: number; total: number };
 }
-export interface FleetStartInput { goal: string; title?: string; model: string; provider: string; readPage?: string }
+type FleetText = { goal: string; title?: string; model: string; provider: string };
+export type FleetStartInput = FleetText & ({ readPage?: string; spendCapUsd?: never } | { readPage?: never; spendCapUsd: number });
 export interface SharedFleetStart {
   goal: string; model: string; provider: string; title?: string; maxTurns?: number; budgetHours?: number; spendCapUsd?: number;
 }
@@ -92,7 +93,8 @@ export type Request =
   | { id: number; type: 'step.decide'; task: string; step: string; approve: boolean; note?: string; confirmRisk?: boolean }
   | { id: number; type: 'task.stop'; task: string }
   | { id: number; type: 'fleet.list' }
-  | ({ id: number; type: 'fleet.start' } & FleetStartInput)
+  | ({ id: number; type: 'fleet.start'; readPage?: string } & FleetText)
+  | ({ id: number; type: 'fleet.startCappedText'; spendCapUsd: number } & FleetText)
   | ({ id: number; type: 'fleet.startShared'; folder: string; folderName: string } & SharedFleetStart)
   | { id: number; type: 'fleet.control'; task: string; action: FleetAction }
   | { id: number; type: 'fleet.steer'; task: string; text: string }
@@ -117,6 +119,13 @@ const id = (value: unknown, name: string) => {
   if (!/^[A-Za-z0-9_-]+$/.test(result)) throw new ProtocolError('bad-request', 'The ' + name + ' is invalid.');
   return result;
 };
+
+function requiredSpendCap(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < fleetLimits.minSpendCapUsd || value > fleetLimits.maxSpendCapUsd) {
+    throw new ProtocolError('bad-request', 'Choose a valid spending cap.');
+  }
+  return value;
+}
 
 function reference(value: unknown) {
   if (typeof value !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value)) {
@@ -153,7 +162,17 @@ export function parseRequest(raw: Buffer): Request {
       return { ...base, type: input.type, ticket: reference(input.ticket) };
     case 'fleet.list':
       return { ...base, type: 'fleet.list' };
+    case 'fleet.startCappedText': {
+      const allowed = ['id', 'type', 'goal', 'title', 'model', 'provider', 'spendCapUsd'];
+      if (Object.keys(input).some(key => !allowed.includes(key))) throw new ProtocolError('bad-request', 'Choose a valid spending cap.');
+      return { ...base, type: input.type, goal: text(input.goal, fleetLimits.maxGoalLength, 'goal'),
+        model: text(input.model, 256, 'model'), provider: input.provider === undefined ? 'any' : text(input.provider, 32, 'provider'),
+        ...(input.title === undefined ? {} : { title: text(input.title, fleetLimits.maxTitleLength, 'title', true) }),
+        spendCapUsd: requiredSpendCap(input.spendCapUsd) };
+    }
     case 'fleet.start': {
+      // Older PCs ignore extra fields here. A phone requesting a cap must use the distinct text-only verb.
+      if (input.spendCapUsd !== undefined) throw new ProtocolError('bad-request', 'Choose a valid spending cap.');
       const model = text(input.model, 256, 'model');
       const provider = input.provider === undefined ? 'any' : text(input.provider, 32, 'provider');
       let readPage: string | undefined;
@@ -177,16 +196,12 @@ export function parseRequest(raw: Buffer): Request {
           || budgetHours < fleetLimits.minBudgetHours || budgetHours > fleetLimits.maxBudgetHours)) {
         throw new ProtocolError('bad-request', 'Choose a valid time budget.');
       }
-      if (spendCapUsd !== undefined && (typeof spendCapUsd !== 'number' || !Number.isFinite(spendCapUsd)
-          || spendCapUsd < fleetLimits.minSpendCapUsd || spendCapUsd > fleetLimits.maxSpendCapUsd)) {
-        throw new ProtocolError('bad-request', 'Choose a valid spending cap.');
-      }
       return { ...base, type: 'fleet.startShared', folder: id(input.folder, 'folder'), folderName: text(input.folderName, 80, 'folder name'),
         goal: text(input.goal, fleetLimits.maxGoalLength, 'goal'), model: text(input.model, 256, 'model'),
         provider: input.provider === undefined ? 'any' : text(input.provider, 32, 'provider'),
         ...(input.title === undefined ? {} : { title: text(input.title, fleetLimits.maxTitleLength, 'title', true) }),
         ...(maxTurns !== undefined ? { maxTurns } : {}), ...(budgetHours !== undefined ? { budgetHours } : {}),
-        ...(spendCapUsd !== undefined ? { spendCapUsd } : {}) };
+        ...(spendCapUsd !== undefined ? { spendCapUsd: requiredSpendCap(spendCapUsd) } : {}) };
     }
     case 'fleet.control': {
       if (input.action !== 'pause' && input.action !== 'resume' && input.action !== 'stop') throw new ProtocolError('bad-request', 'Choose pause, resume or stop.');

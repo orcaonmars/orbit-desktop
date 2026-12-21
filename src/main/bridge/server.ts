@@ -488,10 +488,10 @@ export class DeskBridge {
         return {};
       case 'task.stop': host.snapshot(request.task); host.stop(request.task); return {};
       case 'fleet.list': return host.fleetTasks();
-      case 'fleet.start': {
+      case 'fleet.startCappedText': case 'fleet.start': {
         if (!session.starts.take()) throw new ProtocolError('rate-limited', 'Too many new tasks. Wait a minute.');
         return host.startFleet({ goal: request.goal, title: request.title, model: request.model, provider: request.provider,
-          ...(request.readPage ? { readPage: request.readPage } : {}) });
+          ...(request.type === 'fleet.startCappedText' ? { spendCapUsd: request.spendCapUsd } : request.readPage ? { readPage: request.readPage } : {}) });
       }
       case 'fleet.startShared': {
         const folder = this.folder(request.folder);
