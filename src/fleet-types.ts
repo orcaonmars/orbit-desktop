@@ -113,6 +113,8 @@ export interface FleetTask {
   workspaceId?: string;
   /** Set when the task works in a separate copy instead of the owner's folder. */
   worktree?: FleetWorktree;
+  /** The owner's folder that an ended separate copy came from, so the task stays as private as that folder. Empty when unknown. */
+  endedSource?: string;
   autonomy: FleetAutonomy;
   /** Whether the task may open public web pages, and whether opening, clicking and typing ask first. Absent means no web pages. */
   browse?: FleetBrowse;

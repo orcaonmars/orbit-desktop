@@ -243,7 +243,13 @@ export class PhoneHost implements DeskHost {
 
   stop(id: string) { this.deps.stop(this.visible(id)); }
 
-  private sharedFleetTasks() { return this.fleet().tasks().filter(task => !task.workspace || this.deps.allows(task.group?.source ?? task.worktree?.source ?? task.workspace)); }
+  /** Tasks without a folder, and those whose own folder is shared. Ending a separate copy does not make its task public. */
+  private sharedFleetTasks() {
+    return this.fleet().tasks().filter(task => {
+      const folder = task.group?.source ?? task.worktree?.source ?? task.workspace ?? task.endedSource;
+      return folder === undefined || this.deps.allows(folder);
+    });
+  }
 
   fleetTasks(): FleetTaskView[] { return this.sharedFleetTasks().slice(0, 50).map(fleetView); }
 

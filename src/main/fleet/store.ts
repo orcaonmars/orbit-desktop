@@ -233,6 +233,7 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
     ...(typeof task.workspaceId === 'string' && /^\d+:\d+$/.test(task.workspaceId) ? { workspaceId: task.workspaceId } : {}),
     ...(typeof task.workspace === 'string' && task.workspace ? { workspace: text(task.workspace, 1024) } : {}),
     ...(typeof task.workspace === 'string' && task.workspace && worktreeOf(task.worktree) ? { worktree: worktreeOf(task.worktree) } : {}),
+    ...endedSourceOf(task, status),
     autonomy: !uncertain && task.autonomy === 'auto' && typeof task.workspaceId === 'string' && /^\d+:\d+$/.test(task.workspaceId) ? 'auto' : 'review',
     ...(task.browse === 'ask' || task.browse === 'allow' ? { browse: uncertain ? 'ask' as const : task.browse } : {}),
     ...(readPage ? { readPage } : {}),
@@ -260,6 +261,13 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
     updatedAt: count(task.updatedAt),
     lastActivity: count(task.lastActivity),
   };
+}
+
+/** Copies ended by an older version saved no folder. Their closing note is the only sign left, so the folder reads as unknown. */
+function endedSourceOf(task: Partial<FleetTask>, status: FleetTaskStatus): Pick<FleetTask, 'endedSource'> {
+  if (typeof task.endedSource === 'string') return { endedSource: text(task.endedSource, 1024) };
+  const ended = status === 'done' && !task.workspace && /^(Work kept on branch orbit\/|The separate copy and its branch were discarded\.)/.test(text(task.healthNote, 300));
+  return ended ? { endedSource: '' } : {};
 }
 
 function worktreeOf(value: unknown): FleetWorktree | undefined {

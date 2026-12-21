@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, rename, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,6 +10,7 @@ import { decodeQr, parseRequest, ProtocolError, type FleetTaskView, type FolderV
 import { defaultBridgeConfig, DeskBridge } from '../src/main/bridge/server';
 import { parseBridgeConfig } from '../src/main/bridge/store';
 import { FleetService } from '../src/main/fleet/service';
+import { sanitizeTask } from '../src/main/fleet/store';
 import * as providers from '../src/main/provider';
 import { Workspace } from '../src/main/workspace';
 
@@ -133,6 +135,33 @@ describe('explicit Fleet folders over a paired connection', () => {
     expect(await phone.request('fleet.list')).toEqual([]);
     await expect(phone.request('fleet.control', { task: task.id, action: 'resume' })).rejects.toMatchObject({ code: 'not-found' });
   });
+
+  it('keeps a task private after its separate copy ends, also after a restart', async () => {
+    const make = async (folder: string) => {
+      await mkdir(folder, { recursive: true });
+      const git = (...args: string[]) => execFileSync('git', args, { cwd: folder, stdio: 'ignore' });
+      git('init', '--quiet');
+      git('-c', 'user.name=Orcaonmars', '-c', 'user.email=orcaonmars@users.noreply.github.com', 'commit', '--quiet', '--allow-empty', '-m', 'Start');
+      return fleet.createTask({ goal: 'Work in ' + folder, provider: 'any', model: 'm', workspace: folder, separate: true });
+    };
+    const hidden = await make(join(data, 'Private'));
+    const shared = await make(workspace.directory);
+    const { source } = hidden.worktree!;
+    const listed = async () => (await phone.request<FleetTaskView[]>('fleet.list')).map(task => task.id);
+    expect(await listed()).toEqual([shared.id]);
+    for (const task of [hidden, shared]) {
+      fleet.control(task.id, 'stop');
+      await fleet.finishCopy(task.id, 'keep');
+    }
+    expect(await listed()).toEqual([shared.id]);
+    await expect(phone.request('fleet.control', { task: hidden.id, action: 'stop' })).rejects.toMatchObject({ code: 'not-found' });
+
+    const saved = JSON.parse(JSON.stringify(fleet.snapshot().tasks.find(task => task.id === hidden.id)));
+    expect(sanitizeTask(saved)?.endedSource).toBe(source);
+    delete saved.endedSource;
+    expect(sanitizeTask(saved)?.endedSource).toBe('');
+    expect(sanitizeTask({ ...saved, healthNote: 'The goal is complete.' })).not.toHaveProperty('endedSource');
+  }, 30_000);
 
   it('does not substitute an old, stale, ambiguous or unselected folder', async () => {
     for (const extra of [{ folder: 'legacy', folderName: 'Old' }, { folderName: 'Other' }, { folder: 'unknown' }]) {
