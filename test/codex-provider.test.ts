@@ -72,6 +72,12 @@ if (args[0] === 'login') {
   else if (model === 'failed') send({ type: 'turn.failed', error: 'Private diagnostics' });
   else if (model === 'native') send({ type: 'item.started', item: { type: 'command_execution', command: 'private' } });
   else if (model === 'stop') { answer('first'); setTimeout(() => { answer('late'); complete(); }, 30000); }
+  else if (model === 'helper') {
+    // The program exits, but a helper it started keeps the output open.
+    require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'],
+      { cwd: require('node:os').homedir(), stdio: ['ignore', 'inherit', 'ignore'], detached: true, windowsHide: true }).unref();
+    answer('first');
+  }
   else if (model === 'cutoff') answer('partial');
   else if (model === 'huge') process.stdout.write('x'.repeat(2000001));
   else if (model === 'tool' || model === 'forbidden') {
@@ -170,6 +176,19 @@ describe('installed ChatGPT connection', () => {
     expect(chunks).toEqual(['first']);
     await expect(send('default', undefined, controller.signal)).rejects.toThrow('Stopped.');
   }, 10_000);
+
+  it('stops when the program has exited but a helper still holds its output', async () => {
+    await install();
+    const stop = new AbortController();
+    const started = Date.now();
+    let text = '';
+    await expect(send('helper', part => {
+      text += part;
+      setTimeout(() => stop.abort(), 2000);
+    }, stop.signal)).rejects.toThrow('Stopped');
+    expect(text).toBe('first');
+    expect(Date.now() - started).toBeLessThan(12_000);
+  }, 40_000);
 
   it.each(['bad', 'failed', 'cutoff', 'huge', 'native', '--config'])('rejects unsafe or incomplete replies: %s', async model => {
     await install();

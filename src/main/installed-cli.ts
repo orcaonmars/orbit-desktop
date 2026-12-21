@@ -155,6 +155,10 @@ export async function runCli(cli: InstalledCli, args: string[], signal: AbortSig
         if (failure) return;
         failure = error;
         terminate(child);
+        // A helper can keep the output open after the program exits. Close our end rather than wait for it.
+        const release = () => { child.stdout.destroy(); child.stderr.destroy(); };
+        if (child.exitCode !== null || child.signalCode !== null) release();
+        else child.once('exit', release);
       };
       const abort = () => fail(stopped(signal));
       signal.addEventListener('abort', abort, { once: true });
