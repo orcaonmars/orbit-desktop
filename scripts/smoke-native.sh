@@ -21,12 +21,18 @@ for _ in $(seq 1 45); do
   kill -0 "$pid" 2>/dev/null || { echo "The installed application exited without opening a window."; exit 1; }
   if [ "$(uname -s)" = Darwin ]; then
     if "$profile/window" "$pid"; then exit 0; fi
-  elif window="$(xdotool search --onlyvisible --pid "$pid" 2>/dev/null | head -n 1)" && [ -n "$window" ]; then
-    # The window must carry an icon, or the taskbar shows a blank or generic one.
-    if xprop -id "$window" _NET_WM_ICON | grep -q 'Icon ('; then exit 0; fi
-    echo "The window opened without an icon."; exit 1
+  else
+    # A visible window must carry an icon, or the taskbar shows a blank or generic one.
+    windows="$(xdotool search --onlyvisible --pid "$pid" 2>/dev/null || true)"
+    for window in $windows; do
+      if xprop -id "$window" _NET_WM_ICON 2>/dev/null | grep -q 'Icon ('; then exit 0; fi
+    done
   fi
   sleep 1
 done
-echo "No visible window from the installed app within 45 seconds."
+for window in ${windows:-}; do
+  echo "Window $window opened without an icon:"
+  xprop -id "$window" WM_CLASS WM_NAME _NET_WM_ICON 2>&1 | cut -c1-200 | head -n 8
+done
+echo "No visible window from the installed app within 45 seconds, or none with an icon."
 exit 1
