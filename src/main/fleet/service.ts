@@ -601,8 +601,13 @@ export class FleetService {
     let usage: ReplyUsage | undefined;
     const result = await streamChat(connection, secret, messages, request.signal,
       () => request.onProgress(), system, tools, () => request.onProgress(), undefined,
-      { change: () => {}, usage: value => { usage = value; } });
+      { change: () => {}, usage: value => { usage = value; } }).catch(error => {
+      // The provider already reported what this reply cost.
+      if (usage) request.onCost?.(turnCostMicros(kind, usage));
+      throw error;
+    });
     const costMicros = turnCostMicros(kind, usage);
+    request.onCost?.(costMicros);
     const text = result.content || (result.calls.length ? 'Requested ' + result.calls[0].name : '');
     request.signal.throwIfAborted();
     // A fixed page task never interprets calls or commands in either the response or the page.

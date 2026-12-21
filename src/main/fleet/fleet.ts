@@ -18,6 +18,8 @@ export interface TurnRequest {
   onProgress: () => void;
   /** Write a recovery marker before entering an automatic side effect. */
   beforeEffect: () => Promise<void>;
+  /** Report the reply's cost as soon as it is known, so a stop or a failed step cannot lose it. Counted once per turn. */
+  onCost?: (costMicros: number | undefined) => void;
 }
 
 export interface TurnResult extends TurnOutcome {
@@ -251,6 +253,7 @@ export class Fleet {
     task.interventions = 0;
     task.stalls = 0;
     task.consecutiveErrors = 0;
+    delete task.spendUnpriced;
     // Each Resume grants a fresh time budget.
     if (task.budgetMs && !task.group) task.budgetUsedMs = 0;
     this.#budgetMarks.delete(id);
@@ -358,10 +361,7 @@ export class Fleet {
       if (running >= this.#concurrency) {
         continue;
       }
-      if (spendCapReached(task)) {
-        this.#pauseForSpend(task, spendCapNote);
-        continue;
-      }
+      if (this.#pauseForSpend(task)) continue;
       const source = isKeylessProvider(task.provider) ? task.provider : this.#pool.lease(task.provider);
       if (!source) {
         this.#markWaiting(task, now);
@@ -407,21 +407,28 @@ export class Fleet {
     return () => this.#listeners.delete(listener);
   }
 
-  /** Count a finished turn's cost. Returns the pause note when a capped task must not take another turn. */
-  #chargeSpend(task: FleetTask, result: TurnResult): string | undefined {
-    const cost = result.costMicros;
-    if (cost !== undefined && Number.isFinite(cost) && cost > 0) task.spentMicros = (task.spentMicros ?? 0) + Math.ceil(cost);
-    if (task.spendCapMicros === undefined) return;
-    if (cost === undefined || !Number.isFinite(cost)) return spendUnpricedNote;
-    return spendCapReached(task) ? spendCapNote : undefined;
+  /** Count a reply's cost, even when the turn was stopped or failed after the reply arrived. Returns whether the task changed. */
+  #chargeSpend(task: FleetTask, cost: number | undefined) {
+    if (cost === undefined || !Number.isFinite(cost)) {
+      if (task.spendCapMicros === undefined) return false;
+      task.spendUnpriced = true;
+      return true;
+    }
+    if (cost <= 0) return false;
+    task.spentMicros = (task.spentMicros ?? 0) + Math.ceil(cost);
+    return true;
   }
 
-  #pauseForSpend(task: FleetTask, note: string) {
+  /** Hold a capped task before its next turn. Returns whether it was paused. */
+  #pauseForSpend(task: FleetTask) {
+    const note = spendCapReached(task) ? spendCapNote : task.spendUnpriced ? spendUnpricedNote : undefined;
+    if (!note) return false;
     task.status = 'paused';
     task.health = 'healthy';
     task.healthNote = note;
     task.retryAt = undefined;
     this.#save(task);
+    return true;
   }
 
   /** Charge active time to each budgeted task, and pause any task whose budget is used up. */
@@ -484,6 +491,17 @@ export class Fleet {
     const keyLabel = typeof source === 'string' ? presets[source].label : source.key.label;
     const guidance = task.guidance ?? [];
     const sent = guidance.length ? guidanceNote(guidance) + '\n\n' + nudge : nudge;
+    let charged = false;
+    const charge = (cost: number | undefined) => {
+      if (charged) return;
+      charged = true;
+      const changed = this.#chargeSpend(task, cost);
+      // A stopped turn may already have saved. A removed task must not be written back.
+      if (changed && this.#controllers.get(task.id) !== controller && this.#tasks.get(task.id) === task) {
+        this.#save(task);
+        this.#notify();
+      }
+    };
     try {
       const turn = this.#runTurn({
         task,
@@ -495,11 +513,11 @@ export class Fleet {
           if (!signal.aborted && this.#controllers.get(task.id) === controller && task.status === 'running') task.lastActivity = this.#clock();
         },
         beforeEffect: () => this.#beforeEffect(task, controller),
-      });
+        onCost: charge,
+      }).then(value => { charge(value.costMicros); return value; });
       const result = await waitForTurn(turn, task, signal);
       signal.throwIfAborted();
       this.#pool.settle(lease, { kind: 'ok', tokens: result.tokens });
-      const spendStop = this.#chargeSpend(task, result);
       // Usage can include reasoning even when the model returned no visible answer or action.
       if (!result.text.trim() && !result.approval && result.question === undefined && result.toolResult === undefined) {
         task.turns.push({ index: task.turns.length + 1, at: this.#clock(), keyLabel, nudge: sent, status: 'failed',
@@ -520,9 +538,7 @@ export class Fleet {
       this.#completeTurn(task, sent, keyLabel, result);
       this.#applyOutcome(task, result);
       // The step this turn asked for still waits for review; only the next turn is held back.
-      if (spendStop && task.status !== 'done' && task.status !== 'stopped' && !task.approval && task.question === undefined) {
-        this.#pauseForSpend(task, spendStop);
-      }
+      if (task.status !== 'done' && task.status !== 'stopped' && !task.approval && task.question === undefined) this.#pauseForSpend(task);
     } catch (error) {
       if (task.effectInFlight) {
         this.#pool.settle(lease, { kind: 'released' });

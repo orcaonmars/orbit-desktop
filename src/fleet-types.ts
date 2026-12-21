@@ -136,6 +136,8 @@ export interface FleetTask {
   spendCapMicros?: number;
   /** Estimated spend so far in millionths of a US dollar, counted from each reply's reported usage. */
   spentMicros?: number;
+  /** A capped task's last cost could not be priced. No new turn starts until the owner resumes it. */
+  spendUnpriced?: true;
   status: FleetTaskStatus;
   health: FleetHealth;
   healthNote: string;

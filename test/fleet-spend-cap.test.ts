@@ -16,7 +16,7 @@ function setup() {
   let respond: (request: TurnRequest) => Promise<TurnResult> = async () => ({ text: reply(1), tokens: 50, costMicros: 400_000 });
   const fleet = new Fleet({ pool, concurrency: 2, stallMs: 60_000, clock: () => clock.now, persist: async () => {},
     runTurn: request => { requests.push(request); return respond(request); } });
-  return { fleet, requests, respondWith(fn: typeof respond) { respond = fn; } };
+  return { fleet, clock, requests, respondWith(fn: typeof respond) { respond = fn; } };
 }
 
 async function settle(fleet: Fleet) {
@@ -64,6 +64,54 @@ describe('Fleet spending cap', () => {
     expect(task.status).toBe('needs-attention');
     expect(task.approval?.id).toBe('a1');
     expect(task.spentMicros).toBe(2_000_000);
+  });
+
+  it('counts a paid reply when the owner pauses as it arrives', async () => {
+    const env = setup();
+    env.respondWith(async request => {
+      env.fleet.pause(request.task.id);
+      return { text: reply(1), tokens: 50, costMicros: 1_000_000 };
+    });
+    const task = env.fleet.create({ goal, provider: 'openai', model: 'gpt-5-mini', spendCapUsd: 1 });
+    await settle(env.fleet);
+    expect(task.status).toBe('paused');
+    expect(task.spentMicros).toBe(1_000_000);
+    expect(() => env.fleet.resume(task.id)).toThrow(/spending cap/);
+  });
+
+  it('counts a paid reply once when its step fails, and holds the retry at the cap', async () => {
+    const env = setup();
+    env.respondWith(async request => {
+      request.onCost?.(1_000_000);
+      request.onCost?.(1_000_000);
+      throw new Error('The step failed.');
+    });
+    const task = env.fleet.create({ goal, provider: 'openai', model: 'gpt-5-mini', spendCapUsd: 1 });
+    await settle(env.fleet);
+    expect(task.spentMicros).toBe(1_000_000);
+    env.clock.now += 3_600_000;
+    await settle(env.fleet);
+    expect(env.requests).toHaveLength(1);
+    expect(task.healthNote).toBe(spendCapNote);
+  });
+
+  it.each(['approval', 'question'] as const)('still holds an unpriced turn after its %s is answered, even across a restart', async kind => {
+    const env = setup();
+    env.respondWith(async () => ({ text: 'Needs the owner', tokens: 50, ...(kind === 'question' ? { question: 'Which file?' }
+      : { approval: { id: 'a1', kind: 'write_file', summary: 'Write a.txt', detail: 'x', params: {}, requestedAt: 1 } as const }) }));
+    const task = env.fleet.create({ goal, provider: 'openai', model: 'unlisted-model', spendCapUsd: 5 });
+    await settle(env.fleet);
+    expect(task.status).toBe('needs-attention');
+    expect(sanitizeTask(structuredClone(task))?.spendUnpriced).toBe(true);
+    if (kind === 'question') env.fleet.answer(task.id, 'a.txt', task.questionRevision);
+    else env.fleet.continueWith(task.id, 'Declined.');
+    await settle(env.fleet);
+    expect(env.requests).toHaveLength(1);
+    expect(task.status).toBe('paused');
+    expect(task.healthNote).toBe(spendUnpricedNote);
+    env.fleet.resume(task.id);
+    await settle(env.fleet);
+    expect(env.requests).toHaveLength(2);
   });
 
   it('counts spend without a cap and keeps running', async () => {

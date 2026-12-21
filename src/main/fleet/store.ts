@@ -186,12 +186,12 @@ function scheduleSpendCap(value: unknown): { spendCapUsd?: number } {
 }
 
 /** A damaged cap never turns into no cap: it reads as already spent, so the task can't take another paid turn. */
-function spendOf(task: Partial<FleetTask>): Pick<FleetTask, 'spendCapMicros' | 'spentMicros'> {
+function spendOf(task: Partial<FleetTask>): Pick<FleetTask, 'spendCapMicros' | 'spentMicros' | 'spendUnpriced'> {
   const spentMicros = count(task.spentMicros);
   if (task.spendCapMicros === undefined) return spentMicros ? { spentMicros } : {};
   const cap = task.spendCapMicros;
   const valid = Number.isSafeInteger(cap) && cap >= fleetLimits.minSpendCapUsd * 1_000_000 && cap <= fleetLimits.maxSpendCapUsd * 1_000_000;
-  return { spendCapMicros: valid ? cap : 0, spentMicros };
+  return { spendCapMicros: valid ? cap : 0, spentMicros, ...(task.spendUnpriced ? { spendUnpriced: true } : {}) };
 }
 
 function budgetOf(task: Partial<FleetTask>): Pick<FleetTask, 'budgetMs' | 'budgetUsedMs'> {
