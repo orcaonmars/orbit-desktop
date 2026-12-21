@@ -269,5 +269,7 @@ if (fleetLeadNativeProof) {
     start: (receipt: unknown) => ipcRenderer.invoke('orbit:leadNativeProofStart', receipt),
     status: () => ipcRenderer.invoke('orbit:leadNativeProofStatus'),
     approveCandidate: (receipt: unknown) => ipcRenderer.invoke('orbit:leadNativeProofApproveCandidate', receipt),
+    checkConflict: () => ipcRenderer.invoke('orbit:leadNativeProofCheckConflict'),
+    approveResolution: (receipt: unknown) => ipcRenderer.invoke('orbit:leadNativeProofApproveResolution', receipt),
   });
 }

@@ -213,8 +213,8 @@ it('serializes status inspection with a pending atomic checkpoint replacement', 
   }
 });
 
-async function checkedCandidate(now = () => 1000) {
-  const owner = review(), host = openLeadNativeProof(gate('fleet-lead-candidate'), now)!;
+async function checkedCandidate(now = () => 1000, elapsed = () => 0) {
+  const owner = review(), host = openLeadNativeProof(gate('fleet-lead-candidate'), now, elapsed)!;
   const checked = await check(host, owner);
   const job = await host.start(await host.take(checked.id));
   const status = await vi.waitFor(async () => {
@@ -457,4 +457,159 @@ it('queues status reads behind the candidate-ready marker and never reopens its 
     resume();
     vi.mocked(lstat).mockImplementation(originalLstat);
   }
+});
+
+const resolvedRefs = () => git('for-each-ref', '--format=%(refname)', 'refs/orbit/resolutions/');
+const guideConflictPath = 'guide/lead-result.txt';
+
+async function openedConflict(elapsed = () => 0) {
+  const { host, permit, job } = await checkedCandidate(() => 1000, elapsed);
+  git('switch', '--quiet', '-c', 'owner-target');
+  await writeFile(join(project, guideConflictPath), 'Current guide note.\n');
+  git('add', '--', guideConflictPath);
+  git('commit', '--quiet', '--no-gpg-sign', '--only', '-m', 'Owner added guide note', '--', guideConflictPath);
+  const candidate = await host.approveCandidate(permit.id, () => true);
+  await writeFile(join(project, 'not-staged.txt'), 'owner draft');
+  await writeFile(join(project, 'staged.txt'), 'owner stage');
+  git('add', 'staged.txt');
+  return { host, permit, job, candidate, target: git('rev-parse', 'HEAD') };
+}
+
+it('recognizes an actual immutable add/add and builds only the separately reviewed resolution preview', async () => {
+  const { host, permit, job, candidate, target } = await openedConflict();
+  // Independent oracle only in the synthetic test repo. The proof runtime does not invoke a merge.
+  let conflict: unknown;
+  try { git('merge-tree', '--write-tree', candidate.commit, target); }
+  catch (error) { conflict = error; }
+  expect(conflict).toMatchObject({ status: 1, stdout: expect.stringContaining('CONFLICT (add/add)') });
+  const snapshot = () => Promise.all(['HEAD', 'index', 'refs/heads/main', 'refs/heads/owner-target',
+    'logs/HEAD', 'logs/refs/heads/main', 'logs/refs/heads/owner-target'].map(path => readFile(join(project, '.git', path))));
+  const original = await snapshot();
+  await expect(host.checkConflict(() => false)).rejects.toThrow();
+  const review = await host.checkConflict(() => true);
+  expect(review).toMatchObject({ candidate, targetCommit: target,
+    conflict: { path: guideConflictPath, base: null, candidate: 'Reviewed guide result.\n', target: 'Current guide note.\n' },
+    files: [{ path: guideConflictPath, text: 'Current guide note.\nReviewed guide result.\n' },
+      { path: 'examples/lead-result.txt', text: 'Reviewed examples result.\n' }] });
+  await expect(host.checkConflict(() => true)).rejects.toThrow();
+  await expect(host.approveResolution(permit.id, () => true)).rejects.toThrow();
+  await expect(host.approveResolution(review.id, () => false)).rejects.toThrow();
+  expect(resolvedRefs()).toBe('');
+  // Preview clones are not trusted by the approval or writer.
+  (review.files[0] as { text: string }).text = 'fabricated';
+  const pending = host.approveResolution(review.id, () => true);
+  await expect(host.approveResolution(review.id, () => true)).rejects.toThrow();
+  const result = await pending;
+  expect(result).toMatchObject({ ref: 'refs/orbit/resolutions/' + job, reviewedCommit: permit.base, targetCommit: target });
+  expect(git('rev-parse', result.ref + '^')).toBe(target);
+  expect(git('rev-parse', candidate.ref)).toBe(candidate.commit);
+  expect(git('diff', '--name-only', target, result.ref).split(/\r?\n/)).toEqual(['examples/lead-result.txt', guideConflictPath]);
+  expect(git('show', result.ref + ':' + guideConflictPath)).toBe('Current guide note.\nReviewed guide result.');
+  expect(git('show', result.ref + ':examples/lead-result.txt')).toBe('Reviewed examples result.');
+  expect(await snapshot()).toEqual(original);
+  expect(await readFile(join(project, 'not-staged.txt'), 'utf8')).toBe('owner draft');
+  expect(await readFile(join(project, 'staged.txt'), 'utf8')).toBe('owner stage');
+  const persisted = await readFile(join(profile, 'fleet-lead-native-proof.json'), 'utf8');
+  expect(persisted).not.toMatch(/Current guide note|Reviewed guide result/);
+  expect(persisted).not.toContain(review.id);
+  const reopened = openLeadNativeProof(gate('fleet-lead-reopen'))!;
+  expect(await reopened.status()).toMatchObject({ state: 'resolution-ready', fakeCalls: 0 });
+  expect(await reopened.status()).not.toHaveProperty('resolution');
+  await expect(reopened.approveResolution(review.id, () => true)).rejects.toThrow();
+});
+
+it.each(['target', 'candidate'] as const)('refuses a changed %s while a conflict review is open', async which => {
+  const { host, candidate } = await openedConflict();
+  const review = await host.checkConflict(() => true);
+  if (which === 'target') git('commit', '--quiet', '--allow-empty', '--only', '-m', 'Owner moved again');
+  else git('update-ref', candidate.ref, candidate.reviewedCommit);
+  const before = git('for-each-ref', '--format=%(refname) %(objectname)');
+  await expect(host.approveResolution(review.id, () => true)).rejects.toThrow();
+  await expect(host.approveResolution(review.id, () => true)).rejects.toThrow();
+  expect(git('for-each-ref', '--format=%(refname) %(objectname)')).toBe(before);
+  expect(resolvedRefs()).toBe('');
+});
+
+it('keeps the reviewed immutable parent when the checkout moves during the final object inspection', async () => {
+  const { host, candidate, target } = await openedConflict();
+  const review = await host.checkConflict(() => true);
+  const conflict = await import('../src/main/fleet/lead-native-conflict');
+  const inspect = conflict.inspectConflict;
+  let inspections = 0, moved = false, afterSwitch: Buffer[] | undefined;
+  const snapshot = () => Promise.all(['HEAD', 'index', 'refs/heads/main', 'refs/heads/owner-target', 'refs/heads/owner-next',
+    'logs/HEAD', 'logs/refs/heads/main', 'logs/refs/heads/owner-target', 'logs/refs/heads/owner-next'].map(path =>
+    readFile(join(project, '.git', path))));
+  const fixture = vi.spyOn(conflict, 'inspectConflict').mockImplementation(async (execute, ...args) => {
+    if (++inspections !== 2) return inspect(execute, ...args);
+    return inspect(async commands => {
+      const output = await execute(commands);
+      if (!moved && commands[0] === 'rev-list') {
+        git('switch', '--quiet', '-c', 'owner-next');
+        git('commit', '--quiet', '--allow-empty', '--only', '-m', 'Owner moved during final object inspection');
+        afterSwitch = await snapshot();
+        moved = true;
+      }
+      return output;
+    }, ...args);
+  });
+  try {
+    const result = await host.approveResolution(review.id, () => true);
+    expect(moved).toBe(true);
+    expect(result.targetCommit).toBe(target);
+    expect(result.candidateCommit).toBe(candidate.commit);
+    expect(git('rev-parse', result.ref + '^')).toBe(target);
+    expect(git('rev-parse', 'HEAD')).not.toBe(target);
+    expect(await snapshot()).toEqual(afterSwitch);
+    expect(await readFile(join(project, 'not-staged.txt'), 'utf8')).toBe('owner draft');
+    expect(await readFile(join(project, 'staged.txt'), 'utf8')).toBe('owner stage');
+    await expect(host.approveResolution(review.id, () => true)).rejects.toThrow();
+  } finally { fixture.mockRestore(); }
+});
+
+it.each(['elapsed', 'focus'] as const)('blocks late %s loss after preparing the resolution objects', async condition => {
+  let elapsed = 0, focused = true;
+  const { host } = await openedConflict(() => elapsed);
+  const review = await host.checkConflict(() => true);
+  const conflict = await import('../src/main/fleet/lead-native-conflict');
+  const prepare = conflict.prepareResolution;
+  const fixture = vi.spyOn(conflict, 'prepareResolution').mockImplementationOnce(async (...args) => {
+    const result = await prepare(...args);
+    if (condition === 'elapsed') elapsed = review.until - 1000;
+    else focused = false;
+    return result;
+  });
+  try {
+    await expect(host.approveResolution(review.id, () => focused)).rejects.toThrow();
+    expect(fixture).toHaveBeenCalledOnce();
+    expect(resolvedRefs()).toBe('');
+    expect(await host.status()).toMatchObject({ state: 'interrupted' });
+    focused = true;
+    await expect(host.approveResolution(review.id, () => focused)).rejects.toThrow();
+  } finally { fixture.mockRestore(); }
+});
+
+it('never replaces a resolution ref and never replays after an unknown publication outcome', async () => {
+  const { host, job, target } = await openedConflict();
+  const review = await host.checkConflict(() => true);
+  const original = vi.mocked(rename).getMockImplementation()!;
+  vi.mocked(rename).mockImplementationOnce(original).mockImplementationOnce(async () => { throw new Error('fixture lost resolution acknowledgement'); });
+  await expect(host.approveResolution(review.id, () => true)).rejects.toThrow();
+  const ref = 'refs/orbit/resolutions/' + job;
+  expect(resolvedRefs()).toBe(ref);
+  const commit = git('rev-parse', ref);
+  expect(git('rev-parse', ref + '^')).toBe(target);
+  const recovered = openLeadNativeProof(gate('fleet-lead-reopen'))!;
+  expect(await recovered.status()).toMatchObject({ state: 'interrupted', fakeCalls: 0 });
+  await expect(recovered.approveResolution(review.id, () => true)).rejects.toThrow();
+  expect(git('rev-parse', ref)).toBe(commit);
+});
+
+it('does not replace an existing isolated resolution ref', async () => {
+  const { host, job, target } = await openedConflict();
+  const review = await host.checkConflict(() => true);
+  const ref = 'refs/orbit/resolutions/' + job;
+  git('update-ref', ref, target);
+  await expect(host.approveResolution(review.id, () => true)).rejects.toThrow();
+  expect(git('rev-parse', ref)).toBe(target);
+  await expect(host.approveResolution(review.id, () => true)).rejects.toThrow();
 });

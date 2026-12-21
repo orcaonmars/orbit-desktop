@@ -8,6 +8,7 @@ import type { CombineTask } from './goal-merge';
 import { GoalReview, projectGit, type CheckedGoal } from './goal-review';
 
 import { Workspace } from '../workspace';
+import { captureConflict, fixtureExamples, fixtureGuide, inspectConflict, prepareResolution, type Candidate, type Resolution } from './lead-native-conflict';
 
 const proofStages = ['fleet-lead-pass', 'fleet-lead-held', 'fleet-lead-crash', 'fleet-lead-reopen', 'fleet-lead-candidate'] as const;
 type Mode = typeof proofStages[number];
@@ -16,26 +17,29 @@ type Gate = Readonly<{ packaged: boolean; stage: string; entry?: string; root: s
 type Intent = Extract<ReturnType<typeof proposeLeadAttempt>, { status: 'reserved' }>['intent'];
 type Event = Readonly<{
   kind: 'approved' | 'intent' | 'fake-start' | 'fake-failed' | 'fake-reviewed' | 'fake-rejected' |
-    'retry' | 'held' | 'pc-review' | 'candidate-intent' | 'candidate-ready';
+    'retry' | 'held' | 'pc-review' | 'candidate-intent' | 'candidate-ready' | 'conflict-found' | 'resolution-intent' | 'resolution-ready';
   task?: number; attempt?: number; reason?: string;
 }>;
-type Phase = 'running' | 'held' | 'pc-review' | 'error' | 'candidate-preparing' | 'candidate-ready';
+type Phase = 'running' | 'held' | 'pc-review' | 'error' | 'candidate-preparing' | 'candidate-ready' | 'conflict-review' | 'resolution-preparing' | 'resolution-ready';
 type Checkpoint = Readonly<{
   version: 1; job: string; revision: number; binding: string; deadline: number;
   jobMicros: number; taskMicros: readonly number[];
   bookings: readonly { intent: Intent; reservedMicros: number; state: 'reserved' | 'uncertain' | 'settled' }[];
-  phase: Phase; events: readonly Event[]; candidateBinding?: string;
+  phase: Phase; events: readonly Event[]; candidateBinding?: string; resolutionBinding?: string;
 }>;
 const maxSize = 16 * 1024;
 const same = (a: string, b: string) => relative(a, b) === '';
 const refused = () => new Error('lead native proof unavailable');
 const fixedScopes = ['guide', 'examples'] as const;
-const fixedText = ['Reviewed guide result.\n', 'Reviewed examples result.\n'] as const;
+const fixedText = [fixtureGuide, fixtureExamples] as const;
 const candidateFile = 'lead-result.txt';
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 type Reviewed = Readonly<{ intent: Readonly<Intent>; path: string; text: string }>;
 type CandidatePermit = Readonly<{ id: string; binding: string; until: number; reviewed: readonly Reviewed[] }>;
-type Candidate = Readonly<{ ref: string; commit: string; reviewedCommit: string }>;
+type ResolutionPermit = Readonly<{ id: string; binding: string; observed: number; until: number;
+  elapsedDeadline: number; proposal: Resolution }>;
+type Resolved = Readonly<{ ref: string; commit: string; reviewedCommit: string;
+  candidateCommit: string; targetCommit: string }>;
 type ProofPolicy = Readonly<{ jobMicros: number; taskMicros: readonly number[]; totalMinutes: number }>;
 type CheckedLeadProof = CheckedGoal & { policy: ProofPolicy };
 function proofPolicy(input: unknown, terms: unknown): ProofPolicy {
@@ -95,7 +99,8 @@ class CheckpointFile {
       parsed = JSON.parse(buffer.subarray(0, bytesRead).toString('utf8')) as Checkpoint;
     } finally { await handle.close(); }
     if (parsed?.version !== 1 || !/^[a-f0-9-]{36}$/.test(parsed.job) ||
-        !['running', 'held', 'pc-review', 'error', 'candidate-preparing', 'candidate-ready'].includes(parsed.phase) ||
+        !['running', 'held', 'pc-review', 'error', 'candidate-preparing', 'candidate-ready', 'conflict-review',
+          'resolution-preparing', 'resolution-ready'].includes(parsed.phase) ||
         !Array.isArray(parsed.events) || parsed.events.length > 32 ||
         !Array.isArray(parsed.bookings) || parsed.bookings.length > 4) throw refused();
     return parsed;
@@ -155,9 +160,14 @@ export class LeadNativeProof {
   #candidate?: Candidate;
   #candidateObserved = 0;
   #buildingCandidate = false;
+  #checkingConflict = false;
+  #resolving = false;
+  #resolutionPermit?: ResolutionPermit;
+  #resolutionBinding?: string;
+  #resolved?: Resolved;
   readonly #reviewed = new Map<number, Reviewed>();
   #receipt?: { id: string; review: GoalReview; claim: () => boolean; policy: ProofPolicy };
-  constructor(private readonly mode: Mode, private readonly profile: string, private readonly now: () => number) {
+  constructor(private readonly mode: Mode, private readonly profile: string, private readonly now: () => number, private readonly elapsed: () => number) {
     this.#file = new CheckpointFile(profile);
     this.#adapter = new FakeWorkers(mode);
   }
@@ -449,6 +459,81 @@ export class LeadNativeProof {
     return this.#candidate; // candidate only; no owner-branch merge capability
   }
 
+  /** New review only for the exact synthetic target divergence. The renderer supplies no path or result bytes. */
+  async checkConflict(focused: () => boolean) {
+    const candidate = this.#candidate, checked = this.#candidatePlan, run = this.#run;
+    if (this.mode !== 'fleet-lead-candidate' || !candidate || !checked || !run ||
+        this.#phase !== 'candidate-ready' || !focused() || this.#checkingConflict) throw refused();
+    this.#checkingConflict = true;
+    try {
+      const git = await this.#pinCandidate(checked);
+      const proposal = await captureConflict(git, candidate);
+      const observed = this.now(), until = Math.min(observed + 120_000, run.run.deadline);
+      if (!focused() || !Number.isSafeInteger(observed) || observed < this.#candidateObserved || until <= observed) throw refused();
+      const elapsedDeadline = this.elapsed() + until - observed;
+      if (!Number.isFinite(elapsedDeadline)) throw refused();
+      const binding = digest({ proposal, binding: this.#binding, job: run.run.job,
+        revision: run.run.revision, observed, until, elapsedDeadline });
+      this.#phase = 'conflict-review';
+      this.#events.push({ kind: 'conflict-found', reason: 'synthetic-add-add' });
+      await this.#write();
+      if (!focused() || this.elapsed() >= elapsedDeadline || this.now() >= until || this.now() < observed) throw refused();
+      const id = randomUUID();
+      this.#resolutionPermit = Object.freeze({ id, binding, observed, until, elapsedDeadline, proposal });
+      return { id, until, ...structuredClone(proposal) };
+    } finally { this.#checkingConflict = false; }
+  }
+
+  async approveResolution(id: unknown, focused: () => boolean) {
+    const permit = this.#resolutionPermit, checked = this.#candidatePlan, run = this.#run;
+    if (this.mode !== 'fleet-lead-candidate' || !permit || !checked || !run || id !== permit.id ||
+        this.#phase !== 'conflict-review' || !focused()) throw refused();
+    this.#resolutionPermit = undefined; // consume once, even if the approved target is stale
+    const { proposal, binding, observed, until, elapsedDeadline } = permit;
+    let observedNow = observed;
+    const admit = () => {
+      const now = this.now();
+      if (!Number.isSafeInteger(now) || now < observedNow || now >= until || now >= run.run.deadline ||
+          this.elapsed() >= elapsedDeadline || !focused() || this.#run !== run ||
+          digest({ proposal, binding: this.#binding, job: run.run.job, revision: run.run.revision,
+            observed, until, elapsedDeadline }) !== binding) throw refused();
+      observedNow = now;
+    };
+    const verify = async (sampleLive: boolean) => {
+      const git = await this.#pinCandidate(checked);
+      const actual = sampleLive ? await captureConflict(git, proposal.candidate) :
+        await inspectConflict(git, proposal.candidate, proposal.targetCommit);
+      if (digest(actual) !== digest(proposal)) throw refused();
+      admit();
+      return git;
+    };
+    this.#resolving = true;
+    try {
+      admit();
+      await verify(true); // reject a change already present at initial admission
+      this.#phase = 'resolution-preparing';
+      this.#resolutionBinding = binding;
+      this.#events.push({ kind: 'resolution-intent' });
+      await this.#write();
+      const saved = await this.#file.read();
+      if (saved?.phase !== 'resolution-preparing' || saved.binding !== this.#binding || saved.resolutionBinding !== binding ||
+          saved.job !== run.run.job || saved.revision !== run.run.revision || saved.deadline !== run.run.deadline ||
+          saved.events.at(-1)?.kind !== 'resolution-intent') throw refused();
+      await verify(false);
+      const commit = await prepareResolution(checked.pin.folder, this.profile, proposal, admit);
+      const git = await verify(false); // history only; do not retarget this permit to a newer HEAD
+      const ref = 'refs/orbit/resolutions/' + run.run.job;
+      admit(); // fixed create-only ref; no command targets HEAD or either owner's branch
+      await git(['update-ref', '--no-deref', ref, commit, '']);
+      this.#resolved = { ref, commit, reviewedCommit: checked.pin.commit,
+        candidateCommit: proposal.candidate.commit, targetCommit: proposal.targetCommit };
+      this.#phase = 'resolution-ready';
+      this.#events.push({ kind: 'resolution-ready' });
+      await this.#write();
+      return this.#resolved;
+    } finally { this.#resolving = false; }
+  }
+
   #write() {
     const run = this.#run!;
     const bookings = [...run.budget.attempts].map(([id, attempt]) => ({ intent: run.bindings.get(id)!,
@@ -457,7 +542,8 @@ export class LeadNativeProof {
       deadline: run.run.deadline, jobMicros: run.budget.jobCapMicros,
       taskMicros: run.taskIds.map(id => run.budget.taskCapsMicros.get(id)!),
       phase: this.#phase, bookings, events: [...this.#events],
-      ...(this.#candidateBinding ? { candidateBinding: this.#candidateBinding } : {}) });
+      ...(this.#candidateBinding ? { candidateBinding: this.#candidateBinding } : {}),
+      ...(this.#resolutionBinding ? { resolutionBinding: this.#resolutionBinding } : {}) });
   }
 
   async status() {
@@ -465,17 +551,19 @@ export class LeadNativeProof {
     if (!saved) return { state: 'empty' as const, fakeCalls: this.#adapter.calls };
     const permit = this.#candidatePermit;
     return { job: saved.job,
-      state: (saved.phase === 'running' && !this.#run) || (saved.phase === 'candidate-preparing' && !this.#buildingCandidate)
+      state: (saved.phase === 'running' && !this.#run) || (saved.phase === 'candidate-preparing' && !this.#buildingCandidate) ||
+        (saved.phase === 'resolution-preparing' && !this.#resolving)
         ? 'interrupted' as const : saved.phase,
       reservations: saved.bookings.filter(a => a.state !== 'settled').map(a => a.reservedMicros),
       events: saved.events, fakeCalls: this.#adapter.calls,
       ...(saved.phase === 'pc-review' && permit ? { candidatePermit: { id: permit.id, until: permit.until, base: this.#candidatePlan!.pin.commit,
         files: permit.reviewed.map(({ path, text }) => ({ path, text })) } } : {}),
-      ...(saved.phase === 'candidate-ready' && this.#candidate ? { candidate: this.#candidate } : {}) };
+      ...(saved.phase === 'candidate-ready' && this.#candidate ? { candidate: this.#candidate } : {}),
+      ...(saved.phase === 'resolution-ready' && this.#resolved ? { resolution: this.#resolved } : {}) };
   }
 }
 
-export function openLeadNativeProof(gate: Gate, now = Date.now) {
+export function openLeadNativeProof(gate: Gate, now = Date.now, elapsed = () => performance.now()) {
   const mode = leadNativeGate(gate);
-  if (mode) return new LeadNativeProof(mode, gate.profile, now);
+  if (mode) return new LeadNativeProof(mode, gate.profile, now, elapsed);
 }

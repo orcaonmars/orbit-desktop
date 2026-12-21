@@ -155,7 +155,10 @@ module.exports = async ({ win, run, click, until, profile, stage, metadataCalls 
     assert.deepEqual(await snapshotOriginal(), original);
 
     git('switch', '--quiet', '-c', 'owner-work');
-    git('commit', '--quiet', '--no-gpg-sign', '--allow-empty', '--only', '-m', 'Moved since review');
+    const guideOutput = 'guide/lead-result.txt';
+    await writeFile(join(folder, guideOutput), 'Current guide note.\n');
+    git('add', '--', guideOutput);
+    git('commit', '--quiet', '--no-gpg-sign', '--only', '-m', 'Owner added guide note', '--', guideOutput);
     assert.notEqual(git('rev-parse', 'HEAD'), before);
     original = await snapshotOriginal();
     // The displayed permit is new and distinct from the worker-start approval.
@@ -189,6 +192,58 @@ module.exports = async ({ win, run, click, until, profile, stage, metadataCalls 
     assert.equal(finished.state, 'candidate-ready');
     assert.deepEqual(finished.candidate, { ref, commit, reviewedCommit });
     assert.ok(!finished.candidatePermit);
+    await refused('approveResolution', [permit.id]);
+    focused = false;
+    await refused('checkConflict');
+    focused = true;
+    const resolution = await value('checkConflict');
+    await refused('checkConflict');
+    assert.equal(resolution.candidate.reviewedCommit, before);
+    assert.equal(resolution.candidate.commit, commit);
+    assert.equal(resolution.targetCommit, original.head);
+    assert.deepEqual(resolution.conflict, { path: guideOutput, base: null, candidate: 'Reviewed guide result.\n',
+      target: 'Current guide note.\n' });
+    await refused('approveResolution', [ref]);
+    focused = false;
+    await refused('approveResolution', [resolution.id]);
+    focused = true;
+    assert.deepEqual(await snapshotOriginal(), original);
+    assert.equal(git('for-each-ref', 'refs/orbit/resolutions/'), '');
+
+    // New, exact PC review of the content and target snapshot; produces a preview, not an apply.
+    const terms = '审阅基准：' + before + '。已审阅的目标快照：' + resolution.targetCommit +
+      '。候选提交：' + resolution.candidate.commit + '。冲突文件：' + resolution.conflict.path +
+      '。\n分支内容：' + resolution.conflict.target + '候选内容：' + resolution.conflict.candidate +
+      '拟保留的改动：\n' + resolution.files.map(file => file.path + '\n' + file.text).join('\n');
+    await run('(() => { const panel = document.createElement("section"); const detail = document.createElement("pre");' +
+      'detail.id = "lead-conflict-review"; detail.textContent = ' + JSON.stringify(terms) +
+      '; const button = document.createElement("button"); button.id = "native-lead-resolution"; button.textContent = "仅创建冲突解决预览";' +
+      'button.onclick = () => { const id = ' + JSON.stringify(resolution.id) + '; window.nativeResolutionResults = Promise.all([' +
+      'window.orbitLeadNativeProof.approveResolution(id), window.orbitLeadNativeProof.approveResolution(id)]).then(results => {' +
+      'if (results[0].ok) { const output = document.createElement("output"); output.id = "lead-resolution-result";' +
+      'output.textContent = "已创建预览。审阅基准：" + results[0].value.reviewedCommit + "。原候选提交：" + results[0].value.candidateCommit +' +
+      ' "。已审阅的目标快照：" + results[0].value.targetCommit + "（不一定是当前分支）。应用前需在电脑上重新批准。"; panel.append(output); } return results; }); };' +
+      'panel.append(detail, button); document.querySelector(".fleet-plan").append(panel); })()');
+    assert.equal(await run('document.getElementById("lead-conflict-review").textContent'), terms);
+    await click('#native-lead-resolution');
+    const [resolved, reused] = await run('window.nativeResolutionResults');
+    assert.equal(resolved.ok, true, resolved.error);
+    assert.equal(reused.ok, false);
+    const next = resolved.value;
+    assert.equal(next.ref, 'refs/orbit/resolutions/' + result.job);
+    assert.equal(next.targetCommit, original.head);
+    assert.equal(next.reviewedCommit, before);
+    assert.equal(next.candidateCommit, commit);
+    assert.equal(await run('document.getElementById("lead-resolution-result").textContent'),
+      '已创建预览。审阅基准：' + before + '。原候选提交：' + commit + '。已审阅的目标快照：' + original.head +
+      '（不一定是当前分支）。应用前需在电脑上重新批准。');
+    assert.equal(git('rev-parse', next.ref + '^'), original.head);
+    assert.equal(git('show', next.ref + ':' + guideOutput), 'Current guide note.\nReviewed guide result.');
+    assert.equal(git('show', next.ref + ':examples/lead-result.txt'), 'Reviewed examples result.');
+    assert.equal(git('rev-parse', ref), commit);
+    assert.deepEqual(await snapshotOriginal(), original);
+    assert.equal((await run('window.orbit.fleetCombineGoal(' + JSON.stringify(next.ref) + ')')).ok, false);
+    console.log('Lead fixture resolved a real add/add without applying to either owner branch.');
     assert.ok(metadataCalls() > 0, 'Only synthetic model catalog checks are used');
     console.log('Lead proof rejected one exact fake result, retried its scope, and prepared only one reviewed candidate after PC approval; original HEAD, index and draft stayed intact.');
     return win.close();

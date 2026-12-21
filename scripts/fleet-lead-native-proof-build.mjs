@@ -32,7 +32,7 @@ export async function buildFleetLeadNativeProof() {
     for (const file of await readdir(dir)) {
       if (!/\.(?:js|cjs)$/.test(file)) continue;
       const content = await readFile(resolve(dir, file), 'utf8');
-      assert.doesNotMatch(content, /orbitLeadNativeProof|leadNativeProof(?:Check|Start|Status|ApproveCandidate)|fleet-lead-native-proof\.json|fixture-output-rejected|fleet-lead-candidate|candidate-preparing|Rejected fixture output|lead-result\.txt|checkLeadProof|takeLeadProof|lead proof terms unavailable|jobMicros|taskMicros/,
+      assert.doesNotMatch(content, /orbitLeadNativeProof|leadNativeProof(?:Check|Start|Status|ApproveCandidate|CheckConflict|ApproveResolution)|fleet-lead-native-proof\.json|fixture-output-rejected|fleet-lead-candidate|candidate-preparing|resolution-preparing|Reviewed fixture resolution|Rejected fixture output|lead-result\.txt|checkLeadProof|takeLeadProof|lead proof terms unavailable|jobMicros|taskMicros/,
         'The shipped app must not contain the proof IPC, storage or fake worker runtime');
     }
   }

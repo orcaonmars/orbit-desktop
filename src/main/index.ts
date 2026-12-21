@@ -1412,6 +1412,8 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
       return leadProof.status();
     });
     channel('leadNativeProofApproveCandidate', id => leadProof.approveCandidate(id, () => Boolean(window?.isFocused())));
+    channel('leadNativeProofCheckConflict', () => leadProof.checkConflict(() => Boolean(window?.isFocused())));
+    channel('leadNativeProofApproveResolution', id => leadProof.approveResolution(id, () => Boolean(window?.isFocused())));
   }
   channel('driveDemo', driveDemo);
   channel('driveEnable', value => {
