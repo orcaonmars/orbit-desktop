@@ -57,7 +57,8 @@ export function parseStatus(output: string, prefix: string): GitChange[] {
     if (entry.length < 4) continue;
     const x = entry[0], y = entry[1];
     const path = entry.slice(3);
-    const from = x === 'R' || x === 'C' ? parts[++i] : undefined;
+    // Git can report a rename in either column. After `git add -N` it is in the second one.
+    const from = [x, y].some(code => code === 'R' || code === 'C') ? parts[++i] : undefined;
     if (!path.startsWith(prefix)) continue;
     const local = path.slice(prefix.length);
     const source = from?.startsWith(prefix) ? from.slice(prefix.length) : undefined;

@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -150,6 +150,26 @@ describe('reviewing uncommitted changes', () => {
     await writeFile(join(folder, 'settings.txt'), lines.join('\n').replace('KEY_3=do-not-send-3', 'KEY_3=') + '\n');
     expect((await gitChanges(folder)).files).toEqual([{ path: 'settings.txt', state: 'modified', from: '.env', secret: true }]);
     const diff = await gitReviewDiff(folder);
+    expect(diff.text).not.toContain('do-not-send');
+    expect(diff.skipped).toEqual(['settings.txt']);
+    await expect(gitDiff(folder, 'settings.txt')).rejects.toThrow('may hold secrets');
+  });
+
+  it('reads a move that Git reports after an intent to add', async () => {
+    const lines = Array.from({ length: 20 }, (_, index) => 'KEY_' + index + '=do-not-send-' + index);
+    await writeFile(join(folder, '.env'), lines.join('\n') + '\n');
+    await writeFile(join(folder, 'long.txt'), lines.join('\n').replaceAll('KEY', 'LINE').replaceAll('do-not-send', 'plain') + '\n');
+    git('add', '--force', '-A');
+    git('commit', '--quiet', '-m', 'Add settings');
+    await rename(join(folder, '.env'), join(folder, 'settings.txt'));
+    await rename(join(folder, 'long.txt'), join(folder, 'moved.txt'));
+    git('add', '-N', 'app/settings.txt', 'app/moved.txt');
+    expect((await gitChanges(folder)).files).toEqual([
+      { path: 'moved.txt', state: 'renamed', from: 'long.txt' },
+      { path: 'settings.txt', state: 'renamed', from: '.env', secret: true },
+    ]);
+    const diff = await gitReviewDiff(folder);
+    expect(diff.text).toContain('rename from');
     expect(diff.text).not.toContain('do-not-send');
     expect(diff.skipped).toEqual(['settings.txt']);
     await expect(gitDiff(folder, 'settings.txt')).rejects.toThrow('may hold secrets');
