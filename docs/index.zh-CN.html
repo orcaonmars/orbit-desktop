@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="一款开源 Windows 应用。连接自己的模型对话、查看多张截图，或让任务在各自的项目副本里运行。">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Orbit Desktop · 开源 Windows 应用</title>
+  <link rel="icon" type="image/svg+xml" href="site/mark.svg">
+  <link rel="stylesheet" href="site/desktop.css">
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header>
+    <a class="brand" href="#main"><img alt="" src="site/mark.svg" width="28" height="28"> Orbit Desktop</a>
+    <nav aria-label="本页导航">
+      <a href="#fleet">Fleet</a>
+      <a href="#photos">照片</a>
+      <a href="#download">下载</a>
+    </nav>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="title">
+      <h1 id="title">Orbit Desktop</h1>
+      <p class="lead">在 Windows 上和自己的模型对话，也可以把任务交给它们。Orbit Desktop 是开源的。</p>
+      <p>用电脑上的本地模型，也可以选自己喜欢的在线服务。选择支持读图的连接后，可以一次询问数百张截图。任务在独立的项目副本里运行，你可以继续对话。</p>
+      <div class="actions">
+        <a class="primary" href="https://github.com/orcaonmars/orbit-desktop/releases/latest">下载 Windows 版</a>
+        <a href="https://github.com/orcaonmars/orbit-desktop">在 GitHub 查看源代码</a>
+      </div>
+    </section>
+
+    <figure class="shot">
+      <a href="screenshots/showcase/chat.png"><img alt="Orbit Desktop 使用 Python 计算野外调查数据，并在对话里显示表格。" src="screenshots/showcase/chat.png" width="2560" height="1600" fetchpriority="high"></a>
+    </figure>
+
+    <section id="fleet" class="feature" aria-labelledby="fleet-title">
+      <h2 id="fleet-title">让多个任务并行运行</h2>
+      <p>需要时，Fleet 可以为每项任务创建独立的 Git 工作区。除非你提前允许，修改都要等你审核。任务运行时也可以补充要求。</p>
+    </section>
+    <figure class="shot">
+      <a href="screenshots/showcase/fleet.png"><img loading="lazy" alt="Fleet 中一项任务等待你处理，另一项从检查点继续，并保留了你补充的要求。" src="screenshots/showcase/fleet.png" width="2560" height="1600"></a>
+    </figure>
+
+    <section id="photos" class="feature" aria-labelledby="photos-title">
+      <h2 id="photos-title">一条消息，200 张截图</h2>
+      <p>发送前先确认怎样分批。Orbit 会分批查看，并在回答里标出对应的照片。比如收据总额可点第 2 张原图亲自核对。</p>
+      <dl class="facts">
+        <div><dt>每条消息</dt><dd>200 张截图</dd></div>
+        <div><dt>每次请求</dt><dd>由所选模型决定</dd></div>
+        <div><dt>结果</dt><dd>表格、CSV、笔记</dd></div>
+      </dl>
+    </section>
+    <figure class="shot">
+      <a href="screenshots/showcase/screenshot-results.png"><img loading="lazy" alt="三张收据整理成表格，附有照片编号。推测的商家已标出，结果可保存为 CSV。" src="screenshots/showcase/screenshot-results.png" width="2560" height="1600"></a>
+    </figure>
+    <p class="note after">画面使用示例收据和本地测试模型。实际使用<a href="https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PHOTO-BATCHES.md#capability-check">支持此功能的 OpenAI 直连服务</a>时，每次请求可能收费。</p>
+
+    <section id="providers" class="feature" aria-labelledby="providers-title">
+      <h2 id="providers-title">连接自己的服务或电脑上的模型</h2>
+      <p>支持 OpenAI、Anthropic、Google Gemini、OpenRouter、Mistral、Groq、DeepSeek、ChatGPT 账号登录、LM Studio、Ollama 以及兼容 OpenAI 的服务。关闭网页搜索和在线中转后，LM Studio 或 Ollama 可在本机离线运行。 <a href="https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PROVIDERS.md">设置连接</a>。</p>
+    </section>
+    <figure class="shot">
+      <a href="screenshots/showcase/settings.png"><img loading="lazy" alt="设置页面可选服务提供方和模型，并测试连接。" src="screenshots/showcase/settings.png" width="2560" height="1600"></a>
+    </figure>
+
+    <section id="download" class="feature" aria-labelledby="download-title">
+      <h2 id="download-title">下载</h2>
+      <p>适用于 Windows x64。到最新发布页的 <strong>Assets</strong> 下载 <strong>Orbit-Setup</strong> 安装包；不想安装可选择 <strong>Orbit-Portable</strong>。</p>
+      <div class="actions">
+        <a class="button" href="https://github.com/orcaonmars/orbit-desktop/releases/latest">最新版本</a>
+        <a href="https://github.com/orcaonmars/orbit-desktop#download--windows-x64">从源代码构建</a>
+        <a href="https://github.com/orcaonmars/orbit-desktop/blob/main/docs/README.md">使用指南与故障排查</a>
+      </div>
+      <p class="note">想试更新的构建？登录 GitHub，在 <code>main</code> 分支打开一次成功的 <a href="https://github.com/orcaonmars/orbit-desktop/actions/workflows/windows-package.yml?query=branch%3Amain">Windows package</a> 运行记录。</p>
+    </section>
+  </main>
+  <footer>
+    <a class="brand" href="https://github.com/orcaonmars/orbit-desktop"><img alt="" src="site/mark.svg" width="22" height="22"> Orbit</a>
+    <nav aria-label="了解 Orbit">
+      <a href="https://github.com/orcaonmars/orbit-desktop/blob/main/docs/FAQ.md">常见问题</a>
+      <a href="index.html" lang="en" hreflang="en">English</a>
+      <a href="https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PAIRING.md">配对手机</a>
+      <a href="https://github.com/orcaonmars/Orbit">Orbit 安卓版</a>
+      <a href="https://github.com/orcaonmars/orbit-desktop/blob/main/CONTRIBUTING.md">参与贡献</a>
+    </nav>
+  </footer>
+</body>
+</html>
