@@ -700,7 +700,8 @@ export class LeadEngine {
     for (const racer of racers) delete racer.task.kept;
     if (!open) task.kept = true;
     await this.#join(run, task, first, await commitChanges(run.pin.folder, task.base!, task.entry!), task.entry!);
-    if (!this.#live(run)) return;
+    // Stop can end the run while the version joins. Then the race is still decided.
+    if (!this.#live(run) && task.state !== 'done') return;
     if (open) log();
     this.#endRace(run, first);
   }
@@ -711,7 +712,8 @@ export class LeadEngine {
    */
   #countRace(run: LeadRun, winner: LeadTask) {
     const racers = this.#racers(run, winner.race!);
-    if (racers.filter(({ task }) => task.state === 'entered').length < 2) return;
+    // Stop marks the versions as skipped, but only a finished one has a commit.
+    if (racers.filter(({ task }) => task.entry).length < 2) return;
     for (const { task } of racers) this.#scores.add(run.models[task.model], task.role, { races: 1, wins: task === winner ? 1 : 0 });
   }
 

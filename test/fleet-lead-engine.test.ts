@@ -1533,6 +1533,27 @@ it('counts a race once when Orbit closes after the version joined and before tha
   expect(kept(next)).toBe('by gpt-5.5');
 }, 60_000);
 
+it('counts a race once when its version joins while the owner stops the run', async () => {
+  const ask: Ask = messages => ({ text: isPlan(messages) ? raced({ race: [2] }) : accept, costMicros: 10 });
+  const env = await boot(versions, ask, 'openai');
+  await begin(env, hosted({ models: [mini, strong] }));
+  await until(() => states(env).filter(state => state === 'entered').length === 2);
+  await new Promise(resolve => setTimeout(resolve, 200));
+  disk.delay = 300;
+  const keeping = env.engine.keep(1, 'owner').catch(() => undefined);
+  await new Promise(resolve => setTimeout(resolve, 150));
+  await env.engine.stop('owner');
+  await keeping;
+  disk.delay = 0;
+  expect(env.run().phase).toBe('stopped');
+  expect(kept(env)).toBe('by gpt-5-mini');
+  expect(wins(env)).toEqual([['gpt-5-mini', 1, 1], ['gpt-5.5', 1, 0]]);
+  // The race was decided, so clearing the run loses no version that still waits for a choice.
+  expect((await env.engine.closing()).copies).toEqual([]);
+  await quit(env);
+  expect(wins(await boot(versions, ask, 'openai'))).toEqual([['gpt-5-mini', 1, 1], ['gpt-5.5', 1, 0]]);
+}, 60_000);
+
 it('still sends a review that could not be sent because saving failed for a moment', async () => {
   let reviews = 0, left = 0;
   const env = await boot(async request => {
