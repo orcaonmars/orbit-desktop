@@ -1,4 +1,4 @@
-import { leadActive, leadEstimate, leadPaid, type LeadCapped, type LeadCheckView, type LeadRaise, type LeadDecision, type LeadPhase, type LeadRunView, type LeadApplyReview, type LeadStatus, type LeadTaskState } from '../../fleet-lead';
+import { leadActive, leadEstimate, leadCostOpen, leadPaid, leadPassedOn, type LeadCapped, type LeadCheckView, type LeadRaise, type LeadDecision, type LeadPhase, type LeadRunView, type LeadApplyReview, type LeadStatus, type LeadTaskState } from '../../fleet-lead';
 import { presets, type WorkspaceChange } from '../../shared';
 import { phoneText } from './privacy';
 import { ProtocolError } from './protocol';
@@ -121,12 +121,12 @@ export function leadPhoneView(run: LeadRunView, folder: string, picks = false, r
   };
   const view: LeadPhoneView = {
     run: run.id, phase: run.phase, goal: show(run.goal, 1000), folder, commit: run.commit.slice(0, 12), provider: presets[run.provider].label, model: show(run.model, 256),
-    ...(!leadPaid(run) ? {} : { capUsd: run.capMicros / 1_000_000, spentUsd: run.spentMicros / 1_000_000, ...(run.unknownMicros ? { unknownUsd: run.unknownMicros / 1_000_000 } : {}) }),
+    ...(!leadPaid(run) ? {} : { capUsd: run.capMicros / 1_000_000, spentUsd: run.spentMicros / 1_000_000, ...(run.unknownMicros || leadCostOpen(run) ? { unknownUsd: (run.unknownMicros ?? 0) / 1_000_000 } : {}) }),
     parallel: run.parallel, turns: run.turns, minutes: run.minutes, full: run.full,
     ...(picks ? { models: run.models.map(item => ({ provider: presets[item.provider].label, model: show(item.model, 256), ...(item.effort ? { effort: item.effort } : {}),
-      ...(leadEstimate(item, 1)?.[1] === 0 ? { free: true as const } : {}) })) } : {}),
+      ...(leadEstimate(item, 1)?.[1] === 0 && !leadPassedOn(run, item) ? { free: true as const } : {}) })) } : {}),
     tasks: run.tasks.map(task => {
-      const estimate = leadEstimate(run.models[task.model], run.turns);
+      const estimate = leadPassedOn(run, run.models[task.model]) ? undefined : leadEstimate(run.models[task.model], run.turns);
       return { number: task.number, name: show(task.name, 200), scope: show(task.scope, 300), after: [...task.after], state: task.state, attempt: task.attempt,
         ...(picks ? { role: task.role, model: task.model, ...(task.race ? { race: task.race, why: 'Several models do this task. One version is kept.' } : task.why ? { why: show(task.why, 160) } : {}), ...(task.switching === undefined ? {} : { switching: task.switching }),
           ...(task.raise === undefined ? {} : { raise: task.raise }), ...(task.capped ? { capped: { spentMicros: task.capped.spentMicros, capMicros: task.capped.capMicros, ...(task.capped.raise ? { raise: task.capped.raise } : {}) } } : {}), ...(estimate ? { estimateUsd: [estimate[0] / 1_000_000, estimate[1] / 1_000_000] as [number, number] } : {}) } : {}) };
@@ -141,7 +141,9 @@ export function leadPhoneView(run: LeadRunView, folder: string, picks = false, r
   if (run.branch) view.branch = run.branch;
   if (review && run.phase === 'ready') view.canReview = true;
   if (run.phase === 'ready' && run.check) view.check = run.check.state;
-  if (run.problem) view.problem = show(withoutPaths(run.problem), 300);
+  // Phone apps that only read an amount would show the total as if it were complete, so say it in words too.
+  const problem = [run.problem && withoutPaths(run.problem), leadCostOpen(run) && 'Part of the cost is unknown. The Fleet lead tab on the PC shows for which model.'].filter(Boolean).join(' ');
+  if (problem) view.problem = show(problem, 300);
   view.log = run.log.slice(-phoneLogLimit).map(({ detail, leaves, ...entry }) => {
     const text = [detail && withoutPaths(detail).replace(/\.$/, leaves ? '' : '.'), leaves && 'This task no longer stays on the PC.'].filter(Boolean).join('. ');
     return { ...entry, ...(text ? { detail: show(text, 200) } : {}) };

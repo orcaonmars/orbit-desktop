@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { leadLimits, leadPaid, type LeadActor, type LeadCost, type LeadModel, type LeadRunView } from '../fleet-lead';
+import { leadCostOpen, leadLimits, leadPaid, type LeadActor, type LeadCost, type LeadModel, type LeadRunView } from '../fleet-lead';
 import { shareText } from '../private-text';
 import { isLocalProvider, presets } from '../shared';
 import { checkStates, costKinds, decisions, effortNames, outcomes, phaseText, roles, spent, taskStates, usd } from './lead-labels';
@@ -79,6 +79,7 @@ export function runRecord(run: LeadRunView): string {
   lines.push('## ' + uiText(en.fleet_lead_costs), '');
   if (paid) lines.push(uiText(en.fleet_lead_record_total, spent(run.spentMicros), usd(run.capMicros)), '');
   if (run.unknownMicros) lines.push(uiText(en.fleet_lead_costs_unknown, spent(run.unknownMicros)), '');
+  if (leadCostOpen(run)) lines.push(uiText(en.fleet_lead_cost_open) + '.', '');
   if (run.heldMicros) lines.push(uiText(en.fleet_lead_costs_held, usd(run.heldMicros)), '');
   if (!run.costs) lines.push(uiText(en.fleet_lead_record_no_costs), '');
   else if (!run.costs.length) lines.push(uiText(en.fleet_lead_record_none_yet), '');
@@ -86,8 +87,8 @@ export function runRecord(run: LeadRunView): string {
     run.costs.map(item => {
       const local = isLocalProvider(item.provider);
       return [uiText(costKinds[item.kind]), model(item), plain(servedNames(item)), String(item.count),
-        local ? uiText(en.fleet_lead_cost_free) : item.count === item.unknown && !item.micros ? uiText(en.fleet_lead_not_reported) : 'US$' + spent(item.micros),
-        item.unknown ? uiText(en.fleet_lead_costs_up_to, item.unknown, spent(item.unknownMicros)) : '–',
+        local && !item.unknown ? uiText(en.fleet_lead_cost_free) : item.count === item.unknown && !item.micros ? uiText(en.fleet_lead_not_reported) : 'US$' + spent(item.micros),
+        item.unknownMicros ? uiText(en.fleet_lead_costs_up_to, item.unknown, spent(item.unknownMicros)) : String(item.unknown || '–'),
         local ? '–' : uiText(en.fleet_lead_record_payer_key, presets[item.provider].label)];
     })), '');
 

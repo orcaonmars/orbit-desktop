@@ -1901,6 +1901,7 @@ export const fleet_lead_cost_total = "Rough cost of all tasks: US${0} to US${1}.
 export const fleet_lead_cost_partial = "Some of these models have no known price, so there is no total. The run stops at US${0}.";
 export const fleet_lead_capped_unknown = "Replies that ended without a cost: {0}. The task may have used more than this.";
 export const fleet_lead_race_unknown = "part of the cost is unknown";
+export const fleet_lead_cost_open = "Part of the cost is unknown";
 export const fleet_lead_counted_of_cap = " · US${0} of US${1} counted, of which US${2} is held for unknown costs";
 export const fleet_lead_costs = "What this run cost";
 export const fleet_lead_costs_help = "Reported costs come from each reply’s own usage. Each provider bills the account of the key used on this PC, whoever approved the plan.";

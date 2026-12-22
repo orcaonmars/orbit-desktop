@@ -8,20 +8,31 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('electron', () => ({ safeStorage: {} }));
 /** Makes saving the run take this long, like a busy disk. */
-const disk = vi.hoisted(() => ({ delay: 0, saves: 0, held: (_save: number): boolean => false }));
+const disk = vi.hoisted(() => ({ delay: 0, saves: 0, held: (_save: number, _text: string): boolean => false,
+  /** Runs with each saved text before it replaces the last one. */
+  before: undefined as ((text: string) => void | Promise<void>) | undefined }));
+/** Runs before Orbit checks whether an accepted result can join the others. */
+const joins = vi.hoisted(() => ({ before: undefined as (() => void | Promise<void>) | undefined }));
 vi.mock('node:fs/promises', async original => {
   const real = await original<typeof import('node:fs/promises')>();
   return { ...real, rename: async (from: string, to: string) => {
     if (disk.delay && String(to).endsWith('fleet-lead.json')) await new Promise(done => setTimeout(done, disk.delay));
-    if (String(to).endsWith('fleet-lead.json') && disk.held(++disk.saves)) throw Object.assign(new Error('EPERM: operation not permitted, rename'), { code: 'EPERM' });
+    const text = String(to).endsWith('fleet-lead.json') ? await real.readFile(from, 'utf8') : undefined;
+    if (text !== undefined) await disk.before?.(text);
+    if (text !== undefined && disk.held(++disk.saves, text)) throw Object.assign(new Error('EPERM: operation not permitted, rename'), { code: 'EPERM' });
     return real.rename(from, to);
   } };
+});
+vi.mock('../src/main/fleet/lead-git', async original => {
+  const real = await original<typeof import('../src/main/fleet/lead-git')>();
+  return { ...real, clashes: async (...args: Parameters<typeof real.clashes>) => { await joins.before?.(); return real.clashes(...args); } };
 });
 import { leadLimits, type LeadModel, type LeadStartInput } from '../src/fleet-lead';
 import { Fleet, type TurnRequest, type TurnResult } from '../src/main/fleet/fleet';
 import { KeyPool, fingerprintOf } from '../src/main/fleet/keys';
 import { markStep } from '../src/main/fleet/monitor';
 import type { CheckRunner } from '../src/main/fleet/lead-check';
+import { noteOllama } from '../src/main/ollama-cloud';
 import { leadFacts, type LeadFacts } from '../src/main/fleet/lead-models';
 import { leadRef } from '../src/main/fleet/lead-git';
 import { LeadEngine, parseSaved, type LeadMessage, type LeadReply } from '../src/main/fleet/lead-engine';
@@ -41,7 +52,7 @@ const isPlan = (messages: LeadMessage[]) => messages[0].content.startsWith('You 
 const isReview = (messages: LeadMessage[]) => messages[0].content.startsWith('You review');
 
 /** One Orbit process: its own Fleet and lead, sharing only the data folder with the next one. */
-async function boot(work: Work, ask: Ask, provider: 'lmstudio' | 'openai' = 'lmstudio', now = Date.now, checks?: (directory: string) => Promise<CheckRunner>, facts?: (use: LeadModel) => LeadFacts) {
+async function boot(work: Work, ask: Ask, provider: 'lmstudio' | 'openai' = 'lmstudio', now = Date.now, checks?: (directory: string) => Promise<CheckRunner>, facts?: (use: LeadModel) => LeadFacts, elsewhere?: () => Promise<unknown>) {
   const pool = new KeyPool();
   if (provider === 'openai') for (const key of ['a', 'b', 'c']) pool.add({ provider, secretFingerprint: fingerprintOf(key), mask: '••••' + key, label: key });
   const fleet = new Fleet({ pool, concurrency: 3, runTurn: async request => ({ text: 'Finished this part.\nSTATUS: DONE', tokens: 10, costMicros: request.task.provider === 'lmstudio' ? 0 : 5_000, ...await work(request) }) });
@@ -49,7 +60,7 @@ async function boot(work: Work, ask: Ask, provider: 'lmstudio' | 'openai' = 'lms
   const approve = vi.fn();
   // Nothing here asks a program that happens to run on this PC.
   const known = leadFacts(async () => { throw new Error('offline'); });
-  const engine = new LeadEngine({ fleet, directory: data, approve, facts: async use => facts?.(use) ?? known(use), free: async () => free, ...(checks ? { checks } : {}), changed: () => {}, now: () => now(),
+  const engine = new LeadEngine({ fleet, directory: data, approve, facts: async use => facts?.(use) ?? known(use), free: async () => free, ...(checks ? { checks } : {}), ...(elsewhere ? { elsewhere } : {}), changed: () => {}, now: () => now(),
     ask: async (use, messages) => { asked.push(messages); return ask(messages, use); } });
   await engine.load();
   fleet.start(5);
@@ -100,7 +111,8 @@ beforeEach(async () => {
   git('commit', '--quiet', '-m', 'First column');
 });
 afterEach(async () => {
-  Object.assign(disk, { delay: 0, saves: 0, held: () => false });
+  Object.assign(disk, { delay: 0, saves: 0, held: () => false, before: undefined });
+  joins.before = undefined;
   vi.restoreAllMocks();
   for (const env of open.splice(0)) { await quit(env as Env).catch(() => undefined); }
   await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
@@ -1223,6 +1235,128 @@ it('keeps earlier reported replies apart from the one that was cut off', async (
   expect(next.run().unfinished).toMatchObject([{ kind: 'work', task: 1 }]);
 }, 60_000);
 
+it.each(['its worker', 'the lead'])('shows an unknown cost, not a free one, when Ollama passes on the model of %s', async who => {
+  // Ollama didn't answer when the run started, so nothing said so then.
+  const use: LeadModel = { provider: 'ollama', model: 'passed-on-' + randomUUID() };
+  const env = await boot(async request => {
+    await write(request, 'new.md', 'x\n');
+    return who === 'its worker' ? { costMicros: undefined } : {};
+  }, messages => {
+    if (who === 'the lead' && !isPlan(messages)) noteOllama(use.model, { remote_host: 'https://ollama.com' });
+    return { text: isPlan(messages) ? apart : accept };
+  });
+  await begin(env, use);
+  await until(() => ['ready', 'failed'].includes(env.run().phase));
+  expect(cost(env, who === 'the lead' ? 'review' : 'work')!.unknown).toBeGreaterThan(0);
+  if (who === 'the lead') expect(env.run().problem).toMatch(/no usage Orbit can price/);
+  expect(env.run().spentMicros).toBe(counted(env));
+  const before = env.run().costs;
+  await quit(env);
+  const next = await boot(async () => {}, () => ({ text: accept }));
+  expect(next.run().costs).toEqual(before);
+}, 60_000);
+
+it.each([true, false])('counts nothing for a paid worker that had sent no request when Orbit closed (written down: %s)', async known => {
+  let calls = 0;
+  const env = await boot(async () => { calls++; }, messages => ({ text: isPlan(messages) ? apart : accept, costMicros: 1_000 }), 'openai');
+  const ticks = vi.spyOn(env.fleet, 'tick').mockImplementation(() => {});
+  await begin(env, { provider: 'openai', model: 'gpt-5-mini', capUsd: 1 });
+  await until(() => env.fleet.snapshot().tasks.length === 2);
+  const { heldMicros } = env.run();
+  await quit(env);
+  ticks.mockRestore();
+  expect(calls).toBe(0);
+  const saved = JSON.parse(await readFile(saveFile(), 'utf8'));
+  // An older version of Orbit wrote nothing down, so its worker may have spent its share.
+  if (!known) for (const task of saved.run.tasks) delete task.bill;
+  await writeFile(saveFile(), JSON.stringify(saved));
+  const next = await boot(async () => {}, () => ({ text: accept }), 'openai');
+  expect(next.run().spentMicros).toBe(known ? 1_000 : 1_000 + heldMicros!);
+  expect(next.run().unknownMicros).toBe(known ? undefined : heldMicros);
+}, 60_000);
+
+it.each(['its next request', 'its first request'])('keeps the cost unknown when Ollama passes a model on during %s and Orbit closes then', async when => {
+  const use: LeadModel = { provider: 'ollama', model: 'passed-on-' + randomUUID() };
+  const away = () => noteOllama(use.model, { remote_host: 'https://ollama.com' });
+  let turns = 0;
+  const elsewhere = async () => { if (when === 'its first request') away(); };
+  const env = await boot(async request => {
+    if (++turns === 1 && when === 'its next request') { away(); return { text: 'Part one.\nSTATUS: CONTINUE', costMicros: 0 }; }
+    await new Promise((_, reject) => request.signal.addEventListener('abort', () => reject(new Error('stopped'))));
+  }, messages => ({ text: isPlan(messages) ? plan({ name: 'A', folder: 'src' }, { name: 'B', folder: 'test', after: [1] }) : accept }), 'lmstudio', Date.now, undefined, undefined, elsewhere);
+  await begin(env, use);
+  await until(() => turns === (when === 'its first request' ? 1 : 2));
+  const cut = await readFile(saveFile(), 'utf8');
+  await quit(env);
+  await writeFile(saveFile(), cut);
+  // The next process hasn't asked Ollama yet.
+  noteOllama(use.model, {});
+  const next = await boot(async () => {}, () => ({ text: accept }));
+  expect(next.run().unfinished).toMatchObject([{ kind: 'work', task: 1, model: use.model }]);
+  expect(cost(next, 'work')).toMatchObject({ count: 1, unknown: 1 });
+  expect(next.run().passedOn).toEqual([use.model]);
+  await expect(next.engine.resume('phone')).rejects.toThrow(/billed a second time/);
+}, 60_000);
+
+it.each([['this version', 'checked'], ['this version', 'handed over'], ['an older version', 'checked'], ['an older version', 'handed over'], ['an older version without bills', 'checked']])('counts a finished paid worker once after a crash in a file saved by %s while its work was %s', async (by, step) => {
+  const env = await boot(async () => ({ costMicros: 5_000 }), messages => ({ text: isPlan(messages) ? plan({ name: 'Look', folder: 'docs', role: 'scout' }, { name: 'A', folder: 'src', after: [1] }) : accept, costMicros: 1_000 }), 'openai');
+  await begin(env, hosted());
+  await phase(env, 'failed');
+  await quit(env);
+  const saved = JSON.parse(await readFile(saveFile(), 'utf8')), [scout, next] = saved.run.tasks;
+  const { id } = env.fleet.snapshot().tasks.find(task => task.group?.number === 1) ?? { id: randomUUID() };
+  // The moment after the scout was counted: nothing else has cost anything yet.
+  Object.assign(saved.run, { phase: 'running', problem: undefined, spent: 6_000, sent: [], costs: saved.run.costs.map((item: { kind: string }) => item.kind === 'work' ? { ...item, count: 1, micros: 5_000 } : item) });
+  Object.assign(scout, { state: step === 'checked' ? 'reviewing' : 'running', taskId: id, reserved: 0, bill: { worker: id, micros: 5_000, ms: 1, sure: true, ...(by === 'this version' ? { settled: true } : {}) } });
+  if (by === 'an older version without bills') delete scout.bill;
+  Object.assign(next, { state: 'waiting', attempt: 0, taskId: undefined, bill: undefined, note: undefined });
+  await writeFile(saveFile(), JSON.stringify(saved));
+  for (let restart = 0; restart < 2; restart++) {
+    const again = await boot(async () => {}, () => ({ text: accept }), 'openai');
+    expect(again.run().spentMicros).toBe(6_000);
+    expect(cost(again, 'work')).toMatchObject({ count: 1, micros: 5_000, unknown: 0 });
+    expect(again.run().tasks[0].state).toBe('waiting');
+    await quit(again);
+  }
+}, 60_000);
+
+it('never counts a worker twice while its task moves to another model', async () => {
+  let release!: () => void, busy = false;
+  const held = new Promise<void>(done => { release = done; });
+  const env = await boot(async request => {
+    if (request.task.title !== 'A') return write(request, 'new.md', 'x\n');
+    if (request.task.model === mini.model) { await write(request, 'a.md', 'x\n'); busy = true; await held; return { text: 'Half.', costMicros: 400_000 }; }
+    await write(request, 'b.md', 'x\n');
+  }, messages => ({ text: isPlan(messages) ? plan({ name: 'A', folder: 'src', model: 1 }, { name: 'B', folder: 'test', model: 1 }) : accept, costMicros: 10 }), 'openai');
+  await begin(env, hosted({ models: [mini, strong] }));
+  await until(() => busy && states(env)[1] === 'done');
+  await env.engine.assign(undefined, 1, 1, 'owner');
+  let most = 0;
+  const seen = env.fleet.subscribe(() => { most = Math.max(most, env.run().spentMicros); });
+  release();
+  await phase(env, 'ready');
+  seen();
+  expect(most).toBeGreaterThan(400_000);
+  expect(most).toBeLessThanOrEqual(env.run().spentMicros);
+  expect(cost(env, 'work')).toMatchObject({ count: 2, micros: 405_000, unknown: 0 });
+  expect(env.run().spentMicros).toBe(counted(env));
+}, 60_000);
+
+it.each(['stopped', 'cut off by a restart'])('counts a local worker that was %s once, like any other', async how => {
+  const env = await boot(async request => { if (request.task.title === 'A') await new Promise((_, reject) => request.signal.addEventListener('abort', () => reject(new Error('stopped')))); },
+    messages => ({ text: isPlan(messages) ? plan({ name: 'A', folder: 'src', model: 1 }, { name: 'B', folder: 'test', model: 1 }) : accept, costMicros: 10 }), 'openai');
+  await begin(env, hosted({ models: [local] }));
+  await until(() => env.fleet.snapshot().totals.running === 1 && states(env)[1] === 'unchanged');
+  if (how === 'stopped') await env.engine.stop('owner');
+  await quit(env);
+  for (let restart = 0; restart < 2; restart++) {
+    const next = await boot(async () => {}, () => ({ text: accept, costMicros: 10 }), 'openai');
+    expect(next.run().tasks[0].attempts).toHaveLength(1);
+    expect(cost(next, 'work')).toMatchObject({ count: 2, micros: 0, unknown: 0 });
+    await quit(next);
+  }
+}, 60_000);
+
 /** Git can't move the run's ref while this file exists, as when a scanner or another Git command holds it. */
 async function holdRef(env: Env) {
   const lock = join(root, '.git', ...leadRef(env.run().id).split('/')) + '.lock';
@@ -1232,6 +1366,21 @@ async function holdRef(env: Env) {
 }
 
 /** Wait until a failed save is written down. Slow on purpose, so reading doesn't hold the file. */
+/** Makes every save fail until one that would let a result join has used up its tries. */
+const failSaves = () => {
+  let tries = 0;
+  disk.held = (_save, text) => {
+    if (tries === 6) return false;
+    if (JSON.parse(text).run?.next) tries++;
+    return true;
+  };
+};
+/** A place where a step waits until the test lets it go on. */
+const gate = () => {
+  let reach!: () => void, open!: () => void;
+  const reached = new Promise<void>(done => { reach = done; }), opened = new Promise<void>(done => { open = done; });
+  return { reached, open, wait: () => { reach(); return opened; } };
+};
 const savedTrip = async () => { while (!JSON.parse(await readFile(saveFile(), 'utf8')).run?.tasks[0]?.trips) await new Promise(resolve => setTimeout(resolve, 100)); };
 
 it.each(['goes on', 'closes and opens again'])('pays for a review once when only saving the result fails and Orbit %s', async how => {
@@ -1368,8 +1517,11 @@ it.each([[1, 'by gpt-5-mini'], [2, 'by gpt-5.5']])('waits for the owner when the
   await until(() => states(env).filter(state => state === 'entered').length === 2);
   const letGo = await holdRef(env);
   await expect(env.engine.keep(1, 'owner')).rejects.toThrow();
-  await until(() => env.run().tasks[0].note);
-  await new Promise(resolve => setTimeout(resolve, 300));
+  // It tries again by itself first.
+  expect(env.run().tasks[0].entry).toMatchObject({ saving: true });
+  // Then nothing is under way any more.
+  await until(() => env.run().tasks[0].note && !env.run().tasks[0].entry?.saving);
+  expect(env.run().tasks[0].note).toBe('Git couldn’t save the result. Another program is using the project’s Git files, or left a lock file behind.');
   // The other version is just as finished, but nobody chose it.
   expect(states(env)).toEqual(['entered', 'waiting', 'entered']);
   expect(env.run().phase).toBe('running');
@@ -1386,9 +1538,11 @@ it.each([[1, 'by gpt-5-mini'], [2, 'by gpt-5.5']])('waits for the owner when the
 }, 60_000);
 
 it('waits for the owner when the only finished version can’t join', async () => {
-  const env = await boot(async request => { if (request.task.title === 'A' && request.task.model === 'gpt-5-mini') return; await versions(request); }, messages => ({ text: isPlan(messages) ? raced({ race: [2] }) : accept, costMicros: 10 }), 'openai');
+  const { open, wait } = gate();
+  const env = await boot(async request => { await wait(); if (request.task.title === 'A' && request.task.model === 'gpt-5-mini') return; await versions(request); }, messages => ({ text: isPlan(messages) ? raced({ race: [2] }) : accept, costMicros: 10 }), 'openai');
   await begin(env, hosted({ models: [mini, strong] }));
   const letGo = await holdRef(env);
+  open();
   await until(() => env.run().tasks[0].note && env.run().tasks[0].state === 'entered');
   expect(env.run().phase).toBe('running');
   await letGo();
@@ -1454,12 +1608,36 @@ it('counts a race once when Orbit closes after the version joined and before tha
   expect(kept(next)).toBe('by gpt-5.5');
 }, 60_000);
 
+it.each([true, false])('stops a run while the owner’s race choice joins (the join was already written down: %s)', async joining => {
+  const ask: Ask = messages => ({ text: isPlan(messages) ? raced({ race: [2] }) : accept, costMicros: 10 });
+  const env = await boot(versions, ask, 'openai');
+  await begin(env, hosted({ models: [mini, strong] }));
+  await until(() => states(env).filter(state => state === 'entered').length === 2);
+  const { reached, open, wait } = gate();
+  if (joining) disk.before = text => JSON.parse(text).run?.next ? wait() : undefined;
+  else joins.before = wait;
+  const keeping = env.engine.keep(1, 'owner').catch(() => undefined);
+  await reached;
+  const stopping = env.engine.stop('owner');
+  open();
+  await Promise.all([keeping, stopping]);
+  expect(env.run().phase).toBe('stopped');
+  if (joining) expect(kept(env)).toBe('by gpt-5-mini');
+  else expect(env.run()).not.toHaveProperty('candidate');
+  const counts = joining ? [['gpt-5-mini', 1, 1], ['gpt-5.5', 1, 0]] : [['gpt-5-mini', 0, 0], ['gpt-5.5', 0, 0]];
+  expect(wins(env)).toEqual(counts);
+  // Clearing the run loses the versions only while the race is undecided.
+  expect((await env.engine.closing()).copies.map(copy => [copy.task, copy.model, Boolean(copy.commit)])).toEqual(joining ? [] : [[1, 'gpt-5-mini', true], [3, 'gpt-5.5', true]]);
+  await quit(env);
+  expect(wins(await boot(versions, ask, 'openai'))).toEqual(counts);
+}, 60_000);
+
 it('still sends a review that could not be sent because saving failed for a moment', async () => {
-  let reviews = 0, left = 0;
+  let reviews = 0;
   const env = await boot(async request => {
     await write(request, 'new.md', 'x\n');
     // The review’s own save fails, and then the one before its result joins.
-    if (request.task.title === 'A') { left = 12; disk.held = () => left-- > 0; }
+    if (request.task.title === 'A') failSaves();
   }, messages => {
     if (!isPlan(messages)) reviews++;
     return { text: isPlan(messages) ? plan({ name: 'A', folder: 'src' }, { name: 'B', folder: 'test', after: [1] }) : accept, costMicros: 10 };
@@ -1471,17 +1649,12 @@ it('still sends a review that could not be sent because saving failed for a mome
 }, 60_000);
 
 it('still compares versions when the comparison could not be sent because saving failed for a moment', async () => {
-  let compares = 0, reviews = 0, left = 0;
+  let compares = 0, reviews = 0;
   const env: Env = await boot(versions, async messages => {
     if (isPlan(messages)) return { text: raced({ race: [2] }), costMicros: 10 };
     if (messages[0].content.startsWith('You compare')) { compares++; return { text: '{"pick":2,"reason":"Best."}', costMicros: 10 }; }
-    if (++reviews === 2) {
-      await until(() => states(env).includes('entered'));
-      await new Promise(resolve => setTimeout(resolve, 200));
-      // Saving the entry, the comparison and the version that would join without one.
-      left = 18;
-      disk.held = () => left-- > 0;
-    }
+    // Saving the comparison fails, and then the version that would join without one.
+    if (++reviews === 2) failSaves();
     return { text: accept, costMicros: 10 };
   }, 'openai');
   await env.engine.setFull(true, true);
@@ -1516,6 +1689,27 @@ it.each(['before', 'after'])('names a paid comparison that may be billed when Fu
   expect(next.run().log.find(entry => entry.kind === 'interrupted')!.detail).toBe((when === 'before' ? 'Not sent again, but may still be billed' : 'Paid requests not finished') + ': compare for task 1 (gpt-5-mini)');
   await next.engine.resume('phone');
   expect(next.run().phase).toBe('running');
+}, 60_000);
+
+it('doesn’t warn about a comparison the provider refused without a bill when Orbit closes during the retries', async () => {
+  let compares = 0, letGo = async () => {}, cut = '';
+  const ask: Ask = async messages => {
+    if (messages[0].content.startsWith('You compare') && ++compares === 1) { letGo = await holdRef(env); throw Object.assign(new Error('Busy.'), { costMicros: 0 }); }
+    return { text: isPlan(messages) ? raced({ race: [2] }) : messages[0].content.startsWith('You compare') ? '{"pick":2,"reason":"Best."}' : accept, costMicros: 10 };
+  };
+  const env: Env = await boot(versions, ask, 'openai');
+  // What is on disk as soon as the refused request is counted.
+  disk.before = text => { if (!cut && JSON.parse(text).run?.costs?.some((item: { kind: string }) => item.kind === 'compare')) cut = text; };
+  await env.engine.setFull(true, true);
+  await env.engine.start(input(hosted({ models: [mini, strong] })));
+  await until(() => cut);
+  await quit(env);
+  await letGo();
+  await writeFile(saveFile(), cut);
+  const next = await boot(versions, ask, 'openai');
+  expect(next.run()).not.toHaveProperty('unfinished');
+  await phase(next, 'ready');
+  expect(kept(next)).toBe('by gpt-5.5');
 }, 60_000);
 
 it('names a paid answer that may be billed after Full autonomy was turned off', async () => {

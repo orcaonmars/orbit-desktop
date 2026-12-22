@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import { leadDecisions, leadOutcomes, leadPhases, type LeadClosing, type LeadRunView } from '../src/fleet-lead';
+import { runRecord } from '../src/ui/lead-record';
 import { AutonomyBadge, ClosingQuestion, FullAutonomySetting, LeadPanel } from '../src/ui/fleet-lead';
 import { chooseLanguage } from '../src/ui/locale';
 
@@ -155,6 +156,19 @@ it('keeps reported, unknown and reserved money apart, and never shows an unknown
   expect(render(value)).not.toMatch(/Reported|Unknown|Planning|Reviews|counted|set aside/);
 });
 
+it('never calls a model free that Ollama passed on without a price', () => {
+  const use = { provider: 'ollama' as const, model: 'my-model' };
+  const costs = [{ kind: 'work' as const, ...use, count: 1, micros: 0, unknown: 1, unknownMicros: 0 }];
+  const passed = run({ phase: 'ready', ...use, models: [use], spentMicros: 0, costs });
+  for (const text of [render(passed), runRecord(passed)]) {
+    expect(text).not.toContain('No cost');
+    expect(text).not.toContain('Free on this PC');
+    expect(text).not.toContain('counted as US$0.00');
+  }
+  expect(render({ ...passed, costs: [{ ...costs[0], unknown: 0 }] })).toContain('No cost');
+  expect(runRecord({ ...passed, costs: [{ ...costs[0], unknown: 0 }] })).toContain('Free on this PC');
+});
+
 it('says in the owner’s language that a task left this PC, and which model answered', async () => {
   const value = run({ phase: 'running', log: [{ seq: 1, at: 1, by: 'lead', kind: 'model-raised', task: 1, detail: 'a → b', leaves: true }],
     costs: [{ kind: 'plan', provider: 'openai', model: 'gpt-5-mini', count: 2, micros: 5, unknown: 0, unknownMicros: 0, served: ['gpt-5-mini-2025', ''] }] });
@@ -228,6 +242,13 @@ it('lists what clearing a run deletes and what stays', () => {
   expect(race).not.toMatch(/workers’ copies|Delete copies/);
 });
 
+it('never shows a total as complete when a passed-on model has no known cost', () => {
+  const use = { provider: 'ollama' as const, model: 'passed-on' };
+  const value = run({ phase: 'running', ...use, models: [use], spentMicros: 0, costs: [] });
+  expect(render(value)).not.toContain('Part of the cost is unknown');
+  for (const more of [{ passedOn: ['passed-on'] }, { costs: [{ kind: 'work' as const, ...use, count: 1, micros: 0, unknown: 1, unknownMicros: 0 }] }]) expect(render({ ...value, ...more })).toMatch(/US\$0\S* of US\$2\.00\D* · Part of the cost is unknown/);
+});
+
 it('shows why a chosen version could not join, and offers the choice again even for one version', () => {
   const value = run({ phase: 'running' });
   value.tasks[0] = { ...value.tasks[0], state: 'entered', race: 1, entry: { spentMicros: 10, ms: 1000, files: 1 } };
@@ -235,6 +256,8 @@ it('shows why a chosen version could not join, and offers the choice again even 
   expect(render(value)).not.toContain('Choose a version for task 1');
   value.tasks[0].note = 'Unable to create a lock file.';
   expect(render(value)).toMatch(/Unable to create a lock file\..*Choose a version for task 1/s);
+  // While Orbit tries again by itself there is nothing to choose.
+  expect(render({ ...value, tasks: value.tasks.map(task => task.entry ? { ...task, entry: { ...task.entry, saving: true as const } } : task) })).not.toContain('Choose a version for task 1');
   const paused = render({ ...value, phase: 'interrupted', problem: 'Orbit couldn’t add the chosen version.' });
   expect(paused).toContain('This run is paused.');
   expect(paused).toContain('Orbit couldn’t add the chosen version.');
