@@ -48,6 +48,39 @@ describe('chatSearch', () => {
     expect(short.snippet!.after).toBe('a'.repeat(48));
   });
 
+  it('keeps surrogate pairs intact at snippet clip boundaries', () => {
+    const hasLoneSurrogate = (value: string) =>
+      /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(value);
+
+    const exact = '🪐' + 'a'.repeat(41) + 'fare' + 'b'.repeat(47) + '🪐';
+    const [exactMatch] = chatSearch([thread('a', 'T', [message('m', exact)])], 'fare');
+    expect(exactMatch.snippet).toEqual({
+      before: '🪐' + 'a'.repeat(41),
+      match: 'fare',
+      after: 'b'.repeat(47) + '🪐',
+    });
+    expect(hasLoneSurrogate(exactMatch.snippet!.before)).toBe(false);
+    expect(hasLoneSurrogate(exactMatch.snippet!.after)).toBe(false);
+
+    const clipped = 'xyz' + '🪐' + 'a'.repeat(41) + 'fare' + 'b'.repeat(47) + '🪐' + 'xyz';
+    const [clippedMatch] = chatSearch([thread('b', 'T', [message('m', clipped)])], 'fare');
+    expect(clippedMatch.snippet).toEqual({
+      before: '…🪐' + 'a'.repeat(41),
+      match: 'fare',
+      after: 'b'.repeat(47) + '🪐…',
+    });
+    expect(hasLoneSurrogate(clippedMatch.snippet!.before)).toBe(false);
+    expect(hasLoneSurrogate(clippedMatch.snippet!.after)).toBe(false);
+
+    const untrimmed = '🪐 hello fare world 🪐';
+    const [shortMatch] = chatSearch([thread('c', 'T', [message('m', untrimmed)])], 'fare');
+    expect(shortMatch.snippet).toEqual({
+      before: '🪐 hello ',
+      match: 'fare',
+      after: ' world 🪐',
+    });
+  });
+
   it('matches a title without a snippet', () => {
     expect(chatSearch([thread('a', 'Trip plan', [message('m', 'hello')])], 'trip')).toEqual([{ id: 'a', title: 'Trip plan' }]);
   });
