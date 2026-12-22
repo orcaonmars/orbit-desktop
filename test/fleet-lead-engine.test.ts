@@ -1275,6 +1275,28 @@ it.each([true, false])('counts nothing for a paid worker that had sent no reques
   expect(next.run().unknownMicros).toBe(known ? undefined : heldMicros);
 }, 60_000);
 
+it.each([['this version', 'checked'], ['this version', 'handed over'], ['an older version', 'checked'], ['an older version', 'handed over'], ['an older version without bills', 'checked']])('counts a finished paid worker once after a crash in a file saved by %s while its work was %s', async (by, step) => {
+  const env = await boot(async () => ({ costMicros: 5_000 }), messages => ({ text: isPlan(messages) ? plan({ name: 'Look', folder: 'docs', role: 'scout' }, { name: 'A', folder: 'src', after: [1] }) : accept, costMicros: 1_000 }), 'openai');
+  await begin(env, hosted());
+  await phase(env, 'failed');
+  await quit(env);
+  const saved = JSON.parse(await readFile(saveFile(), 'utf8')), [scout, next] = saved.run.tasks;
+  const { id } = env.fleet.snapshot().tasks.find(task => task.group?.number === 1) ?? { id: randomUUID() };
+  // The moment after the scout was counted: nothing else has cost anything yet.
+  Object.assign(saved.run, { phase: 'running', problem: undefined, spent: 6_000, sent: [], costs: saved.run.costs.map((item: { kind: string }) => item.kind === 'work' ? { ...item, count: 1, micros: 5_000 } : item) });
+  Object.assign(scout, { state: step === 'checked' ? 'reviewing' : 'running', taskId: id, reserved: 0, bill: { worker: id, micros: 5_000, ms: 1, sure: true, ...(by === 'this version' ? { settled: true } : {}) } });
+  if (by === 'an older version without bills') delete scout.bill;
+  Object.assign(next, { state: 'waiting', attempt: 0, taskId: undefined, bill: undefined, note: undefined });
+  await writeFile(saveFile(), JSON.stringify(saved));
+  for (let restart = 0; restart < 2; restart++) {
+    const again = await boot(async () => {}, () => ({ text: accept }), 'openai');
+    expect(again.run().spentMicros).toBe(6_000);
+    expect(cost(again, 'work')).toMatchObject({ count: 1, micros: 5_000, unknown: 0 });
+    expect(again.run().tasks[0].state).toBe('waiting');
+    await quit(again);
+  }
+}, 60_000);
+
 it('never counts a worker twice while its task moves to another model', async () => {
   let release!: () => void, busy = false;
   const held = new Promise<void>(done => { release = done; });

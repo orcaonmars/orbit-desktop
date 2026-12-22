@@ -352,7 +352,9 @@ export class LeadEngine {
       for (const [index, task] of run.tasks.entries()) {
         if (finished(task)) continue;
         if (task.state !== 'running' && task.state !== 'reviewing' && !(task.state === 'capped' && task.taskId)) continue;
-        this.#settle(run, task, undefined, !busy.has(index + 1));
+        // A finished worker is counted before its work is checked. An older version didn't mark it, but a paid worker that isn't counted always holds a share.
+        const counted = task.state === 'reviewing' || (!isLocalProvider(run.models[task.model].provider) && !task.reserved);
+        if (!counted) this.#settle(run, task, undefined, !busy.has(index + 1));
         this.#record(task, 'interrupted');
         this.#reset(task);
       }
