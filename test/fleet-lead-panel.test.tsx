@@ -242,6 +242,13 @@ it('lists what clearing a run deletes and what stays', () => {
   expect(race).not.toMatch(/workers’ copies|Delete copies/);
 });
 
+it('never shows a total as complete when a passed-on model has no known cost', () => {
+  const use = { provider: 'ollama' as const, model: 'passed-on' };
+  const value = run({ phase: 'running', ...use, models: [use], spentMicros: 0, costs: [] });
+  expect(render(value)).not.toContain('Part of the cost is unknown');
+  for (const more of [{ passedOn: ['passed-on'] }, { costs: [{ kind: 'work' as const, ...use, count: 1, micros: 0, unknown: 1, unknownMicros: 0 }] }]) expect(render({ ...value, ...more })).toMatch(/US\$0\S* of US\$2\.00\D* · Part of the cost is unknown/);
+});
+
 it('shows why a chosen version could not join, and offers the choice again even for one version', () => {
   const value = run({ phase: 'running' });
   value.tasks[0] = { ...value.tasks[0], state: 'entered', race: 1, entry: { spentMicros: 10, ms: 1000, files: 1 } };

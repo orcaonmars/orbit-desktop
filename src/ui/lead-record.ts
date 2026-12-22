@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { leadLimits, leadPaid, type LeadActor, type LeadCost, type LeadModel, type LeadRunView } from '../fleet-lead';
+import { leadCostOpen, leadLimits, leadPaid, type LeadActor, type LeadCost, type LeadModel, type LeadRunView } from '../fleet-lead';
 import { shareText } from '../private-text';
 import { isLocalProvider, presets } from '../shared';
 import { checkStates, costKinds, decisions, effortNames, outcomes, phaseText, roles, spent, taskStates, usd } from './lead-labels';
@@ -79,6 +79,7 @@ export function runRecord(run: LeadRunView): string {
   lines.push('## ' + uiText(en.fleet_lead_costs), '');
   if (paid) lines.push(uiText(en.fleet_lead_record_total, spent(run.spentMicros), usd(run.capMicros)), '');
   if (run.unknownMicros) lines.push(uiText(en.fleet_lead_costs_unknown, spent(run.unknownMicros)), '');
+  if (leadCostOpen(run)) lines.push(uiText(en.fleet_lead_cost_open) + '.', '');
   if (run.heldMicros) lines.push(uiText(en.fleet_lead_costs_held, usd(run.heldMicros)), '');
   if (!run.costs) lines.push(uiText(en.fleet_lead_record_no_costs), '');
   else if (!run.costs.length) lines.push(uiText(en.fleet_lead_record_none_yet), '');

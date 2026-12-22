@@ -1805,6 +1805,7 @@ const catalog = {
   "Workers are running.": "执行者正在工作。",
   "Orbit closed before these paid requests were finished. If you continue, Orbit may send them again, and you may be billed a second time.": "以下付费请求尚未完成，Orbit 就已关闭。如果继续，Orbit 可能会重新发送这些请求，你可能会被再次收费。",
   "Orbit closed before the plan was finished. This paid request may still be billed, and a new run sends another one.": "计划尚未完成，Orbit 就已关闭。这个付费请求仍可能被收费，而新的运行会再发送一次请求。",
+  "Part of the cost is unknown": "部分费用未知",
   "This run is paused. Finished work is safe. Continue tries the same step again.": "本次运行已暂停。已完成的工作不受影响，点“继续”会重试同一步。",
   "Orbit closed during this run. Finished work is safe. Continue when you are ready.": "运行期间 Orbit 已关闭。已完成的工作不受影响，准备好后即可继续。",
   "The work is on its own branch, ready for your review.": "成果已保存在单独的分支上，等待你审核。",

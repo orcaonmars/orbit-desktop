@@ -292,7 +292,9 @@ shared with `fleet: true`. A shared parent folder isn't enough.
 `model`, `parallel`, `turns`, `minutes`, `full`, `tasks`, `log` (the last 40 decisions), and optionally
 `capUsd` and `spentUsd` (absent for a model on the PC), `unknownUsd`, `branch`, `problem`, and `revision` or `reviewOnPc`.
 `spentUsd` is everything counted against the cap. `unknownUsd` is the part of it held for requests whose cost never
-arrived, so it is a limit, not a bill. Without it, don't say that every cost is known: older PCs never send it.
+arrived, so it is a limit, not a bill. When it is 0, part of the cost is unknown and nothing is held for it, for example
+because Ollama ran a model on its own servers: say that part of the cost is unknown, and show no amount for it.
+`problem` says the same in words. Without `unknownUsd`, don't say that every cost is known: older PCs never send it.
 A task has `number`, `name`, `scope`, `after`, `state` and `attempt`. A decision has `seq`, `at`, `by`
 (`owner`, `phone`, `lead` or `orbit`), `kind`, `task?` and `detail?`. Show an unknown value as text.
 

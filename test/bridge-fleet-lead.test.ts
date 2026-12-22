@@ -85,6 +85,18 @@ it('says which part of the spending is unknown, and only when there is some', as
   for (const field of ['capUsd', 'spentUsd', 'unknownUsd']) expect(await get()).not.toHaveProperty(field);
 });
 
+it('says that a cost is unknown when no amount is known for it', async () => {
+  await hello();
+  const local = { provider: 'ollama' as const, model: 'passed-on' };
+  run = { ...run!, ...local, models: [local], spentMicros: 0, unknownMicros: undefined, costs: [{ kind: 'work', ...local, count: 1, micros: 0, unknown: 1, unknownMicros: 0 }] };
+  expect(await get()).toMatchObject({ capUsd: 2, spentUsd: 0, unknownUsd: 0, problem: expect.stringContaining('Part of the cost is unknown') });
+  // Known before the first cost arrives.
+  run = { ...run, costs: [], passedOn: ['passed-on'], problem: 'It stopped.' };
+  expect(await get()).toMatchObject({ unknownUsd: 0, problem: expect.stringMatching(/^It stopped\. Part of the cost is unknown/) });
+  run = { ...run, passedOn: undefined, problem: undefined };
+  for (const field of ['capUsd', 'spentUsd', 'unknownUsd', 'problem']) expect(await get()).not.toHaveProperty(field);
+});
+
 it('takes one exact shape for approving a result and sending work back', () => {
   expect(parse({ run: 'r', action: 'apply', review: 'v' })).toEqual({ id: 1, type: 'fleet.lead.act', run: 'r', action: 'apply', review: 'v' });
   expect(parse({ run: 'r', action: 'send-back', task: 2, note: 'Add a total', output: true })).toMatchObject({ task: 2, note: 'Add a total', output: true });

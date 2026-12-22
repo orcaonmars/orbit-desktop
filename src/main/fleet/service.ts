@@ -137,7 +137,7 @@ export class FleetService {
     this.#goalRun = new GoalRun(this.#fleet, this.#userData, id => this.#store.markGoal(id), this.#onChange);
     this.lead = new LeadEngine({ fleet: this.#fleet, directory: this.#userData, changed: this.#onChange, onError: this.#onError, now: this.#now, checks: sandboxedChecks(this.#userData, () => this.#port('lead-check')),
       approve: (id, approvalId) => this.approve(id, approvalId, true),
-      ask: (use, messages, signal) => this.#askLead(use, messages, signal) });
+      ask: (use, messages, signal) => this.#askLead(use, messages, signal), elsewhere: use => checkCloud(use.provider, use.model) });
     this.#fleet.subscribe(() => {
       this.#browsers.releaseEnded(id => this.#fleet.task(id));
       for (const id of this.#pages.keys()) {

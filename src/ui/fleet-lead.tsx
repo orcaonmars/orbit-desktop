@@ -3,7 +3,7 @@ import { standardPrice } from '../model-prices';
 import { dateLocale, message as uiText } from './locale';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { planLimits } from '../fleet-plan';
-import { leadActive, leadEstimate, leadPassedOn, leadLimits, maxLeadRate, validRate, leadPaid, leadPresets, type LeadApplyReview, type LeadCheckView, type LeadRaceEntry, type LeadDecision, type LeadModel, type LeadClosing,
+import { leadActive, leadEstimate, leadCostOpen, leadPassedOn, leadLimits, maxLeadRate, validRate, leadPaid, leadPresets, type LeadApplyReview, type LeadCheckView, type LeadRaceEntry, type LeadDecision, type LeadModel, type LeadClosing,
   type LeadPicks, type LeadPreset, type LeadPrice, type LeadRunView, type LeadScore, type LeadStatus } from '../fleet-lead';
 import { fleetLimits, type FleetKey } from '../fleet-types';
 import { efforts, type Effort } from '../preferences';
@@ -620,7 +620,7 @@ export function LeadPanel({ status, keys, stale, refresh }: { status?: LeadStatu
         <p role="status">{uiText(phaseText(run))}</p>
         {run.problem && <p className="error">{run.problem}</p>}
         <p className="fleet-note">{presets[run.provider].label} · {modelName(run)}{!leadPaid(run) ? ' · ' + uiText(en.fleet_lead_free)
-          : uiText(run.unknownMicros ? en.fleet_lead_counted_of_cap : en.fleet_spent_of_cap, spent(run.spentMicros), usd(run.capMicros), spent(run.unknownMicros ?? 0))} · {uiText(en.fleet_lead_limits, run.parallel, run.turns, run.minutes)}</p>
+          : uiText(run.unknownMicros ? en.fleet_lead_counted_of_cap : en.fleet_spent_of_cap, spent(run.spentMicros), usd(run.capMicros), spent(run.unknownMicros ?? 0)) + (leadCostOpen(run) ? ' · ' + uiText(en.fleet_lead_cost_open) : '')} · {uiText(en.fleet_lead_limits, run.parallel, run.turns, run.minutes)}</p>
         <p className="fleet-note">{uiText(en.fleet_lead_from)} <code>{run.commit.slice(0, 12)}</code></p>
       </div>
       {run.tasks.length > 0 && <Tasks run={run} act={act} busy={blocked}/>}

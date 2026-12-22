@@ -52,7 +52,7 @@ const isPlan = (messages: LeadMessage[]) => messages[0].content.startsWith('You 
 const isReview = (messages: LeadMessage[]) => messages[0].content.startsWith('You review');
 
 /** One Orbit process: its own Fleet and lead, sharing only the data folder with the next one. */
-async function boot(work: Work, ask: Ask, provider: 'lmstudio' | 'openai' = 'lmstudio', now = Date.now, checks?: (directory: string) => Promise<CheckRunner>, facts?: (use: LeadModel) => LeadFacts) {
+async function boot(work: Work, ask: Ask, provider: 'lmstudio' | 'openai' = 'lmstudio', now = Date.now, checks?: (directory: string) => Promise<CheckRunner>, facts?: (use: LeadModel) => LeadFacts, elsewhere?: () => Promise<unknown>) {
   const pool = new KeyPool();
   if (provider === 'openai') for (const key of ['a', 'b', 'c']) pool.add({ provider, secretFingerprint: fingerprintOf(key), mask: '••••' + key, label: key });
   const fleet = new Fleet({ pool, concurrency: 3, runTurn: async request => ({ text: 'Finished this part.\nSTATUS: DONE', tokens: 10, costMicros: request.task.provider === 'lmstudio' ? 0 : 5_000, ...await work(request) }) });
@@ -60,7 +60,7 @@ async function boot(work: Work, ask: Ask, provider: 'lmstudio' | 'openai' = 'lms
   const approve = vi.fn();
   // Nothing here asks a program that happens to run on this PC.
   const known = leadFacts(async () => { throw new Error('offline'); });
-  const engine = new LeadEngine({ fleet, directory: data, approve, facts: async use => facts?.(use) ?? known(use), free: async () => free, ...(checks ? { checks } : {}), changed: () => {}, now: () => now(),
+  const engine = new LeadEngine({ fleet, directory: data, approve, facts: async use => facts?.(use) ?? known(use), free: async () => free, ...(checks ? { checks } : {}), ...(elsewhere ? { elsewhere } : {}), changed: () => {}, now: () => now(),
     ask: async (use, messages) => { asked.push(messages); return ask(messages, use); } });
   await engine.load();
   fleet.start(5);
@@ -1273,6 +1273,29 @@ it.each([true, false])('counts nothing for a paid worker that had sent no reques
   const next = await boot(async () => {}, () => ({ text: accept }), 'openai');
   expect(next.run().spentMicros).toBe(known ? 1_000 : 1_000 + heldMicros!);
   expect(next.run().unknownMicros).toBe(known ? undefined : heldMicros);
+}, 60_000);
+
+it.each(['its next request', 'its first request'])('keeps the cost unknown when Ollama passes a model on during %s and Orbit closes then', async when => {
+  const use: LeadModel = { provider: 'ollama', model: 'passed-on-' + randomUUID() };
+  const away = () => noteOllama(use.model, { remote_host: 'https://ollama.com' });
+  let turns = 0;
+  const elsewhere = async () => { if (when === 'its first request') away(); };
+  const env = await boot(async request => {
+    if (++turns === 1 && when === 'its next request') { away(); return { text: 'Part one.\nSTATUS: CONTINUE', costMicros: 0 }; }
+    await new Promise((_, reject) => request.signal.addEventListener('abort', () => reject(new Error('stopped'))));
+  }, messages => ({ text: isPlan(messages) ? plan({ name: 'A', folder: 'src' }, { name: 'B', folder: 'test', after: [1] }) : accept }), 'lmstudio', Date.now, undefined, undefined, elsewhere);
+  await begin(env, use);
+  await until(() => turns === (when === 'its first request' ? 1 : 2));
+  const cut = await readFile(saveFile(), 'utf8');
+  await quit(env);
+  await writeFile(saveFile(), cut);
+  // The next process hasn't asked Ollama yet.
+  noteOllama(use.model, {});
+  const next = await boot(async () => {}, () => ({ text: accept }));
+  expect(next.run().unfinished).toMatchObject([{ kind: 'work', task: 1, model: use.model }]);
+  expect(cost(next, 'work')).toMatchObject({ count: 1, unknown: 1 });
+  expect(next.run().passedOn).toEqual([use.model]);
+  await expect(next.engine.resume('phone')).rejects.toThrow(/billed a second time/);
 }, 60_000);
 
 it.each([['this version', 'checked'], ['this version', 'handed over'], ['an older version', 'checked'], ['an older version', 'handed over'], ['an older version without bills', 'checked']])('counts a finished paid worker once after a crash in a file saved by %s while its work was %s', async (by, step) => {

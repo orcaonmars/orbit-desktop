@@ -147,6 +147,8 @@ export interface LeadRunView {
   heldMicros?: number;
   /** Absent for a run that an older version of Orbit saved. */
   costs?: LeadCost[];
+  /** Ollama models that turned out to run on Ollama's own servers during this run. */
+  passedOn?: string[];
   /** Paid requests that were not finished when Orbit closed. Sending one again may be billed a second time. */
   unfinished?: LeadUnfinished[];
   parallel: number;
@@ -227,13 +229,16 @@ export const leadLimits = { turns: 20, minutes: 30, parallel: 2, log: 300, note:
 export const leadActive = (phase: LeadPhase) => phase === 'planning' || phase === 'plan-review' || phase === 'running' || phase === 'interrupted';
 
 /** Whether Ollama passed this model on to its own servers during the run, so it isn't free after all and nobody knows its price. */
-export const leadPassedOn = (run: Pick<LeadRunView, 'costs'>, use: LeadModel) => isLocalProvider(use.provider)
-  && Boolean(run.costs?.some(item => item.unknown && item.provider === use.provider && item.model === use.model));
+export const leadPassedOn = (run: Pick<LeadRunView, 'costs' | 'passedOn'>, use: LeadModel) => isLocalProvider(use.provider)
+  && Boolean((use.provider === 'ollama' && run.passedOn?.includes(use.model)) || run.costs?.some(item => item.unknown && item.provider === use.provider && item.model === use.model));
+
+/** Part of the cost is unknown, and no amount is held for it. The spent total alone would look complete. */
+export const leadCostOpen = (run: Pick<LeadRunView, 'costs' | 'passedOn'>) => Boolean(run.passedOn?.length || run.costs?.some(item => item.unknown && !item.unknownMicros));
 
 /** Whether anything in this run can cost money. */
-export const leadPaid = (run: Pick<LeadRunView, 'provider' | 'models' | 'costs'>) => !isLocalProvider(run.provider) || run.models.some(item => !isLocalProvider(item.provider))
+export const leadPaid = (run: Pick<LeadRunView, 'provider' | 'models' | 'costs' | 'passedOn'>) => !isLocalProvider(run.provider) || run.models.some(item => !isLocalProvider(item.provider))
   // Ollama can pass a model on to its own servers.
-  || Boolean(run.costs?.some(item => item.unknown));
+  || Boolean(run.passedOn?.length || run.costs?.some(item => item.unknown));
 
 /**
  * A rough cost range for one worker in millionths of a dollar: from a few short replies to every allowed turn with a full context.
