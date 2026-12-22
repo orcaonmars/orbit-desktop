@@ -190,8 +190,8 @@ export interface LeadRaceEntry { task: number; files: { path: string; change?: W
 /** What clearing a finished run deletes and keeps. Only copies that hold changed files are listed. */
 export interface LeadClosing {
   run: string;
-  /** `files` is absent when the copy couldn't be read. */
-  copies: { task: number; name: string; state: LeadTaskState; root: string; files?: string[]; more?: number }[];
+  /** `files` is absent when the work couldn't be read. A finished race version has no folder any more, only its commit. */
+  copies: { task: number; name: string; state: LeadTaskState; root?: string; commit?: string; model?: string; files?: string[]; more?: number }[];
   /** The branch with the accepted work. It stays. */
   branch?: string;
 }

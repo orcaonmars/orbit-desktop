@@ -24,7 +24,8 @@ import { markStep } from '../src/main/fleet/monitor';
 import type { CheckRunner } from '../src/main/fleet/lead-check';
 import { noteOllama } from '../src/main/ollama-cloud';
 import { leadFacts, type LeadFacts } from '../src/main/fleet/lead-models';
-import { LeadEngine, type LeadMessage, type LeadReply } from '../src/main/fleet/lead-engine';
+import { leadRef } from '../src/main/fleet/lead-git';
+import { LeadEngine, parseSaved, type LeadMessage, type LeadReply } from '../src/main/fleet/lead-engine';
 
 let directory: string, root: string, data: string;
 const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -290,6 +291,98 @@ it('keeps finished work for another review when the worker for its fix cannot st
   expect(refused).toBeGreaterThan(0);
   expect(work.mock.calls.map(([request]) => [request.task.title, request.task.goal.includes('fix these points')])).toEqual([['A', false], ['A', true], ['B', false]]);
   expect(git('show', env.run().branch + ':src/new.md')).toBe('fixed');
+}, 60_000);
+
+it('lists the finished versions of a race that was stopped before one was kept', async () => {
+  const env = await boot(async request => write(request, 'new.md', 'by ' + request.task.model + '\n'),
+    messages => ({ text: isPlan(messages) ? plan({ name: 'A', folder: 'src', model: 1 }, { name: 'B', folder: 'test', model: 1, after: [1] }) : accept, costMicros: 10 }), 'openai');
+  await env.engine.start(input(twoModels));
+  await phase(env, 'plan-review');
+  await env.engine.race(env.run().revision, 1, [0, 1], 'owner');
+  await env.engine.approve(env.run().revision, 'owner');
+  await until(() => states(env).filter(state => state === 'entered').length === 2);
+  await env.engine.stop('owner');
+  const { copies } = await env.engine.closing();
+  expect(copies).toMatchObject([{ name: 'A', model: 'gpt-5-mini', files: ['src/new.md'] }, { name: 'A', model: 'gpt-5', files: ['src/new.md'] }]);
+  expect(copies.map(copy => git('show', copy.commit + ':src/new.md'))).toEqual(['by gpt-5-mini', 'by gpt-5']);
+}, 60_000);
+
+it('keeps an unfinished copy until its retry has a new one', async () => {
+  const env = await boot(async request => {
+    if (request.task.title !== 'A') return write(request, 'new.md', 'x\n');
+    await write(request, 'half.md', 'half done\n');
+    free = 1024;
+    return { text: '', tokens: 0 };
+  }, messages => ({ text: isPlan(messages) ? plan({ name: 'A', folder: 'src' }, { name: 'B', folder: 'test' }) : accept }));
+  await begin(env);
+  await until(() => ['ready', 'failed'].includes(env.run().phase));
+  expect(states(env)[0]).toBe('failed');
+  const copy = (await env.engine.closing()).copies.find(item => item.name === 'A')!;
+  expect(copy.files).toEqual(['src/half.md']);
+  expect(await readFile(join(copy.root!, 'half.md'), 'utf8')).toBe('half done\n');
+}, 60_000);
+
+it.each(['owner', 'reviewer'])('tells a worker that takes over what the %s asked to change', async from => {
+  let release!: () => void, busy = false, rejected = from === 'owner';
+  const held = new Promise<void>(done => { release = done; });
+  const goals: string[] = [];
+  const env = await boot(async request => {
+    if (!request.task.goal.includes('Add a currency') && request.task.model !== 'gpt-5') return write(request, 'new.md', 'x\n');
+    goals.push(request.task.goal);
+    await write(request, 'more.md', request.task.model + '\n');
+    if (request.task.model === 'gpt-5-mini') { busy = true; await held; return { text: 'Half.' }; }
+  }, messages => {
+    if (isPlan(messages)) return { text: plan({ name: 'A', folder: 'src', model: 1 }, { name: 'B', folder: 'test', model: 1 }), costMicros: 10 };
+    if (rejected || !messages[1].content.includes('Task: A')) return { text: accept, costMicros: 10 };
+    rejected = true;
+    return { text: '{"accept":false,"reason":"Not done.","findings":["src/new.md: Add a currency."]}', costMicros: 10 };
+  }, 'openai');
+  await begin(env, { ...twoModels, capUsd: 5 });
+  if (from === 'owner') {
+    await phase(env, 'ready');
+    await env.engine.sendBack(1, 'Add a currency.', false, 'owner');
+  }
+  await until(() => busy);
+  await env.engine.assign(undefined, 1, 1, 'owner');
+  release();
+  await phase(env, 'ready');
+  expect(goals).toHaveLength(2);
+  expect(goals[1]).toContain('Add a currency');
+  expect(goals[1]).toContain('Another worker started this task in the same copy');
+}, 60_000);
+
+it.each([['a fix', false], ['a fix', true], ['another model', false]])('continues in the same copy when %s waits for a higher cap (restart %s)', async (next, restart) => {
+  const starts: boolean[] = [];
+  const goals: string[] = [];
+  let reviews = 0, busy = false, release!: () => void;
+  const held = new Promise<void>(done => { release = done; });
+  const work: Work = async request => {
+    if (request.task.title !== 'A') return write(request, 'new.md', 'x\n');
+    starts.push(await readFile(join(request.task.workspace!, 'whole.md')).then(() => true, () => false));
+    goals.push(request.task.goal);
+    await write(request, 'whole.md', 'x' + starts.length + '\n');
+    if (next === 'another model' && starts.length === 1) { busy = true; await held; return { text: 'Half.', costMicros: 60_000 }; }
+    return { costMicros: starts.length === 1 ? 60_000 : 1_000 };
+  };
+  const ask: Ask = messages => ({ text: isPlan(messages) ? plan({ name: 'A', folder: 'src', model: 1 }, { name: 'B', folder: 'test', model: 1, after: [1] })
+    : next === 'a fix' && !reviews++ ? '{"accept":false,"reason":"No title.","findings":["src/whole.md: add a title"]}' : accept, costMicros: 10 });
+  let env = await boot(work, ask, 'openai');
+  await begin(env, { ...twoModels, capUsd: 0.08 });
+  if (next === 'another model') {
+    await until(() => busy);
+    await env.engine.assign(undefined, 1, 1, 'owner');
+    release();
+  }
+  await until(() => states(env)[0] === 'capped' && !env.run().tasks[0].taskId);
+  if (restart) {
+    await quit(env);
+    env = await boot(work, ask, 'openai');
+  }
+  await env.engine.raiseCap(1, env.run().tasks[0].capped!.raise, 'owner');
+  if (restart) await env.engine.resume('owner');
+  await until(() => starts.length === 2);
+  expect(starts).toEqual([false, true]);
+  expect(goals[1]).toContain(next === 'a fix' ? 'src/whole.md: add a title' : 'Files changed so far: whole.md');
 }, 60_000);
 
 it('keeps workers in one folder apart while one of them retries its start', async () => {
@@ -1186,6 +1279,108 @@ it.each(['stopped', 'cut off by a restart'])('counts a local worker that was %s 
   }
 }, 60_000);
 
+/** Git can't move the run's ref while this file exists, as when a scanner or another Git command holds it. */
+async function holdRef(env: Env) {
+  const lock = join(root, '.git', ...leadRef(env.run().id).split('/')) + '.lock';
+  await mkdir(join(lock, '..'), { recursive: true });
+  await writeFile(lock, '');
+  return () => rm(lock, { force: true });
+}
+
+/** Wait until a failed save is written down. Slow on purpose, so reading doesn't hold the file. */
+const savedTrip = async () => { while (!JSON.parse(await readFile(saveFile(), 'utf8')).run?.tasks[0]?.trips) await new Promise(resolve => setTimeout(resolve, 100)); };
+
+it.each(['goes on', 'closes and opens again'])('pays for a review once when only saving the result fails and Orbit %s', async how => {
+  let reviews = 0, letGo = async () => {};
+  const work: Work = async request => write(request, 'new.md', 'x\n');
+  const ask: Ask = async messages => {
+    if (isPlan(messages)) return { text: plan({ name: 'A', folder: 'src' }, { name: 'B', folder: 'test', after: [1] }), costMicros: 1_000 };
+    if (++reviews === 1) letGo = await holdRef(env);
+    return { text: accept, costMicros: 1_000 };
+  };
+  const env: Env = await boot(work, ask, 'openai');
+  await env.engine.setFull(true, true);
+  await env.engine.start(input({ provider: 'openai', model: 'gpt-5-mini', capUsd: 1 }));
+  await savedTrip();
+  let last = env;
+  if (how === 'goes on') await letGo();
+  else {
+    await quit(env);
+    await letGo();
+    last = await boot(work, ask, 'openai');
+    // Nothing would be sent twice, so it goes on by itself.
+    expect(last.run()).not.toHaveProperty('unfinished');
+  }
+  await phase(last, 'ready');
+  expect(reviews).toBe(2);
+  expect(last.engine.status().scores!.reduce((sum, item) => sum + item.accepted, 0)).toBe(2);
+  expect(last.run().log.filter(entry => entry.kind === 'result-accepted')).toHaveLength(2);
+  expect(cost(last, 'review')).toMatchObject({ count: 2, micros: 2_000, unknown: 0 });
+  expect(ends(last)).toEqual([[['accepted', 1]], [['accepted', 1]]]);
+}, 60_000);
+
+it.each(['goes on', 'closes and opens again'])('pays for a comparison once when only saving the kept version fails and Orbit %s', async how => {
+  let compares = 0, letGo = async () => {};
+  const ask: Ask = async messages => {
+    if (messages[0].content.startsWith('You compare')) { if (++compares === 1) letGo = await holdRef(env); return { text: '{"pick":2,"reason":"Best."}', costMicros: 10 }; }
+    return { text: isPlan(messages) ? raced({ race: [2] }) : accept, costMicros: 10 };
+  };
+  const env: Env = await boot(versions, ask, 'openai');
+  await env.engine.setFull(true, true);
+  await env.engine.start(input(hosted({ models: [mini, strong] })));
+  await savedTrip();
+  let last = env;
+  if (how === 'goes on') await letGo();
+  else {
+    await quit(env);
+    await letGo();
+    last = await boot(versions, ask, 'openai');
+    expect(last.run()).not.toHaveProperty('unfinished');
+  }
+  await phase(last, 'ready');
+  expect(compares).toBe(1);
+  expect(last.engine.status().scores!.map(item => [item.races, item.wins]).sort()).toEqual([[1, 0], [1, 1]]);
+  expect(last.run().log.filter(entry => entry.kind === 'race-kept')).toHaveLength(1);
+  expect(last.run().tasks.map(task => task.state)).toEqual(['done', 'done', 'skipped']);
+  expect(git('show', last.run().branch + ':src/new.md')).toBe('by gpt-5.5');
+}, 60_000);
+
+it('reviews the next worker’s result again after a refused one, and never reuses a damaged review', async () => {
+  let reviews = 0;
+  const env = await boot(async request => write(request, 'new.md', 'try ' + request.task.id + '\n'), messages => ({ text: isPlan(messages) ? apart : ++reviews === 1 ? '{"accept":false,"reason":"No.","findings":["src/new.md: more"]}' : accept, costMicros: 10 }), 'openai');
+  await begin(env, hosted());
+  await phase(env, 'ready');
+  expect(reviews).toBe(3);
+  await quit(env);
+  const saved = JSON.parse(await readFile(saveFile(), 'utf8'));
+  saved.run.tasks[0].verdict = { worker: randomUUID(), result: { accept: 'yes' } };
+  expect(parseSaved(saved)!.run!.tasks[0]).not.toHaveProperty('verdict');
+}, 60_000);
+
+it.each(['compare', 'answer'])('stops asking about a paid %s that Orbit won’t send once Full autonomy is off', async kind => {
+  let finish: (() => void) | undefined;
+  const start = kind === 'compare' ? 'You compare' : 'You lead this work';
+  const env = await boot(kind === 'compare' ? versions : async () => ({ text: 'Part one.', question: 'Which name?' }), async messages => {
+    if (messages[0].content.startsWith(start)) await new Promise<void>(resolve => { finish = resolve; });
+    return { text: isPlan(messages) ? raced(kind === 'compare' ? { race: [2] } : {}) : accept, costMicros: 10 };
+  }, 'openai');
+  await env.engine.setFull(true, true);
+  await env.engine.start(input(hosted({ models: [mini, strong] })));
+  await until(() => finish);
+  const cut = await onDisk(kind);
+  const closing = env.engine.dispose();
+  finish!();
+  env.fleet.dispose();
+  await closing;
+  await writeFile(saveFile(), cut);
+  const next = await boot(versions, () => ({ text: accept, costMicros: 10 }), 'openai');
+  expect(next.run().unfinished).toMatchObject([{ kind }]);
+  await next.engine.setFull(false, true);
+  expect(next.run()).not.toHaveProperty('unfinished');
+  await next.engine.resume('phone');
+  expect(next.run().phase).toBe('running');
+}, 60_000);
+
 it('doesn’t ask about a local worker, and writes nothing down for it', async () => {
   let started = 0;
   const env = await boot(async request => { started++; await new Promise((_, reject) => request.signal.addEventListener('abort', () => reject(request.signal.reason))); }, messages => ({ text: isPlan(messages) ? apart : accept }));
@@ -1409,9 +1604,9 @@ it('lists rejected and stopped work before clearing a run, and removes only this
   expect(closing).toEqual({ run: env.run().id, branch: env.run().branch, copies: [
     { task: 2, name: 'Rejected', state: 'failed', files: ['test/new.md'], root: expect.stringContaining('fleet-lead-' + env.run().id) },
     { task: 3, name: 'Stopped', state: 'skipped', files: ['docs/new.md'], root: expect.stringContaining('fleet-lead-' + env.run().id) }] });
-  expect(await readFile(join(closing.copies[0].root, 'new.md'), 'utf8')).toBe('text\n');
+  expect(await readFile(join(closing.copies[0].root!, 'new.md'), 'utf8')).toBe('text\n');
   await expect(env.engine.dismiss('another-run')).rejects.toThrow(/run changed/);
-  expect(existsSync(closing.copies[0].root)).toBe(true);
+  expect(existsSync(closing.copies[0].root!)).toBe(true);
 
   // A saved run that points somewhere else must not make Orbit delete it.
   const branch = env.run().branch!;
@@ -1425,7 +1620,7 @@ it('lists rejected and stopped work before clearing a run, and removes only this
   expect((await next.engine.closing()).copies.map(copy => copy.task)).toEqual([2]);
   await next.engine.dismiss(next.run().id);
   expect(next.engine.status().run).toBeUndefined();
-  expect(existsSync(closing.copies[0].root)).toBe(false);
+  expect(existsSync(closing.copies[0].root!)).toBe(false);
   expect(await readFile(join(mine, 'draft.md'), 'utf8')).toBe('mine\n');
   expect(git('show', branch + ':src/new.md')).toBe('text');
 }, 60_000);
@@ -2285,7 +2480,8 @@ it('stops one worker without touching the other, its files or its result', async
   await begin(env);
   await until(() => env.fleet.snapshot().totals.running === 2);
   env.fleet.stop(env.run().tasks[0].taskId!);
-  await until(() => states(env)[0] === 'failed');
+  // The third task is skipped one step after the first one's failure is saved.
+  await until(() => states(env)[0] === 'failed' && states(env)[2] !== 'waiting');
   expect([env.run().phase, states(env)]).toEqual(['running', ['failed', 'running', 'skipped']]);
   release();
   await phase(env, 'ready');

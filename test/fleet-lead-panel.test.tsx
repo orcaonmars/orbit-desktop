@@ -236,4 +236,8 @@ it('lists what clearing a run deletes and what stays', () => {
   const other = show({ run: 'run', copies: [copy] });
   expect(other).toContain('can’t list the changed files');
   expect(other).toContain('no branch with accepted work');
+  const commit = 'c'.repeat(40);
+  const race = show({ run: 'run', copies: [{ task: 1, name: 'Reader', state: 'skipped', commit, model: 'gpt-5-mini', files: ['src/new.md'] }] });
+  for (const text of ['finished race versions', 'gpt-5-mini', 'git branch kept-cccccccccccc ' + commit, 'src/new.md', 'Clear anyway']) expect(race).toContain(text);
+  expect(race).not.toMatch(/workers’ copies|Delete copies/);
 });

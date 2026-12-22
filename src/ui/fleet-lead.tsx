@@ -531,18 +531,20 @@ function Scores({ scores, act, busy }: { scores: LeadScore[]; act: Act; busy: bo
 
 /** What goes and what stays, before a run with unfinished or rejected work is cleared. */
 export function ClosingQuestion({ closing, busy, cancel, confirm }: { closing: LeadClosing; busy: boolean; cancel: () => void; confirm: () => void }) {
-  return <div className="fleet-warning" role="group" aria-label={uiText(en.fleet_lead_closing)}>
-    <p>{uiText(en.fleet_lead_closing)}</p>
-    <ul>{closing.copies.map(copy => <li key={copy.task}>
-      {copy.task}. <bdi>{plain(copy.name)}</bdi> · {uiText(taskStates[copy.state])}
-      <div className="fleet-folder-path"><code>{copy.root}</code></div>
+  const list = (rows: LeadClosing['copies']) => <ul>{rows.map(copy => <li key={copy.task}>
+      {copy.task}. <bdi>{plain(copy.name)}</bdi> · {copy.commit ? <bdi>{plain(copy.model ?? '')}</bdi> : uiText(taskStates[copy.state])}
+      <div className="fleet-folder-path"><code>{copy.commit ? 'git branch kept-' + copy.commit.slice(0, 12) + ' ' + copy.commit : copy.root}</code></div>
       {copy.files ? <ul>{copy.files.map(path => <li key={path}><code>{plain(path)}</code></li>)}{copy.more ? <li>{uiText(en.fleet_lead_closing_more, copy.more)}</li> : null}</ul>
-        : <p>{uiText(en.fleet_lead_closing_unread)}</p>}
-    </li>)}</ul>
+        : <p>{uiText(copy.commit ? en.fleet_lead_closing_version_unread : en.fleet_lead_closing_unread)}</p>}
+    </li>)}</ul>;
+  const copies = closing.copies.filter(copy => !copy.commit), versions = closing.copies.filter(copy => copy.commit);
+  return <div className="fleet-warning" role="group" aria-label={uiText(copies.length ? en.fleet_lead_closing : en.fleet_lead_closing_versions)}>
+    {copies.length > 0 && <><p>{uiText(en.fleet_lead_closing)}</p>{list(copies)}</>}
+    {versions.length > 0 && <><p>{uiText(en.fleet_lead_closing_versions)}</p>{list(versions)}</>}
     <p>{closing.branch ? <>{uiText(en.fleet_lead_closing_stays)} <code>{closing.branch}</code></> : uiText(en.fleet_lead_closing_no_branch)}</p>
     <div className="fleet-row-actions">
       <button className="secondary" autoFocus disabled={busy} onClick={cancel}>{uiText(en.cancel)}</button>
-      <button className="secondary" disabled={busy} onClick={confirm}>{uiText(en.fleet_lead_closing_delete)}</button>
+      <button className="secondary" disabled={busy} onClick={confirm}>{uiText(copies.length ? en.fleet_lead_closing_delete : en.fleet_lead_closing_anyway)}</button>
     </div>
   </div>;
 }

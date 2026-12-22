@@ -178,7 +178,7 @@ Open **Workers on this task** under a task to see every worker that worked on it
 
 A run can finish even when a task failed, was left out or changed nothing. **Review changes** and the Windows prompt name those tasks, so you can ask for a change or apply the rest. They also name a task that was finished before another task it builds on changed.
 
-**Clear and plan another** deletes the copies of workers whose changes never joined the result. If any hold changed files, Orbit first lists them by task, with their folder, and asks. The branch with the accepted work stays.
+**Clear and plan another** deletes the copies of workers whose changes never joined the result. If any hold changed files, Orbit first lists them by task, with their folder, and asks. If a race was stopped before a version was kept, Orbit lists the finished versions too, each with the Git command that keeps it. The branch with the accepted work stays.
 
 Workers that share a folder take turns, so neither misses the other's change.
 
