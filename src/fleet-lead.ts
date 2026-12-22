@@ -113,8 +113,8 @@ export interface LeadTaskView {
   capped?: LeadCapped;
   /** In a race, the number of the first task that does this same work. The others use different models, and one version is kept. */
   race?: number;
-  /** What this model's version took. `unknown` means part of its cost never arrived. Present while a race waits for a choice. */
-  entry?: { spentMicros: number; unknown?: true; ms: number; files: number; check?: LeadCheckView };
+  /** What this model's version took. `unknown` means part of its cost never arrived, `saving` that a version of this race is being chosen or added now. Present while a race waits for a choice. */
+  entry?: { spentMicros: number; unknown?: true; saving?: true; ms: number; files: number; check?: LeadCheckView };
   /** The finished result is being changed because the owner asked. If that fails, the result stays as it was. */
   again?: true;
   /** Workers that ended, oldest first. */

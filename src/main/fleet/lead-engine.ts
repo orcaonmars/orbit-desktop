@@ -681,7 +681,8 @@ export class LeadEngine {
     if (task?.state !== 'entered' || run.tasks[(number as number) - 1] !== task) throw new Error('This version isn’t waiting for a choice.');
     if (this.#checkStop) throw new Error('Wait for the checks to finish, or stop them first.');
     const first = task.race!;
-    if (this.#ops.has(first) || this.#racers(run, first).some(item => item.task.state !== 'entered' && !terminal(item.task.state))) throw new Error('Wait for every model in this race to finish, or leave it out.');
+    if (this.#ops.has(first)) throw new Error('Orbit is still adding a version to the result. Try again in a moment.');
+    if (this.#racers(run, first).some(item => item.task.state !== 'entered' && !terminal(item.task.state))) throw new Error('Wait for every model in this race to finish, or leave it out.');
     for (const racer of this.#racers(run, first)) if (racer.task.state === 'entered') Object.assign(racer.task, { trips: undefined, note: undefined });
     let problem: unknown;
     this.#operate(run, first, () => this.#keep(run, first, number as number, by).catch(error => { problem = error; throw error; }));
@@ -1922,7 +1923,7 @@ export class LeadEngine {
       parallel: run.parallel, turns: run.turns, minutes: run.minutes, full: run.full, createdAt: run.createdAt,
       tasks: run.tasks.map((task, index) => ({ number: index + 1, name: task.name, scope: task.scope, after: [...task.after], state: task.state, attempt: task.attempt,
         role: task.role, model: task.model, ...(task.why ? { why: task.why } : {}), ...(task.switchTo === undefined ? {} : { switching: task.switchTo }), ...(task.raise === undefined ? {} : { raise: task.raise }),
-        ...(task.race === undefined ? {} : { race: task.race }), ...(task.state === 'entered' ? { entry: { spentMicros: task.micros, ...(task.unsure ? { unknown: true as const } : {}), ms: task.ms, files: task.paths?.length ?? 0, ...(task.check ? { check: checkView(task.check) } : {}) } } : {}),
+        ...(task.race === undefined ? {} : { race: task.race }), ...(task.state === 'entered' ? { entry: { spentMicros: task.micros, ...(task.unsure ? { unknown: true as const } : {}), ...(task.race && this.#ops.has(task.race) ? { saving: true as const } : {}), ms: task.ms, files: task.paths?.length ?? 0, ...(task.check ? { check: checkView(task.check) } : {}) } } : {}),
         ...(run.again?.task === index + 1 ? { again: true as const } : {}),
         ...(task.state === 'capped' ? { capped: this.#capped(run, task) } : {}),
         ...(task.note ? { note: task.note } : {}), ...(task.paths ? { paths: [...task.paths] } : {}), ...(task.attempts ? { attempts: structuredClone(task.attempts) } : {}), ...(task.state === 'running' && task.taskId ? { taskId: task.taskId } : {}) })),

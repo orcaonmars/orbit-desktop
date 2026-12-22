@@ -183,6 +183,7 @@ function Tasks({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean }
   const own = (task: LeadRunView['tasks'][number]) => task.race === undefined || task.race === task.number;
   // One version alone joins by itself. A note says why it couldn't.
   const choice = (first: number) => run.phase === 'running' && run.tasks.filter(task => task.race === first && task.entry).some((task, index) => index > 0 || task.note)
+    && !run.tasks.some(task => task.race === first && task.entry?.saving)
     && run.tasks.every(task => task.race !== first || task.entry || task.state === 'failed' || task.state === 'skipped');
   return <ol className="fleet-lead-tasks" aria-label={uiText(en.tasks)}>
     {order.map(task => <li className="fleet-task" key={task.number}>

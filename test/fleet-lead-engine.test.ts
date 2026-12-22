@@ -1446,8 +1446,11 @@ it.each([[1, 'by gpt-5-mini'], [2, 'by gpt-5.5']])('waits for the owner when the
   await until(() => states(env).filter(state => state === 'entered').length === 2);
   const letGo = await holdRef(env);
   await expect(env.engine.keep(1, 'owner')).rejects.toThrow();
+  // It tries again by itself first.
+  expect(env.run().tasks[0].entry).toMatchObject({ saving: true });
   await until(() => env.run().tasks[0].note);
   await new Promise(resolve => setTimeout(resolve, 300));
+  expect(env.run().tasks[0].entry).not.toHaveProperty('saving');
   expect(env.run().tasks[0].note).toBe('Git couldn’t save the result. Another program is using the project’s Git files, or left a lock file behind.');
   // The other version is just as finished, but nobody chose it.
   expect(states(env)).toEqual(['entered', 'waiting', 'entered']);

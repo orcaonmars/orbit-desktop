@@ -249,6 +249,8 @@ it('shows why a chosen version could not join, and offers the choice again even 
   expect(render(value)).not.toContain('Choose a version for task 1');
   value.tasks[0].note = 'Unable to create a lock file.';
   expect(render(value)).toMatch(/Unable to create a lock file\..*Choose a version for task 1/s);
+  // While Orbit tries again by itself there is nothing to choose.
+  expect(render({ ...value, tasks: value.tasks.map(task => task.entry ? { ...task, entry: { ...task.entry, saving: true as const } } : task) })).not.toContain('Choose a version for task 1');
   const paused = render({ ...value, phase: 'interrupted', problem: 'Orbit couldn’t add the chosen version.' });
   expect(paused).toContain('This run is paused.');
   expect(paused).toContain('Orbit couldn’t add the chosen version.');
