@@ -1805,7 +1805,13 @@ export class LeadEngine {
       if (!sent) run.sent = run.sent?.filter(item => item !== call);
       // Nothing left this PC, so nothing was spent.
       if (sent) this.#count(run, kind, use, staysHere(use) ? 0 : Math.ceil(costMicros ?? 0), !staysHere(use) && costMicros === undefined ? held : undefined);
-      if (!sent || costMicros === 0) throw new Unsent(message(error), { cause: error });
+      if (!sent) throw new Unsent(message(error), { cause: error });
+      if (costMicros === 0) {
+        // Known to be free now, so a restart has nothing to warn about.
+        run.sent = run.sent?.filter(item => item !== call);
+        await this.#save().catch(problem => this.#options.onError?.(problem));
+        throw new Unsent(message(error), { cause: error });
+      }
       throw error;
     }
     settled();

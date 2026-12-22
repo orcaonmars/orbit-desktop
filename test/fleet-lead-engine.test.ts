@@ -1618,6 +1618,25 @@ it.each(['before', 'after'])('names a paid comparison that may be billed when Fu
   expect(next.run().phase).toBe('running');
 }, 60_000);
 
+it('doesn’t warn about a comparison the provider refused without a bill when Orbit closes during the retries', async () => {
+  let compares = 0, letGo = async () => {};
+  const ask: Ask = async messages => {
+    if (messages[0].content.startsWith('You compare') && ++compares === 1) { letGo = await holdRef(env); throw Object.assign(new Error('Busy.'), { costMicros: 0 }); }
+    return { text: isPlan(messages) ? raced({ race: [2] }) : messages[0].content.startsWith('You compare') ? '{"pick":2,"reason":"Best."}' : accept, costMicros: 10 };
+  };
+  const env: Env = await boot(versions, ask, 'openai');
+  await env.engine.setFull(true, true);
+  await env.engine.start(input(hosted({ models: [mini, strong] })));
+  await until(() => env.run().costs?.some(item => item.kind === 'compare'));
+  await new Promise(resolve => setTimeout(resolve, 100));
+  await quit(env);
+  await letGo();
+  const next = await boot(versions, ask, 'openai');
+  expect(next.run()).not.toHaveProperty('unfinished');
+  await phase(next, 'ready');
+  expect(kept(next)).toBe('by gpt-5.5');
+}, 60_000);
+
 it('names a paid answer that may be billed after Full autonomy was turned off', async () => {
   let finish: (() => void) | undefined;
   const env = await boot(async request => request.task.turns.length ? undefined : { text: 'Part one.', question: 'Which name?' }, async messages => {
