@@ -11,7 +11,7 @@ import { isCloudModel } from '../cloud-model';
 import { isLocalProvider, keyedConnections, presets, type ProviderKind, type Reply } from '../shared';
 import { ChangePreview } from './diff';
 import { keepDialogFocus } from './keyboard';
-import { actors, checkStates, costKinds, decisions, effortNames, outcomes, phases, presetNames, roles, spent, taskStates, usd } from './lead-labels';
+import { actors, checkStates, costKinds, decisions, effortNames, outcomes, phaseText, presetNames, roles, spent, taskStates, usd } from './lead-labels';
 import { runRecord, servedNames } from './lead-record';
 import { Icon } from './visuals';
 
@@ -181,7 +181,8 @@ function Tasks({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean }
   // Every version of a raced task stands next to the first one.
   const order = [...run.tasks].sort((a, b) => (a.race ?? a.number) - (b.race ?? b.number) || a.number - b.number);
   const own = (task: LeadRunView['tasks'][number]) => task.race === undefined || task.race === task.number;
-  const choice = (first: number) => run.phase === 'running' && run.tasks.filter(task => task.race === first && task.entry).length > 1
+  // One version alone joins by itself. A note says why it couldn't.
+  const choice = (first: number) => run.phase === 'running' && run.tasks.filter(task => task.race === first && task.entry).some((task, index) => index > 0 || task.note)
     && run.tasks.every(task => task.race !== first || task.entry || task.state === 'failed' || task.state === 'skipped');
   return <ol className="fleet-lead-tasks" aria-label={uiText(en.tasks)}>
     {order.map(task => <li className="fleet-task" key={task.number}>
@@ -193,7 +194,8 @@ function Tasks({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean }
         {task.note && <span className="fleet-note"><bdi>{plain(task.note)}</bdi></span>}
         <Attempts run={run} task={task}/>
         {planned && own(task) && task.role !== 'scout' && run.models.length > 1 && <RacePicker run={run} task={task} act={act} busy={busy}/>}
-        {task.race === task.number && choice(task.number) && <RaceChoice run={run} first={task.number} act={act} busy={busy}/>}
+        {/* A choice that couldn't be saved still moved to the first place, so load the changes for each place again. */}
+        {task.race === task.number && choice(task.number) && <RaceChoice key={run.tasks.filter(item => item.race === task.number).map(item => item.model).join()} run={run} first={task.number} act={act} busy={busy}/>}
       </div>
     </li>)}
   </ol>;
@@ -614,7 +616,7 @@ export function LeadPanel({ status, keys, stale, refresh }: { status?: LeadStatu
       <div className="fleet-plan-summary">
         <strong><bdi>{run.goal}</bdi></strong>
         <span className="fleet-folder-path">{run.folder}</span>
-        <p role="status">{uiText(phases[run.phase])}</p>
+        <p role="status">{uiText(phaseText(run))}</p>
         {run.problem && <p className="error">{run.problem}</p>}
         <p className="fleet-note">{presets[run.provider].label} · {modelName(run)}{!leadPaid(run) ? ' · ' + uiText(en.fleet_lead_free)
           : uiText(run.unknownMicros ? en.fleet_lead_counted_of_cap : en.fleet_spent_of_cap, spent(run.spentMicros), usd(run.capMicros), spent(run.unknownMicros ?? 0))} · {uiText(en.fleet_lead_limits, run.parallel, run.turns, run.minutes)}</p>

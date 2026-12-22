@@ -1800,6 +1800,7 @@ export const fleet_lead_plan_review = "The plan is ready. Nothing starts until y
 export const fleet_lead_running = "Workers are running.";
 export const fleet_lead_unfinished = "Orbit closed before these paid requests were finished. If you continue, Orbit may send them again, and you may be billed a second time.";
 export const fleet_lead_unfinished_plan = "Orbit closed before the plan was finished. This paid request may still be billed, and a new run sends another one.";
+export const fleet_lead_paused = "This run is paused. Finished work is safe. Continue tries the same step again.";
 export const fleet_lead_interrupted = "Orbit closed during this run. Finished work is safe. Continue when you are ready.";
 export const fleet_lead_ready = "The work is on its own branch, ready for your review.";
 export const fleet_lead_failed = "This run ended without a finished result.";
