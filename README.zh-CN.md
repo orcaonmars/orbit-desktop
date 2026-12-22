@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/orcaonmars/orbit-desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/orcaonmars/orbit-desktop/actions/workflows/ci.yml) [![License](https://img.shields.io/github/license/orcaonmars/orbit-desktop)](LICENSE) [![Release: not published yet](https://img.shields.io/badge/release-not%20published%20yet-lightgrey)](https://github.com/orcaonmars/orbit-desktop/releases/latest)
 
-**[下载](https://github.com/orcaonmars/orbit-desktop/releases/latest)**（正式发布后） · [安装说明](#安装到-windows-x64) · [常见问题（英文）](docs/FAQ.md)
+**[下载](https://github.com/orcaonmars/orbit-desktop/releases/latest)**（正式发布后） · [安装说明](#安装到-windows-x64) · [常见问题（英文）](docs/FAQ.md) · 作者：[orcaonmars](https://github.com/orcaonmars)
 
 **在 Windows 上边聊天，边处理多个项目任务。** **支持连接：** OpenAI、Anthropic、Google Gemini、OpenRouter、ChatGPT 账号登录、LM Studio、Ollama，以及 OpenAI 兼容服务。[连接指南（英文）](docs/PROVIDERS.md)。
 
