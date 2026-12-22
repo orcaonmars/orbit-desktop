@@ -1,11 +1,14 @@
 import * as en from './locales/en';
-import type { LeadCheckStep, LeadCostKind, LeadDecision, LeadDecisionKind, LeadOutcome, LeadPhase, LeadPreset, LeadRole, LeadTaskState } from '../fleet-lead';
+import type { LeadCheckStep, LeadCostKind, LeadDecision, LeadDecisionKind, LeadOutcome, LeadPhase, LeadPreset, LeadRole, LeadRunView, LeadTaskState } from '../fleet-lead';
 import type { Effort } from '../preferences';
 
 export const phases = {
   planning: en.fleet_lead_planning, 'plan-review': en.fleet_lead_plan_review, running: en.fleet_lead_running, interrupted: en.fleet_lead_interrupted,
   ready: en.fleet_lead_ready, failed: en.fleet_lead_failed, stopped: en.fleet_lead_stopped, applied: en.fleet_lead_applied,
 } as const satisfies Record<LeadPhase, string>;
+
+/** A run that has a problem while it waits was paused by Orbit, not by closing. */
+export const phaseText = (run: LeadRunView) => run.phase === 'interrupted' && run.problem ? en.fleet_lead_paused : phases[run.phase];
 
 export const taskStates = {
   waiting: en.fleet_lead_task_waiting, asking: en.fleet_lead_task_asking, capped: en.fleet_lead_task_capped, running: en.fleet_lead_task_running, reviewing: en.fleet_lead_task_reviewing, entered: en.fleet_lead_task_entered, done: en.fleet_lead_task_done,

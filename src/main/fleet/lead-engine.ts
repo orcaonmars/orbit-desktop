@@ -138,6 +138,8 @@ const file = 'fleet-lead.json';
 const diffLimit = 24_000;
 const approvalRetryMs = 1000;
 const tripLimit = 2;
+/** A chosen version that this PC couldn't add to the result, after every try. */
+const stuck = (task: LeadTask) => task.state === 'entered' && (task.trips ?? 0) > tripLimit;
 const pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms));
 const branchBusy = (branch: string) => 'The branch ' + branch + ' is open in a folder. Switch that folder to another branch first.';
 const tipChanged = 'The saved results changed outside Orbit. Start a new run.';
@@ -152,6 +154,8 @@ const planned = (task: LeadTask, index: number) => task.race === undefined || ta
 const passed = (state: LeadTaskState) => state === 'done' || state === 'unchanged';
 /** Whether one folder holds the other, or both are the same. */
 const overlap = (a: string, b: string) => { const [x, y] = [a, b].map(path => path.normalize().toLowerCase() + '/'); return x.startsWith(y) || y.startsWith(x); };
+/** Requests the lead only makes in Full autonomy. Otherwise the owner decides. */
+const leadDecides = ({ kind }: LeadUnfinished) => kind === 'compare' || kind === 'answer';
 const passedOrFailed = (state: LeadTaskState) => passed(state) || state === 'failed';
 
 export function leadPlannerPrompt(goal: string, folders: string[], correction?: string, models: PricedModel[] = [], preset: LeadPreset = 'balanced', note?: (use: LeadModel) => string, local?: number[]): LeadMessage[] {
@@ -171,8 +175,12 @@ export function leadPlannerPrompt(goal: string, folders: string[], correction?: 
   ];
 }
 
-/** Only an explicit JSON verdict counts. Anything else is reported as not reviewed, never read as a yes. */
 interface Verdict { accept: boolean; reason: string; findings?: string[] }
+
+/** A lead request that never left this PC, or that the provider refused without a bill. Sending it later costs nothing twice. */
+class Unsent extends Error {}
+
+/** Only an explicit JSON verdict counts. Anything else is reported as not reviewed, never read as a yes. */
 export function readVerdict(text: string): Verdict | undefined {
   const start = text.indexOf('{'), end = text.lastIndexOf('}');
   if (start < 0 || end <= start) return;
@@ -333,8 +341,6 @@ export class LeadEngine {
       const busy = new Set(run.sent?.filter(item => item.kind === 'work').map(item => item.task));
       run.sent = run.sent?.filter(({ kind, task: number }) => {
         const task = run.tasks[number! - 1];
-        // Without Full autonomy the owner compares and answers, so neither is sent again.
-        if (!run.full && (kind === 'compare' || kind === 'answer')) return false;
         if (kind === 'review' && this.#reviewed(task)) return false;
         return kind === 'compare' ? !task.kept : (kind === 'work' ? !finished(task) && (task.state === 'running' || task.state === 'reviewing') : task?.state === (kind === 'review' ? 'reviewing' : 'running'));
       });
@@ -358,11 +364,15 @@ export class LeadEngine {
       try { if (!await this.#recoverTip(run)) this.#end(run, 'failed', tipChanged); } catch (error) { this.#options.onError?.(error); }
       run.sent = run.sent?.filter(({ kind, task }) => kind === 'compare' ? this.#racing(run, task!) : !terminal(run.tasks[task! - 1].state));
     }
-    if (!run.sent?.length) delete run.sent;
-    else {
-      const entry = [...run.log].reverse().find(item => item.kind === 'interrupted');
-      if (entry && !entry.detail) entry.detail = clean('Paid requests not finished: ' + run.sent.map(item => item.kind + (item.task ? ' for task ' + item.task : '') + ' (' + leadModelName(item, run.models) + ')').join(', '));
+    // Without Full autonomy the owner compares and answers, so neither is sent again. The first request may still be billed.
+    const again = run.sent?.filter(item => run.full || !leadDecides(item)) ?? [], once = run.sent?.filter(item => !again.includes(item)) ?? [];
+    const entry = [...run.log].reverse().find(item => item.kind === 'interrupted');
+    if (entry && !entry.detail && run.sent?.length) {
+      const names = (list: LeadUnfinished[]) => list.map(item => item.kind + (item.task ? ' for task ' + item.task : '') + ' (' + leadModelName(item, run.models) + ')').join(', ');
+      entry.detail = clean([again.length && 'Paid requests not finished: ' + names(again), once.length && 'Not sent again, but may still be billed: ' + names(once)].filter(Boolean).join('. '));
     }
+    if (again.length) run.sent = again;
+    else delete run.sent;
     await this.#save();
     if (run.phase === 'interrupted' && run.full && !run.sent) await this.resume('lead').catch(error => this.#options.onError?.(error));
     this.#options.changed();
@@ -374,6 +384,7 @@ export class LeadEngine {
     if (run.next && actual === run.next.commit) {
       run.tip = actual;
       const task = run.tasks[run.next.task - 1];
+      if (task.race) this.#countRace(run, task);
       this.#record(task, run.next.outcome ?? 'unreviewed', run.next.reason, actual);
       task.state = 'done';
       task.note = undefined;
@@ -391,7 +402,8 @@ export class LeadEngine {
     if (!on && this.#run?.full) {
       this.#run.full = false;
       if (this.#run.phase === 'interrupted') {
-        this.#run.sent = this.#run.sent?.filter(({ kind }) => kind !== 'compare' && kind !== 'answer');
+        // The log still names them, because the first request may be billed.
+        this.#run.sent = this.#run.sent?.filter(item => !leadDecides(item));
         if (!this.#run.sent?.length) delete this.#run.sent;
       }
       if (leadActive(this.#run.phase)) this.#log(this.#run, 'owner', 'autonomy-off');
@@ -665,28 +677,37 @@ export class LeadEngine {
     if (this.#checkStop) throw new Error('Wait for the checks to finish, or stop them first.');
     const first = task.race!;
     if (this.#ops.has(first) || this.#racers(run, first).some(item => item.task.state !== 'entered' && !terminal(item.task.state))) throw new Error('Wait for every model in this race to finish, or leave it out.');
+    for (const racer of this.#racers(run, first)) if (racer.task.state === 'entered') Object.assign(racer.task, { trips: undefined, note: undefined });
     let problem: unknown;
     this.#operate(run, first, () => this.#keep(run, first, number as number, by).catch(error => { problem = error; throw error; }));
     await this.#ops.get(first);
     if (problem) throw problem;
   }
 
-  async #keep(run: LeadRun, first: number, winner: number, by: LeadActor, reason?: string) {
+  /** `open` means nobody compared the versions yet, so if this one can't join now, the choice is made again. */
+  async #keep(run: LeadRun, first: number, winner: number, by: LeadActor, reason?: string, open = false) {
     const racers = this.#racers(run, first);
-    // The choice was counted before saving it failed on this PC.
-    const again = racers.some(({ task }) => task.kept);
-    // One finished version was never compared with another, so it isn't a win.
-    if (!again && racers.filter(({ task }) => task.state === 'entered').length > 1) {
-      for (const { task, number } of racers) this.#scores.add(run.models[task.model], task.role, { races: 1, wins: number === winner ? 1 : 0 });
-    }
     // The versions differ only in their work, so the kept one takes the plan's own place.
     [run.tasks[first - 1], run.tasks[winner - 1]] = [run.tasks[winner - 1], run.tasks[first - 1]];
     const task = run.tasks[first - 1];
-    if (!task.kept) this.#log(run, by, 'race-kept', first, [leadModelName(run.models[task.model], run.models), reason].filter(Boolean).join('. '));
+    const log = () => this.#log(run, by, 'race-kept', first, [leadModelName(run.models[task.model], run.models), reason].filter(Boolean).join('. '));
+    if (!open && !task.kept) log();
     for (const racer of racers) delete racer.task.kept;
-    task.kept = true;
+    if (!open) task.kept = true;
     await this.#join(run, task, first, await commitChanges(run.pin.folder, task.base!, task.entry!), task.entry!);
-    if (this.#live(run)) this.#endRace(run, first);
+    if (!this.#live(run)) return;
+    if (open) log();
+    this.#endRace(run, first);
+  }
+
+  /**
+   * Count a race for the version that joins, together with ending `run.next`. Both are in the same file, so after a restart
+   * `run.next` says whether it was counted. One finished version was never compared with another, so it isn't a win.
+   */
+  #countRace(run: LeadRun, winner: LeadTask) {
+    const racers = this.#racers(run, winner.race!);
+    if (racers.filter(({ task }) => task.state === 'entered').length < 2) return;
+    for (const { task } of racers) this.#scores.add(run.models[task.model], task.role, { races: 1, wins: task === winner ? 1 : 0 });
   }
 
   #endRace(run: LeadRun, first: number) {
@@ -707,6 +728,8 @@ export class LeadEngine {
     const racers = this.#racers(run, first);
     if (racers.some(({ task, number }) => this.#ops.has(number) || (task.state !== 'entered' && !terminal(task.state)))) return;
     const entries = racers.filter(({ task }) => task.state === 'entered');
+    // The chosen version couldn't join. That says nothing about the others, so none of them takes its place.
+    if (entries.some(({ task }) => stuck(task))) return;
     if (entries.some(({ task, number }) => task.kept && number === first)) return () => this.#keep(run, first, first, 'orbit');
     if (entries.length === 1) return () => this.#keep(run, first, entries[0].number, 'orbit', 'The only version that finished.');
     if (run.full && !this.#checkStop) return () => this.#pickEntry(run, first, entries);
@@ -715,7 +738,7 @@ export class LeadEngine {
   /** In Full autonomy the lead compares the versions. Without a clear answer the cheapest one is kept. */
   async #pickEntry(run: LeadRun, first: number, entries: { task: LeadTask; number: number }[]) {
     const { folder } = run.pin;
-    let pick: { task: LeadTask; number: number } | undefined, reason = '';
+    let pick: { task: LeadTask; number: number } | undefined, reason = '', open = false;
     try {
       const patches = await Promise.all(entries.map(({ task }) => patchText(folder, task.base!, task.entry!, Math.floor(diffLimit / entries.length))));
       const text = await this.#ask(run, 'compare', first, [
@@ -726,14 +749,14 @@ export class LeadEngine {
       const value = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) as { pick?: unknown; reason?: unknown };
       pick = entries[Number(value.pick) - 1];
       if (typeof value.reason === 'string') reason = clean(value.reason, 300);
-    } catch { /* Use the cheapest below. */ }
+    } catch (error) { open = error instanceof Unsent; /* Use the cheapest below. */ }
     // The owner may have turned Full autonomy off meanwhile. Then the choice is theirs.
     if (!this.#live(run) || !run.full) return;
     if (!pick) {
       pick = [...entries].sort((a, b) => a.task.micros - b.task.micros)[0];
       reason = 'The cheapest version, because the comparison gave no clear answer.';
     }
-    await this.#keep(run, first, pick.number, 'lead', reason);
+    await this.#keep(run, first, pick.number, 'lead', reason, open);
   }
 
   /** Continue a capped task. The amounts are the most the owner agreed to, so newer spending can only make this refuse, never cost more. */
@@ -841,6 +864,8 @@ export class LeadEngine {
     }
     this.#controller = new AbortController();
     run.phase = 'running';
+    run.problem = undefined;
+    for (const task of run.tasks) if (task.state === 'entered') Object.assign(task, { trips: undefined, note: undefined });
     delete run.sent;
     this.#log(run, by, 'continued');
     await this.#save();
@@ -1241,6 +1266,17 @@ export class LeadEngine {
       if (next) this.#operate(run, index + 1, next);
     }
     if (!this.#ops.size && run.tasks.every(task => terminal(task.state))) this.#operate(run, 0, () => this.#finish(run));
+    const held = run.tasks.findIndex(stuck);
+    if (held >= 0 && run.full && !this.#ops.size && !this.#checkStop && !run.tasks.some(task => ['running', 'reviewing', 'capped', 'asking'].includes(task.state))) this.#pause(run, held + 1);
+  }
+
+  /** In Full autonomy nobody is asked to choose, so when nothing else is left to do the run waits. Continue tries the same choice again. */
+  #pause(run: LeadRun, number: number) {
+    run.phase = 'interrupted';
+    run.problem = clean('Orbit couldn’t add the chosen version of task ' + number + ' to the result: ' + run.tasks[number - 1].note, 500);
+    delete run.sent;
+    void this.#save().catch(error => this.#options.onError?.(error));
+    this.#options.changed();
   }
 
   /** Two workers in the same files would each miss the other's change, and the later one would have to be paid for twice. Versions in a race never meet. */
@@ -1283,6 +1319,8 @@ export class LeadEngine {
       this.#reset(task);
     }
     task.trips = (task.trips ?? 0) + 1;
+    // The choice stands. It waits for the owner, or for Continue in Full autonomy.
+    if (stuck(task)) { task.note = clean(why, 500); return; }
     // A stronger model can't fix this PC.
     if (task.trips > tripLimit) return this.#fail(run, task, number, why, false);
     await pause(250 * task.trips);
@@ -1602,9 +1640,9 @@ export class LeadEngine {
     // Files that changed after their review are a new result, so they get their own.
     const again = this.#reviewed(task) && task.verdict!.base === base && task.verdict!.tree === tree;
     if (!again) delete task.verdict;
-    const verdict = again ? task.verdict!.result : await this.#judge(run, task, number, await patchText(folder, base, own, diffLimit));
+    const { verdict, sent } = again ? { verdict: task.verdict!.result, sent: false } : await this.#judge(run, task, number, await patchText(folder, base, own, diffLimit));
     if (!this.#live(run)) return;
-    if (!again) task.verdict = { worker: task.taskId!, base, tree, ...(verdict ? { result: verdict } : {}) };
+    if (sent) task.verdict = { worker: task.taskId!, base, tree, ...(verdict ? { result: verdict } : {}) };
     // An unreviewed result counts neither way.
     if (verdict && !again) score(verdict.accept ? { accepted: 1 } : { failed: 1 });
     if (verdict && !verdict.accept) {
@@ -1619,6 +1657,8 @@ export class LeadEngine {
       // The version is a commit now, so its copy can go. It joins the candidate only if it is kept.
       task.entry = own;
       task.state = 'entered';
+      task.trips = undefined;
+      task.note = undefined;
       this.#record(task, 'entered', verdict?.reason, own);
       this.#log(run, 'orbit', 'race-entered', number, [leadModelName(run.models[task.model], run.models), verdict?.reason].filter(Boolean).join('. '));
       return this.#dropCopy(run, task);
@@ -1674,6 +1714,7 @@ export class LeadEngine {
       await moveRef(folder, leadRef(run.id), commit, run.tip);
       run.tip = commit;
       run.next = undefined;
+      if (task.race) this.#countRace(run, task);
       this.#record(task, outcome, reason, commit);
       // Stop may have ended the run while the ref moved. The accepted work still counts.
       task.state = 'done';
@@ -1689,8 +1730,8 @@ export class LeadEngine {
     return next;
   }
 
-  /** Nobody checks work from their own model family when the run allows another one. */
-  async #judge(run: LeadRun, task: LeadTask, number: number, patch: string) {
+  /** Nobody checks work from their own model family when the run allows another one. `sent` is false if no request reached a reviewer. */
+  async #judge(run: LeadRun, task: LeadTask, number: number, patch: string): Promise<{ verdict?: Verdict; sent: boolean }> {
     const other = reviewerFor(run.lead, run.models, run.models[task.model]);
     try {
       const verdict = readVerdict(await this.#ask(run, 'review', number, [
@@ -1703,8 +1744,9 @@ export class LeadEngine {
         ].join('\n') },
         { role: 'user', content: 'Goal: ' + run.goal + '\nTask: ' + task.name + '\nFolder: ' + task.scope + (task.fix ? '\nThe owner asked for this change to the finished work: ' + task.fix : '') + '\n\nDiff:\n' + patch },
       ], other));
-      return verdict && run.models.length > 1 ? { ...verdict, reason: (other ? 'Checked by ' + leadModelName(other, run.models) : 'Checked by the same model family') + '. ' + verdict.reason } : verdict;
-    } catch { return; }
+      if (!verdict || run.models.length < 2) return { verdict, sent: true };
+      return { verdict: { ...verdict, reason: (other ? 'Checked by ' + leadModelName(other, run.models) : 'Checked by the same model family') + '. ' + verdict.reason }, sent: true };
+    } catch (error) { return { sent: !(error instanceof Unsent) }; }
   }
 
   async #answer(run: LeadRun, worker: FleetTask, number: number) {
@@ -1723,13 +1765,13 @@ export class LeadEngine {
     this.#log(run, 'lead', 'question-answered', number, clean(question, 400) + ' → ' + answer.slice(0, 500));
   }
 
-  /** One lead request, inside the run's cap. A paid reply with no price ends the run, because the cap could not hold. */
+  /** One lead request, inside the run's cap. Throws `Unsent` when nothing was sent or billed. A paid reply with no price ends the run, because the cap could not hold. */
   async #ask(run: LeadRun, kind: LeadCostKind, task: number, messages: LeadMessage[], use: LeadModel = run.lead) {
     const free = this.#free(run);
     const paid = !isLocalProvider(use.provider);
-    if (paid && free <= 0) throw new Error('The spending cap is used up.');
+    if (paid && free <= 0) throw new Unsent('The spending cap is used up.');
     const least = paid ? requestCost(use, run.models, messages.reduce((sum, item) => sum + item.content.length, 0)) ?? 0 : 0;
-    if (least > free) throw new Error('Too little of the spending cap is left for this request.');
+    if (least > free) throw new Unsent('Too little of the spending cap is left for this request.');
     const held = paid ? Math.min(free, Math.max(least, Math.ceil(run.capMicros / 10))) : 0;
     run.asking += held;
     const [open] = paid ? addCost([], kind, use, 0, held) : [];
@@ -1751,6 +1793,7 @@ export class LeadEngine {
       if (!sent) run.sent = run.sent?.filter(item => item !== call);
       // Nothing left this PC, so nothing was spent.
       if (sent) this.#count(run, kind, use, paid ? Math.ceil(costMicros ?? 0) : 0, paid && costMicros === undefined ? held : undefined);
+      if (!sent || costMicros === 0) throw new Unsent(message(error), { cause: error });
       throw error;
     }
     settled();

@@ -227,3 +227,16 @@ it('lists what clearing a run deletes and what stays', () => {
   for (const text of ['finished race versions', 'gpt-5-mini', 'git branch kept-cccccccccccc ' + commit, 'src/new.md', 'Clear anyway']) expect(race).toContain(text);
   expect(race).not.toMatch(/workers’ copies|Delete copies/);
 });
+
+it('shows why a chosen version could not join, and offers the choice again even for one version', () => {
+  const value = run({ phase: 'running' });
+  value.tasks[0] = { ...value.tasks[0], state: 'entered', race: 1, entry: { spentMicros: 10, ms: 1000, files: 1 } };
+  value.tasks.push({ ...value.tasks[0], number: 3, state: 'failed', entry: undefined });
+  expect(render(value)).not.toContain('Choose a version for task 1');
+  value.tasks[0].note = 'Unable to create a lock file.';
+  expect(render(value)).toMatch(/Unable to create a lock file\..*Choose a version for task 1/s);
+  const paused = render({ ...value, phase: 'interrupted', problem: 'Orbit couldn’t add the chosen version.' });
+  expect(paused).toContain('This run is paused.');
+  expect(paused).toContain('Orbit couldn’t add the chosen version.');
+  expect(paused).not.toContain('Orbit closed during this run');
+});
