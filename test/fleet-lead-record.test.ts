@@ -1,6 +1,10 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import Markdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { afterEach, expect, it, vi } from 'vitest';
 import { leadLimits, type LeadRunView } from '../src/fleet-lead';
-import { shareText } from '../src/private-text';
+import { hideSecrets, shareText } from '../src/private-text';
 import { runRecord } from '../src/ui/lead-record';
 import { chooseLanguage } from '../src/ui/locale';
 
@@ -78,18 +82,48 @@ it.each([
   'Authorization: Basic Jane', 'Cookie: a=b; c=Jane', 'DB_PASSWORD=Jane', 'secret_token: "Jane"', 'AWS_SECRET_ACCESS_KEY=Jane', 'tool --token Jane', 'password Jane'.replace(' ', '='),
   '-----BEGIN RSA PRIVATE KEY-----\nJane\n-----END RSA PRIVATE KEY-----', '-----BEGIN PRIVATE KEY-----\nJane',
   'sk-Jane1234567890abcdef', 'sk-\u200bJane1234567890abcdef', 'ghp_Jane1234567890abcdef', 'hf_Jane1234567890', 'eyJhbGciOiJI.eyJzdWIiJane.c2ln', 'aB3' + 'Jane'.repeat(9),
+  'password: "correct Jane battery"', "password = 'a, Jane'", 'password: correct horse Jane', '{\\"password\\": \\"a Jane\\"}', 'DB_PASSWORD=abc,Jane;x', 'Server=x;Password=a Jane;User=y', 'DB_PASS=Jane', 'password \u201ca Jane\u201d',
+  'password\uff1aJane12345', '\u5bc6\u7801\uff1aa Jane', '\u5bc6\u94a5=Jane', '\u5bc6\u7801\u662fJane12345', 'The password is Jane12345', 'tool --signing-key "a Jane"',
+  'SIGNING_KEY=Jane0123456789', 'ENCRYPTION_KEY_V2="a Jane"', 'encryptionKey: Jane', 'signing_key=Jane', 'key: jane0123456789',
+  'sk-\u2062Jane1234567890abcdef', 'sk-Jane12\ufe0f34567890abcdef', 'sk-\u0000Jane1234567890abcdef', 'sk-Jane12\u{e0061}34567890abcdef',
+  'gcc -I/home/Jane/include a.c', 'cl /IC:\\Users\\Jane\\include', '\\Users\\Jane\\a.ts', '/run/media/Jane/a', '/d/clients/Jane/a',
 ])('hides %j', value => {
   expect(shareText('Before ' + value)).toMatch(/^Before /);
   expect(shareText('Before ' + value)).not.toMatch(/Jane/i);
 });
 
 it('leaves ordinary text, web addresses, project files and commits alone', () => {
-  for (const text of ['Fix src/ui/a.ts:12 and/or test', 'See https://example.com/docs/users/a', 'a'.repeat(40), 'orbit/lead-0f8fad5b-d9cb-469f-a165-70867728950e', 'Cost: US$1.20, 3/4 done', 'npm run test:ui-flows -- --grep "a b"', '记录：已完成']) expect(shareText(text)).toBe(text);
+  for (const text of ['Fix src/ui/a.ts:12 and/or test', 'See https://example.com/docs/users/a', 'a'.repeat(40), 'orbit/lead-0f8fad5b-d9cb-469f-a165-70867728950e', 'Cost: US$1.20, 3/4 done', 'npm run test:ui-flows -- --grep "a b"', '记录：已完成',
+    'Rejected: the token refresh in src/auth/token.ts has no test. Add one.', 'The password is required, and the key is unique', 'Handles password resets, API keys and secrets', 'Tokens: 1,200 in, 300 out', 'Use primary_key: id and sort by key: name',
+    'fix(settings): hide the API key box', 'gpt-5-mini-2025-08-07', 'google/gemma-3-12b', 'qwen3:8b', 'anthropic/claude-sonnet-4.5', 'lib/monkey.ts, docs/home/a.md, src\\users\\a.ts, .env.example', 'npm run build -- --max-tokens 500', 'regex:\\d+ and 3 pass, 0 fail',
+    'ftp://host.example/a', '修复密码重置，并添加测试。', '0f8fad5b'.repeat(8)]) expect(shareText(text, 'C:\\work\\app')).toBe(text);
+  expect(shareText('DB_PASSWORD=a npm test && npm run build')).toBe('DB_PASSWORD=[hidden] npm test && npm run build');
+  expect(shareText('Password: a, b c. Then run the tests.')).toBe('Password: [hidden] Then run the tests.');
+  expect(shareText('{"password": "a b", "name": "Reader"}')).toBe('{"password": [hidden], "name": "Reader"}');
+});
+
+it.each([['/work/secret-client', '/work/secret-client/.git/index'], ['/Work/Secret-Client', '/work/secret-client'], ['D:\\secret-client', 'd:/Secret-Client/a'], ['D:\\secret-client', '/mnt/d/secret-client/a'], ['K:\\a\\secret-client', '/k/a/secret-client/b']])('never holds the project folder %s, named as %s', (folder, named) => {
+  const text = runRecord({ ...base, folder, phase: 'failed', problem: `EACCES: permission denied, open '${named}'`, check: { state: 'failed', at: 0, branch: 'main', commit: 'c'.repeat(40), steps: [{ command: 'ls ' + named, state: 'failed' }] } });
+  expect(text).not.toMatch(/secret-client/i);
+  expect(text).toContain('EACCES: permission denied, open ');
+});
+
+it('shows a web address from a model as text, never as a link', () => {
+  const detail = 'See https://a.example/x_y|HTTP://b.example/`c`, www.c.example or ftp://d.example.';
+  const text = runRecord({ ...base, tasks: [{ ...base.tasks[0], name: detail }], problem: detail, log: [{ seq: 1, at: 1, by: 'lead', kind: 'result-rejected', detail }], costs: [{ ...base.costs![0], served: [detail] }] });
+  const html = renderToStaticMarkup(createElement(Markdown, { remarkPlugins: [remarkGfm] }, text));
+  expect(html).not.toContain('<a ');
+  expect(html).toContain('<code>https://a.example/x_y</code>|<code>HTTP://b.example/</code>');
+  expect(line(text, '| 1 |')!.match(/(?<!\\)\|/g)).toHaveLength(6);
+});
+
+it('keeps the phone’s own rule as it was, because the phone refuses text it changes', () => {
+  for (const text of ['SIGNING_KEY=abc', '密码：abc', '/home/a/b', 'const encryptionKey: string', 'https://a.example']) expect(hideSecrets(text)).toBe(text);
 });
 
 it('stays quick on long hostile text', () => {
   const start = performance.now();
-  for (const part of ['a', 'aA1-', '/', '\\', '-----BEGIN PRIVATE KEY-----', '://', 'token', '?a', 'a@a.', 'eyJ', 'secret_', '" ', '~/']) shareText(part.repeat(4096 / part.length));
+  for (const part of ['a', 'aA1-', '/', '\\', '-----BEGIN PRIVATE KEY-----', '://', 'token', '?a', 'a@a.', 'eyJ', 'secret_', '" ', '~/', 'password: ', 'password=\'', '_KEY=', 'key: ', '密码：', '--key ', '-I/', ';a=']) shareText(part.repeat(4096 / part.length), '/work/app');
   expect(performance.now() - start).toBeLessThan(1500);
 });
 
