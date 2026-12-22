@@ -385,6 +385,26 @@ it.each([['a fix', false], ['a fix', true], ['another model', false]])('continue
   expect(goals[1]).toContain(next === 'a fix' ? 'src/whole.md: add a title' : 'Files changed so far: whole.md');
 }, 60_000);
 
+it.each(['deleted', 'moved'])('starts afresh when the folder to continue in was %s, and keeps files that are left', async how => {
+  let starts = 0, reviews = 0;
+  const env = await boot(async request => { if (request.task.title === 'A') starts++; await write(request, 'new.md', 'x\n'); return { costMicros: starts === 1 ? 60_000 : 1_000 }; },
+    messages => ({ text: isPlan(messages) ? plan({ name: 'A', folder: 'src', model: 1 }, { name: 'B', folder: 'test', model: 1, after: [1] }) : !reviews++ ? '{"accept":false,"reason":"No title."}' : accept, costMicros: 10 }), 'openai');
+  const saved = async () => JSON.parse(await readFile(join(data, 'fleet-lead.json'), 'utf8')).run;
+  await begin(env, { ...twoModels, capUsd: 0.08 });
+  await until(() => states(env)[0] === 'capped' && !env.run().tasks[0].taskId);
+  const copy = (await saved()).tasks[0].root;
+  if (how === 'moved') await rename(join(copy, 'src'), join(copy, 'elsewhere'));
+  else await rm(join(copy, 'src'), { recursive: true, force: true, maxRetries: 5 });
+  await env.engine.raiseCap(1, env.run().tasks[0].capped!.raise, 'owner');
+  await phase(env, 'ready');
+  expect(starts).toBe(2);
+  // Only a copy that still holds files is worth asking about.
+  expect((await env.engine.closing()).copies.map(item => item.root)).toEqual(how === 'moved' ? [copy] : []);
+  await env.engine.dismiss();
+  expect(existsSync(copy)).toBe(false);
+  expect(git('worktree', 'list').split('\n')).toHaveLength(1);
+}, 60_000);
+
 it('keeps workers in one folder apart while one of them retries its start', async () => {
   let active = 0, most = 0;
   const env = await boot(async request => {
@@ -744,6 +764,8 @@ it('sends a comment on a line to the task that changed the file, and names the p
   await phase(env, 'ready');
   expect(goals.at(-1)).toContain('Cover the receipt column');
   expect(goals.at(-1)).toContain('In test/new.md, line 1 (first): Say hello first.');
+  // The log goes into the run record, which holds no text from the project.
+  expect(env.run().log.find(entry => entry.kind === 'sent-back')!.detail).toBe('In test/new.md, line 1: Say hello first.');
   const shown = await env.engine.review();
   if (shown === 'applied') throw new Error('Not applied yet.');
   expect(await env.engine.apply(shown.id, async () => false, 'phone')).toBe(false);
@@ -1353,8 +1375,66 @@ it('reviews the next worker’s result again after a refused one, and never reus
   expect(reviews).toBe(3);
   await quit(env);
   const saved = JSON.parse(await readFile(saveFile(), 'utf8'));
-  saved.run.tasks[0].verdict = { worker: randomUUID(), result: { accept: 'yes' } };
-  expect(parseSaved(saved)!.run!.tasks[0]).not.toHaveProperty('verdict');
+  const good = { worker: randomUUID(), base: 'a'.repeat(40), tree: 'b'.repeat(40), result: { accept: true, reason: 'Good.' } };
+  const read = (verdict: unknown) => { saved.run.tasks[0].verdict = verdict; return parseSaved(structuredClone(saved))!.run!.tasks[0].verdict; };
+  expect(read(good)).toEqual(good);
+  // The last two are reviews saved before Orbit noted which files they were for.
+  for (const bad of [{ ...good, result: { accept: 'yes' } }, { ...good, tree: 'main' }, { ...good, base: undefined }, { ...good, tree: undefined }]) expect(read(bad)).toBeUndefined();
+}, 60_000);
+
+it.each([['goes on', true], ['closes and opens again', true], ['goes on', false], ['closes and opens again', false]])('reviews a copy again when its files changed after the review, saving failed and Orbit %s (accepted again: %s)', async (how, accepted) => {
+  const seen: string[] = [];
+  let letGo = async () => {}, works = 0, copy = '';
+  const work: Work = async request => {
+    if (request.task.title === 'B') return write(request, 'new.md', 'after\n');
+    copy = request.task.workspace!;
+    await write(request, 'new.md', ++works === 1 ? 'reviewed\n' : 'repaired\n');
+  };
+  const ask: Ask = async messages => {
+    if (isPlan(messages)) return { text: plan({ name: 'A', folder: 'src' }, { name: 'B', folder: 'test', after: [1] }), costMicros: 1_000 };
+    seen.push(messages.map(message => message.content).join('\n'));
+    // The reviewer already has the files, so this comes after what it reviews and before the first save.
+    if (seen.length === 1) { letGo = await holdRef(env); await writeFile(join(copy, 'new.md'), 'changed later\n'); }
+    return { text: seen.length === 2 && !accepted ? '{"accept":false,"reason":"Not this.","findings":["src/new.md: undo it"]}' : accept, costMicros: 1_000 };
+  };
+  const env: Env = await boot(work, ask, 'openai');
+  await env.engine.setFull(true, true);
+  await env.engine.start(input({ provider: 'openai', model: 'gpt-5-mini', capUsd: 1 }));
+  await savedTrip();
+  let last = env;
+  if (how === 'goes on') await letGo();
+  else {
+    await quit(env);
+    await letGo();
+    last = await boot(work, ask, 'openai');
+  }
+  await phase(last, 'ready');
+  // Only what the last review saw joins the result.
+  expect(seen).toHaveLength(accepted ? 3 : 4);
+  expect(seen[0]).toContain('+reviewed');
+  expect(seen[1]).toContain('+changed later');
+  expect(git('show', last.run().branch + ':src/new.md').trim()).toBe(accepted ? 'changed later' : 'repaired');
+  expect(works).toBe(accepted ? 1 : 2);
+  expect(cost(last, 'review')).toMatchObject({ count: seen.length, micros: seen.length * 1_000, unknown: 0 });
+  expect(last.engine.status().scores!.reduce((sum, item) => [sum[0] + item.accepted, sum[1] + item.failed], [0, 0])).toEqual(accepted ? [3, 0] : [3, 1]);
+  expect(last.run().log.filter(entry => entry.kind === 'result-rejected')).toHaveLength(accepted ? 0 : 1);
+  expect(ends(last)[0].at(-1)![0]).toBe('accepted');
+}, 60_000);
+
+it('keeps the race version that was reviewed, whatever happens to its copy afterwards', async () => {
+  let letGo = async () => {};
+  const roots: string[] = [];
+  const env: Env = await boot(async request => { roots.push(request.task.workspace!); await versions(request); }, async messages => {
+    if (messages[0].content.startsWith('You compare')) { letGo = await holdRef(env); return { text: '{"pick":2,"reason":"Best."}', costMicros: 10 }; }
+    return { text: isPlan(messages) ? raced({ race: [2] }) : accept, costMicros: 10 };
+  }, 'openai');
+  await env.engine.setFull(true, true);
+  await env.engine.start(input(hosted({ models: [mini, strong] })));
+  await savedTrip();
+  for (const cwd of roots) { await mkdir(cwd, { recursive: true }); await writeFile(join(cwd, 'new.md'), 'changed later'); }
+  await letGo();
+  await phase(env, 'ready');
+  expect(git('show', env.run().branch + ':src/new.md')).toBe('by gpt-5.5');
 }, 60_000);
 
 it.each(['compare', 'answer'])('stops asking about a paid %s that Orbit won’t send once Full autonomy is off', async kind => {

@@ -156,7 +156,7 @@ In Full autonomy Orbit doesn't ask. Work stops at the cap you set.
 
 ### Save a run record
 
-**Save run record…** writes one Markdown file about the run: the goal, who started, approved and applied it, the models that were asked and that answered, how each worker ended and why, the checks, the cost, whose account pays, and every decision with its time. It never contains command output, changed files or the project's folder. Orbit hides the keys, email addresses and file paths it recognizes. It can miss some, so read the file before you share it.
+**Save run record…** writes one Markdown file about the run: the goal, who started, approved and applied it, the models that were asked and that answered, how each worker ended and why, the checks, the cost, whose account pays, and every decision with its time. It never contains command output, changed files or the project's folder. Orbit hides the keys, email addresses and file paths it recognizes. When in doubt it hides more, so a few ordinary words can be missing too. Web addresses in text from a model are shown as code, not as links. Orbit can still miss some private text, so read the file before you share it.
 
 ### Reviews and fixes
 

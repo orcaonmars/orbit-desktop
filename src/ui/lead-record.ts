@@ -8,18 +8,23 @@ import { message as uiText } from './locale';
 // A saved file can reach someone else, so it says who acted instead of "You".
 const actors = { owner: en.fleet_lead_record_owner, phone: en.fleet_lead_record_phone, lead: en.fleet_lead_record_lead, orbit: en.fleet_lead_by_orbit } as const satisfies Record<LeadActor, string>;
 
-/** Text from the owner, a model or a tool: made safe to share, on one line, and shown as text wherever Markdown is read. */
-const plain = (text: string) => shareText(text).replace(/\s+/g, ' ').trim().replace(/[\\`*_[\]<>|#~&!]/g, '\\$&');
-
-/** A command stays readable as code, whatever backticks it holds. */
-function code(text: string) {
-  const value = shareText(text).replace(/\s+/g, ' ').trim();
+/** Shown as code, whatever backticks it holds. */
+function fenced(value: string) {
   const fence = '`'.repeat(Math.max(0, ...(value.match(/`+/g) ?? []).map(run => run.length)) + 1);
   return fence === '`' ? '`' + value + '`' : `${fence} ${value} ${fence}`;
 }
 
+/** Makes one run's text safe to share, without the project's place on this PC. */
+function writer(folder: string) {
+  const share = (text: string) => shareText(text, folder).replace(/\s+/g, ' ').trim();
+  /** Text from the owner, a model or a tool: on one line, and shown as text wherever Markdown is read. A web address becomes code, because an escaped one still turns into a link. */
+  const plain = (text: string) => share(text).split(/((?:https?:\/\/|ftp:\/\/|www\.)[^\s|`]+)/i)
+    .map((part, index) => index % 2 ? fenced(part) : part.replace(/[\\`*_[\]<>|#~&!]/g, '\\$&')).join('');
+  const model = ({ provider, model: name, effort }: LeadModel) => presets[provider].label + ' · ' + plain(name) + (effort ? ' (' + uiText(effortNames[effort]) + ')' : '');
+  return { plain, model, code: (text: string) => fenced(share(text)) };
+}
+
 const time = (at: number) => new Date(at).toISOString().slice(0, 19).replace('T', ' ');
-const model = ({ provider, model: name, effort }: LeadModel) => presets[provider].label + ' · ' + plain(name) + (effort ? ' (' + uiText(effortNames[effort]) + ')' : '');
 const row = (cells: string[]) => '| ' + cells.join(' | ') + ' |';
 const table = (head: string[], rows: string[][]) => [row(head), row(head.map(() => '---')), ...rows.map(row)];
 
@@ -32,6 +37,7 @@ export const servedNames = ({ served }: Pick<LeadCost, 'served'>) =>
  * place on this PC, command output and changed files are left out. What isn't known is named as such, never shown as zero.
  */
 export function runRecord(run: LeadRunView): string {
+  const { plain, model, code } = writer(run.folder);
   const who = (entry?: { by: LeadActor; at: number }) => entry && uiText(actors[entry.by]) + ', ' + time(entry.at) + ' UTC';
   const logged = (kind: LeadRunView['log'][number]['kind']) => run.log.filter(entry => entry.kind === kind).at(-1);
   const cut = (run.log[0]?.seq ?? 1) > 1;

@@ -88,6 +88,11 @@ export function stackCommit(folder: string, parent: string, list: Change[], mess
   });
 }
 
+/** The files of a commit. Unlike the commit's own hash, this is the same whenever the files are. */
+export async function treeOf(folder: string, commit: string) {
+  return (await projectGit(folder)(['rev-parse', '--verify', commit + '^{tree}'])).trim();
+}
+
 export async function changedPaths(folder: string, from: string, to: string) {
   if (from === to) return [];
   return (await projectGit(folder)(['diff-tree', '-r', '-z', '--no-renames', '--name-only', from, to])).split('\0').filter(Boolean);
@@ -191,7 +196,7 @@ export async function prepareApply(pin: LeadPin, candidate: string): Promise<Pre
   const paths = await changedPaths(pin.folder, from, to);
   if (!paths.length) throw new Error('The finished work leaves every file as it was, so there is nothing to apply.');
   const files = await fileChanges(pin.folder, from, to, paths);
-  const tree = (await git(['rev-parse', '--verify', to + '^{tree}'])).trim();
+  const tree = await treeOf(pin.folder, to);
   return { branch, from, to, tree, moved: from !== pin.commit, files };
 }
 
