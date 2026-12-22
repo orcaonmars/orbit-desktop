@@ -53,9 +53,20 @@ export async function branchOpen(folder: string, branch: string) {
   return (await projectGit(folder)(['worktree', 'list', '--porcelain'])).split('\n').includes('branch refs/heads/' + branch);
 }
 
+/** Say why Git couldn't write, in fixed words, because its own text can name local paths. */
+function notSaved(error: unknown): never {
+  const { cause } = (error ?? {}) as { cause?: unknown };
+  if (typeof cause !== 'string') throw error;
+  const why = /but expected|reference already exists/i.test(cause) ? ' The saved results changed outside Orbit.'
+    : /no space left/i.test(cause) ? ' The drive is full.'
+    : /\.lock'?: File exists/i.test(cause) ? ' Another program is using the project’s Git files, or left a lock file behind.'
+    : /permission denied/i.test(cause) ? ' It isn’t allowed to write to the project’s Git files.' : '';
+  throw new Error('Git couldn’t save the result.' + why, { cause });
+}
+
 /** Move a ref only from the value this run last wrote. An empty old value means it must not exist yet. */
 export async function moveRef(folder: string, ref: string, next: string, previous = '') {
-  await projectGit(folder)(['update-ref', '--no-deref', ref, next, previous]);
+  await projectGit(folder)(['update-ref', '--no-deref', ref, next, previous]).catch(notSaved);
 }
 
 export async function dropRef(folder: string, ref: string, previous: string) {
@@ -85,7 +96,7 @@ export function stackCommit(folder: string, parent: string, list: Change[], mess
     }
     const tree = (await git(['write-tree'])).trim();
     return (await git(['commit-tree', tree, '-p', parent, '-m', title(message)])).trim();
-  });
+  }).catch(notSaved);
 }
 
 /** The files of a commit. Unlike the commit's own hash, this is the same whenever the files are. */

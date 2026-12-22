@@ -12,7 +12,7 @@ export type CheckedGoal = { plan: FleetPlan; pin: GoalPin; model: string; waves:
 const stale = () => new Error('The project or plan changed. Check it again on this PC.');
 const invalid = () => new Error('Choose the root of a local Git project with a first commit.');
 
-/** Ignore inherited repository, index, credential and tool settings. Only run fixed local Git plumbing. */
+/** Ignore inherited repository, index, credential and tool settings. Only run fixed local Git plumbing. `cause` holds what Git said, which can name local paths. */
 export function projectGit(folder: string, linked = false, extra: Record<string, string> = {}) {
   // Windows workers can preserve mixed-case keys in a case-sensitive environment.
   const names = Object.keys(process.env);
@@ -28,7 +28,7 @@ export function projectGit(folder: string, linked = false, extra: Record<string,
     '-c', 'core.longpaths=true'];
   return (args: string[]) => new Promise<string>((resolve, reject) => {
     execFile('git', [...flags, ...args], { env, windowsHide: true, timeout: 15_000,
-      maxBuffer: 4 * 1024 * 1024, encoding: 'utf8' }, (error, stdout) => error ? reject(invalid()) : resolve(stdout));
+      maxBuffer: 4 * 1024 * 1024, encoding: 'utf8' }, (error, stdout, stderr) => error ? reject(Object.assign(invalid(), { cause: stderr })) : resolve(stdout));
   });
 }
 
