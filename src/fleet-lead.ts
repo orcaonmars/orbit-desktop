@@ -226,8 +226,14 @@ export const leadLimits = { turns: 20, minutes: 30, parallel: 2, log: 300, note:
 
 export const leadActive = (phase: LeadPhase) => phase === 'planning' || phase === 'plan-review' || phase === 'running' || phase === 'interrupted';
 
+/** Whether Ollama passed this model on to its own servers during the run, so it isn't free after all and nobody knows its price. */
+export const leadPassedOn = (run: Pick<LeadRunView, 'costs'>, use: LeadModel) => isLocalProvider(use.provider)
+  && Boolean(run.costs?.some(item => item.unknown && item.provider === use.provider && item.model === use.model));
+
 /** Whether anything in this run can cost money. */
-export const leadPaid = (run: Pick<LeadRunView, 'provider' | 'models'>) => !isLocalProvider(run.provider) || run.models.some(item => !isLocalProvider(item.provider));
+export const leadPaid = (run: Pick<LeadRunView, 'provider' | 'models' | 'costs'>) => !isLocalProvider(run.provider) || run.models.some(item => !isLocalProvider(item.provider))
+  // Ollama can pass a model on to its own servers.
+  || Boolean(run.costs?.some(item => item.unknown));
 
 /**
  * A rough cost range for one worker in millionths of a dollar: from a few short replies to every allowed turn with a full context.

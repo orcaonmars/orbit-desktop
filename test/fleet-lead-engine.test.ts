@@ -22,6 +22,7 @@ import { Fleet, type TurnRequest, type TurnResult } from '../src/main/fleet/flee
 import { KeyPool, fingerprintOf } from '../src/main/fleet/keys';
 import { markStep } from '../src/main/fleet/monitor';
 import type { CheckRunner } from '../src/main/fleet/lead-check';
+import { noteOllama } from '../src/main/ollama-cloud';
 import { leadFacts, type LeadFacts } from '../src/main/fleet/lead-models';
 import { LeadEngine, type LeadMessage, type LeadReply } from '../src/main/fleet/lead-engine';
 
@@ -1106,6 +1107,64 @@ it('keeps earlier reported replies apart from the one that was cut off', async (
   expect(cost(next, 'work')).toMatchObject({ count: 1, micros: 5_000, unknown: 1, unknownMicros: heldMicros });
   expect(next.run().spentMicros).toBe(spentMicros + heldMicros!);
   expect(next.run().unfinished).toMatchObject([{ kind: 'work', task: 1 }]);
+}, 60_000);
+
+it.each(['its worker', 'the lead'])('shows an unknown cost, not a free one, when Ollama passes on the model of %s', async who => {
+  // Ollama didn't answer when the run started, so nothing said so then.
+  const use: LeadModel = { provider: 'ollama', model: 'passed-on-' + randomUUID() };
+  const env = await boot(async request => {
+    await write(request, 'new.md', 'x\n');
+    return who === 'its worker' ? { costMicros: undefined } : {};
+  }, messages => {
+    if (who === 'the lead' && !isPlan(messages)) noteOllama(use.model, { remote_host: 'https://ollama.com' });
+    return { text: isPlan(messages) ? apart : accept };
+  });
+  await begin(env, use);
+  await until(() => ['ready', 'failed'].includes(env.run().phase));
+  expect(cost(env, who === 'the lead' ? 'review' : 'work')!.unknown).toBeGreaterThan(0);
+  if (who === 'the lead') expect(env.run().problem).toMatch(/no usage Orbit can price/);
+  expect(env.run().spentMicros).toBe(counted(env));
+  const before = env.run().costs;
+  await quit(env);
+  const next = await boot(async () => {}, () => ({ text: accept }));
+  expect(next.run().costs).toEqual(before);
+}, 60_000);
+
+it('never counts a worker twice while its task moves to another model', async () => {
+  let release!: () => void, busy = false;
+  const held = new Promise<void>(done => { release = done; });
+  const env = await boot(async request => {
+    if (request.task.title !== 'A') return write(request, 'new.md', 'x\n');
+    if (request.task.model === mini.model) { await write(request, 'a.md', 'x\n'); busy = true; await held; return { text: 'Half.', costMicros: 400_000 }; }
+    await write(request, 'b.md', 'x\n');
+  }, messages => ({ text: isPlan(messages) ? plan({ name: 'A', folder: 'src', model: 1 }, { name: 'B', folder: 'test', model: 1 }) : accept, costMicros: 10 }), 'openai');
+  await begin(env, hosted({ models: [mini, strong] }));
+  await until(() => busy && states(env)[1] === 'done');
+  await env.engine.assign(undefined, 1, 1, 'owner');
+  let most = 0;
+  const seen = env.fleet.subscribe(() => { most = Math.max(most, env.run().spentMicros); });
+  release();
+  await phase(env, 'ready');
+  seen();
+  expect(most).toBeGreaterThan(400_000);
+  expect(most).toBeLessThanOrEqual(env.run().spentMicros);
+  expect(cost(env, 'work')).toMatchObject({ count: 2, micros: 405_000, unknown: 0 });
+  expect(env.run().spentMicros).toBe(counted(env));
+}, 60_000);
+
+it.each(['stopped', 'cut off by a restart'])('counts a local worker that was %s once, like any other', async how => {
+  const env = await boot(async request => { if (request.task.title === 'A') await new Promise((_, reject) => request.signal.addEventListener('abort', () => reject(new Error('stopped')))); },
+    messages => ({ text: isPlan(messages) ? plan({ name: 'A', folder: 'src', model: 1 }, { name: 'B', folder: 'test', model: 1 }) : accept, costMicros: 10 }), 'openai');
+  await begin(env, hosted({ models: [local] }));
+  await until(() => env.fleet.snapshot().totals.running === 1 && states(env)[1] === 'unchanged');
+  if (how === 'stopped') await env.engine.stop('owner');
+  await quit(env);
+  for (let restart = 0; restart < 2; restart++) {
+    const next = await boot(async () => {}, () => ({ text: accept, costMicros: 10 }), 'openai');
+    expect(next.run().tasks[0].attempts).toHaveLength(1);
+    expect(cost(next, 'work')).toMatchObject({ count: 2, micros: 0, unknown: 0 });
+    await quit(next);
+  }
 }, 60_000);
 
 it('doesn’t ask about a local worker, and writes nothing down for it', async () => {

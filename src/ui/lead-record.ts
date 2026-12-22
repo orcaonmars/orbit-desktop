@@ -80,8 +80,8 @@ export function runRecord(run: LeadRunView): string {
     run.costs.map(item => {
       const local = isLocalProvider(item.provider);
       return [uiText(costKinds[item.kind]), model(item), plain(servedNames(item)), String(item.count),
-        local ? uiText(en.fleet_lead_cost_free) : item.count === item.unknown && !item.micros ? uiText(en.fleet_lead_not_reported) : 'US$' + spent(item.micros),
-        item.unknown ? uiText(en.fleet_lead_costs_up_to, item.unknown, spent(item.unknownMicros)) : '–',
+        local && !item.unknown ? uiText(en.fleet_lead_cost_free) : item.count === item.unknown && !item.micros ? uiText(en.fleet_lead_not_reported) : 'US$' + spent(item.micros),
+        item.unknownMicros ? uiText(en.fleet_lead_costs_up_to, item.unknown, spent(item.unknownMicros)) : String(item.unknown || '–'),
         local ? '–' : uiText(en.fleet_lead_record_payer_key, presets[item.provider].label)];
     })), '');
 

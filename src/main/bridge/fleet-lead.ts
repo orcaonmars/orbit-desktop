@@ -1,4 +1,4 @@
-import { leadActive, leadEstimate, leadPaid, type LeadCapped, type LeadCheckView, type LeadRaise, type LeadDecision, type LeadPhase, type LeadRunView, type LeadApplyReview, type LeadStatus, type LeadTaskState } from '../../fleet-lead';
+import { leadActive, leadEstimate, leadPaid, leadPassedOn, type LeadCapped, type LeadCheckView, type LeadRaise, type LeadDecision, type LeadPhase, type LeadRunView, type LeadApplyReview, type LeadStatus, type LeadTaskState } from '../../fleet-lead';
 import { presets, type WorkspaceChange } from '../../shared';
 import { phoneText } from './privacy';
 import { ProtocolError } from './protocol';
@@ -122,9 +122,9 @@ export function leadPhoneView(run: LeadRunView, folder: string, picks = false, r
     ...(!leadPaid(run) ? {} : { capUsd: run.capMicros / 1_000_000, spentUsd: run.spentMicros / 1_000_000 }),
     parallel: run.parallel, turns: run.turns, minutes: run.minutes, full: run.full,
     ...(picks ? { models: run.models.map(item => ({ provider: presets[item.provider].label, model: show(item.model, 256), ...(item.effort ? { effort: item.effort } : {}),
-      ...(leadEstimate(item, 1)?.[1] === 0 ? { free: true as const } : {}) })) } : {}),
+      ...(leadEstimate(item, 1)?.[1] === 0 && !leadPassedOn(run, item) ? { free: true as const } : {}) })) } : {}),
     tasks: run.tasks.map(task => {
-      const estimate = leadEstimate(run.models[task.model], run.turns);
+      const estimate = leadPassedOn(run, run.models[task.model]) ? undefined : leadEstimate(run.models[task.model], run.turns);
       return { number: task.number, name: show(task.name, 200), scope: show(task.scope, 300), after: [...task.after], state: task.state, attempt: task.attempt,
         ...(picks ? { role: task.role, model: task.model, ...(task.race ? { race: task.race, why: 'Several models do this task. One version is kept.' } : task.why ? { why: show(task.why, 160) } : {}), ...(task.switching === undefined ? {} : { switching: task.switching }),
           ...(task.raise === undefined ? {} : { raise: task.raise }), ...(task.capped ? { capped: { spentMicros: task.capped.spentMicros, capMicros: task.capped.capMicros, ...(task.capped.raise ? { raise: task.capped.raise } : {}) } } : {}), ...(estimate ? { estimateUsd: [estimate[0] / 1_000_000, estimate[1] / 1_000_000] as [number, number] } : {}) } : {}) };

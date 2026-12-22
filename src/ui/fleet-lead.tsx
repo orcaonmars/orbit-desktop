@@ -3,7 +3,7 @@ import { standardPrice } from '../model-prices';
 import { dateLocale, message as uiText } from './locale';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { planLimits } from '../fleet-plan';
-import { leadActive, leadEstimate, leadLimits, maxLeadRate, validRate, leadPaid, leadPresets, type LeadApplyReview, type LeadCheckView, type LeadRaceEntry, type LeadDecision, type LeadModel, type LeadClosing,
+import { leadActive, leadEstimate, leadPassedOn, leadLimits, maxLeadRate, validRate, leadPaid, leadPresets, type LeadApplyReview, type LeadCheckView, type LeadRaceEntry, type LeadDecision, type LeadModel, type LeadClosing,
   type LeadPicks, type LeadPreset, type LeadPrice, type LeadRunView, type LeadScore, type LeadStatus } from '../fleet-lead';
 import { fleetLimits, type FleetKey } from '../fleet-types';
 import { efforts, type Effort } from '../preferences';
@@ -63,7 +63,7 @@ function Attempts({ run, task }: { run: LeadRunView; task: LeadRunView['tasks'][
 /** Which model does a task, and what it may cost. The choice stays open until the work is finished. */
 function TaskModel({ run, task, act, busy }: { run: LeadRunView; task: LeadRunView['tasks'][number]; act: Act; busy: boolean }) {
   const use = run.models[task.model];
-  const cost = leadEstimate(use, run.turns);
+  const cost = leadPassedOn(run, use) ? undefined : leadEstimate(use, run.turns);
   const open = task.state === 'waiting' || task.state === 'running' || task.state === 'capped';
   const more = task.capped?.raise;
   const active = run.phase === 'plan-review' || run.phase === 'running' || run.phase === 'interrupted';
@@ -169,8 +169,8 @@ function RunCost({ run }: { run: LeadRunView }) {
       <thead><tr>{([en.fleet_lead_costs_for, en.model, en.fleet_lead_costs_served, en.fleet_lead_costs_count, en.fleet_lead_costs_reported, en.l10n_unknown] as const).map(name => <th key={name} scope="col">{uiText(name)}</th>)}</tr></thead>
       <tbody>{costs.map((item, index) => <tr key={index}>
         <th scope="row">{uiText(costKinds[item.kind])}</th><td>{presets[item.provider].label} · <bdi>{modelName(item)}</bdi></td><td><bdi>{plain(servedNames(item))}</bdi></td><td>{item.count}</td>
-        <td>{isLocalProvider(item.provider) ? uiText(en.fleet_lead_cost_free) : item.count === item.unknown && !item.micros ? '–' : 'US$' + spent(item.micros)}</td>
-        <td>{item.unknown ? uiText(en.fleet_lead_costs_up_to, item.unknown, spent(item.unknownMicros)) : '–'}</td>
+        <td>{isLocalProvider(item.provider) && !item.unknown ? uiText(en.fleet_lead_cost_free) : item.count === item.unknown && !item.micros ? '–' : 'US$' + spent(item.micros)}</td>
+        <td>{item.unknownMicros ? uiText(en.fleet_lead_costs_up_to, item.unknown, spent(item.unknownMicros)) : item.unknown || '–'}</td>
       </tr>)}</tbody>
     </table></div>
   </details>;
@@ -521,7 +521,7 @@ function Scores({ scores, act, busy }: { scores: LeadScore[]; act: Act; busy: bo
         <th scope="row"><bdi>{modelName(item)}</bdi></th><td>{uiText(roles[item.role])}</td>
         <td>{uiText(en.fleet_lead_scores_of, item.accepted, item.accepted + item.failed)}</td>
         <td>{item.races ? uiText(en.fleet_lead_scores_of, item.wins, item.races) : '–'}</td>
-        <td>{each(item, isLocalProvider(item.provider) ? uiText(en.fleet_lead_cost_free) : (item.unknown ? '≥ ' : '') + 'US$' + (item.spentMicros / Math.max(1, item.accepted) / 1_000_000).toFixed(3))}</td>
+        <td>{each(item, isLocalProvider(item.provider) && !item.unknown ? uiText(en.fleet_lead_cost_free) : (item.unknown ? '≥ ' : '') + 'US$' + (item.spentMicros / Math.max(1, item.accepted) / 1_000_000).toFixed(3))}</td>
         <td>{each(item, time(item.ms / Math.max(1, item.accepted)))}</td>
       </tr>)}</tbody>
     </table></div>

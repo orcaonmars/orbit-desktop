@@ -7,6 +7,7 @@ import { leadActive, leadActors, leadCheckStates, leadCostKinds, leadDecisions, 
   type LeadDecisionKind, type LeadModel, type LeadOpenTask, type LeadOutcome, type LeadPhase, type LeadPicks, type LeadPreset, type LeadRaceEntry, type LeadRaise, type LeadRole, type LeadRunView, type LeadStartInput, type LeadStatus, type LeadTaskState, type LeadUnfinished } from '../../fleet-lead';
 import { isLocalProvider } from '../../shared';
 import { Workspace } from '../workspace';
+import { runsElsewhere } from '../ollama-cloud';
 import type { Fleet } from './fleet';
 import { materializePinnedScope } from './goal-copy';
 import { changes, type Change } from './goal-merge';
@@ -47,10 +48,14 @@ export interface LeadEngineOptions {
   now?: () => number;
 }
 
-/** What a worker's replies cost. `sure` means that every one ended and reported its cost. */
-interface Bill { micros: number; ms: number; sure: boolean }
-const billOf = (worker: FleetTask): Bill => ({ micros: worker.spentMicros ?? 0, ms: Math.round(worker.budgetUsedMs ?? 0),
-  sure: !worker.spendUnpriced && !worker.unknownReplies && worker.turns.every(turn => turn.status === 'done') });
+/** What a worker's replies cost. `sure` means that every one ended and reported its cost. `unpriced` means that one came without a cost. */
+interface Bill { micros: number; ms: number; sure: boolean; unpriced?: true }
+const billOf = (worker: FleetTask): Bill => {
+  const unpriced = Boolean(worker.spendUnpriced || worker.unknownReplies);
+  return { micros: worker.spentMicros ?? 0, ms: Math.round(worker.budgetUsedMs ?? 0), sure: !unpriced && worker.turns.every(turn => turn.status === 'done'), ...(unpriced ? { unpriced } : {}) };
+};
+/** Nothing sent to this model leaves the PC. Ollama says which of its models it passes on, which can be later than the start of a run. */
+const staysHere = ({ provider, model }: LeadModel) => isLocalProvider(provider) && !runsElsewhere(provider, model);
 
 interface LeadTask {
   name: string; scope: string; after: number[];
@@ -87,7 +92,7 @@ interface LeadTask {
   /** One entry for each worker that ended, oldest first. */
   attempts?: LeadAttempt[];
   /** What a worker reported up to its last reply. Fleet doesn't save lead workers, so after a restart this is all that is left. */
-  bill?: Bill & { worker: string };
+  bill?: Bill & { worker: string; settled?: true };
   /** The task this one built on that changed after this one was finished. */
   outdatedBy?: number;
 }
@@ -232,8 +237,8 @@ export class LeadEngine {
   async #sending(worker: FleetTask) {
     const run = this.#run, number = run ? run.tasks.findIndex(task => task.taskId === worker.id) + 1 : 0;
     if (!run || !number || !this.#live(run)) throw new Error('This run is not waiting.');
-    const { provider, model, effort } = run.models[run.tasks[number - 1].model];
-    if (isLocalProvider(provider)) return;
+    const use = run.models[run.tasks[number - 1].model], { provider, model, effort } = use;
+    if (staysHere(use)) return;
     const call: LeadUnfinished = { kind: 'work', provider, model, ...(effort ? { effort } : {}), task: number };
     run.sent = [...run.sent?.filter(item => item.task !== number) ?? [], call];
     try {
@@ -250,10 +255,10 @@ export class LeadEngine {
   /** The reply is in, so its cost is saved with the run. A finished worker stays on the list until its work is saved as finished. */
   #replied(worker: FleetTask) {
     const run = this.#run, task = run?.tasks.find(item => item.taskId === worker.id);
-    if (!run?.sent || !task || this.#disposed) return;
+    if (!run || !task || this.#disposed) return;
     const number = run.tasks.indexOf(task) + 1;
-    task.bill = { worker: worker.id, ...billOf(worker) };
-    if (worker.status === 'done') return;
+    if (!this.#settledFor(task)) task.bill = { worker: worker.id, ...billOf(worker) };
+    if (!run.sent || worker.status === 'done') return;
     const left = run.sent.filter(item => item.kind !== 'work' || item.task !== number);
     if (left.length === run.sent.length) return;
     run.sent = left;
@@ -326,7 +331,7 @@ export class LeadEngine {
       for (const [index, task] of run.tasks.entries()) {
         if (finished(task)) continue;
         if (task.state !== 'running' && task.state !== 'reviewing' && !(task.state === 'capped' && task.taskId)) continue;
-        if (task.reserved) this.#settle(run, task, undefined, !busy.has(index + 1));
+        this.#settle(run, task, undefined, !busy.has(index + 1));
         this.#record(task, 'interrupted');
         this.#reset(task);
       }
@@ -742,7 +747,7 @@ export class LeadEngine {
 
   /** Reported spending so far, including workers that are still going. */
   #used(run: LeadRun) {
-    return run.spent + run.tasks.reduce((sum, task) => sum + (task.state === 'running' || task.state === 'capped' ? this.#worker(task)?.spentMicros ?? 0 : 0), 0);
+    return run.spent + run.tasks.reduce((sum, task) => sum + ((task.state === 'running' || task.state === 'capped') && !this.#settledFor(task) ? this.#worker(task)?.spentMicros ?? 0 : 0), 0);
   }
 
   /** What continuing would add: as much again for the task, and a higher run cap only when the rest of the cap can't hold it. */
@@ -1404,13 +1409,16 @@ export class LeadEngine {
     }
   }
 
+  /** Whether this task's worker is already in the run's costs. */
+  #settledFor(task: LeadTask) { return Boolean(task.taskId && task.bill?.settled && task.bill.worker === task.taskId); }
+
   /** A clean finish costs what the provider reported. After any failed or cut-off turn the bill is unknown, so the whole share counts. */
   #settle(run: LeadRun, task: LeadTask, worker?: FleetTask, finished = worker?.status === 'done') {
-    if (!worker && !task.reserved) return;
+    if (!task.taskId || this.#settledFor(task)) return;
     const bill = worker ? billOf(worker) : task.bill?.worker === task.taskId ? task.bill : undefined;
     const spent = bill?.micros ?? 0;
     // A reply without a price is unknown too, also when it was the last one of a finished worker.
-    const known = isLocalProvider(run.models[task.model].provider) || (finished && Boolean(bill?.sure));
+    const known = staysHere(run.models[task.model]) ? !bill?.unpriced : finished && Boolean(bill?.sure);
     const unknown = known ? undefined : Math.max(0, task.reserved - spent);
     this.#count(run, 'work', run.models[task.model], spent, unknown, task.served);
     task.served = undefined;
@@ -1420,6 +1428,7 @@ export class LeadEngine {
     // The score takes the reported cost. The cautious one above is only for the cap.
     this.#scores.add(run.models[task.model], task.role, { spentMicros: spent, ms: bill?.ms ?? 0, ...(known ? {} : { unknown: 1 }) });
     task.reserved = 0;
+    task.bill = { worker: task.taskId, ...(bill ?? { micros: 0, ms: 0, sure: false }), settled: true };
   }
 
   /** Count one settled request or worker against the cap, and keep a cost that never arrived apart from a reported one. */
@@ -1433,7 +1442,6 @@ export class LeadEngine {
    * unknown. When that worker is no longer in Fleet, nobody can tell what it used, so everything it held counts.
    */
   #release(run: LeadRun, task: LeadTask) {
-    if (!task.reserved) return;
     const worker = this.#worker(task);
     if (this.#hired.has(task.taskId!)) this.#settle(run, task, worker, Boolean(worker && !this.#fleet.inFlight(worker.id)));
     task.reserved = 0;
@@ -1658,13 +1666,13 @@ export class LeadEngine {
   /** One lead request, inside the run's cap. A paid reply with no price ends the run, because the cap could not hold. */
   async #ask(run: LeadRun, kind: LeadCostKind, task: number, messages: LeadMessage[], use: LeadModel = run.lead) {
     const free = this.#free(run);
-    const paid = !isLocalProvider(use.provider);
+    const paid = !isLocalProvider(use.provider), billed = !staysHere(use);
     if (paid && free <= 0) throw new Error('The spending cap is used up.');
     const least = paid ? requestCost(use, run.models, messages.reduce((sum, item) => sum + item.content.length, 0)) ?? 0 : 0;
     if (least > free) throw new Error('Too little of the spending cap is left for this request.');
     const held = paid ? Math.min(free, Math.max(least, Math.ceil(run.capMicros / 10))) : 0;
     run.asking += held;
-    const [open] = paid ? addCost([], kind, use, 0, held) : [];
+    const [open] = billed ? addCost([], kind, use, 0, held) : [];
     const call: LeadUnfinished = { kind, provider: use.provider, model: use.model, ...(use.effort ? { effort: use.effort } : {}), ...(task ? { task } : {}) };
     if (open) {
       run.open = [...run.open ?? [], open];
@@ -1682,12 +1690,14 @@ export class LeadEngine {
       const { costMicros } = (error ?? {}) as LeadAskError;
       if (!sent) run.sent = run.sent?.filter(item => item !== call);
       // Nothing left this PC, so nothing was spent.
-      if (sent) this.#count(run, kind, use, paid ? Math.ceil(costMicros ?? 0) : 0, paid && costMicros === undefined ? held : undefined);
+      if (sent) this.#count(run, kind, use, staysHere(use) ? 0 : Math.ceil(costMicros ?? 0), !staysHere(use) && costMicros === undefined ? held : undefined);
       throw error;
     }
     settled();
-    this.#count(run, kind, use, paid ? Math.ceil(reply.costMicros ?? 0) : 0, paid && reply.costMicros === undefined ? held : undefined, addServed([], reply.served));
-    if (paid && reply.costMicros === undefined) {
+    // Ollama may have said only now that it passes this model on.
+    const unpriced = !staysHere(use) && reply.costMicros === undefined;
+    this.#count(run, kind, use, staysHere(use) ? 0 : Math.ceil(reply.costMicros ?? 0), unpriced ? held : undefined, addServed([], reply.served));
+    if (unpriced) {
       const problem = 'This model reported no usage Orbit can price, so the spending cap can’t be kept.';
       if (!this.#disposed && this.#run === run && leadActive(run.phase)) this.#end(run, 'failed', problem);
       throw new Error(problem);

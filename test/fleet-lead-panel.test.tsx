@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import { leadDecisions, leadOutcomes, leadPhases, type LeadClosing, type LeadRunView } from '../src/fleet-lead';
+import { runRecord } from '../src/ui/lead-record';
 import { AutonomyBadge, ClosingQuestion, FullAutonomySetting, LeadPanel } from '../src/ui/fleet-lead';
 import { chooseLanguage } from '../src/ui/locale';
 
@@ -153,6 +154,19 @@ it('keeps reported, unknown and reserved money apart, and never shows an unknown
   expect(render(run({ spentMicros: 900 }))).toContain('US$0.0009 of US$2.00 spent');
   await language('zh-CN');
   expect(render(value)).not.toMatch(/Reported|Unknown|Planning|Reviews|counted|set aside/);
+});
+
+it('never calls a model free that Ollama passed on without a price', () => {
+  const use = { provider: 'ollama' as const, model: 'my-model' };
+  const costs = [{ kind: 'work' as const, ...use, count: 1, micros: 0, unknown: 1, unknownMicros: 0 }];
+  const passed = run({ phase: 'ready', ...use, models: [use], spentMicros: 0, costs });
+  for (const text of [render(passed), runRecord(passed)]) {
+    expect(text).not.toContain('No cost');
+    expect(text).not.toContain('Free on this PC');
+    expect(text).not.toContain('counted as US$0.00');
+  }
+  expect(render({ ...passed, costs: [{ ...costs[0], unknown: 0 }] })).toContain('No cost');
+  expect(runRecord({ ...passed, costs: [{ ...costs[0], unknown: 0 }] })).toContain('Free on this PC');
 });
 
 it('says in the owner’s language that a task left this PC, and which model answered', async () => {
