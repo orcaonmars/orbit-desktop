@@ -2402,7 +2402,8 @@ it('stops one worker without touching the other, its files or its result', async
   await begin(env);
   await until(() => env.fleet.snapshot().totals.running === 2);
   env.fleet.stop(env.run().tasks[0].taskId!);
-  await until(() => states(env)[0] === 'failed');
+  // The third task is skipped one step after the first one's failure is saved.
+  await until(() => states(env)[0] === 'failed' && states(env)[2] !== 'waiting');
   expect([env.run().phase, states(env)]).toEqual(['running', ['failed', 'running', 'skipped']]);
   release();
   await phase(env, 'ready');
