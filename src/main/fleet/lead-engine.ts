@@ -90,6 +90,10 @@ interface LeadTask {
   carry?: { notes: string[]; fix?: true };
   /** One entry for each worker that ended, oldest first. */
   attempts?: LeadAttempt[];
+  /** The review of this worker's result, kept until the result is saved. If only saving fails on this PC, nothing is sent or paid again. No `result` means it stayed unreviewed. */
+  verdict?: { worker: string; result?: Verdict };
+  /** This version was chosen in its race and only has to join the candidate. */
+  kept?: true;
   /** What a worker reported up to its last reply. Fleet doesn't save lead workers, so after a restart this is all that is left. */
   bill?: Bill & { worker: string };
   /** The task this one built on that changed after this one was finished. */
@@ -166,7 +170,8 @@ export function leadPlannerPrompt(goal: string, folders: string[], correction?: 
 }
 
 /** Only an explicit JSON verdict counts. Anything else is reported as not reviewed, never read as a yes. */
-export function readVerdict(text: string): { accept: boolean; reason: string; findings?: string[] } | undefined {
+interface Verdict { accept: boolean; reason: string; findings?: string[] }
+export function readVerdict(text: string): Verdict | undefined {
   const start = text.indexOf('{'), end = text.lastIndexOf('}');
   if (start < 0 || end <= start) return;
   try {
@@ -326,7 +331,10 @@ export class LeadEngine {
       const busy = new Set(run.sent?.filter(item => item.kind === 'work').map(item => item.task));
       run.sent = run.sent?.filter(({ kind, task: number }) => {
         const task = run.tasks[number! - 1];
-        return kind === 'compare' || (kind === 'work' ? !finished(task) && (task.state === 'running' || task.state === 'reviewing') : task?.state === (kind === 'review' ? 'reviewing' : 'running'));
+        // Without Full autonomy the owner compares and answers, so neither is sent again.
+        if (!run.full && (kind === 'compare' || kind === 'answer')) return false;
+        if (kind === 'review' && this.#reviewed(task)) return false;
+        return kind === 'compare' ? !task.kept : (kind === 'work' ? !finished(task) && (task.state === 'running' || task.state === 'reviewing') : task?.state === (kind === 'review' ? 'reviewing' : 'running'));
       });
       for (const [index, task] of run.tasks.entries()) {
         if (finished(task)) continue;
@@ -380,6 +388,10 @@ export class LeadEngine {
     this.#full = on;
     if (!on && this.#run?.full) {
       this.#run.full = false;
+      if (this.#run.phase === 'interrupted') {
+        this.#run.sent = this.#run.sent?.filter(({ kind }) => kind !== 'compare' && kind !== 'answer');
+        if (!this.#run.sent?.length) delete this.#run.sent;
+      }
       if (leadActive(this.#run.phase)) this.#log(this.#run, 'owner', 'autonomy-off');
     }
     await this.#save();
@@ -659,14 +671,18 @@ export class LeadEngine {
 
   async #keep(run: LeadRun, first: number, winner: number, by: LeadActor, reason?: string) {
     const racers = this.#racers(run, first);
+    // The choice was counted before saving it failed on this PC.
+    const again = racers.some(({ task }) => task.kept);
     // One finished version was never compared with another, so it isn't a win.
-    if (racers.filter(({ task }) => task.state === 'entered').length > 1) {
+    if (!again && racers.filter(({ task }) => task.state === 'entered').length > 1) {
       for (const { task, number } of racers) this.#scores.add(run.models[task.model], task.role, { races: 1, wins: number === winner ? 1 : 0 });
     }
     // The versions differ only in their work, so the kept one takes the plan's own place.
     [run.tasks[first - 1], run.tasks[winner - 1]] = [run.tasks[winner - 1], run.tasks[first - 1]];
     const task = run.tasks[first - 1];
-    this.#log(run, by, 'race-kept', first, [leadModelName(run.models[task.model], run.models), reason].filter(Boolean).join('. '));
+    if (!task.kept) this.#log(run, by, 'race-kept', first, [leadModelName(run.models[task.model], run.models), reason].filter(Boolean).join('. '));
+    for (const racer of racers) delete racer.task.kept;
+    task.kept = true;
     await this.#join(run, task, first, await commitChanges(run.pin.folder, task.base!, task.entry!), task.entry!);
     if (this.#live(run)) this.#endRace(run, first);
   }
@@ -679,6 +695,7 @@ export class LeadEngine {
         task.note = 'Another model’s version was kept.';
       }
       task.entry = undefined;
+      delete task.kept;
     }
     run.tasks[first - 1].race = undefined;
   }
@@ -688,6 +705,7 @@ export class LeadEngine {
     const racers = this.#racers(run, first);
     if (racers.some(({ task, number }) => this.#ops.has(number) || (task.state !== 'entered' && !terminal(task.state)))) return;
     const entries = racers.filter(({ task }) => task.state === 'entered');
+    if (entries.some(({ task, number }) => task.kept && number === first)) return () => this.#keep(run, first, first, 'orbit');
     if (entries.length === 1) return () => this.#keep(run, first, entries[0].number, 'orbit', 'The only version that finished.');
     if (run.full && !this.#checkStop) return () => this.#pickEntry(run, first, entries);
   }
@@ -1537,6 +1555,9 @@ export class LeadEngine {
     await this.#examine(run, task, number, worker);
   }
 
+  /** Whether this worker's result already has its review. */
+  #reviewed(task: LeadTask) { return Boolean(task.taskId && task.verdict?.worker === task.taskId); }
+
   /** Review what a finished worker left in its copy. After a restart the copy is all that is left of the worker. */
   async #examine(run: LeadRun, task: LeadTask, number: number, worker?: FleetTask) {
     if (!worker && !await lstat(task.root!).catch(() => undefined)) {
@@ -1563,14 +1584,16 @@ export class LeadEngine {
     const folder = run.pin.folder;
     const title = 'Task ' + number + ': ' + task.name;
     const own = await stackCommit(folder, base, list, title);
-    const verdict = await this.#judge(run, task, number, await patchText(folder, base, own, diffLimit));
+    const again = this.#reviewed(task);
+    const verdict = again ? task.verdict!.result : await this.#judge(run, task, number, await patchText(folder, base, own, diffLimit));
     if (!this.#live(run)) return;
+    if (!again) task.verdict = { worker: task.taskId!, ...(verdict ? { result: verdict } : {}) };
     // An unreviewed result counts neither way.
-    if (verdict) score(verdict.accept ? { accepted: 1 } : { failed: 1 });
+    if (verdict && !again) score(verdict.accept ? { accepted: 1 } : { failed: 1 });
     if (verdict && !verdict.accept) {
       const why = [verdict.reason, ...verdict.findings ?? []].filter(Boolean).join(' • ');
       this.#record(task, 'rejected', why);
-      this.#log(run, 'lead', 'result-rejected', number, why);
+      if (!again) this.#log(run, 'lead', 'result-rejected', number, why);
       // Versions in a race are compared as each model made them.
       if (!task.race && (task.fixes ?? 0) < leadLimits.fixes) return this.#repair(run, task, number, verdict);
       return this.#fail(run, task, number, verdict.reason || 'The lead did not accept this result.');
@@ -1863,6 +1886,9 @@ function validCheck(check?: SavedCheck) {
 
 const lines = (value: unknown) => Array.isArray(value) && value.length <= 20 && value.every(text);
 
+const validVerdict = (kept: LeadTask['verdict']) => Boolean(kept && uuid.test(kept.worker) && optional(kept.result, () => typeof kept.result!.accept === 'boolean' && typeof kept.result!.reason === 'string'
+  && optional(kept.result!.findings, list => Array.isArray(list) && list.every(item => typeof item === 'string'))));
+
 const validAttempts = (list: unknown, models: number) => Array.isArray(list) && list.length <= leadLimits.attempts && (list as LeadAttempt[]).every(item => item && uuid.test(item.worker) && whole(item.attempt)
   && optional(item.fix, whole) && whole(item.model) && item.model < models && whole(item.at) && hash.test(item.base) && leadOutcomes.includes(item.outcome) && optional(item.commit, value => hash.test(String(value))) && optional(item.reason, text));
 
@@ -1919,6 +1945,8 @@ export function parseSaved(value: unknown): { full: boolean; picks: Record<strin
     const { bill } = task;
     if (bill && !(uuid.test(bill.worker) && whole(bill.micros) && whole(bill.ms) && typeof bill.sure === 'boolean')) delete task.bill;
     if (!readServed(task.served)) delete task.served;
+    if (task.kept !== true) delete task.kept;
+    if (!validVerdict(task.verdict)) delete task.verdict;
     if (!lines(task.brief)) delete task.brief;
     if (!lines(task.carry?.notes) || !optional(task.carry?.fix, item => item === true)) delete task.carry;
   }
