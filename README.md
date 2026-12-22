@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/orcaonmars/orbit-desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/orcaonmars/orbit-desktop/actions/workflows/ci.yml) [![License](https://img.shields.io/github/license/orcaonmars/orbit-desktop)](LICENSE) [![Release: not published yet](https://img.shields.io/badge/release-not%20published%20yet-lightgrey)](https://github.com/orcaonmars/orbit-desktop/releases/latest)
 
-**[Download](https://github.com/orcaonmars/orbit-desktop/releases/latest)** (when released) · [Install](#download--windows-x64) · [FAQ](docs/FAQ.md)
+**[Download](https://github.com/orcaonmars/orbit-desktop/releases/latest)** (when released) · [Install](#download--windows-x64) · [FAQ](docs/FAQ.md) · Made by [orcaonmars](https://github.com/orcaonmars)
 
 **Chat and run project tasks side by side on Windows.** **Works with:** OpenAI · Anthropic · Google Gemini · OpenRouter · ChatGPT plan sign-in · LM Studio · Ollama · OpenAI-compatible servers. [Connection guide](docs/PROVIDERS.md).
 
