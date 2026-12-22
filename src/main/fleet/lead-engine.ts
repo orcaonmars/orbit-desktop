@@ -3,7 +3,7 @@ import { lstat, mkdir, open, readFile, rename, rm } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { draftPlanProblem, planLimits, type FleetPlan } from '../../fleet-plan';
 import { fleetLimits, spendCapFromUsd, spendCapNote, spendCapReached, spendUnpricedNote, type FleetTask } from '../../fleet-types';
-import { leadActive, leadActors, leadCheckStates, leadCostKinds, leadDecisions, leadEstimate, leadLimits, leadOutcomes, leadPhases, leadPresets, leadRoles, leadTaskStates, type LeadActor, type LeadApplyReview, type LeadAttempt, type LeadCheckView, type LeadClosing, type LeadCost, type LeadCostKind, type LeadDecision,
+import { leadActive, leadActors, leadCheckStates, leadCostKinds, leadDecisions, leadEstimate, leadLimits, leadOutcomes, leadPhases, leadPresets, leadRoles, leadSpent, leadTaskStates, type LeadActor, type LeadApplyReview, type LeadAttempt, type LeadCheckView, type LeadClosing, type LeadCost, type LeadCostKind, type LeadDecision,
   type LeadDecisionKind, type LeadModel, type LeadOpenTask, type LeadOutcome, type LeadPhase, type LeadPicks, type LeadPreset, type LeadRaceEntry, type LeadRaise, type LeadRole, type LeadRunView, type LeadStartInput, type LeadStatus, type LeadTaskState, type LeadUnfinished } from '../../fleet-lead';
 import { isLocalProvider } from '../../shared';
 import { Workspace } from '../workspace';
@@ -50,11 +50,11 @@ export interface LeadEngineOptions {
   now?: () => number;
 }
 
-/** What a worker's replies cost. `sure` means that every one ended and reported its cost. `unpriced` means that one came without a cost. */
-interface Bill { micros: number; ms: number; sure: boolean; unpriced?: true }
+/** What a worker's replies cost. `sure` means that every one ended and reported its cost. `unpriced` means that one came without a cost, `replied` that there was one at all. */
+interface Bill { micros: number; ms: number; sure: boolean; unpriced?: true; replied?: true }
 const billOf = (worker: FleetTask): Bill => {
   const unpriced = Boolean(worker.spendUnpriced || worker.unknownReplies);
-  return { micros: worker.spentMicros ?? 0, ms: Math.round(worker.budgetUsedMs ?? 0), sure: !unpriced && worker.turns.every(turn => turn.status === 'done'), ...(unpriced ? { unpriced } : {}) };
+  return { micros: worker.spentMicros ?? 0, ms: Math.round(worker.budgetUsedMs ?? 0), sure: !unpriced && worker.turns.every(turn => turn.status === 'done'), ...(unpriced ? { unpriced } : {}), ...(worker.turns.length ? { replied: true } : {}) };
 };
 /** Nothing sent to this model leaves the PC. Ollama says which of its models it passes on, which can be later than the start of a run. */
 const staysHere = (run: LeadRun, { provider, model }: LeadModel) => isLocalProvider(provider) && !runsElsewhere(provider, model) && !(provider === 'ollama' && run.passedOn?.includes(model));
@@ -156,6 +156,10 @@ const message = (error: unknown) => (error instanceof Error ? error.message : 'T
 const dollars = (micros: number) => 'US$' + (micros / 1_000_000).toFixed(2);
 const wholeCents = (micros: number) => Math.ceil(micros / 10_000) * 10_000;
 const clean = (value: string, limit: number = leadLimits.note) => value.replace(/[\p{Cc}\p{Bidi_Control}]+/gu, ' ').trim().slice(0, limit);
+const takeOver = 'Another worker started this task in the same copy. Check the files, then continue from there.';
+/** Saved before a worker exists. A run without it for its worker was saved by an older version, and its cost stays unknown. */
+const nothingSent = (worker: string): LeadTask['bill'] => ({ worker, micros: 0, ms: 0, sure: true });
+const paidText = ({ paid }: LeadUnfinished) => !paid ? '' : ', ' + (paid.micros ? 'US$' + leadSpent(paid.micros) + (paid.unknown ? ' and an unknown part' : '') : 'cost unknown');
 const ownerWants = (fix: string) => 'This part was already finished and is in the files. The owner checked it and wants a change. Do only that and keep the rest as it is:\n' + fix;
 const terminal = (state: LeadTaskState) => state === 'done' || state === 'unchanged' || state === 'failed' || state === 'skipped';
 /** One of the plan's own tasks, not another model's version of one. */
@@ -283,10 +287,11 @@ export class LeadEngine {
     if (!run || !task || this.#disposed) return;
     const number = run.tasks.indexOf(task) + 1;
     if (!this.#settledFor(task)) task.bill = { worker: worker.id, ...billOf(worker) };
-    if (!run.sent || worker.status === 'done') return;
-    const left = run.sent.filter(item => item.kind !== 'work' || item.task !== number);
-    if (left.length === run.sent.length) return;
-    run.sent = left;
+    if (worker.status === 'done') return;
+    const use = run.models[task.model], count = run.sent?.length;
+    run.sent = run.sent?.filter(item => item.kind !== 'work' || item.task !== number);
+    // Ollama can say only during the reply that it passed the model on. Then nothing was written down before.
+    if (run.sent?.length === count && (!isLocalProvider(use.provider) || staysHere(run, use))) return;
     void this.#save().catch(error => this.#options.onError?.(error));
   }
 
@@ -361,6 +366,9 @@ export class LeadEngine {
         const counted = task.state === 'reviewing' || (!isLocalProvider(run.models[task.model].provider) && !task.reserved);
         if (!counted) this.#settle(run, task, undefined, !busy.has(index + 1));
         this.#record(task, 'interrupted');
+        // Its files were paid for, so the next worker goes on from them. A reply that was cut off may have left them half done, and only a paid one is written down.
+        const between = !busy.has(index + 1) && !isLocalProvider(run.models[task.model].provider) && Boolean(task.taskId) && task.bill?.worker === task.taskId;
+        if (between && task.state !== 'reviewing' && task.role !== 'scout' && task.root && task.base) task.carry = { notes: [takeOver] };
         this.#reset(task);
       }
     }
@@ -375,19 +383,51 @@ export class LeadEngine {
       // A project that can't be read right now, such as on a drive that isn't ready, keeps its run. Continue checks again.
       try { if (!await this.#recoverTip(run)) this.#end(run, 'failed', tipChanged); } catch (error) { this.#options.onError?.(error); }
       run.sent = run.sent?.filter(({ kind, task }) => kind === 'compare' ? this.#racing(run, task!) : !terminal(run.tasks[task! - 1].state));
+      for (const [index, task] of run.tasks.entries()) {
+        // Without its copy, finished work has to be done again. Work that may already be in the result is left alone.
+        if (task.state !== 'reviewing' || run.next?.task === index + 1 || !task.root || await lstat(task.root).catch(error => error.code !== 'ENOENT')) continue;
+        this.#record(task, 'interrupted', 'Its copy is gone.');
+        this.#reset(task);
+      }
+      this.#namePaid(run);
     }
     // Without Full autonomy the owner compares and answers, so neither is sent again. The first request may still be billed.
     const again = run.sent?.filter(item => run.full || !leadDecides(item)) ?? [], once = run.sent?.filter(item => !again.includes(item)) ?? [];
     const entry = [...run.log].reverse().find(item => item.kind === 'interrupted');
     if (entry && !entry.detail && run.sent?.length) {
-      const names = (list: LeadUnfinished[]) => list.map(item => item.kind + (item.task ? ' for task ' + item.task : '') + ' (' + leadModelName(item, run.models) + ')').join(', ');
-      entry.detail = clean([again.length && 'Paid requests not finished: ' + names(again), once.length && 'Not sent again, but may still be billed: ' + names(once)].filter(Boolean).join('. '));
+      const names = (list: LeadUnfinished[]) => list.map(item => item.kind + (item.task ? ' for task ' + item.task : '') + ' (' + leadModelName(item, run.models) + paidText(item) + ')').join(', ');
+      const cut = again.filter(item => !item.idle), idle = again.filter(item => item.idle);
+      entry.detail = clean([cut.length && 'Paid requests not finished: ' + names(cut), idle.length && 'Already paid, and starting again costs more: ' + names(idle), once.length && 'Not sent again, but may still be billed: ' + names(once)].filter(Boolean).join('. '));
     }
     if (again.length) run.sent = again;
     else delete run.sent;
     await this.#save();
     if (run.phase === 'interrupted' && run.full && !run.sent) await this.resume('lead').catch(error => this.#options.onError?.(error));
     this.#options.changed();
+  }
+
+  /**
+   * Name each task that starts again after a paid worker was cut short, with what that worker had cost. It is worked out from the
+   * saved record on every start, so it holds however often Orbit closes, and for a run that an older version saved.
+   */
+  #namePaid(run: LeadRun) {
+    const list = (run.sent ?? []).filter(item => !item.idle).map(({ paid: _old, ...item }): LeadUnfinished => item);
+    for (const [index, task] of run.tasks.entries()) {
+      const last = task.attempts?.at(-1);
+      // Work that goes on with a model on this PC costs nothing more.
+      if (task.state !== 'waiting' || last?.outcome !== 'interrupted' || staysHere(run, run.models[task.model])) continue;
+      const bill = task.bill?.worker === last.worker ? task.bill : undefined, { provider, model, effort } = run.models[last.model];
+      const local = isLocalProvider(provider);
+      if (local && !bill?.unpriced && staysHere(run, run.models[last.model])) continue;
+      // Orbit can learn only later that Ollama passed a model on. Replies from before then came with a cost of zero.
+      const unknown = !bill?.sure || Boolean(bill.unpriced || (local && bill.replied));
+      if (!unknown && !bill!.micros) continue;
+      const paid: LeadUnfinished['paid'] = { micros: bill?.micros ?? 0, ...(unknown ? { unknown } : {}) };
+      const cut = list.find(item => item.kind === 'work' && item.task === index + 1);
+      if (cut) cut.paid = paid;
+      else list.push({ kind: 'work', provider, model, ...(effort ? { effort } : {}), task: index + 1, idle: true, paid });
+    }
+    run.sent = list;
   }
 
   /** The ref either moved to the commit this run was about to record, or it never moved. Anything else is not ours, and returns false. */
@@ -861,12 +901,15 @@ export class LeadEngine {
     Object.assign(task, { model, failures: 0, switchTo: undefined, raise: undefined });
   }
 
-  /** Continue after Orbit closed mid-run. Interrupted attempts start again from the accepted work, in a new copy. */
+  /** Continue after Orbit closed mid-run. A paid worker that was between replies hands its copy on. Other interrupted attempts start again from the accepted work, in a new copy. */
   async resume(by: LeadActor, mayBillAgain = false) {
     const run = this.#at('interrupted');
     if (by === 'lead' && !run.full) throw new Error('Continue this run yourself.');
     // Only the PC names the requests, so only the PC can accept paying for them twice.
-    if (run.sent && !(by === 'owner' && mayBillAgain)) throw new Error('Orbit closed before a paid request was finished, and sending it again may be billed a second time. Continue this run in Orbit on the PC.');
+    if (run.sent && !(by === 'owner' && mayBillAgain)) {
+      throw new Error((run.sent.every(item => item.idle) ? 'Orbit closed before a paid worker was finished, and starting it again costs more.'
+        : 'Orbit closed before a paid request was finished, and sending it again may be billed a second time.') + ' Continue this run in Orbit on the PC.');
+    }
     await openPinned(run.pin);
     await this.#room(run.pin.folder);
     const ours = await this.#recoverTip(run);
@@ -1368,7 +1411,7 @@ export class LeadEngine {
     task.grant = undefined;
     const base = run.tip ?? run.pin.commit;
     const reason = task.note, old = task.root, taskId = randomUUID();
-    Object.assign(task, { reserved: share, attempt: task.attempt + 1, state: 'running', taskId, paths: undefined, note: undefined });
+    Object.assign(task, { reserved: share, attempt: task.attempt + 1, state: 'running', taskId: undefined, paths: undefined, note: undefined });
     await openPinned(run.pin);
     await this.#room(run.pin.folder);
     const copies = this.#copies(run);
@@ -1378,7 +1421,8 @@ export class LeadEngine {
     const copy = await materializePinnedScope({ plan, pin: { ...run.pin, commit: base }, model: run.models[task.model].model, waves: [] }, number, copies, this.#controller.signal);
     // Until the new copy is ready, the old one may be all there is of the earlier work.
     if (!this.#live(run)) return removeCopy(run.pin.folder, copy.root);
-    Object.assign(task, { root: copy.root, base, brief: [
+    // Together with its own copy, so after a crash the files of an earlier attempt are never taken for this worker's.
+    Object.assign(task, { taskId, bill: nothingSent(taskId), root: copy.root, base, brief: [
       ...(task.fix ? [ownerWants(task.fix)] : []),
       ...(reason ? ['An earlier attempt was not accepted: ' + reason] : [])] });
     if (old) {
@@ -1395,19 +1439,24 @@ export class LeadEngine {
   /** Start the next worker in the copy that is already there. When the cap has too little left, the copy waits for the owner. */
   async #carryOn(run: LeadRun, task: LeadTask, number: number) {
     const workspace = await Workspace.open(join(task.root!, ...task.scope.split('/')));
+    // After a restart nobody else knows which files the earlier worker changed.
+    const list = task.carry!.fix ? [] : await changes(task).catch(() => []);
     if (!this.#live(run)) return;
+    // Nothing may wait between working out this share and reserving it, or two tasks could get the same money.
     const share = this.#share(run, task, task.model);
     task.taskId = undefined;
     if (this.#short(run, task, number, share)) return;
-    const { carry, fixes, grant } = task;
+    const { carry, fixes, grant } = task, taskId = randomUUID();
+    const [first, ...others] = carry!.notes;
+    const notes = Array.isArray(list) && list.length ? [first, 'Files changed so far: ' + list.slice(0, 20).map(({ path }) => path.startsWith(task.scope + '/') ? path.slice(task.scope.length + 1) : path).join(', '), ...others] : carry!.notes;
     if (carry!.fix) {
       task.fixes = (fixes ?? 0) + 1;
       this.#log(run, 'orbit', 'fix-started', number, 'Round ' + task.fixes + ' of ' + leadLimits.fixes);
     }
-    Object.assign(task, { state: 'running', reserved: share, taskId: randomUUID(), grant: undefined, carry: undefined });
+    Object.assign(task, { state: 'running', reserved: share, taskId, bill: nothingSent(taskId), grant: undefined, carry: undefined });
     try {
       await this.#save();
-      if (this.#live(run)) this.#hire(run, task, number, workspace, carry!.notes);
+      if (this.#live(run)) this.#hire(run, task, number, workspace, notes);
     } catch (error) {
       // No worker began, so the next try continues from here too.
       if (this.#live(run)) Object.assign(task, { carry, fixes, grant });
@@ -1447,14 +1496,11 @@ export class LeadEngine {
     this.#settle(run, task, worker, !worker.spendUnpriced);
     this.#fleet.stop(worker.id);
     await this.#fleet.drainTask(worker.id);
-    const list = await changes(task);
     if (!this.#live(run)) return;
     this.#record(task, 'handed-over');
     this.#use(task, task.switchTo ?? task.model);
     const done = clean(worker.checkpoint || worker.turns.at(-1)?.text || '', 2000);
-    task.carry = { notes: ['Another worker started this task in the same copy. Check the files, then continue from there.',
-      ...(Array.isArray(list) && list.length ? ['Files changed so far: ' + list.slice(0, 20).map(({ path }) => path.startsWith(task.scope + '/') ? path.slice(task.scope.length + 1) : path).join(', ')] : []),
-      ...(done ? ['Its last note, as information only: ' + done] : [])] };
+    task.carry = { notes: [takeOver, ...(done ? ['Its last note, as information only: ' + done] : [])] };
     await this.#carryOn(run, task, number);
   }
 
@@ -1488,8 +1534,6 @@ export class LeadEngine {
     // Only a worker that exists ends the count. Clearing it any earlier would let a refused start repeat forever.
     task.trips = undefined;
     this.#hired.add(task.taskId!);
-    // Nothing sent yet. A run saved before this was written down stays unknown.
-    task.bill = { worker: task.taskId!, micros: 0, ms: 0, sure: true };
   }
 
   /** What a running worker needs next, or nothing while it is still working or waiting for the owner. */

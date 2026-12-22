@@ -60,7 +60,14 @@ export interface LeadCost { kind: LeadCostKind; provider: ProviderKind; model: s
   served?: string[] }
 
 /** One paid request of the lead or a worker that was sent. `task` is absent for the plan. */
-export interface LeadUnfinished { kind: LeadCostKind; provider: ProviderKind; model: string; effort?: Effort; task?: number }
+export interface LeadUnfinished { kind: LeadCostKind; provider: ProviderKind; model: string; effort?: Effort; task?: number;
+  /** After a restart, what this task's worker had already reported. It is in the run's costs too. `unknown` means that some of it, or all, never arrived. */
+  paid?: { micros: number; unknown?: true };
+  /** No request was cut off: the worker was between replies. Another worker for its task still costs more. */
+  idle?: true }
+
+/** Dollars already spent. Less than a cent is still not nothing. */
+export const leadSpent = (micros: number) => micros > 0 && micros < 10_000 ? (Math.max(micros, 100) / 1_000_000).toFixed(4) : (micros / 1_000_000).toFixed(2);
 
 export const leadCheckStates = ['waiting', 'running', 'passed', 'failed', 'timed-out', 'stopped'] as const;
 /** One command. The output is its end only, and stays on this PC. */
@@ -149,7 +156,7 @@ export interface LeadRunView {
   costs?: LeadCost[];
   /** Ollama models that turned out to run on Ollama's own servers during this run. */
   passedOn?: string[];
-  /** Paid requests that were not finished when Orbit closed. Sending one again may be billed a second time. */
+  /** Paid work that was not finished when Orbit closed. Sending a request again may be billed a second time, and another worker costs more. */
   unfinished?: LeadUnfinished[];
   parallel: number;
   turns: number;

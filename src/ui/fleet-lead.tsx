@@ -627,10 +627,11 @@ export function LeadPanel({ status, keys, stale, refresh }: { status?: LeadStatu
       {run.phase === 'plan-review' && <PlanDecision key={run.revision} run={run} act={act} busy={blocked}/>}
       {run.phase === 'ready' && <Apply key={run.id} run={run} act={act} busy={blocked}/>}
       {run.phase === 'stopped' && run.branch && <p>{uiText(en.fleet_lead_partial)} <code>{run.branch}</code></p>}
-      {run.unfinished && <div role="note">
-        <p>{uiText(run.phase === 'interrupted' ? en.fleet_lead_unfinished : en.fleet_lead_unfinished_plan)}</p>
-        <ul>{run.unfinished.map((item, index) => <li key={index}>{uiText(costKinds[item.kind])}{item.task ? ' · ' + uiText(en.task_724742, item.task) : ''} · {presets[item.provider].label} · <bdi>{modelName(item)}</bdi></li>)}</ul>
-      </div>}
+      {[false, true].map(idle => [idle, run.unfinished?.filter(item => Boolean(item.idle) === idle) ?? []] as const).map(([idle, list]) => list.length > 0 && <div key={String(idle)} role="note">
+        <p>{uiText(idle ? en.fleet_lead_paid_before : run.phase === 'interrupted' ? en.fleet_lead_unfinished : en.fleet_lead_unfinished_plan)}</p>
+        <ul>{list.map(({ paid, ...item }, index) => <li key={index}>{uiText(costKinds[item.kind])}{item.task ? ' · ' + uiText(en.task_724742, item.task) : ''} · {presets[item.provider].label} · <bdi>{modelName(item)}</bdi>
+          {paid && ' · ' + (paid.micros ? uiText(en.fleet_lead_paid_amount, spent(paid.micros)) + (paid.unknown ? ' · ' + uiText(en.fleet_lead_cost_open) : '') : uiText(en.fleet_lead_paid_unknown))}</li>)}</ul>
+      </div>)}
       <div className="fleet-row-actions">
         {run.phase === 'interrupted' && <button className="primary" disabled={blocked} onClick={() => void act(() => window.orbit.fleetLeadAct('continue', run.unfinished && 'may-bill-again'))}>{uiText(en.fleet_lead_continue)}</button>}
         {/* Stop stays available while another request is pending or the last refresh failed. */}

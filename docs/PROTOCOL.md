@@ -290,7 +290,7 @@ shared with `fleet: true`. A shared parent folder isn't enough.
 `run` has `run` (id), `phase` (`planning`, `plan-review`, `running`, `interrupted`, `ready`, `failed`,
 `stopped` or `applied`), `goal`, `folder` (the shared label), `commit` (12 characters), `provider`,
 `model`, `parallel`, `turns`, `minutes`, `full`, `tasks`, `log` (the last 40 decisions), and optionally
-`capUsd` and `spentUsd` (absent for a model on the PC), `unknownUsd`, `branch`, `problem`, and `revision` or `reviewOnPc`.
+`capUsd` and `spentUsd` (absent for a model on the PC), `unknownUsd`, `unfinished`, `branch`, `problem`, and `revision` or `reviewOnPc`.
 `spentUsd` is everything counted against the cap. `unknownUsd` is the part of it held for requests whose cost never
 arrived, so it is a limit, not a bill. When it is 0, part of the cost is unknown and nothing is held for it, for example
 because Ollama ran a model on its own servers: say that part of the cost is unknown, and show no amount for it.
@@ -304,8 +304,15 @@ that was on screen. A changed plan returns `denied`, and an earlier or unshared 
 Declining with a note asks for a new plan; without one it ends the run.
 
 `continue` returns `denied` when Orbit closed before a paid request of the lead or a worker was finished, because sending
-it again may be billed a second time. Show the message: the owner continues that run on the PC. The
-`interrupted` decision in `log` names the requests in its `detail`. No field changed for this.
+it again may be billed a second time. It also returns `denied` when a paid worker was between replies, because another
+worker for its task costs more. Show the message: the owner continues that run on the PC. The
+`interrupted` decision in `log` names both in its `detail`, which can be shortened.
+
+The run then has `unfinished`, the same list as on the PC. Each entry has `kind` (`plan`, `work`, `review`, `compare` or
+`answer`), `provider`, `model`, and optionally `effort`, `task`, `spentUsd` (what that worker had already reported),
+`unknown: true` (some of its cost, or all of it when there is no `spentUsd`, never arrived) and `idle: true` (it was between
+replies, so no request was cut off). `spentUsd` here is already part of the run's `spentUsd`: don't add them. `problem`
+names the tasks and the amount in words for apps that don't read `unfinished`. Older PCs never send this field.
 
 `fleetLeadPicks: true` in `hello` means workers can use different models. Send `picks: true` with
 `fleet.lead.get` and with `approve` only if the app shows every task's model before approval. The run then
