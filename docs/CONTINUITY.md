@@ -5,7 +5,8 @@ The original is `orcaonmars/task-continuity-agent`, a Windows app that keeps a t
 ## What Orbit has now
 
 - **One switch.** Settings → Keep work going → "Keep work going on its own". Off means Orbit only sends what you ask. The stall limit sits under the switch and is disabled when it is off.
-- **Good defaults.** On, with a 90 second silence limit. Orbit restarts a silent reply up to twice.
+- **Good defaults.** On, with a 90 second silence limit. Orbit restarts a silent reply from a model on this PC up to twice.
+- **Hosted services need a separate yes.** A silent or interrupted request may already be counted, so Orbit only resends it to a hosted service when "Also resend to hosted services" is on. It is off by default, also for settings saved by an older version. With it off, the reply keeps its text and offers **Try again**. ChatGPT sign-in and Ollama models that run on Ollama's servers count as hosted.
 - **Automatic steps.** Plan and Act replies end with a STATUS line. Orbit continues unfinished work up to six automatic steps, then stops and says so. A stop hook can add a next step for trusted projects.
 - **Plain status words.** Each chat reply and each fleet task shows one of: Watching, Restarted, Needs you, Paused, Done, or Off. The words and detail lines come from `src/continuity-status.ts`, which the chat, the fleet screen and the tests all share.
 - **Looping and drift checks** for fleet tasks, reused from `src/main/fleet/monitor.ts`.

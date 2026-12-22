@@ -29,9 +29,14 @@ function label(usage: ReplyUsage, missing = uiText(en.label_usage_not_reported))
 export function usageSummary(messages: readonly Message[]) {
   const rows: { model: string; provider?: string; usage: ReplyUsage }[] = [];
   const totals: ReplyUsage = {};
-  let priced = 0, counted = 0, completed = 0;
+  let priced = 0, counted = 0, completed = 0, unfinished = 0;
   for (let index = messages.length - 1; index >= 0; index--) {
     const item = messages[index];
+    // Stopped or failed on a hosted service: no receipt, so its cost is unknown rather than nothing.
+    if (item.role === 'assistant' && (item.status === 'error' || item.status === 'cancelled') && item.usage?.costUnknown === true) {
+      unfinished++;
+      totals.costUnknown = true;
+    }
     if (item.role !== 'assistant' || item.status !== 'done' || item.notice ||
       (item.usage === undefined && item.usedTokens === undefined)) continue;
     const raw = item.usage;
@@ -47,17 +52,18 @@ export function usageSummary(messages: readonly Message[]) {
     const provider = typeof item.provider === 'string' && item.provider.trim() ? item.provider.trim().slice(0, 80) : undefined;
     if (rows.length < 30) rows.push({ model: typeof item.model === 'string' && item.model || uiText(en.reply), provider, usage });
   }
-  return { rows, totals, priced, counted, completed };
+  return { rows, totals, priced, counted, completed, unfinished };
 }
 
 export const ChatUsage = memo(function ChatUsage({ messages }: { messages: readonly Message[] }) {
   useSyncExternalStore(subscribeLocale, localeVersion, localeVersion);
-  const { rows, totals, priced, counted, completed } = usageSummary(messages);
+  const { rows, totals, priced, counted, completed, unfinished } = usageSummary(messages);
   // Nothing counted and nothing priced (a local model that reports no usage): no panel to open.
-  if (!rows.length || (!counted && !priced && !totals.savedUsd && !totals.costUnknown)) return null;
+  if (!unfinished && !rows.length || (!counted && !priced && !totals.savedUsd && !totals.costUnknown)) return null;
   return <details className="chat-usage">
     <summary>{uiText(en.usage)}{label(totals, uiText(en.label_no_totals_reported))}</summary>
-    <p>{uiText(en.current_branch_completed_replies_only_token_totals_for_of, counted, completed, priced, completed)}</p>
+    {completed > 0 && <p>{uiText(en.current_branch_completed_replies_only_token_totals_for_of, counted, completed, priced, completed)}</p>}
+    {unfinished > 0 && <p>{uiText(en.usage_unfinished)}</p>}
     <p>{uiText(en.credits_come_from_the_provider_dollar_estimates_use_standard)}</p>
     <ol reversed start={completed}>{rows.map(({ model, provider, usage }, index) =>
       <li key={completed - index}><strong>{model}</strong>{provider && <small>{provider} ·</small>}<span>{label(usage)}</span></li>)}</ol>

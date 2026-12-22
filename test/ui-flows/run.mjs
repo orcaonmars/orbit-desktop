@@ -265,6 +265,26 @@ async function quickAskFailure(client,page,requestError,typeNext=true){
   await visible(page.getByText('The sundial is in room 7.',{exact:true}));
   assert.deepEqual((await stats(client)).quickQuestions,[first,first],'Explicit Retry must resend only the original question');
 }
+const sent = async client => (await stats(client)).calls.filter(call=>call==='send').length;
+async function doubleSend(client,page){
+  const box=page.locator('#message-box');
+  await visible(box);
+  await box.fill('Which room has the sundial?');
+  // Two quick presses before the new chat exists.
+  await box.press('Enter');
+  await box.press('Enter');
+  await client.evaluate(({app})=>app.flowProbe.releaseCreate());
+  await visible(page.getByText('The sundial is in room 7.',{exact:true}));
+  const {calls}=await stats(client);
+  assert.equal(calls.filter(call=>call==='create').length,1,'A double press must open one chat');
+  assert.equal(await sent(client),1,'A double press must send one request');
+}
+async function queueSaveFailure(client,page){
+  // The queued follow-up is sent on its own. Its question comes back to the composer when Orbit gives up on it.
+  await page.waitForFunction(()=>document.querySelector('#message-box')?.value==='Which room has the sundial?');
+  await visible(page.getByText('Orbit could not save the reply.'));
+  assert.equal(await sent(client),1,'A follow-up that was already sent must never be sent again on its own');
+}
 const snapshot = client => client.evaluate(({app}) => app.flowProbe.threadSnapshot());
 async function backupImport(client, page) {
   const draft = 'Unsent museum note: bring the notebook.';
@@ -349,6 +369,8 @@ for(let pass=1;pass<=3;pass++){
   await run('quick-reply-error',(client,page)=>quickAskFailure(client,page,false));
   await run('quick-request-error',(client,page)=>quickAskFailure(client,page,true));
   await run('quick-request-error-empty',(client,page)=>quickAskFailure(client,page,true,false));
+  await run('double-send',doubleSend);
+  await run('queue-save-failure',queueSaveFailure);
   await run('backup-import',backupImport);
   await run('long-chat',longChat.verifyLongChat);
   console.log('Desktop UI flows passed: '+pass+'/3');

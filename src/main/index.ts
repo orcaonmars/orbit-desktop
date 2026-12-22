@@ -23,7 +23,7 @@ import { restartNote, retryDelayMs } from '../continuity-status';
 import { continuationFor, continuationLimit, continuityOptions, instructionFor, lastGoal, stallRetries, stalledNudge, stripStatus, StallWatch, pauseFor } from './continuity';
 import { answerLink } from '../answer-links';
 import { isCloudModel } from '../cloud-model';
-import { defaultContinuity, keyPages, maxDraftPhotos, maxQueued, recommendedOllamaModel } from '../shared';
+import { defaultContinuity, keyPages, maxDraftPhotos, maxQueued, recommendedOllamaModel, stillClosing } from '../shared';
 import { ollamaDownloadUrl } from '../ollama-download';
 import { parseStatus, type TurnSummary } from './fleet/monitor';
 import { LeadDrafts } from './fleet/lead-drafts';
@@ -88,8 +88,9 @@ import { DesktopDiagnostics, type DiagnosticEvent } from './diagnostics';
 import { installedBuild, installedUpdater } from './updates';
 import { cancelOllamaPull, ollamaStatus, pullOllama } from './ollama-setup';
 import { codexLogin, codexStatus, stopCli } from './codex-provider';
-import { HttpStatusError, listModels, probeLocalModels, providerBinding, providerUrl, sendSetupTest, streamChat } from './provider';
+import { HttpStatusError, listModels, mayBeBilled, onThisPc, probeLocalModels, providerBinding, providerUrl, sendSetupTest, streamChat } from './provider';
 import { checkCloud } from './ollama-cloud';
+import { withoutPrice } from './usage-meter';
 import { agentInstructions, parseTool, repeatsRejected, toolDefinitions, toolNames } from './tools';
 import { isSecret, requiresReview, Workspace } from './workspace';
 import { applyChanges, prepareRestore, previewWrite } from './journal';
@@ -764,6 +765,9 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
   let retryAt = resume?.retryAt;
   const enabled = () => continuity.autoContinue && !disabledRuns.has(controller) &&
     (runtime.data.continuity ?? defaultContinuity).autoContinue;
+  // Resending can cost a second full reply, so a hosted service needs the owner's own yes. A model on this PC doesn't.
+  const mayResend = () => enabled() && (onThisPc(connection) || Boolean(runtime.data.continuity?.resendHosted));
+  let summaryFailed = false;
   const canSave = () => !dispatch && thread.mode === 'chat' && !thread.temporary && !thread.archived && !branch?.comparison && !branch?.hint &&
     thread.id !== quickActive && enabled() && thread.connectionId === connection.id && !controller.signal.aborted;
   const limit = remainingDeadline ?? resume?.deadline ?? deadline(thread.options?.budgetMinutes, started);
@@ -804,9 +808,10 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
       if (!branch && thread.mode !== 'chat' && connection.contextTokens) {
         const estimate = estimateContext(await runtime.prompt(thread), contextTurns(thread.messages, activeSummary(thread.messages, thread.summary)));
         if (budget.elapsed() || signal.aborted) break;
-        if (shouldCompact(Math.max(estimate, thread.usedTokens ?? 0), connection.contextTokens)) {
+        if (!summaryFailed && shouldCompact(Math.max(estimate, thread.usedTokens ?? 0), connection.contextTokens)) {
           // A failed summary never stops the task; older tool output is still shortened as before.
-          try { await compactThread(thread, connection, key, signal); } catch { if (signal.aborted) break; }
+          // Don't ask again at each step: the service may have counted the first request.
+          try { await compactThread(thread, connection, key, signal); } catch { if (signal.aborted) break; summaryFailed = true; }
         }
       }
       if (budget.elapsed() || signal.aborted) break;
@@ -823,14 +828,17 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
         delete assistant.budgetReached;
         delete assistant.budgetSource;
         delete assistant.retryInSeconds;
-        if (resumed) assistant.resumed = true;
+        if (resumed) {
+          assistant.resumed = true;
+          if (mayBeBilled(connection, undefined)) assistant.usage ??= { costUnknown: true };
+        }
         pendingNudge = partial ? continuationPrompt(partial) : stalledNudge;
         retryNode = undefined;
       }
       if (stalls) assistant.restarts = stalls;
       if (canSave()) thread.resume = bookmark(thread, connection, assistant, stalls, resume?.launches ?? 0, limit, retryAt);
       const publishWatch = () => emit({ threadId: thread.id, messageId: assistant.id,
-        watch: { restarts: stalls, resumed, retryAt } });
+        watch: { restarts: stalls, resumed, retryAt, resend: mayResend() } });
       const thinkingStart = performance.now();
       // A stall aborts only this attempt. The user's own stop still cancels the whole reply.
       const attempt = new AbortController();
@@ -850,11 +858,11 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           } finally { retryWaits.delete(controller); }
           retryAt = undefined;
           if (thread.resume) delete thread.resume.retryAt;
-          if (!enabled()) { assistant.status = 'cancelled'; break; }
+          if (!mayResend()) { assistant.status = 'cancelled'; break; }
           publishWatch();
         }
         const checkDispatch = () => {
-          if (((resumed && resume?.launches) || stalls || pendingNudge) && !enabled()) controller.abort();
+          if (pendingNudge && !enabled() || ((resumed && resume?.launches) || stalls) && !mayResend()) controller.abort();
           budget.throwIfAborted();
         };
         checkDispatch();
@@ -903,17 +911,20 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           assistant.thinkingMs = performance.now() - thinkingStart;
           emit({ threadId: thread.id, messageId: assistant.id, thinking });
         };
-        const usage = (value: NonNullable<Message['usage']>) => { assistant.usage = value; };
+        const usage = (value: NonNullable<Message['usage']>) => {
+          assistant.usage = assistant.usage?.costUnknown ? withoutPrice(value) : value;
+        };
+        const uncounted = () => { assistant.usage = { costUnknown: true }; };
         const change = (waiting: boolean) => emit({ threadId: thread.id, messageId: assistant.id, waiting });
         const request = () => {
           // Known by the time the reply ends, so its cost isn't left looking like nothing.
           void checkCloud(connection.kind, connection.model);
           return runtime.stream(connection, key, forRequest(), attempt.signal, text, system,
             connection.toolProtocol === 'text' ? undefined : toolDefinitions(thread.mode, milestone, extraTools), thought,
-            uploads, { usage, change });
+            uploads, { usage, uncounted, change });
         };
         const result = dispatch ? await dispatch({ assistant, system, signal: attempt.signal, stream: runtime.stream,
-          text, thinking: thought, waiting: change, usage, retry: enabled, pause: on => watch.pause(on) })
+          text, thinking: thought, waiting: change, usage, uncounted, retry: enabled, pause: on => watch.pause(on) })
           : await request().catch(async error => {
           checkDispatch();
           const fallback = thread.options?.fallback;
@@ -1146,7 +1157,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           markBudgetReached(assistant, thread, dispatch ? undefined : connection);
         } else if (controller.signal.reason === closingReply && thread.resume && enabled()) {
           keepJournal = true;
-        } else if (!dispatch && enabled() && !comparison && stalled && stalls < stallRetries && turn < 7 && !signal.aborted) {
+        } else if (!dispatch && mayResend() && !comparison && stalled && stalls < stallRetries && turn < 7 && !signal.aborted) {
           // With the switch off a silent reply ends with an error and is never restarted.
           stalls++;
           retryAt = Date.now() + retryDelayMs(stalls);
@@ -1171,7 +1182,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
             assistant.error = stalled ? 'The model stopped responding. Try again.'
               : error instanceof SaveError ? error.message
               : error instanceof Error ? friendlyError(error, connection.name).message : 'Orbit could not finish the reply. Try again.';
-            if (stalled && enabled() && thread.resume && !resume?.launches && stalls === stallRetries) {
+            if (stalled && mayResend() && thread.resume && !resume?.launches && stalls === stallRetries) {
               thread.resume.stalled = true;
               assistant.error = 'The model stopped responding. Orbit will retry once when you reopen it.';
               keepJournal = true;
@@ -1220,6 +1231,9 @@ async function recoverChats() {
   const worker = async () => {
     while (pending.length && !closingUploads) {
       const thread = pending.shift()!;
+      // Ollama passes some models on to its servers. Ask before deciding that a resend is free.
+      const saved = state.connections.find(item => item.id === thread.connectionId);
+      await checkCloud(saved?.kind ?? 'custom', thread.messages.at(-1)?.model ?? '');
       if (!thread.resume || !state.threads.includes(thread) || streams.has(thread.id) || sending.has(thread.id)) continue;
       const request = openedHistory?.sessionOnly || openedHistory?.problem ? undefined : recovery(state, thread, Date.now());
       if (!request) {
@@ -2838,8 +2852,8 @@ async function sendPhotos(thread: Thread, question: string, connection: Connecti
     } });
     if (!answer) throw new Error('No request was sent. Review the photos again.');
     answer.text = result.text;
+    answer.usage = result.usage;
     if (result.complete) {
-      answer.usage = result.usage;
       answer.photoSources = mentionedPhotos({ chat: thread.id, model: answer.model ?? connection.model,
         groups: [{ turn, receipt: approved.receipt, first: 1, ids: files.map(file => file.id) }] }, answer.text);
     }
@@ -2859,7 +2873,7 @@ async function sendMessage(thread: Thread, input: unknown, value?: unknown, sour
   const text = expectText(input, 64_000, true).trim();
   if (replyBusy(thread)
       || thread.steps?.some(step => step.status === 'pending' || step.status === 'running')) {
-    throw new Error('Resolve the pending step first.');
+    throw new Error(stillClosing);
   }
   if (value !== undefined && (!value || typeof value !== 'object' || Array.isArray(value))) throw new Error('Invalid message options.');
   const options = value as SendOptions | undefined;

@@ -22,7 +22,7 @@ import { rewindBlocked, rewindCheckpoints, rewoundMessages, type RewindScope } f
 import { localVoice, speakable } from './speech';
 import { siblingsOf, treeOf } from '../tree';
 import type { ContinuitySettings, CreateChatOptions, Message, Project, ProjectColor, Reply } from '../shared';
-import { defaultContinuity, maxDraftUploads, maxQueued, searchConfirmation, searchInputIssue, type SendOptions } from '../shared';
+import { defaultContinuity, maxDraftUploads, maxQueued, searchConfirmation, searchInputIssue, stillClosing, type SendOptions } from '../shared';
 import { SearchAnswer } from './search-answer';
 import { followUps } from '../follow-up';
 import { FollowUpChips, followUpText } from './follow-up-chips';
@@ -35,7 +35,7 @@ import { ErrorNote } from './error-note';
 import { connectionSettings, copyFailedMessage, friendlyError } from '../friendly-error';
 
 /** A plain status line for one reply: Watching, Restarted, Needs you, Paused or Done. */
-function ReplyWatch({ message, settings, retryAt, provider }: { message: Partial<Message>; settings: ContinuitySettings; retryAt?: number; provider?: string }) {
+function ReplyWatch({ message, settings, retryAt, resend, provider }: { message: Partial<Message>; settings: ContinuitySettings; retryAt?: number; resend?: boolean; provider?: string }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (!retryAt) return;
@@ -44,7 +44,7 @@ function ReplyWatch({ message, settings, retryAt, provider }: { message: Partial
     return () => clearInterval(timer);
   }, [retryAt]);
   const error = message.error && friendlyError(message.error).message;
-  const watch = replyWatch({ enabled: settings.autoContinue, status: message.status, restarts: message.restarts,
+  const watch = replyWatch({ enabled: settings.autoContinue, resend, status: message.status, restarts: message.restarts,
     continuation: message.continuation, pausedAtLimit: message.pausedAtLimit,
     // Plain words for provider and network failures; messages Orbit wrote itself pass through unchanged.
     error,
@@ -215,6 +215,7 @@ function App() {
   const [controlsOpen, setControlsOpen] = useState(false);
   const [queue, setQueue] = useState<{ id: string; value: string }[]>([]);
   const queueRetries = useRef(0);
+  const starting = useRef(false);
   const [vim, setVim] = useState<VimState>(vimStart);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const compose = useRef<HTMLTextAreaElement>(null);
@@ -626,7 +627,10 @@ function App() {
     }
     setComparison(undefined);
     if (!connection) { setStatus(uiText(en.review_copy_4)); setView('settings'); return; }
-    const target = thread ?? await newThread('chat', true, { projectId: project?.id });
+    // A second press while the new chat is being saved would open another chat and send the message there too.
+    if (!thread && starting.current) return;
+    if (!thread) starting.current = true;
+    const target = thread ?? await newThread('chat', true, { projectId: project?.id }).finally(() => { starting.current = false; });
     if (!target) return;
     stream.current.threadId = target.id;
     stream.current.text = '';
@@ -640,8 +644,8 @@ function App() {
       ...(!queued && destination?.webSearch ? { searchConfirmation: searchConfirmation(destination, text.trim()) } : {}),
       ...(photoReview ? { photoReview } : uploads.length ? { uploadConfirmation } : {}), ...(queued ? { fromQueue: true } : {}) });
     if (result.ok) { if (queued) queueRetries.current = 0; record(result.value); if (!queued) { setAttachments([]); uploadDraft.clear(false); } }
-    else if (queued && queueRetries.current < 3) {
-      // The reply before it may still be closing. Put the follow-up back at the front and try again shortly.
+    else if (queued && result.error === stillClosing && queueRetries.current < 3) {
+      // Any other error can come after the model has answered. Only this one means nothing was sent. Put the follow-up back at the front and try again shortly.
       queueRetries.current++;
       setTimeout(() => setQueue(items => [{ id: target.id, value }, ...items]), 1000);
     } else {
@@ -1739,7 +1743,7 @@ function App() {
                 aria-label={thread?.model ?? connection?.model ?? uiText(en.orbit)}>
                 <span className="assistant-marker"><OrbitIndicator writing={Boolean(streamText)}/></span>
                 <div className="answer">
-                  {watch && <ReplyWatch message={{ status: 'streaming', ...watch }} settings={data.continuity ?? defaultContinuity} retryAt={watch.retryAt}/>}
+                  {watch && <ReplyWatch message={{ status: 'streaming', ...watch }} settings={data.continuity ?? defaultContinuity} retryAt={watch.retryAt} resend={watch.resend}/>}
                   {photoProgress ? <Suspense fallback={null}><PhotoBatches progress={photoProgress}/></Suspense>
                     : !streamText && !watch?.retryAt && <ThoughtLine running/>}
                   {waitingForModel && <p className="muted" role="status">{uiText(en.still_waiting_for_the_model)}</p>}

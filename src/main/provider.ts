@@ -6,7 +6,7 @@ import { streamCodex } from './codex-provider';
 import { attachmentContent, type UploadReader } from './attachment-turns';
 import { ThinkingSplitter, type ReplyChunk } from './thinking';
 import { anthropicBody, anthropicEvent, geminiBody, geminiEvent, nativeSearchHeaders, nativeSearchUrl, readEvents, usesNativeSearch, type NativeKind } from './native-search';
-import { reachErrorMessage, replyCutOffMessage, statusMessage } from '../friendly-error';
+import { neverReached, reachErrorMessage, replyCutOffMessage, statusMessage } from '../friendly-error';
 import { UsageMeter } from './usage-meter';
 import type { ReplyUsage } from '../shared';
 import { addSource, reportSources, type ReportSources } from './search-sources';
@@ -50,6 +50,23 @@ export class HttpStatusError extends Error {
     readonly relay?: RelayReason, readonly interrupted = false) {
     super(message);
   }
+}
+
+/** The connection was never made, so nothing was sent. */
+class UnreachedError extends Error {}
+
+/** Whether a model answers on the owner's own PC, so asking it again costs nothing. */
+export function onThisPc({ kind, url, model }: Connection) {
+  return kind !== 'codex' && !runsElsewhere(kind, model)
+    && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(providerUrl(kind, url)).hostname);
+}
+
+/** Whether a hosted service may bill a request that ended with this error. A plain refusal is not billed. */
+export function mayBeBilled(connection: Connection, error: unknown) {
+  // A subscription has no price for one reply, even when it finishes.
+  if (connection.kind === 'codex' || onThisPc(connection) || error instanceof UnreachedError) return false;
+  if (!(error instanceof HttpStatusError)) return true;
+  return error.interrupted || error.status >= 500 && error.status !== 503 && error.status !== 529;
 }
 
 export function providerError(name: string, status?: number, detail = ''): string {
@@ -130,7 +147,10 @@ async function requestAt(url: string, key: string | undefined, signal: AbortSign
   } catch (error) {
     checkSignal(signal, connection?.name);
     // Keep the cause, such as a refused connection, a certificate or a proxy, so each gets its own line.
-    if (connection) throw new Error(reachErrorMessage(error, connection.name) ?? providerError(connection.name));
+    if (connection) {
+      const message = reachErrorMessage(error, connection.name) ?? providerError(connection.name);
+      throw neverReached(error) ? new UnreachedError(message) : new Error(message);
+    }
     if (error instanceof Error && (error.cause as { code?: string } | undefined)?.code === 'ECONNREFUSED') {
       throw new Error('Nothing is listening at ' + new URL(url).origin + '. Is your model server running?');
     }
@@ -406,7 +426,7 @@ export function recipientOf({ kind, url, model }: Connection) {
 }
 
 export async function streamChat(connection: Connection, key: string | undefined, messages: Message[], signal: AbortSignal, onDelta: (text: string) => void, system?: string, tools?: ToolDefinition[], onThinking?: (text: string) => void, uploads?: UploadReader,
-  wait?: { change: (waiting: boolean) => void; delayMs?: number; sources?: ReportSources; usage?: (value: ReplyUsage) => void; served?: (model: string | undefined) => void; relay?: boolean; noteLimit?: number; cache?: true }) {
+  wait?: { change: (waiting: boolean) => void; delayMs?: number; sources?: ReportSources; usage?: (value: ReplyUsage) => void; uncounted?: () => void; served?: (model: string | undefined) => void; relay?: boolean; noteLimit?: number; cache?: true }) {
   // A single turn is bounded even if the enclosing task has a much longer
   // budget. The caller's Stop, setup deadline or silent-reply watch can win first.
   signal = AbortSignal.any([signal, AbortSignal.timeout(15 * 60_000)]);
@@ -437,6 +457,7 @@ export async function streamChat(connection: Connection, key: string | undefined
   }));
   let waiting = false;
   let hadOutput = false;
+  let sent = false;
   const timer = wait && setTimeout(() => {
     waiting = true;
     wait.change(true);
@@ -471,6 +492,7 @@ export async function streamChat(connection: Connection, key: string | undefined
       wait?.usage?.({ total: plan.tokens });
       return plan;
     }
+    sent = true;
     const response = cache === 'messages'
       ? await requestAt(nativeSearchUrl('anthropic', connection.url, connection.model), key, signal,
         cacheBody(connection, visible, system, wait?.noteLimit), fetch, connection, nativeSearchHeaders('anthropic', key), true)
@@ -512,6 +534,10 @@ export async function streamChat(connection: Connection, key: string | undefined
       if (hadOutput) throw new Error(replyCutOffMessage);
       throw new Error(reachErrorMessage(error, connection.name) ?? "The model sent a reply Orbit couldn't read. Check the server and try again.");
     }
+  } catch (error) {
+    // No receipt came back, which says nothing about what the service charged.
+    if (sent && mayBeBilled(connection, error)) wait?.uncounted?.();
+    throw error;
   } finally { clearWait(); }
 }
 
@@ -523,7 +549,7 @@ function jsonNotes(labels: string[]) {
 }
 
 export async function photoCompletion(connection: Connection, key: string | undefined, text: string, system: string,
-  signal: AbortSignal, outputLimit: number, photos?: { files: Attachment[]; labels: string[]; reader: UploadReader }, reviewNotes = false) {
+  signal: AbortSignal, outputLimit: number, photos?: { files: Attachment[]; labels: string[]; reader: UploadReader }, reviewNotes = false, sending = () => {}) {
   if (!photoModel(connection) ||
     photos && (!photos.files.length || photos.files.length > maxDraftUploads || photos.files.length !== photos.labels.length ||
       photos.files.some(file => file.kind !== 'image'))) throw new Error('Review the photo destination again.');
@@ -534,6 +560,7 @@ export async function photoCompletion(connection: Connection, key: string | unde
   }
   const schema = photos && strict && { type: 'object', additionalProperties: false, required: photos.labels,
     properties: Object.fromEntries(photos.labels.map(label => [label, { type: 'string' }])) };
+  sending();
   const response = await request(connection, 'chat/completions', key, signal, {
     model: connection.model, ...reasoning(connection), stream: true,
     ...(['openai', 'google', 'anthropic', 'ollama'].includes(connection.kind)

@@ -181,6 +181,8 @@ it.each(['stop', 'change', '429', 'missing', 'length', 'no receipt', 'tool'])('s
   expect(result.complete).toBe(false);
   expect(result.text).toContain('Confirmed notes for 10 of 30');
   expect(result.text).toContain('photo 10: Note for photo 10');
+  // Ten photos were read and paid for, so the total is unknown, not missing.
+  expect(result.usage).toEqual({ costUnknown: true });
   expect(requests).toHaveLength(2);
 });
 
@@ -192,6 +194,7 @@ it('rechecks bytes before sending, and cannot continue after a cancelled checkpo
     return stored;
   } } });
   expect(altered.text).toContain('A photo changed.');
+  expect(altered.usage).toBeUndefined();
   expect(requests).toHaveLength(0);
   expect(buffers[0].every(byte => !byte)).toBe(true);
   const next = setup();

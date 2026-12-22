@@ -220,8 +220,12 @@ export interface TaskSummary { text: string; upTo: string; created: number; repl
 export interface ContinuitySettings {
   autoContinue: boolean;
   stallSeconds: number;
+  /** The owner agreed that a hosted service may be asked, and charge, again for a reply it had started. */
+  resendHosted?: boolean;
 }
 export const stallChoices = [30, 60, 90, 180, 300] as const;
+/** Nothing was sent: the reply before this one is still closing. */
+export const stillClosing = 'Resolve the pending step first.';
 export const defaultContinuity: ContinuitySettings = { autoContinue: true, stallSeconds: 90 };
 
 /** Counts for this one completion. Credits are reported; USD is an estimate of standard token fees. */
@@ -417,7 +421,7 @@ export interface StreamEvent {
   done?: boolean;
   waiting?: boolean;
   photoProgress?: PhotoBatchProgress;
-  watch?: { restarts: number; resumed?: boolean; retryAt?: number };
+  watch?: { restarts: number; resumed?: boolean; retryAt?: number; resend?: boolean };
 }
 export type ManualFleetWorkerState = 'queued' | 'done' | 'stopped' | 'needs-attention';
 export type ManualFleetRunState = 'running' | 'complete' | 'stopped' | 'failed';

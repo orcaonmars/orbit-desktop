@@ -9,7 +9,10 @@ If a provider omits usage, that reply is marked unreported, not free.
   earlier messages and files sent again. Cached tokens are part of input, not an extra charge.
 - Native search includes reported cache reads and writes, tool input and thinking tokens
   where applicable. Provider credits and dollar estimates are never added together.
-- Stopped or failed calls, discarded branches, summaries, setup checks and other unrecorded
+- A hosted reply that was stopped or failed after it was sent shows **Cost unknown**, and so does
+  a finished reply that needed an earlier request without a receipt. A plain refusal, such as a
+  rate limit, or a service Orbit never reached adds nothing.
+- Discarded branches, summaries, setup checks and other unrecorded
   requests can still be billable. Check the provider's account page for actual charges.
   This panel doesn't read your subscription balance or send a second request.
 

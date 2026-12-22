@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { defaultContinuity, type AppData, type Connection, type Message, type ReplyJournal, type Thread } from '../shared';
 import { budgetExpired, deadline, validBudget } from '../time-budget';
-import { providerBinding } from './provider';
+import { onThisPc, providerBinding } from './provider';
 import { stallRetries } from './continuity';
 
 export const closingReply = Symbol('Orbit closed');
@@ -104,6 +104,11 @@ export function recovery(data: AppData, thread: Thread, now: number) {
   try {
     if (entry.source !== source(thread, connection, message)) return;
   } catch { return; }
+  if (!onThisPc(connection) && !data.continuity?.resendHosted) {
+    // The service may already have counted this request. Only the owner sends it again.
+    if (connection.kind !== 'codex') message.usage ??= { costUnknown: true };
+    return;
+  }
   if (entry.deadline !== undefined) {
     if (entry.deadline <= now) { markBudgetReached(message, thread, connection); return; }
     const cap = deadline(thread.options?.budgetMinutes, now);

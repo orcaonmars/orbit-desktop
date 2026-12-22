@@ -1,3 +1,4 @@
+import * as en from '../src/ui/locales/en';
 import { describe, expect, it } from 'vitest';
 import { fleetWatch, replyWatch, retryCapMs, retryDelayMs } from '../src/continuity-status';
 
@@ -12,6 +13,11 @@ describe('chat reply status', () => {
     expect(replyWatch({ ...base, status: 'streaming' })).toEqual({
       label: 'Watching', detail: 'Orbit restarts this reply if it goes silent for 90 seconds.', tone: 'active',
     });
+  });
+
+  it('never promises to restart a hosted reply the owner has not agreed to resend', () => {
+    expect(replyWatch({ ...base, status: 'streaming', resend: false })).toMatchObject({ label: 'Off', detail: en.watch_hosted });
+    expect(replyWatch({ ...base, status: 'streaming', resend: true })?.label).toBe('Watching');
   });
 
   it('shows Restarted once a silent reply was restarted', () => {
