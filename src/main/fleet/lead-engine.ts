@@ -88,6 +88,8 @@ interface LeadTask {
   brief?: string[];
   /** The next worker continues in the copy that is already there, once there is room under the cap. `notes` say what was done so far. */
   carry?: { notes: string[]; fix?: true };
+  /** Copies this task gave up on that still hold files. They stay until the owner clears the run. */
+  left?: string[];
   /** One entry for each worker that ended, oldest first. */
   attempts?: LeadAttempt[];
   /** The review of this worker's result, kept until the result is saved. If only saving fails on this PC, nothing is sent or paid again. No `result` means it stayed unreviewed. */
@@ -901,11 +903,14 @@ export class LeadEngine {
         copies.push({ task: index + 1, name: task.name, state: task.state, commit: task.entry, model: leadModelName(run.models[task.model], run.models), ...(paths ? shown(paths) : {}) });
         continue;
       }
-      if (!task.root || !this.#ours(run, task.root) || !await lstat(task.root).catch(() => undefined)) continue;
-      const list = await changes(task).catch(() => 'Unreadable.');
-      if (!list.length) continue;
-      const row = { task: index + 1, name: task.name, state: task.state, root: join(task.root, ...task.scope.split('/')) };
-      copies.push(typeof list === 'string' ? row : { ...row, ...shown(list.map(({ path }) => path)) });
+      for (const root of [task.root, ...task.left ?? []]) {
+        if (!root || !this.#ours(run, root) || !await lstat(root).catch(() => undefined)) continue;
+        const list = await changes({ root, scope: task.scope }).catch(() => 'Unreadable.');
+        if (!list.length) continue;
+        const folder = join(root, ...task.scope.split('/'));
+        const row = { task: index + 1, name: task.name, state: task.state, root: await lstat(folder).then(() => folder, () => root) };
+        copies.push(typeof list === 'string' ? row : { ...row, ...shown(list.map(({ path }) => path)) });
+      }
     }
     if (this.#run !== run || leadActive(run.phase)) throw new Error('This run changed. Look at the list again.');
     return { run: run.id, copies, ...(run.branch ? { branch: run.branch } : {}) };
@@ -927,7 +932,7 @@ export class LeadEngine {
   async #cleanUp(run: LeadRun) {
     await this.#settled();
     for (const { id, group } of this.#fleet.snapshot().tasks) if (group?.id === run.id) await this.#fleet.remove(id).catch(() => undefined);
-    for (const task of run.tasks) if (task.root && this.#ours(run, task.root)) await removeCopy(run.pin.folder, task.root).catch(error => this.#options.onError?.(error));
+    for (const root of run.tasks.flatMap(task => [task.root, ...task.left ?? []])) if (root && this.#ours(run, root)) await removeCopy(run.pin.folder, root).catch(error => this.#options.onError?.(error));
     for (const check of this.#reports(run)) await this.#closeCheck(run, check).catch(error => this.#options.onError?.(error));
     // Without a branch the hidden ref is the only thing keeping accepted work, so leave it.
     if (run.tip && run.branch) await dropRef(run.pin.folder, leadRef(run.id), run.tip).catch(() => undefined);
@@ -971,7 +976,7 @@ export class LeadEngine {
    * Open a finished run again for one task. A worker starts from the finished result, and what it changes goes through the
    * same review. The owner's branch isn't touched, and the result stays as it is if this fails or is stopped.
    */
-  async sendBack(number: unknown, note: unknown, output: unknown, by: LeadActor) {
+  async sendBack(number: unknown, note: unknown, output: unknown, by: LeadActor, logged?: string) {
     if (this.#at('ready').check?.state !== 'running') await this.#checking;
     // The run may still be saving its last step.
     await Promise.all(this.#ops.values());
@@ -999,7 +1004,7 @@ export class LeadEngine {
     run.problem = undefined;
     run.phase = 'running';
     this.#controller = new AbortController();
-    this.#log(run, by, 'sent-back', number as number, [asked, step && 'With the output of ' + step.command].filter(Boolean).join(' • '));
+    this.#log(run, by, 'sent-back', number as number, [logged ?? asked, step && 'With the output of ' + step.command].filter(Boolean).join(' • '));
     await this.#save();
     this.#options.changed();
     this.#pump();
@@ -1017,7 +1022,9 @@ export class LeadEngine {
     if (!number || !run.tip) throw new Error('No task in this run changed that file.');
     const code = line === undefined ? undefined : await fileLine(run.pin.folder, run.tip, file, line);
     if (line !== undefined && code === undefined) throw new Error('Choose a line in this file.');
-    await this.sendBack(number, 'In ' + file + (line === undefined ? '' : ', line ' + line + ' (' + clean(code!, 120) + ')') + ': ' + note.trim(), false, by);
+    const place = 'In ' + file + (line === undefined ? '' : ', line ' + line);
+    // The worker needs the line itself. The log goes into the run record, which holds no project text.
+    await this.sendBack(number, place + (line === undefined ? '' : ' (' + clean(code!, 120) + ')') + ': ' + note.trim(), false, by, place + ': ' + checkOutput(note));
   }
 
   /** Whether the owner's commands passed on exactly these files. A new commit on the owner's branch makes a different result. */
@@ -1292,8 +1299,15 @@ export class LeadEngine {
 
   async #launch(run: LeadRun, task: LeadTask, number: number) {
     if (task.carry) {
-      if (task.root && await lstat(task.root).catch(() => undefined)) return this.#carryOn(run, task, number);
+      // Without the task's folder nothing is left to continue. Any other problem may pass, so then the copy stays.
+      if (task.root && await lstat(join(task.root, ...task.scope.split('/'))).catch(error => error.code !== 'ENOENT')) return this.#carryOn(run, task, number);
+      // The files may only have moved to another place in the copy. Then it stays for the owner to look at.
+      const list = task.root && this.#ours(run, task.root) && await lstat(task.root).catch(() => undefined) ? await changes(task).catch(() => 'Unreadable.') : [];
       if (!this.#live(run)) return;
+      if (typeof list === 'string' || list.some(change => change.hash)) {
+        task.left = [...task.left ?? [], task.root!];
+        task.root = undefined;
+      }
       task.carry = undefined;
     }
     const share = this.#share(run, task, task.model);
@@ -1948,6 +1962,7 @@ export function parseSaved(value: unknown): { full: boolean; picks: Record<strin
     if (task.kept !== true) delete task.kept;
     if (!validVerdict(task.verdict)) delete task.verdict;
     if (!lines(task.brief)) delete task.brief;
+    if (!lines(task.left)) delete task.left;
     if (!lines(task.carry?.notes) || !optional(task.carry?.fix, item => item === true)) delete task.carry;
   }
   if (!run.approval || !leadActors.includes(run.approval.by) || !whole(run.approval.at)) delete run.approval;

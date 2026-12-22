@@ -531,7 +531,7 @@ function Scores({ scores, act, busy }: { scores: LeadScore[]; act: Act; busy: bo
 
 /** What goes and what stays, before a run with unfinished or rejected work is cleared. */
 export function ClosingQuestion({ closing, busy, cancel, confirm }: { closing: LeadClosing; busy: boolean; cancel: () => void; confirm: () => void }) {
-  const list = (rows: LeadClosing['copies']) => <ul>{rows.map(copy => <li key={copy.task}>
+  const list = (rows: LeadClosing['copies']) => <ul>{rows.map(copy => <li key={copy.commit ?? copy.root}>
       {copy.task}. <bdi>{plain(copy.name)}</bdi> · {copy.commit ? <bdi>{plain(copy.model ?? '')}</bdi> : uiText(taskStates[copy.state])}
       <div className="fleet-folder-path"><code>{copy.commit ? 'git branch kept-' + copy.commit.slice(0, 12) + ' ' + copy.commit : copy.root}</code></div>
       {copy.files ? <ul>{copy.files.map(path => <li key={path}><code>{plain(path)}</code></li>)}{copy.more ? <li>{uiText(en.fleet_lead_closing_more, copy.more)}</li> : null}</ul>

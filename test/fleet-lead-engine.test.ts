@@ -384,6 +384,26 @@ it.each([['a fix', false], ['a fix', true], ['another model', false]])('continue
   expect(goals[1]).toContain(next === 'a fix' ? 'src/whole.md: add a title' : 'Files changed so far: whole.md');
 }, 60_000);
 
+it.each(['deleted', 'moved'])('starts afresh when the folder to continue in was %s, and keeps files that are left', async how => {
+  let starts = 0, reviews = 0;
+  const env = await boot(async request => { if (request.task.title === 'A') starts++; await write(request, 'new.md', 'x\n'); return { costMicros: starts === 1 ? 60_000 : 1_000 }; },
+    messages => ({ text: isPlan(messages) ? plan({ name: 'A', folder: 'src', model: 1 }, { name: 'B', folder: 'test', model: 1, after: [1] }) : !reviews++ ? '{"accept":false,"reason":"No title."}' : accept, costMicros: 10 }), 'openai');
+  const saved = async () => JSON.parse(await readFile(join(data, 'fleet-lead.json'), 'utf8')).run;
+  await begin(env, { ...twoModels, capUsd: 0.08 });
+  await until(() => states(env)[0] === 'capped' && !env.run().tasks[0].taskId);
+  const copy = (await saved()).tasks[0].root;
+  if (how === 'moved') await rename(join(copy, 'src'), join(copy, 'elsewhere'));
+  else await rm(join(copy, 'src'), { recursive: true, force: true, maxRetries: 5 });
+  await env.engine.raiseCap(1, env.run().tasks[0].capped!.raise, 'owner');
+  await phase(env, 'ready');
+  expect(starts).toBe(2);
+  // Only a copy that still holds files is worth asking about.
+  expect((await env.engine.closing()).copies.map(item => item.root)).toEqual(how === 'moved' ? [copy] : []);
+  await env.engine.dismiss();
+  expect(existsSync(copy)).toBe(false);
+  expect(git('worktree', 'list').split('\n')).toHaveLength(1);
+}, 60_000);
+
 it('keeps workers in one folder apart while one of them retries its start', async () => {
   let active = 0, most = 0;
   const env = await boot(async request => {
@@ -743,6 +763,8 @@ it('sends a comment on a line to the task that changed the file, and names the p
   await phase(env, 'ready');
   expect(goals.at(-1)).toContain('Cover the receipt column');
   expect(goals.at(-1)).toContain('In test/new.md, line 1 (first): Say hello first.');
+  // The log goes into the run record, which holds no text from the project.
+  expect(env.run().log.find(entry => entry.kind === 'sent-back')!.detail).toBe('In test/new.md, line 1: Say hello first.');
   const shown = await env.engine.review();
   if (shown === 'applied') throw new Error('Not applied yet.');
   expect(await env.engine.apply(shown.id, async () => false, 'phone')).toBe(false);
