@@ -75,6 +75,16 @@ it('shows the plan without the path, worker notes or task ids, and approves exac
   expect(calls).toEqual([['approve', 'plan-1']]);
 });
 
+it('says which part of the spending is unknown, and only when there is some', async () => {
+  await hello();
+  expect(await get()).not.toHaveProperty('unknownUsd');
+  run = { ...run!, spentMicros: 210_000, unknownMicros: 200_000 };
+  // It is part of what was spent, not on top of it.
+  expect(await get()).toMatchObject({ capUsd: 2, spentUsd: 0.21, unknownUsd: 0.2, revision: 'plan-1' });
+  run = { ...run, provider: 'lmstudio', models: [{ provider: 'lmstudio', model: 'local' }] };
+  for (const field of ['capUsd', 'spentUsd', 'unknownUsd']) expect(await get()).not.toHaveProperty(field);
+});
+
 it('takes one exact shape for approving a result and sending work back', () => {
   expect(parse({ run: 'r', action: 'apply', review: 'v' })).toEqual({ id: 1, type: 'fleet.lead.act', run: 'r', action: 'apply', review: 'v' });
   expect(parse({ run: 'r', action: 'send-back', task: 2, note: 'Add a total', output: true })).toMatchObject({ task: 2, note: 'Add a total', output: true });

@@ -290,7 +290,9 @@ shared with `fleet: true`. A shared parent folder isn't enough.
 `run` has `run` (id), `phase` (`planning`, `plan-review`, `running`, `interrupted`, `ready`, `failed`,
 `stopped` or `applied`), `goal`, `folder` (the shared label), `commit` (12 characters), `provider`,
 `model`, `parallel`, `turns`, `minutes`, `full`, `tasks`, `log` (the last 40 decisions), and optionally
-`capUsd` and `spentUsd` (absent for a model on the PC), `branch`, `problem`, and `revision` or `reviewOnPc`.
+`capUsd` and `spentUsd` (absent for a model on the PC), `unknownUsd`, `branch`, `problem`, and `revision` or `reviewOnPc`.
+`spentUsd` is everything counted against the cap. `unknownUsd` is the part of it held for requests whose cost never
+arrived, so it is a limit, not a bill. Without it, don't say that every cost is known: older PCs never send it.
 A task has `number`, `name`, `scope`, `after`, `state` and `attempt`. A decision has `seq`, `at`, `by`
 (`owner`, `phone`, `lead` or `orbit`), `kind`, `task?` and `detail?`. Show an unknown value as text.
 

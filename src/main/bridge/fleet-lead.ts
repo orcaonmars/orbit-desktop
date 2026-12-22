@@ -76,6 +76,8 @@ export interface LeadPhoneView {
   /** Absent when the model runs on the PC and costs nothing. */
   capUsd?: number;
   spentUsd?: number;
+  /** The part of `spentUsd` that is held because its real cost is unknown. Present only when there is some. An older phone ignores it. */
+  unknownUsd?: number;
   parallel: number;
   turns: number;
   minutes: number;
@@ -119,7 +121,7 @@ export function leadPhoneView(run: LeadRunView, folder: string, picks = false, r
   };
   const view: LeadPhoneView = {
     run: run.id, phase: run.phase, goal: show(run.goal, 1000), folder, commit: run.commit.slice(0, 12), provider: presets[run.provider].label, model: show(run.model, 256),
-    ...(!leadPaid(run) ? {} : { capUsd: run.capMicros / 1_000_000, spentUsd: run.spentMicros / 1_000_000 }),
+    ...(!leadPaid(run) ? {} : { capUsd: run.capMicros / 1_000_000, spentUsd: run.spentMicros / 1_000_000, ...(run.unknownMicros ? { unknownUsd: run.unknownMicros / 1_000_000 } : {}) }),
     parallel: run.parallel, turns: run.turns, minutes: run.minutes, full: run.full,
     ...(picks ? { models: run.models.map(item => ({ provider: presets[item.provider].label, model: show(item.model, 256), ...(item.effort ? { effort: item.effort } : {}),
       ...(leadEstimate(item, 1)?.[1] === 0 && !leadPassedOn(run, item) ? { free: true as const } : {}) })) } : {}),
