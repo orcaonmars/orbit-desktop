@@ -1369,6 +1369,8 @@ export class LeadEngine {
     // Only a worker that exists ends the count. Clearing it any earlier would let a refused start repeat forever.
     task.trips = undefined;
     this.#hired.add(task.taskId!);
+    // Nothing sent yet. A run saved before this was written down stays unknown.
+    task.bill = { worker: task.taskId!, micros: 0, ms: 0, sure: true };
   }
 
   /** What a running worker needs next, or nothing while it is still working or waiting for the owner. */

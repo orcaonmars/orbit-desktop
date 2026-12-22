@@ -1130,6 +1130,25 @@ it.each(['its worker', 'the lead'])('shows an unknown cost, not a free one, when
   expect(next.run().costs).toEqual(before);
 }, 60_000);
 
+it.each([true, false])('counts nothing for a paid worker that had sent no request when Orbit closed (written down: %s)', async known => {
+  let calls = 0;
+  const env = await boot(async () => { calls++; }, messages => ({ text: isPlan(messages) ? apart : accept, costMicros: 1_000 }), 'openai');
+  const ticks = vi.spyOn(env.fleet, 'tick').mockImplementation(() => {});
+  await begin(env, { provider: 'openai', model: 'gpt-5-mini', capUsd: 1 });
+  await until(() => env.fleet.snapshot().tasks.length === 2);
+  const { heldMicros } = env.run();
+  await quit(env);
+  ticks.mockRestore();
+  expect(calls).toBe(0);
+  const saved = JSON.parse(await readFile(saveFile(), 'utf8'));
+  // An older version of Orbit wrote nothing down, so its worker may have spent its share.
+  if (!known) for (const task of saved.run.tasks) delete task.bill;
+  await writeFile(saveFile(), JSON.stringify(saved));
+  const next = await boot(async () => {}, () => ({ text: accept }), 'openai');
+  expect(next.run().spentMicros).toBe(known ? 1_000 : 1_000 + heldMicros!);
+  expect(next.run().unknownMicros).toBe(known ? undefined : heldMicros);
+}, 60_000);
+
 it('never counts a worker twice while its task moves to another model', async () => {
   let release!: () => void, busy = false;
   const held = new Promise<void>(done => { release = done; });
