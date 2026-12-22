@@ -2,7 +2,7 @@ import * as en from './locales/en';
 import { leadLimits, leadPaid, type LeadActor, type LeadCost, type LeadModel, type LeadRunView } from '../fleet-lead';
 import { shareText } from '../private-text';
 import { isLocalProvider, presets } from '../shared';
-import { checkStates, costKinds, decisions, effortNames, outcomes, phases, roles, spent, taskStates, usd } from './lead-labels';
+import { checkStates, costKinds, decisions, effortNames, outcomes, phaseText, roles, spent, taskStates, usd } from './lead-labels';
 import { message as uiText } from './locale';
 
 // A saved file can reach someone else, so it says who acted instead of "You".
@@ -49,7 +49,7 @@ export function runRecord(run: LeadRunView): string {
   const applied = who(logged('applied')) ?? (run.phase === 'applied' ? unrecorded : nobody);
   const facts: [string, string][] = [
     [uiText(en.goal), plain(run.goal)],
-    [uiText(en.fleet_lead_record_state), uiText(phases[run.phase]) + (run.problem ? ' ' + plain(run.problem) : '')],
+    [uiText(en.fleet_lead_record_state), uiText(phaseText(run)) + (run.problem ? ' ' + plain(run.problem) : '')],
     [uiText(en.fleet_lead_record_started_by), uiText(en.fleet_lead_record_owner) + ', ' + time(run.createdAt) + ' UTC'],
     [uiText(en.fleet_lead_record_approved_by), approval],
     [uiText(en.fleet_lead_record_applied_by), applied],

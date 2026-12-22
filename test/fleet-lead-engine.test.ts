@@ -23,7 +23,8 @@ import { KeyPool, fingerprintOf } from '../src/main/fleet/keys';
 import { markStep } from '../src/main/fleet/monitor';
 import type { CheckRunner } from '../src/main/fleet/lead-check';
 import { leadFacts, type LeadFacts } from '../src/main/fleet/lead-models';
-import { LeadEngine, type LeadMessage, type LeadReply } from '../src/main/fleet/lead-engine';
+import { leadRef } from '../src/main/fleet/lead-git';
+import { LeadEngine, parseSaved, type LeadMessage, type LeadReply } from '../src/main/fleet/lead-engine';
 
 let directory: string, root: string, data: string;
 const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -1222,6 +1223,346 @@ it('keeps earlier reported replies apart from the one that was cut off', async (
   expect(next.run().unfinished).toMatchObject([{ kind: 'work', task: 1 }]);
 }, 60_000);
 
+/** Git can't move the run's ref while this file exists, as when a scanner or another Git command holds it. */
+async function holdRef(env: Env) {
+  const lock = join(root, '.git', ...leadRef(env.run().id).split('/')) + '.lock';
+  await mkdir(join(lock, '..'), { recursive: true });
+  await writeFile(lock, '');
+  return () => rm(lock, { force: true });
+}
+
+/** Wait until a failed save is written down. Slow on purpose, so reading doesn't hold the file. */
+const savedTrip = async () => { while (!JSON.parse(await readFile(saveFile(), 'utf8')).run?.tasks[0]?.trips) await new Promise(resolve => setTimeout(resolve, 100)); };
+
+it.each(['goes on', 'closes and opens again'])('pays for a review once when only saving the result fails and Orbit %s', async how => {
+  let reviews = 0, letGo = async () => {};
+  const work: Work = async request => write(request, 'new.md', 'x\n');
+  const ask: Ask = async messages => {
+    if (isPlan(messages)) return { text: plan({ name: 'A', folder: 'src' }, { name: 'B', folder: 'test', after: [1] }), costMicros: 1_000 };
+    if (++reviews === 1) letGo = await holdRef(env);
+    return { text: accept, costMicros: 1_000 };
+  };
+  const env: Env = await boot(work, ask, 'openai');
+  await env.engine.setFull(true, true);
+  await env.engine.start(input({ provider: 'openai', model: 'gpt-5-mini', capUsd: 1 }));
+  await savedTrip();
+  let last = env;
+  if (how === 'goes on') await letGo();
+  else {
+    await quit(env);
+    await letGo();
+    last = await boot(work, ask, 'openai');
+    // Nothing would be sent twice, so it goes on by itself.
+    expect(last.run()).not.toHaveProperty('unfinished');
+  }
+  await phase(last, 'ready');
+  expect(reviews).toBe(2);
+  expect(last.engine.status().scores!.reduce((sum, item) => sum + item.accepted, 0)).toBe(2);
+  expect(last.run().log.filter(entry => entry.kind === 'result-accepted')).toHaveLength(2);
+  expect(cost(last, 'review')).toMatchObject({ count: 2, micros: 2_000, unknown: 0 });
+  expect(ends(last)).toEqual([[['accepted', 1]], [['accepted', 1]]]);
+}, 60_000);
+
+it.each(['goes on', 'closes and opens again'])('pays for a comparison once when only saving the kept version fails and Orbit %s', async how => {
+  let compares = 0, letGo = async () => {};
+  const ask: Ask = async messages => {
+    if (messages[0].content.startsWith('You compare')) { if (++compares === 1) letGo = await holdRef(env); return { text: '{"pick":2,"reason":"Best."}', costMicros: 10 }; }
+    return { text: isPlan(messages) ? raced({ race: [2] }) : accept, costMicros: 10 };
+  };
+  const env: Env = await boot(versions, ask, 'openai');
+  await env.engine.setFull(true, true);
+  await env.engine.start(input(hosted({ models: [mini, strong] })));
+  await savedTrip();
+  let last = env;
+  if (how === 'goes on') await letGo();
+  else {
+    await quit(env);
+    await letGo();
+    last = await boot(versions, ask, 'openai');
+    expect(last.run()).not.toHaveProperty('unfinished');
+  }
+  await phase(last, 'ready');
+  expect(compares).toBe(1);
+  expect(last.engine.status().scores!.map(item => [item.races, item.wins]).sort()).toEqual([[1, 0], [1, 1]]);
+  expect(last.run().log.filter(entry => entry.kind === 'race-kept')).toHaveLength(1);
+  expect(last.run().tasks.map(task => task.state)).toEqual(['done', 'done', 'skipped']);
+  expect(git('show', last.run().branch + ':src/new.md')).toBe('by gpt-5.5');
+}, 60_000);
+
+it('reviews the next worker’s result again after a refused one, and never reuses a damaged review', async () => {
+  let reviews = 0;
+  const env = await boot(async request => write(request, 'new.md', 'try ' + request.task.id + '\n'), messages => ({ text: isPlan(messages) ? apart : ++reviews === 1 ? '{"accept":false,"reason":"No.","findings":["src/new.md: more"]}' : accept, costMicros: 10 }), 'openai');
+  await begin(env, hosted());
+  await phase(env, 'ready');
+  expect(reviews).toBe(3);
+  await quit(env);
+  const saved = JSON.parse(await readFile(saveFile(), 'utf8'));
+  const good = { worker: randomUUID(), base: 'a'.repeat(40), tree: 'b'.repeat(40), result: { accept: true, reason: 'Good.' } };
+  const read = (verdict: unknown) => { saved.run.tasks[0].verdict = verdict; return parseSaved(structuredClone(saved))!.run!.tasks[0].verdict; };
+  expect(read(good)).toEqual(good);
+  // The last two are reviews saved before Orbit noted which files they were for.
+  for (const bad of [{ ...good, result: { accept: 'yes' } }, { ...good, tree: 'main' }, { ...good, base: undefined }, { ...good, tree: undefined }]) expect(read(bad)).toBeUndefined();
+}, 60_000);
+
+it.each([['goes on', true], ['closes and opens again', true], ['goes on', false], ['closes and opens again', false]])('reviews a copy again when its files changed after the review, saving failed and Orbit %s (accepted again: %s)', async (how, accepted) => {
+  const seen: string[] = [];
+  let letGo = async () => {}, works = 0, copy = '';
+  const work: Work = async request => {
+    if (request.task.title === 'B') return write(request, 'new.md', 'after\n');
+    copy = request.task.workspace!;
+    await write(request, 'new.md', ++works === 1 ? 'reviewed\n' : 'repaired\n');
+  };
+  const ask: Ask = async messages => {
+    if (isPlan(messages)) return { text: plan({ name: 'A', folder: 'src' }, { name: 'B', folder: 'test', after: [1] }), costMicros: 1_000 };
+    seen.push(messages.map(message => message.content).join('\n'));
+    // The reviewer already has the files, so this comes after what it reviews and before the first save.
+    if (seen.length === 1) { letGo = await holdRef(env); await writeFile(join(copy, 'new.md'), 'changed later\n'); }
+    return { text: seen.length === 2 && !accepted ? '{"accept":false,"reason":"Not this.","findings":["src/new.md: undo it"]}' : accept, costMicros: 1_000 };
+  };
+  const env: Env = await boot(work, ask, 'openai');
+  await env.engine.setFull(true, true);
+  await env.engine.start(input({ provider: 'openai', model: 'gpt-5-mini', capUsd: 1 }));
+  await savedTrip();
+  let last = env;
+  if (how === 'goes on') await letGo();
+  else {
+    await quit(env);
+    await letGo();
+    last = await boot(work, ask, 'openai');
+  }
+  await phase(last, 'ready');
+  // Only what the last review saw joins the result.
+  expect(seen).toHaveLength(accepted ? 3 : 4);
+  expect(seen[0]).toContain('+reviewed');
+  expect(seen[1]).toContain('+changed later');
+  expect(git('show', last.run().branch + ':src/new.md').trim()).toBe(accepted ? 'changed later' : 'repaired');
+  expect(works).toBe(accepted ? 1 : 2);
+  expect(cost(last, 'review')).toMatchObject({ count: seen.length, micros: seen.length * 1_000, unknown: 0 });
+  expect(last.engine.status().scores!.reduce((sum, item) => [sum[0] + item.accepted, sum[1] + item.failed], [0, 0])).toEqual(accepted ? [3, 0] : [3, 1]);
+  expect(last.run().log.filter(entry => entry.kind === 'result-rejected')).toHaveLength(accepted ? 0 : 1);
+  expect(ends(last)[0].at(-1)![0]).toBe('accepted');
+}, 60_000);
+
+it('keeps the race version that was reviewed, whatever happens to its copy afterwards', async () => {
+  let letGo = async () => {};
+  const roots: string[] = [];
+  const env: Env = await boot(async request => { roots.push(request.task.workspace!); await versions(request); }, async messages => {
+    if (messages[0].content.startsWith('You compare')) { letGo = await holdRef(env); return { text: '{"pick":2,"reason":"Best."}', costMicros: 10 }; }
+    return { text: isPlan(messages) ? raced({ race: [2] }) : accept, costMicros: 10 };
+  }, 'openai');
+  await env.engine.setFull(true, true);
+  await env.engine.start(input(hosted({ models: [mini, strong] })));
+  await savedTrip();
+  for (const cwd of roots) { await mkdir(cwd, { recursive: true }); await writeFile(join(cwd, 'new.md'), 'changed later'); }
+  await letGo();
+  await phase(env, 'ready');
+  expect(git('show', env.run().branch + ':src/new.md')).toBe('by gpt-5.5');
+}, 60_000);
+
+const kept = (env: Env) => git('show', env.run().candidate + ':src/new.md');
+const wins = (env: Env) => env.engine.status().scores!.map(item => [item.model, item.races, item.wins]).sort();
+
+it.each([[1, 'by gpt-5-mini'], [2, 'by gpt-5.5']])('waits for the owner when the version they chose can’t join, and then keeps version %i', async (next, result) => {
+  const env = await boot(versions, messages => ({ text: isPlan(messages) ? raced({ race: [2] }) : accept, costMicros: 10 }), 'openai');
+  await begin(env, hosted({ models: [mini, strong] }));
+  await until(() => states(env).filter(state => state === 'entered').length === 2);
+  const letGo = await holdRef(env);
+  await expect(env.engine.keep(1, 'owner')).rejects.toThrow();
+  await until(() => env.run().tasks[0].note);
+  await new Promise(resolve => setTimeout(resolve, 300));
+  // The other version is just as finished, but nobody chose it.
+  expect(states(env)).toEqual(['entered', 'waiting', 'entered']);
+  expect(env.run().phase).toBe('running');
+  expect(env.run()).not.toHaveProperty('candidate');
+  expect(wins(env)).toEqual([['gpt-5-mini', 0, 0], ['gpt-5.5', 0, 0]]);
+  await letGo();
+  await env.engine.keep(next === 1 ? 1 : 3, 'owner');
+  await phase(env, 'ready');
+  expect(kept(env)).toBe(result);
+  expect(states(env)).toEqual(['done', 'done', 'skipped']);
+  expect(env.run().tasks[0]).not.toHaveProperty('note');
+  expect(wins(env)).toEqual([['gpt-5-mini', 1, next === 1 ? 1 : 0], ['gpt-5.5', 1, next === 1 ? 0 : 1]]);
+  expect(env.run().log.filter(entry => entry.kind === 'race-kept').map(entry => entry.by)).toEqual(next === 1 ? ['owner'] : ['owner', 'owner']);
+}, 60_000);
+
+it('waits for the owner when the only finished version can’t join', async () => {
+  const env = await boot(async request => { if (request.task.title === 'A' && request.task.model === 'gpt-5-mini') return; await versions(request); }, messages => ({ text: isPlan(messages) ? raced({ race: [2] }) : accept, costMicros: 10 }), 'openai');
+  await begin(env, hosted({ models: [mini, strong] }));
+  const letGo = await holdRef(env);
+  await until(() => env.run().tasks[0].note && env.run().tasks[0].state === 'entered');
+  expect(env.run().phase).toBe('running');
+  await letGo();
+  await env.engine.keep(1, 'owner');
+  await phase(env, 'ready');
+  expect(kept(env)).toBe('by gpt-5.5');
+  // It was never compared with another version.
+  expect(wins(env).map(item => item.slice(1))).toEqual([[0, 0], [0, 0]]);
+}, 60_000);
+
+it.each(['Continue', 'a restart'])('pauses in Full autonomy when the chosen version can’t join, and %s tries the same choice', async how => {
+  let compares = 0, letGo = async () => {};
+  const ask: Ask = async messages => {
+    if (messages[0].content.startsWith('You compare')) { if (++compares === 1) letGo = await holdRef(env); return { text: '{"pick":1,"reason":"Best."}', costMicros: 10 }; }
+    return { text: isPlan(messages) ? raced({ race: [2, 3] }) : accept, costMicros: 10 };
+  };
+  const env: Env = await boot(versions, ask, 'openai');
+  await env.engine.setFull(true, true);
+  await env.engine.start(input(hosted({ models: [mini, strong, { provider: 'openai', model: 'gpt-5' }] })));
+  await until(() => env.run().phase === 'interrupted');
+  expect(env.run().problem).toContain('couldn’t add the chosen version of task 1');
+  expect(env.run()).not.toHaveProperty('unfinished');
+  expect(env.run()).not.toHaveProperty('candidate');
+  expect(states(env)).toEqual(['entered', 'waiting', 'entered', 'entered']);
+  let last = env;
+  if (how === 'Continue') {
+    // It can fail again, and then it waits again.
+    await env.engine.resume('phone');
+    await until(() => env.run().phase === 'interrupted');
+    await letGo();
+    await env.engine.resume('phone');
+  } else {
+    await quit(env);
+    await letGo();
+    last = await boot(versions, ask, 'openai');
+  }
+  await phase(last, 'ready');
+  expect(compares).toBe(1);
+  expect(kept(last)).toBe('by gpt-5-mini');
+  expect(last.run()).not.toHaveProperty('problem');
+  expect(wins(last)).toEqual([['gpt-5', 1, 0], ['gpt-5-mini', 1, 1], ['gpt-5.5', 1, 0]]);
+  expect(last.run().log.filter(entry => entry.kind === 'race-kept')).toHaveLength(1);
+}, 60_000);
+
+it('counts a race once when Orbit closes after the version joined and before that was saved', async () => {
+  const ask: Ask = messages => ({ text: isPlan(messages) ? raced({ race: [2] }) : accept, costMicros: 10 });
+  const env = await boot(versions, ask, 'openai');
+  await begin(env, hosted({ models: [mini, strong] }));
+  await until(() => states(env).filter(state => state === 'entered').length === 2);
+  const letGo = await holdRef(env);
+  await env.engine.keep(3, 'owner').catch(() => undefined);
+  await quit(env);
+  await letGo();
+  const { run } = JSON.parse(await readFile(saveFile(), 'utf8'));
+  git('update-ref', leadRef(run.id), run.next.commit);
+  let next = await boot(versions, ask, 'openai');
+  expect(wins(next)).toEqual([['gpt-5-mini', 1, 0], ['gpt-5.5', 1, 1]]);
+  await quit(next);
+  next = await boot(versions, ask, 'openai');
+  await next.engine.resume('phone');
+  await phase(next, 'ready');
+  expect(wins(next)).toEqual([['gpt-5-mini', 1, 0], ['gpt-5.5', 1, 1]]);
+  expect(kept(next)).toBe('by gpt-5.5');
+}, 60_000);
+
+it('still sends a review that could not be sent because saving failed for a moment', async () => {
+  let reviews = 0, left = 0;
+  const env = await boot(async request => {
+    await write(request, 'new.md', 'x\n');
+    // The review’s own save fails, and then the one before its result joins.
+    if (request.task.title === 'A') { left = 12; disk.held = () => left-- > 0; }
+  }, messages => {
+    if (!isPlan(messages)) reviews++;
+    return { text: isPlan(messages) ? plan({ name: 'A', folder: 'src' }, { name: 'B', folder: 'test', after: [1] }) : accept, costMicros: 10 };
+  }, 'openai');
+  await begin(env, hosted());
+  await phase(env, 'ready');
+  expect(reviews).toBe(2);
+  expect(env.run().log.filter(entry => entry.kind === 'result-unreviewed')).toEqual([]);
+}, 60_000);
+
+it('still compares versions when the comparison could not be sent because saving failed for a moment', async () => {
+  let compares = 0, reviews = 0, left = 0;
+  const env: Env = await boot(versions, async messages => {
+    if (isPlan(messages)) return { text: raced({ race: [2] }), costMicros: 10 };
+    if (messages[0].content.startsWith('You compare')) { compares++; return { text: '{"pick":2,"reason":"Best."}', costMicros: 10 }; }
+    if (++reviews === 2) {
+      await until(() => states(env).includes('entered'));
+      await new Promise(resolve => setTimeout(resolve, 200));
+      // Saving the entry, the comparison and the version that would join without one.
+      left = 18;
+      disk.held = () => left-- > 0;
+    }
+    return { text: accept, costMicros: 10 };
+  }, 'openai');
+  await env.engine.setFull(true, true);
+  await env.engine.start(input(hosted({ models: [mini, strong] })));
+  await phase(env, 'ready');
+  expect(compares).toBe(1);
+  expect(kept(env)).toBe('by gpt-5.5');
+  expect(env.run().log.filter(entry => entry.kind === 'race-kept').map(entry => entry.detail)).toEqual([expect.stringContaining('Best.')]);
+}, 60_000);
+
+it.each(['before', 'after'])('names a paid comparison that may be billed when Full autonomy is turned off %s Orbit closed, without asking to send it again', async when => {
+  let finish: (() => void) | undefined;
+  const env = await boot(versions, async messages => {
+    if (messages[0].content.startsWith('You compare')) await new Promise<void>(resolve => { finish = resolve; });
+    return { text: isPlan(messages) ? raced({ race: [2] }) : accept, costMicros: 10 };
+  }, 'openai');
+  await env.engine.setFull(true, true);
+  await env.engine.start(input(hosted({ models: [mini, strong] })));
+  await until(() => finish);
+  if (when === 'before') await env.engine.setFull(false, true);
+  const cut = await readFile(saveFile(), 'utf8');
+  expect(JSON.parse(cut).run.sent).toHaveLength(1);
+  const closing = env.engine.dispose();
+  finish!();
+  env.fleet.dispose();
+  await closing;
+  await writeFile(saveFile(), cut);
+  const next = await boot(versions, () => ({ text: accept, costMicros: 10 }), 'openai');
+  if (when === 'after') await next.engine.setFull(false, true);
+  expect(next.run()).not.toHaveProperty('unfinished');
+  expect(next.run().costs!.find(item => item.kind === 'compare')).toMatchObject({ count: 1, unknown: 1 });
+  expect(next.run().log.find(entry => entry.kind === 'interrupted')!.detail).toBe((when === 'before' ? 'Not sent again, but may still be billed' : 'Paid requests not finished') + ': compare for task 1 (gpt-5-mini)');
+  await next.engine.resume('phone');
+  expect(next.run().phase).toBe('running');
+}, 60_000);
+
+it('names a paid answer that may be billed after Full autonomy was turned off', async () => {
+  let finish: (() => void) | undefined;
+  const env = await boot(async request => request.task.turns.length ? undefined : { text: 'Part one.', question: 'Which name?' }, async messages => {
+    if (messages[0].content.startsWith('You lead this work')) await new Promise<void>(resolve => { finish = resolve; });
+    return { text: isPlan(messages) ? plan({ name: 'A', folder: 'src' }, { name: 'B', folder: 'test', after: [1] }) : accept, costMicros: 10 };
+  }, 'openai');
+  await env.engine.setFull(true, true);
+  await env.engine.start(input(hosted()));
+  await until(() => finish);
+  await env.engine.setFull(false, true);
+  const cut = await readFile(saveFile(), 'utf8');
+  const closing = env.engine.dispose();
+  finish!();
+  env.fleet.dispose();
+  await closing;
+  await writeFile(saveFile(), cut);
+  const next = await boot(async request => write(request, 'new.md', 'x\n'), () => ({ text: accept, costMicros: 10 }), 'openai');
+  expect(next.run().log.find(entry => entry.kind === 'interrupted')!.detail).toContain('Not sent again, but may still be billed: answer for task 1');
+  expect((next.run().unfinished ?? []).some(item => item.kind === 'answer')).toBe(false);
+}, 60_000);
+
+it.each(['compare', 'answer'])('stops asking about a paid %s that Orbit won’t send once Full autonomy is off', async kind => {
+  let finish: (() => void) | undefined;
+  const start = kind === 'compare' ? 'You compare' : 'You lead this work';
+  const env = await boot(kind === 'compare' ? versions : async () => ({ text: 'Part one.', question: 'Which name?' }), async messages => {
+    if (messages[0].content.startsWith(start)) await new Promise<void>(resolve => { finish = resolve; });
+    return { text: isPlan(messages) ? raced(kind === 'compare' ? { race: [2] } : {}) : accept, costMicros: 10 };
+  }, 'openai');
+  await env.engine.setFull(true, true);
+  await env.engine.start(input(hosted({ models: [mini, strong] })));
+  await until(() => finish);
+  const cut = await onDisk(kind);
+  const closing = env.engine.dispose();
+  finish!();
+  env.fleet.dispose();
+  await closing;
+  await writeFile(saveFile(), cut);
+  const next = await boot(versions, () => ({ text: accept, costMicros: 10 }), 'openai');
+  expect(next.run().unfinished).toMatchObject([{ kind }]);
+  await next.engine.setFull(false, true);
+  expect(next.run()).not.toHaveProperty('unfinished');
+  await next.engine.resume('phone');
+  expect(next.run().phase).toBe('running');
+}, 60_000);
+
 it('doesn’t ask about a local worker, and writes nothing down for it', async () => {
   let started = 0;
   const env = await boot(async request => { started++; await new Promise((_, reject) => request.signal.addEventListener('abort', () => reject(request.signal.reason))); }, messages => ({ text: isPlan(messages) ? apart : accept }));
@@ -2321,7 +2662,8 @@ it('stops one worker without touching the other, its files or its result', async
   await begin(env);
   await until(() => env.fleet.snapshot().totals.running === 2);
   env.fleet.stop(env.run().tasks[0].taskId!);
-  await until(() => states(env)[0] === 'failed');
+  // The third task is skipped one step after the first one's failure is saved.
+  await until(() => states(env)[0] === 'failed' && states(env)[2] !== 'waiting');
   expect([env.run().phase, states(env)]).toEqual(['running', ['failed', 'running', 'skipped']]);
   release();
   await phase(env, 'ready');

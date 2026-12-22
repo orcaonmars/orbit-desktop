@@ -134,6 +134,8 @@ When a run may use two or more models, open **Race this task** on the plan and t
 
 When all of them finish, Orbit shows the versions side by side with their cost, time and changes. Run your build and test commands on each if you like, then choose **Keep this version**. The others are left out, and tasks that waited continue from the version you kept. If only one model finishes, Orbit keeps that one. In Full autonomy the lead chooses and logs the reason.
 
+If something on your PC, such as another program using the project's Git files, keeps the chosen version from joining, Orbit tries again a few times. Then it shows the reason and waits: keep the same version again, or choose another. In Full autonomy the run pauses instead, and **Continue** tries the same choice again.
+
 ### Mix providers in one run
 
 Each model on the list has its own provider, so one run can use, for example, an Anthropic lead, OpenAI and OpenRouter workers, and a free model on your PC. Add a key for each provider in **Keys** first. You can name a model or a provider in the goal, such as "use OpenRouter for the tests".
@@ -164,7 +166,7 @@ A second model reads each result before it joins the others, from a different ma
 
 If Orbit closes while a finished result is being reviewed, **Continue** reviews it again instead of paying a worker to redo it. A worker that was still busy starts again from the accepted work.
 
-If a paid request was under way when Orbit closed, such as a review or a worker's reply, the run names it and warns that sending it again may be billed a second time. Orbit sends it again only after you choose **Continue** on the PC, also in Full autonomy. One **Continue** covers the whole list. A worker that was between replies or waiting for you is not on it, but it still starts its task again. Models on your own PC don't need this.
+If a paid request was under way when Orbit closed, such as a review or a worker's reply, the run names it and warns that sending it again may be billed a second time. Orbit sends it again only after you choose **Continue** on the PC, also in Full autonomy. One **Continue** covers the whole list. If you turned Full autonomy off, a comparison or an answer is yours to make, so Orbit doesn't send it again. The decision log still names it, because the first request may be billed. A worker that was between replies or waiting for you is not on it, but it still starts its task again. Models on your own PC don't need this.
 
 When the run is finished you can still open **Ask for a change**, pick a task and write what to do. If your build or tests failed, Orbit offers to include the end of that output. The worker starts from the finished result, its change is reviewed like any other, and the run's cap still counts. If it fails or you stop it, the finished result stays as it was. Run your checks again afterwards.
 
