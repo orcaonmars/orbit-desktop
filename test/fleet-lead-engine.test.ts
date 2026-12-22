@@ -1297,8 +1297,66 @@ it('reviews the next worker’s result again after a refused one, and never reus
   expect(reviews).toBe(3);
   await quit(env);
   const saved = JSON.parse(await readFile(saveFile(), 'utf8'));
-  saved.run.tasks[0].verdict = { worker: randomUUID(), result: { accept: 'yes' } };
-  expect(parseSaved(saved)!.run!.tasks[0]).not.toHaveProperty('verdict');
+  const good = { worker: randomUUID(), base: 'a'.repeat(40), tree: 'b'.repeat(40), result: { accept: true, reason: 'Good.' } };
+  const read = (verdict: unknown) => { saved.run.tasks[0].verdict = verdict; return parseSaved(structuredClone(saved))!.run!.tasks[0].verdict; };
+  expect(read(good)).toEqual(good);
+  // The last two are reviews saved before Orbit noted which files they were for.
+  for (const bad of [{ ...good, result: { accept: 'yes' } }, { ...good, tree: 'main' }, { ...good, base: undefined }, { ...good, tree: undefined }]) expect(read(bad)).toBeUndefined();
+}, 60_000);
+
+it.each([['goes on', true], ['closes and opens again', true], ['goes on', false], ['closes and opens again', false]])('reviews a copy again when its files changed after the review, saving failed and Orbit %s (accepted again: %s)', async (how, accepted) => {
+  const seen: string[] = [];
+  let letGo = async () => {}, works = 0, copy = '';
+  const work: Work = async request => {
+    if (request.task.title === 'B') return write(request, 'new.md', 'after\n');
+    copy = request.task.workspace!;
+    await write(request, 'new.md', ++works === 1 ? 'reviewed\n' : 'repaired\n');
+  };
+  const ask: Ask = async messages => {
+    if (isPlan(messages)) return { text: plan({ name: 'A', folder: 'src' }, { name: 'B', folder: 'test', after: [1] }), costMicros: 1_000 };
+    seen.push(messages.map(message => message.content).join('\n'));
+    // The reviewer already has the files, so this comes after what it reviews and before the first save.
+    if (seen.length === 1) { letGo = await holdRef(env); await writeFile(join(copy, 'new.md'), 'changed later\n'); }
+    return { text: seen.length === 2 && !accepted ? '{"accept":false,"reason":"Not this.","findings":["src/new.md: undo it"]}' : accept, costMicros: 1_000 };
+  };
+  const env: Env = await boot(work, ask, 'openai');
+  await env.engine.setFull(true, true);
+  await env.engine.start(input({ provider: 'openai', model: 'gpt-5-mini', capUsd: 1 }));
+  await savedTrip();
+  let last = env;
+  if (how === 'goes on') await letGo();
+  else {
+    await quit(env);
+    await letGo();
+    last = await boot(work, ask, 'openai');
+  }
+  await phase(last, 'ready');
+  // Only what the last review saw joins the result.
+  expect(seen).toHaveLength(accepted ? 3 : 4);
+  expect(seen[0]).toContain('+reviewed');
+  expect(seen[1]).toContain('+changed later');
+  expect(git('show', last.run().branch + ':src/new.md').trim()).toBe(accepted ? 'changed later' : 'repaired');
+  expect(works).toBe(accepted ? 1 : 2);
+  expect(cost(last, 'review')).toMatchObject({ count: seen.length, micros: seen.length * 1_000, unknown: 0 });
+  expect(last.engine.status().scores!.reduce((sum, item) => [sum[0] + item.accepted, sum[1] + item.failed], [0, 0])).toEqual(accepted ? [3, 0] : [3, 1]);
+  expect(last.run().log.filter(entry => entry.kind === 'result-rejected')).toHaveLength(accepted ? 0 : 1);
+  expect(ends(last)[0].at(-1)![0]).toBe('accepted');
+}, 60_000);
+
+it('keeps the race version that was reviewed, whatever happens to its copy afterwards', async () => {
+  let letGo = async () => {};
+  const roots: string[] = [];
+  const env: Env = await boot(async request => { roots.push(request.task.workspace!); await versions(request); }, async messages => {
+    if (messages[0].content.startsWith('You compare')) { letGo = await holdRef(env); return { text: '{"pick":2,"reason":"Best."}', costMicros: 10 }; }
+    return { text: isPlan(messages) ? raced({ race: [2] }) : accept, costMicros: 10 };
+  }, 'openai');
+  await env.engine.setFull(true, true);
+  await env.engine.start(input(hosted({ models: [mini, strong] })));
+  await savedTrip();
+  for (const cwd of roots) { await mkdir(cwd, { recursive: true }); await writeFile(join(cwd, 'new.md'), 'changed later'); }
+  await letGo();
+  await phase(env, 'ready');
+  expect(git('show', env.run().branch + ':src/new.md')).toBe('by gpt-5.5');
 }, 60_000);
 
 it.each(['compare', 'answer'])('stops asking about a paid %s that Orbit won’t send once Full autonomy is off', async kind => {

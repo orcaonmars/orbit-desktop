@@ -19,7 +19,7 @@ import { checkoutSize, freeSpace, projectProblem, spaceProblem, spaceReserve } f
 import { LeadScores } from './lead-scores';
 import { checkFiles, checkOutput, openCheckCopy, readChecks, removeCheckCopy, runChecks, suggestChecks, type CheckRunner } from './lead-check';
 import { branchOpen, changedPaths, clashes, commitChanges, dropRef, fileChanges, fileLine, fastForward, leadBranch, leadFolders, leadRef, moveRef, openPinned, patchText, prepareApply, readRef, removeCopy,
-  stackCommit, type PreparedApply } from './lead-git';
+  stackCommit, treeOf, type PreparedApply } from './lead-git';
 
 export interface LeadMessage { role: 'system' | 'user'; content: string }
 export interface LeadReply { text: string; costMicros?: number;
@@ -92,8 +92,8 @@ interface LeadTask {
   left?: string[];
   /** One entry for each worker that ended, oldest first. */
   attempts?: LeadAttempt[];
-  /** The review of this worker's result, kept until the result is saved. If only saving fails on this PC, nothing is sent or paid again. No `result` means it stayed unreviewed. */
-  verdict?: { worker: string; result?: Verdict };
+  /** The review of this worker's result, kept until the result is saved. If only saving fails on this PC, nothing is sent or paid again. It counts only for exactly these files (`tree`) on this starting point. No `result` means it stayed unreviewed. */
+  verdict?: { worker: string; base: string; tree: string; result?: Verdict };
   /** This version was chosen in its race and only has to join the candidate. */
   kept?: true;
   /** What a worker reported up to its last reply. Fleet doesn't save lead workers, so after a restart this is all that is left. */
@@ -1569,7 +1569,7 @@ export class LeadEngine {
     await this.#examine(run, task, number, worker);
   }
 
-  /** Whether this worker's result already has its review. */
+  /** Whether this worker's result has a review. `#examine` still checks that its files are the reviewed ones. */
   #reviewed(task: LeadTask) { return Boolean(task.taskId && task.verdict?.worker === task.taskId); }
 
   /** Review what a finished worker left in its copy. After a restart the copy is all that is left of the worker. */
@@ -1598,10 +1598,13 @@ export class LeadEngine {
     const folder = run.pin.folder;
     const title = 'Task ' + number + ': ' + task.name;
     const own = await stackCommit(folder, base, list, title);
-    const again = this.#reviewed(task);
+    const tree = await treeOf(folder, own);
+    // Files that changed after their review are a new result, so they get their own.
+    const again = this.#reviewed(task) && task.verdict!.base === base && task.verdict!.tree === tree;
+    if (!again) delete task.verdict;
     const verdict = again ? task.verdict!.result : await this.#judge(run, task, number, await patchText(folder, base, own, diffLimit));
     if (!this.#live(run)) return;
-    if (!again) task.verdict = { worker: task.taskId!, ...(verdict ? { result: verdict } : {}) };
+    if (!again) task.verdict = { worker: task.taskId!, base, tree, ...(verdict ? { result: verdict } : {}) };
     // An unreviewed result counts neither way.
     if (verdict && !again) score(verdict.accept ? { accepted: 1 } : { failed: 1 });
     if (verdict && !verdict.accept) {
@@ -1900,7 +1903,7 @@ function validCheck(check?: SavedCheck) {
 
 const lines = (value: unknown) => Array.isArray(value) && value.length <= 20 && value.every(text);
 
-const validVerdict = (kept: LeadTask['verdict']) => Boolean(kept && uuid.test(kept.worker) && optional(kept.result, () => typeof kept.result!.accept === 'boolean' && typeof kept.result!.reason === 'string'
+const validVerdict = (kept: LeadTask['verdict']) => Boolean(kept && uuid.test(kept.worker) && hash.test(kept.base) && hash.test(kept.tree) && optional(kept.result, () => typeof kept.result!.accept === 'boolean' && typeof kept.result!.reason === 'string'
   && optional(kept.result!.findings, list => Array.isArray(list) && list.every(item => typeof item === 'string'))));
 
 const validAttempts = (list: unknown, models: number) => Array.isArray(list) && list.length <= leadLimits.attempts && (list as LeadAttempt[]).every(item => item && uuid.test(item.worker) && whole(item.attempt)
