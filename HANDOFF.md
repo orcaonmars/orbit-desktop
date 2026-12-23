@@ -746,9 +746,13 @@ runs on a push or pull request. Enter the version from `package.json` (`X.Y.Z`, 
 before building if the version differs from `package.json`, tag `vX.Y.Z` already exists, or the two
 signing secrets are missing. Check **Publish an unsigned installer** only to publish without them.
 It runs the tests, builds, signs, regenerates `latest.yml` and `SHA256SUMS.txt` from the final bytes,
-and installs and uninstalls on the runner. Then it creates release **Orbit Desktop X.Y.Z** with tag
-`vX.Y.Z` on the selected commit and attaches the installer, portable ZIP, `latest.yml` and checksums.
-Only the publish job can write to the repository. Installed copies find the release with their next update check.
+and installs and uninstalls on the runner. It also builds the Debian package and opens it on Ubuntu 22.04.
+One separate job attests all five files and checks them with `gh attestation verify`. Then it creates release
+**Orbit Desktop X.Y.Z** with tag `vX.Y.Z` on the selected commit and attaches them, with notes from
+`.github/release-notes-template.md`. Only the publish job can write to the repository. Installed copies find the release with their next update check.
+
+Check **Build and attest unsigned test files, but publish nothing** for a dry run. It makes no tag or release and never gets the
+signing secrets, but its attestations are public and permanent, like those of a release.
 
 ### December 16: desktop connections and updates
 
