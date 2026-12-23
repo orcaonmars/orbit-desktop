@@ -425,7 +425,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
   function apply<T>(result: Result<T>, done?: (value: T) => void) {
     setConfirmation('');
     if (result.ok) { setNotice(''); done?.(result.value); }
-    else setNotice(result.error);
+    else setNotice(localFleetNote(result.error));
   }
   async function refresh() {
     // A slow refresh must not overwrite a newer reply or queue up reads on every tick.

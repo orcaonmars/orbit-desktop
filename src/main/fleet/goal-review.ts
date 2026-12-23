@@ -12,7 +12,7 @@ export type CheckedGoal = { plan: FleetPlan; pin: GoalPin; model: string; waves:
 const stale = () => new Error('The project or plan changed. Check it again on this PC.');
 const invalid = () => new Error('Choose the root of a local Git project with a first commit.');
 
-/** Ignore inherited repository, index, credential and tool settings. Only run fixed local Git plumbing. `cause` holds what Git said, which can name local paths. Read as `latin1`, every byte of a file survives. */
+/** Ignore inherited repository, index, credential and tool settings. Only run fixed local Git plumbing. `cause` holds what Git said, which can name local paths. Read as `latin1`, every byte of a file survives. `input` is what Git reads as its standard input. */
 export function projectGit(folder: string, linked = false, extra: Record<string, string> = {}, encoding: 'utf8' | 'latin1' = 'utf8') {
   // Windows workers can preserve mixed-case keys in a case-sensitive environment.
   const names = Object.keys(process.env);
@@ -26,9 +26,11 @@ export function projectGit(folder: string, linked = false, extra: Record<string,
     '-c', 'submodule.recurse=false', '-c', 'core.sparseCheckout=false',
     // Worker copies sit deep in Orbit's data folder. Git for Windows needs this for paths over 260 characters.
     '-c', 'core.longpaths=true'];
-  return (args: string[]) => new Promise<string>((resolve, reject) => {
-    execFile('git', [...flags, ...args], { env, windowsHide: true, timeout: 15_000,
+  return (args: string[], input?: Buffer) => new Promise<string>((resolve, reject) => {
+    const child = execFile('git', [...flags, ...args], { env, windowsHide: true, timeout: 15_000,
       maxBuffer: 4 * 1024 * 1024, encoding }, (error, stdout, stderr) => error ? reject(Object.assign(invalid(), { cause: stderr })) : resolve(stdout));
+    // Git may end before it has read everything. Its exit code says why.
+    if (input) child.stdin!.on('error', () => {}).end(input);
   });
 }
 

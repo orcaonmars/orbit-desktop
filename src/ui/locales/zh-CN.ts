@@ -1782,6 +1782,7 @@ const catalog = {
   "This key is out of credit. Add credit with the provider, then choose Turn on.": "此密钥额度已用完。请先在服务商处充值，然后选择“开启”。",
   "The task didn’t finish.": "任务未完成。",
   "No response for {0} seconds. Retrying with the checkpoint.": "{0} 秒内没有响应，正在从检查点重试。",
+  "Orbit stopped at a link that leads out of this task’s copy: {0}": "Orbit 遇到一个指向此任务副本之外的链接，已停止处理：{0}",
   "All keys are resting. The next one is free in {0} seconds.": "所有密钥都在冷却中，下一个将在 {0} 秒后可用。",
   "{0} code": "{0} 代码",
   "Saved {0}": "已保存 {0}",

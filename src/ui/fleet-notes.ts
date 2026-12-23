@@ -17,5 +17,7 @@ export function localFleetNote(text: string): string {
   if (stalled) return uiText(en.l10n_no_response_for_0_seconds_retrying_with_the_chec, stalled[1]);
   const resting = /^All keys are resting\. The next one is free in (\d+) seconds\.$/.exec(text);
   if (resting) return uiText(en.l10n_all_keys_are_resting_the_next_one_is_free_in_0_s, resting[1]);
+  const link = /^Orbit stopped at a link that leads out of this task’s copy: (.+)$/su.exec(text);
+  if (link) return uiText(en.fleet_link_outside, link[1]);
   return text;
 }

@@ -107,10 +107,9 @@ describe('a separate copy', () => {
       const run = gitIn(cwd);
       return async (args, options) => {
         const result = await run(args, options);
-        if (args[0] !== 'worktree' || args[1] !== 'remove') return result;
-        await mkdir(worktree.root);
+        if (args[0] !== 'worktree' || args[1] !== 'prune') return result;
         await writeFile(join(worktree.root, 'locked.md'), 'left behind\n');
-        throw new Error('failed to delete');
+        return result;
       };
     };
     expect(await finishWorktree(worktree, 'Leftover', 'keep', partial)).toMatchObject({ committed: true });

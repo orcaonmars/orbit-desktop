@@ -1738,6 +1738,7 @@ export const l10n_this_key_is_out_of_credit_add_credit_with_the_pr = "This key i
 export const l10n_the_task_didn_t_finish = "The task didn’t finish.";
 export const l10n_no_response_for_0_seconds_retrying_with_the_chec = "No response for {0} seconds. Retrying with the checkpoint.";
 export const l10n_all_keys_are_resting_the_next_one_is_free_in_0_s = "All keys are resting. The next one is free in {0} seconds.";
+export const fleet_link_outside = "Orbit stopped at a link that leads out of this task’s copy: {0}";
 export const l10n_0_code = "{0} code";
 export const fleet_history_unavailable = "Orbit couldn’t read saved tasks.";
 export const fleet_history_skipped_one = "Orbit couldn’t read one saved task.";

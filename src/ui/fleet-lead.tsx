@@ -10,6 +10,7 @@ import { efforts, type Effort } from '../preferences';
 import { isCloudModel } from '../cloud-model';
 import { isLocalProvider, keyedConnections, presets, type ProviderKind, type Reply } from '../shared';
 import { ChangePreview } from './diff';
+import { localFleetNote } from './fleet-notes';
 import { keepDialogFocus } from './keyboard';
 import { actors, checkStates, costKinds, decisions, effortNames, outcomes, phaseText, presetNames, roles, spent, taskStates, usd } from './lead-labels';
 import { runRecord, servedNames } from './lead-record';
@@ -37,7 +38,7 @@ function DecisionLog({ log }: { log: LeadDecision[] }) {
       {[...log].reverse().map(entry => <li key={entry.seq}>
         <time dateTime={new Date(entry.at).toISOString()}>{new Date(entry.at).toLocaleTimeString(dateLocale())}</time>
         <span><strong>{uiText(actors[entry.by])}</strong> {uiText(decisions[entry.kind])}{entry.task ? ' · ' + uiText(en.task_724742, entry.task) : ''}
-          {entry.detail && <small><bdi>{plain(entry.detail)}</bdi></small>}
+          {entry.detail && <small><bdi>{plain(localFleetNote(entry.detail))}</bdi></small>}
           {entry.leaves && <small>{uiText(en.fleet_lead_log_leaves)}</small>}</span>
       </li>)}
     </ol>
@@ -55,7 +56,7 @@ function Attempts({ run, task }: { run: LeadRunView; task: LeadRunView['tasks'][
       <strong>{uiText(outcomes[item.outcome])}</strong> · {uiText(en.fleet_lead_attempt, item.attempt)}{item.fix ? ', ' + uiText(en.fleet_lead_attempt_fix, item.fix) : ''} · <bdi>{modelName(run.models[item.model])}</bdi>
       {' · '}<time dateTime={new Date(item.at).toISOString()}>{new Date(item.at).toLocaleTimeString(dateLocale())}</time>
       <div className="fleet-note">{uiText(en.fleet_lead_attempt_from)} <code>{item.base.slice(0, 12)}</code>{item.commit && <> → <code>{item.commit.slice(0, 12)}</code></>}</div>
-      {item.reason && <div className="fleet-note"><bdi>{plain(item.reason)}</bdi></div>}
+      {item.reason && <div className="fleet-note"><bdi>{plain(localFleetNote(item.reason))}</bdi></div>}
     </li>)}</ol>
   </details>;
 }
@@ -192,7 +193,7 @@ function Tasks({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean }
         <span><code>{task.scope}</code>{task.after.length > 0 && ' · ' + uiText(en.fleet_lead_after, task.after.join(', '))}</span>
         <TaskModel run={run} task={task} act={act} busy={busy}/>
         {!planned && <span>{uiText(taskStates[task.state])}{task.attempt > 1 ? ' · ' + uiText(en.fleet_lead_attempt, task.attempt) : ''}</span>}
-        {task.note && <span className="fleet-note"><bdi>{plain(task.note)}</bdi></span>}
+        {task.note && <span className="fleet-note"><bdi>{plain(localFleetNote(task.note))}</bdi></span>}
         <Attempts run={run} task={task}/>
         {planned && own(task) && task.role !== 'scout' && run.models.length > 1 && <RacePicker run={run} task={task} act={act} busy={busy}/>}
         {/* A choice that couldn't be saved still moved to the first place, so load the changes for each place again. */}

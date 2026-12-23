@@ -203,6 +203,25 @@ it('keeps an interrupted run when the drive is full, and continues once there is
   await phase(second, 'ready');
 }, 60_000);
 
+it('refuses a result with a link that leads outside, sends none of it to a reviewer and goes on in a new copy', async () => {
+  const outside = join(directory, 'outside'), reviews: string[] = [], roots: string[] = [];
+  await mkdir(outside);
+  await writeFile(join(outside, 'private.md'), 'made-up private text\n');
+  const env = await boot(async request => {
+    if (request.task.group!.scope === 'src' && roots.push(request.task.workspace!) === 1) await symlink(outside, join(request.task.workspace!, 'far'), 'junction');
+    await write(request, 'new.md', 'new\n');
+  }, messages => { if (isReview(messages)) reviews.push(messages[1].content); return { text: isPlan(messages) ? apart : accept }; });
+  await begin(env);
+  await phase(env, 'ready');
+  expect(reviews.join()).not.toMatch(/private|far/);
+  expect(git('ls-tree', '-r', '--name-only', env.run().branch!, 'src').split('\n')).toEqual(['src/new.md', 'src/notes.md']);
+  expect(roots).toHaveLength(2);
+  expect(existsSync(roots[0])).toBe(false);
+  expect(env.run().log.find(entry => entry.kind === 'worker-failed')?.detail).toBe('Orbit stopped at a link that leads out of this task’s copy: src/far');
+  await env.engine.dismiss();
+  expect(await readFile(join(outside, 'private.md'), 'utf8')).toBe('made-up private text\n');
+}, 60_000);
+
 it('retries a worker that fails halfway and never keeps its half-finished files', async () => {
   let attempts = 0;
   const env = await boot(async request => {
