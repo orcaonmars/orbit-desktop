@@ -17,7 +17,7 @@ describe('WorkActivity summary line', () => {
     const html = renderToStaticMarkup(<WorkActivity steps={steps}/>);
     expect(html).toContain('<span class="work-activity-count">2/8 completed</span>');
     expect(html).toContain('<span class="work-activity-alert">1 awaiting approval</span>');
-    expect(html).toContain('<span class="work-activity-alert">1 running</span>');
+    expect(html).toContain('<span class="work-activity-alert running">1 running</span>');
     expect(html).toContain('<span class="work-activity-alert">4 needs attention</span>');
     expect(count(html, 'class="work-step"')).toBe(8);
   });

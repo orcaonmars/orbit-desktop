@@ -1,7 +1,7 @@
 # Orbit Desktop · Observatory
 
-A graphite desk with a single warm signal. The active thread gets a short
-amber line. On an empty desk the moon and greeting follow local time.
+A graphite desk with a single sea-green signal. The active thread gets a short
+neutral line. On an empty desk the moon and greeting follow local time.
 In Fleet, the same arc belongs to the work. No wallpaper, neon wash,
 stock dashboards or ornamental animation.
 
@@ -12,8 +12,8 @@ Set values once in [theme.css](../src/ui/theme.css), never in a panel.
 | Role | Token and use |
 | --- | --- |
 | Depth | Night: `--bg` #16181A, `--sidebar` #191B1E, `--surface` #222428. Use `--inset` for a quiet row and `--raised` for the editor. Thin `--rule` lines beat nested cards. |
-| Signal | Sun `--accent` #DDA77F only for the one primary action on a screen (send, save, start), inline links, progress and focus. Selection, New chat, toggles and section marks stay neutral: `--surface-2` with `--text`. Pair `--accent-fill` with `--on-accent`. Saved appearance choices remap roles, never stack colors. |
-| Meaning | Warm white text, muted support, faint labels. Positive and negative colors only reinforce words. Syntax, diffs, user swatches and attachments retain their own meaning. |
+| Signal | Tide `--accent` #5FD0BF (#0F6B63 in the light theme) only for the one primary action on a screen (send, save, start), inline links, progress and focus. Selection, New chat, toggles and section marks stay neutral: `--surface-2` with `--text`. Pair `--accent-fill` with `--on-accent`. Saved appearance choices remap roles, never stack colors. Sun, Nebula, Ember and Glacier stay in Settings. The default is `defaultAccent` in [shared.ts](../src/shared.ts) and the base colors in theme.css. |
+| Meaning | Warm white text, muted support, faint labels. `--positive`, `--warning` and `--negative` only reinforce words. Anything that waits for the person or warns uses `--warning`, never the accent. Syntax, diffs, user swatches and attachments retain their own meaning. |
 | Type | Geist for everything, including greetings, empty-state headings and page titles. There is no second typeface. Respect the selected interface face. `--type-*`: micro 11, label 12, note 13, UI 14, reading 16, title 18, number 24, heading 32, greeting 44, and no size outside them. Use sentence case, 400 for body, 500 for emphasis in a line and 600 for titles and buttons. Tabular digits for changing values. |
 | Space | `--space-1/2/3/4/5/6/8`: 4, 8, 12, 16, 20, 24, 32 px, on a 4 px grid. 2 px only nudges a hairline or an icon into optical alignment. Pair a close label with its field; leave more room between groups. If something feels cramped, add a step, not a pixel. |
 | Shape | `--radius-tiny/small/control/card/panel`: 4, 6, 10, 16, 20 px, and `--radius-pill` for round buttons and dots. Keys and swatches are tiny, chips small, buttons, inputs, menus and thumbnails control, cards and dialogs card, the composer panel. |

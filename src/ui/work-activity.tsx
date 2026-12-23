@@ -81,7 +81,7 @@ export function WorkActivity({ steps }: { steps: readonly ToolStep[] }) {
         <span className="work-activity-heading">{uiText(en.work_activity)}</span>
         <span className="work-activity-count">{uiText(en.completed, summary.completed, summary.total)}</span>
         {summary.awaiting > 0 && <span className="work-activity-alert">{uiText(en.awaiting_approval, summary.awaiting)}</span>}
-        {summary.running > 0 && <span className="work-activity-alert">{uiText(en.running_84978d, summary.running)}</span>}
+        {summary.running > 0 && <span className="work-activity-alert running">{uiText(en.running_84978d, summary.running)}</span>}
         {summary.problems > 0 && <span className="work-activity-alert">{uiText(en.needs_attention, summary.problems)}</span>}
       </summary>
       {steps.length ? <ol className="work-step-list">
