@@ -11,9 +11,10 @@ const fixture = resolve('test/fixtures/acp-agent.mjs');
 /** Real programs start and end here, so a busy PC needs more than the usual time. */
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const slow = { timeout: 30_000, interval: 50 };
+let secret = '';
 export let base: string, root: string, data: string, log: string, fleet: FleetService;
 export const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
-export const service = () => new FleetService({ directory: data, userData: data, secrets: { read: async () => '', store: async () => undefined, forget: async () => undefined } });
+export const service = () => new FleetService({ directory: data, userData: data, secrets: { read: async () => secret, store: async (_id, value) => { secret = value; }, forget: async () => undefined } });
 export const task = () => fleet.snapshot().tasks[0];
 export const entries = async () => (await readFile(log, 'utf8').catch(() => '')).split('\n').filter(Boolean).map(line => JSON.parse(line) as Record<string, never>);
 export const logged = async (key: string) => (await entries()).filter(item => key in item).map(item => item[key]) as unknown[];
@@ -29,6 +30,7 @@ export const waits = () => until(() => expect(task().approval).toBeTruthy());
 export const ended = (status: FleetTask['status']) => until(() => expect(task()).toMatchObject({ status }));
 
 beforeEach(async () => {
+  secret = '';
   base = await realpath(await mkdtemp(join(tmpdir(), 'orbit-agents-')));
   [root, data, log] = [join(base, 'project'), join(base, 'data'), join(base, 'log.jsonl')];
   await mkdir(root);

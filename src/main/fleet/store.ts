@@ -327,7 +327,7 @@ function agentOf(value: unknown): FleetTaskAgent | undefined {
   const notes = (Array.isArray(agent.notes) ? agent.notes : []).filter(item => item && ['approved', 'declined', 'refused', 'rule'].includes(item.answer))
     .slice(-agentKept.notes).map(item => ({ at: count(item.at), title: text(item.title, 300), answer: item.answer, ...(item.reason ? { reason: text(item.reason, 300) } : {}) }));
   const { changed } = agent;
-  return { id: agent.id, name: text(agent.name, 40), ...(agent.ownBill === true ? { ownBill: true } : {}), ...(notes.length ? { notes } : {}),
+  return { id: agent.id, name: text(agent.name, 40), ...(agent.ownBill === true ? { ownBill: true } : {}), ...(agent.key === true ? { key: true } : {}), ...(notes.length ? { notes } : {}),
     ...(changed && Array.isArray(changed.paths) ? { changed: { count: count(changed.count), paths: changed.paths.filter(path => typeof path === 'string').slice(0, agentKept.paths).map(path => text(path, 1024)),
       ...(changed.link ? { link: text(changed.link, 1024) } : {}) } } : {}) };
 }

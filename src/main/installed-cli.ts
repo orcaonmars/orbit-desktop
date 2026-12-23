@@ -139,6 +139,7 @@ export async function runCli(cli: InstalledCli, args: string[], signal: AbortSig
   input?: string;
   stdout?: (chunk: string) => void;
   stderr?: (chunk: string) => void;
+  env?: NodeJS.ProcessEnv;
 } = {}) {
   if (signal.aborted) throw stopped(signal);
   if (!isAbsolute(cli.executable) || cli.prefix.some(part => !isAbsolute(part))) throw new Error('Choose an installed program.');
@@ -148,7 +149,7 @@ export async function runCli(cli: InstalledCli, args: string[], signal: AbortSig
       if (signal.aborted) return reject(stopped(signal));
       const child = spawn(cli.executable, [...cli.prefix, ...args], {
         shell: false, windowsHide: true, detached: process.platform !== 'win32',
-        env: cliEnvironment(), cwd: directory, stdio: 'pipe',
+        env: options.env ?? cliEnvironment(), cwd: directory, stdio: 'pipe',
       });
       let failure: Error | undefined;
       const fail = (error: Error) => {

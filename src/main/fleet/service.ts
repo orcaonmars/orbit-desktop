@@ -28,8 +28,9 @@ import { fleetAccess } from './run-access';
 import { draftGoalPlan } from './goal-planner';
 import { availableForGoal, GoalRun } from './goal-run';
 import { createWorktree, finishWorktree } from './worktree';
-import { agentCommand, agentLimits, listAgents, readAgent, type SavedAgent } from './agents';
+import { agentCommand, agentLimits, claudeId, listAgents, readAgent, type SavedAgent } from './agents';
 import { agentChanges, headOf, runAgent } from './agent-run';
+import { runClaude } from './claude';
 import { createSchedule, dueAction, maxSchedules, nextRun, readRepeat, recordRun, type ScheduleInput } from './schedules';
 
 /** Providers that take a pasted API key. Local servers need no key, so they are not pooled. */
@@ -95,6 +96,7 @@ function isPooled(value: unknown): value is PooledProvider {
  * Connects the key pool, the fleet and saved storage to the app. The renderer talks to it
  * through IPC; the secrets go through encrypted storage, and the fleet's files hold metadata only.
  */
+const needsKey = 'This agent needs an Anthropic key. Add one in Keys, then try again.';
 export class FleetService {
   readonly #store: FleetStore;
   readonly #userData: string;
@@ -560,7 +562,18 @@ export class FleetService {
     const capped = spendCapFromUsd(input.spendCapUsd === '' || input.spendCapUsd === null ? undefined : input.spendCapUsd) !== undefined;
     if (capped && input.agentBill !== true) throw new Error('The spending cap can’t cover this agent. Confirm that its own account pays, or remove the cap.');
     await agentCommand(choice.id, this.#agents);
-    return { id: choice.id, name: choice.name, ...(input.agentBill === true ? { ownBill: true as const } : {}) };
+    if (choice.key && !this.#pool.hasUsableKey('anthropic')) throw new Error(needsKey);
+    return { id: choice.id, name: choice.name, ...(choice.key ? { key: true as const } : {}), ...(input.agentBill === true ? { ownBill: true as const } : {}) };
+  }
+
+  /** One Anthropic key for an agent that takes a key. It is only read here: Orbit can't see how the agent uses it. */
+  async #agentKey() {
+    const lease = this.#pool.lease('anthropic');
+    if (!lease) throw new Error(this.#pool.hasUsableKey('anthropic') ? 'Your Anthropic keys are in use or resting. Choose Resume in a moment.' : needsKey);
+    this.#pool.settle(lease, { kind: 'released' });
+    const { secret } = await this.#connect('anthropic', '', lease.key);
+    if (!secret) throw new Error(needsKey);
+    return secret;
   }
 
   async #runAgent({ task, agent: hooks, signal, onProgress }: TurnRequest): Promise<TurnResult> {
@@ -570,9 +583,10 @@ export class FleetService {
     // The copy has to be the same folder on disk, and not a link to another one.
     const workspace = await openFolder(task);
     const command = await agentCommand(task.agent.id, this.#agents), start = await headOf(root);
+    if (task.agent.key) command.env = { ANTHROPIC_API_KEY: await this.#agentKey() };
     delete task.agent.changed;
     try {
-      const { text, problem } = await runAgent({ task: { ...task, workspace: workspace.directory }, command, signal, alive: onProgress, hooks, version: this.#version });
+      const { text, problem } = await (task.agent.id === claudeId ? runClaude : runAgent)({ task: { ...task, workspace: workspace.directory }, command, signal, alive: onProgress, hooks, version: this.#version });
       return { text, tokens: 0, ...(problem ? { problem } : {}) };
     } finally {
       // Also after a crash or Stop. A copy that Git can't read is left for the owner.

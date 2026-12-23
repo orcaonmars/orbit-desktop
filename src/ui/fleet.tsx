@@ -711,7 +711,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
             </div>
           </div>
         </details>
-        {agent ? <AccessPanel request={{ kind: 'agent', name: agent.name, autonomy, ...(spendCap.trim() ? { spendCapUsd: Number(spendCap) } : {}) }}/> : model.trim() && <AccessPanel repeats={repeat !== 'once'} request={{ kind: 'task', provider: taskProvider, model,
+        {agent ? <AccessPanel request={{ kind: 'agent', name: agent.name, key: agent.key, autonomy, ...(spendCap.trim() ? { spendCapUsd: Number(spendCap) } : {}) }}/> : model.trim() && <AccessPanel repeats={repeat !== 'once'} request={{ kind: 'task', provider: taskProvider, model,
           ...(folder ? { workspace: folder, autonomy, separate } : {}), ...(reading ? { readPage } : {}),
           ...(browsePages && repeat === 'once' && (browse === 'ask' || browse === 'allow') ? { browse } : {}),
           ...(spendCap.trim() ? { spendCapUsd: Number(spendCap) } : {}) }}/>}

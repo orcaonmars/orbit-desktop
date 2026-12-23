@@ -52,7 +52,7 @@ export type FleetAutonomy = 'review' | 'auto';
 export type FleetBrowse = 'ask' | 'allow';
 
 /** An agent program the owner can choose for a task. It is separate from Orbit and has its own sign-in and bill. */
-export interface FleetAgentChoice { id: string; name: string; /** What Orbit starts, for the owner to read. */ command: string; found: boolean; /** Added by the owner. */ own?: true }
+export interface FleetAgentChoice { id: string; name: string; /** What Orbit starts, for the owner to read. */ command: string; found: boolean; /** Added by the owner. */ own?: true; /** Orbit gives it one of the owner's Anthropic keys. */ key?: true }
 /** One request from an agent, and what became of it. */
 export interface FleetAgentNote { at: number; title: string; answer: 'approved' | 'declined' | 'refused' | 'rule'; reason?: string }
 export interface FleetTaskAgent {
@@ -60,6 +60,8 @@ export interface FleetTaskAgent {
   name: string;
   /** The owner agreed that the task's spending cap doesn't cover this agent. */
   ownBill?: true;
+  /** It gets one of the owner's Anthropic keys each time it starts. */
+  key?: true;
   /** What it says it is doing now. Kept in memory only. */
   latest?: string;
   notes?: FleetAgentNote[];

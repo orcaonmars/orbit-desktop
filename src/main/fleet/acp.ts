@@ -30,7 +30,7 @@ export const acpLimits = {
   endMs: 10_000,
 } as const;
 
-export interface AgentCommand { executable: string; args: string[] }
+export interface AgentCommand { executable: string; args: string[]; /** Added to the clean environment for this one program. */ env?: NodeJS.ProcessEnv }
 export class AgentError extends Error { override name = 'AgentError'; }
 /** An error the agent answered with. Only its number is kept, because its text can hold anything. */
 export class AgentReplyError extends Error { constructor(readonly code: number) { super('The agent answered with error ' + code + '.'); } }
@@ -38,17 +38,19 @@ export class AgentReplyError extends Error { constructor(readonly code: number) 
 type Json = Record<string, unknown>;
 export const isObject = (value: unknown): value is Json => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
-export interface AcpHandlers {
+export interface ProgramOwner {
   name: string;
   /** Anything arrived, so the agent is alive. */
   alive(): void;
+}
+export interface AcpHandlers extends ProgramOwner {
   notification(method: string, params: Json): void;
   /** Answers a request, or gives undefined for a method Orbit doesn't offer. `signal` ends when the answer no longer matters. */
   request(method: string, params: Json, signal: AbortSignal): Promise<Json> | undefined;
 }
 
 /** Where an agent's settings and sign-in are, when the owner moved them. Orbit passes the place on and never looks there. */
-const agentFolders = ['XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME'];
+const agentFolders = ['XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_GIT_BASH_PATH'];
 export function agentEnvironment() {
   const { CODEX_HOME: _codex, ...env } = cliEnvironment();
   for (const name of agentFolders) if (process.env[name] !== undefined) env[name] = process.env[name];
@@ -77,12 +79,10 @@ const endOrphans = (pid: number, from: number, until: number) => ran(system('Win
   ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(orphanScript, 'utf16le').toString('base64')],
   { SystemRoot: process.env.SystemRoot, ORBIT_PARENT: String(pid), ORBIT_FROM: String(from), ORBIT_UNTIL: String(until) });
 
-/** One agent program and the conversation with it. */
-export class AcpConnection {
+/** One agent program that writes one JSON message per line. Every message is bounded, and the program ends with all it started. */
+export abstract class AgentProgram {
   readonly #child: ChildProcessWithoutNullStreams;
-  readonly #handlers: AcpHandlers;
-  readonly #waiting = new Map<number, { done: (value: unknown) => void; fail: (error: Error) => void }>();
-  readonly #open = new Map<string, AbortController>();
+  readonly #owner: ProgramOwner;
   readonly #rate = new Bucket(acpLimits.burst, acpLimits.perSecond);
   readonly #started = Date.now();
   /** Resolves once the program, and on Windows what it left behind, is gone. */
@@ -90,18 +90,17 @@ export class AcpConnection {
   #pending = '';
   #total = 0;
   #noise = 0;
-  #next = 0;
   #failure?: Error;
   #ending?: Promise<void>;
 
-  constructor(command: AgentCommand, directory: string, handlers: AcpHandlers) {
-    this.#handlers = handlers;
-    const child = this.#child = spawn(command.executable, command.args, { cwd: directory, env: agentEnvironment(), shell: false,
+  constructor(command: AgentCommand, directory: string, owner: ProgramOwner) {
+    this.#owner = owner;
+    const child = this.#child = spawn(command.executable, command.args, { cwd: directory, env: { ...agentEnvironment(), ...command.env }, shell: false,
       windowsHide: true, detached: process.platform !== 'win32', stdio: 'pipe' });
-    const lost = () => this.#fail(new AgentError(`${handlers.name} stopped unexpectedly. Its copy is kept.`));
+    const lost = () => this.#fail(new AgentError(`${owner.name} stopped unexpectedly. Its copy is kept.`));
     this.#gone = new Promise(done => {
       child.once('error', () => {
-        this.#fail(new AgentError(`${handlers.name} could not start. Check that it is installed, then try again.`));
+        this.#fail(new AgentError(`${owner.name} could not start. Check that it is installed, then try again.`));
         if (child.pid === undefined) done();
       });
       let cleaned: Promise<void> | undefined;
@@ -125,17 +124,21 @@ export class AcpConnection {
 
   #killGroup() { try { process.kill(-this.#child.pid!, 'SIGKILL'); } catch { /* It is already gone. */ } }
 
+  /** Why the conversation is over, if it is. */
+  protected get failure() { return this.#failure; }
+  /** One message. `unreadable` makes the error for one that breaks the rules. */
+  protected abstract receive(value: Json, unreadable: () => Error): void;
+  /** The conversation is over. Called once. */
+  protected abstract lost(error: Error): void;
+
   #fail(error: Error) {
     if (this.#failure) return;
     this.#failure = error;
-    for (const { fail } of this.#waiting.values()) fail(error);
-    this.#waiting.clear();
-    for (const open of this.#open.values()) open.abort(error);
-    this.#open.clear();
+    this.lost(error);
   }
 
   #read(chunk: string) {
-    const { name } = this.#handlers;
+    const { name } = this.#owner;
     const tooMuch = () => new AgentError(`${name} sent more than Orbit accepts, so Orbit ended it. Its copy is kept.`);
     this.#total += chunk.length;
     if (this.#total > acpLimits.total) throw tooMuch();
@@ -150,15 +153,59 @@ export class AcpConnection {
   }
 
   #message(line: string) {
-    const unreadable = () => new AgentError(`${this.#handlers.name} sent a message Orbit can’t read, so Orbit ended it. Its copy is kept.`);
+    const unreadable = () => new AgentError(`${this.#owner.name} sent a message Orbit can’t read, so Orbit ended it. Its copy is kept.`);
     if (!line.startsWith('{')) {
       if (++this.#noise > acpLimits.noise) throw unreadable();
       return;
     }
     let value: unknown;
     try { value = JSON.parse(line); } catch { throw unreadable(); }
-    if (!isObject(value) || value.jsonrpc !== '2.0') throw unreadable();
-    this.#handlers.alive();
+    if (!isObject(value)) throw unreadable();
+    this.receive(value, unreadable);
+    this.#owner.alive();
+  }
+
+  protected write(message: Json) {
+    if (!this.#failure && this.#child.stdin.writable) this.#child.stdin.write(JSON.stringify(message) + '\n');
+  }
+
+  /** Ends the program with everything it started, and waits until it is gone. */
+  end(): Promise<void> {
+    return this.#ending ??= (async () => {
+      const child = this.#child;
+      if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
+        if (process.platform === 'win32') {
+          await ran(system('taskkill.exe'), ['/pid', String(child.pid), '/T', '/F']);
+          if (child.exitCode === null) child.kill();
+        } else this.#killGroup();
+      }
+      await Promise.race([this.#gone, wait(acpLimits.endMs, undefined, { ref: false })]);
+      this.#fail(new AgentError(`${this.#owner.name} has ended.`));
+    })();
+  }
+}
+
+/** The conversation with one agent that speaks the Agent Client Protocol. */
+export class AcpConnection extends AgentProgram {
+  readonly #handlers: AcpHandlers;
+  readonly #waiting = new Map<number, { done: (value: unknown) => void; fail: (error: Error) => void }>();
+  readonly #open = new Map<string, AbortController>();
+  #next = 0;
+
+  constructor(command: AgentCommand, directory: string, handlers: AcpHandlers) {
+    super(command, directory, handlers);
+    this.#handlers = handlers;
+  }
+
+  protected lost(error: Error) {
+    for (const { fail } of this.#waiting.values()) fail(error);
+    this.#waiting.clear();
+    for (const open of this.#open.values()) open.abort(error);
+    this.#open.clear();
+  }
+
+  protected receive(value: Json, unreadable: () => Error) {
+    if (value.jsonrpc !== '2.0') throw unreadable();
     const { id, method } = value, params = isObject(value.params) ? value.params : {};
     if (typeof method !== 'string') {
       const call = typeof id === 'number' ? this.#waiting.get(id) : undefined;
@@ -207,13 +254,13 @@ export class AcpConnection {
   }
 
   #send(message: Json) {
-    if (!this.#failure && this.#child.stdin.writable) this.#child.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\n');
+    this.write({ jsonrpc: '2.0', ...message });
   }
 
   notify(method: string, params: Json) { this.#send({ method, params }); }
 
   request(method: string, params: Json, signal?: AbortSignal, timeoutMs?: number): Promise<unknown> {
-    if (this.#failure) return Promise.reject(this.#failure);
+    if (this.failure) return Promise.reject(this.failure);
     if (signal?.aborted) return Promise.reject(stopped(signal));
     const id = this.#next++;
     return new Promise((done, fail) => {
@@ -230,20 +277,5 @@ export class AcpConnection {
       this.#waiting.set(id, { done: finish(done), fail: failed });
       this.#send({ id, method, params });
     });
-  }
-
-  /** Ends the program with everything it started, and waits until it is gone. */
-  end(): Promise<void> {
-    return this.#ending ??= (async () => {
-      const child = this.#child;
-      if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
-        if (process.platform === 'win32') {
-          await ran(system('taskkill.exe'), ['/pid', String(child.pid), '/T', '/F']);
-          if (child.exitCode === null) child.kill();
-        } else this.#killGroup();
-      }
-      await Promise.race([this.#gone, wait(acpLimits.endMs, undefined, { ref: false })]);
-      this.#fail(new AgentError(`${this.#handlers.name} has ended.`));
-    })();
   }
 }

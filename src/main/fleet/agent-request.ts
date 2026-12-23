@@ -91,7 +91,7 @@ function dangerText(title: string, input: unknown, runs: boolean, directory: str
 }
 
 /** A path as the agent spells it, checked by the rules for Orbit's own file tools. */
-async function pathIn(directory: string, value: unknown): Promise<string> {
+export async function pathIn(directory: string, value: unknown): Promise<string> {
   if (typeof value !== 'string') return refuse('A path can’t be read.');
   const path = relativeWorkspacePath(directory, value).replaceAll('\\', '/');
   const link = await linkOnTheWay(directory, [path]);

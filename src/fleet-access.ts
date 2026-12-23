@@ -5,7 +5,7 @@ import type { ProviderKind } from './shared';
 /** What the owner is about to start. The main process answers with what it would enforce, and starts nothing. */
 export type FleetAccessRequest =
   /** An agent program by its name. It always works in a separate copy. */
-  | { kind: 'agent'; name: string; autonomy?: FleetAutonomy; spendCapUsd?: number }
+  | { kind: 'agent'; name: string; key?: boolean; autonomy?: FleetAutonomy; spendCapUsd?: number }
   | { kind: 'task'; provider: ProviderKind | 'any'; model: string; workspace?: string; autonomy?: FleetAutonomy; separate?: boolean;
       browse?: FleetBrowse; readPage?: string; spendCapUsd?: number }
   | { kind: 'plan'; model: string; tasks: { name: string; scope: string }[] }
@@ -39,6 +39,8 @@ export type AccessCommands = 'none' | 'unavailable' | { temp: string };
 export interface FleetAccess {
   /** A separate program does the work, so most of what it can touch isn't Orbit's to limit. */
   agent?: string;
+  /** The agent gets one of the owner's Anthropic keys. */
+  agentKey?: true;
   /** 'worker-copy' is one folder in a copy for each worker. */
   place: 'none' | 'folder' | 'copy' | 'worker-copy';
   /** The folder itself, or the folder that holds the copies. */
