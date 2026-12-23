@@ -31,6 +31,8 @@ export interface WatchView {
 /** What a chat reply has recorded so far. Fields mirror the stored message. */
 export interface ReplyFacts {
   enabled: boolean;
+  /** False when a hosted service answers and the owner has not agreed to resend there. */
+  resend?: boolean;
   status?: 'streaming' | 'done' | 'cancelled' | 'error';
   /** Silent replies that Orbit restarted for this reply. */
   restarts?: number;
@@ -59,6 +61,8 @@ export function replyWatch(facts: ReplyFacts): WatchView | undefined {
   const steps = facts.continuation ?? 0;
   if (facts.status === 'streaming') {
     if (!facts.enabled) return { label: 'Off', detail: 'Auto-continue is off. A silent reply will not restart.', tone: 'quiet' };
+    // Nothing to report yet. If the reply goes silent, it ends with its own message and Try again.
+    if (facts.resend === false) return;
     if (facts.retryInSeconds) return { label: 'Restarted', detail: 'Retrying in ' + facts.retryInSeconds + ' s.', tone: 'active' };
     if (facts.resumed) return { label: 'Restarted', detail: 'Continuing your interrupted reply.', tone: 'active' };
     if (restarts > 0) return { label: 'Restarted', detail: `Silent for ${facts.stallSeconds} seconds, so Orbit restarted it.`, tone: 'active' };

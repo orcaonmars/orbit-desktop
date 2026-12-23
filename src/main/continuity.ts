@@ -33,10 +33,10 @@ export function stripStatus(text: string): string {
 /** Reads continuity settings from a saved file or from the settings screen. Anything else is rejected. */
 export function continuityOptions(value: unknown): ContinuitySettings | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
-  const { autoContinue, stallSeconds } = value as Record<string, unknown>;
+  const { autoContinue, stallSeconds, resendHosted } = value as Record<string, unknown>;
   if (typeof autoContinue !== 'boolean') return undefined;
   if (!(stallChoices as readonly unknown[]).includes(stallSeconds)) return undefined;
-  return { autoContinue, stallSeconds: stallSeconds as number };
+  return { autoContinue, stallSeconds: stallSeconds as number, ...(resendHosted === true ? { resendHosted } : {}) };
 }
 
 /** The text of the latest user message, which is the goal a run is judged against. */

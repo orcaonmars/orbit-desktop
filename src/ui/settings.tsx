@@ -324,6 +324,11 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
           const next = { ...(data.continuity ?? defaultContinuity), stallSeconds: Number(event.target.value) };
           void window.orbit.continuity(next).then(result => result.ok ? update({ ...data, continuity: next }) : setPreferenceError(result.error)).catch(preferenceFailed);
         }}>{stallChoices.map(seconds => <option key={seconds} value={seconds}>{seconds < 120 ? uiText(en.continuity_seconds, seconds) : uiText(en.continuity_minutes, seconds / 60)}</option>)}</select></label>
+        <label className="checkbox"><input type="checkbox" aria-describedby="resend-hosted-note" disabled={!(data.continuity ?? defaultContinuity).autoContinue} checked={Boolean(data.continuity?.resendHosted)} onChange={event => {
+          const next = { ...(data.continuity ?? defaultContinuity), resendHosted: event.target.checked };
+          void window.orbit.continuity(next).then(result => result.ok ? update({ ...data, continuity: next }) : setPreferenceError(result.error)).catch(preferenceFailed);
+        }}/>{uiText(en.resend_hosted)}</label>
+        <p id="resend-hosted-note" className="muted">{uiText(en.resend_hosted_note)}</p>
       </section>
       <section className="setting-card appearance" role="group" aria-labelledby="settings-appearance">
         <div className="section-label"><span className="section-icon"><Icon name="sun"/></span><div><h2 id="settings-appearance">{uiText(en.appearance)}</h2></div></div>

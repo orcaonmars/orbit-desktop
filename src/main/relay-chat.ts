@@ -15,7 +15,7 @@ export type RelayAccess = {
 type Run = {
   stream: typeof streamChat; signal: AbortSignal; assistant: Message; system: string;
   retry: () => boolean; pause: (on: boolean) => void; waiting: (on: boolean) => void;
-  text: (text: string) => void; thinking: (text: string) => void; usage: (usage: ReplyUsage) => void;
+  text: (text: string) => void; thinking: (text: string) => void; usage: (usage: ReplyUsage) => void; uncounted: () => void;
 };
 const changed = () => new Error('This chat or connection changed. Send your message again when ready.');
 
@@ -106,7 +106,9 @@ export function chatRelay(data: AppData, thread: Thread, selected: Connection, a
           const result = await run.stream(switched ? { ...target } : { ...selected }, key,
             switched ? content.messages : primary, signal, value => { if (live()) append(value); }, system, undefined,
             value => { if (live()) { hidden = true; run.thinking(value); } }, undefined,
-            { relay: true, cache: offer?.cache, change: on => { if (live()) run.waiting(on); }, usage: value => { if (live()) run.usage(value); } });
+            { relay: true, cache: offer?.cache, change: on => { if (live()) run.waiting(on); }, usage: value => { if (live()) run.usage(value); },
+              // Also after Stop: the request had been sent.
+              uncounted: run.uncounted });
           signal.throwIfAborted();
           append('', true);
           if (result.calls.length || assistant.text === before) throw new Error('The model did not finish this reply.');

@@ -4,7 +4,7 @@ const { app, BrowserWindow, ipcMain, protocol, session } = require('electron');
 const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
 const { resolve, relative, extname, isAbsolute } = require('node:path');
-const { encodeChatCode, decodeChatBackup, mergeChats } = require('../../.cache/ui-flows/codec.cjs');
+const { encodeChatCode, decodeChatBackup, mergeChats, ComposerDrafts, decodeHistory, restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } = require('../../.cache/ui-flows/codec.cjs');
 const { longChat } = require('./long-chat.cjs');
 const demoPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AP/MAP8HZALLHq9xLwAAAABJRU5ErkJggg==', 'base64');
 const root = resolve(__dirname, '../../dist/ui');
@@ -34,6 +34,17 @@ if (flow === 'backup-import') {
       messages:[{id:'tickets-question',role:'user',text:'When is the next tour?'}]},
   ];
 }
+const paidFlow = ['double-send','create-fails','queue-save-failure','queue-returned'].includes(flow);
+if (paidFlow) {
+  state.firstRun = false;
+  state.activeConnection = 'museum';
+  state.connections = [{id:'museum',name:'Museum local',kind:'lmstudio',model:'Museum fixture',url:'http://127.0.0.1:1234/v1'}];
+}
+if (flow === 'queue-save-failure' || flow === 'queue-returned') state.threads = [{id:'tour',title:'Museum tour',updated:1,mode:'chat',connectionId:'museum',model:'Museum fixture',steps:[],
+  queued:['Which room has the sundial?'],
+  messages:[{id:'q',role:'user',text:'Where is the map?'},{id:'a',role:'assistant',text:'The map is by the entrance.',status:'done'}]}];
+let releaseCreate;
+const createGate = new Promise(resolve => { releaseCreate = resolve; });
 const first = {id:'import-statue',title:'Statue notes',updatedAtEpochMs:6,
   messages:[{role:'user',content:'Read the plaque.',status:'DONE'},{role:'assistant',content:'Bronze, nineteenth century.',status:'DONE'}]};
 const second = {id:'import-telescope',title:'Telescope notes',updatedAtEpochMs:5,
@@ -54,8 +65,23 @@ const register = (name, fn) => ipcMain.handle('orbit:' + name, (event,...args) =
   return fn(...args);
 });
 const handle = (name, fn) => register(name, (...args) => ({ok:true,value:fn(...args)}));
+// The queue and drafts are the app's own code on an in-memory disk. Each opening after the first reads that disk again.
+const disk = {history:'',drafts:'{"chats":[],"quick":""}'};
+let drafts;
+const save = async () => { disk.history = JSON.stringify(state); };
+if (flow === 'queue-returned') {
+  register('initial',async ()=>{
+    if (disk.history) Object.assign(state,decodeHistory(disk.history).data);
+    drafts = new ComposerDrafts(state,async text=>{disk.drafts=text;},error=>{throw error;});
+    drafts.restore(JSON.parse(disk.drafts));
+    await restoreFollowUps(state.threads,drafts,save,()=>false);
+    return {ok:true,value:{...state,chatDrafts:drafts.chatDrafts}};
+  });
+  handle('chatDraft',(slot,text)=>drafts.setChat(slot,text));
+} else {
 handle('initial',()=>state);
 handle('chatDraft',()=>undefined);
+}
 if (flow === 'backup-import') register('importBackup',async ()=>{
   assert.equal(resolvePick,undefined);
   const picked = await new Promise(resolve => {
@@ -85,9 +111,37 @@ handle('probeLocal',()=>['Museum fixture']);
 handle('driveEnable',enabled=>{assert.equal(enabled,false);});
 handle('testConnection',(connection,key)=>{ assert.equal(connection.model,'Museum fixture'); assert.ok(!key); return 'The in-process model is ready.'; });
 handle('saveConnection',(connection,key)=>{ assert.ok(!key); assert.ok(['lmstudio','ollama'].includes(connection.kind)); const next={...connection,id:'museum'}; state.connections=[next]; state.activeConnection=next.id; state.firstRun=false; return next; });
+if (paidFlow) {
+  register('create',async mode=>{
+    assert.equal(mode,'chat');
+    if (flow === 'create-fails' && stats.calls.filter(call=>call==='create').length === 1) return {ok:false,error:'Orbit could not save the chat.'};
+    // Hold every new chat until the driver has pressed twice, as a slow disk would.
+    await createGate;
+    const thread={id:'tour-'+(state.threads.length+1),title:'Museum tour',updated:1,mode,messages:[],steps:[]};
+    state.threads=[thread,...state.threads];
+    return {ok:true,value:thread};
+  });
+  register('send',async (id,text,options)=>{
+    // The model answered, then the chat could not be saved: the request was already paid for.
+    if (flow === 'queue-save-failure') return {ok:false,error:'Orbit could not save the reply.'};
+    const thread=state.threads.find(t=>t.id===id);
+    // A missing connection or folder, or a file that is too large, stops a follow-up before it leaves the queue.
+    if (flow === 'queue-returned' && options.fromQueue) return {ok:false,error:'Choose a workspace folder first.'};
+    if (options.fromQueue) takeFollowUp(thread,text); else sentByHand(thread,text);
+    thread.messages=[{id:'question-'+id,role:'user',text},{id:'answer-'+id,role:'assistant',text:'The sundial is in room 7.',status:'done'}];
+    await save();
+    return {ok:true,value:thread};
+  });
+  register('setQueued',async (id,values)=>{setQueue(state.threads.find(t=>t.id===id),values); await save(); return {ok:true};});
+  register('returnQueued',async (id,value,draft)=>{
+    if (flow === 'queue-returned') await returnFollowUp(state.threads.find(t=>t.id===id),value,draft,drafts,save,()=>false);
+    return {ok:true};
+  });
+} else {
 handle('create',mode=>{assert.equal(mode,'chat'); const thread={id:'tour',title:'Museum tour',updated:1,mode,messages:[],steps:[],connectionId:'museum',model:'Museum fixture'}; state.threads=[thread]; return thread;});
 handle('send',(id,text,options)=>{const thread=state.threads.find(t=>t.id===id); assert.ok(thread); assert.deepEqual(options.uploads,[]); assert.equal(text,'Which room has the sundial?');
   thread.messages.push({id:'question',role:'user',text},{id:'answer',role:'assistant',text:'The sundial is in room 7.',status:'complete'}); return thread;});
+}
 handle('copyChatCode', id=> {stats.clipboard=encodeChatCode(state.threads.find(t=>t.id===id));});
 handle('quickInfo',()=>({theme:'dark',model:'Museum fixture',draft:stats.quickDraft}));
 handle('quickDraft',text=>{stats.quickDraft=text;});
@@ -132,6 +186,7 @@ handle('skillProblem',()=>undefined);
 handle('quickDropSnip',()=>undefined);
 // Never expose a test-control surface over renderer IPC. Only Playwright's main-process driver owns these.
 app.flowProbe = {
+  releaseCreate:()=>releaseCreate(),
   stats:()=>structuredClone(stats),
   threadSnapshot:()=>structuredClone(state.threads),
   async finishPick(choice) {

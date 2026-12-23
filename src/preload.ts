@@ -181,6 +181,7 @@ const orbit: Orbit = {
   hideFollowUps: value => ipcRenderer.invoke('orbit:hideFollowUps', value),
   vimKeys: value => ipcRenderer.invoke('orbit:vimKeys', value),
   setQueued: (id, values) => ipcRenderer.invoke('orbit:setQueued', id, values),
+  returnQueued: (id, value, draft) => ipcRenderer.invoke('orbit:returnQueued', id, value, draft),
   controls: id => ipcRenderer.invoke('orbit:controls', id),
   preferences: (id, value) => ipcRenderer.invoke('orbit:preferences', id, value),
   externalPolicy: (key, permission) => ipcRenderer.invoke('orbit:externalPolicy', key, permission),

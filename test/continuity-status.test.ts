@@ -14,6 +14,12 @@ describe('chat reply status', () => {
     });
   });
 
+  it('says nothing about restarts while a hosted reply the owner has not agreed to resend is running, and explains it once it goes silent', () => {
+    expect(replyWatch({ ...base, status: 'streaming', resend: false })).toBeUndefined();
+    expect(replyWatch({ ...base, status: 'error', resend: false, error: 'The model stopped responding. Try again.' })).toMatchObject({ label: 'Needs you' });
+    expect(replyWatch({ ...base, status: 'streaming', resend: true })?.label).toBe('Watching');
+  });
+
   it('shows Restarted once a silent reply was restarted', () => {
     const view = replyWatch({ ...base, status: 'streaming', restarts: 1 });
     expect(view?.label).toBe('Restarted');

@@ -48,6 +48,17 @@ function reachCode(error: unknown): string | undefined {
   return undefined;
 }
 
+/** A connection that was never made, so no service can have received or counted the request. */
+export function neverReached(error: unknown): boolean {
+  const code = reachCode(error);
+  return proxyFailure(error, code) || certificateFailure(code)
+    || /^(?:ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|UND_ERR_CONNECT_TIMEOUT|CERT_HAS_EXPIRED)$/.test(code ?? '');
+}
+
+/** Untrusted certificates. An expired one has its own message. */
+const certificateFailure = (code?: string) => Boolean(code && (certificateCodes.has(code)
+  || /^(?:ERR_)?CERT_|SELF_SIGNED|^UNABLE_TO_VERIFY|^ERR_SSL|^ERR_TLS/.test(code)) && code !== 'CERT_HAS_EXPIRED');
+
 function proxyFailure(error: unknown, code: string | undefined): boolean {
   if (code && /PROXY|TUNNEL/.test(code)) return true;
   for (let current = error, depth = 0; current && depth < 4; depth += 1) {
@@ -70,8 +81,7 @@ export function reachErrorMessage(error: unknown, name = 'the model server'): st
   if (proxyFailure(error, code)) {
     return `A proxy on your network blocked the connection to ${name}. Check your proxy settings, then try again.`;
   }
-  if (code && (certificateCodes.has(code) || /^(?:ERR_)?CERT_|SELF_SIGNED|^UNABLE_TO_VERIFY|^ERR_SSL|^ERR_TLS/.test(code))
-    && code !== 'CERT_HAS_EXPIRED') {
+  if (certificateFailure(code)) {
     return `Orbit couldn't make a secure connection to ${name} because its certificate isn't trusted. Check the address in ${connectionSettings}, and if your network inspects traffic, its certificate.`;
   }
   return code ? networkCodes[code]?.(name, title) : undefined;

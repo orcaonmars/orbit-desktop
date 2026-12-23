@@ -3,7 +3,7 @@ import { maxDraftPhotos, maxDraftUploads, presets, uploadSizeMB, type Attachment
   type PhotoBatchProgress, type PhotoBatchReview, type ReplyUsage } from '../shared';
 import { imageBatchLimit, imageBytes } from '../upload-sharing';
 import type { UploadReader } from './attachment-turns';
-import { HttpStatusError, photoCompletion } from './provider';
+import { HttpStatusError, mayBeBilled, photoCompletion } from './provider';
 import type { NoteTransfer } from './relay-notes';
 import { photoModel, strictPhotoNotes } from '../photo-models';
 
@@ -129,6 +129,8 @@ async function dispatch(approved: ReturnType<typeof plan>, { signal, reader, che
   const usage: ReplyUsage[] = [];
   const active = AbortSignal.any([signal, revision]);
   let last: number | undefined;
+  let sent = false;
+  let uncounted = false;
   const next = async () => {
     active.throwIfAborted();
     await checkpoint({ total: files.length, completed: notes.length, last });
@@ -159,7 +161,7 @@ async function dispatch(approved: ReturnType<typeof plan>, { signal, reader, che
             releaseImage: data => { data.fill(0); },
             text: async () => { throw new Error(expired); },
           },
-        });
+        }, false, () => { sent = true; });
       request.throwIfAborted();
       const nextNotes = readNotes(result.content, labels);
       for (const note of nextNotes) noteBytes += Buffer.byteLength(note) + 1;
@@ -178,7 +180,8 @@ async function dispatch(approved: ReturnType<typeof plan>, { signal, reader, che
         request.throwIfAborted();
         // A new review can apply only to a refused final text request, never to an image batch.
         if (!transfer || !(error instanceof HttpStatusError) || !error.relay || error.interrupted) throw error;
-        return transfer({ synthesis, instructions, count: notes.length, outputLimit: answerTokens, error, signal: active });
+        return transfer({ synthesis, instructions, count: notes.length, outputLimit: answerTokens, error, signal: active,
+          uncounted: () => { uncounted = true; } });
       });
     active.throwIfAborted();
     return { complete: true as const, text: answer.content, usage: totalUsage([...usage, answer.usage]) };
@@ -191,6 +194,7 @@ async function dispatch(approved: ReturnType<typeof plan>, { signal, reader, che
       + (last && notes.length < last ? 'Photos ' + (notes.length + 1) + ' to ' + last + ' may have been received. ' : '')
       + (last && last < files.length ? 'No photos after ' + last + ' were sent. ' : '')
       + 'Requests may be billed. Nothing will restart automatically.';
-    return { complete: false as const, text: [status, ...notes].join('\n\n') };
+    return { complete: false as const, text: [status, ...notes].join('\n\n'),
+      usage: uncounted || sent && mayBeBilled(connection, notes.length ? undefined : error) ? { costUnknown: true as const } : undefined };
   }
 }
