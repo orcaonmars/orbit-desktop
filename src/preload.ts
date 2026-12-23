@@ -184,6 +184,7 @@ const orbit: Orbit = {
   returnQueued: (id, value, draft) => ipcRenderer.invoke('orbit:returnQueued', id, value, draft),
   controls: id => ipcRenderer.invoke('orbit:controls', id),
   preferences: (id, value) => ipcRenderer.invoke('orbit:preferences', id, value),
+  neverRun: (action, value, typed) => ipcRenderer.invoke('orbit:neverRun', action, value, typed),
   externalPolicy: (key, permission) => ipcRenderer.invoke('orbit:externalPolicy', key, permission),
   fork: id => ipcRenderer.invoke('orbit:fork', id),
   branch: (id, title) => ipcRenderer.invoke('orbit:branch', id, title),

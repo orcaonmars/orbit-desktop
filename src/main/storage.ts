@@ -123,6 +123,10 @@ export class Storage {
     return (await this.readOnlyProfile())?.browsePages === true;
   }
 
+  async savedNeverRun() {
+    return (await this.readOnlyProfile())?.neverRun;
+  }
+
   private async keepProfile(bytes: Buffer, stem = 'orbit-v1'): Promise<string | undefined> {
     const epoch = Date.now();
     for (let index = 0; index < 128; index++) {

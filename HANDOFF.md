@@ -876,6 +876,11 @@ Allowing page opens does not authorize input. Chat and Fleet require a separate 
 click, entry, menu choice and command. A review belongs to one URL, control and input. The browser
 checks for Stop after asynchronous lookups and before sending input.
 
+### Commands Orbit never runs, or always asks about
+
+`src/main/danger.ts` decides for every path; `stopText` marks the hard stops and `runShellCommand` checks them last. `src/never-run.ts` holds the defaults and the owner's changes (PR #432).
+A new way to start a program must call `reviewTaskCommand`, `refuseDangers` or `reviewTool`. Keep `dangerReasons` and the `danger_*` strings equal. Tests only classify text.
+
 ### Accessibility check
 
 `npm run test:accessibility` runs axe-core (WCAG 2.0 to 2.2, A and AA) and a keyboard pass on the built app, in CI too.

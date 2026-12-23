@@ -1147,6 +1147,15 @@ label.upload-review { cursor:pointer; }
 button.danger { background:var(--negative); color:var(--bg); border:1px solid var(--negative); border-radius:var(--radius-control);
   padding:8px 16px; font-weight:600; cursor:pointer; }
 button.danger:hover { filter:brightness(1.06); }
+.never-run h3 { margin:16px 0 0; font-size:var(--type-note); }
+.never-run-list { margin:8px 0; padding:0; list-style:none; display:grid; gap:8px; }
+.never-run-list li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.never-run-list code { overflow-wrap:anywhere; min-width:0; }
+.never-run-warning { flex-basis:100%; display:grid; gap:8px; padding:12px; border:1px solid var(--negative); border-radius:var(--radius-control); }
+.never-run-warning p { margin:0; }
+.never-run-warning label { display:grid; gap:4px; }
+.never-run-add { display:flex; gap:8px; }
+.never-run-add input { flex:1; min-width:0; }
 button.danger:focus-visible { outline:2px solid var(--text); outline-offset:2px; }
 @media (forced-colors:active) {
   .todo-panel, .risk-box, .risk-confirm { border:1px solid ButtonText; }

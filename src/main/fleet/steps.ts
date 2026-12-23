@@ -5,6 +5,7 @@ import { actionProblem, checkBrowseUrl, controlActions, controlKey, controlLine,
   type BrowserAction, type PageControl, type PageRead } from '../browse';
 import { reviewCommand, runApprovedCommand } from '../command';
 import { applyChanges, previewWrite } from '../journal';
+import { needsPerson } from '../danger';
 import { reviewTaskCommand, runShellCommand, outputForModel, usesNetwork } from '../shell';
 import { prepareSandbox } from '../sandbox';
 import { parseTool } from '../tools';
@@ -160,7 +161,9 @@ async function takeStep(context: StepContext, taken: (call: { name: string; para
         const review = reviewCommand(command);
         if (!review.command) {
           const shell = reviewTaskCommand(command, workspace.directory);
-          if (shell.blocked || shell.risks?.length) return { toolResult: 'Fleet cannot run that command. ' + (shell.blocked || shell.risks?.join('. ')) };
+          if (shell.blocked || shell.risks?.length) return { toolResult: 'Fleet cannot run that command. ' + (shell.blocked || shell.risks?.join('. '))
+            + (shell.risks?.some(needsPerson) ? '. Only the owner can run it.' : '')
+            + (shell.blocked || shell.risks?.some(needsPerson) ? ' Continue another way, or finish and say what is left for the owner.' : '') };
           return { approval: { id: randomUUID(), kind: 'run_command', summary: 'Review a PowerShell command',
             detail: command, params: { command }, requestedAt: Date.now(), ...flagged(usesNetwork(command) ? ['network'] : []) } };
         }
