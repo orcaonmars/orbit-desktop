@@ -216,6 +216,8 @@ function App() {
   const [queue, setQueue] = useState<{ id: string; value: string }[]>([]);
   const queueRetries = useRef(0);
   const starting = useRef(false);
+  // Held from the first press until the new chat is on screen as pending, or could not be created.
+  useLayoutEffect(() => { if (pendingAction) starting.current = false; }, [pendingAction]);
   const [vim, setVim] = useState<VimState>(vimStart);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const compose = useRef<HTMLTextAreaElement>(null);
@@ -594,6 +596,16 @@ function App() {
     void submit(next.value, true);
   }, [pending, thread, connection, approval, queue, view, keeping, voice.recording, uploadDraft.reading]);
 
+  /** Put a text that was not sent back in its chat's message box. A queued one also leaves the saved queue, so reopening never sends it. */
+  function returnText(target: Thread, value: string, queued: boolean) {
+    const slot = draftSlot(target.id, target.projectId);
+    const open = activeThreadRef.current === target.id;
+    const text = [value, drafts.current.read(slot)].filter(Boolean).join('\n').slice(0, 64000);
+    if (queued) void window.orbit.returnQueued(target.id, value, text).catch(() => undefined);
+    if (open) setDraft(current => [value, current].filter(Boolean).join('\n'));
+    else if (!target.temporary) drafts.current.save(slot, text);
+  }
+
   async function submit(supplied?: string, queued = false, photoReview?: SendOptions['photoReview']) {
     const text = supplied ?? draft;
     let value = text.trim();
@@ -630,8 +642,8 @@ function App() {
     // A second press while the new chat is being saved would open another chat and send the message there too.
     if (!thread && starting.current) return;
     if (!thread) starting.current = true;
-    const target = thread ?? await newThread('chat', true, { projectId: project?.id }).finally(() => { starting.current = false; });
-    if (!target) return;
+    const target = thread ?? await newThread('chat', true, { projectId: project?.id }).catch(error => { starting.current = false; throw error; });
+    if (!target) { starting.current = false; return; }
     stream.current.threadId = target.id;
     stream.current.text = '';
     stream.current.thinking = '';
@@ -650,13 +662,8 @@ function App() {
       setTimeout(() => setQueue(items => [{ id: target.id, value }, ...items]), 1000);
     } else {
       if (queued) queueRetries.current = 0;
-      if (activeThreadRef.current === target.id) {
-        setStatus(result.error);
-        setDraft(current => [value, current].filter(Boolean).join('\n'));
-      } else if (!target.temporary) {
-        const slot = draftSlot(target.id, target.projectId);
-        drafts.current.save(slot, [value, drafts.current.read(slot)].filter(Boolean).join('\n'));
-      }
+      if (activeThreadRef.current === target.id) setStatus(result.error);
+      returnText(target, value, queued);
     }
     if (stream.current.frame) cancelAnimationFrame(stream.current.frame);
     stream.current = { frame: 0, text: '', thinking: '', threadId: '' };
@@ -1783,7 +1790,7 @@ function App() {
             <div className="queued-list scroll" aria-live="polite">{queue.filter(item => item.id === active).map((item, index) => <div className="queued-note" key={index}>
               <span>{uiText(en.queued_4cec69, item.value)}</span><button className="secondary" onClick={() => {
                 setQueue(items => items.filter(entry => entry !== item));
-                void window.orbit.setQueued(item.id, queue.filter(entry => entry.id === item.id && entry !== item).map(entry => entry.value)); focusComposer(); setDraft(old => [old, item.value].filter(Boolean).join('\n'));
+                if (thread) returnText(thread, item.value, true); focusComposer();
               }}>{uiText(en.edit)}</button></div>)}</div>
             <form className="composer" onSubmit={event => { event.preventDefault(); void submit(); }}>
               {token && <ComposerMenu label={token.kind === 'command' ? uiText(en.commands) : uiText(en.files_and_folders)} options={menuOptions} selected={menuSelected}

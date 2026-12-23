@@ -130,6 +130,7 @@ async function dispatch(approved: ReturnType<typeof plan>, { signal, reader, che
   const active = AbortSignal.any([signal, revision]);
   let last: number | undefined;
   let sent = false;
+  let uncounted = false;
   const next = async () => {
     active.throwIfAborted();
     await checkpoint({ total: files.length, completed: notes.length, last });
@@ -179,7 +180,8 @@ async function dispatch(approved: ReturnType<typeof plan>, { signal, reader, che
         request.throwIfAborted();
         // A new review can apply only to a refused final text request, never to an image batch.
         if (!transfer || !(error instanceof HttpStatusError) || !error.relay || error.interrupted) throw error;
-        return transfer({ synthesis, instructions, count: notes.length, outputLimit: answerTokens, error, signal: active });
+        return transfer({ synthesis, instructions, count: notes.length, outputLimit: answerTokens, error, signal: active,
+          uncounted: () => { uncounted = true; } });
       });
     active.throwIfAborted();
     return { complete: true as const, text: answer.content, usage: totalUsage([...usage, answer.usage]) };
@@ -193,6 +195,6 @@ async function dispatch(approved: ReturnType<typeof plan>, { signal, reader, che
       + (last && last < files.length ? 'No photos after ' + last + ' were sent. ' : '')
       + 'Requests may be billed. Nothing will restart automatically.';
     return { complete: false as const, text: [status, ...notes].join('\n\n'),
-      usage: sent && mayBeBilled(connection, notes.length ? undefined : error) ? { costUnknown: true as const } : undefined };
+      usage: uncounted || sent && mayBeBilled(connection, notes.length ? undefined : error) ? { costUnknown: true as const } : undefined };
   }
 }

@@ -55,10 +55,11 @@ export class HttpStatusError extends Error {
 /** The connection was never made, so nothing was sent. */
 class UnreachedError extends Error {}
 
-/** Whether a model answers on the owner's own PC, so asking it again costs nothing. */
+/** Whether a model answers on the owner's own PC, so asking it again costs nothing. An address Orbit won't use is not on this PC. */
 export function onThisPc({ kind, url, model }: Connection) {
-  return kind !== 'codex' && !runsElsewhere(kind, model)
-    && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(providerUrl(kind, url)).hostname);
+  if (kind === 'codex' || runsElsewhere(kind, model)) return false;
+  try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(providerUrl(kind, url)).hostname); }
+  catch { return false; }
 }
 
 /** Whether a hosted service may bill a request that ended with this error. A plain refusal is not billed. */
@@ -492,6 +493,8 @@ export async function streamChat(connection: Connection, key: string | undefined
       wait?.usage?.({ total: plan.tokens });
       return plan;
     }
+    // An address Orbit refuses fails here, before anything is sent.
+    providerUrl(connection.kind, connection.url);
     sent = true;
     const response = cache === 'messages'
       ? await requestAt(nativeSearchUrl('anthropic', connection.url, connection.model), key, signal,
@@ -560,6 +563,7 @@ export async function photoCompletion(connection: Connection, key: string | unde
   }
   const schema = photos && strict && { type: 'object', additionalProperties: false, required: photos.labels,
     properties: Object.fromEntries(photos.labels.map(label => [label, { type: 'string' }])) };
+  providerUrl(connection.kind, connection.url);
   sending();
   const response = await request(connection, 'chat/completions', key, signal, {
     model: connection.model, ...reasoning(connection), stream: true,

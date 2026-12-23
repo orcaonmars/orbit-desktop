@@ -29,7 +29,9 @@ function source(thread: Thread, connection: Connection, message: Message) {
 }
 
 export function bookmark(thread: Thread, connection: Connection, message: Message, retries: number, launches: number,
-  deadline?: number, retryAt?: number): ReplyJournal {
+  deadline?: number, retryAt?: number): ReplyJournal | undefined {
+  // Nothing can be sent to an address Orbit refuses, so there is nothing to continue. The request itself reports the problem.
+  try { providerBinding(connection); } catch { return; }
   return { messageId: message.id, source: source(thread, connection, message), retries, launches, deadline, retryAt };
 }
 
@@ -91,6 +93,22 @@ export function discardBookmark(thread: Thread) {
     delete tail.retryInSeconds;
   }
   delete thread.resume;
+}
+
+/** Two chats at a time. Orbit can start to close while a question is open; the bookmark then waits for the next opening. */
+export async function recoverEach(threads: Thread[], { closing, ask, resume }: {
+  closing: () => boolean; ask: (thread: Thread) => Promise<unknown>; resume: (thread: Thread) => Promise<void>;
+}) {
+  const pending = [...threads];
+  const worker = async () => {
+    while (pending.length && !closing()) {
+      const thread = pending.shift()!;
+      await ask(thread);
+      if (closing()) return;
+      await resume(thread);
+    }
+  };
+  await Promise.all([worker(), worker()]);
 }
 
 /** Resume only this conversation on its original connection. Never use the newly selected default. */

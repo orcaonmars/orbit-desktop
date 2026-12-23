@@ -5,8 +5,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { decodeHistory, defaultData } from '../src/main/history-codec';
 import { respond } from '../src/main/index';
-import { continueReply, closingReply, discardBookmark, recovery } from '../src/main/reply-journal';
-import { streamChat } from '../src/main/provider';
+import { continueReply, closingReply, discardBookmark, recoverEach, recovery } from '../src/main/reply-journal';
+import { onThisPc, streamChat } from '../src/main/provider';
+import { activePath, addChild, treeOf } from '../src/tree';
 import { defaultContinuity, presets, type Connection, type ContinuitySettings, type Message, type Thread } from '../src/shared';
 
 /**
@@ -257,4 +258,68 @@ it('refuses a second press while the first request for the same chat is running'
   controller.abort();
   await result;
   expect(requests).toHaveLength(1);
+});
+
+it('asks for a failed summary once in a task, also after an approval continues it', async () => {
+  const old = Array.from({ length: 14 }, (_, index): Message => ({ id: 'm' + index, role: index % 2 ? 'assistant' : 'user',
+    status: 'done', text: 'Earlier work. '.repeat(40) }));
+  const summaries = () => requests.filter(item => item.messages[0].content.includes('handover notes')).length;
+  const cut: Handler = response => { response.writeHead(200, stream).end(words('Goal')); };
+  handlers = [cut, answer('First step.\nSTATUS: DONE'), answer('Second step.\nSTATUS: DONE'), cut, answer('New task.\nSTATUS: DONE')];
+  const small = { ...hosted, contextTokens: 1000 };
+  const { thread, data, result } = begin(small, undefined, { mode: 'plan', messages: [...old, { id: 'q', role: 'user', status: 'done', text: 'Plan it.' }] });
+  await result;
+  // An approval starts the next run of the same task like this.
+  const next = () => respond(thread, small, undefined, () => {},
+    { data, controller: new AbortController(), stream: streamChat, save: async () => {}, prompt: async () => 'Be brief.' });
+  await next();
+  expect(summaries()).toBe(1);
+  // A new message is a new task, and may try again.
+  const tree = addChild(treeOf(thread), thread.messages.at(-1)!.id, { id: 'q2', role: 'user', status: 'done', text: 'Plan the rest.' });
+  Object.assign(thread, tree, { messages: activePath(tree) });
+  await next();
+  expect(summaries()).toBe(2);
+});
+
+// An address Orbit refuses, from an edited or damaged file. Settings never saves one.
+it.each(['not a url', 'http://192.168.1.5/v1', 'https://example.test/v1?key=1'])('ends with an error and no cost when the saved address is %s', async url => {
+  const refused: Connection = { ...local, url };
+  expect(onThisPc(refused)).toBe(false);
+  for (const more of [{}, { mode: 'plan' }, { temporary: true }] as Partial<Thread>[]) {
+    const { thread, result } = begin(refused, undefined, more);
+    await result;
+    expect(thread.messages.at(-1)).toMatchObject({ role: 'assistant', status: 'error', error: expect.any(String) });
+    expect(thread.messages.at(-1)?.usage).toBeUndefined();
+    expect(thread.resume).toBeUndefined();
+  }
+  expect(requests).toHaveLength(0);
+});
+
+it.each([['chat', true, hosted, true], ['chat', false, hosted, true], ['plan', true, hosted, true], ['plan', true, local, false]] as const)(
+  'after a crash in %s with Keep work going %s, only a hosted reply has an unknown cost', async (mode, autoContinue, connection, unknown) => {
+    handlers = [silentAfter('Half')];
+    const { thread, data, controller, result } = begin(connection, { autoContinue, stallSeconds: 90 }, { mode });
+    await vi.waitFor(() => expect(thread.messages.at(-1)?.text).toBe('Half'));
+    const disk = JSON.stringify(data);
+    controller.abort();
+    await result;
+    const reopened = decodeHistory(disk).data;
+    const chat = reopened.threads[0];
+    if (chat.resume) expect(recovery(reopened, chat, Date.now())).toBeUndefined();
+    expect(chat.messages.at(-1)?.text).toBe('Half');
+    expect(chat.messages.at(-1)?.usage?.costUnknown).toBe(unknown || undefined);
+  });
+
+it('starts no interrupted reply once Orbit has begun to close', async () => {
+  const chats = ['one', 'two', 'three'].map((id): Thread => ({ id, title: id, updated: 0, mode: 'chat', messages: [] }));
+  let closing = false;
+  const resumed: string[] = [];
+  const run = (closeDuring?: string) => recoverEach(chats, { closing: () => closing,
+    ask: async thread => { if (thread.id === closeDuring) closing = true; },
+    resume: async thread => { resumed.push(thread.id); } });
+  await run();
+  expect(resumed.sort()).toEqual(['one', 'three', 'two']);
+  resumed.length = 0;
+  await run('one');
+  expect(resumed).toEqual([]);
 });

@@ -98,7 +98,7 @@ assertBackupErrorHandoff(await readFile(resolve('src/main/index.ts'),'utf8'),
 
 // The share-code encoder and backup decoder come from a test bundle.
 // The UI and preload are the production build.
-await build({configFile:false, logLevel:'error', build:{outDir:'.cache/ui-flows',lib:{entry:resolve('src/main/phone.ts'),formats:['cjs'],fileName:()=> 'codec.cjs'},rollupOptions:{external:id=>id.startsWith('node:')||builtinModules.includes(id)},target:'node24',minify:false}});
+await build({configFile:false, logLevel:'error', build:{outDir:'.cache/ui-flows',lib:{entry:resolve('test/ui-flows/codec.ts'),formats:['cjs'],fileName:()=> 'codec.cjs'},rollupOptions:{external:id=>id.startsWith('node:')||builtinModules.includes(id)},target:'node24',minify:false}});
 const executablePath = process.env.ORBIT_E2E_ELECTRON || (process.platform === 'win32' ?
   join(execFileSync(process.execPath,['scripts/run-electron.mjs','--prepare'],{encoding:'utf8'}).trim(),'electron.exe') : undefined);
 assert.ok(executablePath, 'Set ORBIT_E2E_ELECTRON to the matching Electron executable outside Windows.');
@@ -273,11 +273,48 @@ async function doubleSend(client,page){
   // Two quick presses before the new chat exists.
   await box.press('Enter');
   await box.press('Enter');
+  // Then keep pressing without a pause, also between the saved chat and its first drawing.
+  await page.evaluate(()=>{
+    const channel=new MessageChannel(), until=performance.now()+1500;
+    channel.port1.onmessage=()=>{
+      document.querySelector('#message-box')?.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+      if(performance.now()<until) channel.port2.postMessage(0);
+    };
+    channel.port2.postMessage(0);
+  });
   await client.evaluate(({app})=>app.flowProbe.releaseCreate());
   await visible(page.getByText('The sundial is in room 7.',{exact:true}));
   const {calls}=await stats(client);
   assert.equal(calls.filter(call=>call==='create').length,1,'A double press must open one chat');
   assert.equal(await sent(client),1,'A double press must send one request');
+}
+async function createFails(client,page){
+  const box=page.locator('#message-box');
+  await visible(box);
+  await client.evaluate(({app})=>app.flowProbe.releaseCreate());
+  await box.fill('Which room has the sundial?');
+  await box.press('Enter');
+  await visible(page.getByText('Orbit could not save the chat.'));
+  assert.equal(await box.inputValue(),'Which room has the sundial?');
+  // A failed first try never blocks the next one.
+  await box.press('Enter');
+  await visible(page.getByText('The sundial is in room 7.',{exact:true}));
+  assert.equal(await sent(client),1);
+}
+async function queueReturned(client,page){
+  const question='Which room has the sundial?', box=page.locator('#message-box');
+  const reopen=async ()=>{ await page.reload(); await button(page,'Museum tour').first().click(); await visible(box); await page.waitForTimeout(1500); };
+  // Refused before anything was sent: the text waits in the message box, also after reopening.
+  await page.waitForFunction(text=>document.querySelector('#message-box')?.value===text,question);
+  await visible(page.getByText('Choose a workspace folder first.'));
+  await reopen();
+  assert.equal(await box.inputValue(),question,'Reopening must keep the text');
+  assert.equal(await sent(client),1,'Reopening must not send a follow-up that came back');
+  await box.press('Enter');
+  await visible(page.getByText('The sundial is in room 7.',{exact:true}));
+  await reopen();
+  assert.equal(await box.inputValue(),'');
+  assert.equal(await sent(client),2,'Sent by hand once, so never again on its own');
 }
 async function queueSaveFailure(client,page){
   // The queued follow-up is sent on its own. Its question comes back to the composer when Orbit gives up on it.
@@ -370,7 +407,9 @@ for(let pass=1;pass<=3;pass++){
   await run('quick-request-error',(client,page)=>quickAskFailure(client,page,true));
   await run('quick-request-error-empty',(client,page)=>quickAskFailure(client,page,true,false));
   await run('double-send',doubleSend);
+  await run('create-fails',createFails);
   await run('queue-save-failure',queueSaveFailure);
+  await run('queue-returned',queueReturned);
   await run('backup-import',backupImport);
   await run('long-chat',longChat.verifyLongChat);
   console.log('Desktop UI flows passed: '+pass+'/3');

@@ -222,8 +222,8 @@ it('does not request a larger plan or truncate the question when notes exceed th
 });
 
 const refusal = () => new Response('{"error":{"type":"service_unavailable_error"}}', { status: 503 });
-function transferExample(intercept?: (n: number) => Response | undefined, count = 11) {
-  const app = setup(count, intercept);
+function transferExample(intercept?: (n: number) => Response | undefined, count = 11, change: Partial<Connection> = {}) {
+  const app = setup(count, intercept, change);
   const data = defaultData();
   const source = { ...app.input.connection, keyMask: '••••' };
   const thread: Thread = { id: app.input.chat, mode: 'chat', updated: 0, title: 'Private title',
@@ -399,4 +399,20 @@ it('asks servers without strict output for plain JSON and reads it from a code f
   const messages = first.body.messages as { role: string; content: { type: string; image_url?: object }[] | string }[];
   expect(messages[0].content).toContain('"photo 1"');
   expect((messages[1].content as { image_url?: object }[]).some(part => part.image_url && 'detail' in part.image_url)).toBe(false);
+});
+
+it('says the cost is unknown when notes from local photos break off at a hosted service', async () => {
+  const notes = (first: number, count: number) => response(JSON.stringify(Object.fromEntries(Array.from({ length: count }, (_, i) => ['photo ' + (first + i), 'x']))));
+  const broken = () => new Response('data: {"choices":[{"delta":{"content":"Half"}}]}\n\n', { headers: { 'content-type': 'text/event-stream' } });
+  const local = { kind: 'lmstudio' as const, url: presets.lmstudio.url, model: 'gemma-3' };
+  const answers = [notes(1, 10), notes(11, 1), refusal(), broken()];
+  const app = transferExample(n => answers[n - 1], 11, local);
+  const result = await app.run();
+  expect(app.requests.map(item => new URL(item.url).hostname)).toEqual(['127.0.0.1', '127.0.0.1', '127.0.0.1', 'second.example']);
+  expect(result).toMatchObject({ complete: false, usage: { costUnknown: true } });
+  // Declined, so nothing left this PC.
+  const kept = [notes(1, 10), notes(11, 1), refusal()];
+  const declined = transferExample(n => kept[n - 1], 11, local);
+  declined.review.mockResolvedValue(false);
+  expect((await declined.run()).usage).toBeUndefined();
 });

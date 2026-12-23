@@ -1,4 +1,3 @@
-import * as en from '../src/ui/locales/en';
 import { describe, expect, it } from 'vitest';
 import { fleetWatch, replyWatch, retryCapMs, retryDelayMs } from '../src/continuity-status';
 
@@ -15,8 +14,9 @@ describe('chat reply status', () => {
     });
   });
 
-  it('never promises to restart a hosted reply the owner has not agreed to resend', () => {
-    expect(replyWatch({ ...base, status: 'streaming', resend: false })).toMatchObject({ label: 'Off', detail: en.watch_hosted });
+  it('says nothing about restarts while a hosted reply the owner has not agreed to resend is running, and explains it once it goes silent', () => {
+    expect(replyWatch({ ...base, status: 'streaming', resend: false })).toBeUndefined();
+    expect(replyWatch({ ...base, status: 'error', resend: false, error: 'The model stopped responding. Try again.' })).toMatchObject({ label: 'Needs you' });
     expect(replyWatch({ ...base, status: 'streaming', resend: true })?.label).toBe('Watching');
   });
 

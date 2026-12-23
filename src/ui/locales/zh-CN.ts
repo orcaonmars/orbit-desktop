@@ -758,7 +758,6 @@ const catalog = {
   "Also resend to hosted services": "也向托管服务重新发送",
   "A hosted service may charge again for a reply it had already started. With this off, a silent or interrupted reply waits for you to choose Try again.": "托管服务可能会对已经开始的回复再次收费。关闭后，无响应或中断的回复会等你选择“重试”。",
   "Includes stopped or failed replies. The service sent no receipt for them and may still charge.": "包含已停止或失败的回复。服务没有返回这些回复的用量，但仍可能收费。",
-  "Orbit won’t resend this on its own, because the service may charge again.": "Orbit 不会自动重新发送，因为服务可能再次收费。",
   "Review": "审核",
   "Review batches": "审核照片批次",
   "Review changes": "审核更改",
@@ -2186,7 +2185,6 @@ export function localizeIssue(original: string, name: string, render: (english: 
 export function localizeWatch(original: string, render: (english: string, args: readonly unknown[]) => string): string {
   const fixed = ([
     en.watch_disabled,
-    en.watch_hosted,
     en.watch_continuing,
     en.watch_time_budget,
     en.watch_reply_error,

@@ -1282,7 +1282,6 @@ export const fleet_drifting = "Drifting from the goal";
 export const fleet_looping = "Repeating itself";
 export const fleet_approval_for = "Approval for {0}";
 export const watch_disabled = "Auto-continue is off. A silent reply will not restart.";
-export const watch_hosted = "Orbit won’t resend this on its own, because the service may charge again.";
 export const watch_continuing = "Continuing your interrupted reply.";
 export const watch_time_budget = "Time budget reached. Resume for another run.";
 export const watch_reply_error = "The reply stopped with an error. Send a message to try again.";

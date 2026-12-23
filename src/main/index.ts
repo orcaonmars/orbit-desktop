@@ -4,7 +4,7 @@ import { afterRelayEdit } from '../relay';
 import { transferNotes } from './relay-notes';
 import { RelayReviews } from './relay-reviews';
 import { approvalDeadline, deadline, readBudget, runBudget } from '../time-budget';
-import { bookmark, budgetConnection, checkpointWriter, closingReply, continuationPrompt, discardBookmark, joinContinuation, markBudgetReached, recovery } from './reply-journal';
+import { bookmark, budgetConnection, checkpointWriter, closingReply, continuationPrompt, discardBookmark, joinContinuation, markBudgetReached, recoverEach, recovery } from './reply-journal';
 import type { ReplyJournal, SendOptions } from '../shared';
 import { screenshotFile, screenshotResult } from '../screenshot-results';
 import { branchSession, sessionGuard, unreferencedUploads } from './session-branch';
@@ -19,6 +19,7 @@ import { ComposerDrafts } from './composer-drafts';
 import { draftSlot } from '../draft-cache';
 import { createShellWindow } from './window-material';
 import { checkConversation, checkKeyboard, checkNarrowApproval, largeChat, measureLargeChat, namedButtons, waitFor } from './polish-fixture';
+import { restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } from './follow-ups';
 import { restartNote, retryDelayMs } from '../continuity-status';
 import { continuationFor, continuationLimit, continuityOptions, instructionFor, lastGoal, stallRetries, stalledNudge, stripStatus, StallWatch, pauseFor } from './continuity';
 import { answerLink } from '../answer-links';
@@ -656,6 +657,9 @@ function trimmedTurns(messages: Message[]) {
     : turn)];
 }
 
+/** The task, by its first message, whose automatic summary failed. */
+const failedSummaries = new WeakMap<Thread, string>();
+
 /** Replaces older messages with handover notes the model writes, and leaves a divider in the conversation. */
 async function compactThread(thread: Thread, connection: Connection, key: string | undefined, signal: AbortSignal) {
   const previous = activeSummary(thread.messages, thread.summary);
@@ -767,7 +771,6 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
     (runtime.data.continuity ?? defaultContinuity).autoContinue;
   // Resending can cost a second full reply, so a hosted service needs the owner's own yes. A model on this PC doesn't.
   const mayResend = () => enabled() && (onThisPc(connection) || Boolean(runtime.data.continuity?.resendHosted));
-  let summaryFailed = false;
   const canSave = () => !dispatch && thread.mode === 'chat' && !thread.temporary && !thread.archived && !branch?.comparison && !branch?.hint &&
     thread.id !== quickActive && enabled() && thread.connectionId === connection.id && !controller.signal.aborted;
   const limit = remainingDeadline ?? resume?.deadline ?? deadline(thread.options?.budgetMinutes, started);
@@ -808,10 +811,11 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
       if (!branch && thread.mode !== 'chat' && connection.contextTokens) {
         const estimate = estimateContext(await runtime.prompt(thread), contextTurns(thread.messages, activeSummary(thread.messages, thread.summary)));
         if (budget.elapsed() || signal.aborted) break;
-        if (!summaryFailed && shouldCompact(Math.max(estimate, thread.usedTokens ?? 0), connection.contextTokens)) {
+        const task = currentTurn(thread.messages);
+        if ((!task || failedSummaries.get(thread) !== task) && shouldCompact(Math.max(estimate, thread.usedTokens ?? 0), connection.contextTokens)) {
           // A failed summary never stops the task; older tool output is still shortened as before.
-          // Don't ask again at each step: the service may have counted the first request.
-          try { await compactThread(thread, connection, key, signal); } catch { if (signal.aborted) break; summaryFailed = true; }
+          // Don't ask again at each step or approval of the same task: the service may have counted the first request.
+          try { await compactThread(thread, connection, key, signal); } catch { if (signal.aborted) break; if (task) failedSummaries.set(thread, task); }
         }
       }
       if (budget.elapsed() || signal.aborted) break;
@@ -1227,20 +1231,18 @@ function pauseForBudget(thread: Thread, connection?: Connection) {
 
 /** Recover at most two streams at once. No task tools, background commands or comparison branches. */
 async function recoverChats() {
-  const pending = state.threads.filter(thread => thread.resume);
-  const worker = async () => {
-    while (pending.length && !closingUploads) {
-      const thread = pending.shift()!;
-      // Ollama passes some models on to its servers. Ask before deciding that a resend is free.
-      const saved = state.connections.find(item => item.id === thread.connectionId);
-      await checkCloud(saved?.kind ?? 'custom', thread.messages.at(-1)?.model ?? '');
-      if (!thread.resume || !state.threads.includes(thread) || streams.has(thread.id) || sending.has(thread.id)) continue;
+  await recoverEach(state.threads.filter(thread => thread.resume), {
+    closing: () => closingUploads,
+    // Ollama passes some models on to its servers. Ask before deciding that a resend is free.
+    ask: thread => checkCloud(state.connections.find(item => item.id === thread.connectionId)?.kind ?? 'custom', thread.messages.at(-1)?.model ?? ''),
+    async resume(thread) {
+      if (!thread.resume || !state.threads.includes(thread) || streams.has(thread.id) || sending.has(thread.id)) return;
       const request = openedHistory?.sessionOnly || openedHistory?.problem ? undefined : recovery(state, thread, Date.now());
       if (!request) {
         discardBookmark(thread);
         publishThread(thread);
         await persist().catch(() => undefined);
-        continue;
+        return;
       }
       let published = 0;
       try {
@@ -1260,9 +1262,8 @@ async function recoverChats() {
           await persist().catch(() => undefined);
         }
       } finally { publishThread(thread); }
-    }
-  };
-  await Promise.all([worker(), worker()]);
+    },
+  });
 }
 
 /** The one approval gate. The desktop window and a paired phone both answer through it; the first answer wins. */
@@ -2294,10 +2295,12 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('setQueued', async (id, values) => {
     const thread = findThread(id);
     if (!Array.isArray(values) || values.length > maxQueued) throw new Error('Queue up to ' + maxQueued + ' follow-ups.');
-    const list = values.map(item => expectText(item, 64_000, true).trim()).filter(Boolean);
-    if (list.length) thread.queued = list; else delete thread.queued;
+    const list = values.map(item => expectText(item, 64_000, true));
+    setQueue(thread, list);
     await persist();
   });
+  channel('returnQueued', (id, value, draft) => returnFollowUp(findThread(id), expectText(value, 64_000), expectText(draft, 64_000, true),
+    drafts, persist, () => storage.draftsReadOnly));
   channel('vimKeys', async value => {
     if (typeof value !== 'boolean') throw new Error('Choose on or off.');
     state.vimKeys = value;
@@ -2932,11 +2935,7 @@ async function sendMessage(thread: Thread, input: unknown, value?: unknown, sour
     checkUploadBudget(uploadsForReply([...thread.messages, message], selected));
     if (!thread.messages.length) thread.title = (text.split(/\r?\n/)[0] || attachments[0]?.name || 'New chat').slice(0, 54);
     uploads.commit(attachments);
-    // A queued follow-up leaves the queue in the same save that adds it to the chat, so a crash never sends it twice.
-    if (options?.fromQueue === true && thread.queued?.[0]?.trim() === text) {
-      thread.queued.shift();
-      if (!thread.queued.length) delete thread.queued;
-    }
+    if (options?.fromQueue === true) takeFollowUp(thread, text); else sentByHand(thread, text);
     appendTurn(thread, message);
     thread.updated = Date.now();
     thread.finished = false;
@@ -3574,7 +3573,10 @@ async function ready() {
     diagnostics?.record('save-failed');
     if (window && !closingUploads && error instanceof SaveError) offerReload(window, error.message, undefined, 'OK');
   });
-  if (!fixtureMode) drafts.restore(await storage.readDrafts());
+  if (!fixtureMode) {
+    drafts.restore(await storage.readDrafts());
+    await restoreFollowUps(state.threads, drafts, persist, () => storage.draftsReadOnly).catch(() => undefined);
+  }
   session.defaultSession.setSpellCheckerEnabled(Boolean(state.spellcheck));
   await applyWhatsNewDecision().catch(() => undefined);
   for (const thread of state.threads) uploads.register(allTurns(thread).flatMap(message => message.attachments ?? []));
