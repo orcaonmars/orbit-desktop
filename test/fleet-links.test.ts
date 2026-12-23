@@ -257,6 +257,14 @@ describe('a separate copy', () => {
     else expect(existsSync(worktree.root)).toBe(false);
   });
 
+  it('still leaves a copy with a project of its own inside to the owner', async () => {
+    const worktree = await separate(), nested = join(worktree.root, 'nested');
+    execFileSync('git', ['init', '--quiet', nested]);
+    execFileSync('git', ['-c', 'user.name=Orbit Fixture', '-c', 'user.email=fixture@orbit.invalid', 'commit', '--quiet', '--allow-empty', '-m', 'Only here'], { cwd: nested });
+    await expect(finishWorktree(worktree, 'Tidy', 'keep')).rejects.toThrow('submodules');
+    expect(existsSync(join(nested, '.git'))).toBe(true);
+  });
+
   it('keeps links that stay inside the copy, as package tools make them', async () => {
     const worktree = await separate(), store = join(worktree.root, 'node_modules', '.pnpm', 'tool@1.0.0', 'node_modules', 'tool');
     await mkdir(store, { recursive: true });

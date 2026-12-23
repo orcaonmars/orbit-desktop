@@ -64,6 +64,8 @@ The review and the prompt name applied files that later commits changed too.
   for it are left out, and finished work is kept.
 - When two workers edit the same file, the first accepted result stays and the other task is
   redone on top of it.
+- A result with a link that leads outside the copy is refused and names the link. Links inside the copy keep working.
+  `src/main/links.ts` holds these checks and how Orbit deletes a copy. `test/fleet-links.test.ts` covers them.
 - After a restart the run is marked interrupted. **Continue** checks the branch and starts from the
   accepted work. With Full autonomy on, it continues by itself.
 - Workers read and edit files in their task's folder. They have no shell, web access or push.

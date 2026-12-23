@@ -1,6 +1,7 @@
 import { rm } from 'node:fs/promises';
 import { leadLimits, type LeadCheckStep } from '../../fleet-lead';
 import { gitIn } from '../git';
+import { removeFolder } from '../links';
 import { criticalEditReason } from './edit-review-policy';
 import { prepareSandbox } from '../sandbox';
 import { reviewTaskCommand, runShellCommand, type ShellResult } from '../shell';
@@ -92,7 +93,7 @@ export async function openCheckCopy(folder: string, commit: string, root: string
 
 export async function removeCheckCopy(folder: string, root: string) {
   // Files first: this deletes a link itself, never what it points to.
-  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  await removeFolder(root);
   await removeCopy(folder, root);
 }
 

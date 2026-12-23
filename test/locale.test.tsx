@@ -295,6 +295,7 @@ it('keeps English rewind wording and translates fleet notes, shortcuts and nativ
   const { translatedRewind } = await import('../src/ui/locale');
   const shownSummary = (scope: 'chat' | 'files' | 'both', messages: number, checkpoints: number) => translatedRewind(rewindSummary(scope, messages, checkpoints));
   const { localFleetNote } = await import('../src/ui/fleet-notes');
+  const { outsideLink } = await import('../src/main/links');
   const { default: ShortcutsSheet } = await import('../src/ui/shortcuts-sheet');
   const { ApprovalActions } = await import('../src/ui/approval-actions');
   const rewind = () => renderToStaticMarkup(<RewindMenu messages={3} checkpoints={2} rewind={noop}
@@ -305,6 +306,7 @@ it('keeps English rewind wording and translates fleet notes, shortcuts and nativ
   }
   expect(englishMenu).toContain('title="Finish the pending review before rewinding."');
   expect(localFleetNote('No response for 42 seconds. Retrying with the checkpoint.')).toBe('No response for 42 seconds. Retrying with the checkpoint.');
+  expect(localFleetNote(outsideLink('src/far'))).toBe(outsideLink('src/far'));
 
   vi.stubGlobal('localStorage', { setItem: noop });
   await chooseLanguage('zh-CN');
@@ -316,6 +318,7 @@ it('keeps English rewind wording and translates fleet notes, shortcuts and nativ
   expect(chineseMenu).toContain('请先完成待处理的审核，再回退。');
   expect(localFleetNote('No response for 42 seconds. Retrying with the checkpoint.')).toBe('42 秒内没有响应，正在从检查点重试。');
   expect(localFleetNote('All keys are resting. The next one is free in 7 seconds.')).toContain('7 秒后');
+  expect(localFleetNote(outsideLink('src/far'))).toBe('Orbit 遇到一个指向此任务副本之外的链接，已停止处理：src/far');
   expect(localFleetNote('A provider sentence Orbit did not write.')).toBe('A provider sentence Orbit did not write.');
   const sheet = renderToStaticMarkup(<ShortcutsSheet close={noop}/>);
   expect(sheet).toContain('编辑上一条消息');

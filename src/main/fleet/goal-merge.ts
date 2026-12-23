@@ -2,6 +2,7 @@ import { lstat, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FleetGoalCombine, FleetGoalPart } from '../../fleet-types';
+import { inPlace, linkInside, outsideLink, readInside } from '../links';
 import { projectGit } from './goal-review';
 
 /** One finished or unfinished task copy. Only the plan scheduler fills this in, never the renderer or a phone. */
@@ -15,6 +16,9 @@ const listLimit = 512;
 
 /** Read a copy's changes against its own index. Skipped files stay out of status, so only real edits appear. */
 export async function changes(task: Pick<CombineTask, 'root' | 'scope'>): Promise<Change[] | string> {
+  // Before Git looks, because it lists and reads the files behind a junction as if they were in the copy.
+  const link = await inPlace(task.root!).then(there => there ? linkInside(task.root!) : task.scope).catch(cause => { throw new Error('Couldn’t read this task’s copy.', { cause }); });
+  if (link) return outsideLink(link);
   const git = projectGit(task.root!, true);
   const status = (await git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames'])).split('\0').filter(Boolean);
   if (status.length > listLimit) return 'Too many changed files to combine here. Check the copy yourself.';
@@ -34,7 +38,9 @@ export async function changes(task: Pick<CombineTask, 'root' | 'scope'>): Promis
     if (code.includes('D')) { result.push({ path }); continue; }
     const info = await lstat(join(task.root!, path)).catch(() => undefined);
     if (!info?.isFile() || info.size > fileLimit) return 'Changed something that isn’t a regular text file: ' + path;
-    const hash = (await git(['hash-object', '-w', '--no-filters', '--', path])).trim();
+    const bytes = await readInside(task.root!, path).catch(cause => { throw new Error('Couldn’t read ' + path + '.', { cause }); });
+    if (!bytes) return outsideLink(path);
+    const hash = (await git(['hash-object', '-w', '--stdin'], bytes)).trim();
     if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(hash)) return 'Couldn’t read ' + path + '.';
     result.push({ path, hash });
   }

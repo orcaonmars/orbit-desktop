@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
-import { lstat, readFile, readlink } from 'node:fs/promises';
+import { lstat, readlink } from 'node:fs/promises';
 import { basename, join } from 'node:path';
+import { linkOnTheWay, readInside } from './links';
 import { isSecret } from './workspace';
 import type { GitChange, GitChanges, WorkspaceChange } from '../shared';
 
@@ -114,7 +115,19 @@ async function currentBytes(directory: string, path: string) {
     if (count < parts.length) throw new Error(basename(path) + ' is inside a linked folder, so Orbit does not read it.');
     return Buffer.from(await readlink(place), 'utf8');
   }
-  return readFile(join(directory, ...parts));
+  const bytes = await readInside(directory, path);
+  if (!bytes) throw new Error(basename(path) + ' changed while Orbit was opening it.');
+  return bytes;
+}
+
+/** Whether a file is reached through a folder link that leads outside. Git on Windows reads such files as if they were here. */
+async function behindLink(directory: string, change: GitChange) {
+  if (change.state === 'deleted') return false;
+  for (const path of [change.path, ...(change.from ? [change.from] : [])]) {
+    const link = await linkOnTheWay(directory, [path]);
+    if (link !== undefined && link !== path) return true;
+  }
+  return false;
 }
 
 /** The committed and current text of one changed file, for the same diff view as a proposed edit. */
@@ -148,6 +161,9 @@ export async function gitCommit(directory: string, message: unknown, paths: unkn
   const chosen = changes.files.filter(file => (paths as string[]).includes(file.path));
   if (chosen.length !== new Set(paths).size) throw new Error('Some chosen files no longer have changes. Check the list and try again.');
   if (chosen.some(file => file.state === 'conflicted')) throw new Error('Resolve the merge conflicts in the chosen files before committing.');
+  for (const file of chosen) {
+    if (await behindLink(directory, file)) throw new Error(basename(file.path) + ' is inside a linked folder that leads outside, so Orbit does not commit it.');
+  }
   // Literal pathspecs, so a file name is never read as a glob or an option.
   const specs = chosen.flatMap(file => [file.path, ...(file.from ? [file.from] : [])]).map(path => ':(literal)' + path);
   // A staged removal or the old name of a staged rename is in neither the index nor the folder, so `git add`
@@ -175,7 +191,7 @@ export async function gitReviewDiff(directory: string, git = gitIn(directory)): 
   const tracked: GitChange[] = [];
   const created: GitChange[] = [];
   for (const file of changes.files) {
-    if (file.secret || file.state === 'conflicted') skipped.push(file.path);
+    if (file.secret || file.state === 'conflicted' || await behindLink(directory, file)) skipped.push(file.path);
     else if (file.state === 'untracked' || file.state === 'added') created.push(file);
     else tracked.push(file);
   }
@@ -189,6 +205,7 @@ export async function gitReviewDiff(directory: string, git = gitIn(directory)): 
       // No commit yet: every file is new.
       created.push(...tracked);
     }
+    for (const file of tracked) if (await behindLink(directory, file)) throw new Error('The files changed while Orbit was reading them. Try again.');
   }
   for (const file of created) {
     let content: string;

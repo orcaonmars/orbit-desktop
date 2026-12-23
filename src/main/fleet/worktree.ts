@@ -1,7 +1,8 @@
-import { lstat, mkdir, rm } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { lstat, mkdir, realpath, rm } from 'node:fs/promises';
+import { basename, join, relative, resolve } from 'node:path';
 import type { FleetWorktree } from '../../fleet-types';
 import { gitIn } from '../git';
+import { inPlace, linkOnTheWay, outsideLink, removeFolder } from '../links';
 
 /** Lowercase words joined by dashes, short enough for a branch name. */
 export function branchSlug(title: string) {
@@ -39,6 +40,12 @@ export async function createWorktree(source: string, userData: string, taskId: s
   const branch = branchFor(title, taskId);
   await git(top)(['worktree', 'add', '--quiet', '-b', branch, root, 'HEAD'], { timeout: 120_000 });
   const worktree: FleetWorktree = { root, branch, source };
+  // The last commit can have a link where the owner now has a folder.
+  const link = await linkOnTheWay(root, [prefix]);
+  if (link) {
+    await finishWorktree(worktree, title, 'discard', git).catch(() => undefined);
+    throw new Error(outsideLink(link));
+  }
   return { worktree, directory: prefix ? join(root, ...prefix.split('/').filter(Boolean)) : root };
 }
 
@@ -49,8 +56,7 @@ export async function createWorktree(source: string, userData: string, taskId: s
 export async function finishWorktree(worktree: FleetWorktree, title: string, mode: 'keep' | 'discard', git = gitIn) {
   const inCopy = git(worktree.root);
   const inSource = git(worktree.source);
-  const removeFolder = () => rm(worktree.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  // Git can drop its record of a copy and still leave the folder behind, for example when a file in it is open.
+  // Git's record of a copy can be gone while the folder is still there, for example when a file in it was open.
   const forgotten = async () => {
     const lines = (await inSource(['worktree', 'list', '--porcelain'])).split(/\r?\n/);
     return !lines.some(line => line.startsWith('worktree ') && basename(line.slice(9)) === basename(worktree.root));
@@ -63,28 +69,46 @@ export async function finishWorktree(worktree: FleetWorktree, title: string, mod
   });
   if (exists) {
     try {
-      await inCopy(['rev-parse', '--show-toplevel']);
+      const top = (await inCopy(['rev-parse', '--show-toplevel'])).trim();
+      // A link in place of the copy, or a copy without its .git file, can make Git answer for another folder.
+      if (!await inPlace(worktree.root) || relative(await realpath(top), await realpath(worktree.root))) throw new Error('Git answered for another folder.');
     } catch (error) {
-      if (mode !== 'discard' || !await forgotten()) throw new Error('Git could not read the separate copy, so nothing was removed. Check the copy\'s folder, then try again.', { cause: error });
-      await removeFolder();
+      const linked = await inPlace(worktree.root).then(there => !there, () => false);
+      if (mode !== 'discard' || !(linked || await forgotten())) throw new Error('Git could not read the separate copy, so nothing was removed. Check the copy\'s folder, then try again.', { cause: error });
+      await removeFolder(worktree.root);
       exists = false;
     }
   }
   if (mode === 'keep' && exists) {
-    if ((await inCopy(['status', '--porcelain', '--untracked-files=all'])).trim()) {
+    const listed = (await inCopy(['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all'])).split('\0').filter(Boolean);
+    if (listed.length) {
+      const link = await linkOnTheWay(worktree.root, listed.map(row => row.slice(3)));
+      if (link) throw new Error(outsideLink(link));
       await inCopy(['add', '-A']);
+      // A program that a command left running can still have changed the files, so look at what Git took.
+      const taken = (await inCopy(['diff', '--cached', '--name-only', '--no-renames', '-z'])).split('\0').filter(Boolean);
+      const late = await linkOnTheWay(worktree.root, taken);
+      if (late) {
+        await inCopy(['reset', '--quiet']);
+        throw new Error(outsideLink(late));
+      }
       await inCopy(['commit', '--quiet', '-m', 'Work from the Orbit task "' + title.replace(/["\s]+/g, ' ').trim() + '"'], { timeout: 120_000 });
       committed = true;
     }
   }
   if (exists) {
-    try {
-      await inSource(['worktree', 'remove', ...(mode === 'discard' ? ['--force'] : []), worktree.root], { timeout: 120_000 });
-    } catch (error) {
-      // Git checks for unsaved work before it drops its record, so what is left here is safe to delete.
-      if (!await forgotten()) throw error;
-      await removeFolder();
+    if (mode === 'keep') {
+      // Git refuses to remove a copy with unsaved work or submodules, so ask it only then. It can follow a junction when it deletes.
+      const unsaved = (await inCopy(['status', '--porcelain', '--untracked-files=all', '--ignore-submodules=none'])).trim();
+      const modules = await lstat(resolve(worktree.root, (await inCopy(['rev-parse', '--git-path', 'modules'])).trim())).catch(() => undefined);
+      // A submodule can hold commits of its own. A list that is too long to read is Git's to judge.
+      const nested = unsaved || modules || await inCopy(['ls-files', '--stage', '--abbrev=7']).then(rows => /^160000 /m.test(rows), () => true);
+      if (nested) await inSource(['worktree', 'remove', worktree.root], { timeout: 120_000 });
     }
+    // Without its .git file, a copy that is only half deleted is never taken for the task's work.
+    await rm(join(worktree.root, '.git'), { force: true });
+    await inSource(['worktree', 'prune']);
+    await removeFolder(worktree.root);
   } else await inSource(['worktree', 'prune']);
   if (mode === 'discard') {
     try { await inSource(['branch', '-D', worktree.branch]); } catch (error) { if (!(error instanceof Error && 'git' in error)) throw error; }
