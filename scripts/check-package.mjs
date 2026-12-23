@@ -61,7 +61,7 @@ if (options.includes('--tamper')) {
   if (process.platform !== 'win32' && !mac) {
     process.stdout.write('Electron does not check app.asar on Linux, so no changed copy was started.\n');
   } else {
-    const work = await mkdtemp(join(tmpdir(), 'orbit-tamper-'));
+    const work = await mkdtemp(join(process.env.RUNNER_TEMP || tmpdir(), 'orbit-tamper-'));
     try {
       for (const [name, change] of [['unchanged', undefined], ['edited', editInPlace], ['repacked', repack]]) {
         const copy = join(work, name + (mac ? '.app' : ''));
@@ -71,6 +71,8 @@ if (options.includes('--tamper')) {
         if (!change && code !== undefined) throw new Error('The unchanged copy stopped with ' + code + ', so this check proves nothing.');
         if (change && !code) throw new Error('Orbit ' + (code === 0 ? 'closed normally' : 'kept running') + ' with a changed app.asar (' + name + ').');
         process.stdout.write(change ? 'Refused an app.asar that was ' + name + ' (exit ' + code + ').\n' : 'An unchanged copy runs.\n');
+        // Each copy is several hundred megabytes, and a full disk makes the packer stall without an error.
+        await rm(copy, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
       }
     } finally {
       await rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
