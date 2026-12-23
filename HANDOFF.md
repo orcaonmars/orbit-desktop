@@ -730,6 +730,15 @@ workflow has read-only repository access. It cannot tag, draft or publish a rele
   pre-release off, select latest, check the four names, then choose **Publish release**. Repeat
   with a higher version for updates. No publishing or tag creation is part of this workflow.
 
+### Code signing policy
+
+[The policy](docs/CODE-SIGNING-POLICY.md) follows SignPath Foundation's terms, checked on December 22, 2026. The owner still
+has to apply. SignPath asks for a published release first, multi-factor authentication for everyone with a role, and
+a manual approval for each release. Keep the policy linked from the README and the download section of the site. When an
+application is accepted, change the status line and move signing in `publish-release.yml` to SignPath. Its certificate names
+SignPath Foundation, so `scripts/sign-windows.ps1`, which expects the publisher `Orcaonmars`, must change too.
+Recheck the privacy section whenever Orbit starts to connect to something new by itself.
+
 ### Publish release workflow (owner only)
 
 **Actions → Publish release → Run workflow** does the release steps above in one manual run. It never
