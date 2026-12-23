@@ -11,7 +11,7 @@ import { branchSession, sessionGuard, unreferencedUploads } from './session-bran
 import { forkChat, externalKey, fontsFor, optionsFor, permissions, selectedModel, permissionFor } from '../preferences';
 import { hookFile, runHooks } from './hooks';
 import { actPlan, stillCurrentPlan, taskHookTrust, taskToolInMode } from './task-policy';
-import { app, Notification, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Tray, nativeImage, nativeTheme, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
+import { app, crashReporter, Notification, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Tray, nativeImage, nativeTheme, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
 import { QuickRegistration, quickConflict, quickDefault, quickOptions, quickThread, snipConflict, snipOptions, type SnipKey } from '../quick-ask';
 import { chooseRegion, pickFailed } from './quick-snip/picker';
 import { QuickWindow } from './quick-window';
@@ -89,6 +89,7 @@ import { parseHeadlessArgs, runHeadless } from './headless';
 import { settingsKeys } from './saved-keys';
 import { gitChanges, gitCommit, gitDiff, gitBranchReviewDiff, gitReviewDiff, branchReviewInstructions, reviewInstructions, reviewPrompt } from './git';
 import { DesktopDiagnostics, type DiagnosticEvent } from './diagnostics';
+import { CrashReports, crashIssueAddress, crashMailAddress, takeDumps } from './crash-report';
 import { askAboutUpdates, installedBuild, installedUpdater, updateChoice } from './updates';
 import { cancelOllamaPull, ollamaStatus, pullOllama } from './ollama-setup';
 import { codexLogin, codexStatus, stopCli } from './codex-provider';
@@ -181,6 +182,7 @@ const updateReady = (ready: boolean) => {
 };
 const updates = updateChoice(() => installedUpdater(updateReady), updateReady);
 let diagnostics: DesktopDiagnostics | undefined;
+let crashes: CrashReports | undefined;
 let storage: Storage;
 let fleet: FleetService | undefined;
 let mcp: McpRegistry | undefined;
@@ -2761,6 +2763,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     saveProposals.set(proposal, { path: result.filePath, text: format === 'json' ? chatJson(thread) : chatMarkdown(thread) });
     return { id: proposal, path: result.filePath };
   });
+  channel('copyDiagnostics', () => clipboard.writeText(crashes?.diagnostics(diagnostics?.recent() ?? []) ?? ''));
   channel('copyChatCode', id => clipboard.writeText(encodeChatCode(findThread(id))));
   channel('previewCanvas', source => canvasPreviews.add(expectText(source, 1_000_000, true)));
   channel('previewDiagram', async source => {
@@ -3092,6 +3095,7 @@ function makeWindow() {
     dictation.close();
     dictationSession = undefined;
     diagnostics?.record('renderer-exited');
+    if (details.reason !== 'clean-exit' && !closingUploads) crashes?.record('renderer-' + details.reason);
     if (details.reason !== 'clean-exit' && !closingUploads) offerReload(result, rendererGoneMessage(details.reason), 'Reload', 'Close');
   });
   result.webContents.on('console-message', details => {
@@ -3615,6 +3619,11 @@ async function ready() {
   serveAssets();
   if (!fixtureMode) {
     diagnostics = new DesktopDiagnostics(join(app.getPath('userData'), 'orbit.log'));
+    crashes = new CrashReports(join(app.getPath('userData'), 'crash-report.txt'),
+      'Orbit ' + app.getVersion() + ', ' + process.platform + ' ' + process.getSystemVersion() + ' ' + process.arch);
+    // A dump with no closing line in the log means Orbit itself went down, with no chance to write a report.
+    const closed = diagnostics.recent(1).every(line => line.endsWith(' desktop-closed'));
+    if (takeDumps(app.getPath('crashDumps')) && !closed && !crashes.pending) crashes.record('main-crashed');
     diagnostics.record('desktop-started');
   }
   const dataPath = app.getPath('userData');
@@ -3715,6 +3724,7 @@ async function ready() {
     }
     if (state.zoom && zoomLevels.includes(state.zoom)) window.webContents.setZoomFactor(state.zoom);
     void recoverChats().catch(() => undefined);
+    if (!isolatedProfile) await offerCrashReport().catch(() => undefined);
     if (await updatable) {
       if (state.checkUpdates) await updates.set(true);
       else await askAboutUpdates(state, !storage.sessionOnly, askUpdateQuestion, saveUpdateChoice).catch(() => undefined);
@@ -3731,6 +3741,20 @@ async function saveUpdateChoice(value: boolean) {
   catch (error) { state.checkUpdates = before; throw error; }
   if (value) await updates.set(true);
   if (window && !window.isDestroyed()) window.webContents.send('orbit:checkUpdatesChanged', value);
+}
+
+/** Shows the whole report. Both ways of sending open another app, where the owner can still change or drop it. */
+async function offerCrashReport() {
+  const report = crashes?.pending;
+  if (!report || !window || window.isDestroyed()) return;
+  const { response } = await dialog.showMessageBox(window, {
+    type: 'question', title: 'Orbit', message: nativeText('Orbit had a problem last time. Send a report?'),
+    detail: nativeText('It says what failed and where in the app, and nothing from your chats, files or keys. You can read and change it before it is sent. GitHub issues are public.') + '\n\n' + report.slice(0, 900),
+    buttons: [nativeText('Don’t send'), nativeText('Report on GitHub'), nativeText('Send by email')], defaultId: 0, cancelId: 0, noLink: true,
+  });
+  if (response === 1) await openWebPage(crashIssueAddress(report));
+  else if (response === 2) await openCrashMail(crashMailAddress(report));
+  crashes?.clear();
 }
 
 async function askUpdateQuestion() {
@@ -3764,7 +3788,7 @@ function offerReload(target: BrowserWindow, message: string, reload: string | un
 
 function mainFailure(event: DiagnosticEvent, reason?: unknown) {
   // persist() already counted a failed save.
-  if (!(reason instanceof SaveError)) diagnostics?.record(event);
+  if (!(reason instanceof SaveError)) { diagnostics?.record(event); crashes?.record(event, reason); }
   // Once the window is up, a stray error should not close Orbit and lose what is on screen.
   if (event !== 'startup-failed' && window && !window.isDestroyed() && !fixtureMode) {
     if (reason instanceof SaveError) offerReload(window, reason.message, undefined, 'OK');
@@ -3805,6 +3829,9 @@ if (headless) {
   process.stderr.write('Orbit is already open for this profile. Close that window, or start again with --user-data-dir=<an absolute folder> for a separate profile.\n');
   app.exit(1);
 } else {
+  // Dumps stay on this PC and are deleted at the next start.
+  if (!fixtureMode) crashReporter.start({ uploadToServer: false });
+  app.on('will-quit', () => diagnostics?.record('desktop-closed'));
   process.on('uncaughtException', error => mainFailure('main-uncaught', error));
   process.on('unhandledRejection', reason => mainFailure('main-rejected', reason));
   app.on('child-process-gone', () => diagnostics?.record('child-process-exited'));
@@ -3842,6 +3869,6 @@ if (headless) {
   });
   void app.whenReady().then(ready).catch(error => {
     if (fixtureMode && error instanceof Error) process.stderr.write('Fixture check: ' + error.message + '\n');
-    mainFailure('startup-failed');
+    mainFailure('startup-failed', error);
   });
 }

@@ -528,6 +528,7 @@ export interface Orbit {
   proposeChatExport(id: string, format?: 'markdown' | 'json'): Promise<
     { ok: true; value: { id: string; path: string } | undefined } | ChatExportFailure
   >;
+  copyDiagnostics(): Promise<Reply<void>>;
   copyChatCode(id: string): Promise<Reply<void>>;
   previewCanvas(source: string): Promise<Reply<string>>;
   previewDiagram(source: string): Promise<Reply<string>>;

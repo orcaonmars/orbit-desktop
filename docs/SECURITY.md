@@ -72,7 +72,13 @@ they run only the code in `app.asar`. On Windows and macOS Orbit refuses to star
 This doesn't stop someone who can replace the whole program: `Orbit.exe` itself isn't signed.
 
 Only Orbit's own pages, in Orbit's own windows, can ask the app to do anything. Orbit opens only web links in
-your browser, and asks first for links in answers. The Windows microphone settings page is the one exception.
+your browser, and asks first for links in answers. The exceptions are the Windows microphone settings page
+and a crash report you choose to email.
+
+After a crash, Orbit keeps one short report on this PC and shows it at the next start. It has the version, the type of error
+and where in the code it happened. It leaves out the error message, because that can quote a chat, a key or a path. Nothing
+is sent unless you choose GitHub or email and then send it there yourself. Memory dumps are never uploaded, and Orbit
+deletes them at the next start.
 
 Canvas shows HTML and SVG from answers in a sandbox with no network and no access to Orbit. Mermaid diagrams are drawn
 there too, under a tighter policy: one script, known by its hash, and no pictures or fonts. Diagram text can't change
