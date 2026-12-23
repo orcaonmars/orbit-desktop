@@ -1,7 +1,7 @@
 import * as en from './locales/en';
 import { CloudNote } from './cloud-note';
 import { asChoice, chooseLanguage, interfaceLanguage, interpolate, languageChoice, message as uiText, translatedIssue } from './locale';
-import { afterRelayEdit } from '../relay';
+import { afterRelayEdit, relayRoute } from '../relay';
 import { useEffect, useRef, useState, type FormEvent, type UIEvent } from 'react';
 import { OllamaSetup } from './ollama-setup';
 import RelaySettings from './relay-settings';
@@ -12,6 +12,7 @@ import { accentNames, defaultContinuity, presets, requiresProviderKey, readingFo
   type Connection, type ReadingFont, type Theme, type Thread, type Zoom } from '../shared';
 import { ArchivedChats, Memory, Personal } from './personal';
 import { Icon } from './visuals';
+import { Advanced } from './advanced';
 import { quickConflict, quickDefault, quickKeys, snipKeys, type QuickOptions } from '../quick-ask';
 import { connectionTestMessage, connectionTestSuccess, shortcutMessage } from '../friendly-error';
 import { voiceHint } from './voice-input';
@@ -239,7 +240,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
         <div className="quick-settings" role="group" aria-label={uiText(en.snip_to_ask_9a8320)}>
           <label className="checkbox"><input type="checkbox" role="switch" checked={quick.enabled && quick.snip === true}
             disabled={quickBusy || !quick.enabled} onChange={event => void updateQuick({ ...quick, snip: event.target.checked })}/>{uiText(en.snip_to_ask)}</label>
-          <p className="muted">{quick.enabled ? '' : uiText(en.turn_on_quick_ask_first)}{uiText(en.drag_over_part_of_the_window_you_re_using)}</p>
+          <p className="muted">{uiText(quick.enabled ? en.drag_over_part_of_the_window_you_re_using : en.turn_on_quick_ask_first)}</p>
           <label>{uiText(en.snip_shortcut)}<select value={quick.snipKey ?? snipKeys[0]} disabled={quickBusy || !quick.enabled}
             aria-describedby={data.quickAskNotice ? 'quick-ask-notice' : undefined} onChange={event => {
             const snipKey = snipKeys.find(item => item === event.target.value);
@@ -251,7 +252,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
       </section>
       <section className="setting-card" role="group" aria-labelledby="settings-connection">
         <div className="section-label"><span className="section-icon"><Icon name="bolt"/></span><div><h2 id="settings-connection">{uiText(en.model_connection)}</h2><p>{uiText(en.connect_to_a_model_you_already_use)}</p></div></div>
-        <form onSubmit={event => void save(event).catch(connectionFailed)} onChange={() => setNotice('')}>
+        <form id="connection-form" onSubmit={event => void save(event).catch(connectionFailed)} onChange={() => setNotice('')}>
           <div className="form-grid" role="group" aria-label={uiText(en.connection_details)} aria-busy={busy}>
             <label>{uiText(en.provider)}<select disabled={busy} value={edit.kind} onChange={event => { setEdit(draftConnection(event.target.value as Connection['kind'])); setKey(''); setSignedIn(false); setModels([]); setNotice(''); }}>
               {Object.entries(presets).map(([kind, spec]) => <option key={kind} value={kind}>{spec.label}</option>)}
@@ -262,37 +263,38 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
               <OllamaSetup disabled={busy} onModels={(list, preferred) => {
                 setModels(list); setNotice('');
                 if (list.length) setEdit(current => ({ ...current, model: preferred ?? (list.includes(current.model) ? current.model : list[0]) }));
-              }}/>
-              <label className="wide">{uiText(en.installed_model)}<select disabled={busy || !models.length}
-                value={models.includes(edit.model) ? edit.model : ''}
-                onChange={event => { setEdit({ ...edit, model: event.target.value }); setNotice(''); }}>
-                <option value="" disabled>{uiText(en.choose_a_model)}</option>
-                {models.map(model => <option key={model} value={model}>{model}</option>)}
-              </select></label>
+              }}>
+                <label>{uiText(en.installed_model)}<select disabled={busy || !models.length}
+                  value={models.includes(edit.model) ? edit.model : ''}
+                  onChange={event => { setEdit({ ...edit, model: event.target.value }); setNotice(''); }}>
+                  <option value="" disabled>{uiText(en.choose_a_model)}</option>
+                  {models.map(model => <option key={model} value={model}>{model}</option>)}
+                </select></label>
+              </OllamaSetup>
               <div className="wide"><CloudNote kind={edit.kind} model={edit.model}/></div>
             </> : <>
             <label>{uiText(en.model)}<input value={edit.model} aria-describedby={failed ? 'connection-notice' : undefined} list="available-models" placeholder={uiText(en.enter_a_model_id)} maxLength={256} onChange={event => setEdit({ ...edit, model: event.target.value })}/><datalist id="available-models">{models.map(model => <option key={model} value={model}/>)}</datalist></label>
             {edit.kind === 'codex' ? <p className="muted">{uiText(en.use_default_to_let_the_cli_choose_or_enter)}</p> : <label>{uiText(en.api_key)}<span className="muted">{requiresProviderKey(edit.kind) ? uiText(en.required) : uiText(en.optional)}</span><input type="password" name="provider-pass" autoComplete="off"
               aria-required={requiresProviderKey(edit.kind) && !edit.keyMask} aria-describedby={failed ? 'connection-notice' : undefined} maxLength={4096} value={key} placeholder={edit.keyMask ? uiText(en.saved_key_mask, edit.keyMask) : uiText(en.enter_an_api_key)} onChange={event => setKey(event.target.value)}/></label>}
             </>}
-            <details className="wide settings-options" onInvalid={event => { event.currentTarget.open = true; }}>
-              <summary>{uiText(en.advanced_connection_settings)}</summary>
-              <div className="form-grid">
-                <label>{uiText(en.context_length_tokens)}<input type="number" min={1} max={1000000000} step={1} value={edit.contextTokens ?? ''}
-                  onChange={event => setEdit({ ...edit, contextTokens: event.target.value ? Number(event.target.value) : undefined })}/></label>
-                {edit.kind !== 'codex' && <label>{uiText(en.agent_tool_protocol)}<select value={edit.toolProtocol ?? 'native'} onChange={event => setEdit({ ...edit, toolProtocol: event.target.value as Connection['toolProtocol'] })}><option value="native">{uiText(en.native_tool_calling)}</option><option value="text">{uiText(en.text_block_fallback)}</option></select></label>}
-              </div>
-            </details>
           </div>
           {(notice || busy) && <p id="connection-notice" className={failed ? 'error' : 'muted'} role={failed ? 'alert' : 'status'}>{busy ? uiText(en.working_with_the_model_connection) : notice}</p>}
           <div className="form-actions"><button type="button" disabled={busy || disabled} onClick={() => void connect().catch(connectionFailed)} className="secondary"><Icon name="bolt" size={16}/>{uiText(en.test_connection)}</button><button className="primary" disabled={busy || disabled}>{uiText(en.save_connection)}</button></div>
         </form>
-        <RelaySettings key={JSON.stringify(data.connections.map(c => [c.id, c.url, c.name, c.model, c.contextTokens]))}
-          active={data.activeConnection} connections={data.connections} saved={data.relay} disabled={busy} commit={async choice => {
-            const result = await window.orbit.setRelay(choice);
-            if (result.ok) update(current => ({ ...current, relay: result.value }));
-            return result;
-          }}/>
+        <Advanced section={uiText(en.model_connection)} status={relayRoute(data.relay, data.connections) && uiText(en.provider_relay) + uiText(en.on_130011)}>
+          <div className="form-grid" role="group" aria-label={uiText(en.connection_details)} onChange={() => setNotice('')}>
+            <label>{uiText(en.context_length_tokens)}<input form="connection-form" type="number" min={1} max={1000000000} step={1} value={edit.contextTokens ?? ''}
+              aria-describedby="connection-advanced-note" onChange={event => setEdit({ ...edit, contextTokens: event.target.value ? Number(event.target.value) : undefined })}/></label>
+            {edit.kind !== 'codex' && <label>{uiText(en.agent_tool_protocol)}<select form="connection-form" aria-describedby="connection-advanced-note" value={edit.toolProtocol ?? 'native'} onChange={event => setEdit({ ...edit, toolProtocol: event.target.value as Connection['toolProtocol'] })}><option value="native">{uiText(en.native_tool_calling)}</option><option value="text">{uiText(en.text_block_fallback)}</option></select></label>}
+            <p id="connection-advanced-note" className="muted wide">{uiText(en.connection_advanced_note)}</p>
+          </div>
+          <RelaySettings key={JSON.stringify(data.connections.map(c => [c.id, c.url, c.name, c.model, c.contextTokens]))}
+            active={data.activeConnection} connections={data.connections} saved={data.relay} disabled={busy} commit={async choice => {
+              const result = await window.orbit.setRelay(choice);
+              if (result.ok) update(current => ({ ...current, relay: result.value }));
+              return result;
+            }}/>
+        </Advanced>
         <button className="setup-again" onClick={runSetup}>{uiText(en.run_setup_again)}</button>
       </section>
       <DriveSettings connection={data.connections.find(item => item.id === data.activeConnection)}
@@ -364,8 +366,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
           }}/>{uiText(en.suggest_follow_up_questions)}</label>
           <p className="muted font-note">{uiText(en.two_short_questions_under_a_finished_chat_reply_orbit)}</p>
         </div>
-        <details className="settings-options">
-          <summary>{uiText(en.fonts_and_typing)}</summary>
+        <Advanced section={uiText(en.appearance)}>
           <FontPicker id="font-interface-font" label={uiText(en.interface_font)} value={fonts.ui} choices={interfaceFonts} save={name => setFonts({ ...fonts, ui: name })}/>
           <FontPicker id="font-code-font" label={uiText(en.code_font)} value={fonts.code} choices={codeFonts} save={name => setFonts({ ...fonts, code: name })}/>
           <div className="appearance-row"><strong><label htmlFor="code-size">{uiText(en.code_size)}</label></strong>
@@ -392,7 +393,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
             }}/>{uiText(en.vim_keys_in_the_message_box)}</label>
             <p className="muted font-note">{uiText(en.escape_switches_to_normal_mode_for_moving_and_editing)}</p>
           </div>
-        </details>
+        </Advanced>
       </section>
       <Personal data={data} update={update}/>
       <Memory data={data} update={update}/>

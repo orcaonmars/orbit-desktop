@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
+import { AdvancedGroup } from './advanced';
 import type { DriveTiming } from '../drive-types';
 
 const phases = {
@@ -10,8 +11,7 @@ const timeText = (milliseconds: number) => milliseconds >= 1000 ? (milliseconds 
   : Math.round(milliseconds) + ' ms';
 
 export function DriveTimingPanel({ timing }: { timing: DriveTiming }) {
-  return <details className="quick-settings">
-    <summary>{uiText(en.last_session_timing)}{timeText(timing.total)}</summary>
+  return <AdvancedGroup title={<>{uiText(en.last_session_timing)}{timeText(timing.total)}</>}>
     <p className="muted">{timing.completed} {timing.completed === 1 ? uiText(en.step_3e64cc) : uiText(en.steps)}{uiText(en.completed_includes_pauses_in_the_total_timings_stay_in)}</p>
     <dl className="form-grid" aria-label={uiText(en.last_session_phases)}>
       {Object.entries(phases).map(([key, label]) => {
@@ -19,5 +19,5 @@ export function DriveTimingPanel({ timing }: { timing: DriveTiming }) {
         return <div key={key}><dt>{uiText(label)}</dt><dd>{time > 0 ? timeText(time) : uiText(en.not_measured)}</dd></div>;
       })}
     </dl>
-  </details>;
+  </AdvancedGroup>;
 }

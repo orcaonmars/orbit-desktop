@@ -78,6 +78,9 @@ import './menus-and-dialogs.css';
 import { ErrorBoundary } from './error-boundary';
 
 /** A tool result inside the transcript, named for the file, search or command it came from. */
+/** Loaded only for a reply that has something to report. */
+const replyCost = (message: Message) => (message.usage || message.usedTokens !== undefined) && <Suspense fallback={null}><ReplyCost message={message}/></Suspense>;
+
 function ToolOutput({ step, text }: { step?: ToolStep; text: string }) {
   return <details className="tool-output"><summary><StepStatus state={step?.status}/> {step ? stepTitle(step) : uiText(en.tool_result)}</summary><pre>{text}</pre></details>;
 }
@@ -94,6 +97,7 @@ const ChangesPanel = lazy(() => import('./changes-panel').then(({ ChangesPanel }
 const Library = lazy(() => import('./library').then(({ Library }) => ({ default: Library })));
 const Phone = lazy(() => import('./library').then(({ Phone }) => ({ default: Phone })));
 const Settings = lazy(() => import('./settings'));
+const ReplyCost = lazy(() => import('./chat-usage').then(({ ReplyCost }) => ({ default: ReplyCost })));
 const ChatUsage = lazy(() => import('./chat-usage').then(({ ChatUsage }) => ({ default: ChatUsage })));
 const PhotoBatches = lazy(() => import('./photo-batch-review'));
 const ScreenshotPresets = lazy(() => import('./screenshot-review').then(({ ScreenshotPresets }) => ({ default: ScreenshotPresets })));
@@ -1629,7 +1633,7 @@ function App() {
                 : message.search && message.role === 'assistant'
                 ? <div key={message.id} className="assistant-row" role="article" aria-label={uiText(en.web_search)} data-message-id={message.id} tabIndex={-1}>
                     <span className="assistant-marker"><Icon name="search"/></span>
-                    <div className="answer"><SearchAnswer text={message.text} report={message.search}/></div>
+                    <div className="answer"><SearchAnswer text={message.text} report={message.search}/>{replyCost(message)}</div>
                   </div>
                 : message.role === 'tool'
                 ? <ToolOutput key={message.id} step={thread?.steps?.find(step => step.callId === message.toolId)} text={message.text}/>
@@ -1699,6 +1703,7 @@ function App() {
                         {message.error && friendlyError(message.error).message.includes(connectionSettings) &&
                           <button className="secondary" onClick={openConnectionSettings}>{uiText(en.open_settings)}</button>}
                       </div>}
+                      {replyCost(message)}
                       <div className="message-actions">
                         {activeTree && <BranchArrows siblings={siblingsOf(activeTree, message.id)} id={message.id}
                           onMove={offset => void changeBranch(message, offset)} disabled={Boolean(pending)}/>}

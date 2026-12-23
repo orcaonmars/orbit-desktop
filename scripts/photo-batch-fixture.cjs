@@ -69,7 +69,7 @@ module.exports = function offlinePhotos() {
         const text = document.querySelector('.last-reply .markdown')?.getBoundingClientRect();
         return innerWidth <= 405 && innerHeight <= 305 && text && text.top >= pane.top && text.top + 30 <= pane.bottom;
       })()`, 'latest answer or receipt starts in view at 200%');
-      assert.match(await run("document.querySelector('.chat-usage summary').textContent"), /210 tokens/);
+      assert.match(await run("document.querySelector('.last-reply .reply-cost, .chat-usage').textContent"), /210 tokens/);
     };
     const type = async text => {
       await run("document.querySelector('#message-box').focus()");

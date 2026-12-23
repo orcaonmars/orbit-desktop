@@ -1,6 +1,10 @@
-# What the Usage panel counts
+# What the cost of a reply counts
 
-Expand **Usage** after a reply. Totals follow the selected branch, not the entire account.
+Each reply has one line with its cost. Hover over it, or move to it with Tab, for the tokens
+and what the figure means. Steps of a task are counted in the chat's total instead.
+
+From the second reply on, expand **This chat** after the last one. Totals follow the selected
+branch, not the entire account.
 The list shows the last 30 recorded replies, newest first. Older token totals still count.
 The coverage line tells you how many receipts included a token total and how many had a cost.
 If a provider omits usage, that reply is marked unreported, not free.

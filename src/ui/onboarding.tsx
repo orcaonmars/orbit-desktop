@@ -172,6 +172,12 @@ export function Onboarding({ connections, onFinish, onSkip }: {
 
   const problemProps = (field: SetupField) => invalid === field && error
     ? { 'aria-invalid': true as const, 'aria-describedby': 'onboard-error' } : {};
+  const modelField = connection && <label className="wide">{uiText(en.model)}<select value={loaded ? connection.model : ''} disabled={waiting || !models.length}
+    ref={modelSelect} {...problemProps('model')} aria-describedby={!models.length ? 'onboard-models-reason' : undefined}
+    onChange={event => { setConnection({ ...connection, model: event.target.value }); clearResult(); }}>
+    <option value="" disabled>{waiting ? uiText(en.looking_for_models) : models.length ? uiText(en.choose_a_model) : uiText(en.no_model_selected)}</option>
+    {models.map(model => <option key={model} value={model}>{model}</option>)}
+  </select></label>;
   return <main className="onboarding scroll" aria-labelledby="onboard-heading">
     <div className="onboard-content">
       <header className="onboard-heading">
@@ -210,13 +216,8 @@ export function Onboarding({ connections, onFinish, onSkip }: {
               placeholder={uiText(en.http_localhost_8000_v1)} value={connection.url} disabled={waiting} ref={urlField} {...problemProps('url')}
               onChange={event => { setConnection({ ...connection, url: event.target.value }); setModels([]); clearResult(); }}/></label>}
             {kind === 'codex' && <CodexSignIn disabled={waiting} onReady={ready => { setSignedIn(ready); clearResult(); }}/>}
-            {kind === 'ollama' && <OllamaSetup disabled={waiting} onModels={loadedModels}/>}
-            {local ? <label className="wide">{uiText(en.model)}<select value={loaded ? connection.model : ''} disabled={waiting || !models.length}
-              ref={modelSelect} {...problemProps('model')} aria-describedby={!models.length ? 'onboard-models-reason' : undefined}
-              onChange={event => { setConnection({ ...connection, model: event.target.value }); clearResult(); }}>
-              <option value="" disabled>{waiting ? uiText(en.looking_for_models) : models.length ? uiText(en.choose_a_model) : uiText(en.no_model_selected)}</option>
-              {models.map(model => <option key={model} value={model}>{model}</option>)}
-            </select></label> : kind !== 'codex' && <>
+            {kind === 'ollama' && <OllamaSetup disabled={waiting} onModels={loadedModels}>{modelField}</OllamaSetup>}
+            {local ? kind !== 'ollama' && modelField : kind !== 'codex' && <>
               <label>{uiText(en.model_id)}<input required value={connection.model} list="onboard-models" maxLength={256}
                 disabled={waiting} placeholder={uiText(en.enter_a_model_id)} ref={modelInput} {...problemProps('model')}
                 onChange={event => { setConnection({ ...connection, model: event.target.value }); clearResult(); }}/>
