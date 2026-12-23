@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { accentNames, defaultAccent } from '../src/shared';
 
 function rgb(color: string) {
   return [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16));
@@ -16,6 +17,16 @@ function luminance(rgb: number[]) {
 function contrast(a: string, b: string | number[]) {
   const [dark, light] = [luminance(rgb(a)), luminance(typeof b === 'string' ? rgb(b) : b)].sort((x, y) => x - y);
   return (light + .05) / (dark + .05);
+}
+
+/** How far apart two colors look (OKLab). Under about 0.08 they are easy to mix up in small text. */
+function difference(a: string, b: string) {
+  const [first, second] = [a, b].map(color => {
+    const [r, g, b] = rgb(color).map(channel => channel / 255).map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
+    const l = Math.cbrt(.4122 * r + .5363 * g + .0515 * b), m = Math.cbrt(.2119 * r + .6807 * g + .1074 * b), s = Math.cbrt(.0883 * r + .2817 * g + .63 * b);
+    return [.2105 * l + .7936 * m - .0041 * s, 1.978 * l - 2.4286 * m + .4506 * s, .0259 * l + .7828 * m - .8087 * s];
+  });
+  return Math.hypot(...first.map((value, index) => value - second[index]));
 }
 
 function composite(foreground: string, background: string) {
@@ -36,7 +47,7 @@ for (const [theme, extra] of [
   ['Night', {}], ['Paper', paper], ['Midnight', colors(':root[data-theme=midnight]')],
 ] as const) {
   it('meets text and accent contrast in ' + theme, () => {
-    for (const name of ['sun', 'tide', 'nebula', 'ember', 'glacier']) {
+    for (const name of Object.keys(accentNames)) {
       const selector = (theme === 'Paper' ? ':root[data-theme=light]' : ':root') + '[data-accent=' + name + ']';
       const palette = { ...night, ...extra, ...colors(selector) };
       // Red buttons and the Full autonomy badge write in the background color.
@@ -47,7 +58,12 @@ for (const [theme, extra] of [
           expect(contrast(palette[fg], palette[bg]), name + ' ' + fg + ' on ' + bg).toBeGreaterThanOrEqual(4.5);
         }
       }
-      expect(contrast(palette['accent-fill'], palette.bg), name + ' fill on bg').toBeGreaterThanOrEqual(3);
+      // Buttons, checkboxes and focus rings: their edge on every surface they sit on.
+      for (const bg of ['bg', 'sidebar', 'surface', 'surface-2', 'raised']) {
+        for (const edge of ['accent', 'accent-fill']) {
+          expect(contrast(palette[edge], palette[bg]), name + ' ' + edge + ' edge on ' + bg).toBeGreaterThanOrEqual(3);
+        }
+      }
       expect(contrast(palette['on-accent'], palette['accent-fill']), name + ' text on fill').toBeGreaterThanOrEqual(4.5);
       const soft = composite(palette['accent-soft'], palette.bg);
       for (const fg of ['accent', 'text']) {
@@ -57,9 +73,39 @@ for (const [theme, extra] of [
   });
 }
 
+for (const [theme, palette] of [['Night', night], ['Paper', { ...night, ...paper }], ['Midnight', { ...night, ...colors(':root[data-theme=midnight]') }]] as const) {
+  it('keeps success, warning and error readable and apart from Tide in ' + theme, () => {
+    const status = ['positive', 'warning', 'negative'];
+    for (const name of status) {
+      for (const bg of ['bg', 'surface', 'surface-2', 'raised']) {
+        expect(contrast(palette[name], palette[bg]), name + ' on ' + bg).toBeGreaterThanOrEqual(4.5);
+      }
+      // Labels sit on a light tint of their own color, 14% at most.
+      const tint = 'rgba(' + [...rgb(palette[name]), .14].join(',') + ')';
+      for (const bg of ['bg', 'surface']) {
+        expect(contrast(palette[name], composite(tint, palette[bg])), name + ' on its tint over ' + bg).toBeGreaterThanOrEqual(4.5);
+      }
+      for (const other of ['accent', ...status].filter(other => other !== name)) {
+        expect(difference(palette[name], palette[other]), name + ' next to ' + other).toBeGreaterThan(.08);
+      }
+    }
+  });
+}
+
+it('starts from the default accent until a choice is known', () => {
+  expect(defaultAccent).toBe('tide');
+  expect(night.accent).toBe('#5FD0BF');
+  expect(paper.accent).toBe('#0F6B63');
+  // The default needs no rule of its own. Every other accent has one.
+  for (const name of Object.keys(accentNames)) {
+    expect('accent' in colors(':root[data-accent=' + name + ']'), name).toBe(name !== defaultAccent);
+    expect('accent' in colors(':root[data-theme=light][data-accent=' + name + ']'), name).toBe(name !== defaultAccent);
+  }
+});
+
 it('matches Paper and its accent overrides in System light mode', () => {
   expect(colors(':root[data-theme=system]')).toEqual(paper);
-  for (const name of ['tide', 'nebula', 'ember', 'glacier']) {
+  for (const name of Object.keys(accentNames).filter(name => name !== defaultAccent)) {
     expect(colors(':root[data-theme=system][data-accent=' + name + ']'))
       .toEqual(colors(':root[data-theme=light][data-accent=' + name + ']'));
   }

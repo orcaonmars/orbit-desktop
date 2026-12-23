@@ -26,7 +26,8 @@ it('loads both alpha chats and their original turns, settings and local connecti
   expect(table[1]).toContain('| Pears | 2 |');
   expect(table[1]).toMatch(/python\nprint\(2\)/);
   expect(data.theme).toBe('dark');
-  expect(data.accent).toBe('sun');
+  // 0.1.0 had no accents, so nobody chose one.
+  expect(data.accent).toBe('tide');
   expect(data.prompts).toEqual([{ title: 'Make an outline', text: 'Make a short outline for these notes.' }]);
   expect(data.personas).toEqual([{ name: 'Study guide', tagline: '', greeting: '', instructions: 'Explain each step in plain words.', starters: [] }]);
   expect(data.connections).toEqual([expect.objectContaining({ name: 'Local model', kind: 'custom', model: 'Local model', url: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\/v1$/) })]);

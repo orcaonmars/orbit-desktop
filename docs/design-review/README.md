@@ -27,3 +27,12 @@ Pairs named `*-geist-dark-*` and `*-geist-light-*`, 1280 × 800 at 2x, from the 
 | Screen | What changed |
 | --- | --- |
 | `desktop-empty-geist`, `desktop-settings-geist`, `desktop-dialog-geist` | Titles are Geist 600 instead of Instrument Serif, at the same sizes. The dialog is the review before a reply continues on another service. |
+
+## Tide by default
+
+Pairs named `*-tide-dark-*` and `*-tide-light-*`, made the same way as the Geist pairs.
+
+| Screen | What changed |
+| --- | --- |
+| `desktop-empty-tide`, `desktop-chat-tide`, `desktop-settings-tide` | A new install starts with the Tide accent instead of Sun. Nothing moved. |
+| `desktop-approval-tide` | Waiting for approval has its own yellow. It used to borrow the accent. |

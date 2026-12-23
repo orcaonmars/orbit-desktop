@@ -7,4 +7,4 @@
   border-color:var(--accent); color:var(--accent);
 }
 .drive-companion button.resume { color:var(--accent); background:var(--accent-soft); }
-.drive-companion.paused .drive-companion-heading { color:var(--accent); }
+.drive-companion.paused .drive-companion-heading { color:var(--warning); }

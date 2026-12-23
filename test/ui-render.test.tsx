@@ -161,7 +161,7 @@ describe('utility panels', () => {
     const button = renderToStaticMarkup(<ContextRing used={90_000} limit={100_000} onSummarize={nothing}/>);
     expect(button).toContain('<button');
     expect(button).toContain('About 90,000 of 100,000 tokens used (90%). Orbit summarizes older work at 80%.');
-    expect(button).toContain('var(--warning, var(--accent))');
+    expect(button).toContain('stroke="var(--warning)"');
     const plain = renderToStaticMarkup(<ContextRing used={60_000} limit={100_000}/>);
     expect(plain).toContain('role="img"');
     expect(plain).toContain('Older messages may be left out.');

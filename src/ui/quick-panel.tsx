@@ -1,7 +1,7 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Attachment, Message, Thread } from '../shared';
+import { defaultAccent, type Attachment, type Message, type Thread } from '../shared';
 import type { QuickInfo } from '../quick-ask';
 import { Icon, OrbitIndicator, RenderMessage, ThoughtLine } from './visuals';
 import { ErrorNote } from './error-note';
@@ -69,7 +69,7 @@ export default function QuickPanel() {
   const showingReply = Boolean(question || error);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = info.theme;
-    document.documentElement.dataset.accent = info.accent ?? 'sun';
+    document.documentElement.dataset.accent = info.accent ?? defaultAccent;
     document.documentElement.dataset.readingFont = info.readingFont ?? 'sans';
     const element = root.current;
     if (!element) return;

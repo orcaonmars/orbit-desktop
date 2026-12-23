@@ -3,7 +3,7 @@ import { localizedUploadReview, message as uiText, startLocale, subscribeLocale,
 import { afterRelayEdit } from '../relay';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { currentPlan, planRevision, uploadAccept, type Attachment, type PhoneHealth, type AppData, type Connection, type StreamEvent, type Thread, type ToolStep } from '../shared';
+import { currentPlan, defaultAccent, planRevision, uploadAccept, type Attachment, type Accent, type PhoneHealth, type AppData, type Connection, type StreamEvent, type Thread, type ToolStep } from '../shared';
 import { Icon, Mark, OrbitIndicator, RenderMessage, ThoughtLine } from './visuals';
 import { chatGroupLabel, groupChats } from './groups';
 import { ModelMenu } from './model-menu';
@@ -108,8 +108,9 @@ const Fleet = lazy(() => import('./fleet').then(({ Fleet }) => ({ default: Fleet
 const BrowserPreviewCard = lazy(() => import('./browser-preview'));
 const ApprovalActions = lazy(() => import('./approval-actions').then(({ ApprovalActions }) => ({ default: ApprovalActions })));
 
-const blankData: AppData = { theme: 'dark', firstRun: false, connections: [], threads: [], prompts: [], personas: [] };
-const fixture = new URLSearchParams(location.search).get('fixture');
+const route = new URLSearchParams(location.search);
+const blankData: AppData = { theme: 'dark', accent: route.get('accent') as Accent ?? undefined, firstRun: false, connections: [], threads: [], prompts: [], personas: [] };
+const fixture = route.get('fixture');
 type Comparison = { threadId: string; originalId: string; model: string; candidateId?: string; error?: string };
 
 function App() {
@@ -520,7 +521,7 @@ function App() {
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = data.theme;
-    root.dataset.accent = data.accent ?? 'sun';
+    root.dataset.accent = data.accent ?? defaultAccent;
     root.dataset.readingFont = data.readingFont ?? 'sans';
     for (const [name, value] of Object.entries(fontVariables(data.fonts))) {
       if (value) root.style.setProperty(name, value); else root.style.removeProperty(name);
@@ -1927,7 +1928,6 @@ function App() {
   </div>;
 }
 
-const route = new URLSearchParams(location.search);
 const root = createRoot(document.getElementById('root')!);
 const renderOrbit = () => root.render(<ErrorBoundary>{route.has('quick-ask')
   ? <Suspense fallback={null}><QuickPanel/></Suspense>
