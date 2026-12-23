@@ -52,7 +52,7 @@ export function limitReply(kind: ProviderKind, body: ChatBody, price: ReplyPrice
   }
   const room = left - micros(price, tokens, 0);
   const reply = price.output ? Math.min(price.most, Math.floor(room / price.output)) : price.most;
-  if (tokens > longInput || room < 0 || reply < useful) throw new SpendCapError();
+  if (tokens > longInput || !(room >= 0 && reply >= useful)) throw new SpendCapError();
   // Both names include hidden thinking. OpenAI's thinking models refuse the older one.
   return { micros: micros(price, tokens, reply), fields: { ...(messages === body.messages ? {} : { messages }),
     ...(kind === 'openai' || kind === 'groq' ? { max_completion_tokens: reply } : { max_tokens: reply }),
