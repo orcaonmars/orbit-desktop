@@ -82,5 +82,5 @@ export async function readInside(root: string, path: string): Promise<Buffer | u
   } finally { await handle.close(); }
 }
 
-/** Deletes a folder with everything in it. A link in it, or in its place, goes itself, never what it leads to. Git can follow a junction when it deletes. */
+/** Deletes a folder with everything in it. A link in it, or in its place, goes itself, never what it leads to. Git on Windows can leave a copy with a junction in it behind. */
 export const removeFolder = (root: string) => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });

@@ -98,7 +98,7 @@ export async function finishWorktree(worktree: FleetWorktree, title: string, mod
   }
   if (exists) {
     if (mode === 'keep') {
-      // Git refuses to remove a copy with unsaved work or submodules, so ask it only then. It can follow a junction when it deletes.
+      // Git refuses to remove a copy with unsaved work or submodules, so ask it only then. Orbit deletes the files itself, because Git on Windows can leave a copy with a junction in it behind.
       const unsaved = (await inCopy(['status', '--porcelain', '--untracked-files=all', '--ignore-submodules=none'])).trim();
       const modules = await lstat(resolve(worktree.root, (await inCopy(['rev-parse', '--git-path', 'modules'])).trim())).catch(() => undefined);
       // A submodule can hold commits of its own. A list that is too long to read is Git's to judge.
