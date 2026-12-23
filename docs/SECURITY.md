@@ -56,6 +56,11 @@ This doesn't stop someone who can replace the whole program: `Orbit.exe` itself 
 Only Orbit's own pages, in Orbit's own windows, can ask the app to do anything. Orbit opens only web links in
 your browser, and asks first for links in answers. The Windows microphone settings page is the one exception.
 
+Canvas shows HTML and SVG from answers in a sandbox with no network and no access to Orbit. Mermaid diagrams are drawn
+there too, under a tighter policy: one script, known by its hash, and no pictures or fonts. Diagram text can't change
+Mermaid's security settings. Links, click actions, HTML labels and pictures are left out. Text over 50,000 characters isn't
+drawn, and a drawing that takes over 10 seconds is stopped. The text stays readable either way.
+
 ## Phone access
 
 Pair only after checking the PC fingerprint. One-time codes expire after five minutes. The connection

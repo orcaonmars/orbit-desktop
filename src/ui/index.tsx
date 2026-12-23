@@ -471,7 +471,7 @@ function App() {
       if (fixture === 'long-chat') setActive('benchmark');
       if (fixture === 'attachments') setActive('fixture-attachments');
       if (fixture === 'compare') setActive('fixture-compare');
-      if (fixture === 'canvas-code' || fixture === 'canvas-preview') setActive('fixture-canvas');
+      if (fixture?.startsWith('canvas-')) setActive('fixture-canvas');
       if (fixture === 'temporary') setActive('fixture-temp');
       if (fixture === 'project') setOpenProjectId('field-study');
       if (['external', 'delegate', 'checkpoint', 'plan', 'controls'].includes(fixture ?? '')) setActive('fixture-review');

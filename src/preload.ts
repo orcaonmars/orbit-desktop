@@ -108,6 +108,7 @@ const orbit: Orbit = {
   proposeChatExport: (id, format) => ipcRenderer.invoke('orbit:proposeChatExport', id, format),
   copyChatCode: id => ipcRenderer.invoke('orbit:copyChatCode', id),
   previewCanvas: source => ipcRenderer.invoke('orbit:previewCanvas', source),
+  previewDiagram: source => ipcRenderer.invoke('orbit:previewDiagram', source),
   releaseCanvas: id => ipcRenderer.invoke('orbit:releaseCanvas', id),
   setCanvasWidth: width => ipcRenderer.invoke('orbit:canvasWidth', width),
   saveArtifactEdit: (threadId, key, source) => ipcRenderer.invoke('orbit:artifactEdit', threadId, key, source),

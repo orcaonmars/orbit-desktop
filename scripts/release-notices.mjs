@@ -35,6 +35,9 @@ export async function copyReleaseNotices(app, version) {
       if (!licenses.length) throw new Error('No license file was found for ' + name + '.');
       for (const license of licenses) await cp(join(root, license.name), join(destination, license.name));
     }
+    // Mermaid's packages list the code they adapted from other projects in this file.
+    await cp(join(root, 'THIRD_PARTY_NOTICES'), join(destination, 'THIRD_PARTY_NOTICES'))
+      .catch(error => { if (error.code !== 'ENOENT') throw error; });
   }
   await cp(join('third-party', 'licenses', 'katex-fonts.txt'), join(licenseRoot, 'katex', 'LICENSE-FONTS'));
   await cp(join('node_modules', 'unpdf', 'dist', 'licenses'), join(licenseRoot, 'unpdf', 'bundled'), { recursive: true });

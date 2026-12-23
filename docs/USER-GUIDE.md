@@ -27,6 +27,10 @@ Reopen a chat, project or Quick Ask to continue typing where you left off. Orbit
 
 Sending a message or deleting its chat clears that draft. In Quick Ask, press **Ctrl+N** to start over. Temporary chats, attachments you have yet to send and unsaved Canvas edits stay in the current session.
 
+## See a diagram
+
+When a reply has a `mermaid` block, choose **Canvas** above it to see the diagram. It is drawn on this PC, without links or pictures. Choose **Code** for its text and **Copy** to take the text elsewhere. A diagram that is too large, takes too long or has a mistake shows its text instead.
+
 ## Work in a project
 
 Choose **New task**, open a folder and ask for a plan. Plan can inspect files. **Start** switches to Act. File writes show a diff and commands show a preview by default. Open **Task controls** to allow, ask about or deny individual tools. General PowerShell commands always need approval. File restores also require review.

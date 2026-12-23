@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import ts from 'typescript';
 import { button, run, stats, visible } from './launch.mjs';
 import longChat from './long-chat.cjs';
+import { diagrams } from './diagrams.mjs';
 
 // This is a source precondition, not a native-dialog test. If main starts handling
 // the decode error differently, the fixture must not silently keep the #262 guard current.
@@ -366,6 +367,8 @@ async function backupImport(client, page) {
     'A damaged backup file must explain how to choose a new file, not ask for a pasted code');
 }
 
+await run('diagrams',diagrams);
+console.log('Diagrams and math passed in both themes, offline.');
 // Fresh processes, storage and provider state on every pass. A failed pass is never retried.
 for(let pass=1;pass<=3;pass++){
   await run('app',setupAndChat);

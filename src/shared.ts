@@ -8,6 +8,8 @@ import type { FontPrefs } from './preferences';
 export type Theme = 'system' | 'dark' | 'light' | 'midnight';
 export type Accent = 'sun' | 'tide' | 'nebula' | 'ember' | 'glacier';
 export type ReadingFont = 'sans' | 'serif';
+/** The longest Mermaid text Canvas draws, in characters. */
+export const diagramLimit = 50_000;
 export const themeNames: Record<Theme, string> = { system: 'System', dark: 'Night', light: 'Paper', midnight: 'Midnight' };
 export const accentNames: Record<Accent, string> = { sun: 'Sun', tide: 'Tide', nebula: 'Nebula', ember: 'Ember', glacier: 'Glacier' };
 /** What a new install starts with, and what shows until a choice is known. The base colors in theme.css match it. */
@@ -521,6 +523,7 @@ export interface Orbit {
   >;
   copyChatCode(id: string): Promise<Reply<void>>;
   previewCanvas(source: string): Promise<Reply<string>>;
+  previewDiagram(source: string): Promise<Reply<string>>;
   releaseCanvas(id: string): Promise<Reply<void>>;
   setCanvasWidth(width: number): Promise<Reply<void>>;
   saveArtifactEdit(threadId: string, key: string, source: string): Promise<Reply<string>>;

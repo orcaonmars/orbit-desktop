@@ -28,6 +28,14 @@ Pairs named `*-geist-dark-*` and `*-geist-light-*`, 1280 × 800 at 2x, from the 
 | --- | --- |
 | `desktop-empty-geist`, `desktop-settings-geist`, `desktop-dialog-geist` | Titles are Geist 600 instead of Instrument Serif, at the same sizes. The dialog is the review before a reply continues on another service. |
 
+## Diagrams in Canvas
+
+Pairs named `desktop-canvas-diagram-dark-*` and `desktop-canvas-diagram-light-*`, 1280 × 800 at 2x, captured with `--orbit-capture=canvas-diagram --orbit-capture-hires`.
+
+| Screen | What changed |
+| --- | --- |
+| `desktop-canvas-diagram` | A `mermaid` block opens as a drawing in Orbit's neutral colors. Before, Canvas showed only its text. |
+
 ## Tide by default
 
 Pairs named `*-tide-dark-*` and `*-tide-light-*`, made the same way as the Geist pairs.
