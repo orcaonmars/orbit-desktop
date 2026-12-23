@@ -30,6 +30,11 @@ const chinese = new Map<string, string>([
   // Notifications
   ['Your reply is ready.', '回复已就绪。'],
   ['A fleet task finished.', '一项 Fleet 任务已完成。'],
+  // Adding an agent
+  ['Add an agent', '添加代理程序'],
+  ['Let Fleet start this program?', '允许 Fleet 启动这个程序吗？'],
+  ['It runs as you, with its own tools, sign-in and bill. Orbit can’t limit what it does. It starts only when you choose it for a task.', '它以你的身份运行，使用自己的工具、登录和账单。Orbit 无法限制它的行为。只有你为任务选择它时，它才会启动。'],
+  ['Add agent', '添加代理程序'],
   // Update restart
   ['Restart Orbit', '重启 Orbit'],
   ['Unsaved text and attachments will be lost.', '未保存的文字和附件将会丢失。'],

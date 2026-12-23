@@ -3,6 +3,7 @@ import type { LeadOpenTask } from '../../fleet-lead';
 import { nativeText } from '../native-text';
 import type { PreparedApply } from './lead-git';
 import type { PreparedUndo } from './lead-undo';
+import { commandLine, type SavedAgent } from './agents';
 
 type Owner = Pick<BrowserWindow, 'isDestroyed' | 'isVisible' | 'isFocused' | 'isMinimized'>;
 
@@ -27,6 +28,12 @@ export function leadApplyDialog<T extends Owner>(getWindow: () => T | undefined,
       + (tested === 'passed' && review.touched?.length ? nativeText('This work also changed files those checks rely on: {0}', review.touched.slice(0, 5).join(', ') + (review.touched.length > 5 ? '…' : '')) + '\n' : '')
       + (open.length ? nativeText('Unfinished or out-of-date tasks: {0}', open.map(item => item.task).join(', ')) + '\n' : '') + listed(review),
     nativeText('Apply to my branch'));
+}
+
+/** Before Orbit saves a program that the owner may start later. */
+export function agentDialog<T extends Owner>(getWindow: () => T | undefined, show: Show<T>) {
+  return async (agent: SavedAgent) => ask(getWindow, show, nativeText('Add an agent'), nativeText('Let Fleet start this program?'), commandLine(agent) + '\n\n'
+    + nativeText('It runs as you, with its own tools, sign-in and bill. Orbit can’t limit what it does. It starts only when you choose it for a task.'), nativeText('Add agent'));
 }
 
 /** Files that later commits touched too, so the owner's yes covers them. */

@@ -83,6 +83,9 @@ export async function finishWorktree(worktree: FleetWorktree, title: string, mod
     }
   }
   if (mode === 'keep' && exists) {
+    // A program in the copy can switch it to another branch. Saving there would change that branch instead of the task's own.
+    const head = await inCopy(['symbolic-ref', '--quiet', 'HEAD']).then(name => name.trim(), error => { if (error instanceof Error && 'git' in error) return ''; throw error; });
+    if (head !== 'refs/heads/' + worktree.branch) throw new Error(`The copy is no longer on its branch, so nothing was saved or removed. Switch it back to ${worktree.branch}, then try again.`);
     const listed = (await inCopy(['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all'])).split('\0').filter(Boolean);
     if (listed.length) {
       const link = await linkOnTheWay(worktree.root, listed.map(row => row.slice(3)));

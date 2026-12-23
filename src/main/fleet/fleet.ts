@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { isKeylessProvider, presets, type KeylessProviderKind, type ProviderKind } from '../../shared';
-import { budgetFromHours, budgetUsedNote, fleetLimits, spendCapFromUsd, spendCapNote, spendCapReached, spendLeft, spendUnpricedNote, steerLimits, type FleetApproval, type FleetAutonomy, type FleetBrowse, type FleetKey, type FleetSnapshot, type FleetTask, type FleetTotals, type FleetTurn, type FleetWorktree } from '../../fleet-types';
+import { isKeylessProvider, presets, type KeylessProviderKind } from '../../shared';
+import { agentKept, budgetFromHours, budgetUsedNote, fleetLimits, spendCapFromUsd, spendCapNote, spendCapReached, spendLeft, spendUnpricedNote, steerLimits, type FleetApproval, type FleetAutonomy, type FleetBrowse, type FleetKey, type FleetSnapshot, type FleetTask, type FleetTotals, type FleetTurn, type FleetWorktree } from '../../fleet-types';
 import { classifyStatus, type KeyOutcome, type KeyPool, type Lease } from './keys';
 import { assess, extractCheckpoint, interruptionNote, interruptionNudge, markStep, nudgeFor, nudges, parseStatus, stepWindow, stuckSteps, type StepMark } from './monitor';
 import { retryDelayMs } from '../../continuity-status';
@@ -8,6 +8,7 @@ import { pageReview } from '../page-scope';
 import { friendlyError } from '../../friendly-error';
 import { SpendCapError } from './reply-limit';
 import { refused } from './spend';
+import type { AgentHooks } from './agent-run';
 
 export interface TurnRequest {
   task: FleetTask;
@@ -22,6 +23,8 @@ export interface TurnRequest {
   beforeEffect: () => Promise<void>;
   /** Report the reply's cost as soon as it is known, so a stop or a failed step cannot lose it. Counted once per turn. */
   onCost?: (costMicros: number | undefined) => void;
+  /** Present for a separate agent program, which works until it is done instead of taking turns. */
+  agent?: AgentHooks;
   /** Present under a spending cap. Hold the most a request can cost before it is sent. It is counted until the real cost arrives. */
   money?: { left(): number; hold(micros: number): Promise<void> };
 }
@@ -31,6 +34,8 @@ export interface TurnResult extends TurnOutcome {
   tokens: number;
   /** Estimated cost of this turn in millionths of a dollar. Absent when the reply's usage can't be priced. */
   costMicros?: number;
+  /** An agent ended without finishing. */
+  problem?: string;
 }
 
 export type TurnRunner = (request: TurnRequest) => Promise<TurnResult>;
@@ -92,7 +97,8 @@ export interface CreateTaskInput {
   id?: string;
   title?: string;
   goal: string;
-  provider: ProviderKind | 'any';
+  provider: FleetTask['provider'];
+  agent?: FleetTask['agent'];
   model: string;
   effort?: FleetTask['effort'];
   maxTurns?: number;
@@ -157,6 +163,8 @@ export class Fleet {
   /** Each task's recent steps, and whether it was already told to stop repeating them. Kept in memory only. */
   readonly #steps = new Map<string, { marks: StepMark[]; warned: number }>();
   leadTurns?: LeadTurns;
+  /** Requests of running agents that wait for a person. Each answer is used once. */
+  readonly #asks = new Map<string, { approval: string; blocked: () => string | undefined; answer: (yes: boolean) => void }>();
   #concurrency: number;
   #timer?: ReturnType<typeof setInterval>;
 
@@ -212,6 +220,7 @@ export class Fleet {
       provider: input.provider,
       model: input.model.trim(),
       ...(input.effort ? { effort: input.effort } : {}),
+      ...(input.agent ? { agent: input.agent } : {}),
       ...(input.workspace ? { workspace: input.workspace, workspaceId: input.workspaceId } : {}),
       ...(input.workspace && input.worktree ? { worktree: input.worktree } : {}),
       autonomy: input.autonomy ?? 'review',
@@ -367,6 +376,8 @@ export class Fleet {
     for (const [id, controller] of this.#controllers) {
       const task = this.#tasks.get(id);
       if (!task || controller.signal.aborted) continue;
+      // A person can take as long as they like to answer.
+      if (this.#asks.has(id)) continue;
       if (now - task.lastActivity > (task.effectInFlight ? this.#effectStallMs : this.#stallMs)) controller.abort(new StallError('stalled'));
     }
     let running = this.#controllers.size;
@@ -381,7 +392,7 @@ export class Fleet {
         this.#save(task);
         continue;
       }
-      if (!isKeylessProvider(task.provider) && !this.#pool.hasUsableKey(task.provider)) {
+      if (task.provider !== 'agent' && !isKeylessProvider(task.provider) && !this.#pool.hasUsableKey(task.provider)) {
         task.status = 'needs-attention';
         task.health = 'healthy';
         task.error = task.provider === 'any'
@@ -395,7 +406,7 @@ export class Fleet {
         continue;
       }
       if (this.#pauseForSpend(task)) continue;
-      const source = isKeylessProvider(task.provider) ? task.provider : this.#pool.lease(task.provider);
+      const source = task.provider === 'agent' || isKeylessProvider(task.provider) ? task.provider : this.#pool.lease(task.provider);
       if (!source) {
         this.#markWaiting(task, now);
         continue;
@@ -423,7 +434,7 @@ export class Fleet {
     const now = this.#clock();
     const keys = this.#pool.list();
     const tasks = [...this.#tasks.values()].sort((a, b) => b.createdAt - a.createdAt);
-    const keylessTurns = tasks.filter(task => isKeylessProvider(task.provider)).flatMap(task => task.turns)
+    const keylessTurns = tasks.filter(task => task.provider !== 'agent' && isKeylessProvider(task.provider)).flatMap(task => task.turns)
       .filter(turn => turn.status === 'done' || turn.tokens > 0);
     const totals: FleetTotals = {
       keys: keys.length,
@@ -492,7 +503,7 @@ export class Fleet {
 
   #markWaiting(task: FleetTask, now: number) {
     if (task.status === 'waiting-key') {
-      const free = this.#pool.nextFreeAt(task.provider);
+      const free = task.provider === 'agent' ? undefined : this.#pool.nextFreeAt(task.provider);
       const note = free ? `All keys are resting. The next one is free in ${Math.max(1, Math.ceil((free - now) / 1000))} seconds.`
         : 'Waiting for a free key.';
       if (note !== task.healthNote) task.healthNote = note;
@@ -503,7 +514,7 @@ export class Fleet {
     this.#save(task);
   }
 
-  #start(task: FleetTask, source: Lease | KeylessProviderKind, now: number) {
+  #start(task: FleetTask, source: Lease | KeylessProviderKind | 'agent', now: number) {
     task.status = 'running';
     task.effectInFlight = false;
     task.retryAt = undefined;
@@ -511,13 +522,106 @@ export class Fleet {
     task.healthNote = '';
     const controller = new AbortController();
     this.#controllers.set(task.id, controller);
-    const flight = this.#run(task, source, controller).finally(() => {
+    const flight = (source === 'agent' ? this.#runAgent(task, controller) : this.#run(task, source, controller)).finally(() => {
       this.#controllers.delete(task.id);
       this.#flights.delete(task.id);
       this.#notify();
     });
     this.#flights.set(task.id, flight);
     this.#save(task);
+  }
+
+  /**
+   * An agent is one long step that can change files at any time. So it counts as an action under way: after a crash or a
+   * restart nothing starts it again by itself, and its slot and copy stay taken until the program is really gone.
+   */
+  async #runAgent(task: FleetTask, controller: AbortController) {
+    const { signal } = controller, name = task.agent?.name ?? 'The agent', nudge = nudges.start;
+    const current = () => this.#controllers.get(task.id) === controller;
+    const alive = () => { if (!signal.aborted && current() && task.status === 'running') task.lastActivity = this.#clock(); };
+    const note: AgentHooks['note'] = item => {
+      if (!task.agent || !current()) return;
+      task.agent.notes = [...(task.agent.notes ?? []), { at: this.#clock(), ...item }].slice(-agentKept.notes);
+      this.#save(task);
+      this.#notify();
+    };
+    const turn = (status: FleetTurn['status'], text = '') => {
+      task.turns = [...task.turns, { index: task.turns.length + 1, at: this.#clock(), keyLabel: name, nudge, status, text: text.slice(-20_000), tokens: 0 }].slice(-200);
+    };
+    try {
+      await this.#beforeEffect(task, controller);
+      const result = await this.#runTurn({ task, system: '', history: [], signal, onProgress: alive, beforeEffect: async () => {}, agent: {
+        note,
+        latest: text => { if (task.agent && current()) task.agent.latest = text; },
+        guidance: () => {
+          const { guidance } = task;
+          if (!guidance?.length) return;
+          delete task.guidance;
+          task.steered = [...(task.steered ?? []), ...guidance].slice(-steerLimits.kept);
+          this.#save(task);
+          return guidanceNote(guidance);
+        },
+        ask: (approval, blocked, gone) => new Promise(done => {
+          const over = AbortSignal.any([signal, gone]);
+          if (over.aborted || !current()) return done(false);
+          const finish = (yes: boolean) => {
+            over.removeEventListener('abort', cancel);
+            this.#asks.delete(task.id);
+            if (task.approval?.id === approval.id) delete task.approval;
+            // An ended task keeps the state that ended it. Marked as running, it would start again by itself.
+            if (task.status === 'needs-attention' && current() && !signal.aborted) Object.assign(task, { status: 'running', healthNote: '', lastActivity: this.#clock() });
+            this.#save(task);
+            this.#notify();
+            done(yes);
+          };
+          const cancel = () => finish(false);
+          over.addEventListener('abort', cancel, { once: true });
+          this.#asks.set(task.id, { approval: approval.id, blocked, answer: yes => {
+            note({ title: approval.detail.split('\n')[0].slice(0, 200), answer: yes ? 'approved' : 'declined' });
+            finish(yes);
+          } });
+          Object.assign(task, { approval, status: 'needs-attention', health: 'healthy', healthNote: 'Waiting for your approval.' });
+          this.#save(task);
+          this.#notify();
+        }),
+      } });
+      signal.throwIfAborted();
+      turn('done', result.text);
+      task.pendingNudge = nudge;
+      if (result.problem) Object.assign(task, { status: 'needs-attention', health: 'healthy', healthNote: '', error: result.problem });
+      else {
+        Object.assign(task, { status: 'done', health: 'finished', healthNote: 'The agent finished. Check its changes in the copy.', pendingNudge: '' });
+        observe(this.#onFinished, this.#onError);
+      }
+    } catch (error) {
+      const { reason } = signal, stalled = reason instanceof StallError;
+      turn(stalled ? 'stalled' : 'failed');
+      // The owner or Orbit itself ended it, and the task already says so, unless it was waiting for an answer when Orbit closed.
+      if (reason instanceof PauseError || reason instanceof StopError || error instanceof PauseError) {
+        if (signal.aborted && (task.status === 'needs-attention' || task.status === 'running') && !task.error) {
+          Object.assign(task, { status: 'paused', healthNote: task.healthNote.includes('checkpoint') ? task.healthNote : 'Orbit closed while this task was running. Resume to continue.' });
+        }
+        return;
+      }
+      Object.assign(task, { status: 'needs-attention', health: stalled ? 'stalled' : 'healthy', healthNote: '',
+        error: stalled ? `${name} sent nothing for ${Math.round(this.#effectStallMs / 60_000)} minutes, so Orbit ended it. Its copy is kept.`
+          : error instanceof Error ? friendlyError(error).message.slice(0, 300) : `${name} could not run. Try again.` });
+    } finally {
+      this.#asks.delete(task.id);
+      if (task.approval?.kind === 'agent') delete task.approval;
+      if (task.agent) delete task.agent.latest;
+      delete task.effectInFlight;
+      this.#save(task);
+    }
+  }
+
+  /** A person's answer to a running agent. The first one counts. A late or repeated one changes nothing. */
+  answerAgent(id: string, approvalId: string, approved: boolean) {
+    const ask = this.#asks.get(id);
+    if (!ask || ask.approval !== approvalId || this.require(id).approval?.id !== approvalId) throw new Error('Nothing is waiting for approval on that task.');
+    const blocked = approved ? ask.blocked() : undefined;
+    ask.answer(approved && !blocked);
+    if (blocked) throw new Error(blocked);
   }
 
   async #run(task: FleetTask, source: Lease | KeylessProviderKind, controller: AbortController) {

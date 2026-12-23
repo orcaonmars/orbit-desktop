@@ -2,9 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { keyedConnections, type ProviderKind } from '../../shared';
-import { fleetApprovalFlags, fleetLimits, steerLimits, type FleetApproval, type FleetApprovalFlag, type FleetHealth, type FleetHistoryWarning, type FleetTask, type FleetTaskStatus, type FleetTurn, type FleetWorktree, type FleetSchedule, type FleetScheduleRun, scheduleRepeats } from '../../fleet-types';
+import { agentKept, fleetApprovalFlags, fleetLimits, steerLimits, type FleetApproval, type FleetApprovalFlag, type FleetTaskAgent, type FleetHealth, type FleetHistoryWarning, type FleetTask, type FleetTaskStatus, type FleetTurn, type FleetWorktree, type FleetSchedule, type FleetScheduleRun, scheduleRepeats } from '../../fleet-types';
 import { pageProposal, pageReview } from '../page-scope';
 import type { PoolRecord } from './keys';
+import { agentLimits, savedAgent, type SavedAgent } from './agents';
 import { interruptionNote, interruptionNudge } from './monitor';
 
 const taskStatuses: FleetTaskStatus[] = ['queued', 'waiting-key', 'running', 'paused', 'needs-attention', 'done', 'stopped'];
@@ -12,7 +13,8 @@ const healthValues: FleetHealth[] = ['healthy', 'stalled', 'drifting', 'looping'
 const providerValues: (ProviderKind | 'any')[] = ['any', 'codex', 'lmstudio', 'ollama', ...keyedConnections];
 const idPattern = /^[a-zA-Z0-9_-]{1,64}$/;
 
-type SharedFile = 'pool.json' | 'schedules.json';
+type SharedFile = 'pool.json' | 'schedules.json' | 'agents.json';
+const sharedNames = { 'pool.json': 'keys', 'schedules.json': 'schedules', 'agents.json': 'agents' };
 
 export interface PoolFile {
   concurrency: number;
@@ -31,7 +33,7 @@ export class FleetStore {
 
   /** Throws while a saved file is waiting to be read, so an empty list cannot replace it. */
   checkReadable(name: SharedFile) {
-    if (this.#unread.has(name)) throw new Error(`Orbit could not read the saved Fleet ${name === 'pool.json' ? 'keys' : 'schedules'}, so it left the file alone. Restart Orbit to try again.`);
+    if (this.#unread.has(name)) throw new Error(`Orbit could not read the saved Fleet ${sharedNames[name]}, so it left the file alone. Restart Orbit to try again.`);
   }
 
   /** Reads one shared file. A damaged file is set aside, and one that cannot be opened is locked against saving. */
@@ -120,6 +122,16 @@ export class FleetStore {
   async saveSchedules(schedules: FleetSchedule[]): Promise<void> {
     this.checkReadable('schedules.json');
     await this.#atomic(this.#dir, 'schedules.json', JSON.stringify(schedules, null, 2));
+  }
+
+  async loadAgents(): Promise<SavedAgent[]> {
+    const value = await this.#shared('agents.json', (item): item is unknown[] => Array.isArray(item));
+    return (value ?? []).map(savedAgent).filter(agent => agent !== undefined).slice(0, agentLimits.saved);
+  }
+
+  async saveAgents(agents: SavedAgent[]): Promise<void> {
+    this.checkReadable('agents.json');
+    await this.#atomic(this.#dir, 'agents.json', JSON.stringify(agents, null, 2));
   }
 
   async #atomic(directory: string, name: string, contents: string) {
@@ -240,11 +252,14 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
   const task = value as Partial<FleetTask>;
   if ('group' in task) return undefined;
   if (typeof task.id !== 'string' || !idPattern.test(task.id)) return undefined;
-  if (!providerValues.includes(task.provider as ProviderKind | 'any')) return undefined;
   const status = taskStatuses.includes(task.status as FleetTaskStatus) ? task.status as FleetTaskStatus : 'paused';
+  const agent = task.provider === 'agent' ? agentOf(task.agent) : undefined;
+  // Without its agent, or without the copy it works in, nothing may stand in for it.
+  if (task.provider === 'agent' ? !agent || status !== 'done' && !(task.workspace && worktreeOf(task.worktree)) : !providerValues.includes(task.provider as ProviderKind | 'any')) return undefined;
   // Only safe provider requests can resume automatically. Outstanding reviews stay pending.
   // Older records have no phase. Do not guess whether an automatic or approved step ran.
-  const uncertain = task.effectInFlight === true || (task.effectInFlight !== false && !task.approval && !task.question && status === 'running' &&
+  // An agent can change files at any time, so one that was still running never continues by itself.
+  const uncertain = task.effectInFlight === true || (task.provider === 'agent' && status === 'running') || (task.effectInFlight !== false && !task.approval && !task.question && status === 'running' &&
     (task.healthNote === 'Running the approved step.' || task.autonomy === 'auto' || task.browse === 'allow'));
   const canWait = !uncertain && status !== 'done' && status !== 'stopped';
   // No stored grant or body: rebuild the page review from the proposal. An uncertain read still waits for Resume.
@@ -263,7 +278,8 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
     id: task.id,
     title: text(task.title, 120, 'Untitled task'),
     goal: text(task.goal, 8000),
-    provider: task.provider as ProviderKind | 'any',
+    provider: task.provider as FleetTask['provider'],
+    ...(agent ? { agent } : {}),
     model: text(task.model, 256),
     ...(typeof task.workspaceId === 'string' && /^\d+:\d+$/.test(task.workspaceId) ? { workspaceId: task.workspaceId } : {}),
     ...(typeof task.workspace === 'string' && task.workspace ? { workspace: text(task.workspace, 1024) } : {}),
@@ -303,6 +319,17 @@ function endedSourceOf(task: Partial<FleetTask>, status: FleetTaskStatus): Pick<
   if (typeof task.endedSource === 'string') return { endedSource: text(task.endedSource, 1024) };
   const ended = status === 'done' && !task.workspace && /^(Work kept on branch orbit\/|The separate copy and its branch were discarded\.)/.test(text(task.healthNote, 300));
   return ended ? { endedSource: '' } : {};
+}
+
+function agentOf(value: unknown): FleetTaskAgent | undefined {
+  const agent = value as Partial<FleetTaskAgent> | null;
+  if (!agent || typeof agent !== 'object' || typeof agent.id !== 'string' || !idPattern.test(agent.id) || typeof agent.name !== 'string' || !agent.name) return undefined;
+  const notes = (Array.isArray(agent.notes) ? agent.notes : []).filter(item => item && ['approved', 'declined', 'refused', 'rule'].includes(item.answer))
+    .slice(-agentKept.notes).map(item => ({ at: count(item.at), title: text(item.title, 300), answer: item.answer, ...(item.reason ? { reason: text(item.reason, 300) } : {}) }));
+  const { changed } = agent;
+  return { id: agent.id, name: text(agent.name, 40), ...(agent.ownBill === true ? { ownBill: true } : {}), ...(notes.length ? { notes } : {}),
+    ...(changed && Array.isArray(changed.paths) ? { changed: { count: count(changed.count), paths: changed.paths.filter(path => typeof path === 'string').slice(0, agentKept.paths).map(path => text(path, 1024)),
+      ...(changed.link ? { link: text(changed.link, 1024) } : {}) } } : {}) };
 }
 
 function worktreeOf(value: unknown): FleetWorktree | undefined {

@@ -1,7 +1,7 @@
 import { commandDangers, stopText } from '../danger';
 import { phoneText, PhoneStream } from './privacy';
 import { basename } from 'node:path';
-import { formatBudget, type FleetTask } from '../../fleet-types';
+import { formatBudget, type AgentAsk, type FleetTask } from '../../fleet-types';
 import { createTwoFilesPatch, formatPatch } from 'diff';
 import { currentPlan, planRevision, type StreamEvent, type Thread, type ToolStep, type WorkspaceChange } from '../../shared';
 import { fleetQuestionLimit, ProtocolError, type FleetAction, type FleetStartInput, type FleetTaskView, type MessageView, type StepView, type TaskEvent, type TaskSnapshot, type TaskSummary } from './protocol';
@@ -21,6 +21,8 @@ export interface FleetBridge {
   steer(id: string, text: string): void;
   /** Answers the question the task is waiting on, then lets it continue. Throws a plain message when it can't. */
   answer(id: string, text: string, revision: string): void;
+  /** Answers a running agent's request, once. */
+  decide?(id: string, approval: string, approve: boolean): void;
   /** The Fleet lead's current run, if this PC has one. */
   lead?: LeadBridge;
 }
@@ -161,6 +163,7 @@ export function snapshot(thread: Thread, busy: boolean): TaskSnapshot {
 export function fleetView(task: FleetTask): FleetTaskView {
   const question = task.question && !task.approval && task.status === 'needs-attention'
     ? phoneText(task.question).slice(0, fleetQuestionLimit) : undefined;
+  const ask = task.approval?.ask, step = ask && agentStep(task.approval!.id, ask);
   return {
     id: task.id, title: phoneText(task.title).slice(0, 120), goal: phoneText(task.goal).slice(0, 500), provider: task.provider, model: task.model,
     status: task.status, health: task.health, healthNote: task.healthNote.slice(0, 200), turns: task.turns.length, maxTurns: task.maxTurns,
@@ -169,9 +172,25 @@ export function fleetView(task: FleetTask): FleetTaskView {
     // Only a question the task is waiting on; an approval is still decided on the desktop.
     ...(question ? { question } : {}),
     ...(question && question === task.question && task.questionRevision ? { questionRevision: task.questionRevision } : {}),
+    ...(ask ? { approval: { id: task.approval!.id, ...(step ? { step } : {}) } } : {}),
     // The plan's id and order only; the project path, scope and commit stay on the PC.
     ...(task.group ? { plan: { id: task.group.id, number: task.group.number, total: task.group.total } } : {}),
   };
+}
+
+/** An agent runs an approved command itself, so the phone asks a second time. */
+export const agentRisk = 'The agent runs this itself, outside Orbit’s command sandbox';
+
+/** The whole request, or nothing when a phone can't show all of it. */
+export function agentStep(id: string, ask: AgentAsk): StepView | undefined {
+  const base = { id, status: 'pending' as const, params: {}, summary: '' };
+  let view: StepView | undefined;
+  if (ask.command !== undefined && !ask.changes && !ask.partly) view = stepView({ ...base, name: 'run_command', params: { command: ask.command }, risks: [agentRisk] } as ToolStep);
+  // Every file it names has to be in the preview.
+  else if (ask.kind === 'edit' && ask.command === undefined && ask.changes && ask.paths.every(path => ask.changes!.some(change => change.path === path))) {
+    view = stepView({ ...base, name: 'edit_file', changes: ask.changes } as ToolStep);
+  }
+  return view && visibleReview(view) ? view : undefined;
 }
 
 export class PhoneHost implements DeskHost {
@@ -311,6 +330,18 @@ export class PhoneHost implements DeskHost {
   controlFleet(id: string, action: FleetAction) {
     if (!this.sharedFleetTasks().some(task => task.id === id)) throw new ProtocolError('not-found', 'This task is not shared.');
     this.fleet().control(id, action);
+  }
+
+  decideFleet(id: string, approval: string, approve: boolean, confirmRisk: boolean) {
+    this.onSharedTask(id, (fleet, task) => {
+      const ask = task.approval?.ask;
+      if (task.approval?.id !== approval) throw new ProtocolError('denied', 'This approval is no longer pending.');
+      if (!ask || !fleet.decide) throw new ProtocolError('denied', 'Review this on the PC.');
+      const step = approve ? agentStep(approval, ask) : undefined;
+      if (approve && !step) throw new ProtocolError('denied', 'Review this step on the desktop to see it in full.');
+      if (step?.risks?.length && !confirmRisk) throw new ProtocolError('denied', 'This command is marked Risky. Confirm it a second time to run it.');
+      fleet.decide(id, approval, approve);
+    }, 'The answer was not sent.');
   }
 
   steerFleet(id: string, text: string) {

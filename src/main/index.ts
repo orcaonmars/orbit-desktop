@@ -112,7 +112,7 @@ import { parseTodos, todoProgress } from '../todos';
 import type { Attachment, PhoneStatus } from '../shared';
 import { decodeChatBackup, encodeChatCode, decodePersona, decodePrompts, encodePersona, encodePrompts, mergeChats, phoneHealth, validatePrompt } from './phone';
 import { FleetService } from './fleet/service';
-import { leadApplyDialog, leadUndoDialog } from './fleet/lead-apply-dialog';
+import { agentDialog, leadApplyDialog, leadUndoDialog } from './fleet/lead-apply-dialog';
 import { fleetFixture } from './fleet/fixture';
 import { McpRegistry } from './mcp/registry';
 import { createMcpClient } from './mcp/http';
@@ -1376,6 +1376,7 @@ async function startBridge() {
       control: (id, action) => requireFleet().control(id, action),
       steer: (id, text) => requireFleet().steer(id, text),
       answer: (id, text, revision) => requireFleet().answer(id, text, revision),
+      decide: (id, approval, approve) => requireFleet().answerAgent(id, approval, approve),
       lead: {
         status: () => requireFleet().lead.status(),
         approve: revision => requireFleet().lead.approve(revision, 'phone'),
@@ -2547,6 +2548,10 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('phoneRemoveFolder', async id => { await requireBridge().removeFolder(expectText(id, 64)); return phoneStatus(); });
   channel('phoneHealth', () => fixtureMode ? { status: 'running', version: '0.4.0' } : phoneHealth());
   channel('fleetSnapshot', () => requireFleet().snapshot());
+  channel('fleetAgents', () => requireFleet().agents());
+  channel('fleetAddAgent', input => requireFleet().addAgent((input ?? {}) as Parameters<FleetService['addAgent']>[0],
+    agentDialog(() => window, (owner, options) => dialog.showMessageBox(owner, options))));
+  channel('fleetRemoveAgent', id => requireFleet().removeAgent(id));
   channel('fleetAccess', request => requireFleet().access(request as Parameters<FleetService['access']>[0]));
   channel('fleetAddKeys', input => requireFleet().addKeys(input as Parameters<FleetService['addKeys']>[0]));
   channel('fleetUseSavedKey', connectionId => requireFleet().useSavedKey(connectionId));
@@ -2557,6 +2562,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const owner = requireFleet();
     if (approved === true && owner.hasPlanReview(id) && !window?.isFocused()) throw new Error('Review this change on the PC first.');
     if (approved === true && owner.hasPageReview(id) && !window?.isFocused()) throw new Error('Review this page on the PC first.');
+    if (approved === true && owner.hasAgentRequest(id) && !window?.isFocused()) throw new Error('Review this request on the PC first.');
     return owner.approve(id, approvalId, approved);
   });
   channel('fleetCheckGoal', (plan, model) => {
@@ -3638,6 +3644,7 @@ async function ready() {
   const manualHistory = new ManualFleetHistory(new ManualFleetHistoryFile(dataPath));
   handleIpc(new LeadDrafts(dataPath, () => Boolean(window?.isFocused()), () => requireFleet().goalReview), manualHistory, nativeLeadProof);
   fleet = new FleetService({
+    version: app.getVersion(),
     onFinished: () => notify('A fleet task finished.'),
     onChange: () => manualHistory.observe(() => requireFleet().snapshot()),
     directory: app.getPath('userData'),

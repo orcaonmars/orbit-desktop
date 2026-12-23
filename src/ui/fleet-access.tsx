@@ -4,6 +4,7 @@ import { presets } from '../shared';
 import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { usd } from './lead-labels';
+import { AgentFacts } from './fleet-agents';
 
 // A plan's names come from a model. They are never rendered as markup or controls.
 const plain = (text: string) => text.replace(/[\p{Bidi_Control}\p{Cc}]/gu, ' ');
@@ -94,7 +95,7 @@ export function AccessFacts({ access, state, ...about }: { access?: FleetAccess;
   return <section className="fleet-access" aria-labelledby={title} aria-busy={state === 'checking'}>
     <h3 id={title}>{uiText(en.fleet_access_title)}{state === 'checking' && <span>{uiText(en.checking_ec963f)}</span>}</h3>
     {state === 'unavailable' && <p role="status">{uiText(en.fleet_access_unavailable)}</p>}
-    {access && state !== 'unavailable' ? <Facts access={access} {...about}/>
+    {access?.agent && state !== 'unavailable' ? <AgentFacts access={access}/> : access && state !== 'unavailable' ? <Facts access={access} {...about}/>
       : <dl>{Object.values(names).map(name => <Row key={name} name={uiText(name)} answer={uiText(state === 'checking' ? en.checking_ec963f : en.l10n_unknown)}/>)}</dl>}
   </section>;
 }

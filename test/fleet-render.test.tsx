@@ -24,7 +24,7 @@ vi.mock('react', async importOriginal => {
 });
 
 const stateOrder = ['section', 'answers', 'snapshot', 'notice', 'busy', 'provider', 'keysText', 'baseUrl', 'label', 'title', 'goal',
-  'model', 'taskProvider', 'maxTurns', 'budgetHours', 'spendCap', 'open', 'now', 'folder', 'autonomy', 'autoAccepted', 'separate', 'browse', 'readPage', 'discarding', 'repeat', 'time', 'day', 'mcp', 'checking', 'signingIn', 'loadError', 'confirmation', 'announcement', 'serverError', 'details', 'assistantHandoff'] as const;
+  'model', 'taskProvider', 'maxTurns', 'budgetHours', 'spendCap', 'open', 'now', 'folder', 'autonomy', 'autoAccepted', 'separate', 'browse', 'readPage', 'discarding', 'repeat', 'time', 'day', 'mcp', 'checking', 'signingIn', 'loadError', 'confirmation', 'announcement', 'serverError', 'details', 'assistantHandoff', 'agentId', 'agentBill', 'agents'] as const;
 type StateName = (typeof stateOrder)[number];
 
 const noop = () => {};
@@ -767,6 +767,38 @@ describe('fleet new task', () => {
     const confirming = article(render({ snapshot: snapshot({ tasks: [task('a', 'done', { workspace: 'C:\\data\\worktrees\\abc', worktree })] }), discarding: 'a' }), 'Task a');
     expect(confirming).toContain('role="alert">Discard the copy and branch orbit/tidy-abc123? Its work is deleted.</span>');
     expect(confirming).toContain('class="primary destructive"');
+  });
+});
+
+describe('a task for an agent program', () => {
+  const agents = [{ id: 'gemini', name: 'Gemini CLI', command: 'gemini --acp', found: true }, { id: 'opencode', name: 'OpenCode', command: 'opencode acp', found: false }];
+  const form = (extra: object = {}) => render({ section: 'create', goal: 'g', agents, agentId: 'gemini', folder: 'C:\\Notes', ...extra });
+  const start = (html: string) => /<button class="primary"[^>]*>Start task/.exec(html)![0];
+  it('offers only agents that are here, names the command and leaves out what Orbit cannot give them', () => {
+    const html = form();
+    expect(html).toContain('<option value="agent:gemini" selected="">Gemini CLI</option>');
+    expect(html).toContain('<option value="agent:opencode" disabled="">OpenCode (not found)</option>');
+    expect(html).toContain('<code>gemini --acp</code>');
+    expect(html).toContain('Orbit can’t limit what it does');
+    expect(html).not.toContain('fleet-separate');
+    expect(start(html)).not.toContain('disabled');
+    expect(start(form({ folder: '' }))).toContain('disabled');
+    // An agent that is gone is never swapped for a provider behind the owner's back: the form asks for a model again.
+    expect(start(form({ agentId: 'opencode' }))).toContain('disabled');
+  });
+  it('asks for a separate yes under a spending cap', () => {
+    expect(form()).not.toContain('doesn’t cover Gemini CLI');
+    expect(form({ spendCap: '2' })).toContain('the spending cap doesn’t cover Gemini CLI. Its own account pays');
+    expect(start(form({ spendCap: '2' }))).toContain('disabled');
+    expect(start(form({ spendCap: '2', agentBill: true }))).not.toContain('disabled');
+  });
+  it('shows who pays, what it asked and what changed, as text', () => {
+    const one = task('a', 'needs-attention', { provider: 'agent', model: 'Gemini CLI', spendCapMicros: 2_000_000, worktree: { root: 'r', branch: 'orbit/a', source: 's' },
+      agent: { id: 'gemini', name: 'Gemini CLI', ownBill: true, latest: '<b>Reading</b>', changed: { count: 1, paths: ['a<i>.md'], link: 'out' }, notes: [{ at: 1, title: '<img>', answer: 'refused', reason: 'Blocked.' }] },
+      approval: { id: 'p', kind: 'agent', summary: 'Gemini CLI wants to run a command', detail: 'npm test', params: {}, requestedAt: 1 } });
+    const html = render({ snapshot: snapshot({ tasks: [one] }) });
+    for (const part of ['Billed by the agent’s own account. The spending cap doesn’t cover it.', 'without asking', '&lt;b&gt;Reading&lt;/b&gt;', 'a&lt;i&gt;.md', 'Refused by Orbit: <bdi>&lt;img&gt;</bdi> · Blocked.', 'It does it by itself after you approve', 'leads out of this task']) expect(html).toContain(part);
+    for (const part of ['Changes wait for your approval', 'Keep as branch', 'US$0.00 of']) expect(html).not.toContain(part);
   });
 });
 

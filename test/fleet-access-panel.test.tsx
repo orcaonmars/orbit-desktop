@@ -110,3 +110,13 @@ it('is a named region next to the buttons that approve or continue a lead run', 
   }
   for (const phase of ['running', 'ready', 'applied'] as const) expect(panel(phase)).not.toContain('fleet-access');
 });
+
+it('says that an agent program is not limited by Orbit, in both languages', async () => {
+  const agent: FleetAccess = { agent: 'Gemini <b>CLI', place: 'copy', path: 'C:\\Orbit\\worktrees', edits: 'sensitive', commands: 'none', checks: 'none', web: 'off', cap: { micros: 2_000_000, held: false, open: ['g'], unpriced: ['g'] },
+    models: [{ model: 'Gemini', billing: 'agent' }] };
+  const shown = html(agent, { kind: 'agent' });
+  expect(shown).toContain('Gemini &lt;b&gt;CLI is a separate program that runs as you');
+  for (const part of ['command sandbox doesn’t cover it', 'also without asking', 'Any file your account can read', 'Orbit doesn’t limit or see it', 'doesn’t read its sign-in', 'US$2.00 doesn’t cover this agent', 'Billed by the agent’s own account']) expect(text(shown)).toContain(part);
+  await language('zh-CN');
+  expect(text(html(agent, { kind: 'agent' }))).toContain('由代理程序自己的账户付费');
+});
