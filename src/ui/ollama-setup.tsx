@@ -1,6 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { recommendedOllamaModel, type OllamaProgress, type OllamaStatus, type Reply } from '../shared';
 import { ollamaDownloadUrl } from '../ollama-download';
 
@@ -19,8 +19,9 @@ const labels = {
   running: en.ollama_running,
 } as const;
 
-export function OllamaSetup({ onModels, disabled }: {
-  onModels: (models: string[], preferred?: string) => void; disabled?: boolean;
+/** What Ollama is doing, then the caller's model field with Refresh models in the same group, so the two never drift apart. */
+export function OllamaSetup({ onModels, disabled, children }: {
+  onModels: (models: string[], preferred?: string) => void; disabled?: boolean; children?: ReactNode;
 }) {
   const [status, setStatus] = useState<OllamaStatus>();
   const [progress, setProgress] = useState<OllamaProgress>();
@@ -82,14 +83,17 @@ export function OllamaSetup({ onModels, disabled }: {
         {status?.state === 'running' && !status.models.length && uiText(en.ollama_no_models)}
         {canPull && uiText(en.ollama_recommended)}</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      <div className="form-actions">
+      {(status?.state === 'missing' || canPull) && <div className="form-actions">
         {status?.state === 'missing' && <button type="button" className="secondary" disabled={disabled}
           onClick={() => void openOllamaDownload(() => window.orbit.ollamaDownload(), setError)}>{uiText(en.download_ollama)}</button>}
         {canPull && <button type="button" className="primary" data-pull disabled={disabled}
           onClick={() => void refresh(true)}>{uiText(en.get_2_gb, recommendedOllamaModel)}</button>}
-        <button type="button" className="secondary" disabled={disabled || (!status && !error)}
-          onClick={() => void refresh()}>{uiText(en.refresh_models)}</button>
-      </div>
+      </div>}
     </>}
+    <div className="model-field" role="group" aria-label={uiText(en.model)}>
+      {children}
+      <button type="button" className="secondary" disabled={disabled || Boolean(progress) || (!status && !error)}
+        onClick={() => void refresh()}>{uiText(en.refresh_models)}</button>
+    </div>
   </div>;
 }

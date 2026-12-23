@@ -1,5 +1,4 @@
-.relay-settings.settings-options { margin-block-start:var(--space-4); overflow-wrap:anywhere; }
-.relay-settings > :not(summary) { margin-block:var(--space-3); }
+.relay-settings { gap:var(--space-3); overflow-wrap:anywhere; }
 .relay-settings label:not(.checkbox) { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space-1); }
 .relay-settings select {
   min-width:0; max-width:100%; background:var(--bg); color:var(--text); font:inherit;

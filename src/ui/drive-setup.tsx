@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
+import { AdvancedGroup } from './advanced';
 import { useEffect, useRef, useState } from 'react';
 import type { DriveSetup } from '../drive-types';
 
@@ -42,12 +43,11 @@ export function DriveSetupPanel({ revision, onChange }: { revision: string; onCh
   }
   useEffect(() => { void read(false); return () => { token.current++; }; }, [revision]);
 
-  return <details className="quick-settings">
-    <summary>{uiText(en.check_drive_setup)}</summary>
+  return <AdvancedGroup title={uiText(en.check_drive_setup)}>
     <p className="muted">{report ? uiText(modelText[report.model]) : uiText(en.check_your_connection_and_desktop_without_sharing_your_screen)}</p>
     {report?.recipient && <p className="muted">{uiText(en.request_destination)}<strong>{report.recipient}</strong></p>}
     {report && <p className="muted" role="status">{uiText(desktopText[report.desktop])}</p>}
     <div className="form-actions"><button className="secondary" type="button" disabled={busy} onClick={() => void read(true)}>{uiText(en.check_this_pc)}</button></div>
     {notice && <p className="muted" role="status">{notice}</p>}
-  </details>;
+  </AdvancedGroup>;
 }

@@ -35,7 +35,8 @@ The project page keeps its own fonts in [site/fonts](site/fonts).
 ## Screens
 
 - **Empty chat.** A quiet greeting, then only what Orbit can do: a drop zone for any number of screenshots, the last three chats, the phone link. No suggestion cards, no illustration.
-- **Settings.** A section list on the left, flat sections on the right split by a rule. Sub-options are plain rows in a list, not boxes inside boxes. One primary button per section, at most.
+- **Settings.** A section list on the left, flat sections on the right split by a rule. Sub-options are plain rows in a list, not boxes inside boxes. One primary button per section, at most. One line of help per setting and one **Advanced** disclosure per section, at most. Safety switches and warnings about money, keys, commands or data leaving the PC never go in Advanced; an advanced option keeps its own warning beside it.
+- **Reply cost.** One muted line under a reply. Hover or focus opens the details. An unknown cost says so.
 
 ## Copy
 

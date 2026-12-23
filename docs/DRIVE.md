@@ -2,21 +2,21 @@
 
 ## Check setup
 
-In **Check Drive setup**, check the selected connection's destination before starting. Use
+In **Settings > Drive for Windows > Advanced**, find **Check Drive setup** and check the selected connection's destination before starting. Use
 **Check this PC** if the Windows helper isn't starting. This checks the signed-in desktop
 without capture, input or a provider request. For an online model check, use **Test connection**
 in Settings.
 
 ## Open Drive quickly on Windows
 
-In **Windows tray and shortcut**, choose either the tray menu or **Ctrl + Alt + Shift + D**.
+In Drive's **Advanced** settings, under **Windows tray and shortcut**, choose either the tray menu or **Ctrl + Alt + Shift + D**.
 The tray shows status without an app name, and has **Open Drive Settings** and **Stop Drive**.
 These controls never start capture, recording, or input. Both are off by default and are
 removed when Orbit exits. If Windows reserves the shortcut, Orbit leaves it off.
 
 ## Use a session
 
-If you're new to Drive, open **Try Drive without sharing your screen** in Settings. Try a
+If you're new to Drive, open **Advanced** in Drive's settings and find **Try Drive without sharing your screen**. Try a
 Calculator highlight, a Save review or a refused system window. These examples use made-up
 controls; they do not use a model, capture your screen or move the pointer.
 
@@ -78,7 +78,7 @@ Anything else, or a name that matches more than one control, goes to the planner
 
 ### Review the last session timing
 
-A Settings run has a **Last session timing** panel after it stops. Observation, planning,
+A Settings run shows **Last session timing** under **Advanced** after it stops. Observation, planning,
 display, local review, action and settle timings help explain where it waited. Planning
 includes any model wait; native execution is not a measure of when the app's pixels change.
 Sessions that stop before a native acknowledgment may not have review or execution timings.
@@ -86,7 +86,7 @@ These are in-memory durations only, not saved logs or a record of window content
 
 ### Notes for one app
 
-In Drive Settings, save a short, non-sensitive preference for the app's exact program filename.
+In Drive's **Advanced** settings, save a short, non-sensitive preference for the app's exact program filename.
 For example, write “Prefer the Home tab” for an editor that has one. Choose **Share the matching
 app note for this request** before a run if you want the selected model to see it. Orbit
 shares only the matched program's note, only when it needs a model, and resets the choice
@@ -95,7 +95,7 @@ one-time screen question. Edit or remove the note from Settings.
 
 ### Reuse a dry-run draft
 
-In **Saved dry runs**, give your short request a name and choose **Save current request**.
+Under **Advanced**, in **Saved dry runs**, give your short request a name and choose **Save current request**.
 Do not save private details. Load it any time as a fresh Dry-run with images off. Orbit
 doesn't save past screen contents, coordinates, recorded steps or approvals in a draft.
 Check the app behind Orbit and press Start to preview it. Model-free phrases include

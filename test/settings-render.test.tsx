@@ -42,6 +42,28 @@ describe('settings sections', () => {
     expect(headings).toEqual(['General', 'Model connection', 'Drive for Windows', 'Workspace approvals', 'Commands Orbit never runs', 'Full autonomy', 'Keep work going', 'Appearance', 'Personal', 'Memory', 'Archived chats']);
   });
 
+  it('has at most one Advanced disclosure in a section, and no other disclosure', () => {
+    for (const kind of Object.keys(presets) as Connection['kind'][]) {
+      const saved = connection(kind);
+      const html = render({ ...defaultData(), connections: [saved], activeConnection: saved.id });
+      const sections = html.split('<section class="setting-card').slice(1);
+      expect(sections).toHaveLength(11);
+      for (const section of sections) expect(count(section, '<details')).toBeLessThanOrEqual(1);
+      expect(count(html, '<details')).toBe(3);
+      expect(count(html, '<summary>Advanced<')).toBe(3);
+    }
+  });
+
+  it('keeps safety switches and warnings out of Advanced', () => {
+    const open = render(defaultData()).replace(/<details[\s\S]*?<\/details>/g, '');
+    for (const text of ['Only these apps', 'Never these apps', 'Always refused: terminals, password managers', 'Let tasks use Drive', 'each step with F8',
+      'Enable Drive until I leave Settings', 'Commands always wait for approval', 'can still read files and use the network', 'You confirm every click',
+      'No approval can start these', 'This is a safety net, not a sandbox', 'Let the lead work without asking me', 'may charge again']) {
+      expect(open).toContain(text);
+    }
+    expect(render({ ...defaultData(), quickAsk: { enabled: true, key: quickKeys[0], snip: false } })).toContain('Nothing is sent until you do.');
+  });
+
   it('lists every provider in the provider picker and every quick ask shortcut', () => {
     const html = render(defaultData());
     for (const spec of Object.values(presets)) expect(html).toContain('>' + spec.label + '</option>');
@@ -78,11 +100,12 @@ describe('settings sections', () => {
 describe('settings model connection', () => {
   it('keeps the main fields and text size outside advanced controls', () => {
     const html = render(defaultData());
-    const connection = html.indexOf('<summary>Advanced connection settings</summary>');
+    const advanced = (section: string) => html.indexOf('<summary>Advanced<span class="visually-hidden"> · ' + section + '</span>');
+    const connection = advanced('Model connection');
     expect(connection).toBeGreaterThan(html.indexOf('name="provider-pass"'));
     expect(connection).toBeLessThan(html.indexOf('Context length (tokens)'));
-    expect(html.indexOf('aria-label="Text size"')).toBeLessThan(html.indexOf('<summary>Fonts and typing</summary>'));
-    expect(html.indexOf('Interface font')).toBeGreaterThan(html.indexOf('<summary>Fonts and typing</summary>'));
+    expect(html.indexOf('aria-label="Text size"')).toBeLessThan(advanced('Appearance'));
+    expect(html.indexOf('Interface font')).toBeGreaterThan(advanced('Appearance'));
     for (const name of ['profile', 'memory', 'archive']) {
       expect(html).toContain('role="group" aria-labelledby="settings-' + name + '"');
     }
@@ -146,6 +169,23 @@ describe('settings model connection', () => {
     expect(html).toContain('Refresh models');
     expect(html).not.toContain('name="provider-pass"');
     expect(html).toMatch(/disabled="">Save connection/);
+  });
+
+  it('keeps Refresh models in the same group as the model it refreshes', () => {
+    const local = connection('ollama');
+    const html = render({ ...defaultData(), connections: [local], activeConnection: local.id });
+    const start = html.indexOf('<div class="model-field" role="group" aria-label="Model">');
+    const group = html.slice(start, html.indexOf('</div>', start));
+    expect(group).toContain('Installed model<select');
+    expect(group).toContain('>Refresh models</button>');
+    expect(count(html, 'Refresh models</button>')).toBe(1);
+  });
+
+  it('keeps the context length and tool protocol part of the connection form', () => {
+    const html = render(defaultData());
+    expect(html).toContain('<form id="connection-form"');
+    expect(html).toMatch(/Context length \(tokens\)<input form="connection-form"/);
+    expect(html).toMatch(/Agent tool protocol<select form="connection-form"/);
   });
 
   it('keeps the chosen tool protocol and context length', () => {
