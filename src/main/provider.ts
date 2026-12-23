@@ -9,6 +9,7 @@ import { anthropicBody, anthropicEvent, geminiBody, geminiEvent, nativeSearchHea
 import { neverReached, reachErrorMessage, replyCutOffMessage, statusMessage } from '../friendly-error';
 import { UsageMeter } from './usage-meter';
 import type { ReplyUsage } from '../shared';
+import type { ChatBody } from './fleet/reply-limit';
 import { addSource, reportSources, type ReportSources } from './search-sources';
 import { presets, requiresWebSearch, webSearchProblem, maxDraftUploads, type Attachment, type Connection, type LocalProviderKind, type Message, type ProviderKind, type ToolCall } from '../shared';
 import { noteOllama, passedOn, runsElsewhere } from './ollama-cloud';
@@ -53,7 +54,7 @@ export class HttpStatusError extends Error {
 }
 
 /** The connection was never made, so nothing was sent. */
-class UnreachedError extends Error {}
+export class UnreachedError extends Error {}
 
 /** Whether a model answers on the owner's own PC, so asking it again costs nothing. An address Orbit won't use is not on this PC. */
 export function onThisPc({ kind, url, model }: Connection) {
@@ -427,7 +428,9 @@ export function recipientOf({ kind, url, model }: Connection) {
 }
 
 export async function streamChat(connection: Connection, key: string | undefined, messages: Message[], signal: AbortSignal, onDelta: (text: string) => void, system?: string, tools?: ToolDefinition[], onThinking?: (text: string) => void, uploads?: UploadReader,
-  wait?: { change: (waiting: boolean) => void; delayMs?: number; sources?: ReportSources; usage?: (value: ReplyUsage) => void; uncounted?: () => void; served?: (model: string | undefined) => void; relay?: boolean; noteLimit?: number; cache?: true }) {
+  wait?: { change: (waiting: boolean) => void; delayMs?: number; sources?: ReportSources; usage?: (value: ReplyUsage) => void; uncounted?: () => void; served?: (model: string | undefined) => void; relay?: boolean; noteLimit?: number; cache?: true;
+    /** Sees the whole request just before it is sent. It adds the fields that limit the reply, or throws to send nothing. */
+    limit?: (body: ChatBody) => Promise<object> }) {
   // A single turn is bounded even if the enclosing task has a much longer
   // budget. The caller's Stop, setup deadline or silent-reply watch can win first.
   signal = AbortSignal.any([signal, AbortSignal.timeout(15 * 60_000)]);
@@ -448,7 +451,7 @@ export async function streamChat(connection: Connection, key: string | undefined
   if (connection.kind === 'codex' && content.some(Array.isArray)) {
     throw new Error('This connection accepts text and documents, not images. Choose another connection for images.');
   }
-  const turns: object[] = visible.map((message, index) => ({
+  const turns: ChatBody['messages'] = visible.map((message, index) => ({
     role: message.role === 'tool' && !message.toolId ? 'user' : message.role,
     content: content[index],
     ...(message.toolId ? { tool_call_id: message.toolId } : {}),
@@ -496,13 +499,18 @@ export async function streamChat(connection: Connection, key: string | undefined
     // An address Orbit refuses fails here, before anything is sent.
     providerUrl(connection.kind, connection.url);
     sent = true;
+    const plain = async (body: ChatBody & Record<string, unknown>) => {
+      const fields = await wait?.limit?.(body);
+      checkSignal(signal, connection.name);
+      return request(connection, 'chat/completions', key, signal, { ...body, ...fields }, relay);
+    };
     const response = cache === 'messages'
       ? await requestAt(nativeSearchUrl('anthropic', connection.url, connection.model), key, signal,
         cacheBody(connection, visible, system, wait?.noteLimit), fetch, connection, nativeSearchHeaders('anthropic', key), true)
       : native ? await requestAt(nativeSearchUrl(native, providerUrl(connection.kind, connection.url), connection.model), key, signal,
         native === 'anthropic' ? anthropicBody(connection, nativeTurns(visible, content), system) : geminiBody(nativeTurns(visible, content), system),
         fetch, connection, nativeSearchHeaders(native, key))
-      : await request(connection, 'chat/completions', key, signal, {
+      : await plain({
         model: connection.model, stream: true, ...reasoning(connection), ...search,
         // A reasoning-enabled tool follow-up needs the private original reasoning. Orbit does not replay it.
         ...(connection.kind === 'deepseek' && (tools?.length || visible.some(m => m.role === 'tool' || m.toolCalls?.length))
@@ -516,7 +524,7 @@ export async function streamChat(connection: Connection, key: string | undefined
         messages: system ? [{ role: 'system', content: system }, ...turns] : turns,
         // A search can never run a task tool, even through a general model gateway.
         ...(tools?.length && !connection.webSearch ? { tools } : {}),
-      }, relay);
+      });
     if (!response.body || !response.headers.get('content-type')?.includes('text/event-stream')) {
       void response.body?.cancel().catch(() => undefined);
       throw new Error("The model sent a reply Orbit couldn't read. Check the server and try again.");

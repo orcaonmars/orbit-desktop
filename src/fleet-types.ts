@@ -140,6 +140,10 @@ export interface FleetTask {
   spendCapMicros?: number;
   /** Estimated spend so far in millionths of a US dollar, counted from each reply's reported usage. */
   spentMicros?: number;
+  /** For a capped task: the most the reply under way can cost. Saved before the request is sent. */
+  heldMicros?: number;
+  /** For a capped task: the most that replies without a cost can have cost. They may have been billed, so this counts as spent. */
+  lostMicros?: number;
   /** A capped task's last cost could not be priced. No new turn starts until the owner resumes it. */
   spendUnpriced?: true;
   /** Replies that came without a cost. For a capped task, also those that broke off or were stopped before it arrived. They may have been billed. */
@@ -304,9 +308,13 @@ export function spendCapFromUsd(usd: unknown): number | undefined {
   return Math.round(usd * 1_000_000);
 }
 
+type Spending = Pick<FleetTask, 'spendCapMicros' | 'spentMicros' | 'heldMicros' | 'lostMicros'>;
+/** What a capped task may still promise to a provider. */
+export const spendLeft = (task: Spending) => (task.spendCapMicros ?? Infinity) - (task.spentMicros ?? 0) - (task.heldMicros ?? 0) - (task.lostMicros ?? 0);
+
 /** True once a capped task has nothing left to spend. */
-export function spendCapReached(task: Pick<FleetTask, 'spendCapMicros' | 'spentMicros'>): boolean {
-  return task.spendCapMicros !== undefined && (task.spentMicros ?? 0) >= task.spendCapMicros;
+export function spendCapReached(task: Spending): boolean {
+  return spendLeft(task) <= 0;
 }
 
 /** The plain note shown when a task pauses because its time budget ran out. */

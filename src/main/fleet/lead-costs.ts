@@ -1,7 +1,6 @@
-import type { LeadCost, LeadCostKind, LeadModel, LeadPrice } from '../../fleet-lead';
+import type { LeadCost, LeadCostKind, LeadModel } from '../../fleet-lead';
 import { leadCostKinds, leadLimits } from '../../fleet-lead';
-import { standardPrice } from '../../model-prices';
-import { readLeadModel, sameModel, type PricedModel } from './lead-models';
+import { readLeadModel, sameModel } from './lead-models';
 
 const whole = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
@@ -36,13 +35,4 @@ export function readCosts(value: unknown): LeadCost[] | undefined {
       return { kind, ...readLeadModel({ provider: item.provider, model: item.model, effort: item.effort }), count, micros, unknown, unknownMicros, ...(served ? { served } : {}) };
     });
   } catch { return; }
-}
-
-/**
- * The least one lead request is expected to cost: its text, and a reply of about a page. Undefined when the price is unknown.
- * It is only used to refuse a request that clearly doesn't fit. A reply can still cost more.
- */
-export function requestCost(use: LeadModel, models: PricedModel[], characters: number): number | undefined {
-  const price: LeadPrice | undefined = models.find(item => item.provider === use.provider && item.model === use.model)?.price ?? use.rate ?? standardPrice(use.provider, use.model);
-  return price && Math.ceil(characters / 4 * price.input + 500 * price.output);
 }
