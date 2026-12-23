@@ -5,6 +5,7 @@ import { safeStorage } from 'electron';
 import type { AppData } from '../shared';
 import { saveErrorMessage } from '../friendly-error';
 import { decodeHistory, defaultData, type DecodedHistory } from './history-codec';
+import { KeyStoreError, openWithKeyStore, requireKeyStore, sealWithKeyStore } from './key-store';
 
 export { defaultData } from './history-codec';
 export type HistoryStartup = DecodedHistory & { sessionOnly: boolean; keptCopy?: string };
@@ -170,10 +171,11 @@ export class Storage {
 
   async storeKey(id: string, key: string, binding = 'identity') {
     if (binding !== 'identity' && /^phone-identity$/i.test(id)) throw new Error('Choose a model credential.');
-    if (this.platform === 'linux') throw new Error('Saving credentials on Linux is not supported. Choose a keyless local server.');
+    const record = credentialPrefix + JSON.stringify({ id, binding, key });
+    if (this.platform === 'linux') return this.#atomic(credentialName(id), await sealWithKeyStore(safeStorage, record));
     if (!await safeStorage.isAsyncEncryptionAvailable())
       throw new Error('Your system could not protect this credential. Unlock the system key store or choose a keyless connection.');
-    const encrypted = await safeStorage.encryptStringAsync(credentialPrefix + JSON.stringify({ id, binding, key }));
+    const encrypted = await safeStorage.encryptStringAsync(record);
     await this.#atomic(credentialName(id), encrypted);
   }
 
@@ -183,7 +185,8 @@ export class Storage {
 
   async key(id: string, binding = 'identity'): Promise<string> {
     if (binding !== 'identity' && /^phone-identity$/i.test(id)) throw new Error('Choose a model credential.');
-    if (this.platform === 'linux') throw new Error('Opening saved credentials on Linux is not supported. Choose a keyless local server.');
+    const linux = this.platform === 'linux';
+    if (linux) requireKeyStore(safeStorage);
     let encrypted: Buffer;
     try { encrypted = await readFile(join(this.#dir, credentialName(id))); }
     catch (error) {
@@ -191,7 +194,9 @@ export class Storage {
       throw new Error('Orbit could not open this saved credential.', { cause: error });
     }
     try {
-      const decrypted = await safeStorage.decryptStringAsync(encrypted);
+      // Linux has no unbound records and nothing to encrypt again, so reading never writes there.
+      const decrypted = linux ? { result: await openWithKeyStore(safeStorage, encrypted, credentialPrefix), shouldReEncrypt: false }
+        : await safeStorage.decryptStringAsync(encrypted);
       if (typeof decrypted.result !== 'string') throw new Error();
       const legacy = !decrypted.result.startsWith(credentialPrefix);
       let key = decrypted.result;
@@ -203,7 +208,10 @@ export class Storage {
       // Bind legacy encrypted records on their first successful read.
       if (legacy || decrypted.shouldReEncrypt) await this.storeKey(id, key, binding);
       return key;
-    } catch { throw new Error('Your system could not unlock this saved credential.'); }
+    } catch (error) {
+      if (error instanceof KeyStoreError) throw error;
+      throw new Error('Your system could not unlock this saved credential.');
+    }
   }
 
   async #atomic(name: string, contents: string | Buffer) {

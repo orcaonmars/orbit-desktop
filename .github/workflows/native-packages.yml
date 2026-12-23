@@ -1,7 +1,7 @@
 name: Native desktop packages
 on:
   pull_request:
-    paths: ['.github/workflows/native-packages.yml', 'scripts/native-package.mjs', 'scripts/icon.mjs', 'scripts/smoke-native.sh', 'package*.json', 'src/**']
+    paths: ['.github/workflows/native-packages.yml', 'scripts/native-package.mjs', 'scripts/icon.mjs', 'scripts/smoke-native.sh', 'scripts/key-store-e2e.mjs', 'test/e2e/key-store-app.ts', 'package*.json', 'src/**']
   push:
     branches: [main]
 permissions:
@@ -33,6 +33,11 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y xvfb xdotool x11-utils ./native-artifacts/*.deb
           xvfb-run -a bash scripts/smoke-native.sh /opt/orbit-desktop/electron
+      - name: Save and open a synthetic key with a temporary GNOME Keyring
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y dbus gnome-keyring
+          npm run test:key-store
       - name: Install the macOS package and observe its window
         if: runner.os == 'macOS'
         shell: bash

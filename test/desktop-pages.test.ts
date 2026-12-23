@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { parse, type DefaultTreeAdapterTypes as Tree } from 'parse5';
 import { expect, it } from 'vitest';
+import { updateInterval } from '../src/main/updates';
 import { presets, recommendedOllamaModel } from '../src/shared';
 
 const repo = 'https://github.com/orcaonmars/orbit-desktop';
@@ -40,6 +41,7 @@ it('ships an offline project page with relative assets and working section links
     }
   }
   expect(links.has(repo + '/releases/latest')).toBe(true);
+  expect(links.has(repo + '/blob/main/docs/CODE-SIGNING-POLICY.md')).toBe(true);
   expect([...links].some(link => link.startsWith(repo + '/actions/workflows/windows-package.yml'))).toBe(true);
   for (const name of ['geist_variable.ttf', 'instrument_serif_regular.ttf', 'OFL-Geist.txt', 'OFL-InstrumentSerif.txt']) {
     expect(readFileSync('docs/site/fonts/' + name).equals(readFileSync('public/fonts/' + name))).toBe(true);
@@ -53,6 +55,15 @@ it('shows real screens, one primary action and no decoration', () => {
   for (const shot of shots) expect(attrs(shot).get('alt')).toBeTruthy();
   expect(elements.filter(node => (attrs(node).get('class') ?? '').split(' ').includes('primary'))).toHaveLength(1);
   expect(text('docs/site/desktop.css')).not.toMatch(/gradient|box-shadow|text-shadow|blur\(/);
+});
+
+it('links the code signing policy, and the policy names what Orbit does by itself', () => {
+  for (const file of ['README.md', 'README.zh-CN.md']) expect(text(file)).toContain('](docs/CODE-SIGNING-POLICY.md)');
+  const policy = text('docs/CODE-SIGNING-POLICY.md');
+  for (const role of ['Authors', 'Reviewers', 'Approvers']) expect(policy).toContain(`| ${role} | [Orcaonmars](https://github.com/orcaonmars) |`);
+  expect(policy).toContain('Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)');
+  expect(updateInterval).toBe(4 * 60 * 60_000);
+  expect(policy).toContain('every four hours');
 });
 
 it('describes the built-in connections and the actual local download', () => {
