@@ -1,8 +1,10 @@
 import { rm } from 'node:fs/promises';
 import { leadLimits, type LeadCheckStep } from '../../fleet-lead';
 import { gitIn } from '../git';
+import { removeFolder } from '../links';
 import { criticalEditReason } from './edit-review-policy';
 import { prepareSandbox } from '../sandbox';
+import { commandDangers, refuseDangers } from '../danger';
 import { reviewTaskCommand, runShellCommand, type ShellResult } from '../shell';
 import { projectGit } from './goal-review';
 import { removeCopy } from './lead-git';
@@ -24,7 +26,11 @@ export const sandboxedChecks = (userData: string, port: () => Promise<number | u
   const sandbox = { ...await prepareSandbox(userData, directory), copy: true, port: await port() };
   return {
     // Test programs report failures last, so read far more than is kept.
-    run: (command, signal) => runShellCommand(directory, strict(command), signal, () => {}, leadLimits.checkMs, 4 * 1024 * 1024, sandbox),
+    run: async (command, signal) => {
+      // A list saved earlier runs without another question, so look again at what it would do.
+      refuseDangers(commandDangers(command, directory), 'Orbit didn’t run “' + command.slice(0, 80) + '” as a check.');
+      return runShellCommand(directory, strict(command), signal, () => {}, leadLimits.checkMs, 4 * 1024 * 1024, sandbox);
+    },
     close: () => rm(sandbox.temp, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined),
   };
 };
@@ -92,7 +98,7 @@ export async function openCheckCopy(folder: string, commit: string, root: string
 
 export async function removeCheckCopy(folder: string, root: string) {
   // Files first: this deletes a link itself, never what it points to.
-  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  await removeFolder(root);
   await removeCopy(folder, root);
 }
 

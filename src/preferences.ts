@@ -75,7 +75,6 @@ export const interfaceFonts = ['Segoe UI', 'Segoe UI Variable', 'Calibri', 'Geor
 export const codeFonts = ['Cascadia Code', 'Cascadia Mono', 'Consolas', 'Courier New', 'Lucida Console'] as const;
 export const codeSizes = [12, 13, 14, 15, 16] as const;
 export const defaultUiStack = '"Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif';
-export const defaultDisplayStack = '"Instrument Serif", "Sitka Display", Georgia, serif';
 export const defaultCodeStack = '"Cascadia Code", "Cascadia Mono", Consolas, monospace';
 export const fontNameLimit = 64;
 
@@ -98,7 +97,6 @@ export function fontVariables(prefs: FontPrefs | undefined): Record<string, stri
   const fonts = fontsFor(prefs);
   return {
     '--ui-font': fonts.ui ? fontStack(fonts.ui, defaultUiStack) : undefined,
-    '--display-font': fonts.ui ? fontStack(fonts.ui, defaultDisplayStack) : undefined,
     '--code-font': fonts.code ? fontStack(fonts.code, defaultCodeStack) : undefined,
     '--code-size': fonts.codeSize ? fonts.codeSize + 'px' : undefined,
   };

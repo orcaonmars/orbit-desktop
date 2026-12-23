@@ -1,0 +1,183 @@
+// Every screen and state the accessibility check opens, each with the real controls.
+// `route` picks the app's own sample data (src/main/fixtures.ts). `scene` picks the data in accessibility-host.cjs.
+import { button, visible } from './launch.mjs';
+
+const named = (page, role, name) => page.getByRole(role, { name, exact: true });
+
+/** The sidebar folds away in a narrow window. */
+export async function sidebar(page) {
+  const show = button(page, 'Show sidebar');
+  if (await show.count()) await show.click();
+}
+export async function go(page, name) {
+  await sidebar(page);
+  await page.locator('.sidebar').getByRole('button', { name, exact: true }).click();
+}
+/** Opens every closed disclosure on a page, so its contents are checked too. */
+const unfold = page => page.evaluate(() => {
+  for (const item of document.querySelectorAll('.settings details, .task-controls details, .messages .chat-usage, .work-activity details, .messages details:not(.message-menu)')) item.open = true;
+});
+const settings = async page => { await go(page, 'Settings'); await visible(named(page, 'heading', 'Settings')); };
+const fleet = async (page, section) => {
+  await go(page, 'Task fleet');
+  await page.locator('[data-fleet="' + section + '"]').click();
+};
+const lead = async page => { await fleet(page, 'lead'); await visible(named(page, 'heading', 'Fleet lead')); await unfold(page); };
+const chatAction = async (page, name) => {
+  await sidebar(page);
+  await page.locator('[aria-label="Chat actions"]').first().click();
+  if (name) await page.locator('.thread-actions[open] .flyout').getByRole('button', { name, exact: true }).click();
+};
+const library = async (page, tab) => {
+  await go(page, 'Library');
+  await button(page, tab).click();
+  await unfold(page);
+};
+const setup = async (page, route, provider) => {
+  await page.locator('[data-route="' + route + '"]').click();
+  if (provider) await page.locator('[data-provider]').selectOption(provider);
+};
+const ask = async page => {
+  // The box is there before the chat is, and opening the chat brings its own draft.
+  await visible(page.locator('.last-reply'));
+  await page.locator('#message-box').fill('What should I bring?');
+  await button(page, 'Send message').click();
+};
+/** One Settings group at the top of the window, with everything in it unfolded. */
+const group = id => ({ route: 'settings', open: async page => {
+  await settings(page);
+  await unfold(page);
+  await page.locator('#' + id).evaluate(element => element.closest('section').scrollIntoView({ block: 'start', behavior: 'instant' }));
+} });
+
+export const screens = {
+  'first setup': { route: 'setup-lm', scene: 'first-run', open: page => visible(page.locator('[data-route="local"]')) },
+  'first setup, service': { route: 'setup-lm', scene: 'first-run', open: page => setup(page, 'key') },
+  'first setup, plan': { route: 'setup-lm', scene: 'first-run', open: page => setup(page, 'plan') },
+  'first setup, Ollama': { route: 'setup-lm', scene: 'first-run', open: page => setup(page, 'local', 'ollama') },
+  'first setup, connected': { route: 'setup-lm', open: async page => {
+    await setup(page, 'local', 'lmstudio'); await button(page, 'Test connection').click(); await visible(button(page, 'Start chatting'));
+  } },
+  'first setup, failed test': { route: 'setup-lm', scene: 'setup-error', open: async page => {
+    await setup(page, 'local', 'lmstudio'); await button(page, 'Test connection').click(); await visible(page.locator('#onboard-error'));
+  } },
+
+  'empty chat': { route: 'empty', open: page => visible(page.locator('#message-box')) },
+  'empty chat, nothing saved': { route: 'empty', scene: 'first-run', open: async page => { await visible(page.locator('#message-box')); await sidebar(page); } },
+  'empty task': { route: 'task-empty', open: page => visible(page.locator('.scope-bar, .welcome').first()) },
+  'temporary chat': { route: 'temporary', open: page => visible(page.locator('.temporary-banner')) },
+  'project page': { route: 'project', open: page => visible(page.locator('.project-page')) },
+  'chat with code and a table': { route: 'chat', open: async page => {
+    await visible(page.locator('.markdown-table')); await visible(page.locator('.code-block .token.keyword').first()); await visible(page.locator('.katex-display')); await unfold(page);
+  } },
+  'streaming reply': { route: 'chat', open: async page => { await ask(page); await visible(page.locator('[aria-busy="true"] .markdown strong')); } },
+  'queued follow-up': { route: 'chat', open: async page => {
+    await ask(page); await visible(page.locator('[aria-busy="true"] .markdown strong'));
+    await page.locator('#message-box').fill('And how long does it take?'); await page.keyboard.press('Tab'); await visible(page.locator('.queued-note'));
+  } },
+  'failed reply': { route: 'chat', scene: 'error', open: page => visible(page.locator('.reply-error')) },
+  'stopped reply': { route: 'chat', scene: 'stopped', open: page => visible(page.getByText('Visit around low')) },
+  'reply paused by its time budget': { route: 'chat', scene: 'budget', open: page => visible(page.locator('.watch-status')) },
+  'failed send': { route: 'chat', scene: 'send-error', open: async page => { await ask(page); await visible(page.getByRole('alert')); } },
+  'usage': { route: 'chat-usage', open: async page => {
+    await visible(page.locator('.chat-usage')); await unfold(page); await page.locator('.chat-usage').scrollIntoViewIfNeeded();
+  } },
+  'comparison': { route: 'chat', open: async page => {
+    await button(page, 'Try again').last().or(page.locator('.last-reply summary[aria-label="Try again"]')).first().click();
+    await page.locator('.flyout').getByText('Compare with another model').click();
+    await button(page, 'local-coder').click(); await visible(page.locator('.compare-card').nth(1));
+  } },
+  'canvas': { route: 'canvas-code', open: async page => { await page.locator('.header-actions').getByRole('button', { name: 'Canvas', exact: true }).click(); await visible(page.locator('.canvas-source .token.tag').first()); } },
+  'message being edited': { route: 'chat', open: async page => { await button(page, 'Edit').first().click(); await visible(page.locator('.edit-message')); } },
+
+  'approval of an edit': { route: 'plan-act', open: page => visible(button(page, 'Reject')) },
+  'approval of a command': { route: 'command', open: page => visible(button(page, 'Reject')) },
+  'approval, second confirmation': { route: 'command', open: async page => {
+    await page.locator('.approval-actions button.primary').click(); await visible(page.locator('.risk-confirm'));
+  } },
+  'approval of an outside tool': { route: 'external', open: page => visible(button(page, 'Reject')) },
+  'blocked command': { route: 'blocked-command', open: page => visible(page.locator('.approval.blocked')) },
+  'change review': { route: 'diff', open: page => visible(page.locator('.diff-panel')) },
+  'plan ready': { route: 'plan', open: page => visible(page.locator('.plan-start')) },
+  'task with to-dos and summary': { route: 'agent-task', open: async page => { await visible(page.locator('.summary-notice')); await unfold(page); } },
+  'delegated step': { route: 'delegate', open: async page => { await visible(page.locator('.work-activity').first()); await unfold(page); } },
+  'file preview': { route: 'file-preview', open: page => visible(page.locator('.side-panel')) },
+  'uncommitted changes': { route: 'checkpoint', open: async page => {
+    await page.locator('.changes-panel summary').click(); await button(page, 'field-guide.md').click(); await visible(page.locator('.changes-diff'));
+  } },
+
+  'model picker': { route: 'empty', open: async page => { await page.locator('.model-chip').click(); await visible(page.getByRole('radio', { name: 'local-coder' }).first()); } },
+  'commands menu': { route: 'plan-act', open: async page => { await page.locator('#message-box').fill('/'); await visible(page.locator('.composer-option').first()); } },
+  'files menu': { route: 'checkpoint', open: async page => { await page.locator('#message-box').fill('@'); await visible(page.locator('.composer-option').first()); } },
+  'add menu': { route: 'empty', open: page => button(page, 'Add to message').click() },
+  'mode menu': { route: 'empty', open: page => page.locator('.mode-menu summary').click() },
+  'share menu': { route: 'chat', open: page => page.locator('.share-menu summary').click() },
+  'retry menu': { route: 'chat', open: page => page.locator('.last-reply summary[aria-label="Try again"]').click() },
+  'reply menu': { route: 'chat', open: page => page.locator('.last-reply summary[aria-label="More reply actions"]').click() },
+  'chat menu': { route: 'chat', open: page => chatAction(page) },
+  'sidebar': { route: 'chat', open: async page => { await sidebar(page); await visible(page.locator('.sidebar')); } },
+
+  'search': { route: 'chat', open: async page => { await visible(page.locator('#message-box')); await page.keyboard.press('Control+k'); await page.locator('.palette input').fill('o'); await visible(page.locator('.palette [role="option"]').first()); } },
+  'search, nothing found': { route: 'chat', open: async page => { await visible(page.locator('#message-box')); await page.keyboard.press('Control+k'); await page.locator('.palette input').fill('zzzz'); await visible(page.locator('.palette-empty')); } },
+  'rename dialog': { route: 'chat', open: page => chatAction(page, 'Rename') },
+  'delete dialog': { route: 'chat', open: page => chatAction(page, 'Delete') },
+  'new project dialog': { route: 'chat', open: async page => { await go(page, 'New project'); await visible(page.getByRole('dialog').locator('[data-swatch]').first()); } },
+  'memory dialog': { route: 'chat', open: async page => { await page.locator('.last-reply summary[aria-label="More reply actions"]').click(); await button(page, 'Remember this').click(); } },
+  'save dialog': { route: 'chat', open: async page => { await page.locator('.code-block').getByRole('button', { name: /^Save/ }).first().click(); await visible(page.getByRole('dialog')); } },
+  'shortcuts': { route: 'empty', open: async page => { await visible(page.locator('#message-box')); await page.keyboard.press('Control+/'); await visible(page.locator('.shortcuts-sheet')); } },
+  'what’s new': { route: 'settings', open: async page => { await settings(page); await page.locator('.whats-new-reopen').click(); await visible(page.locator('.whats-new')); } },
+  'task controls': { route: 'delegate', open: async page => { await button(page, 'Task controls').click(); await visible(page.locator('.task-controls select').first()); await unfold(page); } },
+
+  'settings, general': group('settings-general'),
+  'settings, connection': group('settings-connection'),
+  'settings, Drive': group('drive-title'),
+  'settings, approvals': group('settings-approvals'),
+  'settings, Full autonomy': group('settings-autonomy'),
+  'settings, keep work going': group('settings-continuity'),
+  'settings, appearance': group('settings-appearance'),
+  'settings, personal': group('settings-profile'),
+  'settings, memory': group('settings-memory'),
+  'settings, archived chats': group('settings-archive'),
+  'Full autonomy warning': { route: 'settings', open: async page => {
+    await settings(page); await page.locator('[aria-labelledby="settings-autonomy"] input').click(); await visible(page.getByRole('alertdialog'));
+  } },
+
+  'library, prompts': { route: 'library', open: page => library(page, 'Saved prompts') },
+  'library, personas': { route: 'library', open: page => library(page, 'Personas') },
+  'library, plugins': { route: 'library', open: async page => { await library(page, 'Plugins'); await visible(page.locator('.plugin-card').first()); } },
+  'library, backups': { route: 'library', open: page => library(page, 'Chat backups') },
+
+  'phone': { route: 'phone', open: async page => { await go(page, 'Phone'); await visible(page.getByText('No phones are paired.')); await unfold(page); } },
+  'phone, pairing code': { route: 'phone', open: async page => { await go(page, 'Phone'); await button(page, 'Show pairing code').click(); await visible(page.locator('.phone-qr')); } },
+  'phone, paired': { route: 'phone', scene: 'phone-paired', open: async page => { await go(page, 'Phone'); await visible(page.getByText('Museum phone')); } },
+
+  'fleet tasks': { route: 'fleet', scene: 'fleet', open: async page => { await fleet(page, 'tasks'); await visible(page.locator('.fleet-task').first()); await unfold(page); } },
+  'fleet, no tasks': { route: 'fleet', scene: 'fleet-empty', open: page => fleet(page, 'tasks') },
+  'fleet schedules': { route: 'fleet', scene: 'fleet', open: async page => { await fleet(page, 'schedules'); await unfold(page); } },
+  'fleet keys': { route: 'fleet', scene: 'fleet', open: async page => { await fleet(page, 'keys'); await visible(page.locator('.fleet-keys').first()); } },
+  'fleet MCP servers': { route: 'fleet', scene: 'fleet', open: async page => { await fleet(page, 'mcp'); await unfold(page); } },
+  'fleet, new task': { route: 'fleet', scene: 'fleet', open: async page => { await fleet(page, 'create'); await unfold(page); } },
+  'plan a goal': { route: 'fleet', open: async page => { await fleet(page, 'plan'); await unfold(page); } },
+  'plan a goal, preview': { route: 'fleet', open: async page => {
+    await fleet(page, 'plan'); await page.locator('#plan-goal').fill('Organize the museum guide'); await button(page, 'Choose folder').click();
+    await button(page, 'Draft plan').click(); await button(page, 'Preview plan').click(); await visible(named(page, 'heading', 'Plan preview')); await unfold(page);
+  } },
+  'fleet lead, start': { route: 'fleet', scene: 'lead-start', open: lead },
+  'fleet lead, models': { route: 'fleet', scene: 'lead-start', open: async page => {
+    await lead(page); await button(page, 'Add a model').click(); await button(page, 'Add a model').click(); await page.locator('.fleet-lead-workers input').first().fill('unlisted-model');
+  } },
+  'fleet lead, plan review': { route: 'fleet', scene: 'lead-plan', open: lead },
+  'fleet lead, running': { route: 'fleet', scene: 'lead-running', open: lead },
+  'fleet lead, choosing a version': { route: 'fleet', scene: 'lead-race', open: async page => { await lead(page); await visible(page.locator('.fleet-lead-choice')); await unfold(page); } },
+  'fleet lead, interrupted': { route: 'fleet', scene: 'lead-interrupted', open: lead },
+  'fleet lead, finished': { route: 'fleet', scene: 'lead-finished', open: lead },
+  'fleet lead, review of changes': { route: 'fleet', scene: 'lead-finished', open: async page => {
+    await lead(page); await button(page, 'Review changes').click(); await page.getByRole('button', { name: /^Comment: / }).first().click(); await visible(page.locator('.fleet-lead-comment textarea'));
+  } },
+  'fleet lead, applied': { route: 'fleet', scene: 'lead-applied', open: lead },
+  'fleet lead, undoing applied work': { route: 'fleet', scene: 'lead-applied', open: async page => { await lead(page); await button(page, 'Undo').click(); await visible(page.getByText('docs/notes.md')); } },
+  'fleet lead, clearing a run': { route: 'fleet', scene: 'lead-finished', open: async page => { await lead(page); await button(page, 'Clear and plan another').click(); await visible(page.locator('.fleet-lead [role="group"]')); } },
+
+  'saved chats not read': { route: 'empty', scene: 'history-notice', open: page => visible(page.locator('.history-notice')) },
+  'could not start': { route: 'empty', scene: 'load-error', open: page => visible(button(page, 'Try again')) },
+};

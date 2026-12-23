@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { WorkspaceChange } from '../../shared';
 import { gitIn } from '../git';
+import { removeFolder } from '../links';
 import { Workspace } from '../workspace';
 import { identity, type Change } from './goal-merge';
 import { projectFolders } from './goal-planner';
@@ -124,8 +125,9 @@ export async function patchText(folder: string, from: string, to: string, limit:
   return text.length > limit ? text.slice(0, limit) + '\n[Diff shortened]' : text;
 }
 
+/** Files first, so Git only has to forget the copy. If that fails, Git isn't asked to go on with it. */
 export async function removeCopy(folder: string, root: string) {
-  await projectGit(folder)(['worktree', 'remove', '--force', root]).catch(() => undefined);
+  await removeFolder(root).then(() => projectGit(folder)(['worktree', 'remove', '--force', root])).catch(() => undefined);
 }
 
 const previewLimit = 128 * 1024;

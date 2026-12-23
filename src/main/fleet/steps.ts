@@ -1,10 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { relative } from 'node:path';
 import type { ToolName, WorkspaceChange } from '../../shared';
 import type { FleetApproval, FleetApprovalFlag, FleetAutonomy, FleetTask } from '../../fleet-types';
 import { actionProblem, checkBrowseUrl, controlActions, controlKey, controlLine, pageForModel, quietBrowserActions, siteOf,
   type BrowserAction, type PageControl, type PageRead } from '../browse';
 import { reviewCommand, runApprovedCommand } from '../command';
 import { applyChanges, previewWrite } from '../journal';
+import { needsPerson } from '../danger';
 import { reviewTaskCommand, runShellCommand, outputForModel, usesNetwork } from '../shell';
 import { prepareSandbox } from '../sandbox';
 import { parseTool } from '../tools';
@@ -91,6 +93,13 @@ export interface StepOutcome extends TurnOutcome {
   text?: string;
 }
 
+/** A copy stays where Orbit made it. Moved away and linked back, it would still be the same folder on disk. */
+async function openFolder(task: FleetTask) {
+  const workspace = await Workspace.open(task.workspace!, task.workspaceId);
+  if ((task.worktree || task.group) && relative(task.workspace!, workspace.directory)) throw new Error('The workspace folder changed. Reopen it in a new task.');
+  return workspace;
+}
+
 const describeError = (error: unknown) => error instanceof Error ? error.message.slice(0, 500) : 'The step failed.';
 function changeDetail(change: WorkspaceChange) {
   return ['Before', change.before ?? '(new file)', '', 'After', change.after ?? '(removed)'].join('\n');
@@ -132,7 +141,7 @@ async function takeStep(context: StepContext, taken: (call: { name: string; para
     }
     if ((call.name === 'browse_page' || call.name === 'browser_action') && browser) return await browseStep(task, browser, call.name, params, context.signal, context.beforeEffect);
     if (!task.workspace) return { toolResult: 'That tool is not available to this task.' };
-    const workspace = await Workspace.open(task.workspace, task.workspaceId);
+    const workspace = await openFolder(task);
     switch (call.name) {
       case 'list_files': {
         const items = await workspace.list(String(params.path ?? '.'), 200, true);
@@ -165,7 +174,9 @@ async function takeStep(context: StepContext, taken: (call: { name: string; para
         const review = reviewCommand(command);
         if (!review.command) {
           const shell = reviewTaskCommand(command, workspace.directory);
-          if (shell.blocked || shell.risks?.length) return { toolResult: 'Fleet cannot run that command. ' + (shell.blocked || shell.risks?.join('. ')) };
+          if (shell.blocked || shell.risks?.length) return { toolResult: 'Fleet cannot run that command. ' + (shell.blocked || shell.risks?.join('. '))
+            + (shell.risks?.some(needsPerson) ? '. Only the owner can run it.' : '')
+            + (shell.blocked || shell.risks?.some(needsPerson) ? ' Continue another way, or finish and say what is left for the owner.' : '') };
           return { approval: { id: randomUUID(), kind: 'run_command', summary: 'Review a PowerShell command',
             detail: command, params: { command }, requestedAt: Date.now(), ...flagged(usesNetwork(command) ? ['network'] : []) } };
         }
@@ -191,7 +202,7 @@ export async function executeApproval(task: FleetTask, approval: FleetApproval, 
     return runBrowse(task, browser, approval.kind, approval.params, signal);
   }
   if (!task.workspace) throw new Error('This task has no workspace.');
-  const workspace = await Workspace.open(task.workspace, task.workspaceId);
+  const workspace = await openFolder(task);
   signal.throwIfAborted();
   if (approval.kind === 'run_command') {
     if (approval.detail !== approval.params.command) throw new Error('This command needs a new review.');

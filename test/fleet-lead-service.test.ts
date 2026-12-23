@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { dangerReasons } from '../src/main/danger';
 import { leadApplyDialog } from '../src/main/fleet/lead-apply-dialog';
 import { readChecks, sandboxedChecks } from '../src/main/fleet/lead-check';
 import { FleetService } from '../src/main/fleet/service';
@@ -250,6 +251,8 @@ it.runIf(process.platform === 'win32')('counts PowerShell’s own errors as fail
   const runner = await sandboxedChecks(data, async () => undefined)(folder);
   const commands = ['no-such-program --version', 'Get-Content missing.txt', 'cmd /c "echo only a warning 1>&2"', 'cmd /c "exit 3"'];
   const results = [];
+  // A check saved before a rule existed is looked at again when it starts. The decision comes first, so nothing runs.
+  await expect(runner.run('kubectl delete pod x', new AbortController().signal)).rejects.toThrow(dangerReasons.cluster);
   for (const command of commands) results.push(await runner.run(command, new AbortController().signal));
   await runner.close();
   expect(results).toMatchObject([{ state: 'failed' }, { state: 'failed' }, { state: 'completed', output: expect.stringMatching(/^only a warning\s*$/) }, { state: 'failed', exitCode: 3 }]);

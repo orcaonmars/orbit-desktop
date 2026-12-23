@@ -4,6 +4,7 @@ import { stat } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { commandEnvironment, stopCommandTree } from './shell';
 import { programLauncherScript, programSandboxEnvironment, type CommandSandbox } from './sandbox';
+import { programDangers, refuseDangers } from './danger';
 import type { Workspace } from './workspace';
 import { hookErrorMessage } from '../friendly-error';
 
@@ -138,6 +139,8 @@ export async function runHooks(scope: Workspace, trusted: string | undefined | (
   const { digest, hooks } = await hookFile(scope);
   if (digest !== approved) throw new Error('Project hooks changed. Review them in Task controls before continuing.');
   const selected = hooks.filter(item => item.event === event);
+  // Trusting a hook once is not a fresh yes for each time it runs.
+  for (const hook of selected) refuseDangers(programDangers(hook.command, hook.args, scope.directory), 'Orbit stopped a project hook.');
   const scoped = selected.length && sandbox ? await sandbox() : undefined;
   let first = true;
   for (const hook of selected) {

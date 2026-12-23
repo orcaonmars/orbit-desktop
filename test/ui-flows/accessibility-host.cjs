@@ -1,0 +1,179 @@
+// Sample data for the accessibility check. The flow host loads this for --flow=accessibility only.
+// It answers the same private channels as the other flows, with one scene at a time.
+const { activePath, addChild, fixtureData, fleetFixture, markBudgetReached, pluginFixtures } = require('../../.cache/ui-flows/codec.cjs');
+
+const now = Date.now();
+const commit = letter => letter.repeat(40);
+const change = { path: 'src/receipts/columns.ts', before: 'export const columns = [\n  "date",\n  "total",\n];\n',
+  after: 'export const columns = [\n  "date",\n  "merchant",\n  "total",\n];\n' };
+const mini = { provider: 'openai', model: 'gpt-5-mini', price: { input: 0.25, output: 2 } };
+const reader = { provider: 'lmstudio', model: 'local/reader-7b' };
+
+/** One Fleet lead run at a chosen point. */
+function lead(phase, extra = {}) {
+  const planned = phase === 'plan-review';
+  const state = planned ? 'waiting' : phase === 'running' ? 'running' : 'done';
+  const attempt = (outcome, more) => ({ worker: 'w1', attempt: 1, model: 0, at: now - 60_000, base: commit('a'), outcome, ...more });
+  return { id: 'run-1', phase, goal: 'Add a merchant column to the receipt export', folder: 'D:\\Projects\\receipts',
+    commit: commit('a'), provider: 'openai', model: 'gpt-5-mini', models: [mini, reader], preset: 'balanced',
+    capMicros: 2_000_000, workerCapMicros: 500_000, spentMicros: 312_000, unknownMicros: 40_000, heldMicros: planned ? 0 : 90_000,
+    parallel: 2, turns: 20, minutes: 30, full: false, createdAt: now - 600_000, revision: planned ? 'rev-1' : undefined,
+    costs: planned ? undefined : [{ ...mini, kind: 'plan', count: 1, micros: 12_000, unknown: 0, unknownMicros: 0, served: ['gpt-5-mini-2026'] },
+      { ...mini, kind: 'work', count: 6, micros: 260_000, unknown: 1, unknownMicros: 40_000 }],
+    tasks: [
+      { number: 1, name: 'Add the merchant column', scope: 'src/receipts', after: [], state, attempt: planned ? 0 : 2, role: 'build', model: 0,
+        why: 'Small edit in one folder.', attempts: planned ? undefined : [attempt('rejected', { reason: 'The header row was missing.' }), attempt('accepted', { attempt: 2, commit: commit('c') })] },
+      { number: 2, name: 'Cover the new column', scope: 'test', after: [1], state: planned || phase === 'running' ? 'waiting' : 'failed', attempt: 0, role: 'test', model: 1,
+        note: planned ? undefined : 'Waits for task 1.' },
+    ],
+    log: [{ seq: 1, at: now - 600_000, by: 'owner', kind: 'goal-set' }, { seq: 2, at: now - 590_000, by: 'lead', kind: 'plan-drafted' },
+      ...(planned ? [] : [{ seq: 3, at: now - 500_000, by: 'owner', kind: 'plan-approved' }, { seq: 4, at: now - 400_000, by: 'orbit', kind: 'worker-started', task: 1 },
+        { seq: 5, at: now - 60_000, by: 'lead', kind: 'result-rejected', task: 1, detail: 'The header row was missing.' }])],
+    ...extra };
+}
+const entry = (micros, ms) => ({ spentMicros: micros, ms, files: 1 });
+const check = { state: 'failed', at: now - 30_000, branch: 'main', commit: commit('d'), touched: ['test/columns.test.ts'],
+  steps: [{ command: 'npm.cmd run build', state: 'passed', ms: 4200 },
+    { command: 'npm.cmd test', state: 'failed', ms: 9100, exitCode: 1, output: 'FAIL test/columns.test.ts\n  expected 3 columns, got 2' }] };
+const leads = {
+  'lead-start': undefined,
+  'lead-plan': lead('plan-review'),
+  'lead-running': lead('running', { tasks: [
+    ...lead('running').tasks,
+    { number: 3, name: 'Update the export notes', scope: 'docs', after: [], state: 'capped', attempt: 1, role: 'build', model: 0,
+      capped: { spentMicros: 480_000, capMicros: 500_000, unknown: 1, raise: { addMicros: 250_000 } } },
+  ] }),
+  'lead-race': lead('running', { tasks: [
+    { number: 1, name: 'Add the merchant column', scope: 'src/receipts', after: [], state: 'entered', attempt: 1, role: 'build', model: 0, race: 1, entry: entry(40_000, 20_000) },
+    { number: 2, name: 'Add the merchant column', scope: 'src/receipts', after: [], state: 'entered', attempt: 1, role: 'build', model: 1, race: 1, entry: entry(0, 125_000) },
+  ] }),
+  'lead-interrupted': lead('interrupted', { unfinished: [{ kind: 'review', provider: 'openai', model: 'gpt-5-mini', task: 1 }] }),
+  'lead-finished': lead('ready', { branch: 'orbit/lead-run1', candidate: commit('b'), checks: { commands: ['npm.cmd run build', 'npm.cmd test'], saved: true }, check }),
+  'lead-applied': lead('applied', { branch: 'orbit/lead-run1', candidate: commit('b'), canUndo: true }),
+};
+const applyReview = () => ({ id: 'review-1', branch: 'main', from: commit('a'), to: commit('b'), moved: true, files: [{ change, path: change.path }, { path: 'docs/export.png' }],
+  tested: 'needed', touched: [], open: [{ task: 2, name: 'Cover the new column', state: 'failed' }], expires: Date.now() + 300_000 });
+
+const { keys, tasks } = fleetFixture(now);
+const fleetTasks = [
+  { ...tasks[0], id: 'fx-ask', title: 'Rename the export', status: 'needs-attention', health: 'waiting', turns: [], guidance: undefined,
+    question: 'Should the file keep its old name for existing users?', questionRevision: 'question-1' },
+  { ...tasks[0], id: 'fx-approve', title: 'Update the field guide', status: 'needs-attention', health: 'waiting', turns: [], guidance: undefined, workspace: 'D:\\Projects\\guide',
+    approval: { id: 'approval-1', kind: 'run_command', summary: 'Run a command', detail: 'npm.cmd run build', params: { command: 'npm.cmd run build' }, requestedAt: now, flags: ['script'] } },
+  ...tasks,
+];
+const schedule = { id: 'weekly', title: 'Weekly tide summary', repeat: 'weekly', time: '09:00', day: 1, enabled: true, createdAt: now - 9e8, nextRun: now + 9e7,
+  task: { goal: 'Summarize the tide notes.', provider: 'openai', model: 'gpt-5-mini', maxTurns: 10, spendCapUsd: 1 },
+  runs: [{ at: now - 5e8, result: 'started', taskId: 'fx-task-3' }, { at: now - 1e7, result: 'failed', note: 'No key was free.' }] };
+
+const replies = {
+  error: { status: 'error', text: '', error: 'The provider rejected the API key. Check the key in Settings, then try again.' },
+  stopped: { status: 'cancelled', text: 'Visit around low' },
+};
+
+module.exports = ({ app, state, phone, replace, send }) => {
+  let scene = 'empty';
+  let release, finished = false;
+  const thread = id => state.threads.find(item => item.id === id);
+  // Messages are added the way the app adds them, so branches and replies stay consistent.
+  const add = (chat, parentId, message) => { Object.assign(chat, addChild(chat, parentId, message)); chat.messages = activePath(chat); };
+  const fleet = () => ({ now: Date.now(), concurrency: 3, savedKeys: [{ connectionId: 'saved', provider: 'openai', name: 'Work account', mask: '••••9Kd2' }],
+    keys: scene === 'fleet-empty' ? [] : keys.map(key => ({ ...key, state: !key.enabled ? 'disabled' : key.cooldownUntil ? 'cooling' : 'ready' })),
+    tasks: scene.startsWith('fleet') && scene !== 'fleet-empty' ? fleetTasks.map(task => finished && task.status === 'running' ? { ...task, status: 'done', health: 'finished' } : task) : [],
+    schedules: scene === 'fleet-empty' ? [] : [schedule],
+    totals: { keys: 4, ready: 2, cooling: 1, requests: 97, tokens: 394_500, rateLimits: 2, running: 1, queued: 0 },
+    lead: { full: scene === 'lead-start', run: leads[scene],
+      scores: [{ ...mini, role: 'build', accepted: 4, failed: 1, wins: 1, races: 2, spentMicros: 900_000, ms: 400_000 }] } });
+
+  replace('initial', () => { if (scene === 'load-error') throw new Error('Orbit could not read its saved chats.'); return state; });
+  replace('fleetSnapshot', fleet);
+  replace('mcpStatus', () => ({ policies: {}, problems: ['The server “Notes” has no command.'], servers: [{ name: 'Field guide', command: 'guide', tools: ['lookup', 'tides'] },
+    { name: 'Team docs', command: 'https://docs.example.com/mcp', transport: 'http', signIn: 'needed', error: 'Team docs needs you to sign in.' }] }));
+  replace('phoneStatus', () => phone);
+  replace('phoneCancelPair', () => { delete phone.offer; delete phone.qr; return phone; });
+  replace('phoneRevoke', id => { phone.devices = phone.devices.filter(device => device.id !== id); return phone; });
+  replace('driveApps', apps => apps);
+  replace('plugins', () => pluginFixtures.list);
+  replace('reviewPlugin', () => pluginFixtures.review);
+  replace('controls', () => ({ rules: [{ id: 'guide', name: 'ORBIT.md', paths: [] }], hooks: [], digest: '', agents: ['Reviewer'] }));
+  replace('gitChanges', () => ({ repository: true, branch: 'field-notes', files: [{ path: 'field-guide.md', state: 'modified' }] }));
+  replace('gitDiff', () => change);
+  replace('commands', () => [{ name: 'tide-log', description: 'Write a tide log entry', source: 'folder' }]);
+  replace('files', () => [{ path: 'docs', kind: 'folder' }, { path: 'docs/field-guide.md', kind: 'file' }]);
+  replace('models', () => ['gemma-orbit', 'local-coder']);
+  replace('codexStatus', () => 'signed-out');
+  replace('driveSetup', () => ({ desktop: 'unchecked', model: 'ready', recipient: '127.0.0.1' }));
+  replace('driveSpeechLanguages', () => ['en-US']);
+  replace('driveTiming', () => undefined);
+  replace('copy', () => undefined);
+  replace('theme', theme => { state.theme = theme; });
+  replace('accent', accent => { state.accent = accent; });
+  replace('sidebarCollapsed', value => { state.sidebarCollapsed = value; });
+  replace('stop', () => release?.());
+  replace('setQueued', (id, values) => { thread(id).queued = values; });
+  replace('dismissWhatsNew', () => undefined);
+  replace('dismissSetup', () => undefined);
+  replace('proposeSave', () => ({ id: 'save-1', path: 'D:\\Exports\\total.py' }));
+  replace('decideSave', () => undefined);
+  replace('remember', text => ({ ...state, memory: [{ id: 'm', text, created: now }] }));
+  replace('rename', (id, title) => Object.assign(thread(id), { title }));
+  replace('fleetLeadReview', applyReview);
+  replace('fleetLeadUndoReview', () => ({ id: 'undo-1', branch: 'main', from: commit('b'), to: commit('e'), files: [{ change, path: change.path }], later: ['docs/notes.md'], expires: Date.now() + 300_000 }));
+  replace('fleetLeadRaceEntries', () => [1, 2].map(task => ({ task, files: [{ path: change.path, change }] })));
+  replace('fleetLeadClosing', () => ({ run: 'run-1', branch: 'orbit/lead-run1', copies: [{ task: 2, name: 'Cover the new column', state: 'failed', root: 'D:\\Orbit\\copies\\2', files: ['test/columns.test.ts'] }] }));
+  replace('fleetPickWorkspace', () => 'D:\\Projects\\receipts');
+  replace('testConnection', connection => {
+    if (scene === 'setup-error') throw new Error('Nothing is listening at this address.');
+    return 'Hello from ' + connection.model + '.';
+  });
+  replace('compareMessage', (id, original) => {
+    const chat = structuredClone(thread(id));
+    add(chat, chat.nodes[original].parentId, { id: 'candidate', role: 'assistant', status: 'done', model: 'local-coder', text: 'Check the tide table and arrive an hour before low tide.' });
+    return { thread: { ...chat, active: thread(id).active, messages: thread(id).messages }, candidateId: 'candidate' };
+  });
+  // The reply waits in the middle until the check calls finishReply, so its streaming state can be read.
+  replace('send', async (id, text) => {
+    const chat = thread(id), messageId = 'streamed';
+    if (scene === 'send-error') throw new Error('Orbit could not save the reply.');
+    await new Promise(done => {
+      release = done;
+      setTimeout(() => send('stream', { threadId: id, messageId, delta: 'Visit around **low tide**. Bring a notebook and ' }), 60);
+    });
+    release = undefined;
+    add(chat, chat.messages.at(-1)?.id ?? null, { id: 'asked', role: 'user', text, status: 'done' });
+    add(chat, 'asked', { id: messageId, role: 'assistant', text: 'Visit around **low tide**. Bring a notebook and a tide table.', status: 'done', model: 'Gemma 4' });
+    return chat;
+  });
+  replace('create', mode => {
+    const chat = { id: 'new-chat', title: 'New chat', updated: Date.now(), mode, messages: [], steps: [], nodes: {}, children: {}, active: {} };
+    state.threads = [chat, ...state.threads.filter(item => item.id !== chat.id)];
+    return chat;
+  });
+
+  /** Loads the sample data for one screen. The driver then reloads the page. */
+  app.flowProbe.scene = (name, route, theme) => {
+    release?.();
+    finished = false;
+    scene = name;
+    for (const key of Object.keys(state)) delete state[key];
+    Object.assign(state, fixtureData(theme, route), { whatsNew: { available: true, show: false } });
+    state.prompts = [{ title: 'Weekly review', text: 'Summarize my notes from this week.' }];
+    state.personas = [{ name: 'Editor', prompt: 'Edit for clarity.' }];
+    if (route === 'settings') Object.assign(state, { driveAppNotes: [{ program: 'notepad', note: 'Use Save as.' }], driveDrafts: [{ name: 'Tidy notes', goal: 'Sort the notes by date.' }],
+      quickAsk: { enabled: true, key: 'Alt+Shift+Space', snip: true }, continuity: { autoContinue: true, stallSeconds: 60 } });
+    if (name === 'first-run') Object.assign(state, { threads: [], projects: [], connections: [], activeConnection: undefined });
+    if (name === 'history-notice') state.historyNotice = { message: '1 saved chat couldn’t be read. The rest are here.', canShowFile: true };
+    if (replies[name]) {
+      const chat = state.threads.find(item => item.id === 'fixture-chat'), message = chat.messages.at(-1);
+      Object.assign(message, { thinking: undefined }, replies[name]);
+      chat.nodes[message.id] = { ...chat.nodes[message.id], ...message };
+    }
+    if (name === 'budget') markBudgetReached(state.threads[0].messages.at(-1), state.threads[0], state.connections[0]);
+    for (const key of Object.keys(phone)) delete phone[key];
+    Object.assign(phone, { available: true, enabled: true, listening: true, hosts: ['127.0.0.1'], port: 19881, folders: [], devices: [] });
+    if (name === 'phone-paired') Object.assign(phone, { fleetAccess: true, folders: [{ id: 'guide', name: 'Field guide', path: 'D:\\Projects\\guide' }],
+      devices: [{ id: 'museum', name: 'Museum phone', fingerprint: '42F0 78C5', added: 1, connected: true }] });
+  };
+  app.flowProbe.finishReply = () => release?.();
+  app.flowProbe.finishTask = () => { finished = true; };
+};

@@ -69,6 +69,8 @@ The review and the prompt name applied files that later commits changed too.
   for it are left out, and finished work is kept.
 - When two workers edit the same file, the first accepted result stays and the other task is
   redone on top of it.
+- A result with a link that leads outside the copy is refused and names the link. Links inside the copy keep working.
+  `src/main/links.ts` holds these checks and how Orbit deletes a copy. `test/fleet-links.test.ts` covers them.
 - After a restart the run is marked interrupted. **Continue** checks the branch and starts from the
   accepted work. With Full autonomy on, it continues by itself.
 - Workers read and edit files in their task's folder. They have no shell, web access or push.
@@ -275,8 +277,8 @@ The waits are shortened. Keep the [still image](docs/brand/photo-fares.png) for 
 The [project page](https://orcaonmars.github.io/orbit-desktop/) is live, built by GitHub Pages from `main`, `/docs`. This repository is the
 front door for both apps: the page and both READMEs lead with Fleet and phone control and link the Android repository. The static page
 uses relative assets and real app captures only: no video, glow or gradients, and one peach
-button (the download). The README keeps the fare GIF. Keep `docs/site/fonts` identical to
-`public/fonts` including licenses. Run `npm test -- test/desktop-pages.test.ts`.
+button (the download). The README keeps the fare GIF. Keep Geist and its license in `docs/site/fonts` identical to
+`public/fonts`; the page's serif lives only there. Run `npm test -- test/desktop-pages.test.ts`.
 When a stable build is published, switch the primary download to the release.
 See [contributor checks](CONTRIBUTING.md) and the [FAQ](docs/FAQ.md).
 
@@ -509,7 +511,8 @@ Where Orbit Desktop stands after the December 2026 integration work. Nothing has
 ### Observatory desktop interface
 
 - [Design guide](docs/DESIGN.md): the shared type, spacing, shape and signal tokens live in
-  `src/ui/theme.css`. Geist and Instrument Serif ship with their licenses in `public/fonts`.
+  `src/ui/theme.css`. Titles are Geist 600; Geist is the only interface typeface and ships with its license in `public/fonts`.
+  `test/observatory.test.tsx` and the build fail if a serif comes back into the app.
   Empty chats use a local clock and a ringed planet, including projects and temporary chats.
   Check the 05:00, 12:00, 18:00 and 23:00 greeting boundaries; a temporary chat omits the
   profile name. Keep the planet visible at 200% zoom. Fleet is next to New chat and the
@@ -880,6 +883,16 @@ then confirms the exact chart image without a model account.
 Allowing page opens does not authorize input. Chat and Fleet require a separate review of each
 click, entry, menu choice and command. A review belongs to one URL, control and input. The browser
 checks for Stop after asynchronous lookups and before sending input.
+
+### Commands Orbit never runs, or always asks about
+
+`src/main/danger.ts` decides for every path; `stopText` marks the hard stops and `runShellCommand` checks them last. `src/never-run.ts` holds the defaults and the owner's changes (PR #432).
+A new way to start a program must call `reviewTaskCommand`, `refuseDangers` or `reviewTool`. Keep `dangerReasons` and the `danger_*` strings equal. Tests only classify text.
+
+### Accessibility check
+
+`npm run test:accessibility` runs axe-core (WCAG 2.0 to 2.2, A and AA) and a keyboard pass on the built app, in CI too.
+Add a new screen to `test/ui-flows/accessibility-screens.mjs`. A real screen reader still needs a person.
 
 ### Windows test order
 

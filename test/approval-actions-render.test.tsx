@@ -33,4 +33,13 @@ describe('chat review controls', () => {
     expect(html).toContain('>Cancel</button>');
     expect(html).toContain('>Run risky command</button>');
   });
+
+  it('says what a dangerous command would do and shows it again next to the choice', () => {
+    const html = render({ confirming: true, requiresConfirmation: true, risks: ['Deletes containers, images or their data', 'Uses the network'], command: 'docker rm app' });
+    expect(html).toContain('Deletes containers, images or their data. Run it anyway?');
+    expect(html).toContain('<pre class="command-console">docker rm app</pre>');
+    // Cancel comes first and takes the focus.
+    expect(html.indexOf('>Cancel</button>')).toBeLessThan(html.indexOf('>Run risky command</button>'));
+    expect(render({ confirming: true, requiresConfirmation: true, risks: ['Stops other programs'], command: 'x' })).toContain('This command is risky. Run it anyway?');
+  });
 });

@@ -71,7 +71,7 @@ import { shortcut } from './shortcuts';
 import { fontVariables, selectedModel } from '../preferences';
 import { uploadReview } from '../upload-sharing';
 import { keepDialogFocus, moveFocus, nextIndex } from './keyboard';
-import { takeRestoredFocus } from './focus-return';
+import { keepRestoredFocus, rememberOpener, takeRestoredFocus } from './focus-return';
 import { useVoiceInput, VoiceDraft, VoiceNotice, VoiceToolbar, voiceEnabled } from './voice-input';
 import './theme.css';
 import './menus-and-dialogs.css';
@@ -383,6 +383,7 @@ function App() {
   useEffect(() => { if (view !== 'thread') setCanvas(undefined); }, [view]);
   const visiblePending = Boolean(pendingAction && pendingAction === active);
   const mode = thread?.mode ?? 'chat';
+  const modeName = mode === 'chat' ? uiText(en.chat) : mode === 'plan' ? uiText(en.plan) : uiText(en.act);
   const photoDraft = !visiblePending && mode === 'chat' && uploadDraft.rows.length > 0
     && uploadDraft.rows.every(row => row.file?.kind === 'image' && !row.error);
   const applyPreset = (text: string) => { setDraft(text); compose.current?.focus(); };
@@ -620,7 +621,7 @@ function App() {
     if (!queued && value.startsWith('!')) {
       if (!thread || thread.mode !== 'act') { setStatus(uiText(en.review_copy_3)); return; }
       const result = await window.orbit.command(thread.id, value.slice(1));
-      if (result.ok) { record(result.value); setDraft(''); } else setStatus(result.error);
+      if (result.ok) { record(result.value); setDraft(''); } else setStatus(translatedIssue(result.error));
       return;
     }
     const slash = !queued && parseSlash(value);
@@ -899,6 +900,7 @@ function App() {
       if (!result.ok) { setStatus(result.error); return; }
       updateProject(result.value);
       showProject(result.value);
+      focusComposer();
     } else if (project) {
       const result = await window.orbit.deleteProject(project.id);
       if (!result.ok) { setStatus(result.error); return; }
@@ -1299,7 +1301,7 @@ function App() {
       const action = shortcut(event);
       if (action === 'escape' && event.defaultPrevented) return;
       if (action === 'escape') {
-        if (controlsOpen) { setControlsOpen(false); focusComposer(); }
+        if (controlsOpen) setControlsOpen(false);
         else if (whatsNew) closeWhatsNew();
         else if (shortcutsOpen) setShortcutsOpen(false);
         else if (paletteOpen) setPaletteOpen(false);
@@ -1380,10 +1382,10 @@ function App() {
   }, [layered]);
   useEffect(() => {
     if (!saveProposal && !taskDialog && !projectDialog && memoryDraft === undefined) return;
-    const previous = document.activeElement as HTMLElement | null;
+    const restore = rememberOpener();
     document.querySelector<HTMLElement>(taskDialog === 'rename' || projectDialog === 'new'
       ? '.modal input' : memoryDraft !== undefined ? '.modal textarea' : '.modal .secondary')?.focus();
-    return () => previous?.focus();
+    return restore;
   }, [saveProposal, taskDialog, projectDialog, memoryDraft !== undefined]);
   useEffect(() => {
     if (!panelOpen) return;
@@ -1761,7 +1763,7 @@ function App() {
                 </div>
               </div> : null}</>}
               {!visiblePending && !approval && <Suspense fallback={null}><ChatUsage messages={visibleMessages}/></Suspense>}
-              {thread?.steps?.filter(step => step.status === 'blocked').map(step => <section key={step.id} className="approval blocked"><div className="section-label"><StepStatus state="blocked"/><div><h2>{step.name === 'run_command' ? uiText(en.command_blocked) : uiText(en.tool_blocked)}</h2><p>{step.output}</p></div></div>{step.params.command && <pre className="command-console">{step.params.command}</pre>}</section>)}
+              {thread?.steps?.filter(step => step.status === 'blocked').map(step => <section key={step.id} className="approval blocked"><div className="section-label"><StepStatus state="blocked"/><div><h2>{step.name === 'run_command' ? uiText(en.command_blocked) : uiText(en.tool_blocked)}</h2><p>{translatedIssue(step.output ?? '')}</p></div></div>{step.params.command && <pre className="command-console">{step.params.command}</pre>}</section>)}
               {thread?.steps?.filter(step => step.checkpoint).map(step => <details key={step.id} className="tool-output"><summary>{step.output}</summary><button className="secondary" disabled={Boolean(approval) || visiblePending} onClick={() => void restore(step.id)}>{uiText(en.restore_to_before_this_step)}</button></details>)}
               {planReady && <section className="approval plan-start" aria-labelledby="review-plan-title"><div><p className="review-step" role="status">{uiText(en.plan_ready)}</p><h2 id="review-plan-title">{uiText(en.ready_to_start)}</h2><p className="muted">{uiText(en.act_follows_the_permissions_in_task_controls)}</p></div><button className="primary" onClick={() => void startAct()}>{uiText(en.start)}</button></section>}
               {approval && !visiblePending && (thread && approval.name === 'browser_action' && approval.params.action === 'screenshot'
@@ -1771,13 +1773,13 @@ function App() {
                 </Suspense> : <section className="approval review-card" aria-labelledby="review-operation-title">
                 <p className="review-step" role="status">{uiText(en.waiting_for_your_approval)}</p>
                 <div className="section-label"><div><h2 id="review-operation-title">{approval.changes ? (approval.name === 'restore' ? uiText(en.restore_workspace_files) : approval.name === 'edit_file' ? uiText(en.edit_a_workspace_file) : uiText(en.write_a_workspace_file)) : approval.name === 'delegate' ? uiText(en.activity_asked_agent, approval.params.agent) : approval.name === 'browse_page' ? uiText(en.open_a_web_page) : approval.name === 'browser_action' ? (approval.params.action === 'type' ? uiText(en.type_on_a_web_page) : approval.params.action === 'select' ? uiText(en.choose_on_a_web_page) : uiText(en.click_on_a_web_page)) : approval.name === 'drive_app' ? (approval.params.preview !== 'no' ? uiText(en.preview_a_step_with_drive) : uiText(en.control_an_app_with_drive)) : approval.name.startsWith('mcp__') ? uiText(en.call_an_external_tool) : approval.name === 'run_command' ? (approval.shell ? uiText(en.run_a_powershell_command) : uiText(en.run_a_workspace_inspection)) : approval.name === 'read_file' ? uiText(en.read_a_workspace_file) : approval.name === 'search_files' ? uiText(en.search_the_workspace) : uiText(en.list_workspace_files)}</h2><p>{approval.changes ? uiText(en.review_the_proposed_changes_before_approving) : approval.name === 'delegate' ? approval.params.provider + ' · ' + approval.params.model : approval.name === 'browse_page' ? uiText(en.approval_private_page, siteName(approval.params.url)) : approval.name === 'browser_action' ? uiText(en.approval_site_submission, String(approval.params.site ?? uiText(en.approval_open_page))) : approval.name === 'drive_app' ? uiText(en.the_window_directly_behind_orbit_orbit_minimizes_while_drive) : approval.name.startsWith('mcp__') ? approval.params.server + ' · ' + approval.params.tool : approval.name === 'run_command' ? (thread?.workspace ?? '') + (approval.shell ? uiText(en.approval_runs_in_sandbox) : '') : uiText(en.read_only)}</p></div></div>
-                {previewChanges ? <>{review?.choices}{previewChanges.length ? <ChangePreview changes={previewChanges}/> : <p role="status">{uiText(en.choose_at_least_one_change_or_reject_the_proposal)}</p>}<button className="secondary diff-button" onClick={() => { setFiles(undefined); setPreview(undefined); setCanvas(undefined); setDiffOpen(!diffOpen); }}>{diffOpen ? uiText(en.close_review_panel) : uiText(en.open_review_panel)}</button></> : approval.name === 'delegate' ? <pre className="command-console">{approval.params.task}</pre> : approval.name === 'browse_page' ? <p className="path-text">{approval.params.url}</p> : approval.name === 'browser_action' ? <><p className="path-text">{approval.params.label}</p>{(approval.params.action === 'type' || approval.params.action === 'select') && <pre className="command-console">{approval.params.text}</pre>}{approval.params.submit === 'yes' && <p className="muted">{uiText(en.then_presses_enter)}</p>}</> : approval.name === 'drive_app' ? <><pre className="command-console">{approval.params.goal}</pre><p className="muted">{approval.params.preview !== 'no' ? uiText(en.plans_one_step_without_touching_the_app) : uiText(en.confirm_each_click_or_keystroke_with_f8_on_the)}</p></> : approval.name.startsWith('mcp__') ? <pre className="command-console">{approval.params.arguments}</pre> : approval.name === 'run_command' ? <><pre className="command-console">{approval.params.command}</pre><RiskList risks={approval.risks}/></> : <p className="path-text">{approval.params.path ?? '.'}</p>}{approval.params.pattern && <p className="muted">{approval.params.pattern}</p>}
+                {previewChanges ? <>{review?.choices}{previewChanges.length ? <ChangePreview changes={previewChanges}/> : <p role="status">{uiText(en.choose_at_least_one_change_or_reject_the_proposal)}</p>}<button className="secondary diff-button" onClick={() => { setFiles(undefined); setPreview(undefined); setCanvas(undefined); setDiffOpen(!diffOpen); }}>{diffOpen ? uiText(en.close_review_panel) : uiText(en.open_review_panel)}</button></> : approval.name === 'delegate' ? <pre className="command-console">{approval.params.task}</pre> : approval.name === 'browse_page' ? <p className="path-text">{approval.params.url}</p> : approval.name === 'browser_action' ? <><p className="path-text">{approval.params.label}</p>{(approval.params.action === 'type' || approval.params.action === 'select') && <pre className="command-console">{approval.params.text}</pre>}{approval.params.submit === 'yes' && <p className="muted">{uiText(en.then_presses_enter)}</p>}</> : approval.name === 'drive_app' ? <><pre className="command-console">{approval.params.goal}</pre><p className="muted">{approval.params.preview !== 'no' ? uiText(en.plans_one_step_without_touching_the_app) : uiText(en.confirm_each_click_or_keystroke_with_f8_on_the)}</p></> : approval.name.startsWith('mcp__') ? <><pre className="command-console">{approval.params.arguments}</pre><RiskList risks={approval.risks}/></> : approval.name === 'run_command' ? <><pre className="command-console">{approval.params.command}</pre><RiskList risks={approval.risks}/></> : <p className="path-text">{approval.params.path ?? '.'}</p>}{approval.params.pattern && <p className="muted">{approval.params.pattern}</p>}
                 <Suspense fallback={<p className="muted" role="status">{uiText(en.opening_review_controls)}</p>}>
                   <ApprovalActions key={approval.id} feedback={feedback} setFeedback={setFeedback}
                     approvalLabel={review?.label} noSelection={previewChanges?.length === 0}
                     confirming={riskConfirm?.threadId === thread?.id && riskConfirm?.stepId === approval.id}
                     setConfirming={show => setRiskConfirm(show && thread ? { threadId: thread.id, stepId: approval.id } : undefined)}
-                    requiresConfirmation={Boolean(approval.risks?.length)}
+                    requiresConfirmation={Boolean(approval.risks?.length)} risks={approval.risks} command={approval.params.command ?? approval.params.arguments}
                     decide={(approved, confirmRisk) => void decideTool(approval, approved, confirmRisk)}/>
                 </Suspense></section>)}
             </div>}
@@ -1820,6 +1822,7 @@ function App() {
                     if (event.key === 'Escape') {
                       event.preventDefault(); event.stopPropagation(); setAddOpen(false);
                       event.currentTarget.querySelector<HTMLButtonElement>('.add-button')?.focus();
+                      keepRestoredFocus();
                       return;
                     }
                     moveFocus(event);
@@ -1843,7 +1846,7 @@ function App() {
                     }
                     moveFocus(event);
                   }}>
-                    <summary className={mode !== 'chat' ? 'active' : ''} aria-label={uiText(en.mode)}>{mode === 'chat' ? uiText(en.chat) : mode === 'plan' ? uiText(en.plan) : uiText(en.act)}<Icon name="down" size={14}/></summary>
+                    <summary className={mode !== 'chat' ? 'active' : ''} aria-label={uiText(en.mode) + ': ' + modeName}>{modeName}<Icon name="down" size={14}/></summary>
                     <div className="flyout">
                       {(['chat', 'plan', 'act'] as const).map(next => <button type="button" key={next}
                         disabled={next !== mode && next === 'act' && !planReady} onClick={event => {
@@ -1896,7 +1899,7 @@ function App() {
       onSubmit={event => { event.preventDefault(); void remember(); }}>
       <h2>{uiText(en.remember_this)}</h2>
       <p className="muted memory-help" id="memory-help">{uiText(en.orbit_uses_this_in_every_chat_keep_the_part)}</p>
-      <textarea aria-label={uiText(en.memory)} aria-describedby="memory-help memory-count" autoFocus rows={5} maxLength={300} value={memoryDraft}
+      <textarea aria-label={uiText(en.memory)} aria-describedby="memory-help memory-count" rows={5} maxLength={300} value={memoryDraft}
         onChange={event => setMemoryDraft(event.target.value)}/>
       <small className="muted memory-count" id="memory-count">{uiText(en.of_300_characters, memoryDraft.length)}</small>
       <div className="form-actions"><button type="button" className="secondary" onClick={() => setMemoryDraft(undefined)}>{uiText(en.cancel)}</button>
@@ -1917,7 +1920,7 @@ function App() {
       <Palette actions={actions} resume={typeof paletteOpen === 'object' ? paletteOpen.resume : undefined} chats={data.threads} openChat={openChatMatch} close={() => setPaletteOpen(false)}/>
     </Suspense>}
     {controlsOpen && thread && <Suspense fallback={null}><TaskControls key={thread.id} thread={thread} reads={!!data.approveReads} connection={connection}
-      save={record} close={() => { setControlsOpen(false); focusComposer(); }}/></Suspense>}
+      save={record} close={() => setControlsOpen(false)}/></Suspense>}
     {shortcutsOpen && <Suspense fallback={null}><ShortcutsSheet close={() => setShortcutsOpen(false)}/></Suspense>}
     {toast && <div className="toast" role="status">{toast.text}
       {toast.action && <button type="button" onClick={() => { toast.action?.(); setToast(undefined); }}>{uiText(en.undo)}</button>}</div>}

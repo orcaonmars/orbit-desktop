@@ -15,6 +15,16 @@ a browser. Check the exact command before approving it: Windows restricts writes
 its temporary area and locations Windows permits for everyone. Approved commands can read files
 and use the network.
 
+Some commands never run, whoever approves them and in every mode: shutting down, disk, service and
+firewall changes, deletes outside the project or of `.git`, forced pushes, throwing away work in the
+main copy of a repository, deleting machine-wide registry keys, running a download, encoded commands
+and reading saved keys or browser data. Others, such as deleting containers, dropping tables or moving `.git`, always
+need a person's yes for that exact command. Unattended work is refused.
+
+This list is a safety net, not a sandbox. It reads the command line. A script, a build step or a
+program can still do any of these things unseen. The owner can remove a default in Settings by typing
+a word; Orbit then asks every time. A phone or a model can't change the list.
+
 Drive previews tasks by default. For live tasks, check the active program and press F8 on the PC to
 confirm each input. Moving the mouse pauses input. Use Stop to end the task.
 

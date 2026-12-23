@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -82,6 +82,17 @@ describe.runIf(process.platform === 'win32')('sandboxed commands', () => {
     expect(result.output).toContain('registry blocked');
     expect(result.state).toBe('completed');
     expect(await readFile(path.join(work, 'made.txt'), 'utf8')).toContain('inside');
+    expect(await readFile(target, 'utf8')).toBe('original');
+  }, 90_000);
+
+  it('cannot write through a folder link that was there before the sandbox was set up', async () => {
+    const work = path.join(base, 'linked-work'), target = path.join(outside, 'keep.txt');
+    await mkdir(work);
+    await symlink(outside, path.join(work, 'out'), 'junction');
+    const sandbox = await prepareSandbox(path.join(base, 'data'), work);
+    const command = "try { Set-Content -LiteralPath .\\out\\keep.txt -Value 'changed' -ErrorAction Stop; 'outside written' } catch { 'outside blocked' }";
+    const result = await runShellCommand(work, command, new AbortController().signal, () => undefined, 60_000, 65_536, sandbox);
+    expect(result.output).toContain('outside blocked');
     expect(await readFile(target, 'utf8')).toBe('original');
   }, 90_000);
 

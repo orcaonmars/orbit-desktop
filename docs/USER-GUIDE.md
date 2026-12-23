@@ -33,6 +33,24 @@ Choose **New task**, open a folder and ask for a plan. Plan can inspect files. *
 
 In Act, the agent can propose any PowerShell command. It runs in the task folder with secret environment variables removed, and you can stop it at any time; it stops on its own after 10 minutes. Orbit labels risky commands, such as deleting folders or using paths outside the task folder, with **Risky** and the reason, and asks a second time before running them. Commands that ask for administrator rights are blocked.
 
+Orbit never runs some commands, whatever you, a paired phone, a hook or Full autonomy approves:
+
+- shutting down or restarting the PC
+- changing disks, partitions, startup settings, system services or the firewall
+- deleting folders outside the project, or emptying them one file at a time, and deleting the project's `.git` folder
+- `git push --force`, `--force-with-lease` or `+branch`
+- `git reset --hard` and `git clean -fdx` in the main copy of a project
+- deleting registry keys under `HKLM`
+- running a download, such as `curl … | sh` or `iwr … | iex`
+- PowerShell `-EncodedCommand`
+- reading `.ssh`, cloud sign-ins, browser profiles or the system's saved passwords
+
+Orbit checks every part of a line, including chained and nested commands. Change the list under **Settings → Commands Orbit never runs**. Add a pattern such as `npm publish` or `* --prod`; it matches from the start of a command, and `*` stands for any text. To remove a default, type `REMOVE`. Orbit then asks every time instead.
+
+Other commands need your yes for that exact command, whatever your permissions say: deleting containers, images or volumes, `kubectl delete`, `DROP` and `TRUNCATE` in a database client, a migration reset, `git reset --hard` in a separate copy whose branch others may use, moving or renaming `.git`, a delete that goes through a folder Orbit can't identify, and anything Orbit can't read. The question says what the command would do and shows it again, with **Cancel** selected. Where nobody can answer, Orbit refuses and says why. That covers Task fleet, scheduled tasks, the command line, hooks, a run's checks and the programs that start tool servers. A task can then continue another way.
+
+This is a safety net, not a sandbox. Orbit reads the command line. It can't see what a script, a build step or a program does once it runs, or what an external tool does with its input. An empty label doesn't mean a command is safe.
+
 Approved PowerShell commands, in Act and in Task fleet, run under a write-restricted Windows token, with a separate write scope for each folder. The command and every program it starts can still read files and use the network, but they can only write in the task folder and in Orbit's own sandbox temp folder (plus the few places Windows opens to everyone). Your other files, the registry and other programs' folders stay unchanged. The first sandboxed command in a folder adds one access rule for Orbit's sandbox to that folder, which can take a moment in a large project. Temp files and the npm and pip caches go to the sandbox folder; tools that write caches or settings elsewhere may fail. It needs no administrator rights. Trusted project hooks run under the same token; the built-in read-only inspections don't need it.
 
 If your model does not support native tool calls, choose **Text block fallback** in the connection settings.
@@ -80,7 +98,7 @@ Orbit reads personal `ORBIT.md` notes from its data folder, then enabled `ORBIT.
 
 ### Project hooks
 
-Open **Task controls** to inspect and trust the commands in `.orbit/hooks.json` for one task. Hooks run in the workspace under the same write-restricted token as approved commands: they can read files and use the network, but write only in the task folder and Orbit's sandbox temp folder. Review referenced scripts before trusting them. Editing the command configuration invalidates trust. A change to a script's contents alone does not.
+Open **Task controls** to inspect and trust the commands in `.orbit/hooks.json` for one task. Hooks run in the workspace under the same write-restricted token as approved commands: they can read files and use the network, but write only in the task folder and Orbit's sandbox temp folder. Review referenced scripts before trusting them. A hook can't run a command that Orbit [blocks or always asks about](#work-in-a-project). Editing the command configuration invalidates trust. A change to a script's contents alone does not.
 
 ```json
 {

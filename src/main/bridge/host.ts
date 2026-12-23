@@ -1,3 +1,4 @@
+import { commandDangers, stopText } from '../danger';
 import { phoneText, PhoneStream } from './privacy';
 import { basename } from 'node:path';
 import { formatBudget, type FleetTask } from '../../fleet-types';
@@ -239,6 +240,8 @@ export class PhoneHost implements DeskHost {
     if (!step || step.status !== 'pending') throw new ProtocolError('denied', 'This approval is no longer pending.');
     if (this.deps.busy(thread)) throw new ProtocolError('busy', 'Wait for the current response.');
     if (approve && step.name.startsWith('mcp__')) throw new ProtocolError('denied', 'Review the external tool arguments on the desktop.');
+    if (approve && step.name === 'run_command' && stopText(commandDangers(String(step.params.command), thread.workspace)))
+      throw new ProtocolError('denied', 'Orbit won’t run this command, even with approval. Reject it to continue.');
     if (approve && !visibleReview(stepView(step))) throw new ProtocolError('denied', 'Review this step on the desktop to see it in full.');
     if (approve && step.risks?.length && !confirmRisk) throw new ProtocolError('denied', 'This command is marked Risky. Confirm it a second time to run it.');
     this.run(thread, () => this.deps.decide(thread, step, approve, note, confirmRisk));

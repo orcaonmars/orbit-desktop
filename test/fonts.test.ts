@@ -30,10 +30,9 @@ describe('font stacks', () => {
   });
 
   it('builds CSS variables and leaves defaults to the stylesheet', () => {
-    expect(fontVariables(undefined)).toEqual({ '--ui-font': undefined, '--display-font': undefined, '--code-font': undefined, '--code-size': undefined });
+    expect(fontVariables(undefined)).toEqual({ '--ui-font': undefined, '--code-font': undefined, '--code-size': undefined });
     const vars = fontVariables({ ui: 'Georgia', code: 'Consolas', codeSize: 15 });
     expect(vars['--ui-font']).toBe('"Georgia", ' + defaultUiStack);
-    expect(vars['--display-font']).toMatch(/^"Georgia", /);
     expect(vars['--code-font']).toBe('"Consolas", ' + defaultCodeStack);
     expect(vars['--code-size']).toBe('15px');
   });

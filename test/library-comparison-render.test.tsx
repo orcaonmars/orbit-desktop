@@ -41,7 +41,7 @@ describe('Library', () => {
     const data = { ...defaultData(), prompts: [{ title: 'Review', text: 'Check <this> & that' }, { title: 'Plan', text: 'Write a plan' }] };
     const html = library(data);
     expect(count(html, 'class="saved-item"')).toBe(2);
-    expect(html).toContain('<strong>Review</strong><small>Check &lt;this&gt; &amp; that</small>');
+    expect(html).toContain('<strong>Review</strong> <small>Check &lt;this&gt; &amp; that</small>');
     expect(html).not.toContain('No saved prompts yet.');
     expect(html).not.toMatch(/disabled=""[^>]*>Copy prompt pack/);
   });
