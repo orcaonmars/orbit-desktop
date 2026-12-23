@@ -6,5 +6,6 @@ release/
 .cache/
 release-*/
 *.log
+__pycache__/
 .env
 .env.*

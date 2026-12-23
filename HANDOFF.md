@@ -968,4 +968,5 @@ and stopping a local pull discards buffered progress. Tests use a fake executabl
 ### Electron hardening
 
 Packages run from `app.asar` with six fuses set in `scripts/electron-hardening.mjs`; `resources/app` holds only licenses and the shortcut icon.
+Use `packaged` in `src/main/index.ts`, not `app.isPackaged`: the Linux and macOS programs keep Electron's name. `scripts/smoke-native.sh` proves it.
 New IPC goes through `channel` in `src/main/index.ts`, and new external links through `src/main/open-external.ts`.
