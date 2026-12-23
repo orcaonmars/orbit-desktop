@@ -77,7 +77,8 @@ describe('settings sections', () => {
 
 describe('settings model connection', () => {
   it('keeps the main fields and text size outside advanced controls', () => {
-    const html = render(defaultData());
+    const cloud = connection('openai');
+    const html = render({ ...defaultData(), connections: [cloud], activeConnection: cloud.id });
     const connection = html.indexOf('<summary>Advanced connection settings</summary>');
     expect(connection).toBeGreaterThan(html.indexOf('name="provider-pass"'));
     expect(connection).toBeLessThan(html.indexOf('Context length (tokens)'));
@@ -90,14 +91,22 @@ describe('settings model connection', () => {
     expect(html).not.toContain('Restoring chat…');
   });
 
-  it('starts a new LM Studio draft when there is no active connection', () => {
+  it('starts a new LM Studio draft without an API key field', () => {
     const html = render(defaultData());
     expect(selectedOption(html, '<label>Provider<select')).toBe('LM Studio');
     expect(html).toContain('value="' + presets.lmstudio.url + '"');
+    expect(passwordInput(html)).toBe('');
+    expect(html).not.toContain('API key');
+    expect(html).toContain('<input readonly="" placeholder="http://localhost:8000/v1" value="' + presets.lmstudio.url + '"/>');
+  });
+
+  it('keeps the optional API key field for custom local connections', () => {
+    const localCustom = connection('custom', { url: 'http://localhost:1234/v1' });
+    const html = render({ ...defaultData(), connections: [localCustom], activeConnection: localCustom.id });
+    expect(selectedOption(html, '<label>Provider<select')).toBe('Custom (OpenAI-compatible)');
     expect(html).toContain('(optional)');
     expect(passwordInput(html)).toContain('aria-required="false"');
     expect(passwordInput(html)).toContain('placeholder="Enter an API key"');
-    expect(html).toContain('<input readonly="" placeholder="http://localhost:8000/v1" value="' + presets.lmstudio.url + '"/>');
   });
 
   it('shows CLI sign-in without a key, server or tool protocol field', () => {
