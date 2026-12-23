@@ -761,7 +761,7 @@ It runs the tests, builds, signs, regenerates `latest.yml` and `SHA256SUMS.txt` 
 and installs and uninstalls on the runner. It also builds the Debian package and opens it on Ubuntu 22.04.
 One separate job attests all five files and checks them with `gh attestation verify`. Then it creates release
 **Orbit Desktop X.Y.Z** with tag `vX.Y.Z` on the selected commit and attaches them, with notes from
-`.github/release-notes-template.md`. Only the publish job can write to the repository. Installed copies find the release with their next update check.
+`.github/release-notes-template.md`. Only the publish job can write to the repository. Installed copies whose owner allows update checks find the release with the next one.
 
 Check **Build and attest unsigned test files, but publish nothing** for a dry run. It makes no tag or release and never gets the
 signing secrets, but its attestations are public and permanent, like those of a release.
@@ -790,7 +790,8 @@ signing secrets, but its attestations are public and permanent, like those of a 
   Skipping and finishing each persist. Reopen only by choosing Run first-run again in
   Settings. The Windows Electron continuity test also checks skip, failed test, retry,
   the empty message history, and restart against an isolated loopback service.
-- **Installed Windows updates:** after launch and every four hours, look for a stable
+- **Installed Windows updates:** ask once, at the first start after setup, and contact GitHub only after a yes
+  (`updateChoice` in `src/main/updates.ts`; Settings turns it on or off). Then at launch and every four hours, look for a stable
   GitHub release of this repo. Only the expected setup asset is downloaded. The app
   checks its size and SHA-512 again before an explicit Restart to update. Ordinary exit
   does not install anything. Portable, dev, headless and isolated test profiles opt out.

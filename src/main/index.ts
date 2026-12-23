@@ -88,7 +88,7 @@ import { parseHeadlessArgs, runHeadless } from './headless';
 import { settingsKeys } from './saved-keys';
 import { gitChanges, gitCommit, gitDiff, gitBranchReviewDiff, gitReviewDiff, branchReviewInstructions, reviewInstructions, reviewPrompt } from './git';
 import { DesktopDiagnostics, type DiagnosticEvent } from './diagnostics';
-import { installedBuild, installedUpdater } from './updates';
+import { askAboutUpdates, installedBuild, installedUpdater, updateChoice } from './updates';
 import { cancelOllamaPull, ollamaStatus, pullOllama } from './ollama-setup';
 import { codexLogin, codexStatus, stopCli } from './codex-provider';
 import { HttpStatusError, listModels, mayBeBilled, onThisPc, probeLocalModels, providerBinding, providerUrl, sendSetupTest, streamChat } from './provider';
@@ -174,7 +174,11 @@ app.enableSandbox();
 
 let window: BrowserWindow | undefined;
 let refreshTitle: (() => void) | undefined;
-let updates: Awaited<ReturnType<typeof installedUpdater>> | undefined;
+let updatable = Promise.resolve(false);
+const updateReady = (ready: boolean) => {
+  if (window && !window.isDestroyed()) window.webContents.send('orbit:updateReady', ready);
+};
+const updates = updateChoice(() => installedUpdater(updateReady), updateReady);
 let diagnostics: DesktopDiagnostics | undefined;
 let storage: Storage;
 let fleet: FleetService | undefined;
@@ -1645,9 +1649,9 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('openMicrophoneSettings', () => {
     if (!fixtureMode && window?.isFocused()) return openMicrophoneSettings();
   });
-  channel('initial', () => {
+  channel('initial', async () => {
     const message = historyNotice(openedHistory?.problem, openedHistory?.sessionOnly);
-    return { ...state, quickAskNotice: quickNotice, chatDrafts: drafts.chatDrafts,
+    return { ...state, quickAskNotice: quickNotice, chatDrafts: drafts.chatDrafts, updatable: await updatable,
       whatsNew: { show: whatsNewPending, available: !openedHistory?.sessionOnly }, historyNotice: message
       ? { message, canShowFile: Boolean(openedHistory?.keptCopy) } : undefined };
   });
@@ -1719,10 +1723,11 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     if (!offscreen) { window.show(); window.focus(); }
     window.webContents.send('orbit:quickChat', thread, true);
   }, 'quick');
-  channel('updateReady', () => Boolean(updates?.ready));
+  channel('updateReady', () => Boolean(updates.current?.ready));
   channel('restartToUpdate', async hasDrafts => {
     const owner = window;
-    if (!owner?.isFocused() || !updates?.ready || typeof hasDrafts !== 'boolean') throw new Error('No update is ready.');
+    const update = updates.current;
+    if (!owner?.isFocused() || !update?.ready || typeof hasDrafts !== 'boolean') throw new Error('No update is ready.');
     if (hasDrafts || (storage.draftsReadOnly && (drafts.chatDrafts.length || drafts.quickDraft))) {
       const result = await dialog.showMessageBox(owner, {
         type: 'question', title: nativeText('Restart Orbit'), message: nativeText('Unsaved text and attachments will be lost.'),
@@ -1732,7 +1737,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     }
     await drafts.flush();
     await persist();
-    await updates.restart(() => Boolean(!owner.isFocused() || streams.size || commands.size || sending.size
+    await update.restart(() => Boolean(!owner.isFocused() || streams.size || commands.size || sending.size
       || quickActive || retryWaits.size || uploadJobs.size || projectJobs.size || dictationSession !== undefined
       || fleet?.lead.busy || fleet?.snapshot().tasks.some(task => task.status === 'running' || task.status === 'queued')));
   });
@@ -2351,6 +2356,11 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     if (typeof value !== 'boolean') throw new Error('Choose on or off.');
     state.hideFollowUps = value;
     await persist();
+  });
+  channel('checkUpdates', async value => {
+    if (typeof value !== 'boolean') throw new Error('Choose on or off.');
+    if (!await updatable) throw new Error('This copy of Orbit does not update itself.');
+    await saveUpdateChoice(value);
   });
   channel('approveReads', async value => {
     if (typeof value !== 'boolean') throw new Error('Choose on or off.');
@@ -3684,6 +3694,8 @@ async function ready() {
       quickNotice = snipConflict(snip.key);
       await persist().catch(() => undefined);
     }
+    updatable = isolatedProfile ? Promise.resolve(false)
+      : installedBuild(app.isPackaged, process.platform, process.execPath, process.env.LOCALAPPDATA);
     // The saved accent, so the opening screen never shows another one first.
     await window.loadURL(origin + '/?accent=' + state.accent);
     if (storage.draftsReadOnly && !storage.sessionOnly) {
@@ -3691,12 +3703,33 @@ async function ready() {
     }
     if (state.zoom && zoomLevels.includes(state.zoom)) window.webContents.setZoomFactor(state.zoom);
     void recoverChats().catch(() => undefined);
-    if (!isolatedProfile && await installedBuild(app.isPackaged, process.platform, process.execPath, process.env.LOCALAPPDATA)) {
-      updates = await installedUpdater(ready => {
-        if (window && !window.isDestroyed()) window.webContents.send('orbit:updateReady', ready);
-      }).catch(() => undefined);
+    if (await updatable) {
+      if (state.checkUpdates) await updates.set(true);
+      else await askAboutUpdates(state, !storage.sessionOnly, askUpdateQuestion, saveUpdateChoice).catch(() => undefined);
     }
   }
+}
+
+/** Saved before it takes effect: a yes that could not be saved starts nothing. A no stops the checks either way. */
+async function saveUpdateChoice(value: boolean) {
+  const before = state.checkUpdates;
+  state.checkUpdates = value;
+  if (!value) await updates.set(false);
+  try { await persist(); }
+  catch (error) { state.checkUpdates = before; throw error; }
+  if (value) await updates.set(true);
+  if (window && !window.isDestroyed()) window.webContents.send('orbit:checkUpdatesChanged', value);
+}
+
+async function askUpdateQuestion() {
+  if (!window || window.isDestroyed()) return -1;
+  // The first button is the one Enter presses, so it is the one that contacts nobody.
+  const { response } = await dialog.showMessageBox(window, {
+    type: 'question', title: 'Orbit', message: nativeText('Should Orbit check for updates?'),
+    detail: nativeText('Orbit would ask GitHub for a newer release at each start and every four hours, and download it. GitHub sees your IP address. Nothing is installed until you choose to restart. You can change this in Settings.'),
+    buttons: [nativeText('Don’t check'), nativeText('Check for updates')], defaultId: 0, cancelId: 2, noLink: true,
+  });
+  return response;
 }
 
 const shownProblems = new Map<string, number>();
@@ -3777,7 +3810,7 @@ if (headless) {
     dictation.close();
     stopCli();
     cancelOllamaPull();
-    updates?.dispose();
+    updates.dispose();
     mcp?.dispose();
     for (const command of commands.values()) command.abort();
     void bridge?.close().catch(() => undefined);

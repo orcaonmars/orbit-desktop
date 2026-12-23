@@ -2237,3 +2237,5 @@ export const reply_cost_estimate = "Estimated at standard rates. It isn’t your
 export const reply_cost_credits = "The provider reported this cost.";
 export const reply_cost_unknown = "Orbit doesn’t know the full cost. The service may still charge for this reply.";
 export const reply_cost_missing = "No cost was reported for this reply.";
+export const check_for_updates = "Check for updates";
+export const check_for_updates_note = "Orbit asks GitHub for a newer release at each start and every four hours, and downloads it. It installs only when you choose to restart.";
