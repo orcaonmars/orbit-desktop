@@ -167,10 +167,10 @@ describe('settings preferences', () => {
     expect(pressed(html, 'Text size')).toEqual(['150%']);
   });
 
-  it('falls back to the sun accent, sans font and 100 percent text', () => {
+  it('falls back to the tide accent, sans font and 100 percent text', () => {
     const data = { ...defaultData(), accent: undefined, readingFont: undefined, zoom: undefined };
     const html = render(data);
-    expect(pressed(html, 'Accent')).toEqual(['Sun']);
+    expect(pressed(html, 'Accent')).toEqual(['Tide']);
     expect(pressed(html, 'Reading font')).toEqual(['Sans']);
     expect(pressed(html, 'Text size')).toEqual(['100%']);
   });

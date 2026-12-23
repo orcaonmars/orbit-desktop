@@ -2,6 +2,7 @@ import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { companionText, type DriveView } from '../drive-types';
+import { defaultAccent } from '../shared';
 import { Icon, Mark } from './visuals';
 import './drive-companion.css';
 
@@ -12,7 +13,7 @@ export default function DriveCompanion() {
   useLayoutEffect(() => {
     document.documentElement.classList.add('quick-document');
     document.documentElement.dataset.theme = look.theme;
-    document.documentElement.dataset.accent = look.accent ?? 'sun';
+    document.documentElement.dataset.accent = look.accent ?? defaultAccent;
   }, [look]);
   useEffect(() => {
     if (!view || (view.state !== 'confirm' && view.state !== 'running')) return;

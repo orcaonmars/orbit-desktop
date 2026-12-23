@@ -3684,7 +3684,8 @@ async function ready() {
       quickNotice = snipConflict(snip.key);
       await persist().catch(() => undefined);
     }
-    await window.loadURL(origin + '/');
+    // The saved accent, so the opening screen never shows another one first.
+    await window.loadURL(origin + '/?accent=' + state.accent);
     if (storage.draftsReadOnly && !storage.sessionOnly) {
       offerReload(window, 'Orbit couldn’t open saved drafts. Copy any new drafts before closing Orbit, then try again.', undefined, 'OK');
     }

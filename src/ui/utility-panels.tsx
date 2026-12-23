@@ -20,7 +20,7 @@ export function ContextRing({ used, limit, onSummarize }: { used?: number; limit
   const label = contextLabel(used!, limit!, percent, Boolean(onSummarize));
   const ring = <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
     <circle cx="8" cy="8" r="6" fill="none" stroke="var(--line)" strokeWidth="2"/>
-    <circle cx="8" cy="8" r="6" fill="none" stroke={percent >= 80 ? 'var(--warning, var(--accent))' : 'var(--accent)'} strokeWidth="2" strokeLinecap="round"
+    <circle cx="8" cy="8" r="6" fill="none" stroke={percent >= 80 ? 'var(--warning)' : 'var(--accent)'} strokeWidth="2" strokeLinecap="round"
       pathLength="100" strokeDasharray={percent + ' 100'} transform="rotate(-90 8 8)"/>
   </svg>;
   if (onSummarize) return <button type="button" className="context-ring icon-plain" aria-label={label} title={label} onClick={onSummarize}>{ring}</button>;

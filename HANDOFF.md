@@ -513,6 +513,8 @@ Where Orbit Desktop stands after the December 2026 integration work. Nothing has
 - [Design guide](docs/DESIGN.md): the shared type, spacing, shape and signal tokens live in
   `src/ui/theme.css`. Titles are Geist 600; Geist is the only interface typeface and ships with its license in `public/fonts`.
   `test/observatory.test.tsx` and the build fail if a serif comes back into the app.
+  New installs start with the Tide accent (`defaultAccent` in `src/shared.ts`, base colors in `theme.css`). A saved accent,
+  Sun included, is never changed (`test/default-accent.test.ts`). Warnings use `--warning`, not the accent.
   Empty chats use a local clock and a ringed planet, including projects and temporary chats.
   Check the 05:00, 12:00, 18:00 and 23:00 greeting boundaries; a temporary chat omits the
   profile name. Keep the planet visible at 200% zoom. Fleet is next to New chat and the
