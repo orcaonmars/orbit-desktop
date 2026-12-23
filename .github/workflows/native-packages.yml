@@ -1,7 +1,7 @@
 name: Native desktop packages
 on:
   pull_request:
-    paths: ['.github/workflows/native-packages.yml', 'scripts/native-package.mjs', 'scripts/icon.mjs', 'scripts/smoke-native.sh', 'scripts/key-store-e2e.mjs', 'test/e2e/key-store-app.ts', 'package*.json', 'src/**']
+    paths: ['.github/workflows/native-packages.yml', 'scripts/native-package.mjs', 'scripts/electron-hardening.mjs', 'scripts/check-package.mjs', 'scripts/icon.mjs', 'scripts/smoke-native.sh', 'scripts/key-store-e2e.mjs', 'test/e2e/key-store-app.ts', 'package*.json', 'src/**']
   push:
     branches: [main]
 permissions:
@@ -32,6 +32,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y xvfb xdotool x11-utils ./native-artifacts/*.deb
+          node scripts/check-package.mjs /opt/orbit-desktop/electron --tamper
           xvfb-run -a bash scripts/smoke-native.sh /opt/orbit-desktop/electron
       - name: Save and open a synthetic key with a temporary GNOME Keyring
         if: runner.os == 'Linux'
@@ -43,6 +44,7 @@ jobs:
         shell: bash
         run: |
           sudo installer -pkg "$(find native-artifacts -name '*.pkg' -print -quit)" -target /
+          node scripts/check-package.mjs '/Applications/Orbit Desktop.app/Contents/MacOS/Electron' --tamper
           bash scripts/smoke-native.sh '/Applications/Orbit Desktop.app/Contents/MacOS/Electron'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: github.event_name == 'push'

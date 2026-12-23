@@ -1,12 +1,12 @@
+import { helperPath } from '../helper-path';
 import { execFile, spawn } from 'node:child_process';
-import { join } from 'node:path';
 import type { DriveVoiceOptions } from '../../drive-types';
 import type { Connection } from '../../shared';
 import { checkGoal, type KeyReader } from './planner';
 import { providerBinding, providerUrl } from '../provider';
 
 const unavailable = () => new Error('Voice stopped. Check microphone access and the Windows speech language, then try one short phrase.');
-const helper = () => join(__dirname, 'OrbitDrive.exe');
+const helper = () => helperPath('OrbitDrive.exe');
 const culture = /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,3}$/;
 type Clip = { text: string; wav?: Buffer };
 

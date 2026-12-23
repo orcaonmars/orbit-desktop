@@ -1,12 +1,12 @@
+import { helperPath } from '../helper-path';
 import { execFile } from 'node:child_process';
-import { join } from 'node:path';
 import type { DriveSetup } from '../../drive-types';
 import { isKeylessProvider, isLocalProvider, requiresProviderKey, type Connection } from '../../shared';
 import { recipientOf } from '../provider';
 
 function probeDesktop() {
   return new Promise<boolean>(resolve => {
-    execFile(join(__dirname, 'OrbitDrive.exe'), ['--check-desktop'], { windowsHide: true, encoding: 'utf8',
+    execFile(helperPath('OrbitDrive.exe'), ['--check-desktop'], { windowsHide: true, encoding: 'utf8',
       timeout: 3500, maxBuffer: 1024, env: { SystemRoot: process.env.SystemRoot } },
     (error, text) => resolve(!error && text.trim() === '{"desktop":true}'));
   });
