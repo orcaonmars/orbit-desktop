@@ -175,6 +175,7 @@ export const screens = {
   'fleet lead, choosing a version': { route: 'fleet', scene: 'lead-race', open: async page => { await lead(page); await visible(page.locator('.fleet-lead-choice')); await unfold(page); } },
   'fleet lead, interrupted': { route: 'fleet', scene: 'lead-interrupted', open: lead },
   'fleet lead, finished': { route: 'fleet', scene: 'lead-finished', open: lead },
+  'fleet lead, problems in the whole result': { route: 'fleet', scene: 'lead-whole', open: async page => { await lead(page); await visible(page.getByText('The export notes do not name the new column.')); } },
   'fleet lead, review of changes': { route: 'fleet', scene: 'lead-finished', open: async page => {
     await lead(page); await button(page, 'Review changes').click(); await page.getByRole('button', { name: /^Comment: / }).first().click(); await visible(page.locator('.fleet-lead-comment textarea'));
   } },
