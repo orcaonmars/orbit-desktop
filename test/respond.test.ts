@@ -11,6 +11,7 @@ import { SaveError } from '../src/main/storage';
 import { currentPlan, type Thread, type Connection, type Attachment, type Message } from '../src/shared';
 
 vi.mock('electron', () => ({
+  crashReporter: { start() {} },
   app: { isPackaged: true, commandLine: { appendSwitch() {}, removeSwitch() {}, getSwitchValue: () => '' },
     enableSandbox() {}, requestSingleInstanceLock: () => true, on() {}, whenReady: () => new Promise(() => {}) },
   protocol: { registerSchemesAsPrivileged() {} },

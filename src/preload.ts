@@ -111,6 +111,7 @@ const orbit: Orbit = {
   addProjectFile: (id, name, bytes, image) => ipcRenderer.invoke('orbit:addProjectFile', id, name, bytes, image),
   removeProjectFile: (id, attachment) => ipcRenderer.invoke('orbit:removeProjectFile', id, attachment),
   proposeChatExport: (id, format) => ipcRenderer.invoke('orbit:proposeChatExport', id, format),
+  copyDiagnostics: () => ipcRenderer.invoke('orbit:copyDiagnostics'),
   copyChatCode: id => ipcRenderer.invoke('orbit:copyChatCode', id),
   previewCanvas: source => ipcRenderer.invoke('orbit:previewCanvas', source),
   previewDiagram: source => ipcRenderer.invoke('orbit:previewDiagram', source),

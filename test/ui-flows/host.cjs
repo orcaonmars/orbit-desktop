@@ -146,6 +146,7 @@ handle('create',mode=>{assert.equal(mode,'chat'); const thread={id:'tour',title:
 handle('send',(id,text,options)=>{const thread=state.threads.find(t=>t.id===id); assert.ok(thread); assert.deepEqual(options.uploads,[]); assert.equal(text,'Which room has the sundial?');
   thread.messages.push({id:'question',role:'user',text},{id:'answer',role:'assistant',text:'The sundial is in room 7.',status:'complete'}); return thread;});
 }
+handle('copyDiagnostics', ()=> {stats.clipboard='Orbit 0.0.0';});
 handle('copyChatCode', id=> {stats.clipboard=encodeChatCode(state.threads.find(t=>t.id===id));});
 handle('quickInfo',()=>({theme:'dark',model:'Museum fixture',draft:stats.quickDraft}));
 handle('quickDraft',text=>{stats.quickDraft=text;});

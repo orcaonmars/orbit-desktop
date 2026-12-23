@@ -40,6 +40,13 @@ const chinese = new Map<string, string>([
   ['Unsaved text and attachments will be lost.', '未保存的文字和附件将会丢失。'],
   ['Cancel', '取消'],
   ['Restart to update', '重启以更新'],
+  // Crash report
+  ['Orbit had a problem last time. Send a report?', 'Orbit 上次出现了问题。要发送报告吗？'],
+  ['It says what failed and where in the app, and nothing from your chats, files or keys. You can read and change it before it is sent. GitHub issues are public.',
+    '报告只说明什么出了问题以及在应用的哪个位置，不含你的对话、文件或密钥。发送前你可以查看和修改。GitHub 议题是公开的。'],
+  ['Don’t send', '不发送'],
+  ['Report on GitHub', '在 GitHub 上报告'],
+  ['Send by email', '通过电子邮件发送'],
   // Update question
   ['Should Orbit check for updates?', '要让 Orbit 检查更新吗？'],
   ['Orbit would ask GitHub for a newer release at each start and every four hours, and download it. GitHub sees your IP address. Nothing is installed until you choose to restart. You can change this in Settings.',

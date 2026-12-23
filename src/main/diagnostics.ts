@@ -1,8 +1,8 @@
-import { appendFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 const diagnosticEvents = [
-  'desktop-started', 'startup-failed', 'main-uncaught', 'main-rejected',
+  'desktop-started', 'desktop-closed', 'startup-failed', 'main-uncaught', 'main-rejected',
   'renderer-exited', 'renderer-unresponsive', 'renderer-error', 'save-failed', 'child-process-exited', 'preload-failed',
   'phone-listening', 'phone-paired', 'phone-connected', 'phone-refused', 'phone-revoked', 'phone-approved', 'phone-rejected',
   'fleet-failed',
@@ -11,6 +11,12 @@ export type DiagnosticEvent = (typeof diagnosticEvents)[number];
 
 export class DesktopDiagnostics {
   constructor(private readonly path: string, private readonly maxBytes = 1024 * 1024) {}
+
+  /** The newest lines, oldest first. */
+  recent(count = 40): string[] {
+    try { return readFileSync(this.path, 'utf8').trimEnd().split('\n').filter(Boolean).slice(-count); }
+    catch { return []; }
+  }
 
   record(event: DiagnosticEvent): void {
     const name = diagnosticEvents.includes(event) ? event : 'unexpected-event';
