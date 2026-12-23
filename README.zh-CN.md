@@ -8,12 +8,12 @@
 
 **给出一个目标，由多个模型分工完成，你在电脑或手机上批准。** Orbit Desktop 是开源的 Windows 应用，可以使用你自己的 API 密钥，也可以使用电脑上的免费模型。
 
-<p align="center"><a href="docs/screenshots/showcase/goal-plan.png"><img src="docs/screenshots/showcase/goal-plan.png" width="49%" alt="Fleet 目标计划：两个按顺序执行的任务，各自使用独立文件夹，并有轮次和时间上限"></a>
-  <a href="docs/screenshots/showcase/fleet.png"><img src="docs/screenshots/showcase/fleet.png" width="49%" alt="任务列表：一个任务需要你处理，另一个已从检查点恢复，并有一条待处理的指导"></a></p>
+<p align="center"><a href="docs/screenshots/showcase/fleet.png"><img src="docs/screenshots/showcase/fleet.png" width="49%" alt="已完成的 Fleet 运行：两个模型完成了两项任务，2.00 美元上限用了 0.31 美元，结果在单独的分支上"></a>
+  <a href="docs/screenshots/showcase/fleet-review.png"><img src="docs/screenshots/showcase/fleet-review.png" width="49%" alt="查看这份结果：检查已通过，两个改动的文件等待你应用到自己的分支"></a></p>
 
 ## Fleet：一个目标，多个执行者
 
-1. **计划。** 负责人模型把目标拆成任务，并为每个任务选择模型。你先看到大致费用，再批准计划。
+1. **计划。** 负责人模型把目标拆成任务，并为每个任务选择模型。你先看到大致费用，再批准[计划](docs/screenshots/showcase/goal-plan.png)。
 2. **执行。** 执行者在项目的独立副本中同时工作。每项结果都要先通过审核，才会与其他结果合并；达到费用上限后不再开始新的工作。
 3. **应用。** 结果放在单独的分支上。你可以先测试、查看每处更改，再决定是否应用。在此之前，你的分支不会改变。
 

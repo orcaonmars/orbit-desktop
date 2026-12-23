@@ -7,4 +7,4 @@ export { fixtureData } from '../../src/main/fixtures';
 export { fleetFixture } from '../../src/main/fleet/fixture';
 export { pluginFixtures } from '../../src/main/plugin-fixture';
 export { markBudgetReached } from '../../src/main/reply-journal';
-export { activePath, addChild } from '../../src/tree';
+export { activePath, addChild, fromLinear } from '../../src/tree';

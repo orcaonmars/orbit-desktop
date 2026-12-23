@@ -2,6 +2,7 @@
 
 ## Waiting on owner
 
+- Upload `docs/social-preview.png` under **Settings → General → Social preview** on GitHub.
 - Run one live goal with Gemini CLI: sign in with `gemini` first, then **Task fleet → New task → Gemini CLI** on a throwaway project. Check a request, Stop, and **Keep as branch**.
 - Read and accept Anthropic's Commercial Terms before a release that offers **Claude Code (your install)** or **Claude Code (your API key)**: https://code.claude.com/docs/en/legal-and-compliance. If you don't, remove both entries from `knownAgents` in `src/main/fleet/agents.ts` first.
 - Run one live goal with **Claude Code (your install)**: sign in with `claude` first, then try a command, an edit, a yes from the phone, and Stop.
@@ -283,6 +284,10 @@ answer unstructured. The formatter produces inert text or quoted UTF-8 CSV, not 
 Run `npm test -- test/screenshot-results.test.ts` for direct and 200-photo fixtures.
 
 ### README fare demo
+
+`npm run build && npm run pictures` draws the README, setup, site, banner and social preview pictures again from the real app, with
+the made-up data in `test/ui-flows/pictures-host.cjs` and a fixed clock. Add `-- --check` to compare only. Another PC can draw
+text slightly differently, so update them all from one PC. Look at each new picture before you commit it.
 
 The [ten-second walkthrough](docs/brand/photo-fares.gif) uses 200 fictional train fares.
 The drag target, composer, review, progress, answer and opened ticket are crops of the built

@@ -8,12 +8,12 @@
 
 **Give one goal. A team of models does the work, and you approve it from your PC or phone.** Orbit Desktop is an open-source Windows app that works with your own keys, or with free models on your PC.
 
-<p align="center"><a href="docs/screenshots/showcase/goal-plan.png"><img src="docs/screenshots/showcase/goal-plan.png" width="49%" alt="A goal plan in Fleet: two ordered tasks, each in its own folder, with turn and time limits"></a>
-  <a href="docs/screenshots/showcase/fleet.png"><img src="docs/screenshots/showcase/fleet.png" width="49%" alt="Task fleet: one task needs you, and another resumed from its checkpoint with your guidance waiting"></a></p>
+<p align="center"><a href="docs/screenshots/showcase/fleet.png"><img src="docs/screenshots/showcase/fleet.png" width="49%" alt="A finished Fleet run: two tasks done by two models, US$0.31 of a US$2.00 cap spent, and the work on its own branch"></a>
+  <a href="docs/screenshots/showcase/fleet-review.png"><img src="docs/screenshots/showcase/fleet-review.png" width="49%" alt="Reviewing that result: the checks passed, and two changed files wait for Apply to my branch"></a></p>
 
 ## Fleet: one goal, several workers
 
-1. **Plan.** A lead model splits your goal into tasks and picks a model for each. You see a rough cost and approve the plan.
+1. **Plan.** A lead model splits your goal into tasks and picks a model for each. You see a rough cost and approve [the plan](docs/screenshots/showcase/goal-plan.png).
 2. **Work.** Workers run side by side in separate copies of your project. Each result is reviewed before it joins the others, and no new work starts at your spending cap.
 3. **Apply.** The result waits on its own branch. Test it, read every change, then apply it. Your branch doesn't change before that.
 
