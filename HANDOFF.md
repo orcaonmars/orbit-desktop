@@ -199,7 +199,7 @@ review cancels the transfer. The original selection stays in place for the next 
 Relay turns never restart after silence or a crash. Verify the mock flow with
 `npm test -- test/relay-chat.test.ts`.
 
-Open **Settings → Provider relay** and pick two saved text connections on different
+Open **Settings → Model connection → Advanced → Provider relay** and pick two saved text connections on different
 servers. Select the first in a regular chat. A confirmed refusal can offer one text
 request to the next service. Compare the destination, instructions and text; Cancel
 is focused. Leaving the chat, editing settings or waiting two minutes cancels the
@@ -298,7 +298,7 @@ Verify Stop and a provider that returns no pages with disposable questions only.
 
 ### Usage by reply
 
-Expand **Usage** at the end of a chat for the current branch. Change branches and reopen
+A reply has one cost line; hover or focus opens its details (`ReplyCost` in `src/ui/chat-usage.tsx`). Expand **This chat** at the end for the current branch. Change branches and reopen
 a saved chat to check the totals. Only completed replies with a usage receipt are tracked.
 Provider credits and standard token cost estimates stay separate. See [Usage](docs/USAGE.md)
 for coverage and pricing assumptions.
@@ -456,7 +456,7 @@ unlocked Windows desktop without capturing it. It does not contact the provider.
 
 ### Live checks for a Windows PC session
 
-**Try Drive without sharing your screen** in Settings uses three demo fixtures and the action
+**Try Drive without sharing your screen**, under Advanced in Drive's settings, uses three demo fixtures and the action
 gate without a model, screen capture, audio or input. It also works without a saved connection.
 
 CI uses mock screen, UI Automation, input and provider fixtures. **Physical Windows checks are
@@ -663,8 +663,8 @@ Notes from the run:
 
 ### Polish after the live run
 
-- Settings keeps model choice, destination, test, appearance and text size visible. Use Advanced
-  connection settings for context and tool protocol, or Fonts and typing for editor preferences.
+- Settings keeps model choice, destination, test, appearance and text size visible. Each section has
+  at most one Advanced disclosure (`src/ui/advanced.tsx`). Safety switches and their warnings stay outside it.
   Failed preference and restore actions are reported on the page where they were requested.
 
 | PR | What |

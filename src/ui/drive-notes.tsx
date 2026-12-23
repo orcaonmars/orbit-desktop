@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
+import { AdvancedGroup } from './advanced';
 import { useState } from 'react';
 import type { DriveAppNote } from '../drive-types';
 
@@ -21,8 +22,7 @@ export function DriveNotesEditor({ notes = [], onSaved }: {
     finally { setBusy(false); }
   }
 
-  return <details className="quick-settings">
-    <summary>{uiText(en.notes_for_one_app)}</summary>
+  return <AdvancedGroup title={uiText(en.notes_for_one_app)}>
     <p className="muted">{uiText(en.save_a_short_preference_like_prefer_the_home_tab)}</p>
     {notes.length > 0 && <ul aria-label={uiText(en.saved_app_notes)}>
       {notes.map(item => <li key={item.program}>
@@ -45,5 +45,5 @@ export function DriveNotesEditor({ notes = [], onSaved }: {
         void save([...notes.filter(n => n.program !== name), { program: name, note: note.trim() }], uiText(en.drive_note_saved));
       }}>{uiText(en.save_app_note)}</button></div>
     {status && <p role="status" className="muted">{status}</p>}
-  </details>;
+  </AdvancedGroup>;
 }
