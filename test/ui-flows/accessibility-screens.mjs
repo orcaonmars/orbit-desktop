@@ -157,6 +157,10 @@ export const screens = {
   'fleet keys': { route: 'fleet', scene: 'fleet', open: async page => { await fleet(page, 'keys'); await visible(page.locator('.fleet-keys').first()); } },
   'fleet MCP servers': { route: 'fleet', scene: 'fleet', open: async page => { await fleet(page, 'mcp'); await unfold(page); } },
   'fleet, new task': { route: 'fleet', scene: 'fleet', open: async page => { await fleet(page, 'create'); await unfold(page); } },
+  'fleet, new agent task': { route: 'fleet', scene: 'fleet', open: async page => {
+    await fleet(page, 'create'); await page.locator('select:has(option[value="agent:gemini"])').selectOption('agent:gemini'); await visible(page.getByText('gemini --acp')); await unfold(page);
+  } },
+  'fleet, agent asks': { route: 'fleet', scene: 'fleet-agent', open: async page => { await fleet(page, 'tasks'); await visible(page.getByText('Gemini CLI wants to run a command')); await unfold(page); } },
   'plan a goal': { route: 'fleet', open: async page => { await fleet(page, 'plan'); await unfold(page); } },
   'plan a goal, preview': { route: 'fleet', open: async page => {
     await fleet(page, 'plan'); await page.locator('#plan-goal').fill('Organize the museum guide'); await button(page, 'Choose folder').click();

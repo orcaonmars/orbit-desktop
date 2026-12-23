@@ -41,6 +41,18 @@ that spells out a common key file, a path outside the folder or a variable of yo
 program opens: one you approve can read `.env` in the project, and can ask Windows to open what Windows protects
 for your account, Orbit's saved keys included. Check scripts before you approve them, and keep keys out of project folders.
 
+## Agent programs in Fleet
+
+Fleet can start an agent program that you installed, such as Gemini CLI, when you choose it for a task. It is a separate
+program with its own tools, sign-in and bill, and it runs as you. It starts in a separate copy, but there is no sandbox
+around it: it can read, change and send whatever your account can, without asking Orbit. Orbit gives it no provider key and
+does not read its sign-in or settings.
+
+The agent decides when it asks. Orbit then refuses blocked commands, paths outside the copy, secret files and requests it
+doesn't understand, and a person decides the rest. What you see is what the agent says it will do. Orbit offers it no file
+or command service of its own. Stop, Pause, the time budget, closing Orbit and a crash end the program and what it started.
+A helper that detaches itself from the agent can stay behind.
+
 ## Drive
 
 Drive previews tasks by default. For live tasks, check the active program and press F8 on the PC to
@@ -61,5 +73,5 @@ your browser, and asks first for links in answers. The Windows microphone settin
 Pair only after checking the PC fingerprint. One-time codes expire after five minutes. The connection
 is authenticated and encrypted. You choose which task folders to share and can revoke a phone at
 any time. Applying a finished Fleet run from the phone is a separate setting, off by default.
-Phone approvals need a complete command or file preview. Risky commands need a second
+Phone approvals need a complete command or file preview. Risky commands, and every command of an agent program, need a second
 confirmation. Browser input, Drive and external tools require desktop review.

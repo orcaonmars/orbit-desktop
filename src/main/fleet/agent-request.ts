@@ -40,7 +40,7 @@ export interface AgentReview {
   /** Exactly what is chosen when a person says yes or no. */
   allow: string;
   reject?: string;
-  /** Checked again when a person says yes, because the owner's never-run list can change while the request waits. */
+  /** Checked again when a person says yes, because the owner can block more commands while the request waits. */
   blocked(): string | undefined;
 }
 
@@ -73,7 +73,7 @@ function local(command: string, directory: string) {
   return short !== command && /(?:^|[\\/\s'"=])\.\.(?:[\\/\s'"]|$)/.test(command) ? refuse('The command leads out of the copy.') : short;
 }
 
-/** The rules for the commands of Orbit's own workers, and the never-run list in every shell's reading. */
+/** The rules for the commands of Orbit's own workers, and the list of blocked commands in every shell's reading. */
 function checkCommand(command: string, directory: string) {
   const source = local(command, directory);
   // The shared rules know Windows paths. Elsewhere a full path that is left now leads out of the copy.

@@ -1735,7 +1735,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     await persist();
     await updates.restart(() => Boolean(!owner.isFocused() || streams.size || commands.size || sending.size
       || quickActive || retryWaits.size || uploadJobs.size || projectJobs.size || dictationSession !== undefined
-      || fleet?.lead.busy || fleet?.snapshot().tasks.some(task => task.status === 'running' || task.status === 'queued')));
+      || fleet?.lead.busy || fleet?.snapshot().tasks.some(task => task.status === 'running' || task.status === 'queued' || task.approval?.kind === 'agent')));
   });
   // The window sends only the resolved language enum, never any text.
   channel('interfaceLanguage', value => { setNativeLanguage(value); }, 'either');

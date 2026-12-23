@@ -55,7 +55,7 @@ export async function runAgent({ task, command, signal, alive, hooks, version }:
   const calls = new Map<string, Json>();
   let session: string | undefined, working = false, text = '';
   // One card at a time. The others wait their turn.
-  let queue: Promise<unknown> = Promise.resolve();
+  let queue: Promise<unknown> = Promise.resolve(), asked = 0;
 
   /** The tool call with what the agent said earlier. An update only has what changed. */
   const merged = (update: unknown): Json | undefined => {
@@ -105,17 +105,18 @@ export async function runAgent({ task, command, signal, alive, hooks, version }:
     },
     request(method, params, gone) {
       if (method !== 'session/request_permission') return;
+      // An agent that never stops asking gets a plain no, without another line in the task.
+      if (++asked > acpLimits.asks) return Promise.resolve(refused(params.options));
       const answer = queue.then(() => permission(params, gone));
       queue = answer;
       return answer;
     },
   });
   try {
-    const start = { timeout: acpLimits.startMs };
     const hello = await agent.request('initialize', { protocolVersion: acpVersion, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-      clientInfo: { name: 'orbit-desktop', title: 'Orbit Desktop', version } }, signal, start.timeout);
+      clientInfo: { name: 'orbit-desktop', title: 'Orbit Desktop', version } }, signal, acpLimits.startMs);
     if (!isObject(hello) || hello.protocolVersion !== acpVersion) throw new AgentError(`${name} speaks another version of the Agent Client Protocol. Update ${name} or Orbit.`);
-    const opened = await agent.request('session/new', { cwd: directory, mcpServers: [] }, signal, start.timeout);
+    const opened = await agent.request('session/new', { cwd: directory, mcpServers: [] }, signal, acpLimits.startMs);
     if (!isObject(opened) || typeof opened.sessionId !== 'string' || !opened.sessionId) throw new AgentError(`${name} did not open a session.`);
     session = opened.sessionId;
     let message = firstMessage(task, hooks.guidance());

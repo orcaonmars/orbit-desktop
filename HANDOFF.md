@@ -1,6 +1,18 @@
 # Handoff
 
+## Waiting on owner
+
+- Run one live goal with Gemini CLI: sign in with `gemini` first, then **Task fleet → New task → Gemini CLI** on a throwaway project. Check a request, Stop, and **Keep as branch**.
+
 ## Fleet and continuity
+
+### Agent programs
+
+A Fleet task can run a program that speaks the Agent Client Protocol. `src/main/fleet/acp.ts` is Orbit's own client and ends the process tree,
+`agent-request.ts` judges each permission request, `agent-run.ts` runs one session and `agents.ts` finds programs without starting them.
+The task's provider is `agent`, so no key or model ever stands in for it, and older versions of Orbit skip it.
+Agents are ordinary tasks only. Lead workers, plans, schedules and phones can't start one. The Android app needs `fleet.decide` (docs/PROTOCOL.md) to answer.
+Tests use the fake agent in `test/fixtures/acp-agent.mjs`: `npm test -- test/fleet-agents.test.ts test/fleet-agent-requests.test.ts test/fleet-agent-review.test.ts`.
 
 ### What a run can touch
 
@@ -149,7 +161,7 @@ The desktop and paired phones now submit the displayed question revision. Only t
 first matching answer continues the task. Another question with identical wording
 gets a fresh draft. Pending questions and reviews take priority over completion text.
 Check two paired phones, reconnect and answer once; a stale reply must change nothing.
-For an older phone or partial preview, answer on the PC. Fleet approvals remain local.
+For an older phone or partial preview, answer on the PC. Fleet approvals remain local, except requests from an agent program.
 See [the v1 contract](docs/PROTOCOL.md#answering-a-fleet-question).
 
 ## Context and tools

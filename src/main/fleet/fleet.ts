@@ -597,12 +597,10 @@ export class Fleet {
       const { reason } = signal, stalled = reason instanceof StallError;
       turn(stalled ? 'stalled' : 'failed');
       // The owner or Orbit itself ended it, and the task already says so, unless it was waiting for an answer when Orbit closed.
-      if (reason instanceof PauseError || reason instanceof StopError || error instanceof PauseError) {
-        if (signal.aborted && (task.status === 'needs-attention' || task.status === 'running') && !task.error) {
-          Object.assign(task, { status: 'paused', healthNote: task.healthNote.includes('checkpoint') ? task.healthNote : 'Orbit closed while this task was running. Resume to continue.' });
-        }
-        return;
+      if (reason instanceof PauseError && reason.message === 'closed' && task.status === 'needs-attention') {
+        Object.assign(task, { status: 'paused', healthNote: 'Orbit closed while this task was running. Resume to continue.' });
       }
+      if (reason instanceof PauseError || reason instanceof StopError || error instanceof PauseError) return;
       Object.assign(task, { status: 'needs-attention', health: stalled ? 'stalled' : 'healthy', healthNote: '',
         error: stalled ? `${name} sent nothing for ${Math.round(this.#effectStallMs / 60_000)} minutes, so Orbit ended it. Its copy is kept.`
           : error instanceof Error ? friendlyError(error).message.slice(0, 300) : `${name} could not run. Try again.` });

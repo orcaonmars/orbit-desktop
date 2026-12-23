@@ -21,6 +21,8 @@ export const acpLimits = {
   noise: 20,
   /** Requests from the agent that wait at the same time. */
   open: 8,
+  /** Permission requests in one run. */
+  asks: 1000,
   startMs: 60_000,
   /** How long a cancelled agent has to finish by itself. */
   graceMs: 1500,

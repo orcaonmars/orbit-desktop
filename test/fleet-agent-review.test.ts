@@ -62,9 +62,9 @@ it('refuses what Orbit’s own workers could not do, with a reason', async () =>
     [{ kind: 'read', locations: [{ path: join(base, 'copy-other', 'x') }] }, 'outside'], [{ kind: 'read', locations: [{ path: join(copy, '.env') }] }, 'secret'],
     [{ kind: 'read' }, 'names no file'], [{ kind: 'edit', locations: [{ path: join(copy, 'out', 'x') }] }, 'link'], [diff('.git/config'), 'secret'],
     [{ kind: 'edit', content: [{ type: 'diff', path: join(copy, 'a'), newText: 5 }] }, 'can’t be read'], [{ kind: 'switch_mode' }, 'change how it asks'], [{ kind: 'teleport' }, 'kind of request'], [{ kind: 'other', title: ' ' }, 'what it is for'],
-    [diff('src/a.ts', 'x'.repeat(200_001)), 'too long'],
   ];
   for (const [call, reason] of refused) await expect(review(call, 'auto'), JSON.stringify(call).slice(0, 200)).rejects.toThrow(reason);
+  await expect(review(diff('src/a.ts', 'x'.repeat(200_001)))).rejects.toThrow('too long');
   // Without a way to allow only this one, nothing can be allowed.
   await expect(reviewRequest({ workspace: copy, autonomy: 'auto', agent: { id: 'gemini', name: 'G' } } as FleetTask, { title: 'x', kind: 'fetch' }, [{ optionId: 'a', kind: 'allow_always' }])).rejects.toThrow('only this request');
 });
