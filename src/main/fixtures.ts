@@ -6,7 +6,7 @@ import { defaultData } from './storage';
 import { fixtureDocx } from './docx-fixture';
 import type { AttachmentStore } from './attachments';
 
-export const captureScreens = ['empty', 'chat', 'attachments', 'drop-overlay', 'canvas-code', 'canvas-preview',
+export const captureScreens = ['empty', 'chat', 'attachments', 'drop-overlay', 'canvas-code', 'canvas-preview', 'canvas-diagram',
   'project', 'temporary', 'compare', 'model-menu', 'settings-appearance', 'plan-act', 'shortcuts', 'agent-task', 'composer-menu', 'fleet',
   'external', 'delegate', 'checkpoint', 'plan', 'controls', 'keys', 'mcp', 'new-task', 'phone', 'settings', 'continuity', 'continuity-small',
   'continuity-zoom', 'library', 'personas', 'plugins', 'backups', 'setup-lm'] as const;
@@ -17,6 +17,13 @@ export const reviewScreens = [
   'chat-usage', 'settings-drive',
 ] as const;
 export type FixtureScreen = (typeof captureScreens)[number] | (typeof reviewScreens)[number] | 'chat-zoom150';
+
+export const diagramSample = `flowchart TD
+  A[Check the tide table] --> B{Below 0.6 m?}
+  B -->|Yes| C[Walk down to the pools]
+  B -->|No| D[Wait on the headland]
+  D --> A
+  C --> E([Leave an hour after low tide])`;
 
 /** Modal and scroll states use the real controls on the corresponding page. */
 export function captureRoute(screen: FixtureScreen) {
@@ -192,6 +199,12 @@ export function fixtureData(theme: Theme, screen: FixtureScreen | 'a11y-review',
     reply('canvas-old', code('html field-notebook.html', '<h1>Field notebook</h1>')),
     question('canvas-update', 'Add a short checklist for the next visit.'),
     reply('canvas-new', code('html field-notebook.html', preview)),
+  ]));
+  if (screen === 'canvas-diagram') chats.unshift(thread('fixture-canvas', 'Plan a tide pool visit', now, [
+    question('diagram-question', 'When can we go down to the tide pools, and how long do we have?'),
+    reply('diagram-answer', ['The pools are open while the water is below 0.6 m. With a tidal range $R$, the height after low tide is:',
+      '$$\n' + String.raw`h(t) = \frac{R}{2}\left(1 - \cos\frac{2\pi t}{12.4}\right)` + '\n$$', 'Follow the steps before anyone climbs down:',
+      code('mermaid', diagramSample)].join('\n\n')),
   ]));
   if (screen === 'attachments' && files) chats.unshift(thread('fixture-attachments', 'Read the field notes', now, [
     question('attachment-user', 'Describe the scene in this image.', [files.image]),
@@ -375,6 +388,16 @@ async function prepareRenderer(screen: FixtureScreen, files: Pick<FixtureFiles, 
       if (frame.sandbox.value !== 'allow-scripts') throw new Error('Unexpected canvas sandbox.');
     }
   }
+  if (screen === 'canvas-diagram') {
+    await find('.katex-display');
+    (await find('button[aria-label="Canvas"]:not(:disabled)')).click();
+    const frame = await find<HTMLIFrameElement>('.canvas-preview iframe');
+    if (frame.sandbox.value !== 'allow-scripts') throw new Error('Unexpected canvas sandbox.');
+    for (let attempt = 0; document.querySelector('.canvas-preview [role=status]'); attempt++) {
+      if (attempt > 400) throw new Error('The diagram was not drawn.');
+      await new Promise(done => setTimeout(done, 25));
+    }
+  }
   if (screen === 'compare') {
     (await find('.assistant-row .message-menu summary')).click();
     const choices = Array.from(document.querySelectorAll<HTMLButtonElement>('.assistant-row .message-menu[open] .flyout > button'));
@@ -541,6 +564,13 @@ export async function prepareCapture(contents: WebContents, screen: FixtureScree
     const frame = contents.mainFrame.framesInSubtree.find(frame => frame.url.startsWith('orbit-preview://'));
     if (!frame || await frame.executeJavaScript("document.querySelector('h1')?.textContent") !== 'Field notebook') {
       throw new Error('Offline canvas did not render the fixture page.');
+    }
+  }
+  if (screen === 'canvas-diagram') {
+    const frame = contents.mainFrame.framesInSubtree.find(frame => frame.url.startsWith('orbit-preview://'));
+    if (!frame || await frame.executeJavaScript("document.querySelectorAll('#drawing svg .node').length") !== 5
+      || await frame.executeJavaScript("document.querySelector('#source').textContent") !== diagramSample) {
+      throw new Error('Offline canvas did not draw the fixture diagram.');
     }
   }
 }

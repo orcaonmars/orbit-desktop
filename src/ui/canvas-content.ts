@@ -4,7 +4,7 @@ import type { Message } from '../shared';
 
 export interface CanvasItem {
   key: string;
-  kind: 'code' | 'document' | 'page';
+  kind: 'code' | 'diagram' | 'document' | 'page';
   source: string;
   language: string;
   fileName?: string;
@@ -19,7 +19,7 @@ function fileName(meta?: string | null) {
 }
 
 export function codeCanvas(source: string, language: string, name?: string): CanvasItem {
-  const kind = /^(html|svg)$/i.test(language) ? 'page' : 'code';
+  const kind = /^(html|svg)$/i.test(language) ? 'page' : /^mermaid$/i.test(language) ? 'diagram' : 'code';
   const key = name ? 'file:' + name.toLowerCase() : 'code:' + language + ':' + source.split('\n')[0].trim();
   return { key, kind, source, language, fileName: name };
 }

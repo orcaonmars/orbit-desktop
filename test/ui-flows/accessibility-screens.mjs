@@ -88,6 +88,7 @@ export const screens = {
     await button(page, 'local-coder').click(); await visible(page.locator('.compare-card').nth(1));
   } },
   'canvas': { route: 'canvas-code', open: async page => { await page.locator('.header-actions').getByRole('button', { name: 'Canvas', exact: true }).click(); await visible(page.locator('.canvas-source .token.tag').first()); } },
+  'diagram': { route: 'canvas-diagram', open: async page => { await visible(page.locator('.katex-display')); await button(page, 'Canvas').first().click(); await visible(page.getByText('Drawn offline in a sandbox.', { exact: false })); await page.locator('.canvas-preview [role=status]').waitFor({ state: 'hidden' }); } },
   'message being edited': { route: 'chat', open: async page => { await button(page, 'Edit').first().click(); await visible(page.locator('.edit-message')); } },
 
   'approval of an edit': { route: 'plan-act', open: page => visible(button(page, 'Reject')) },

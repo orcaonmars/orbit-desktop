@@ -4,8 +4,9 @@ const { app, BrowserWindow, ipcMain, protocol, session } = require('electron');
 const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
 const { resolve, relative, extname, isAbsolute } = require('node:path');
-const { encodeChatCode, decodeChatBackup, mergeChats, ComposerDrafts, decodeHistory, restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } = require('../../.cache/ui-flows/codec.cjs');
+const { CanvasPreviews, diagramPage, diagramSample, diagramScript, fixtureData, encodeChatCode, decodeChatBackup, mergeChats, ComposerDrafts, decodeHistory, restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } = require('../../.cache/ui-flows/codec.cjs');
 const { longChat } = require('./long-chat.cjs');
+const { diagramChats } = require('./diagram-chats.cjs');
 const demoPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AP/MAP8HZALLHq9xLwAAAABJRU5ErkJggg==', 'base64');
 const root = resolve(__dirname, '../../dist/ui');
 const fresh = () => ({firstRun:true, theme:'dark', connections:[], threads:[], prompts:[], personas:[], whatsNew:{available:false, show:false}});
@@ -34,6 +35,7 @@ if (flow === 'backup-import') {
       messages:[{id:'tickets-question',role:'user',text:'When is the next tour?'}]},
   ];
 }
+if (flow === 'diagrams') Object.assign(state,fixtureData('dark','canvas-diagram'),{firstRun:false,whatsNew:{available:false,show:false}},{threads:diagramChats(diagramSample)});
 const paidFlow = ['double-send','create-fails','queue-save-failure','queue-returned'].includes(flow);
 if (paidFlow) {
   state.firstRun = false;
@@ -175,6 +177,15 @@ register('quickSend', async input => {
 });
 handle('fleetSnapshot',()=>({now:1,concurrency:3,keys:[],tasks:[],totals:{keys:0,ready:0,cooling:0,requests:0,tokens:0,rateLimits:0,running:0,queued:0}}));
 handle('mcpStatus',()=>({servers:[],policies:{}}));
+// The app's own preview store, page and policy, with the script from the build.
+const previews = new CanvasPreviews();
+register('previewDiagram',async source=>{
+  // Mermaid stops itself on large work, so a script that never ends stands in for one that doesn't.
+  const {body,csp}=diagramPage(source,source.includes('Never finishes') ? 'for(;;);' : await diagramScript(resolve(__dirname,'../../dist/diagram')));
+  return {ok:true,value:previews.add(body,csp)};
+});
+handle('releaseCanvas',id=>previews.delete(id));
+handle('copy',text=>{stats.clipboard=text;});
 // Record a mistaken start even if the renderer catches the rejected call. Never launch a task.
 handle('fleetStartGoal',()=>{throw new Error('A preview tried to start a task');});
 handle('fleetPickWorkspace',kind=>{assert.equal(kind,'plan');return 'D:\\MuseumDemo';});
@@ -188,6 +199,7 @@ handle('quickDropSnip',()=>undefined);
 app.flowProbe = {
   releaseCreate:()=>releaseCreate(),
   stats:()=>structuredClone(stats),
+  takeNetwork:()=>stats.network.splice(0),
   threadSnapshot:()=>structuredClone(state.threads),
   async finishPick(choice) {
     if (!resolvePick) await new Promise((ready,failed)=>{
@@ -246,7 +258,7 @@ app.disableHardwareAcceleration();
 if (flow === 'accessibility') for (const name of ['disable-renderer-backgrounding','disable-backgrounding-occluded-windows']) app.commandLine.appendSwitch(name);
 app.commandLine.appendSwitch('lang','en-US');
 app.commandLine.appendSwitch('disable-background-networking');
-protocol.registerSchemesAsPrivileged([{scheme:'orbit',privileges:{standard:true,secure:true,supportFetchAPI:true}},{scheme:'orbit-file',privileges:{standard:true,secure:true}}]);
+protocol.registerSchemesAsPrivileged([{scheme:'orbit',privileges:{standard:true,secure:true,supportFetchAPI:true}},{scheme:'orbit-file',privileges:{standard:true,secure:true}},{scheme:'orbit-preview',privileges:{standard:true,secure:true}}]);
 app.whenReady().then(async()=>{
   const ses=session.fromPartition('ui-flow');
   ses.setPermissionRequestHandler((_w,_p,answer)=>answer(false));
@@ -256,6 +268,7 @@ app.whenReady().then(async()=>{
     if(path.startsWith('..')||isAbsolute(path))return new Response(null,{status:404});
     const type={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'}[extname(file)]??'application/octet-stream';
     try{return new Response(await readFile(file),{headers:{'Content-Type':type}});}catch{return new Response(null,{status:404});}});
+  ses.protocol.handle('orbit-preview',request=>previews.handle(request.url,request.method));
   ses.protocol.handle('orbit-file',request=>new URL(request.url).pathname==='/sample.thumb.jpg'
     ? new Response(demoPng,{headers:{'Content-Type':'image/png'}})
     : new Response(null,{status:404}));
@@ -264,6 +277,7 @@ app.whenReady().then(async()=>{
   if (flow === 'accessibility') window.webContents.setBackgroundThrottling(false);
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   window.webContents.on('will-navigate',event=>event.preventDefault());
+  window.webContents.on('will-frame-navigate',event=>{if(event.isMainFrame||!previews.has(event.url))event.preventDefault();});
   // A driver that opens other pages waits for this first, or its own page would cancel the load and end the app.
   await (app.flowProbe.loaded=window.loadURL('orbit://app/index.html'+(flow === 'snip' || quickFailure ? '?quick-ask' : '')));
 }).catch(error=>{console.error(error);app.exit(1);});

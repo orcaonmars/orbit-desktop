@@ -28,4 +28,12 @@ for (const [name, entry] of [['main', 'src/main/index.ts'], ['preload', 'src/pre
     }
   });
 }
+// Mermaid, for diagrams in Canvas. One plain script that the app puts into the sandboxed page when a diagram opens.
+await build({ configFile: false, publicDir: false, build: {
+  outDir: 'dist/diagram',
+  lib: { entry: resolve('src/diagram/render.ts'), formats: ['iife'], name: 'orbitDiagram', fileName: () => 'index.js' },
+  rollupOptions: { output: { inlineDynamicImports: true } },
+  minify: 'esbuild',
+  target: 'chrome140'
+} });
 await import('./build-drive.mjs');

@@ -339,6 +339,11 @@ Each record is limited to 16 MB, 10,000 nodes and two million characters of conv
 Run `npm run test:continuity` after building on Windows: the offline fixture cancels and saves
 at 200% with high contrast, renames a chat and reopens the same file in a different order.
 
+### Diagrams in Canvas
+
+A `mermaid` block opens drawn in the Canvas sandbox. `src/diagram/render.ts` is the page's only script, `src/main/diagram-page.ts` sets its policy, and nothing loads before a diagram opens.
+Run `npm test -- test/diagram.test.tsx`; `npm run test:ui-flows` draws math and a flowchart in both themes and checks hostile text and network use. Reread both when changing the pinned Mermaid version.
+
 ### Choose changes in a review
 
 In a desktop file or restore review, expand **Choose changes**. Uncheck edits to leave
