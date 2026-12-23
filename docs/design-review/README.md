@@ -36,6 +36,16 @@ Pairs named `desktop-canvas-diagram-dark-*` and `desktop-canvas-diagram-light-*`
 | --- | --- |
 | `desktop-canvas-diagram` | A `mermaid` block opens as a drawing in Orbit's neutral colors. Before, Canvas showed only its text. |
 
+## Calm settings and one cost line
+
+Pairs named `*-calm-dark-*` and `*-calm-light-*`, 1280 × 800 at 2x, from the accessibility check's sample data.
+
+| Screen | What changed |
+| --- | --- |
+| `desktop-settings-connection-calm` | Refresh models sits beside the model it refreshes. Connection options and Provider relay share one Advanced disclosure. |
+| `desktop-settings-drive-calm` | Six disclosures are one. The app lists and task access come first, with one line of help each. |
+| `desktop-reply-cost-calm`, `desktop-reply-cost-details-calm` | Each reply has one muted cost line. Its details open on hover or focus. The chat's total is one short line. |
+
 ## Tide by default
 
 Pairs named `*-tide-dark-*` and `*-tide-light-*`, made the same way as the Geist pairs.
@@ -44,3 +54,5 @@ Pairs named `*-tide-dark-*` and `*-tide-light-*`, made the same way as the Geist
 | --- | --- |
 | `desktop-empty-tide`, `desktop-chat-tide`, `desktop-settings-tide` | A new install starts with the Tide accent instead of Sun. Nothing moved. |
 | `desktop-approval-tide` | Waiting for approval has its own yellow. It used to borrow the accent. |
+
+`desktop-icon-flat-before.png` and `-after.png` are the 256 px app icon from `scripts/icon.mjs`. The dot is one flat amber now, like on Android.

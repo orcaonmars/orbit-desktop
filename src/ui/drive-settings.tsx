@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { DriveAppNote, DriveApps, DriveDraft, DriveLauncherOptions, DriveRequest, DriveSetup, DriveTiming } from '../drive-types';
 import type { Connection } from '../shared';
 import { Icon } from './visuals';
+import { Advanced } from './advanced';
 import { TalkButton } from './drive-voice';
 import { DriveDemoPanel } from './drive-demo';
 import { DriveSetupPanel } from './drive-setup';
@@ -29,10 +30,11 @@ export function DriveAppLists({ apps, onSaved }: { apps?: DriveApps; onSaved: (a
   }
   return <div className="form-grid drive-apps">
     <label>{uiText(en.only_these_apps)}<textarea rows={3} value={only} spellCheck={false} placeholder={uiText(en.any_app)}
-      aria-describedby="drive-apps-note" onChange={event => setOnly(event.target.value)} onBlur={() => void save()}/></label>
+      aria-describedby="drive-apps-note drive-apps-refused" onChange={event => setOnly(event.target.value)} onBlur={() => void save()}/></label>
     <label>{uiText(en.never_these_apps)}<textarea rows={3} value={never} spellCheck={false} placeholder={uiText(en.outlook)}
-      aria-describedby="drive-apps-note" onChange={event => setNever(event.target.value)} onBlur={() => void save()}/></label>
+      aria-describedby="drive-apps-note drive-apps-refused" onChange={event => setNever(event.target.value)} onBlur={() => void save()}/></label>
     <p id="drive-apps-note" className="muted wide">{uiText(en.one_app_per_line_by_name_or_program_file)}</p>
+    <p id="drive-apps-refused" className="muted wide">{uiText(en.drive_apps_refused)}</p>
     {notice && <p className="muted wide" role="status">{notice}</p>}
   </div>;
 }
@@ -92,19 +94,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
     <div className="section-label"><span className="section-icon"><Icon name="desktop"/></span>
       <div><h2 id="drive-title" tabIndex={-1}>{uiText(en.drive_for_windows)}</h2><p>{uiText(en.plan_a_step_or_control_the_app_directly_behind)}</p></div>
     </div>
-    <DriveDemoPanel/>
-    <DriveSetupPanel revision={connectionRevision} onChange={(value, revision) => setSetup({ value, revision })}/>
-    <DriveLauncherPanel value={launcherOptions} onSaved={onLauncher}/>
-    <DriveDraftsPanel values={drafts} draft={goal} busy={busy || speaking} onSaved={onDrafts} onLoad={text => {
-      setMode('dry');
-      setVision(false);
-      setSpeakGuide(false);
-      setNoteConsent('');
-      setGoal(text);
-      setNotice(uiText(en.drive_draft_dry_run));
-    }}/>
     <DriveAppLists apps={apps} onSaved={onApps}/>
-    <DriveNotesEditor notes={notes} onSaved={onNotes}/>
     <label className="checkbox"><input type="checkbox" checked={Boolean(tasks)} aria-describedby="drive-tasks-note" onChange={event => {
       const value = event.target.checked;
       void window.orbit.driveTasks(value).then(result => result.ok ? onTasks?.(value) : setNotice(result.error));
@@ -144,6 +134,20 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
       </div>
     </>}
     {notice && <p className="muted" role="status">{notice}</p>}
-    {timing && <DriveTimingPanel timing={timing}/>}
+    <Advanced section={uiText(en.drive_for_windows)}>
+      {timing && <DriveTimingPanel timing={timing}/>}
+      <DriveDemoPanel/>
+      <DriveSetupPanel revision={connectionRevision} onChange={(value, revision) => setSetup({ value, revision })}/>
+      <DriveNotesEditor notes={notes} onSaved={onNotes}/>
+      <DriveDraftsPanel values={drafts} draft={goal} busy={busy || speaking} onSaved={onDrafts} onLoad={text => {
+        setMode('dry');
+        setVision(false);
+        setSpeakGuide(false);
+        setNoteConsent('');
+        setGoal(text);
+        setNotice(uiText(en.drive_draft_dry_run));
+      }}/>
+      <DriveLauncherPanel value={launcherOptions} onSaved={onLauncher}/>
+    </Advanced>
   </section>;
 }

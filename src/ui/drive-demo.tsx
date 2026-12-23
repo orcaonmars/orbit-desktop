@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
+import { AdvancedGroup } from './advanced';
 import { useRef, useState } from 'react';
 import type { DriveDemo, DriveDemoChoice } from '../drive-types';
 
@@ -37,10 +38,7 @@ export function DriveDemoPanel() {
     } finally { if (id === turn.current) setBusy(false); }
   }
 
-  return <details className="quick-settings" onToggle={event => {
-    if (!event.currentTarget.open) { turn.current++; setStatus(''); setBusy(false); setTrial(undefined); }
-  }}>
-    <summary>{uiText(en.try_drive_without_sharing_your_screen)}</summary>
+  return <AdvancedGroup title={uiText(en.try_drive_without_sharing_your_screen)}>
     <p className="muted">{uiText(en.these_are_sample_windows_no_model_screen_capture_microphone)}</p>
     <label>{uiText(en.demo_example)}<select value={example} disabled={busy} onChange={event => {
       setExample(event.target.value as DriveDemoChoice);
@@ -61,5 +59,5 @@ export function DriveDemoPanel() {
       <div><dt>{uiText(en.did_happen)}</dt><dd>{uiText(en.preview_only)}</dd></div>
     </dl>}
     {status && <p className="muted" role="status">{status}</p>}
-  </details>;
+  </AdvancedGroup>;
 }

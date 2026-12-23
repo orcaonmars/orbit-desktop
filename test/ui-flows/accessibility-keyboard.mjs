@@ -202,4 +202,41 @@ async function changesAreAnnouncedOnce(client, page, show) {
   assert.deepEqual(problems, []);
 }
 
-export const keyboardChecks = [everyControlIsReachable, dialogsKeepAndReturnFocus, setUpAndChatWithKeysOnly, fleetWithKeysOnly, changesAreAnnouncedOnce];
+/** The cost line opens its details on focus and closes them with Escape. The details stay inside the window. */
+async function replyCostOpensOnFocus(_client, page, show) {
+  for (const view of [undefined, small]) {
+    await show('usage', view);
+    const cost = page.locator('.last-reply .reply-cost button'), details = page.locator('.last-reply .reply-cost-details');
+    assert.equal(await details.isVisible(), false, 'The details are closed at first');
+    await tabTo(page, cost);
+    await visible(details);
+    assert.equal(await cost.getAttribute('aria-describedby'), await details.getAttribute('id'));
+    assert.match(await details.innerText(), /2,570 tokens/);
+    const box = await details.evaluate(item => { const { left, right } = item.getBoundingClientRect(); return { left, right, width: innerWidth }; });
+    assert.ok(box.left >= 0 && box.right <= box.width, 'The details fit the window: ' + JSON.stringify(box));
+    assert.equal(await cost.evaluate(item => { const range = document.createRange(); range.selectNodeContents(item); return range.getClientRects().length; }), 1, 'The cost is one line');
+    await page.keyboard.press('Escape');
+    assert.equal(await details.isVisible(), false, 'Escape closes the details');
+    assert.ok(await holds(cost), 'Escape keeps focus on the cost');
+  }
+}
+
+/** Refresh models sits beside its field, or right under it, and never on top of it. */
+async function refreshStaysWithItsModelField(_client, page, show) {
+  for (const view of [undefined, { name: '100%', width: 1920, height: 1000, zoom: 1 }, { name: '100%', width: 720, height: 700, zoom: 1 }, { name: '200%', width: 1280, height: 800, zoom: 2 }, small]) {
+    await show('settings, connection', view);
+    await page.locator('[aria-labelledby="settings-connection"] select').first().selectOption('ollama');
+    const group = page.locator('.model-field'), refresh = group.getByRole('button', { name: 'Refresh models', exact: true });
+    await until(() => refresh.isEnabled(), 'Refresh models never became available');
+    const { field, control, around } = await group.evaluate(item => {
+      const box = element => { const { left, right, top, bottom } = element.getBoundingClientRect(); return { left, right, top, bottom }; };
+      return { field: box(item.querySelector('select')), control: box(item.querySelector('button')), around: box(item) };
+    });
+    const where = (view?.name ?? '100%') + ' ' + (view?.width ?? 1280) + ' ' + JSON.stringify({ field, control, around });
+    assert.ok(control.left >= around.left - 1 && control.right <= around.right + 1 && control.top >= around.top - 1 && control.bottom <= around.bottom + 1, 'Refresh models left its group: ' + where);
+    const beside = control.left - field.right, below = control.top - field.bottom;
+    assert.ok(beside >= 0 && beside <= 16 || below >= 0 && below <= 16, 'Refresh models is not next to its field: ' + where);
+  }
+}
+
+export const keyboardChecks = [replyCostOpensOnFocus, refreshStaysWithItsModelField, everyControlIsReachable, dialogsKeepAndReturnFocus, setUpAndChatWithKeysOnly, fleetWithKeysOnly, changesAreAnnouncedOnce];

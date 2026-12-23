@@ -13,7 +13,7 @@ import { checkCloud, runsElsewhere } from '../src/main/ollama-cloud';
 import { probeLocalModels, recipientOf, streamChat } from '../src/main/provider';
 import { isCloudModel } from '../src/cloud-model';
 import type { Connection, Message } from '../src/shared';
-import { ChatUsage } from '../src/ui/chat-usage';
+import { ReplyCost } from '../src/ui/chat-usage';
 import { CloudNote, LocalStart } from '../src/ui/cloud-note';
 
 afterEach(() => { vi.unstubAllGlobals(); });
@@ -72,7 +72,7 @@ it('sends a chat as before and marks its cost as unknown', async () => {
   expect(cloud).toMatchObject({ total: 120, costUnknown: true });
   const local = await usageOf('llama3.2:3b');
   expect(local).not.toHaveProperty('costUnknown');
-  const html = (usage: Message['usage']) => renderToStaticMarkup(<ChatUsage messages={[{ id: 'a', role: 'assistant', text: 'Hi.', status: 'done', model: 'm', usage }]}/>);
+  const html = (usage: Message['usage']) => renderToStaticMarkup(<ReplyCost message={{ id: 'a', role: 'assistant', text: 'Hi.', status: 'done', model: 'm', usage }}/>);
   expect(html(cloud).match(/Cost unknown/g)).toHaveLength(2);
   expect(html(local)).not.toContain('Cost unknown');
 });
