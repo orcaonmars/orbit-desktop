@@ -7,6 +7,11 @@
 - Read and accept Anthropic's Commercial Terms before a release that offers **Claude Code (your install)** or **Claude Code (your API key)**: https://code.claude.com/docs/en/legal-and-compliance. If you don't, remove both entries from `knownAgents` in `src/main/fleet/agents.ts` first.
 - Run one live goal with **Claude Code (your install)**: sign in with `claude` first, then try a command, an edit, a yes from the phone, and Stop.
 
+## Profiles
+
+`src/main/profiles.ts` gives each profile a whole data folder under `profiles/`, and `index.ts` points `userData` at the chosen one before
+anything reads it. Always use `app.getPath('userData')`, never a path kept from elsewhere. Switching restarts Orbit.
+
 ## Crash reports
 
 `crash-report.ts` writes the error type and code locations to `crash-report.txt` in the profile, never the error message, and offers it at

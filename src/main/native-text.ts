@@ -27,6 +27,12 @@ const chinese = new Map<string, string>([
   ['Waiting for your review', '等待你审核'],
   ['Running', '运行中'],
   ['Idle', '空闲'],
+  // Profiles
+  ['Switch profile', '切换配置'],
+  ['Replies and tasks that are still running will stop.', '仍在进行的回复和任务会停止。'],
+  ['Delete profile', '删除配置'],
+  ['Delete the profile “{0}”?', '删除配置“{0}”？'],
+  ['Its keys, chats and settings go to the Recycle Bin or Trash.', '其中的密钥、对话和设置会移到回收站。'],
   // Notifications
   ['Your reply is ready.', '回复已就绪。'],
   ['A fleet task finished.', '一项 Fleet 任务已完成。'],

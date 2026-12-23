@@ -124,6 +124,7 @@ import { fileReviewDialog } from './bridge/file-review-dialog';
 import { PhoneHost, startPhoneFleet } from './bridge/host';
 import { KeyStoreError } from './key-store';
 import { isPackaged } from './packaged';
+import { Profiles } from './profiles';
 import { loadBridgeConfig, loadIdentity, qrPath, saveBridgeConfig } from './bridge/store';
 import { homedir, hostname } from 'node:os';
 import { accentNames, presets, requiresProviderKey, readingFontNames, projectColors, themeNames, zoomLevels, type Project, type ProjectColor, type Accent, type ReadingFont, type AppData, type ChatTree, type Connection, type Message, type ProviderKind, type Reply, type Theme, type Thread, type ToolName, type ToolStep, type Zoom } from '../shared';
@@ -169,6 +170,9 @@ if (fixtureMode) {
   app.commandLine.appendSwitch('force-device-scale-factor', '1');
   app.commandLine.appendSwitch('disable-renderer-backgrounding');
 }
+const profiles = new Profiles(app.getPath('userData'));
+// Before anything reads the folder, the single-instance lock included. Test runs with sample data have no profiles.
+if (!fixtureMode && !nativeLeadProof) app.setPath('userData', profiles.folder());
 protocol.registerSchemesAsPrivileged([
   { scheme: 'orbit', privileges: { standard: true, secure: true } },
   { scheme: 'orbit-file', privileges: { standard: true, secure: true } },
@@ -1464,6 +1468,11 @@ function channel(channelName: string, handle: (...args: unknown[]) => unknown, u
   });
 }
 
+/** Anything a restart would cut off. */
+const workRunning = () => Boolean(streams.size || commands.size || sending.size || quickActive || retryWaits.size || uploadJobs.size || projectJobs.size
+  || dictationSession !== undefined || fleet?.lead.busy
+  || fleet?.snapshot().tasks.some(task => task.status === 'running' || task.status === 'queued' || task.approval?.kind === 'agent'));
+
 function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, leadProof?: LeadNativeProof) {
   if (fleetLeadNativeProof && leadProof) {
     channel('leadNativeProofCheck', (plan, model, policy) => {
@@ -1743,9 +1752,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     }
     await drafts.flush();
     await persist();
-    await update.restart(() => Boolean(!owner.isFocused() || streams.size || commands.size || sending.size
-      || quickActive || retryWaits.size || uploadJobs.size || projectJobs.size || dictationSession !== undefined
-      || fleet?.lead.busy || fleet?.snapshot().tasks.some(task => task.status === 'running' || task.status === 'queued' || task.approval?.kind === 'agent')));
+    await update.restart(() => !owner.isFocused() || workRunning());
   });
   // The window sends only the resolved language enum, never any text.
   channel('interfaceLanguage', value => { setNativeLanguage(value); }, 'either');
@@ -2764,6 +2771,36 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     saveProposals.clear();
     saveProposals.set(proposal, { path: result.filePath, text: format === 'json' ? chatJson(thread) : chatMarkdown(thread) });
     return { id: proposal, path: result.filePath };
+  });
+  channel('profiles', () => profiles.list());
+  channel('createProfile', name => profiles.create(name));
+  channel('renameProfile', (id, name) => profiles.rename(id, name));
+  channel('openProfile', async id => {
+    const owner = window;
+    if (!owner || fixtureMode) throw new Error('This profile is no longer available.');
+    if (id === profiles.current) return false;
+    if (workRunning()) {
+      const { response } = await dialog.showMessageBox(owner, {
+        type: 'question', title: nativeText('Switch profile'), message: nativeText('Replies and tasks that are still running will stop.'),
+        buttons: [nativeText('Cancel'), nativeText('Switch profile')], defaultId: 0, cancelId: 0,
+      });
+      if (response !== 1) return false;
+    }
+    await profiles.choose(id);
+    app.relaunch();
+    app.quit();
+    return true;
+  });
+  channel('deleteProfile', async id => {
+    const profile = await profiles.removable(id);
+    if (!window) throw new Error('This profile is no longer available.');
+    const { response } = await dialog.showMessageBox(window, {
+      type: 'warning', title: nativeText('Delete profile'), message: nativeText('Delete the profile “{0}”?', profile.name),
+      detail: nativeText('Its keys, chats and settings go to the Recycle Bin or Trash.'),
+      buttons: [nativeText('Cancel'), nativeText('Delete profile')], defaultId: 0, cancelId: 0,
+    });
+    if (response === 1) await shell.trashItem(profiles.folder((await profiles.removable(id)).id));
+    return profiles.list();
   });
   channel('copyDiagnostics', () => clipboard.writeText(crashes?.diagnostics(diagnostics?.recent() ?? []) ?? ''));
   channel('copyChatCode', id => clipboard.writeText(encodeChatCode(findThread(id))));

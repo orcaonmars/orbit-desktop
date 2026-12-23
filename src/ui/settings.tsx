@@ -11,6 +11,7 @@ import { ErrorNote } from './error-note';
 import { accentNames, defaultAccent, defaultContinuity, presets, requiresProviderKey, readingFontNames, stallChoices, themeNames, zoomLevels, type Accent, type AppData,
   type Connection, type ReadingFont, type Theme, type Thread, type Zoom } from '../shared';
 import { ArchivedChats, Memory, Personal } from './personal';
+import { ProfileSettings } from './profiles';
 import { Icon } from './visuals';
 import { Advanced } from './advanced';
 import { quickConflict, quickDefault, quickKeys, snipKeys, type QuickOptions } from '../quick-ask';
@@ -76,7 +77,7 @@ function draftConnection(kind: Connection['kind'] = 'lmstudio'): Connection {
 export const settingsSections = [
   ['settings-general', en.general], ['settings-connection', en.model_connection], ['drive-title', en.drive_for_windows],
   ['settings-approvals', en.workspace_approvals], ['settings-continuity', en.keep_work_going], ['settings-appearance', en.appearance],
-  ['settings-profile', en.personal], ['settings-memory', en.memory], ['settings-archive', en.archived_chats],
+  ['settings-profile', en.personal], ['settings-memory', en.memory], ['settings-profiles', en.profiles], ['settings-archive', en.archived_chats],
 ] as const;
 
 export default function Settings({ data, voiceMissing, update, close, runSetup, unarchive, deleteChat, openWhatsNew, focusDrive, onDriveFocus, focusConnection, onConnectionFocus }: {
@@ -411,6 +412,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
       </section>
       <Personal data={data} update={update}/>
       <Memory data={data} update={update}/>
+      <ProfileSettings/>
       <ArchivedChats chats={data.threads.filter(chat => chat.archived)} unarchive={unarchive} remove={deleteChat}/>
       </div>
       </div>

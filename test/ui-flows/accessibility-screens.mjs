@@ -64,6 +64,7 @@ export const screens = {
 
   'empty chat': { route: 'empty', open: page => visible(page.locator('#message-box')) },
   'empty chat, nothing saved': { route: 'empty', scene: 'first-run', open: async page => { await visible(page.locator('#message-box')); await sidebar(page); } },
+  'profile menu': { route: 'empty', open: async page => { await sidebar(page); await page.locator('.profile-menu summary').click(); await visible(named(page, 'button', 'Museum work')); } },
   'empty task': { route: 'task-empty', open: page => visible(page.locator('.scope-bar, .welcome').first()) },
   'temporary chat': { route: 'temporary', open: page => visible(page.locator('.temporary-banner')) },
   'project page': { route: 'project', open: page => visible(page.locator('.project-page')) },
@@ -138,6 +139,9 @@ export const screens = {
   'settings, appearance': group('settings-appearance'),
   'settings, personal': group('settings-profile'),
   'settings, memory': group('settings-memory'),
+  'settings, profiles': group('settings-profiles'),
+  'settings, from the profile menu': { route: 'empty', open: async page => { await sidebar(page); await page.locator('.profile-menu summary').click();
+    await button(page, 'Manage profiles').click(); await page.locator('#settings-profiles:focus').waitFor(); } },
   'settings, archived chats': group('settings-archive'),
   'Full autonomy warning': { route: 'settings', open: async page => {
     await settings(page); await page.locator('[aria-labelledby="settings-autonomy"] input').click(); await visible(page.getByRole('alertdialog'));

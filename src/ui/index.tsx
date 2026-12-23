@@ -97,6 +97,7 @@ const ChangesPanel = lazy(() => import('./changes-panel').then(({ ChangesPanel }
 const Library = lazy(() => import('./library').then(({ Library }) => ({ default: Library })));
 const Phone = lazy(() => import('./library').then(({ Phone }) => ({ default: Phone })));
 const Settings = lazy(() => import('./settings'));
+const ProfileMenu = lazy(() => import('./profiles').then(({ ProfileMenu }) => ({ default: ProfileMenu })));
 const ReplyCost = lazy(() => import('./chat-usage').then(({ ReplyCost }) => ({ default: ReplyCost })));
 const ChatUsage = lazy(() => import('./chat-usage').then(({ ChatUsage }) => ({ default: ChatUsage })));
 const PhotoBatches = lazy(() => import('./photo-batch-review'));
@@ -1502,8 +1503,7 @@ function App() {
         </nav>
         <div className="sidebar-foot">
           <button className={'sidebar-row' + (view === 'phone' ? ' active' : '')} aria-current={view === 'phone' ? 'page' : undefined} onClick={() => navigate('phone')}><Icon name="phone" size={18}/><span>{uiText(en.phone)}</span><i className={phoneHealth?.status === 'paired' ? 'phone-dot paired' : 'phone-dot'}/></button>
-          <div className="profile-row"><span className="profile-letter">{(data.personal?.name || 'Orbit')[0].toUpperCase()}</span>
-            <span>{data.personal?.name || uiText(en.orbit)}</span>
+          <div className="profile-row"><Suspense fallback={<span/>}><ProfileMenu name={data.personal?.name || uiText(en.orbit)} manage={() => navigate('settings')}/></Suspense>
             <button className="icon-plain" aria-label={uiText(en.settings)} title={uiText(en.settings)} onClick={() => navigate('settings')}><Icon name="gear" size={18}/></button>
           </div>
         </div>

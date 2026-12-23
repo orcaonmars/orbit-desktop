@@ -445,6 +445,11 @@ export type ManualFleetRecordView =
   | { state: ManualFleetRunState | 'interrupted'; startedAt: number; updatedAt: number;
       events: readonly { at: number; number: number; status: ManualFleetWorkerState }[] };
 
+/** The profile Orbit starts with. Its name is empty, so each language can show its own. */
+export const mainProfile = 'main';
+export const profileLimits = { count: 10, name: 40 } as const;
+export interface Profile { id: string; name: string }
+export interface ProfileList { current: string; profiles: Profile[] }
 export type Reply<T> = { ok: true; value: T } | { ok: false; error: string };
 export type HistoryImportErrorKey = 'historyImport.windowUnavailable' | 'historyImport.previewExpired' | 'historyImport.savePending';
 export type HistoryImportFailure = { ok: false; error: string; errorKey?: HistoryImportErrorKey };
@@ -529,6 +534,12 @@ export interface Orbit {
     { ok: true; value: { id: string; path: string } | undefined } | ChatExportFailure
   >;
   copyDiagnostics(): Promise<Reply<void>>;
+  profiles(): Promise<Reply<ProfileList>>;
+  createProfile(name: string): Promise<Reply<Profile>>;
+  renameProfile(id: string, name: string): Promise<Reply<ProfileList>>;
+  /** Restarts Orbit in another profile. False when the owner chose to stay. */
+  openProfile(id: string): Promise<Reply<boolean>>;
+  deleteProfile(id: string): Promise<Reply<ProfileList>>;
   copyChatCode(id: string): Promise<Reply<void>>;
   previewCanvas(source: string): Promise<Reply<string>>;
   previewDiagram(source: string): Promise<Reply<string>>;
