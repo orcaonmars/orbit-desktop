@@ -56,7 +56,9 @@ interrupted plan can't be combined. `test/fleet-goal-merge.test.ts` uses real wo
 that exact plan, and workers run it in their own copies of the commit it was reviewed against. The
 lead reviews each result and Orbit commits accepted work to `orbit/lead-<id>`. The owner's
 branch, index and files don't change. **Review changes** shows the diff, and **Apply to my branch**
-opens a system prompt on the PC. That review works once and expires after five minutes.
+opens a system prompt on the PC. That review works once and expires after five minutes. **Undo** takes
+applied work out again with a new commit, after the same two steps (`src/main/fleet/lead-undo.ts`).
+The review and the prompt name applied files that later commits changed too.
 
 - A failed worker starts again in a fresh copy. When it keeps failing, its task and the ones waiting
   for it are left out, and finished work is kept.
@@ -746,9 +748,13 @@ runs on a push or pull request. Enter the version from `package.json` (`X.Y.Z`, 
 before building if the version differs from `package.json`, tag `vX.Y.Z` already exists, or the two
 signing secrets are missing. Check **Publish an unsigned installer** only to publish without them.
 It runs the tests, builds, signs, regenerates `latest.yml` and `SHA256SUMS.txt` from the final bytes,
-and installs and uninstalls on the runner. Then it creates release **Orbit Desktop X.Y.Z** with tag
-`vX.Y.Z` on the selected commit and attaches the installer, portable ZIP, `latest.yml` and checksums.
-Only the publish job can write to the repository. Installed copies find the release with their next update check.
+and installs and uninstalls on the runner. It also builds the Debian package and opens it on Ubuntu 22.04.
+One separate job attests all five files and checks them with `gh attestation verify`. Then it creates release
+**Orbit Desktop X.Y.Z** with tag `vX.Y.Z` on the selected commit and attaches them, with notes from
+`.github/release-notes-template.md`. Only the publish job can write to the repository. Installed copies find the release with their next update check.
+
+Check **Build and attest unsigned test files, but publish nothing** for a dry run. It makes no tag or release and never gets the
+signing secrets, but its attestations are public and permanent, like those of a release.
 
 ### December 16: desktop connections and updates
 

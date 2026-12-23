@@ -4,6 +4,7 @@ import { isLocalProvider, type ProviderKind, type WorkspaceChange } from './shar
 /**
  * planning: the lead is drafting. plan-review: waiting for one exact approval. interrupted: Orbit closed mid-run.
  * ready: a candidate branch exists and nothing has touched the owner's branch. applied: the owner approved it on the PC.
+ * Work that was undone later stays applied, with `undone`.
  */
 export const leadPhases = ['planning', 'plan-review', 'running', 'interrupted', 'ready', 'failed', 'stopped', 'applied'] as const;
 export type LeadPhase = (typeof leadPhases)[number];
@@ -19,7 +20,7 @@ export const leadDecisions = ['goal-set', 'plan-drafted', 'plan-changes', 'plan-
   'worker-retry', 'result-accepted', 'result-rejected', 'result-unreviewed', 'conflict', 'edit-approved', 'question-answered',
   'task-skipped', 'interrupted', 'continued', 'stopped', 'budget-stop', 'candidate-ready', 'run-failed', 'applied',
   'autonomy-off', 'model-changed', 'model-raised', 'model-asked', 'raise-declined', 'cap-asked', 'cap-raised', 'task-stopped', 'checks-started', 'checks-passed', 'checks-failed', 'checks-off',
-  'race-set', 'race-off', 'race-entered', 'race-kept', 'fix-started', 'sent-back', 'no-changes'] as const;
+  'race-set', 'race-off', 'race-entered', 'race-kept', 'fix-started', 'sent-back', 'no-changes', 'undone'] as const;
 export type LeadDecisionKind = (typeof leadDecisions)[number];
 
 /** Every decision in a run, whoever made it. The detail is the reason or the affected files, never a credential or prompt. */
@@ -176,6 +177,10 @@ export interface LeadRunView {
   checks?: { commands: string[]; saved: boolean };
   check?: LeadCheckView;
   problem?: string;
+  /** Orbit knows exactly what it applied, so the owner can undo it. */
+  canUndo?: true;
+  /** The commit on the owner's branch that took the applied work out again. */
+  undone?: string;
   log: LeadDecision[];
   createdAt: number;
 }
@@ -225,6 +230,19 @@ export interface LeadApplyReview {
   touched: string[];
   /** Empty when every task of the plan is in this result. */
   open: LeadOpenTask[];
+  expires: number;
+}
+
+/** What the owner sees before applied work is taken out again. The id works once and expires. */
+export interface LeadUndoReview {
+  id: string;
+  branch: string;
+  from: string;
+  /** The new commit that undoes the work. It isn't on the branch yet. */
+  to: string;
+  files: { path: string; change?: WorkspaceChange }[];
+  /** Applied files that later commits touched too. Their other changes stay. */
+  later: string[];
   expires: number;
 }
 

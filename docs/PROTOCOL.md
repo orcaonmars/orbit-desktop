@@ -290,7 +290,7 @@ shared with `fleet: true`. A shared parent folder isn't enough.
 `run` has `run` (id), `phase` (`planning`, `plan-review`, `running`, `interrupted`, `ready`, `failed`,
 `stopped` or `applied`), `goal`, `folder` (the shared label), `commit` (12 characters), `provider`,
 `model`, `parallel`, `turns`, `minutes`, `full`, `tasks`, `log` (the last 40 decisions), and optionally
-`capUsd` and `spentUsd` (absent for a model on the PC), `unknownUsd`, `unfinished`, `branch`, `problem`, and `revision` or `reviewOnPc`.
+`capUsd` and `spentUsd` (absent for a model on the PC), `unknownUsd`, `unfinished`, `undone`, `branch`, `problem`, and `revision` or `reviewOnPc`.
 `spentUsd` is everything counted against the cap. `unknownUsd` is the part of it held for requests whose cost never
 arrived, so it is a limit, not a bill. When it is 0, part of the cost is unknown and nothing is held for it, for example
 because Ollama ran a model on its own servers: say that part of the cost is unknown, and show no amount for it.
@@ -351,6 +351,10 @@ hidden, too large or not text, which also sets `applyOnPc: true`. Show every fil
 
 To send work back, use `action: "send-back"` with a `note` (up to 500 characters) and either `task`, with
 `output: true` to include the end of a failed check, or `file` with an optional `line` in the new file.
+
+`undone: true` means the owner took applied work out of their branch again, on the PC. `phase` stays `applied`, so apps
+that don't know the field keep working, and `log` ends with a decision of the kind `undone`. Say that the work was undone
+instead of applied. Older PCs never send it. A phone can't start or approve an undo: there is no request or action for it.
 
 After a disconnect, read the run again. Never resend an action automatically. Local paths and worker notes
 stay on the PC, and so do changes while `canReview` is missing. A phone can't start a run, approve a
