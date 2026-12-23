@@ -36,3 +36,5 @@ Pairs named `*-tide-dark-*` and `*-tide-light-*`, made the same way as the Geist
 | --- | --- |
 | `desktop-empty-tide`, `desktop-chat-tide`, `desktop-settings-tide` | A new install starts with the Tide accent instead of Sun. Nothing moved. |
 | `desktop-approval-tide` | Waiting for approval has its own yellow. It used to borrow the accent. |
+
+`desktop-icon-flat-before.png` and `-after.png` are the 256 px app icon from `scripts/icon.mjs`. The dot is one flat amber now, like on Android.

@@ -1,7 +1,7 @@
 import { deflateSync } from 'node:zlib';
 
 // The Orbit app icon: an ivory orbit ring that reads as a speech bubble with a folded gold tail,
-// and an amber sun in the opening. Geometry is in a 72-unit view box from (18, 18) to (90, 90),
+// and a flat amber dot in the opening. Geometry is in a 72-unit view box from (18, 18) to (90, 90),
 // shared with the Android app's adaptive launcher icon.
 
 const sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
@@ -18,7 +18,8 @@ const field = { kind: 'radial', from: '412B22', to: '120E13', cx: 81, cy: 18, r:
 const tailPaint = { kind: 'linear', from: 'FFEABF', to: 'FFB95E', x1: 0, y1: 68, x2: 0, y2: 79 };
 const foldPaint = { kind: 'linear', from: 'B6622C', to: 'FFC581', x1: 41, y1: 72, x2: 36, y2: 77 };
 const ringPaint = { kind: 'linear', from: 'FFF7E6', to: 'FFD392', x1: 0, y1: 45, x2: 0, y2: 79 };
-const sunPaint = { kind: 'linear', from: 'FFDA4E', to: 'FF7E11', x1: 64.5, y1: 34.5, x2: 70.5, y2: 44.5 };
+/** One flat color, the same as Android's `orbit_mark_dot`. */
+const sunPaint = { kind: 'linear', from: 'FFAC30', to: 'FFAC30', x1: 64.5, y1: 34.5, x2: 70.5, y2: 44.5 };
 
 /** Drawing layers, back to front. A layer with a stroke width is an open round-capped line. */
 export const orbitLayers = {
