@@ -1,20 +1,27 @@
-# Orbit Desktop for Windows · Draft release notes
+# Release notes
 
-## Connect a model
+The **Publish release** workflow puts the part for its version into the release, English first, then Simplified Chinese.
+Write 3 to 8 bullets for each version, under **Added** and **Fixed**, with the same bullets in both languages. Leave a heading
+out if it has nothing under it. Say what someone can do now, not how it was built. CI checks the version in `package.json`.
 
-- Use a signed-in ChatGPT plan for chat and Fleet through the installed command-line client. Orbit checks the sign-in status without importing credentials. Plan limits still apply.
-- Connect Ollama in Settings or during setup. See installed models, follow a recommended model’s download progress or open the official installer page.
+## 0.3.0
 
-## Keep a task moving
+### Added
 
-Start two project tasks in separate Git copies and review each proposal independently. Each copy starts at the last commit, so commit any changes you want it to include. Set a time budget to pause a task when its allotment runs out.
+- Give one goal to a team of models. A lead model splits it into tasks, and you approve the plan and a spending cap first.
+- Keep your branch as it is until you say so. Workers use separate copies, and you review every change before you apply it. One more commit undoes it.
+- Give a task to an agent program you already have, such as Gemini CLI, and answer its requests in Orbit.
+- Approve and follow work from your phone with Orbit for Android, over your own network and without an Orbit account.
+- Chat with your own keys, your ChatGPT plan, or a free model on your PC with LM Studio or Ollama.
+- Send hundreds of screenshots in one message, then open the exact photo an answer names.
 
-Pair **Orbit** on Android to check task status, send guidance for the next turn or answer a question. Fleet edit approvals stay on the PC. Folder tasks are visible to the phone only for projects you share. This connection is separate from **Orbit PC Companion**, the older Python pairing tool.
+## 0.3.0 简体中文
 
-## Preview a Windows action
+### 新增
 
-Drive is off by default. In **Settings → Drive for Windows**, choose which apps are in bounds. Start with **Dry-run** to see one proposed step without sending input. **Ask each step** waits for F8. Moving the mouse pauses work; press Esc twice to stop.
-
-## Keep partial replies
-
-If a reply breaks off, the text already shown can still be read. **Keep work going** can retry silent replies or continue interrupted chats. A retry is a new request and can use provider credits.
+- 把一个目标交给一组模型。主导模型会拆分任务，由你先批准计划和费用上限。
+- 在你同意之前，你的分支不会改变。各个任务在独立副本中进行，你看过每处改动后再应用，之后也能用一次提交撤销。
+- 把任务交给你已有的智能体程序，例如 Gemini CLI，并在 Orbit 中答复它的请求。
+- 用 Orbit 安卓版在手机上批准和跟进工作，只经过你自己的网络，不需要 Orbit 账号。
+- 使用自己的密钥、ChatGPT 套餐，或通过 LM Studio、Ollama 使用电脑上的免费模型聊天。
+- 一条消息发送数百张截图，并直接打开回答中提到的那一张。
