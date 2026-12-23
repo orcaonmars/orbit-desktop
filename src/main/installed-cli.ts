@@ -6,7 +6,7 @@ import { delimiter, isAbsolute, join, relative, resolve, win32 } from 'node:path
 
 export type InstalledCli = { executable: string; prefix: string[] };
 
-async function executable(path: string) {
+export async function executable(path: string) {
   try {
     await access(path, constants.X_OK);
     return (await stat(path)).isFile();
@@ -100,7 +100,7 @@ const proxySettings = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY'];
 const networkSettings = [...proxySettings, 'SSL_CERT_FILE', 'SSL_CERT_DIR', 'NODE_EXTRA_CA_CERTS'];
 
 /** Do not forward provider credentials, interpreter overrides or shell startup hooks. */
-function cliEnvironment() {
+export function cliEnvironment() {
   const env: NodeJS.ProcessEnv = { PATH: cliSearchPath(process.env.PATH ?? process.env.Path ?? '').join(delimiter) };
   for (const name of ['HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA',
     'SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR', 'PROGRAMFILES', 'PROGRAMDATA', 'LANG', 'LC_ALL',

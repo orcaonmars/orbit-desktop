@@ -626,6 +626,10 @@ export interface Orbit {
   importSession(): Promise<LibraryFileImportReply<{ added: number; title: string; id: string; data: AppData } | undefined>>;
   phoneHealth(): Promise<Reply<PhoneHealth>>;
   fleetSnapshot(): Promise<Reply<FleetSnapshot>>;
+  /** The agent programs a task can use. Looks for them and starts none. */
+  fleetAgents(): Promise<Reply<import('./fleet-types').FleetAgentChoice[]>>;
+  fleetAddAgent(input: { name: string; command: string }): Promise<Reply<import('./fleet-types').FleetAgentChoice[]>>;
+  fleetRemoveAgent(id: string): Promise<Reply<import('./fleet-types').FleetAgentChoice[]>>;
   /** What a run could touch if it started now. Starts nothing. */
   fleetAccess(request: import('./fleet-access').FleetAccessRequest): Promise<Reply<import('./fleet-access').FleetAccess>>;
   fleetAddKeys(input: { provider: ProviderKind; text: string; baseUrl?: string; label?: string }): Promise<Reply<{ added: number; duplicates: number; rejected: number }>>;
@@ -633,7 +637,9 @@ export interface Orbit {
   fleetUpdateKey(id: string, patch: { enabled?: boolean; label?: string }): Promise<Reply<void>>;
   fleetRemoveKey(id: string): Promise<Reply<void>>;
   fleetCreateTask(input: { title?: string; goal: string; provider: ProviderKind | 'any'; model: string; maxTurns?: number;
-    workspace?: string; confirmedWorkspace?: string; autonomy?: 'review' | 'auto'; budgetHours?: number; spendCapUsd?: number; separate?: boolean; browse?: 'ask' | 'allow'; readPage?: string }): Promise<Reply<FleetTask>>;
+    workspace?: string; confirmedWorkspace?: string; autonomy?: 'review' | 'auto'; budgetHours?: number; spendCapUsd?: number; separate?: boolean; browse?: 'ask' | 'allow'; readPage?: string;
+    /** An agent program in place of a model. `agentBill` says that the owner knows the cap doesn't cover it. */
+    agent?: string; agentBill?: boolean }): Promise<Reply<FleetTask>>;
   /** Ends a fleet task's separate copy: keep its work on the branch, or discard both. */
   fleetFinishCopy(id: string, mode: 'keep' | 'discard'): Promise<Reply<{ branch: string; committed: boolean }>>;
   /** Saves a schedule that starts the task again and again while Orbit is open. */

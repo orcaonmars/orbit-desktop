@@ -106,6 +106,11 @@ export function fleetAccess(request: FleetAccessRequest, { userData, platform, k
       ...(cap ? { cap } : {}), models,
     };
   }
+  if (request.kind === 'agent') {
+    const models: AccessModel[] = [{ model: request.name, billing: 'agent' }], cap = capFor(() => spendCapFromUsd(request.spendCapUsd), models);
+    return { agent: request.name, place: 'copy', path: copiesFolder(userData), edits: editsWithoutAsking({ autonomy: request.autonomy === 'auto' ? 'auto' : 'review' }) ? 'sensitive' : 'ask',
+      commands: 'none', checks: 'none', web: 'off', ...(cap ? { cap } : {}), models };
+  }
   if (request.kind === 'plan') return {
     place: 'worker-copy', path: userData, workers: request.tasks.map(({ name, scope }, index) => ({ number: index + 1, name, scope, writes: writes(member(false, scope)) })),
     edits: editsWithoutAsking(member(false)) ? 'sensitive' : 'ask',

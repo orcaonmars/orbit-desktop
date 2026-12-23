@@ -40,6 +40,7 @@ export interface DeskHost {
   startFleet(input: FleetStartInput): Promise<FleetTaskView>;
   startSharedFleet(input: SharedFleetStart, grant: FleetFolderGrant): Promise<FleetTaskView>;
   controlFleet(task: string, action: FleetAction): void;
+  decideFleet?(task: string, approval: string, approve: boolean, confirmRisk: boolean): void;
   steerFleet(task: string, text: string): void;
   answerFleet(task: string, text: string, revision?: string): void;
   hasLead?(): boolean;
@@ -519,7 +520,7 @@ export class DeskBridge {
     switch (request.type) {
       case 'hello':
         if (request.protocol !== protocolVersion) throw new ProtocolError('unsupported', 'Update Orbit on this phone or PC so both speak the same version.');
-        return { protocol: protocolVersion, fleetReadPage: true, ...(host.hasLead?.() ? { fleetLead: true, fleetLeadPicks: true } : {}), ...(this.#files ? { fileReview: true } : {}),
+        return { protocol: protocolVersion, fleetReadPage: true, ...(host.decideFleet ? { fleetDecide: true } : {}), ...(host.hasLead?.() ? { fleetLead: true, fleetLeadPicks: true } : {}), ...(this.#files ? { fileReview: true } : {}),
           ...(this.#fixtureTimeline && this.leadTimelineScope(session, this.#fixtureTimeline.source) ? { fleetLeadTimeline: true } : {}),
           desk: { name: host.name(), version: host.version() }, device: { id: session.device!.id, name: session.device!.name }, folders: this.folders() };
       case 'ping': return {};
@@ -613,6 +614,11 @@ export class DeskBridge {
         return {};
       }
       case 'fleet.control': host.controlFleet(request.task, request.action); return {};
+      case 'fleet.decide':
+        if (!host.decideFleet) throw new ProtocolError('unsupported', 'Update Orbit on the PC to answer an agent.');
+        host.decideFleet(request.task, request.approval, request.approve, request.confirmRisk === true);
+        this.log({ event: request.approve ? 'approved' : 'rejected', device: session.device!.id });
+        return {};
       case 'fleet.steer': host.steerFleet(request.task, request.text); return {};
       case 'fleet.answer': host.answerFleet(request.task, request.text, request.questionRevision); return {};
     }

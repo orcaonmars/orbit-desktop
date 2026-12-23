@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import { isKeylessProvider, isLocalProvider, keyedConnections, presets, type Connection, type Message, type ProviderKind, type ReplyUsage } from '../../shared';
 import type { FleetAccess, FleetAccessRequest } from '../../fleet-access';
-import { budgetFromHours, fleetLimits, spendCapFromUsd, type FleetHistoryWarning, type FleetSavedKey, type FleetSchedule, type FleetSnapshot, type FleetTask } from '../../fleet-types';
+import { agentKept, budgetFromHours, fleetLimits, spendCapFromUsd, type FleetAgentChoice, type FleetHistoryWarning, type FleetSavedKey, type FleetSchedule, type FleetSnapshot, type FleetTask } from '../../fleet-types';
 import { probeLocalModels, streamChat, providerBinding, providerUrl } from '../provider';
 import { maskKey } from '../storage';
 import { Fleet, observe, type CreateTaskInput, type TurnRequest, type TurnResult } from './fleet';
@@ -13,7 +13,7 @@ import { sandboxedChecks } from './lead-check';
 import { LeadEngine, type LeadAskError, type LeadHold, type LeadMessage, type LeadReply } from './lead-engine';
 import { FleetStore } from './store';
 import { WorkerPorts } from './runtime';
-import { autonomyOf, executeApproval, fleetRules, fleetToolNames, runStep, runtimeRules, type FleetBrowser } from './steps';
+import { autonomyOf, executeApproval, openFolder, fleetRules, fleetToolNames, runStep, runtimeRules, type FleetBrowser } from './steps';
 import { browseNote } from '../browse';
 import { FleetBrowsers } from './browser-lifetime';
 import { matchesPageReview, pageProposal } from '../page-scope';
@@ -28,6 +28,8 @@ import { fleetAccess } from './run-access';
 import { draftGoalPlan } from './goal-planner';
 import { availableForGoal, GoalRun } from './goal-run';
 import { createWorktree, finishWorktree } from './worktree';
+import { agentCommand, agentLimits, listAgents, readAgent, type SavedAgent } from './agents';
+import { agentChanges, headOf, runAgent } from './agent-run';
 import { createSchedule, dueAction, maxSchedules, nextRun, readRepeat, recordRun, type ScheduleInput } from './schedules';
 
 /** Providers that take a pasted API key. Local servers need no key, so they are not pooled. */
@@ -48,6 +50,8 @@ export interface FleetServiceOptions {
   onChange?: () => void;
   onFinished?: () => void;
   onError?: (error: unknown) => void;
+  /** Orbit's version, which an agent is told when it starts. */
+  version?: string;
   /** Clock for schedules. Tests pass their own. */
   now?: () => number;
   /** Keys saved with model connections in Settings. The fleet reads them when a turn starts and never copies them. */
@@ -117,6 +121,8 @@ export class FleetService {
   readonly #starting = new Map<string, Promise<void>>();
   readonly #closing = new Set<string>();
   readonly #ports = new WorkerPorts();
+  readonly #version: string;
+  #agents: SavedAgent[] = [];
   readonly #now: () => number;
 
   constructor(options: FleetServiceOptions) {
@@ -130,6 +136,7 @@ export class FleetService {
     this.#browsers = new FleetBrowsers(this.#browser, this.#onError);
     this.#onChange = () => observe(options.onChange, this.#onError);
     this.#now = options.now ?? Date.now;
+    this.#version = options.version ?? '0';
     this.#fleet = new Fleet({
       pool: this.#pool,
       runTurn: request => this.#runTurn(request),
@@ -166,7 +173,8 @@ export class FleetService {
     this.#historyWarning = history.warning;
     this.#fleet.load(history.tasks);
     this.#schedules = await this.#store.loadSchedules();
-    for (const name of ['pool.json', 'schedules.json'] as const) {
+    this.#agents = await this.#store.loadAgents();
+    for (const name of ['pool.json', 'schedules.json', 'agents.json'] as const) {
       try { this.#store.checkReadable(name); } catch (error) { this.#onError(error); }
     }
     await this.#recoverRuns();
@@ -211,6 +219,28 @@ export class FleetService {
       browser: Boolean(this.#browser()), reader: Boolean(this.#pageReader()), full, run });
   }
 
+  /** Agents the owner can choose. This looks for their programs and starts none of them. */
+  agents(): Promise<FleetAgentChoice[]> { return listAgents(this.#agents); }
+
+  /** `confirm` shows the owner the exact command first. */
+  async addAgent(input: { name?: unknown; command?: unknown }, confirm: (agent: SavedAgent) => Promise<boolean>) {
+    this.#store.checkReadable('agents.json');
+    if (this.#agents.length >= agentLimits.saved) throw new Error(`Fleet keeps up to ${agentLimits.saved} agents of your own. Remove one first.`);
+    const agent = await readAgent(input);
+    if (await confirm(agent)) await this.#saveAgents([...this.#agents, agent]);
+    return this.agents();
+  }
+
+  async removeAgent(id: unknown) {
+    await this.#saveAgents(this.#agents.filter(agent => agent.id !== id));
+    return this.agents();
+  }
+
+  async #saveAgents(agents: SavedAgent[]) {
+    await this.#store.saveAgents(agents);
+    this.#agents = agents;
+  }
+
   async startGoal(id: unknown, focused: () => boolean) {
     const goal = await this.goalReview.take(id);
     if (!focused()) throw new Error('Start this plan on the PC.');
@@ -232,6 +262,7 @@ export class FleetService {
   /** Saves a schedule that starts the same task again and again while Orbit is open. */
   async createSchedule(input: Parameters<FleetService['createTask']>[0] & ScheduleInput): Promise<FleetSchedule> {
     if (this.#schedules.length >= maxSchedules) throw new Error(`Fleet keeps up to ${maxSchedules} schedules. Remove one first.`);
+    if (input.agent !== undefined) throw new Error('A schedule can’t start an agent. Start each agent task yourself.');
     const repeat = readRepeat(input);
     const readPage = pageProposal(input);
     if (readPage && !this.#pageReader()) throw new Error('Turn on web pages in Settings first.');
@@ -465,7 +496,8 @@ export class FleetService {
   }
 
   async createTask(input: { title?: unknown; goal?: unknown; provider?: unknown; model?: unknown; maxTurns?: unknown;
-    workspace?: unknown; autonomy?: unknown; confirmedWorkspace?: unknown; budgetHours?: unknown; spendCapUsd?: unknown; separate?: unknown; browse?: unknown; readPage?: unknown }): Promise<FleetTask> {
+    workspace?: unknown; autonomy?: unknown; confirmedWorkspace?: unknown; budgetHours?: unknown; spendCapUsd?: unknown; separate?: unknown; browse?: unknown; readPage?: unknown;
+    agent?: unknown; agentBill?: unknown }): Promise<FleetTask> {
     return this.#createTask(input, randomUUID());
   }
 
@@ -473,8 +505,10 @@ export class FleetService {
     if (typeof input.goal !== 'string') throw new Error('Describe the goal before starting the task.');
     const readPage = pageProposal(input);
     if (readPage && !this.#pageReader()) throw new Error('Turn on web pages in Settings first.');
-    const provider = taskProvider(input.provider);
-    if (typeof input.model !== 'string' || !input.model.trim() || input.model.length > 256) throw new Error('Enter the model name for this task.');
+    const agent = input.agent === undefined ? undefined : await this.#chosenAgent(input);
+    const provider = agent ? 'agent' as const : taskProvider(input.provider);
+    const model = agent ? agent.name : input.model;
+    if (typeof model !== 'string' || !model.trim() || model.length > 256) throw new Error('Enter the model name for this task.');
     spendCapFromUsd(input.spendCapUsd === '' || input.spendCapUsd === null ? undefined : input.spendCapUsd);
     let workspace: Workspace | undefined;
     if (typeof input.workspace === 'string' && input.workspace.trim()) {
@@ -497,7 +531,8 @@ export class FleetService {
       id,
       goal: input.goal,
       provider,
-      model: input.model,
+      ...(agent ? { agent } : {}),
+      model,
       autonomy: workspace ? autonomyOf(input.autonomy) : 'review',
       ...(readPage ? { readPage } : {}),
       ...(input.browse === 'ask' || input.browse === 'allow' ? { browse: input.browse } : {}),
@@ -516,6 +551,36 @@ export class FleetService {
     }
   }
 
+  /** Only the owner's own choice on this PC gets here: schedules, phones and the lead can't name an agent. */
+  async #chosenAgent(input: Parameters<FleetService['createTask']>[0]) {
+    const choice = (await this.agents()).find(item => item.id === input.agent);
+    if (!choice) throw new Error('This agent is no longer in Orbit. Choose another one.');
+    if (typeof input.workspace !== 'string' || !input.workspace.trim() || input.separate !== true) throw new Error('An agent works in a separate copy. Choose a folder in a Git project first.');
+    if (input.browse !== undefined || input.readPage !== undefined) throw new Error('Orbit’s web pages aren’t available to an agent.');
+    const capped = spendCapFromUsd(input.spendCapUsd === '' || input.spendCapUsd === null ? undefined : input.spendCapUsd) !== undefined;
+    if (capped && input.agentBill !== true) throw new Error('The spending cap can’t cover this agent. Confirm that its own account pays, or remove the cap.');
+    await agentCommand(choice.id, this.#agents);
+    return { id: choice.id, name: choice.name, ...(input.agentBill === true ? { ownBill: true as const } : {}) };
+  }
+
+  async #runAgent({ task, agent: hooks, signal, onProgress }: TurnRequest): Promise<TurnResult> {
+    if (!task.agent || !hooks || !task.worktree || !task.workspace || task.group) throw new Error('Check this task on the PC.');
+    if (task.spendCapMicros !== undefined && !task.agent.ownBill) throw new Error('The spending cap can’t cover this agent. Start a new task and confirm that its own account pays.');
+    const { root } = task.worktree;
+    // The copy has to be the same folder on disk, and not a link to another one.
+    const workspace = await openFolder(task);
+    const command = await agentCommand(task.agent.id, this.#agents), start = await headOf(root);
+    delete task.agent.changed;
+    try {
+      const { text, problem } = await runAgent({ task: { ...task, workspace: workspace.directory }, command, signal, alive: onProgress, hooks, version: this.#version });
+      return { text, tokens: 0, ...(problem ? { problem } : {}) };
+    } finally {
+      // Also after a crash or Stop. A copy that Git can't read is left for the owner.
+      const found = await agentChanges(root, start).catch(() => undefined);
+      if (found) task.agent.changed = { count: found.paths.length, paths: found.paths.slice(0, agentKept.paths), ...(found.link ? { link: found.link } : {}) };
+    }
+  }
+
   /**
    * Ends a task's separate copy. 'keep' saves any uncommitted work as a commit on the task's branch
    * and removes the checkout; 'discard' removes the checkout and its branch.
@@ -525,7 +590,7 @@ export class FleetService {
     if (mode !== 'keep' && mode !== 'discard') throw new Error('Choose whether to keep or discard the copy.');
     const task = this.#fleet.require(id);
     if (!task.worktree) throw new Error('This task works in its own folder, not a separate copy.');
-    if (task.status === 'running' || task.status === 'queued' || task.status === 'waiting-key') throw new Error('Pause or stop the task first.');
+    if (task.status === 'running' || task.status === 'queued' || task.status === 'waiting-key' || task.approval?.kind === 'agent') throw new Error('Pause or stop the task first.');
     const copy = task.worktree;
     return this.#closeTask(id, async () => {
       const result = await finishWorktree(copy, task.title, mode);
@@ -581,7 +646,7 @@ export class FleetService {
   /** A task with a separate copy keeps its work on its branch before it leaves the fleet. */
   async #removeTask(id: string) {
     const task = this.#fleet.require(id);
-    if (task.status === 'running' || task.status === 'queued' || task.status === 'waiting-key') this.#fleet.stop(id);
+    if (task.status === 'running' || task.status === 'queued' || task.status === 'waiting-key' || task.approval?.kind === 'agent') this.#fleet.stop(id);
     return this.#closeTask(id, async () => {
       if (task.worktree) {
         await finishWorktree(task.worktree, task.title, 'keep');
@@ -611,6 +676,7 @@ export class FleetService {
 
   async #runTurn(request: TurnRequest): Promise<TurnResult> {
     const { key, task } = request;
+    if (task.provider === 'agent') return this.#runAgent(request);
     const lead = task.group?.lead === true;
     if (task.group && (!task.workspace || task.browse || task.readPage || task.worktree || (lead
       ? task.autonomy !== 'auto' || task.spendCapMicros === undefined || (key ? key.provider !== task.provider : !isLocalProvider(task.provider))
@@ -730,6 +796,16 @@ export class FleetService {
     return typeof id === 'string' && Boolean(this.#fleet.task(id)?.readPage);
   }
 
+  hasAgentRequest(id: unknown) {
+    return typeof id === 'string' && this.#fleet.task(id)?.approval?.kind === 'agent';
+  }
+
+  /** The phone's way in. It answers a running agent and nothing else. */
+  answerAgent(id: string, approvalId: string, approved: boolean) {
+    this.#checkOpen(id);
+    this.#fleet.answerAgent(id, approvalId, approved);
+  }
+
   /** A Settings revocation also aborts outstanding page reads and provider requests. */
   revokePages() {
     this.#browsers.closeAll();
@@ -743,6 +819,8 @@ export class FleetService {
     this.#checkOpen(id);
     const approval = this.#fleet.approvalOf(id);
     if (!approval || approval.id !== approvalId) throw new Error('Nothing is waiting for approval on that task.');
+    // The agent does it by itself, so Orbit runs nothing here.
+    if (approval.kind === 'agent') return this.#fleet.answerAgent(id, approval.id, approved === true);
     const task = this.#fleet.require(id);
     const url = task.readPage;
     if (url) {
