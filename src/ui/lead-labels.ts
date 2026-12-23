@@ -1,4 +1,5 @@
 import * as en from './locales/en';
+import { leadSpent } from '../fleet-lead';
 import type { LeadCheckStep, LeadCostKind, LeadDecision, LeadDecisionKind, LeadOutcome, LeadPhase, LeadPreset, LeadRole, LeadRunView, LeadTaskState } from '../fleet-lead';
 import type { Effort } from '../preferences';
 
@@ -49,6 +50,5 @@ export const presetNames = { cheapest: en.fleet_lead_preset_cheapest, balanced: 
 export const effortNames = { low: en.reasoning_low, medium: en.reasoning_medium, high: en.reasoning_high } as const satisfies Record<Effort, string>;
 
 export const usd = (micros: number) => (micros / 1_000_000).toFixed(2);
-/** Money already spent. Less than a cent is still not nothing. */
-export const spent = (micros: number) => micros > 0 && micros < 10_000 ? (Math.max(micros, 100) / 1_000_000).toFixed(4) : usd(micros);
+export const spent = leadSpent;
 export const costKinds = { plan: en.fleet_lead_cost_plan, work: en.fleet_lead_cost_work, review: en.fleet_lead_cost_review, compare: en.fleet_lead_cost_compare, answer: en.fleet_lead_cost_answer } as const satisfies Record<LeadCostKind, string>;

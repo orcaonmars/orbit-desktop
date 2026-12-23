@@ -1,4 +1,4 @@
-import { leadActive, leadEstimate, leadCostOpen, leadPaid, leadPassedOn, type LeadCapped, type LeadCheckView, type LeadRaise, type LeadDecision, type LeadPhase, type LeadRunView, type LeadApplyReview, type LeadStatus, type LeadTaskState } from '../../fleet-lead';
+import { leadActive, leadEstimate, leadCostOpen, leadPaid, leadPassedOn, leadSpentUp, type LeadCapped, type LeadCheckView, type LeadRaise, type LeadDecision, type LeadPhase, type LeadRunView, type LeadApplyReview, type LeadStatus, type LeadTaskState, type LeadUnfinished } from '../../fleet-lead';
 import { presets, type WorkspaceChange } from '../../shared';
 import { phoneText } from './privacy';
 import { ProtocolError } from './protocol';
@@ -95,6 +95,9 @@ export interface LeadPhoneView {
   branch?: string;
   /** This phone may review, approve and send back the finished work. */
   canReview?: true;
+  /** Paid work that was not finished when Orbit closed, as the PC names it before Continue. `spentUsd` is what the task's workers had already
+   * reported, `unknown` that some of its cost, or all, never arrived, and `idle` that it was between replies. An older phone ignores it. */
+  unfinished?: { kind: LeadUnfinished['kind']; task?: number; provider: string; model: string; effort?: string; spentUsd?: number; unknown?: true; idle?: true }[];
   /** The owner's last build and test run on the PC. */
   check?: LeadCheckView['state'];
   problem?: string;
@@ -106,6 +109,15 @@ const phoneLogLimit = 40;
 /** Explanations can quote a Git or file error. A place on the PC's disk is not the phone's business. */
 function withoutPaths(value: string) {
   return /(?:^|[\s'"(])(?:[a-z]:[\\/]|\\\\|\/(?!\s|$))/i.test(value) ? 'See the PC for details.' : value;
+}
+
+/** What a phone that doesn't know `unfinished` reads instead: which tasks were already paid for, and how much. */
+function paidAgain(run: LeadRunView) {
+  const list = run.phase === 'interrupted' ? run.unfinished?.filter(item => item.paid) ?? [] : [];
+  if (!list.length) return;
+  const micros = list.reduce((sum, item) => sum + item.paid!.micros, 0), unknown = list.some(item => item.paid!.unknown);
+  return 'Continue this run on the PC. It costs more, because paid work was cut short in task ' + list.map(item => item.task).join(', ')
+    + '. Already spent there: ' + [micros && 'US$' + leadSpentUp(micros), unknown && 'an unknown amount'].filter(Boolean).join(' and ') + '.';
 }
 
 /** `picks` says the phone shows each task's model. Without it, a plan that uses other models than the lead's can only be approved on the PC. */
@@ -141,8 +153,10 @@ export function leadPhoneView(run: LeadRunView, folder: string, picks = false, r
   if (run.branch) view.branch = run.branch;
   if (review && run.phase === 'ready') view.canReview = true;
   if (run.phase === 'ready' && run.check) view.check = run.check.state;
+  if (run.unfinished) view.unfinished = run.unfinished.map(({ kind, task, provider, model, effort, paid, idle }) => ({ kind, ...(task ? { task } : {}), provider: presets[provider].label, model: show(model, 256), ...(effort ? { effort } : {}),
+    ...(paid?.micros ? { spentUsd: paid.micros / 1_000_000 } : {}), ...(paid?.unknown ? { unknown: true as const } : {}), ...(idle ? { idle: true as const } : {}) }));
   // Phone apps that only read an amount would show the total as if it were complete, so say it in words too.
-  const problem = [run.problem && withoutPaths(run.problem), leadCostOpen(run) && 'Part of the cost is unknown. The Fleet lead tab on the PC shows for which model.'].filter(Boolean).join(' ');
+  const problem = [paidAgain(run), run.problem && withoutPaths(run.problem), leadCostOpen(run) && 'Part of the cost is unknown. The Fleet lead tab on the PC shows for which model.'].filter(Boolean).join(' ');
   if (problem) view.problem = show(problem, 300);
   view.log = run.log.slice(-phoneLogLimit).map(({ detail, leaves, ...entry }) => {
     const text = [detail && withoutPaths(detail).replace(/\.$/, leaves ? '' : '.'), leaves && 'This task no longer stays on the PC.'].filter(Boolean).join('. ');

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -457,7 +457,7 @@ it('treats a result reviewed again after a restart like any other: no changes, a
   // Put the last two steps back to the moment before their reviews ended.
   const path = join(data, 'fleet-lead.json');
   const saved = JSON.parse(await readFile(path, 'utf8'));
-  const copy = join(data, 'copy');
+  const copy = join(data, 'fleet-lead-' + saved.run.id, 'copy');
   git('worktree', 'add', '--quiet', '--detach', copy, saved.run.tip);
   Object.assign(saved.run, { phase: 'running', branch: undefined, shown: undefined });
   Object.assign(saved.run.tasks[2], { state: 'reviewing', root: copy, base: saved.run.tip });
@@ -943,7 +943,9 @@ it('keeps what a capped worker reported when Orbit closes, and starts it again o
   expect(next.run()).toMatchObject({ phase: 'interrupted', workerCapMicros: 100_000, tasks: [{ state: 'waiting' }, { state: 'done' }] });
   expect(next.run().spentMicros).toBe(spentMicros);
   expect(next.asked).toHaveLength(0);
-  await next.engine.resume('owner');
+  // Its replies are paid for, so another worker costs more.
+  await expect(next.engine.resume('owner')).rejects.toThrow(/costs more/);
+  await next.engine.resume('owner', true);
   await phase(next, 'ready');
 }, 60_000);
 
@@ -1166,25 +1168,253 @@ it.each([['a crash', true], ['a crash', false], ['a quit', true], ['a reply that
   expect(next.run().spentMicros).toBe(counted(next));
 }, 60_000);
 
-it.each(['between replies', 'not started yet', 'waiting on a question'])('doesn’t ask about a paid worker that was %s', async how => {
-  const asks = how === 'waiting on a question';
-  let ticks: { mockRestore(): void } | undefined;
+const chained = plan({ name: 'A', folder: 'src' }, { name: 'B', folder: 'test', after: [1] });
+const paidLead: Ask = messages => ({ text: isPlan(messages) ? chained : accept, costMicros: 1_000 });
+/** Close Orbit once the first worker has ended a reply and before it sends another one. */
+async function closeBetween(first: Work, { full = false, use = { provider: 'openai', model: 'gpt-5-mini' } as LeadModel, ask = paidLead, replies = 1 } = {}) {
+  let ticks: { mockRestore(): void } | undefined, turns = 0;
   const hold = () => { ticks = vi.spyOn(env.fleet, 'tick').mockImplementation(() => {}); };
-  const env: Env = await boot(async () => { if (how === 'between replies') hold(); return asks ? { text: 'Part one.', question: 'Which name?' } : { text: 'Part one.\nSTATUS: CONTINUE' }; },
-    messages => ({ text: isPlan(messages) ? plan({ name: 'A', folder: 'src' }, { name: 'B', folder: 'test', after: [1] }) : accept, costMicros: 1_000 }), 'openai');
-  await env.engine.setFull(!asks, true);
-  if (how === 'not started yet') hold();
-  await env.engine.start(input({ provider: 'openai', model: 'gpt-5-mini', capUsd: 1 }));
-  if (asks) { await phase(env, 'plan-review'); await env.engine.approve(env.run().revision, 'owner'); }
-  await until(() => { const worker = env.fleet.snapshot().tasks[0]; return worker && !env.fleet.inFlight(worker.id) && (how === 'not started yet' || worker.turns.length === 1); });
+  const env: Env = await boot(async request => { if (++turns === replies) hold(); return first(request); }, ask, use.provider === 'openai' ? 'openai' : 'lmstudio');
+  if (full) await env.engine.setFull(true, true);
+  if (!replies) hold();
+  await env.engine.start(input({ ...use, capUsd: 1 }));
+  if (!full) { await phase(env, 'plan-review'); await env.engine.approve(env.run().revision, 'owner'); }
+  await until(() => { const worker = env.fleet.snapshot().tasks.at(-1); return worker && !env.fleet.inFlight(worker.id) && turns === replies; });
+  const before = env.run();
   await quit(env);
   ticks?.mockRestore();
-  const { run } = JSON.parse(await readFile(saveFile(), 'utf8'));
-  expect([run.tasks[0].state, run.sent ?? []]).toEqual(['running', []]);
-  const next = await boot(async request => write(request, 'new.md', 'x\n'), () => ({ text: accept, costMicros: 1_000 }), 'openai');
+  const saved = JSON.parse(await readFile(saveFile(), 'utf8'));
+  expect([saved.run.tasks[0].state, saved.run.sent ?? []]).toEqual(['running', []]);
+  return { before, saved, worker: env.fleet.snapshot().tasks.at(-1)! };
+}
+/** What a paid worker does in one reply that isn't its last. */
+const partOne: Work = async request => { await write(request, 'one.md', 'part one\n'); return { text: 'Part one.\nSTATUS: CONTINUE' }; };
+const idle = (paid: object) => ({ kind: 'work', provider: 'openai', model: 'gpt-5-mini', task: 1, idle: true, paid });
+
+it.each([['between replies', true], ['between replies', false], ['waiting on a question', false]] as const)('names a paid worker that was %s with what it cost, and continues from its files only after one Continue on the PC (Full autonomy %s)', async (how, full) => {
+  const { before } = await closeBetween(async request => ({ ...await partOne(request), ...(how === 'between replies' ? {} : { text: 'Part one.', question: 'Which name?' }) }), { full });
+  const goals: string[] = [];
+  const again: Work = async request => { goals.push(request.task.goal); await write(request, 'two.md', 'x\n'); };
+  let next!: Env;
+  // Closing again before the owner answers changes nothing.
+  for (let restart = 0; restart < 3; restart++) {
+    if (next) await quit(next);
+    next = await boot(again, paidLead, 'openai');
+    expect(next.run()).toMatchObject({ phase: 'interrupted', full, spentMicros: before.spentMicros });
+    expect(next.run().unfinished).toEqual([idle({ micros: 5_000 })]);
+    expect(next.run().log.filter(entry => entry.kind === 'interrupted')).toMatchObject([{ detail: 'Already paid, and starting again costs more: work for task 1 (gpt-5-mini, US$0.0050)' }]);
+    await expect(next.engine.resume('phone')).rejects.toThrow(/costs more.*on the PC/);
+    await expect(next.engine.resume('lead', true)).rejects.toThrow();
+    await expect(next.engine.resume('owner')).rejects.toThrow(/costs more/);
+    expect([goals.length, next.asked.length, next.fleet.snapshot().tasks.length]).toEqual([0, 0, 0]);
+    expect(next.run()).not.toHaveProperty('unknownMicros');
+    expect(cost(next, 'work')).toMatchObject({ count: 1, micros: 5_000, unknown: 0 });
+    expect(next.run().spentMicros).toBe(counted(next));
+  }
+  await next.engine.resume('owner', true);
   expect(next.run()).not.toHaveProperty('unfinished');
-  if (asks) await next.engine.resume('phone');
   await phase(next, 'ready');
+  expect(goals).toHaveLength(2);
+  expect(goals[0]).toContain('Files changed so far: one.md');
+  expect(git('show', next.run().branch + ':src/one.md')).toBe('part one');
+  expect(git('show', next.run().branch + ':src/two.md')).toBe('x');
+  expect(cost(next, 'work')).toMatchObject({ count: 3, micros: 15_000, unknown: 0 });
+  expect(next.run().spentMicros).toBe(counted(next));
+}, 60_000);
+
+it.each([true, false])('says that the cost is unknown when a paid worker’s reply broke off before Orbit closed (Full autonomy %s)', async full => {
+  const { before } = await closeBetween(async () => { throw new Error('socket hang up'); }, { full });
+  for (let restart = 0; restart < 2; restart++) {
+    const next = await boot(async () => {}, paidLead, 'openai');
+    expect(next.run().unfinished).toEqual([idle({ micros: 0, unknown: true })]);
+    expect(next.run().log.at(-1)!.detail).toContain('(gpt-5-mini, cost unknown)');
+    expect(next.run().phase).toBe('interrupted');
+    expect(cost(next, 'work')).toMatchObject({ count: 1, micros: 0, unknown: 1, unknownMicros: before.heldMicros });
+    expect(next.run().spentMicros).toBe(counted(next));
+    await quit(next);
+  }
+}, 60_000);
+
+it('names a paid worker in a run saved by an older version, also when that version had already started again', async () => {
+  const { saved } = await closeBetween(partOne);
+  const [task] = saved.run.tasks, { bill } = task;
+  const check = async (text: unknown, paid: object, spentMicros: number) => {
+    await writeFile(saveFile(), JSON.stringify(text));
+    for (let restart = 0; restart < 2; restart++) {
+      const next = await boot(async () => {}, paidLead, 'openai');
+      expect(next.run()).toMatchObject({ phase: 'interrupted', spentMicros });
+      expect(next.run().unfinished).toEqual([idle(paid)]);
+      await quit(next);
+    }
+  };
+  // The older version had loaded this run once: the worker was counted and its task waited, and nothing named it.
+  const loaded = structuredClone(saved);
+  Object.assign(loaded.run, { phase: 'interrupted', spent: 6_000, costs: [...loaded.run.costs, { kind: 'work', provider: 'openai', model: 'gpt-5-mini', count: 1, micros: 5_000, unknown: 0, unknownMicros: 0 }] });
+  loaded.run.log.push({ seq: 99, at: 1, by: 'orbit', kind: 'interrupted' });
+  Object.assign(loaded.run.tasks[0], { state: 'waiting', reserved: 0, taskId: undefined, bill: { ...bill, settled: true }, micros: 5_000,
+    attempts: [{ worker: task.taskId, attempt: 1, model: 0, at: 1, base: task.base, outcome: 'interrupted' }] });
+  await check(loaded, { micros: 5_000 }, 6_000);
+  // Nothing says what this worker did, so its whole share counts.
+  delete saved.run.tasks[0].bill;
+  await check(saved, { micros: 0, unknown: true }, 1_000 + task.reserved);
+}, 60_000);
+
+it.each(['before its worker existed', 'before its first request'])('names no paid worker when Orbit closed %s', async when => {
+  let early: string | undefined;
+  disk.before = text => { if (JSON.parse(text).run?.tasks[0]?.state === 'running') early ??= text; };
+  await closeBetween(async () => {}, { full: true, replies: 0 });
+  disk.before = undefined;
+  if (when === 'before its worker existed') await writeFile(saveFile(), early!);
+  const next = await boot(async request => write(request, 'new.md', 'x\n'), paidLead, 'openai');
+  expect(next.run()).not.toHaveProperty('unfinished');
+  expect(next.run()).not.toHaveProperty('unknownMicros');
+  await phase(next, 'ready');
+  expect(cost(next, 'work')).toMatchObject({ micros: 10_000, unknown: 0 });
+}, 60_000);
+
+it('continues by itself in Full autonomy when the worker between replies is on this PC', async () => {
+  await closeBetween(partOne, { full: true, use: { provider: 'lmstudio', model: 'local/reader-7b' }, ask: messages => ({ text: isPlan(messages) ? chained : accept }) });
+  const next = await boot(async request => write(request, 'new.md', 'x\n'), () => ({ text: accept }));
+  expect(next.run()).not.toHaveProperty('unfinished');
+  await phase(next, 'ready');
+  expect(next.run().spentMicros).toBe(0);
+}, 60_000);
+
+it('names a worker between replies whose model Ollama turned out to pass on', async () => {
+  const use: LeadModel = { provider: 'ollama', model: 'passed-on-' + randomUUID() };
+  await closeBetween(async request => { noteOllama(use.model, { remote_host: 'https://ollama.com' }); return { ...await partOne(request), costMicros: 0 }; }, { full: true, use, ask: messages => ({ text: isPlan(messages) ? chained : accept }) });
+  noteOllama(use.model, {});
+  const next = await boot(async () => {}, () => ({ text: accept }));
+  expect(next.run().unfinished).toEqual([{ kind: 'work', ...use, task: 1, idle: true, paid: { micros: 0, unknown: true } }]);
+  expect(next.run().phase).toBe('interrupted');
+}, 60_000);
+
+it('keeps the finished work when Orbit closes before the worker for its fix sends anything', async () => {
+  const reject = '{"accept":false,"reason":"No title.","findings":["src/one.md: add a title"]}';
+  await closeBetweenFix(reject);
+  const goals: string[] = [];
+  const next = await boot(async request => { goals.push(request.task.goal); await write(request, 'two.md', 'x\n'); }, paidLead, 'openai');
+  // The paid work is still in the copy, and the worker for the fix had cost nothing.
+  expect(next.run()).not.toHaveProperty('unfinished');
+  await phase(next, 'ready');
+  expect(goals[0]).toContain('src/one.md: add a title');
+  expect(git('show', next.run().branch + ':src/one.md')).toBe('part one');
+  expect(cost(next, 'work')).toMatchObject({ count: 4, micros: 15_000, unknown: 0 });
+}, 60_000);
+async function closeBetweenFix(verdict: string) {
+  const env: Env = await boot(async request => { await write(request, 'one.md', 'part one\n'); }, messages => {
+    if (isReview(messages)) vi.spyOn(env.fleet, 'tick').mockImplementation(() => {});
+    return { text: isPlan(messages) ? chained : verdict, costMicros: 1_000 };
+  }, 'openai');
+  await env.engine.setFull(true, true);
+  await env.engine.start(input({ provider: 'openai', model: 'gpt-5-mini', capUsd: 1 }));
+  await until(async () => env.fleet.snapshot().tasks.length === 2 && JSON.parse(await readFile(saveFile(), 'utf8')).run.tasks[0].fixes === 1);
+  await quit(env);
+  vi.restoreAllMocks();
+}
+
+it.each(['a finished worker', 'a finished worker whose copy is gone', 'a scout'])('warns about %s only if its paid work has to be done again', async what => {
+  const { saved } = await closeBetween(partOne, { full: true });
+  // The moment after the worker was counted and before its review was asked for.
+  const [task] = saved.run.tasks;
+  Object.assign(saved.run, { spent: 6_000, costs: [...saved.run.costs, { kind: 'work', provider: 'openai', model: 'gpt-5-mini', count: 1, micros: 5_000, unknown: 0, unknownMicros: 0 }] });
+  Object.assign(task, { state: 'reviewing', reserved: 0, micros: 5_000, bill: { ...task.bill, sure: true, settled: true }, ...(what === 'a scout' ? { role: 'scout' } : {}) });
+  await writeFile(saveFile(), JSON.stringify(saved));
+  if (what.endsWith('gone')) await rm(task.root, { recursive: true, force: true, maxRetries: 5 });
+  const next = await boot(async request => write(request, 'new.md', 'x\n'), paidLead, 'openai');
+  if (what === 'a finished worker') {
+    expect(next.run()).not.toHaveProperty('unfinished');
+    await phase(next, 'ready');
+    expect(git('show', next.run().branch + ':src/one.md')).toBe('part one');
+    expect(cost(next, 'work')).toMatchObject({ count: 2, micros: 10_000 });
+  } else {
+    expect(next.run()).toMatchObject({ phase: 'interrupted', spentMicros: 6_000 });
+    expect(next.run().unfinished).toEqual([idle({ micros: 5_000 })]);
+    expect(cost(next, 'work')).toMatchObject({ count: 1, micros: 5_000 });
+  }
+}, 60_000);
+
+it.each((['between replies', 'waiting for its review'] as const).flatMap(when => (['a saved path to another folder', 'a link in place of the copy', 'a link in place of its folder'] as const).map(how => [when, how] as const)))('never works in, reads or removes a folder outside the run: a task %s, %s', async (when, how) => {
+  const { saved } = await closeBetween(partOne);
+  const [task] = saved.run.tasks, other = join(directory, 'Other');
+  // Another checkout of the same project, so Git itself would agree to remove it.
+  git('worktree', 'add', '--quiet', '--detach', other);
+  await writeFile(join(other, 'src', 'private.md'), 'not Orbit’s\n');
+  if (how === 'a saved path to another folder') task.root = other;
+  else {
+    const place = how === 'a link in place of the copy' ? task.root : join(task.root, 'src');
+    await rename(place, place + '-moved');
+    await symlink(how === 'a link in place of the copy' ? other : join(other, 'src'), place, 'junction');
+  }
+  if (when === 'waiting for its review') {
+    Object.assign(saved.run, { spent: 6_000, costs: [...saved.run.costs, { kind: 'work', provider: 'openai', model: 'gpt-5-mini', count: 1, micros: 5_000, unknown: 0, unknownMicros: 0 }] });
+    Object.assign(task, { state: 'reviewing', reserved: 0, micros: 5_000, reported: 5_000, bill: { ...task.bill, sure: true, settled: true } });
+  }
+  await writeFile(saveFile(), JSON.stringify(saved));
+  const goals: string[] = [], reviews: string[] = [];
+  const next = await boot(async request => { goals.push(request.task.goal); await write(request, 'two.md', 'x\n'); }, messages => { if (isReview(messages)) reviews.push(messages[1].content); return paidLead(messages, mini); }, 'openai');
+  expect(next.run()).toMatchObject({ phase: 'interrupted', spentMicros: 6_000 });
+  expect(next.run().unfinished).toEqual([idle({ micros: 5_000 })]);
+  await expect(next.engine.resume('phone')).rejects.toThrow(/costs more/);
+  await next.engine.resume('owner', true);
+  await phase(next, 'ready');
+  // The task began again in a copy of its own.
+  expect(goals[0]).not.toContain('Files changed so far');
+  expect(goals.join() + reviews.join()).not.toMatch(/private\.md|not Orbit/);
+  expect(git('ls-tree', '--name-only', next.run().branch + ':src').split('\n')).toEqual(['notes.md', 'two.md']);
+  expect(cost(next, 'work')).toMatchObject({ count: 3, micros: 15_000, unknown: 0 });
+  await next.engine.dismiss();
+  expect((await readdir(join(other, 'src'))).sort()).toEqual(['notes.md', 'private.md']);
+  expect(git('worktree', 'list')).toContain('Other');
+}, 60_000);
+
+it.each([[false, false], [true, false], [false, true]])('adds up what every worker of a task had spent when Orbit closes twice (an unknown part %s, saved by an older version %s)', async (open, older) => {
+  let turns = 0;
+  await closeBetween(async request => { if (open && ++turns === 1) throw new Error('socket hang up'); return partOne(request); }, open ? {} : { replies: 3 });
+  let next = await boot(async request => { vi.spyOn(next.fleet, 'tick').mockImplementation(() => {}); return partOne(request); }, paidLead, 'openai');
+  expect(next.run().unfinished).toEqual([idle(open ? { micros: 0, unknown: true } : { micros: 15_000 })]);
+  await next.engine.resume('owner', true);
+  await until(() => next.fleet.snapshot().tasks[0]?.turns.length === 1 && !next.fleet.inFlight(next.fleet.snapshot().tasks[0].id));
+  await quit(next);
+  vi.restoreAllMocks();
+  if (older) {
+    const saved = JSON.parse(await readFile(saveFile(), 'utf8'));
+    delete saved.run.tasks[0].reported;
+    await writeFile(saveFile(), JSON.stringify(saved));
+  }
+  for (let restart = 0; restart < 2; restart++) {
+    next = await boot(async () => {}, paidLead, 'openai');
+    expect(next.run().unfinished).toEqual([idle(open ? { micros: 5_000, unknown: true } : { micros: 20_000 })]);
+    expect(cost(next, 'work')).toMatchObject({ count: 2, micros: open ? 5_000 : 20_000, unknown: open ? 1 : 0 });
+    expect(next.run().spentMicros).toBe(counted(next));
+    await quit(next);
+  }
+}, 60_000);
+
+it('never continues from an earlier attempt’s files when Orbit closes before the retry has its own copy', async () => {
+  const cut: string[] = [];
+  let bad: string | undefined;
+  const env = await boot(async request => {
+    bad ??= request.task.workspace;
+    if (request.task.workspace === bad) { await write(request, 'bad.md', 'x\n'); return { text: '', tokens: 0 }; }
+    await write(request, 'new.md', 'x\n');
+  }, paidLead, 'openai');
+  disk.before = text => { cut.push(text); };
+  await begin(env, { provider: 'openai', model: 'gpt-5-mini', capUsd: 1 });
+  await phase(env, 'ready');
+  disk.before = undefined;
+  await quit(env);
+  const file = JSON.parse(cut.find(text => JSON.parse(text).run?.tasks[0]?.attempts?.length)!);
+  const [task] = file.run.tasks;
+  expect(task).toMatchObject({ state: 'waiting' });
+  // Another task's save can land while the retry prepares its copy.
+  Object.assign(task, { state: 'running', attempt: 2, note: undefined, reserved: 100_000 });
+  await mkdir(join(task.root, 'src'), { recursive: true });
+  await writeFile(saveFile(), JSON.stringify(file));
+  const next = await boot(async () => {}, paidLead, 'openai');
+  expect(next.run()).not.toHaveProperty('unfinished');
+  await quit(next);
+  expect(JSON.parse(await readFile(saveFile(), 'utf8')).run.tasks[0]).not.toHaveProperty('carry');
 }, 60_000);
 
 it('keeps the reported cost of a paused worker over a restart, and drops a damaged one', async () => {
@@ -1205,7 +1435,7 @@ it('keeps the reported cost of a paused worker over a restart, and drops a damag
     const next = await boot(work, ask, 'openai');
     expect(next.run().spentMicros).toBe(before);
     expect(next.run()).not.toHaveProperty('unknownMicros');
-    expect(next.run()).not.toHaveProperty('unfinished');
+    expect(next.run().unfinished).toMatchObject([{ kind: 'work', task: 1, idle: true, paid: { micros: 90_000 } }]);
     expect(cost(next, 'work')).toMatchObject({ count: 2, unknown: 0 });
     expect(next.run().spentMicros).toBe(counted(next));
     await quit(next);
@@ -1750,10 +1980,12 @@ it.each(['compare', 'answer'])('stops asking about a paid %s that Orbit won’t 
   await closing;
   await writeFile(saveFile(), cut);
   const next = await boot(versions, () => ({ text: accept, costMicros: 10 }), 'openai');
-  expect(next.run().unfinished).toMatchObject([{ kind }]);
+  // The worker that asked was paid for, whoever answers it.
+  const worker = kind === 'answer' ? [{ kind: 'work', task: 1, idle: true, paid: { micros: 5_000 } }] : [];
+  expect(next.run().unfinished).toMatchObject([{ kind }, ...worker]);
   await next.engine.setFull(false, true);
-  expect(next.run()).not.toHaveProperty('unfinished');
-  await next.engine.resume('phone');
+  expect(next.run().unfinished ?? []).toMatchObject(worker);
+  await next.engine.resume('owner', Boolean(worker.length));
   expect(next.run().phase).toBe('running');
 }, 60_000);
 
@@ -1829,7 +2061,7 @@ it('waits for the owner after a paid comparison or answer was cut short, and nam
   const text = await cut('answer', async () => ({ text: 'Part one.', question: 'Which name?' }));
   const answered = await boot(async () => {}, () => ({ text: accept, costMicros: 10 }), 'openai');
   expect(answered.run()).toMatchObject({ phase: 'interrupted' });
-  expect(answered.run().unfinished!.every(item => item.kind === 'answer')).toBe(true);
+  expect(answered.run().unfinished!.every(item => item.kind === 'answer' || item.idle)).toBe(true);
   expect(answered.asked).toHaveLength(0);
   await quit(answered);
 
