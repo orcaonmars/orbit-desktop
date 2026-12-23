@@ -14,7 +14,8 @@ exit(shown ? 0 : 1)
 SWIFT
   swiftc "$profile/window.swift" -o "$profile/window"
 fi
-"$1" --user-data-dir="$profile/profile" >"$profile/native.log" 2>&1 &
+# ORBIT_HEADLESS hides the window in a run from source only. An installed app has to ignore it.
+ORBIT_HEADLESS=1 "$1" --user-data-dir="$profile/profile" >"$profile/native.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
 for _ in $(seq 1 45); do
