@@ -1,6 +1,8 @@
 // Unshipped Electron entry point. Only the window/preload under test sees this IPC map.
 // No profile, clipboard, captures, model server, phone listener or native credentials are used.
 const { app, BrowserWindow, ipcMain, protocol, session } = require('electron');
+// Pictures always show the same day and time. This runs before any sample data reads the clock.
+if (process.argv.includes('--flow=pictures')) { const fixed = Date.parse(require('./pictures-host.cjs').now); Date.now = () => fixed; }
 const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
 const { resolve, relative, extname, isAbsolute } = require('node:path');
@@ -248,14 +250,17 @@ if (flow === 'first-run') {
   replace('dictationStart',()=>undefined);
   replace('dictationStop',()=>undefined);
 }
-if (flow === 'accessibility') require('./accessibility-host.cjs')({
+const scenes = flow === 'accessibility' || flow === 'pictures';
+const sceneHost = {
   app, state, phone,
   replace:(name,fn)=>{ ipcMain.removeHandler('orbit:'+name); register(name, async (...args)=>{ try { return {ok:true,value:await fn(...args)}; } catch(error) { return {ok:false,error:error.message}; } }); },
   send:(name,value)=>window.webContents.send('orbit:'+name,value),
-});
+};
+if (scenes) require('./accessibility-host.cjs')(sceneHost);
+if (flow === 'pictures') require('./pictures-host.cjs').scenes(sceneHost);
 app.enableSandbox();
 app.disableHardwareAcceleration();
-if (flow === 'accessibility') for (const name of ['disable-renderer-backgrounding','disable-backgrounding-occluded-windows']) app.commandLine.appendSwitch(name);
+if (scenes) for (const name of ['disable-renderer-backgrounding','disable-backgrounding-occluded-windows']) app.commandLine.appendSwitch(name);
 app.commandLine.appendSwitch('lang','en-US');
 app.commandLine.appendSwitch('disable-background-networking');
 protocol.registerSchemesAsPrivileged([{scheme:'orbit',privileges:{standard:true,secure:true,supportFetchAPI:true}},{scheme:'orbit-file',privileges:{standard:true,secure:true}},{scheme:'orbit-preview',privileges:{standard:true,secure:true}}]);
@@ -269,12 +274,12 @@ app.whenReady().then(async()=>{
     const type={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'}[extname(file)]??'application/octet-stream';
     try{return new Response(await readFile(file),{headers:{'Content-Type':type}});}catch{return new Response(null,{status:404});}});
   ses.protocol.handle('orbit-preview',request=>previews.handle(request.url,request.method));
-  ses.protocol.handle('orbit-file',request=>new URL(request.url).pathname==='/sample.thumb.jpg'
+  ses.protocol.handle('orbit-file',request=>flow === 'pictures' ? require('./pictures-host.cjs').photo(new URL(request.url).pathname) : new URL(request.url).pathname==='/sample.thumb.jpg'
     ? new Response(demoPng,{headers:{'Content-Type':'image/png'}})
     : new Response(null,{status:404}));
   window=new BrowserWindow({width:1280,height:840,show:true,webPreferences:{session:ses,contextIsolation:true,sandbox:true,nodeIntegration:false,preload:resolve(__dirname,'../../dist/preload/index.cjs')}});
   // Several accessibility windows share a screen. A covered window would otherwise draw one frame a second.
-  if (flow === 'accessibility') window.webContents.setBackgroundThrottling(false);
+  if (scenes) window.webContents.setBackgroundThrottling(false);
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   window.webContents.on('will-navigate',event=>event.preventDefault());
   window.webContents.on('will-frame-navigate',event=>{if(event.isMainFrame||!previews.has(event.url))event.preventDefault();});
