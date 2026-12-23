@@ -518,7 +518,7 @@ export async function streamChat(connection: Connection, key: string | undefined
         ...(cache === 'gateway' ? { cache_control: { type: 'ephemeral' } } : {}),
         ...(relay && wait?.noteLimit ? { max_tokens: wait.noteLimit } : {}),
         // Fleet can reach the same LM Studio endpoint through a custom connection.
-        ...(['openai', 'google', 'anthropic', 'ollama'].includes(connection.kind)
+        ...(['openai', 'google', 'anthropic', 'ollama', 'xai'].includes(connection.kind)
           || providerUrl(connection.kind, connection.url) === presets.lmstudio.url
           ? { stream_options: { include_usage: true } } : {}),
         messages: system ? [{ role: 'system', content: system }, ...turns] : turns,

@@ -46,6 +46,8 @@ export class UsageMeter {
       if (count(n)) this.#counts.set(field, n);
       else if (n !== undefined) this.#malformed = true;
     }
+    const { reasoning_tokens: thought } = object(row.completion_tokens_details);
+    if (count(thought)) this.#counts.set('reasoning_tokens', thought);
     if (row.cost !== undefined) this.#credits = typeof row.cost === 'number' && Number.isFinite(row.cost)
       && row.cost >= 0 && row.cost <= 1_000_000 ? row.cost : undefined;
   }
@@ -59,6 +61,9 @@ export class UsageMeter {
       input = sum(get('input_tokens'), cached, get('cache_creation_input_tokens'));
       output = get('output_tokens');
       total = undefined;
+    } else if (connection?.kind === 'xai' && input !== undefined && output !== undefined) {
+      // xAI counts hidden thinking in the total but not in the reply's own tokens. It is billed all the same.
+      output = Math.max(output, total === undefined ? sum(output, get('reasoning_tokens')) ?? output : total - input);
     } else if (this.format === 'google') {
       input = sum(get('promptTokenCount'), get('toolUsePromptTokenCount'));
       cached = get('cachedContentTokenCount');

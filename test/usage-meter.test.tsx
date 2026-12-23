@@ -193,3 +193,14 @@ describe('spend per chat', () => {
     expect(html).toContain('Cache saved US$0.003');
   });
 });
+
+it('counts hidden thinking that xAI leaves out of the reply’s tokens', () => {
+  const connection = { kind: 'xai', id: 'x', name: 'xAI', url: 'https://api.x.ai/v1', model: 'grok-4.7' } as const;
+  const read = (usage: object) => { const meter = new UsageMeter(); meter.read(usage); return meter.snapshot(connection); };
+  const details = { completion_tokens_details: { reasoning_tokens: 110 } };
+  expect(read({ prompt_tokens: 32, completion_tokens: 9, total_tokens: 151, ...details })).toMatchObject({ input: 32, output: 119, total: 151 });
+  expect(read({ prompt_tokens: 32, completion_tokens: 9, ...details })).toMatchObject({ input: 32, output: 119, total: 151 });
+  // A report that already includes it isn't counted twice.
+  expect(read({ prompt_tokens: 32, completion_tokens: 119, total_tokens: 151, ...details })).toMatchObject({ output: 119, total: 151 });
+  expect(read({ prompt_tokens: 32, completion_tokens: 9, total_tokens: 41 })).toMatchObject({ output: 9, total: 41 });
+});

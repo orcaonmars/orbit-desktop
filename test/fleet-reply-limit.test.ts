@@ -15,6 +15,10 @@ it('takes the highest price a token can have, and never makes one up', () => {
   for (const [kind, model] of [['mistral', 'devstral'], ['openrouter', 'maker/model'], ['custom', 'gpt-5-mini'], ['codex', 'gpt-5-mini'], ['ollama', 'big:cloud'], ['lmstudio', 'x']] as const) expect(replyPrice(kind, model), kind).toBeUndefined();
 });
 
+it('makes no promise for xAI, whose reply limit leaves out hidden thinking', () => {
+  expect(replyPrice('xai', 'grok-4.7', { rate: { input: 2, output: 10 } })).toBeUndefined();
+});
+
 it('counts every byte of the request as a token, whatever the script, and never lets the total pass what is left', () => {
   for (const text of ['plain words', '回执'.repeat(500), '🧾'.repeat(300), '\u0001"\\\n'.repeat(200)]) for (const left of [6_000, 9_000, 20_000, 1_000_000]) {
     const { micros, fields } = limitReply('openai', { messages: [system, say(text)] }, mini, left), reply = (fields as { max_completion_tokens: number }).max_completion_tokens;

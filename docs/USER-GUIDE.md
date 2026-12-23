@@ -158,7 +158,7 @@ If something on your PC, such as another program using the project's Git files, 
 
 Each model on the list has its own provider, so one run can use, for example, an Anthropic lead, OpenAI and OpenRouter workers, and a free model on your PC. Add a key for each provider in **Keys** first. You can name a model or a provider in the goal, such as "use OpenRouter for the tests".
 
-Orbit knows standard prices for common OpenAI, Anthropic and Google models, and OpenRouter reports the cost of each reply. For any other hosted model, such as one from Mistral, Groq or DeepSeek, Orbit asks for its input and output price and uses that for estimates and the spending cap. Copy both from the provider's price page. If they are too low, the cap will be too. A custom server can't be used in a lead run yet.
+Orbit knows standard prices for common OpenAI, Anthropic and Google models, and OpenRouter reports the cost of each reply. For any other hosted model, such as one from Mistral, Groq, DeepSeek or xAI, Orbit asks for its input and output price and uses that for estimates and the spending cap. Copy both from the provider's price page. If they are too low, the cap will be too. A custom server can't be used in a lead run yet.
 
 ### See which models work for you
 

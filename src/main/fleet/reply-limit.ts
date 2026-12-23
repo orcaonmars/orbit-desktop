@@ -21,7 +21,8 @@ const added = { plain: 500, tools: 2_000 };
 
 /** The most one token can cost, or nothing for a model whose price isn't known. A price is never guessed. */
 export function replyPrice(kind: ProviderKind, model: string, own?: Pick<PricedModel, 'rate' | 'price' | 'reply'>): ReplyPrice | undefined {
-  if (isLocalProvider(kind)) return;
+  // xAI's limit on a reply leaves out its hidden thinking, so no limit can promise what the reply costs.
+  if (isLocalProvider(kind) || kind === 'xai') return;
   const rate = standardRate({ id: '', name: '', url: '', kind, model });
   // Text that the provider puts in its cache can cost more than text it only reads.
   if (rate) return { input: Math.max(rate[0], rate[3] ?? 0), output: rate[2], most: 16_384 };

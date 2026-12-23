@@ -17,6 +17,7 @@ export const httpContracts = {
   mistral: { base: 'https://api.mistral.ai/v1', requestUsage: false, reportsUsage: false },
   groq: { base: 'https://api.groq.com/openai/v1', requestUsage: false, reportsUsage: false },
   deepseek: { base: 'https://api.deepseek.com', requestUsage: false, reportsUsage: false },
+  xai: { base: 'https://api.x.ai/v1', requestUsage: true, reportsUsage: true },
   custom: { base: 'https://provider-fixture.invalid/v1', requestUsage: false, reportsUsage: false },
   lmstudio: { base: 'http://127.0.0.1:1234/v1', requestUsage: true, reportsUsage: true },
   ollama: { base: 'http://127.0.0.1:11434/v1', requestUsage: true, reportsUsage: true },

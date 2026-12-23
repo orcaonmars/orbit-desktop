@@ -16,7 +16,7 @@ export const readingFontNames: Record<ReadingFont, string> = { sans: 'Sans', ser
 export const zoomLevels = [1, 1.25, 1.5, 2] as const;
 export type Zoom = (typeof zoomLevels)[number];
 export type Mode = 'chat' | 'plan' | 'act';
-export const hostedProviders = ['openai', 'anthropic', 'google', 'openrouter', 'mistral', 'groq', 'deepseek'] as const;
+export const hostedProviders = ['openai', 'anthropic', 'google', 'openrouter', 'mistral', 'groq', 'deepseek', 'xai'] as const;
 /** Fleet and setup also accept a custom server, where a key is optional. */
 export const keyedConnections = [...hostedProviders, 'custom'] as const;
 
@@ -28,6 +28,7 @@ export const keyPages: Partial<Record<ProviderKind, string>> = {
   mistral: 'https://console.mistral.ai/api-keys',
   groq: 'https://console.groq.com/keys',
   deepseek: 'https://platform.deepseek.com/api_keys',
+  xai: 'https://console.x.ai',
   openrouter: 'https://openrouter.ai/keys',
 };
 export type ProviderKind = 'codex' | 'lmstudio' | 'ollama' | (typeof keyedConnections)[number];
@@ -136,6 +137,7 @@ export const presets: Record<ProviderKind, { label: string; url: string }> = {
   mistral: { label: 'Mistral', url: 'https://api.mistral.ai/v1' },
   groq: { label: 'Groq', url: 'https://api.groq.com/openai/v1' },
   deepseek: { label: 'DeepSeek', url: 'https://api.deepseek.com' },
+  xai: { label: 'xAI', url: 'https://api.x.ai/v1' },
   openrouter: { label: 'OpenRouter', url: 'https://openrouter.ai/api/v1' },
 };
 
