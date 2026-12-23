@@ -28,7 +28,7 @@ export const keyPages: Partial<Record<ProviderKind, string>> = {
   mistral: 'https://console.mistral.ai/api-keys',
   groq: 'https://console.groq.com/keys',
   deepseek: 'https://platform.deepseek.com/api_keys',
-  xai: 'https://console.x.ai',
+  xai: 'https://console.x.ai/',
   openrouter: 'https://openrouter.ai/keys',
 };
 export type ProviderKind = 'codex' | 'lmstudio' | 'ollama' | (typeof keyedConnections)[number];
