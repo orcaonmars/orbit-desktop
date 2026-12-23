@@ -1,4 +1,5 @@
 import { readBookmark } from './reply-journal';
+import { mayBeBilled } from './provider';
 import { maxRelayTargets, relayRoute } from '../relay';
 import { fontsFor, optionsFor } from '../preferences';
 import { randomUUID } from 'node:crypto';
@@ -86,7 +87,7 @@ function validStep(value: unknown) {
       && (change.before === null || typeof change.before === 'string') && (change.after === null || typeof change.after === 'string'))));
 }
 
-function recoverThread(value: unknown): Thread {
+function recoverThread(value: unknown, connections: AppData['connections']): Thread {
   if (!object(value) || !id(value.id) || typeof value.title !== 'string' || !number(value.updated)
     || (typeof value.mode !== 'string' || !['chat', 'plan', 'act'].includes(value.mode)) || !Array.isArray(value.messages) || !value.messages.every(message)
     || new Set(value.messages.map(turn => turn.id)).size !== value.messages.length
@@ -109,6 +110,7 @@ function recoverThread(value: unknown): Thread {
   if (thread.summary !== undefined && !validSummary(thread.summary)) delete thread.summary;
   if (thread.queued !== undefined && !(Array.isArray(thread.queued) && thread.queued.length > 0 && thread.queued.length <= maxQueued
     && thread.queued.every(item => typeof item === 'string' && item.trim() !== '' && item.length <= 64_000))) delete thread.queued;
+  if (thread.heldFollowUp !== undefined && !(typeof thread.heldFollowUp === 'string' && thread.heldFollowUp.trim())) delete thread.heldFollowUp;
   let tree = treeOf(thread);
   thread.messages = activePath(tree);
   for (const step of thread.steps ?? []) {
@@ -131,7 +133,12 @@ function recoverThread(value: unknown): Thread {
         !turn.relay.every(item => object(item) && (item.cache === undefined || item.cache === true) && [item.from, item.to, item.host, item.model].every(value =>
           typeof value === 'string' && value.length <= 256 && !/[\p{Cc}\p{Cf}]/u.test(value)) &&
           [item.carried, item.full].every(value => Number.isSafeInteger(value) && value > 0)))) delete turn.relay;
-    if (turn.status === 'streaming' && turn.id !== entry?.messageId) turn.status = 'cancelled';
+    if (turn.status === 'streaming' && turn.id !== entry?.messageId) {
+      turn.status = 'cancelled';
+      // Orbit closed without a goodbye. A hosted service may still have counted this request.
+      const connection = connections.find(item => item.id === thread.connectionId);
+      if (connection && mayBeBilled({ ...connection, model: turn.model ?? connection.model }, undefined)) turn.usage ??= { costUnknown: true };
+    }
   }
   return thread;
 }
@@ -181,7 +188,7 @@ export function decodeHistory(raw: string): DecodedHistory {
   const ids = new Set<string>();
   for (const value of Array.isArray(parsed.threads) ? parsed.threads : []) {
     try {
-      const thread = recoverThread(value);
+      const thread = recoverThread(value, data.connections);
       if (thread.temporary) continue;
       if (ids.has(thread.id)) throw new Error('Duplicate saved chat.');
       ids.add(thread.id);

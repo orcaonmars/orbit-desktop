@@ -111,6 +111,16 @@ describe('chat usage ledger', () => {
     expect(renderToStaticMarkup(<ChatUsage messages={[]}/>)).toBe('');
   });
 
+  it('says the cost is unknown when a hosted reply stopped or failed, instead of leaving it out', () => {
+    const failed = reply('f', { status: 'error', usage: { costUnknown: true } });
+    const alone = renderToStaticMarkup(<ChatUsage messages={[failed]}/>);
+    expect(alone).toContain('Cost unknown');
+    expect(alone).toContain('stopped or failed replies');
+    expect(alone).not.toContain('0 of 0');
+    const mixed = usageSummary([reply('a', { usage: { total: 10, estimatedUsd: .001 } }), { ...failed, status: 'cancelled' }]);
+    expect(mixed).toMatchObject({ totals: { total: 10, estimatedUsd: .001, costUnknown: true }, completed: 1, unfinished: 1 });
+  });
+
   it('keeps search usage after reopening the chat but never sends the answer or receipt on the next turn', async () => {
     const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => stream(
       { choices: [{ delta: { content: 'Chart result.' } }], usage: { total_tokens: 10, cost: .01 } }

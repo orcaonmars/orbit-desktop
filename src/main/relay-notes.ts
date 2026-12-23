@@ -7,6 +7,8 @@ import { RelayTurn, relayWait } from './relay-policy';
 
 export type NoteTransfer = (input: {
   synthesis: string; instructions: string; count: number; outputLimit: number; error: HttpStatusError; signal: AbortSignal;
+  /** The new service may have counted a request that did not finish. */
+  uncounted?: () => void;
 }) => Promise<{ content: string; usage: ReplyUsage }>;
 
 /** The primary service already read these photos once. Only carry the final text,
@@ -23,7 +25,7 @@ export function transferNotes(data: AppData, thread: Thread, selected: Connectio
     && (thread.model ? thread.connectionId === selected.id && thread.model === selected.model : data.activeConnection === selected.id);
   if (!turn || !current()) return;
   let used = false;
-  return async ({ synthesis, instructions, count, outputLimit, error, signal }) => {
+  return async ({ synthesis, instructions, count, outputLimit, error, signal, uncounted }) => {
     if (used) throw error;
     used = true;
     const active = AbortSignal.any([signal, access.revision]);
@@ -53,7 +55,7 @@ export function transferNotes(data: AppData, thread: Thread, selected: Connectio
         const request = AbortSignal.any([active, AbortSignal.timeout(120_000)]);
         try {
           const answer = await streamChat({ ...target }, key, carry.messages, request, () => {}, instructions,
-            undefined, undefined, undefined, { relay: true, cache: offer.cache, noteLimit: outputLimit, change: () => {}, usage: value => { usage = value; } });
+            undefined, undefined, undefined, { relay: true, cache: offer.cache, noteLimit: outputLimit, change: () => {}, usage: value => { usage = value; }, uncounted });
           request.throwIfAborted();
           if (!answer.content.trim() || answer.calls.length) throw new Error('Incomplete reply.');
           return { content: answer.content.trim(), usage };

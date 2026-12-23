@@ -65,6 +65,10 @@ describe('continuity settings', () => {
   it('accepts a switch and a stall limit from the list, and rejects anything else', () => {
     expect(continuityOptions({ autoContinue: false, stallSeconds: 180 })).toEqual({ autoContinue: false, stallSeconds: 180 });
     expect(continuityOptions({ autoContinue: true, stallSeconds: 45 })).toBeUndefined();
+    // Resending to a hosted service needs a clear yes. Settings saved before this choice existed don't have one.
+    expect(continuityOptions({ autoContinue: true, stallSeconds: 90, resendHosted: true })).toEqual({ autoContinue: true, stallSeconds: 90, resendHosted: true });
+    for (const resendHosted of [undefined, false, 'yes', 1])
+      expect(continuityOptions({ autoContinue: true, stallSeconds: 90, resendHosted })).toEqual({ autoContinue: true, stallSeconds: 90 });
     expect(continuityOptions({ autoContinue: 'yes', stallSeconds: 90 })).toBeUndefined();
     expect(continuityOptions(null)).toBeUndefined();
   });

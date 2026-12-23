@@ -12,6 +12,13 @@ const sum = (first: number | undefined, ...extra: (number | undefined)[]) => {
   return count(total) ? total : undefined;
 };
 
+/** A reply that took several requests, one of them without a receipt. The counts stay; a price would be too low. */
+export function withoutPrice(usage: ReplyUsage): ReplyUsage {
+  const { input, output, cached, total } = usage;
+  return { ...(input !== undefined ? { input } : {}), ...(output !== undefined ? { output } : {}),
+    ...(cached !== undefined ? { cached } : {}), ...(total !== undefined ? { total } : {}), costUnknown: true };
+}
+
 /** One meter per request. Streams repeat cumulative snapshots; never sum the packets. */
 export class UsageMeter {
   readonly #counts = new Map<string, number>();
