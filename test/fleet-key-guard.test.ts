@@ -170,8 +170,10 @@ it.runIf(windows)('can’t stop an approved program that asks Windows to open wh
   const run = (text: string) => new Promise<string>((done, fail) => execFile(powershell, ['-NoProfile', '-NonInteractive', '-Command', text], (error, stdout) => error ? fail(error) : done(stdout.trim())));
   // Made-up text, protected the way Electron protects its own key.
   const sealed = await run("Add-Type -AssemblyName System.Security; [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes('made-up text'), $null, 'CurrentUser'))");
-  await writeFile(join(project, 'open.cjs'), `const { execFileSync } = require('child_process');
-try { console.log('opened ' + execFileSync(${JSON.stringify(powershell)}, ['-NoProfile', '-NonInteractive', '-Command', "Add-Type -AssemblyName System.Security; [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String('${sealed}'), $null, 'CurrentUser'))"], { encoding: 'utf8' })); } catch (error) { console.log('refused ' + error.message); }`);
+  await writeFile(join(project, 'open.ps1'), "Add-Type -AssemblyName System.Security; 'opened ' + [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String('" + sealed + "'), $null, 'CurrentUser'))");
+  // The sandbox stops Node from making pipes for a program it starts, so this one shares the output it already has.
+  await writeFile(join(project, 'open.cjs'), `const { status, error } = require('child_process').spawnSync(${JSON.stringify(powershell)}, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', 'open.ps1'], { stdio: ['ignore', 'inherit', 'inherit'] });
+console.log('ended ' + status + ' ' + (error ? error.message : ''));`);
   expect(await approved(task, 'open.cjs')).toContain('opened made-up text');
 }, 120_000);
 
