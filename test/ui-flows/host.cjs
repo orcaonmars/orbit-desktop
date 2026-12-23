@@ -208,8 +208,14 @@ app.flowProbe = {
   acceptDemoOffer(code) {assert.equal(code,phone.offer?.qr);delete phone.offer;delete phone.qr;phone.devices=[{id:'phone-demo',name:'Museum phone',fingerprint:'DEMO',added:1,connected:true}];window.webContents.send('orbit:phone');},
   deliverDemoSnip() {window.webContents.send('orbit:quickSnip',{id:'sample',name:'Museum label.png',type:'image/png',size:demoPng.length});},
 };
+if (flow === 'accessibility') require('./accessibility-host.cjs')({
+  app, state, phone,
+  replace:(name,fn)=>{ ipcMain.removeHandler('orbit:'+name); register(name, async (...args)=>{ try { return {ok:true,value:await fn(...args)}; } catch(error) { return {ok:false,error:error.message}; } }); },
+  send:(name,value)=>window.webContents.send('orbit:'+name,value),
+});
 app.enableSandbox();
 app.disableHardwareAcceleration();
+if (flow === 'accessibility') for (const name of ['disable-renderer-backgrounding','disable-backgrounding-occluded-windows']) app.commandLine.appendSwitch(name);
 app.commandLine.appendSwitch('lang','en-US');
 app.commandLine.appendSwitch('disable-background-networking');
 protocol.registerSchemesAsPrivileged([{scheme:'orbit',privileges:{standard:true,secure:true,supportFetchAPI:true}},{scheme:'orbit-file',privileges:{standard:true,secure:true}}]);
@@ -226,7 +232,10 @@ app.whenReady().then(async()=>{
     ? new Response(demoPng,{headers:{'Content-Type':'image/png'}})
     : new Response(null,{status:404}));
   window=new BrowserWindow({width:1280,height:840,show:true,webPreferences:{session:ses,contextIsolation:true,sandbox:true,nodeIntegration:false,preload:resolve(__dirname,'../../dist/preload/index.cjs')}});
+  // Several accessibility windows share a screen. A covered window would otherwise draw one frame a second.
+  if (flow === 'accessibility') window.webContents.setBackgroundThrottling(false);
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   window.webContents.on('will-navigate',event=>event.preventDefault());
-  await window.loadURL('orbit://app/index.html'+(flow === 'snip' || quickFailure ? '?quick-ask' : ''));
+  // A driver that opens other pages waits for this first, or its own page would cancel the load and end the app.
+  await (app.flowProbe.loaded=window.loadURL('orbit://app/index.html'+(flow === 'snip' || quickFailure ? '?quick-ask' : '')));
 }).catch(error=>{console.error(error);app.exit(1);});

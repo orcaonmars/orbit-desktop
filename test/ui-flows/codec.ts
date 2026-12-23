@@ -3,3 +3,8 @@ export * from '../../src/main/phone';
 export { ComposerDrafts } from '../../src/main/composer-drafts';
 export { restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } from '../../src/main/follow-ups';
 export { decodeHistory } from '../../src/main/history-codec';
+export { fixtureData } from '../../src/main/fixtures';
+export { fleetFixture } from '../../src/main/fleet/fixture';
+export { pluginFixtures } from '../../src/main/plugin-fixture';
+export { markBudgetReached } from '../../src/main/reply-journal';
+export { activePath, addChild } from '../../src/tree';

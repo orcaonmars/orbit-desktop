@@ -18,5 +18,6 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | Phone steering | Watch a paired task, answer a question, send guidance or stop. | [Pairing guide](PAIRING.md) |
 | Snip to Ask | Enable a shortcut, choose a visible region, review it in Quick ask, then send deliberately. | [Windows live-check guide](LIVE-CHECKS.md) |
 | Screenshot results | Review receipts, timelines or notes; explicitly approve saving CSV or text. | [Photo guide](PHOTO-BATCHES.md) |
+| Keyboard and contrast | The main screens work without a mouse, and dialogs give focus back to the button that opened them. Each change to Orbit is checked in dark and light, at normal size and at 200%. | [Accessibility check](../test/ui-flows/accessibility.mjs) |
 
 No step above grants blanket permission to edit, run commands or send files. Local model results can still be wrong; inspect the plan and source photos.
