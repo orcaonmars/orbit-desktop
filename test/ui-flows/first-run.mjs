@@ -91,6 +91,8 @@ export async function firstRun(client, page) {
   await button(page, 'Load models').click();
   await visible(page.locator('#onboard-error').getByText('Enter your API key.', { exact: true }));
   assert.equal(await key.getAttribute('aria-invalid'), 'true');
+  // Focus moves to the key a frame later. Typing before that would land in the wrong field.
+  await visible(page.locator('input[type=password]:focus'));
   await page.locator('input[list]').fill('demo-model');
   await test.click();
   await visible(page.locator('#onboard-error').getByText('Enter your API key.', { exact: true }));
