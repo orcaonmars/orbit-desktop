@@ -7,7 +7,9 @@ import { changedPaths, currentBranch, fastForward, fileChanges, isAncestor, lead
 
 /** What applying a run did: the owner's branch went from one commit to another. */
 export interface AppliedWork { branch: string; from: string; to: string }
-export interface PreparedUndo extends AppliedWork { files: { path: string; change?: WorkspaceChange }[] }
+export interface PreparedUndo extends AppliedWork { files: { path: string; change?: WorkspaceChange }[];
+  /** Applied files that a later commit touched too, also when another one changed them back. */
+  later: string[] }
 /** The parts of a run that say which work is its own. */
 export interface LeadWork { id: string; pin: LeadPin; tip: string }
 
@@ -87,6 +89,18 @@ async function entries(git: Git, commit: string) {
   return all;
 }
 
+/** The applied files that any commit after the apply touched. A merge counts only for what it changed itself; the commits it brought in count too. */
+async function touchedLater(git: Git, applied: AppliedWork, head: string) {
+  const paths = (await differences(git, applied.from, applied.to)).map(({ path }) => path), found = new Set<string>();
+  // In parts, because Windows limits how long a command can be.
+  for (let index = 0; index < paths.length; index += 100) {
+    const names = await git(['-c', 'log.showRoot=true', 'log', '--no-show-signature', '--full-history', '--format=', '--name-only', '--no-renames', '-c', '-z',
+      applied.to + '..' + head, '--', ...paths.slice(index, index + 100).map(literal)]);
+    for (const name of names.split('\0')) found.add(name);
+  }
+  return paths.filter(path => found.has(path));
+}
+
 /** Take one applied change out of a text that changed again later. Nothing when both touched the same lines, or it isn't text. */
 async function takeOut(folder: string, scratch: string, now: Entry, applied: Entry, before: Entry): Promise<Entry | undefined> {
   if (![now, applied, before].every(item => item.mode.startsWith('100'))) return;
@@ -160,7 +174,7 @@ export async function prepareUndo(work: LeadWork, applied: AppliedWork): Promise
   }).catch(notSaved);
   const paths = await changedPaths(folder, from, to);
   await clear(folder, from, to);
-  return { branch, from, to, files: await fileChanges(folder, from, to, paths) };
+  return { branch, from, to, files: await fileChanges(folder, from, to, paths), later: await touchedLater(git, applied, from) };
 }
 
 /** Files on disk that the undo would replace although no commit has them: edits, staged changes, and new or ignored files. */

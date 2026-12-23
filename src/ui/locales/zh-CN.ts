@@ -1994,6 +1994,7 @@ const catalog = {
   "These files are too large or aren’t text, so they can’t be shown here:": "这些文件过大或不是文本，无法在此显示：",
   "Apply to my branch…": "应用到我的分支…",
   "Undo takes this work out of your branch again. Orbit shows the changes first.": "撤销会把这项成果从你的分支中移除。Orbit 会先显示更改。",
+  "Later commits also changed these files. Only the applied changes are taken out, so check them before you go on:": "后续提交也更改了这些文件。只会移除已应用的更改，请先检查再继续：",
   "Undone in commit": "撤销所在的提交",
   "Orbit can’t undo this: Git doesn’t show how this work got into your branch.": "Orbit 无法撤销：Git 中看不出这项成果是如何进入你的分支的。",
   "Review before undoing": "撤销前审核",

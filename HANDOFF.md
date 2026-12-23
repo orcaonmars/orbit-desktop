@@ -58,6 +58,7 @@ lead reviews each result and Orbit commits accepted work to `orbit/lead-<id>`. T
 branch, index and files don't change. **Review changes** shows the diff, and **Apply to my branch**
 opens a system prompt on the PC. That review works once and expires after five minutes. **Undo** takes
 applied work out again with a new commit, after the same two steps (`src/main/fleet/lead-undo.ts`).
+The review and the prompt name applied files that later commits changed too.
 
 - A failed worker starts again in a fresh copy. When it keeps failing, its task and the ones waiting
   for it are left out, and finished work is kept.

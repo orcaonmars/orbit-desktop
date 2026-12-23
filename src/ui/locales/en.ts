@@ -1999,6 +1999,7 @@ export const fleet_lead_undo_unknown = "Orbit can’t undo this: Git doesn’t s
 export const fleet_lead_undo_title = "Review before undoing";
 export const fleet_lead_undo_files = "{0} files change on {1}:";
 export const fleet_lead_undo_stays = "A new commit takes this work out. Your other commits stay.";
+export const fleet_lead_undo_later = "Later commits also changed these files. Only the applied changes are taken out, so check them before you go on:";
 export const fleet_lead_undo_commit = "Undone in commit";
 export const fleet_lead_undo_confirm = "Undo on my branch…";
 export const fleet_lead_not_undone = "Nothing was undone.";

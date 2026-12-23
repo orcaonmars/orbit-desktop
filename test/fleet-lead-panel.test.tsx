@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import { leadDecisions, leadOutcomes, leadPhases, type LeadClosing, type LeadRunView } from '../src/fleet-lead';
 import { runRecord } from '../src/ui/lead-record';
-import { AutonomyBadge, ClosingQuestion, FullAutonomySetting, LeadPanel } from '../src/ui/fleet-lead';
+import { AutonomyBadge, ClosingQuestion, FullAutonomySetting, LaterFiles, LeadPanel } from '../src/ui/fleet-lead';
 import { chooseLanguage } from '../src/ui/locale';
 
 const run = (patch: Partial<LeadRunView> = {}): LeadRunView => ({
@@ -58,6 +58,15 @@ it('offers Undo only for applied work that Git accounts for, and says when it wa
   expect(undone).toMatch(/role="status">Undone\. A new commit on your branch took this work out\..*Undone in commit <code>d{12}<\/code>/s);
   expect(undone).not.toMatch(/>Undo<|can’t undo/);
   for (const phase of leadPhases.filter(item => item !== 'applied')) expect(render(run({ phase, canUndo: true }))).not.toContain('>Undo<');
+});
+
+it('lists files that later commits changed too under their own label, in both languages', async () => {
+  expect(renderToStaticMarkup(<LaterFiles files={[]}/>)).toBe('');
+  const shown = () => renderToStaticMarkup(<LaterFiles files={['src/a.md', 'src/<b>.md']}/>);
+  const html = shown(), [, label] = /<p id="([^"]+)">Later commits also changed these files\./.exec(html)!;
+  expect(html).toContain(`<ul aria-labelledby="${label}"><li><code>src/a.md</code></li><li><code>src/&lt;b&gt;.md</code></li></ul>`);
+  await language('zh-CN');
+  expect(shown()).toContain('后续提交也更改了这些文件。');
 });
 
 it('names each paid request that Orbit may send twice, right before Continue', () => {

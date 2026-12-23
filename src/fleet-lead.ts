@@ -241,6 +241,8 @@ export interface LeadUndoReview {
   /** The new commit that undoes the work. It isn't on the branch yet. */
   to: string;
   files: { path: string; change?: WorkspaceChange }[];
+  /** Applied files that later commits touched too. Their other changes stay. */
+  later: string[];
   expires: number;
 }
 

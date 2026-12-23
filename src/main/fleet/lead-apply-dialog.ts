@@ -29,8 +29,15 @@ export function leadApplyDialog<T extends Owner>(getWindow: () => T | undefined,
     nativeText('Apply to my branch'));
 }
 
+/** Files that later commits touched too, so the owner's yes covers them. */
+function alsoChanged(later: string[]) {
+  if (!later.length) return '';
+  const names = later.slice(0, 5).join(', '), more = later.length - 5;
+  return nativeText('Later commits also changed these files: {0}', more > 0 ? nativeText('{0} and {1} more', names, String(more)) : names) + '\n';
+}
+
 /** The same prompt before applied work is taken out again. */
 export function leadUndoDialog<T extends Owner>(getWindow: () => T | undefined, show: Show<T>) {
   return async (review: PreparedUndo) => ask(getWindow, show, nativeText('Undo Fleet work'), nativeText('Undo the applied work on your branch {0}?', review.branch),
-    filesChange(review) + nativeText('A new commit takes this work out. Your other commits stay.') + '\n' + listed(review), nativeText('Undo on my branch'));
+    filesChange(review) + nativeText('A new commit takes this work out. Your other commits stay.') + '\n' + alsoChanged(review.later) + listed(review), nativeText('Undo on my branch'));
 }

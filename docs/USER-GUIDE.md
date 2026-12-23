@@ -198,6 +198,7 @@ After you apply a run, its **Fleet lead** tab has an **Undo** button until you c
 
 - Undo adds one new commit that takes out what applying brought in. Your history stays, nothing is pushed, and commits you made since are kept.
 - Switch the project to the branch you applied to, finish any merge or rebase, and commit or move your own changes to the same files first.
+- If later commits changed other parts of the same files, the review lists those files and the Windows prompt names them. Those later changes stay.
 - If later commits changed the same lines, Orbit names the files and changes nothing. Take those parts out yourself.
 - The review works once, for five minutes. If your branch moves in between, review again.
 - For a run applied with an older version, Orbit looks for proof in Git. If Git doesn't show how the work got into your branch, for example because you merged it yourself, Orbit says so and offers no undo.

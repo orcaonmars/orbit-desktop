@@ -330,6 +330,13 @@ function Hidden({ files }: { files: LeadApplyReview['files'] }) {
   return hidden.length > 0 && <div className="fleet-warning"><p>{uiText(en.fleet_lead_no_preview)}</p><ul>{hidden.map(file => <li key={file.path}><code>{file.path}</code></li>)}</ul></div>;
 }
 
+/** Applied files that the owner's later commits changed too. */
+export function LaterFiles({ files }: { files: string[] }) {
+  const label = useId();
+  return files.length > 0 && <div className="fleet-warning"><p id={label}>{uiText(en.fleet_lead_undo_later)}</p>
+    <ul aria-labelledby={label}>{files.map(path => <li key={path}><code>{path}</code></li>)}</ul></div>;
+}
+
 /** Takes applied work out again with a new commit. Like applying, a review comes first and a prompt on the PC decides. */
 function Undo({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean }) {
   const [review, setReview] = useState<LeadUndoReview>();
@@ -368,6 +375,7 @@ function Undo({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean })
     </> : <>
       <p ref={summary} tabIndex={-1}>{uiText(en.fleet_lead_undo_files, review.files.length, review.branch)} <code>{review.from.slice(0, 12)}</code> → <code>{review.to.slice(0, 12)}</code></p>
       <p className="fleet-note">{uiText(en.fleet_lead_undo_stays)}</p>
+      <LaterFiles files={review.later}/>
       <ChangePreview changes={review.files.flatMap(file => file.change ?? [])}/>
       <Hidden files={review.files}/>
       <div className="fleet-row-actions">

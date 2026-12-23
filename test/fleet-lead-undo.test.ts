@@ -121,6 +121,7 @@ it('undoes a fast-forward of several commits with one new commit, keeps later wo
   expect(env.run()).toMatchObject({ canUndo: true });
   const review = await env.review();
   expect(state()).toEqual(before);
+  expect(review.later).toEqual([]);
   expect(review).toMatchObject({ branch: 'main', from: later, files: [{ path: 'src/new.md', change: { before: 'src\n', after: null } }, { path: 'test/new.md', change: { before: 'test\n', after: null } }] });
   const confirm = vi.fn(yes);
   expect(await env.engine.undo(review.id, confirm)).toBe(true);
@@ -157,6 +158,30 @@ it('undoes a merged apply and leaves the owner’s work from before and after it
   await commit('src/list.md', twenty({ 5: 'fleet 5', 15: 'mine 15' }));
   await undone(env);
   expect([await read('src/list.md'), await read('docs/mine.md'), git('status', '--porcelain')]).toEqual([twenty({ 15: 'mine 15' }), 'before\n', '']);
+}, 60_000);
+
+it('lists applied files that later commits touched too, also when they were changed back, and names them in the prompt', async () => {
+  const env = await finish({ src: async place => { await fifth.src(place); for (const name of ['back.md', 'side.md', 'alone.md']) await writeFile(place(name), 'fleet\n'); } });
+  await apply(env);
+  await commit('src/list.md', twenty({ 5: 'fleet 5', 15: 'mine 15' }));
+  await commit('src/back.md', 'fleet\nmine\n');
+  await commit('src/back.md', 'fleet\n');
+  // Changed and changed back on another branch, which then came in with a merge.
+  git('switch', '--quiet', '-c', 'side');
+  await commit('src/side.md', 'side\n');
+  await commit('src/side.md', 'fleet\n');
+  git('switch', '--quiet', 'main');
+  await commit('docs/mine.md', 'mine\n');
+  git('merge', '--quiet', '--no-ff', '-m', 'Bring in side', 'side');
+  const before = state(), review = await env.review();
+  expect(review.later).toEqual(['src/back.md', 'src/list.md', 'src/side.md']);
+  const owner = { isDestroyed: () => false, isVisible: () => true, isFocused: () => true, isMinimized: () => false };
+  const show = vi.fn(async (_owner: unknown, _options: { detail?: string }) => ({ response: 0 }));
+  expect(await env.engine.undo(review.id, leadUndoDialog(() => owner, show))).toBe(false);
+  expect(show.mock.calls[0][1].detail).toContain('\nLater commits also changed these files: src/back.md, src/list.md, src/side.md\n');
+  expect([state(), env.run().canUndo]).toEqual([before, true]);
+  await undone(env);
+  expect([await read('src/list.md'), git('diff', '--name-only', env.run().commit, 'HEAD')]).toEqual([twenty({ 15: 'mine 15' }), 'docs/mine.md\nsrc/list.md']);
 }, 60_000);
 
 it('stops when later commits changed the same lines, names the files and changes nothing', async () => {
@@ -530,12 +555,15 @@ it('is never done by Full autonomy, also after a restart', async () => {
 it('asks in a native prompt that defaults to Cancel, and only in a window the owner is looking at', async () => {
   const state = { focused: true, minimized: false };
   const owner = { isDestroyed: () => false, isVisible: () => true, isFocused: () => state.focused, isMinimized: () => state.minimized };
-  const review: Omit<LeadUndoReview, 'id' | 'expires'> = { branch: 'main', from: 'a'.repeat(40), to: 'b'.repeat(40), files: Array.from({ length: 9 }, (_, index) => ({ path: 'src/' + index + '.md' })) };
+  const review: Omit<LeadUndoReview, 'id' | 'expires'> = { branch: 'main', from: 'a'.repeat(40), to: 'b'.repeat(40), files: Array.from({ length: 9 }, (_, index) => ({ path: 'src/' + index + '.md' })), later: [] };
   const show = vi.fn(async () => ({ response: 0 }));
   const ask = leadUndoDialog(() => owner, show);
   expect(await ask(review)).toBe(false);
   expect(show).toHaveBeenCalledWith(owner, expect.objectContaining({ defaultId: 0, cancelId: 0, buttons: ['Cancel', 'Undo on my branch'], message: 'Undo the applied work on your branch main?' }));
   expect(show).toHaveBeenCalledWith(owner, expect.objectContaining({ detail: expect.stringMatching(/^9 files will change.*Nothing is pushed\.\nA new commit takes this work out\..*src\/7\.md\n…\n\na{12} → b{12}$/s) }));
+  const later = Array.from({ length: 7 }, (_, index) => 'src/' + index + '.md');
+  await ask({ ...review, later });
+  expect(show).toHaveBeenLastCalledWith(owner, expect.objectContaining({ detail: expect.stringContaining('Later commits also changed these files: src/0.md, src/1.md, src/2.md, src/3.md, src/4.md and 2 more\n') }));
   show.mockResolvedValueOnce({ response: 1 });
   expect(await ask(review)).toBe(true);
   show.mockImplementationOnce(async () => { state.minimized = true; return { response: 1 }; });
