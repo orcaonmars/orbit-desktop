@@ -2180,9 +2180,9 @@ it('records who approved the plan and which model answered, also over a restart'
   check(await boot(async () => {}, () => ({ text: accept }), 'openai'));
 }, 60_000);
 
-it('doesn’t send a request that clearly costs more than what is left', async () => {
+it('doesn’t send a request that could cost more than what is left', async () => {
   const env = await boot(async request => write(request, 'new.md', 'x'.repeat(20_000) + '\n'), messages => ({ text: isPlan(messages) ? plan({ name: 'A', folder: 'src' }, { name: 'B', folder: 'test', after: [1] }) : accept, costMicros: 10 }), 'openai');
-  await env.engine.start(input({ provider: 'openai', model: 'gpt-5.5', capUsd: 0.02 }));
+  await env.engine.start(input({ provider: 'openai', model: 'gpt-5.5', capUsd: 0.1 }));
   await until(() => env.run().phase === 'plan-review' || env.run().phase === 'failed');
   expect(env.run().phase).toBe('plan-review');
   await env.engine.stop('owner');

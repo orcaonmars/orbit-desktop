@@ -154,7 +154,7 @@ function place(text: string, context: Context): 'in' | 'out' | 'unknown' {
 }
 
 /** Matches one lower-case file name against a shell wildcard. Names and wildcards here are short. */
-function glob(pattern: string, name: string): boolean {
+export function glob(pattern: string, name: string): boolean {
   if (!pattern) return !name;
   if (pattern[0] === '*') return glob(pattern.slice(1), name) || !!name && glob(pattern, name.slice(1));
   if (!name) return false;

@@ -17,7 +17,7 @@ afterEach(async () => { await language('en'); vi.unstubAllGlobals(); });
 const temp = { temp: 'C:\\Orbit\\sandbox\\temp' };
 const mixed: FleetAccess = { place: 'worker-copy', path: 'C:\\Orbit\\fleet-lead-1', edits: 'sensitive', commands: 'none', checks: temp, web: 'off',
   workers: [{ number: 1, name: 'Find <b>it</b>', scope: 'src', writes: false }, { number: 2, name: 'Cover it', scope: 'test', writes: true }],
-  cap: { micros: 2_000_000, workerMicros: 500_000, unpriced: ['Ollama · reader'] },
+  cap: { micros: 2_000_000, workerMicros: 500_000, held: true, open: ['Ollama · reader', 'OpenRouter · router'], unpriced: ['Ollama · reader'] },
   models: [{ provider: 'openai', model: 'gpt-5-mini', billing: 'key', keys: 1, role: 'lead' }, { provider: 'mistral', model: 'devstral', billing: 'key', keys: 3, role: 'workers', workers: [1] },
     { provider: 'lmstudio', model: 'local-7b', billing: 'local', role: 'workers', workers: [2] }, { provider: 'ollama', model: 'reader', billing: 'unknown', role: 'workers', workers: [] }] };
 const task: FleetAccess = { place: 'folder', path: 'C:\\Projects\\Receipts', edits: 'ask', commands: temp, checks: 'none', web: 'off', models: [{ provider: 'codex', model: 'default', billing: 'codex' }] };
@@ -35,7 +35,7 @@ it('shows each worker of a lead run, who bills each model and what nobody knows'
   expect(row(shown, 'Network access')).toMatch(/^ No\. .*Build and test commands that you start later can use the network\./);
   expect(row(shown, 'Credentials it can see')).toMatch(/^ None given to it\. .*Build and test commands .* sign-in files/);
   const cap = row(shown, 'Spending cap');
-  for (const part of ['US$2.00 for the whole run', 'near US$0.50', 'the last reply can go past the cap', 'may not learn the cost of Ollama · reader']) expect(cap).toContain(part);
+  for (const part of ['US$2.00 for the whole run', 'near US$0.50', 'sets aside the most it can cost', 'the price of Ollama · reader before a reply, so its last reply can go past the cap', 'the price of OpenRouter · router before', 'may not learn the cost of Ollama · reader']) expect(cap).toContain(part);
   const models = row(shown, 'Models, and who bills them');
   for (const part of ['OpenAI · gpt-5-mini (Lead). OpenAI bills your API key.', 'devstral (Worker 1).', 'whichever of your 3 API keys', 'local-7b (Worker 2). No bill.', 'reader (No worker in this plan). Unknown.']) {
     expect(models.replace(/ (?=[.(])/g, ' ').replace(/\s+/g, ' ').replaceAll(' .', '.')).toContain(part);
@@ -58,6 +58,16 @@ it('says plainly that approved commands read other files, use the network and re
   expect(row(html({ ...task, web: 'open' }), 'Network access')).toMatch(/^ Yes, public web pages without asking\..*through commands you approve/);
 });
 
+it('says that a reply can pass the cap only for a model that has no price beforehand', () => {
+  const cap = (held: boolean, open: string[], kind: About['kind'] = 'task') => row(html({ ...task, cap: { micros: 1_000_000, held, open, unpriced: [] }, models: [{ provider: 'openai', model: 'm', billing: 'key', keys: 1 }] }, { kind }), 'Spending cap');
+  expect(cap(true, [])).toContain('A reply that breaks off stays counted.');
+  expect(cap(true, [])).not.toMatch(/past the cap|without counting/);
+  expect(cap(false, ['OpenRouter · m'])).toMatch(/OpenRouter · m before a reply, so its last reply can go past the cap\. If such a reply breaks off, it can be billed without counting here\./);
+  expect(cap(false, ['OpenRouter · m'])).not.toContain('sets aside');
+  // In a lead run the worker's whole share stays counted.
+  expect(cap(false, ['OpenRouter · m'], 'run')).not.toContain('without counting');
+});
+
 it('reads as unknown, never as safe, without facts or with an amount Orbit refuses', async () => {
   const shown = html(undefined, { state: 'unavailable' });
   expect(shown.match(/<dt>/g)).toHaveLength(6);
@@ -65,7 +75,7 @@ it('reads as unknown, never as safe, without facts or with an amount Orbit refus
   // An answer for earlier choices is dropped too once a check fails.
   expect(html(task, { state: 'unavailable' })).toBe(shown);
   expect(html(task, { state: 'checking' })).toMatch(/aria-busy="true".*Checking…/);
-  expect(row(html({ ...task, cap: { micros: 'unknown', unpriced: [] } }), 'Spending cap')).toMatch(/^ Unknown/);
+  expect(row(html({ ...task, cap: { micros: 'unknown', held: false, open: [], unpriced: [] } }), 'Spending cap')).toMatch(/^ Unknown/);
   const request = { kind: 'task', provider: 'openai', model: 'm' } as const;
   for (const fleetAccess of [undefined, async () => ({ ok: false, error: 'No' }), async () => { throw new Error('Closed'); }]) {
     vi.stubGlobal('window', { orbit: { fleetAccess } });
@@ -75,7 +85,7 @@ it('reads as unknown, never as safe, without facts or with an amount Orbit refus
 
 it('says all of it in Chinese too, with names and paths left alone', async () => {
   const cases: [FleetAccess | undefined, About][] = [[mixed, { kind: 'run' }], [{ ...mixed, workers: undefined, edits: 'auto', cap: undefined }, { kind: 'lead', full: true }], [task, {}], [undefined, { state: 'unavailable' }],
-    [{ ...task, place: 'copy', web: 'ask', cap: { micros: 1_000_000, unpriced: [] }, models: [{ provider: 'custom', model: 'm', billing: 'custom', keys: 1, server: 'https://models.example/v1' }, { model: 'm', billing: 'no-key' }] }, { repeats: true }]];
+    [{ ...task, place: 'copy', web: 'ask', cap: { micros: 1_000_000, held: true, open: ['m'], unpriced: [] }, models: [{ provider: 'custom', model: 'm', billing: 'custom', keys: 1, server: 'https://models.example/v1' }, { model: 'm', billing: 'no-key' }] }, { repeats: true }]];
   const facts = Object.entries(en).filter(([name]) => name.startsWith('fleet_access_')).map(([, value]) => value as Parameters<typeof message>[0]);
   const english = cases.map(([access, about]) => html(access, about));
   await language('zh-CN');

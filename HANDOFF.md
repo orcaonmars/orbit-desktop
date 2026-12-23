@@ -75,9 +75,9 @@ The review and the prompt name applied files that later commits changed too.
   accepted work. With Full autonomy on, it continues by itself.
 - Workers read and edit files in their task's folder. They have no shell, web access or push.
   Sensitive files, such as package settings, wait for the owner.
-- The cap covers planning, workers and reviews. Money for a reply is set aside before it starts, but
-  the last reply can end slightly over. Models without a known price, custom endpoints and Codex are refused
-  or end the run. LM Studio and Ollama cost nothing.
+- The cap covers planning, workers and reviews. `src/main/fleet/reply-limit.ts` works out the most a reply can cost; that is
+  held before it is sent, for capped tasks too (`test/fleet-spend-guard.test.ts`, and `test/fleet-key-guard.test.ts` for keys and commands).
+  Models without a known price, custom endpoints and Codex are refused or end the run. LM Studio and Ollama cost nothing.
 
 **Settings → Full autonomy** is off by default and needs its red warning confirmed. The lead then
 approves its own plans, sensitive edits and questions. The cap, the separate branch and the project

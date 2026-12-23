@@ -50,6 +50,10 @@ export interface FleetAccess {
   web: 'off' | 'page' | 'ask' | 'open';
   /** 'unknown' is an amount Orbit would refuse. Absent when there is no cap. */
   cap?: { micros: number | 'unknown'; workerMicros?: number;
+    /** The most a reply can cost is set aside before it is sent. False when that is so for none of the models. */
+    held: boolean;
+    /** Paid models without a price that is known beforehand, so nothing limits their last reply. */
+    open: string[];
     /** Models whose replies Orbit may not be able to price, so the cap can't measure them. */
     unpriced: string[] };
   models: AccessModel[];

@@ -76,8 +76,9 @@ function Facts({ access, kind, repeats, full }: { access: FleetAccess; kind: Fle
     <Row name={uiText(names.cap)} answer={!cap ? uiText(lead ? en.fleet_access_cap_unset : free ? en.fleet_access_cap_none : en.fleet_access_cap_none_paid)
       : cap.micros === 'unknown' ? uiText(en.l10n_unknown) : uiText(lead ? en.fleet_access_cap_run : repeats ? en.fleet_access_cap_each : en.fleet_access_cap_task, usd(cap.micros))}>
       {cap?.workerMicros !== undefined && <p>{uiText(full ? en.fleet_access_cap_worker_full : en.fleet_access_cap_worker, usd(cap.workerMicros))}</p>}
-      {cap && !free && <p>{uiText(en.fleet_access_cap_last)}</p>}
-      {cap && !free && !lead && <p>{uiText(en.fleet_access_cap_lost)}</p>}
+      {cap?.held && <p>{uiText(en.fleet_access_cap_held)}</p>}
+      {cap?.open.map(name => <p key={name}>{uiText(en.fleet_access_cap_open, plain(name))}</p>)}
+      {Boolean(cap?.open.length) && !lead && <p>{uiText(en.fleet_access_cap_lost)}</p>}
       {cap?.unpriced.map(name => <p key={name}>{uiText(en.fleet_access_cap_unpriced, plain(name))}</p>)}
     </Row>
     <div><dt>{uiText(names.models)}</dt><dd>

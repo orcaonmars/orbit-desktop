@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { isKeylessProvider, presets, type KeylessProviderKind, type ProviderKind } from '../../shared';
-import { budgetFromHours, budgetUsedNote, fleetLimits, spendCapFromUsd, spendCapNote, spendCapReached, spendUnpricedNote, steerLimits, type FleetApproval, type FleetAutonomy, type FleetBrowse, type FleetKey, type FleetSnapshot, type FleetTask, type FleetTotals, type FleetTurn, type FleetWorktree } from '../../fleet-types';
+import { budgetFromHours, budgetUsedNote, fleetLimits, spendCapFromUsd, spendCapNote, spendCapReached, spendLeft, spendUnpricedNote, steerLimits, type FleetApproval, type FleetAutonomy, type FleetBrowse, type FleetKey, type FleetSnapshot, type FleetTask, type FleetTotals, type FleetTurn, type FleetWorktree } from '../../fleet-types';
 import { classifyStatus, type KeyOutcome, type KeyPool, type Lease } from './keys';
 import { assess, extractCheckpoint, interruptionNote, interruptionNudge, markStep, nudgeFor, nudges, parseStatus, stepWindow, stuckSteps, type StepMark } from './monitor';
 import { retryDelayMs } from '../../continuity-status';
 import { pageReview } from '../page-scope';
 import { friendlyError } from '../../friendly-error';
+import { SpendCapError } from './reply-limit';
 import { refused } from './spend';
 
 export interface TurnRequest {
@@ -21,6 +22,8 @@ export interface TurnRequest {
   beforeEffect: () => Promise<void>;
   /** Report the reply's cost as soon as it is known, so a stop or a failed step cannot lose it. Counted once per turn. */
   onCost?: (costMicros: number | undefined) => void;
+  /** Present under a spending cap. Hold the most a request can cost before it is sent. It is counted until the real cost arrives. */
+  money?: { left(): number; hold(micros: number): Promise<void> };
 }
 
 export interface TurnResult extends TurnOutcome {
@@ -526,6 +529,28 @@ export class Fleet {
     const sent = guidance.length ? guidanceNote(guidance) + '\n\n' + nudge : nudge;
     const written = task.group?.lead ? this.leadTurns : undefined;
     let charged = false, unknown = false, asked = false;
+    // The most this reply can cost. `open` while the reply is under way, `unsent` until the hold is on disk.
+    let held = 0, open = false, unsent = false;
+    const settleHold = (known: boolean) => {
+      if (!held) return;
+      const field = open ? 'heldMicros' : 'lostMicros';
+      task[field] = Math.max(0, (task[field] ?? 0) - held) || undefined;
+      open = false;
+      if (known) held = 0;
+      else task.lostMicros = (task.lostMicros ?? 0) + held;
+    };
+    const money = task.spendCapMicros === undefined ? undefined : {
+      left: () => spendLeft(task),
+      hold: async (micros: number) => {
+        signal.throwIfAborted();
+        // Checked and taken in one step, so nothing else can count on the same money.
+        if (!(micros <= spendLeft(task))) throw new SpendCapError();
+        held = task.heldMicros = micros;
+        open = unsent = true;
+        await this.#checkpoint(task, controller);
+        unsent = false;
+      },
+    };
     const charge = (cost: number | undefined) => {
       if (charged) return;
       charged = true;
@@ -533,6 +558,7 @@ export class Fleet {
       const missing = (cost === undefined || !Number.isFinite(cost)) && (task.spendCapMicros !== undefined || this.#controllers.get(task.id) === controller);
       // The cost of a stopped reply can still arrive later.
       if (missing !== unknown) task.unknownReplies = Math.max(0, (task.unknownReplies ?? 0) + (missing ? 1 : -1)) || undefined;
+      settleHold(!missing);
       const changed = this.#chargeSpend(task, cost) || missing !== unknown;
       // A stopped turn may already have saved. A removed task must not be written back.
       if (changed && this.#controllers.get(task.id) !== controller && this.#tasks.get(task.id) === task) {
@@ -552,6 +578,7 @@ export class Fleet {
         },
         beforeEffect: () => this.#beforeEffect(task, controller),
         onCost: charge,
+        ...(money ? { money } : {}),
       }); };
       const turn = (written ? written.before(task).then(() => { signal.throwIfAborted(); return send(); }) : send()).then(value => { charge(value.costMicros); return value; });
       const result = await waitForTurn(turn, task, signal);
@@ -579,8 +606,10 @@ export class Fleet {
       // The step this turn asked for still waits for review; only the next turn is held back.
       if (task.status !== 'done' && task.status !== 'stopped' && !task.approval && task.question === undefined) this.#pauseForSpend(task);
     } catch (error) {
-      // A refused request has no reply and no bill. Anything else that broke off may still be billed. It counts here, but doesn't pause the task.
-      if (asked && !charged && task.spendCapMicros !== undefined && lease && !refused(error)) {
+      // A request that was refused or never sent has no bill. Anything else that broke off may still be billed, so what was held for it stays spent.
+      const free = unsent || error instanceof SpendCapError || refused(error);
+      if (!charged) settleHold(free);
+      if (asked && !charged && task.spendCapMicros !== undefined && lease && !free) {
         unknown = true;
         task.unknownReplies = (task.unknownReplies ?? 0) + 1;
       }
@@ -660,6 +689,11 @@ export class Fleet {
     if (this.#controllers.get(task.id) !== controller || task.status !== 'running') throw new PauseError('Turn ended.');
     task.effectInFlight = true;
     task.lastActivity = this.#clock();
+    await this.#checkpoint(task, controller);
+  }
+
+  /** Save what is about to happen. When that fails, it doesn't happen. */
+  async #checkpoint(task: FleetTask, controller: AbortController) {
     task.updatedAt = this.#clock();
     try {
       await this.#persist(structuredClone(task));
@@ -876,6 +910,11 @@ export class Fleet {
       return;
     }
 
+    if (error instanceof SpendCapError) {
+      this.#pool.settle(lease, { kind: 'released' });
+      Object.assign(task, { status: 'paused', health: 'healthy', healthNote: spendCapNote });
+      return;
+    }
     const status = (error as { status?: unknown } | null)?.status;
     const retryAfter = (error as { retryAfter?: unknown } | null)?.retryAfter;
     const outcome: KeyOutcome = lease && typeof status === 'number'

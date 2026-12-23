@@ -7,11 +7,13 @@ import { standardPrice } from '../../model-prices';
 
 /** What is known about a model. An absent value means unknown, never a yes or a no. */
 export interface LeadFacts { price?: LeadPrice; tools?: boolean; context?: number;
+  /** The most tokens that one reply can have. */
+  reply?: number;
   /** The context a model on this PC runs with now, which can be far below what it supports. */
   loaded?: number;
   /** A local server passes this model's requests on to a hosted one. */
   remote?: true }
-export type PricedModel = LeadModel & { price?: LeadPrice };
+export type PricedModel = LeadModel & { price?: LeadPrice; reply?: number };
 
 /** A worker carries its instructions, file text and results, so a smaller window cannot finish a task. */
 const minContext = 32_000;
@@ -36,7 +38,7 @@ export function readLeadModel(value: unknown): LeadModel {
 
 /** Adds what a model costs. Orbit's own price always wins. OpenRouter reports each reply's cost, so it can go without one. */
 export function pricedModel({ rate, ...use }: LeadModel, facts: LeadFacts): PricedModel {
-  if (facts.price) return { ...use, price: facts.price };
+  if (facts.price) return { ...use, price: facts.price, ...(facts.reply ? { reply: facts.reply } : {}) };
   if (isLocalProvider(use.provider) || (use.provider === 'openrouter' && !rate)) return use;
   if (!rate) throw new Error('Orbit doesn’t know the price of ' + use.model + ', so it can’t keep your spending cap. Enter its prices, or choose another model.');
   return { ...use, rate, price: rate };
@@ -184,10 +186,11 @@ export function leadFacts(fetcher: typeof fetch = fetch) {
   const load = async () => {
     const response = await fetcher(catalog, { signal: AbortSignal.timeout(8000), redirect: 'error' });
     if (!response.ok) throw new Error('No model list.');
-    const { data } = await response.json() as { data: { id: string; context_length?: unknown; supported_parameters?: unknown; pricing?: { prompt?: unknown; completion?: unknown } }[] };
+    const { data } = await response.json() as { data: { id: string; context_length?: unknown; supported_parameters?: unknown; top_provider?: { max_completion_tokens?: unknown } | null; pricing?: { prompt?: unknown; completion?: unknown } }[] };
     return new Map(data.map(item => {
       const input = amount(item.pricing?.prompt), output = amount(item.pricing?.completion);
       return [item.id, { ...(input !== undefined && output !== undefined ? { price: { input, output } } : {}),
+        ...(size(item.top_provider?.max_completion_tokens) ? { reply: size(item.top_provider?.max_completion_tokens) } : {}),
         ...(Array.isArray(item.supported_parameters) ? { tools: item.supported_parameters.includes('tools') } : {}),
         ...(typeof item.context_length === 'number' ? { context: item.context_length } : {}) }] as const;
     }));

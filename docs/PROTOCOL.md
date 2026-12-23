@@ -201,7 +201,7 @@ The phone can see and control the desktop task fleet through the same paired, en
 | `fleet.steer` | `task` (id), `text` (up to 2000 characters) | `{}`. The task reads the guidance on its next turn and keeps it in its instructions, as when it is added on the desktop. Refused with `denied` and a plain reason when the task has ended, is waiting for an answer, or already has five unread notes. Older desktops answer `unsupported`. |
 | `fleet.answer` | `task` (id), `questionRevision` (id), `text` (up to 4000 characters) | `{}`. One explicit answer for the current question. A missing, stale or already used revision returns `denied`. |
 
-A spending cap stops **the next turn** when recorded spend reaches the limit. The final turn can take spending over it. If a turn cannot be priced, the task pauses for review. An omitted cap retains the ordinary start behavior.
+A spending cap stops **the next turn** when the most it could cost no longer fits. Only a model without a known price can go over it, by its final turn. If a turn cannot be priced, the task pauses for review. An omitted cap retains the ordinary start behavior.
 
 A fleet task view has these fields: `id`, `title`, `goal` (up to 500 characters), `provider`, `model`, `status` (`queued`, `waiting-key`, `running`, `paused`, `needs-attention`, `done` or `stopped`), `health` (`healthy`, `stalled`, `drifting`, `looping` or `finished`), `healthNote` (up to 200 characters), `turns`, `maxTurns` and `updated` (a time in milliseconds), and, when they apply, `budget` (the time left, in words) and `question` (up to 1000 characters, only while the task waits for an answer).
 

@@ -216,13 +216,17 @@ function scheduleSpendCap(value: unknown): { spendCapUsd?: number } {
 }
 
 /** A damaged cap never turns into no cap: it reads as already spent, so the task can't take another paid turn. */
-function spendOf(task: Partial<FleetTask>): Pick<FleetTask, 'spendCapMicros' | 'spentMicros' | 'spendUnpriced' | 'unknownReplies'> {
+function spendOf(task: Partial<FleetTask>): Pick<FleetTask, 'spendCapMicros' | 'spentMicros' | 'lostMicros' | 'spendUnpriced' | 'unknownReplies'> {
   const spentMicros = count(task.spentMicros);
-  const unknown = count(task.unknownReplies) ? { unknownReplies: count(task.unknownReplies) } : {};
+  // Orbit closed during this reply, so nobody will learn what it cost.
+  const unknownReplies = count(task.unknownReplies) + (task.heldMicros ? 1 : 0);
+  const unknown = unknownReplies ? { unknownReplies } : {};
   if (task.spendCapMicros === undefined) return { ...(spentMicros ? { spentMicros } : {}), ...unknown };
   const cap = task.spendCapMicros;
   const valid = Number.isSafeInteger(cap) && cap >= fleetLimits.minSpendCapUsd * 1_000_000 && cap <= fleetLimits.maxSpendCapUsd * 1_000_000;
-  return { spendCapMicros: valid ? cap : 0, spentMicros, ...(task.spendUnpriced ? { spendUnpriced: true } : {}), ...unknown };
+  // What was held stays spent. A damaged amount counts as the whole cap.
+  const lostMicros = [task.heldMicros, task.lostMicros].reduce<number>((sum, held) => sum + (held === undefined ? 0 : Number.isSafeInteger(held) && held >= 0 ? held : cap), 0);
+  return { spendCapMicros: valid ? cap : 0, spentMicros, ...(lostMicros ? { lostMicros } : {}), ...(task.spendUnpriced ? { spendUnpriced: true } : {}), ...unknown };
 }
 
 function budgetOf(task: Partial<FleetTask>): Pick<FleetTask, 'budgetMs' | 'budgetUsedMs'> {

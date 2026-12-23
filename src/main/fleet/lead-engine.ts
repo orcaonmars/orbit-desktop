@@ -15,7 +15,8 @@ import { readPlannerReply } from './goal-planner';
 import { pinProject } from './goal-review';
 import { leadFacts, leadModelName, leadModelProblem, localReady, modelRules, pricedModel, readLeadModel, readPicks, readSavedPicks, remoteProblem, reviewerFor, sameModel, strongerModel,
   type LeadFacts, type PricedModel } from './lead-models';
-import { addCost, addServed, readCosts, readServed, requestCost } from './lead-costs';
+import { addCost, addServed, readCosts, readServed } from './lead-costs';
+import { holdFor, replyPrice, type ReplyPrice } from './reply-limit';
 import { checkoutSize, freeSpace, projectProblem, spaceProblem, spaceReserve } from './lead-ready';
 import { LeadScores } from './lead-scores';
 import { checkFiles, checkOutput, openCheckCopy, readChecks, removeCheckCopy, runChecks, suggestChecks, type CheckRunner } from './lead-check';
@@ -27,6 +28,8 @@ export interface LeadMessage { role: 'system' | 'user'; content: string }
 export interface LeadReply { text: string; costMicros?: number;
   /** The model the reply says it came from. */
   served?: string }
+/** The money set aside for one request. It may not be sent if it could cost more. */
+export interface LeadHold { price: ReplyPrice; micros: number }
 /** A failed request whose cost arrived anyway. */
 export interface LeadAskError extends Error { costMicros?: number }
 
@@ -34,8 +37,8 @@ export interface LeadEngineOptions {
   fleet: Fleet;
   /** Orbit's data folder. Worker copies and the saved run live here, never inside the project. */
   directory: string;
-  /** One model request without tools. */
-  ask: (use: LeadModel, messages: LeadMessage[], signal: AbortSignal) => Promise<LeadReply>;
+  /** One model request without tools. `hold` is absent when the price isn't known. */
+  ask: (use: LeadModel, messages: LeadMessage[], signal: AbortSignal, hold?: LeadHold) => Promise<LeadReply>;
   /** What is known about a model's price and abilities. */
   facts?: (use: LeadModel) => Promise<LeadFacts>;
   /** Ask now whether a model on this PC is passed on to another server, before a worker's request goes out. */
@@ -314,10 +317,10 @@ export class LeadEngine {
     return { full: this.#full, ...(scores.length ? { scores } : {}), ...(run ? { run: this.#view(run) } : {}), ...(Object.keys(this.#picks).length ? { picks: structuredClone(this.#picks) } : {}) };
   }
 
-  /** The price the owner entered for the model a lead task uses now. */
-  rate(taskId: string) {
+  /** The model a lead task uses now, with its price. */
+  model(taskId: string): PricedModel | undefined {
     const task = this.#run?.tasks.find(item => item.taskId === taskId);
-    return task && this.#run!.models[task.model].rate;
+    return task && this.#run!.models[task.model];
   }
 
   /** A worker's reply arrived and named its model, or didn't. */
@@ -517,7 +520,7 @@ export class LeadEngine {
       if (localFirst && !local.length) throw new Error('No model on this PC passed the check. It must be running in Ollama or LM Studio, support tools and have a context of at least 32,000 tokens. Change that, or turn off “Use local models where possible”.');
       const facts = await this.#facts(chosen), remote = remoteProblem(chosen, facts);
       if (remote) throw new Error(remote);
-      const { price: _known, ...lead } = pricedModel(chosen, facts);
+      const { price: _known, reply: _most, ...lead } = pricedModel(chosen, facts);
       const pin = await pinProject({ goal, folder, tasks: [], parallel: 1, turns: 1, minutes: 6 }).catch(async error => {
         const why = await projectProblem(folder);
         throw why ? new Error(why) : error;
@@ -874,15 +877,15 @@ export class LeadEngine {
     return { addMicros, ...(needed > run.capMicros ? { runCapMicros: needed } : {}) };
   }
 
-  /** What a worker has probably used: its reported cost, and a full reply for each one that ended without a cost. */
+  /** What a worker has probably used: its reported cost, and what was held for each reply that ended without a cost. Without a price that is a guess. */
   #likely(run: LeadRun, task: LeadTask, worker: FleetTask) {
-    return (worker.spentMicros ?? 0) + (worker.unknownReplies ?? 0) * (leadEstimate(run.models[task.model], 1)?.[1] ?? 0);
+    return (worker.spentMicros ?? 0) + (worker.lostMicros ?? (worker.unknownReplies ?? 0) * (leadEstimate(run.models[task.model], 1)?.[1] ?? 0));
   }
 
   /** Close enough to a cap that the next replies could use it up. */
   #nearCap(run: LeadRun, task: LeadTask, worker: FleetTask) {
     if (run.full || isLocalProvider(run.models[task.model].provider)) return false;
-    if (worker.status === 'paused') return spendCapReached(worker) && worker.healthNote === spendCapNote;
+    if (worker.status === 'paused') return worker.healthNote === spendCapNote;
     if (worker.status !== 'queued' && worker.status !== 'waiting-key') return false;
     return this.#likely(run, task, worker) >= (worker.spendCapMicros ?? Infinity) * leadLimits.capAsk
       || (run.heard !== run.capMicros && this.#used(run) >= run.capMicros * leadLimits.capAsk);
@@ -1618,7 +1621,7 @@ export class LeadEngine {
     return run.workerCap ? Math.min(share, Math.max(Math.ceil(run.workerCap / 0.9), task.grant ?? 0)) : share;
   }
 
-  // A reply's cost is only known once it arrives, so stop the worker a little before its share is gone.
+  // Not every model has a price that limits its last reply, so stop the worker a little before its share is gone.
   #workerCap(share: number) { return Math.min(Math.floor(share * 0.9), fleetLimits.maxSpendCapUsd * 1_000_000); }
 
   /** A paid task with too little of the cap left to start waits for the owner. In Full autonomy it ends. */
@@ -1705,12 +1708,13 @@ export class LeadEngine {
     if (worker.question) return run.full ? () => this.#answer(run, worker, number) : undefined;
     if (worker.status === 'done') return () => this.#check(run, task, number, worker);
     const over = worker.turns.length >= worker.maxTurns || (worker.budgetUsedMs ?? 0) >= (worker.budgetMs ?? Infinity)
-      || spendCapReached(worker) || worker.healthNote === spendUnpricedNote;
+      || spendCapReached(worker) || worker.healthNote === spendCapNote || worker.healthNote === spendUnpricedNote;
     const lost = run.full && worker.status === 'queued' && this.#likely(run, task, worker) >= (worker.spendCapMicros ?? Infinity);
     if (worker.status === 'needs-attention' || (worker.status === 'paused' && over) || lost) {
       const why = (lost && 'Replies kept breaking off, and what they cost could use up this task’s share.') || worker.error || worker.healthNote || 'The worker could not continue.';
       return async () => {
-        this.#settle(run, task, worker);
+        // A worker that stopped before a reply it couldn't pay for has no open bill.
+        this.#settle(run, task, worker, worker.healthNote === spendCapNote);
         // A task that never got a reply says nothing about the model.
         if (worker.healthNote !== spendUnpricedNote && worker.turns.some(turn => turn.status === 'done')) this.#scores.add(run.models[task.model], task.role, { failed: 1 });
         // An unpriced model cannot be kept under a cap, so trying again would only spend blind.
@@ -1981,9 +1985,10 @@ export class LeadEngine {
     const free = this.#free(run);
     const paid = !isLocalProvider(use.provider), billed = !staysHere(run, use);
     if (paid && free <= 0) throw new Unsent('The spending cap is used up.');
-    const least = paid ? requestCost(use, run.models, messages.reduce((sum, item) => sum + item.content.length, 0)) ?? 0 : 0;
-    if (least > free) throw new Unsent('Too little of the spending cap is left for this request.');
-    const held = paid ? Math.min(free, Math.max(least, Math.ceil(run.capMicros / 10))) : 0;
+    const price = replyPrice(use.provider, use.model, run.models.find(item => item.provider === use.provider && item.model === use.model) ?? use);
+    // The most this request can cost. The reply is limited to that. Without a price Orbit can only set a part of the cap aside.
+    const usual = Math.ceil(run.capMicros / 10), held = !paid ? 0 : price ? holdFor(price, messages, free, usual) : Math.min(free, usual);
+    if (held === undefined) throw new Unsent('Too little of the spending cap is left for this request.');
     run.asking += held;
     const [open] = billed ? addCost([], kind, use, 0, held) : [];
     const call: LeadUnfinished = { kind, provider: use.provider, model: use.model, ...(use.effort ? { effort: use.effort } : {}), ...(task ? { task } : {}) };
@@ -1997,7 +2002,7 @@ export class LeadEngine {
       await this.#save();
       this.#controller.signal.throwIfAborted();
       sent = true;
-      reply = await this.#options.ask({ provider: use.provider, model: use.model, ...(use.effort ? { effort: use.effort } : {}), ...(use.rate ? { rate: use.rate } : {}) }, messages, this.#controller.signal);
+      reply = await this.#options.ask({ provider: use.provider, model: use.model, ...(use.effort ? { effort: use.effort } : {}), ...(use.rate ? { rate: use.rate } : {}) }, messages, this.#controller.signal, price && { price, micros: held });
     } catch (error) {
       settled();
       const { costMicros } = (error ?? {}) as LeadAskError;
@@ -2199,7 +2204,7 @@ export function parseSaved(value: unknown): { full: boolean; picks: Record<strin
   const valid = run && typeof run === 'object' && uuid.test(run.id) && leadPhases.includes(run.phase) && run.pin && text(run.pin.folder)
     && typeof run.pin.workspaceId === 'string' && hash.test(run.pin.commit) && text(run.goal)
     && known(run.lead) && Array.isArray(run.models) && run.models.length > 0 && run.models.length <= leadLimits.models && leadPresets.includes(run.preset)
-    && run.models.every(item => known(item) && optional(item.price, () => [item.price!.input, item.price!.output].every(rate => Number.isFinite(rate) && rate >= 0)))
+    && run.models.every(item => known(item) && optional(item.reply, whole) && optional(item.price, () => [item.price!.input, item.price!.output].every(rate => Number.isFinite(rate) && rate >= 0)))
     && [run.capMicros, run.spent, run.asking, run.parallel, run.turns, run.minutes, run.createdAt].every(whole) && typeof run.full === 'boolean'
     && Array.isArray(run.tasks) && run.tasks.every(task => task && leadTaskStates.includes(task.state) && text(task.name) && text(task.scope) && Array.isArray(task.after)
       && [task.attempt, task.failures, task.conflicts, task.reserved, task.micros, task.ms].every(whole)
