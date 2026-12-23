@@ -919,7 +919,7 @@ Add a new screen to `test/ui-flows/accessibility-screens.mjs`. A real screen rea
 
 ### Windows test order
 
-Run `npm test -- --testTimeout=60000` as in CI. The regular suites run in parallel first.
+CI runs half of the files in `check` and half in `tests` (`--shard`). Run `npm test -- --testTimeout=60000` for all of them. The regular suites run in parallel first.
 The screen fixture, sandbox and Fleet command suites then run one at a time on Windows:
 all three start the .NET compiler. Keep them in distinct groups, not behind longer timeouts.
 
