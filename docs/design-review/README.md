@@ -67,3 +67,9 @@ Pairs named `*-local-first-dark-*` and `*-local-first-light-*`, 1280 × 800 at 2
 | `desktop-setup-local-first` | A free model on this PC comes first and stands out, with what it needs. Then an API key, then the ChatGPT plan. |
 | `desktop-setup-ollama-missing-local-first` | Without Ollama, the steps are spelled out and its download page is the main action. |
 | `desktop-empty-local-first` | One line with the real limits instead of two lines of description. |
+
+## Copy diagnostics
+
+| Screen | What changed |
+| --- | --- |
+| `copy-diagnostics` | Settings, General: one button and one line on what it copies, in both themes. The button says Copied after a press. |

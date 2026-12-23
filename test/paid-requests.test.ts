@@ -16,6 +16,7 @@ import { defaultContinuity, presets, type Connection, type ContinuitySettings, t
  */
 
 vi.mock('electron', () => ({
+  crashReporter: { start() {} },
   app: { getPath: () => join(import.meta.dirname, 'no-such-profile'), isPackaged: true, commandLine: { appendSwitch() {}, removeSwitch() {}, getSwitchValue: () => '' },
     enableSandbox() {}, requestSingleInstanceLock: () => true, on() {}, whenReady: () => new Promise(() => {}) },
   protocol: { registerSchemesAsPrivileged() {} },

@@ -120,6 +120,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
   const [busy, setBusy] = useState(false);
   const failed = bad && !busy && Boolean(notice);
   const [preferenceError, setPreferenceError] = useState('');
+  const [diagnosed, setDiagnosed] = useState(false);
   const preferenceFailed = () => setPreferenceError(uiText(en.preference_save_failed));
   const connectionFailed = () => {
     setBusy(false); setBad(true);
@@ -255,6 +256,12 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
           <p className="muted font-note">{uiText(en.check_for_updates_note)}</p>
         </div>}
         {voiceMissing && <p className="muted">{uiText(voiceHint)}</p>}
+        <div>
+          <button type="button" className="secondary" onClick={() => {
+            void window.orbit.copyDiagnostics().then(result => result.ok ? setDiagnosed(true) : setPreferenceError(result.error)).catch(preferenceFailed);
+          }}>{uiText(diagnosed ? en.copied : en.copy_diagnostics)}</button>
+          <p className="muted font-note">{uiText(en.copy_diagnostics_note)}</p>
+        </div>
         {openWhatsNew && <button type="button" className="secondary whats-new-reopen" onClick={openWhatsNew}>{uiText(en.what_s_new)}</button>}
       </section>
       <section className="setting-card" role="group" aria-labelledby="settings-connection">

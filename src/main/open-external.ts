@@ -16,7 +16,13 @@ export async function openWebPage(value: unknown): Promise<void> {
   await shell.openExternal(address);
 }
 
-/** The one address that is not a web page. It takes no argument, so no page, model or phone can choose it. */
+/** Opens a draft in the mail app. The owner still has to send it. */
+export async function openCrashMail(address: string): Promise<void> {
+  if (!address.startsWith('mailto:orcaonmars@gmail.com?')) throw new Error('Only a report to Orbit can be mailed.');
+  await shell.openExternal(address);
+}
+
+/** An address that is not a web page. It takes no argument, so no page, model or phone can choose it. */
 export async function openMicrophoneSettings(): Promise<void> {
   await shell.openExternal('ms-settings:privacy-microphone');
 }

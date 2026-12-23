@@ -21,7 +21,8 @@ describe('native menus and dialogs', () => {
       expect(nativeText(english)).not.toBe(english);
       expect(nativeText(english).replaceAll('Orbit', '')).not.toMatch(/[A-Za-z]/);
     }
-    for (const text of ['Should Orbit check for updates?', 'Don’t check', 'Check for updates']) expect(nativeText(text)).not.toBe(text);
+    for (const text of ['Should Orbit check for updates?', 'Don’t check', 'Check for updates',
+      'Orbit had a problem last time. Send a report?', 'Don’t send', 'Report on GitHub', 'Send by email']) expect(nativeText(text)).not.toBe(text);
     expect(nativeText('Some provider detail')).toBe('Some provider detail');
   });
 

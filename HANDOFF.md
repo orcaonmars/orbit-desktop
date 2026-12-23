@@ -7,6 +7,12 @@
 - Read and accept Anthropic's Commercial Terms before a release that offers **Claude Code (your install)** or **Claude Code (your API key)**: https://code.claude.com/docs/en/legal-and-compliance. If you don't, remove both entries from `knownAgents` in `src/main/fleet/agents.ts` first.
 - Run one live goal with **Claude Code (your install)**: sign in with `claude` first, then try a command, an edit, a yes from the phone, and Stop.
 
+## Crash reports
+
+`crash-report.ts` writes the error type and code locations to `crash-report.txt` in the profile, never the error message, and offers it at
+the next start. A start counts as "after a crash" without a report only when a dump exists and `orbit.log` doesn't end in
+`desktop-closed`. Windows opens addresses up to 2,081 characters, so a long report is cut in the link but not in **Copy diagnostics**.
+
 ## Fleet and continuity
 
 ### Agent programs
