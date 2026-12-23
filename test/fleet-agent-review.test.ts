@@ -35,6 +35,19 @@ it('shows the real command, its folder and what else the agent sent', async () =
   expect(agentStep('a', described.ask!)).toBeUndefined();
 });
 
+it('shows and checks arguments that come apart from the command', async () => {
+  const run = (rawInput: object) => review({ kind: 'execute', rawInput });
+  for (const command of ['npm', ['npm']]) {
+    const { approval } = await run({ command, args: ['run', 'lint'] });
+    expect(approval!.detail.startsWith('npm run lint')).toBe(true);
+    expect(agentStep('a', approval!.ask!)).toMatchObject({ command: 'npm run lint' });
+    await expect(run({ command, args: 'run lint' })).rejects.toThrow('can’t be read');
+    await expect(run({ command, args: ['run', 1] })).rejects.toThrow('can’t be read');
+  }
+  await expect(run({ command: ['git'], args: ['push', 'origin', 'main'] })).rejects.toThrow('Publishes');
+  expect((await review({ title: 'npm test', kind: 'execute', rawInput: { args: ['--other'] } })).approval!.detail).toContain('--other');
+});
+
 it('spells out hidden characters in an edit and keeps it from the phone', async () => {
   const { approval } = await review(diff('src/a.ts', 'let x\u202e = 1;\n'));
   expect(approval!.detail).toContain('⟨U+202E⟩');

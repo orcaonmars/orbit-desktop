@@ -58,8 +58,11 @@ function commandOf(input: unknown): string | undefined {
   // Two commands in one request could show one and run the other.
   if (values.length > 1) refuse('The request names more than one command.');
   const [value] = values;
-  if (typeof value === 'string' && value.trim()) return Array.isArray(input.args) && input.args.length ? join([value, ...input.args]) : value;
-  return Array.isArray(value) && value.length ? join(value) : refuse('The command can’t be read.');
+  // Arguments that come separately belong to the command, so they are shown and checked with it.
+  const args = input.args ?? [];
+  if (!Array.isArray(args)) return refuse('The command can’t be read.');
+  if (typeof value === 'string' && value.trim()) return args.length ? join([value, ...args]) : value;
+  return Array.isArray(value) && value.length ? join([...value, ...args]) : refuse('The command can’t be read.');
 }
 function join(words: unknown[]): string {
   if (words.some(word => typeof word !== 'string')) refuse('The command can’t be read.');
@@ -118,7 +121,7 @@ export async function reviewRequest(task: FleetTask, call: Json, options: unknow
   const stop = blocked();
   if (stop) return refuse(stop);
   if (runs) checkCommand(command ?? said, directory);
-  const rest = runs && isObject(input) ? Object.fromEntries(Object.entries(input).filter(([key]) => !commandKeys.includes(key) && key !== 'args')) : undefined;
+  const rest = runs && isObject(input) ? Object.fromEntries(Object.entries(input).filter(([key]) => !commandKeys.includes(key) && (key !== 'args' || command === undefined))) : undefined;
   for (const key of folderKeys) if (typeof rest?.[key] === 'string' && rest[key]) await pathIn(directory, rest[key]);
 
   const content = Array.isArray(call.content) ? call.content.filter(isObject) : [];
