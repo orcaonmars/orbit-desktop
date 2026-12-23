@@ -676,6 +676,10 @@ export interface Orbit {
   fleetLeadKeep(task: number): Promise<Reply<void>>;
   /** Asks once more in a native prompt. False means the owner cancelled. */
   fleetLeadApply(id: string): Promise<Reply<boolean>>;
+  /** What undoing the applied work would change. Nothing changes yet. */
+  fleetLeadUndoReview(): Promise<Reply<import('./fleet-lead').LeadUndoReview>>;
+  /** Adds a commit that takes the applied work out again. Asks once more in a native prompt. False means the owner cancelled. */
+  fleetLeadUndo(id: string): Promise<Reply<boolean>>;
   /** Clears how models did in earlier runs on this PC. */
   fleetLeadForgetScores(): Promise<Reply<void>>;
   fleetLeadFull(on: boolean, confirmed?: true): Promise<Reply<void>>;

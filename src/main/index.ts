@@ -110,7 +110,7 @@ import { parseTodos, todoProgress } from '../todos';
 import type { Attachment, PhoneStatus } from '../shared';
 import { decodeChatBackup, encodeChatCode, decodePersona, decodePrompts, encodePersona, encodePrompts, mergeChats, phoneHealth, validatePrompt } from './phone';
 import { FleetService } from './fleet/service';
-import { leadApplyDialog } from './fleet/lead-apply-dialog';
+import { leadApplyDialog, leadUndoDialog } from './fleet/lead-apply-dialog';
 import { fleetFixture } from './fleet/fixture';
 import { McpRegistry } from './mcp/registry';
 import { createMcpClient } from './mcp/http';
@@ -2626,6 +2626,12 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('fleetLeadApply', id => {
     onPc();
     return requireFleet().lead.apply(id, leadApplyDialog(() => window, (owner, options) => dialog.showMessageBox(owner, options)));
+  });
+  // The phone has no route to either of these.
+  channel('fleetLeadUndoReview', () => { onPc(); return requireFleet().lead.undoReview(); });
+  channel('fleetLeadUndo', id => {
+    onPc();
+    return requireFleet().lead.undo(id, leadUndoDialog(() => window, (owner, options) => dialog.showMessageBox(owner, options)));
   });
   channel('fleetLeadForgetScores', () => { onPc(); return requireFleet().lead.forgetScores(); });
   channel('fleetLeadFull', (on, confirmed) => {

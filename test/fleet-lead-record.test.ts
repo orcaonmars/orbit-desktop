@@ -48,6 +48,16 @@ it('never shows an unknown cost as zero, or missing history as complete', () => 
   expect(line(runRecord({ ...old, phase: 'plan-review' }), '- **Plan approved by')).toContain('Nobody yet');
 });
 
+it('names who undid applied work, and the commit that did', () => {
+  const at = Date.UTC(2026, 0, 2, 3, 9);
+  const applied = { ...base, phase: 'applied' as const, log: [...base.log, { seq: 9000, at: at - 60_000, by: 'phone' as const, kind: 'applied' as const }] };
+  expect(runRecord(applied)).not.toContain('Undone by');
+  const text = runRecord({ ...applied, undone: 'd'.repeat(40), log: [...applied.log, { seq: 9001, at, by: 'owner', kind: 'undone', detail: 'main dddddddddddd' }] });
+  expect(line(text, '- **Applied by')).toContain('Owner, from a paired phone, 2026-01-02 03:08:00 UTC');
+  expect(line(text, '- **Undone by')).toContain('Owner, on the PC, 2026-01-02 03:09:00 UTC `' + 'd'.repeat(40) + '`');
+  expect(line(text, '- **State when saved')).toContain('Undone.');
+});
+
 it('lists each command with its result, without its output', () => {
   const text = runRecord({ ...base, check: { state: 'failed', at: 0, branch: 'main', commit: 'c'.repeat(40), steps: [
     { command: 'npm test -- `a`', state: 'failed', exitCode: 1, output: 'private output' }, { command: 'npm run build', state: 'waiting' }] } });

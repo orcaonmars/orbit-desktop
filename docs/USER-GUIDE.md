@@ -176,7 +176,7 @@ In Full autonomy Orbit doesn't ask. Work stops at the cap you set.
 
 ### Save a run record
 
-**Save run record…** writes one Markdown file about the run: the goal, who started, approved and applied it, the models that were asked and that answered, how each worker ended and why, the checks, the cost, whose account pays, and every decision with its time. It never contains command output, changed files or the project's folder. Orbit hides the keys, email addresses and file paths it recognizes. When in doubt it hides more, so a few ordinary words can be missing too. Web addresses in text from a model are shown as code, not as links. Orbit can still miss some private text, so read the file before you share it.
+**Save run record…** writes one Markdown file about the run: the goal, who started, approved, applied and undid it, the models that were asked and that answered, how each worker ended and why, the checks, the cost, whose account pays, and every decision with its time. It never contains command output, changed files or the project's folder. Orbit hides the keys, email addresses and file paths it recognizes. When in doubt it hides more, so a few ordinary words can be missing too. Web addresses in text from a model are shown as code, not as links. Orbit can still miss some private text, so read the file before you share it.
 
 ### Reviews and fixes
 
@@ -209,6 +209,19 @@ Workers that share a folder take turns, so neither misses the other's change.
 This is off by default. On the PC, open **Phone**, then **Network and task access**, and turn on **Allow approving candidates from my paired phone**. It needs Fleet access and an Android version that supports it.
 
 A paired phone can then read every change in a finished run, send work back with a note, or approve it. Approving applies the result to your project's current branch on the PC without another prompt there. It works only if your checks pass, or the project has none, and only when the phone could show the whole change. Orbit never pushes, and the run's decision log shows what came from the phone.
+
+### Undo applied work
+
+After you apply a run, its **Fleet lead** tab has an **Undo** button until you clear the run. Orbit shows every file that would change. **Undo on my branch…** then asks once more in a Windows prompt.
+
+- Undo adds one new commit that takes out what applying brought in. Your history stays, nothing is pushed, and commits you made since are kept.
+- Switch the project to the branch you applied to, finish any merge or rebase, and commit or move your own changes to the same files first.
+- If later commits changed other parts of the same files, the review lists those files and the Windows prompt names them. Those later changes stay.
+- If later commits changed the same lines, Orbit names the files and changes nothing. Take those parts out yourself.
+- The review works once, for five minutes. If your branch moves in between, review again.
+- For a run applied with an older version, Orbit looks for proof in Git. If Git doesn't show how the work got into your branch, for example because you merged it yourself, Orbit says so and offers no undo.
+
+You can undo a run once. The run and its decision log then say so. To bring the work back, revert the undo commit in Git. Undo asks no model and costs nothing. Only you can start it, on this PC: not a paired phone, and not Full autonomy.
 
 ### Test the result before you apply it
 

@@ -8,6 +8,7 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | Fleet planner | Draft a goal with a local model, review its tasks, run in separate copies, and explicitly review combination. | [Fleet screen](screenshots/showcase/fleet.png), [protocol and plan contract](PROTOCOL.md) |
 | Mixed models in one Fleet run | Choose the lead's model and the models its workers may use. The lead picks one per task with a reason and a rough cost, and you can change any pick, also mid-task. | [User guide](USER-GUIDE.md#models-for-a-lead-run) |
 | Combined test before applying | Run your build and test commands on a Fleet run's finished work combined with your current branch, in a separate copy. A failure blocks applying it. | [User guide](USER-GUIDE.md#test-the-result-before-you-apply-it) |
+| Undo applied work | Take an applied Fleet run out of your branch again with one new commit, after a review and a prompt on the PC. | [User guide](USER-GUIDE.md#undo-applied-work) |
 | Workers that don't collide | Each task gets its own port, and each separate copy its own packages, caches and temporary files. | [User guide](USER-GUIDE.md#separate-copies) |
 | Free workers | Prefer your Ollama or LM Studio models for scouting, tests and documentation in a Fleet lead run, once they pass a check. | [User guide](USER-GUIDE.md#use-free-models-on-your-pc-first) |
 | Model races | Let 2 or 3 models do the same task, compare changes, checks, cost and time side by side, and keep one version. | [User guide](USER-GUIDE.md#race-models-on-one-task) |
@@ -18,6 +19,7 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | Never-run list | Shutdowns, forced pushes, deletes outside the project and similar commands are blocked, whoever approves them. Add your own patterns in Settings. | [User guide](USER-GUIDE.md#work-in-a-project) |
 | Phone steering | Watch a paired task, answer a question, send guidance or stop. | [Pairing guide](PAIRING.md) |
 | Saved keys on Linux | Save provider keys and pair a phone in the Linux package when GNOME Keyring or KWallet protects them. Orbit refuses without one. | [Linux notes](NATIVE-PACKAGES.md#saved-keys-on-linux) |
+| Downloads you can check | Confirm that a release file was built by this repository, from which commit. | [Verify a download](../SECURITY.md#verify-a-download) |
 | Snip to Ask | Enable a shortcut, choose a visible region, review it in Quick ask, then send deliberately. | [Windows live-check guide](LIVE-CHECKS.md) |
 | Screenshot results | Review receipts, timelines or notes; explicitly approve saving CSV or text. | [Photo guide](PHOTO-BATCHES.md) |
 

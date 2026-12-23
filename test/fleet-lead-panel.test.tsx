@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import { leadDecisions, leadOutcomes, leadPhases, type LeadClosing, type LeadRunView } from '../src/fleet-lead';
 import { runRecord } from '../src/ui/lead-record';
-import { AutonomyBadge, ClosingQuestion, FullAutonomySetting, LeadPanel } from '../src/ui/fleet-lead';
+import { AutonomyBadge, ClosingQuestion, FullAutonomySetting, LaterFiles, LeadPanel } from '../src/ui/fleet-lead';
 import { chooseLanguage } from '../src/ui/locale';
 
 const run = (patch: Partial<LeadRunView> = {}): LeadRunView => ({
@@ -42,6 +42,31 @@ it('offers the final review only for a finished candidate and says the branch is
   expect(html).toContain('Your branch and files haven’t changed.');
   expect(html).toContain('Review changes');
   for (const phase of leadPhases.filter(item => item !== 'ready')) expect(render(run({ phase }))).not.toContain('Review changes');
+});
+
+it('offers Undo only for applied work that Git accounts for, and says when it was undone', () => {
+  const applied = { phase: 'applied' as const, revision: undefined };
+  const html = render(run({ ...applied, canUndo: true }));
+  expect(html).toContain('Applied to your branch.');
+  const [, help] = /<button class="secondary" aria-disabled="false" aria-describedby="([^"]+)">Undo<\/button>/.exec(html)!;
+  expect(html).toContain(`id="${help}">Undo takes this work out of your branch again.`);
+  expect(render(run({ ...applied, canUndo: true }), false, true)).toContain('aria-disabled="true"');
+  const unknown = render(run(applied));
+  expect(unknown).toContain('Orbit can’t undo this: Git doesn’t show how this work got into your branch.');
+  expect(unknown).not.toContain('>Undo<');
+  const undone = render(run({ ...applied, undone: 'd'.repeat(40) }));
+  expect(undone).toMatch(/role="status">Undone\. A new commit on your branch took this work out\..*Undone in commit <code>d{12}<\/code>/s);
+  expect(undone).not.toMatch(/>Undo<|can’t undo/);
+  for (const phase of leadPhases.filter(item => item !== 'applied')) expect(render(run({ phase, canUndo: true }))).not.toContain('>Undo<');
+});
+
+it('lists files that later commits changed too under their own label, in both languages', async () => {
+  expect(renderToStaticMarkup(<LaterFiles files={[]}/>)).toBe('');
+  const shown = () => renderToStaticMarkup(<LaterFiles files={['src/a.md', 'src/<b>.md']}/>);
+  const html = shown(), [, label] = /<p id="([^"]+)">Later commits also changed these files\./.exec(html)!;
+  expect(html).toContain(`<ul aria-labelledby="${label}"><li><code>src/a.md</code></li><li><code>src/&lt;b&gt;.md</code></li></ul>`);
+  await language('zh-CN');
+  expect(shown()).toContain('后续提交也更改了这些文件。');
 });
 
 it('names each paid request that Orbit may send twice, right before Continue', () => {
