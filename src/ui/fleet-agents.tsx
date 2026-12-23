@@ -27,8 +27,9 @@ export function AgentTerms({ agent, capped, accepted, accept }: { agent: FleetAg
   return <div className="fleet-wide fleet-warning" role="note">
     <p>{uiText(en.fleet_agent_terms, agent.name)} <code>{agent.command}</code></p>
     <p>{uiText(en.fleet_agent_copy)}</p>
+    {agent.key && <p>{uiText(en.fleet_agent_key)}</p>}
     {capped && <label className="fleet-choice"><input type="checkbox" checked={accepted} onChange={event => accept(event.target.checked)}/>
-      <span>{uiText(en.fleet_agent_cap_accept, agent.name)}</span></label>}
+      <span>{uiText(agent.key ? en.fleet_agent_key_cap_accept : en.fleet_agent_cap_accept, agent.name)}</span></label>}
   </div>;
 }
 
@@ -74,7 +75,7 @@ const answers = { approved: en.fleet_agent_approved, declined: en.fleet_agent_de
 export function AgentStatus({ task }: { task: FleetTask }) {
   const agent = task.agent!, { changed, notes = [] } = agent;
   return <div className="fleet-copy">
-    <p className="fleet-folder-note">{uiText(en.fleet_agent_bill)}{agent.ownBill && task.spendCapMicros !== undefined ? ' ' + uiText(en.fleet_agent_cap_open) : ''} {uiText(en.fleet_agent_free)}</p>
+    <p className="fleet-folder-note">{uiText(agent.key ? en.fleet_agent_key_bill : en.fleet_agent_bill)}{agent.ownBill && task.spendCapMicros !== undefined ? ' ' + uiText(en.fleet_agent_cap_open) : ''} {uiText(en.fleet_agent_free)}</p>
     {agent.latest && <p className="fleet-note">{uiText(en.fleet_agent_says)} <bdi>{plain(agent.latest)}</bdi></p>}
     {changed && <details><summary>{uiText(changed.count === 1 ? en.fleet_agent_changed_one : en.fleet_agent_changed, changed.count)}</summary>
       <ul>{changed.paths.map(path => <li key={path}><code>{plain(path)}</code></li>)}{changed.count > changed.paths.length && <li>…</li>}</ul></details>}
@@ -94,8 +95,8 @@ export function AgentFacts({ access }: { access: FleetAccess }) {
     {row(en.fleet_agent_access_commands, uiText(en.fleet_agent_access_commands_free), uiText(en.fleet_agent_access_never))}
     {row(en.fleet_access_read, uiText(en.fleet_agent_access_read))}
     {row(en.fleet_access_network, uiText(en.fleet_agent_access_network))}
-    {row(en.fleet_access_credentials, uiText(en.fleet_agent_access_credentials), uiText(en.fleet_agent_access_reach))}
-    {row(en.fleet_access_cap, cap ? uiText(en.fleet_agent_access_cap, cap.micros === 'unknown' ? '?' : usd(cap.micros)) : uiText(en.fleet_agent_access_no_cap))}
-    {row(en.fleet_access_models, name + '. ' + uiText(en.fleet_agent_bill))}
+    {row(en.fleet_access_credentials, ...access.agentKey ? [uiText(en.fleet_agent_key)] : [uiText(en.fleet_agent_access_credentials), uiText(en.fleet_agent_access_reach)])}
+    {row(en.fleet_access_cap, cap ? uiText(en.fleet_agent_access_cap, cap.micros === 'unknown' ? '?' : usd(cap.micros)) : uiText(access.agentKey ? en.fleet_agent_key_no_cap : en.fleet_agent_access_no_cap))}
+    {row(en.fleet_access_models, name + '. ' + uiText(access.agentKey ? en.fleet_agent_key_bill : en.fleet_agent_bill))}
   </dl>;
 }

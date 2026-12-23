@@ -46,12 +46,18 @@ for your account, Orbit's saved keys included. Check scripts before you approve 
 Fleet can start an agent program that you installed, such as Gemini CLI, when you choose it for a task. It is a separate
 program with its own tools, sign-in and bill, and it runs as you. It starts in a separate copy, but there is no sandbox
 around it: it can read, change and send whatever your account can, without asking Orbit. Orbit gives it no provider key and
-does not read its sign-in or settings.
+does not read its sign-in or settings. The one exception is **Claude Code (your API key)**, an adapter you install, which gets one
+of your Anthropic keys and can read it.
 
 The agent decides when it asks. Orbit then refuses blocked commands, paths outside the copy, secret files and requests it
 doesn't understand, and a person decides the rest. What you see is what the agent says it will do. Orbit offers it no file
 or command service of its own. Stop, Pause, the time budget, closing Orbit and a crash end the program and what it started.
 A helper that detaches itself from the agent can stay behind.
+
+**Claude Code (your install)** is the `claude` program on your PC, unmodified and signed in by you. Orbit checks its version
+and whether it is signed in by exit code only. It starts in the mode that asks first, and Orbit ends it if it reports another one.
+Settings from the project are left out, but permission rules and hooks in your own settings still count, so what you allowed there
+runs without a question. For the time of the run, it asks through a server on 127.0.0.1 that needs a random token.
 
 ## Drive
 

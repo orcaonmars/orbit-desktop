@@ -1,23 +1,37 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, win32 } from 'node:path';
 import type { FleetAgentChoice } from '../../fleet-types';
 import { programDangers, refuseDangers } from '../danger';
 import { cliSearchPath, executable } from '../installed-cli';
 import type { AgentCommand } from './acp';
 
+/** The owner's own `claude`, which has no Agent Client Protocol of its own. `claude.ts` runs it. */
+export const claudeId = 'claude-code';
+/** Its documented way to run without a window. `claude.ts` adds where it asks for permission. */
+export const claudeArgs = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'default',
+  // A project's own settings could allow its commands without asking, so they stay out. The owner's still count.
+  '--setting-sources', 'user', '--strict-mcp-config',
+  // These need an answer that Orbit can't give: another way of asking, or a choice from a list.
+  '--disallowedTools', 'EnterPlanMode', 'ExitPlanMode', 'AskUserQuestion'];
+interface KnownAgent { id: string; name: string; program: string; args: readonly string[]; /** It gets one of the owner's Anthropic keys, and nothing else from Orbit. */ key?: true }
 /** Agents Orbit looks for, by the start commands their makers document. Looking never runs them. */
-export const knownAgents = [
+export const knownAgents: readonly KnownAgent[] = [
+  { id: claudeId, name: 'Claude Code (your install)', program: 'claude', args: claudeArgs },
+  { id: 'claude-acp', name: 'Claude Code (your API key)', program: 'claude-agent-acp', args: [], key: true },
   { id: 'gemini', name: 'Gemini CLI', program: 'gemini', args: ['--acp'] },
   { id: 'opencode', name: 'OpenCode', program: 'opencode', args: ['acp'] },
   { id: 'copilot', name: 'Copilot CLI', program: 'copilot', args: ['--acp', '--stdio'] },
-] as const;
+];
 
 /** An agent the owner added by its command line. */
 export interface SavedAgent { id: string; name: string; program: string; args: string[] }
 export const agentLimits = { saved: 20, name: 40, line: 1000, args: 30 } as const;
 
 const searchPath = () => cliSearchPath(process.env.PATH ?? process.env.Path ?? '');
+/** Where the official installer puts `claude`. An app that starts from a menu often has no such entry in its PATH. */
+const installedAt = (program: string) => program === 'claude' ? [join(homedir(), '.local', 'bin')] : [];
 
 /**
  * What the small .cmd file of an npm program starts: a script for Node, or a program. Orbit starts that itself, so no text
@@ -48,7 +62,7 @@ export async function findProgram(program: string): Promise<AgentCommand | undef
   const windows = process.platform === 'win32';
   if (!isAbsolute(program) && basename(program) !== program) return;
   const extension = windows ? win32.extname(program).toLowerCase() : '';
-  const places = isAbsolute(program) ? [program] : searchPath().map(directory => join(directory, program));
+  const places = isAbsolute(program) ? [program] : [...searchPath(), ...installedAt(program)].map(directory => join(directory, program));
   for (const place of places) {
     for (const file of !windows || ['.exe', '.cmd'].includes(extension) ? [place] : [place + '.exe', place + '.cmd']) {
       if (!await executable(file)) continue;
@@ -96,8 +110,8 @@ const quoted = (word: string) => /^[^\s"']+$/.test(word) ? word : word.includes(
 export const commandLine = ({ program, args }: { program: string; args: readonly string[] }) => [program, ...args].map(quoted).join(' ');
 
 /** Every agent the owner can choose, and whether its program is there. */
-export const listAgents = (saved: SavedAgent[]): Promise<FleetAgentChoice[]> => Promise.all([...knownAgents, ...saved].map(async agent => ({
-  id: agent.id, name: agent.name, command: commandLine(agent), found: Boolean(await findProgram(agent.program)), ...(agent.id.startsWith('own-') ? { own: true as const } : {}) })));
+export const listAgents = (saved: SavedAgent[]): Promise<FleetAgentChoice[]> => Promise.all([...knownAgents, ...saved].map(async (agent: KnownAgent) => ({
+  id: agent.id, name: agent.name, command: commandLine(agent), found: Boolean(await findProgram(agent.program)), ...(agent.id.startsWith('own-') ? { own: true as const } : {}), ...(agent.key ? { key: true as const } : {}) })));
 
 /** The exact program and arguments for one start. */
 export async function agentCommand(id: string, saved: SavedAgent[]): Promise<AgentCommand> {

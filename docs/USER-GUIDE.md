@@ -257,7 +257,9 @@ Each running task gets a port of its own in `PORT`, so two tasks can start the s
 
 ### Use an agent you already have
 
-A Fleet task can run Gemini CLI, OpenCode or Copilot CLI instead of a model. Install it and sign in with it first. In **New task**, choose it under **Agent programs on this PC**, then choose a folder in a Git project. **Add another agent program** takes the command that starts any other agent for the [Agent Client Protocol](https://agentclientprotocol.com). Orbit never installs, updates or starts one by itself.
+A Fleet task can run Claude Code, Gemini CLI, OpenCode or Copilot CLI instead of a model. Install it and sign in with it first. In **New task**, choose it under **Agent programs on this PC**, then choose a folder in a Git project. **Add another agent program** takes the command that starts any other agent for the [Agent Client Protocol](https://agentclientprotocol.com). Orbit never installs, updates or starts one by itself.
+
+**Claude Code (your install)** runs your own `claude` program, version 2.1.207 or later, with the sign-in you made in it. Rules you set in its own settings still apply, so commands you allowed there run without asking. Settings in the project are left out. **Claude Code (your API key)** needs the `@agentclientprotocol/claude-agent-acp` adapter and an Anthropic key in **Keys**, which pays.
 
 The agent is a separate program that runs as you. It works in a separate copy, but Orbit can't keep it there, and it can act without asking. Read **What this run can touch** before you start. When it asks, you see what it says it will do. Orbit refuses blocked commands, files outside the copy and secret files. **Make changes automatically** lets it edit ordinary files in the copy when it asks.
 

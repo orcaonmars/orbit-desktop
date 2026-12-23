@@ -3,6 +3,8 @@
 ## Waiting on owner
 
 - Run one live goal with Gemini CLI: sign in with `gemini` first, then **Task fleet → New task → Gemini CLI** on a throwaway project. Check a request, Stop, and **Keep as branch**.
+- Read and accept Anthropic's Commercial Terms before a release that offers **Claude Code (your install)** or **Claude Code (your API key)**: https://code.claude.com/docs/en/legal-and-compliance. If you don't, remove both entries from `knownAgents` in `src/main/fleet/agents.ts` first.
+- Run one live goal with **Claude Code (your install)**: sign in with `claude` first, then try a command, an edit, a yes from the phone, and Stop.
 
 ## Fleet and continuity
 
@@ -13,6 +15,9 @@ A Fleet task can run a program that speaks the Agent Client Protocol. `src/main/
 The task's provider is `agent`, so no key or model ever stands in for it, and older versions of Orbit skip it.
 Agents are ordinary tasks only. Lead workers, plans, schedules and phones can't start one. The Android app needs `fleet.decide` (docs/PROTOCOL.md) to answer.
 Tests use the fake agent in `test/fixtures/acp-agent.mjs`: `npm test -- test/fleet-agents.test.ts test/fleet-agent-requests.test.ts test/fleet-agent-review.test.ts`.
+
+`claude.ts` runs the owner's own `claude` with its documented flags (`claudeArgs`). `prompt-server.ts` is a server on 127.0.0.1 for one run with a random token, through which `claude` asks for permission; `permissionGate` in `agent-run.ts` then treats the request like any other.
+Orbit never opens the settings or sign-in files of `claude`. The adapter entry is an ACP agent that gets one Anthropic key from Keys in its environment. Tests: `npm test -- test/fleet-claude.test.ts`.
 
 ### What a run can touch
 
@@ -919,7 +924,7 @@ Add a new screen to `test/ui-flows/accessibility-screens.mjs`. A real screen rea
 
 ### Windows test order
 
-Run `npm test -- --testTimeout=60000` as in CI. The regular suites run in parallel first.
+CI runs half of the files in `check` and half in `tests` (`--shard`). Run `npm test -- --testTimeout=60000` for all of them. The regular suites run in parallel first.
 The screen fixture, sandbox and Fleet command suites then run one at a time on Windows:
 all three start the .NET compiler. Keep them in distinct groups, not behind longer timeouts.
 

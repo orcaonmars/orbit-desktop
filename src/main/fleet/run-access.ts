@@ -110,7 +110,7 @@ export function fleetAccess(request: FleetAccessRequest, { userData, platform, k
   }
   if (request.kind === 'agent') {
     const models: AccessModel[] = [{ model: request.name, billing: 'agent' }], cap = capFor(() => spendCapFromUsd(request.spendCapUsd), models);
-    return { agent: request.name, place: 'copy', path: copiesFolder(userData), edits: editsWithoutAsking({ autonomy: request.autonomy === 'auto' ? 'auto' : 'review' }) ? 'sensitive' : 'ask',
+    return { agent: request.name, ...(request.key === true ? { agentKey: true as const } : {}), place: 'copy', path: copiesFolder(userData), edits: editsWithoutAsking({ autonomy: request.autonomy === 'auto' ? 'auto' : 'review' }) ? 'sensitive' : 'ask',
       commands: 'none', checks: 'none', web: 'off', ...(cap ? { cap } : {}), models };
   }
   if (request.kind === 'plan') return {

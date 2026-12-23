@@ -9,7 +9,8 @@ const FLEET_NOTES = [
   en.l10n_the_provider_rejected_this_key_check_it_then_cho, en.l10n_this_key_is_out_of_credit_add_credit_with_the_pr,
   en.l10n_the_task_didn_t_finish, en.fleet_spend_cap_reached, en.fleet_spend_unpriced, en.fleet_agent_finished,
 ] as const;
-const AGENT_NOTES = [en.fleet_agent_error_crash, en.fleet_agent_error_start, en.fleet_agent_error_size, en.fleet_agent_error_read, en.fleet_agent_error_sign_in, en.fleet_agent_error_version] as const;
+const AGENT_NOTES = [en.fleet_agent_error_crash, en.fleet_agent_error_start, en.fleet_agent_error_size, en.fleet_agent_error_read, en.fleet_agent_error_sign_in, en.fleet_agent_error_version,
+  en.fleet_agent_error_old, en.fleet_agent_error_mode, en.fleet_agent_error_failed] as const;
 /** Why an agent ended, with its own name in the sentence. */
 export const localAgentNote = (text: string, name: string) => {
   const found = AGENT_NOTES.find(value => value.replaceAll('{0}', () => name) === text);

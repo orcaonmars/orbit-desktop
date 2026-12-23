@@ -3,7 +3,7 @@ import type { FleetAgentNote, FleetApproval, FleetTask } from '../../fleet-types
 import { gitIn } from '../git';
 import { linkOnTheWay } from '../links';
 import { AcpConnection, acpLimits, AgentError, AgentReplyError, acpVersion, isObject, type AgentCommand } from './acp';
-import { oneLine, choices, reviewRequest } from './agent-request';
+import { oneLine, choices, reviewRequest, type AgentReview } from './agent-request';
 
 /** What Fleet does for an agent while it runs. */
 export interface AgentHooks {
@@ -15,6 +15,8 @@ export interface AgentHooks {
   /** Guidance the owner added since the last message, if any. */
   guidance(): string | undefined;
 }
+/** The answer to one request. Without `review` it is a no, and `reason` is there when Orbit's own rules said it. */
+export interface GateAnswer { review?: AgentReview; reason?: string }
 export interface AgentEnd { text: string; /** Why this isn't a finished task, in plain words. */ problem?: string }
 
 const textLimit = 20_000, knownCalls = 50;
@@ -22,7 +24,7 @@ const callParts = ['title', 'kind', 'content', 'locations', 'rawInput'];
 type Json = Record<string, unknown>;
 
 /** The reply, or the reason of the stop once the agent had its chance to end well. */
-async function untilStopped(reply: Promise<unknown>, signal: AbortSignal, stop: () => Promise<void>) {
+export async function untilStopped(reply: Promise<unknown>, signal: AbortSignal, stop: () => Promise<void>) {
   let abort!: () => void;
   const aborted = new Promise<true>(done => { abort = () => done(true); });
   signal.addEventListener('abort', abort, { once: true });
@@ -35,7 +37,7 @@ async function untilStopped(reply: Promise<unknown>, signal: AbortSignal, stop: 
   } finally { signal.removeEventListener('abort', abort); }
 }
 
-function firstMessage(task: FleetTask, guidance?: string) {
+export function firstMessage(task: FleetTask, guidance?: string) {
   return [
     'You are carrying out one task in the current folder. It is a Git worktree made for this task. Work only inside it.',
     'Do not switch branches, commit, push or change Git settings. Orbit saves the files after the owner reviews them. Do not ask for credentials.',
@@ -47,6 +49,41 @@ function firstMessage(task: FleetTask, guidance?: string) {
 }
 
 /**
+ * Where every permission request of a running agent goes through: Orbit's rules first, then a person, one card at a time.
+ * `read` gives the tool call once it is its turn. `open` says whether the agent is still at work on the task.
+ */
+export function permissionGate(task: FleetTask, hooks: AgentHooks, signal: AbortSignal, open: () => boolean) {
+  let queue: Promise<unknown> = Promise.resolve(), asked = 0;
+  const decide = async (read: () => Json | undefined | Promise<Json | undefined>, options: unknown, gone: AbortSignal): Promise<GateAnswer> => {
+    const over = () => gone.aborted || signal.aborted || !open();
+    if (over()) return {};
+    let title = '';
+    try {
+      const call = await read();
+      title = typeof call?.title === 'string' ? oneLine(call.title, 200) : '';
+      if (!call) throw new Error('The request can’t be read.');
+      const review = await reviewRequest(task, call, options);
+      let yes = Boolean(review.allowed);
+      if (review.approval) yes = await hooks.ask(review.approval, review.blocked, gone);
+      else hooks.note({ title: review.title, answer: 'rule' });
+      return yes && !over() ? { review } : {};
+    } catch (error) {
+      if (over()) return {};
+      const reason = oneLine(error instanceof Error ? error.message : '', 300);
+      hooks.note({ title, answer: 'refused', reason });
+      return { reason };
+    }
+  };
+  return (read: () => Json | undefined | Promise<Json | undefined>, options: unknown, gone: AbortSignal): Promise<GateAnswer> => {
+    // An agent that never stops asking gets a plain no, without another line in the task.
+    if (++asked > acpLimits.asks) return Promise.resolve({});
+    const answer = queue.then(() => decide(read, options, gone));
+    queue = answer;
+    return answer;
+  };
+}
+
+/**
  * Runs one agent on one task from start to end. When this settles, the agent and everything it started is gone. What the
  * agent says about its work is only text: `agentChanges` looks at the files.
  */
@@ -54,8 +91,7 @@ export async function runAgent({ task, command, signal, alive, hooks, version }:
   const { name } = task.agent!, directory = task.workspace!;
   const calls = new Map<string, Json>();
   let session: string | undefined, working = false, text = '';
-  // One card at a time. The others wait their turn.
-  let queue: Promise<unknown> = Promise.resolve(), asked = 0;
+  const gate = permissionGate(task, hooks, signal, () => working);
 
   /** The tool call with what the agent said earlier. An update only has what changed. */
   const merged = (update: unknown): Json | undefined => {
@@ -72,23 +108,6 @@ export async function runAgent({ task, command, signal, alive, hooks, version }:
     const reject = signal.aborted ? undefined : choices(options).reject;
     return { outcome: reject === undefined ? { outcome: 'cancelled' } : { outcome: 'selected', optionId: reject } };
   };
-  const permission = async (params: Json, gone: AbortSignal): Promise<Json> => {
-    if (!working || params.sessionId !== session || signal.aborted) return refused(params.options);
-    const call = merged(params.toolCall), title = typeof call?.title === 'string' ? oneLine(call.title, 200) : '';
-    try {
-      if (!call) throw new Error('The request can’t be read.');
-      const review = await reviewRequest(task, call, params.options);
-      let yes = Boolean(review.allowed);
-      if (review.approval) yes = await hooks.ask(review.approval, review.blocked, gone);
-      else hooks.note({ title: review.title, answer: 'rule' });
-      if (gone.aborted || signal.aborted || !working) return refused(params.options);
-      return yes ? { outcome: { outcome: 'selected', optionId: review.allow } } : refused(params.options);
-    } catch (error) {
-      if (!gone.aborted && !signal.aborted) hooks.note({ title, answer: 'refused', reason: oneLine(error instanceof Error ? error.message : '', 300) });
-      return refused(params.options);
-    }
-  };
-
   signal.throwIfAborted();
   const agent = new AcpConnection(command, directory, {
     name, alive,
@@ -105,11 +124,9 @@ export async function runAgent({ task, command, signal, alive, hooks, version }:
     },
     request(method, params, gone) {
       if (method !== 'session/request_permission') return;
-      // An agent that never stops asking gets a plain no, without another line in the task.
-      if (++asked > acpLimits.asks) return Promise.resolve(refused(params.options));
-      const answer = queue.then(() => permission(params, gone));
-      queue = answer;
-      return answer;
+      if (params.sessionId !== session) return Promise.resolve(refused(params.options));
+      return gate(() => merged(params.toolCall), params.options, gone)
+        .then(({ review }) => review ? { outcome: { outcome: 'selected', optionId: review.allow } } : refused(params.options));
     },
   });
   try {
