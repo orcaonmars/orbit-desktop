@@ -35,6 +35,14 @@ export function Canvas({ versions, selected, change, close, copy, save, resize, 
   const [saving, setSaving] = useState(false);
   const panel = useRef<HTMLElement | null>(null);
   const panelEntry = usePanelEntry(panel);
+  // The width can come from the window as well as from the handle, so the handle reports what is on screen.
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (!panel.current) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
+    observer.observe(panel.current);
+    return () => observer.disconnect();
+  }, []);
   const drag = useRef<{ x: number; width: number }>();
   const dirty = editing && draft !== source;
   const previewing = item.kind === 'page' && mode === 'preview' && !editing;
@@ -81,6 +89,7 @@ export function Canvas({ versions, selected, change, close, copy, save, resize, 
 
   return <aside className="canvas-panel" aria-label={uiText(en.canvas)} ref={panelEntry}>
     <div className="canvas-handle" tabIndex={0} role="separator" aria-label={uiText(en.resize_canvas)} aria-orientation="vertical"
+      aria-valuenow={width} aria-valuemin={0} aria-valuemax={typeof window === 'undefined' ? 0 : window.innerWidth}
       onPointerDown={event => {
         if (!panel.current || event.button !== 0) return;
         drag.current = { x: event.clientX, width: panel.current.clientWidth };

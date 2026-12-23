@@ -33,6 +33,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `@vitest/mocker@5.1.2` | MIT |
 | `@vitest/spy@5.1.2` | MIT |
 | `assertion-error@2.0.1` | MIT |
+| `axe-core@4.14.1` | MPL-2.0 |
 | `bail@2.0.2` | MIT |
 | `balanced-match@1.0.2` | MIT |
 | `brace-expansion@1.1.22` | MIT |

@@ -79,7 +79,7 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
     {status && (error ? <ErrorNote id="library-error" error={status}/> : <p className="page-notice" role="status">{status}</p>)}
     {tab === 'prompts' && <>
       <section className="setting-card"><div className="section-label"><span className="section-icon"><Icon name="book"/></span><div><h2>{uiText(en.saved_prompts)}</h2><p>{uiText(en.use_a_prompt_to_put_it_in_the_composer)}</p></div></div>
-        <div className="saved-list" aria-busy={saving}>{data.prompts.map(prompt => <button key={prompt.text} className="saved-item" aria-label={uiText(en.library_use_prompt, itemName(prompt.title || prompt.text))} onClick={() => usePrompt(prompt.text)}><span><strong>{prompt.title}</strong><small>{prompt.text}</small></span><Icon name="send" size={16}/></button>)}
+        <div className="saved-list" aria-busy={saving}>{data.prompts.map(prompt => <button key={prompt.text} className="saved-item" aria-label={uiText(en.library_use_prompt, [prompt.title, prompt.text].filter(Boolean).join(' '))} onClick={() => usePrompt(prompt.text)}><span><strong>{prompt.title}</strong>{' '}<small>{prompt.text}</small></span><Icon name="send" size={16}/></button>)}
           {!data.prompts.length && <p className="muted library-empty">{uiText(en.no_saved_prompts_yet_write_one_and_choose_save)}</p>}</div>
         <form className="prompt-editor" onSubmit={event => {
           event.preventDefault();

@@ -876,6 +876,11 @@ Allowing page opens does not authorize input. Chat and Fleet require a separate 
 click, entry, menu choice and command. A review belongs to one URL, control and input. The browser
 checks for Stop after asynchronous lookups and before sending input.
 
+### Accessibility check
+
+`npm run test:accessibility` runs axe-core (WCAG 2.0 to 2.2, A and AA) and a keyboard pass on the built app, in CI too.
+Add a new screen to `test/ui-flows/accessibility-screens.mjs`. A real screen reader still needs a person.
+
 ### Windows test order
 
 Run `npm test -- --testTimeout=60000` as in CI. The regular suites run in parallel first.

@@ -3,6 +3,7 @@ import { message as uiText } from './locale';
 import { useEffect, useRef, useState } from 'react';
 import { chatSearch, resumeMatches, type ChatMatch } from './chat-search';
 import type { Thread } from '../shared';
+import { rememberOpener, takeRestoredFocus } from './focus-return';
 import { keepDialogFocus, nextIndex } from './keyboard';
 import { Icon, type IconName } from './visuals';
 
@@ -19,6 +20,7 @@ export function Palette({ actions, chats, openChat, close, resume }: {
   const [selected, select] = useState(0);
   const search = useRef<HTMLInputElement>(null);
   const navigatingToChat = useRef(false);
+  const ran = useRef(false);
   const matches = onlySessions ? resumeMatches(chats, query) : chatSearch(chats, query);
   const commands = onlySessions ? [] : actions.filter(item => item.label.toLowerCase().includes(query.trim().toLowerCase()));
   const list: (PaletteAction & { id?: string; snippet?: ChatMatch['snippet'] })[] = [
@@ -28,12 +30,18 @@ export function Palette({ actions, chats, openChat, close, resume }: {
   ];
   const current = Math.min(selected, Math.max(0, list.length - 1));
   useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
+    const restore = rememberOpener();
     search.current?.focus();
-    return () => { if (!navigatingToChat.current) previous?.focus(); };
+    return () => {
+      if (navigatingToChat.current) return;
+      restore();
+      // An action decides where focus goes next. Only closing the search leaves it on the opener.
+      if (ran.current) takeRestoredFocus();
+    };
   }, []);
   function run(action: PaletteAction & { id?: string }) {
     navigatingToChat.current = Boolean(action.id);
+    ran.current = true;
     close(); action.run();
   }
   return <div className="overlay palette-overlay" onKeyDown={keepDialogFocus}><section className="modal palette" role="dialog" aria-modal="true" aria-label={onlySessions ? uiText(en.resume_session) : uiText(en.command_palette)}>

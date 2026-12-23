@@ -65,7 +65,7 @@ export const ChatUsage = memo(function ChatUsage({ messages }: { messages: reado
     {completed > 0 && <p>{uiText(en.current_branch_completed_replies_only_token_totals_for_of, counted, completed, priced, completed)}</p>}
     {unfinished > 0 && <p>{uiText(en.usage_unfinished)}</p>}
     <p>{uiText(en.credits_come_from_the_provider_dollar_estimates_use_standard)}</p>
-    <ol reversed start={completed}>{rows.map(({ model, provider, usage }, index) =>
+    <ol reversed start={completed} tabIndex={0} aria-label={uiText(en.usage)}>{rows.map(({ model, provider, usage }, index) =>
       <li key={completed - index}><strong>{model}</strong>{provider && <small>{provider} ·</small>}<span>{label(usage)}</span></li>)}</ol>
     {completed > rows.length && <p>{uiText(en.showing_the_latest_30_replies_totals_include_all_reports)}</p>}
   </details>;

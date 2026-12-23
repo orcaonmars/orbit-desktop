@@ -2,6 +2,7 @@ import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { useEffect, useRef, useState } from 'react';
 import type { Connection } from '../shared';
+import { keepRestoredFocus } from './focus-return';
 import { moveFocus } from './keyboard';
 import { Icon, OrbitIndicator } from './visuals';
 
@@ -30,6 +31,7 @@ export function ModelMenu({ connections, selected, model, open, toggle, choose, 
       event.preventDefault(); event.stopPropagation();
       toggle();
       chip.current?.focus();
+      keepRestoredFocus();
     }
   }}>
     <button ref={chip} type="button" className="model-chip" aria-haspopup="true" aria-expanded={open} onClick={toggle}>
