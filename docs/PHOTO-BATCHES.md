@@ -22,7 +22,7 @@ The photo review never lets a second service see the images. If you enabled **Pr
 
 ## Capability check
 
-Photo batches work with any connection whose model reads images, with web search off: OpenAI GPT-4o, GPT-4.1, GPT-5 and later, Claude, Gemini, Mistral's Pixtral and recent Small, Medium and Large models, Llama 4 on Groq, the same families through OpenRouter, and vision models on Ollama, LM Studio or another local server (names with "vision", "vl", LLaVA, Gemma 3, MiniCPM-V, Moondream and similar). Orbit goes by the model's name, so a model it doesn't recognize is left out. If a recognized model turns out not to read images, the first group fails with the provider's own message and nothing else is sent.
+Photo batches work with any connection whose model reads images, with web search off: OpenAI GPT-4o, GPT-4.1, GPT-5 and later, Claude, Gemini, Mistral's Pixtral and recent Small, Medium and Large models, Llama 4 on Groq, Grok 4, the same families through OpenRouter, and vision models on Ollama, LM Studio or another local server (names with "vision", "vl", LLaVA, Gemma 3, MiniCPM-V, Moondream and similar). Orbit goes by the model's name, so a model it doesn't recognize is left out. If a recognized model turns out not to read images, the first group fails with the provider's own message and nothing else is sent.
 
 OpenAI's own endpoint gets strict structured output and high-detail images. Other servers are asked for the same JSON notes in words, and Orbit reads the one JSON object in the reply. If any photo's note is missing, the run stops there, as before. Context is planned at 10,000 tokens per image on OpenAI and 6,000 elsewhere; set the connection's context size if your local model has a small window.
 

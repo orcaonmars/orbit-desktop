@@ -19,6 +19,7 @@ Choose **Load models** and select a chat model, or enter an exact **Model ID**.
 | Mistral | [Mistral Studio](https://console.mistral.ai/) | Pick a chat model. An embedding model won’t answer a chat. |
 | Groq | [Groq Console](https://console.groq.com/keys) | Choose a chat model. Compound runs its own tools and isn’t available through this connection. |
 | DeepSeek | [DeepSeek Platform](https://platform.deepseek.com/api_keys) | Load models and use the ID your account returns. |
+| xAI | [xAI Console](https://console.x.ai) | Pick a Grok chat model. Hidden thinking is billed too, so Orbit counts it as output. |
 
 Choose **Test connection**, then **Start chatting** after a reply appears. The
 example in the composer is a draft. If you used **Settings** directly, choose
@@ -32,7 +33,7 @@ example in the composer is a draft. If you used **Settings** directly, choose
   apply. The plan connection accepts text, not photo batches.
 - **Ollama:** Follow [local setup](OLLAMA.md) to choose or download a model.
 - **LM Studio:** Load a chat model and [start the local server](https://lmstudio.ai/docs/developer/core/server)
-  on port 1234. Choose **Use a local model → LM Studio → Refresh models**, select the
+  on port 1234. Choose **Use a free model on this PC → LM Studio → Refresh models**, select the
   loaded model, then test and start chatting.
 - **OpenAI compatible:** In **Use an API key**, choose **OpenAI compatible**. Enter
   the server’s base URL, not a chat endpoint. Use HTTPS for a remote service. Confirm

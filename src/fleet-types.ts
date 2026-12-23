@@ -51,9 +51,32 @@ export type FleetAutonomy = 'review' | 'auto';
 /** One change or command waiting for the owner. Only the request is stored, never the result. */
 export type FleetBrowse = 'ask' | 'allow';
 
+/** An agent program the owner can choose for a task. It is separate from Orbit and has its own sign-in and bill. */
+export interface FleetAgentChoice { id: string; name: string; /** What Orbit starts, for the owner to read. */ command: string; found: boolean; /** Added by the owner. */ own?: true }
+/** One request from an agent, and what became of it. */
+export interface FleetAgentNote { at: number; title: string; answer: 'approved' | 'declined' | 'refused' | 'rule'; reason?: string }
+export interface FleetTaskAgent {
+  id: string;
+  name: string;
+  /** The owner agreed that the task's spending cap doesn't cover this agent. */
+  ownBill?: true;
+  /** What it says it is doing now. Kept in memory only. */
+  latest?: string;
+  notes?: FleetAgentNote[];
+  /** The files that changed in its last session, read from the copy itself. */
+  changed?: { count: number; paths: string[]; link?: string };
+}
+export const agentKept = { notes: 30, paths: 50 } as const;
+/** What an agent says it wants to do. Never saved, because the agent that asked is gone after a restart. */
+export interface AgentAsk { name: string; kind: string; command?: string; paths: string[]; changes?: import('./shared').WorkspaceChange[];
+  /** The PC shows more about the command than a phone can. */
+  partly?: true }
+
 export interface FleetApproval {
   id: string;
-  kind: 'write_file' | 'edit_file' | 'run_command' | 'browse_page' | 'browser_action';
+  /** `agent` is a request from a running agent, which waits for the answer and then acts by itself. */
+  kind: 'write_file' | 'edit_file' | 'run_command' | 'browse_page' | 'browser_action' | 'agent';
+  ask?: AgentAsk;
   summary: string;
   digest?: string;
   /** Preview text shown to the owner: the new file excerpt or the command. */
@@ -107,7 +130,9 @@ export interface FleetTask {
   id: string;
   title: string;
   goal: string;
-  provider: ProviderKind | 'any';
+  /** `agent` never takes a key or a model from Orbit, and no other provider ever stands in for it. */
+  provider: ProviderKind | 'any' | 'agent';
+  agent?: FleetTaskAgent;
   model: string;
   effort?: import('./preferences').Effort;
   /** Folder the task may read and change. Absent for text-only tasks. */

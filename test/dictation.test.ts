@@ -66,6 +66,22 @@ it('caches the probe and hides the microphone for zero recognizers', async () =>
   expect(voiceEnabled(1)).toBe(true);
 });
 
+it('opens the microphone only for voice typing, never to look for a recognizer', () => {
+  const fixture = mock();
+  void fixture.service.probe();
+  expect(fixture.open.mock.calls.map(([mode]) => mode)).toEqual(['probe']);
+  fixture.ended();
+  fixture.service.start(vi.fn());
+  expect(fixture.open.mock.calls.map(([mode]) => mode)).toEqual(['probe', 'listen']);
+  // The Windows side answers a probe and returns before it touches the audio device.
+  const probe = dictationScript.indexOf('if (mode == "probe")'), audio = dictationScript.indexOf('SetInputToDefaultAudioDevice');
+  expect(probe).toBeGreaterThan(-1);
+  expect(audio).toBeGreaterThan(probe);
+  expect(dictationScript.slice(probe, audio)).toContain('return;');
+  expect(dictationScript.match(/SetInputToDefaultAudioDevice/g)).toHaveLength(1);
+  fixture.service.close();
+});
+
 it('runs one child and flushes final words after Stop', () => {
   const fixture = mock();
   const emit = vi.fn();

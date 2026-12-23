@@ -94,7 +94,7 @@ export interface StepOutcome extends TurnOutcome {
 }
 
 /** A copy stays where Orbit made it. Moved away and linked back, it would still be the same folder on disk. */
-async function openFolder(task: FleetTask) {
+export async function openFolder(task: FleetTask) {
   const workspace = await Workspace.open(task.workspace!, task.workspaceId);
   if ((task.worktree || task.group) && relative(task.workspace!, workspace.directory)) throw new Error('The workspace folder changed. Reopen it in a new task.');
   return workspace;
@@ -218,6 +218,7 @@ export async function executeApproval(task: FleetTask, approval: FleetApproval, 
     const result = await runApprovedCommand(workspace, review.command, signal, () => undefined);
     return 'Command ' + result.state + '.\n' + (result.output || '(No output)') + (result.truncated ? '\n[Output capped]' : '');
   }
+  if (approval.kind === 'agent') throw new Error('Only the running agent can do this.');
   const change = await preview(workspace, approval.kind, approval.params);
   if (approval.digest !== changeDigest(change) || approval.detail !== changeDetail(change)) throw new Error('The file changed after review. Request a new preview.');
   signal.throwIfAborted();

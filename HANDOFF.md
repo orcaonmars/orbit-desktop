@@ -1,6 +1,18 @@
 # Handoff
 
+## Waiting on owner
+
+- Run one live goal with Gemini CLI: sign in with `gemini` first, then **Task fleet → New task → Gemini CLI** on a throwaway project. Check a request, Stop, and **Keep as branch**.
+
 ## Fleet and continuity
+
+### Agent programs
+
+A Fleet task can run a program that speaks the Agent Client Protocol. `src/main/fleet/acp.ts` is Orbit's own client and ends the process tree,
+`agent-request.ts` judges each permission request, `agent-run.ts` runs one session and `agents.ts` finds programs without starting them.
+The task's provider is `agent`, so no key or model ever stands in for it, and older versions of Orbit skip it.
+Agents are ordinary tasks only. Lead workers, plans, schedules and phones can't start one. The Android app needs `fleet.decide` (docs/PROTOCOL.md) to answer.
+Tests use the fake agent in `test/fixtures/acp-agent.mjs`: `npm test -- test/fleet-agents.test.ts test/fleet-agent-requests.test.ts test/fleet-agent-review.test.ts`.
 
 ### What a run can touch
 
@@ -150,7 +162,7 @@ The desktop and paired phones now submit the displayed question revision. Only t
 first matching answer continues the task. Another question with identical wording
 gets a fresh draft. Pending questions and reviews take priority over completion text.
 Check two paired phones, reconnect and answer once; a stale reply must change nothing.
-For an older phone or partial preview, answer on the PC. Fleet approvals remain local.
+For an older phone or partial preview, answer on the PC. Fleet approvals remain local, except requests from an agent program.
 See [the v1 contract](docs/PROTOCOL.md#answering-a-fleet-question).
 
 ## Context and tools
@@ -767,7 +779,7 @@ It runs the tests, builds, signs, regenerates `latest.yml` and `SHA256SUMS.txt` 
 and installs and uninstalls on the runner. It also builds the Debian package and opens it on Ubuntu 22.04.
 One separate job attests all five files and checks them with `gh attestation verify`. Then it creates release
 **Orbit Desktop X.Y.Z** with tag `vX.Y.Z` on the selected commit and attaches them, with notes from
-`.github/release-notes-template.md`. Only the publish job can write to the repository. Installed copies find the release with their next update check.
+`.github/release-notes-template.md`. Only the publish job can write to the repository. Installed copies whose owner allows update checks find the release with the next one.
 
 Check **Build and attest unsigned test files, but publish nothing** for a dry run. It makes no tag or release and never gets the
 signing secrets, but its attestations are public and permanent, like those of a release.
@@ -791,12 +803,15 @@ signing secrets, but its attestations are public and permanent, like those of a 
   an installed model or explicitly get llama3.2:3b (about 2 GB). The progress bar tracks
   streamed layer bytes and verifies the installed list; leaving setup cancels the pull.
   The test suite simulates the service without installing or downloading a model.
-- **First run:** choose a plan, an API key or a local model. Test with one short
+- **First run:** a free model on this PC comes first, then an API key, then the ChatGPT plan.
+  No provider is contacted before a key is entered or a local model is picked, and the microphone opens
+  only from a voice button. `test/ui-flows/first-run.mjs` walks every path. Test with one short
   greeting before saving. Success opens a fresh chat with one editable, unsent example.
   Skipping and finishing each persist. Reopen only by choosing Run first-run again in
   Settings. The Windows Electron continuity test also checks skip, failed test, retry,
   the empty message history, and restart against an isolated loopback service.
-- **Installed Windows updates:** after launch and every four hours, look for a stable
+- **Installed Windows updates:** ask once, at the first start after setup, and contact GitHub only after a yes
+  (`updateChoice` in `src/main/updates.ts`; Settings turns it on or off). Then at launch and every four hours, look for a stable
   GitHub release of this repo. Only the expected setup asset is downloaded. The app
   checks its size and SHA-512 again before an explicit Restart to update. Ordinary exit
   does not install anything. Portable, dev, headless and isolated test profiles opt out.

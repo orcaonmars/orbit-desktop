@@ -510,6 +510,9 @@ kbd { display:inline-block; font:var(--type-micro)/1.2 var(--code-font); padding
   padding:var(--space-5); text-align:left; border:1px solid var(--rule); border-radius:var(--radius-card); background:var(--inset);
   transition:background var(--motion-follow) var(--easing), border-color var(--motion-follow) var(--easing); }
 .provider-choice .section-icon { width:40px; height:40px; border-radius:var(--radius-control); }
+.provider-choice[data-route=local] { padding-block:var(--space-6); background:var(--surface); border-color:var(--signal-line); }
+.provider-choice[data-route=local] strong { font-size:var(--type-title); }
+.provider-choice[data-route=local] .section-icon { background:var(--accent-soft); color:var(--accent); }
 .provider-choice > svg { color:var(--muted); transition:transform var(--motion-follow) var(--easing); }
 .provider-choice:is(:hover,:focus-visible):not(:disabled) { background:var(--surface); border-color:var(--signal-line); }
 .provider-choice:is(:hover,:focus-visible):not(:disabled) > svg { color:var(--accent); transform:translateX(2px); }

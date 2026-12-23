@@ -84,6 +84,11 @@ const orbit: Orbit = {
     ipcRenderer.on('orbit:updateReady', handler);
     return () => ipcRenderer.removeListener('orbit:updateReady', handler);
   },
+  onCheckUpdates: listener => {
+    const handler = (_event: unknown, value: boolean) => listener(value);
+    ipcRenderer.on('orbit:checkUpdatesChanged', handler);
+    return () => ipcRenderer.removeListener('orbit:checkUpdatesChanged', handler);
+  },
   restartToUpdate: hasDrafts => ipcRenderer.invoke('orbit:restartToUpdate', hasDrafts),
   dismissWhatsNew: () => ipcRenderer.invoke('orbit:dismissWhatsNew'),
   setInterfaceLanguage: language => ipcRenderer.invoke('orbit:interfaceLanguage', language),
@@ -179,6 +184,7 @@ const orbit: Orbit = {
   pluginEnabled: (name, value) => ipcRenderer.invoke('orbit:pluginEnabled', name, value),
   removePlugin: name => ipcRenderer.invoke('orbit:removePlugin', name),
   spellcheck: value => ipcRenderer.invoke('orbit:spellcheck', value),
+  checkUpdates: value => ipcRenderer.invoke('orbit:checkUpdates', value),
   hideFollowUps: value => ipcRenderer.invoke('orbit:hideFollowUps', value),
   vimKeys: value => ipcRenderer.invoke('orbit:vimKeys', value),
   setQueued: (id, values) => ipcRenderer.invoke('orbit:setQueued', id, values),
@@ -210,6 +216,9 @@ const orbit: Orbit = {
   importSession: () => ipcRenderer.invoke('orbit:importSession'),
   phoneHealth: () => ipcRenderer.invoke('orbit:phoneHealth'),
   fleetSnapshot: () => ipcRenderer.invoke('orbit:fleetSnapshot'),
+  fleetAgents: () => ipcRenderer.invoke('orbit:fleetAgents'),
+  fleetAddAgent: input => ipcRenderer.invoke('orbit:fleetAddAgent', input),
+  fleetRemoveAgent: id => ipcRenderer.invoke('orbit:fleetRemoveAgent', id),
   fleetAccess: request => ipcRenderer.invoke('orbit:fleetAccess', request),
   fleetAddKeys: input => ipcRenderer.invoke('orbit:fleetAddKeys', input),
   fleetUseSavedKey: connectionId => ipcRenderer.invoke('orbit:fleetUseSavedKey', connectionId),

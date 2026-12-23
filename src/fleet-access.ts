@@ -4,6 +4,8 @@ import type { ProviderKind } from './shared';
 
 /** What the owner is about to start. The main process answers with what it would enforce, and starts nothing. */
 export type FleetAccessRequest =
+  /** An agent program by its name. It always works in a separate copy. */
+  | { kind: 'agent'; name: string; autonomy?: FleetAutonomy; spendCapUsd?: number }
   | { kind: 'task'; provider: ProviderKind | 'any'; model: string; workspace?: string; autonomy?: FleetAutonomy; separate?: boolean;
       browse?: FleetBrowse; readPage?: string; spendCapUsd?: number }
   | { kind: 'plan'; model: string; tasks: { name: string; scope: string }[] }
@@ -12,7 +14,7 @@ export type FleetAccessRequest =
   | { kind: 'run'; id: string };
 
 /** Who sends the bill. `unknown` is Ollama before it has said where the model runs, `no-key` a provider that can't start. */
-export type AccessBilling = 'key' | 'custom' | 'codex' | 'local' | 'ollama-cloud' | 'unknown' | 'no-key';
+export type AccessBilling = 'key' | 'custom' | 'codex' | 'local' | 'ollama-cloud' | 'unknown' | 'no-key' | 'agent';
 
 export interface AccessModel {
   /** Absent when any provider would do and none has a key. */
@@ -35,6 +37,8 @@ export interface AccessModel {
 export type AccessCommands = 'none' | 'unavailable' | { temp: string };
 
 export interface FleetAccess {
+  /** A separate program does the work, so most of what it can touch isn't Orbit's to limit. */
+  agent?: string;
   /** 'worker-copy' is one folder in a copy for each worker. */
   place: 'none' | 'folder' | 'copy' | 'worker-copy';
   /** The folder itself, or the folder that holds the copies. */
@@ -54,6 +58,8 @@ export interface FleetAccess {
     held: boolean;
     /** Paid models without a price that is known beforehand, so nothing limits their last reply. */
     open: string[];
+    /** Priced models whose hidden thinking no limit covers, so their last reply can cost more than was set aside. */
+    thinking?: string[];
     /** Models whose replies Orbit may not be able to price, so the cap can't measure them. */
     unpriced: string[] };
   models: AccessModel[];

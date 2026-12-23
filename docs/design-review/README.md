@@ -56,3 +56,13 @@ Pairs named `*-tide-dark-*` and `*-tide-light-*`, made the same way as the Geist
 | `desktop-approval-tide` | Waiting for approval has its own yellow. It used to borrow the accent. |
 
 `desktop-icon-flat-before.png` and `-after.png` are the 256 px app icon from `scripts/icon.mjs`. The dot is one flat amber now, like on Android.
+
+## Local model first
+
+Pairs named `*-local-first-dark-*` and `*-local-first-light-*`, 1280 × 800 at 2x, from the accessibility check's sample data.
+
+| Screen | What changed |
+| --- | --- |
+| `desktop-setup-local-first` | A free model on this PC comes first and stands out, with what it needs. Then an API key, then the ChatGPT plan. |
+| `desktop-setup-ollama-missing-local-first` | Without Ollama, the steps are spelled out and its download page is the main action. |
+| `desktop-empty-local-first` | One line with the real limits instead of two lines of description. |

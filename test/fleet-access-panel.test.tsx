@@ -64,6 +64,9 @@ it('says that a reply can pass the cap only for a model that has no price before
   expect(cap(true, [])).not.toMatch(/past the cap|without counting/);
   expect(cap(false, ['OpenRouter · m'])).toMatch(/OpenRouter · m before a reply, so its last reply can go past the cap\. If such a reply breaks off, it can be billed without counting here\./);
   expect(cap(false, ['OpenRouter · m'])).not.toContain('sets aside');
+  const thinking = row(html({ ...task, cap: { micros: 1_000_000, held: false, open: [], thinking: ['xAI · grok'], unpriced: [] } }), 'Spending cap');
+  expect(thinking).toContain('The limit on a reply from xAI · grok leaves out its hidden thinking');
+  expect(thinking).not.toMatch(/doesn’t know the price|sets aside|may not learn/);
   // In a lead run the worker's whole share stays counted.
   expect(cap(false, ['OpenRouter · m'], 'run')).not.toContain('without counting');
 });
@@ -109,4 +112,14 @@ it('is a named region next to the buttons that approve or continue a lead run', 
     expect(shown.indexOf('fleet-access')).toBeLessThan(shown.indexOf(button));
   }
   for (const phase of ['running', 'ready', 'applied'] as const) expect(panel(phase)).not.toContain('fleet-access');
+});
+
+it('says that an agent program is not limited by Orbit, in both languages', async () => {
+  const agent: FleetAccess = { agent: 'Gemini <b>CLI', place: 'copy', path: 'C:\\Orbit\\worktrees', edits: 'sensitive', commands: 'none', checks: 'none', web: 'off', cap: { micros: 2_000_000, held: false, open: ['g'], unpriced: ['g'] },
+    models: [{ model: 'Gemini', billing: 'agent' }] };
+  const shown = html(agent, { kind: 'agent' });
+  expect(shown).toContain('Gemini &lt;b&gt;CLI is a separate program that runs as you');
+  for (const part of ['command sandbox doesn’t cover it', 'also without asking', 'Any file your account can read', 'Orbit doesn’t limit or see it', 'doesn’t read its sign-in', 'US$2.00 doesn’t cover this agent', 'Billed by the agent’s own account']) expect(text(shown)).toContain(part);
+  await language('zh-CN');
+  expect(text(html(agent, { kind: 'agent' }))).toContain('由代理程序自己的账户付费');
 });

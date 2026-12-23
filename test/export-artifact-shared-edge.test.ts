@@ -96,7 +96,7 @@ describe('artifact edits edge cases', () => {
 describe('shared helpers', () => {
   it('requires a key only for hosted providers', () => {
     const kinds = Object.keys(presets) as ProviderKind[];
-    expect(kinds.filter(requiresProviderKey).sort()).toEqual(['anthropic', 'deepseek', 'google', 'groq', 'mistral', 'openai', 'openrouter']);
+    expect(kinds.filter(requiresProviderKey).sort()).toEqual(['anthropic', 'deepseek', 'google', 'groq', 'mistral', 'openai', 'openrouter', 'xai']);
     for (const kind of kinds) {
       const { url } = presets[kind];
       if (kind === 'custom') expect(url).toBe('');

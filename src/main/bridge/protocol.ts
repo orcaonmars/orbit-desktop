@@ -47,6 +47,8 @@ export interface FleetTaskView {
   question?: string;
   /** Echo only when submitting an answer to this exact question. */
   questionRevision?: string;
+  /** A running agent asks for permission. Without `step` the phone can only decline, and the PC shows the whole request. */
+  approval?: { id: string; step?: StepView };
   /** Present for a task from a Fleet goal plan. Stopping any running plan task stops the whole plan. */
   plan?: { id: string; number: number; total: number };
 }
@@ -101,6 +103,7 @@ export type Request =
   | ({ id: number; type: 'fleet.startCappedText'; spendCapUsd: number } & FleetText)
   | ({ id: number; type: 'fleet.startShared'; folder: string; folderName: string } & SharedFleetStart)
   | { id: number; type: 'fleet.control'; task: string; action: FleetAction }
+  | { id: number; type: 'fleet.decide'; task: string; approval: string; approve: boolean; confirmRisk?: boolean }
   | { id: number; type: 'fleet.steer'; task: string; text: string }
   | { id: number; type: 'fleet.answer'; task: string; text: string; questionRevision?: string };
 
@@ -258,6 +261,13 @@ export function parseRequest(raw: Buffer, fixtureLeadTimeline = false): Request 
     case 'fleet.control': {
       if (input.action !== 'pause' && input.action !== 'resume' && input.action !== 'stop') throw new ProtocolError('bad-request', 'Choose pause, resume or stop.');
       return { ...base, type: 'fleet.control', task: id(input.task, 'task'), action: input.action };
+    }
+    case 'fleet.decide': {
+      if (Object.keys(input).some(key => !['id', 'type', 'task', 'approval', 'approve', 'confirmRisk'].includes(key))) throw new ProtocolError('bad-request', 'Answer one request.');
+      if (typeof input.approve !== 'boolean') throw new ProtocolError('bad-request', 'Choose approve or reject.');
+      if (input.confirmRisk !== undefined && typeof input.confirmRisk !== 'boolean') throw new ProtocolError('bad-request', 'The risk confirmation is invalid.');
+      return { ...base, type: 'fleet.decide', task: id(input.task, 'task'), approval: id(input.approval, 'approval'), approve: input.approve,
+        ...(input.confirmRisk === undefined ? {} : { confirmRisk: input.confirmRisk }) };
     }
     case 'fleet.steer':
       return { ...base, type: 'fleet.steer', task: id(input.task, 'task'), text: text(input.text, steerTextLimit, 'guidance') };

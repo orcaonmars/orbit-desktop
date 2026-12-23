@@ -30,11 +30,22 @@ const chinese = new Map<string, string>([
   // Notifications
   ['Your reply is ready.', '回复已就绪。'],
   ['A fleet task finished.', '一项 Fleet 任务已完成。'],
+  // Adding an agent
+  ['Add an agent', '添加代理程序'],
+  ['Let Fleet start this program?', '允许 Fleet 启动这个程序吗？'],
+  ['It runs as you, with its own tools, sign-in and bill. Orbit can’t limit what it does. It starts only when you choose it for a task.', '它以你的身份运行，使用自己的工具、登录和账单。Orbit 无法限制它的行为。只有你为任务选择它时，它才会启动。'],
+  ['Add agent', '添加代理程序'],
   // Update restart
   ['Restart Orbit', '重启 Orbit'],
   ['Unsaved text and attachments will be lost.', '未保存的文字和附件将会丢失。'],
   ['Cancel', '取消'],
   ['Restart to update', '重启以更新'],
+  // Update question
+  ['Should Orbit check for updates?', '要让 Orbit 检查更新吗？'],
+  ['Orbit would ask GitHub for a newer release at each start and every four hours, and download it. GitHub sees your IP address. Nothing is installed until you choose to restart. You can change this in Settings.',
+    'Orbit 会在每次启动时以及每四小时向 GitHub 查询新版本，并下载它。GitHub 会看到你的 IP 地址。在你选择重启之前不会安装任何内容。你可以在“设置”中更改。'],
+  ['Don’t check', '不检查'],
+  ['Check for updates', '检查更新'],
   ['Open link', '打开链接'],
   ['Open this address in your browser?', '要在浏览器中打开这个地址吗？'],
   ['Open', '打开'],

@@ -125,7 +125,7 @@ The Library accepts Orbit Android prompts, personas, and chat backups.
 
 ## Use Orbit from your phone
 
-Pair [Orbit for Android](https://github.com/orcaonmars/Orbit) to watch Fleet tasks, start a text task, send guidance, answer a question or stop work. A question is tied to the exact request you saw. If it changes, refresh before replying. Fleet approvals stay on the PC. Keep pairing codes private.
+Pair [Orbit for Android](https://github.com/orcaonmars/Orbit) to watch Fleet tasks, start a text task, send guidance, answer a question or stop work. A question is tied to the exact request you saw. If it changes, refresh before replying. Requests from an agent program can be answered on a phone that supports them, when it can show the whole request. Other Fleet approvals stay on the PC. Keep pairing codes private.
 
 Follow [Pair Orbit Desktop with Android](PAIRING.md) to connect on your local network
 or a private Tailscale network. On Android, choose **Orbit Desktop** from the sidebar
@@ -162,7 +162,7 @@ If something on your PC, such as another program using the project's Git files, 
 
 Each model on the list has its own provider, so one run can use, for example, an Anthropic lead, OpenAI and OpenRouter workers, and a free model on your PC. Add a key for each provider in **Keys** first. You can name a model or a provider in the goal, such as "use OpenRouter for the tests".
 
-Orbit knows standard prices for common OpenAI, Anthropic and Google models, and OpenRouter reports the cost of each reply. For any other hosted model, such as one from Mistral, Groq or DeepSeek, Orbit asks for its input and output price and uses that for estimates and the spending cap. Copy both from the provider's price page. If they are too low, the cap will be too. A custom server can't be used in a lead run yet.
+Orbit knows standard prices for common OpenAI, Anthropic and Google models, and OpenRouter reports the cost of each reply. For any other hosted model, such as one from Mistral, Groq, DeepSeek or xAI, Orbit asks for its input and output price and uses that for estimates and the spending cap. Copy both from the provider's price page. If they are too low, the cap will be too. A custom server can't be used in a lead run yet.
 
 ### See which models work for you
 
@@ -172,7 +172,7 @@ Once a model has at least three results at one kind of task, the lead sees them 
 
 ### Spending limits for a lead run
 
-The cap covers the whole run, including the lead's own requests. You can also set a cap for each worker. When a worker has used 85% of its cap, or the run 85% of its own, Orbit pauses that worker between replies and asks you on the PC and on a paired phone. Let it continue with the amount shown, choose a cheaper model, or leave the task out. If continuing needs a higher cap for the run, the button names that amount too. The last reply before a pause can end past the 85%. Before each reply Orbit sets aside the most it can cost and limits its length to fit, so with a small cap and an expensive model a reply can be cut short, or not start at all. Only a model whose price Orbit doesn't know beforehand can pass the cap by its last reply. The panel before the run names those.
+The cap covers the whole run, including the lead's own requests. You can also set a cap for each worker. When a worker has used 85% of its cap, or the run 85% of its own, Orbit pauses that worker between replies and asks you on the PC and on a paired phone. Let it continue with the amount shown, choose a cheaper model, or leave the task out. If continuing needs a higher cap for the run, the button names that amount too. The last reply before a pause can end past the 85%. Before each reply Orbit sets aside the most it can cost and limits its length to fit, so with a small cap and an expensive model a reply can be cut short, or not start at all. A model whose price Orbit doesn't know beforehand can pass the cap by its last reply, and so can an xAI model, because its hidden thinking has no limit. The panel before the run names those.
 
 In Full autonomy Orbit doesn't ask. Work stops at the cap you set.
 
@@ -254,6 +254,14 @@ Open **Add guidance** on a task that is still working, write a short note such a
 When a folder task's folder is inside a Git repository, tick **Work in a separate copy**. Fleet makes a Git worktree on a new `orbit/` branch from the folder's last commit, so tasks running side by side never edit the same files. Uncommitted changes in your folder are not included. When the task is not running, **Keep as branch** commits what is left and removes the copy; **Discard copy** removes the copy and its branch. Removing the task keeps its work on the branch.
 
 Each running task gets a port of its own in `PORT`, so two tasks can start the same project's server at once. A separate copy installs its own packages, and downloads for npm, pnpm, Yarn, pip, uv, NuGet, Gradle, Go and Cargo go to a temporary folder that Orbit removes with the copy. The first install in a new copy therefore takes longer.
+
+### Use an agent you already have
+
+A Fleet task can run Gemini CLI, OpenCode or Copilot CLI instead of a model. Install it and sign in with it first. In **New task**, choose it under **Agent programs on this PC**, then choose a folder in a Git project. **Add another agent program** takes the command that starts any other agent for the [Agent Client Protocol](https://agentclientprotocol.com). Orbit never installs, updates or starts one by itself.
+
+The agent is a separate program that runs as you. It works in a separate copy, but Orbit can't keep it there, and it can act without asking. Read **What this run can touch** before you start. When it asks, you see what it says it will do. Orbit refuses blocked commands, files outside the copy and secret files. **Make changes automatically** lets it edit ordinary files in the copy when it asks.
+
+Its own account pays. Orbit can't measure that, so a spending cap needs a separate yes for each task. When the agent finishes, the task lists the files that really changed. Look at them, then choose **Keep as branch** or **Discard copy**. After a crash, a restart of Orbit or a long silence, nothing starts again until you choose **Resume**, which opens a new session in the same copy.
 
 ### Schedules
 

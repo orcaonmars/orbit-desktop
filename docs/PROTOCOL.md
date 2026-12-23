@@ -199,11 +199,12 @@ The phone can see and control the desktop task fleet through the same paired, en
 | `fleet.startShared` | `goal`, `model`, `provider?`, `title?` as above, `folder`, `folderName`, `maxTurns?`, `budgetHours?`, `spendCapUsd?` (US$0.01 to 1000) | A new task in the explicitly selected shared folder. See below. |
 | `fleet.control` | `task` (id), `action`: `pause`, `resume` or `stop` | `{}` |
 | `fleet.steer` | `task` (id), `text` (up to 2000 characters) | `{}`. The task reads the guidance on its next turn and keeps it in its instructions, as when it is added on the desktop. Refused with `denied` and a plain reason when the task has ended, is waiting for an answer, or already has five unread notes. Older desktops answer `unsupported`. |
+| `fleet.decide` | `task` (id), `approval` (id), `approve` (true or false), `confirmRisk?` | `{}`. Answers one request of a running agent. See [below](#answering-a-fleet-agent). |
 | `fleet.answer` | `task` (id), `questionRevision` (id), `text` (up to 4000 characters) | `{}`. One explicit answer for the current question. A missing, stale or already used revision returns `denied`. |
 
-A spending cap stops **the next turn** when the most it could cost no longer fits. Only a model without a known price can go over it, by its final turn. If a turn cannot be priced, the task pauses for review. An omitted cap retains the ordinary start behavior.
+A spending cap stops **the next turn** when the most it could cost no longer fits. Only an xAI model, or one without a known price, can go over it, by its final turn. If a turn cannot be priced, the task pauses for review. An omitted cap retains the ordinary start behavior.
 
-A fleet task view has these fields: `id`, `title`, `goal` (up to 500 characters), `provider`, `model`, `status` (`queued`, `waiting-key`, `running`, `paused`, `needs-attention`, `done` or `stopped`), `health` (`healthy`, `stalled`, `drifting`, `looping` or `finished`), `healthNote` (up to 200 characters), `turns`, `maxTurns` and `updated` (a time in milliseconds), and, when they apply, `budget` (the time left, in words) and `question` (up to 1000 characters, only while the task waits for an answer).
+A fleet task view has these fields: `id`, `title`, `goal` (up to 500 characters), `provider`, `model`, `status` (`queued`, `waiting-key`, `running`, `paused`, `needs-attention`, `done` or `stopped`), `health` (`healthy`, `stalled`, `drifting`, `looping` or `finished`), `healthNote` (up to 200 characters), `turns`, `maxTurns` and `updated` (a time in milliseconds), and, when they apply, `budget` (the time left, in words) and `question` (up to 1000 characters, only while the task waits for an answer) and `approval` (while a running agent asks for permission).
 
 ### Starting Fleet in a shared folder
 
@@ -272,8 +273,23 @@ phones. After a disconnect, refresh the list. Never replay an answer, substitute
 a newer revision for an old draft or fall back to a bare task id. If no revision
 is present (including older desktops or a partial preview), answer on the PC.
 Older phones may still view, steer and stop tasks but must update to send answers.
-Fleet approvals stay on the PC. Missing Fleet access returns `fleet-disabled`;
+Other Fleet approvals stay on the PC. Missing Fleet access returns `fleet-disabled`;
 a PC without Fleet returns `unsupported`.
+
+### Answering a Fleet agent
+
+A task with `provider: "agent"` runs a separate agent program that the owner chose on the PC. A phone can't
+start or name one. When `hello` has `fleetDecide: true`, a waiting request appears as `approval`:
+`{ "id": "<approval id>", "step"?: { ... } }`. `step` is an ordinary step view: a `command` with `risks`, or a `diff`.
+Without `step` the phone can't show the whole request, so offer only Decline and say that the PC shows it.
+
+```json
+{ "id": 14, "type": "fleet.decide", "task": "notes", "approval": "0b9f…", "approve": true, "confirmRisk": true }
+```
+
+A `step` with `risks` needs a second confirmation, sent as `confirmRisk`. The first valid answer wins across the PC
+and all phones. A missing, stale or already used id returns `denied`. Orbit refuses blocked commands before anyone is
+asked, and checks again on approval. The text is what the agent says it will do, so present it as that. Older phones ignore `approval`.
 
 ### Steering the Fleet lead
 

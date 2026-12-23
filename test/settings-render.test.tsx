@@ -42,6 +42,13 @@ describe('settings sections', () => {
     expect(headings).toEqual(['General', 'Model connection', 'Drive for Windows', 'Workspace approvals', 'Commands Orbit never runs', 'Full autonomy', 'Keep work going', 'Appearance', 'Personal', 'Memory', 'Archived chats']);
   });
 
+  it('offers update checks only in a copy that can update itself, and never turned on before an answer', () => {
+    const box = (html: string) => /<input([^>]*)>Check for updates/.exec(html)?.[1];
+    expect(render(defaultData())).not.toContain('Check for updates');
+    expect(box(render({ ...defaultData(), updatable: true }))).not.toContain('checked');
+    expect(box(render({ ...defaultData(), updatable: true, checkUpdates: true }))).toContain('checked');
+  });
+
   it('has at most one Advanced disclosure in a section, and no other disclosure', () => {
     for (const kind of Object.keys(presets) as Connection['kind'][]) {
       const saved = connection(kind);

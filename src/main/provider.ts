@@ -421,6 +421,9 @@ export function reasoning(connection: Connection) {
   return {};
 }
 
+/** Services that report usage in a stream when asked. Fleet can reach the LM Studio endpoint through a custom connection too. */
+const asksUsage = ({ kind, url }: Connection) => ['openai', 'google', 'anthropic', 'ollama', 'xai'].includes(kind) || providerUrl(kind, url) === presets.lmstudio.url;
+
 /** Where a request ends up, for the owner to agree to. Ollama passes some models on, so its address alone would mislead. */
 export function recipientOf({ kind, url, model }: Connection) {
   const { origin } = new URL(providerUrl(kind, url));
@@ -517,10 +520,7 @@ export async function streamChat(connection: Connection, key: string | undefined
           ? { thinking: { type: 'disabled' } } : {}),
         ...(cache === 'gateway' ? { cache_control: { type: 'ephemeral' } } : {}),
         ...(relay && wait?.noteLimit ? { max_tokens: wait.noteLimit } : {}),
-        // Fleet can reach the same LM Studio endpoint through a custom connection.
-        ...(['openai', 'google', 'anthropic', 'ollama'].includes(connection.kind)
-          || providerUrl(connection.kind, connection.url) === presets.lmstudio.url
-          ? { stream_options: { include_usage: true } } : {}),
+        ...(asksUsage(connection) ? { stream_options: { include_usage: true } } : {}),
         messages: system ? [{ role: 'system', content: system }, ...turns] : turns,
         // A search can never run a task tool, even through a general model gateway.
         ...(tools?.length && !connection.webSearch ? { tools } : {}),
@@ -575,8 +575,7 @@ export async function photoCompletion(connection: Connection, key: string | unde
   sending();
   const response = await request(connection, 'chat/completions', key, signal, {
     model: connection.model, ...reasoning(connection), stream: true,
-    ...(['openai', 'google', 'anthropic', 'ollama'].includes(connection.kind)
-      || providerUrl(connection.kind, connection.url) === presets.lmstudio.url ? { stream_options: { include_usage: true } } : {}),
+    ...(asksUsage(connection) ? { stream_options: { include_usage: true } } : {}),
     ...(strict ? { max_completion_tokens: outputLimit } : { max_tokens: outputLimit }),
     messages: [{ role: 'system', content: photos && !strict ? system + ' ' + jsonNotes(photos.labels) : system }, { role: 'user', content }],
     ...(schema ? { response_format: { type: 'json_schema', json_schema: { name: 'photo_notes', strict: true, schema } } } : {}),

@@ -84,7 +84,7 @@ export function OllamaSetup({ onModels, disabled, children }: {
         {canPull && uiText(en.ollama_recommended)}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {(status?.state === 'missing' || canPull) && <div className="form-actions">
-        {status?.state === 'missing' && <button type="button" className="secondary" disabled={disabled}
+        {status?.state === 'missing' && <button type="button" className="primary" disabled={disabled}
           onClick={() => void openOllamaDownload(() => window.orbit.ollamaDownload(), setError)}>{uiText(en.download_ollama)}</button>}
         {canPull && <button type="button" className="primary" data-pull disabled={disabled}
           onClick={() => void refresh(true)}>{uiText(en.get_2_gb, recommendedOllamaModel)}</button>}
