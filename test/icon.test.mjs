@@ -64,6 +64,9 @@ it.each(images)('draws a decoded $size px Orbit tile, ring, tail and sun', ({ si
   expect(Math.max(...centre.slice(0, 3))).toBeLessThan(90);
   const [sr, sg, sb, sa] = look(68.5, 39.5);
   expect([sa, sr > 240, sg > 110 && sg < 225, sb < 110]).toEqual([255, true, true, true]);
+  // The dot is flat, and the same amber as on Android.
+  expect(look(68.5, 39.5)).toEqual([0xFF, 0xAC, 0x30, 255]);
+  if (size >= 48) for (const [x, y] of [[66, 37], [71, 42], [68.5, 35.8]]) expect(look(x, y)).toEqual([0xFF, 0xAC, 0x30, 255]);
   const [rr, rg, rb, ra] = look(54, 74.5);
   expect([ra, rr > 240, rg > 200, rb > 140]).toEqual([255, true, true, true]);
   if (size >= 32) {

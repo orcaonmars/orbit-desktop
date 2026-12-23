@@ -345,6 +345,10 @@ details.thought-line { display:block; }
 .form-grid label { display:grid; align-content:start; gap:4px; font-size:var(--type-label); font-weight:600; }
 .form-grid label span { display:contents; }
 .form-grid .wide { grid-column:1/-1; }
+/* A model field and its Refresh models are one group: side by side when there is room, the button right under the field when not. */
+.model-field { margin-top:var(--space-3); display:flex; flex-wrap:wrap; align-items:flex-end; gap:var(--space-2); min-width:0; }
+.model-field label { flex:1 1 220px; min-width:0; }
+.model-field button { flex:none; max-width:100%; }
 .provider-setup .form-actions { justify-content:flex-start; flex-wrap:wrap; padding-top:8px; }
 .provider-setup progress { display:block; width:100%; height:8px; margin:12px 0; accent-color:var(--accent-fill); }
 .form-grid input,.form-grid select,.form-grid textarea { min-width:0; width:100%; padding:8px 8px; border:1px solid var(--line); border-radius:var(--radius-small); background:var(--bg); font-size:var(--type-note); font-weight:400; }
@@ -564,7 +568,6 @@ kbd { display:inline-block; font:var(--type-micro)/1.2 var(--code-font); padding
 .setting-card:is([aria-labelledby^="settings-"],[aria-labelledby="drive-title"]) .appearance-row { border-block-start:1px solid var(--rule);
   padding-top:var(--space-3); margin-top:var(--space-3); }
 .settings-options { border:1px solid var(--rule); border-radius:var(--radius-control); padding:0 var(--space-3); background:var(--bg); }
-.appearance .settings-options { margin-top:var(--space-4); }
 .settings-options summary { padding:var(--space-3) 0; font-size:var(--type-note); font-weight:600; cursor:pointer; }
 .settings-options summary::marker { color:var(--accent); }
 .settings-options .appearance-row:first-of-type { margin-top:0; }
@@ -833,6 +836,13 @@ label.upload-review { cursor:pointer; }
 .image-viewer img { display:block; width:auto; height:auto; max-width:100%; max-height:calc(100vh - 112px); object-fit:contain; }
 .image-viewer section > div { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 
+/* What one reply cost: a quiet line, with the rest on hover or focus. It opens upward, like the reply's menus. */
+.reply-cost { position:relative; margin-top:var(--space-1); color:var(--muted); font-size:var(--type-label); font-variant-numeric:tabular-nums; }
+.reply-cost button { position:relative; z-index:6; min-height:24px; max-width:100%; padding:0; color:inherit; font:inherit; text-align:start; overflow-wrap:anywhere; cursor:default; }
+.reply-cost-details { position:absolute; z-index:5; bottom:100%; left:0; display:grid; gap:var(--space-1); width:max-content; max-width:min(420px,100%);
+  padding:var(--space-2) var(--space-3); border:1px solid var(--line); border-radius:var(--radius-control); background:var(--surface); box-shadow:var(--menu-shadow);
+  color:var(--text); overflow-wrap:anywhere; }
+.reply-cost-details[hidden] { display:none; }
 .chat-usage { align-self:stretch; color:var(--muted); font-size:var(--type-note); font-variant-numeric:tabular-nums;
   overflow-wrap:anywhere; margin-block:var(--space-2); }
 .chat-usage summary { width:fit-content; max-width:100%; cursor:pointer; padding:var(--space-2); }
@@ -1744,25 +1754,20 @@ input[type=checkbox]:focus-visible { outline:2px solid var(--accent); outline-of
 @media (forced-colors: active) { .quick-snip img { border-color: CanvasText; } }
 
 /* One disclosure mark: a small chevron that turns, never the browser's triangle. */
-:is(details.quick-settings,.settings-options,.library-import,.phone-network,.task-model-options,.fleet-options,.fleet-results,
+:is(.settings-options,.library-import,.phone-network,.task-model-options,.fleet-options,.fleet-results,
   .chat-usage,.screenshot-raw,.web-answer,.tool-output,.photo-review-dialog details) > summary { list-style:none; }
-:is(details.quick-settings,.settings-options,.library-import,.phone-network,.task-model-options,.fleet-options,.fleet-results,
+:is(.settings-options,.library-import,.phone-network,.task-model-options,.fleet-options,.fleet-results,
   .chat-usage,.screenshot-raw,.web-answer,.tool-output,.photo-review-dialog details) > summary::-webkit-details-marker { display:none; }
-:is(details.quick-settings,.settings-options,.library-import,.phone-network,.task-model-options,.fleet-options,.fleet-results,
+:is(.settings-options,.library-import,.phone-network,.task-model-options,.fleet-options,.fleet-results,
   .chat-usage,.screenshot-raw,.web-answer,.tool-output,.photo-review-dialog details) > summary::before {
   content:''; display:inline-block; width:5px; height:5px; margin-inline-end:var(--space-3); vertical-align:.2em;
   border-right:1.5px solid var(--muted); border-bottom:1.5px solid var(--muted);
   transform:rotate(-45deg); transition:transform var(--motion-tap) var(--easing); }
-:is(details.quick-settings,.settings-options,.library-import,.phone-network,.task-model-options,.fleet-options,.fleet-results,
+:is(.settings-options,.library-import,.phone-network,.task-model-options,.fleet-options,.fleet-results,
   .chat-usage,.screenshot-raw,.web-answer,.tool-output,.photo-review-dialog details)[open] > summary::before { transform:rotate(45deg); }
-details.quick-settings { display:block; border:1px solid var(--rule); border-radius:var(--radius-control); padding:0 var(--space-3); background:var(--bg); }
-details.quick-settings > summary { padding:var(--space-3) 0; font-size:var(--type-note); font-weight:600; cursor:pointer; }
-details.quick-settings[open] { background:var(--surface); padding-bottom:var(--space-3); }
-details.quick-settings[open] > summary + * { margin-top:0; }
 @media (forced-colors: active) {
-  :is(details.quick-settings,.settings-options,.fleet-options,.fleet-results,.chat-usage,.screenshot-raw) > summary::before { border-color:CanvasText; }
+  :is(.settings-options,.fleet-options,.fleet-results,.chat-usage,.screenshot-raw) > summary::before { border-color:CanvasText; }
 }
-p + details.quick-settings, .checkbox + details.quick-settings { margin-top:var(--space-3); }
 
 /* Settings: a section list on the left, flat sections on the right split by a rule, one primary button per section. */
 .settings > .page-inner { max-width:1040px; }
@@ -1779,13 +1784,21 @@ p + details.quick-settings, .checkbox + details.quick-settings { margin-top:var(
 .settings-sections .section-icon { display:none; }
 .settings-sections .section-label { margin-bottom:var(--space-4); }
 .settings-sections .section-label h2 { font-size:var(--type-title); font-weight:600; }
-.settings-sections :is(details.quick-settings,.settings-options) { border:0; border-block:1px solid var(--rule); border-radius:0;
-  background:none; padding:0; }
-.settings-sections :is(details.quick-settings,.settings-options)[open] { background:none; padding-bottom:var(--space-3); }
-.settings-sections details.quick-settings { margin:0; }
-.settings-sections details.quick-settings + details.quick-settings { margin-top:-1px; }
-.settings-sections :not(details) + details.quick-settings, .settings-sections details.quick-settings + :not(details) { margin-top:var(--space-4); }
-.settings-sections .appearance .settings-options { margin-top:var(--space-4); }
+.settings-sections .settings-options { border:0; border-block:1px solid var(--rule); border-radius:0;
+  background:none; padding:0; margin-top:var(--space-4); }
+.settings-sections .settings-options:last-child { border-bottom:0; margin-bottom:calc(-1 * var(--space-3)); }
+.drive-apps { margin-bottom:var(--space-4); }
+.drive-apps p { margin:0; }
+.settings-sections .settings-options[open] { background:none; padding-bottom:var(--space-4); }
+/* The named parts of an Advanced disclosure: a small heading and a rule, never a second disclosure. */
+.settings-group { display:grid; gap:var(--space-2); padding-top:var(--space-4); }
+.settings-options > * + .settings-group { margin-top:var(--space-4); border-top:1px solid var(--rule); }
+.settings-options > summary + .settings-group { margin-top:0; padding-top:var(--space-1); border-top:0; }
+.settings-group > * { margin:0; }
+.settings-group h3 { font-size:var(--type-note); font-weight:600; }
+.settings-group > label:not(.checkbox) { display:grid; gap:var(--space-1); max-width:280px; }
+.settings-group > label:not(.checkbox) > :is(select,input) { font:inherit; color:var(--text); border:1px solid var(--line); padding:var(--space-2) var(--space-3); }
+.settings-group .form-actions { justify-content:flex-start; padding-top:0; }
 @media (max-width:860px) {
   .settings-layout { grid-template-columns:minmax(0,1fr); gap:var(--space-4); }
   .settings-nav { position:static; display:flex; overflow-x:auto; scrollbar-width:none; gap:var(--space-1); padding-bottom:var(--space-2); border-bottom:1px solid var(--rule); }
