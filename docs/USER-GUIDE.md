@@ -27,6 +27,10 @@ Reopen a chat, project or Quick Ask to continue typing where you left off. Orbit
 
 Sending a message or deleting its chat clears that draft. In Quick Ask, press **Ctrl+N** to start over. Temporary chats, attachments you have yet to send and unsaved Canvas edits stay in the current session.
 
+## See a diagram
+
+When a reply has a `mermaid` block, choose **Canvas** above it to see the diagram. It is drawn on this PC, without links or pictures. Choose **Code** for its text and **Copy** to take the text elsewhere. A diagram that is too large, takes too long or has a mistake shows its text instead.
+
 ## Work in a project
 
 Choose **New task**, open a folder and ask for a plan. Plan can inspect files. **Start** switches to Act. File writes show a diff and commands show a preview by default. Open **Task controls** to allow, ask about or deny individual tools. General PowerShell commands always need approval. File restores also require review.
@@ -222,6 +226,15 @@ After you apply a run, its **Fleet lead** tab has an **Undo** button until you c
 - For a run applied with an older version, Orbit looks for proof in Git. If Git doesn't show how the work got into your branch, for example because you merged it yourself, Orbit says so and offers no undo.
 
 You can undo a run once. The run and its decision log then say so. To bring the work back, revert the undo commit in Git. Undo asks no model and costs nothing. Only you can start it, on this PC: not a paired phone, and not Full autonomy.
+
+### The review of all changes together
+
+Each worker's result is reviewed on its own. When two or more tasks changed files, the lead then sends one more request with all of the changes, to find parts that don't fit together. A model that did none of the work reviews it when the run allows one. The request stays inside the run's cap.
+
+- It is advice. Its answer appears above the final review, and you can still apply the result or send work back. If it found problems, the Windows prompt says so, and a paired phone can't approve the result.
+- After you send work back and the result changes, Orbit reviews the whole again.
+- If the cap is used up, the request fails, or you stop the run during it, the result is ready all the same. Orbit then says that nobody reviewed the whole.
+- A very long change is read only in part, and Orbit says so. If Orbit closes during this review, it isn't sent again.
 
 ### Test the result before you apply it
 

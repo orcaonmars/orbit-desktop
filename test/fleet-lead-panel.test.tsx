@@ -154,6 +154,18 @@ it('offers a change to a finished task and picks the one the failed output names
   expect(render({ ...ready, check: undefined })).not.toContain('Include the end');
 });
 
+it('shows what the review of all changes together found, or that nobody did one', async () => {
+  const ready = (whole?: LeadRunView['whole'], phase: LeadRunView['phase'] = 'ready') => render(run({ phase, branch: 'orbit/lead-1', whole }));
+  expect(ready()).not.toContain('all changes together');
+  const found = ready({ state: 'problems', reason: 'The <b>parts</b> do not fit.', findings: ['test/a.md: old\u202e name'], cut: true });
+  for (const text of ['found problems', '&lt;b&gt;parts&lt;/b&gt;', 'test/a.md: old  name', 'read only the first part', 'Review changes']) expect(found).toContain(text);
+  expect(ready({ state: 'passed' })).toContain('found no problem');
+  expect(ready({ state: 'none', reason: 'The spending cap is used up.' })).toMatch(/Nobody reviewed all changes together\..*cap is used up/s);
+  expect(ready({ state: 'asked' }, 'running')).toContain('Reviewing all changes together…');
+  await language('zh-CN');
+  expect(ready({ state: 'problems', cut: true })).not.toMatch(/changes together|first part/);
+});
+
 it('shows the checks as a clear report and offers Stop only while they run', async () => {
   const ready = (patch: Partial<LeadRunView>) => render(run({ phase: 'ready', branch: 'orbit/lead-1', checks: { commands: ['npm.cmd ci', 'npm.cmd run test'], saved: true }, ...patch }));
   let html = ready({});

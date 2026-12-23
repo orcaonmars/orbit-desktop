@@ -49,6 +49,8 @@ const leads = {
   ] }),
   'lead-interrupted': lead('interrupted', { unfinished: [{ kind: 'review', provider: 'openai', model: 'gpt-5-mini', task: 1 }] }),
   'lead-finished': lead('ready', { branch: 'orbit/lead-run1', candidate: commit('b'), checks: { commands: ['npm.cmd run build', 'npm.cmd test'], saved: true }, check }),
+  'lead-whole': lead('ready', { branch: 'orbit/lead-run1', candidate: commit('b'), whole: { state: 'problems', cut: true, reason: 'The export and its test disagree.',
+    findings: ['src/receipts/columns.ts adds “merchant”, but test/columns.test.ts still expects two columns.', 'The export notes do not name the new column.'] } }),
   'lead-applied': lead('applied', { branch: 'orbit/lead-run1', candidate: commit('b'), canUndo: true }),
 };
 const applyReview = () => ({ id: 'review-1', branch: 'main', from: commit('a'), to: commit('b'), moved: true, files: [{ change, path: change.path }, { path: 'docs/export.png' }],

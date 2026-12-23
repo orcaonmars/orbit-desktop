@@ -88,6 +88,7 @@ export const screens = {
     await button(page, 'local-coder').click(); await visible(page.locator('.compare-card').nth(1));
   } },
   'canvas': { route: 'canvas-code', open: async page => { await page.locator('.header-actions').getByRole('button', { name: 'Canvas', exact: true }).click(); await visible(page.locator('.canvas-source .token.tag').first()); } },
+  'diagram': { route: 'canvas-diagram', open: async page => { await visible(page.locator('.katex-display')); await button(page, 'Canvas').first().click(); await visible(page.getByText('Drawn offline in a sandbox.', { exact: false })); await page.locator('.canvas-preview [role=status]').waitFor({ state: 'hidden' }); } },
   'message being edited': { route: 'chat', open: async page => { await button(page, 'Edit').first().click(); await visible(page.locator('.edit-message')); } },
 
   'approval of an edit': { route: 'plan-act', open: page => visible(button(page, 'Reject')) },
@@ -175,6 +176,7 @@ export const screens = {
   'fleet lead, choosing a version': { route: 'fleet', scene: 'lead-race', open: async page => { await lead(page); await visible(page.locator('.fleet-lead-choice')); await unfold(page); } },
   'fleet lead, interrupted': { route: 'fleet', scene: 'lead-interrupted', open: lead },
   'fleet lead, finished': { route: 'fleet', scene: 'lead-finished', open: lead },
+  'fleet lead, problems in the whole result': { route: 'fleet', scene: 'lead-whole', open: async page => { await lead(page); await visible(page.getByText('The export notes do not name the new column.')); } },
   'fleet lead, review of changes': { route: 'fleet', scene: 'lead-finished', open: async page => {
     await lead(page); await button(page, 'Review changes').click(); await page.getByRole('button', { name: /^Comment: / }).first().click(); await visible(page.locator('.fleet-lead-comment textarea'));
   } },

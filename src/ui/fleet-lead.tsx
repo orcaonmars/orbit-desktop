@@ -3,7 +3,7 @@ import { standardPrice } from '../model-prices';
 import { dateLocale, message as uiText } from './locale';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { planLimits } from '../fleet-plan';
-import { leadActive, leadEstimate, leadCostOpen, leadPassedOn, leadLimits, maxLeadRate, validRate, leadPaid, leadPresets, leadSpentUp, type LeadApplyReview, type LeadCheckView, type LeadRaceEntry, type LeadDecision, type LeadModel, type LeadClosing,
+import { leadActive, leadEstimate, leadCostOpen, leadPassedOn, leadLimits, maxLeadRate, validRate, leadPaid, leadPresets, leadSpentUp, type LeadApplyReview, type LeadWholeReview, type LeadCheckView, type LeadRaceEntry, type LeadDecision, type LeadModel, type LeadClosing,
   type LeadPicks, type LeadPreset, type LeadPrice, type LeadRunView, type LeadScore, type LeadStatus, type LeadUndoReview } from '../fleet-lead';
 import { fleetLimits, type FleetKey } from '../fleet-types';
 import { efforts, type Effort } from '../preferences';
@@ -393,6 +393,17 @@ function Undo({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean })
   </section>;
 }
 
+const wholeResults = { asked: en.fleet_lead_whole_asked, passed: en.fleet_lead_whole_passed, problems: en.fleet_lead_whole_problems, none: en.fleet_lead_whole_none } as const satisfies Record<LeadWholeReview['state'], string>;
+
+/** What one more look at all finished work together found. It is advice, and the owner still decides. */
+function WholeReview({ whole }: { whole: LeadWholeReview }) {
+  return <div className={whole.state === 'problems' ? 'fleet-warning' : 'fleet-note'} role="group" aria-label={uiText(en.fleet_lead_whole)}>
+    <p>{uiText(wholeResults[whole.state])}{whole.reason && <> <bdi>{plain(whole.reason)}</bdi></>}</p>
+    {whole.findings && <ul>{whole.findings.map((item, index) => <li key={index}><bdi>{plain(item)}</bdi></li>)}</ul>}
+    {whole.cut && whole.state !== 'none' && <p>{uiText(en.fleet_lead_whole_cut)}</p>}
+  </div>;
+}
+
 /** The last review before the owner's branch changes. Opening it changes nothing. */
 function Apply({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean }) {
   const [review, setReview] = useState<LeadApplyReview>();
@@ -424,6 +435,7 @@ function Apply({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean }
   return <section className="fleet-lead-apply" aria-label={uiText(en.fleet_lead_review_title)}>
     <p>{uiText(en.fleet_lead_branch)} <code>{run.branch}</code></p>
     <p className="fleet-note">{uiText(en.fleet_lead_untouched)}</p>
+    {run.whole && <WholeReview whole={run.whole}/>}
     <Checks run={run} act={act} busy={busy} started={() => setReview(undefined)}/>
     <SendBack key={run.check?.at} run={run} act={act} busy={busy}/>
     {cancelled && <p className="fleet-note" role="status">{uiText(en.fleet_lead_not_applied)}</p>}
@@ -687,7 +699,7 @@ export function LeadPanel({ status, keys, stale, refresh }: { status?: LeadStatu
       <div className="fleet-plan-summary">
         <strong><bdi>{run.goal}</bdi></strong>
         <span className="fleet-folder-path">{run.folder}</span>
-        <p role="status">{uiText(phaseText(run))}</p>
+        <p role="status">{uiText(run.phase === 'running' && run.whole?.state === 'asked' ? en.fleet_lead_whole_asked : phaseText(run))}</p>
         {run.problem && <p className="error">{run.problem}</p>}
         <p className="fleet-note">{presets[run.provider].label} · {modelName(run)}{!leadPaid(run) ? ' · ' + uiText(en.fleet_lead_free)
           : uiText(run.unknownMicros ? en.fleet_lead_counted_of_cap : en.fleet_spent_of_cap, spent(run.spentMicros), usd(run.capMicros), spent(run.unknownMicros ?? 0)) + (leadCostOpen(run) ? ' · ' + uiText(en.fleet_lead_cost_open) : '')} · {uiText(en.fleet_lead_limits, run.parallel, run.turns, run.minutes)}</p>

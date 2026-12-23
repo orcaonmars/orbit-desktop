@@ -28,6 +28,7 @@ const leads = {
       { ...flash, kind: 'work', count: 1, micros: 97_000, unknown: 0, unknownMicros: 0 }, { ...mini, kind: 'review', count: 2, micros: 19_000, unknown: 0, unknownMicros: 0 }],
     tasks: planned.map((task, index) => ({ ...task, state: 'done', attempt: 1, attempts: accepted('w' + index, index, index ? 'd' : 'c') })),
     checks: { commands: ['npm.cmd run build', 'npm.cmd test'], saved: true },
+    whole: { state: 'passed' },
     check: { state: 'passed', at: now - 2 * minute, branch: 'main', commit: commit('b'), touched: [],
       steps: [{ command: 'npm.cmd run build', state: 'passed', ms: 4200 }, { command: 'npm.cmd test', state: 'passed', ms: 9100 }] },
     log: [...log, { seq: 3, at: now - 12 * minute, by: 'owner', kind: 'plan-approved' }, { seq: 4, at: now - 12 * minute, by: 'orbit', kind: 'worker-started', task: 1 },
