@@ -2,7 +2,8 @@
 
 ## Credentials and connections
 
-Orbit uses Windows protection for saved provider keys. When you sign in through an installed client,
+Orbit uses Windows protection for saved provider keys. On Linux it saves keys only when GNOME Keyring
+or KWallet protects them, and [refuses otherwise](NATIVE-PACKAGES.md#saved-keys-on-linux). When you sign in through an installed client,
 the client handles authentication. Orbit starts it directly, without a shell or a copy of its sign-in
 files. Local model setup uses the loopback interface.
 

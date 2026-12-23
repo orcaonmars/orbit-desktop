@@ -39,6 +39,12 @@ example in the composer is a draft. If you used **Settings** directly, choose
   the host before entering a key. Use only that server’s credentials if required.
   Enter a supported chat model ID and test before saving.
 
+## On Linux
+
+The [Linux package](NATIVE-PACKAGES.md#saved-keys-on-linux) saves a key only when GNOME Keyring or
+KWallet protects it. If Orbit says it can't, unlock or install one and restart Orbit, or use a
+local model without a key.
+
 ## If a test fails
 
 If access is denied, check the selected provider, project and model permissions.

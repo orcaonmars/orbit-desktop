@@ -199,12 +199,3 @@ describe('keys linked from Settings outside the window', () => {
     expect(await keys.read('gone')).toBeUndefined();
   });
 });
-
-it('never writes or opens credentials on Linux, even if encryption looks available', async () => {
-  const storage = new Storage(dir, undefined, 'linux');
-  await expect(storage.storeKey('c', 'synthetic')).rejects.toThrow('Saving credentials on Linux is not supported');
-  expect(fake.encrypted).toBe(0);
-  expect(await readdir(dir)).toEqual([]);
-  await writeFile(join(dir, 'credential-c.bin'), 'sealed:synthetic');
-  await expect(storage.key('c')).rejects.toThrow('Opening saved credentials on Linux is not supported');
-});
