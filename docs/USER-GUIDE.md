@@ -168,7 +168,7 @@ Once a model has at least three results at one kind of task, the lead sees them 
 
 ### Spending limits for a lead run
 
-The cap covers the whole run, including the lead's own requests. You can also set a cap for each worker. When a worker has used 85% of its cap, or the run 85% of its own, Orbit pauses that worker between replies and asks you on the PC and on a paired phone. Let it continue with the amount shown, choose a cheaper model, or leave the task out. If continuing needs a higher cap for the run, the button names that amount too. The last reply before a pause can end past the 85%, or slightly past the cap.
+The cap covers the whole run, including the lead's own requests. You can also set a cap for each worker. When a worker has used 85% of its cap, or the run 85% of its own, Orbit pauses that worker between replies and asks you on the PC and on a paired phone. Let it continue with the amount shown, choose a cheaper model, or leave the task out. If continuing needs a higher cap for the run, the button names that amount too. The last reply before a pause can end past the 85%. Before each reply Orbit sets aside the most it can cost and limits its length to fit, so with a small cap and an expensive model a reply can be cut short, or not start at all. Only a model whose price Orbit doesn't know beforehand can pass the cap by its last reply. The panel before the run names those.
 
 In Full autonomy Orbit doesn't ask. Work stops at the cap you set.
 

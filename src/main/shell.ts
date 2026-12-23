@@ -1,7 +1,8 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
-import { commandDangers, reasonsFor, stopText } from './danger';
+import { commandDangers, glob, reasonsFor, stopText } from './danger';
 import { launcherScript, sandboxEnvironment, type CommandSandbox } from './sandbox';
+import { isSecret } from './workspace';
 
 export type ShellReview = { blocked: string; risks?: never } | { blocked?: never; risks: string[] };
 
@@ -31,8 +32,23 @@ const riskRules: Rule[] = [
   { test: /\.env\b|id_rsa|\.pem\b|\.key\b|\.keystore\b|\.jks\b|\.p12\b|\.pfx\b|credentials|\bauth\.json\b|local\.properties|\.claude\.json/i, reason: secretRisk },
 ];
 
+const keyFiles = ['.env', '.env.local', '.npmrc', '.netrc', 'id_rsa', 'id_ed25519', 'server.pem', 'server.key'];
+/**
+ * Whether a command spells out the name of a key file, also in pieces or with a wildcard. A wildcard for every file, a name that is
+ * worked out while the command runs and what a program opens by itself can't be seen here.
+ */
+function namesKeyFile(source: string) {
+  const text = source.replace(/[`^]/g, '').replace(/(['"])\s*\+\s*['"]/g, '').replace(/['"]{2}/g, '');
+  return text.split(/[\s'"()|;,=<>{}&\\/:]+/).some(part => /[*?[]/.test(part)
+    ? part.length < 24 && !/^\*+(?:\.\*+)?$/.test(part) && keyFiles.some(name => glob(part.toLowerCase().replace(/\*+/g, '*'), name))
+    : part !== '.git' && isSecret(part));
+}
+
 function outsideWorkspace(source: string, workspace: string, api = path.win32) {
-  if (/(?:^|[\s'"(=,])\.\.(?:[\\/]|['"\s)]|$)/.test(source)) return true;
+  if (/(?:^|[\s'"(=,;|&{])\.\.(?:[\\/'"\s),;|&}]|$)/.test(source)) return true;
+  // Folders of the PC that .NET and rooted paths reach without a drive or a variable.
+  if (/\b(?:getfolderpath|getenvironmentvariables?|expandenvironmentvariables|getparent|getdirectoryroot)\b|\)\.parent\b/i.test(source)) return true;
+  if (/(?:^|[\s'"(=,])(?:\\(?:users|windows|programdata)\b|\/(?:users|home|mnt|[a-z])\/)/i.test(source)) return true;
   // A worker's own port is the one variable its commands may read.
   source = source.replace(/\$env:PORT\b(?!\s*=)/gi, '0');
   if (/\$env:|\$home\b|%[a-z_]+%|(?:^|[\s'"(])~(?:[\\/]|$)/i.test(source)) return true;
@@ -55,6 +71,7 @@ export function reviewShellCommand(source: string, workspace: string): ShellRevi
   if (blocked) return { blocked };
   // First what always needs a person, in the words the review shows.
   const risks = [...new Set([...reasonsFor(dangers), ...riskRules.filter(rule => rule.test.test(source)).map(rule => rule.reason)])];
+  if (!risks.includes(secretRisk) && namesKeyFile(source)) risks.push(secretRisk);
   if (outsideWorkspace(source, workspace)) risks.push(outsideRisk);
   return { risks };
 }

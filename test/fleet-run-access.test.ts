@@ -120,7 +120,7 @@ describe('models and who bills them', () => {
     noteOllama('reader-here', {});
     noteOllama('reader-away', { remote_host: 'https://ollama.com' });
     expect([billing('reader-here'), billing('reader-away'), billing('big:cloud')]).toEqual(['local', 'ollama-cloud', 'ollama-cloud']);
-    expect(models('ollama', 'reader-here').cap!.unpriced).toEqual([]);
+    expect(models('ollama', 'reader-here').cap).toMatchObject({ held: false, open: [], unpriced: [] });
     expect(models('lmstudio', 'reader').models[0].billing).toBe('local');
     expect(models('codex', 'default').models[0].billing).toBe('codex');
   });
@@ -128,7 +128,7 @@ describe('models and who bills them', () => {
   it('shows no cap as none and a refused amount as unknown', () => {
     const cap = (spendCapUsd?: number) => fleetAccess({ kind: 'task', provider: 'openai', model: 'gpt-5-mini', spendCapUsd }, context()).cap;
     expect(cap()).toBeUndefined();
-    expect(cap(2)).toEqual({ micros: 2_000_000, unpriced: [] });
+    expect(cap(2)).toEqual({ micros: 2_000_000, held: true, open: [], unpriced: [] });
     for (const wrong of [-1, 5000, NaN]) expect(cap(wrong)?.micros).toBe('unknown');
   });
 });
@@ -175,7 +175,7 @@ describe('with the running service', () => {
     await vi.waitFor(() => expect(sent.filter(item => item.body.tools).length).toBeGreaterThan(1), { timeout: 30_000 });
     const offered = tasks.map(task => sent.find(item => item.body.tools && item.body.model === task.model && item.body.messages.some(message => message.content.includes('Your part: ' + task.title)))!.body.tools!.map(tool => tool.function.name));
 
-    expect(facts).toMatchObject({ place: 'worker-copy', edits: 'sensitive', commands: 'none', web: 'off', cap: { micros: 1_000_000, unpriced: [] } });
+    expect(facts).toMatchObject({ place: 'worker-copy', edits: 'sensitive', commands: 'none', web: 'off', cap: { micros: 1_000_000, held: true, open: [], unpriced: [] } });
     expect(before).toMatchObject({ place: 'worker-copy', edits: facts.edits, commands: facts.commands, web: facts.web, cap: facts.cap });
     for (const [index, task] of tasks.entries()) {
       const worker = facts.workers!.find(item => item.number === task.group!.number)!;
@@ -224,11 +224,16 @@ describe('with the running service', () => {
     await service.addKeys({ provider: 'openai', text: 'sk-test-000000000000000000000001' });
     await service.addKeys({ provider: 'mistral', text: 'mistral-test-000000000000000000001' });
     answer(() => undefined);
-    for (const [provider, model] of [['openai', 'gpt-5-mini'], ['mistral', 'unlisted-model'], ['lmstudio', 'reader-7b']] as const) {
+    await service.addKeys({ provider: 'openrouter', text: 'sk-or-test-000000000000000000000001' });
+    for (const [provider, model] of [['openai', 'gpt-5-mini'], ['mistral', 'unlisted-model'], ['openrouter', 'maker/model'], ['lmstudio', 'reader-7b']] as const) {
       const { cap } = service.access({ kind: 'task', provider, model, spendCapUsd: 1 });
       const { id } = await service.createTask({ goal: 'Describe the notes', provider, model, spendCapUsd: 1, maxTurns: 1 });
       const done = await vi.waitFor(() => { const task = service.snapshot().tasks.find(item => item.id === id)!; expect(task.turns).toHaveLength(1); expect(task.status).not.toBe('running'); return task; }, { timeout: 10_000 });
-      expect(done.healthNote === spendUnpricedNote).toBe(cap!.unpriced.length > 0);
+      // This stand-in reports usage but no cost, which OpenRouter does.
+      if (provider !== 'openrouter') expect(done.healthNote === spendUnpricedNote).toBe(cap!.unpriced.length > 0);
+      const { body } = sent.filter(item => item.body.model === model).at(-1)! as { body: { max_tokens?: number; max_completion_tokens?: number } };
+      expect((body.max_tokens ?? body.max_completion_tokens) !== undefined).toBe(cap!.held);
+      expect(cap!.open.length > 0).toBe(!cap!.held && provider !== 'lmstudio');
     }
   }, 60_000);
 });

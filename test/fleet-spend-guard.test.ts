@@ -6,7 +6,7 @@ import { delimiter, dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { leadLimits } from '../src/fleet-lead';
 import { planLimits } from '../src/fleet-plan';
-import { fleetLimits, spendCapNote, spendCapReached, type FleetTask } from '../src/fleet-types';
+import { fleetLimits, spendCapNote, type FleetTask } from '../src/fleet-types';
 import { FleetService } from '../src/main/fleet/service';
 import { cliTestHooks } from '../src/main/installed-cli';
 import { relayTarget } from '../src/relay';

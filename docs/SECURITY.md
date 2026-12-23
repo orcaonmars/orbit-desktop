@@ -25,6 +25,24 @@ This list is a safety net, not a sandbox. It reads the command line. A script, a
 program can still do any of these things unseen. The owner can remove a default in Settings by typing
 a word; Orbit then asks every time. A phone or a model can't change the list.
 
+## Spending caps and keys
+
+Under a spending cap, Orbit works out the most a Fleet reply can cost before it sends the request: every byte of
+text counted as a token, and the longest reply it allows, hidden thinking included. It sets that amount aside on
+disk, tells the provider to stop there, and gives the unused part back once the cost arrives. When too little is
+left for a useful reply, nothing is sent. A reply that breaks off keeps its amount. This rests on the prices Orbit
+knows or you entered, and on the provider keeping to the limit. A model without a known price can pass the cap by
+its last reply. Chats, and tasks without a cap, have no such limit.
+
+Work on your ChatGPT plan never moves to an API key. When the plan is used up, the task stops.
+
+Approved commands get no provider key from Orbit, and saved keys are encrypted on disk. Orbit refuses a command
+that spells out a common key file, a path outside the folder or a variable of your account. It can't see what a
+program opens: one you approve can read `.env` in the project, and can ask Windows to open what Windows protects
+for your account, Orbit's saved keys included. Check scripts before you approve them, and keep keys out of project folders.
+
+## Drive
+
 Drive previews tasks by default. For live tasks, check the active program and press F8 on the PC to
 confirm each input. Moving the mouse pauses input. Use Stop to end the task.
 

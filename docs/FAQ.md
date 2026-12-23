@@ -47,6 +47,6 @@ automatic changes for that folder. [Fleet guide](USER-GUIDE.md#running-tasks)
 
 **Is a spending cap exact?**
 
-No. Orbit starts no new work at the cap, but providers report a cost only after a reply,
-so the last replies can end past it. Costs are estimates, except where OpenRouter reports
-its own. Set a limit in your provider's account too. [Spending limits](USER-GUIDE.md#spending-limits-for-a-lead-run)
+Not to the cent. For a model whose price Orbit knows, it sends a reply only when the most
+that reply can cost still fits. Without a known price, the last reply can end past the cap.
+Costs are estimates, except where OpenRouter reports its own. Set a limit in your provider's account too. [Spending limits](USER-GUIDE.md#spending-limits-for-a-lead-run)

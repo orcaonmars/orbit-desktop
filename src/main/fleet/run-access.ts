@@ -2,9 +2,9 @@ import { join } from 'node:path';
 import type { AccessBilling, AccessCommands, AccessModel, FleetAccess, FleetAccessRequest } from '../../fleet-access';
 import type { LeadModel, LeadRunView } from '../../fleet-lead';
 import { spendCapFromUsd, type FleetKey, type FleetTask } from '../../fleet-types';
-import { standardPrice } from '../../model-prices';
 import { isKeylessProvider, presets, type ProviderKind } from '../../shared';
 import { knownElsewhere } from '../ollama-cloud';
+import { replyPrice } from './reply-limit';
 import { sandboxTemp } from '../sandbox';
 import { editsWithoutAsking, fleetToolNames } from './steps';
 import { copiesFolder } from './worktree';
@@ -51,31 +51,37 @@ function modelsFor(provider: ProviderKind | 'any', name: string, keys: FleetKey[
   return [...places.values()];
 }
 
+type Priced = AccessModel & { own?: Parameters<typeof replyPrice>[2] };
+const costs = ({ billing }: AccessModel) => billing !== 'local' && billing !== 'no-key';
+/** Whether the most a reply can cost is known before it is sent. */
+const limited = ({ provider, model, billing, own }: Priced) => billing === 'key' && Boolean(replyPrice(provider!, model, own));
 /** Whether a reply's cost will be known, by the rules of turnCostMicros. OpenRouter reports it with each reply. */
-const priced = ({ provider, model, billing }: AccessModel, rate?: unknown) => billing === 'local' || billing === 'no-key' || provider === 'openrouter'
-  || (billing === 'key' && Boolean(rate || standardPrice(provider!, model)));
+const priced = (item: Priced) => item.provider === 'openrouter' || limited(item);
 
-function capFor(amount: () => number | undefined, unpriced: AccessModel[], worker?: () => number | undefined): FleetAccess['cap'] {
-  const names = [...new Set(unpriced.map(item => (item.provider ? presets[item.provider].label + ' · ' : '') + item.model))];
+function capFor(amount: () => number | undefined, models: Priced[], worker?: () => number | undefined): FleetAccess['cap'] {
+  const paid = models.filter(costs), names = (list: AccessModel[]) => [...new Set(list.map(item => (item.provider ? presets[item.provider].label + ' · ' : '') + item.model))];
+  const about = { held: paid.some(limited), open: names(paid.filter(item => !limited(item))), unpriced: names(paid.filter(item => !priced(item))) };
   try {
     const micros = amount(), workerMicros = worker?.();
-    return micros === undefined ? undefined : { micros, ...(workerMicros ? { workerMicros } : {}), unpriced: names };
-  } catch { return { micros: 'unknown', unpriced: names }; }
+    return micros === undefined ? undefined : { micros, ...(workerMicros ? { workerMicros } : {}), ...about };
+  } catch { return { micros: 'unknown', ...about }; }
 }
 
 /** The lead's own model first, then every model its workers may use. */
 function leadModels(lead: LeadModel, list: LeadModel[], keys: FleetKey[], run?: LeadRunView) {
-  const unpriced: AccessModel[] = [];
+  const all: Priced[] = [];
   const rows = (use: LeadModel) => {
     const found = modelsFor(use.provider, use.model, keys, run?.passedOn);
-    unpriced.push(...found.filter(item => !priced(item, use.rate)));
+    // The run saved each worker model's price when it started.
+    const own = run?.models.find(item => item.provider === use.provider && item.model === use.model) ?? use;
+    all.push(...found.map(item => ({ ...item, own })));
     return found;
   };
   const same = (item: LeadModel) => item.provider === lead.provider && item.model.trim() === lead.model.trim();
   const workers = (own: (item: LeadModel) => boolean) => run ? { workers: run.tasks.filter(task => own(run.models[task.model])).map(task => task.number) } : {};
   const alone = !list.length || list.some(same);
   const others = list.filter((item, index) => !same(item) && list.findIndex(other => other.provider === item.provider && other.model.trim() === item.model.trim()) === index);
-  return { unpriced, models: [...rows(lead).map(item => ({ ...item, role: alone ? 'both' as const : 'lead' as const, ...(alone ? workers(same) : {}) })),
+  return { all, models: [...rows(lead).map(item => ({ ...item, role: alone ? 'both' as const : 'lead' as const, ...(alone ? workers(same) : {}) })),
     ...others.flatMap(use => rows(use).map(item => ({ ...item, role: 'workers' as const, ...workers(other => other.provider === use.provider && other.model.trim() === use.model.trim()) })))] };
 }
 
@@ -91,7 +97,7 @@ export function fleetAccess(request: FleetAccessRequest, { userData, platform, k
     const browsing = browser && Boolean(request.browse) && request.readPage === undefined;
     const tools = fleetToolNames(task, browsing), copy = Boolean(task.workspace && request.separate);
     const models = modelsFor(request.provider, request.model, keys);
-    const cap = capFor(() => spendCapFromUsd(request.spendCapUsd), models.filter(item => !priced(item)));
+    const cap = capFor(() => spendCapFromUsd(request.spendCapUsd), models);
     return {
       place: !writes(task, browsing) ? 'none' : copy ? 'copy' : 'folder',
       ...(writes(task, browsing) ? { path: copy ? copiesFolder(userData) : task.workspace, edits: editsWithoutAsking(task) ? 'sensitive' as const : 'ask' as const } : {}),
@@ -107,9 +113,9 @@ export function fleetAccess(request: FleetAccessRequest, { userData, platform, k
   };
   if (request.kind === 'run' && run?.id !== request.id) throw new Error('This run changed. Check it again.');
   const saved = request.kind === 'run' ? run : undefined;
-  const { models, unpriced } = request.kind === 'run' ? leadModels(run!, run!.models, keys, run) : leadModels(request, request.models ?? [], keys);
-  const cap = request.kind === 'run' ? capFor(() => run!.capMicros, unpriced, () => run!.workerCapMicros)
-    : capFor(() => spendCapFromUsd(request.capUsd), unpriced, () => spendCapFromUsd(request.workerCapUsd));
+  const { models, all } = request.kind === 'run' ? leadModels(run!, run!.models, keys, run) : leadModels(request, request.models ?? [], keys);
+  const cap = request.kind === 'run' ? capFor(() => run!.capMicros, all, () => run!.workerCapMicros)
+    : capFor(() => spendCapFromUsd(request.capUsd), all, () => spendCapFromUsd(request.workerCapUsd));
   return {
     place: 'worker-copy', path: saved ? join(userData, 'fleet-lead-' + saved.id) : userData,
     ...(saved ? { workers: saved.tasks.map(({ number, name, scope, role }) => ({ number, name, scope, writes: writes(member(true, scope, role === 'scout')) })) } : {}),
