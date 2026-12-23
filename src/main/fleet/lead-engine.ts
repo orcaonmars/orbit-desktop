@@ -4,7 +4,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { draftPlanProblem, planLimits, type FleetPlan } from '../../fleet-plan';
 import { fleetLimits, spendCapFromUsd, spendCapNote, spendCapReached, spendUnpricedNote, type FleetTask } from '../../fleet-types';
 import { leadActive, leadActors, leadCheckStates, leadCostKinds, leadDecisions, leadEstimate, leadLimits, leadOutcomes, leadPhases, leadPresets, leadRoles, leadSpentUp, leadTaskStates, type LeadActor, type LeadApplyReview, type LeadAttempt, type LeadCheckView, type LeadClosing, type LeadCost, type LeadCostKind, type LeadDecision,
-  type LeadDecisionKind, type LeadModel, type LeadOpenTask, type LeadOutcome, type LeadPhase, type LeadPicks, type LeadPreset, type LeadRaceEntry, type LeadRaise, type LeadRole, type LeadRunView, type LeadStartInput, type LeadStatus, type LeadTaskState, type LeadUnfinished } from '../../fleet-lead';
+  type LeadDecisionKind, type LeadModel, type LeadOpenTask, type LeadOutcome, type LeadPhase, type LeadPicks, type LeadPreset, type LeadRaceEntry, type LeadRaise, type LeadRole, type LeadRunView, type LeadStartInput, type LeadStatus, type LeadTaskState, type LeadUndoReview, type LeadUnfinished } from '../../fleet-lead';
 import { isLocalProvider } from '../../shared';
 import { Workspace } from '../workspace';
 import { runsElsewhere } from '../ollama-cloud';
@@ -21,6 +21,7 @@ import { LeadScores } from './lead-scores';
 import { checkFiles, checkOutput, openCheckCopy, readChecks, removeCheckCopy, runChecks, suggestChecks, type CheckRunner } from './lead-check';
 import { branchOpen, changedPaths, clashes, commitChanges, dropRef, fileChanges, fileLine, fastForward, leadBranch, leadFolders, leadRef, moveRef, openPinned, patchText, prepareApply, readRef, removeCopy,
   stackCommit, treeOf, type PreparedApply } from './lead-git';
+import { commitUndo, findApply, prepareUndo, provenApply, provenUndo, type AppliedWork, type PreparedUndo } from './lead-undo';
 
 export interface LeadMessage { role: 'system' | 'user'; content: string }
 export interface LeadReply { text: string; costMicros?: number;
@@ -142,6 +143,12 @@ interface LeadRun {
   again?: { task: number; state: LeadTaskState; paths: string[] };
   suggested?: string[];
   check?: SavedCheck;
+  /** What applying did to the owner's branch, and who approved it. Written before the branch moves: until the phase says applied, Git has the answer. */
+  applied?: AppliedWork & { by: 'owner' | 'phone' };
+  /** The undo commit that is about to go on the owner's branch. After a crash, Git tells whether it did. */
+  undoing?: { from: string; to: string };
+  /** The commit that took the applied work out again. */
+  undone?: string;
 }
 
 const version = 1;
@@ -153,6 +160,7 @@ const tripLimit = 2;
 const stuck = (task: LeadTask) => task.state === 'entered' && (task.trips ?? 0) > tripLimit;
 const pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms));
 const branchBusy = (branch: string) => 'The branch ' + branch + ' is open in a folder. Switch that folder to another branch first.';
+const reviewUndo = 'Review the changes again before undoing them.';
 const tipChanged = 'The saved results changed outside Orbit. Start a new run.';
 const message = (error: unknown) => (error instanceof Error ? error.message : 'The step failed.').slice(0, 300);
 const dollars = (micros: number) => 'US$' + (micros / 1_000_000).toFixed(2);
@@ -239,6 +247,8 @@ export class LeadEngine {
   #planning?: Promise<void>;
   #picked?: string;
   #review?: { id: string; expires: number; prepared: PreparedApply; run: string };
+  #undo?: { id: string; expires: number; prepared: PreparedUndo; run: string };
+  /** The owner's branch is being changed, or a prompt asks about it: applying or undoing. */
   #applying = false;
   /** The owner's build and test commands by project folder, newest last. */
   #checks: Record<string, string[]> = {};
@@ -394,6 +404,8 @@ export class LeadEngine {
       }
       this.#namePaid(run);
     }
+    // As above, a project that can't be read now keeps its record.
+    await this.#settleApply(run).catch(error => this.#options.onError?.(error));
     // Without Full autonomy the owner compares and answers, so neither is sent again. The first request may still be billed.
     const again = run.sent?.filter(item => run.full || !leadDecides(item)) ?? [], once = run.sent?.filter(item => !again.includes(item)) ?? [];
     const entry = [...run.log].reverse().find(item => item.kind === 'interrupted');
@@ -1012,6 +1024,7 @@ export class LeadEngine {
     if (leadActive(run.phase) || this.#applying || this.#starting) throw new Error('Stop the run first.');
     this.#run = undefined;
     this.#review = undefined;
+    this.#undo = undefined;
     await this.#save();
     await this.#cleanUp(run);
     this.#options.changed();
@@ -1053,6 +1066,7 @@ export class LeadEngine {
     const prepared = await prepareApply(run.pin, run.tip);
     if (this.#run !== run || run.phase !== 'ready') throw new Error('This run changed. Review it again.');
     if (prepared === 'applied') {
+      await this.#settleApply(run);
       run.phase = 'applied';
       await this.#save();
       this.#options.changed();
@@ -1256,9 +1270,94 @@ export class LeadEngine {
     try {
       if (!await confirm(review.prepared, tested, this.#open(run))) return false;
       if (!current()) throw new Error('Review the changes again before applying them.');
-      await fastForward(run.pin, review.prepared);
-      run.phase = 'applied';
-      this.#log(run, by, 'applied', undefined, review.prepared.branch + ' ' + review.prepared.to.slice(0, 12));
+      const { branch, from, to } = review.prepared;
+      run.applied = { branch, from, to, by };
+      try {
+        await this.#save();
+        await fastForward(run.pin, review.prepared);
+      } catch (error) {
+        delete run.applied;
+        await this.#save().catch(() => undefined);
+        throw error;
+      }
+      this.#markApplied(run, run.applied);
+      await this.#save();
+      return true;
+    } finally {
+      this.#applying = false;
+      this.#options.changed();
+    }
+  }
+
+  #markApplied(run: LeadRun, { branch, to, by }: NonNullable<LeadRun['applied']>) {
+    run.phase = 'applied';
+    this.#log(run, by, 'applied', undefined, branch + ' ' + to.slice(0, 12));
+  }
+
+  #markUndone(run: LeadRun, branch: string, to: string) {
+    delete run.undoing;
+    run.undone = to;
+    this.#log(run, 'owner', 'undone', undefined, branch + ' ' + to.slice(0, 12));
+  }
+
+  /** Orbit may have closed between changing the owner's branch and saving that. Git says which of the two happened. Throws when the project can't be read. */
+  async #settleApply(run: LeadRun) {
+    if (!run.tip) return;
+    const work = { id: run.id, pin: run.pin, tip: run.tip };
+    if (run.phase === 'ready' && run.applied) {
+      if (await provenApply(work, run.applied)) this.#markApplied(run, run.applied); else delete run.applied;
+    } else if (run.phase === 'applied' && !run.applied) {
+      // An older version saved only the log entry. Work the owner merged by hand has none.
+      const entry = run.log.filter(({ kind }) => kind === 'applied').at(-1);
+      const found = entry?.detail && await findApply(work, entry.detail);
+      if (found) run.applied = { ...found, by: entry.by === 'phone' ? 'phone' : 'owner' };
+    }
+    if (run.applied && run.undoing) {
+      if (await provenUndo(run.pin, run.applied, run.undoing)) this.#markUndone(run, run.applied.branch, run.undoing.to); else delete run.undoing;
+    }
+  }
+
+  /** Show exactly what taking the applied work out again would change. Nothing changes yet, and no model is asked. */
+  async undoReview(): Promise<LeadUndoReview> {
+    if (this.#applying) throw new Error('Wait for the current step to finish.');
+    const run = this.#run;
+    this.#undo = undefined;
+    if (run?.undoing) { await this.#settleApply(run); await this.#saved(); }
+    if (run?.phase !== 'applied') throw new Error('There is no applied work to undo.');
+    if (run.undone) throw new Error('This work was already undone.');
+    if (!run.applied || !run.tip) throw new Error('Orbit has no proof of how this work got into your branch, so it can’t undo it.');
+    const prepared = await prepareUndo({ id: run.id, pin: run.pin, tip: run.tip }, run.applied);
+    if (this.#run !== run || run.undone || this.#applying) throw new Error('This run changed. Review it again.');
+    this.#undo = { id: randomUUID(), expires: this.#now() + leadLimits.reviewMs, prepared, run: run.id };
+    return { id: this.#undo.id, expires: this.#undo.expires, ...prepared };
+  }
+
+  /**
+   * Put the reviewed undo commit on the owner's branch. `confirm` is a native prompt on this PC, asked fresh every time. No phone, mode or
+   * lead decision can stand in for it, so nothing here takes another actor.
+   */
+  async undo(id: unknown, confirm: (review: PreparedUndo) => Promise<boolean>) {
+    const run = this.#run;
+    if (this.#applying) throw new Error('Wait for the current step to finish.');
+    const review = this.#undo;
+    this.#undo = undefined;
+    const current = () => review && review.id === id && review.run === run?.id && this.#run === run && run.phase === 'applied' && run.applied && !run.undone && this.#now() < review.expires;
+    if (!run || !review || !current()) throw new Error(reviewUndo);
+    const { branch, from, to } = review.prepared;
+    this.#applying = true;
+    try {
+      if (!await confirm(review.prepared)) return false;
+      if (!current()) throw new Error(reviewUndo);
+      run.undoing = { from, to };
+      try {
+        await this.#save();
+        await commitUndo(run.pin, review.prepared);
+      } catch (error) {
+        delete run.undoing;
+        await this.#save().catch(() => undefined);
+        throw error;
+      }
+      this.#markUndone(run, branch, to);
       await this.#save();
       return true;
     } finally {
@@ -2033,6 +2132,7 @@ export class LeadEngine {
       ...(run.approval ? { approval: { ...run.approval } } : {}), ...(run.branch ? { branch: run.branch } : {}), ...(run.tip ? { candidate: run.tip } : {}), ...(run.problem ? { problem: run.problem } : {}),
       ...(run.phase === 'ready' || run.tasks.some(task => task.state === 'entered') ? { checks: { commands: [...this.#checks[run.pin.folder] ?? run.suggested ?? []], saved: run.pin.folder in this.#checks } } : {}),
       ...(run.check ? { check: checkView(run.check) } : {}),
+      ...(run.undone ? { undone: run.undone } : run.phase === 'applied' && run.applied ? { canUndo: true as const } : {}),
       log: run.log.map(entry => ({ ...entry })),
     };
   }
@@ -2117,6 +2217,9 @@ export function parseSaved(value: unknown): { full: boolean; picks: Record<strin
       && Array.isArray(run.again!.paths) && run.again!.paths.every(text))
     && optional(run.branch, item => item === leadBranch(run.id)) && optional(run.problem, text)
     && optional(run.next, () => hash.test(run.next!.commit) && whole(run.next!.task) && run.next!.task >= 1 && run.next!.task <= run.tasks.length && optional(run.next!.outcome, item => item === 'accepted' || item === 'unreviewed') && optional(run.next!.reason, text))
+    && optional(run.applied, () => text(run.applied!.branch) && hash.test(run.applied!.from) && hash.test(run.applied!.to) && ['owner', 'phone'].includes(run.applied!.by) && Boolean(run.tip))
+    && optional(run.undoing, () => hash.test(run.undoing!.from) && hash.test(run.undoing!.to) && Boolean(run.applied))
+    && optional(run.undone, item => hash.test(String(item)) && run.phase === 'applied' && Boolean(run.applied))
     && Array.isArray(run.log) && run.log.length <= leadLimits.log && run.log.every(entry => entry && whole(entry.seq) && whole(entry.at)
       && leadActors.includes(entry.by) && leadDecisions.includes(entry.kind) && optional(entry.task, whole) && optional(entry.detail, text) && optional(entry.leaves, item => item === true));
   if (!valid) return { full: false, picks, checks };

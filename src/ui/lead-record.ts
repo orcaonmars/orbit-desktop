@@ -53,6 +53,7 @@ export function runRecord(run: LeadRunView): string {
     [uiText(en.fleet_lead_record_started_by), uiText(en.fleet_lead_record_owner) + ', ' + time(run.createdAt) + ' UTC'],
     [uiText(en.fleet_lead_record_approved_by), approval],
     [uiText(en.fleet_lead_record_applied_by), applied],
+    ...(run.undone ? [[uiText(en.fleet_lead_record_undone_by), (who(logged('undone')) ?? unrecorded) + ' ' + code(run.undone)] as [string, string]] : []),
     [uiText(en.fleet_autonomy_title), uiText(run.full ? en.fleet_lead_record_on : en.fleet_lead_record_off)],
     [uiText(en.fleet_lead_record_from), code(run.commit)],
     ...(run.candidate ? [[uiText(en.fleet_lead_record_result), (run.branch ? code(run.branch) + ' ' : '') + code(run.candidate)] as [string, string]] : []),

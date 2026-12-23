@@ -3044,6 +3044,17 @@ it('refuses to overwrite a file the owner is changing, staged or not, and can be
   expect(await env.engine.apply((await env.engine.review() as { id: string }).id, async () => true)).toBe(true);
 }, 60_000);
 
+it('never replaces an ignored file of the owner’s', async () => {
+  const env = await boot(async request => write(request, 'new.md', 'by a worker\n'), messages => ({ text: isPlan(messages) ? apart : accept }));
+  await begin(env);
+  await phase(env, 'ready');
+  await writeFile(join(root, '.git', 'info', 'exclude'), 'new.md\n');
+  await writeFile(join(root, 'src', 'new.md'), 'ignored but mine\n');
+  const review = await env.engine.review() as { id: string };
+  await expect(env.engine.apply(review.id, async () => true)).rejects.toThrow(/left your branch as it was/);
+  expect([await readFile(join(root, 'src', 'new.md'), 'utf8'), existsSync(join(root, 'test', 'new.md')), env.run().phase]).toEqual(['ignored but mine\n', false, 'ready']);
+}, 60_000);
+
 it('needs a new review after a restart, and never applies twice when Orbit closed before saving that it had', async () => {
   const env = await boot(async request => write(request, 'new.md', 'text\n'), messages => ({ text: isPlan(messages) ? apart : accept }));
   await begin(env);

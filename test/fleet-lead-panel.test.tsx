@@ -44,6 +44,22 @@ it('offers the final review only for a finished candidate and says the branch is
   for (const phase of leadPhases.filter(item => item !== 'ready')) expect(render(run({ phase }))).not.toContain('Review changes');
 });
 
+it('offers Undo only for applied work that Git accounts for, and says when it was undone', () => {
+  const applied = { phase: 'applied' as const, revision: undefined };
+  const html = render(run({ ...applied, canUndo: true }));
+  expect(html).toContain('Applied to your branch.');
+  const [, help] = /<button class="secondary" aria-disabled="false" aria-describedby="([^"]+)">Undo<\/button>/.exec(html)!;
+  expect(html).toContain(`id="${help}">Undo takes this work out of your branch again.`);
+  expect(render(run({ ...applied, canUndo: true }), false, true)).toContain('aria-disabled="true"');
+  const unknown = render(run(applied));
+  expect(unknown).toContain('Orbit can’t undo this: Git doesn’t show how this work got into your branch.');
+  expect(unknown).not.toContain('>Undo<');
+  const undone = render(run({ ...applied, undone: 'd'.repeat(40) }));
+  expect(undone).toMatch(/role="status">Undone\. A new commit on your branch took this work out\..*Undone in commit <code>d{12}<\/code>/s);
+  expect(undone).not.toMatch(/>Undo<|can’t undo/);
+  for (const phase of leadPhases.filter(item => item !== 'applied')) expect(render(run({ phase, canUndo: true }))).not.toContain('>Undo<');
+});
+
 it('names each paid request that Orbit may send twice, right before Continue', () => {
   const unfinished = [{ kind: 'review' as const, provider: 'openai' as const, model: 'gpt-5-mini', task: 2 }];
   const html = render(run({ phase: 'interrupted', unfinished }));
