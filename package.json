@@ -12,6 +12,7 @@
     "test:ui-flows": "node test/ui-flows/run.mjs",
     "test:continuity": "node scripts/continuity-e2e.mjs",
     "test:browser": "node scripts/browse-e2e.mjs",
+    "test:key-store": "node scripts/key-store-e2e.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit --noUnusedLocals --noUnusedParameters --noFallthroughCasesInSwitch && node scripts/check-text.mjs",
     "build": "node scripts/build.mjs",

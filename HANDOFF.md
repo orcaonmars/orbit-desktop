@@ -780,6 +780,21 @@ Only the publish job can write to the repository. Installed copies find the rele
 [How Orbit Desktop protects your work](docs/SECURITY.md) describes credential storage, task
 scope and phone access. Local test repositories use the project’s public noreply identity.
 
+### Saved keys on Linux
+
+Linux keys go through `src/main/key-store.ts`. It allows `gnome_libsecret`, `kwallet`, `kwallet5` and
+`kwallet6`, and refuses `basic_text`, `unknown`, any other name and a failed check. It then refuses
+encrypted bytes that don't start with `v11`, before anything is written: Electron falls back to a
+built-in key (`v10`) without an error when the key store is locked or missing. Electron keeps that
+answer until it restarts, so the messages say to restart Orbit.
+
+Reading on Linux never writes. A phone key that can't be opened is kept, also when no phone is paired.
+The phone key opens in the background there, because the key store's unlock window could otherwise hold
+up the Orbit window. Windows and macOS take the same path as before.
+
+When Electron is updated, run `npm run test:key-store` on Linux. A new tag for key store encryption
+would make Orbit refuse every key. Still to do by a person: KWallet, and a real GNOME or KDE desktop.
+
 ### Confined workspace inspections
 
 The four built-in read operations run directly on bounded workspace snapshots, without launching a shell.

@@ -16,6 +16,7 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | Model scorecard | See each model's accepted results, races won, cost and time from your own runs. The lead uses them when it plans. | [User guide](USER-GUIDE.md#see-which-models-work-for-you) |
 | Run record | Save one readable file about a Fleet lead run: who decided what, which models answered, the checks and the cost, with recognized keys and paths hidden. | [User guide](USER-GUIDE.md#save-a-run-record) |
 | Phone steering | Watch a paired task, answer a question, send guidance or stop. | [Pairing guide](PAIRING.md) |
+| Saved keys on Linux | Save provider keys and pair a phone in the Linux package when GNOME Keyring or KWallet protects them. Orbit refuses without one. | [Linux notes](NATIVE-PACKAGES.md#saved-keys-on-linux) |
 | Snip to Ask | Enable a shortcut, choose a visible region, review it in Quick ask, then send deliberately. | [Windows live-check guide](LIVE-CHECKS.md) |
 | Screenshot results | Review receipts, timelines or notes; explicitly approve saving CSV or text. | [Photo guide](PHOTO-BATCHES.md) |
 
