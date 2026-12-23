@@ -18,7 +18,7 @@ and use the network.
 Some commands never run, whoever approves them and in every mode: shutting down, disk, service and
 firewall changes, deletes outside the project or of `.git`, forced pushes, throwing away work in the
 main copy of a repository, deleting machine-wide registry keys, running a download, encoded commands
-and reading saved keys or browser data. Others, such as deleting containers or dropping tables, always
+and reading saved keys or browser data. Others, such as deleting containers, dropping tables or moving `.git`, always
 need a person's yes for that exact command. Unattended work is refused.
 
 This list is a safety net, not a sandbox. It reads the command line. A script, a build step or a

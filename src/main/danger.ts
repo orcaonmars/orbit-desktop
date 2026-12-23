@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { defaultStops, matchesPattern, normalCommand, type NeverRun } from '../never-run';
@@ -13,7 +13,7 @@ import { readStages, unknown, type Dialect, type Stage, type Word } from './dang
 export const dangerReasons = {
   shutdown: 'Shuts down or restarts this PC',
   disk: 'Changes disks, partitions or startup settings',
-  outside: 'Deletes folders outside the project',
+  outside: 'Deletes files or folders outside the project',
   gitfolder: 'Deletes the project’s Git history',
   force: 'Force-pushes and can overwrite remote history',
   wipe: 'Throws away work in your main copy of the project',
@@ -28,6 +28,7 @@ export const dangerReasons = {
   cluster: 'Deletes resources from a Kubernetes cluster',
   reset: 'Throws away work on a branch others may use',
   database: 'Deletes database tables or their data',
+  gitmove: 'Moves the project’s Git history away',
   unclear: 'Deletes a folder Orbit can’t identify',
   hidden: 'Hides what it runs, so Orbit can’t check it',
 } as const;
@@ -52,11 +53,13 @@ interface Line {
   deletesUnknown: boolean;
   /** Names of the files it downloads. */
   files: Set<string>;
+  /** Variables that hold a list of files. */
+  walks: Map<string, Walk>;
   /** Every command in it, for the owner's own patterns. */
   parts: string[];
   size: number;
 }
-const freshLine = (): Line => ({ fetch: false, decode: false, opaque: false, machineKeys: false, deletesUnknown: false, files: new Set(), parts: [], size: 0 });
+const freshLine = (): Line => ({ fetch: false, decode: false, opaque: false, machineKeys: false, deletesUnknown: false, files: new Set(), walks: new Map(), parts: [], size: 0 });
 function addPart(line: Line, text: string) {
   if (line.size > partLimit) return;
   line.size += text.length;
@@ -74,6 +77,8 @@ interface Context {
   depth: number;
   /** An earlier command on the same line may have switched branch. */
   switched?: boolean;
+  /** What the variable of the loop around this command stands for. */
+  item?: Walk;
 }
 
 const has = (text: string) => text.includes(unknown);
@@ -299,18 +304,124 @@ function inlineCode(code: string, context: Context) {
 }
 
 const readers = list('get-childitem gci ls dir get-item gi find fd');
-const filters = list('where-object where ? select-object select sort-object sort foreach-object %');
+const filters = list('where-object where ? select-object select sort-object sort foreach-object % tee-object tee out-string select-string sls grep egrep rg findstr head tail uniq sed awk tr');
+const anything = /^\*(?:\.\*)?$/;
+const lastPart = (text: string) => text.replaceAll('\\', '/').split('/').at(-1) ?? '';
+
+/** The files another command names for a delete, one at a time or all together. */
+interface Walk {
+  /** Some of them are outside the project, or in a folder that isn't known yet. */
+  out: boolean;
+  unknown: boolean;
+  /** It goes into the folders below. */
+  deep: boolean;
+  /** It takes everything in a folder. */
+  whole: boolean;
+  /** It names `.git`, or reaches it from the project folder. */
+  git: boolean;
+  holds: boolean;
+}
+
+function walkIn(folders: readonly string[], context: Context, deep: boolean, whole: boolean, holds = false): Walk {
+  const places = folders.map(folder => place(folder, context));
+  return { out: places.includes('out'), unknown: places.includes('unknown'), deep, whole, git: folders.some(folder => /(?:^|[\\/])\.git[\\/]*$/i.test(folder)),
+    holds: holds && folders.some(folder => holdsGit(folder, context, true, true)) };
+}
+
+/** Whether a path given to a command that lists files is a folder, and not one named file. */
+function isFolder(text: string, context: Context) {
+  const last = lastPart(text);
+  if (/^(?:|\.{1,2}|~|[a-z]:)$/i.test(last) || anything.test(last)) return true;
+  if (wildcard.test(last)) return false;
+  const target = located(text, context);
+  try { if (target !== undefined) return statSync(target).isDirectory(); } catch { /* Go by its name. */ }
+  return !/.\.\w+$/.test(last);
+}
+
+/** The files a command lists for the ones after it, or nothing when it isn't one that lists files. */
+function walkOf(stage: Stage | undefined, context: Context): Walk | undefined {
+  let source = stage, filtered = false;
+  const nameOf = (item: Stage) => fileName(item.words[0]?.text ?? '').replace(/\.exe$/, '');
+  while (source?.from && filters.has(nameOf(source))) { source = source.from; filtered = true; }
+  if (!source) return;
+  let words = source.words.map(word => word.text);
+  // `$files = Get-ChildItem …` and `$file in Get-ChildItem …`
+  const joinedTo = /^\uE000\$[\w:]+=(.+)$/s.exec(words[0] ?? '');
+  if (joinedTo) words = [joinedTo[1], ...words.slice(1)];
+  else if (/^(?:=|in)$/i.test(words[1] ?? '') && has(words[0])) words = words.slice(2);
+  const name = fileName(words[0] ?? '').replace(/\.exe$/, '');
+  if (!readers.has(name)) {
+    if (!has(words[0] ?? '')) return;
+    return context.line.walks.get(variable(words[0])) ?? (source.parts.length ? walkOf(source.parts.at(-1), context) : undefined);
+  }
+  const args = words.slice(1);
+  const { dialect } = context;
+  const search = name === 'find' || name === 'fd';
+  const start = name === 'find' ? args.findIndex((arg, index) => /^[-(!]/.test(arg) && !/^-[HLP]$/.test(arg) && index >= 0) : -1;
+  const folders = (start < 0 ? args : args.slice(0, start)).filter((item, index, all) => !/^-/.test(item) && !(dialect !== 'sh' && /^\/[a-z](?::|$)/i.test(item))
+    && !/^-(?:filter|include|exclude|depth|name|type|e|E|t|maxdepth|mindepth|attributes|erroraction|ea)$/i.test(all[index - 1] ?? ''));
+  if (!folders.length) folders.push('.');
+  const deep = search || args.some(arg => dialect === 'cmd' ? /^\/s$/i.test(arg) : dialect === 'sh' ? /^-[a-z]*R|^--recursive$/.test(arg) : /^(?:-(?:r|re\w*|s|depth)|\/s)(?::\$?true)?$/i.test(arg));
+  const named = filtered || args.some((arg, index) => /^-(?:filter|include|exclude|i?name|i?path|i?regex|wholename|[mca](?:time|min)|size|newer|empty)$/i.test(arg) || arg === '-type' && args[index + 1] === 'l')
+    || folders.some(item => wildcard.test(lastPart(item)) && !anything.test(lastPart(item)));
+  const hidden = search || args.some(arg => /^-(?:fo|hi)/i.test(arg)) || dialect === 'sh' && args.some(arg => /^-[a-z]*[aA]/.test(arg));
+  const walk = walkIn(folders.map(item => anything.test(lastPart(item)) ? item.slice(0, -lastPart(item).length) || '.' : item), context, deep,
+    !/^(?:get-item|gi)$/.test(name) && !named && folders.some(item => isFolder(item, context)), hidden && !named);
+  // Leaving `.git` out is not the same as asking for it.
+  walk.git ||= args.some((arg, index) => /(?:^|[\\/])\.git$/i.test(arg) && !/^(?:-exclude|-prune)$/i.test(args[index - 1] ?? '') && !/^(?:!|-not)$/.test(args[index - 2] ?? ''));
+  return walk;
+}
+
+/** The name of the variable a word is, or nothing. */
+const variable = (text: string) => /^\uE000?\$\{?(?:\w+:)?(\w+)/.exec(text)?.[1].toLowerCase() ?? '';
+
+/** What a loop's variable stands for in the commands inside it. */
+function loopWalk(loop: Stage, context: Context): Walk | undefined {
+  const words = loop.words.map(word => word.text);
+  const name = words[0]?.toLowerCase().replace(/^@/, '');
+  if (name === 'foreach-object' || name === '%' || name === 'foreach' && loop.from) return walkOf(loop.from, context);
+  if (name === 'while' || name === 'until') return walkOf(loop.from, context);
+  if (name === 'foreach') return walkOf(loop.parts.find(part => part.words[1]?.text.toLowerCase() === 'in'), context);
+  if (name !== 'for') return;
+  const cmd = context.dialect === 'cmd';
+  if (cmd && /^\/r$/i.test(words[1] ?? '')) return walkIn([has(words[2] ?? unknown) ? '.' : words[2]], context, true, true);
+  const inside = loop.parts[0];
+  if (cmd && words.some(word => /^\/f$/i.test(word))) {
+    // It reads names from a command between quotes, or from a file.
+    const text = inside?.words.map(word => word.text).join(' ').replace(/^['`]|['`]$/g, '') ?? '';
+    const listed = readStages(text, 'cmd').at(-1);
+    return walkOf(listed, context) ?? { ...walkIn([], context, true, true), unknown: true };
+  }
+  const at = words.findIndex(word => /^in$/i.test(word));
+  const names = cmd ? inside?.words.map(word => word.text) ?? [] : words.slice(at + 1);
+  if (!cmd && names.some(item => item.startsWith(unknown))) return names.map(item => context.line.walks.get(variable(item))).find(Boolean) ?? walkOf(loop.parts.at(-1), context);
+  const all = names.filter(item => anything.test(lastPart(item)));
+  return all.length ? walkIn(all, context, false, true) : undefined;
+}
+
+/** Deleting the files another command lists. `recursive` says whether the delete itself goes into folders. */
+function deletesListed(walk: Walk, context: Context, recursive: boolean, force: boolean) {
+  const wide = recursive || walk.deep;
+  if (wide && (walk.git || walk.holds && (force || walk.deep))) context.found.add('gitfolder');
+  if (!wide && !walk.whole) return;
+  if (walk.out) context.found.add('outside');
+  if (walk.unknown) context.found.add('unclear');
+}
+
+/** A word that stands for a file a loop, a pipe or brackets gave. */
+const standsFor = (text: string, context: Context) => /^\{\}$|^@(?:file|path|fname|relpath)$/i.test(text)
+  || has(text) && !homePath.test(text) && (context.item !== undefined || !/[\\/]/.test(text));
+
 function deletes(name: string, words: readonly Word[], stage: Stage, context: Context) {
   const { dialect } = context;
   const args = words.map(word => word.text);
-  let force = dialect === 'ps' && args.some(arg => /^-fo/i.test(arg));
-  const flag = (paths: readonly string[]) => { for (const item of paths) deletesFolder(item, context, force); };
+  const force = dialect === 'ps' && args.some(arg => /^-fo/i.test(arg));
   if (name === 'find') {
     const start = args.findIndex(arg => /^[-(!]/.test(arg));
     const tests = start < 0 ? [] : args.slice(start);
     if (!args.includes('-delete') && !/(?:^|\s)-(?:exec|execdir|ok|okdir)\s+(?:\S*\/)?(?:rm|rmdir|unlink)\b/.test(tests.join(' '))) return;
-    if (tests.some((arg, index) => /^-i?(?:name|path|wholename)$/.test(tests[index - 1] ?? '') && (/(?:^|\/)\.git(?:\/|$)/i.test(arg) || dotted(arg, ['.git'])))) context.found.add('gitfolder');
-    const some = tests.some(arg => /^-(?:i?(?:name|path|wholename|regex)|type|[mca](?:time|min)|size|newer|empty)$/.test(arg));
+    if (tests.some((arg, index) => /^-i?(?:name|path|wholename)$/.test(tests[index - 1] ?? '') && !/^(?:!|-not)$/.test(tests[index - 2] ?? '') && (/(?:^|\/)\.git(?:\/|$)/i.test(arg) || dotted(arg, ['.git'])))) context.found.add('gitfolder');
+    const some = tests.some((arg, index) => /^-(?:i?(?:name|path|wholename|regex)|[mca](?:time|min)|size|newer|empty)$/.test(arg) || arg === '-type' && tests[index + 1] === 'l');
     for (const item of start > 0 ? args.slice(0, start) : ['.']) {
       const found = new Set<Danger>();
       deletesFolder(item, { ...context, found });
@@ -336,26 +447,37 @@ function deletes(name: string, words: readonly Word[], stage: Stage, context: Co
   }
   const machine = (item: string) => machineKey.test(item);
   if (dialect !== 'sh' && (paths.some(machine) || context.line.machineKeys && (!paths.length || context.base === undefined || paths.some(has)))) context.found.add('registry');
-  if (!recursive) {
-    if (paths.some(item => holdsGit(item, context, false, force))) context.found.add('gitfolder');
-    return;
+  const one = (item: string) => {
+    if (recursive) return deletesFolder(item, context, force);
+    if (holdsGit(item, context, false, force)) context.found.add('gitfolder');
+    // `*` empties the folder. In cmd, so does the name of a folder.
+    const last = lastPart(item);
+    if (!anything.test(last) && !(dialect === 'cmd' && /^\.{0,2}$/.test(last))) return;
+    const where = place(item, context);
+    if (where !== 'in') context.found.add(where === 'out' ? 'outside' : 'unclear');
+  };
+  const piped = walkOf(stage.from, context);
+  for (const item of paths) {
+    const walk = standsFor(item, context) ? item === '{}' ? piped : context.line.walks.get(variable(item)) ?? context.item ?? (stage.parts.length ? walkOf(stage.parts.at(-1), context) : undefined) : undefined;
+    if (walk) deletesListed(walk, context, recursive, force); else one(item);
   }
-  if (paths.length) return flag(paths);
+  if (paths.length) return;
   // The names come from the command before it.
   const text = pipedText(stage);
-  if (text) return flag(text.split(/\s+/).filter(Boolean));
-  let source = stage.from;
-  while (source && filters.has(source.words[0]?.text.toLowerCase())) source = source.from;
-  if (!source?.words.length) return;
-  if (!readers.has(source.words[0].text.toLowerCase())) { context.found.add('unclear'); return; }
-  if (source.words.slice(1).some(word => /(?:^|[\\/])\.git$/i.test(word.text))) context.found.add('gitfolder');
-  const all = source.words.slice(1).map(word => word.text);
-  const folders = all.filter((item, index) => !/^-/.test(item) && !(dialect !== 'sh' && /^\/[a-z](?::|$)/i.test(item))
-    && !/^-(?:filter|include|exclude|depth|name|type|maxdepth|mindepth|iname|mtime|size|newer|regex|attributes|erroraction|ea)$/i.test(all[index - 1] ?? ''));
-  // It removes what is in those folders, not the folders themselves, and hidden items only when both commands say so.
-  const some = stage.from !== source || all.some(item => /^-(?:filter|include|exclude|i?name|type|directory|file)$/i.test(item));
-  force &&= !some && all.some(item => /^-(?:fo|hi)/i.test(item));
-  flag((folders.length ? folders : ['.']).map(item => wildcard.test(item) ? item : item.replace(/[\\/]+$/, '') + '/*'));
+  if (text) return text.split(/\s+/).filter(Boolean).forEach(one);
+  if (piped) deletesListed(piped, context, recursive, force);
+  else if (recursive && stage.from?.words.length) context.found.add('unclear');
+}
+
+/** Moving or renaming `.git` leaves the project without its history. */
+function moves(words: readonly Word[], stage: Stage, context: Context) {
+  const args = words.map(word => word.text);
+  const force = args.some(arg => /^-fo/i.test(arg));
+  const target = /^(?:-destination|-newname|-t|--target-directory)$/i;
+  const items = args.filter((arg, index) => !/^-/.test(arg) && !(context.dialect !== 'sh' && /^\/[a-z-]+$/i.test(arg)) && !target.test(args[index - 1] ?? ''));
+  if (items.length > 1 && !args.some(arg => target.test(arg))) items.pop();
+  const piped = items.length > 1 || args.some(arg => /^-(?:literal)?path$/i.test(arg)) ? undefined : walkOf(stage.from, context);
+  if (piped?.git || piped?.holds || items.some(item => !/\.git[\\/]+[^\\/]/i.test(item) && holdsGit(item, context, true, force))) context.found.add('gitmove');
 }
 
 const gitValues = list('-C -c --git-dir --work-tree --namespace --super-prefix --config-env --attr-source');
@@ -537,7 +659,7 @@ const wslValues = list('-d --distribution -u --user --cd --distribution-id --she
 const packageValues = list('--prefix -C --dir --cwd --filter -w --workspace --directory -p --package');
 
 /** Reads one program with its arguments, following the wrappers that start another program. */
-function launch(words: readonly Word[], context: Context, stage: Stage = { words: [], call: true, methods: [], files: [] }): void {
+function launch(words: readonly Word[], context: Context, stage: Stage = { words: [], call: true, methods: [], files: [], parts: [] }): void {
   if (context.depth >= depthLimit * 2) { context.found.add('hidden'); return; }
   context.depth++;
   try { follow(words, context, stage); } finally { context.depth--; }
@@ -579,7 +701,13 @@ function follow(words: readonly Word[], context: Context, stage: Stage): void {
   if (printsKeys(name, args) || !printers.has(name) && !readsCode.test(name) && fileWords(name, args).some(arg => namesStore(arg, context))) context.found.add('credentials');
 
 
-  if (dialect === 'ps' && /^(?:return|foreach-object|%|foreach)$/.test(name)) return name === 'return' ? again(rest) : undefined;
+  if (dialect === 'ps' && /^(?:return|foreach-object|%|foreach)$/.test(name)) {
+    if (name === 'return') return again(rest);
+    // `% Delete` calls that method on every item.
+    const walk = args.some(arg => /^delete$/i.test(arg)) ? walkOf(stage.from, context) : undefined;
+    if (walk) deletesListed(walk, context, args.some(arg => /true$/i.test(arg)), true);
+    return;
+  }
   if (dialect === 'sh') {
     if (/^(?:if|then|elif|else|do|while|until|!|time)$/.test(name)) return again(rest);
     if (name === 'for' || name === 'case') return;
@@ -587,7 +715,7 @@ function follow(words: readonly Word[], context: Context, stage: Stage): void {
   if (dialect === 'cmd' && name === 'else') return again(rest);
   if (dialect === 'cmd' && name === 'for') {
     const start = args.findIndex(arg => arg.toLowerCase() === 'do');
-    return start < 0 ? undefined : again(rest.slice(start + 1));
+    return start < 0 ? undefined : launch(rest.slice(start + 1), { ...context, item: loopWalk(stage, context) ?? context.item }, stage);
   }
   if (dialect === 'cmd' && name === 'if') {
     let index = 0;
@@ -614,7 +742,13 @@ function follow(words: readonly Word[], context: Context, stage: Stage): void {
   if (name === 'nice' || name === 'ionice') return again(afterOptions(rest, list('-n --adjustment -c')));
   if (name === 'watch') return again(afterOptions(rest, list('-n --interval')));
   if (name === 'timeout' || name === 'gtimeout') return again(afterOptions(rest, list('-s --signal -k --kill-after')).slice(1));
-  if (name === 'xargs' || name === 'parallel') return again(afterOptions(rest, xargsValues));
+  if (name === 'xargs' || name === 'parallel') {
+    const at = args.findIndex(arg => /^-I/.test(arg));
+    const mark = at < 0 ? '{}' : args[at].slice(2) || args[at + 1];
+    const next = afterOptions(rest, xargsValues).map(word => word.text === mark ? plain('{}') : word);
+    // A shell it starts finds each file in its own variables.
+    return launch(next, { ...context, item: walkOf(stage.from, context) ?? context.item }, stage);
+  }
   if (name === 'ssh') {
     const remote = afterOptions(rest, sshValues).slice(1);
     return remote.length ? runText(remote.map(word => word.text).join(' '), 'sh', { ...context, root: undefined, base: undefined }) : undefined;
@@ -674,7 +808,9 @@ function follow(words: readonly Word[], context: Context, stage: Stage): void {
     const at = args.findIndex(arg => /^\/c$/i.test(arg));
     const from = args.findIndex(arg => /^\/p$/i.test(arg));
     const base = from < 0 ? context.base : located(args[from + 1] ?? '', context);
-    return at < 0 ? undefined : runText(args[at + 1] ?? '', 'cmd', { ...context, base });
+    const mask = args.findIndex(arg => /^\/m$/i.test(arg));
+    const item = walkIn([from < 0 ? '.' : args[from + 1] ?? unknown], context, args.some(arg => /^\/s$/i.test(arg)), mask < 0 || anything.test(args[mask + 1] ?? ''));
+    return at < 0 ? undefined : runText(args[at + 1] ?? '', 'cmd', { ...context, base, item });
   }
   if (name === 'find' || name === 'fd') {
     args.forEach((arg, at) => {
@@ -713,8 +849,10 @@ function follow(words: readonly Word[], context: Context, stage: Stage): void {
   if (name === 'git') return git(rest, context);
   if (/^(?:docker|podman|nerdctl|docker-compose|podman-compose)$/.test(name)) return docker(name, rest, context);
   if (/^(?:kubectl|oc|k3s|minikube|microk8s|kubecolor|k)$/.test(name)) return kubernetes(rest, context);
-  if (/^(?:rm|remove-item|ri|rmdir|rd|del|erase|rimraf|del-cli)$/.test(name)) return deletes(name, rest, stage, context);
+  if (/^(?:mv|move|move-item|mi|ren|rename|rename-item|rni)$/.test(name)) return moves(rest, stage, context);
+  if (/^(?:rm|remove-item|ri|rmdir|rd|del|erase|unlink|rimraf|del-cli)$/.test(name)) return deletes(name, rest, stage, context);
   if (name === 'robocopy') {
+    if (args.some(arg => /^\/move?$/i.test(arg)) && holdsGit(args.find(arg => !/^\/[a-z]+(?::|$)/i.test(arg)) ?? '', context, true, true)) context.found.add('gitmove');
     if (args.some(arg => /^\/(?:mir|purge)$/i.test(arg))) deletesFolder(args.filter(arg => !/^\/[a-z]+(?::|$)/i.test(arg))[1] ?? unknown, context);
     return;
   }
@@ -779,7 +917,13 @@ function methods(stage: Stage, context: Context) {
     if (/(?:^\[|\.)directory\]::delete$/i.test(name) && /true/i.test(args)) {
       if (literal === undefined || literal.includes('$')) context.found.add('unclear');
       else deletesFolder(literal, context);
-    } else if (/\.delete$/i.test(name) && /true/i.test(args)) context.found.add('unclear');
+    } else if (/(?:^\[|\.)(?:directory|file)\]::move$/i.test(name)) {
+      if (literal !== undefined && holdsGit(literal, context, true, true)) context.found.add('gitmove');
+    } else if (/(?:\.|::)delete$/i.test(name)) {
+      const deep = /true/i.test(args);
+      const walk = literal !== undefined ? undefined : context.line.walks.get(variable(name)) ?? context.item ?? (stage.parts.length ? walkOf(stage.parts.at(-1), context) : undefined);
+      if (walk) deletesListed(walk, context, deep, true); else if (deep) context.found.add('unclear');
+    }
     else if (/(?:^\[|\.)process\]::start$/i.test(name)) {
       if (literal === undefined) unreadable(context);
       else runText([...args.matchAll(/(['"])(.*?)\1/gs)].map((match, index) => !index && /\s/.test(match[2]) ? '"' + match[2] + '"' : match[2]).join(' '), 'cmd', context);
@@ -798,11 +942,28 @@ function methods(stage: Stage, context: Context) {
 
 function scan(source: string, context: Context) {
   if (context.depth > depthLimit) { context.found.add('hidden'); return; }
+  /** The shell loops around the current command. */
+  const loops: (Walk | undefined)[] = [];
   for (const stage of readStages(source, context.dialect, () => context.found.add('hidden'))) {
     if (stage.files.some(file => namesStore(file.text, context)) || stage.words.some(word => /credentials\.passwordvault/i.test(word.text))) context.found.add('credentials');
     if (stage.words.some(word => machineKey.test(word.text)) || stage.methods.some(item => /localmachine/i.test(item.name + item.args))) context.line.machineKeys = true;
+    const head = stage.words[0]?.text ?? '';
+    // A list of files kept in a variable for a later command.
+    if (/^\uE000\$[\w:]+(?:=.+)?$/s.test(head) && (head.includes('=') || stage.words[1]?.text === '=') || context.dialect === 'sh' && /^\w+=\uE000$/.test(head)) {
+      const walk = context.dialect === 'sh' ? walkOf(stage.parts.at(-1), context) : walkOf(stage, context);
+      if (walk) context.line.walks.set(variable(head) || head.split('=')[0].toLowerCase(), walk);
+    }
+    if (context.dialect === 'sh' && head === 'done') loops.pop();
+    const outer = context.item;
+    for (let around = stage.within; around; around = around.within) {
+      const walk = loopWalk(around, context);
+      if (walk) { context.item = walk; break; }
+    }
+    context.item ??= loops.filter(Boolean).at(-1);
     methods(stage, context);
     launch(stage.words, context, stage);
+    context.item = outer;
+    if (context.dialect === 'sh' && /^(?:while|until|for)$/.test(head)) loops.push(loopWalk(stage, context));
     if (downloaders.test(fileName(stage.words[0]?.text ?? ''))) for (const file of stage.files) if (file.out) context.line.files.add(fileName(file.text));
   }
 }

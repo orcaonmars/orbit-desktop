@@ -37,7 +37,7 @@ Orbit never runs some commands, whatever you, a paired phone, a hook or Full aut
 
 - shutting down or restarting the PC
 - changing disks, partitions, startup settings, system services or the firewall
-- deleting folders outside the project, or the project's `.git` folder
+- deleting folders outside the project, or emptying them one file at a time, and deleting the project's `.git` folder
 - `git push --force`, `--force-with-lease` or `+branch`
 - `git reset --hard` and `git clean -fdx` in the main copy of a project
 - deleting registry keys under `HKLM`
@@ -47,7 +47,7 @@ Orbit never runs some commands, whatever you, a paired phone, a hook or Full aut
 
 Orbit checks every part of a line, including chained and nested commands. Change the list under **Settings → Commands Orbit never runs**. Add a pattern such as `npm publish` or `* --prod`; it matches from the start of a command, and `*` stands for any text. To remove a default, type `REMOVE`. Orbit then asks every time instead.
 
-Other commands need your yes for that exact command, whatever your permissions say: deleting containers, images or volumes, `kubectl delete`, `DROP` and `TRUNCATE` in a database client, a migration reset, `git reset --hard` in a separate copy whose branch others may use, a recursive delete whose folder isn't known yet, and anything Orbit can't read. The question says what the command would do and shows it again, with **Cancel** selected. Where nobody can answer, Orbit refuses and says why. That covers Task fleet, scheduled tasks, the command line, hooks, a run's checks and the programs that start tool servers. A task can then continue another way.
+Other commands need your yes for that exact command, whatever your permissions say: deleting containers, images or volumes, `kubectl delete`, `DROP` and `TRUNCATE` in a database client, a migration reset, `git reset --hard` in a separate copy whose branch others may use, moving or renaming `.git`, a delete that goes through a folder Orbit can't identify, and anything Orbit can't read. The question says what the command would do and shows it again, with **Cancel** selected. Where nobody can answer, Orbit refuses and says why. That covers Task fleet, scheduled tasks, the command line, hooks, a run's checks and the programs that start tool servers. A task can then continue another way.
 
 This is a safety net, not a sandbox. Orbit reads the command line. It can't see what a script, a build step or a program does once it runs, or what an external tool does with its input. An empty label doesn't mean a command is safe.
 

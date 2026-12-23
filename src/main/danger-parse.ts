@@ -16,6 +16,10 @@ export interface Stage {
   methods: { name: string; args: string }[];
   /** Files named by a redirection. `out` means the command writes the file. */
   files: { text: string; out: boolean }[];
+  /** What stands inside it: brackets, substitutions and script blocks. */
+  parts: Stage[];
+  /** The stage it stands inside. */
+  within?: Stage;
 }
 
 export const unknown = '\uE000';
@@ -100,7 +104,8 @@ export function readStages(input: string, dialect: Dialect, broken: () => void =
 
   /** Reads commands up to `end`, or to the end of the source. */
   function block(end: string) {
-    const fresh = (): Stage => ({ words: [], call: false, methods: [], files: [] });
+    const fresh = (): Stage => ({ words: [], call: false, methods: [], files: [], parts: [] });
+    let first = stages.length;
     let stage = fresh();
     let text = '', has = false, quoted = false;
     let target: '' | 'in' | 'out' | 'text' = '';
@@ -116,7 +121,10 @@ export function readStages(input: string, dialect: Dialect, broken: () => void =
       word();
       target = '';
       const done = stage;
+      done.parts = stages.slice(first);
+      for (const part of done.parts) part.within ??= done;
       if (done.words.length || done.stdin !== undefined || done.call || done.files.length) stages.push(done);
+      first = stages.length;
       stage = fresh();
       if (pipe) stage.from = done;
     };

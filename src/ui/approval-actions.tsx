@@ -5,7 +5,7 @@ import './review-compact.css';
 
 const dangers: readonly string[] = [en.danger_shutdown, en.danger_disk, en.danger_outside, en.danger_gitfolder, en.danger_force, en.danger_wipe, en.danger_registry,
   en.danger_firewall, en.danger_service, en.danger_download, en.danger_encoded, en.danger_credentials, en.danger_container, en.danger_cluster,
-  en.danger_reset, en.danger_database, en.danger_unclear, en.danger_hidden];
+  en.danger_reset, en.danger_database, en.danger_gitmove, en.danger_unclear, en.danger_hidden];
 
 /** A pending decision stays separate from the transcript and preserves both stages of a risky approval. */
 export function ApprovalActions({ feedback, setFeedback, confirming, setConfirming, requiresConfirmation, decide, approvalLabel, noSelection, risks, command }: {
