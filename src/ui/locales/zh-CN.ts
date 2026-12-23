@@ -1804,7 +1804,7 @@ const catalog = {
   "The plan is ready. Nothing starts until you approve it.": "计划已就绪。在你批准之前不会开始任何工作。",
   "Workers are running.": "执行者正在工作。",
   "Orbit closed before these paid requests were finished. If you continue, Orbit may send them again, and you may be billed a second time.": "以下付费请求尚未完成，Orbit 就已关闭。如果继续，Orbit 可能会重新发送这些请求，你可能会被再次收费。",
-  "These workers were already paid for when Orbit closed. If you continue, another worker takes over from the files that are left, and that costs more.": "Orbit 关闭时，这些执行者已经产生费用。如果继续，另一个执行者会从留下的文件接着做，并产生更多费用。",
+  "These workers were already paid for when Orbit closed. If you continue, another worker goes on from the files that are left, or starts the task again if it can’t, and that costs more.": "Orbit 关闭时，这些执行者已经产生费用。如果继续，另一个执行者会从留下的文件接着做，无法接着做时则重新开始该任务，并产生更多费用。",
   "US${0} already spent": "已花费 US${0}",
   "Already spent: unknown": "已花费：未知",
   "Orbit closed before the plan was finished. This paid request may still be billed, and a new run sends another one.": "计划尚未完成，Orbit 就已关闭。这个付费请求仍可能被收费，而新的运行会再发送一次请求。",

@@ -1,4 +1,4 @@
-import { leadActive, leadEstimate, leadCostOpen, leadPaid, leadPassedOn, leadSpent, type LeadCapped, type LeadCheckView, type LeadRaise, type LeadDecision, type LeadPhase, type LeadRunView, type LeadApplyReview, type LeadStatus, type LeadTaskState, type LeadUnfinished } from '../../fleet-lead';
+import { leadActive, leadEstimate, leadCostOpen, leadPaid, leadPassedOn, leadSpentUp, type LeadCapped, type LeadCheckView, type LeadRaise, type LeadDecision, type LeadPhase, type LeadRunView, type LeadApplyReview, type LeadStatus, type LeadTaskState, type LeadUnfinished } from '../../fleet-lead';
 import { presets, type WorkspaceChange } from '../../shared';
 import { phoneText } from './privacy';
 import { ProtocolError } from './protocol';
@@ -95,7 +95,7 @@ export interface LeadPhoneView {
   branch?: string;
   /** This phone may review, approve and send back the finished work. */
   canReview?: true;
-  /** Paid work that was not finished when Orbit closed, as the PC names it before Continue. `spentUsd` is what a worker had already
+  /** Paid work that was not finished when Orbit closed, as the PC names it before Continue. `spentUsd` is what the task's workers had already
    * reported, `unknown` that some of its cost, or all, never arrived, and `idle` that it was between replies. An older phone ignores it. */
   unfinished?: { kind: LeadUnfinished['kind']; task?: number; provider: string; model: string; effort?: string; spentUsd?: number; unknown?: true; idle?: true }[];
   /** The owner's last build and test run on the PC. */
@@ -117,7 +117,7 @@ function paidAgain(run: LeadRunView) {
   if (!list.length) return;
   const micros = list.reduce((sum, item) => sum + item.paid!.micros, 0), unknown = list.some(item => item.paid!.unknown);
   return 'Continue this run on the PC. It costs more, because paid work was cut short in task ' + list.map(item => item.task).join(', ')
-    + '. Already spent there: ' + [micros && 'US$' + leadSpent(micros), unknown && 'an unknown amount'].filter(Boolean).join(' and ') + '.';
+    + '. Already spent there: ' + [micros && 'US$' + leadSpentUp(micros), unknown && 'an unknown amount'].filter(Boolean).join(' and ') + '.';
 }
 
 /** `picks` says the phone shows each task's model. Without it, a plan that uses other models than the lead's can only be approved on the PC. */

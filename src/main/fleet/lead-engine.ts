@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { lstat, mkdir, open, readFile, rename, rm } from 'node:fs/promises';
-import { join, resolve, sep } from 'node:path';
+import { lstat, mkdir, open, readFile, realpath, rename, rm } from 'node:fs/promises';
+import { join, relative, resolve, sep } from 'node:path';
 import { draftPlanProblem, planLimits, type FleetPlan } from '../../fleet-plan';
 import { fleetLimits, spendCapFromUsd, spendCapNote, spendCapReached, spendUnpricedNote, type FleetTask } from '../../fleet-types';
-import { leadActive, leadActors, leadCheckStates, leadCostKinds, leadDecisions, leadEstimate, leadLimits, leadOutcomes, leadPhases, leadPresets, leadRoles, leadSpent, leadTaskStates, type LeadActor, type LeadApplyReview, type LeadAttempt, type LeadCheckView, type LeadClosing, type LeadCost, type LeadCostKind, type LeadDecision,
+import { leadActive, leadActors, leadCheckStates, leadCostKinds, leadDecisions, leadEstimate, leadLimits, leadOutcomes, leadPhases, leadPresets, leadRoles, leadSpentUp, leadTaskStates, type LeadActor, type LeadApplyReview, type LeadAttempt, type LeadCheckView, type LeadClosing, type LeadCost, type LeadCostKind, type LeadDecision,
   type LeadDecisionKind, type LeadModel, type LeadOpenTask, type LeadOutcome, type LeadPhase, type LeadPicks, type LeadPreset, type LeadRaceEntry, type LeadRaise, type LeadRole, type LeadRunView, type LeadStartInput, type LeadStatus, type LeadTaskState, type LeadUnfinished } from '../../fleet-lead';
 import { isLocalProvider } from '../../shared';
 import { Workspace } from '../workspace';
@@ -76,6 +76,8 @@ interface LeadTask {
   found?: string;
   /** What this task has cost, and its working time. */
   micros: number; ms: number;
+  /** The part of `micros` that providers reported. */
+  reported: number;
   /** Part of `micros` is held for a cost that never arrived. */
   unsure?: true;
   /** The models this attempt's replies named, until it is settled. */
@@ -156,10 +158,11 @@ const message = (error: unknown) => (error instanceof Error ? error.message : 'T
 const dollars = (micros: number) => 'US$' + (micros / 1_000_000).toFixed(2);
 const wholeCents = (micros: number) => Math.ceil(micros / 10_000) * 10_000;
 const clean = (value: string, limit: number = leadLimits.note) => value.replace(/[\p{Cc}\p{Bidi_Control}]+/gu, ' ').trim().slice(0, limit);
+const taskFolder = ({ root, scope }: LeadTask) => join(root!, ...scope.split('/'));
 const takeOver = 'Another worker started this task in the same copy. Check the files, then continue from there.';
 /** Saved before a worker exists. A run without it for its worker was saved by an older version, and its cost stays unknown. */
 const nothingSent = (worker: string): LeadTask['bill'] => ({ worker, micros: 0, ms: 0, sure: true });
-const paidText = ({ paid }: LeadUnfinished) => !paid ? '' : ', ' + (paid.micros ? 'US$' + leadSpent(paid.micros) + (paid.unknown ? ' and an unknown part' : '') : 'cost unknown');
+const paidText = ({ paid }: LeadUnfinished) => !paid ? '' : ', ' + (paid.micros ? 'US$' + leadSpentUp(paid.micros) + (paid.unknown ? ' and an unknown part' : '') : 'cost unknown');
 const ownerWants = (fix: string) => 'This part was already finished and is in the files. The owner checked it and wants a change. Do only that and keep the rest as it is:\n' + fix;
 const terminal = (state: LeadTaskState) => state === 'done' || state === 'unchanged' || state === 'failed' || state === 'skipped';
 /** One of the plan's own tasks, not another model's version of one. */
@@ -385,9 +388,9 @@ export class LeadEngine {
       run.sent = run.sent?.filter(({ kind, task }) => kind === 'compare' ? this.#racing(run, task!) : !terminal(run.tasks[task! - 1].state));
       for (const [index, task] of run.tasks.entries()) {
         // Without its copy, finished work has to be done again. Work that may already be in the result is left alone.
-        if (task.state !== 'reviewing' || run.next?.task === index + 1 || !task.root || await lstat(task.root).catch(error => error.code !== 'ENOENT')) continue;
-        this.#record(task, 'interrupted', 'Its copy is gone.');
-        this.#reset(task);
+        if (task.state !== 'reviewing' || run.next?.task === index + 1 || !task.root || await this.#reviewable(run, task)) continue;
+        await this.#leaveCopy(run, task);
+        this.#lostCopy(task);
       }
       this.#namePaid(run);
     }
@@ -407,7 +410,7 @@ export class LeadEngine {
   }
 
   /**
-   * Name each task that starts again after a paid worker was cut short, with what that worker had cost. It is worked out from the
+   * Name each task that starts again after a paid worker was cut short, with what all its workers had cost. It is worked out from the
    * saved record on every start, so it holds however often Orbit closes, and for a run that an older version saved.
    */
   #namePaid(run: LeadRun) {
@@ -422,7 +425,9 @@ export class LeadEngine {
       // Orbit can learn only later that Ollama passed a model on. Replies from before then came with a cost of zero.
       const unknown = !bill?.sure || Boolean(bill.unpriced || (local && bill.replied));
       if (!unknown && !bill!.micros) continue;
-      const paid: LeadUnfinished['paid'] = { micros: bill?.micros ?? 0, ...(unknown ? { unknown } : {}) };
+      // An earlier worker can have such a model too.
+      const open = unknown || task.unsure || task.attempts!.slice(0, -1).some(item => isLocalProvider(run.models[item.model].provider) && !staysHere(run, run.models[item.model]));
+      const paid: LeadUnfinished['paid'] = { micros: task.reported, ...(open ? { unknown: true } : {}) };
       const cut = list.find(item => item.kind === 'work' && item.task === index + 1);
       if (cut) cut.paid = paid;
       else list.push({ kind: 'work', provider, model, ...(effort ? { effort } : {}), task: index + 1, idle: true, paid });
@@ -558,7 +563,7 @@ export class LeadEngine {
         run.parallel = parallel;
         run.tasks = tasks.map((task, index) => {
           const { role, model, why } = picks[index];
-          return { ...task, role, model, ...(why ? { why } : {}), state: 'waiting', attempt: 0, failures: 0, conflicts: 0, reserved: 0, micros: 0, ms: 0 };
+          return { ...task, role, model, ...(why ? { why } : {}), state: 'waiting', attempt: 0, failures: 0, conflicts: 0, reserved: 0, micros: 0, reported: 0, ms: 0 };
         });
         for (const [index, { model, rivals }] of picks.entries()) if (rivals) this.#race(run, index + 1, [model, ...rivals]);
         break;
@@ -988,7 +993,7 @@ export class LeadEngine {
       }
       for (const root of [task.root, ...task.left ?? []]) {
         if (!root || !this.#ours(run, root) || !await lstat(root).catch(() => undefined)) continue;
-        const list = await changes({ root, scope: task.scope }).catch(() => 'Unreadable.');
+        const list = await this.#inCopy(run, root) ? await changes({ root, scope: task.scope }).catch(() => 'Unreadable.') : 'Unreadable.';
         if (!list.length) continue;
         const folder = join(root, ...task.scope.split('/'));
         const row = { task: index + 1, name: task.name, state: task.state, root: await lstat(folder).then(() => folder, () => root) };
@@ -1015,7 +1020,7 @@ export class LeadEngine {
   async #cleanUp(run: LeadRun) {
     await this.#settled();
     for (const { id, group } of this.#fleet.snapshot().tasks) if (group?.id === run.id) await this.#fleet.remove(id).catch(() => undefined);
-    for (const root of run.tasks.flatMap(task => [task.root, ...task.left ?? []])) if (root && this.#ours(run, root)) await removeCopy(run.pin.folder, root).catch(error => this.#options.onError?.(error));
+    for (const root of run.tasks.flatMap(task => [task.root, ...task.left ?? []])) await this.#removeCopy(run, root);
     for (const check of this.#reports(run)) await this.#closeCheck(run, check).catch(error => this.#options.onError?.(error));
     // Without a branch the hidden ref is the only thing keeping accepted work, so leave it.
     if (run.tip && run.branch) await dropRef(run.pin.folder, leadRef(run.id), run.tip).catch(() => undefined);
@@ -1393,17 +1398,56 @@ export class LeadEngine {
   /** Only a folder inside this run's own may ever be removed, whatever the saved run says. */
   #ours(run: LeadRun, root: string) { return resolve(root).startsWith(resolve(this.#copies(run)) + sep); }
 
+  /** Where a path in this run's folder really is when no link leads anywhere else. */
+  async #realPlace(path: string) {
+    const data = resolve(this.#options.directory);
+    return join(await realpath(data), relative(data, resolve(path)));
+  }
+
+  /**
+   * Whether a saved path is still really inside this run's folder, with every link and junction followed. A lookup that fails counts
+   * as no, except for a path that is `gone` if the caller allows that.
+   */
+  async #inCopy(run: LeadRun, path: string, gone = false) {
+    if (!this.#ours(run, path)) return false;
+    // `relative` ignores case where Windows does.
+    try { return !relative(await this.#realPlace(path), await realpath(path)); } catch (error) { return gone && (error as NodeJS.ErrnoException).code === 'ENOENT'; }
+  }
+
+  /** Whether finished work can still be read from its saved copy. The worker may have removed the task's folder itself. */
+  async #reviewable(run: LeadRun, task: LeadTask) {
+    return Boolean(task.root) && await this.#inCopy(run, task.root!) && await this.#inCopy(run, taskFolder(task), true);
+  }
+
+  /** Finished work that can't be read any more is done again in a new copy. */
+  #lostCopy(task: LeadTask) {
+    this.#record(task, 'interrupted', 'Its copy is gone or was changed outside Orbit.');
+    this.#reset(task);
+  }
+
+  /** Stop using a copy. What is still at its place in this run's folder stays there until the owner clears the run. */
+  async #leaveCopy(run: LeadRun, task: LeadTask) {
+    const { root } = task;
+    if (root && this.#ours(run, root)) {
+      if (!await lstat(root).catch(error => error.code !== 'ENOENT')) return;
+      task.left = [...task.left ?? [], root];
+    }
+    task.root = undefined;
+  }
+
+  /** Git follows a link to the folder it removes, so only this run's real copies go. One that is gone only leaves Git's list. */
+  async #removeCopy(run: LeadRun, root?: string) {
+    if (root && await this.#inCopy(run, root, true)) await removeCopy(run.pin.folder, root).catch(error => this.#options.onError?.(error));
+  }
+
   async #launch(run: LeadRun, task: LeadTask, number: number) {
     if (task.carry) {
-      // Without the task's folder nothing is left to continue. Any other problem may pass, so then the copy stays.
-      if (task.root && await lstat(join(task.root, ...task.scope.split('/'))).catch(error => error.code !== 'ENOENT')) return this.#carryOn(run, task, number);
+      // Without the task's own folder nothing is left to continue. A saved path or a link may lead to files that aren't this run's.
+      if (task.root && await this.#inCopy(run, taskFolder(task))) return this.#carryOn(run, task, number);
       // The files may only have moved to another place in the copy. Then it stays for the owner to look at.
-      const list = task.root && this.#ours(run, task.root) && await lstat(task.root).catch(() => undefined) ? await changes(task).catch(() => 'Unreadable.') : [];
+      const list = task.root && await this.#inCopy(run, task.root) ? await changes(task).catch(() => 'Unreadable.') : 'Unreadable.';
+      if (typeof list === 'string' || list.some(change => change.hash)) await this.#leaveCopy(run, task);
       if (!this.#live(run)) return;
-      if (typeof list === 'string' || list.some(change => change.hash)) {
-        task.left = [...task.left ?? [], task.root!];
-        task.root = undefined;
-      }
       task.carry = undefined;
     }
     const share = this.#share(run, task, task.model);
@@ -1427,7 +1471,7 @@ export class LeadEngine {
       ...(reason ? ['An earlier attempt was not accepted: ' + reason] : [])] });
     if (old) {
       await Promise.all(this.#ending);
-      if (this.#ours(run, old)) await removeCopy(run.pin.folder, old);
+      await this.#removeCopy(run, old);
     }
     this.#log(run, 'lead', task.attempt > 1 && !(task.fix && !reason) ? 'worker-retry' : 'worker-started', number, [run.models.length > 1 && leadModelName(run.models[task.model], run.models), reason].filter(Boolean).join('. '));
     // The attempt and its share of the cap are on disk before anything can spend.
@@ -1438,7 +1482,9 @@ export class LeadEngine {
 
   /** Start the next worker in the copy that is already there. When the cap has too little left, the copy waits for the owner. */
   async #carryOn(run: LeadRun, task: LeadTask, number: number) {
-    const workspace = await Workspace.open(join(task.root!, ...task.scope.split('/')));
+    const workspace = await Workspace.open(taskFolder(task));
+    // Checked on the folder that was opened. Fleet keeps its worker in exactly that one.
+    if (!this.#ours(run, taskFolder(task)) || relative(await this.#realPlace(taskFolder(task)), workspace.directory)) throw new Error('This task’s copy was changed outside Orbit.');
     // After a restart nobody else knows which files the earlier worker changed.
     const list = task.carry!.fix ? [] : await changes(task).catch(() => []);
     if (!this.#live(run)) return;
@@ -1588,6 +1634,7 @@ export class LeadEngine {
     this.#count(run, 'work', run.models[task.model], spent, unknown, task.served);
     task.served = undefined;
     task.micros += spent + (unknown ?? 0);
+    task.reported += spent;
     if (!known) task.unsure = true;
     task.ms += bill?.ms ?? 0;
     // The score takes the reported cost. The cautious one above is only for the cap.
@@ -1676,9 +1723,10 @@ export class LeadEngine {
 
   /** Review what a finished worker left in its copy. After a restart the copy is all that is left of the worker. */
   async #examine(run: LeadRun, task: LeadTask, number: number, worker?: FleetTask) {
-    if (!worker && !await lstat(task.root!).catch(() => undefined)) {
-      this.#record(task, 'interrupted', 'Its copy is gone.');
-      return this.#reset(task);
+    if (!worker && !await this.#reviewable(run, task)) {
+      await this.#leaveCopy(run, task);
+      if (this.#live(run)) this.#lostCopy(task);
+      return;
     }
     const list = await changes(task);
     if (!this.#live(run)) return;
@@ -1732,7 +1780,7 @@ export class LeadEngine {
 
   /** Another worker on the same model fixes what the reviewer found, in the same copy. The next review sees the whole change again. */
   async #repair(run: LeadRun, task: LeadTask, number: number, { reason, findings }: { reason: string; findings?: string[] }) {
-    if (!await Workspace.open(join(task.root!, ...task.scope.split('/'))).catch(() => undefined)) {
+    if (!await this.#inCopy(run, taskFolder(task))) {
       if (this.#live(run)) this.#fail(run, task, number, reason || 'The lead did not accept this result.');
       return;
     }
@@ -1747,7 +1795,7 @@ export class LeadEngine {
   async #dropCopy(run: LeadRun, task: LeadTask) {
     const { root } = task;
     task.root = undefined;
-    if (root && this.#ours(run, root)) await removeCopy(run.pin.folder, root).catch(error => this.#options.onError?.(error));
+    await this.#removeCopy(run, root);
   }
 
   /** Put one accepted result on top of the others. */
@@ -2081,6 +2129,9 @@ export function parseSaved(value: unknown): { full: boolean; picks: Record<strin
   }
   for (const task of run.tasks) {
     if (task.unsure !== true) delete task.unsure;
+    // Older versions saved only the total. When part of that is unknown, at least the last counted worker is known.
+    if (!task.unsure) task.reported = task.micros;
+    else if (!whole(task.reported) || task.reported > task.micros) task.reported = task.bill?.settled && whole(task.bill.micros) ? Math.min(task.bill.micros, task.micros) : 0;
     // Without it the whole share counts as unknown.
     const { bill } = task;
     if (bill && !(uuid.test(bill.worker) && whole(bill.micros) && whole(bill.ms) && typeof bill.sure === 'boolean')) delete task.bill;

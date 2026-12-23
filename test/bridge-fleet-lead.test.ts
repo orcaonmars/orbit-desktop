@@ -105,6 +105,11 @@ it('names paid work that was cut short with the same amounts as the PC, also in 
   const view = (await get())!;
   expect(view.unfinished).toEqual([{ ...shown, task: 1, spentUsd: 0.005, idle: true }, { ...shown, task: 2, spentUsd: 0.004, unknown: true }, { ...shown, task: 3, unknown: true, idle: true }, { ...shown, kind: 'review', task: 4 }]);
   expect(view.problem).toBe('Continue this run on the PC. It costs more, because paid work was cut short in task 1, 2, 3. Already spent there: US$0.0090 and an unknown amount.');
+  // Never less than what was spent.
+  for (const [micros, text] of [[14_900, '0.02'], [10_000, '0.01'], [9_950, '0.01'], [5_010, '0.0051']] as const) {
+    run = { ...run, unfinished: [{ ...use, task: 1, idle: true, paid: { micros } }] };
+    expect((await get())!.problem).toContain('Already spent there: US$' + text + '.');
+  }
   // It is part of the total already.
   expect(view.spentUsd).toBe(0.01);
   run = { ...run, unfinished: undefined };

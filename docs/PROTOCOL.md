@@ -309,7 +309,7 @@ worker for its task costs more. Show the message: the owner continues that run o
 `interrupted` decision in `log` names both in its `detail`, which can be shortened.
 
 The run then has `unfinished`, the same list as on the PC. Each entry has `kind` (`plan`, `work`, `review`, `compare` or
-`answer`), `provider`, `model`, and optionally `effort`, `task`, `spentUsd` (what that worker had already reported),
+`answer`), `provider`, `model`, and optionally `effort`, `task`, `spentUsd` (what all workers of that task had already reported),
 `unknown: true` (some of its cost, or all of it when there is no `spentUsd`, never arrived) and `idle: true` (it was between
 replies, so no request was cut off). `spentUsd` here is already part of the run's `spentUsd`: don't add them. `problem`
 names the tasks and the amount in words for apps that don't read `unfinished`. Older PCs never send this field.

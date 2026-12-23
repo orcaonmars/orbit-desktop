@@ -58,6 +58,7 @@ it('names a paid worker that was between replies, with what it already cost, rig
   const use = { kind: 'work' as const, provider: 'openai' as const, model: 'gpt-5-mini', idle: true as const };
   const html = render(run({ phase: 'interrupted', unfinished: [{ ...use, task: 1, paid: { micros: 5_000 } }, { ...use, task: 2, paid: { micros: 0, unknown: true } }] }));
   expect(html).toMatch(/already paid for when Orbit closed.*that costs more\..*Task 1 .*US\$0\.0050 already spent.*Task 2 .*Already spent: unknown.*Continue<\/button>/s);
+  expect(html).toContain('goes on from the files that are left, or starts the task again if it can’t');
   expect(html).not.toContain('billed a second time');
   const both = render(run({ phase: 'interrupted', unfinished: [{ ...use, idle: undefined, task: 1, paid: { micros: 5_000, unknown: true } }, { ...use, task: 2, paid: { micros: 20_000 } }] }));
   expect(both).toMatch(/billed a second time\..*US\$0\.0050 already spent · Part of the cost is unknown.*that costs more\..*US\$0\.02 already spent/s);
