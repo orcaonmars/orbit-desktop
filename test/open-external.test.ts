@@ -1,0 +1,45 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { beforeEach, expect, it, vi } from 'vitest';
+
+const openExternal = vi.hoisted(() => vi.fn(async (_address: string) => undefined));
+vi.mock('electron', () => ({ shell: { openExternal } }));
+import { openMicrophoneSettings, openWebPage, webAddress } from '../src/main/open-external';
+import { ollamaDownloadUrl } from '../src/ollama-download';
+import { keyPages } from '../src/shared';
+
+beforeEach(() => openExternal.mockClear());
+
+it('opens http and https addresses in their parsed form', async () => {
+  await openWebPage('https://example.com/a b');
+  await openWebPage('http://127.0.0.1:8123/authorize?state=1');
+  expect(openExternal.mock.calls).toEqual([['https://example.com/a%20b'], ['http://127.0.0.1:8123/authorize?state=1']]);
+  for (const page of [...Object.values(keyPages), ollamaDownloadUrl('win32'), ollamaDownloadUrl('')]) expect(webAddress(page)).toBe(page);
+});
+
+it('refuses every other scheme, sign-in details and values that are not addresses', async () => {
+  for (const value of ['ms-settings:privacy-microphone', 'file:///C:/Windows/System32/calc.exe', 'javascript:alert(1)', 'data:text/html,x',
+    'mailto:a@example.com', 'orbit://app/', 'search-ms:query=x', '\\\\server\\share', 'https://user@example.com/', 'https://user:pass@example.com/',
+    'http://:pass@example.com/', 'example.com', '', undefined, null, 7, { href: 'https://example.com/' }, 'https://example.com/' + 'a'.repeat(9000)]) {
+    await expect(openWebPage(value), String(value).slice(0, 40)).rejects.toThrow('Only web links can be opened.');
+  }
+  expect(openExternal).not.toHaveBeenCalled();
+});
+
+it('keeps the microphone settings page as one fixed address that no caller can change', async () => {
+  await (openMicrophoneSettings as (value?: string) => Promise<void>)('ms-settings:other');
+  expect(openExternal.mock.calls).toEqual([['ms-settings:privacy-microphone']]);
+  expect(openMicrophoneSettings).toHaveLength(0);
+});
+
+it('opens external addresses only through these helpers, and links in answers only after the owner confirms', () => {
+  const root = resolve('src');
+  const text = (name: string) => readFileSync(join(root, name), 'utf8').replace(/\r\n/g, '\n');
+  const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter(name => /\.tsx?$/.test(name));
+  expect(files.filter(name => /\bopenExternal\b/.test(text(name)))).toEqual([join('main', 'open-external.ts')]);
+  const main = text(join('main', 'index.ts'));
+  const link = main.slice(main.indexOf("channel('openLink'"), main.indexOf("channel('openKeyPage'"));
+  expect(link).toContain('const address = answerLink(value);');
+  expect(link).toMatch(/dialog\.showMessageBox\([\s\S]*defaultId: 0, cancelId: 0[\s\S]*if \(result\.response === 1\) await openWebPage\(address\);/);
+  expect(link.match(/openWebPage/g)).toHaveLength(1);
+});

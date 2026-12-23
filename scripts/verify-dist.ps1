@@ -146,6 +146,14 @@ function Get-AppProcesses([string]$Prefix) {
         Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($Prefix, [StringComparison]::OrdinalIgnoreCase) }
 }
 
+# Reads the fuses back from the real program. With -Tamper, copies with a changed app.asar must refuse to start.
+function Test-Hardening([string]$File, [switch]$Tamper) {
+    $checkArguments = @((Join-Path $PSScriptRoot 'check-package.mjs'), $File)
+    if ($Tamper) { $checkArguments += '--tamper' }
+    & node $checkArguments
+    if ($LASTEXITCODE -ne 0) { throw "The Electron hardening check failed for $File" }
+}
+
 function Test-App([string]$File, [string]$Arguments, [string]$Under, [bool]$CheckWindowIcon = $false) {
     $style = if ($verifyIcons -and $CheckWindowIcon) { 'Normal' } else { 'Hidden' }
     $launcher = Start-Process -FilePath $File -ArgumentList $Arguments -PassThru -WindowStyle $style
@@ -343,6 +351,7 @@ try {
     [IO.Compression.ZipFile]::ExtractToDirectory($portableZip, $extracted)
     $extractedApp = Join-Path $extracted 'Orbit.exe'
     if (Test-Path -LiteralPath (Join-Path $extracted '.orbit-install')) { throw 'Portable app marked as installed.' }
+    Test-Hardening $extractedApp -Tamper
     Test-App $extractedApp ('"--user-data-dir=' + $profile + '"') $extracted $true
     'Portable ZIP opened a window without an installer.'
 
@@ -376,6 +385,7 @@ try {
     Remove-Item -LiteralPath $desktopLink
     Invoke-Package $setup ($fixtureArg + ' --updated /S --force-run')
     if (Test-Path -LiteralPath $desktopLink) { throw 'An update recreated a removed desktop shortcut.' }
+    Test-Hardening $app
     Test-App $app ('"--user-data-dir=' + $profile + '"') $installed $true
     Remove-TestInstall $false $true
     'Uninstall waited for a temporary directory lock and resumed without a second launch.'
@@ -390,6 +400,7 @@ try {
     if ($entries.Count -ne 1 -or $entries[0].Name -notmatch ('^' + [regex]::Escape($Version) + '-[a-f0-9]{16}$')) {
         throw 'Unexpected portable cache directory.'
     }
+    Test-Hardening (Join-Path $entries[0].FullName 'Orbit.exe')
     $marker = Join-Path $entries[0].FullName '.orbit-install'
     $originalMarker = Get-Item -LiteralPath $marker
     [IO.File]::WriteAllText((Join-Path $entries[0].FullName 'keep-for-second-run'), 'fixture cache reused')

@@ -63,7 +63,7 @@ internal static class OrbitLauncher
                 using (var archive = new ZipArchive(stream, ZipArchiveMode.Read))
                 {
                     var names = archive.Entries.Select(entry => entry.FullName.Replace('\\', '/')).ToList();
-                    return names.Contains(AppFile) && names.Contains("resources/app/dist/main/index.cjs")
+                    return names.Contains(AppFile) && names.Contains("resources/app.asar")
                         && names.Contains("resources/app-update.yml") ? 0 : 2;
                 }
             }
@@ -260,7 +260,7 @@ internal static class OrbitLauncher
             finally { CleanStage(stage, locations.Cache, "Orbit-stage-"); }
         }
         string app = Path.Combine(cacheDirectory, AppFile);
-        string entry = Path.Combine(cacheDirectory, @"resources\app\dist\main\index.cjs");
+        string entry = Path.Combine(cacheDirectory, @"resources\app.asar");
         if (!HasMarker(cacheDirectory, Marker, cacheMarker) || !IsPlainPath(app) || !IsPlainPath(entry))
             throw new IOException("Invalid Orbit portable cache.");
         var profile = locations.Fixture != null ? "--user-data-dir=" + locations.Data :
