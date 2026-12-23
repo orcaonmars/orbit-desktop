@@ -42,7 +42,7 @@ describe('item names on list actions', () => {
     const data = { ...defaultData(), prompts: [{ title: 'Weekly summary', text: 'Sum up the week' }, { title: '', text: 'Untitled prompt text' }],
       personas: [{ name: 'Tutor', tagline: 'Explains', instructions: 'Teach' }], activePersona: 'Tutor' } as ReturnType<typeof defaultData>;
     const prompts = renderToStaticMarkup(<Library data={data} update={noop} close={noop} usePrompt={noop}/>);
-    expect(prompts).toContain('aria-label="Use prompt Weekly summary"');
+    expect(prompts).toContain('aria-label="Use prompt Weekly summary Sum up the week"');
     expect(prompts).toContain('aria-label="Use prompt Untitled prompt text"');
     const personas = renderToStaticMarkup(<Library data={data} update={noop} close={noop} usePrompt={noop} initial="persona"/>);
     expect(personas).toContain('aria-label="Copy code for persona Tutor"');

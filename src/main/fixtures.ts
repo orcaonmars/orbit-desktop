@@ -488,7 +488,7 @@ async function prepareRenderer(screen: FixtureScreen, files: Pick<FixtureFiles, 
     (await find('[aria-label="Edit message"]')).scrollIntoView({ block: 'center' });
   }
   if (screen === 'share') (await find('summary[aria-label="Share"]')).click();
-  if (screen === 'mode-menu') (await find('summary[aria-label="Mode"]')).click();
+  if (screen === 'mode-menu') (await find('.mode-menu summary')).click();
   if (screen === 'add-menu') (await find('button[aria-label="Add to message"]')).click();
   if (screen === 'budget-paused' || screen === 'resumed') await find('.watch-status');
   if (screen === 'shortcuts') {

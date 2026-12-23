@@ -1,7 +1,7 @@
 import * as en from './locales/en';
 import { standardPrice } from '../model-prices';
 import { dateLocale, message as uiText } from './locale';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { planLimits } from '../fleet-plan';
 import { leadActive, leadEstimate, leadCostOpen, leadPassedOn, leadLimits, maxLeadRate, validRate, leadPaid, leadPresets, leadSpentUp, type LeadApplyReview, type LeadCheckView, type LeadRaceEntry, type LeadDecision, type LeadModel, type LeadClosing,
   type LeadPicks, type LeadPreset, type LeadPrice, type LeadRunView, type LeadScore, type LeadStatus } from '../fleet-lead';
@@ -240,7 +240,7 @@ function CheckReport({ check, failed = en.fleet_lead_checks_failed }: { check: L
       <span>{uiText(checkStates[step.state])}{step.ms !== undefined && ' · ' + uiText(en.fleet_lead_check_seconds, (step.ms / 1000).toFixed(1))}
         {step.exitCode ? ' · ' + uiText(en.fleet_lead_check_exit, step.exitCode) : ''}</span>
       {step.output && <details open={step.state === 'failed' || step.state === 'timed-out' || undefined}><summary>{uiText(en.fleet_lead_checks_output)}</summary>
-        <pre dir="ltr" tabIndex={0} aria-label={uiText(en.fleet_lead_checks_output) + ': ' + plain(step.command)}>{step.output}</pre></details>}
+        <pre dir="ltr" tabIndex={0} role="region" aria-label={uiText(en.fleet_lead_checks_output) + ': ' + plain(step.command)}>{step.output}</pre></details>}
     </li>)}</ol>
   </>;
 }
@@ -653,6 +653,8 @@ export function FullAutonomySetting() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const heading = useId(), text = useId();
+  const toggle = useRef<HTMLInputElement>(null);
+  useEffect(() => warning ? () => toggle.current?.focus() : undefined, [warning]);
   useEffect(() => {
     let current = true;
     window.orbit.fleetSnapshot().then(reply => { if (current && reply.ok) setOn(Boolean(reply.value.lead?.full)); }).catch(() => undefined);
@@ -670,7 +672,7 @@ export function FullAutonomySetting() {
   return <section className="setting-card" role="group" aria-labelledby="settings-autonomy">
     <div className="section-label"><span className="section-icon"><Icon name="fleet"/></span><div><h2 id="settings-autonomy">{uiText(en.fleet_autonomy_title)}</h2>
       <p>{uiText(en.fleet_autonomy_help)}</p></div></div>
-    <label className="checkbox"><input type="checkbox" checked={Boolean(on)} disabled={busy || on === undefined} onChange={event => {
+    <label className="checkbox"><input type="checkbox" ref={toggle} checked={Boolean(on)} disabled={busy || on === undefined} onChange={event => {
       if (event.target.checked) { setRead(false); setWarning(true); } else void set(false);
     }}/>{uiText(en.fleet_autonomy_toggle)}</label>
     {on && <strong className="fleet-autonomy-badge">{uiText(en.fleet_autonomy_badge)}</strong>}

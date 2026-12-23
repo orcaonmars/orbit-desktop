@@ -71,7 +71,7 @@ import { shortcut } from './shortcuts';
 import { fontVariables, selectedModel } from '../preferences';
 import { uploadReview } from '../upload-sharing';
 import { keepDialogFocus, moveFocus, nextIndex } from './keyboard';
-import { takeRestoredFocus } from './focus-return';
+import { keepRestoredFocus, rememberOpener, takeRestoredFocus } from './focus-return';
 import { useVoiceInput, VoiceDraft, VoiceNotice, VoiceToolbar, voiceEnabled } from './voice-input';
 import './theme.css';
 import './menus-and-dialogs.css';
@@ -383,6 +383,7 @@ function App() {
   useEffect(() => { if (view !== 'thread') setCanvas(undefined); }, [view]);
   const visiblePending = Boolean(pendingAction && pendingAction === active);
   const mode = thread?.mode ?? 'chat';
+  const modeName = mode === 'chat' ? uiText(en.chat) : mode === 'plan' ? uiText(en.plan) : uiText(en.act);
   const photoDraft = !visiblePending && mode === 'chat' && uploadDraft.rows.length > 0
     && uploadDraft.rows.every(row => row.file?.kind === 'image' && !row.error);
   const applyPreset = (text: string) => { setDraft(text); compose.current?.focus(); };
@@ -899,6 +900,7 @@ function App() {
       if (!result.ok) { setStatus(result.error); return; }
       updateProject(result.value);
       showProject(result.value);
+      focusComposer();
     } else if (project) {
       const result = await window.orbit.deleteProject(project.id);
       if (!result.ok) { setStatus(result.error); return; }
@@ -1299,7 +1301,7 @@ function App() {
       const action = shortcut(event);
       if (action === 'escape' && event.defaultPrevented) return;
       if (action === 'escape') {
-        if (controlsOpen) { setControlsOpen(false); focusComposer(); }
+        if (controlsOpen) setControlsOpen(false);
         else if (whatsNew) closeWhatsNew();
         else if (shortcutsOpen) setShortcutsOpen(false);
         else if (paletteOpen) setPaletteOpen(false);
@@ -1380,10 +1382,10 @@ function App() {
   }, [layered]);
   useEffect(() => {
     if (!saveProposal && !taskDialog && !projectDialog && memoryDraft === undefined) return;
-    const previous = document.activeElement as HTMLElement | null;
+    const restore = rememberOpener();
     document.querySelector<HTMLElement>(taskDialog === 'rename' || projectDialog === 'new'
       ? '.modal input' : memoryDraft !== undefined ? '.modal textarea' : '.modal .secondary')?.focus();
-    return () => previous?.focus();
+    return restore;
   }, [saveProposal, taskDialog, projectDialog, memoryDraft !== undefined]);
   useEffect(() => {
     if (!panelOpen) return;
@@ -1820,6 +1822,7 @@ function App() {
                     if (event.key === 'Escape') {
                       event.preventDefault(); event.stopPropagation(); setAddOpen(false);
                       event.currentTarget.querySelector<HTMLButtonElement>('.add-button')?.focus();
+                      keepRestoredFocus();
                       return;
                     }
                     moveFocus(event);
@@ -1843,7 +1846,7 @@ function App() {
                     }
                     moveFocus(event);
                   }}>
-                    <summary className={mode !== 'chat' ? 'active' : ''} aria-label={uiText(en.mode)}>{mode === 'chat' ? uiText(en.chat) : mode === 'plan' ? uiText(en.plan) : uiText(en.act)}<Icon name="down" size={14}/></summary>
+                    <summary className={mode !== 'chat' ? 'active' : ''} aria-label={uiText(en.mode) + ': ' + modeName}>{modeName}<Icon name="down" size={14}/></summary>
                     <div className="flyout">
                       {(['chat', 'plan', 'act'] as const).map(next => <button type="button" key={next}
                         disabled={next !== mode && next === 'act' && !planReady} onClick={event => {
@@ -1896,7 +1899,7 @@ function App() {
       onSubmit={event => { event.preventDefault(); void remember(); }}>
       <h2>{uiText(en.remember_this)}</h2>
       <p className="muted memory-help" id="memory-help">{uiText(en.orbit_uses_this_in_every_chat_keep_the_part)}</p>
-      <textarea aria-label={uiText(en.memory)} aria-describedby="memory-help memory-count" autoFocus rows={5} maxLength={300} value={memoryDraft}
+      <textarea aria-label={uiText(en.memory)} aria-describedby="memory-help memory-count" rows={5} maxLength={300} value={memoryDraft}
         onChange={event => setMemoryDraft(event.target.value)}/>
       <small className="muted memory-count" id="memory-count">{uiText(en.of_300_characters, memoryDraft.length)}</small>
       <div className="form-actions"><button type="button" className="secondary" onClick={() => setMemoryDraft(undefined)}>{uiText(en.cancel)}</button>
@@ -1917,7 +1920,7 @@ function App() {
       <Palette actions={actions} resume={typeof paletteOpen === 'object' ? paletteOpen.resume : undefined} chats={data.threads} openChat={openChatMatch} close={() => setPaletteOpen(false)}/>
     </Suspense>}
     {controlsOpen && thread && <Suspense fallback={null}><TaskControls key={thread.id} thread={thread} reads={!!data.approveReads} connection={connection}
-      save={record} close={() => { setControlsOpen(false); focusComposer(); }}/></Suspense>}
+      save={record} close={() => setControlsOpen(false)}/></Suspense>}
     {shortcutsOpen && <Suspense fallback={null}><ShortcutsSheet close={() => setShortcutsOpen(false)}/></Suspense>}
     {toast && <div className="toast" role="status">{toast.text}
       {toast.action && <button type="button" onClick={() => { toast.action?.(); setToast(undefined); }}>{uiText(en.undo)}</button>}</div>}

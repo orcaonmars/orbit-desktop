@@ -143,7 +143,7 @@ describe('ComposerMenu', () => {
 
   it('marks only the selected option and shows details and notes', () => {
     const html = renderToStaticMarkup(<ComposerMenu label="Commands" options={options} selected={1} empty="None" choose={noop} hover={noop}/>);
-    expect(html).toContain('id="' + composerMenuId + '" role="listbox" aria-label="Commands"');
+    expect(html).toContain('id="' + composerMenuId + '" role="listbox" tabindex="0" aria-label="Commands"');
     expect(html).toContain('id="' + optionId(0) + '" role="option" aria-selected="false" class="composer-option"');
     expect(html).toContain('id="' + optionId(1) + '" role="option" aria-selected="true" class="composer-option selected"');
     expect(html).toContain('<span class="composer-option-detail">Make a plan</span><span class="composer-option-note">Project</span>');

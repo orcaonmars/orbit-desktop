@@ -39,6 +39,8 @@ for (const [theme, extra] of [
     for (const name of ['sun', 'tide', 'nebula', 'ember', 'glacier']) {
       const selector = (theme === 'Paper' ? ':root[data-theme=light]' : ':root') + '[data-accent=' + name + ']';
       const palette = { ...night, ...extra, ...colors(selector) };
+      // Red buttons and the Full autonomy badge write in the background color.
+      expect(contrast(palette.bg, palette.negative), name + ' text on a red fill').toBeGreaterThanOrEqual(4.5);
       for (const fg of ['text', 'muted', 'faint', 'accent']) {
         const backgrounds = fg === 'accent' ? ['bg', 'surface', 'surface-2', 'raised', 'code'] : ['bg', 'surface', 'raised'];
         for (const bg of backgrounds) {
