@@ -187,6 +187,8 @@ describe('the cost line under a reply', () => {
     for (const usage of [{ costUnknown: true }, { total: 10, costUnknown: true }, { estimatedUsd: 0, costUnknown: true }, { credits: 0, costUnknown: true }] as ReplyUsage[]) {
       expect(line(show({ usage }))).toBe('Cost unknown');
       expect(show({ usage })).toContain('may still charge');
+      // The details add to the line. They never just repeat it.
+      expect(show({ usage }).split('Cost unknown')).toHaveLength(usage.total ? 3 : 2);
     }
     expect(line(show({ usage: { estimatedUsd: .01, costUnknown: true } }))).toBe('Est. US$0.01, part unknown');
     const unpriced = show({ usage: { total: 1200 } });

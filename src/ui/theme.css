@@ -840,7 +840,6 @@ label.upload-review { cursor:pointer; }
   padding:var(--space-2) var(--space-3); border:1px solid var(--line); border-radius:var(--radius-control); background:var(--surface); box-shadow:var(--menu-shadow);
   color:var(--text); overflow-wrap:anywhere; }
 .reply-cost-details[hidden] { display:none; }
-.reply-cost-details span + span { color:var(--muted); }
 .chat-usage { align-self:stretch; color:var(--muted); font-size:var(--type-note); font-variant-numeric:tabular-nums;
   overflow-wrap:anywhere; margin-block:var(--space-2); }
 .chat-usage summary { width:fit-content; max-width:100%; cursor:pointer; padding:var(--space-2); }

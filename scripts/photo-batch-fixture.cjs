@@ -63,13 +63,16 @@ module.exports = function offlinePhotos() {
       await click('.photo-batch-control button');
       await until("!!document.querySelector('.photo-review-dialog[open]')", 'one-use review');
     };
-    const resultVisible = async () => {
+    // A whole reply keeps its tokens in its own details. A stopped one has none, so the chat's total still shows the first 210.
+    const resultVisible = async (cost, tokens) => {
       await until(`(() => {
         const pane = document.querySelector('.thread').getBoundingClientRect();
         const text = document.querySelector('.last-reply .markdown')?.getBoundingClientRect();
         return innerWidth <= 405 && innerHeight <= 305 && text && text.top >= pane.top && text.top + 30 <= pane.bottom;
       })()`, 'latest answer or receipt starts in view at 200%');
-      assert.match(await run("document.querySelector('.last-reply .reply-cost, .chat-usage').textContent"), /210 tokens/);
+      await until("!!document.querySelector('.last-reply .reply-cost button')", 'cost line');
+      assert.match(await run("document.querySelector('.last-reply .reply-cost button').textContent"), cost);
+      assert.match(await run("document.querySelector('" + tokens + "').textContent"), /210 tokens/);
     };
     const type = async text => {
       await run("document.querySelector('#message-box').focus()");
@@ -160,7 +163,8 @@ module.exports = function offlinePhotos() {
     await run("document.querySelector('#message-box').focus()");
     paused.get(21)();
     await until("!!document.querySelector('.photo-reference')", 'combined answer');
-    await resultVisible();
+    await resultVisible(/^Est\. US\$/, '.last-reply .reply-cost-details');
+    assert.equal(await run("!!document.querySelector('.chat-usage')"), false);
     assert.equal(await run('document.activeElement.id'), 'message-box');
     await click('.photo-reference');
     await until("document.querySelector('.image-viewer img')?.alt === 'receipt-37.png'", 'batch reference');
@@ -175,7 +179,7 @@ module.exports = function offlinePhotos() {
     await wait(() => { if (failure) throw failure; return paused.has(23); }, 'second read');
     await click('[aria-label="Stop"]');
     await until("document.body.innerText.includes('Confirmed notes for 10 of 12')", 'partial receipt');
-    await resultVisible();
+    await resultVisible(/^Cost unknown$/, '.chat-usage');
     contents.setZoomFactor(1);
     check(23);
     const thread = (await saved()).threads[0];

@@ -64,13 +64,14 @@ export const ReplyCost = memo(function ReplyCost({ message }: { message: Message
   }, [open]);
   const usage = ownCost(message);
   if (!usage) return null;
+  const short = line(usage), full = label(usage);
   // The empty title keeps the reply's own tooltip, its model name, from covering this one.
   return <div className="reply-cost" title="">
     <span onMouseEnter={() => setOpen(true)} onMouseLeave={event => { if (!event.currentTarget.contains(document.activeElement)) setOpen(false); }}>
-      <button type="button" aria-describedby={id} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onClick={() => setOpen(true)}>{line(usage)}</button>
+      <button type="button" aria-describedby={id} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onClick={() => setOpen(true)}>{short}</button>
       <span className="reply-cost-details" role="tooltip" id={id} hidden={!open}>
-        <span>{label(usage)}</span>
-        <span>{uiText(usage.costUnknown ? en.reply_cost_unknown : usage.credits !== undefined ? en.reply_cost_credits
+        {full !== short && <span>{full}</span>}
+        <span className="muted">{uiText(usage.costUnknown ? en.reply_cost_unknown : usage.credits !== undefined ? en.reply_cost_credits
           : usage.estimatedUsd !== undefined ? en.reply_cost_estimate : en.reply_cost_missing)}</span>
       </span>
     </span>
