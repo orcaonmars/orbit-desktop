@@ -7,7 +7,9 @@ import type { PricedModel } from './lead-models';
 export class SpendCapError extends Error { constructor() { super(spendCapNote); } }
 
 /** The highest US dollars per million tokens, which is also millionths of a dollar per token, and the most output to ask for. */
-export interface ReplyPrice { input: number; output: number; most: number; ceiling?: { prompt: number; completion: number } }
+export interface ReplyPrice { input: number; output: number; most: number; ceiling?: { prompt: number; completion: number };
+  /** The provider's limit leaves out hidden thinking, so the amount held is only an estimate. */
+  open?: true }
 export interface ChatBody { messages: { role?: string; content?: unknown }[]; tools?: unknown[] }
 
 /** Less than this is seldom a usable answer, because hidden thinking counts too. */
@@ -21,13 +23,13 @@ const added = { plain: 500, tools: 2_000 };
 
 /** The most one token can cost, or nothing for a model whose price isn't known. A price is never guessed. */
 export function replyPrice(kind: ProviderKind, model: string, own?: Pick<PricedModel, 'rate' | 'price' | 'reply'>): ReplyPrice | undefined {
-  // xAI's limit on a reply leaves out its hidden thinking, so no limit can promise what the reply costs.
-  if (isLocalProvider(kind) || kind === 'xai') return;
+  if (isLocalProvider(kind)) return;
   const rate = standardRate({ id: '', name: '', url: '', kind, model });
   // Text that the provider puts in its cache can cost more than text it only reads.
   if (rate) return { input: Math.max(rate[0], rate[3] ?? 0), output: rate[2], most: 16_384 };
   const price = own?.price ?? own?.rate, most = Math.min(16_384, own?.reply ?? 8_192);
   if (!price) return;
+  if (kind === 'xai') return { ...price, most, open: true };
   if (kind !== 'openrouter') return { ...price, most };
   // OpenRouter picks the server for each request. This keeps it to those that cost no more than the listed price, which is rounded.
   const ceiling = { prompt: price.input + 0.0001, completion: price.output + 0.0001 };

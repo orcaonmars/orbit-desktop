@@ -54,13 +54,15 @@ function modelsFor(provider: ProviderKind | 'any', name: string, keys: FleetKey[
 type Priced = AccessModel & { own?: Parameters<typeof replyPrice>[2] };
 const costs = ({ billing }: AccessModel) => billing !== 'local' && billing !== 'no-key';
 /** Whether the most a reply can cost is known before it is sent. */
-const limited = ({ provider, model, billing, own }: Priced) => billing === 'key' && Boolean(replyPrice(provider!, model, own));
+const known = ({ provider, model, billing, own }: Priced) => billing === 'key' ? replyPrice(provider!, model, own) : undefined;
+const limited = (item: Priced) => { const price = known(item); return Boolean(price && !price.open); };
+const thinks = (item: Priced) => Boolean(known(item)?.open);
 /** Whether a reply's cost will be known, by the rules of turnCostMicros. OpenRouter reports it with each reply. */
-const priced = (item: Priced) => item.provider === 'openrouter' || limited(item);
+const priced = (item: Priced) => item.provider === 'openrouter' || Boolean(known(item));
 
 function capFor(amount: () => number | undefined, models: Priced[], worker?: () => number | undefined): FleetAccess['cap'] {
   const paid = models.filter(costs), names = (list: AccessModel[]) => [...new Set(list.map(item => (item.provider ? presets[item.provider].label + ' · ' : '') + item.model))];
-  const about = { held: paid.some(limited), open: names(paid.filter(item => !limited(item))), unpriced: names(paid.filter(item => !priced(item))) };
+  const hidden = names(paid.filter(thinks)), about = { held: paid.some(limited), open: names(paid.filter(item => !limited(item) && !thinks(item))), ...(hidden.length ? { thinking: hidden } : {}), unpriced: names(paid.filter(item => !priced(item))) };
   try {
     const micros = amount(), workerMicros = worker?.();
     return micros === undefined ? undefined : { micros, ...(workerMicros ? { workerMicros } : {}), ...about };

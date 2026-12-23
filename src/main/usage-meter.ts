@@ -24,6 +24,8 @@ export class UsageMeter {
   readonly #counts = new Map<string, number>();
   #credits?: number;
   #malformed = false;
+  /** The last report has a count of hidden thinking that can't be read. */
+  #unclear = false;
   /** The model the reply says it came from. */
   served?: string;
   constructor(private readonly format: 'chat' | 'anthropic' | 'google' = 'chat') {}
@@ -48,6 +50,7 @@ export class UsageMeter {
     }
     const { reasoning_tokens: thought } = object(row.completion_tokens_details);
     if (count(thought)) this.#counts.set('reasoning_tokens', thought);
+    this.#unclear = thought !== undefined && thought !== null && !count(thought);
     if (row.cost !== undefined) this.#credits = typeof row.cost === 'number' && Number.isFinite(row.cost)
       && row.cost >= 0 && row.cost <= 1_000_000 ? row.cost : undefined;
   }
@@ -62,8 +65,10 @@ export class UsageMeter {
       output = get('output_tokens');
       total = undefined;
     } else if (connection?.kind === 'xai' && input !== undefined && output !== undefined) {
-      // xAI counts hidden thinking in the total but not in the reply's own tokens. It is billed all the same.
-      output = Math.max(output, total === undefined ? sum(output, get('reasoning_tokens')) ?? output : total - input);
+      // xAI counts hidden thinking apart from the reply's own tokens and bills both. More thinking than reply can't be part of it.
+      const thought = get('reasoning_tokens') ?? 0;
+      output = this.#unclear ? undefined : Math.max(output, total === undefined || thought > output ? output + thought : 0, total === undefined ? 0 : total - input);
+      if (output !== undefined && total !== undefined) total = Math.max(total, input + output);
     } else if (this.format === 'google') {
       input = sum(get('promptTokenCount'), get('toolUsePromptTokenCount'));
       cached = get('cachedContentTokenCount');

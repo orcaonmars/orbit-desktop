@@ -203,4 +203,8 @@ it('counts hidden thinking that xAI leaves out of the reply’s tokens', () => {
   // A report that already includes it isn't counted twice.
   expect(read({ prompt_tokens: 32, completion_tokens: 119, total_tokens: 151, ...details })).toMatchObject({ output: 119, total: 151 });
   expect(read({ prompt_tokens: 32, completion_tokens: 9, total_tokens: 41 })).toMatchObject({ output: 9, total: 41 });
+  // More thinking than reply is never part of the reply, whatever the total says.
+  expect(read({ prompt_tokens: 32, completion_tokens: 9, total_tokens: 41, ...details })).toMatchObject({ output: 119, total: 151 });
+  // A count that can't be read gives no output, so nothing is priced too low.
+  expect(read({ prompt_tokens: 32, completion_tokens: 9, completion_tokens_details: { reasoning_tokens: '110' } }).output).toBeUndefined();
 });

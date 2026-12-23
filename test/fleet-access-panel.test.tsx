@@ -64,6 +64,9 @@ it('says that a reply can pass the cap only for a model that has no price before
   expect(cap(true, [])).not.toMatch(/past the cap|without counting/);
   expect(cap(false, ['OpenRouter · m'])).toMatch(/OpenRouter · m before a reply, so its last reply can go past the cap\. If such a reply breaks off, it can be billed without counting here\./);
   expect(cap(false, ['OpenRouter · m'])).not.toContain('sets aside');
+  const thinking = row(html({ ...task, cap: { micros: 1_000_000, held: false, open: [], thinking: ['xAI · grok'], unpriced: [] } }), 'Spending cap');
+  expect(thinking).toContain('The limit on a reply from xAI · grok leaves out its hidden thinking');
+  expect(thinking).not.toMatch(/doesn’t know the price|sets aside|may not learn/);
   // In a lead run the worker's whole share stays counted.
   expect(cap(false, ['OpenRouter · m'], 'run')).not.toContain('without counting');
 });
