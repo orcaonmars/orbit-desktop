@@ -208,6 +208,34 @@ app.flowProbe = {
   acceptDemoOffer(code) {assert.equal(code,phone.offer?.qr);delete phone.offer;delete phone.qr;phone.devices=[{id:'phone-demo',name:'Museum phone',fingerprint:'DEMO',added:1,connected:true}];window.webContents.send('orbit:phone');},
   deliverDemoSnip() {window.webContents.send('orbit:quickSnip',{id:'sample',name:'Museum label.png',type:'image/png',size:demoPng.length});},
 };
+// First run, one path at a time. `begin` starts over as a new install, and `outbound` keeps what each call was about.
+if (flow === 'first-run') {
+  let pc;
+  const replace = (name,fn) => { ipcMain.removeHandler('orbit:'+name); register(name, async (...args)=>{ try { return {ok:true,value:await fn(...args)}; } catch(error) { return {ok:false,error:error.message}; } }); };
+  const note = (name,connection,key) => stats.outbound.push([name,connection.kind,connection.model,Boolean(key)]);
+  app.flowProbe.begin = next => {
+    pc = {ollama:{state:'missing',models:[]},lmstudio:[],codex:'missing',recognizers:0,...next};
+    Object.assign(state,fresh()); delete state.activeConnection;
+    stats.calls.length=0; stats.outbound=[];
+  };
+  app.flowProbe.change = next => { Object.assign(pc,next); };
+  app.flowProbe.begin();
+  replace('ollamaStatus',()=>pc.ollama);
+  replace('ollamaDownload',()=>undefined);
+  replace('ollamaPull',()=>(pc.ollama={state:'running',models:['llama3.2:3b']}));
+  replace('ollamaCancel',()=>undefined);
+  replace('cloudModel',()=>false);
+  replace('probeLocal',kind=>{ if (kind==='ollama') return pc.ollama.models; if (!pc.lmstudio) throw new Error('Nothing is listening at this address.'); return pc.lmstudio; });
+  replace('codexStatus',()=>pc.codex);
+  replace('codexLogin',()=>(pc.codex='signed-in'));
+  replace('models',(connection,key)=>{ note('models',connection,key); return ['demo-model']; });
+  replace('testConnection',(connection,key)=>{ note('testConnection',connection,key); return 'The in-process model is ready.'; });
+  replace('saveConnection',connection=>{ const next={...connection,id:'museum'}; state.connections=[next]; state.activeConnection=next.id; state.firstRun=false; return next; });
+  replace('dismissSetup',()=>{ state.firstRun=false; });
+  replace('dictationProbe',()=>({type:'probe',count:pc.recognizers,culture:'en-US'}));
+  replace('dictationStart',()=>undefined);
+  replace('dictationStop',()=>undefined);
+}
 if (flow === 'accessibility') require('./accessibility-host.cjs')({
   app, state, phone,
   replace:(name,fn)=>{ ipcMain.removeHandler('orbit:'+name); register(name, async (...args)=>{ try { return {ok:true,value:await fn(...args)}; } catch(error) { return {ok:false,error:error.message}; } }); },

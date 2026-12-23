@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { Connection, Persona } from '../src/shared';
+import { maxDraftPhotos, maxDraftUploads, type Connection, type Persona } from '../src/shared';
 import type { SlashCommand } from '../src/composer';
 import { RiskList, SummaryNotice, TodoPanel } from '../src/ui/agent-panels';
 import { ComposerMenu, commandOptions, composerMenuId, optionId, pathOptions } from '../src/ui/composer-menu';
@@ -102,6 +102,14 @@ describe('EmptyChat', () => {
 
   it('says when the phone is already paired', () => {
     expect(renderToStaticMarkup(<EmptyChat setPrompt={noop} phonePaired openPhone={noop}/>)).toContain('Your phone is paired');
+  });
+
+  it('puts the screenshot action first, then at most three chats, with the real limits in one line', () => {
+    const many = ['a', 'b', 'c', 'd', 'e'].map((id, index) => ({ id, title: 'Chat ' + id, updated: Date.now() - index * 60_000 }));
+    const html = renderToStaticMarkup(<EmptyChat setPrompt={noop} attach={noop} recent={many} openChat={noop} openPhone={noop}/>);
+    expect(html.indexOf('<button')).toBe(html.indexOf('<button type="button" class="drop-zone"'));
+    expect(html.match(/<span>Chat \w<\/span>/g)).toEqual(['<span>Chat a</span>', '<span>Chat b</span>', '<span>Chat c</span>']);
+    expect(count(html, `<span>Up to ${maxDraftPhotos} photos, read in batches, or ${maxDraftUploads} files.</span>`)).toBe(1);
   });
 
   it('lists an assistant\'s own prompts under its name', () => {

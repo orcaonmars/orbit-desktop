@@ -785,7 +785,9 @@ signing secrets, but its attestations are public and permanent, like those of a 
   an installed model or explicitly get llama3.2:3b (about 2 GB). The progress bar tracks
   streamed layer bytes and verifies the installed list; leaving setup cancels the pull.
   The test suite simulates the service without installing or downloading a model.
-- **First run:** choose a plan, an API key or a local model. Test with one short
+- **First run:** a free model on this PC comes first, then an API key, then the ChatGPT plan.
+  No provider is contacted before a key is entered or a local model is picked, and the microphone opens
+  only from a voice button. `test/ui-flows/first-run.mjs` walks every path. Test with one short
   greeting before saving. Success opens a fresh chat with one editable, unsent example.
   Skipping and finishing each persist. Reopen only by choosing Run first-run again in
   Settings. The Windows Electron continuity test also checks skip, failed test, retry,

@@ -1,7 +1,7 @@
 import * as en from './locales/en';
 import { interfaceLanguage, message as uiText } from './locale';
 import { useEffect, useState } from 'react';
-import type { Persona } from '../shared';
+import { maxDraftPhotos, maxDraftUploads, type Persona } from '../shared';
 import { greeting } from './horizon';
 import { Icon, iconName } from './visuals';
 
@@ -47,7 +47,7 @@ export function EmptyChat({ persona, name, projectName, setPrompt, attach, recen
       {attach && <button type="button" className="drop-zone" onClick={attach}>
         <Icon name="image" size={18}/>
         <span><strong>{uiText(en.drop_screenshots_or_files_anywhere)}</strong>
-          <span>{uiText(en.send_two_hundred_at_once_orbit_reads_them_in)}</span></span>
+          <span>{uiText(en.up_to_photos_in_batches_or_files, maxDraftPhotos, maxDraftUploads)}</span></span>
       </button>}
       {starters.length > 0 && <section className="empty-list" aria-label={uiText(en.label_0_prompts, persona?.name)}>
         <h2>{persona?.name}</h2>
