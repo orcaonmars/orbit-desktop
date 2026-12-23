@@ -239,4 +239,41 @@ async function refreshStaysWithItsModelField(_client, page, show) {
   }
 }
 
-export const keyboardChecks = [replyCostOpensOnFocus, refreshStaysWithItsModelField, everyControlIsReachable, dialogsKeepAndReturnFocus, setUpAndChatWithKeysOnly, fleetWithKeysOnly, changesAreAnnouncedOnce];
+/**
+ * Jump to latest floats over the end of the chat. Tab must never leave focus underneath it, wherever the reader has scrolled.
+ * Each control starts at the very bottom of the chat, which is the spot the button covers.
+ */
+async function focusStaysClearOfJumpToLatest(_client, page, show) {
+  await show('chat with code and a table', small);
+  const frames = () => page.evaluate(async () => { for (let frame = 0; frame < 3; frame++) await new Promise(done => requestAnimationFrame(done)); });
+  const count = await page.evaluate(() => {
+    const items = [...document.querySelectorAll('.messages button, .messages summary, .messages [tabindex="0"]')].filter(item => item.checkVisibility({ visibilityProperty: true }) && !item.disabled);
+    window.items = items;
+    return items.length;
+  });
+  const problems = [];
+  let covered = 0;
+  for (let index = 1; index < count; index++) {
+    const underneath = await page.evaluate(async index => {
+      const pane = document.querySelector('.thread'), item = window.items[index];
+      window.items[index - 1].focus({ preventScroll: true });
+      pane.scrollTop += item.getBoundingClientRect().bottom - pane.getBoundingClientRect().bottom + 2;
+      for (let frame = 0; frame < 3; frame++) await new Promise(done => requestAnimationFrame(done));
+      const jump = document.querySelector('.jump-latest')?.getBoundingClientRect(), box = item.getBoundingClientRect();
+      return Boolean(jump && box.left >= jump.left && box.right <= jump.right && box.bottom > jump.top && box.top < jump.bottom);
+    }, index);
+    if (!underneath) continue;
+    covered++;
+    await page.keyboard.press('Tab');
+    await frames();
+    problems.push(...await page.evaluate(index => {
+      const item = window.items[index], box = item.getBoundingClientRect(), jump = document.querySelector('.jump-latest')?.getBoundingClientRect();
+      if (document.activeElement !== item) return ['Tab went past ' + item.outerHTML.slice(0, 120)];
+      return jump && box.right > jump.left && box.left < jump.right && box.bottom > jump.top && box.top < jump.bottom ? ['Jump to latest covers ' + item.outerHTML.slice(0, 120)] : [];
+    }, index));
+  }
+  assert.ok(covered, 'No control started under Jump to latest, so this check proved nothing');
+  assert.deepEqual(problems, []);
+}
+
+export const keyboardChecks = [focusStaysClearOfJumpToLatest, replyCostOpensOnFocus, refreshStaysWithItsModelField, everyControlIsReachable, dialogsKeepAndReturnFocus, setUpAndChatWithKeysOnly, fleetWithKeysOnly, changesAreAnnouncedOnce];
