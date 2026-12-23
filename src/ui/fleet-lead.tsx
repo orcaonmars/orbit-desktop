@@ -1,10 +1,10 @@
 import * as en from './locales/en';
 import { standardPrice } from '../model-prices';
 import { dateLocale, message as uiText } from './locale';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { planLimits } from '../fleet-plan';
 import { leadActive, leadEstimate, leadCostOpen, leadPassedOn, leadLimits, maxLeadRate, validRate, leadPaid, leadPresets, leadSpentUp, type LeadApplyReview, type LeadCheckView, type LeadRaceEntry, type LeadDecision, type LeadModel, type LeadClosing,
-  type LeadPicks, type LeadPreset, type LeadPrice, type LeadRunView, type LeadScore, type LeadStatus } from '../fleet-lead';
+  type LeadPicks, type LeadPreset, type LeadPrice, type LeadRunView, type LeadScore, type LeadStatus, type LeadUndoReview } from '../fleet-lead';
 import { fleetLimits, type FleetKey } from '../fleet-types';
 import { efforts, type Effort } from '../preferences';
 import { isCloudModel } from '../cloud-model';
@@ -324,6 +324,68 @@ function LineComment({ path, at, open, close, act, busy }: { path: string; at?: 
   </div>;
 }
 
+/** Changed files whose text can't be shown here. */
+function Hidden({ files }: { files: LeadApplyReview['files'] }) {
+  const hidden = files.filter(file => !file.change);
+  return hidden.length > 0 && <div className="fleet-warning"><p>{uiText(en.fleet_lead_no_preview)}</p><ul>{hidden.map(file => <li key={file.path}><code>{file.path}</code></li>)}</ul></div>;
+}
+
+/** Applied files that the owner's later commits changed too. */
+export function LaterFiles({ files }: { files: string[] }) {
+  const label = useId();
+  return files.length > 0 && <div className="fleet-warning"><p id={label}>{uiText(en.fleet_lead_undo_later)}</p>
+    <ul aria-labelledby={label}>{files.map(path => <li key={path}><code>{path}</code></li>)}</ul></div>;
+}
+
+/** Takes applied work out again with a new commit. Like applying, a review comes first and a prompt on the PC decides. */
+function Undo({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean }) {
+  const [review, setReview] = useState<LeadUndoReview>();
+  const [cancelled, setCancelled] = useState(false);
+  const summary = useRef<HTMLParagraphElement>(null), button = useRef<HTMLButtonElement>(null), opened = useRef(false), before = useRef(run.undone);
+  const help = useId();
+  useEffect(() => {
+    // The button that was used is gone, so focus moves on with the view.
+    if (review) { opened.current = true; summary.current?.focus(); }
+    else if (opened.current) { opened.current = false; button.current?.focus(); }
+    if (!review) return;
+    const timer = setTimeout(() => setReview(undefined), Math.max(0, review.expires - Date.now()));
+    return () => clearTimeout(timer);
+  }, [review]);
+  useEffect(() => { if (run.undone && !before.current) summary.current?.focus(); }, [run.undone]);
+  if (run.undone) return <p className="fleet-note" ref={summary} tabIndex={-1}>{uiText(en.fleet_lead_undo_commit)} <code>{run.undone.slice(0, 12)}</code></p>;
+  if (!run.canUndo) return <p className="fleet-note">{uiText(en.fleet_lead_undo_unknown)}</p>;
+  const open = () => act(async () => {
+    setCancelled(false);
+    const reply = await window.orbit.fleetLeadUndoReview();
+    if (reply.ok) setReview(reply.value);
+    return reply;
+  });
+  const undo = (id: string) => act(async () => {
+    const reply = await window.orbit.fleetLeadUndo(id);
+    // A review works once, whatever the answer was.
+    setReview(undefined);
+    setCancelled(reply.ok && !reply.value);
+    return reply;
+  });
+  return <section className="fleet-lead-apply" aria-label={uiText(en.fleet_lead_undo_title)}>
+    {cancelled && <p className="fleet-note" role="status">{uiText(en.fleet_lead_not_undone)}</p>}
+    {!review ? <>
+      <p className="fleet-note" id={help}>{uiText(en.fleet_lead_undo_help)}</p>
+      <div className="fleet-row-actions"><button ref={button} className="secondary" aria-disabled={busy} aria-describedby={help} onClick={() => { if (!busy) void open(); }}>{uiText(en.undo)}</button></div>
+    </> : <>
+      <p ref={summary} tabIndex={-1}>{uiText(en.fleet_lead_undo_files, review.files.length, review.branch)} <code>{review.from.slice(0, 12)}</code> → <code>{review.to.slice(0, 12)}</code></p>
+      <p className="fleet-note">{uiText(en.fleet_lead_undo_stays)}</p>
+      <LaterFiles files={review.later}/>
+      <ChangePreview changes={review.files.flatMap(file => file.change ?? [])}/>
+      <Hidden files={review.files}/>
+      <div className="fleet-row-actions">
+        <button className="secondary" disabled={busy} onClick={() => setReview(undefined)}>{uiText(en.cancel)}</button>
+        <button className="primary" disabled={busy} onClick={() => void undo(review.id)}>{uiText(en.fleet_lead_undo_confirm)}</button>
+      </div>
+    </>}
+  </section>;
+}
+
 /** The last review before the owner's branch changes. Opening it changes nothing. */
 function Apply({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean }) {
   const [review, setReview] = useState<LeadApplyReview>();
@@ -352,7 +414,6 @@ function Apply({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean }
       return reply;
     });
   }
-  const hidden = review?.files.filter(file => !file.change) ?? [];
   return <section className="fleet-lead-apply" aria-label={uiText(en.fleet_lead_review_title)}>
     <p>{uiText(en.fleet_lead_branch)} <code>{run.branch}</code></p>
     <p className="fleet-note">{uiText(en.fleet_lead_untouched)}</p>
@@ -369,7 +430,7 @@ function Apply({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean }
       <ChangePreview changes={review.files.flatMap(file => file.change ?? [])} mark={(path, line) => <LineNumber line={line} pick={() => setComment({ path, line })}/>}
         footer={path => <LineComment key={comment?.path === path ? comment.line ?? 'file' : 'closed'} path={path} at={comment?.line} act={act} busy={busy}
           open={() => setComment({ path })} close={comment?.path === path ? () => setComment(undefined) : undefined}/>}/>
-      {hidden.length > 0 && <div className="fleet-warning"><p>{uiText(en.fleet_lead_no_preview)}</p><ul>{hidden.map(file => <li key={file.path}><code>{file.path}</code></li>)}</ul></div>}
+      <Hidden files={review.files}/>
       {review.tested !== 'off' && <CheckTouched files={review.touched}/>}
       <p className={review.tested === 'needed' ? 'fleet-warning' : 'fleet-note'}>{uiText(testResults[review.tested])}</p>
       <div className="fleet-row-actions">
@@ -626,6 +687,7 @@ export function LeadPanel({ status, keys, stale, refresh }: { status?: LeadStatu
       {run.tasks.length > 0 && <Tasks run={run} act={act} busy={blocked}/>}
       {run.phase === 'plan-review' && <PlanDecision key={run.revision} run={run} act={act} busy={blocked}/>}
       {run.phase === 'ready' && <Apply key={run.id} run={run} act={act} busy={blocked}/>}
+      {run.phase === 'applied' && <Undo key={run.id} run={run} act={act} busy={blocked}/>}
       {run.phase === 'stopped' && run.branch && <p>{uiText(en.fleet_lead_partial)} <code>{run.branch}</code></p>}
       {[false, true].map(idle => [idle, run.unfinished?.filter(item => Boolean(item.idle) === idle) ?? []] as const).map(([idle, list]) => list.length > 0 && <div key={String(idle)} role="note">
         <p>{uiText(idle ? en.fleet_lead_paid_before : run.phase === 'interrupted' ? en.fleet_lead_unfinished : en.fleet_lead_unfinished_plan)}</p>

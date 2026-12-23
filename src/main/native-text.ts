@@ -47,6 +47,13 @@ const chinese = new Map<string, string>([
   ['This work also changed files those checks rely on: {0}', '这项成果还更改了检查所依赖的文件：{0}'],
   ['Unfinished or out-of-date tasks: {0}', '未完成或已过时的任务：{0}'],
   ['Apply to my branch', '应用到我的分支'],
+  // Fleet lead undo
+  ['Undo Fleet work', '撤销 Fleet 的成果'],
+  ['Undo the applied work on your branch {0}?', '要在你的分支 {0} 上撤销已应用的成果吗？'],
+  ['A new commit takes this work out. Your other commits stay.', '将用一个新提交移除这项成果。你的其他提交会保留。'],
+  ['Later commits also changed these files: {0}', '后续提交也更改了这些文件：{0}'],
+  ['{0} and {1} more', '{0}，另有 {1} 个'],
+  ['Undo on my branch', '在我的分支上撤销'],
   // File pickers
   ['Choose an Orbit workspace', '选择 Orbit 工作区'],
   ['Choose an Orbit plugin folder', '选择 Orbit 插件文件夹'],

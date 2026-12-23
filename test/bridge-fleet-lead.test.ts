@@ -264,9 +264,28 @@ it('follows the Fleet access switch and reports a PC without the lead', async ()
 
 it('has no phone route to start a run, apply a result or switch on Full autonomy', async () => {
   await hello();
-  for (const type of ['fleet.lead.start', 'fleet.lead.apply', 'fleet.lead.review', 'fleet.lead.full']) {
+  for (const type of ['fleet.lead.start', 'fleet.lead.apply', 'fleet.lead.review', 'fleet.lead.full', 'fleet.lead.undo', 'fleet.lead.undo-review']) {
     await expect(phone.request(type, {})).rejects.toMatchObject({ code: expect.stringMatching(/unsupported|bad-request/) });
   }
+});
+
+it('shows a phone that applied work was undone, but gives it no way to start or approve that', async () => {
+  await hello();
+  await bridge.update({ approveResults: true });
+  run = { ...run!, phase: 'applied', revision: undefined, canUndo: true };
+  const applied = (await get())!;
+  expect(applied).toMatchObject({ phase: 'applied' });
+  for (const key of ['undone', 'canUndo', 'canReview']) expect(applied).not.toHaveProperty(key);
+  // Even a lead that could undo is never asked to.
+  const undo = vi.fn();
+  Object.assign(lead!, { undo, undoReview: undo });
+  for (const input of [{ action: 'undo' }, { action: 'undo', review: 'review-1' }, { action: 'undo', revision: 'plan-1' }, { action: 'apply', review: 'review-1', undo: true }]) {
+    await expect(act(input), JSON.stringify(input)).rejects.toMatchObject({ code: 'bad-request' });
+  }
+  expect([undo.mock.calls, calls]).toEqual([[], []]);
+  run = { ...run, canUndo: undefined, undone: 'd'.repeat(40), log: [...run.log, { seq: 2, at: 2, by: 'owner', kind: 'undone', detail: 'main dddddddddddd' }] };
+  // `phase` keeps a value that older phones know.
+  expect(await get()).toMatchObject({ phase: 'applied', undone: true, log: [{}, { by: 'owner', kind: 'undone' }] });
 });
 
 const mixed = () => {
