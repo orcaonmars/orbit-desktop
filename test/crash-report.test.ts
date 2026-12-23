@@ -47,7 +47,8 @@ it('survives a circular cause and stays small', () => {
 });
 
 it('fits the prefilled issue and email into an address Windows can open', () => {
-  const report = describeCrash(versions, 'main-uncaught', failure('x', Array.from({ length: 50 }, (_, line) => '    at some.rather.long.functionName (index.cjs:' + line + ':1)')));
+  const stack = Array.from({ length: 50 }, (_, line) => '    at some.rather.long.functionName (index.cjs:' + line + ':1)');
+  const report = describeCrash(versions, 'main-uncaught', failure('x', stack, failure('y', stack, failure('z', stack))));
   const issue = crashIssueAddress(report);
   const mail = crashMailAddress(report);
   expect(issue.length).toBeLessThanOrEqual(maxAddress);

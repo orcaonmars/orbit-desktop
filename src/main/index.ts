@@ -23,7 +23,7 @@ import { restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } 
 import { restartNote, retryDelayMs } from '../continuity-status';
 import { continuationFor, continuationLimit, continuityOptions, instructionFor, lastGoal, stallRetries, stalledNudge, stripStatus, StallWatch, pauseFor } from './continuity';
 import { answerLink } from '../answer-links';
-import { openMicrophoneSettings, openWebPage } from './open-external';
+import { openCrashMail, openMicrophoneSettings, openWebPage } from './open-external';
 import { trustedSender } from './trusted-sender';
 import { isCloudModel } from '../cloud-model';
 import { defaultContinuity, diagramLimit, keyPages, maxDraftPhotos, maxQueued, recommendedOllamaModel, stillClosing } from '../shared';
