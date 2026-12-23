@@ -49,6 +49,7 @@ const leads = {
   ] }),
   'lead-interrupted': lead('interrupted', { unfinished: [{ kind: 'review', provider: 'openai', model: 'gpt-5-mini', task: 1 }] }),
   'lead-finished': lead('ready', { branch: 'orbit/lead-run1', candidate: commit('b'), checks: { commands: ['npm.cmd run build', 'npm.cmd test'], saved: true }, check }),
+  'lead-applied': lead('applied', { branch: 'orbit/lead-run1', candidate: commit('b'), canUndo: true }),
 };
 const applyReview = () => ({ id: 'review-1', branch: 'main', from: commit('a'), to: commit('b'), moved: true, files: [{ change, path: change.path }, { path: 'docs/export.png' }],
   tested: 'needed', touched: [], open: [{ task: 2, name: 'Cover the new column', state: 'failed' }], expires: Date.now() + 300_000 });
@@ -117,6 +118,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
   replace('remember', text => ({ ...state, memory: [{ id: 'm', text, created: now }] }));
   replace('rename', (id, title) => Object.assign(thread(id), { title }));
   replace('fleetLeadReview', applyReview);
+  replace('fleetLeadUndoReview', () => ({ id: 'undo-1', branch: 'main', from: commit('b'), to: commit('e'), files: [{ change, path: change.path }], later: ['docs/notes.md'], expires: Date.now() + 300_000 }));
   replace('fleetLeadRaceEntries', () => [1, 2].map(task => ({ task, files: [{ path: change.path, change }] })));
   replace('fleetLeadClosing', () => ({ run: 'run-1', branch: 'orbit/lead-run1', copies: [{ task: 2, name: 'Cover the new column', state: 'failed', root: 'D:\\Orbit\\copies\\2', files: ['test/columns.test.ts'] }] }));
   replace('fleetPickWorkspace', () => 'D:\\Projects\\receipts');

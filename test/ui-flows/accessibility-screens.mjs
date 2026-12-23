@@ -174,6 +174,8 @@ export const screens = {
   'fleet lead, review of changes': { route: 'fleet', scene: 'lead-finished', open: async page => {
     await lead(page); await button(page, 'Review changes').click(); await page.getByRole('button', { name: /^Comment: / }).first().click(); await visible(page.locator('.fleet-lead-comment textarea'));
   } },
+  'fleet lead, applied': { route: 'fleet', scene: 'lead-applied', open: lead },
+  'fleet lead, undoing applied work': { route: 'fleet', scene: 'lead-applied', open: async page => { await lead(page); await button(page, 'Undo').click(); await visible(page.getByText('docs/notes.md')); } },
   'fleet lead, clearing a run': { route: 'fleet', scene: 'lead-finished', open: async page => { await lead(page); await button(page, 'Clear and plan another').click(); await visible(page.locator('.fleet-lead [role="group"]')); } },
 
   'saved chats not read': { route: 'empty', scene: 'history-notice', open: page => visible(page.locator('.history-notice')) },
