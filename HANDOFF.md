@@ -85,7 +85,8 @@ folder still limit it, and applying the result still needs the PC prompt. A badg
 on, and the decision log lists who decided what.
 
 `src/main/fleet/lead-engine.ts` owns the run and `lead-git.ts` the branch. The earlier
-`lead-reducer`, `lead-coordinator`, `lead-draft-review-slot` and related modules are not used by it.
+`lead-reducer`, `lead-coordinator` and `lead-projection` aren't part of it. The native proof build in CI
+(`lead-native-host.ts`) and the phone timeline fixture still use them, so they stay.
 Tests: `test/fleet-lead-engine.test.ts`, `test/fleet-lead-service.test.ts`,
 `test/fleet-lead-panel.test.tsx` and `test/bridge-fleet-lead.test.ts`. They use fake models; no hosted
 model or physical phone has been used yet.
