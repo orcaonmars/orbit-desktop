@@ -900,3 +900,8 @@ no old reply text arrives and that canceling a transfer clears the progress indi
 Installed programs and their helpers search explicit absolute locations, not project launchers.
 Contradictory sign-in status is not accepted. Model catalogs have a byte limit before parsing,
 and stopping a local pull discards buffered progress. Tests use a fake executable and local streams.
+
+### Electron hardening
+
+Packages run from `app.asar` with six fuses set in `scripts/electron-hardening.mjs`; `resources/app` holds only licenses and the shortcut icon.
+New IPC goes through `channel` in `src/main/index.ts`, and new external links through `src/main/open-external.ts`.

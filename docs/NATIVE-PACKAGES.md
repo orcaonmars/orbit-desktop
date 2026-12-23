@@ -30,6 +30,12 @@ is available and uses a key that is the same in every copy. `src/main/key-store.
 Keyring, and tries a locked one, a different one and none. The Ubuntu job runs it. KWallet
 hasn't been tested with a real wallet.
 
+## Electron switches
+
+`scripts/electron-hardening.mjs` sets the Electron fuses in every package, before the macOS app is signed.
+`scripts/check-package.mjs` reads them back from the installed program in CI. On macOS and Windows it also
+checks that copies with a changed `app.asar` refuse to start. Electron has no such check on Linux.
+
 ## Not included
 
 Windows Drive, region snipping and the Windows updater aren't part of either native package.

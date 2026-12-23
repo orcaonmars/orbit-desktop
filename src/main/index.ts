@@ -23,6 +23,8 @@ import { restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } 
 import { restartNote, retryDelayMs } from '../continuity-status';
 import { continuationFor, continuationLimit, continuityOptions, instructionFor, lastGoal, stallRetries, stalledNudge, stripStatus, StallWatch, pauseFor } from './continuity';
 import { answerLink } from '../answer-links';
+import { openMicrophoneSettings, openWebPage } from './open-external';
+import { trustedSender } from './trusted-sender';
 import { isCloudModel } from '../cloud-model';
 import { defaultContinuity, keyPages, maxDraftPhotos, maxQueued, recommendedOllamaModel, stillClosing } from '../shared';
 import { ollamaDownloadUrl } from '../ollama-download';
@@ -1428,13 +1430,11 @@ function requireFleet(): FleetService {
 
 function channel(channelName: string, handle: (...args: unknown[]) => unknown, use: 'main' | 'quick' | 'either' | 'drive' | 'companion' = 'main') {
   ipcMain.handle('orbit:' + channelName, async (event: IpcMainInvokeEvent, ...args: unknown[]): Promise<Reply<unknown>> => {
-    const sender = event.senderFrame;
-    const trusted = (use !== 'quick' && use !== 'companion' && window?.webContents === event.sender)
-      || ((use === 'quick' || use === 'either') && quickWindow.controlled(event.sender))
-      || ((use === 'drive' || use === 'companion') && companion.controlled(event.sender));
-    if (!trusted || !sender || sender !== event.sender.mainFrame || !sender.url.startsWith(origin + '/')) {
-      return { ok: false, error: 'Orbit rejected this request.' };
-    }
+    const trusted = trustedSender(event, origin + '/', contents =>
+      (use !== 'quick' && use !== 'companion' && window?.webContents === contents)
+      || ((use === 'quick' || use === 'either') && quickWindow.controlled(contents))
+      || ((use === 'drive' || use === 'companion') && companion.controlled(contents)));
+    if (!trusted) return { ok: false, error: 'Orbit rejected this request.' };
     try { return { ok: true, value: await handle(...args) }; }
     catch (error) {
       const keyedFailure = historyImportFailure(channelName, error) ?? chatExportFailure(channelName, error)
@@ -1635,7 +1635,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     dictation.stop(cancel);
   });
   channel('openMicrophoneSettings', () => {
-    if (!fixtureMode && window?.isFocused()) return shell.openExternal('ms-settings:privacy-microphone');
+    if (!fixtureMode && window?.isFocused()) return openMicrophoneSettings();
   });
   channel('initial', () => {
     const message = historyNotice(openedHistory?.problem, openedHistory?.sessionOnly);
@@ -1965,7 +1965,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   });
   channel('ollamaCancel', cancelOllamaPull);
   channel('ollamaDownload', () => {
-    if (!fixtureMode && window?.isFocused()) return shell.openExternal(ollamaDownloadUrl(process.platform));
+    if (!fixtureMode && window?.isFocused()) return openWebPage(ollamaDownloadUrl(process.platform));
   });
   channel('openLink', async value => {
     const address = answerLink(value);
@@ -1977,12 +1977,12 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
       type: 'question', title: nativeText('Open link'), message: nativeText('Open this address in your browser?'),
       detail: new URL(address).hostname + '\n\n' + address, buttons: [nativeText('Cancel'), nativeText('Open')], defaultId: 0, cancelId: 0, noLink: true,
     });
-    if (result.response === 1) await shell.openExternal(address);
+    if (result.response === 1) await openWebPage(address);
   }, 'either');
   channel('openKeyPage', kind => {
     const page = typeof kind === 'string' && Object.hasOwn(keyPages, kind) ? keyPages[kind as ProviderKind] : undefined;
     if (!page) throw new Error('This provider has no key page.');
-    if (!fixtureMode && window?.isFocused()) return shell.openExternal(page);
+    if (!fixtureMode && window?.isFocused()) return openWebPage(page);
   });
   channel('probeLocal', kind => {
     if (kind !== 'lmstudio' && kind !== 'ollama') throw new Error('Choose LM Studio or Ollama.');
@@ -3630,7 +3630,7 @@ async function ready() {
     store: storage,
     openBrowser: async url => {
       if (!safeEndpoint(url)) throw new Error('The sign-in address is not safe to open.');
-      await shell.openExternal(url);
+      await openWebPage(url);
     },
   }));
   if (fixtureMode) fleet.useFixture(fleetFixture(Date.now()));
