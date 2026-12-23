@@ -10,6 +10,7 @@ import { efforts, type Effort } from '../preferences';
 import { isCloudModel } from '../cloud-model';
 import { isLocalProvider, keyedConnections, presets, type ProviderKind, type Reply } from '../shared';
 import { ChangePreview } from './diff';
+import { AccessPanel } from './fleet-access';
 import { localFleetNote } from './fleet-notes';
 import { keepDialogFocus } from './keyboard';
 import { actors, checkStates, costKinds, decisions, effortNames, outcomes, phaseText, presetNames, roles, spent, taskStates, usd } from './lead-labels';
@@ -205,6 +206,10 @@ function Tasks({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean }
 
 type Act = (work: () => Promise<Reply<unknown>>) => Promise<boolean>;
 
+/** Another model for a task or a raised cap changes the answer without changing the run's id. */
+const RunAccess = ({ run }: { run: LeadRunView }) => <AccessPanel full={run.full} request={{ kind: 'run', id: run.id }}
+  stamp={JSON.stringify([run.capMicros, run.passedOn, run.tasks.map(task => [task.model, task.role])])}/>;
+
 function PlanDecision({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean }) {
   const [note, setNote] = useState('');
   const revision = run.revision;
@@ -213,6 +218,7 @@ function PlanDecision({ run, act, busy }: { run: LeadRunView; act: Act; busy: bo
   const readers = [...new Set([run.provider, ...run.models.map(item => item.provider)])];
   return <>
     <PlanCost run={run}/>
+    <RunAccess run={run}/>
     {readers.map(kind => <p className="fleet-note" key={kind}>{uiText(isLocalProvider(kind) ? en.fleet_lead_shared_local : en.fleet_lead_shared, presets[kind].label)}</p>)}
     <p className="fleet-note">{uiText(en.fleet_lead_edits)}</p>
     <div className="fleet-form"><label className="fleet-wide">{uiText(en.fleet_lead_changes_label)}
@@ -553,6 +559,8 @@ function StartForm({ keys, act, busy, full, picks }: { keys: FleetKey[]; act: Ac
     {[...new Set([{ provider, model }, ...models].filter(item => !isCloudModel(item.provider, item.model)).map(item => item.provider))].map(kind =>
       <p className="fleet-note" key={kind}>{uiText(isLocalProvider(kind) ? en.fleet_lead_start_local : en.fleet_lead_start_help, presets[kind].label)}</p>)}
     {full && <p className="fleet-warning">{uiText(en.fleet_lead_start_full)}</p>}
+    {folder && model.trim() && <AccessPanel full={full} request={{ kind: 'lead', ...sent(lead), models: models.filter(item => item.model.trim()).map(sent),
+      ...(local || cap.trim() ? { capUsd } : {}), ...(!local && workerCap.trim() ? { workerCapUsd: Number(workerCap) } : {}) }}/>}
     <div className="fleet-row-actions">
       <button className="primary" disabled={busy || !ready} onClick={() => void act(() => window.orbit.fleetLeadStart({ goal, folder, ...sent(lead), capUsd, ...(!local && workerCap.trim() ? { workerCapUsd: Number(workerCap) } : {}),
         ...(models.length ? { models: models.map(sent), preset, ...(ceiling.trim() ? { maxOutputUsd: Number(ceiling) } : {}), ...(mixed && localFirst ? { localFirst } : {}) } : {}) }))}>{uiText(en.fleet_lead_start)}</button>
@@ -695,6 +703,7 @@ export function LeadPanel({ status, keys, stale, refresh }: { status?: LeadStatu
         <ul>{list.map(({ paid, ...item }, index) => <li key={index}>{uiText(costKinds[item.kind])}{item.task ? ' · ' + uiText(en.task_724742, item.task) : ''} · {presets[item.provider].label} · <bdi>{modelName(item)}</bdi>
           {paid && ' · ' + (paid.micros ? uiText(en.fleet_lead_paid_amount, leadSpentUp(paid.micros)) + (paid.unknown ? ' · ' + uiText(en.fleet_lead_cost_open) : '') : uiText(en.fleet_lead_paid_unknown))}</li>)}</ul>
       </div>)}
+      {run.phase === 'interrupted' && <RunAccess run={run}/>}
       <div className="fleet-row-actions">
         {run.phase === 'interrupted' && <button className="primary" disabled={blocked} onClick={() => void act(() => window.orbit.fleetLeadAct('continue', run.unfinished && 'may-bill-again'))}>{uiText(en.fleet_lead_continue)}</button>}
         {/* Stop stays available while another request is pending or the last refresh failed. */}

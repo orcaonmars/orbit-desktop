@@ -209,6 +209,7 @@ const orbit: Orbit = {
   importSession: () => ipcRenderer.invoke('orbit:importSession'),
   phoneHealth: () => ipcRenderer.invoke('orbit:phoneHealth'),
   fleetSnapshot: () => ipcRenderer.invoke('orbit:fleetSnapshot'),
+  fleetAccess: request => ipcRenderer.invoke('orbit:fleetAccess', request),
   fleetAddKeys: input => ipcRenderer.invoke('orbit:fleetAddKeys', input),
   fleetUseSavedKey: connectionId => ipcRenderer.invoke('orbit:fleetUseSavedKey', connectionId),
   fleetUpdateKey: (id, patch) => ipcRenderer.invoke('orbit:fleetUpdateKey', id, patch),

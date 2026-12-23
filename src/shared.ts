@@ -624,6 +624,8 @@ export interface Orbit {
   importSession(): Promise<LibraryFileImportReply<{ added: number; title: string; id: string; data: AppData } | undefined>>;
   phoneHealth(): Promise<Reply<PhoneHealth>>;
   fleetSnapshot(): Promise<Reply<FleetSnapshot>>;
+  /** What a run could touch if it started now. Starts nothing. */
+  fleetAccess(request: import('./fleet-access').FleetAccessRequest): Promise<Reply<import('./fleet-access').FleetAccess>>;
   fleetAddKeys(input: { provider: ProviderKind; text: string; baseUrl?: string; label?: string }): Promise<Reply<{ added: number; duplicates: number; rejected: number }>>;
   fleetUseSavedKey(connectionId: string): Promise<Reply<void>>;
   fleetUpdateKey(id: string, patch: { enabled?: boolean; label?: string }): Promise<Reply<void>>;

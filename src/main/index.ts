@@ -2547,6 +2547,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('phoneRemoveFolder', async id => { await requireBridge().removeFolder(expectText(id, 64)); return phoneStatus(); });
   channel('phoneHealth', () => fixtureMode ? { status: 'running', version: '0.4.0' } : phoneHealth());
   channel('fleetSnapshot', () => requireFleet().snapshot());
+  channel('fleetAccess', request => requireFleet().access(request as Parameters<FleetService['access']>[0]));
   channel('fleetAddKeys', input => requireFleet().addKeys(input as Parameters<FleetService['addKeys']>[0]));
   channel('fleetUseSavedKey', connectionId => requireFleet().useSavedKey(connectionId));
   channel('fleetUpdateKey', (id, patch) => requireFleet().updateKey(id, (patch ?? {}) as Parameters<FleetService['updateKey']>[1]));

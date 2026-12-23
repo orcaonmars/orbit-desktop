@@ -2,6 +2,11 @@
 
 ## Fleet and continuity
 
+### What a run can touch
+
+`src/main/fleet/run-access.ts` builds the panel shown before a run starts or continues, from the rules that enforce it.
+Change a Fleet limit and `test/fleet-run-access.test.ts` compares the panel with real tasks, commands and lead workers.
+
 ### Plan a goal
 
 **Task fleet → Plan a goal** drafts a local outline for a project. Adjust the suggested
