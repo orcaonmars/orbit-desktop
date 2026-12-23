@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import ts from 'typescript';
 import { button, run, stats, visible } from './launch.mjs';
 import longChat from './long-chat.cjs';
+import { firstRun } from './first-run.mjs';
 
 // This is a source precondition, not a native-dialog test. If main starts handling
 // the decode error differently, the fixture must not silently keep the #262 guard current.
@@ -370,6 +371,7 @@ async function backupImport(client, page) {
 for(let pass=1;pass<=3;pass++){
   await run('app',setupAndChat);
   await run('app',setupThenPhone);
+  await run('first-run',firstRun);
   await run('summary-locale',summaryLocale);
   await run('snip',snip);
   await run('quick-reply-error',(client,page)=>quickAskFailure(client,page,false));

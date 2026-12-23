@@ -3,16 +3,17 @@ import { CloudNote } from './cloud-note';
 import { interpolate, message as uiText } from './locale';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { isLocalProvider, keyPages, keyedConnections, presets, requiresProviderKey, type Connection, type ProviderKind } from '../shared';
+import { isCloudModel } from '../cloud-model';
 import { OllamaSetup } from './ollama-setup';
 import { CodexSignIn } from './codex-sign-in';
 import { Icon } from './visuals';
 
 export const setupChoices = [
-  { id: 'plan', title: en.setup_copy_2, hint: en.setup_copy_3, icon: 'chat', providers: ['codex'] },
-  { id: 'key', title: en.setup_copy_4, hint: en.setup_copy_5, icon: 'key',
-    providers: keyedConnections },
   { id: 'local', title: en.setup_copy_6, hint: en.setup_copy_7, icon: 'desktop',
     providers: ['ollama', 'lmstudio'] },
+  { id: 'key', title: en.setup_copy_4, hint: en.setup_copy_5, icon: 'key',
+    providers: keyedConnections },
+  { id: 'plan', title: en.setup_copy_2, hint: en.setup_copy_3, icon: 'chat', providers: ['codex'] },
 ] as const;
 type Choice = (typeof setupChoices)[number];
 
@@ -30,6 +31,11 @@ export function setupError(message: string, kind: ProviderKind): { message: stri
     return { message: uiText(en.setup_copy_11, presets[kind].label) };
   }
   return { message, field: errorField(message) };
+}
+
+/** The model picked for the person. One that runs on Ollama's servers is only ever their own choice. */
+export function firstModel(kind: ProviderKind, models: string[]): string {
+  return models.find(model => !isCloudModel(kind, model)) ?? '';
 }
 
 export type SetupField = 'url' | 'model' | 'key';
@@ -81,7 +87,7 @@ export function Onboarding({ connections, onFinish, onSkip }: {
     clearResult();
     setModels(list);
     if (list.length) setConnection(current => current && ({
-      ...current, model: preferred ?? (list.includes(current.model) ? current.model : list[0]),
+      ...current, model: preferred ?? (list.includes(current.model) ? current.model : firstModel(current.kind, list)),
     }));
   }
 
@@ -96,6 +102,8 @@ export function Onboarding({ connections, onFinish, onSkip }: {
   async function detect(picked: Connection) {
     clearResult();
     setModels([]);
+    // Without its key a hosted provider isn't contacted at all, not even for its model list.
+    if (requiresProviderKey(picked.kind) && !picked.keyMask && !key.trim()) { problemAt(uiText(en.setup_copy_16), 'key'); return; }
     setBusy(uiText(en.setup_copy_17));
     try {
       const result = isLocalProvider(picked.kind)

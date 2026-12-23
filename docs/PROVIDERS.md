@@ -33,7 +33,7 @@ example in the composer is a draft. If you used **Settings** directly, choose
   apply. The plan connection accepts text, not photo batches.
 - **Ollama:** Follow [local setup](OLLAMA.md) to choose or download a model.
 - **LM Studio:** Load a chat model and [start the local server](https://lmstudio.ai/docs/developer/core/server)
-  on port 1234. Choose **Use a local model → LM Studio → Refresh models**, select the
+  on port 1234. Choose **Use a free model on this PC → LM Studio → Refresh models**, select the
   loaded model, then test and start chatting.
 - **OpenAI compatible:** In **Use an API key**, choose **OpenAI compatible**. Enter
   the server’s base URL, not a chat endpoint. Use HTTPS for a remote service. Confirm
