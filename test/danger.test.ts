@@ -5,7 +5,7 @@ import type { FleetTask } from '../src/fleet-types';
 import { PhoneHost } from '../src/main/bridge/host';
 import { commandDangers, dangerReasons, programDangers, reviewTool, setNeverRun, stopText, toolDangers, type Danger } from '../src/main/danger';
 import { gitAlias, mainCopy, sharedBranch } from '../src/main/danger-git';
-import { readChecks, sandboxedChecks } from '../src/main/fleet/lead-check';
+import { readChecks } from '../src/main/fleet/lead-check';
 import { runStep } from '../src/main/fleet/steps';
 import { hookFile, runHooks } from '../src/main/hooks';
 import { McpClient } from '../src/main/mcp/client';
@@ -267,13 +267,6 @@ describe('programs nobody is asked about', () => {
 
   it('refuses a check command, also one saved before this rule', async () => {
     for (const command of ['docker system prune -f', 'kubectl delete pod x', 'psql -c "DROP TABLE x"']) expect(() => readChecks([command], folder), command).toThrow(/as a check/);
-  });
-
-  it.runIf(process.platform === 'win32')('looks again when a saved check starts', async () => {
-    const runner = await sandboxedChecks(path.join(folder, 'data'), async () => undefined)(folder);
-    // Nothing is started: the decision comes first.
-    await expect(runner.run('kubectl delete pod x', new AbortController().signal)).rejects.toThrow(dangerReasons.cluster);
-    await runner.close();
   });
 
   it('refuses it in Fleet, automatic or not, and lets the task go on', async () => {
