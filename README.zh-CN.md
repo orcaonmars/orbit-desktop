@@ -4,29 +4,36 @@
 
 [![CI](https://github.com/orcaonmars/orbit-desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/orcaonmars/orbit-desktop/actions/workflows/ci.yml) [![License](https://img.shields.io/github/license/orcaonmars/orbit-desktop)](LICENSE) [![Release: not published yet](https://img.shields.io/badge/release-not%20published%20yet-lightgrey)](https://github.com/orcaonmars/orbit-desktop/releases/latest)
 
-**[下载](https://github.com/orcaonmars/orbit-desktop/releases/latest)**（正式发布后） · [安装说明](#安装到-windows-x64) · [常见问题（英文）](docs/FAQ.md) · 作者：[orcaonmars](https://github.com/orcaonmars)
+**[下载](https://github.com/orcaonmars/orbit-desktop/releases/latest)**（正式发布后） · [安装说明](#安装到-windows-x64) · [Android 应用](https://github.com/orcaonmars/Orbit/blob/main/README.zh-CN.md) · [常见问题（英文）](docs/FAQ.md) · 作者：[orcaonmars](https://github.com/orcaonmars)
 
-**在 Windows 上边聊天，边处理多个项目任务。** **支持连接：** OpenAI、Anthropic、Google Gemini、OpenRouter、ChatGPT 账号登录、LM Studio、Ollama，以及 OpenAI 兼容服务。[连接指南（英文）](docs/PROVIDERS.md)。
+**给出一个目标，由多个模型分工完成，你在电脑或手机上批准。** Orbit Desktop 是开源的 Windows 应用，可以使用你自己的 API 密钥，也可以使用电脑上的免费模型。
 
-**离线使用：** 下载好模型后，LM Studio 或 Ollama 在本机运行，关闭网页搜索和在线中转后，本地聊天不需要互联网。
+<p align="center"><a href="docs/screenshots/showcase/goal-plan.png"><img src="docs/screenshots/showcase/goal-plan.png" width="49%" alt="Fleet 目标计划：两个按顺序执行的任务，各自使用独立文件夹，并有轮次和时间上限"></a>
+  <a href="docs/screenshots/showcase/fleet.png"><img src="docs/screenshots/showcase/fleet.png" width="49%" alt="任务列表：一个任务需要你处理，另一个已从检查点恢复，并有一条待处理的指导"></a></p>
 
-直连 OpenAI，选用[支持批量读图的模型](docs/PHOTO-BATCHES.md#capability-check)，把 200 张火车票价截图拖进对话。确认分批发送后，点击答案里的 **photo 37**，就能核对去里昂的那张 17 欧元车票。
+## Fleet：一个目标，多个执行者
+
+1. **计划。** 负责人模型把目标拆成任务，并为每个任务选择模型。你先看到大致费用，再批准计划。
+2. **执行。** 执行者在项目的独立副本中同时工作。每项结果都要先通过审核，才会与其他结果合并；达到费用上限后不再开始新的工作。
+3. **应用。** 结果放在单独的分支上。你可以先测试、查看每处更改，再决定是否应用。在此之前，你的分支不会改变。
+
+[用本地模型免费试用（英文）](docs/GETTING-STARTED.md#try-a-fleet-goal-for-free) · [了解负责人运行（英文）](docs/USER-GUIDE.md#models-for-a-lead-run)
+
+## 手机就是遥控器
+
+通过你自己的网络配对 [**Orbit for Android**](https://github.com/orcaonmars/Orbit/blob/main/README.zh-CN.md)，不需要 Orbit 账号或服务器。你可以查看任务、回答问题、批准计划或停止运行。在电脑上允许后，还可以审核并应用完成的工作。[配对手机（英文）](docs/PAIRING.md)。需要比 1.1.0 正式版更新的 Android 构建。
+
+## 也是连接各种模型的聊天应用
+
+**支持连接：** OpenAI、Anthropic、Google Gemini、OpenRouter、ChatGPT 账号登录、LM Studio、Ollama，以及 OpenAI 兼容服务。[连接指南（英文）](docs/PROVIDERS.md)。在 LM Studio 或 Ollama 中下载好的模型可以离线使用，但要关闭网页搜索和在线中转。
+
+**一条消息发送 200 张截图。** 使用[支持批量读图的 OpenAI 模型](docs/PHOTO-BATCHES.md#capability-check)，确认分批发送后，点击答案里的 **photo 37**，就能核对去里昂的那张 17 欧元车票。
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/photo-fares.png"><img width="100%" src="docs/brand/photo-fares.gif" alt="确认后，Orbit 分 20 批读图，每批 10 张，最后发送一次文字请求。示例答案按票价列出里昂（17 欧元）、尼斯（21 欧元）和巴黎（26 欧元）。点击 photo 37 查看里昂车票。"></picture>
 
 *这段 10 秒演示使用虚构票价和模拟回复，省略了部分等待时间。* [查看静态图](docs/brand/photo-fares.png)
 
-<p align="center"><a href="docs/screenshots/showcase/chat.png"><img src="docs/screenshots/showcase/chat.png" width="49%" alt="对话中用 Python 汇总实地调查数据并生成表格"></a>
-  <a href="docs/screenshots/showcase/goal-plan.png"><img src="docs/screenshots/showcase/goal-plan.png" width="49%" alt="Fleet 目标计划：两个按顺序执行的任务，各自使用独立文件夹，并有轮次和时间上限"></a>
-  <br>
-  <a href="docs/screenshots/showcase/screenshot-results.png"><img src="docs/screenshots/showcase/screenshot-results.png" width="49%" alt="三张收据照片整理成表格，可按照片编号核对，并可保存为 CSV"></a>
-  <a href="docs/screenshots/showcase/usage.png"><img src="docs/screenshots/showcase/usage.png" width="49%" alt="同一对话使用了两个服务，显示每条回复的 token 数和估算费用，以及对话开始时间"></a></p>
-
-## 为什么选 Orbit Desktop
-
-- **Fleet 负责人：** 给出一个目标并批准计划，执行者会在独立副本中完成。结果放在单独的分支上，由你决定是否应用。[用本地模型免费试用（英文）](docs/GETTING-STARTED.md#try-a-fleet-goal-for-free) · [查看 Fleet](docs/screenshots/showcase/fleet.png)。
-- 从配对的 Android 手机[指挥任务](docs/PAIRING.md)。需要比 1.1.0 正式版更新的 Android 构建。
-- **截屏提问与截图整理：** 选择区域后直接提问；批量截图可整理成 CSV、时间线和笔记。[截屏示例](docs/screenshots/showcase/snip.png) · [功能说明（英文）](docs/FEATURES.md)。
+更多截图：[聊天](docs/screenshots/showcase/chat.png)、[截屏提问](docs/screenshots/showcase/snip.png)、[收据整理成表格](docs/screenshots/showcase/screenshot-results.png)、[每条回复的费用](docs/screenshots/showcase/usage.png)。另见[功能说明（英文）](docs/FEATURES.md)。
 
 ## 安装到 Windows x64
 

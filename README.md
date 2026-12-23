@@ -4,29 +4,36 @@
 
 [![CI](https://github.com/orcaonmars/orbit-desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/orcaonmars/orbit-desktop/actions/workflows/ci.yml) [![License](https://img.shields.io/github/license/orcaonmars/orbit-desktop)](LICENSE) [![Release: not published yet](https://img.shields.io/badge/release-not%20published%20yet-lightgrey)](https://github.com/orcaonmars/orbit-desktop/releases/latest)
 
-**[Download](https://github.com/orcaonmars/orbit-desktop/releases/latest)** (when released) · [Install](#download--windows-x64) · [FAQ](docs/FAQ.md) · Made by [orcaonmars](https://github.com/orcaonmars)
+**[Download](https://github.com/orcaonmars/orbit-desktop/releases/latest)** (when released) · [Install](#download--windows-x64) · [Android app](https://github.com/orcaonmars/Orbit) · [FAQ](docs/FAQ.md) · Made by [orcaonmars](https://github.com/orcaonmars)
 
-**Chat and run project tasks side by side on Windows.** **Works with:** OpenAI · Anthropic · Google Gemini · OpenRouter · ChatGPT plan sign-in · LM Studio · Ollama · OpenAI-compatible servers. [Connection guide](docs/PROVIDERS.md).
+**Give one goal. A team of models does the work, and you approve it from your PC or phone.** Orbit Desktop is an open-source Windows app that works with your own keys, or with free models on your PC.
 
-**Offline:** downloaded models in LM Studio or Ollama run on your PC without internet for local chat with web search and hosted relay off.
+<p align="center"><a href="docs/screenshots/showcase/goal-plan.png"><img src="docs/screenshots/showcase/goal-plan.png" width="49%" alt="A goal plan in Fleet: two ordered tasks, each in its own folder, with turn and time limits"></a>
+  <a href="docs/screenshots/showcase/fleet.png"><img src="docs/screenshots/showcase/fleet.png" width="49%" alt="Task fleet: one task needs you, and another resumed from its checkpoint with your guidance waiting"></a></p>
 
-Connect directly to a [supported OpenAI model](docs/PHOTO-BATCHES.md#capability-check) and drop 200 train fare screenshots into chat. Approve the batches, then click **photo 37** in the answer to check the €17 ticket to Lyon.
+## Fleet: one goal, several workers
+
+1. **Plan.** A lead model splits your goal into tasks and picks a model for each. You see a rough cost and approve the plan.
+2. **Work.** Workers run side by side in separate copies of your project. Each result is reviewed before it joins the others, and no new work starts at your spending cap.
+3. **Apply.** The result waits on its own branch. Test it, read every change, then apply it. Your branch doesn't change before that.
+
+[Try it free with a local model](docs/GETTING-STARTED.md#try-a-fleet-goal-for-free) · [How a lead run works](docs/USER-GUIDE.md#models-for-a-lead-run)
+
+## Your phone is the remote
+
+Pair [**Orbit for Android**](https://github.com/orcaonmars/Orbit) over your own network, without an Orbit account or server. Watch tasks, answer questions, approve a plan or stop a run. If you allow it on the PC, review and apply finished work too. [Pair a phone](docs/PAIRING.md). This needs a newer Android build than the 1.1.0 release.
+
+## Also a chat app for your models
+
+**Works with:** OpenAI · Anthropic · Google Gemini · OpenRouter · ChatGPT plan sign-in · LM Studio · Ollama · OpenAI-compatible servers. [Connection guide](docs/PROVIDERS.md). Downloaded models in LM Studio or Ollama also work offline, with web search and hosted relay off.
+
+**Drop 200 screenshots into one message.** With a [supported OpenAI model](docs/PHOTO-BATCHES.md#capability-check), approve the batches, then click **photo 37** in the answer to check the €17 ticket to Lyon.
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/photo-fares.png"><img width="100%" src="docs/brand/photo-fares.gif" alt="After approval, Orbit reads 20 groups of 10 fares and makes one text request. The sample answer ranks Lyon (€17), Nice (€21) and Paris (€26). Photo 37 opens the Lyon ticket."></picture>
 
 *This 10-second demo uses fictional fares and a simulated reply. Waits are shortened.* [Still image](docs/brand/photo-fares.png)
 
-<p align="center"><a href="docs/screenshots/showcase/chat.png"><img src="docs/screenshots/showcase/chat.png" width="49%" alt="A chat totals field study readings with Python and shows the result as a table"></a>
-  <a href="docs/screenshots/showcase/goal-plan.png"><img src="docs/screenshots/showcase/goal-plan.png" width="49%" alt="A goal plan in Fleet: two ordered tasks, each in its own folder, with turn and time limits"></a>
-  <br>
-  <a href="docs/screenshots/showcase/screenshot-results.png"><img src="docs/screenshots/showcase/screenshot-results.png" width="49%" alt="Three receipt photos turned into a table to check against each photo number, ready to save as CSV"></a>
-  <a href="docs/screenshots/showcase/usage.png"><img src="docs/screenshots/showcase/usage.png" width="49%" alt="A chat that used two services, with tokens and estimated cost for each reply and when the chat started"></a></p>
-
-## Why Orbit Desktop
-
-- **Fleet lead:** give one goal, approve the plan, and workers do it in separate copies. The result waits on its own branch until you apply it. [Try it free with a local model](docs/GETTING-STARTED.md#try-a-fleet-goal-for-free) · [See Fleet](docs/screenshots/showcase/fleet.png).
-- [Steer a task](docs/PAIRING.md) from a paired Android phone. This needs a newer Android build than the 1.1.0 release.
-- **Snip to Ask and screenshot results:** choose a region and ask about it, or turn batches into CSV, timelines and notes. [See a snip](docs/screenshots/showcase/snip.png) · [Feature guide](docs/FEATURES.md).
+See also [a chat](docs/screenshots/showcase/chat.png), [Snip to Ask](docs/screenshots/showcase/snip.png), [receipts as a table](docs/screenshots/showcase/screenshot-results.png) and [cost per reply](docs/screenshots/showcase/usage.png), or read the [feature guide](docs/FEATURES.md).
 
 ## Download · Windows x64
 

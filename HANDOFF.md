@@ -265,8 +265,8 @@ The waits are shortened. Keep the [still image](docs/brand/photo-fares.png) for 
 
 ### Desktop landing page
 
-GitHub Pages source: `main` → `/docs`. Choose **Deploy from a branch** in Pages settings.
-Set the repository About website to the verified public site once enabled. The static page
+The [project page](https://orcaonmars.github.io/orbit-desktop/) is live, built by GitHub Pages from `main`, `/docs`. This repository is the
+front door for both apps: the page and both READMEs lead with Fleet and phone control and link the Android repository. The static page
 uses relative assets and real app captures only: no video, glow or gradients, and one peach
 button (the download). The README keeps the fare GIF. Keep `docs/site/fonts` identical to
 `public/fonts` including licenses. Run `npm test -- test/desktop-pages.test.ts`.
