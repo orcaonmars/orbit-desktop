@@ -45,14 +45,14 @@ module.exports = function offlineRelay() {
     };
     await until("!!document.querySelector('#message-box')", 'chat');
     await run("window.dispatchEvent(new KeyboardEvent('keydown', { key: ',', ctrlKey: true, bubbles: true }))");
-    await until("!!document.querySelector('.relay-settings summary')", 'relay settings');
-    await click('.relay-settings summary');
+    await until("!!document.querySelector('.settings-options:has(.relay-settings) > summary')", 'relay settings');
+    await click('.settings-options:has(.relay-settings) > summary');
     assert.ok(await run("document.querySelector('.relay-settings .primary').disabled"));
     await run("(() => { const select = document.querySelectorAll('.relay-settings select')[1]; select.value = 'second'; " +
       "select.dispatchEvent(new Event('change', { bubbles: true })); })()");
     await until("!!document.querySelector('.relay-settings .primary:enabled')", 'named connections');
     await click('.relay-settings .primary');
-    await until("document.querySelector('.relay-settings summary').textContent.endsWith('On')", 'saved order');
+    await until("document.querySelector('.relay-settings h3').textContent.endsWith('On')", 'saved order');
     assert.deepEqual((await saved()).relay.order.map(row => row.id), ['first', 'second']);
     assert.equal(requests.length, 0);
     await click('[aria-label="Close settings"]');

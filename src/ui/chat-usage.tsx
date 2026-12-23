@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { subscribeLocale, localeVersion } from './locale';
 import * as en from './locales/en';
 import { message as uiText } from './locale';
-import { memo } from 'react';
+import { memo, useEffect, useId, useState } from 'react';
 import type { Message, ReplyUsage } from '../shared';
 
 const valid = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
@@ -11,19 +11,72 @@ const cost = (n?: number) => valid(n) && n <= 1_000_000 ? n : undefined;
 const quantity = (n: number) => n.toLocaleString('en-US');
 const amount = (n: number) => n > 0 && n < .000001 ? '<0.000001' : n.toLocaleString('en-US', { maximumFractionDigits: 6 });
 
+/** What a reply or a chat cost, or nothing when no cost is known or expected. An unknown part always says so. */
+function money(usage: ReplyUsage) {
+  const values: string[] = [];
+  if (usage.estimatedUsd !== undefined) values.push(usage.estimatedUsd > 0 && usage.estimatedUsd < .000001
+    ? uiText(en.label_est_under_us_0_000001) : uiText(en.label_est_us_0, amount(usage.estimatedUsd)));
+  if (usage.credits !== undefined) values.push(uiText(en.label_0_credits, amount(usage.credits)));
+  if (!usage.costUnknown) return values.join(' · ');
+  return usage.estimatedUsd || usage.credits ? uiText(en.cost_part_unknown, values.join(' · ')) : uiText(en.fleet_lead_cost_unknown);
+}
+
 function label(usage: ReplyUsage, missing = uiText(en.label_usage_not_reported)) {
   const values: string[] = [];
   if (usage.total !== undefined) values.push(uiText(en.label_0_tokens, quantity(usage.total)));
   if (usage.input !== undefined) values.push(uiText(en.label_0_in, quantity(usage.input)));
   if (usage.cached) values.push(uiText(en.label_0_cached, quantity(usage.cached)));
   if (usage.output !== undefined) values.push(uiText(en.label_0_out, quantity(usage.output)));
-  if (usage.estimatedUsd !== undefined) values.push(usage.estimatedUsd > 0 && usage.estimatedUsd < .000001
-    ? uiText(en.label_est_under_us_0_000001) : uiText(en.label_est_us_0, amount(usage.estimatedUsd)));
-  if (usage.credits !== undefined) values.push(uiText(en.label_0_credits, amount(usage.credits)));
-  if (usage.costUnknown) values.push(uiText(en.fleet_lead_cost_unknown));
+  if (money(usage)) values.push(money(usage));
   if (usage.savedUsd) values.push(uiText(en.label_cache_saved_us_0, amount(usage.savedUsd)));
   return values.join(' · ') || missing;
 }
+
+/** The one line that stands for a whole reply or chat: its cost, or its size when no cost was reported. */
+const line = (usage: ReplyUsage) => money(usage) || (usage.total !== undefined ? uiText(en.label_0_tokens, quantity(usage.total)) : label(usage, ''));
+
+/** Saved history can hold anything, so only sane counts and amounts are kept. */
+function counts({ usage: raw, usedTokens }: Message): ReplyUsage {
+  return { total: tokens(raw?.total) ?? tokens(usedTokens), input: tokens(raw?.input),
+    output: tokens(raw?.output), cached: tokens(raw?.cached), credits: cost(raw?.credits), estimatedUsd: cost(raw?.estimatedUsd),
+    savedUsd: cost(raw?.savedUsd), ...(raw?.costUnknown === true ? { costUnknown: true } : {}) };
+}
+
+/** What a reply says about its own cost. Steps of a task and replies with nothing on screen are left to the chat's total. */
+function ownCost(message: Message): ReplyUsage | undefined {
+  const { status } = message, unfinished = status === 'error' || status === 'cancelled';
+  if (message.role !== 'assistant' || message.notice || message.toolCalls?.length || !unfinished && (status !== 'done' || !message.text && !message.thinking)) return;
+  const usage = counts(message);
+  // A stopped or failed reply has no receipt. Its tokens alone would read as if it were free.
+  return (unfinished ? money(usage) : line(usage)) ? usage : undefined;
+}
+
+/** One quiet line under a reply. Hover or keyboard focus opens the rest, and Escape closes it. */
+export const ReplyCost = memo(function ReplyCost({ message }: { message: Message }) {
+  useSyncExternalStore(subscribeLocale, localeVersion, localeVersion);
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
+    document.addEventListener('keydown', close, true);
+    return () => document.removeEventListener('keydown', close, true);
+  }, [open]);
+  const usage = ownCost(message);
+  if (!usage) return null;
+  const short = line(usage), full = label(usage);
+  // The empty title keeps the reply's own tooltip, its model name, from covering this one.
+  return <div className="reply-cost" title="">
+    <span onMouseEnter={() => setOpen(true)} onMouseLeave={event => { if (!event.currentTarget.contains(document.activeElement)) setOpen(false); }}>
+      <button type="button" aria-describedby={id} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onClick={() => setOpen(true)}>{short}</button>
+      <span className="reply-cost-details" role="tooltip" id={id} hidden={!open}>
+        {full !== short && <span>{full}</span>}
+        <span className="muted">{uiText(usage.costUnknown ? en.reply_cost_unknown : usage.credits !== undefined ? en.reply_cost_credits
+          : usage.estimatedUsd !== undefined ? en.reply_cost_estimate : en.reply_cost_missing)}</span>
+      </span>
+    </span>
+  </div>;
+});
 
 /** The selected path only. Never add the context ring, retries on another branch or a summary twice. */
 export function usageSummary(messages: readonly Message[]) {
@@ -39,10 +92,7 @@ export function usageSummary(messages: readonly Message[]) {
     }
     if (item.role !== 'assistant' || item.status !== 'done' || item.notice ||
       (item.usage === undefined && item.usedTokens === undefined)) continue;
-    const raw = item.usage;
-    const usage: ReplyUsage = { total: tokens(raw?.total) ?? tokens(item.usedTokens), input: tokens(raw?.input),
-      output: tokens(raw?.output), cached: tokens(raw?.cached), credits: cost(raw?.credits), estimatedUsd: cost(raw?.estimatedUsd),
-      savedUsd: cost(raw?.savedUsd), ...(raw?.costUnknown === true ? { costUnknown: true } : {}) };
+    const usage = counts(item);
     if (usage.costUnknown) totals.costUnknown = true;
     if (usage.total !== undefined) { counted++; totals.total = (totals.total ?? 0) + usage.total; }
     if (usage.credits !== undefined) { priced++; totals.credits = (totals.credits ?? 0) + usage.credits; }
@@ -60,8 +110,11 @@ export const ChatUsage = memo(function ChatUsage({ messages }: { messages: reado
   const { rows, totals, priced, counted, completed, unfinished } = usageSummary(messages);
   // Nothing counted and nothing priced (a local model that reports no usage): no panel to open.
   if (!unfinished && !rows.length || (!counted && !priced && !totals.savedUsd && !totals.costUnknown)) return null;
+  // One reply, and its own line already says all of it.
+  if (completed + unfinished === 1 && messages.some(ownCost)) return null;
   return <details className="chat-usage">
-    <summary>{uiText(en.usage)}{label(totals, uiText(en.label_no_totals_reported))}</summary>
+    <summary>{uiText(en.chat_total, line(totals))}</summary>
+    <p>{label(totals)}</p>
     {completed > 0 && <p>{uiText(en.current_branch_completed_replies_only_token_totals_for_of, counted, completed, priced, completed)}</p>}
     {unfinished > 0 && <p>{uiText(en.usage_unfinished)}</p>}
     <p>{uiText(en.credits_come_from_the_provider_dollar_estimates_use_standard)}</p>

@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
+import { AdvancedGroup } from './advanced';
 import { useState } from 'react';
 import type { DriveLauncherOptions } from '../drive-types';
 
@@ -17,13 +18,12 @@ export function DriveLauncherPanel({ value = { tray: false, shortcut: false }, o
     } catch { setNotice(uiText(en.drive_shortcut_update_failed)); }
     finally { setBusy(false); }
   }
-  return <details className="quick-settings">
-    <summary>{uiText(en.windows_tray_and_shortcut)}</summary>
+  return <AdvancedGroup title={uiText(en.windows_tray_and_shortcut)}>
     <p className="muted">{uiText(en.these_open_drive_settings_or_stop_a_session_they)}</p>
     <label className="checkbox"><input type="checkbox" checked={value.tray} disabled={busy}
       onChange={event => void save({ ...value, tray: event.target.checked })}/>{uiText(en.show_drive_in_the_windows_tray)}</label>
     <label className="checkbox"><input type="checkbox" checked={value.shortcut} disabled={busy}
       onChange={event => void save({ ...value, shortcut: event.target.checked })}/>{uiText(en.open_drive_settings_with_ctrl_alt_shift_d)}</label>
     {notice && <p className="muted" role="status">{notice}</p>}
-  </details>;
+  </AdvancedGroup>;
 }

@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
+import { AdvancedGroup } from './advanced';
 import { useState } from 'react';
 import type { DriveDraft } from '../drive-types';
 
@@ -20,8 +21,7 @@ export function DriveDraftsPanel({ values = [], draft, busy, onLoad, onSaved }: 
     finally { setSaving(false); }
   }
 
-  return <details className="quick-settings">
-    <summary>{uiText(en.saved_dry_runs)}</summary>
+  return <AdvancedGroup title={uiText(en.saved_dry_runs)}>
     <p className="muted">{uiText(en.save_a_request_you_wrote_not_a_recording_of)}</p>
     {values.length > 0 ? <ul aria-label={uiText(en.saved_drive_drafts)}>
       {values.map(item => <li key={item.name}><strong>{item.name}</strong>{' '}
@@ -40,5 +40,5 @@ export function DriveDraftsPanel({ values = [], draft, busy, onLoad, onSaved }: 
           uiText(en.drive_dry_saved));
       }}>{uiText(en.save_current_request)}</button></div>
     {notice && <p className="muted" role="status">{notice}</p>}
-  </details>;
+  </AdvancedGroup>;
 }

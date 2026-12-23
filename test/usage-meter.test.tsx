@@ -6,7 +6,7 @@ import { searchQuestion } from '../src/main/search-question';
 import { decodeHistory, defaultData } from '../src/main/history-codec';
 import { contextTurns, compactionCut, estimateContext } from '../src/main/compaction';
 import type { Connection, Message, ReplyUsage } from '../src/shared';
-import { ChatUsage, usageSummary } from '../src/ui/chat-usage';
+import { ChatUsage, ReplyCost, usageSummary } from '../src/ui/chat-usage';
 
 const model: Connection = { id: 'test', kind: 'openai', url: '', model: 'gpt-5-mini', name: 'Test' };
 const stream = (...rows: object[]) => new Response(rows.map(row => 'data: ' + JSON.stringify(row) + '\n\n').join('') +
@@ -113,10 +113,13 @@ describe('chat usage ledger', () => {
 
   it('says the cost is unknown when a hosted reply stopped or failed, instead of leaving it out', () => {
     const failed = reply('f', { status: 'error', usage: { costUnknown: true } });
-    const alone = renderToStaticMarkup(<ChatUsage messages={[failed]}/>);
-    expect(alone).toContain('Cost unknown');
-    expect(alone).toContain('stopped or failed replies');
-    expect(alone).not.toContain('0 of 0');
+    // One reply speaks for itself, so the chat's total appears from the second one on.
+    expect(renderToStaticMarkup(<ReplyCost message={failed}/>)).toContain('>Cost unknown</button>');
+    expect(renderToStaticMarkup(<ChatUsage messages={[failed]}/>)).toBe('');
+    const both = renderToStaticMarkup(<ChatUsage messages={[failed, { ...failed, id: 'g' }]}/>);
+    expect(both).toContain('This chat: Cost unknown');
+    expect(both).toContain('stopped or failed replies');
+    expect(both).not.toContain('0 of 0');
     const mixed = usageSummary([reply('a', { usage: { total: 10, estimatedUsd: .001 } }), { ...failed, status: 'cancelled' }]);
     expect(mixed).toMatchObject({ totals: { total: 10, estimatedUsd: .001, costUnknown: true }, completed: 1, unfinished: 1 });
   });
@@ -161,9 +164,45 @@ describe('chat usage ledger', () => {
     expect(usageSummary(many).rows).toHaveLength(30);
     // A reply that reported nothing gives no panel to open.
     expect(renderToStaticMarkup(<ChatUsage messages={[reply('n', { usage: {} })]}/>)).toBe('');
-    expect(renderToStaticMarkup(<ChatUsage messages={[reply('p', { usage: { estimatedUsd: .0000002 } })]}/>)).toContain('under US$0.000001');
+    expect(renderToStaticMarkup(<ReplyCost message={reply('p', { usage: { estimatedUsd: .0000002 } })}/>)).toContain('under US$0.000001');
     expect(html.match(/<li>/g)).toHaveLength(30);
     expect(usageSummary([reply('bad', { usage: { total: -30, estimatedUsd: NaN } })]).totals).toEqual({});
+  });
+});
+
+describe('the cost line under a reply', () => {
+  const show = (fields: Partial<Message>) => renderToStaticMarkup(<ReplyCost message={{ id: 'a', role: 'assistant', status: 'done', text: 'Hi.', ...fields }}/>);
+  const line = (html: string) => /<button[^>]*>([^<]*)<\/button>/.exec(html)?.[1];
+
+  it('shows the cost alone and ties the closed details to it', () => {
+    const html = show({ usage: { total: 2570, input: 2410, output: 160, estimatedUsd: .00041 } });
+    expect(line(html)).toBe('Est. US$0.00041');
+    const id = /aria-describedby="([^"]+)"/.exec(html)?.[1];
+    expect(html).toContain('role="tooltip" id="' + id + '" hidden=""');
+    expect(html).toContain('2,570 tokens · 2,410 in · 160 out · Est. US$0.00041');
+    expect(html).toContain('It isn’t your bill.');
+  });
+
+  it('says a cost is unknown and never shows it as free', () => {
+    for (const usage of [{ costUnknown: true }, { total: 10, costUnknown: true }, { estimatedUsd: 0, costUnknown: true }, { credits: 0, costUnknown: true }] as ReplyUsage[]) {
+      expect(line(show({ usage }))).toBe('Cost unknown');
+      expect(show({ usage })).toContain('may still charge');
+      // The details add to the line. They never just repeat it.
+      expect(show({ usage }).split('Cost unknown')).toHaveLength(usage.total ? 3 : 2);
+    }
+    expect(line(show({ usage: { estimatedUsd: .01, costUnknown: true } }))).toBe('Est. US$0.01, part unknown');
+    const unpriced = show({ usage: { total: 1200 } });
+    expect(line(unpriced)).toBe('1,200 tokens');
+    expect(unpriced).toContain('No cost was reported');
+    expect(show({ usage: { total: NaN, estimatedUsd: -1 } })).toBe('');
+  });
+
+  it('leaves task steps and unfinished tokens to the total, and drops a total that only repeats one line', () => {
+    const step: Message = { id: 's', role: 'assistant', status: 'done', text: 'Reading.', usage: { total: 5, estimatedUsd: .01 }, toolCalls: [{ id: 'c', name: 'read_file', arguments: '{}' }] };
+    expect(renderToStaticMarkup(<ReplyCost message={step}/>)).toBe('');
+    expect(renderToStaticMarkup(<ChatUsage messages={[step]}/>)).toContain('This chat: Est. US$0.01');
+    expect(show({ status: 'cancelled', usedTokens: 50 })).toBe('');
+    expect(renderToStaticMarkup(<ChatUsage messages={[{ ...step, toolCalls: undefined }]}/>)).toBe('');
   });
 });
 

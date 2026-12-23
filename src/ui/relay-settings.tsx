@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
+import { AdvancedGroup } from './advanced';
 import { useState } from 'react';
 import { maxRelayTargets, relayCache, relayRoute, relayService, relayTarget, type RelayCarry, type RelayRoute } from '../relay';
 import type { Connection, Reply } from '../shared';
@@ -34,8 +35,7 @@ export default function RelaySettings({ connections, active, saved, disabled, co
     } catch { setNotice(uiText(en.relay_save_error)); }
     finally { setSaving(false); }
   }
-  return <details className="settings-options relay-settings">
-    <summary>{uiText(en.provider_relay)}{current ? uiText(en.on_130011) : uiText(en.off)}</summary>
+  return <AdvancedGroup className="relay-settings" title={<>{uiText(en.provider_relay)}{current ? uiText(en.on_130011) : uiText(en.off)}</>}>
     <p>{uiText(en.when_the_first_service_is_busy_out_of_credits)}</p>
     {count < 2 ? <p className="muted">{uiText(en.save_two_text_connections_on_different_servers_first_use)}</p> : <>
       <p className="muted">{uiText(en.for_saved_chats_without_web_search_or_personal_context)}</p>
@@ -79,5 +79,5 @@ export default function RelaySettings({ connections, active, saved, disabled, co
       </div>
     </>}
     {notice && <p role="status">{notice}</p>}
-  </details>;
+  </AdvancedGroup>;
 }

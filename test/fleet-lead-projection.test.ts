@@ -3,7 +3,6 @@ import { advanceLeadCoordinator, createLeadCoordinator, proposeLeadAttempt, reco
   type LeadCoordinator } from '../src/main/fleet/lead-coordinator';
 import { projectLeadTimeline } from '../src/main/fleet/lead-projection';
 import { createLeadRun, reduceLeadRun } from '../src/main/fleet/lead-reducer';
-import type { LeadConversationView } from '../src/ui/fleet-lead-conversation';
 
 const ctx = { job: 'private-job-marker', revision: 1 };
 const first = { ...ctx, task: 1, attempt: 1, attemptId: 'private-attempt-marker' };
@@ -27,7 +26,7 @@ function reserved(state = approved(), input = first, now = 1002) {
 describe('Read-only Fleet lead projection', () => {
   it('keeps only fixed metadata from the actual coordinator and is assignable to the leaf DTO', () => {
     const state = reserved();
-    const result: LeadConversationView = projectLeadTimeline(state);
+    const result = projectLeadTimeline(state);
     expect(result).toEqual({ state: 'ready', phase: 'approved', decisions: [
       { seq: 1, at: 1001, decision: 'plan-approved' }, { seq: 2, at: 1002, decision: 'attempt-reserved', worker: 1 },
     ], workers: [{ number: 1, state: 'unconfirmed', attempt: 1 }, { number: 2, state: 'waiting', attempt: 0 }] });
