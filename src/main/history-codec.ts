@@ -15,12 +15,12 @@ import { defaultContinuity, maxQueued } from '../shared';
 import { artifactEdits } from '../artifact-edits';
 import { validTodos } from '../todos';
 import { validSummary } from './compaction';
-import { accentNames, presets, projectColors, readingFontNames, themeNames, zoomLevels,
+import { accentNames, defaultAccent, presets, projectColors, readingFontNames, themeNames, zoomLevels,
   type AppData, type Attachment, type Message, type Thread } from '../shared';
 import { activePath, addChild, allTurns, treeOf } from '../tree';
 
 export const defaultData = (): AppData => ({
-  theme: 'dark', accent: 'sun', readingFont: 'sans', sidebarCollapsed: false, connections: [], threads: [], prompts: [], personas: [],
+  theme: 'dark', accent: defaultAccent, readingFont: 'sans', sidebarCollapsed: false, connections: [], threads: [], prompts: [], personas: [],
   quickAsk: quickDefault, projects: [], memory: [], useMemory: false, personal: { name: '', about: '', reply: '' }, firstRun: true, fonts: {},
 });
 

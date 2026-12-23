@@ -107,7 +107,7 @@ describe('decodeHistory edge cases', () => {
   it('falls back to default theme, accent and font for unknown names', () => {
     const result = decode({ theme: 'neon', accent: 'toString', readingFont: 42 });
     expect(result.data.theme).toBe('dark');
-    expect(result.data.accent).toBe('sun');
+    expect(result.data.accent).toBe('tide');
     expect(result.data.readingFont).toBe('sans');
   });
 

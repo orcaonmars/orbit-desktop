@@ -8,7 +8,7 @@ import RelaySettings from './relay-settings';
 import { CodexSignIn } from './codex-sign-in';
 import { rememberOpener } from './focus-return';
 import { ErrorNote } from './error-note';
-import { accentNames, defaultContinuity, presets, requiresProviderKey, readingFontNames, stallChoices, themeNames, zoomLevels, type Accent, type AppData,
+import { accentNames, defaultAccent, defaultContinuity, presets, requiresProviderKey, readingFontNames, stallChoices, themeNames, zoomLevels, type Accent, type AppData,
   type Connection, type ReadingFont, type Theme, type Thread, type Zoom } from '../shared';
 import { ArchivedChats, Memory, Personal } from './personal';
 import { Icon } from './visuals';
@@ -346,7 +346,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
           {(Object.keys(themeNames) as Theme[]).map(value => <button key={value} onClick={() => void theme(value).catch(preferenceFailed)} aria-pressed={data.theme === value} className={data.theme === value ? 'selected' : ''}>{uiText(translatedThemeNames[value])}</button>)}
         </div></div>
         <div className="appearance-row"><strong>{uiText(en.accent)}</strong><div className="accent-choices" role="group" aria-label={uiText(en.accent)}>
-          {(Object.keys(accentNames) as Accent[]).map(value => <button key={value} data-swatch={value} onClick={() => void accent(value).catch(preferenceFailed)} aria-pressed={(data.accent ?? 'sun') === value}>
+          {(Object.keys(accentNames) as Accent[]).map(value => <button key={value} data-swatch={value} onClick={() => void accent(value).catch(preferenceFailed)} aria-pressed={(data.accent ?? defaultAccent) === value}>
             <i aria-hidden="true"/>{uiText(translatedAccentNames[value])}
           </button>)}
         </div></div>
