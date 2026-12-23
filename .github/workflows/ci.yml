@@ -42,6 +42,8 @@ jobs:
         run: npm run build
       - name: Test main user flows in Electron (three isolated passes)
         run: npm run test:ui-flows
+      - name: Check accessibility of every main screen in Electron
+        run: npm run test:accessibility
       - name: Test chat recovery in Electron
         run: npm run test:continuity
       - name: Test the browser in Electron

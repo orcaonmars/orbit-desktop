@@ -1,6 +1,6 @@
+import { helperPath } from '../helper-path';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { join } from 'node:path';
 import { driveKinds, isEditor, type DriveApps, type DriveKind } from '../../drive-types';
 import { appAllowed, neverDriven } from './apps';
 import { review, reviewSemantic } from './gate';
@@ -105,7 +105,7 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
   app = 'any', dry: boolean | 'guide' | 'semantic' | 'guide-voice' = true, apps: () => DriveApps = () => ({ only: [], never: [] })) {
   if (!enabled || signal.aborted || process.platform !== 'win32' || (app !== 'any' && !appName(app))) throw invalid();
   const preview = dry === true || dry === 'guide' || dry === 'guide-voice';
-  const child = spawn(join(__dirname, 'OrbitDrive.exe'), ['--session', app, typeof dry === 'string' ? dry : dry ? 'preview' : 'input'], {
+  const child = spawn(helperPath('OrbitDrive.exe'), ['--session', app, typeof dry === 'string' ? dry : dry ? 'preview' : 'input'], {
     windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], env: helperEnvironment(),
   });
   const reader = new ScreenReader();

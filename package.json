@@ -10,6 +10,7 @@
   "scripts": {
     "test": "vitest run",
     "test:ui-flows": "node test/ui-flows/run.mjs",
+    "test:accessibility": "node test/ui-flows/accessibility.mjs",
     "test:continuity": "node scripts/continuity-e2e.mjs",
     "test:browser": "node scripts/browse-e2e.mjs",
     "test:key-store": "node scripts/key-store-e2e.mjs",
@@ -38,11 +39,14 @@
     "unpdf": "2.2.1"
   },
   "devDependencies": {
+    "@electron/asar": "3.4.1",
+    "@electron/fuses": "2.1.3",
     "@electron/get": "5.1.0",
     "@types/node": "24.19.2",
     "@types/react": "18.3.31",
     "@types/react-dom": "18.3.7",
-    "electron": "45.4.1",
+    "axe-core": "4.14.1",
+    "electron": "45.8.2",
     "playwright-core": "1.56.1",
     "rollup": "npm:@rollup/wasm-node@4.68.7",
     "safe-extract": "file:scripts/safe-extract",

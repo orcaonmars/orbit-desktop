@@ -2,6 +2,7 @@ import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { TimeBudget } from './time-budget';
 import { useEffect, useState } from 'react';
+import { rememberOpener } from './focus-return';
 import { webSearchProblem, type Connection, type Thread } from '../shared';
 import { efforts, modelKey, permissions, permissionFor, type Options, type ProjectControls, type Effort } from '../preferences';
 import { ErrorNote } from './error-note';
@@ -71,6 +72,9 @@ export function TaskControls({ thread, connection, close, save, reads }: {
     });
     return () => { current = false; };
   }, [thread.id, task, attempt]);
+  // Read while rendering, because the first field takes focus before an effect could look.
+  const [restore] = useState(rememberOpener);
+  useEffect(() => restore, []);
   const disabled = value.disabled ?? [];
   return <div className="overlay" onKeyDown={keepDialogFocus}><form className="modal task-controls scroll" aria-modal="true" role="dialog"
     aria-busy={saving}

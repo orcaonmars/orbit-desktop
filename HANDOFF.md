@@ -881,6 +881,11 @@ checks for Stop after asynchronous lookups and before sending input.
 `src/main/danger.ts` decides for every path; `stopText` marks the hard stops and `runShellCommand` checks them last. `src/never-run.ts` holds the defaults and the owner's changes (PR #432).
 A new way to start a program must call `reviewTaskCommand`, `refuseDangers` or `reviewTool`. Keep `dangerReasons` and the `danger_*` strings equal. Tests only classify text.
 
+### Accessibility check
+
+`npm run test:accessibility` runs axe-core (WCAG 2.0 to 2.2, A and AA) and a keyboard pass on the built app, in CI too.
+Add a new screen to `test/ui-flows/accessibility-screens.mjs`. A real screen reader still needs a person.
+
 ### Windows test order
 
 Run `npm test -- --testTimeout=60000` as in CI. The regular suites run in parallel first.
@@ -911,3 +916,8 @@ no old reply text arrives and that canceling a transfer clears the progress indi
 Installed programs and their helpers search explicit absolute locations, not project launchers.
 Contradictory sign-in status is not accepted. Model catalogs have a byte limit before parsing,
 and stopping a local pull discards buffered progress. Tests use a fake executable and local streams.
+
+### Electron hardening
+
+Packages run from `app.asar` with six fuses set in `scripts/electron-hardening.mjs`; `resources/app` holds only licenses and the shortcut icon.
+New IPC goes through `channel` in `src/main/index.ts`, and new external links through `src/main/open-external.ts`.

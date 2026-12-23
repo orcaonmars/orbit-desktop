@@ -19,8 +19,10 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | Never-run list | Shutdowns, forced pushes, deletes outside the project and similar commands are blocked, whoever approves them. Add your own patterns in Settings. | [User guide](USER-GUIDE.md#work-in-a-project) |
 | Phone steering | Watch a paired task, answer a question, send guidance or stop. | [Pairing guide](PAIRING.md) |
 | Saved keys on Linux | Save provider keys and pair a phone in the Linux package when GNOME Keyring or KWallet protects them. Orbit refuses without one. | [Linux notes](NATIVE-PACKAGES.md#saved-keys-on-linux) |
+| Locked-down app files | Packaged copies run only Orbit's own code, and on Windows and macOS refuse to start if it was changed. | [Security](SECURITY.md#the-app-itself) |
 | Downloads you can check | Confirm that a release file was built by this repository, from which commit. | [Verify a download](../SECURITY.md#verify-a-download) |
 | Snip to Ask | Enable a shortcut, choose a visible region, review it in Quick ask, then send deliberately. | [Windows live-check guide](LIVE-CHECKS.md) |
 | Screenshot results | Review receipts, timelines or notes; explicitly approve saving CSV or text. | [Photo guide](PHOTO-BATCHES.md) |
+| Keyboard and contrast | The main screens work without a mouse, and dialogs give focus back to the button that opened them. Each change to Orbit is checked in dark and light, at normal size and at 200%. | [Accessibility check](../test/ui-flows/accessibility.mjs) |
 
 No step above grants blanket permission to edit, run commands or send files. Local model results can still be wrong; inspect the plan and source photos.

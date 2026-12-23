@@ -1,0 +1,205 @@
+// What axe can't see: reaching every control with the keyboard, a visible focus, focus after a dialog, and announcements.
+// Everything here uses keys only, never a click.
+import assert from 'node:assert/strict';
+import { button, visible } from './launch.mjs';
+
+const small = { name: '200%', width: 800, height: 600, zoom: 2 };
+const focused = page => page.evaluate(() => {
+  const item = document.activeElement;
+  return item.getAttribute('aria-label') || item.textContent.trim().slice(0, 60) || item.id || item.tagName;
+});
+const holds = locator => locator.evaluate(element => element === document.activeElement).catch(() => false);
+/** Presses Tab until this control has focus, as a person would. */
+async function tabTo(page, target, key = 'Tab') {
+  await visible(target);
+  for (let step = 0; step < 150; step++) {
+    if (await holds(target)) return;
+    await page.keyboard.press(key);
+  }
+  assert.fail('Tab never reached ' + target);
+}
+async function press(page, target, key = 'Enter') { await tabTo(page, target); await page.keyboard.press(key); }
+async function until(check, message) {
+  for (let attempt = 0; attempt < 200; attempt++) { if (await check()) return; await new Promise(done => setTimeout(done, 25)); }
+  assert.fail(typeof message === 'function' ? await message() : message);
+}
+
+/** Goes once around the page with Tab. Every control must get focus, show it and not sit under something else. */
+async function walk(page, where) {
+  await page.evaluate(() => {
+    document.activeElement?.blur();
+    getSelection().removeAllRanges();
+    const reach = [...document.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')].filter(item => item.tabIndex >= 0 && !item.disabled
+      && !item.closest('[inert]') && item.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && item.getClientRects().length);
+    window.walk = { left: new Set(reach), seen: new Set(), problems: [] };
+  });
+  for (let step = 0; step < 400; step++) {
+    await page.keyboard.press('Tab');
+    const done = await page.evaluate(() => {
+      const { left, seen, problems } = window.walk, item = document.activeElement;
+      // Between the last control and the first, focus is on the page itself for one press.
+      if (item === document.body) return false;
+      if (seen.has(item)) return true;
+      seen.add(item); left.delete(item);
+      const name = item.outerHTML.slice(0, 160);
+      // The message box and a few fields draw the ring on the frame around them.
+      const ring = element => { const style = getComputedStyle(element); return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2; };
+      if (!ring(item) && !(item.parentElement && ring(item.parentElement)) && !ring(item.closest('.composer') ?? item)) problems.push('No visible focus on ' + name);
+      const box = item.getBoundingClientRect(), inside = [box.top + 2, (box.top + box.bottom) / 2, box.bottom - 2].flatMap(y => [box.left + 2, (box.left + box.right) / 2, box.right - 2].map(x => [x, y]));
+      const shown = inside.some(([x, y]) => { const top = document.elementFromPoint(x, y); return top && (item.contains(top) || top.contains(item) && top.tagName === 'LABEL'); });
+      if (!shown) problems.push('Focus is out of sight or covered on ' + name);
+      return false;
+    });
+    if (done) break;
+  }
+  const { missed, problems } = await page.evaluate(() => ({ missed: [...window.walk.left].filter(item => item.isConnected).map(item => 'Tab never reaches ' + item.outerHTML.slice(0, 160)), problems: window.walk.problems }));
+  return [...missed, ...problems].map(text => where + ': ' + text);
+}
+async function everyControlIsReachable(client, page, show) {
+  const problems = [];
+  for (const name of ['first setup', 'first setup, service', 'empty chat', 'chat with code and a table', 'approval of a command', 'usage', 'settings, general', 'library, prompts', 'phone, paired',
+    'fleet tasks', 'plan a goal', 'fleet lead, models', 'fleet lead, plan review', 'fleet lead, finished']) {
+    for (const view of [undefined, small]) {
+      await show(name, view);
+      problems.push(...await walk(page, name + (view ? ' (200%)' : '')));
+    }
+  }
+  assert.deepEqual(problems, []);
+}
+
+/**
+ * Opens each dialog from its own button, stays inside it, closes it with Escape and lands on that button again.
+ * What’s new is the one that ends in the message box: closing it leaves Settings for the chat.
+ */
+async function dialogsKeepAndReturnFocus(client, page, show) {
+  const dialog = page.locator('[aria-modal="true"]');
+  const more = page.locator('.last-reply summary[aria-label="More reply actions"]');
+  const actions = page.locator('[aria-label="Chat actions"]').first();
+  const item = name => page.locator('details[open] .flyout').getByRole('button', { name, exact: true });
+  const problems = [];
+  for (const [name, screen, opener, choice] of [
+    ['search', 'sidebar', page.locator('.sidebar-top button').nth(2)],
+    ['new project', 'sidebar', button(page, 'New project')],
+    ['rename', 'sidebar', actions, 'Rename'],
+    ['delete', 'sidebar', actions, 'Delete'],
+    ['remember this', 'chat with code and a table', more, 'Remember this'],
+    ['save a file', 'chat with code and a table', page.locator('.code-block').getByRole('button', { name: /^Save/ }).first()],
+    ['task controls', 'chat with code and a table', button(page, 'Task controls')],
+    ['what’s new', 'settings, general', page.locator('.whats-new-reopen')],
+    ['Full autonomy', 'settings, general', page.locator('[aria-labelledby="settings-autonomy"] input')],
+  ]) {
+    await show(screen);
+    await press(page, opener, name === 'Full autonomy' ? 'Space' : 'Enter');
+    if (choice) await press(page, item(choice));
+    await visible(dialog);
+    const inside = () => dialog.evaluate(element => element.contains(document.activeElement));
+    try {
+      await until(inside, async () => 'focus stayed outside, on ' + await focused(page));
+      for (const key of [...Array(12).fill('Tab'), ...Array(12).fill('Shift+Tab')]) { await page.keyboard.press(key); assert.ok(await inside(), key + ' left the dialog for ' + await focused(page)); }
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached' });
+      await until(() => holds(name === 'what’s new' ? page.locator('#message-box') : opener), async () => 'focus did not go back, but to ' + await focused(page));
+    } catch (error) { problems.push(name + ': ' + error.message.split('\n')[0]); }
+  }
+  assert.deepEqual(problems, []);
+}
+
+async function setUpAndChatWithKeysOnly(client, page, show) {
+  await show('first setup');
+  await press(page, page.locator('[data-route="local"]'));
+  await tabTo(page, page.locator('[data-provider]'));
+  await page.keyboard.type('LM');
+  await visible(page.locator('select').nth(1));
+  await press(page, page.locator('[data-test]:enabled'));
+  await visible(button(page, 'Start chatting'));
+
+  await show('chat with code and a table');
+  const box = page.locator('#message-box');
+  await tabTo(page, box);
+  await page.keyboard.type('What should I bring?');
+  await page.keyboard.press('Enter');
+  await visible(page.locator('[aria-busy="true"] .markdown strong'));
+  await press(page, button(page, 'Stop'));
+  await visible(page.getByText('Bring a notebook and a tide table.'));
+  await until(async () => await focused(page) !== 'BODY', 'Focus was lost when the reply ended');
+
+  // The model picker and the menus beside the message box.
+  await press(page, page.locator('.model-chip'));
+  await page.keyboard.press('ArrowDown');
+  await until(() => page.evaluate(() => Boolean(document.activeElement.closest('.model-groups'))), 'ArrowDown did not enter the model list');
+  await page.keyboard.press('Escape');
+  assert.ok(await holds(page.locator('.model-chip')), 'Escape did not go back to the model button');
+  for (const [opener, menu] of [[button(page, 'Add to message'), '.add-menu'], [page.locator('.mode-menu summary'), '.mode-menu']]) {
+    await press(page, opener);
+    await page.keyboard.press('ArrowDown');
+    await until(() => page.evaluate(menu => Boolean(document.activeElement.closest(menu + ' .flyout')), menu), 'ArrowDown did not enter ' + menu);
+    await page.keyboard.press('Escape');
+    assert.ok(await holds(opener), 'Escape did not go back to the button of ' + menu);
+  }
+  await show('approval of a command');
+  await press(page, page.locator('.approval-actions button.primary'));
+  await visible(page.locator('.risk-confirm'));
+}
+
+async function fleetWithKeysOnly(client, page, show) {
+  await show('fleet tasks');
+  const nav = page.locator('.fleet-nav');
+  await tabTo(page, nav.locator('[data-fleet="tasks"]'));
+  for (const section of ['schedules', 'keys', 'mcp', 'lead', 'plan', 'create']) {
+    await page.keyboard.press('ArrowRight');
+    assert.ok(await holds(nav.locator('[data-fleet="' + section + '"]')), 'ArrowRight did not reach ' + section);
+  }
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
+  await tabTo(page, page.locator('#plan-goal'));
+  await page.keyboard.type('Organize the museum guide');
+  for (const name of ['Choose folder', 'Draft plan', 'Preview plan']) await press(page, button(page, name));
+  await visible(page.getByRole('heading', { name: 'Plan preview' }));
+
+  await show('fleet lead, finished');
+  await press(page, button(page, 'Review changes'));
+  await press(page, page.getByRole('button', { name: /^Comment: / }).first());
+  await until(() => holds(page.locator('.fleet-lead-comment textarea')), 'The comment box did not get focus');
+}
+
+/** Listens the way a screen reader does: the nearest live region decides, and a hidden one says nothing. */
+const listen = page => page.evaluate(() => {
+  const live = '[role="status"], [role="alert"], [role="log"], [aria-live="polite"], [aria-live="assertive"]';
+  window.heard = [];
+  const say = (region, text) => { if (region && text.trim() && !region.closest('[aria-hidden="true"], [inert]')) window.heard.push(text.replace(/\s+/g, ' ').trim()); };
+  new MutationObserver(records => {
+    const regions = new Set();
+    for (const { target, addedNodes, type } of records) {
+      const region = (target.nodeType === 1 ? target : target.parentElement)?.closest(live);
+      if (region && !region.matches('[role="log"]')) regions.add(region);
+      if (type === 'childList') for (const node of addedNodes) if (node.nodeType === 1) for (const alert of [node, ...node.querySelectorAll('*')]) if (alert.matches('[role="alert"], [role="status"]')) regions.add(alert);
+    }
+    for (const region of regions) if (region.isConnected) say(region, region.getAttribute('aria-label') ?? region.textContent);
+  }).observe(document.body, { subtree: true, childList: true, characterData: true });
+});
+async function changesAreAnnouncedOnce(client, page, show) {
+  const problems = [];
+  for (const [name, screen, act, expected] of [
+    ['copying a reply', 'chat with code and a table', () => press(page, page.locator('.last-reply').getByRole('button', { name: 'Copy reply' })), 'Copied'],
+    ['copying code', 'chat with code and a table', () => press(page, page.locator('.code-block').getByRole('button', { name: /^Copy/ }).first()), 'Copied'],
+    ['a message that was not sent', 'failed send', async () => { await tabTo(page, page.locator('#message-box')); await page.keyboard.press('Control+a'); await page.keyboard.type('Again?'); await page.keyboard.press('Enter'); }, 'could not save the reply'],
+    ['saving something to remember', 'memory dialog', () => press(page, page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true })), 'Saved to memory'],
+    ['a search without results', 'search', async () => { await page.keyboard.type('zzzz'); }, 'zzz'],
+    ['a failed setup test', 'first setup, failed test', () => press(page, page.locator('[data-test]:enabled')), 'Could not reach LM Studio'],
+    ['a finished reply', 'streaming reply', () => client.evaluate(({ app }) => app.flowProbe.finishReply())],
+    ['a finished Fleet task', 'fleet tasks', () => client.evaluate(({ app }) => app.flowProbe.finishTask()), 'Audit billing retries'],
+  ]) {
+    await show(screen);
+    await listen(page);
+    await act();
+    await until(() => page.evaluate(expected => !expected || window.heard.some(text => text.includes(expected)), expected), () => name + ' was not announced');
+    await page.waitForTimeout(500);
+    const heard = await page.evaluate(() => window.heard);
+    if (expected && !heard.some(text => text.includes(expected))) problems.push(name + ' was not announced. Heard: ' + JSON.stringify(heard));
+    const twice = heard.filter((text, index) => heard.indexOf(text) !== index);
+    if (twice.length) problems.push(name + ' was announced more than once: ' + JSON.stringify(twice));
+  }
+  assert.deepEqual(problems, []);
+}
+
+export const keyboardChecks = [everyControlIsReachable, dialogsKeepAndReturnFocus, setUpAndChatWithKeysOnly, fleetWithKeysOnly, changesAreAnnouncedOnce];

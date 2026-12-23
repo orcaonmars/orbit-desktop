@@ -4,6 +4,8 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 
 | npm package | License |
 | --- | --- |
+| `@electron/asar@3.4.1` | MIT |
+| `@electron/fuses@2.1.3` | MIT |
 | `@electron/get@5.1.0` | MIT |
 | `@esbuild/win32-x64@0.25.12` | MIT |
 | `@jridgewell/resolve-uri@3.1.3` | MIT |
@@ -31,7 +33,10 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `@vitest/mocker@5.1.2` | MIT |
 | `@vitest/spy@5.1.2` | MIT |
 | `assertion-error@2.0.1` | MIT |
+| `axe-core@4.14.1` | MPL-2.0 |
 | `bail@2.0.2` | MIT |
+| `balanced-match@1.0.2` | MIT |
+| `brace-expansion@1.1.22` | MIT |
 | `builder-util-runtime@9.7.0` | MIT |
 | `ccount@2.0.1` | MIT |
 | `chai@6.3.0` | MIT |
@@ -41,6 +46,8 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `character-reference-invalid@2.0.1` | MIT |
 | `comma-separated-tokens@2.0.3` | MIT |
 | `commander@15.1.0` | MIT |
+| `commander@5.1.0` | MIT |
+| `concat-map@0.0.1` | MIT |
 | `csstype@3.2.4` | MIT |
 | `debug@4.4.3` | MIT |
 | `decode-named-character-reference@1.3.0` | MIT |
@@ -48,7 +55,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `devlop@1.1.0` | MIT |
 | `diff@9.0.0` | BSD-3-Clause |
 | `electron-updater@6.8.11` | MIT |
-| `electron@45.4.1` | MIT |
+| `electron@45.8.2` | MIT |
 | `entities@9.0.0` | BSD-2-Clause |
 | `env-paths@3.0.0` | MIT |
 | `es-module-lexer@2.3.2` | MIT |
@@ -60,6 +67,8 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `extend@3.0.2` | MIT |
 | `fdir@6.5.0` | MIT |
 | `fs-extra@10.1.0` | MIT |
+| `fs.realpath@1.0.0` | ISC |
+| `glob@7.2.3` | ISC |
 | `graceful-fs@4.2.11` | ISC |
 | `hast-util-from-dom@5.0.1` | ISC |
 | `hast-util-from-html-isomorphic@2.0.0` | MIT |
@@ -72,6 +81,8 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `hastscript@9.0.3` | MIT |
 | `html-url-attributes@3.0.1` | MIT |
 | `ignore@7.0.16` | MIT |
+| `inflight@1.0.6` | ISC |
+| `inherits@2.0.4` | ISC |
 | `inline-style-parser@0.2.9` | MIT |
 | `is-alphabetical@2.0.1` | MIT |
 | `is-alphanumerical@2.0.1` | MIT |
@@ -134,11 +145,14 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `micromark-util-symbol@2.0.1` | MIT |
 | `micromark-util-types@2.0.3` | MIT |
 | `micromark@4.0.3` | MIT |
+| `minimatch@3.1.5` | ISC |
 | `ms@2.1.3` | MIT |
 | `nanoid@3.3.20` | MIT |
 | `obug@3.0.0` | MIT |
+| `once@1.4.0` | ISC |
 | `parse-entities@4.0.2` | MIT |
 | `parse5@8.1.1` | MIT |
+| `path-is-absolute@1.0.1` | MIT |
 | `picocolors@1.1.1` | ISC |
 | `picomatch@4.0.7` | MIT |
 | `playwright-core@1.56.1` | Apache-2.0 |
@@ -192,4 +206,5 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `vitest@5.1.2` | MIT |
 | `web-namespaces@2.0.1` | MIT |
 | `why-is-node-running@3.2.1` | MIT |
+| `wrappy@1.0.2` | ISC |
 | `zwitch@2.0.4` | MIT |

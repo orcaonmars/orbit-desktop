@@ -14,7 +14,7 @@ export function ComposerMenu({ label, options, selected, empty, problem, choose,
   problem?: { message: string; detail?: string };
   choose: (index: number) => void; hover: (index: number) => void;
 }) {
-  return <div className="composer-menu flyout" id={composerMenuId} role="listbox" aria-label={label}>
+  return <div className="composer-menu flyout" id={composerMenuId} role="listbox" tabIndex={0} aria-label={label}>
     <p className="composer-menu-heading" aria-hidden="true">{label}</p>
     {options.length ? options.map((option, index) => <div key={option.key} id={optionId(index)} role="option" aria-selected={index === selected}
       className={'composer-option' + (index === selected ? ' selected' : '')}
