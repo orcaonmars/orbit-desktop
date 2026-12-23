@@ -9,7 +9,7 @@ export const phases = {
 } as const satisfies Record<LeadPhase, string>;
 
 /** A run that has a problem while it waits was paused by Orbit, not by closing. */
-export const phaseText = (run: LeadRunView) => run.phase === 'interrupted' && run.problem ? en.fleet_lead_paused : phases[run.phase];
+export const phaseText = (run: LeadRunView) => run.undone ? en.fleet_lead_undone : run.phase === 'interrupted' && run.problem ? en.fleet_lead_paused : phases[run.phase];
 
 export const taskStates = {
   waiting: en.fleet_lead_task_waiting, asking: en.fleet_lead_task_asking, capped: en.fleet_lead_task_capped, running: en.fleet_lead_task_running, reviewing: en.fleet_lead_task_reviewing, entered: en.fleet_lead_task_entered, done: en.fleet_lead_task_done,
@@ -38,7 +38,7 @@ export const decisions = {
   'cap-asked': en.fleet_lead_log_cap_asked, 'cap-raised': en.fleet_lead_log_cap_raised, 'task-stopped': en.fleet_lead_log_task_stopped,
   'checks-started': en.fleet_lead_log_checks_started, 'checks-passed': en.fleet_lead_log_checks_passed, 'checks-failed': en.fleet_lead_log_checks_failed, 'checks-off': en.fleet_lead_log_checks_off,
   'race-set': en.fleet_lead_log_race_set, 'race-off': en.fleet_lead_log_race_off, 'race-entered': en.fleet_lead_log_race_entered, 'race-kept': en.fleet_lead_log_race_kept,
-  'fix-started': en.fleet_lead_log_fix_started, 'sent-back': en.fleet_lead_log_sent_back, 'no-changes': en.fleet_lead_log_no_changes,
+  'fix-started': en.fleet_lead_log_fix_started, 'sent-back': en.fleet_lead_log_sent_back, 'no-changes': en.fleet_lead_log_no_changes, undone: en.fleet_lead_log_undone,
 } as const satisfies Record<LeadDecisionKind, string>;
 
 export const checkStates = {

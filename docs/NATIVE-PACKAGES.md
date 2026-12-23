@@ -2,11 +2,35 @@
 
 Alongside the Windows package, CI builds a Debian package on Ubuntu 22.04 and an
 ad-hoc-signed macOS app in an unsigned installer. These artifacts aren't releases.
+The **Publish release** workflow builds the Debian package again for a release; the macOS one isn't included.
 The smoke check installs the package and waits for a normal window, without disabling
 the Chromium sandbox. Both packages use Orbit's icon, drawn by `scripts/icon.mjs` like the
 Windows one. Passing on these runners says nothing about other distributions.
 
-Linux is for keyless routes such as a downloaded Ollama or LM Studio model. Orbit
-doesn't open or save credentials there, including pairing credentials. The encryption
-API cannot prove it used a protected OS store rather than a fallback. Windows Drive,
-region snipping and the Windows updater aren't part of either native package.
+## Saved keys on Linux
+
+Orbit saves provider keys, server sign-ins and the phone pairing key on Linux only when
+GNOME Keyring or KWallet protects them. Without one, use a keyless route such as a
+downloaded Ollama or LM Studio model. Nothing is ever saved in plain text.
+
+- **Locked, missing or refused:** Orbit saves nothing and keeps the files it has. Unlock or
+  install the key store, then restart Orbit. Electron asks for the key store once per start.
+- **Another desktop, such as Sway or i3:** Electron doesn't pick a key store there. Install
+  GNOME Keyring and start Orbit with `--password-store=gnome-libsecret`, or use `kwallet6`,
+  `kwallet5` or `kwallet` for KWallet.
+- **A different key store:** A key saved with GNOME Keyring doesn't open with KWallet, or the
+  other way around. Switch back and restart, or enter the key again.
+- **Phones:** If you haven't used a phone, Orbit doesn't ask for the key store until you open
+  the Phone page.
+
+Orbit checks the key store's name, and then the encrypted bytes before it writes them. The name
+alone isn't enough: when the key store can't be used, Electron still names it, says encryption
+is available and uses a key that is the same in every copy. `src/main/key-store.ts` refuses those bytes.
+
+`npm run test:key-store` saves and opens a synthetic key in Electron with a temporary GNOME
+Keyring, and tries a locked one, a different one and none. The Ubuntu job runs it. KWallet
+hasn't been tested with a real wallet.
+
+## Not included
+
+Windows Drive, region snipping and the Windows updater aren't part of either native package.

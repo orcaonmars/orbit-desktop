@@ -56,7 +56,9 @@ interrupted plan can't be combined. `test/fleet-goal-merge.test.ts` uses real wo
 that exact plan, and workers run it in their own copies of the commit it was reviewed against. The
 lead reviews each result and Orbit commits accepted work to `orbit/lead-<id>`. The owner's
 branch, index and files don't change. **Review changes** shows the diff, and **Apply to my branch**
-opens a system prompt on the PC. That review works once and expires after five minutes.
+opens a system prompt on the PC. That review works once and expires after five minutes. **Undo** takes
+applied work out again with a new commit, after the same two steps (`src/main/fleet/lead-undo.ts`).
+The review and the prompt name applied files that later commits changed too.
 
 - A failed worker starts again in a fresh copy. When it keeps failing, its task and the ones waiting
   for it are left out, and finished work is kept.
@@ -265,8 +267,8 @@ The waits are shortened. Keep the [still image](docs/brand/photo-fares.png) for 
 
 ### Desktop landing page
 
-GitHub Pages source: `main` → `/docs`. Choose **Deploy from a branch** in Pages settings.
-Set the repository About website to the verified public site once enabled. The static page
+The [project page](https://orcaonmars.github.io/orbit-desktop/) is live, built by GitHub Pages from `main`, `/docs`. This repository is the
+front door for both apps: the page and both READMEs lead with Fleet and phone control and link the Android repository. The static page
 uses relative assets and real app captures only: no video, glow or gradients, and one peach
 button (the download). The README keeps the fare GIF. Keep `docs/site/fonts` identical to
 `public/fonts` including licenses. Run `npm test -- test/desktop-pages.test.ts`.
@@ -730,6 +732,15 @@ workflow has read-only repository access. It cannot tag, draft or publish a rele
   pre-release off, select latest, check the four names, then choose **Publish release**. Repeat
   with a higher version for updates. No publishing or tag creation is part of this workflow.
 
+### Code signing policy
+
+[The policy](docs/CODE-SIGNING-POLICY.md) follows SignPath Foundation's terms, checked on December 22, 2026. The owner still
+has to apply. SignPath asks for a published release first, multi-factor authentication for everyone with a role, and
+a manual approval for each release. Keep the policy linked from the README and the download section of the site. When an
+application is accepted, change the status line and move signing in `publish-release.yml` to SignPath. Its certificate names
+SignPath Foundation, so `scripts/sign-windows.ps1`, which expects the publisher `Orcaonmars`, must change too.
+Recheck the privacy section whenever Orbit starts to connect to something new by itself.
+
 ### Publish release workflow (owner only)
 
 **Actions → Publish release → Run workflow** does the release steps above in one manual run. It never
@@ -737,9 +748,13 @@ runs on a push or pull request. Enter the version from `package.json` (`X.Y.Z`, 
 before building if the version differs from `package.json`, tag `vX.Y.Z` already exists, or the two
 signing secrets are missing. Check **Publish an unsigned installer** only to publish without them.
 It runs the tests, builds, signs, regenerates `latest.yml` and `SHA256SUMS.txt` from the final bytes,
-and installs and uninstalls on the runner. Then it creates release **Orbit Desktop X.Y.Z** with tag
-`vX.Y.Z` on the selected commit and attaches the installer, portable ZIP, `latest.yml` and checksums.
-Only the publish job can write to the repository. Installed copies find the release with their next update check.
+and installs and uninstalls on the runner. It also builds the Debian package and opens it on Ubuntu 22.04.
+One separate job attests all five files and checks them with `gh attestation verify`. Then it creates release
+**Orbit Desktop X.Y.Z** with tag `vX.Y.Z` on the selected commit and attaches them, with notes from
+`.github/release-notes-template.md`. Only the publish job can write to the repository. Installed copies find the release with their next update check.
+
+Check **Build and attest unsigned test files, but publish nothing** for a dry run. It makes no tag or release and never gets the
+signing secrets, but its attestations are public and permanent, like those of a release.
 
 ### December 16: desktop connections and updates
 
@@ -779,6 +794,21 @@ Only the publish job can write to the repository. Installed copies find the rele
 
 [How Orbit Desktop protects your work](docs/SECURITY.md) describes credential storage, task
 scope and phone access. Local test repositories use the project’s public noreply identity.
+
+### Saved keys on Linux
+
+Linux keys go through `src/main/key-store.ts`. It allows `gnome_libsecret`, `kwallet`, `kwallet5` and
+`kwallet6`, and refuses `basic_text`, `unknown`, any other name and a failed check. It then refuses
+encrypted bytes that don't start with `v11`, before anything is written: Electron falls back to a
+built-in key (`v10`) without an error when the key store is locked or missing. Electron keeps that
+answer until it restarts, so the messages say to restart Orbit.
+
+Reading on Linux never writes. A phone key that can't be opened is kept, also when no phone is paired.
+The phone key opens in the background there, because the key store's unlock window could otherwise hold
+up the Orbit window. Windows and macOS take the same path as before.
+
+When Electron is updated, run `npm run test:key-store` on Linux. A new tag for key store encryption
+would make Orbit refuse every key. Still to do by a person: KWallet, and a real GNOME or KDE desktop.
 
 ### Confined workspace inspections
 

@@ -101,6 +101,8 @@ export interface LeadPhoneView {
   /** The owner's last build and test run on the PC. */
   check?: LeadCheckView['state'];
   problem?: string;
+  /** The owner undid the applied work on the PC. `phase` stays `applied`. An older phone ignores it. */
+  undone?: true;
   log: { seq: number; at: number; by: LeadDecision['by']; kind: LeadDecision['kind']; task?: number; detail?: string }[];
 }
 
@@ -153,6 +155,7 @@ export function leadPhoneView(run: LeadRunView, folder: string, picks = false, r
   if (run.branch) view.branch = run.branch;
   if (review && run.phase === 'ready') view.canReview = true;
   if (run.phase === 'ready' && run.check) view.check = run.check.state;
+  if (run.undone) view.undone = true;
   if (run.unfinished) view.unfinished = run.unfinished.map(({ kind, task, provider, model, effort, paid, idle }) => ({ kind, ...(task ? { task } : {}), provider: presets[provider].label, model: show(model, 256), ...(effort ? { effort } : {}),
     ...(paid?.micros ? { spentUsd: paid.micros / 1_000_000 } : {}), ...(paid?.unknown ? { unknown: true as const } : {}), ...(idle ? { idle: true as const } : {}) }));
   // Phone apps that only read an amount would show the total as if it were complete, so say it in words too.

@@ -108,7 +108,7 @@ import { parseTodos, todoProgress } from '../todos';
 import type { Attachment, PhoneStatus } from '../shared';
 import { decodeChatBackup, encodeChatCode, decodePersona, decodePrompts, encodePersona, encodePrompts, mergeChats, phoneHealth, validatePrompt } from './phone';
 import { FleetService } from './fleet/service';
-import { leadApplyDialog } from './fleet/lead-apply-dialog';
+import { leadApplyDialog, leadUndoDialog } from './fleet/lead-apply-dialog';
 import { fleetFixture } from './fleet/fixture';
 import { McpRegistry } from './mcp/registry';
 import { createMcpClient } from './mcp/http';
@@ -116,6 +116,7 @@ import { McpOAuth, safeEndpoint } from './mcp/oauth';
 import { DeskBridge, type BridgeStatus } from './bridge/server';
 import { fileReviewDialog } from './bridge/file-review-dialog';
 import { PhoneHost, startPhoneFleet } from './bridge/host';
+import { KeyStoreError } from './key-store';
 import { loadBridgeConfig, loadIdentity, qrPath, saveBridgeConfig } from './bridge/store';
 import { homedir, hostname } from 'node:os';
 import { accentNames, presets, requiresProviderKey, readingFontNames, projectColors, themeNames, zoomLevels, type Project, type ProjectColor, type Accent, type ReadingFont, type AppData, type ChatTree, type Connection, type Message, type ProviderKind, type Reply, type Theme, type Thread, type ToolName, type ToolStep, type Zoom } from '../shared';
@@ -1331,7 +1332,8 @@ async function startBridge() {
     config = await loadBridgeConfig(directory);
     identity = await loadIdentity(() => storage.key('phone-identity'), value => storage.storeKey('phone-identity', value), config.devices.length > 0);
   } catch (error) {
-    bridgeError = error instanceof Error && error.message.startsWith('Orbit could not') ? error.message
+    bridgeError = error instanceof KeyStoreError || (error instanceof Error && error.message.startsWith('Orbit could not')) ? error.message
+      : process.platform === 'linux' ? 'Orbit could not save the phone key, so phone access is unavailable.'
       : 'Windows could not protect the phone key, so phone access is unavailable.';
     return;
   }
@@ -1386,6 +1388,19 @@ async function startBridge() {
     onChange: () => window?.webContents.send('orbit:phone'),
   });
   if (config.enabled) await bridge.start().catch(() => undefined);
+}
+
+let linuxBridge: Promise<void> | undefined;
+/**
+ * On Linux, opening the phone key can bring up the key store's own unlock window. The Orbit window never
+ * waits for it, and someone who has not used a phone sees it only after opening the Phone page.
+ */
+async function startLinuxBridge(asked: boolean) {
+  if (!asked) {
+    const config = await loadBridgeConfig(app.getPath('userData')).catch(() => undefined);
+    if (config && !config.enabled && !config.devices.length) return;
+  }
+  linuxBridge ??= startBridge().catch(() => undefined).then(() => window?.webContents.send('orbit:phone'));
 }
 
 function phoneStatus(): PhoneStatus {
@@ -2476,7 +2491,10 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     return { added: merged.added, title: chat.title, id: chat.id, data: state };
   });
   const onPc = () => { if (!window?.isFocused()) throw new Error('Do this in Orbit on the PC.'); };
-  channel('phoneStatus', () => phoneStatus());
+  channel('phoneStatus', opened => {
+    if (opened === true && process.platform === 'linux' && !fixtureMode && !fleetLeadNativeProof) void startLinuxBridge(true);
+    return phoneStatus();
+  });
   channel('phoneSettings', async value => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid phone settings.');
     const input = value as { enabled?: unknown; tailnet?: unknown; fleetAccess?: unknown; approveResults?: unknown; port?: unknown };
@@ -2588,6 +2606,12 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('fleetLeadApply', id => {
     onPc();
     return requireFleet().lead.apply(id, leadApplyDialog(() => window, (owner, options) => dialog.showMessageBox(owner, options)));
+  });
+  // The phone has no route to either of these.
+  channel('fleetLeadUndoReview', () => { onPc(); return requireFleet().lead.undoReview(); });
+  channel('fleetLeadUndo', id => {
+    onPc();
+    return requireFleet().lead.undo(id, leadUndoDialog(() => window, (owner, options) => dialog.showMessageBox(owner, options)));
   });
   channel('fleetLeadForgetScores', () => { onPc(); return requireFleet().lead.forgetScores(); });
   channel('fleetLeadFull', (on, confirmed) => {
@@ -3617,7 +3641,10 @@ async function ready() {
   }));
   if (fixtureMode) fleet.useFixture(fleetFixture(Date.now()));
   if (!fixtureMode) await fleet.start().catch(() => diagnostics?.record('fleet-failed'));
-  if (!fixtureMode && !fleetLeadNativeProof) await startBridge().catch(() => undefined);
+  if (!fixtureMode && !fleetLeadNativeProof) {
+    if (process.platform === 'linux') void startLinuxBridge(false);
+    else await startBridge().catch(() => undefined);
+  }
   if (fixtureMode) await screenshots();
   else {
     window = makeWindow();

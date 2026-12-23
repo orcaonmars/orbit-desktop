@@ -54,7 +54,7 @@ export async function branchOpen(folder: string, branch: string) {
 }
 
 /** Say why Git couldn't write, in fixed words, because its own text can name local paths. */
-function notSaved(error: unknown): never {
+export function notSaved(error: unknown): never {
   const { cause } = (error ?? {}) as { cause?: unknown };
   if (typeof cause !== 'string') throw error;
   const why = /but expected|reference already exists/i.test(cause) ? ' The saved results changed outside Orbit.'
@@ -73,14 +73,18 @@ export async function dropRef(folder: string, ref: string, previous: string) {
   await projectGit(folder)(['update-ref', '--no-deref', '-d', ref, previous]);
 }
 
-async function withIndex<T>(folder: string, work: (git: ReturnType<typeof projectGit>) => Promise<T>) {
+/** Git with an index of its own, in a scratch folder that goes afterwards. The owner's index isn't used. */
+export async function withIndex<T>(folder: string, work: (git: ReturnType<typeof projectGit>, scratch: string) => Promise<T>) {
   const scratch = await mkdtemp(join(tmpdir(), 'orbit-lead-'));
   try {
-    return await work(projectGit(folder, false, { GIT_INDEX_FILE: join(scratch, 'index'), ...await identity(projectGit(folder)) }));
+    return await work(projectGit(folder, false, { GIT_INDEX_FILE: join(scratch, 'index'), ...await identity(projectGit(folder)) }), scratch);
   } finally {
     await rm(scratch, { recursive: true, force: true }).catch(() => {});
   }
 }
+
+/** The first few of a list of files, for a sentence. */
+export const named = (paths: string[]) => paths.slice(0, 5).join(', ') + (paths.length > 5 ? ' and ' + (paths.length - 5) + ' more' : '');
 
 const title = (text: string) => text.replace(/\p{Cc}/gu, ' ').trim().slice(0, 200);
 
@@ -166,7 +170,7 @@ export interface PreparedApply { branch: string; from: string; to: string; tree:
   /** Files in this result that the owner's checks rely on. Filled in for the review. */
   touched?: string[] }
 
-const isAncestor = (git: ReturnType<typeof projectGit>, older: string, newer: string) =>
+export const isAncestor = (git: ReturnType<typeof projectGit>, older: string, newer: string) =>
   git(['merge-base', '--is-ancestor', older, newer]).then(() => true, () => false);
 
 export async function currentBranch(folder: string) {
@@ -192,8 +196,7 @@ export async function prepareApply(pin: LeadPin, candidate: string): Promise<Pre
     const differs = new Set(await changedPaths(pin.folder, from, candidate));
     if (ours.every(path => !differs.has(path))) return 'applied';
     const shared = await clashes(pin.folder, pin.commit, from, ours.filter(path => differs.has(path)).map(path => ({ path })));
-    if (shared.length) throw new Error('Your branch changed the same files since the plan was reviewed: ' + shared.slice(0, 5).join(', ')
-      + (shared.length > 5 ? ' and ' + (shared.length - 5) + ' more' : '') + '. Merge the candidate branch yourself, or start a new run.');
+    if (shared.length) throw new Error('Your branch changed the same files since the plan was reviewed: ' + named(shared) + '. Merge the candidate branch yourself, or start a new run.');
     to = await withIndex(pin.folder, async index => {
       await index(['read-tree', from]);
       for (const { path, hash, mode } of await commitChanges(pin.folder, pin.commit, candidate)) {
@@ -213,14 +216,14 @@ export async function prepareApply(pin: LeadPin, candidate: string): Promise<Pre
 
 /**
  * The only step that changes the owner's branch and files. A fast-forward to the exact reviewed commit: Git itself refuses
- * if the branch moved or if it would overwrite uncommitted work. Uses the owner's Git settings, but runs no hooks and never pushes.
+ * if the branch moved or if it would overwrite uncommitted work or an ignored file. Uses the owner's Git settings, but runs no hooks and never pushes.
  */
 export async function fastForward(pin: LeadPin, review: Pick<PreparedApply, 'branch' | 'from' | 'to'>) {
   await openPinned(pin);
   const now = await currentBranch(pin.folder);
   if (now.branch !== review.branch || now.commit !== review.from) throw new Error('Your branch changed after this review. Review the changes again.');
   try {
-    await gitIn(pin.folder)(['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', 'merge', '--ff-only', '--no-autostash', '--quiet', review.to],
+    await gitIn(pin.folder)(['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', 'merge', '--ff-only', '--no-autostash', '--no-overwrite-ignore', '--quiet', review.to],
       { timeout: 120_000 });
   } catch {
     const after = await currentBranch(pin.folder).catch(() => undefined);

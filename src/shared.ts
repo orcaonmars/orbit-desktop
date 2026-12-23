@@ -672,6 +672,10 @@ export interface Orbit {
   fleetLeadKeep(task: number): Promise<Reply<void>>;
   /** Asks once more in a native prompt. False means the owner cancelled. */
   fleetLeadApply(id: string): Promise<Reply<boolean>>;
+  /** What undoing the applied work would change. Nothing changes yet. */
+  fleetLeadUndoReview(): Promise<Reply<import('./fleet-lead').LeadUndoReview>>;
+  /** Adds a commit that takes the applied work out again. Asks once more in a native prompt. False means the owner cancelled. */
+  fleetLeadUndo(id: string): Promise<Reply<boolean>>;
   /** Clears how models did in earlier runs on this PC. */
   fleetLeadForgetScores(): Promise<Reply<void>>;
   fleetLeadFull(on: boolean, confirmed?: true): Promise<Reply<void>>;
@@ -684,7 +688,8 @@ export interface Orbit {
   mcpSignIn(name: string, revision: string): Promise<Reply<McpServerStatus>>;
   mcpCancelSignIn(name: string): Promise<Reply<void>>;
   mcpSignOut(name: string): Promise<Reply<McpServerStatus>>;
-  phoneStatus(): Promise<Reply<PhoneStatus>>;
+  /** opened: the owner is on the Phone page, so Linux may ask to unlock the key store. */
+  phoneStatus(opened?: boolean): Promise<Reply<PhoneStatus>>;
   phoneSettings(change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; port?: number }): Promise<Reply<PhoneStatus>>;
   phonePair(): Promise<Reply<PhoneStatus>>;
   phoneCancelPair(): Promise<Reply<PhoneStatus>>;
