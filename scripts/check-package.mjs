@@ -35,7 +35,7 @@ async function editInPlace(archive) {
 
 /** A complete archive with correct hashes of its own. Only the hash kept in the app can tell it apart. */
 async function repack(archive, work) {
-  const folder = join(work, 'repacked');
+  const folder = join(work, 'code'); // Never the copy itself, or the archive would keep packing its own output.
   asar.extractAll(archive, folder);
   await writeFile(join(folder, main), "require('electron').app.whenReady().then(() => setInterval(() => {}, 1000));\n");
   const before = headerHash(archive);
@@ -71,7 +71,7 @@ if (options.includes('--tamper')) {
         if (!change && code !== undefined) throw new Error('The unchanged copy stopped with ' + code + ', so this check proves nothing.');
         if (change && !code) throw new Error('Orbit ' + (code === 0 ? 'closed normally' : 'kept running') + ' with a changed app.asar (' + name + ').');
         process.stdout.write(change ? 'Refused an app.asar that was ' + name + ' (exit ' + code + ').\n' : 'An unchanged copy runs.\n');
-        // Each copy is several hundred megabytes, and a full disk makes the packer stall without an error.
+        // Each copy is several hundred megabytes.
         await rm(copy, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
       }
     } finally {

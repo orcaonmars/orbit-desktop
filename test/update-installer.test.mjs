@@ -25,8 +25,8 @@ it.runIf(process.platform === 'win32')('updates only a marked per-user fixture a
     await mkdir(join(root, 'user-data'), { recursive: true });
     await writeFile(join(root, '.orbit-fixture'), 'Orbit package test fixture');
     await writeFile(join(root, 'user-data', 'sentinel'), 'keep');
-    await mkdir(join(stage, 'payload', 'resources', 'app', 'dist', 'main'), { recursive: true });
-    await writeFile(join(stage, 'payload', 'resources', 'app', 'dist', 'main', 'index.cjs'), '');
+    await mkdir(join(stage, 'payload', 'resources'), { recursive: true });
+    await writeFile(join(stage, 'payload', 'resources', 'app.asar'), '');
     await writeFile(join(stage, 'payload', 'resources', 'app-update.yml'), updateConfig);
     await writeFile(join(stage, 'payload', 'Orbit.exe'), 'fixture');
     await writeFile(join(stage, 'Uninstall.exe'), 'fixture');
