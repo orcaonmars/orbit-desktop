@@ -31,7 +31,7 @@ const pictures = {
   empty: { route: 'empty', open: page => visible(page.locator('#message-box')) },
   // The narrow window folds its sidebar away. The banner and the social card use this one.
   'empty-small': { route: 'empty', width: 800, height: 760, open: page => visible(page.locator('#message-box')) },
-  chat: { route: 'chat', open: async page => { await visible(page.locator('.markdown-table')); await visible(page.locator('.code-block .token.keyword').first()); await visible(page.locator('.katex-display')); } },
+  chat: { route: 'chat', open: async page => { await visible(page.locator('.markdown-table')); await visible(page.locator('.code-block .token.keyword').first()); await visible(page.locator('.katex-display')); await scroll(page, 4000); } },
   'goal-plan': { route: 'fleet', scene: 'picture-plan', open: lead },
   fleet: { route: 'fleet', scene: 'picture-done', open: async page => { await lead(page); await top(page, '.fleet-lead'); } },
   'fleet-review': { route: 'fleet', scene: 'picture-done', open: async page => {
@@ -74,6 +74,8 @@ p { margin-top: ${gap}px; color: #b9b2a8; font-size: ${type * .33}px }
 async function shoot(page, file, { width, height, scale = 2, jpeg }) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false });
+  // A pointer left over the sidebar would light up whichever row it is on.
+  await page.mouse.move(0, 0);
   await page.evaluate(async () => {
     document.activeElement?.blur();
     await document.fonts.ready;

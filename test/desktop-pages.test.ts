@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { parse, type DefaultTreeAdapterTypes as Tree } from 'parse5';
 import { expect, it } from 'vitest';
 import { updateInterval } from '../src/main/updates';
@@ -47,12 +46,8 @@ it('ships an offline project page with relative assets and working section links
   for (const name of ['geist_variable.ttf', 'OFL-Geist.txt']) {
     expect(readFileSync('docs/site/fonts/' + name).equals(readFileSync('public/fonts/' + name))).toBe(true);
   }
-  // Only this page still uses the serif, so it keeps its own copy and license.
-  expect(createHash('sha256').update(readFileSync('docs/site/fonts/instrument_serif_regular.ttf')).digest('hex'))
-    .toBe('498efd461f6ddfcb7a111bf9a565709d2085d48201d501ead960d93e84ffbb88');
-  const license = text('docs/site/fonts/OFL-InstrumentSerif.txt');
-  expect(license).toContain('Instrument Serif Project Authors');
-  expect(license).toContain('SIL Open Font License, Version 1.1');
+  // One typeface, like the app.
+  expect(readdirSync('docs/site/fonts').sort()).toEqual(['OFL-Geist.txt', 'geist_variable.ttf']);
 });
 
 it('shows real screens, one primary action and no decoration', () => {

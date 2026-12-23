@@ -85,6 +85,8 @@ The review and the prompt name applied files that later commits changed too.
 
 - A failed worker starts again in a fresh copy. When it keeps failing, its task and the ones waiting
   for it are left out, and finished work is kept.
+- When two or more tasks changed files, one request inside the cap reviews all changes together (`#judgeWhole` in `lead-engine.ts`).
+  It only advises. It is saved before it is sent, so it is never sent twice. Problems keep the final approval on the PC.
 - When two workers edit the same file, the first accepted result stays and the other task is
   redone on top of it.
 - A result with a link that leads outside the copy is refused and names the link. Links inside the copy keep working.
@@ -298,9 +300,9 @@ Keep the [still image](docs/brand/photo-fares.png) for reduced motion.
 
 The [project page](https://orcaonmars.github.io/orbit-desktop/) is live, built by GitHub Pages from `main`, `/docs`. This repository is the
 front door for both apps: the page and both READMEs lead with Fleet and phone control and link the Android repository. The static page
-uses relative assets and real app captures only: no video, glow or gradients, and one peach
+uses relative assets and real app captures only: no video, glow or gradients, and one Tide
 button (the download). The README keeps the fare GIF. Keep Geist and its license in `docs/site/fonts` identical to
-`public/fonts`; the page's serif lives only there. Run `npm test -- test/desktop-pages.test.ts`.
+`public/fonts`; the page uses no other typeface. Run `npm test -- test/desktop-pages.test.ts`.
 When a stable build is published, switch the primary download to the release.
 See [contributor checks](CONTRIBUTING.md) and the [FAQ](docs/FAQ.md).
 
@@ -342,6 +344,11 @@ Limits per file: 128 MB, 5,000 chats, 50,000 saved turns and 10 million text cha
 Each record is limited to 16 MB, 10,000 nodes and two million characters of conversation.
 Run `npm run test:continuity` after building on Windows: the offline fixture cancels and saves
 at 200% with high contrast, renames a chat and reopens the same file in a different order.
+
+### Diagrams in Canvas
+
+A `mermaid` block opens drawn in the Canvas sandbox. `src/diagram/render.ts` is the page's only script, `src/main/diagram-page.ts` sets its policy, and nothing loads before a diagram opens.
+Run `npm test -- test/diagram.test.tsx`; `npm run test:ui-flows` draws math and a flowchart in both themes and checks hostile text and network use. Reread both when changing the pinned Mermaid version.
 
 ### Choose changes in a review
 
@@ -923,7 +930,7 @@ Add a new screen to `test/ui-flows/accessibility-screens.mjs`. A real screen rea
 
 ### Windows test order
 
-Run `npm test -- --testTimeout=60000` as in CI. The regular suites run in parallel first.
+CI runs half of the files in each `tests` job (`--shard`) and everything else in `check`. Run `npm test -- --testTimeout=60000` for all of them. The regular suites run in parallel first.
 The screen fixture, sandbox and Fleet command suites then run one at a time on Windows:
 all three start the .NET compiler. Keep them in distinct groups, not behind longer timeouts.
 

@@ -26,7 +26,7 @@ import { answerLink } from '../answer-links';
 import { openMicrophoneSettings, openWebPage } from './open-external';
 import { trustedSender } from './trusted-sender';
 import { isCloudModel } from '../cloud-model';
-import { defaultContinuity, keyPages, maxDraftPhotos, maxQueued, recommendedOllamaModel, stillClosing } from '../shared';
+import { defaultContinuity, diagramLimit, keyPages, maxDraftPhotos, maxQueued, recommendedOllamaModel, stillClosing } from '../shared';
 import { ollamaDownloadUrl } from '../ollama-download';
 import { parseStatus, type TurnSummary } from './fleet/monitor';
 import { LeadDrafts } from './fleet/lead-drafts';
@@ -69,6 +69,7 @@ import { chatFileName, chatMarkdown, chatJson } from '../chat-export';
 import { updateArtifactEdits } from '../artifact-edits';
 import { systemPrompt } from './system-prompt';
 import { CanvasPreviews } from './canvas-preview';
+import { diagramPage, diagramScript } from './diagram-page';
 import { attachmentFixtures, captureRoute, captureScreens, reviewScreens, fixtureData, fixtureFetch, prepareCapture, verifyComparison, type FixtureScreen } from './fixtures';
 import { addComparedReply, comparisonParent, keepComparedReply } from '../comparison';
 import { activePath, addChild, allTurns, fromLinear, switchSibling, treeOf } from '../tree';
@@ -2762,6 +2763,10 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   });
   channel('copyChatCode', id => clipboard.writeText(encodeChatCode(findThread(id))));
   channel('previewCanvas', source => canvasPreviews.add(expectText(source, 1_000_000, true)));
+  channel('previewDiagram', async source => {
+    const { body, csp } = diagramPage(expectText(source, diagramLimit, true), await diagramScript());
+    return canvasPreviews.add(body, csp);
+  });
   channel('releaseCanvas', id => canvasPreviews.delete(expectText(id, 32)));
   channel('artifactEdit', async (threadId, key, source) => {
     const thread = findThread(threadId);

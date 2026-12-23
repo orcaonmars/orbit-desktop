@@ -35,9 +35,6 @@ jobs:
         run: npm run typecheck
       - name: Lint
         run: npm run lint
-      - name: Test
-        # Windows PowerShell can take several seconds to start on a fresh runner.
-        run: npm test -- --testTimeout=60000
       - name: Build
         run: npm run build
       - name: Test main user flows in Electron (three isolated passes)
@@ -48,3 +45,23 @@ jobs:
         run: npm run test:continuity
       - name: Test the browser in Electron
         run: npm run test:browser
+
+  # The whole suite takes over 25 minutes on one runner, so each half has its own.
+  tests:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install
+        run: npm ci --ignore-scripts
+      - name: Test
+        # Windows PowerShell can take several seconds to start on a fresh runner.
+        run: npm test -- --testTimeout=60000 --shard=${{ matrix.half }}/2

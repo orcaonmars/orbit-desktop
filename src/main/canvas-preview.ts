@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import type { PreviewPage } from './diagram-page';
 
 export const previewCsp = "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
 const previewUrl = /^orbit-preview:\/\/([a-f0-9]{32})\/$/;
@@ -8,11 +9,11 @@ export function previewId(url: string): string | undefined {
 }
 
 export class CanvasPreviews {
-  #entries = new Map<string, string>();
+  #entries = new Map<string, PreviewPage>();
 
-  add(source: string) {
+  add(body: string, csp = previewCsp) {
     const id = randomBytes(16).toString('hex');
-    this.#entries.set(id, source);
+    this.#entries.set(id, { body, csp });
     return id;
   }
 
@@ -23,11 +24,11 @@ export class CanvasPreviews {
 
   handle(url: string, method = 'GET') {
     const id = previewId(url);
-    const source = id && this.#entries.get(id);
-    if (source === undefined || method !== 'GET') return new Response(null, { status: 404 });
-    return new Response(source, { headers: {
+    const page = id ? this.#entries.get(id) : undefined;
+    if (!page || method !== 'GET') return new Response(null, { status: 404 });
+    return new Response(page.body, { headers: {
       'Content-Type': 'text/html; charset=utf-8',
-      'Content-Security-Policy': previewCsp,
+      'Content-Security-Policy': page.csp,
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'no-store',
     } });

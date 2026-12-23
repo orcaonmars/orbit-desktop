@@ -19,6 +19,7 @@ Pairs named `*-pass2-before.png` and `*-pass2-after.png`; the befores are the st
 | `desktop-settings-drive-pass2` | Drive's options are one plain list of rows instead of stacked boxes. |
 | `desktop-chat-pass2`, `desktop-fleet-pass2` | New chat, the selected chat and fleet tabs are neutral; peach is left for send and the one primary action. A task's Resume is a secondary button. |
 | `site-pass2` (`-wide` at 1440 px, `-phone` at 390 px) | The landing page, checked against Linear and Raycast. The promo clip with its glowing gradient background and two-tone slogans is gone; the photo section shows the real receipts result instead, with three plain facts. Section headings are short sans statements instead of serif slogans, the filler "Make it yours." section is folded into providers, and only the top download button is peach. |
+| `site-tide` (before on the left, after on the right) | The page title is Geist 600 instead of Instrument Serif, and the download button is Tide, like the app. |
 
 ## One typeface
 
@@ -27,6 +28,14 @@ Pairs named `*-geist-dark-*` and `*-geist-light-*`, 1280 × 800 at 2x, from the 
 | Screen | What changed |
 | --- | --- |
 | `desktop-empty-geist`, `desktop-settings-geist`, `desktop-dialog-geist` | Titles are Geist 600 instead of Instrument Serif, at the same sizes. The dialog is the review before a reply continues on another service. |
+
+## Diagrams in Canvas
+
+Pairs named `desktop-canvas-diagram-dark-*` and `desktop-canvas-diagram-light-*`, 1280 × 800 at 2x, captured with `--orbit-capture=canvas-diagram --orbit-capture-hires`.
+
+| Screen | What changed |
+| --- | --- |
+| `desktop-canvas-diagram` | A `mermaid` block opens as a drawing in Orbit's neutral colors. Before, Canvas showed only its text. |
 
 ## Calm settings and one cost line
 

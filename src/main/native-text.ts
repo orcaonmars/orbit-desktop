@@ -57,6 +57,7 @@ const chinese = new Map<string, string>([
   ['This result has not been tested.', '这个结果尚未经过测试。'],
   ['This work also changed files those checks rely on: {0}', '这项成果还更改了检查所依赖的文件：{0}'],
   ['Unfinished or out-of-date tasks: {0}', '未完成或已过时的任务：{0}'],
+  ['The review of all changes together found problems.', '对全部更改的整体审核发现了问题。'],
   ['Apply to my branch', '应用到我的分支'],
   // Fleet lead undo
   ['Undo Fleet work', '撤销 Fleet 的成果'],

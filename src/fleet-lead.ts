@@ -20,7 +20,8 @@ export const leadDecisions = ['goal-set', 'plan-drafted', 'plan-changes', 'plan-
   'worker-retry', 'result-accepted', 'result-rejected', 'result-unreviewed', 'conflict', 'edit-approved', 'question-answered',
   'task-skipped', 'interrupted', 'continued', 'stopped', 'budget-stop', 'candidate-ready', 'run-failed', 'applied',
   'autonomy-off', 'model-changed', 'model-raised', 'model-asked', 'raise-declined', 'cap-asked', 'cap-raised', 'task-stopped', 'checks-started', 'checks-passed', 'checks-failed', 'checks-off',
-  'race-set', 'race-off', 'race-entered', 'race-kept', 'fix-started', 'sent-back', 'no-changes', 'undone'] as const;
+  'race-set', 'race-off', 'race-entered', 'race-kept', 'fix-started', 'sent-back', 'no-changes', 'undone',
+  'whole-accepted', 'whole-rejected', 'whole-unreviewed'] as const;
 export type LeadDecisionKind = (typeof leadDecisions)[number];
 
 /** Every decision in a run, whoever made it. The detail is the reason or the affected files, never a credential or prompt. */
@@ -79,6 +80,13 @@ export interface LeadCheckStep { command: string; state: (typeof leadCheckStates
 export interface LeadCheckView { state: 'running' | 'passed' | 'failed' | 'stopped'; at: number; branch: string; commit: string; steps: LeadCheckStep[]; problem?: string;
   /** Files this run changed that decide what the commands do, such as tests and build files. A pass is then partly the workers' own word. */
   touched?: string[] }
+
+/**
+ * One review of everything the workers made together. It is advice: it never changes files and never stops the owner.
+ * asked: under way. none: nobody reviewed the whole, and `reason` says why. `cut` means that only the first part of the change was read.
+ */
+export const leadWholeStates = ['asked', 'passed', 'problems', 'none'] as const;
+export interface LeadWholeReview { state: (typeof leadWholeStates)[number]; reason?: string; findings?: string[]; cut?: true }
 
 /** How one worker's work ended. unreviewed: it joined the result without a usable review. entered and not-kept: a version in a race. */
 export const leadOutcomes = ['accepted', 'unreviewed', 'entered', 'not-kept', 'no-changes', 'rejected', 'conflict', 'handed-over', 'failed', 'stopped', 'interrupted'] as const;
@@ -176,6 +184,8 @@ export interface LeadRunView {
   /** Commands to test the combined result with. `saved` means the owner chose them, so applying needs them to pass. */
   checks?: { commands: string[]; saved: boolean };
   check?: LeadCheckView;
+  /** Absent when only one task changed files, because its own review already saw everything. */
+  whole?: LeadWholeReview;
   problem?: string;
   /** Orbit knows exactly what it applied, so the owner can undo it. */
   canUndo?: true;
@@ -230,6 +240,7 @@ export interface LeadApplyReview {
   touched: string[];
   /** Empty when every task of the plan is in this result. */
   open: LeadOpenTask[];
+  whole?: LeadWholeReview;
   expires: number;
 }
 
