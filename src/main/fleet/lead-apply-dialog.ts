@@ -1,5 +1,5 @@
 import type { BrowserWindow, MessageBoxOptions } from 'electron';
-import type { LeadOpenTask } from '../../fleet-lead';
+import type { LeadOpenTask, LeadWholeReview } from '../../fleet-lead';
 import { nativeText } from '../native-text';
 import type { PreparedApply } from './lead-git';
 import type { PreparedUndo } from './lead-undo';
@@ -23,10 +23,11 @@ const filesChange = ({ files }: Pick<PreparedApply, 'files'>) => nativeText('{0}
 
 /** The last step before the owner's branch changes. A native prompt: no page, phone request or lead decision can answer it. */
 export function leadApplyDialog<T extends Owner>(getWindow: () => T | undefined, show: Show<T>) {
-  return async (review: PreparedApply, tested: 'passed' | 'off', open: LeadOpenTask[] = []) => ask(getWindow, show, nativeText('Apply Fleet work'), nativeText('Change your branch {0}?', review.branch),
+  return async (review: PreparedApply, tested: 'passed' | 'off', open: LeadOpenTask[] = [], whole?: LeadWholeReview) => ask(getWindow, show, nativeText('Apply Fleet work'), nativeText('Change your branch {0}?', review.branch),
     filesChange(review) + nativeText(tested === 'passed' ? 'Your checks passed on this exact result.' : 'This result has not been tested.') + '\n'
       + (tested === 'passed' && review.touched?.length ? nativeText('This work also changed files those checks rely on: {0}', review.touched.slice(0, 5).join(', ') + (review.touched.length > 5 ? '…' : '')) + '\n' : '')
-      + (open.length ? nativeText('Unfinished or out-of-date tasks: {0}', open.map(item => item.task).join(', ')) + '\n' : '') + listed(review),
+      + (open.length ? nativeText('Unfinished or out-of-date tasks: {0}', open.map(item => item.task).join(', ')) + '\n' : '')
+      + (whole?.state === 'problems' ? nativeText('The review of all changes together found problems.') + '\n' : '') + listed(review),
     nativeText('Apply to my branch'));
 }
 

@@ -84,6 +84,8 @@ The review and the prompt name applied files that later commits changed too.
 
 - A failed worker starts again in a fresh copy. When it keeps failing, its task and the ones waiting
   for it are left out, and finished work is kept.
+- When two or more tasks changed files, one request inside the cap reviews all changes together (`#judgeWhole` in `lead-engine.ts`).
+  It only advises. It is saved before it is sent, so it is never sent twice. Problems keep the final approval on the PC.
 - When two workers edit the same file, the first accepted result stays and the other task is
   redone on top of it.
 - A result with a link that leads outside the copy is refused and names the link. Links inside the copy keep working.

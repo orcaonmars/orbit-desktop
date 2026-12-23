@@ -184,6 +184,12 @@ it('leaves a result for the PC when the phone can’t show all of it or the chec
   const outdated = await read();
   expect(outdated).toMatchObject({ applyOnPc: true });
   expect(outdated).not.toHaveProperty('review');
+  review = { ...review, open: [], whole: { state: 'problems', reason: 'The parts do not fit.' } };
+  const clashing = await read();
+  expect(clashing).toMatchObject({ applyOnPc: true });
+  expect(clashing).not.toHaveProperty('review');
+  review = { ...review, whole: { state: 'passed' } };
+  expect(await read()).toHaveProperty('review');
 });
 
 it('names the files the checks rely on, and still offers the approval', async () => {

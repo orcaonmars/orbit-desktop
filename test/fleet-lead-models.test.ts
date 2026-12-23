@@ -25,6 +25,9 @@ it('never lets a model check its own family when another is allowed', () => {
   expect(reviewerFor(openai('gpt-5'), [claude], claude)).toEqual(openai('gpt-5'));
   expect(reviewerFor(openai('gpt-5'), [openai('gpt-5-mini', 2), claude], openai('gpt-5-mini'))).toEqual(claude);
   expect(reviewerFor(openai('gpt-5'), [openai('gpt-5-mini')], openai('gpt-5-mini'))).toBeUndefined();
+  // Work of several models goes to one that made none of it.
+  expect(reviewerFor(openai('gpt-5'), [claude], openai('gpt-5-mini'), claude)).toBeUndefined();
+  expect(reviewerFor(openai('gpt-5'), [claude], openai('gpt-5-mini'))).toEqual(claude);
 });
 
 it('raises to the closest stronger model and never to one with no known price', () => {

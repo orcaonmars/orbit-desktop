@@ -88,8 +88,8 @@ export function strongerModel(models: PricedModel[], from: number): number | und
 }
 
 /** A result is checked by a different maker's model whenever the run allows one. The lead goes first, then the strongest other choice. */
-export function reviewerFor(lead: LeadModel, models: PricedModel[], builder: LeadModel): LeadModel | undefined {
-  const other = (item: LeadModel) => modelFamily(item) !== modelFamily(builder);
+export function reviewerFor(lead: LeadModel, models: PricedModel[], ...builders: LeadModel[]): LeadModel | undefined {
+  const other = (item: LeadModel) => builders.every(builder => modelFamily(item) !== modelFamily(builder));
   if (other(lead)) return lead;
   return models.filter(other).sort((a, b) => (strength(b) ?? 0) - (strength(a) ?? 0))[0];
 }
