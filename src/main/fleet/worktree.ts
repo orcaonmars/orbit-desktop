@@ -13,6 +13,9 @@ export function branchFor(title: string, taskId: string) {
   return 'orbit/' + branchSlug(title) + '-' + taskId.replace(/[^a-z0-9]/gi, '').slice(0, 6).toLowerCase();
 }
 
+/** Where the separate copies are kept, inside Orbit's data folder. */
+export const copiesFolder = (userData: string) => join(userData, 'worktrees');
+
 /**
  * Gives a fleet task its own checkout: a git worktree on a new branch, started from the folder's
  * last commit, so tasks running side by side never edit the same files. Uncommitted work in the
@@ -33,7 +36,7 @@ export async function createWorktree(source: string, userData: string, taskId: s
     if (error instanceof Error && 'git' in error) throw new Error('Make a first commit in this repository, then start the task in a separate copy.');
     throw error;
   }
-  const parent = join(userData, 'worktrees');
+  const parent = copiesFolder(userData);
   await mkdir(parent, { recursive: true });
   const root = join(parent, taskId.slice(0, 8));
   const branch = branchFor(title, taskId);

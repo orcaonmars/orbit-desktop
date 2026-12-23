@@ -2,6 +2,7 @@ import { browseTool, browserActionTool, toolDefinitions } from '../tools';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import { isKeylessProvider, isLocalProvider, keyedConnections, presets, type Connection, type Message, type ProviderKind, type ReplyUsage } from '../../shared';
+import type { FleetAccess, FleetAccessRequest } from '../../fleet-access';
 import { budgetFromHours, fleetLimits, spendCapFromUsd, type FleetHistoryWarning, type FleetSavedKey, type FleetSchedule, type FleetSnapshot, type FleetTask } from '../../fleet-types';
 import { probeLocalModels, streamChat, providerBinding, providerUrl } from '../provider';
 import { maskKey } from '../storage';
@@ -22,6 +23,7 @@ import { Workspace } from '../workspace';
 import { costField, refused, turnCostMicros } from './spend';
 import { checkCloud, runsElsewhere } from '../ollama-cloud';
 import { GoalReview } from './goal-review';
+import { fleetAccess } from './run-access';
 import { draftGoalPlan } from './goal-planner';
 import { availableForGoal, GoalRun } from './goal-run';
 import { createWorktree, finishWorktree } from './worktree';
@@ -92,6 +94,7 @@ export class FleetService {
   readonly #store: FleetStore;
   readonly #userData: string;
   readonly #browsers: FleetBrowsers;
+  readonly #browser: () => FleetBrowser | undefined;
   readonly #pageReader: () => PageReader | undefined;
   // One entry per approved task. Empty during the request. Raw page text never enters the saved turn or snapshot.
   readonly #pages = new Map<string, string>();
@@ -122,7 +125,8 @@ export class FleetService {
     this.#secrets = options.secrets;
     this.#savedKeys = options.savedKeys;
     this.#onError = error => observe(() => options.onError?.(error));
-    this.#browsers = new FleetBrowsers(options.browser ?? (() => undefined), this.#onError);
+    this.#browser = options.browser ?? (() => undefined);
+    this.#browsers = new FleetBrowsers(this.#browser, this.#onError);
     this.#onChange = () => observe(options.onChange, this.#onError);
     this.#now = options.now ?? Date.now;
     this.#fleet = new Fleet({
@@ -197,6 +201,13 @@ export class FleetService {
     return { ...snapshot, ...(this.#historyWarning ? { historyWarning: this.#historyWarning } : {}), ...(this.#goalRun.status ? { goalRun: this.#goalRun.status } : {}),
       ...(checkedPlanPreview ? { checkedPlanPreview } : {}), ...(lead.full || lead.run || lead.picks || lead.scores ? { lead } : {}), schedules: structuredClone(this.#schedules),
       ...(savedKeys.length ? { savedKeys } : {}) };
+  }
+
+  /** What a run could touch if it started now. It opens no file and sends nothing. */
+  access(request: FleetAccessRequest): FleetAccess {
+    const { full, run } = this.lead.status();
+    return fleetAccess(request, { userData: this.#userData, platform: process.platform, keys: this.#pool.list(),
+      browser: Boolean(this.#browser()), reader: Boolean(this.#pageReader()), full, run });
   }
 
   async startGoal(id: unknown, focused: () => boolean) {

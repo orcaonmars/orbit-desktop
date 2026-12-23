@@ -1,0 +1,56 @@
+import type { LeadModel } from './fleet-lead';
+import type { FleetAutonomy, FleetBrowse } from './fleet-types';
+import type { ProviderKind } from './shared';
+
+/** What the owner is about to start. The main process answers with what it would enforce, and starts nothing. */
+export type FleetAccessRequest =
+  | { kind: 'task'; provider: ProviderKind | 'any'; model: string; workspace?: string; autonomy?: FleetAutonomy; separate?: boolean;
+      browse?: FleetBrowse; readPage?: string; spendCapUsd?: number }
+  | { kind: 'plan'; model: string; tasks: { name: string; scope: string }[] }
+  | { kind: 'lead'; provider: ProviderKind; model: string; models?: LeadModel[]; capUsd?: number; workerCapUsd?: number }
+  /** The saved lead run, whose plan waits for approval or which waits to continue. */
+  | { kind: 'run'; id: string };
+
+/** Who sends the bill. `unknown` is Ollama before it has said where the model runs, `no-key` a provider that can't start. */
+export type AccessBilling = 'key' | 'custom' | 'codex' | 'local' | 'ollama-cloud' | 'unknown' | 'no-key';
+
+export interface AccessModel {
+  /** Absent when any provider would do and none has a key. */
+  provider?: ProviderKind;
+  model: string;
+  billing: AccessBilling;
+  /** Enabled keys that a request can use. */
+  keys?: number;
+  /** The address of a custom server. */
+  server?: string;
+  /** In a lead run: who uses it. `workers` are the ones the plan gave it to, once there is a plan. */
+  role?: 'lead' | 'workers' | 'both';
+  workers?: number[];
+}
+
+/**
+ * none: no command tool. unavailable: the tool exists, but commands can't start on this system.
+ * `temp` is the other folder that approved commands can write to.
+ */
+export type AccessCommands = 'none' | 'unavailable' | { temp: string };
+
+export interface FleetAccess {
+  /** 'worker-copy' is one folder in a copy for each worker. */
+  place: 'none' | 'folder' | 'copy' | 'worker-copy';
+  /** The folder itself, or the folder that holds the copies. */
+  path?: string;
+  /** Absent while no plan names the folders yet. `writes` is false for a worker that has no tool that changes files. */
+  workers?: { number: number; name: string; scope: string; writes: boolean }[];
+  /** ask: every edit waits. sensitive: only sensitive files wait. auto: none wait. */
+  edits?: 'ask' | 'sensitive' | 'auto';
+  commands: AccessCommands;
+  /** The owner's own build and test commands on the finished result of a lead run. */
+  checks: AccessCommands;
+  /** page: one approved page. ask: each page waits. open: pages open without asking. */
+  web: 'off' | 'page' | 'ask' | 'open';
+  /** 'unknown' is an amount Orbit would refuse. Absent when there is no cap. */
+  cap?: { micros: number | 'unknown'; workerMicros?: number;
+    /** Models whose replies Orbit may not be able to price, so the cap can't measure them. */
+    unpriced: string[] };
+  models: AccessModel[];
+}

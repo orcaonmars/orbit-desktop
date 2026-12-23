@@ -220,6 +220,9 @@ async function grantSandbox(folders: readonly string[], sid: string) {
   for (const folder of missing) granted.add(key(folder));
 }
 
+/** Holds one temporary folder for each task folder. */
+export const sandboxTemp = (dataFolder: string) => path.join(dataFolder, 'sandbox', 'temp');
+
 /** Makes Orbit's sandbox temp folder and lets sandboxed commands write there and in the task folder. */
 export async function prepareSandbox(dataFolder: string, directory: string, expectedId?: string): Promise<CommandSandbox> {
   const workspace = await Workspace.open(directory, expectedId);
@@ -228,7 +231,7 @@ export async function prepareSandbox(dataFolder: string, directory: string, expe
   // trusted root once, then require a direct path for every scratch component.
   await mkdir(dataFolder, { recursive: true });
   const data = await Workspace.open(dataFolder);
-  const temp = path.join(data.directory, 'sandbox', 'temp', sid);
+  const temp = path.join(sandboxTemp(data.directory), sid);
   await mkdir(temp, { recursive: true });
   const scratch = await Workspace.open(temp);
   if (path.relative(temp, scratch.directory)) throw new Error('Choose a local temporary folder.');
@@ -241,5 +244,5 @@ export async function prepareSandbox(dataFolder: string, directory: string, expe
 
 /** Removes what commands left in the temporary folder of a copy that is gone. */
 export async function clearSandbox(dataFolder: string, id: string) {
-  await rm(path.join(dataFolder, 'sandbox', 'temp', workspaceSid(id)), { recursive: true, force: true, maxRetries: 3 });
+  await rm(path.join(sandboxTemp(dataFolder), workspaceSid(id)), { recursive: true, force: true, maxRetries: 3 });
 }

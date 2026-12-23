@@ -96,6 +96,12 @@ function changeDetail(change: WorkspaceChange) {
   return ['Before', change.before ?? '(new file)', '', 'After', change.after ?? '(removed)'].join('\n');
 }
 
+/**
+ * Whether edits run without a review, except for sensitive files. A lead worker edits its own copy. Nothing there reaches
+ * the owner's branch without a separate review.
+ */
+export const editsWithoutAsking = (task: Pick<FleetTask, 'group' | 'autonomy'>) => (!task.group || Boolean(task.group.lead)) && task.autonomy === 'auto';
+
 /** Runs the single tool call in a turn's reply. Reads run now; changes and commands wait unless the task is automatic. */
 export async function runStep(context: StepContext): Promise<StepOutcome> {
   let call: { name: string; params: object } | undefined;
@@ -146,8 +152,7 @@ async function takeStep(context: StepContext, taken: (call: { name: string; para
         // A plan task's workspace is one folder of the project, so judge the path from the project root.
         const projectPath = task.group ? task.group.scope + '/' + change.path : change.path;
         const critical = criticalEditReason(projectPath);
-        // A lead worker edits its own copy. Nothing there reaches the owner's branch without a separate review.
-        if ((!task.group || task.group.lead) && task.autonomy === 'auto' && !requiresReview(projectPath) && !critical) {
+        if (editsWithoutAsking(task) && !requiresReview(projectPath) && !critical) {
           await context.beforeEffect?.();
           context.signal.throwIfAborted();
           await apply(workspace, context.userData, task.id, [change]);

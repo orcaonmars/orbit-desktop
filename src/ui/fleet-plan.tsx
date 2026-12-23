@@ -1,6 +1,7 @@
 import * as en from './locales/en';
 import { dateLocale, message as uiText } from './locale';
 import type { ManualFleetRecordView } from '../shared';
+import { AccessPanel } from './fleet-access';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { planLimits, planProblem, previewPlan, proposePlan, type FleetPlan, type PlanPart } from '../fleet-plan';
 import { checkedPlanDisplayDeadline, type FleetCheckedPlanPreview, type FleetGoalCheckResult } from '../fleet-types';
@@ -394,6 +395,7 @@ function LocalPlanCheck({ plan, started, drafter, checkedPlanObservation, saveDr
       {handoffUnavailable && <p className="fleet-note" data-plan-handoff-unavailable="" role="status">{uiText(en.fleet_plan_handoff_start_unavailable)}</p>}
       {receipt && <label className="fleet-choice"><input data-manual-record-opt-in="" type="checkbox" checked={keepRecord}
         disabled={busy} onChange={event => setKeepRecord(event.target.checked)}/>{uiText(en.fleet_manual_record_opt_in)}</label>}
+      {receipt && <AccessPanel request={{ kind: 'plan', model, tasks: plan.tasks.map(({ name, scope }) => ({ name, scope })) }}/>}
       {receipt && <div className="fleet-row-actions">
         <span role="status">{uiText(en.use_commit)}<code>{receipt.commit.slice(0, 12)}</code>{uiText(en.msg_with)}{model}{uiText(en.copies_stay_on_this_pc)}</span>
         {saveDraft && <button className="secondary" disabled={busy || saveDraft.busy}

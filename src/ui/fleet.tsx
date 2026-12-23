@@ -17,6 +17,7 @@ import { FleetSummary } from './fleet-summary';
 import { LocalStart } from './cloud-note';
 import { AutonomyBadge, LeadPanel } from './fleet-lead';
 import { ErrorNote } from './error-note';
+import { AccessPanel } from './fleet-access';
 
 const approvalFlagText = {
   network: en.fleet_flag_network, automation: en.fleet_flag_automation, package: en.fleet_flag_package,
@@ -697,6 +698,10 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
             </div>
           </div>
         </details>
+        {model.trim() && <AccessPanel repeats={repeat !== 'once'} request={{ kind: 'task', provider: taskProvider, model,
+          ...(folder ? { workspace: folder, autonomy, separate } : {}), ...(reading ? { readPage } : {}),
+          ...(browsePages && repeat === 'once' && (browse === 'ask' || browse === 'allow') ? { browse } : {}),
+          ...(spendCap.trim() ? { spendCapUsd: Number(spendCap) } : {}) }}/>}
         <div className="fleet-actions">
           <button className="primary" disabled={busy || Boolean(budgetError) || Boolean(spendError) || !goal.trim() || !model.trim() || (reading && (!readPage.trim() || needsProvider)) || (repeat !== 'once' && !time) || (folder !== '' && autonomy === 'auto' && !autoAccepted)} onClick={() => {
             const input = {

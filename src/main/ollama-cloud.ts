@@ -18,6 +18,9 @@ export function noteOllama(model: string, about: unknown) {
 /** Whether a model listed by Ollama is known to run on Ollama's servers: neither private to this PC nor free. */
 export const runsElsewhere = (kind: string, model: string) => isCloudModel(kind, model) || (kind === 'ollama' && Boolean(seen.get(model)?.remote));
 
+/** What is known without asking. Undefined until Ollama has said where this model runs. */
+export const knownElsewhere = (model: string): boolean | undefined => isCloudModel('ollama', model) || seen.get(model)?.remote;
+
 /** The same, after asking Ollama on this PC when its name doesn't say. No answer leaves what was known. */
 export async function checkCloud(kind: ProviderKind, model: string, fetcher: typeof fetch = fetch): Promise<boolean> {
   const known = seen.get(model);

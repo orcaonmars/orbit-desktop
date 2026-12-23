@@ -5,6 +5,7 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | Standout | Use it | Evidence |
 | --- | --- | --- |
 | Hundreds of screenshots | Attach a batch to a vision model and inspect its numbered sources. | [Photo demo and disclosure](../README.md) |
+| What a run can touch | Before a Fleet task, plan or lead run starts, see the folders, network, credentials, cap and models it gets, and who bills each model. Unknown values say so. | [Fleet screen](USER-GUIDE.md#task-fleet) |
 | Fleet planner | Draft a goal with a local model, review its tasks, run in separate copies, and explicitly review combination. | [Fleet screen](screenshots/showcase/fleet.png), [protocol and plan contract](PROTOCOL.md) |
 | Mixed models in one Fleet run | Choose the lead's model and the models its workers may use. The lead picks one per task with a reason and a rough cost, and you can change any pick, also mid-task. | [User guide](USER-GUIDE.md#models-for-a-lead-run) |
 | Combined test before applying | Run your build and test commands on a Fleet run's finished work combined with your current branch, in a separate copy. A failure blocks applying it. | [User guide](USER-GUIDE.md#test-the-result-before-you-apply-it) |
