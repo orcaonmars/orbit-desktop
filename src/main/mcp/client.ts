@@ -1,3 +1,4 @@
+import { programDangers, refuseDangers } from '../danger';
 import { stopCommandTree } from '../shell';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
@@ -237,6 +238,7 @@ export class McpClient extends McpSession {
   async start(): Promise<void> {
     if (this.#closed) throw new Error('The MCP session is closed.');
     if (this.#child) return;
+    refuseDangers(programDangers(this.#config.command, this.#config.args, undefined), 'Orbit didn’t start ' + this.#config.name + '.');
     const child = this.#spawn(this.#config.command, this.#config.args, {
       env: serverEnvironment(this.#config.env),
       stdio: ['pipe', 'pipe', 'pipe'],

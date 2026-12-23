@@ -33,6 +33,21 @@ Choose **New task**, open a folder and ask for a plan. Plan can inspect files. *
 
 In Act, the agent can propose any PowerShell command. It runs in the task folder with secret environment variables removed, and you can stop it at any time; it stops on its own after 10 minutes. Orbit labels risky commands, such as deleting folders or using paths outside the task folder, with **Risky** and the reason, and asks a second time before running them. Commands that ask for administrator rights are blocked.
 
+Some commands always need your yes for that exact command, whatever your permissions, hooks or Full autonomy say:
+
+- shutting down or restarting the PC
+- starting, stopping or changing system services
+- changing disks, partitions or startup settings
+- deleting containers, images or volumes, and `kubectl delete`
+- `git push --force`, and `git reset --hard` on a branch others may use
+- deleting folders outside the project
+- `DROP` and `TRUNCATE` in a database client, or a migration reset
+- anything wrapped so that Orbit can't read it
+
+The question says what the command would do and shows it again, with **Cancel** selected. Where nobody can answer, Orbit refuses and says why. That covers Task fleet, scheduled tasks, the command line, hooks, a run's checks and the programs that start tool servers. A task can then continue another way. An external tool set to **Always allow** still asks when its input contains one of these commands.
+
+This is a check of the command line, not a sandbox. Orbit can't see what a script, a build step or a program does once it runs, or what an external tool does with its input. An empty label doesn't mean a command is safe.
+
 Approved PowerShell commands, in Act and in Task fleet, run under a write-restricted Windows token, with a separate write scope for each folder. The command and every program it starts can still read files and use the network, but they can only write in the task folder and in Orbit's own sandbox temp folder (plus the few places Windows opens to everyone). Your other files, the registry and other programs' folders stay unchanged. The first sandboxed command in a folder adds one access rule for Orbit's sandbox to that folder, which can take a moment in a large project. Temp files and the npm and pip caches go to the sandbox folder; tools that write caches or settings elsewhere may fail. It needs no administrator rights. Trusted project hooks run under the same token; the built-in read-only inspections don't need it.
 
 If your model does not support native tool calls, choose **Text block fallback** in the connection settings.
@@ -80,7 +95,7 @@ Orbit reads personal `ORBIT.md` notes from its data folder, then enabled `ORBIT.
 
 ### Project hooks
 
-Open **Task controls** to inspect and trust the commands in `.orbit/hooks.json` for one task. Hooks run in the workspace under the same write-restricted token as approved commands: they can read files and use the network, but write only in the task folder and Orbit's sandbox temp folder. Review referenced scripts before trusting them. Editing the command configuration invalidates trust. A change to a script's contents alone does not.
+Open **Task controls** to inspect and trust the commands in `.orbit/hooks.json` for one task. Hooks run in the workspace under the same write-restricted token as approved commands: they can read files and use the network, but write only in the task folder and Orbit's sandbox temp folder. Review referenced scripts before trusting them. A hook can't run a command that [always needs your yes](#work-in-a-project). Editing the command configuration invalidates trust. A change to a script's contents alone does not.
 
 ```json
 {

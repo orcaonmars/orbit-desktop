@@ -96,6 +96,7 @@ import { agentInstructions, parseTool, repeatsRejected, toolDefinitions, toolNam
 import { isSecret, requiresReview, Workspace } from './workspace';
 import { applyChanges, prepareRestore, previewWrite } from './journal';
 import { reviewCommand, runApprovedCommand } from './command';
+import { reviewTool } from './danger';
 import { outputForModel, reviewTaskCommand, runShellCommand } from './shell';
 import { prepareSandbox } from './sandbox';
 import { customCommands, discoverRules, projectNotes } from './commands';
@@ -562,7 +563,9 @@ async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeo
     const server = String(step.params.server), tool = String(step.params.tool), config = String(step.params.config ?? '');
     const key = externalKey(server, tool, config);
     if (permissionFor({ policy: state.externalPolicy }, key) === 'deny') throw new Error('This tool is now blocked.');
-    const result = await registry.call(server, tool, parseMcpArguments(step.params.arguments), config, commands.get(thread.id)?.signal);
+    const input = parseMcpArguments(step.params.arguments);
+    if (reviewTool(tool, input, 'ask').risks.some(risk => !step.risks?.includes(risk))) throw new Error('This call needs a new review. Request it again.');
+    const result = await registry.call(server, tool, input, config, commands.get(thread.id)?.signal);
     step.commandState = result.isError ? 'failed' : 'completed';
     return result.text || '(No output)';
   }
@@ -999,9 +1002,10 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           appendToolResult(thread, step, 'The owner already rejected this exact step. Ask the owner how to continue.');
           break;
         }
-        const policy = mcpTool
-          ? permissionFor({ policy: runtime.data.externalPolicy }, externalKey(mcpTool.server, mcpTool.tool, mcpTool.config))
-          : permissionFor(thread.options, step.name, runtime.data.approveReads);
+        const external = mcpTool && reviewTool(mcpTool.tool, parseMcpArguments(step.params.arguments),
+          permissionFor({ policy: runtime.data.externalPolicy }, externalKey(mcpTool.server, mcpTool.tool, mcpTool.config)));
+        if (external?.risks.length) step.risks = external.risks;
+        const policy = external ? external.permission : permissionFor(thread.options, step.name, runtime.data.approveReads);
         try {
           if (!taskToolInMode(thread.mode, step.name)) throw new Error('This tool is not available in the current mode.');
           if (policy === 'deny') throw new Error('Blocked by your tool settings.');

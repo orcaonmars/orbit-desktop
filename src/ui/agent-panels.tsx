@@ -5,11 +5,14 @@ import type { Todo } from '../todos';
 import { todoProgress } from '../todos';
 import { Icon, RenderMessage } from './visuals';
 
+/** Reasons come from Orbit's own list. The catalog translates those it knows and leaves the rest as they are. */
+const riskText = (risk: string) => uiText(risk as Parameters<typeof uiText>[0]);
+
 export function RiskList({ risks }: { risks?: readonly string[] }) {
   if (!risks?.length) return null;
   return <div className="risk-box" role="note" aria-label={uiText(en.why_this_command_is_risky)}>
     <p className="risk-heading"><span className="risk-label">{uiText(en.risky)}</span>{uiText(en.orbit_asks_twice_before_it_runs_this_command)}</p>
-    <ul>{risks.map(risk => <li key={risk}>{risk}</li>)}</ul>
+    <ul>{risks.map(risk => <li key={risk}>{riskText(risk)}</li>)}</ul>
   </div>;
 }
 
