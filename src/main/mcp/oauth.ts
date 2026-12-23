@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { KeyStoreError } from '../key-store';
 import type { McpHttpServerConfig } from './client';
 
 /**
@@ -380,6 +381,7 @@ export class McpOAuth {
       if (timedOut) throw new SignInError('Sign-in took too long. Choose Sign in to try again.');
       if (controller.signal.aborted && !(error instanceof SignInError)) throw new SignInError('Sign-in was cancelled.');
       if (error instanceof SignInError) throw error;
+      if (error instanceof KeyStoreError) throw new SignInError(error.message);
       throw new SignInError('Orbit could not sign in to this server. Try again later.');
     } finally {
       clearTimeout(timer);

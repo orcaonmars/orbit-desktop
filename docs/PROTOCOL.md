@@ -27,7 +27,7 @@ The receiver joins pieces until it sees flag 0; the joined bytes are one JSON me
 
 ## Keys and identity
 
-The PC has one long-term X25519 key pair. Its private key is stored with Electron `safeStorage` (Windows DPAPI), never in plain text. The phone has its own long-term X25519 key pair, kept in the Android keystore-backed storage. A device id is the first 12 bytes of SHA-256 of the public key, base64url. The fingerprint shown on both screens is derived from the same hash, so the user can compare.
+The PC has one long-term X25519 key pair. Its private key is stored with Electron `safeStorage` (Windows DPAPI, or GNOME Keyring or KWallet on Linux), never in plain text. The phone has its own long-term X25519 key pair, kept in the Android keystore-backed storage. A device id is the first 12 bytes of SHA-256 of the public key, base64url. The fingerprint shown on both screens is derived from the same hash, so the user can compare.
 
 ## Pairing
 

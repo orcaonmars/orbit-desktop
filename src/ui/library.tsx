@@ -162,7 +162,7 @@ export function Phone({ close, onHealth }: { close: () => void; onHealth?: (valu
   }
   async function refresh() {
     const order = ++request.current;
-    const result = await window.orbit.phoneStatus().catch(() => ({ ok: false as const, error: uiText(phoneRefreshFailed) }));
+    const result = await window.orbit.phoneStatus(true).catch(() => ({ ok: false as const, error: uiText(phoneRefreshFailed) }));
     if (request.current !== order) return;
     setRefreshFailed(!result.ok);
     show(result);

@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import qrcode from 'qrcode-generator';
 import { generateKeyPair, publicKeyFor, type KeyPair } from './noise';
+import { KeyStoreError } from '../key-store';
 import { defaultBridgeConfig, deviceId, type BridgeConfig } from './server';
 
 const fileName = 'phone-bridge.json';
@@ -64,14 +65,18 @@ export async function saveBridgeConfig(directory: string, config: BridgeConfig) 
   } finally { await rm(temp, { force: true }); }
 }
 
+export const phoneKeyChanged = 'Orbit could not open the phone key with the current key store. Switch back to the one you used before and restart Orbit. Or delete credential-phone-identity.bin from the Orbit data folder, restart Orbit and pair again.';
+
 /**
- * The PC's long-term key. The private half is kept with the same Windows protection as model keys.
+ * The PC's long-term key. The private half is kept with the same system protection as model keys.
  * Paired phones trust only this key, so one that exists but can't be read now is not replaced while a phone is paired.
  */
 export async function loadIdentity(read: () => Promise<string>, write: (value: string) => Promise<void>, paired = false): Promise<KeyPair> {
   let saved = '';
   try { saved = await read(); }
   catch (error) {
+    // On Linux a locked or different key store can come back, so its key is never replaced.
+    if (error instanceof KeyStoreError) throw error.reason === 'changed' ? new Error(phoneKeyChanged, { cause: error }) : error;
     const missing = error instanceof Error && (error.cause as NodeJS.ErrnoException | undefined)?.code === 'ENOENT';
     if (paired && !missing) {
       throw new Error('Orbit could not open the phone key, so it left your paired phones alone. Restart Orbit to try again. If this keeps happening, delete credential-phone-identity.bin from the Orbit data folder and pair again.', { cause: error });

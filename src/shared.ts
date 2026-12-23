@@ -688,7 +688,8 @@ export interface Orbit {
   mcpSignIn(name: string, revision: string): Promise<Reply<McpServerStatus>>;
   mcpCancelSignIn(name: string): Promise<Reply<void>>;
   mcpSignOut(name: string): Promise<Reply<McpServerStatus>>;
-  phoneStatus(): Promise<Reply<PhoneStatus>>;
+  /** opened: the owner is on the Phone page, so Linux may ask to unlock the key store. */
+  phoneStatus(opened?: boolean): Promise<Reply<PhoneStatus>>;
   phoneSettings(change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; port?: number }): Promise<Reply<PhoneStatus>>;
   phonePair(): Promise<Reply<PhoneStatus>>;
   phoneCancelPair(): Promise<Reply<PhoneStatus>>;

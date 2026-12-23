@@ -226,7 +226,7 @@ Open **Task fleet** in the sidebar to run several long tasks at once. Add API ke
 
 Orbit checks each running task. If it gets no response for two minutes, Orbit cancels the request and retries from the task's checkpoint. If the last replies repeat each other or stop mentioning the goal, Orbit sends a correction. After a few corrections in a row, it stops and asks you to look. It also warns a task that runs the same step three times with the same result, alternates between two steps, or gets the same failure from a command twice. If that happens again, the task stops and waits. In a lead run, that counts as a failed attempt. Tasks are saved after every turn; a task that was running when Orbit closed comes back paused, and you resume it when you are ready.
 
-Windows encrypts stored keys. Only a masked value appears in the key list. Choose a folder on the desktop for file tools, or leave it blank for a text task. Folder tasks can ask questions directly on the task card. Automatic mode can apply edits. Every command, including read-only inspections, requires a desktop decision, and Fleet rejects commands flagged as risky.
+Windows encrypts stored keys. On Linux, GNOME Keyring or KWallet [protects them](NATIVE-PACKAGES.md#saved-keys-on-linux). Only a masked value appears in the key list. Choose a folder on the desktop for file tools, or leave it blank for a text task. Folder tasks can ask questions directly on the task card. Automatic mode can apply edits. Every command, including read-only inspections, requires a desktop decision, and Fleet rejects commands flagged as risky.
 
 ### Guide a running task
 
