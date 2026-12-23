@@ -19,6 +19,7 @@ Choose **Load models** and select a chat model, or enter an exact **Model ID**.
 | Mistral | [Mistral Studio](https://console.mistral.ai/) | Pick a chat model. An embedding model won’t answer a chat. |
 | Groq | [Groq Console](https://console.groq.com/keys) | Choose a chat model. Compound runs its own tools and isn’t available through this connection. |
 | DeepSeek | [DeepSeek Platform](https://platform.deepseek.com/api_keys) | Load models and use the ID your account returns. |
+| xAI | [xAI Console](https://console.x.ai) | Pick a Grok chat model. Hidden thinking is billed too, so Orbit counts it as output. |
 
 Choose **Test connection**, then **Start chatting** after a reply appears. The
 example in the composer is a draft. If you used **Settings** directly, choose

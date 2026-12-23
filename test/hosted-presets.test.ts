@@ -9,6 +9,7 @@ const routes = [
   ['mistral', 'https://api.mistral.ai/v1'],
   ['groq', 'https://api.groq.com/openai/v1'],
   ['deepseek', 'https://api.deepseek.com'],
+  ['xai', 'https://api.x.ai/v1'],
 ] as const;
 
 for (const [kind, base] of routes) {

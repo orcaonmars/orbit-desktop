@@ -125,6 +125,13 @@ describe('models and who bills them', () => {
     expect(models('codex', 'default').models[0].billing).toBe('codex');
   });
 
+  it('names a priced xAI model as one whose hidden thinking has no limit, not as one without a price', () => {
+    const lead = (rate?: { input: number; output: number }) => fleetAccess({ kind: 'lead', provider: 'mistral', model: 'm', models: [{ provider: 'xai', model: 'grok-4.7', ...(rate ? { rate } : {}) }], capUsd: 1 },
+      context({ keys: [key({ id: 'x', provider: 'xai' })] })).cap;
+    expect(lead()).toMatchObject({ held: false, open: ['xAI · grok-4.7'], unpriced: ['xAI · grok-4.7'] });
+    expect(lead({ input: 2, output: 10 })?.thinking).toEqual(['xAI · grok-4.7']);
+  });
+
   it('shows no cap as none and a refused amount as unknown', () => {
     const cap = (spendCapUsd?: number) => fleetAccess({ kind: 'task', provider: 'openai', model: 'gpt-5-mini', spendCapUsd }, context()).cap;
     expect(cap()).toBeUndefined();
