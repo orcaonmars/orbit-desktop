@@ -49,7 +49,8 @@ try {
     for (const [key, value] of Object.entries({ CFBundleIdentifier: 'io.github.orcaonmars.orbit.desktop', CFBundleIconFile: 'orbit.icns',
       CFBundleName: 'Orbit Desktop', CFBundleDisplayName: 'Orbit Desktop', CFBundleShortVersionString: version, CFBundleVersion: version }))
       run('/usr/libexec/PlistBuddy', ['-c', 'Set :' + key + ' ' + value, plist]);
-    for (const command of ['Add :ElectronAsarIntegrity dict', 'Add :ElectronAsarIntegrity:Resources/app.asar dict',
+    // Electron's own entry covers only its default app, which is removed above.
+    for (const command of ['Delete :ElectronAsarIntegrity', 'Add :ElectronAsarIntegrity dict', 'Add :ElectronAsarIntegrity:Resources/app.asar dict',
       'Add :ElectronAsarIntegrity:Resources/app.asar:algorithm string SHA256', 'Add :ElectronAsarIntegrity:Resources/app.asar:hash string ' + integrity])
       run('/usr/libexec/PlistBuddy', ['-c', command, plist]);
     // Changing the fuses breaks Electron's own signature, so this has to come before signing.
