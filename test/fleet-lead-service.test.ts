@@ -171,9 +171,9 @@ it('keeps the cap with the owner’s price for a model Orbit has no price for', 
   await service.lead.approve(run().revision, 'owner');
   await phase('ready');
   expect(git('diff', '--name-only', 'main', run().branch!).split('\n')).toEqual(['src/new.md', 'test/new.md']);
-  // One plan, two workers with two replies each, and two reviews.
-  expect(requests).toHaveLength(7);
-  expect(run().spentMicros).toBe(2800);
+  // One plan, two workers with two replies each, two reviews, and one of the whole result.
+  expect(requests).toHaveLength(8);
+  expect(run().spentMicros).toBe(3200);
   expect(service.snapshot().lead!.picks![root]).toMatchObject({ rate });
 }, 60_000);
 
@@ -274,6 +274,11 @@ it('asks for the final apply in a native prompt that defaults to Cancel', async 
   show.mockResolvedValueOnce({ response: 0 });
   await leadApplyDialog(() => owner, show)(review, 'off', [{ task: 2, name: 'Cover it', state: 'unchanged' }]);
   expect(show).toHaveBeenLastCalledWith(owner, expect.objectContaining({ detail: expect.stringContaining('Unfinished or out-of-date tasks: 2') }));
+  for (const state of ['problems', 'passed'] as const) {
+    show.mockResolvedValueOnce({ response: 0 });
+    await leadApplyDialog(() => owner, show)(review, 'off', [], { state });
+    expect(show).toHaveBeenLastCalledWith(owner, expect.objectContaining({ detail: state === 'problems' ? expect.stringContaining('found problems') : expect.not.stringContaining('found problems') }));
+  }
   const touched = { ...review, touched: ['a', 'b', 'c', 'd', 'e', 'f'] };
   for (const tested of ['passed', 'off'] as const) {
     show.mockResolvedValueOnce({ response: 0 });

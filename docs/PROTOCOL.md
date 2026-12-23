@@ -362,7 +362,8 @@ such as tests and build files. It lists up to 50 paths. Show them next to a `pas
 the workers' own word. It never withholds `review`.
 
 `review` in that reply names the exact result. It is missing when `tested` is `needed`, and when a file was
-hidden, too large or not text, which also sets `applyOnPc: true`. Show every file, then send
+hidden, too large or not text, which also sets `applyOnPc: true`. So does a review of the whole result that found
+problems; its points are in `log` under `whole-rejected`. Show every file, then send
 `action: "apply"` with `review`. It works once, until `expires`. Read a new review after `denied`.
 
 To send work back, use `action: "send-back"` with a `note` (up to 500 characters) and either `task`, with
