@@ -32,7 +32,7 @@ text counted as a token, and the longest reply it allows, hidden thinking includ
 disk, tells the provider to stop there, and gives the unused part back once the cost arrives. When too little is
 left for a useful reply, nothing is sent. A reply that breaks off keeps its amount. This rests on the prices Orbit
 knows or you entered, and on the provider keeping to the limit. A model without a known price can pass the cap by
-its last reply. Chats, and tasks without a cap, have no such limit.
+its last reply. So can an xAI model, because xAI's limit leaves out hidden thinking. Chats, and tasks without a cap, have no such limit.
 
 Work on your ChatGPT plan never moves to an API key. When the plan is used up, the task stops.
 

@@ -10,6 +10,7 @@ const families: Partial<Record<Connection['kind'], RegExp>> = {
   google: /^(?:models\/)?gemini-/i,
   mistral: /pixtral|mistral-(?:small|medium|large)/i,
   groq: /llama-4|vision/i,
+  xai: /^grok-4/i,
   openrouter: /^(?:openai\/(?:gpt-4o|gpt-4\.1|gpt-5|gpt-6|o3(?!-mini)|o4)|anthropic\/claude|google\/gemini|x-ai\/grok-4|mistralai\/(?:pixtral|mistral-(?:small|medium)))/i,
 };
 

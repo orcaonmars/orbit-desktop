@@ -247,6 +247,13 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
             if (snipKey) void updateQuick({ ...quick, snipKey });
           }}>{snipKeys.map(key => <option key={key}>{key}</option>)}</select></label>
         </div>
+        {data.updatable && <div className="settings-toggle">
+          <label className="checkbox"><input type="checkbox" role="switch" checked={Boolean(data.checkUpdates)} onChange={event => {
+            const value = event.target.checked;
+            void window.orbit.checkUpdates(value).then(result => result.ok ? update(current => ({ ...current, checkUpdates: value })) : setPreferenceError(result.error)).catch(preferenceFailed);
+          }}/>{uiText(en.check_for_updates)}</label>
+          <p className="muted font-note">{uiText(en.check_for_updates_note)}</p>
+        </div>}
         {voiceMissing && <p className="muted">{uiText(voiceHint)}</p>}
         {openWhatsNew && <button type="button" className="secondary whats-new-reopen" onClick={openWhatsNew}>{uiText(en.what_s_new)}</button>}
       </section>

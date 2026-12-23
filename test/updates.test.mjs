@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { copyReleaseNotices, noticeRoot } from '../scripts/release-notices.mjs';
 import { installerName, updateConfig, writeUpdateFeed } from '../scripts/update-feed.mjs';
-import { installedBuild, updateInterval, watchUpdates } from '../src/main/updates';
+import { decodeHistory, defaultData } from '../src/main/history-codec';
+import { askAboutUpdates, installedBuild, updateChoice, updateInterval, watchUpdates } from '../src/main/updates';
 
 // Use the real release parser, version comparison, installer selection and cache, but no
 // network, app profile, installer execution, or real release. Only the transport is mocked.
@@ -159,6 +160,88 @@ describe('installed desktop updater', () => {
     await vi.advanceTimersByTimeAsync(updateInterval * 3);
     expect(checkForUpdates).toHaveBeenCalledTimes(3);
     expect(changed).not.toHaveBeenCalled();
+  });
+
+  function quietFeed() {
+    const checkForUpdates = vi.fn(async () => null);
+    const changed = vi.fn();
+    const start = vi.fn(async () => watchUpdates({ setFeedURL: vi.fn(), checkForUpdates }, changed));
+    return { checkForUpdates, changed, start, choice: watcher = updateChoice(start, changed) };
+  }
+
+  it('asks GitHub nothing before a yes or after a no', async () => {
+    vi.useFakeTimers();
+    const { checkForUpdates, start, choice } = quietFeed();
+    await vi.advanceTimersByTimeAsync(updateInterval * 3);
+    await choice.set(false);
+    await vi.advanceTimersByTimeAsync(updateInterval * 3);
+    expect(start).not.toHaveBeenCalled();
+    expect(checkForUpdates).not.toHaveBeenCalled();
+    await choice.set(true);
+    await choice.set(true);
+    expect(start).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(updateInterval);
+    expect(checkForUpdates).toHaveBeenCalledTimes(2);
+    await choice.set(false);
+    await vi.advanceTimersByTimeAsync(updateInterval * 3);
+    expect(checkForUpdates).toHaveBeenCalledTimes(2);
+    expect(choice.current).toBeUndefined();
+  });
+
+  it('drops an updater that finishes loading after a no or after Orbit closes', async () => {
+    for (const stop of [choice => choice.set(false), choice => choice.dispose()]) {
+      const late = { ready: false, restart: vi.fn(), dispose: vi.fn() };
+      let loaded;
+      const choice = updateChoice(() => new Promise(done => { loaded = done; }), vi.fn());
+      const starting = choice.set(true);
+      await vi.waitFor(() => expect(loaded).toBeDefined());
+      const stopping = stop(choice);
+      loaded(late);
+      await Promise.all([starting, stopping]);
+      expect(late.dispose).toHaveBeenCalledOnce();
+      expect(choice.current).toBeUndefined();
+    }
+  });
+
+  it('takes back the restart button when checks are turned off, and can start again after a failed load', async () => {
+    const changed = vi.fn();
+    const ready = { ready: true, restart: vi.fn(), dispose: vi.fn() };
+    const start = vi.fn().mockRejectedValueOnce(new Error('missing')).mockResolvedValue(ready);
+    const choice = updateChoice(start, changed);
+    await choice.set(true);
+    expect(choice.current).toBeUndefined();
+    await choice.set(true);
+    expect(choice.current).toBe(ready);
+    await choice.set(false);
+    expect(ready.dispose).toHaveBeenCalledOnce();
+    expect(changed).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('asks about updates once, after setup, and keeps only a real answer', async () => {
+    const asked = async (state, answer, canSave = true) => {
+      const ask = vi.fn(async () => answer);
+      const save = vi.fn(async () => {});
+      await askAboutUpdates(state, canSave, ask, save);
+      return { asks: ask.mock.calls.length, saved: save.mock.calls };
+    };
+    expect(await asked({ firstRun: false }, 0)).toEqual({ asks: 1, saved: [[false]] });
+    expect(await asked({ firstRun: false }, 1)).toEqual({ asks: 1, saved: [[true]] });
+    for (const closed of [2, -1]) expect(await asked({ firstRun: false }, closed)).toEqual({ asks: 1, saved: [] });
+    expect(await asked({ firstRun: true }, 1)).toEqual({ asks: 0, saved: [] });
+    expect(await asked({ firstRun: false }, 1, false)).toEqual({ asks: 0, saved: [] });
+    for (const checkUpdates of [true, false]) expect(await asked({ firstRun: false, checkUpdates }, 1)).toEqual({ asks: 0, saved: [] });
+    const state = { firstRun: false };
+    const save = vi.fn();
+    await askAboutUpdates(state, true, async () => { state.checkUpdates = false; return 1; }, save);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('leaves the answer open in old and new histories, and reads a damaged one as no', () => {
+    const read = value => decodeHistory(JSON.stringify({ ...defaultData(), ...value })).data.checkUpdates;
+    expect(defaultData().checkUpdates).toBeUndefined();
+    expect(read({})).toBeUndefined();
+    expect(read({ checkUpdates: true })).toBe(true);
+    expect(read({ checkUpdates: 'yes' })).toBe(false);
   });
 
   it('resolves the pinned runtime notices and refuses an unsafe package name', async () => {

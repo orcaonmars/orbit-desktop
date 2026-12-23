@@ -158,7 +158,7 @@ If something on your PC, such as another program using the project's Git files, 
 
 Each model on the list has its own provider, so one run can use, for example, an Anthropic lead, OpenAI and OpenRouter workers, and a free model on your PC. Add a key for each provider in **Keys** first. You can name a model or a provider in the goal, such as "use OpenRouter for the tests".
 
-Orbit knows standard prices for common OpenAI, Anthropic and Google models, and OpenRouter reports the cost of each reply. For any other hosted model, such as one from Mistral, Groq or DeepSeek, Orbit asks for its input and output price and uses that for estimates and the spending cap. Copy both from the provider's price page. If they are too low, the cap will be too. A custom server can't be used in a lead run yet.
+Orbit knows standard prices for common OpenAI, Anthropic and Google models, and OpenRouter reports the cost of each reply. For any other hosted model, such as one from Mistral, Groq, DeepSeek or xAI, Orbit asks for its input and output price and uses that for estimates and the spending cap. Copy both from the provider's price page. If they are too low, the cap will be too. A custom server can't be used in a lead run yet.
 
 ### See which models work for you
 
@@ -168,7 +168,7 @@ Once a model has at least three results at one kind of task, the lead sees them 
 
 ### Spending limits for a lead run
 
-The cap covers the whole run, including the lead's own requests. You can also set a cap for each worker. When a worker has used 85% of its cap, or the run 85% of its own, Orbit pauses that worker between replies and asks you on the PC and on a paired phone. Let it continue with the amount shown, choose a cheaper model, or leave the task out. If continuing needs a higher cap for the run, the button names that amount too. The last reply before a pause can end past the 85%. Before each reply Orbit sets aside the most it can cost and limits its length to fit, so with a small cap and an expensive model a reply can be cut short, or not start at all. Only a model whose price Orbit doesn't know beforehand can pass the cap by its last reply. The panel before the run names those.
+The cap covers the whole run, including the lead's own requests. You can also set a cap for each worker. When a worker has used 85% of its cap, or the run 85% of its own, Orbit pauses that worker between replies and asks you on the PC and on a paired phone. Let it continue with the amount shown, choose a cheaper model, or leave the task out. If continuing needs a higher cap for the run, the button names that amount too. The last reply before a pause can end past the 85%. Before each reply Orbit sets aside the most it can cost and limits its length to fit, so with a small cap and an expensive model a reply can be cut short, or not start at all. A model whose price Orbit doesn't know beforehand can pass the cap by its last reply, and so can an xAI model, because its hidden thinking has no limit. The panel before the run names those.
 
 In Full autonomy Orbit doesn't ask. Work stops at the cap you set.
 

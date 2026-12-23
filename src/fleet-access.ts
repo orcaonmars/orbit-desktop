@@ -60,6 +60,8 @@ export interface FleetAccess {
     held: boolean;
     /** Paid models without a price that is known beforehand, so nothing limits their last reply. */
     open: string[];
+    /** Priced models whose hidden thinking no limit covers, so their last reply can cost more than was set aside. */
+    thinking?: string[];
     /** Models whose replies Orbit may not be able to price, so the cap can't measure them. */
     unpriced: string[] };
   models: AccessModel[];

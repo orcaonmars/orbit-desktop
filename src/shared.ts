@@ -16,7 +16,7 @@ export const readingFontNames: Record<ReadingFont, string> = { sans: 'Sans', ser
 export const zoomLevels = [1, 1.25, 1.5, 2] as const;
 export type Zoom = (typeof zoomLevels)[number];
 export type Mode = 'chat' | 'plan' | 'act';
-export const hostedProviders = ['openai', 'anthropic', 'google', 'openrouter', 'mistral', 'groq', 'deepseek'] as const;
+export const hostedProviders = ['openai', 'anthropic', 'google', 'openrouter', 'mistral', 'groq', 'deepseek', 'xai'] as const;
 /** Fleet and setup also accept a custom server, where a key is optional. */
 export const keyedConnections = [...hostedProviders, 'custom'] as const;
 
@@ -28,6 +28,7 @@ export const keyPages: Partial<Record<ProviderKind, string>> = {
   mistral: 'https://console.mistral.ai/api-keys',
   groq: 'https://console.groq.com/keys',
   deepseek: 'https://platform.deepseek.com/api_keys',
+  xai: 'https://console.x.ai/',
   openrouter: 'https://openrouter.ai/keys',
 };
 export type ProviderKind = 'codex' | 'lmstudio' | 'ollama' | (typeof keyedConnections)[number];
@@ -136,6 +137,7 @@ export const presets: Record<ProviderKind, { label: string; url: string }> = {
   mistral: { label: 'Mistral', url: 'https://api.mistral.ai/v1' },
   groq: { label: 'Groq', url: 'https://api.groq.com/openai/v1' },
   deepseek: { label: 'DeepSeek', url: 'https://api.deepseek.com' },
+  xai: { label: 'xAI', url: 'https://api.x.ai/v1' },
   openrouter: { label: 'OpenRouter', url: 'https://openrouter.ai/api/v1' },
 };
 
@@ -397,6 +399,10 @@ export interface AppData {
   vimKeys?: boolean;
   /** Turn off the two suggested follow-up questions under a finished chat reply. */
   hideFollowUps?: boolean;
+  /** Let an installed Windows copy ask GitHub for newer releases. Missing until the owner answers; nothing is checked before a yes. */
+  checkUpdates?: boolean;
+  /** Sent to the window, never saved: this copy can update itself, so Settings offers the choice. */
+  updatable?: boolean;
   continuity?: ContinuitySettings;
   externalPolicy?: import('./preferences').Options['policy'];
   /** The owner's changes to the commands Orbit never runs. */
@@ -495,6 +501,7 @@ export interface Orbit {
   chatDraft(slot: string, text: string): Promise<Reply<void>>;
   updateReady(): Promise<Reply<boolean>>;
   onUpdateReady(listener: (ready: boolean) => void): () => void;
+  onCheckUpdates(listener: (value: boolean) => void): () => void;
   restartToUpdate(hasDrafts: boolean): Promise<Reply<void>>;
   dismissWhatsNew(): Promise<Reply<void>>;
   setInterfaceLanguage(language: 'en' | 'zh-CN'): Promise<Reply<void>>;
@@ -591,6 +598,7 @@ export interface Orbit {
   removePlugin(name: string): Promise<Reply<PluginInfo[]>>;
   spellcheck(value: boolean): Promise<Reply<void>>;
   hideFollowUps(value: boolean): Promise<Reply<void>>;
+  checkUpdates(value: boolean): Promise<Reply<void>>;
   vimKeys(value: boolean): Promise<Reply<void>>;
   /** Save the follow-ups waiting in a chat, oldest first. */
   setQueued(threadId: string, values: string[]): Promise<Reply<void>>;

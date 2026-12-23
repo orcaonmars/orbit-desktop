@@ -109,6 +109,53 @@ export function watchUpdates(feed: Feed, changed: (ready: boolean) => void) {
   };
 }
 
+type Watcher = Pick<ReturnType<typeof watchUpdates>, 'ready' | 'restart' | 'dispose'>;
+
+/** Looks for updates only while the owner has said yes. Nothing starts, and nothing is asked of GitHub, before that. */
+export function updateChoice(start: () => Promise<Watcher>, changed: (ready: boolean) => void) {
+  let watcher: Watcher | undefined;
+  let wanted = false;
+  let closed = false;
+  let last = Promise.resolve();
+  async function apply() {
+    if (wanted && !closed) {
+      if (watcher) return;
+      const started = await start().catch(() => undefined);
+      // The owner may have said no, or closed Orbit, while the updater loaded.
+      if (wanted && !closed) watcher = started;
+      else started?.dispose();
+    } else if (watcher) {
+      const { ready } = watcher;
+      watcher.dispose();
+      watcher = undefined;
+      if (ready) changed(false);
+    }
+  }
+  return {
+    get current() { return watcher; },
+    set(value: boolean) {
+      wanted = value;
+      last = last.then(apply);
+      return last;
+    },
+    dispose() {
+      closed = true;
+      watcher?.dispose();
+      watcher = undefined;
+    },
+  };
+}
+
+/** Asks once. A new user finishes setup first, and closing the question leaves it for the next start. */
+export async function askAboutUpdates(state: { checkUpdates?: boolean; firstRun: boolean }, canSave: boolean,
+  ask: () => Promise<number>, save: (value: boolean) => Promise<void>) {
+  if (state.checkUpdates !== undefined || state.firstRun || !canSave) return;
+  const answer = await ask();
+  // Settings may have answered while the question was open.
+  if (state.checkUpdates !== undefined || (answer !== 0 && answer !== 1)) return;
+  await save(answer === 1);
+}
+
 export async function installedUpdater(changed: (ready: boolean) => void) {
   const { NsisUpdater } = await import('electron-updater/out/NsisUpdater.js');
   return watchUpdates(new NsisUpdater(), changed);
