@@ -294,9 +294,9 @@ The waits are shortened. Keep the [still image](docs/brand/photo-fares.png) for 
 
 The [project page](https://orcaonmars.github.io/orbit-desktop/) is live, built by GitHub Pages from `main`, `/docs`. This repository is the
 front door for both apps: the page and both READMEs lead with Fleet and phone control and link the Android repository. The static page
-uses relative assets and real app captures only: no video, glow or gradients, and one peach
+uses relative assets and real app captures only: no video, glow or gradients, and one Tide
 button (the download). The README keeps the fare GIF. Keep Geist and its license in `docs/site/fonts` identical to
-`public/fonts`; the page's serif lives only there. Run `npm test -- test/desktop-pages.test.ts`.
+`public/fonts`; the page uses no other typeface. Run `npm test -- test/desktop-pages.test.ts`.
 When a stable build is published, switch the primary download to the release.
 See [contributor checks](CONTRIBUTING.md) and the [FAQ](docs/FAQ.md).
 
