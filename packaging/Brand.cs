@@ -1,5 +1,6 @@
 // Build-time only. Replace the pinned Windows runtime's single US-English
-// resource group with all sizes of the same icon used by the BrowserWindow.
+// resource group with all sizes of the same icon used by the BrowserWindow,
+// and store the hash that Electron compares with resources\app.asar.
 using System;
 using System.ComponentModel;
 using System.IO;
@@ -11,6 +12,8 @@ internal static class Brand
     private static extern IntPtr BeginUpdateResource(string path, bool deleteExisting);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool UpdateResource(IntPtr update, IntPtr type, IntPtr id, ushort language, byte[] data, uint size);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool UpdateResource(IntPtr update, string type, string id, ushort language, byte[] data, uint size);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool EndUpdateResource(IntPtr update, bool discard);
 
@@ -48,6 +51,9 @@ internal static class Brand
                 group[6 + index * 14 + 12] = (byte)(index + 1);
             }
             Put(update, 14, 1, group); // RT_GROUP_ICON
+            byte[] integrity = File.ReadAllBytes(args[2]);
+            if (!UpdateResource(update, "INTEGRITY", "ELECTRONASAR", 0x0409, integrity, (uint)integrity.Length))
+                throw new Win32Exception();
             discard = false;
         }
         finally

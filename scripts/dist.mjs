@@ -1,6 +1,7 @@
 import { windowsPackage } from './windows-artifacts.mjs';
 import { copyReleaseNotices } from './release-notices.mjs';
 import { includeInPayload } from './payload-filter.mjs';
+import { packApp, setFuses } from './electron-hardening.mjs';
 import { spawnSync } from 'node:child_process';
 import { updateConfig, writeUpdateFeed } from './update-feed.mjs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
@@ -33,20 +34,29 @@ const outputs = [{ name: setup, setup: true },
 try {
   await cp(runtime, unpacked, { recursive: true, filter: includeInPayload });
   await rename(join(unpacked, 'electron.exe'), join(unpacked, 'Orbit.exe'));
-  const app = join(unpacked, 'resources', 'app');
-  await mkdir(app, { recursive: true });
+  const resources = join(unpacked, 'resources');
+  const code = join(stage, 'code');
+  await mkdir(code);
   await writeFile(join(unpacked, 'resources', 'app-update.yml'), updateConfig);
-  await cp('dist', join(app, 'dist'), { recursive: true, filter: includeInPayload });
-  await copyReleaseNotices(app, version);
-  await writeFile(join(app, 'package.json'), JSON.stringify({
+  await cp('dist', join(code, 'dist'), { recursive: true, filter: includeInPayload });
+  await writeFile(join(code, 'package.json'), JSON.stringify({
     name: 'orbit-desktop', productName: 'Orbit', version, main: 'dist/main/index.cjs',
   }));
+  const integrity = join(stage, 'integrity.json');
+  await writeFile(integrity, JSON.stringify([{ file: 'resources\\app.asar', alg: 'SHA256', value: await packApp(code, resources) }]));
+  // Orbit runs only from app.asar. This folder keeps the licenses readable, and the icon where existing
+  // shortcuts, pinned ones included, already look for it.
+  const app = join(resources, 'app');
+  await mkdir(join(app, 'dist', 'ui'), { recursive: true });
+  await cp('dist/ui/orbit.ico', join(app, 'dist', 'ui', 'orbit.ico'));
+  await copyReleaseNotices(app, version);
 
   const windows = process.env.SystemRoot ?? 'C:\\Windows';
   const compiler = join(windows, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
   const brand = join(stage, 'Brand.exe');
   checked(compiler, ['/nologo', '/platform:x64', '/out:' + brand, resolve('packaging/Brand.cs')]);
-  checked(brand, [join(unpacked, 'Orbit.exe'), resolve('.cache/build/orbit.ico')]);
+  checked(brand, [join(unpacked, 'Orbit.exe'), resolve('.cache/build/orbit.ico'), integrity]);
+  await setFuses(join(unpacked, 'Orbit.exe'));
   const zipScript = 'Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory($env:ORBIT_PACK_STAGE, $env:ORBIT_PACK_PAYLOAD, [System.IO.Compression.CompressionLevel]::Optimal, $false)';
   const powershell = join(windows, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   checked(powershell, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(zipScript, 'utf16le').toString('base64')], {

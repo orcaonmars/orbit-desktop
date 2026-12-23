@@ -18,6 +18,16 @@ and use the network.
 Drive previews tasks by default. For live tasks, check the active program and press F8 on the PC to
 confirm each input. Moving the mouse pauses input. Use Stop to end the task.
 
+## The app itself
+
+Packaged copies can't be started as a plain Node program or with `NODE_OPTIONS` or `--inspect`, and
+they run only the code in `app.asar`. On Windows and macOS Orbit refuses to start if that file was changed.
+[Electron doesn't check it on Linux](https://www.electronjs.org/docs/latest/tutorial/asar-integrity#version-support).
+This doesn't stop someone who can replace the whole program: `Orbit.exe` itself isn't signed.
+
+Only Orbit's own pages, in Orbit's own windows, can ask the app to do anything. Orbit opens only web links in
+your browser, and asks first for links in answers. The Windows microphone settings page is the one exception.
+
 ## Phone access
 
 Pair only after checking the PC fingerprint. One-time codes expire after five minutes. The connection

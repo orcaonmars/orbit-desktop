@@ -1,5 +1,5 @@
+import { helperPath } from '../helper-path';
 import { spawn } from 'node:child_process';
-import { join } from 'node:path';
 import type { DriveApps } from '../../drive-types';
 import { ScreenReader } from '../drive/screen';
 import { appAllowed } from '../drive/apps';
@@ -13,7 +13,7 @@ const invalid = () => new Error(pickFailed);
 // app identity until the foreground application passes the owner's own app policy.
 export async function chooseRegion(signal: AbortSignal, apps: () => DriveApps) {
   if (process.platform !== 'win32' || signal.aborted) throw invalid();
-  const child = spawn(join(__dirname, 'OrbitSnip.exe'), ['--choose-region'], {
+  const child = spawn(helperPath('OrbitSnip.exe'), ['--choose-region'], {
     windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], env: { SystemRoot: process.env.SystemRoot },
   });
   return new Promise<Region | undefined>((resolve, reject) => {
