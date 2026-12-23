@@ -12,7 +12,7 @@ import { currentPlan, type Thread, type Connection, type Attachment, type Messag
 
 vi.mock('electron', () => ({
   crashReporter: { start() {} },
-  app: { isPackaged: true, commandLine: { appendSwitch() {}, removeSwitch() {}, getSwitchValue: () => '' },
+  app: { getPath: () => 'no-such-profile', isPackaged: true, commandLine: { appendSwitch() {}, removeSwitch() {}, getSwitchValue: () => '' },
     enableSandbox() {}, requestSingleInstanceLock: () => true, on() {}, whenReady: () => new Promise(() => {}) },
   protocol: { registerSchemesAsPrivileged() {} },
 }));

@@ -127,7 +127,7 @@ import { isPackaged } from './packaged';
 import { Profiles } from './profiles';
 import { loadBridgeConfig, loadIdentity, qrPath, saveBridgeConfig } from './bridge/store';
 import { homedir, hostname } from 'node:os';
-import { accentNames, presets, requiresProviderKey, readingFontNames, projectColors, themeNames, zoomLevels, type Project, type ProjectColor, type Accent, type ReadingFont, type AppData, type ChatTree, type Connection, type Message, type ProviderKind, type Reply, type Theme, type Thread, type ToolName, type ToolStep, type Zoom } from '../shared';
+import { accentNames, mainProfile, presets, requiresProviderKey, readingFontNames, projectColors, themeNames, zoomLevels, type Project, type ProjectColor, type Accent, type ReadingFont, type AppData, type ChatTree, type Connection, type Message, type ProviderKind, type Reply, type Theme, type Thread, type ToolName, type ToolStep, type Zoom } from '../shared';
 
 const milestone = 5;
 
@@ -172,7 +172,7 @@ if (fixtureMode) {
 }
 const profiles = new Profiles(app.getPath('userData'));
 // Before anything reads the folder, the single-instance lock included. Test runs with sample data have no profiles.
-if (!fixtureMode && !nativeLeadProof) app.setPath('userData', profiles.folder());
+if (!fixtureMode && !nativeLeadProof && profiles.current !== mainProfile) app.setPath('userData', profiles.folder());
 protocol.registerSchemesAsPrivileged([
   { scheme: 'orbit', privileges: { standard: true, secure: true } },
   { scheme: 'orbit-file', privileges: { standard: true, secure: true } },
