@@ -70,9 +70,9 @@ export const screens = {
   'chat with code and a table': { route: 'chat', open: async page => {
     await visible(page.locator('.markdown-table')); await visible(page.locator('.code-block .token.keyword').first()); await visible(page.locator('.katex-display')); await unfold(page);
   } },
-  'streaming reply': { route: 'chat', open: async page => { await ask(page); await visible(page.locator('[aria-busy="true"] .markdown strong')); } },
+  'streaming reply': { route: 'chat', open: async page => { await ask(page); await visible(page.locator('.assistant-row[aria-busy="true"] .markdown strong')); } },
   'queued follow-up': { route: 'chat', open: async page => {
-    await ask(page); await visible(page.locator('[aria-busy="true"] .markdown strong'));
+    await ask(page); await visible(page.locator('.assistant-row[aria-busy="true"] .markdown strong'));
     await page.locator('#message-box').fill('And how long does it take?'); await page.keyboard.press('Tab'); await visible(page.locator('.queued-note'));
   } },
   'failed reply': { route: 'chat', scene: 'error', open: page => visible(page.locator('.reply-error')) },
