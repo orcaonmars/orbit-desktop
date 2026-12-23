@@ -62,9 +62,25 @@ const receipt = ([name, date, total, color], index) => svg(180, 240, '<rect widt
 const ridge = svg(360, 220, '<rect width="360" height="220" fill="#2b4160"/><circle cx="250" cy="65" r="30" fill="#f1b261"/>'
   + '<path d="M0 130Q70 90 140 128T280 130 360 108V220H0Z" fill="#2e4d53"/><path d="M0 160Q90 122 180 164T360 150V220H0Z" fill="#132c36"/>');
 
+// The fares demo: 200 made-up train tickets. Three of them are the answer.
+const cities = ['Annecy', 'Milan', 'Turin', 'Dijon', 'Basel', 'Genoa'], picks = { 37: ['Lyon', 17], 98: ['Nice', 21], 164: ['Paris', 26] };
+const fareId = number => number.toString(16).padStart(32, 'f');
+function ticket(number) {
+  const [city, price] = picks[number] ?? [cities[number % cities.length], 29 + number * 7 % 60];
+  const [sky, far, near] = [['#c9603c', '#9c4526', '#5a2a22'], ['#3f7fb5', '#28598a', '#16334f'], ['#3f8f88', '#28665f', '#153d3a']][number % 3 === 1 ? 0 : number % 3 === 2 ? 1 : 2];
+  return svg(360, 480, '<rect width="360" height="480" fill="#fbefd9"/><rect width="360" height="280" fill="' + sky + '"/><circle cx="180" cy="110" r="42" fill="#fde7ae"/>'
+    + '<path d="M0 190 60 110 120 180 190 96 260 176 310 120 360 170V280H0Z" fill="' + far + '"/><path d="M0 236 70 172 150 232 230 164 300 226 360 190V280H0Z" fill="' + near + '"/>'
+    + '<rect y="238" width="318" height="20" rx="8" fill="#fbefd9"/>' + Array.from({ length: 13 }, (_, i) => '<rect x="' + (10 + i * 22) + '" y="243" width="14" height="7" rx="2" fill="#2b2220"/>').join('')
+    + '<g font-family="Segoe UI, sans-serif" fill="#2b2220"><text x="24" y="34" font-size="13" fill="#fbefd9">RAIL / ' + String(number).padStart(3, '0') + '</text><text x="24" y="340" font-size="46" font-weight="600">' + city + '</text>'
+    + '<path d="M24 366H336" stroke="' + sky + '" stroke-width="2" stroke-dasharray="6 5"/><text x="24" y="410" font-size="15">ONE WAY</text><text x="24" y="436" font-size="17">13:05 · Direct</text>'
+    + '<text x="336" y="436" font-size="50" font-weight="700" text-anchor="end">€' + price + '</text></g>');
+}
+
 module.exports = {
   now: time,
   photo(path) {
+    const fare = Number.parseInt(/f{8,}([0-9a-e][0-9a-f]?)\.(?:thumb\.)?(?:png|jpg)$/.exec(path)?.[1] ?? '', 16);
+    if (fare) return new Response(ticket(fare), { headers: { 'Content-Type': 'image/svg+xml' } });
     const index = receipts.findIndex((_, index) => path.includes(photoId(index)));
     const body = index >= 0 ? receipt(receipts[index], index) : path.includes('snip-ridge') ? ridge : undefined;
     return new Response(body, { status: body ? 200 : 404, headers: { 'Content-Type': 'image/svg+xml' } });
@@ -76,6 +92,8 @@ module.exports = {
       scene = name;
       set(name, route, theme);
       state.whatsNew = { available: false, show: false };
+      if (name === 'fares') Object.assign(state, { threads: [], projects: [], activeConnection: 'fares',
+        connections: [{ id: 'fares', kind: 'openai', name: 'Demo connection', url: 'https://api.openai.com/v1', model: 'gpt-5-mini' }] });
       if (name === 'picture-receipts') state.threads = [receiptChat(), ...state.threads.filter(chat => chat.id !== 'fixture-chat')];
     };
     app.flowProbe.snip = () => send('quickSnip', { id: 'snip-ridge', name: 'Coast.png', type: 'image/png', size: 4000 });
@@ -83,6 +101,25 @@ module.exports = {
       totals: { keys: 2, ready: 2, cooling: 0, requests: 41, tokens: 214_800, rateLimits: 0, running: 0, queued: 0 }, lead: { full: false, run: leads[scene], scores: [] } }));
     replace('fleetLeadReview', () => ({ id: 'picture-review', branch: 'main', from: commit('a'), to: commit('b'), moved: false,
       files: [{ change, path: change.path }, { change: covered, path: covered.path }], tested: 'passed', touched: [], open: [], expires: now + 300_000 }));
+    // The fares demo. Nothing is read or sent: the driver decides when each batch and the answer arrive.
+    let added = 0, answer;
+    replace('addImage', name => ({ id: fareId(++added), kind: 'image', name, size: 46_000, mime: 'image/png', checksum: String(added), width: 360, height: 480 }));
+    replace('removeUpload', () => undefined);
+    replace('cancelPhotoReview', () => undefined);
+    replace('reviewPhotos', () => ({ token: 'fares', connection: 'Demo connection', provider: 'OpenAI', host: 'api.openai.com', model: 'gpt-5-mini',
+      ranges: Array.from({ length: 20 }, (_, index) => ({ first: index * 10 + 1, last: index * 10 + 10 })) }));
+    replace('send', async (id, text, { uploads }) => {
+      await new Promise(done => { answer = done; });
+      const chat = state.threads.find(item => item.id === id);
+      const files = uploads.map((upload, index) => ({ id: upload, kind: 'image', name: 'fare-' + (index + 1) + '.png', size: 46_000, mime: 'image/png', width: 360, height: 480 }));
+      const batch = { status: 'done', photoBatch: true, displayOnly: true };
+      const tree = fromLinear([{ ...batch, id: 'fares-ask', role: 'user', text, attachments: files, uploadReceipt: 'fares', firstPhoto: 1 },
+        { ...batch, id: 'fares-answer', role: 'assistant', model: 'gpt-5-mini', text: '**Three lowest fares**\n\n1. **Lyon** · €17 · photo 37\n2. **Nice** · €21 · photo 98\n3. **Paris** · €26 · photo 164',
+          photoSources: { chat: id, model: 'gpt-5-mini', groups: [{ turn: 'fares-ask', receipt: 'fares', first: 1, ids: uploads }] } }]);
+      return Object.assign(chat, { title: 'Cheapest fares', ...tree, messages: activePath(tree) });
+    });
+    app.flowProbe.fares = completed => completed === undefined ? answer()
+      : send('stream', { threadId: state.threads[0].id, messageId: 'fares-answer', photoProgress: { total: 200, completed, last: completed + 10 } });
     replace('quickInfo', () => ({ theme: state.theme, model: 'Gemma 4' }));
   },
 };

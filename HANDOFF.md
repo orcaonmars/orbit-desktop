@@ -297,11 +297,10 @@ Run `npm test -- test/screenshot-results.test.ts` for direct and 200-photo fixtu
 the made-up data in `test/ui-flows/pictures-host.cjs` and a fixed clock. Add `-- --check` to compare only. Another PC can draw
 text slightly differently, so update them all from one PC. Look at each new picture before you commit it.
 
-The [ten-second walkthrough](docs/brand/photo-fares.gif) uses 200 fictional train fares.
-The drag target, composer, review, progress, answer and opened ticket are crops of the built
-Electron app at #186. The fan and pointer are illustrated. An offline fixture matched every image
-in order, simulated 20 reads and one text request, then opened **photo 37** to check the €17 Lyon fare.
-The waits are shortened. Keep the [still image](docs/brand/photo-fares.png) for reduced motion.
+The [ten-second walkthrough](docs/brand/photo-fares.gif) uses 200 fictional train fares and a simulated reply.
+`npm run build && npm run pictures:fares` draws it again from the built app and needs ffmpeg on the PATH. It drops 200 pictures,
+reviews the batches, shows the progress and the answer, then opens **photo 37**. Nothing is read or sent.
+Keep the [still image](docs/brand/photo-fares.png) for reduced motion.
 
 ### Desktop landing page
 
