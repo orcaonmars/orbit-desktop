@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { parse, type DefaultTreeAdapterTypes as Tree } from 'parse5';
 import { expect, it } from 'vitest';
@@ -43,9 +44,15 @@ it('ships an offline project page with relative assets and working section links
   expect(links.has(repo + '/releases/latest')).toBe(true);
   expect(links.has(repo + '/blob/main/docs/CODE-SIGNING-POLICY.md')).toBe(true);
   expect([...links].some(link => link.startsWith(repo + '/actions/workflows/windows-package.yml'))).toBe(true);
-  for (const name of ['geist_variable.ttf', 'instrument_serif_regular.ttf', 'OFL-Geist.txt', 'OFL-InstrumentSerif.txt']) {
+  for (const name of ['geist_variable.ttf', 'OFL-Geist.txt']) {
     expect(readFileSync('docs/site/fonts/' + name).equals(readFileSync('public/fonts/' + name))).toBe(true);
   }
+  // Only this page still uses the serif, so it keeps its own copy and license.
+  expect(createHash('sha256').update(readFileSync('docs/site/fonts/instrument_serif_regular.ttf')).digest('hex'))
+    .toBe('498efd461f6ddfcb7a111bf9a565709d2085d48201d501ead960d93e84ffbb88');
+  const license = text('docs/site/fonts/OFL-InstrumentSerif.txt');
+  expect(license).toContain('Instrument Serif Project Authors');
+  expect(license).toContain('SIL Open Font License, Version 1.1');
 });
 
 it('shows real screens, one primary action and no decoration', () => {

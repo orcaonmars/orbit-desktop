@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codeFonts, codeSizes, defaultCodeStack, defaultDisplayStack, defaultUiStack, fontNameLimit, fontStack, fontVariables, fontsFor, interfaceFonts, sanitizeFontName } from '../src/preferences';
+import { codeFonts, codeSizes, defaultCodeStack, defaultUiStack, fontNameLimit, fontStack, fontVariables, fontsFor, interfaceFonts, sanitizeFontName } from '../src/preferences';
 
 describe('font names outside the offered list', () => {
   it('accepts a safe name that is not in either list, since owners may have other fonts installed', () => {
@@ -46,10 +46,9 @@ describe('font stacks and variables', () => {
     expect(fontStack('  Fira   Code ', defaultCodeStack)).toBe('"Fira Code", ' + defaultCodeStack);
   });
 
-  it('puts the interface font in front of both the interface and display stacks', () => {
+  it('puts the interface font in front of the interface stack', () => {
     const vars = fontVariables({ ui: 'Verdana' });
     expect(vars['--ui-font']).toBe('"Verdana", ' + defaultUiStack);
-    expect(vars['--display-font']).toBe('"Verdana", ' + defaultDisplayStack);
     expect(vars['--code-font']).toBeUndefined();
     expect(vars['--code-size']).toBeUndefined();
   });

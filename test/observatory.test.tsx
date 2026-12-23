@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { defaultDisplayStack, defaultUiStack } from '../src/preferences';
+import { defaultUiStack } from '../src/preferences';
 import { EmptyChat } from '../src/ui/empty-chat';
 import { Icon, ThoughtLine } from '../src/ui/visuals';
 
@@ -18,17 +18,42 @@ describe('Observatory', () => {
     }
   });
 
-  it.each([
-    ['Geist', defaultUiStack, 'geist_variable.ttf', '73894e0448cae90a92b6c2f8732b7bb9acb7b94c418bff559dad4a18e1de9659'],
-    ['Instrument Serif', defaultDisplayStack, 'instrument_serif_regular.ttf', '498efd461f6ddfcb7a111bf9a565709d2085d48201d501ead960d93e84ffbb88'],
-  ])('ships the matching %s face and license offline', (family, stack, file, sha) => {
+  it('ships the matching Geist face and license offline', () => {
     const directory = new URL('../public/fonts/', import.meta.url);
-    const license = readFileSync(new URL('OFL-' + family.replace(' ', '') + '.txt', directory), 'utf8');
-    expect(license).toContain(family + ' Project Authors');
+    const license = readFileSync(new URL('OFL-Geist.txt', directory), 'utf8');
+    expect(license).toContain('Geist Project Authors');
     expect(license).toContain('SIL Open Font License, Version 1.1');
-    expect(createHash('sha256').update(readFileSync(new URL(file, directory))).digest('hex')).toBe(sha);
-    expect(css).toContain('url("/fonts/' + file + '")');
-    expect(css).toContain(stack);
+    expect(createHash('sha256').update(readFileSync(new URL('geist_variable.ttf', directory))).digest('hex'))
+      .toBe('73894e0448cae90a92b6c2f8732b7bb9acb7b94c418bff559dad4a18e1de9659');
+    expect(css).toContain('url("/fonts/geist_variable.ttf")');
+    expect(css).toContain(defaultUiStack);
+  });
+
+  it('uses one typeface: no serif in the interface or its package', () => {
+    // Everything in public is copied into the app. scripts/check-bundle.mjs checks the built files too.
+    expect(readdirSync(new URL('../public/fonts/', import.meta.url)).sort()).toEqual(['OFL-Geist.txt', 'geist_variable.ttf']);
+    const ui = new URL('../src/ui/', import.meta.url);
+    const sheets = readdirSync(ui, { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.css'));
+    expect(sheets).toContain('theme.css');
+    const all = sheets.map(name => readFileSync(new URL(name.replaceAll('\\', '/'), ui), 'utf8')).join('\n');
+    // The owner can still choose a serif for reading answers in Settings. It is a system font and off by default.
+    const choice = ':root[data-reading-font=serif] .answer .markdown { font-family: "Sitka Text", Georgia, serif; }';
+    expect(all.split(choice)).toHaveLength(2);
+    const rest = all.replace(choice, '');
+    expect(rest.match(/@font-face/g)).toHaveLength(1);
+    for (const text of [rest, defaultUiStack]) {
+      expect(text.replaceAll('sans-serif', '')).not.toMatch(/serif|sitka|georgia|cambria|times new roman|--display-font/i);
+    }
+  });
+
+  it.each([
+    ['theme.css', '.welcome h1'], ['theme.css', '.page-heading h1'], ['theme.css', '.onboard-heading h1'],
+    ['theme.css', '.fleet-empty h2'], ['theme.css', '.fleet-plan-summary strong'],
+    ['relay-review.css', '.relay-dialog h2'], ['photo-batch-review.css', '.photo-review-dialog h2'],
+  ])('sets %s %s in the interface face at 600', (file, selector) => {
+    const sheet = readFileSync(new URL('../src/ui/' + file, import.meta.url), 'utf8');
+    const rule = sheet.split('\n').find(line => line.startsWith(selector + ' {'));
+    expect(rule).toMatch(/font:600 var\(--type-(?:heading|number)\)\/[\d.]+ var\(--ui-font\)/);
   });
 
   it('keeps the empty chat free of template suggestion cards', () => {
