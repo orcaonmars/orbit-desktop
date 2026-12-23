@@ -909,6 +909,8 @@ const catalog = {
   "Stop the task using this key first": "请先停止使用此密钥的任务",
   "Stopped": "已停止",
   "Sub-agent": "子代理",
+  "Check for updates": "检查更新",
+  "Orbit asks GitHub for a newer release at each start and every four hours, and downloads it. It installs only when you choose to restart.": "Orbit 会在每次启动时以及每四小时向 GitHub 查询新版本，并下载它。只有在你选择重启时才会安装。",
   "Sub-agents": "子代理",
   " Suggest follow-up questions": " 推荐后续问题",
   "Suggested follow-up questions": "建议的后续问题",

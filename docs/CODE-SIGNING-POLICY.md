@@ -33,9 +33,9 @@ Orbit has no account and sends the project no usage data. It connects to other s
 
 - **Services you set up or use:** model providers, local model servers, web search, tools and paired phones get what a request
   needs. Read [what leaves your PC](FAQ.md) before sharing files, and the privacy policy of each service you choose.
-- **Updates:** an installed Windows copy asks GitHub for a newer release when it starts and every four hours, and downloads it.
-  GitHub sees your IP address, as with any download. It is installed only when you choose to restart. To avoid
-  these checks, use the portable ZIP.
+- **Updates:** an installed Windows copy asks once whether it may check for updates. Only after a yes does it ask GitHub for a
+  newer release, when it starts and every four hours, and download it. GitHub sees your IP address, as with any download. It is
+  installed only when you choose to restart. Turn the checks on or off in Settings.
 
 [How Orbit protects your work](SECURITY.md) · [Uninstall](../INSTALL-WINDOWS.md#uninstall)
 

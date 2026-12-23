@@ -399,6 +399,10 @@ export interface AppData {
   vimKeys?: boolean;
   /** Turn off the two suggested follow-up questions under a finished chat reply. */
   hideFollowUps?: boolean;
+  /** Let an installed Windows copy ask GitHub for newer releases. Missing until the owner answers; nothing is checked before a yes. */
+  checkUpdates?: boolean;
+  /** Sent to the window, never saved: this copy can update itself, so Settings offers the choice. */
+  updatable?: boolean;
   continuity?: ContinuitySettings;
   externalPolicy?: import('./preferences').Options['policy'];
   /** The owner's changes to the commands Orbit never runs. */
@@ -497,6 +501,7 @@ export interface Orbit {
   chatDraft(slot: string, text: string): Promise<Reply<void>>;
   updateReady(): Promise<Reply<boolean>>;
   onUpdateReady(listener: (ready: boolean) => void): () => void;
+  onCheckUpdates(listener: (value: boolean) => void): () => void;
   restartToUpdate(hasDrafts: boolean): Promise<Reply<void>>;
   dismissWhatsNew(): Promise<Reply<void>>;
   setInterfaceLanguage(language: 'en' | 'zh-CN'): Promise<Reply<void>>;
@@ -593,6 +598,7 @@ export interface Orbit {
   removePlugin(name: string): Promise<Reply<PluginInfo[]>>;
   spellcheck(value: boolean): Promise<Reply<void>>;
   hideFollowUps(value: boolean): Promise<Reply<void>>;
+  checkUpdates(value: boolean): Promise<Reply<void>>;
   vimKeys(value: boolean): Promise<Reply<void>>;
   /** Save the follow-ups waiting in a chat, oldest first. */
   setQueued(threadId: string, values: string[]): Promise<Reply<void>>;
