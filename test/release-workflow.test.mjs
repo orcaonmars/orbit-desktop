@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { releaseNotes } from '../scripts/release-notes.mjs';
+import { changes, releaseNotes } from '../scripts/release-notes.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const workflow = read('.github/workflows/publish-release.yml');
@@ -8,6 +8,7 @@ const template = read('.github/release-notes-template.md');
 const job = name => new RegExp(`^  ${name}:\\n(?:(?:    .*|)\\n)+`, 'm').exec(workflow)[0];
 const names = ['Orbit-Setup-1.2.3-x64.exe', 'Orbit-Portable-1.2.3-x64.zip', 'latest.yml', 'orbit-desktop_1.2.3_amd64.deb'];
 const checksums = names.map((name, index) => String(index).repeat(64) + '  ' + name).join('\n') + '\n';
+const log = '# Release notes\n\n## 1.2.3\n\n### Added\n\n- One.\n- Two.\n\n### Fixed\n\n- Three.\n\n## 1.2.3 简体中文\n\n### 新增\n\n- 一。\n- 二。\n\n### 修复\n\n- 三。\n';
 
 describe('the release workflow', () => {
   it('attests every file before anything can be published', () => {
@@ -39,25 +40,47 @@ describe('the release workflow', () => {
 
 describe('the release notes', () => {
   it('say how to check the download', () => {
-    const notes = releaseNotes(template, { version: '1.2.3', signing: 'unsigned', checksums });
+    const notes = releaseNotes(template, { version: '1.2.3', signing: 'unsigned', checksums, log });
     expect(notes).toContain('## Verify this download');
     expect(notes).toContain('gh attestation verify <file> -R orcaonmars/orbit-desktop');
     expect(notes).toContain("isn't signed");
     expect(notes).toContain(checksums.trim());
     for (const name of names) expect(notes).toContain(name);
     expect(notes).not.toMatch(/\{\{|\}\}/);
-    expect(releaseNotes(template, { version: '1.2.3', signing: 'signed', checksums })).toContain('signed by Orcaonmars');
+    expect(releaseNotes(template, { version: '1.2.3', signing: 'signed', checksums, log })).toContain('signed by Orcaonmars');
   });
 
   it.each([
     ['a bad version', { version: '1.2.3-beta' }], ['an unknown signing state', { signing: '' }], ['an empty list', { checksums: '' }],
     ['a broken row', { checksums: checksums + 'oops\n' }], ['a missing package', { checksums: checksums.split('\n').slice(0, 3).join('\n') }],
   ])('refuse %s', (_, change) => {
-    expect(() => releaseNotes(template, { version: '1.2.3', signing: 'signed', checksums, ...change })).toThrow();
+    expect(() => releaseNotes(template, { version: '1.2.3', signing: 'signed', checksums, log, ...change })).toThrow();
   });
 
   it('refuse a field nobody fills in', () => {
-    expect(() => releaseNotes('{{DATE}}', { version: '1.2.3', signing: 'signed', checksums })).toThrow('DATE');
+    expect(() => releaseNotes('{{DATE}}', { version: '1.2.3', signing: 'signed', checksums, log })).toThrow('DATE');
+  });
+
+  it('list the changes in English first, then in Chinese, and the checksums last', () => {
+    const notes = releaseNotes(template, { version: '1.2.3', signing: 'unsigned', checksums, log });
+    const places = ['- One.', '- Three.', '# 简体中文', '- 一。', '- 三。', checksums.trim()].map(text => notes.indexOf(text));
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+    expect(places[0]).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['another version', ['## 1.2.3\n', '## 1.2.2\n']], ['a missing language', ['简体中文', '中文']], ['languages that differ', ['- 三。', '- 三。\n- 四。']],
+    ['too few', ['- Two.\n', ''], ['- 二。\n', '']], ['too many', ['- Two.\n', '- Two.\n'.repeat(7)], ['- 二。\n', '- 二。\n'.repeat(7)]],
+    ['loose text', ['- Two.', 'Two.']], ['another heading', ['### Fixed', '### Known gaps']],
+  ])('refuse changes with %s', (_, ...edits) => {
+    expect(changes(log, '1.2.3')).toHaveLength(2);
+    expect(() => changes(edits.reduce((text, [from, to]) => text.replace(from, to), log), '1.2.3')).toThrow();
+  });
+
+  it('are ready for the version in package.json, and the workflow looks before it builds', () => {
+    expect(changes(read('docs/RELEASE-NOTES.md'), JSON.parse(read('package.json')).version)).toHaveLength(2);
+    expect(job('build').indexOf('release-notes.mjs --check')).toBeLessThan(job('build').indexOf('npm ci'));
+    expect(job('build')).toContain('release-notes.mjs --check');
   });
 
   it('match the commands in SECURITY.md', () => {
