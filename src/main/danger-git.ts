@@ -25,6 +25,12 @@ function repository(directory: string) {
   }
 }
 
+/** Whether `directory` is the main copy of its repository, not one added with `git worktree`. Yes when unsure. */
+export function mainCopy(directory: string): boolean {
+  const repo = repository(directory);
+  return !repo || path.relative(repo.own, repo.common) === '';
+}
+
 /**
  * Whether other people or worktrees may rely on the branch checked out in `directory`: the default branch, one that
  * exists on a remote or follows one, or one checked out elsewhere. Reads Git's files and starts nothing. Yes when unsure.

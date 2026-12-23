@@ -172,6 +172,9 @@ describe('keys linked from Settings outside the window', () => {
     expect(await readdir(dir)).toEqual([]);
     await storage.write({ ...defaultData(), browsePages: true });
     expect(await storage.savedBrowsing()).toBe(true);
+    // The command line follows the same never-run list as the window.
+    await storage.write({ ...defaultData(), browsePages: true, neverRun: { patterns: ['npm publish'], off: [] } });
+    expect(await storage.savedNeverRun()).toEqual({ patterns: ['npm publish'], off: [] });
     await writeFile(join(dir, 'orbit-v1.json'), '{not json');
     expect(await storage.savedBrowsing()).toBe(false);
     expect(await readdir(dir)).toEqual(['orbit-v1.json']);

@@ -846,16 +846,10 @@ Allowing page opens does not authorize input. Chat and Fleet require a separate 
 click, entry, menu choice and command. A review belongs to one URL, control and input. The browser
 checks for Stop after asynchronous lookups and before sending input.
 
-### Commands that always need a person
+### Commands Orbit never runs, or always asks about
 
-`src/main/danger.ts` is the only list. `danger-parse.ts` splits PowerShell, cmd and POSIX command lines, and
-`danger-git.ts` reads Git's files to tell a shared branch from a private one. `reviewShellCommand` puts the
-reasons first among a command's risks, so Act and a paired phone ask twice and Fleet refuses. Hooks, saved
-lead checks and tool-server start commands have nobody to ask, so `refuseDangers` stops them. `reviewTool`
-turns **Always allow** back into a question for one external call. Every new way to start a program must
-call one of these. The renderer matches reasons by their English text, so keep `dangerReasons` and the
-`danger_*` strings equal. Scripts, package scripts and SQL files are not read. `test/danger.test.ts` has a
-list per action and a list of ordinary commands. It never runs one.
+`src/main/danger.ts` decides for every path; `stopText` marks the hard stops and `runShellCommand` checks them last. `src/never-run.ts` holds the defaults and the owner's changes (PR #432).
+A new way to start a program must call `reviewTaskCommand`, `refuseDangers` or `reviewTool`. Keep `dangerReasons` and the `danger_*` strings equal. Tests only classify text.
 
 ### Windows test order
 

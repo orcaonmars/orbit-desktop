@@ -96,7 +96,8 @@ import { agentInstructions, parseTool, repeatsRejected, toolDefinitions, toolNam
 import { isSecret, requiresReview, Workspace } from './workspace';
 import { applyChanges, prepareRestore, previewWrite } from './journal';
 import { reviewCommand, runApprovedCommand } from './command';
-import { reviewTool } from './danger';
+import { reviewTool, setNeverRun } from './danger';
+import { editNeverRun } from '../never-run';
 import { outputForModel, reviewTaskCommand, runShellCommand } from './shell';
 import { prepareSandbox } from './sandbox';
 import { customCommands, discoverRules, projectNotes } from './commands';
@@ -564,7 +565,9 @@ async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeo
     const key = externalKey(server, tool, config);
     if (permissionFor({ policy: state.externalPolicy }, key) === 'deny') throw new Error('This tool is now blocked.');
     const input = parseMcpArguments(step.params.arguments);
-    if (reviewTool(tool, input, 'ask').risks.some(risk => !step.risks?.includes(risk))) throw new Error('This call needs a new review. Request it again.');
+    const reviewed = reviewTool(tool, input, 'ask', thread.workspace);
+    if (reviewed.stopped) throw new Error(reviewed.stopped);
+    if (reviewed.risks.some(risk => !step.risks?.includes(risk))) throw new Error('This call needs a new review. Request it again.');
     const result = await registry.call(server, tool, input, config, commands.get(thread.id)?.signal);
     step.commandState = result.isError ? 'failed' : 'completed';
     return result.text || '(No output)';
@@ -574,7 +577,7 @@ async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeo
   if (step.name === 'run_command' && step.shell) {
     const source = String(step.params.command);
     const review = reviewTaskCommand(source, scope.directory);
-    if (thread.mode !== 'act' || review.blocked) throw new Error('This command is blocked.');
+    if (thread.mode !== 'act' || review.blocked) throw new Error(review.blocked ?? 'This command is blocked.');
     if ((review.risks ?? []).some(risk => !step.risks?.includes(risk))) throw new Error('This command changed after review.');
     const controller = commands.get(thread.id);
     if (!controller) throw new Error('A command approval is required.');
@@ -1003,11 +1006,12 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           break;
         }
         const external = mcpTool && reviewTool(mcpTool.tool, parseMcpArguments(step.params.arguments),
-          permissionFor({ policy: runtime.data.externalPolicy }, externalKey(mcpTool.server, mcpTool.tool, mcpTool.config)));
+          permissionFor({ policy: runtime.data.externalPolicy }, externalKey(mcpTool.server, mcpTool.tool, mcpTool.config)), thread.workspace);
         if (external?.risks.length) step.risks = external.risks;
         const policy = external ? external.permission : permissionFor(thread.options, step.name, runtime.data.approveReads);
         try {
           if (!taskToolInMode(thread.mode, step.name)) throw new Error('This tool is not available in the current mode.');
+          if (external?.stopped) throw new Error(external.stopped);
           if (policy === 'deny') throw new Error('Blocked by your tool settings.');
           const trust = taskHookTrust(thread);
           if (trust) {
@@ -2224,6 +2228,18 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     }
     state.externalPolicy = policy;
     await persist();
+  });
+  // Only the main window reaches this. Nothing a phone or a model can ask for leads here.
+  channel('neverRun', async (action, value, typed) => {
+    const previous = state.neverRun;
+    const next = editNeverRun(previous ?? { patterns: [], off: [] }, action, value, typed);
+    state.neverRun = next;
+    setNeverRun(next);
+    try { await persist(); } catch (error) {
+      if (state.neverRun === next) { state.neverRun = previous; setNeverRun(previous); }
+      throw error;
+    }
+    return next;
   });
   channel('branch', async (id, title) => {
     const source = findThread(id);
@@ -3573,6 +3589,7 @@ async function ready() {
   }, uploadTemp);
   openedHistory = !fixtureMode || historyFixture || upgradeFixture ? await storage.loadProfile() : undefined;
   state = openedHistory?.data ?? defaultData();
+  setNeverRun(state.neverRun);
   drafts = new ComposerDrafts(state, snapshot => fixtureMode ? Promise.resolve() : storage.writeDrafts(snapshot), error => {
     diagnostics?.record('save-failed');
     if (window && !closingUploads && error instanceof SaveError) offerReload(window, error.message, undefined, 'OK');
@@ -3696,6 +3713,7 @@ if (headless) {
       const keys = new Storage(app.getPath('userData'));
       // Read-only: a headless run never rewrites the profile, even while the window has it open.
       const connections = await keys.savedConnections();
+      setNeverRun(await keys.savedNeverRun());
       const pageReader = headless.readPage && await keys.savedBrowsing() ? readPublicPage : undefined;
       return runHeadless(headless, {
         userData: app.getPath('userData'),

@@ -397,6 +397,8 @@ export interface AppData {
   hideFollowUps?: boolean;
   continuity?: ContinuitySettings;
   externalPolicy?: import('./preferences').Options['policy'];
+  /** The owner's changes to the commands Orbit never runs. */
+  neverRun?: import('./never-run').NeverRun;
   memory?: MemoryItem[];
   useMemory?: boolean;
   personal?: PersonalSettings;
@@ -594,6 +596,8 @@ export interface Orbit {
   returnQueued(threadId: string, value: string, draft: string): Promise<Reply<void>>;
   controls(id: string): Promise<Reply<import('./preferences').ProjectControls>>;
   preferences(id: string, value: import('./preferences').Options): Promise<Reply<Thread>>;
+  /** Changes the never-run list. Removing a default needs the typed word. */
+  neverRun(action: 'add' | 'drop' | 'on' | 'off', value: string, typed?: string): Promise<Reply<import('./never-run').NeverRun>>;
   externalPolicy(key: string, permission: import('./preferences').Permission): Promise<Reply<void>>;
   fork(id: string): Promise<Reply<Thread>>;
   branch(id: string, title: string): Promise<Reply<Thread>>;

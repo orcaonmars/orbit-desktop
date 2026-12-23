@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
-import { commandDangers, reasonsFor } from './danger';
+import { commandDangers, reasonsFor, stopText } from './danger';
 import { launcherScript, sandboxEnvironment, type CommandSandbox } from './sandbox';
 
 export type ShellReview = { blocked: string; risks?: never } | { blocked?: never; risks: string[] };
@@ -50,8 +50,11 @@ export function reviewShellCommand(source: string, workspace: string): ShellRevi
   if (source.length > 800) return { blocked: 'Blocked. Keep one command under 800 characters.' };
   if (/[\r\n\u0000]/.test(source)) return { blocked: 'Blocked. Send one command on a single line.' };
   for (const rule of blockedRules) if (rule.test.test(source)) return { blocked: rule.reason };
+  const dangers = commandDangers(source, workspace);
+  const blocked = stopText(dangers);
+  if (blocked) return { blocked };
   // First what always needs a person, in the words the review shows.
-  const risks = [...new Set([...reasonsFor(commandDangers(source, workspace)), ...riskRules.filter(rule => rule.test.test(source)).map(rule => rule.reason)])];
+  const risks = [...new Set([...reasonsFor(dangers), ...riskRules.filter(rule => rule.test.test(source)).map(rule => rule.reason)])];
   if (outsideWorkspace(source, workspace)) risks.push(outsideRisk);
   return { risks };
 }
@@ -146,6 +149,9 @@ export async function runShellCommand(
   directory: string, command: string, signal: AbortSignal, onOutput: (delta: string) => void,
   timeoutMs = 600_000, outputCap = 65_536, sandbox?: CommandSandbox,
 ): Promise<ShellResult> {
+  // The last gate. Whoever approved the command, and however it got here, these never start.
+  const blocked = stopText(commandDangers(command, directory));
+  if (blocked) throw new Error(blocked);
   if (signal.aborted) return { state: 'stopped', output: '', truncated: false };
   const root = process.env.SystemRoot ?? 'C:\\Windows';
   const executable = path.win32.resolve(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');

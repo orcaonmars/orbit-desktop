@@ -1,23 +1,34 @@
 import { existsSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
 import path from 'node:path';
-import { gitAlias, sharedBranch } from './danger-git';
+import { defaultStops, matchesPattern, normalCommand, type NeverRun } from '../never-run';
+import { gitAlias, mainCopy, sharedBranch } from './danger-git';
 import { readStages, unknown, type Dialect, type Stage, type Word } from './danger-parse';
 
 /**
- * The one list of commands that always need a person's fresh yes, whatever a mode, saved permission, hook or
- * lead model says. It reads the command line. It can't see what a script or program does once it runs, so it is
- * a question before known actions, not a sandbox.
+ * The one list of dangerous commands. Those in `defaultStops` never run: no approval, mode, saved permission, hook or
+ * lead model can start them. The others always need a person's fresh yes. It reads the command line and can't see what
+ * a script or program does once it runs, so it is a safety net, not a sandbox.
  */
 export const dangerReasons = {
   shutdown: 'Shuts down or restarts this PC',
-  service: 'Starts, stops or changes system services',
   disk: 'Changes disks, partitions or startup settings',
+  outside: 'Deletes folders outside the project',
+  gitfolder: 'Deletes the project’s Git history',
+  force: 'Force-pushes and can overwrite remote history',
+  wipe: 'Throws away work in your main copy of the project',
+  registry: 'Deletes Windows registry keys for the whole PC',
+  firewall: 'Changes the firewall',
+  service: 'Starts, stops or changes system services',
+  download: 'Runs code straight from the internet',
+  encoded: 'Runs an encoded command',
+  credentials: 'Reads saved keys, passwords or browser data',
+  custom: 'Matches your own never-run list',
   container: 'Deletes containers, images or their data',
   cluster: 'Deletes resources from a Kubernetes cluster',
-  force: 'Force-pushes and can overwrite remote history',
   reset: 'Throws away work on a branch others may use',
-  outside: 'Deletes folders outside the project',
   database: 'Deletes database tables or their data',
+  unclear: 'Deletes a folder Orbit can’t identify',
   hidden: 'Hides what it runs, so Orbit can’t check it',
 } as const;
 export type Danger = keyof typeof dangerReasons;
@@ -25,9 +36,36 @@ export type Danger = keyof typeof dangerReasons;
 const order = Object.keys(dangerReasons) as Danger[];
 const depthLimit = 16;
 const textLimit = 20_000;
+const partLimit = 100_000;
+
+/** What the parts of one command line do together. */
+interface Line {
+  /** It downloads something. */
+  fetch: boolean;
+  /** It decodes something. */
+  decode: boolean;
+  /** It runs text or a program that can't be read. */
+  opaque: boolean;
+  /** It names the registry of the whole PC. */
+  machineKeys: boolean;
+  /** It deletes an item whose name can't be read. */
+  deletesUnknown: boolean;
+  /** Names of the files it downloads. */
+  files: Set<string>;
+  /** Every command in it, for the owner's own patterns. */
+  parts: string[];
+  size: number;
+}
+const freshLine = (): Line => ({ fetch: false, decode: false, opaque: false, machineKeys: false, deletesUnknown: false, files: new Set(), parts: [], size: 0 });
+function addPart(line: Line, text: string) {
+  if (line.size > partLimit) return;
+  line.size += text.length;
+  line.parts.push(normalCommand(text.replaceAll(unknown, '')));
+}
 
 interface Context {
   found: Set<Danger>;
+  line: Line;
   /** The project. Without one, every path counts as outside. */
   root?: string;
   /** The folder a relative path starts from, or nothing once a command moved somewhere that can't be read. */
@@ -76,31 +114,140 @@ function realPath(target: string, api: path.PlatformPath): string {
 }
 
 const drivePath = /^[a-z]:[\\/]/i;
+const fileName = (text: string) => text.slice(Math.max(text.lastIndexOf('/'), text.lastIndexOf('\\')) + 1).toLowerCase();
 /** Resolves a path against the current folder, or nothing when its value isn't known before the command runs. */
 function located(text: string, context: Context): string | undefined {
-  if (context.base === undefined) return;
-  const windows = drivePath.test(context.base);
+  const from = context.base ?? context.root;
+  const windows = from === undefined ? process.platform === 'win32' || /^[a-z]:/i.test(text) : drivePath.test(from);
   let target = text.replace(/^microsoft\.powershell\.core\\/i, '').replace(/^filesystem::/i, '');
   // Git Bash and WSL write C:\ as /c/ and /mnt/c/.
   if (windows) target = target.replace(/^\/(?:mnt\/)?([a-z])(?=\/|$)/i, '$1:/');
   if (!target || has(target) || /^~|%[^%]+%/.test(target)) return;
   if (windows && /^[^\\/]*:/.test(target) && !/^[a-z]:([\\/]|$)/i.test(target)) return;
   if (windows && /^[a-z]:$/i.test(target)) target += '\\';
-  return (windows ? path.win32 : path.posix).resolve(context.base, target);
+  const api = windows ? path.win32 : path.posix;
+  if (context.base === undefined && !api.isAbsolute(target)) return;
+  return api.resolve(context.base ?? '/', target);
 }
 
-function outside(text: string, context: Context): boolean {
-  if (context.root === undefined) return true;
+/** The person's own folders, by the names shells give them. */
+const homePath = /^~|^(?:\uE000%x%|\uE000)?\$\{?(?:home\b|env:(?!port\b))|%(?!x%)[^%\s]+%/i;
+/** Whether a path is inside the project. A path whose value isn't known yet is `unknown`. */
+function place(text: string, context: Context): 'in' | 'out' | 'unknown' {
+  if (homePath.test(text)) return 'out';
   // A wildcard only picks names, so judge the folder it looks in.
   const wild = text.search(/[*?[]/);
   // What follows a wildcard could still climb out again.
-  if (wild >= 0 && /(?:^|[\\/])\.\.(?:[\\/]|$)/.test(text.slice(wild))) return true;
+  if (wild >= 0 && /(?:^|[\\/])\.\.(?:[\\/]|$)/.test(text.slice(wild))) return 'out';
   const target = located(wild < 0 ? text : text.slice(0, wild).replace(/[^\\/]*$/, '') || '.', context);
-  if (target === undefined) return true;
+  // Another PowerShell drive, such as the registry, is never the project.
+  if (target === undefined) return !has(text) && /^[\w.]{2,}:/.test(text) ? 'out' : 'unknown';
+  if (context.root === undefined) return 'out';
   const api = drivePath.test(target) ? path.win32 : path.posix;
   const inside = api.relative(realPath(context.root, api), realPath(target, api));
-  return /^\.\.(?:[\\/]|$)/.test(inside) || api.isAbsolute(inside);
+  return /^\.\.(?:[\\/]|$)/.test(inside) || api.isAbsolute(inside) ? 'out' : 'in';
 }
+
+/** Matches one lower-case file name against a shell wildcard. Names and wildcards here are short. */
+function glob(pattern: string, name: string): boolean {
+  if (!pattern) return !name;
+  if (pattern[0] === '*') return glob(pattern.slice(1), name) || !!name && glob(pattern, name.slice(1));
+  if (!name) return false;
+  const end = pattern[0] === '[' ? pattern.indexOf(']', 2) : -1;
+  if (end > 0) {
+    const not = /[!^]/.test(pattern[1]);
+    let inside = false;
+    for (let index = not ? 2 : 1; index < end; index++) {
+      const to = pattern[index + 1] === '-' && index + 2 < end ? pattern[index + 2] : pattern[index];
+      inside ||= name[0] >= pattern[index] && name[0] <= to;
+      if (to !== pattern[index]) index += 2;
+    }
+    return inside !== not && glob(pattern.slice(end + 1), name.slice(1));
+  }
+  return (pattern[0] === '?' || pattern[0] === name[0]) && glob(pattern.slice(1), name.slice(1));
+}
+const wildcard = /[*?[]/;
+/** Whether a wildcard that spells out the leading dot picks one of these names. */
+const dotted = (part: string, names: readonly string[]) => part.startsWith('.') && wildcard.test(part) && part.length < 24
+  && names.some(name => glob(part.replace(/\*+/g, '*').toLowerCase(), name));
+
+/** Whether deleting `text` takes `.git` with it: the folder itself, something in it, or the project folder that holds it. */
+function holdsGit(text: string, context: Context, recursive: boolean, force: boolean): boolean {
+  const parts = text.replaceAll('\\', '/').replace(/(?<=.)\/+$/, '').toLowerCase().split('/');
+  const last = parts.at(-1) ?? '';
+  if (last === '.git' || recursive && parts.includes('.git')) return true;
+  if (!recursive) return false;
+  if (dotted(last, ['.git'])) return true;
+  // A bare wildcard only reaches hidden folders when PowerShell is told to.
+  if (wildcard.test(last) && !(context.dialect === 'ps' && force && /^\*(?:\.\*)?$/.test(last))) return false;
+  if (context.root === undefined) return false;
+  const target = located(wildcard.test(last) ? parts.slice(0, -1).join('/') || '.' : text, context);
+  if (target === undefined) return false;
+  const api = drivePath.test(target) ? path.win32 : path.posix;
+  return api.relative(realPath(context.root, api), realPath(target, api)) === '';
+}
+
+function deletesFolder(text: string, context: Context, force = true) {
+  if (holdsGit(text, context, true, force)) context.found.add('gitfolder');
+  const where = place(text, context);
+  if (where !== 'in') context.found.add(where === 'out' ? 'outside' : 'unclear');
+}
+
+/** Something runs that can't be read before it starts. */
+function unreadable(context: Context) { context.found.add('hidden'); context.line.opaque = true; }
+
+// Where programs keep keys, sign-ins and browser data, with `/` between folders.
+const ends = String.raw`(?=[/'"\s)]|$)`;
+const stores = new RegExp(String.raw`(?:^|[/'"=])(?:` + [
+  String.raw`\.(?:ssh|aws|azure|gnupg|kube|oci|netrc|git-credentials|mozilla/firefox)` + ends, String.raw`_netrc` + ends, String.raw`\.docker/config\.json`,
+  String.raw`\.config/(?:gcloud|gh|hub|doctl|google-chrome|chromium|microsoft-edge|bravesoftware)` + ends,
+  String.raw`gcloud/(?:credentials\.db|access_tokens\.db|application_default_credentials\.json|legacy_credentials)`, String.raw`github cli/hosts\.yml`,
+  String.raw`(?:google/chrome[^/]*|microsoft/edge[^/]*|chromium|vivaldi|bravesoftware/[^/]+)/user data`, 'mozilla/firefox' + ends, 'opera software/opera',
+  'microsoft/(?:credentials|vault|protect|identitycache)' + ends, 'library/(?:keychains|application support/(?:google/chrome|firefox|bravesoftware|microsoft edge))',
+  String.raw`\.local/share/(?:keyrings|kwalletd)`, 'etc/g?shadow' + ends, 'system32/config/(?:sam|security|system)' + ends,
+].join('|') + ')', 'i');
+const storeNames = ['.ssh', '.aws', '.azure', '.gnupg', '.kube', '.netrc', '.git-credentials'];
+function namesStore(text: string, context: Context) {
+  const target = text.replace(/[\\/]+/g, '/');
+  return stores.test(target) || wildcard.test(target) && target.split('/').some(part => dotted(part, storeNames)) && place(text, context) !== 'in';
+}
+
+const searchers = list('grep egrep fgrep rg ag ack select-string sls findstr');
+const writers = list('set-content sc add-content ac out-file tee-object new-item ni mkdir md gh');
+/** The arguments that can name a file, without search words and messages. */
+function fileWords(name: string, args: readonly string[]) {
+  if (writers.has(name)) return [];
+  const takes = searchers.has(name) ? /^(?:-e|--regexp|-pattern)$/i : name === 'git' ? /^(?:-m|--message|--grep|-S|-G|--author)$/ : undefined;
+  if (!takes) return args;
+  const kept = args.filter((arg, index) => !takes.test(args[index - 1] ?? '') && !/^(?:-m.|--(?:message|grep|regexp)=)/.test(arg));
+  const from = name !== 'git' ? 0 : args[0] === 'grep' ? 1 : -1;
+  if (from >= 0 && !args.some(arg => takes.test(arg))) {
+    const words = kept.findIndex((arg, index) => index >= from && !/^[-/]/.test(arg));
+    if (words >= 0) kept.splice(words, 1);
+  }
+  return kept;
+}
+
+/** Commands that print a saved sign-in. */
+function printsKeys(name: string, args: readonly string[]) {
+  const line = args.join(' ').toLowerCase();
+  switch (name) {
+    case 'gh': return /^auth token\b|^auth status\b.*(?:--show-token|\s-t\b)/.test(line);
+    case 'gcloud': return /\bprint-(?:access|identity)-token\b|\bconfig-helper\b/.test(line);
+    case 'az': return /\bget-access-token\b/.test(line);
+    case 'aws': return /\bconfigure (?:get|export-credentials)\b|\bget-login-password\b/.test(line);
+    case 'git': return /^credential(?:-[\w-]+)? (?:fill|get)\b/.test(line);
+    case 'cmdkey': case 'vaultcmd': return /[/-]list/.test(line);
+    case 'security': return /^(?:find-\S+-password|dump-keychain|export)\b/.test(line);
+    case 'secret-tool': return /^(?:lookup|search)\b/.test(line);
+    case 'reg': return /^(?:save|export)\b.*\\(?:sam|security|system)\b/.test(line);
+    case 'gpg': case 'gpg2': return /--export-secret/.test(line);
+    case 'kwallet-query': case 'get-storedcredential': case 'get-secret': case 'mimikatz': return true;
+    default: return /^(?:git-credential|docker-credential)-/.test(name) && /\bget\b/.test(line);
+  }
+}
+
+const machineKey = /(?:^|::|^\\\\[^\\]+\\)(?:hklm:?|hkey_local_machine)(?:[\\/]|$)/i;
 
 const printers = list('echo printf write-output write write-host');
 /** Text given to a program's input: `undefined` when it can't be read, and empty when there is none. */
@@ -117,8 +264,10 @@ function pipedText(stage: Stage): string | undefined {
 
 function runText(source: string, dialect: Dialect, context: Context) {
   // Nothing at all is known about a command that starts with a variable.
-  if (source.trimStart().startsWith(unknown)) context.found.add('hidden');
-  scan(source.replaceAll(unknown, dialect === 'cmd' ? '%x%' : '$x'), { ...context, dialect, depth: context.depth + 1 });
+  if (source.trimStart().startsWith(unknown)) { context.found.add('hidden'); context.line.opaque = true; }
+  // A name the next shell can read for itself keeps its meaning.
+  const text = source.replace(dialect === 'cmd' ? /\uE000(?=%)/g : /\uE000(?=\$\{?\w)/g, '');
+  scan(text.replaceAll(unknown, dialect === 'cmd' ? '%x%' : '$x'), { ...context, dialect, depth: context.depth + 1 });
 }
 
 const dropsData = /\bdrop\s+(?:table|database|schema|view|materialized|index|column|constraint|sequence|function|procedure|trigger|type|user|role|owned|keyspace|collection|tablespace|extension|partition|temporary|foreign|external|dynamic|stream|pipe|warehouse)\b|\btruncate\s+(?:(?:table|only|partition)\s+)?[\w"'`[$@#]|\bdropDatabase\s*\(|\.drop\s*\(/i;
@@ -140,9 +289,12 @@ function inlineCode(code: string, context: Context) {
   if (/system|popen|subprocess|exec|spawn|child_process|`|%x/i.test(code)) {
     quietly(context, inner => { for (const text of [...literals, literals.join(' ')]) scan(text, { ...inner, dialect: 'sh' }); });
   }
+  if (/\b(?:exec|eval|Function)\s*\(/.test(code) && /https?:|urlopen|requests\.|\bfetch\s*\(/.test(code)) context.found.add('download');
+  if (/(?:^|[/'"~])\.(?:ssh|aws)/.test(code) && namesStore(code, context)) context.found.add('credentials');
   if (/execute|query|cursor|sql|\.run\(|database/i.test(code) && literals.some(text => dropsData.test(sqlText(text)))) context.found.add('database');
   for (const match of code.matchAll(/(?:rmtree|rmSync|rmdirSync|removeSync|rm_rf|rm_r|rimraf|\bfs(?:\.promises)?\.rm)\s*\(?\s*(?:(["'])(.*?)\1)?/g)) {
-    if (match[2] === undefined || outside(match[2], context)) context.found.add('outside');
+    if (match[2] === undefined) context.found.add('unclear');
+    else deletesFolder(match[2], context);
   }
 }
 
@@ -151,9 +303,21 @@ const filters = list('where-object where ? select-object select sort-object sort
 function deletes(name: string, words: readonly Word[], stage: Stage, context: Context) {
   const { dialect } = context;
   const args = words.map(word => word.text);
-  const flag = (paths: readonly string[]) => { if (paths.some(item => outside(item, context))) context.found.add('outside'); };
+  let force = dialect === 'ps' && args.some(arg => /^-fo/i.test(arg));
+  const flag = (paths: readonly string[]) => { for (const item of paths) deletesFolder(item, context, force); };
   if (name === 'find') {
-    if (args.includes('-delete')) flag(args.slice(0, args.findIndex(arg => /^[-(!]/.test(arg))));
+    const start = args.findIndex(arg => /^[-(!]/.test(arg));
+    const tests = start < 0 ? [] : args.slice(start);
+    if (!args.includes('-delete') && !/(?:^|\s)-(?:exec|execdir|ok|okdir)\s+(?:\S*\/)?(?:rm|rmdir|unlink)\b/.test(tests.join(' '))) return;
+    if (tests.some((arg, index) => /^-i?(?:name|path|wholename)$/.test(tests[index - 1] ?? '') && (/(?:^|\/)\.git(?:\/|$)/i.test(arg) || dotted(arg, ['.git'])))) context.found.add('gitfolder');
+    const some = tests.some(arg => /^-(?:i?(?:name|path|wholename|regex)|type|[mca](?:time|min)|size|newer|empty)$/.test(arg));
+    for (const item of start > 0 ? args.slice(0, start) : ['.']) {
+      const found = new Set<Danger>();
+      deletesFolder(item, { ...context, found });
+      // A search with conditions deletes some of what is there, not the folder it looks in.
+      if (some) found.delete('gitfolder');
+      for (const danger of found) context.found.add(danger);
+    }
     return;
   }
   const paths: string[] = [];
@@ -170,7 +334,12 @@ function deletes(name: string, words: readonly Word[], stage: Stage, context: Co
     if (/^(?:path|literalpath|lp|pspath)$/.test(key)) { if (value) paths.push(value); continue; }
     if (/^(?:include|exclude|filter|erroraction|ea|warningaction|wa|errorvariable|ev|credential|stream)$/.test(key) && value === undefined) index++;
   }
-  if (!recursive) return;
+  const machine = (item: string) => machineKey.test(item);
+  if (dialect !== 'sh' && (paths.some(machine) || context.line.machineKeys && (!paths.length || context.base === undefined || paths.some(has)))) context.found.add('registry');
+  if (!recursive) {
+    if (paths.some(item => holdsGit(item, context, false, force))) context.found.add('gitfolder');
+    return;
+  }
   if (paths.length) return flag(paths);
   // The names come from the command before it.
   const text = pipedText(stage);
@@ -178,22 +347,27 @@ function deletes(name: string, words: readonly Word[], stage: Stage, context: Co
   let source = stage.from;
   while (source && filters.has(source.words[0]?.text.toLowerCase())) source = source.from;
   if (!source?.words.length) return;
-  if (!readers.has(source.words[0].text.toLowerCase())) { context.found.add('outside'); return; }
+  if (!readers.has(source.words[0].text.toLowerCase())) { context.found.add('unclear'); return; }
+  if (source.words.slice(1).some(word => /(?:^|[\\/])\.git$/i.test(word.text))) context.found.add('gitfolder');
   const all = source.words.slice(1).map(word => word.text);
-  flag(all.filter((item, index) => !/^-/.test(item) && !(dialect !== 'sh' && /^\/[a-z](?::|$)/i.test(item))
-    && !/^-(?:filter|include|exclude|depth|name|type|maxdepth|mindepth|iname|mtime|size|newer|regex|attributes|erroraction|ea)$/i.test(all[index - 1] ?? '')));
+  const folders = all.filter((item, index) => !/^-/.test(item) && !(dialect !== 'sh' && /^\/[a-z](?::|$)/i.test(item))
+    && !/^-(?:filter|include|exclude|depth|name|type|maxdepth|mindepth|iname|mtime|size|newer|regex|attributes|erroraction|ea)$/i.test(all[index - 1] ?? ''));
+  // It removes what is in those folders, not the folders themselves, and hidden items only when both commands say so.
+  const some = stage.from !== source || all.some(item => /^-(?:filter|include|exclude|i?name|type|directory|file)$/i.test(item));
+  force &&= !some && all.some(item => /^-(?:fo|hi)/i.test(item));
+  flag((folders.length ? folders : ['.']).map(item => wildcard.test(item) ? item : item.replace(/[\\/]+$/, '') + '/*'));
 }
 
 const gitValues = list('-C -c --git-dir --work-tree --namespace --super-prefix --config-env --attr-source');
 const gitBuiltins = list('push pull fetch reset commit add status log diff show checkout switch restore branch merge rebase tag stash clone init clean remote rm mv grep config bisect submodule worktree cherry-pick revert blame describe apply am gc');
 function git(words: readonly Word[], context: Context) {
   let folder = context.base;
-  let index = 0;
+  let index = 0, redirected = false;
   for (; index < words.length && words[index].text.startsWith('-'); index++) {
     const { text } = words[index];
     const next = words[index + 1]?.text ?? '';
     if (text === '-C') folder = located(next, { ...context, base: folder });
-    if (/^--(?:git-dir|work-tree)/.test(text)) folder = undefined;
+    if (/^--(?:git-dir|work-tree)/.test(text)) redirected = true;
     // A setting given on the command line can turn any name into another command, or a plain push into a forced one.
     if (/^(?:alias\.|remote\..*\.(?:push|mirror)$)/i.test((text === '-c' || text === '--config-env' ? next : /^--config-env=(.*)/.exec(text)?.[1] ?? '').split('=')[0])) context.found.add('hidden');
     if (gitValues.has(text)) index++;
@@ -203,17 +377,29 @@ function git(words: readonly Word[], context: Context) {
   if (!verb) return;
   if (has(verb)) { context.found.add('hidden'); return; }
   const args = rest.map(word => word.text);
-  if (verb === 'push') {
+  if (verb === 'push' || verb === 'send-pack') {
     for (let at = 0; at < args.length; at++) {
       const arg = args[at];
       if (/^(?:-o|--push-option|--repo|--receive-pack|--exec)$/.test(arg)) { at++; continue; }
+      if (arg.startsWith(unknown)) { context.found.add('hidden'); continue; }
       const long = arg.toLowerCase().split('=')[0];
       if (long.startsWith('--forc') || long.length > 3 && '--mirror'.startsWith(long) || /^-[a-z]*f/i.test(arg.split('o')[0]) || /^\+./.test(arg)) context.found.add('force');
     }
   } else if (verb === 'reset') {
-    if (args.some(arg => arg.length > 3 && '--hard'.startsWith(arg.toLowerCase())) && (context.switched || folder === undefined || sharedBranch(folder))) context.found.add('reset');
+    if (args.some(arg => arg.length > 3 && '--hard'.startsWith(arg.toLowerCase()))) {
+      if (redirected || folder !== undefined && mainCopy(folder)) context.found.add('wipe');
+      else if (context.switched || folder === undefined || sharedBranch(folder)) context.found.add('reset');
+    } else if (args.some(arg => arg.startsWith(unknown))) context.found.add('hidden');
   } else if (verb === 'clean') {
-    if (folder !== context.base && args.some(arg => /^-[a-z]*f|^--force/.test(arg)) && args.some(arg => /^-[a-z]*d/.test(arg)) && (folder === undefined || outside(folder, context))) context.found.add('outside');
+    const looks = args.some(arg => /^-[a-z]*[ni]|^--(?:dry-run|interactive)$/i.test(arg));
+    if (!looks && args.some(arg => /^-[a-z]*x/i.test(arg))) context.found.add(redirected || folder !== undefined && mainCopy(folder) ? 'wipe' : 'reset');
+    if (folder !== context.base && !looks && args.some(arg => /^-[a-z]*f|^--force/.test(arg)) && args.some(arg => /^-[a-z]*d/.test(arg))) {
+      const where = folder === undefined ? 'unknown' : place(folder, context);
+      if (where !== 'in') context.found.add(where === 'out' ? 'outside' : 'unclear');
+    }
+  } else if (verb === 'config') {
+    // A saved setting can turn a later plain command into a forced push, or into anything else.
+    if (args.some((arg, at) => /^(?:alias\.|remote\..*\.(?:push|mirror)$)/i.test(arg) && args[at + 1] !== undefined)) context.found.add('hidden');
   } else if (verb === 'checkout' || verb === 'switch') context.switched = true;
   else if (verb === 'submodule' && args[0] === 'foreach') runText(joined(rest.slice(args[1] === '--recursive' ? 2 : 1)), 'sh', context);
   else if (verb === 'bisect' && args[0] === 'run') launch(rest.slice(1), context);
@@ -246,8 +432,9 @@ function database(name: string, words: readonly Word[], stage: Stage, context: C
 /** A container's own files and services are not this PC's, so only look for a database command after the options. */
 function insideContainer(words: readonly Word[], context: Context) {
   const found = new Set<Danger>();
+  const line = freshLine();
   for (let index = 0; index < Math.min(words.length, 40); index++) {
-    if (databases.test(words[index].text) || /^(?:.*\/)?(?:ba|da|a)?sh$/.test(words[index].text)) launch(words.slice(index), { ...context, found });
+    if (databases.test(words[index].text) || /^(?:.*\/)?(?:ba|da|a)?sh$/.test(words[index].text)) launch(words.slice(index), { ...context, found, line });
   }
   if (found.has('database')) context.found.add('database');
 }
@@ -306,6 +493,29 @@ function machine(name: string, words: readonly Word[], context: Context) {
   else if (name === 'net' || name === 'net1') on('service', /^(?:stop|start|pause|continue)$/.test(first) && args.length > 1);
   else if (name === 'launchctl') on('service', /^(?:load|unload|bootstrap|bootout|kickstart|remove|start|stop|enable|disable|kill|submit)$/.test(first));
   else if (/^(?:chkconfig|update-rc\.d|invoke-rc\.d|rc-update|nssm)$/.test(name)) on('service', args.length > 1 && !args.some(arg => /^(?:status|--list|get|show)$/i.test(arg)));
+  else if (name === 'netsh') {
+    const text = args.join(' ').toLowerCase();
+    if (/^(?:-f|exec)\b/.test(text)) context.found.add('hidden');
+    on('firewall', /\b(?:adv)?firewall\b|\bipsec\b/.test(text) && !/\b(?:show|dump|help|export)\b|\?/.test(text));
+  } else if (/^(?:new|set|remove|enable|disable|rename|copy)-net(?:firewall|ipsec)/.test(name)) context.found.add('firewall');
+  else if (name === 'ufw') on('firewall', !!first && !/^(?:status|version|show|app|--version|--help)$/.test(first));
+  else if (/^(?:ip6?|eb|arp)tables(?:-legacy|-nft)?$/.test(name)) on('firewall', args.some(arg => /^(?:-[ADIRFXPNZE]|--(?:append|delete|insert|replace|flush|policy|new-chain|delete-chain|zero|rename-chain))/.test(arg)));
+  else if (/^ip6?tables-(?:restore|apply)$/.test(name)) context.found.add('firewall');
+  else if (name === 'nft') on('firewall', !!first && !/^(?:list|monitor|describe|-c|--check|-v|--version|-h|--help)$/.test(first));
+  else if (name === 'firewall-cmd') on('firewall', args.some(arg => /^--(?:add|remove|set|change|new|delete|(?:complete-)?reload|panic-o|lockdown-o|runtime-to-permanent)/.test(arg)));
+  else if (name === 'pfctl') on('firewall', args.some(arg => /^-[a-z]*[defF]/.test(arg)));
+  else if (name === 'socketfilterfw') on('firewall', args.some(arg => /^--(?:set|add|remove|block|unblock)/.test(arg)));
+  else if (name === 'reg') {
+    if (first === 'import' || first === 'restore') context.found.add('hidden');
+    else if (first === 'delete') {
+      on('registry', args.some(arg => machineKey.test(arg)));
+      if (args.some(has)) context.line.deletesUnknown = true;
+    }
+  } else if (name === 'regedit' || name === 'regedt32') on('hidden', args.length > 0 && !args.some(arg => /^[/-]e$/i.test(arg)));
+  else if (/^(?:remove-itemproperty|rp|clear-item|cli|clear-itemproperty|clp)$/.test(name)) {
+    on('registry', args.some(arg => machineKey.test(arg)));
+    if (args.every(arg => arg.startsWith('-')) || args.some(has) || context.base === undefined) context.line.deletesUnknown = true;
+  } else if (name === 'mshta' || name === 'regsvr32') on('download', args.some(arg => /https?:|javascript:|vbscript:/i.test(arg)));
   else if (name.startsWith('mkfs')) on('disk', !/^--(?:help|version)$/.test(first));
   else if (disks.has(name)) on('disk', !looks.test(first) && args.at(-1) !== 'print' && !(name === 'bcdedit' && !args.length));
   else if (name === 'format') on('disk', args.some(arg => /^[a-z]:[\\/]?$|^\\\\[?.]\\/i.test(arg)));
@@ -327,7 +537,7 @@ const wslValues = list('-d --distribution -u --user --cd --distribution-id --she
 const packageValues = list('--prefix -C --dir --cwd --filter -w --workspace --directory -p --package');
 
 /** Reads one program with its arguments, following the wrappers that start another program. */
-function launch(words: readonly Word[], context: Context, stage: Stage = { words: [], call: true, methods: [] }): void {
+function launch(words: readonly Word[], context: Context, stage: Stage = { words: [], call: true, methods: [], files: [] }): void {
   if (context.depth >= depthLimit * 2) { context.found.add('hidden'); return; }
   context.depth++;
   try { follow(words, context, stage); } finally { context.depth--; }
@@ -356,8 +566,18 @@ function follow(words: readonly Word[], context: Context, stage: Stage): void {
     // A string or value on its own is printed, not run.
     if (head.quoted || has(head.text)) return;
   }
+  const { line } = context;
   const name = programName(head.text, context);
-  if (has(name) || dialect === 'sh' && /[*?{]|\[.+\]/.test(name)) { context.found.add('hidden'); return; }
+  const own = fileName(head.text);
+  const text = args.join(' ');
+  addPart(line, head.text + ' ' + text);
+  if (own !== head.text.toLowerCase()) addPart(line, own + ' ' + text);
+  if (name && name !== own) addPart(line, name + ' ' + text);
+  if (has(name) || dialect === 'sh' && /[*?{]|\[.+\]/.test(name)) return unreadable(context);
+  downloads(name, args, line);
+  if (line.files.has(own) || runners.test(name) && args.some(arg => line.files.has(fileName(arg)))) context.found.add('download');
+  if (printsKeys(name, args) || !printers.has(name) && !readsCode.test(name) && fileWords(name, args).some(arg => namesStore(arg, context))) context.found.add('credentials');
+
 
   if (dialect === 'ps' && /^(?:return|foreach-object|%|foreach)$/.test(name)) return name === 'return' ? again(rest) : undefined;
   if (dialect === 'sh') {
@@ -382,6 +602,8 @@ function follow(words: readonly Word[], context: Context, stage: Stage): void {
     while (/^\w+=/.test(next[0]?.text ?? '')) next = next.slice(1);
     return again(next);
   }
+  if (/^g?sudo$/.test(name)) return again(afterOptions(rest, list('-u --user -g --group -h --host -p --prompt -C -T -r -t')));
+  if (name === 'source' || name === '.' && dialect !== 'cmd') { if (args.some(has)) unreadable(context); return; }
   if (name === 'env') {
     const split = args.findIndex(arg => /^(?:-S|--split-string)$/.test(arg));
     if (split >= 0) return runText(joined(rest.slice(split + 1)), 'sh', context);
@@ -390,6 +612,7 @@ function follow(words: readonly Word[], context: Context, stage: Stage): void {
     return again(next);
   }
   if (name === 'nice' || name === 'ionice') return again(afterOptions(rest, list('-n --adjustment -c')));
+  if (name === 'watch') return again(afterOptions(rest, list('-n --interval')));
   if (name === 'timeout' || name === 'gtimeout') return again(afterOptions(rest, list('-s --signal -k --kill-after')).slice(1));
   if (name === 'xargs' || name === 'parallel') return again(afterOptions(rest, xargsValues));
   if (name === 'ssh') {
@@ -425,17 +648,18 @@ function follow(words: readonly Word[], context: Context, stage: Stage): void {
   if (shells.has(name)) {
     for (let index = 0; index < args.length; index++) {
       const arg = args[index];
-      if (/^-[a-z]*c[a-z]*$/i.test(arg)) return runText(args.slice(index + 1).find(item => !/^[-+]/.test(item)) ?? '', 'sh', context);
+      if (/^-[a-z]*c[a-z]*$/i.test(arg)) return runText(args.slice(index + 1).find(item => !/^[-+]/.test(item)) ?? unknown, 'sh', context);
       if (/^[-+]o$|^--(?:rcfile|init-file)$/i.test(arg)) index++;
       else if (arg === '-s') break;
-      else if (!/^[-+]/.test(arg)) return; // A script file. What it does can't be read from here.
+      else if (!/^[-+]/.test(arg)) { if (has(arg)) unreadable(context); return; } // A script file. What it does can't be read from here.
     }
     return standardInput(stage, 'sh', context);
   }
+  if (name === 'at' || name === 'batch') return standardInput(stage, 'sh', context);
   if (name === 'eval') return runText(args.join(' '), 'sh', context);
   if (dialect !== 'sh' && (name === 'iex' || name === 'invoke-expression')) {
     const text = args.filter(arg => !/^-c(?:ommand)?$/i.test(arg)).join(' ');
-    if (has(text)) context.found.add('hidden');
+    if (has(text)) unreadable(context);
     return text ? runText(text, 'ps', context) : standardInput(stage, 'ps', context);
   }
   if (dialect === 'ps' && /^(?:set-alias|sal|new-alias|nal)$/.test(name)) { context.found.add('hidden'); return; }
@@ -458,7 +682,7 @@ function follow(words: readonly Word[], context: Context, stage: Stage): void {
       const end = args.findIndex((item, index) => index > at && /^(?:;|\+)$/.test(item));
       const places = name === 'find' ? args.slice(0, args.findIndex(item => /^[-(!]/.test(item))) : [];
       // `{}` is something below the folders searched.
-      launch(rest.slice(at + 1, end < 0 ? undefined : end).flatMap(word => word.text.includes('{}') ? (places.length ? places : ['.']).map(plain) : [word]), context);
+      launch(rest.slice(at + 1, end < 0 ? undefined : end).flatMap(word => word.text.includes('{}') ? (places.length ? places : ['.']).map(item => plain(item.replace(/\/+$/, '') + '/{}')) : [word]), context);
     });
     return name === 'find' ? deletes(name, rest, stage, context) : undefined;
   }
@@ -470,15 +694,20 @@ function follow(words: readonly Word[], context: Context, stage: Stage): void {
       const tool = args[script].replace(/^.*[\\/]/, '');
       if (tool === 'manage.py') { if (/^(?:flush|reset_db)$/.test(args[script + 1] ?? '')) context.found.add('database'); }
       else database(tool, rest.slice(script + 1), stage, context);
-    } else if (!args.length || args[0] === '-') inlineCode(pipedText(stage) ?? '', context);
+    } else if (!args.length || args[0] === '-') {
+      const code = pipedText(stage);
+      if (code === undefined) line.opaque = true;
+      inlineCode(code ?? '', context);
+    } else if (name === 'deno' && args.some(arg => /^https?:/i.test(arg))) context.found.add('download');
+    else if (has(args[0])) line.opaque = true;
     return;
   }
 
   if (/^(?:cd|chdir|set-location|sl|pushd|push-location|popd|pop-location)$/.test(name)) {
     const target = args.find(arg => !/^-(?:path|literalpath)$/i.test(arg) && !/^\/d$/i.test(arg));
     if (name.startsWith('pop') || target === '-') context.base = undefined;
+    else if (target === undefined ? dialect === 'sh' : /^~[\\/]?$|^\uE000\$\{?home\}?$/i.test(target)) context.base = homedir();
     else if (target !== undefined) context.base = located(target, context);
-    else if (dialect === 'sh') context.base = undefined;
     return;
   }
   if (name === 'git') return git(rest, context);
@@ -486,14 +715,15 @@ function follow(words: readonly Word[], context: Context, stage: Stage): void {
   if (/^(?:kubectl|oc|k3s|minikube|microk8s|kubecolor|k)$/.test(name)) return kubernetes(rest, context);
   if (/^(?:rm|remove-item|ri|rmdir|rd|del|erase|rimraf|del-cli)$/.test(name)) return deletes(name, rest, stage, context);
   if (name === 'robocopy') {
-    if (args.some(arg => /^\/(?:mir|purge)$/i.test(arg)) && outside(args.filter(arg => !/^\/[a-z]+(?::|$)/i.test(arg))[1] ?? '', context)) context.found.add('outside');
+    if (args.some(arg => /^\/(?:mir|purge)$/i.test(arg))) deletesFolder(args.filter(arg => !/^\/[a-z]+(?::|$)/i.test(arg))[1] ?? unknown, context);
     return;
   }
   if (name === 'rsync') {
     const target = args.filter(arg => !arg.startsWith('-')).at(-1);
-    if (args.some(arg => /^--del/.test(arg)) && (target === undefined || outside(target, context))) context.found.add('outside');
+    if (args.some(arg => /^--del/.test(arg))) deletesFolder(target ?? unknown, context);
     return;
   }
+  if (name === 'gh' && /^repo sync\b.*--force\b/.test(text)) context.found.add('force');
   if (/^\/etc\/(?:init|rc)\.d\//.test(head.text)) { if (args.length && !/^status$/i.test(args[0])) context.found.add('service'); return; }
   machine(name, rest, context);
   database(name, rest, stage, context);
@@ -504,7 +734,7 @@ function startProcess(args: readonly string[], context: Context) {
   const named = /^-(?:filepath|argumentlist|args|execute|argument|wait|nonewwindow|passthru|usenewenvironment|loaduserprofile)$/i;
   const parts = args.filter((arg, index) => !skipped.test(arg) && !named.test(arg) && !skipped.test(args[index - 1] ?? ''));
   if (!parts.length) return;
-  if (has(programName(parts[0], context))) context.found.add('hidden');
+  if (has(programName(parts[0], context))) unreadable(context);
   // Start-Process puts its arguments behind the program without quoting them.
   runText(parts.map((part, index) => index || !/\s/.test(part) ? part : '"' + part + '"').join(' '), 'cmd', context);
 }
@@ -512,7 +742,7 @@ function startProcess(args: readonly string[], context: Context) {
 /** A shell that reads its commands from the program before it. */
 function standardInput(stage: Stage, dialect: Dialect, context: Context) {
   const text = pipedText(stage);
-  if (text === undefined) context.found.add('hidden');
+  if (text === undefined) unreadable(context);
   else if (text) runText(text, dialect, context);
 }
 
@@ -525,6 +755,8 @@ function powershell(name: string, args: readonly string[], stage: Stage, context
       return runText(args.slice(index).join(' '), 'ps', context);
     }
     if (option === 'ec' || 'encodedcommand'.startsWith(option)) {
+      // Always stopped. Orbit reads it too, so the reason can name what it does.
+      context.found.add('encoded');
       const text = args[index + 1] ?? '';
       const decoded = /^[a-z0-9+/]+=*$/i.test(text) ? Buffer.from(text, 'base64').toString('utf16le') : '';
       if (!decoded || /[^\t\n\r\x20-\u024f\u2010-\u201f\u3000-\u9fff]/.test(decoded)) context.found.add('hidden');
@@ -545,39 +777,89 @@ function methods(stage: Stage, context: Context) {
   for (const { name, args } of stage.methods) {
     const literal = /^\s*(['"])(.*?)\1/s.exec(args)?.[2];
     if (/(?:^\[|\.)directory\]::delete$/i.test(name) && /true/i.test(args)) {
-      if (literal === undefined || literal.includes('$') || outside(literal, context)) context.found.add('outside');
-    } else if (/(?:^\[|\.)process\]::start$/i.test(name)) {
-      if (literal === undefined) context.found.add('hidden');
+      if (literal === undefined || literal.includes('$')) context.found.add('unclear');
+      else deletesFolder(literal, context);
+    } else if (/\.delete$/i.test(name) && /true/i.test(args)) context.found.add('unclear');
+    else if (/(?:^\[|\.)process\]::start$/i.test(name)) {
+      if (literal === undefined) unreadable(context);
       else runText([...args.matchAll(/(['"])(.*?)\1/gs)].map((match, index) => !index && /\s/.test(match[2]) ? '"' + match[2] + '"' : match[2]).join(' '), 'cmd', context);
     } else if (/\.(?:reboot|win32shutdown|win32shutdowntracker)$/i.test(name)) context.found.add('shutdown');
-    else if (/^\[scriptblock\]::create$|invokecommand\.invokescript$/i.test(name)) context.found.add('hidden');
+    else if (/^\[scriptblock\]::create$|invokecommand\.invokescript$/i.test(name)) unreadable(context);
+    else if (/\.(?:downloadstring|downloaddata|downloadfile|openread|getstringasync|getbytearrayasync)$/i.test(name)) {
+      context.line.fetch = true;
+      const saved = /downloadfile$/i.test(name) ? [...args.matchAll(/(['"])(.*?)\1/gs)][1]?.[2] : undefined;
+      if (saved) context.line.files.add(fileName(saved));
+    } else if (/frombase64string$/i.test(name)) context.line.decode = true;
+    else if (/protecteddata\]::unprotect$/i.test(name)) context.found.add('credentials');
+    else if (/\.(?:deletesubkey(?:tree)?|deletevalue)$/i.test(name)) context.line.deletesUnknown = true;
+    if (literal && namesStore(literal, context)) context.found.add('credentials');
   }
 }
 
 function scan(source: string, context: Context) {
   if (context.depth > depthLimit) { context.found.add('hidden'); return; }
-  for (const stage of readStages(source, context.dialect)) {
+  for (const stage of readStages(source, context.dialect, () => context.found.add('hidden'))) {
+    if (stage.files.some(file => namesStore(file.text, context)) || stage.words.some(word => /credentials\.passwordvault/i.test(word.text))) context.found.add('credentials');
+    if (stage.words.some(word => machineKey.test(word.text)) || stage.methods.some(item => /localmachine/i.test(item.name + item.args))) context.line.machineKeys = true;
     methods(stage, context);
     launch(stage.words, context, stage);
+    if (downloaders.test(fileName(stage.words[0]?.text ?? ''))) for (const file of stage.files) if (file.out) context.line.files.add(fileName(file.text));
   }
 }
 
-function collect(work: (found: Set<Danger>) => void): Danger[] {
+const downloaders = /^(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|aria2c|bitsadmin|start-bitstransfer|certutil|xh|https?|lynx)(?:\.exe)?$/i;
+/** Programs that run the file they are given. */
+const runners = /^(?:(?:ba|z|da|a|k|fi)?sh|powershell|pwsh|cmd|source|\.|python[\d.]*|py|node|deno|bun|perl|ruby|php|start|start-process|saps|wscript|cscript|invoke-item|ii|msiexec)$/;
+/** Programs whose arguments are read again as commands of their own. */
+const readsCode = /^(?:(?:ba|z|da|a|k|fi)?sh|powershell|pwsh|cmd|iex|invoke-expression|eval|wsl|env|xargs|start-process|saps|start)$/;
+function downloads(name: string, args: readonly string[], line: Line) {
+  if (/^(?:base64|openssl|xxd|certutil)$/.test(name) && args.some(arg => /^(?:-d|-D|-di|--decode|-r|-decode(?:hex)?)$/.test(arg))) line.decode = true;
+  if (!downloaders.test(name) || name === 'certutil' && !args.some(arg => /^[-/]urlcache$/i.test(arg))) return;
+  line.fetch = true;
+  const add = (file = '') => { const own = fileName(file.replace(/[?#].*$/s, '')); if (own && !has(own)) line.files.add(own); };
+  const saves = name === 'wget' || name === 'aria2c' || args.some(arg => /^-[a-z]*O[a-z]*$|^--remote-name/.test(arg));
+  args.forEach((arg, index) => {
+    if (/^(?:-[a-z]*o|--output|--output-document|-outf\w*|-destination)$/i.test(arg)) add(args[index + 1]);
+    add(/^--output(?:-document)?=(.*)/.exec(arg)?.[1]);
+    if (saves && /^https?:/i.test(arg)) add(arg);
+  });
+  if (/^(?:certutil|bitsadmin)$/.test(name)) add(args.at(-1));
+}
+
+let rules: NeverRun = { patterns: [], off: [] };
+/** The owner's own choices. Only the app's settings may call this, never a phone, a task or a model. */
+export function setNeverRun(next: NeverRun | undefined) { rules = { patterns: [...next?.patterns ?? []], off: [...next?.off ?? []] }; }
+
+function collect(work: (found: Set<Danger>, line: Line) => void): Danger[] {
   const found = new Set<Danger>();
+  const line = freshLine();
   // Text built to exhaust the reader is text Orbit can't check.
-  try { work(found); } catch { found.add('hidden'); }
+  try { work(found, line); } catch { found.add('hidden'); }
+  if (line.opaque && line.fetch) found.add('download');
+  if (line.opaque && line.decode) found.add('encoded');
+  if (line.machineKeys && line.deletesUnknown) found.add('registry');
+  if (rules.patterns.some(pattern => line.parts.some(part => matchesPattern(pattern, part)))) found.add('custom');
   return order.filter(danger => found.has(danger));
 }
 
-/** What a command line would do that always needs a person. `directory` is the project folder it runs in. */
-export function commandDangers(source: string, directory: string | undefined, dialect: Dialect = 'ps'): Danger[] {
+/**
+ * What a command line would do that never runs or always needs a person. `directory` is the project folder. `known` says
+ * whether the command also starts there.
+ */
+export function commandDangers(source: string, directory: string | undefined, dialect: Dialect = 'ps', known = directory !== undefined): Danger[] {
   if (source.length > textLimit) return ['hidden'];
-  return collect(found => scan(source, { found, root: directory, base: directory, dialect, depth: 0 }));
+  return collect((found, line) => {
+    addPart(line, source);
+    const context: Context = { found, line, root: directory, base: known ? directory : undefined, dialect, depth: 0 };
+    scan(source, context);
+    // PowerShell doesn't escape a quote with a backslash, but people and models write it, so read the line that way too.
+    if (dialect === 'ps' && source.includes('\\"')) quietly(context, inner => scan(source, { ...inner, base: context.root && known ? context.root : undefined, dialect: 'sh' }));
+  });
 }
 
 /** The same check for a program started with separate arguments and no shell, such as a hook. */
-export function programDangers(command: string, args: readonly string[], directory: string | undefined): Danger[] {
-  return collect(found => launch([command, ...args].map(plain), { found, root: directory, base: directory, dialect: 'sh', depth: 0 }));
+export function programDangers(command: string, args: readonly string[], directory: string | undefined, known = directory !== undefined): Danger[] {
+  return collect((found, line) => launch([command, ...args].map(plain), { found, line, root: directory, base: known ? directory : undefined, dialect: 'sh', depth: 0 }));
 }
 
 const commandKey = /^(?:commands?|cmd|commandline|script|shell|exec|program|executable|run)$/;
@@ -587,9 +869,10 @@ const label = (key: string) => key.toLowerCase().replace(/[^a-z]/g, '');
 
 /**
  * A call to an external tool. Orbit can't see what the tool does with its input, so this looks at text the tool
- * is likely to run. Relative paths count as outside, because the tool's own folder isn't known.
+ * is likely to run. A relative path can't be placed, because the tool's own folder
+ * isn't known.
  */
-export function toolDangers(tool: string, input: unknown): Danger[] {
+export function toolDangers(tool: string, input: unknown, directory?: string): Danger[] {
   const names = nameParts(tool);
   const runs = names.some(part => /^(?:run|exec|execute|shell|bash|sh|terminal|powershell|pwsh|cmd|command|console|spawn|ssh)$/.test(part));
   const queries = names.some(part => /^(?:sql|query|queries|db|database|postgres|postgresql|mysql|sqlite|mariadb|execute)$/.test(part));
@@ -598,7 +881,7 @@ export function toolDangers(tool: string, input: unknown): Danger[] {
       const isCommand = commandKey.test(key);
       if (isCommand || runs && !/^(?:cwd|workdir|workingdirectory|directory|path|description|reason|explanation|title)$/.test(key)) {
         for (const dialect of ['ps', 'cmd', 'sh'] as const) {
-          for (const danger of commandDangers(value, undefined, dialect)) if (isCommand || danger !== 'hidden') found.add(danger);
+          for (const danger of commandDangers(value, directory, dialect, false)) if (isCommand || danger !== 'hidden') found.add(danger);
         }
       }
       if (sqlKey.test(key) || queries || isCommand) {
@@ -608,7 +891,7 @@ export function toolDangers(tool: string, input: unknown): Danger[] {
         if (match && /(?:^|;|\bbegin\b|\bgo\b)\s*(?:alter\b[^;]*)?$/i.test(sql.slice(0, match.index))) found.add('database');
       }
     };
-    const program = (value: readonly unknown[]) => { for (const danger of programDangers(String(value[0]), value.slice(1).map(String), undefined)) found.add(danger); };
+    const program = (value: readonly unknown[]) => { for (const danger of programDangers(String(value[0]), value.slice(1).map(String), directory, false)) found.add(danger); };
     const walk = (value: unknown, key: string, depth: number): void => {
       if (depth > 6) { found.add('hidden'); return; }
       if (typeof value === 'string') return text(value, key);
@@ -634,13 +917,22 @@ const reasons = new Set<string>(Object.values(dangerReasons));
 /** Whether a reason shown with a command is one no mode or saved permission can answer. */
 export const needsPerson = (reason: string) => reasons.has(reason);
 
+const hard = new Set<Danger>([...defaultStops, 'custom']);
+/** The sentence for a command no approval can start, or nothing when a person may decide. A default the owner removed asks every time. */
+export function stopText(dangers: readonly Danger[]): string | undefined {
+  const stops = dangers.filter(danger => hard.has(danger) && !rules.off.some(item => item === danger));
+  return stops.length ? 'Blocked. Orbit never runs this, even with approval: ' + reasonsFor(stops).join('. ') + '.' : undefined;
+}
+
 /** What a saved permission for an external tool is worth for this one call. “Allow” covers a tool, not one of these actions. */
-export function reviewTool(tool: string, input: unknown, saved: 'ask' | 'allow' | 'deny') {
-  const risks = reasonsFor(toolDangers(tool, input));
-  return { permission: risks.length && saved === 'allow' ? 'ask' as const : saved, risks };
+export function reviewTool(tool: string, input: unknown, saved: 'ask' | 'allow' | 'deny', directory?: string) {
+  const dangers = toolDangers(tool, input, directory);
+  const stopped = stopText(dangers);
+  const risks = reasonsFor(dangers);
+  return { permission: stopped ? 'deny' as const : risks.length && saved === 'allow' ? 'ask' as const : saved, risks, ...(stopped ? { stopped } : {}) };
 }
 
 /** Nobody is asked before a program that settings start by themselves, so one of these actions is refused there. */
 export function refuseDangers(dangers: readonly Danger[], what: string) {
-  if (dangers.length) throw new Error(what + ' ' + reasonsFor(dangers).join('. ') + '. Orbit only runs this after you approve that exact command.');
+  if (dangers.length) throw new Error(what + ' ' + (stopText(dangers) ?? reasonsFor(dangers).join('. ') + '. Orbit only runs this after you approve that exact command.'));
 }

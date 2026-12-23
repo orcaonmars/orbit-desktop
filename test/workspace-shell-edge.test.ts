@@ -200,8 +200,8 @@ describe('shell command review edge cases', () => {
   });
 
   it('is case-insensitive and finds several risks in one command', () => {
-    const found = risks('GIT PUSH --FORCE; TASKKILL /im node.exe');
-    expect(found).toEqual(expect.arrayContaining(['Force-pushes and can overwrite remote history', 'Publishes to a remote service', 'Stops other programs']));
+    const found = risks('GIT PUSH; DOCKER RM x; TASKKILL /im node.exe');
+    expect(found).toEqual(expect.arrayContaining(['Deletes containers, images or their data', 'Publishes to a remote service', 'Stops other programs']));
   });
 
   it('flags port 1234 only as a whole number', () => {
@@ -219,9 +219,9 @@ describe('shell command review edge cases', () => {
   });
 
   it('puts the outside-workspace label after the other risks', () => {
-    const found = risks('Remove-Item C:\\Windows\\Temp\\x -Recurse');
+    const found = risks('git clean -f; Copy-Item a C:\\Windows\\Temp\\x');
     expect(found.at(-1)).toBe('Uses paths outside the workspace');
-    expect(found).toContain('Deletes folders and everything inside them');
+    expect(found).toContain('Deletes files git does not track');
   });
 });
 

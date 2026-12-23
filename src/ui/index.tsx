@@ -620,7 +620,7 @@ function App() {
     if (!queued && value.startsWith('!')) {
       if (!thread || thread.mode !== 'act') { setStatus(uiText(en.review_copy_3)); return; }
       const result = await window.orbit.command(thread.id, value.slice(1));
-      if (result.ok) { record(result.value); setDraft(''); } else setStatus(result.error);
+      if (result.ok) { record(result.value); setDraft(''); } else setStatus(translatedIssue(result.error));
       return;
     }
     const slash = !queued && parseSlash(value);
@@ -1761,7 +1761,7 @@ function App() {
                 </div>
               </div> : null}</>}
               {!visiblePending && !approval && <Suspense fallback={null}><ChatUsage messages={visibleMessages}/></Suspense>}
-              {thread?.steps?.filter(step => step.status === 'blocked').map(step => <section key={step.id} className="approval blocked"><div className="section-label"><StepStatus state="blocked"/><div><h2>{step.name === 'run_command' ? uiText(en.command_blocked) : uiText(en.tool_blocked)}</h2><p>{step.output}</p></div></div>{step.params.command && <pre className="command-console">{step.params.command}</pre>}</section>)}
+              {thread?.steps?.filter(step => step.status === 'blocked').map(step => <section key={step.id} className="approval blocked"><div className="section-label"><StepStatus state="blocked"/><div><h2>{step.name === 'run_command' ? uiText(en.command_blocked) : uiText(en.tool_blocked)}</h2><p>{translatedIssue(step.output ?? '')}</p></div></div>{step.params.command && <pre className="command-console">{step.params.command}</pre>}</section>)}
               {thread?.steps?.filter(step => step.checkpoint).map(step => <details key={step.id} className="tool-output"><summary>{step.output}</summary><button className="secondary" disabled={Boolean(approval) || visiblePending} onClick={() => void restore(step.id)}>{uiText(en.restore_to_before_this_step)}</button></details>)}
               {planReady && <section className="approval plan-start" aria-labelledby="review-plan-title"><div><p className="review-step" role="status">{uiText(en.plan_ready)}</p><h2 id="review-plan-title">{uiText(en.ready_to_start)}</h2><p className="muted">{uiText(en.act_follows_the_permissions_in_task_controls)}</p></div><button className="primary" onClick={() => void startAct()}>{uiText(en.start)}</button></section>}
               {approval && !visiblePending && (thread && approval.name === 'browser_action' && approval.params.action === 'screenshot'

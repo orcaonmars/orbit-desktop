@@ -1,3 +1,4 @@
+import { savedNeverRun } from '../never-run';
 import { readBookmark } from './reply-journal';
 import { mayBeBilled } from './provider';
 import { maxRelayTargets, relayRoute } from '../relay';
@@ -213,6 +214,11 @@ export function decodeHistory(raw: string): DecodedHistory {
   if (Object.hasOwn(parsed, 'driveAppNotes')) data.driveAppNotes = savedAppNotes(parsed.driveAppNotes);
   if (Object.hasOwn(parsed, 'driveDrafts')) data.driveDrafts = savedDrafts(parsed.driveDrafts);
   if (parsed.externalPolicy) data.externalPolicy = optionsFor({ policy: parsed.externalPolicy }).policy;
+  if (Object.hasOwn(parsed, 'neverRun')) {
+    const saved = savedNeverRun(parsed.neverRun);
+    data.neverRun = saved.rules;
+    if (saved.damaged) problem.settingsReset = true;
+  }
   const quick = quickOptions(parsed.quickAsk);
   if (Object.hasOwn(parsed, 'quickAsk') && !quick) problem.settingsReset = true;
   data.quickAsk = quick ?? quickDefault;

@@ -14,13 +14,16 @@ export interface Stage {
   stdin?: string;
   /** Method calls such as `[IO.Directory]::Delete(...)`: the name and the raw arguments. */
   methods: { name: string; args: string }[];
+  /** Files named by a redirection. `out` means the command writes the file. */
+  files: { text: string; out: boolean }[];
 }
 
 export const unknown = '\uE000';
 
 const blockWords = new Set(['if', 'elseif', 'else', 'while', 'foreach', 'for', 'do', 'try', 'catch', 'finally', 'switch', 'function', 'filter', 'begin', 'process', 'end']);
 
-export function readStages(input: string, dialect: Dialect): Stage[] {
+/** `broken` is called when a quote or bracket never closes, so what follows may be read wrongly. */
+export function readStages(input: string, dialect: Dialect, broken: () => void = () => {}): Stage[] {
   let source = input.replaceAll(unknown, '').replace(/\r\n?/g, '\n');
   // PowerShell reads typographic quotes and dashes like the plain ones.
   if (dialect === 'ps') source = source.replace(/[\u2018-\u201b]/g, "'").replace(/[\u201c-\u201e]/g, '"').replace(/[\u2013-\u2015]/g, '-');
@@ -50,6 +53,9 @@ export function readStages(input: string, dialect: Dialect): Stage[] {
     return /^\$\{?pwd\}?$/i.test(found[0]) ? '.' : unknown + found[0];
   }
 
+  /** PowerShell writes a line break as `n. */
+  const escaped = (letter: string) => dialect !== 'ps' ? letter : letter === 'n' || letter === 'r' ? '\n' : letter === 't' ? '\t' : letter === 'u' && source[i + 2] === '{' ? unknown : letter;
+
   function doubleQuoted(): string {
     let text = '';
     i++;
@@ -58,10 +64,10 @@ export function readStages(input: string, dialect: Dialect): Stage[] {
       if (c === '"') {
         if (dialect !== 'sh' && source[i + 1] === '"') { text += '"'; i += 2; continue; }
         i++;
-        break;
+        return text;
       }
       if (dialect === 'ps' && c === '`' || dialect === 'sh' && c === '\\' && /["\\$`\n]/.test(source[i + 1] ?? '')) {
-        if (source[i + 1] !== '\n') text += source[i + 1] ?? '';
+        if (source[i + 1] !== '\n') text += escaped(source[i + 1] ?? '');
         i += 2;
         continue;
       }
@@ -73,6 +79,7 @@ export function readStages(input: string, dialect: Dialect): Stage[] {
       text += c;
       i++;
     }
+    broken();
     return text;
   }
 
@@ -83,31 +90,33 @@ export function readStages(input: string, dialect: Dialect): Stage[] {
       if (source[i] === "'") {
         if (dialect === 'ps' && source[i + 1] === "'") { text += "'"; i += 2; continue; }
         i++;
-        break;
+        return text;
       }
       text += source[i++];
     }
+    broken();
     return text;
   }
 
   /** Reads commands up to `end`, or to the end of the source. */
   function block(end: string) {
-    const fresh = (): Stage => ({ words: [], call: false, methods: [] });
+    const fresh = (): Stage => ({ words: [], call: false, methods: [], files: [] });
     let stage = fresh();
     let text = '', has = false, quoted = false;
-    let target: '' | 'drop' | 'text' = '';
+    let target: '' | 'in' | 'out' | 'text' = '';
     const heredocs: { stage: Stage; name: string; tabs: boolean }[] = [];
     const word = () => {
       if (!has) return;
       if (target === 'text') stage.stdin = text;
-      else if (!target) stage.words.push({ text, quoted });
+      else if (target) stage.files.push({ text, out: target === 'out' });
+      else stage.words.push({ text, quoted });
       target = ''; text = ''; has = quoted = false;
     };
     const finish = (pipe = false) => {
       word();
       target = '';
       const done = stage;
-      if (done.words.length || done.stdin !== undefined || done.call) stages.push(done);
+      if (done.words.length || done.stdin !== undefined || done.call || done.files.length) stages.push(done);
       stage = fresh();
       if (pipe) stage.from = done;
     };
@@ -133,7 +142,7 @@ export function readStages(input: string, dialect: Dialect): Stage[] {
       }
       if (/\s/.test(c) || dialect !== 'sh' && c === ',' || dialect === 'cmd' && c === ';') { word(); i++; continue; }
       if (dialect === 'ps' && c === '`' || dialect === 'sh' && c === '\\' || dialect === 'cmd' && c === '^') {
-        if (source[i + 1] !== '\n') add(source[i + 1] ?? '');
+        if (source[i + 1] !== '\n') add(escaped(source[i + 1] ?? ''));
         i += 2;
         continue;
       }
@@ -162,7 +171,7 @@ export function readStages(input: string, dialect: Dialect): Stage[] {
           const name = at(/[ \t]*(['"]?)([\w.-]+)\1/y);
           if (name) { i += name[0].length; heredocs.push({ stage, name: name[2], tabs: redirect[0].endsWith('-') }); }
         } else if (redirect[0] === '<<<') target = 'text';
-        else if (!/&(?:\d|-)$/.test(redirect[0])) target = 'drop';
+        else if (!/&(?:\d|-)$/.test(redirect[0])) target = redirect[0].includes('>') ? 'out' : 'in';
         continue;
       }
       if (c === ';' || c === '|' || c === '&') {
@@ -184,6 +193,8 @@ export function readStages(input: string, dialect: Dialect): Stage[] {
           block(')');
           continue;
         }
+        // PowerShell reads `iex(...)` as a command and its argument, not as a method.
+        if (dialect === 'ps' && has && !stage.words.length && !quoted && /^[\w-]+$/.test(text)) word();
         const name = has ? text : '';
         if (c === '@') i++;
         const start = ++i;
@@ -211,6 +222,7 @@ export function readStages(input: string, dialect: Dialect): Stage[] {
       add(c);
       i++;
     }
+    if (end) broken();
     finish();
   }
   while (i < source.length) block('');
