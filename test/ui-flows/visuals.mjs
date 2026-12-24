@@ -58,6 +58,8 @@ export async function visuals(client, page) {
   assert.match(await second.locator('#result').innerText(), /1\.8\d AU/);
 
   const third = await inside(pendulum);
+  // A harmless note from the browser is no mistake in the visual.
+  await third.evaluate(() => { window.dispatchEvent(new ErrorEvent('error', { message: 'ResizeObserver loop completed with undelivered notifications.' })); });
   await slide(third, 'long', 2);
   assert.match(await third.locator('#shown').innerText(), /2\.0 m, one swing 2\.84 s/);
   await settle(page);
