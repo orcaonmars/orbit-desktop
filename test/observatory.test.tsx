@@ -1,8 +1,7 @@
-import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { defaultUiStack } from '../src/preferences';
+import { defaultCodeStack, defaultUiStack } from '../src/preferences';
 import { EmptyChat } from '../src/ui/empty-chat';
 import { Icon, ThoughtLine } from '../src/ui/visuals';
 
@@ -18,20 +17,24 @@ describe('Observatory', () => {
     }
   });
 
-  it('ships the matching Geist face and license offline', () => {
-    const directory = new URL('../public/fonts/', import.meta.url);
-    const license = readFileSync(new URL('OFL-Geist.txt', directory), 'utf8');
-    expect(license).toContain('Geist Project Authors');
-    expect(license).toContain('SIL Open Font License, Version 1.1');
-    expect(createHash('sha256').update(readFileSync(new URL('geist_variable.ttf', directory))).digest('hex'))
-      .toBe('73894e0448cae90a92b6c2f8732b7bb9acb7b94c418bff559dad4a18e1de9659');
-    expect(css).toContain('url("/fonts/geist_variable.ttf")');
-    expect(css).toContain(defaultUiStack);
+  it('bundles Schibsted Grotesk and Commit Mono with their licenses', () => {
+    for (const [, file] of css.matchAll(/src:url\("(@fontsource[^"]+)"\)/g)) {
+      expect(readFileSync(new URL('../node_modules/' + file, import.meta.url)).toString('latin1', 0, 4)).toBe('wOF2');
+    }
+    for (const [file, author] of [['node_modules/@fontsource-variable/schibsted-grotesk/LICENSE', 'Schibsted-Grotesk Project Authors'],
+      ['third-party/licenses/commit-mono.txt', 'Eigil Nikolajsen']] as const) {
+      const license = readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+      expect(license).toContain(author);
+      expect(license).toContain('SIL Open Font License, Version 1.1');
+    }
+    expect(css).toContain('--ui-font: ' + defaultUiStack + ';');
+    expect(css).toContain('--code-font: ' + defaultCodeStack + ';');
+    expect(defaultUiStack).toMatch(/^"Schibsted Grotesk", "Segoe UI Variable Text"/);
+    expect(defaultCodeStack).toMatch(/^"Commit Mono"/);
   });
 
-  it('uses one typeface: no serif in the interface or its package', () => {
-    // Everything in public is copied into the app. scripts/check-bundle.mjs checks the built files too.
-    expect(readdirSync(new URL('../public/fonts/', import.meta.url)).sort()).toEqual(['OFL-Geist.txt', 'geist_variable.ttf']);
+  it('uses Schibsted Grotesk and Commit Mono only: no serif in the interface or its package', () => {
+    // scripts/check-bundle.mjs checks the built files too.
     const ui = new URL('../src/ui/', import.meta.url);
     const sheets = readdirSync(ui, { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.css'));
     expect(sheets).toContain('theme.css');
@@ -40,7 +43,7 @@ describe('Observatory', () => {
     const choice = ':root[data-reading-font=serif] .answer .markdown { font-family: "Sitka Text", Georgia, serif; }';
     expect(all.split(choice)).toHaveLength(2);
     const rest = all.replace(choice, '');
-    expect(rest.match(/@font-face/g)).toHaveLength(1);
+    expect(rest.match(/@font-face \{\s*font-family:"[^"]+"/g)?.map(face => face.split('"')[1])).toEqual(['Schibsted Grotesk', 'Schibsted Grotesk', 'Commit Mono']);
     for (const text of [rest, defaultUiStack]) {
       expect(text.replaceAll('sans-serif', '')).not.toMatch(/serif|sitka|georgia|cambria|times new roman|--display-font/i);
     }

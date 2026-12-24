@@ -16,7 +16,11 @@ for (const script of scripts.slice(0, 5)) console.log(script.name + '  ' + scrip
 const oversized = scripts.filter(script => script.size > limit);
 if (oversized.length) throw new Error('Renderer JavaScript exceeds 500 kB: ' + oversized.map(script => script.name).join(', '));
 
-// Geist is the only interface typeface. KaTeX brings its own faces for formulas.
-const fonts = entries.filter(entry => entry.isFile() && /\.(?:ttf|otf|ttc|woff2?)$/i.test(entry.name)).map(entry => entry.name);
-const extra = fonts.filter(name => name !== 'geist_variable.ttf' && !name.startsWith('KaTeX_'));
-if (extra.length || !fonts.includes('geist_variable.ttf')) throw new Error('Geist must be the only interface font in dist/ui. Found: ' + (extra.join(', ') || 'no Geist'));
+// The interface face, in two character ranges, and the code face. KaTeX brings its own faces for formulas.
+const own = ['schibsted-grotesk-latin-wght-normal', 'schibsted-grotesk-latin-ext-wght-normal', 'commit-mono-latin-400-normal'];
+const fonts = entries.filter(entry => entry.isFile() && /\.(?:ttf|otf|ttc|woff2?)$/i.test(entry.name)).map(entry => entry.name)
+  .filter(name => !name.startsWith('KaTeX_'));
+const missing = own.filter(name => !fonts.some(font => font.startsWith(name + '-')));
+if (missing.length || fonts.length !== own.length) {
+  throw new Error('dist/ui must hold only the fonts ' + own.join(', ') + '. Found: ' + (fonts.join(', ') || 'none'));
+}

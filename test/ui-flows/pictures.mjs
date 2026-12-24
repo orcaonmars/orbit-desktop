@@ -59,9 +59,9 @@ const published = Object.fromEntries([
 
 /** Text on the left, the real empty chat on the right, on one solid color. */
 const card = ({ width, height, type, gap, shot, from, left }) => `<!doctype html><meta charset="utf-8"><style>
-@font-face { font-family: Geist; src: url("${pathToFileURL(resolve('docs/site/fonts/geist_variable.ttf'))}"); font-weight: 100 900 }
+@font-face { font-family: "Schibsted Grotesk"; src: url("${pathToFileURL(resolve('docs/site/fonts/schibsted_grotesk_variable.ttf'))}"); font-weight: 400 900 }
 * { box-sizing: border-box; margin: 0 }
-body { width: ${width}px; height: ${height}px; overflow: hidden; position: relative; background: #0b0c0e; color: #f3f0ea; font-family: Geist }
+body { width: ${width}px; height: ${height}px; overflow: hidden; position: relative; background: #0b0c0e; color: #f3f0ea; font-family: "Schibsted Grotesk" }
 .words { position: absolute; left: ${left}px; top: 0; height: 100%; display: flex; flex-direction: column; justify-content: center }
 .name { display: flex; align-items: center; gap: .35em; font-size: ${type * .54}px; font-weight: 600 } .name img { width: 1.35em; height: 1.35em }
 h1 { margin-top: ${gap}px; font-size: ${type}px; line-height: 1.14; font-weight: 600; letter-spacing: -.02em }

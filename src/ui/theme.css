@@ -1,7 +1,22 @@
+/* Both faces come from npm packages under the SIL Open Font License and are bundled, so nothing loads from the web. */
 @font-face {
-  font-family:"Geist";
-  src:url("/fonts/geist_variable.ttf") format("truetype");
-  font-weight:100 900;
+  font-family:"Schibsted Grotesk";
+  src:url("@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-ext-wght-normal.woff2") format("woff2");
+  font-weight:400 900;
+  font-display:swap;
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family:"Schibsted Grotesk";
+  src:url("@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2") format("woff2");
+  font-weight:400 900;
+  font-display:swap;
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family:"Commit Mono";
+  src:url("@fontsource/commit-mono/files/commit-mono-latin-400-normal.woff2") format("woff2");
+  font-weight:400;
   font-display:swap;
 }
 
@@ -87,8 +102,8 @@
   --warning-soft: color-mix(in srgb, var(--warning) 12%, transparent);
   --inset: color-mix(in srgb, var(--surface) 55%, var(--bg));
   --menu-shadow: 0 1px 0 rgba(0,0,0,.12), 0 2px 3px rgba(0,0,0,.12), 0 6px 12px rgba(0,0,0,.08);
-  --ui-font: "Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --code-font: "Cascadia Code", "Cascadia Mono", Consolas, monospace;
+  --ui-font: "Schibsted Grotesk", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --code-font: "Commit Mono", "Cascadia Code", "Cascadia Mono", Consolas, monospace;
   /* Settings > Appearance can override --ui-font, --code-font and --code-size on the root element. */
   /* One motion scale. Only ongoing work gets a repeating indicator. */
   --motion-tap: 100ms;
@@ -1659,7 +1674,7 @@ label.fleet-choice { display: flex; gap: var(--space-2); align-items: flex-start
 .setting-card .checkbox { color:var(--text); }
 .setting-card .checkbox + .checkbox { margin-block-start:var(--space-2); }
 .quick-settings > .checkbox + p.muted, .setting-card > .checkbox + p.muted { margin:calc(-1 * var(--space-1)) 0 var(--space-2) var(--space-6); }
-/* Code shows the characters as typed. Cascadia Code draws >= as one symbol and !== as another, which misreads in code. */
+/* Code shows the characters as typed. Some code fonts draw >= as one symbol and !== as another, which misreads in code. */
 .markdown code, .code-block, .code-head, .path-text, .side-panel pre, .command-console, kbd, .canvas-source pre,
 .canvas-editor-wrap textarea, .work-step-detail pre, .composer-option-label, .fleet-form textarea, .fleet-lead-checks textarea, .changes-name { font-variant-ligatures:none; }
 

@@ -8,6 +8,8 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `@electron/fuses@2.1.3` | MIT |
 | `@electron/get@5.1.0` | MIT |
 | `@esbuild/win32-x64@0.25.12` | MIT |
+| `@fontsource-variable/schibsted-grotesk@5.3.1` | OFL-1.1 |
+| `@fontsource/commit-mono@5.3.1` | OFL-1.1 |
 | `@jridgewell/resolve-uri@3.1.3` | MIT |
 | `@jridgewell/sourcemap-codec@1.6.0` | MIT |
 | `@jridgewell/trace-mapping@0.3.31` | MIT |

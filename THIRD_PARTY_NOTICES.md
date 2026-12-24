@@ -4,6 +4,8 @@ Packages added for Orbit Desktop 0.2.0. Versions match the installed npm lockfil
 
 | Package | License |
 | --- | --- |
+| `@fontsource/commit-mono@5.3.1` | OFL-1.1 |
+| `@fontsource-variable/schibsted-grotesk@5.3.1` | OFL-1.1 |
 | `@types/katex@0.16.8` | MIT |
 | `commander@15.1.0` | MIT |
 | `entities@9.0.0` | BSD-2-Clause |
