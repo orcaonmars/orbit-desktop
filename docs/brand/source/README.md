@@ -15,3 +15,14 @@ One tilted ellipse with a gap around one dot. These drawings are the originals. 
 - No gradients, shadows, extra rings or a body in the middle.
 
 The name is set in Schibsted Grotesk at weight 600 and outlined.
+
+## Icon files
+
+`scripts/build-icons.mjs` in the desktop repository makes every committed icon from these drawings. After a change, copy this folder to both repositories and run it for each:
+
+```
+node scripts/build-icons.mjs
+node scripts/build-icons.mjs --android ../Orbit
+```
+
+The Windows, macOS and Linux icons are not committed. `npm run build` and the packaging script make them.

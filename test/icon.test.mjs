@@ -1,9 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import { crc32, inflateSync } from 'node:zlib';
 import { expect, it } from 'vitest';
-import { iconColors, macImages, orbitIcns, orbitIcon, orbitLayers } from '../scripts/icon.mjs';
+import { androidIcons, outline, webIcons } from '../scripts/build-icons.mjs';
+import { flatten, iconColors, iconEdge, icoSizes, macImages, orbitIcns, orbitIcon, orbitLayers } from '../scripts/icon.mjs';
 
-const sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
+const sizes = [16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256];
 const ico = orbitIcon();
 const images = sizes.map((size, index) => {
   const entry = 6 + index * 16;
@@ -35,8 +36,9 @@ function decodePng(bytes, size) {
   return (x, y) => Array.from(rows.subarray(y * stride + x * 4 + 1, y * stride + x * 4 + 5));
 }
 
-it('writes a contiguous 32-bit ICO image group with all nine target sizes', () => {
-  expect([ico.readUInt16LE(0), ico.readUInt16LE(2), ico.readUInt16LE(4)]).toEqual([0, 1, 9]);
+it('writes a contiguous 32-bit ICO image group with every size Windows asks for', () => {
+  expect(icoSizes).toEqual(sizes);
+  expect([ico.readUInt16LE(0), ico.readUInt16LE(2), ico.readUInt16LE(4)]).toEqual([0, 1, 14]);
   let position = 6 + sizes.length * 16;
   for (const { size, entry, offset, bytes } of images) {
     expect([ico[entry] || 256, ico[entry + 1] || 256]).toEqual([size, size]);
@@ -133,4 +135,52 @@ it('uses the colors of the Night theme, and the site and app draw the same dot',
   const page = await readFile(new URL('../docs/site/mark.svg', import.meta.url), 'utf8');
   expect(new Set(page.toUpperCase().match(/#[0-9A-F]{6}/g))).toEqual(new Set(['#' + iconColors.mark, '#' + iconColors.dot]));
   expect(page).toMatch(new RegExp('<circle[^>]*fill="#' + iconColors.dot + '"', 'i'));
+});
+
+it('gives a small tile an edge that shows on a dark taskbar, and a large one none', () => {
+  const line = [...Buffer.from(iconEdge, 'hex')];
+  for (const { size, bytes } of images) {
+    const pixel = decodePng(bytes, size), middle = Math.floor(size / 2);
+    const [left] = Array.from({ length: middle }, (_, x) => pixel(x, middle)).filter(([, , , alpha]) => alpha === 255);
+    if (size <= 24) expect(left.slice(0, 3), size + ' px').toEqual(line);
+    else if (size <= 32) expect(left[2], size + ' px').toBeGreaterThan(0x18);
+    else expect(left.slice(0, 3), size + ' px').toEqual([...Buffer.from(iconColors.tile, 'hex')]);
+  }
+});
+
+it('has committed exactly the web icons that the script makes, and pages and phones get the right shapes', async () => {
+  const files = webIcons();
+  for (const [name, made] of Object.entries(files)) {
+    const saved = await readFile(new URL('../docs/site/' + name, import.meta.url));
+    if (typeof made === 'string') expect(saved.toString('utf8').replaceAll('\r\n', '\n'), name).toBe(made);
+    // Another zlib may pack the same pixels differently, so compare the sizes of the pictures and a sample of pixels.
+    else if (name.endsWith('.png')) {
+      const size = made.readUInt32BE(16), a = decodePng(made, size), b = decodePng(saved, size);
+      for (let y = 0; y < size; y += 7) for (let x = 0; x < size; x += 7) expect(b(x, y), `${name} at ${x}, ${y}`).toEqual(a(x, y));
+    } else expect(saved.readUInt16LE(4), name).toBe(made.readUInt16LE(4));
+  }
+  const corner = name => decodePng(files[name], files[name].readUInt32BE(16))(0, 0)[3];
+  expect(['icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'icon-mask.png'].map(corner)).toEqual([0, 0, 255, 255]);
+  const mask = decodePng(files['icon-mask.png'], 512), tile = solid(iconColors.tile);
+  for (let y = 0; y < 512; y += 3) for (let x = 0; x < 512; x += 3)
+    if (Math.hypot(x + .5 - 256, y + .5 - 256) > .4 * 512) expect(mask(x, y), `mask at ${x}, ${y}`).toEqual(tile);
+  const { icons } = JSON.parse(files['manifest.webmanifest']);
+  for (const { src } of icons) expect(Object.keys(files)).toContain(src);
+}, 60_000);
+
+it('outlines the orbit for the themed Android icon without changing its shape', async () => {
+  const [, line] = orbitLayers.app;
+  const path = flatten(outline(line));
+  expect(path).toHaveLength(1);
+  expect(path[0].closed).toBe(true);
+  const middle = flatten(line.d)[0].points;
+  const away = ([x, y]) => Math.min(...middle.slice(1).map(([bx, by], index) => {
+    const [ax, ay] = middle[index], dx = bx - ax, dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+  }));
+  for (const point of path[0].points) expect(Math.abs(away(point) - line.stroke / 2)).toBeLessThan(.02);
+  const android = await androidIcons();
+  expect(android['app/src/main/res/drawable/ic_launcher_monochrome.xml']).not.toContain('stroke');
+  expect(Object.values(android).filter(Buffer.isBuffer).every(png => png.length < 1024 * 1024)).toBe(true);
 });
