@@ -115,6 +115,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
 
   replace('initial', () => { if (scene === 'load-error') throw new Error('Orbit could not read its saved chats.'); return state; });
   replace('fleetSnapshot', fleet);
+  replace('reduceMotion', value => { state.reduceMotion = value; });
   replace('fleetAccess', request => {
     if (!request.server) throw new Error('No sample.');
     return { place: 'server', path: request.server.host + ':' + request.server.path, edits: 'ask', commands: 'server', checks: 'none', web: 'off', models: [{ provider: 'openai', model: request.model, billing: 'key', keys: 2 }] };

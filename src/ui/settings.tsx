@@ -3,6 +3,7 @@ import { CloudNote } from './cloud-note';
 import { asChoice, chooseLanguage, interfaceLanguage, interpolate, languageChoice, message as uiText, translatedIssue } from './locale';
 import { afterRelayEdit, relayRoute } from '../relay';
 import { useEffect, useRef, useState, type FormEvent, type UIEvent } from 'react';
+import { useSystemCalm } from './motion';
 import { OllamaSetup } from './ollama-setup';
 import RelaySettings from './relay-settings';
 import { CodexSignIn } from './codex-sign-in';
@@ -88,6 +89,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
   focusDrive?: boolean; onDriveFocus?: () => void; focusConnection?: boolean; onConnectionFocus?: () => void;
   unarchive: (chat: Thread) => void | Promise<string | undefined>; deleteChat: (chat: Thread) => void; openWhatsNew?: () => void;
 }) {
+  const calm = useSystemCalm();
   useEffect(() => {
     if (!focusDrive) return;
     document.getElementById('drive-title')?.focus();
@@ -379,6 +381,13 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
           {zoomLevels.map(value => <button key={value} onClick={() => void zoom(value).catch(preferenceFailed)} aria-pressed={(data.zoom ?? 1) === value}
             className={(data.zoom ?? 1) === value ? 'selected' : ''}>{value * 100}%</button>)}
         </div></div>
+        <div className="settings-toggle">
+          <label className="checkbox"><input type="checkbox" checked={calm || Boolean(data.reduceMotion)} disabled={calm} aria-describedby="reduce-motion-note" onChange={event => {
+            const reduceMotion = event.target.checked;
+            void window.orbit.reduceMotion(reduceMotion).then(result => result.ok ? update(current => ({ ...current, reduceMotion })) : setPreferenceError(result.error)).catch(preferenceFailed);
+          }}/>{uiText(en.reduce_motion)}</label>
+          <p id="reduce-motion-note" className="muted font-note">{uiText(calm ? en.reduce_motion_system : en.reduce_motion_note)}</p>
+        </div>
         <div className="settings-toggle">
           <label className="checkbox"><input type="checkbox" checked={!data.hideFollowUps} onChange={event => {
             const hide = !event.target.checked;

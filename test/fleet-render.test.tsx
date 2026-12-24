@@ -465,7 +465,9 @@ describe('fleet tasks', () => {
     expect(early).toContain('aria-describedby="fleet-budget-early"');
     expect(early).toContain('id="fleet-budget-early">1 of 4 turns');
     expect(early).toContain('aria-valuemin="0" aria-valuemax="4" aria-valuenow="1" aria-valuetext="1 of 4 turns"');
-    expect(early).toContain('stroke-dashoffset="75"');
+    // A finished task closes its ring. The count beside it still says how many turns it took.
+    expect(early).toContain('stroke-dashoffset="0"');
+    expect(html).not.toContain('fleet-arc-pulse');
     const extra = article(html, 'Task extra');
     expect(extra).toContain('aria-valuemax="1" aria-valuenow="1" aria-valuetext="2 turns · limit 1"');
     expect(extra).toContain('stroke-dashoffset="0"');

@@ -19,7 +19,7 @@ const orbit: Orbit = {
   driveControl: (action, id) => ipcRenderer.invoke('orbit:driveControl', action, id),
   driveCompanionHover: over => ipcRenderer.invoke('orbit:driveCompanionHover', over),
   onDriveView(listener) {
-    const handler = (_event: unknown, view: DriveView, look: { theme: string; accent?: string }) => listener(view, look);
+    const handler = (_event: unknown, view: DriveView, look: { theme: string; accent?: string; reduceMotion?: boolean }) => listener(view, look);
     ipcRenderer.on('orbit:driveView', handler);
     void ipcRenderer.invoke('orbit:driveCompanionReady');
     return () => ipcRenderer.removeListener('orbit:driveView', handler);
@@ -192,6 +192,7 @@ const orbit: Orbit = {
   spellcheck: value => ipcRenderer.invoke('orbit:spellcheck', value),
   checkUpdates: value => ipcRenderer.invoke('orbit:checkUpdates', value),
   hideFollowUps: value => ipcRenderer.invoke('orbit:hideFollowUps', value),
+  reduceMotion: value => ipcRenderer.invoke('orbit:reduceMotion', value),
   vimKeys: value => ipcRenderer.invoke('orbit:vimKeys', value),
   setQueued: (id, values) => ipcRenderer.invoke('orbit:setQueued', id, values),
   returnQueued: (id, value, draft) => ipcRenderer.invoke('orbit:returnQueued', id, value, draft),

@@ -1,7 +1,13 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 import type { Message, Thread } from '../shared';
+import type { Orbiting } from './motion';
+
+/** Undefined until the first screen is up, and never needed for a change to happen. */
+export let motions: typeof import('./motion') | undefined;
+void import('./motion').then(loaded => { motions = loaded; }, () => {});
 
 const motion = '(prefers-reduced-motion: no-preference) and (forced-colors: none)';
+export const reduced = () => document.documentElement.dataset.motion === 'reduced';
 type Turn = { thread?: string; pending?: string; sending: boolean; streaming: boolean; user?: string; reply?: string };
 type Entry = { thread: string; before: Pick<Turn, 'user' | 'reply'>; user: boolean; reply: boolean };
 
@@ -25,6 +31,11 @@ export function enteringMessages(before: Turn, now: Turn) {
   };
 }
 
+/** A reply that ended while its chat was open. Opening a chat, or a failed send, is not one. */
+export function finishedReply(before: Turn, now: Turn) {
+  return Boolean(before.pending && before.pending === before.thread && before.thread === now.thread && !now.pending && now.reply && now.reply !== before.reply);
+}
+
 /** Only replace entrances that did not get to paint, never a reused row. */
 export function unpaintedEntries(entry: Entry, now: Turn) {
   if (now.pending || entry.thread !== now.thread) return [];
@@ -35,7 +46,7 @@ export function unpaintedEntries(entry: Entry, now: Turn) {
 }
 
 function enter(node: HTMLElement | null | undefined, name: 'message-in' | 'panel-in', onPlay?: () => void) {
-  if (!node || !matchMedia(motion).matches) return;
+  if (!node || reduced() || !matchMedia(motion).matches) return;
   const attr = name === 'message-in' ? 'data-arriving' : 'data-panel-entering';
   node.setAttribute(attr, '');
   const owns = (event: AnimationEvent) => event.target === node && event.animationName === name;
@@ -77,16 +88,23 @@ export function useMessageEntry(log: RefObject<HTMLDivElement | null>, { thread,
   const replyEntry = useRef<HTMLDivElement>(null);
   const previous = useRef<Turn>({ sending: false, streaming: false });
   const entry = useRef<Entry>();
+  const orbiting = useRef<Orbiting>();
 
   function beginMessageEntry(target: Thread) {
-    const allowed = matchMedia(motion).matches;
+    const allowed = !reduced() && matchMedia(motion).matches;
     entry.current = { thread: target.id, before: messageEntries(target.messages), user: allowed, reply: allowed };
   }
 
   useLayoutEffect(() => {
     const now = { thread, pending, sending, streaming, user, reply };
-    const arrival = enteringMessages(previous.current, now);
+    const before = previous.current;
+    const arrival = enteringMessages(before, now);
     previous.current = now;
+    const row = (id: string) => log.current?.querySelector<HTMLElement>('[data-message-id="' + CSS.escape(id) + '"]');
+    if (finishedReply(before, now)) motions?.land(row(reply!), orbiting.current);
+    const svg = pending && log.current?.querySelector('.orbit-indicator svg');
+    if (!svg) orbiting.current = undefined;
+    else if (svg !== orbiting.current?.svg) orbiting.current = { svg, since: performance.now() };
 
     if (entry.current?.thread !== thread) entry.current = undefined;
     const current = entry.current;
@@ -103,7 +121,7 @@ export function useMessageEntry(log: RefObject<HTMLDivElement | null>, { thread,
       // The IPC result can replace the transient row before Chromium paints it.
       // Look for the new saved IDs only; draft failures and old branches stay still.
       for (const id of unpaintedEntries(current, now)) {
-        enter(log.current?.querySelector<HTMLElement>('[data-message-id="' + CSS.escape(id) + '"]'), 'message-in');
+        enter(row(id), 'message-in');
       }
     }
   }, [log, thread, pending, sending, streaming, user, reply]);

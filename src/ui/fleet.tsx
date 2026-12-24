@@ -9,6 +9,7 @@ import { dayNames, formatBudget, describeRepeat, fleetLimits, type FleetAgentCho
 import { planLimits } from '../fleet-plan';
 import { Icon } from './visuals';
 import { moveFocus } from './keyboard';
+import { useTabFade } from './motion';
 import { FleetPlanEditor, type PlanAssistantHandoff } from './fleet-plan';
 import { FleetSummary } from './fleet-summary';
 import { LocalStart } from './cloud-note';
@@ -95,11 +96,19 @@ function turnCount(task: FleetTask) {
   return uiText(task.maxTurns === 1 ? en.flow_copy_5 : en.flow_copy_6, used, task.maxTurns);
 }
 
-// This is budget consumption, never an estimate of how close a task is to finishing.
+// This is budget consumption, never an estimate of how close a task is to finishing. A finished task closes its ring.
 function TurnArc({ task, stale }: { task: FleetTask; stale: boolean }) {
   const limit = hasTurnLimit(task) ? task.maxTurns : undefined;
   const used = limit ? Math.min(task.turns.length, limit) : undefined;
-  const fraction = limit && used ? used / limit : 0;
+  const done = task.status === 'done';
+  const fraction = done ? 1 : limit && used ? used / limit : 0;
+  // One pulse, only for a task that finishes while its row is on screen.
+  const before = useRef(task.status);
+  const [finished, setFinished] = useState(false);
+  useEffect(() => {
+    if (before.current !== task.status) setFinished(done);
+    before.current = task.status;
+  }, [task.status, done]);
   const icon = task.question ? 'chat' : task.approval ? 'file' : task.status === 'done' ? 'check'
     : task.status === 'running' ? 'bolt' : task.status === 'waiting-key' ? 'key' : task.status === 'stopped' ? 'stop' : 'more';
   return <span className="fleet-turn-arc" role="progressbar" aria-label={uiText(en.flow_copy_7, task.title)}
@@ -113,6 +122,7 @@ function TurnArc({ task, stale }: { task: FleetTask; stale: boolean }) {
         <circle className="fleet-arc-tip" cx="24" cy="4" r="3" fill="currentColor" stroke="none"
           transform={`rotate(${360 * fraction} 24 24)`}/>
       </>}
+      {finished && <circle className="fleet-arc-pulse" cx="24" cy="24" r="20"/>}
     </svg>
     <Icon name={icon} size={18}/>
   </span>;
@@ -365,6 +375,7 @@ export function Fleet({ close, openSettings, browsePages }: { close: () => void;
   // The New task button leaves the page when its form opens, so focus moves to the form.
   const createHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (section === 'create') createHeading.current?.focus(); }, [section]);
+  const panel = useTabFade(section);
   function go(id: string) {
     if (id !== 'tasks') setAssistantHandoff(undefined);
     setSection(id);
@@ -463,7 +474,7 @@ export function Fleet({ close, openSettings, browsePages }: { close: () => void;
         onClick={() => go(id)}>{uiText(name)}</button>)}
     </div>
 
-    <div className="fleet-panel" {...section === 'create' ? {} : { id: 'fleet-panel', role: 'tabpanel', 'aria-labelledby': 'fleet-tab-' + section }}>
+    <div ref={panel} className="fleet-panel" {...section === 'create' ? {} : { id: 'fleet-panel', role: 'tabpanel', 'aria-labelledby': 'fleet-tab-' + section }}>
     {runStatus && <section className="setting-card fleet-plan">
       <p role="status">{runStatus.state === 'running' ? manualPlanProgress(runStatus, tasks, Boolean(loadError) || !taskRows) :
         runStatus.state === 'complete' ? uiText(en.plan_complete_review_the_results_in_tasks) :

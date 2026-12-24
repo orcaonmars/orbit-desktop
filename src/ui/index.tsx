@@ -9,12 +9,12 @@ import { chatGroupLabel, groupChats } from './groups';
 import { ModelMenu } from './model-menu';
 import { EmptyChat, EmptyTask } from './empty-chat';
 import { useChatFollow } from './use-chat-follow';
-import { messageEntries, useMessageEntry, usePanelEntry } from './use-message-entry';
+import { messageEntries, motions, useMessageEntry, usePanelEntry } from './use-message-entry';
 import { shouldShowJumpToLatest } from './chat-scroll';
 import { clampSidebarWidth, SIDEBAR_DEFAULT } from './sidebar-width';
 import { UpdateAction } from './update-action';
 import { DraftCache, draftSlot } from '../draft-cache';
-import { AttachmentList, DropOverlay, ImageViewer, markDroppedFolders, SentAttachments, UploadReview, useUploads } from './uploads';
+import { AttachmentList, DropOverlay, markDroppedFolders, SentAttachments, UploadReview, useUploads } from './uploads';
 import { photoLinks } from './photo-links';
 import { copyWith } from './copy-status';
 import { BranchArrows, CopyMessage, RetryMenu, RewindMenu } from './message-actions';
@@ -108,6 +108,7 @@ const Pictures = lazy(() => import('./pictures'));
 const Canvas = lazy(() => import('./canvas').then(({ Canvas }) => ({ default: Canvas })));
 const ShortcutsSheet = lazy(() => import('./shortcuts-sheet'));
 const Onboarding = lazy(() => import('./onboarding').then(({ Onboarding }) => ({ default: Onboarding })));
+const ImageViewer = lazy(() => import('./image-viewer').then(({ ImageViewer }) => ({ default: ImageViewer })));
 const Palette = lazy(() => import('./palette').then(({ Palette }) => ({ default: Palette })));
 const TaskControls = lazy(() => import('./task-controls').then(({ TaskControls }) => ({ default: TaskControls })));
 const Fleet = lazy(() => import('./fleet').then(({ Fleet }) => ({ default: Fleet })));
@@ -532,10 +533,11 @@ function App() {
     root.dataset.theme = data.theme;
     root.dataset.accent = data.accent ?? defaultAccent;
     root.dataset.readingFont = data.readingFont ?? 'sans';
+    root.dataset.motion = data.reduceMotion ? 'reduced' : '';
     for (const [name, value] of Object.entries(fontVariables(data.fonts))) {
       if (value) root.style.setProperty(name, value); else root.style.removeProperty(name);
     }
-  }, [data.theme, data.accent, data.readingFont, data.fonts]);
+  }, [data.theme, data.accent, data.readingFont, data.reduceMotion, data.fonts]);
 
   useEffect(() => {
     if (!toast) return;
@@ -659,7 +661,7 @@ function App() {
     stream.current.text = '';
     stream.current.thinking = '';
     setStreamThinking('');
-    if (!queued) { drafts.current.discard(draftSlot(target.id, target.projectId)); setDraft(''); }
+    if (!queued) { motions?.liftText(compose.current); drafts.current.discard(draftSlot(target.id, target.projectId)); setDraft(''); }
     beginMessageEntry(target);
     setOutgoing(value); setOutgoingFiles(uploads); setStreamText(''); setStatus(''); setPending(target.id);
     const result = await window.orbit.send(target.id, value, { workspaceFiles: queued ? [] : attachments, uploads: uploads.map(file => file.id),
@@ -886,6 +888,11 @@ function App() {
     setNarrowSidebar(false);
     setView(next);
   }
+  // From a click on the page itself. Shortcuts and commands call the plain functions and stay instant.
+  const shift = (change: () => void) => motions ? motions.switchView(change) : change();
+  const show = (next: typeof view) => shift(() => navigate(next));
+  const openChat = (id: string) => shift(() => changeThread(id));
+  const closeView = () => show('thread');
   function toggleTemporary() {
     if (thread?.temporary) {
       for (const key of canvasDrafts.current.keys()) if (key.startsWith(thread.id + ':')) canvasDrafts.current.delete(key);
@@ -1470,9 +1477,9 @@ function App() {
         </div>
         <div className="sidebar-top">
           <button className="sidebar-row new-chat" onClick={() => void newThread('chat')}><Icon name="plus" size={18}/><span>{uiText(en.new_chat)}</span><kbd>{uiText(en.ctrl_n)}</kbd></button>
-          <button className={'sidebar-row' + (view === 'fleet' ? ' active' : '')} aria-current={view === 'fleet' ? 'page' : undefined} onClick={() => navigate('fleet')}><Icon name="fleet" size={18}/><span>{uiText(en.task_fleet)}</span></button>
+          <button className={'sidebar-row' + (view === 'fleet' ? ' active' : '')} aria-current={view === 'fleet' ? 'page' : undefined} onClick={() => show('fleet')}><Icon name="fleet" size={18}/><span>{uiText(en.task_fleet)}</span></button>
           <button className="sidebar-row" onClick={() => setPaletteOpen(true)}><Icon name="search" size={18}/><span>{uiText(en.search)}</span><kbd>{uiText(en.ctrl_k)}</kbd></button>
-          <button className={'sidebar-row' + (view === 'library' ? ' active' : '')} aria-current={view === 'library' ? 'page' : undefined} onClick={() => navigate('library')}><Icon name="book" size={18}/><span>{uiText(en.library)}</span></button>
+          <button className={'sidebar-row' + (view === 'library' ? ' active' : '')} aria-current={view === 'library' ? 'page' : undefined} onClick={() => show('library')}><Icon name="book" size={18}/><span>{uiText(en.library)}</span></button>
         </div>
         <nav className="history scroll" aria-label={uiText(en.chats)}>
           <section><div className="projects-label"><h2>{uiText(en.projects)}</h2>
@@ -1492,7 +1499,7 @@ function App() {
                 if (menu.contains(event.target as Node)) return;
                 event.preventDefault(); menu.open = true;
               }}>
-              <button className="chat-history-title" title={item.title} aria-current={item.id === active && view === 'thread' ? 'page' : undefined} onClick={() => changeThread(item.id)}>{item.title}</button>
+              <button className="chat-history-title" title={item.title} aria-current={item.id === active && view === 'thread' ? 'page' : undefined} onClick={() => openChat(item.id)}>{item.title}</button>
               <details className="thread-actions" name="chat-actions" onToggle={event => {
                 const target = event.currentTarget;
                 setChatMenu(previous => target.open ? target : previous === target ? undefined : previous);
@@ -1525,9 +1532,9 @@ function App() {
           </section>)}
         </nav>
         <div className="sidebar-foot">
-          <button className={'sidebar-row' + (view === 'phone' ? ' active' : '')} aria-current={view === 'phone' ? 'page' : undefined} onClick={() => navigate('phone')}><Icon name="phone" size={18}/><span>{uiText(en.phone)}</span><i className={phoneHealth?.status === 'paired' ? 'phone-dot paired' : 'phone-dot'}/></button>
-          <div className="profile-row"><Suspense fallback={<span/>}><ProfileMenu name={data.personal?.name || uiText(en.orbit)} manage={() => navigate('settings')}/></Suspense>
-            <button className="icon-plain" aria-label={uiText(en.settings)} title={uiText(en.settings)} onClick={() => navigate('settings')}><Icon name="gear" size={18}/></button>
+          <button className={'sidebar-row' + (view === 'phone' ? ' active' : '')} aria-current={view === 'phone' ? 'page' : undefined} onClick={() => show('phone')}><Icon name="phone" size={18}/><span>{uiText(en.phone)}</span><i className={phoneHealth?.status === 'paired' ? 'phone-dot paired' : 'phone-dot'}/></button>
+          <div className="profile-row"><Suspense fallback={<span/>}><ProfileMenu name={data.personal?.name || uiText(en.orbit)} manage={() => show('settings')}/></Suspense>
+            <button className="icon-plain" aria-label={uiText(en.settings)} title={uiText(en.settings)} onClick={() => show('settings')}><Icon name="gear" size={18}/></button>
           </div>
         </div>
         {!narrow && <div className="sidebar-resizer" role="separator" aria-label={uiText(en.resize_navigation)}
@@ -1597,12 +1604,12 @@ function App() {
               focusConnection={connectionFocus} onConnectionFocus={() => setConnectionFocus(false)} voiceMissing={voice.count === 0}
               update={next => setData(current => typeof next === 'function' ? next(current)
                 : { ...next, threads: current.threads, relay: current.relay })}
-              close={() => setView('thread')} runSetup={() => setSetup(true)}
+              close={closeView} runSetup={() => setSetup(true)}
             openWhatsNew={whatsNewAvailable ? () => setWhatsNew('settings') : undefined}
           unarchive={item => changeChatFlags(item, 'archive', false)} deleteChat={item => openChatDialog('delete', item)}/></Suspense> :
-          view === 'library' ? <Suspense fallback={<p className="startup-state" role="status">{uiText(en.opening_library)}</p>}><Library data={data} update={setData} openChat={changeThread} initial={fixture === 'personas' ? 'persona' : fixture === 'backups' ? 'backups' : fixture === 'plugins' ? 'plugins' : 'prompts'} reviewPlugin={fixture === 'plugins'} close={() => setView('thread')} usePrompt={value => { setDraft(value); setView('thread'); requestAnimationFrame(() => compose.current?.focus()); }}/></Suspense> :
-          view === 'phone' ? <Suspense fallback={<p className="startup-state" role="status">{uiText(en.opening_phone)}</p>}><Phone close={() => setView('thread')} onHealth={setPhoneHealth}/></Suspense> :
-          view === 'fleet' ? <Suspense fallback={<section className="settings"><div className="page-inner" role="status">{uiText(en.loading_fleet)}</div></section>}><Fleet browsePages={Boolean(data.browsePages)} openSettings={() => setView('settings')} close={() => setView('thread')}/></Suspense> : <>
+          view === 'library' ? <Suspense fallback={<p className="startup-state" role="status">{uiText(en.opening_library)}</p>}><Library data={data} update={setData} openChat={openChat} initial={fixture === 'personas' ? 'persona' : fixture === 'backups' ? 'backups' : fixture === 'plugins' ? 'plugins' : 'prompts'} reviewPlugin={fixture === 'plugins'} close={closeView} usePrompt={value => { setDraft(value); setView('thread'); requestAnimationFrame(() => compose.current?.focus()); }}/></Suspense> :
+          view === 'phone' ? <Suspense fallback={<p className="startup-state" role="status">{uiText(en.opening_phone)}</p>}><Phone close={closeView} onHealth={setPhoneHealth}/></Suspense> :
+          view === 'fleet' ? <Suspense fallback={<section className="settings"><div className="page-inner" role="status">{uiText(en.loading_fleet)}</div></section>}><Fleet browsePages={Boolean(data.browsePages)} openSettings={() => show('settings')} close={closeView}/></Suspense> : <>
           {thread?.temporary && <div className="temporary-banner"><span><Icon name="temporary" size={16}/>{uiText(en.temporary_chat_it_won_t_be_saved)}</span></div>}
           {thread?.workspace && <div className="scope-bar"><Icon name="folder" size={16}/><span title={thread.workspace}>{thread.workspace}</span><button className="secondary" onClick={() => void showFiles()}>{uiText(en.browse_files)}</button>{thread.instructions && <button className="secondary" onClick={() => { setFiles(undefined); setPreview({ title: uiText(en.l10n_notes_for_orbit), text: thread.instructions! }); }}>{uiText(en.notes)}</button>}</div>}
           {!historyDismissed && data.historyNotice && <div className="history-notice voice-notice" role="status">
@@ -1629,14 +1636,14 @@ function App() {
           }}>
             {project && !thread && !visiblePending ? <Suspense fallback={null}><ProjectPage key={project.id} project={project} update={updateProject}
               chats={data.threads.filter(item => item.projectId === project.id && !item.archived)}
-              openChat={changeThread} openFile={file => void showUpload(file)} deleteProject={() => setProjectDialog('delete')}/></Suspense>
+              openChat={openChat} openFile={file => void showUpload(file)} deleteProject={() => setProjectDialog('delete')}/></Suspense>
             : !thread?.messages.length && !visiblePending ? mode === 'chat' ? <EmptyChat key={active ?? 'new'}
               persona={data.personas.find(persona => persona.name === (thread?.persona ?? data.activePersona))}
               name={thread?.temporary ? undefined : data.personal?.name} projectName={project?.name}
               attach={pickFiles} setPrompt={text => { setDraft(text); compose.current?.focus(); }}
               recent={data.threads.filter(item => item.id !== active && !item.archived && !item.temporary && item.messages.length)
                 .sort((a, b) => b.updated - a.updated).slice(0, 3)}
-              openChat={id => changeThread(id)} phonePaired={phoneHealth?.status === 'paired'} openPhone={() => navigate('phone')}/>
+              openChat={openChat} phonePaired={phoneHealth?.status === 'paired'} openPhone={() => show('phone')}/>
             : <EmptyTask hasWorkspace={inTask} openFolder={() => void chooseWorkspace()}/>
             : <div className="messages" role="log" aria-label={uiText(en.messages)} aria-relevant="additions"
               aria-busy={Boolean(visiblePending)} key={active}
@@ -1929,7 +1936,7 @@ function App() {
     </Suspense>}
     {whatsNew && <Suspense fallback={null}><WhatsNew carriedSettings={upgradedCleanly} close={closeWhatsNew}/></Suspense>}
     {dropping && <DropOverlay/>}
-    {viewImage && !saveProposal && <ImageViewer file={viewImage} close={() => setViewImage(undefined)} save={() => void saveImage()}/>}
+    {viewImage && !saveProposal && <Suspense fallback={null}><ImageViewer file={viewImage} close={() => setViewImage(undefined)} save={() => void saveImage()}/></Suspense>}
     {saveProposal && <div className="overlay" onKeyDown={keepDialogFocus}><section className="modal" role="dialog" aria-modal="true" aria-label={uiText(en.approve_file_export)}><h2>{uiText(en.save_this_file)}</h2><p className="path-text">{saveProposal.path}</p><div className="form-actions"><button type="button" className="secondary" onClick={() => void decideSave(false)}>{uiText(en.cancel)}</button><button type="button" className="primary" onClick={() => void decideSave(true)}>{uiText(en.approve)}</button></div></section></div>}
     {memoryDraft !== undefined && <div className="overlay" onKeyDown={keepDialogFocus}><form className="modal" role="dialog" aria-modal="true" aria-label={uiText(en.remember_this)}
       onSubmit={event => { event.preventDefault(); void remember(); }}>

@@ -9,7 +9,8 @@ import { BranchArrows } from '../src/ui/message-actions';
 import { ModelMenu } from '../src/ui/model-menu';
 import { Onboarding } from '../src/ui/onboarding';
 import { Palette } from '../src/ui/palette';
-import { AttachmentList, ImageViewer } from '../src/ui/uploads';
+import { ImageViewer } from '../src/ui/image-viewer';
+import { AttachmentList } from '../src/ui/uploads';
 import { WhatsNew } from '../src/ui/whats-new';
 
 const noop = () => {};
