@@ -35,6 +35,13 @@ export function driveApps(value: unknown): DriveApps {
   return { only: appList(record.only), never: appList(record.never) };
 }
 
+/** The app a request such as "open Calculator" names, if the owner put that very name on the "only" list. Nothing else can be opened. */
+export function appToOpen(goal: string, policy: DriveApps) {
+  const wanted = /^(?:open|launch|start) (.+?)[.!]*$/i.exec(goal.trim())?.[1];
+  const entry = wanted && policy.only.find(item => key(item) === key(wanted));
+  return entry && appAllowed({ app: entry, exe: entry }, policy) ? entry : undefined;
+}
+
 /**
  * Whether Drive may work in this app. The app is matched by its display name or its executable,
  * without .exe and ignoring case. An empty "only" list means any app that is not refused.

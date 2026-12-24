@@ -1,10 +1,10 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { DriveApps, DriveOverlayPoints, DriveRequest, DriveTiming, DriveView } from '../../drive-types';
 import type { Connection } from '../../shared';
-import { appAllowed } from './apps';
+import { appAllowed, appToOpen } from './apps';
 import { pictureSize } from './computer-use';
 import { answerWindow, type WindowPermission } from './question';
-import { openScreen, RefusedWindow, type Control, type Reading } from './screen';
+import { openScreen, openStartApp, RefusedWindow, type Control, type Reading } from './screen';
 import { review, reviewSemantic } from './gate';
 import { guideTargets, planGuide } from './guide';
 import { fastAction } from './fast';
@@ -69,7 +69,8 @@ export class DriveSession {
     private readonly watch: DriveWatcher = () => {},
     private readonly presented: (id: number, signal: AbortSignal) => Promise<void> = async () => {},
     private readonly guide = planGuide,
-    private readonly appNotes: (exe: string) => readonly string[] = () => []) {}
+    private readonly appNotes: (exe: string) => readonly string[] = () => [],
+    private readonly openApp = openStartApp) {}
 
   get available() { return this.enabled && !this.active; }
   get busy() { return Boolean(this.active); }
@@ -133,6 +134,7 @@ export class DriveSession {
     const steps = () => done.length ? ': ' + done.join('; ') + '.' : '.';
     let app = '', exe = '';
     let pointing = false;
+    let opening = '';
     const interactive = live || mode === 'semantic';
     let controlId = ++this.serial;
     let interrupted = false;
@@ -194,6 +196,15 @@ export class DriveSession {
     try {
       begin();
       signal.throwIfAborted();
+      // Only the owner's own words in Settings open an app. A task's goal is written by a model.
+      const wanted = source === 'settings' && (mode === 'drive' || mode === 'dry') ? appToOpen(goal, this.apps()) : undefined;
+      if (wanted) {
+        if (mode === 'dry') return end('finished', 'Dry-run · Open ' + wanted + ' · No input sent.');
+        opening = wanted;
+        await this.openApp(wanted, signal);
+        signal.throwIfAborted();
+        return end('finished', 'Opened ' + wanted + '.');
+      }
       port = this.open(true, signal, reason => reason === 'pause' ? pause(true) : controller.abort(), 'any', mode === 'guide' ? speakGuide ? 'guide-voice' : 'guide' : mode === 'semantic' ? mode : mode === 'dry', this.apps);
       const completed: Action[] = [];
       // Readings in a row that went out of date before their step could run.
@@ -320,6 +331,7 @@ export class DriveSession {
     } catch (error) {
       // Do not surface provider responses, native diagnostics, screen text or request contents.
       if (rejected) return end('stopped', 'Step rejected. Drive stopped.');
+      if (opening && !signal.aborted) return end('stopped', 'Drive couldn’t open ' + opening + '. Use its exact name from the Start menu.');
       if (pointing) return end('stopped', 'Guide dismissed. No input sent.');
       if (error instanceof RefusedWindow) return end('stopped', 'Drive is not allowed in ' + error.message + '. Change the app lists in Settings > Screen and voice control.');
       const before = done.length ? ' Done before that' + steps() : '';

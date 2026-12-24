@@ -10,6 +10,7 @@
   "scripts": {
     "test": "vitest run",
     "test:ui-flows": "node test/ui-flows/run.mjs",
+    "benchmark:drive": "node scripts/drive-benchmark.mjs",
     "test:accessibility": "node test/ui-flows/accessibility.mjs",
     "pictures": "node test/ui-flows/pictures.mjs",
     "pictures:fares": "node test/ui-flows/fares.mjs",

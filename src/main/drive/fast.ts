@@ -1,5 +1,6 @@
 import { isEditor, type DriveKind } from '../../drive-types';
-import type { Action } from './planner';
+import { viewAllowed } from './gate';
+import type { Action, ViewCommand } from './planner';
 import type { Control, Reading } from './screen';
 
 // One-step requests that need no model: the request names a visible control, a scroll or text to type.
@@ -45,6 +46,21 @@ const fixedPhrases: Record<string, string> = {
   'scroll up a little': 'Scroll up 1',
 };
 
+const views: Record<string, ViewCommand> = {
+  'next tab': 'next-tab', 'go to the next tab': 'next-tab', 'switch to the next tab': 'next-tab',
+  'previous tab': 'previous-tab', 'go to the previous tab': 'previous-tab', 'switch to the previous tab': 'previous-tab',
+  'zoom in': 'zoom-in', 'zoom out': 'zoom-out', 'reset zoom': 'zoom-reset', 'reset the zoom': 'zoom-reset',
+};
+const places = ['first', 'second', 'third', 'fourth', 'fifth'];
+/** "Tab 3" or "the last tab", counted the way Windows lists the tabs. A tab with a private name keeps its place but can't be chosen. */
+function placedTab(reading: Reading, text: string) {
+  const match = /^(?:(?:go|switch) to |open |select )?(?:the )?(?:tab (\d{1,2})|(first|second|third|fourth|fifth|last) tab)$/i.exec(text);
+  if (!match) return undefined;
+  const tabs = reading.controls.filter(control => control.kind === 'tab');
+  const tab = match[1] ? tabs[+match[1] - 1] : match[2].toLowerCase() === 'last' ? tabs.at(-1) : tabs[places.indexOf(match[2].toLowerCase())];
+  return tab?.hidden ? undefined : tab;
+}
+
 export function fastAction(goal: string, reading: Reading, completed: readonly Action[], phrases = true): Action | undefined {
   const plain = goal.trim().replace(/[.!]+$/, '');
   const text = phrases && Object.hasOwn(fixedPhrases, plain.toLowerCase()) ? fixedPhrases[plain.toLowerCase()] : plain;
@@ -66,6 +82,11 @@ export function fastAction(goal: string, reading: Reading, completed: readonly A
   } else if (click) {
     const target = named(reading, click[1], click[2]?.toLowerCase()) ?? (click[2] ? named(reading, click[1] + ' ' + click[2]) : undefined);
     if (target) action = { op: 'click', id: target.id };
+  }
+  if (!action && phrases) {
+    const tab = placedTab(reading, plain), view = Object.hasOwn(views, plain.toLowerCase()) ? views[plain.toLowerCase()] : undefined;
+    if (tab) action = { op: 'click', id: tab.id };
+    else if (view && viewAllowed(reading, view)) action = { op: 'view', name: view };
   }
   if (!action) return undefined;
   return completed.length ? { op: 'done' } : action;
