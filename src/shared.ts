@@ -670,7 +670,11 @@ export interface Orbit {
   fleetCreateTask(input: { title?: string; goal: string; provider: ProviderKind | 'any'; model: string; maxTurns?: number;
     workspace?: string; confirmedWorkspace?: string; autonomy?: 'review' | 'auto'; budgetHours?: number; spendCapUsd?: number; separate?: boolean; browse?: 'ask' | 'allow'; readPage?: string;
     /** An agent program in place of a model. `agentBill` says that the owner knows the cap doesn't cover it. */
-    agent?: string; agentBill?: boolean }): Promise<Reply<FleetTask>>;
+    agent?: string; agentBill?: boolean;
+    /** A project folder on a server, reached with the owner's own ssh. */
+    server?: { host: string; path: string } }): Promise<Reply<FleetTask>>;
+  /** Connects once with the owner's own ssh and gives the folder's real path there. */
+  fleetCheckServer(host: string, path: string): Promise<Reply<import('./fleet-types').FleetServer>>;
   /** Ends a fleet task's separate copy: keep its work on the branch, or discard both. */
   fleetFinishCopy(id: string, mode: 'keep' | 'discard'): Promise<Reply<{ branch: string; committed: boolean }>>;
   /** Saves a schedule that starts the task again and again while Orbit is open. */

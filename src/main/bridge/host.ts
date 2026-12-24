@@ -268,9 +268,10 @@ export class PhoneHost implements DeskHost {
 
   stop(id: string) { this.deps.stop(this.visible(id)); }
 
-  /** Tasks without a folder, and those whose own folder is shared. Ending a separate copy does not make its task public. */
+  /** Tasks without a folder, and those whose own folder is shared. A folder on a server can't be shared, so its task stays on the PC. Ending a separate copy does not make its task public. */
   private sharedFleetTasks() {
     return this.fleet().tasks().filter(task => {
+      if (task.server) return false;
       const folder = task.group?.source ?? task.worktree?.source ?? task.workspace ?? task.endedSource;
       return folder === undefined || this.deps.allows(folder);
     });

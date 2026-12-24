@@ -6,7 +6,7 @@ import type { ProviderKind } from './shared';
 export type FleetAccessRequest =
   /** An agent program by its name. It always works in a separate copy. */
   | { kind: 'agent'; name: string; key?: boolean; workspace?: string; autonomy?: FleetAutonomy; spendCapUsd?: number }
-  | { kind: 'task'; provider: ProviderKind | 'any'; model: string; workspace?: string; autonomy?: FleetAutonomy; separate?: boolean;
+  | { kind: 'task'; provider: ProviderKind | 'any'; model: string; workspace?: string; server?: { host: string; path: string }; autonomy?: FleetAutonomy; separate?: boolean;
       browse?: FleetBrowse; readPage?: string; spendCapUsd?: number }
   | { kind: 'plan'; model: string; tasks: { name: string; scope: string }[] }
   | { kind: 'lead'; provider: ProviderKind; model: string; models?: LeadModel[]; capUsd?: number; workerCapUsd?: number }
@@ -33,8 +33,9 @@ export interface AccessModel {
 /**
  * none: no command tool. unavailable: the tool exists, but commands can't start on this system.
  * `temp` is the other folder that approved commands can write to.
+ * server: approved commands run on the server, where Orbit has no sandbox.
  */
-export type AccessCommands = 'none' | 'unavailable' | { temp: string };
+export type AccessCommands = 'none' | 'unavailable' | 'server' | { temp: string };
 
 export interface FleetAccess {
   /** A separate program does the work, so most of what it can touch isn't Orbit's to limit. */
@@ -42,7 +43,7 @@ export interface FleetAccess {
   /** The agent gets one of the owner's Anthropic keys. */
   agentKey?: true;
   /** 'worker-copy' is one folder in a copy for each worker. */
-  place: 'none' | 'folder' | 'copy' | 'worker-copy';
+  place: 'none' | 'folder' | 'server' | 'copy' | 'worker-copy';
   /** The folder itself, or the folder that holds the copies. */
   path?: string;
   /** Absent while no plan names the folders yet. `writes` is false for a worker that has no tool that changes files. */

@@ -25,13 +25,18 @@ async function workspaceText(workspace: Workspace, file: string) {
   return { ...target, text: target.stat ? await workspace.text(file, 262_144) : null };
 }
 
+/** The new text of a file, for a whole new text or for one exact replacement. */
+export function textChange(before: string | null, value: string, find?: string): string {
+  if (find !== undefined && before === null) throw new Error('The file to edit does not exist.');
+  const next = find === undefined ? value : replaceExactlyOnce(before!, find, value);
+  if (Buffer.byteLength(next, 'utf8') > 262_144 || next.includes('\u0000')) throw new Error('Choose UTF-8 text within the writing limit.');
+  if (before === next) throw new Error('This change would leave the file as it is.');
+  return next;
+}
+
 export async function previewWrite(workspace: Workspace, file: string, value: string, find?: string): Promise<WorkspaceChange> {
   const target = await workspaceText(workspace, file);
-  if (find !== undefined && target.text === null) throw new Error('The file to edit does not exist.');
-  const next = find === undefined ? value : replaceExactlyOnce(target.text!, find, value);
-  if (Buffer.byteLength(next, 'utf8') > 262_144 || next.includes('\u0000')) throw new Error('Choose UTF-8 text within the writing limit.');
-  if (target.text === next) throw new Error('This change would leave the file as it is.');
-  return { path: target.local.split(path.sep).join('/'), before: target.text, after: next };
+  return { path: target.local.split(path.sep).join('/'), before: target.text, after: textChange(target.text, value, find) };
 }
 
 async function currentMatches(workspace: Workspace, change: WorkspaceChange) {

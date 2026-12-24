@@ -171,6 +171,18 @@ export const screens = {
     await page.getByLabel('Variables, one NAME=value per line').fill('no value'); await button(page, 'Save for this project').click(); await visible(page.getByText('Write each variable once, as NAME=value.'));
   } },
   'fleet, prepared copies': { route: 'fleet', scene: 'fleet-prepared', open: async page => { await fleet(page, 'tasks'); await visible(page.getByText('Ended with code 1')); await unfold(page); } },
+  'fleet, server folder': { route: 'fleet', scene: 'fleet', open: async page => {
+    await fleet(page, 'create'); await button(page, 'Use a folder on a server').click();
+    await page.getByLabel('Server, as you type it after ssh').fill('devbox'); await page.getByLabel('Project folder on the server').fill('~/tides');
+    await button(page, 'Connect').click(); await visible(page.getByText('devbox:/home/me/tides'));
+    await page.getByLabel('Model', { exact: true }).fill('gpt-5-mini'); await visible(page.getByText('There is no sandbox there.')); await unfold(page);
+  } },
+  'fleet, server refused': { route: 'fleet', scene: 'fleet', open: async page => {
+    await fleet(page, 'create'); await button(page, 'Use a folder on a server').click();
+    await page.getByLabel('Server, as you type it after ssh').fill('nowhere'); await page.getByLabel('Project folder on the server').fill('~/tides');
+    await button(page, 'Connect').click(); await visible(page.getByText('Your PC can’t find nowhere'));
+  } },
+  'fleet, server asks': { route: 'fleet', scene: 'fleet-server', open: async page => { await fleet(page, 'tasks'); await visible(page.getByText('Run a command on devbox')); await unfold(page); } },
   'fleet, agent asks': { route: 'fleet', scene: 'fleet-agent', open: async page => { await fleet(page, 'tasks'); await visible(page.getByText('Gemini CLI wants to run a command')); await unfold(page); } },
   'plan a goal': { route: 'fleet', open: async page => { await fleet(page, 'plan'); await unfold(page); } },
   'plan a goal, preview': { route: 'fleet', open: async page => {

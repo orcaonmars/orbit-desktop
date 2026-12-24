@@ -234,6 +234,7 @@ const orbit: Orbit = {
   fleetUpdateKey: (id, patch) => ipcRenderer.invoke('orbit:fleetUpdateKey', id, patch),
   fleetRemoveKey: id => ipcRenderer.invoke('orbit:fleetRemoveKey', id),
   fleetCreateTask: input => ipcRenderer.invoke('orbit:fleetCreateTask', input),
+  fleetCheckServer: (host, path) => ipcRenderer.invoke('orbit:fleetCheckServer', host, path),
   fleetControl: (id, action) => ipcRenderer.invoke('orbit:fleetControl', id, action),
   fleetCreateSchedule: input => ipcRenderer.invoke('orbit:fleetCreateSchedule', input),
   fleetScheduleControl: (id, action) => ipcRenderer.invoke('orbit:fleetScheduleControl', id, action),

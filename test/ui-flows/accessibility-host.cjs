@@ -66,6 +66,8 @@ const fleetTasks = [
     approval: { id: 'approval-1', kind: 'run_command', summary: 'Run a command', detail: 'npm.cmd run build', params: { command: 'npm.cmd run build' }, requestedAt: now, flags: ['script'] } },
   ...tasks,
 ];
+const serverTask = { ...tasks[0], id: 'fx-server', title: 'Check the tide tables', status: 'needs-attention', health: 'healthy', guidance: undefined, workspace: undefined, server: { host: 'devbox', path: '/home/me/tides', id: '1' },
+  approval: { id: 'server-1', kind: 'run_command', summary: 'Run a command on devbox', detail: 'npm test', params: { command: 'npm test' }, requestedAt: now, flags: ['server'] } };
 const agentTask = { ...tasks[0], id: 'fx-agent', title: 'Tidy the tide notes', provider: 'agent', model: 'Gemini CLI', status: 'needs-attention', health: 'healthy', turns: [], guidance: undefined, workspace: 'D:\\Orbit\\copy', spendCapMicros: 2e6,
   worktree: { root: 'D:\\Orbit\\copy', branch: 'orbit/tidy-the-tide-notes', source: 'D:\\Projects\\guide' },
   agent: { id: 'gemini', name: 'Gemini CLI', ownBill: true, latest: 'Reading the notes', changed: { count: 1, paths: ['tides.md'] }, notes: [{ at: now, title: 'Edit .env', answer: 'refused', reason: 'Orbit skips secret files.' }] },
@@ -91,7 +93,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
   const add = (chat, parentId, message) => { Object.assign(chat, addChild(chat, parentId, message)); chat.messages = activePath(chat); };
   const fleet = () => ({ now: Date.now(), concurrency: 3, savedKeys: [{ connectionId: 'saved', provider: 'openai', name: 'Work account', mask: '••••9Kd2' }],
     keys: scene === 'fleet-empty' ? [] : keys.map(key => ({ ...key, state: !key.enabled ? 'disabled' : key.cooldownUntil ? 'cooling' : 'ready' })),
-    tasks: scene === 'fleet-agent' ? [agentTask] : scene === 'fleet-prepared' ? preparedTasks : scene.startsWith('fleet') && scene !== 'fleet-empty' ? fleetTasks.map(task => finished && task.status === 'running' ? { ...task, status: 'done', health: 'finished' } : task) : [],
+    tasks: scene === 'fleet-agent' ? [agentTask] : scene === 'fleet-server' ? [serverTask] : scene === 'fleet-prepared' ? preparedTasks : scene.startsWith('fleet') && scene !== 'fleet-empty' ? fleetTasks.map(task => finished && task.status === 'running' ? { ...task, status: 'done', health: 'finished' } : task) : [],
     schedules: scene === 'fleet-empty' ? [] : [schedule],
     totals: { keys: 4, ready: 2, cooling: 1, requests: 97, tokens: 394_500, rateLimits: 2, running: 1, queued: 0 },
     lead: { full: scene === 'lead-start', run: leads[scene],
@@ -99,6 +101,11 @@ module.exports = ({ app, state, phone, replace, send }) => {
 
   replace('initial', () => { if (scene === 'load-error') throw new Error('Orbit could not read its saved chats.'); return state; });
   replace('fleetSnapshot', fleet);
+  replace('fleetAccess', request => {
+    if (!request.server) throw new Error('No sample.');
+    return { place: 'server', path: request.server.host + ':' + request.server.path, edits: 'ask', commands: 'server', checks: 'none', web: 'off', models: [{ provider: 'openai', model: request.model, billing: 'key', keys: 2 }] };
+  });
+  replace('fleetCheckServer', host => { if (host === 'nowhere') throw new Error('Your PC can’t find nowhere. Check the name.'); return { host, path: '/home/me/tides', id: '1' }; });
   replace('fleetAgents', () => [{ id: 'claude-code', name: 'Claude Code (your install)', command: 'claude -p', found: true }, { id: 'claude-acp', name: 'Claude Code (your API key)', command: 'claude-agent-acp', found: true, key: true }, { id: 'codex-app', name: 'Codex (your install)', command: 'codex app-server', found: true }, { id: 'gemini', name: 'Gemini CLI', command: 'gemini --acp', found: true }, { id: 'opencode', name: 'OpenCode', command: 'opencode acp', found: false },
     { id: 'own-1', name: 'Museum agent', command: 'museum-agent --acp', found: true, own: true }]);
   replace('mcpStatus', () => ({ policies: {}, problems: ['The server “Notes” has no command.'], servers: [{ name: 'Field guide', command: 'guide', tools: ['lookup', 'tides'] },
