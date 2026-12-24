@@ -64,6 +64,10 @@ for (const [theme, extra] of [
           expect(contrast(palette[edge], palette[bg]), name + ' ' + edge + ' edge on ' + bg).toBeGreaterThanOrEqual(3);
         }
       }
+      const inset = rgb(palette.surface).map((value, index) => value * .55 + rgb(palette.bg)[index] * .45);
+      for (const bg of [...['bg', 'surface', 'surface-2', 'raised'].map(bg => palette[bg]), inset]) {
+        expect(contrast(palette['field-line'], bg), 'field edge on ' + bg).toBeGreaterThanOrEqual(3);
+      }
       expect(contrast(palette['on-accent'], palette['accent-fill']), name + ' text on fill').toBeGreaterThanOrEqual(4.5);
       const [fill, toward] = [rgb(palette['accent-fill']), rgb(palette['hover-toward'])];
       expect(contrast(palette['on-accent'], fill.map((value, index) => value * .88 + toward[index] * .12)), name + ' text on a hovered fill').toBeGreaterThanOrEqual(4.5);
@@ -101,6 +105,17 @@ it('styles buttons in one place', () => {
     .filter(([, body]) => /(^|;)\s*(font|font-size|font-weight|padding|min-height|border-radius)\s*:/.test(body));
   expect(looks.map(([selector]) => selector.trim())).toEqual([]);
   expect(css.match(/^\.primary,\.secondary/gm)).toHaveLength(1);
+});
+
+it('styles inputs in one place', () => {
+  const rules = css.replace(/\/\*[^]*?\*\//g, '').split('}').map(rule => rule.split('{')).filter(parts => parts.length === 2);
+  const field = /(input|select|textarea)(?!.*\[type=checkbox\])[\w.:()\[\]=-]*\s*(,|$)/;
+  // Only the shared rule colors and rounds a field. The canvas is a code page, and the forced-colors rules use system colors.
+  const looks = rules.filter(([selector, body]) => /\s(input|select|textarea|:is\((input|select))/.test(selector) && field.test(selector)
+    && /(^|;)\s*(border|border-radius|background|background-color)\s*:(?!\s*(0|none|1px solid ButtonText))/.test(body))
+    .map(([selector]) => selector.trim());
+  expect(looks[0]).toMatch(/^input:where/);
+  expect(looks.slice(1)).toEqual(['.composer textarea:focus-visible', '.canvas-editor-wrap textarea', '.quick-compose textarea', 'select:not([multiple])']);
 });
 
 it('starts from the default accent until a choice is known', () => {
