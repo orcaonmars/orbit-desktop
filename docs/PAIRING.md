@@ -1,7 +1,7 @@
 # Pair Orbit Desktop with Android
 
-Use a Windows PC and a [current Android build with phone control](https://github.com/orcaonmars/Orbit/blob/main/docs/DESKTOP-PREVIEW.md).
-The Android 1.1.0 release is for chat and photos. The older Python companion is not needed.
+Use a Windows PC and the [latest Orbit for Android](https://github.com/orcaonmars/Orbit/releases/latest).
+The older Python companion is not needed.
 
 1. Keep Orbit Desktop open. Connect both devices to the same trusted network.
    On the PC, open **Phone** and turn on **Let paired phones connect**.
