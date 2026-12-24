@@ -4,7 +4,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { draftPlanProblem, planLimits, type FleetPlan } from '../../fleet-plan';
 import { fleetLimits, spendCapFromUsd, spendCapNote, spendCapReached, spendUnpricedNote, type FleetTask } from '../../fleet-types';
 import { leadActive, leadActors, leadCheckStates, leadCostKinds, leadDecisions, leadEstimate, leadLimits, leadOutcomes, leadPhases, leadPresets, leadRoles, leadSpentUp, leadTaskStates, leadWholeStates, type LeadActor, type LeadApplyReview, type LeadAttempt, type LeadCheckView, type LeadClosing, type LeadCost, type LeadCostKind, type LeadDecision,
-  type LeadDecisionKind, type LeadModel, type LeadOpenTask, type LeadOutcome, type LeadPhase, type LeadPicks, type LeadPreset, type LeadRaceEntry, type LeadRaise, type LeadRole, type LeadRunView, type LeadStartInput, type LeadStatus, type LeadTaskState, type LeadUndoReview, type LeadUnfinished, type LeadWholeReview } from '../../fleet-lead';
+  type LeadDecisionKind, type LeadModel, type LeadOpenTask, type LeadOutcome, type LeadIssue, type LeadPhase, type LeadPicks, type LeadPreset, type LeadPull, type LeadPullReview, type LeadRaceEntry, type LeadRaise, type LeadRole, type LeadRunView, type LeadStartInput, type LeadStatus, type LeadTaskState, type LeadUndoReview, type LeadUnfinished, type LeadWholeReview } from '../../fleet-lead';
 import { isLocalProvider } from '../../shared';
 import { Workspace } from '../workspace';
 import { runsElsewhere } from '../ollama-cloud';
@@ -22,6 +22,8 @@ import { LeadScores } from './lead-scores';
 import { checkFiles, checkOutput, openCheckCopy, readChecks, removeCheckCopy, runChecks, suggestChecks, type CheckRunner } from './lead-check';
 import { branchOpen, changedPaths, clashes, commitChanges, dropRef, fileChanges, fileLine, fastForward, leadBranch, leadFolders, leadRef, moveRef, openPinned, patchText, prepareApply, readRef, removeCopy,
   stackCommit, treeOf, type PreparedApply } from './lead-git';
+import { listIssues, plainLine, readIssue } from './github';
+import { preparePull, publishPull, type PreparedPull } from './lead-pull';
 import { commitUndo, findApply, prepareUndo, provenApply, provenUndo, type AppliedWork, type PreparedUndo } from './lead-undo';
 
 export interface LeadMessage { role: 'system' | 'user'; content: string }
@@ -154,6 +156,9 @@ interface LeadRun {
   undoing?: { from: string; to: string };
   /** The commit that took the applied work out again. */
   undone?: string;
+  issue?: LeadRunView['issue'];
+  /** The branch the owner published. Saved as soon as GitHub has it, before the pull request is opened. */
+  pull?: LeadPull;
 }
 
 const version = 1;
@@ -166,6 +171,7 @@ const stuck = (task: LeadTask) => task.state === 'entered' && (task.trips ?? 0) 
 const pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms));
 const branchBusy = (branch: string) => 'The branch ' + branch + ' is open in a folder. Switch that folder to another branch first.';
 const reviewUndo = 'Review the changes again before undoing them.';
+const reviewPull = 'Review the pull request again before publishing it.';
 const tipChanged = 'The saved results changed outside Orbit. Start a new run.';
 const message = (error: unknown) => (error instanceof Error ? error.message : 'The step failed.').slice(0, 300);
 const dollars = (micros: number) => 'US$' + (micros / 1_000_000).toFixed(2);
@@ -253,6 +259,9 @@ export class LeadEngine {
   #picked?: string;
   #review?: { id: string; expires: number; prepared: PreparedApply; run: string };
   #undo?: { id: string; expires: number; prepared: PreparedUndo; run: string };
+  #pull?: { id: string; expires: number; prepared: PreparedPull; run: string; tested: LeadPullReview['tested'] };
+  /** The issue read last for the chosen folder. */
+  #issue?: LeadRunView['issue'];
   /** The owner's branch is being changed, or a prompt asks about it: applying or undoing. */
   #applying = false;
   /** The owner's build and test commands by project folder, newest last. */
@@ -337,7 +346,25 @@ export class LeadEngine {
   get busy() { return this.#applying || this.#starting || Boolean(this.#checkStop) || this.#run?.phase === 'planning' || this.#run?.phase === 'running'; }
 
   /** Only a folder chosen in the PC's own picker can start a run. */
-  picked(folder?: string) { this.#picked = folder; }
+  picked(folder?: string) { this.#picked = folder; this.#issue = undefined; }
+
+  #chosen(folder: unknown) {
+    if (typeof folder !== 'string' || !folder || folder !== this.#picked) throw new Error('Choose the project folder again.');
+    return folder;
+  }
+
+  /** Open issues of the chosen project, through the owner's own gh program. */
+  async issues(folder: unknown) { return listIssues(this.#chosen(folder)); }
+
+  /** One issue as a goal. Nothing starts: the owner reads it, can change it and starts the run. */
+  async issue(folder: unknown, number: unknown): Promise<LeadIssue> {
+    const place = this.#chosen(folder);
+    this.#issue = undefined;
+    const issue = await readIssue(place, number);
+    if (place !== this.#picked) throw new Error('Choose the project folder again.');
+    this.#issue = { repo: issue.repo, number: issue.number, title: issue.title };
+    return issue;
+  }
 
   /** Load the last run. Nothing continues by itself unless Full autonomy was on for it and still is. */
   async load() {
@@ -490,7 +517,9 @@ export class LeadEngine {
     if (this.active || this.#applying || this.#starting) throw new Error('Finish or stop the current run first.');
     const { goal, folder, capUsd, preset = 'balanced', maxOutputUsd, localFirst = false } = input ?? {};
     if (typeof goal !== 'string' || !goal.trim() || goal.length > planLimits.goal || /[\p{Cc}\p{Bidi_Control}]/u.test(goal)) throw new Error('Write one goal on a single line.');
-    if (typeof folder !== 'string' || !folder || folder !== this.#picked) throw new Error('Choose the project folder again.');
+    this.#chosen(folder);
+    const issue = input.issue === undefined ? undefined : this.#issue;
+    if (input.issue !== undefined && issue?.number !== input.issue) throw new Error('Choose the issue again.');
     const chosen = readLeadModel(input);
     if (input.models !== undefined && (!Array.isArray(input.models) || input.models.length > leadLimits.models)) throw new Error('Choose up to ' + leadLimits.models + ' models for the workers.');
     const allowed = input.models?.length ? input.models.map(readLeadModel) : [chosen];
@@ -533,13 +562,13 @@ export class LeadEngine {
       this.#review = undefined;
       this.#controller = new AbortController();
       const run: LeadRun = { id: randomUUID(), phase: 'planning', goal: goal.trim(), pin, lead, models, preset, capMicros, ...(workerCap ? { workerCap } : {}), ...(local.length ? { local } : {}), spent: 0, asking: 0, costs: [],
-        parallel: leadLimits.parallel, turns: leadLimits.turns, minutes: leadLimits.minutes, tasks: [], full: this.#full, log: [], createdAt: this.#now() };
+        parallel: leadLimits.parallel, turns: leadLimits.turns, minutes: leadLimits.minutes, tasks: [], full: this.#full, ...(issue ? { issue: { ...issue } } : {}), log: [], createdAt: this.#now() };
       this.#run = run;
       // Last in the list is the most recent, so the oldest project is the one forgotten.
       delete this.#picks[folder];
       this.#picks = Object.fromEntries([...Object.entries(this.#picks), [folder, { ...chosen, models: input.models?.length ? allowed : [], preset,
         ...(maxOutputUsd !== undefined ? { maxOutputUsd } : {}), ...(localFirst ? { localFirst } : {}) }] as const].slice(-leadLimits.picks));
-      this.#log(run, 'owner', 'goal-set');
+      this.#log(run, 'owner', 'goal-set', undefined, issue && issue.repo + '#' + issue.number);
       this.#draft(run);
       this.#options.changed();
       return run.id;
@@ -1383,6 +1412,66 @@ export class LeadEngine {
     }
   }
 
+  /** Show what a pull request would publish. This asks GitHub, and changes nothing there. */
+  async pullReview(): Promise<LeadPullReview> {
+    const run = this.#at('ready');
+    if (this.#applying) throw new Error('Wait for the current step to finish.');
+    this.#pull = undefined;
+    if (!run.tip || !run.branch) throw new Error('There is no finished work to publish.');
+    const { tip } = run;
+    if (await readRef(run.pin.folder, 'refs/heads/' + run.branch) !== tip) throw new Error('The candidate branch changed outside Orbit. Publish it yourself.');
+    const prepared = await preparePull(run.pin, run.id, tip);
+    const same = () => this.#run === run && run.phase === 'ready' && run.tip === tip && !this.#applying;
+    if (!same()) throw new Error(reviewPull);
+    if (!('repos' in prepared)) {
+      if (run.pull && run.pull.commit === tip && run.pull.url !== prepared.url) { run.pull.url = prepared.url; await this.#saved(); }
+      throw new Error('The pull request already has this result: ' + prepared.url);
+    }
+    const tested = this.#tested(run, await treeOf(run.pin.folder, tip));
+    if (!same()) throw new Error(reviewPull);
+    const review = this.#pull = { id: randomUUID(), expires: this.#now() + leadLimits.reviewMs, prepared, run: run.id, tested };
+    const { repos: _repos, known: _known, ...shown } = prepared, linked = run.issue && run.issue.repo === prepared.repo ? run.issue : undefined;
+    const names = run.tasks.flatMap((task, index) => planned(task, index) && task.role !== 'scout' && task.state === 'done' ? ['- ' + task.name] : []);
+    const title = linked?.title || run.goal;
+    return { id: review.id, expires: review.expires, ...shown, tested, title: title.length > 100 ? title.slice(0, 99).trimEnd() + '…' : title, body: [linked && 'Closes #' + linked.number, names.join('\n')].filter(Boolean).join('\n\n') };
+  }
+
+  /**
+   * Push the reviewed commit to its own branch on GitHub and open a pull request. `confirm` is a native prompt on this PC, asked
+   * fresh every time. No phone, mode or lead decision can stand in for it, so nothing here takes another actor.
+   */
+  async pull(id: unknown, title: unknown, body: unknown, confirm: (review: PreparedPull, title: string, tested: LeadPullReview['tested']) => Promise<boolean>) {
+    const run = this.#at('ready');
+    if (this.#applying) throw new Error('Wait for the current step to finish.');
+    const review = this.#pull;
+    const text = { title: typeof title === 'string' ? plainLine(title) : '', body: typeof body === 'string' ? body.replace(/\r\n?/g, '\n') : '' };
+    if (!text.title || text.title.length > leadLimits.pullTitle) throw new Error('Write a title of up to ' + leadLimits.pullTitle + ' characters.');
+    if (typeof body !== 'string' || text.body.length > leadLimits.pullBody || /[^\P{Cc}\n\t]/u.test(text.body)) throw new Error('Write a description of up to ' + leadLimits.pullBody + ' characters.');
+    this.#pull = undefined;
+    const current = () => review && review.id === id && review.run === run.id && this.#run === run && run.phase === 'ready' && run.tip === review.prepared.commit && this.#now() < review.expires;
+    if (!review || !current()) throw new Error(reviewPull);
+    this.#applying = true;
+    try {
+      if (!await confirm(review.prepared, text.title, review.tested)) return false;
+      if (!current() || this.#disposed) throw new Error(reviewPull);
+      const { commit, branch, repo } = review.prepared, detail = repo + ' ' + branch + ' ' + commit.slice(0, 12);
+      let pushed = false;
+      const pull = await publishPull(run.pin, review.prepared, text, async done => {
+        pushed = true;
+        run.pull = { ...done, ...(review.prepared.update ? { url: review.prepared.update } : {}) };
+        this.#log(run, 'owner', 'branch-pushed', undefined, detail);
+        await this.#save();
+      });
+      run.pull = pull;
+      if (pushed) this.#log(run, 'owner', review.prepared.update ? 'pull-updated' : 'pull-opened', undefined, pull.url);
+      await this.#save();
+      return true;
+    } finally {
+      this.#applying = false;
+      this.#options.changed();
+    }
+  }
+
   async dispose() {
     this.#disposed = true;
     this.#controller.abort(new Error('Orbit is closing.'));
@@ -2197,6 +2286,7 @@ export class LeadEngine {
       ...(run.approval ? { approval: { ...run.approval } } : {}), ...(run.branch ? { branch: run.branch } : {}), ...(run.tip ? { candidate: run.tip } : {}), ...(run.problem ? { problem: run.problem } : {}),
       ...(run.phase === 'ready' || run.tasks.some(task => task.state === 'entered') ? { checks: { commands: [...this.#checks[run.pin.folder] ?? run.suggested ?? []], saved: run.pin.folder in this.#checks } } : {}),
       ...(run.check ? { check: checkView(run.check) } : {}), ...this.#whole(run),
+      ...(run.issue ? { issue: { ...run.issue } } : {}), ...(run.pull ? { pull: { ...run.pull } } : {}),
       ...(run.undone ? { undone: run.undone } : run.phase === 'applied' && run.applied ? { canUndo: true as const } : {}),
       log: run.log.map(entry => ({ ...entry })),
     };
@@ -2235,6 +2325,10 @@ function validCheck(check?: SavedCheck) {
 const validWhole = (whole: LeadRun['whole']) => Boolean(whole && leadWholeStates.includes(whole.state) && hash.test(whole.commit) && optional(whole.reason, text) && optional(whole.findings, lines) && optional(whole.cut, item => item === true));
 
 const lines = (value: unknown) => Array.isArray(value) && value.length <= 20 && value.every(text);
+
+const validIssue = (issue: LeadRun['issue']) => Boolean(issue && text(issue.repo) && text(issue.title) && whole(issue.number) && issue.number > 0);
+/** Only for the owner to read. What is on GitHub is asked again before anything is pushed. */
+const validPull = (pull: LeadRun['pull']) => Boolean(pull && [pull.repo, pull.head, pull.branch].every(text) && hash.test(pull.commit) && optional(pull.url, item => typeof item === 'string' && /^https:\/\/[\w./-]+$/.test(item)));
 
 const validVerdict = (kept: LeadTask['verdict']) => Boolean(kept && uuid.test(kept.worker) && hash.test(kept.base) && hash.test(kept.tree) && optional(kept.result, () => typeof kept.result!.accept === 'boolean' && typeof kept.result!.reason === 'string'
   && optional(kept.result!.findings, list => Array.isArray(list) && list.every(item => typeof item === 'string'))));
@@ -2318,5 +2412,7 @@ export function parseSaved(value: unknown): { full: boolean; picks: Record<strin
   for (const task of run.tasks) if (!validAttempts(task.attempts, run.models.length)) delete task.attempts;
   if (!commandList(run.suggested)) delete run.suggested;
   if (!validWhole(run.whole)) delete run.whole;
+  if (!validIssue(run.issue)) delete run.issue;
+  if (!validPull(run.pull)) delete run.pull;
   return { full, picks, checks, run };
 }

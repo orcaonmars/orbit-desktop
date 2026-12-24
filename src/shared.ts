@@ -717,6 +717,14 @@ export interface Orbit {
   fleetLeadUndoReview(): Promise<Reply<import('./fleet-lead').LeadUndoReview>>;
   /** Adds a commit that takes the applied work out again. Asks once more in a native prompt. False means the owner cancelled. */
   fleetLeadUndo(id: string): Promise<Reply<boolean>>;
+  /** Open GitHub issues of the folder last chosen for a lead run, through the owner's gh program. */
+  fleetLeadIssues(folder: string): Promise<Reply<{ repo: string; issues: import('./fleet-lead').LeadIssueRow[] }>>;
+  /** One issue as a goal to read and change. Nothing starts. */
+  fleetLeadIssue(folder: string, number: number): Promise<Reply<import('./fleet-lead').LeadIssue>>;
+  /** What a pull request for the finished work would publish. Nothing is pushed yet. */
+  fleetLeadPullReview(): Promise<Reply<import('./fleet-lead').LeadPullReview>>;
+  /** Pushes the reviewed branch and opens its pull request. Asks once more in a native prompt. False means the owner cancelled. */
+  fleetLeadPull(id: string, title: string, body: string): Promise<Reply<boolean>>;
   /** Clears how models did in earlier runs on this PC. */
   fleetLeadForgetScores(): Promise<Reply<void>>;
   fleetLeadFull(on: boolean, confirmed?: true): Promise<Reply<void>>;

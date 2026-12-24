@@ -79,6 +79,17 @@ const chinese = new Map<string, string>([
   ['Later commits also changed these files: {0}', '后续提交也更改了这些文件：{0}'],
   ['{0} and {1} more', '{0}，另有 {1} 个'],
   ['Undo on my branch', '在我的分支上撤销'],
+  // Fleet lead pull request
+  ['Publish Fleet work', '发布 Fleet 的成果'],
+  ['Push to {0} and open a pull request?', '要推送到 {0} 并创建拉取请求吗？'],
+  ['Push to {0} and update its pull request?', '要推送到 {0} 并更新其拉取请求吗？'],
+  ['This repository is public. Anyone can read what you push, and copies can stay after you delete it.', '此仓库是公开的。任何人都能读取你推送的内容，删除后仍可能留有副本。'],
+  ['Everyone with access to this repository can read what you push.', '有权访问此仓库的所有人都能读取你推送的内容。'],
+  ['Commits: {0}. Files: {1}. Branch: {2}', '提交：{0} 个。文件：{1} 个。分支：{2}'],
+  ['The branch is pushed to your fork {0}.', '该分支将推送到你的复刻仓库 {0}。'],
+  ['Your own commits that aren’t on GitHub yet go along: {0}', '你自己尚未推送的提交也会一并推送：{0} 个'],
+  ['These files may hold keys or passwords: {0}', '这些文件可能包含密钥或密码：{0}'],
+  ['Push to GitHub', '推送到 GitHub'],
   // File pickers
   ['Choose an Orbit workspace', '选择 Orbit 工作区'],
   ['Choose an Orbit plugin folder', '选择 Orbit 插件文件夹'],

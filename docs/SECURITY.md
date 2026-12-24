@@ -59,6 +59,13 @@ and whether it is signed in by exit code only. It starts in the mode that asks f
 Settings from the project are left out, but permission rules and hooks in your own settings still count, so what you allowed there
 runs without a question. For the time of the run, it asks through a server on 127.0.0.1 that needs a random token.
 
+## GitHub from the Fleet lead
+
+Orbit lists issues and opens pull requests through your own `gh` program, and pushes with your own Git sign-in. It doesn't read either one.
+It contacts GitHub only after you choose an issue list or a pull request. Before a push, it shows the repository, who can read it and
+every file, and asks in a prompt on the PC. It then pushes exactly that commit to its own branch, never with force. Issue text can
+come from anyone. Orbit leaves out comments and invisible characters that GitHub doesn't show, but models follow the goal, so read it first.
+
 ## Drive
 
 Drive previews tasks by default. For live tasks, check the active program and press F8 on the PC to

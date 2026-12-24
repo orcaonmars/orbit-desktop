@@ -310,3 +310,20 @@ it('shows why a chosen version could not join, and offers the choice again even 
   expect(paused).toContain('Orbit couldn’t add the chosen version.');
   expect(paused).not.toContain('Orbit closed during this run');
 });
+
+it('offers a pull request only for finished work, and says where published work is', async () => {
+  const done = { phase: 'ready' as const, revision: undefined, branch: 'orbit/lead-12345678', candidate: 'b'.repeat(40) };
+  const pull = { repo: 'museum/receipts', head: 'museum/receipts', branch: 'orbit/lead-12345678', commit: 'b'.repeat(40), url: 'https://github.com/museum/receipts/pull/7' };
+  expect(render(run(done))).toMatch(/Orbit shows everything that would be pushed first\..*Prepare a pull request…/s);
+  for (const phase of leadPhases.filter(item => item !== 'ready')) expect(render(run({ phase }))).not.toContain('Prepare a pull request');
+  const there = render(run({ ...done, pull, issue: { repo: 'museum/receipts', number: 12, title: 'Totals are wrong' } }));
+  expect(there).toMatch(/From issue <bdi>museum\/receipts#12<\/bdi>.*On GitHub in museum\/receipts:.*Open pull request #7/s);
+  expect(there).not.toMatch(/Prepare a pull request|Update the pull request/);
+  expect(render(run({ ...done, pull: { ...pull, commit: 'c'.repeat(40) } }))).toMatch(/The finished work changed since then\..*Update the pull request…/s);
+  // The push worked and the pull request didn't.
+  expect(render(run({ ...done, pull: { ...pull, url: undefined } }))).toMatch(/but its pull request isn’t open yet:.*Prepare a pull request…/s);
+  // The link stays when the run is over.
+  expect(render(run({ phase: 'applied', revision: undefined, pull }))).toContain('Open pull request #7');
+  await language('zh-CN');
+  expect(render(run(done))).toContain('准备拉取请求…');
+});
