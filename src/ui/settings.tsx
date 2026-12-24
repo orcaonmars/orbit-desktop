@@ -11,7 +11,7 @@ import { ErrorNote } from './error-note';
 import { accentNames, defaultAccent, defaultContinuity, presets, requiresProviderKey, readingFontNames, stallChoices, themeNames, zoomLevels, type Accent, type AppData,
   type Connection, type ReadingFont, type Theme, type Thread, type Zoom } from '../shared';
 import { ArchivedChats, Memory, Personal } from './personal';
-import { ProfileSettings } from './profiles';
+import { openedForProfiles, ProfileSettings } from './profiles';
 import { Icon } from './visuals';
 import { Advanced } from './advanced';
 import { quickConflict, quickDefault, quickKeys, snipKeys, type QuickOptions } from '../quick-ask';
@@ -208,7 +208,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
   useEffect(() => {
     const restore = rememberOpener();
     // Opened for one section: that section's effect above already moved focus there.
-    if (!focusDrive && !focusConnection) heading.current?.focus();
+    if (!openedForProfiles() && !focusDrive && !focusConnection) heading.current?.focus();
     return restore;
   }, []);
   return <section className="settings scroll" aria-labelledby="settings-heading" onScroll={follow}>
