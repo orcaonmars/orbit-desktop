@@ -39,7 +39,7 @@ describe('settings sections', () => {
   it('shows every section heading in order', () => {
     const html = render(defaultData());
     const headings = [...html.matchAll(/<h2(?: [^>]*)?>([^<]*)<\/h2>/g)].map(match => match[1]);
-    expect(headings).toEqual(['General', 'Model connection', 'Drive for Windows', 'Workspace approvals', 'Commands Orbit never runs', 'Full autonomy', 'Keep work going', 'Appearance', 'Personal', 'Memory', 'Profiles', 'Archived chats']);
+    expect(headings).toEqual(['General', 'Model connection', 'Screen and voice control', 'File and command approvals', 'Commands Orbit never runs', 'Full autonomy', 'Resume interrupted replies', 'Appearance', 'Personal', 'Memory', 'Profiles', 'Archived chats']);
   });
 
   it('offers update checks only in a copy that can update itself, and never turned on before an answer', () => {

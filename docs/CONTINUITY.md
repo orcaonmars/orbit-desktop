@@ -1,10 +1,10 @@
-# Keep work going: Orbit compared with Task-Continuity-Agent
+# Resume interrupted replies: Orbit compared with Task-Continuity-Agent
 
 The original is `orcaonmars/task-continuity-agent`, a Windows app that keeps a task going across silent models, worker restarts and long jobs. This note records what Orbit now takes from it, and what it deliberately leaves out.
 
 ## What Orbit has now
 
-- **One switch.** Settings → Keep work going → "Keep work going on its own". Off means Orbit only sends what you ask. The stall limit sits under the switch and is disabled when it is off.
+- **One switch.** Settings → Resume interrupted replies → "Resume on its own". Off means Orbit only sends what you ask. The stall limit sits under the switch and is disabled when it is off.
 - **Good defaults.** On, with a 90 second silence limit. Orbit restarts a silent reply from a model on this PC up to twice.
 - **Hosted services need a separate yes.** A silent or interrupted request may already be counted, so Orbit only resends it to a hosted service when "Also resend to hosted services" is on. It is off by default, also for settings saved by an older version. With it off, the reply keeps its text and offers **Try again**. ChatGPT sign-in and Ollama models that run on Ollama's servers count as hosted. A server on localhost counts as this PC, even if it forwards to a paid service.
 - **Automatic steps.** Plan and Act replies end with a STATUS line. Orbit continues unfinished work up to six automatic steps, then stops and says so. A stop hook can add a next step for trusted projects.

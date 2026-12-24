@@ -552,7 +552,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
       handoff={assistantHandoff} snapshot={snapshot} loadError={Boolean(loadError) || invalidHandoffSample}/>}
 
     {section === 'keys' && <section className="setting-card">
-      <div className="section-label"><span className="section-icon"><Icon name="key"/></span><div><h2>{uiText(en.keys)}</h2>
+      <div className="section-label"><div><h2>{uiText(en.keys)}</h2>
         <p>{uiText(en.windows_encrypts_up_to_keys_orbit_switches_keys_when, fleetLimits.maxKeys)}</p></div></div>
       {snapshot?.savedKeys?.length ? <ul className="fleet-keys fleet-saved-keys" aria-label={uiText(en.keys_saved_in_settings)}>
         {snapshot.savedKeys.map(saved => <li key={saved.connectionId}>
@@ -610,7 +610,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
       checkedPlanObservation={checkedPlanObservation}/>
 
     {section === 'create' && <section className="setting-card">
-      <div className="section-label"><span className="section-icon"><Icon name="plus"/></span><div><h2>{uiText(en.new_task)}</h2>
+      <div className="section-label"><div><h2>{uiText(en.new_task)}</h2>
         <p>{agent ? null : taskProvider === 'codex' ? uiText(en.sign_in_to_chatgpt_in_settings_use_default_or)
           : isLocalProvider(taskProvider) ? <LocalStart kind={taskProvider} model={model}/> : uiText(en.choose_a_model_and_describe_the_result_you_want)}{uiText(en.add_a_folder_to_work_with_files)}</p></div></div>
       <div className="fleet-form">
@@ -746,7 +746,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
     </section>}
 
     {section === 'mcp' && <section className="setting-card fleet-mcp">
-      <div className="section-label"><span className="section-icon"><Icon name="code"/></span><div><h2>{uiText(en.mcp_servers)}</h2>
+      <div className="section-label"><div><h2>{uiText(en.mcp_servers)}</h2>
         <p>{uiText(en.check_starts_a_local_server_s_program_or_opens)}</p></div></div>
       {!mcp && !serverError && <p className="fleet-note" role="status">{uiText(en.loading_mcp_servers)}</p>}
       {serverError && <div className="fleet-recover">

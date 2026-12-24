@@ -320,7 +320,7 @@ async function prepareRenderer(screen: FixtureScreen, files: Pick<FixtureFiles, 
     await find('.whats-new');
   } else if (screen.startsWith('settings-') && screen !== 'settings-appearance') {
     await find('.appearance');
-    const section = ['Model connection', 'Personal', 'Memory', 'Archived chats', 'Drive for Windows'][
+    const section = ['Model connection', 'Personal', 'Memory', 'Archived chats', 'Screen and voice control'][
       ['settings-connection', 'settings-personal', 'settings-memory', 'settings-archived', 'settings-drive'].indexOf(screen)];
     const heading = Array.from(document.querySelectorAll('.setting-card h2')).find(h => h.textContent === section);
     if (!heading) throw new Error('No such section: ' + screen);

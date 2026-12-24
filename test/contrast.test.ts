@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { accentNames, defaultAccent } from '../src/shared';
 
@@ -116,6 +116,15 @@ it('styles inputs in one place', () => {
     .map(([selector]) => selector.trim());
   expect(looks[0]).toMatch(/^input:where/);
   expect(looks.slice(1)).toEqual(['.composer textarea:focus-visible', '.canvas-editor-wrap textarea', '.quick-compose textarea', 'select:not([multiple])']);
+});
+
+it('keeps page sections flat', () => {
+  const cards = css.replace(/\/\*[^]*?\*\//g, '').split('}').map(rule => rule.split('{')).filter(([selector, body]) => body && /\.setting-card(:[\w-]+(\([^)]*\))?)?\s*$/.test(selector));
+  expect(cards.length).toBeGreaterThan(0);
+  for (const [selector, body] of cards) expect(body, selector).not.toMatch(/(^|;)\s*(background|border|border-radius|box-shadow)\s*:/);
+  // Only the three choices of the first setup carry an icon tile.
+  const tiles = readdirSync('src/ui').filter(name => name.endsWith('.tsx') && readFileSync('src/ui/' + name, 'utf8').includes('section-icon'));
+  expect(tiles).toEqual(['onboarding.tsx']);
 });
 
 it('keeps the accent for actions, links, focus and progress', () => {

@@ -2,7 +2,6 @@ import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { useEffect, useState } from 'react';
 import type { PluginInfo, PluginReview } from '../shared';
-import { Icon } from './visuals';
 import { ErrorNote } from './error-note';
 
 const statusText = { changed: en.plugin_changed_since_review, missing: en.plugin_missing_files } as const;
@@ -60,7 +59,7 @@ export function Plugins({ note, initialReview = false }: { note: (text: string, 
   }
   return <>
     <section className="setting-card">
-      <div className="section-label"><span className="section-icon"><Icon name="bolt"/></span><div><h2>{uiText(en.plugins)}</h2>
+      <div className="section-label"><div><h2>{uiText(en.plugins)}</h2>
         <p>{uiText(en.a_plugin_adds_skills_and_sub_agents_from_a)}</p></div></div>
       {review ? <div className="plugin-review" role="group" aria-label={uiText(en.plugin_review, review.name)}>
         <h3>{review.replaces ? uiText(en.plugin_update_title, review.name, review.replaces, review.version) : uiText(en.plugin_install_title, review.name, review.version)}</h3>
@@ -72,7 +71,7 @@ export function Plugins({ note, initialReview = false }: { note: (text: string, 
       </div> : <button className="secondary" disabled={busy || !plugins} onClick={() => void choose()}>{uiText(en.add_a_plugin_folder)}</button>}
     </section>
     <section className="setting-card">
-      <div className="section-label"><span className="section-icon"><Icon name="book"/></span><div><h2>{uiText(en.installed_plugins)}</h2>
+      <div className="section-label"><div><h2>{uiText(en.installed_plugins)}</h2>
         <p>{uiText(en.your_own_skills_and_sub_agents_win_over_a)}</p></div></div>
       {loadError ? <div className="plugin-retry">
         <ErrorNote error={loadError}/>

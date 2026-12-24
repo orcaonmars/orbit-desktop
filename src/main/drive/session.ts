@@ -89,7 +89,7 @@ export class DriveSession {
     }
   }
 
-  /** A start from Settings > Drive for Windows, which turns Drive on only while that page is open. */
+  /** A start from Settings > Screen and voice control, which turns Drive on only while that page is open. */
   async run(raw: unknown, connection: Connection | undefined, readKey: KeyReader, begin: () => void) {
     if (!this.available) throw new Error('Enable Drive in Settings and finish any active session.');
     const request = validate(raw);
@@ -282,7 +282,7 @@ export class DriveSession {
       // Do not surface provider responses, native diagnostics, screen text or request contents.
       if (rejected) return end('stopped', 'Step rejected. Drive stopped.');
       if (pointing) return end('stopped', 'Guide dismissed. No input sent.');
-      if (error instanceof RefusedWindow) return end('stopped', 'Drive is not allowed in ' + error.message + '. Change the app lists in Settings > Drive for Windows.');
+      if (error instanceof RefusedWindow) return end('stopped', 'Drive is not allowed in ' + error.message + '. Change the app lists in Settings > Screen and voice control.');
       const before = done.length ? ' Done before that' + steps() : '';
       return end('stopped', (signal.aborted ? 'Paused or stopped. Start again to continue.'
         : 'Drive stopped. Check the window behind Orbit and the model connection.') + before);
