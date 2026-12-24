@@ -6,6 +6,13 @@
 - Run one live goal with Gemini CLI: sign in with `gemini` first, then **Task fleet → New task → Gemini CLI** on a throwaway project. Check a request, Stop, and **Keep as branch**.
 - Read and accept Anthropic's Commercial Terms before a release that offers **Claude Code (your install)** or **Claude Code (your API key)**: https://code.claude.com/docs/en/legal-and-compliance. If you don't, remove both entries from `knownAgents` in `src/main/fleet/agents.ts` first.
 - Run one live goal with **Claude Code (your install)**: sign in with `claude` first, then try a command, an edit, a yes from the phone, and Stop.
+- After pictures are merged: make one picture with an OpenAI key and one with a Google key (a few cents), and compare the shown price with the bill.
+
+## Pictures
+
+`src/pictures.ts` holds the image models, their published prices and token counts (read on 2026-12-23): update them there. `picture-maker.ts` sends one
+request and never repeats it, and `picture-chat.ts` accepts only the price that was on screen. Both turns are `displayOnly`, which keeps them away from
+chat models. The code loads on demand because the first window is 291 bytes under its size limit. No real account has been used yet.
 
 ## Profiles
 

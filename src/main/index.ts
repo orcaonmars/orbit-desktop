@@ -66,6 +66,8 @@ import { whatsNewDecision } from '../whats-new';
 import { nativeText, setNativeLanguage } from './native-text';
 import { defaultData, maskKey, SaveError, Storage, type HistoryStartup } from './storage';
 import { chatFileName, chatMarkdown, chatJson } from '../chat-export';
+import { acceptPicture, addPicture } from './picture-chat';
+import type { PictureRequest } from '../pictures';
 import { updateArtifactEdits } from '../artifact-edits';
 import { systemPrompt } from './system-prompt';
 import { CanvasPreviews } from './canvas-preview';
@@ -426,6 +428,7 @@ function chatMessage(thread: Thread, id: unknown, role?: Message['role']) {
   const message = treeOf(thread).nodes[key];
   if (!message || (role && message.role !== role)) throw new Error('Choose a message in this chat.');
   if (message.inherited && message.displayOnly) throw new Error('Imported messages are for reading only.');
+  if (message.picture) throw new Error('Choose Try again on the picture to see its price first.');
   if (message.photoBatch && role === 'assistant') {
     throw new Error('Photo batches cannot be sent again. Start a new review instead.');
   }
@@ -2308,6 +2311,23 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
       return reply.content;
     } finally { streams.delete(thread.id); }
   });
+  channel('makePicture', async (id, input) => {
+    const thread = findThread(id);
+    canChangeChat(thread);
+    const { prompt, connection, job } = acceptPicture(input, state.connections);
+    const replaces = (input as PictureRequest).replaces;
+    const controller = new AbortController();
+    streams.set(thread.id, controller);
+    try {
+      const key = await storage.key(connection.id, providerBinding(connection));
+      if (!key) throw new Error('Add your API key for this service first. Nothing was sent.');
+      return await addPicture(thread, { prompt, connection, job, ...(replaces === undefined ? {} : { replaces: expectText(replaces, 128) }) }, {
+        key, signal: controller.signal, save: persist,
+        append: (message, parentId) => appendTurn(thread, message, parentId),
+        store: bytes => addTrackedUpload(uploads.add('Picture.png', bytes, true, thread.temporary, false, 4096)),
+      });
+    } finally { streams.delete(thread.id); }
+  });
   channel('commandRequest', async (id, input) => {
     const thread = findThread(id);
     const command = expectText(input, 800).trim();
@@ -3673,7 +3693,7 @@ async function ready() {
   storage = new Storage(dataPath);
   uploads = new AttachmentStore(dataPath, bytes => {
     const dimensions = uploadImageDimensions(bytes);
-    if (!dimensions || Math.max(dimensions.width, dimensions.height) > 2048) throw new Error('Invalid image.');
+    if (!dimensions || Math.max(dimensions.width, dimensions.height) > 4096) throw new Error('Invalid image.');
     const image = nativeImage.createFromBuffer(bytes);
     if (image.isEmpty()) throw new Error('Invalid image.');
     const { width, height } = image.getSize();

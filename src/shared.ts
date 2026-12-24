@@ -263,6 +263,8 @@ export interface Message {
   uploadReceipt?: string;
   /** Isolated photo review. Never replay, compare, or reuse in conversation context. */
   photoBatch?: boolean;
+  /** An image model was asked for a picture. The words are in the message before, and the picture is the attachment. */
+  picture?: import('./pictures').PictureJob;
   /** One-based image number within this branch and approved destination. */
   firstPhoto?: number;
   /** Local only. The precise numbered image groups sent for this completed answer. */
@@ -627,6 +629,8 @@ export interface Orbit {
   fork(id: string): Promise<Reply<Thread>>;
   branch(id: string, title: string): Promise<Reply<Thread>>;
   aside(id: string, question: string): Promise<Reply<string>>;
+  /** Sends one paid request, for exactly the price that was shown. */
+  makePicture(id: string, request: import('./pictures').PictureRequest): Promise<Reply<Thread>>;
   command(id: string, source: string): Promise<Reply<Thread>>;
   fleetAnswer(id: string, answer: string, revision: string): Promise<Reply<void>>;
   /** Add guidance to a task that is still working. It reaches the model with the next turn. */

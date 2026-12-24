@@ -201,6 +201,7 @@ const orbit: Orbit = {
   externalPolicy: (key, permission) => ipcRenderer.invoke('orbit:externalPolicy', key, permission),
   fork: id => ipcRenderer.invoke('orbit:fork', id),
   branch: (id, title) => ipcRenderer.invoke('orbit:branch', id, title),
+  makePicture: (id, request) => ipcRenderer.invoke('orbit:makePicture', id, request),
   aside: (id, question) => ipcRenderer.invoke('orbit:aside', id, question),
   command: (id, source) => ipcRenderer.invoke('orbit:commandRequest', id, source),
   fleetAnswer: (id, answer, revision) => ipcRenderer.invoke('orbit:fleetAnswer', id, answer, revision),

@@ -2320,6 +2320,26 @@ const catalog = {
   "Runs on Ollama’s servers, so Ollama may bill you. Orbit doesn’t know the price.": "在 Ollama 的服务器上运行，因此 Ollama 可能会向你计费。Orbit 不知道价格。",
   "Unknown. Ollama hasn’t told Orbit yet whether this model runs on this PC or on its own servers.": "未知。Ollama 尚未告知 Orbit 此模型是在这台电脑上还是在其服务器上运行。",
   "Unknown. No enabled key fits, so it can’t start.": "未知。没有合适的已启用密钥，因此无法开始。",
+  "Make a picture": "生成图片",
+  "What should it show?": "想要什么画面？",
+  "Image model": "图像模型",
+  "Shape": "形状",
+  "Square": "方形",
+  "Wide": "横向",
+  "Tall": "纵向",
+  "Detail": "精细度",
+  "Describe the picture to see what it costs.": "先描述画面，再查看价格。",
+  "About US${0}, charged by {1} to your API key. Only this description is sent.": "约 US${0}，由 {1} 从你的 API 密钥扣费。只会发送这段描述。",
+  "Make picture": "生成",
+  "Picture made from your description": "根据你的描述生成的图片",
+  "Making the picture…": "正在生成图片…",
+  "Stopped. The service may still charge for this picture.": "已停止。服务仍可能对这张图片收费。",
+  "To make pictures, add OpenAI or Google Gemini with your own API key in Settings.": "要生成图片，请在设置中添加 OpenAI 或 Google Gemini，并使用你自己的 API 密钥。",
+  "The service refused to make this picture. Describe it differently, then try again.": "服务拒绝生成这张图片。请换一种描述再试。",
+  "The service answered without a picture. It may still charge for the request.": "服务的回复里没有图片，但仍可能收费。",
+  "The picture was too large for Orbit to receive. The service may still charge for it.": "图片太大，Orbit 无法接收。服务仍可能收费。",
+  "The picture was made, but Orbit couldn’t save it on this PC. Free up some space first.": "图片已生成，但 Orbit 无法保存到这台电脑。请先清理一些空间。",
+  "Make a picture, with the price first": "生成图片，先看价格",
 } satisfies Record<(typeof english)[keyof typeof english], string>;
 
 export default catalog;
@@ -2398,6 +2418,10 @@ export function localizeIssue(original: string, name: string, render: (english: 
     en.never_run_double,
     en.never_run_full,
     en.never_run_confirm,
+    en.picture_refused,
+    en.picture_missing,
+    en.picture_too_large,
+    en.picture_not_saved,
   ] as const).find(english => english === original);
   if (fixed) return catalog[fixed];
   const [before, after] = en.danger_blocked.split('{0}');
