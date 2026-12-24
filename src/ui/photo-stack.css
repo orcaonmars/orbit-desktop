@@ -47,7 +47,7 @@
 .photo-thumb b,.photo-remove {
   position:absolute; background:var(--raised); border:1px solid var(--line); font-size:var(--type-label); font-variant-numeric:tabular-nums;
 }
-.photo-thumb b { bottom:4px; left:4px; padding:1px 8px; border-radius:var(--radius-small); }
+.photo-thumb b { bottom:4px; left:4px; padding:var(--space-half) var(--space-2); border-radius:var(--radius-small); }
 .photo-remove { display:grid; place-items:center; top:-5px; right:-5px; width:30px; height:30px; padding:0; border-radius:50%; }
 .photo-remove:hover { color:var(--negative); }
 @media (forced-colors:active) {
@@ -62,11 +62,11 @@
   .composer-zone:has(.photo-stack) .composer-wrap { display:flex; flex-direction:column; width:100%; min-height:0; }
   .composer-zone:has(.photo-stack) .composer-caption { flex:none; overflow-wrap:anywhere; }
   .composer:has(.photo-stack) { display:flex; flex-direction:column; min-height:0; }
-  .composer:has(.photo-stack) .upload-list { flex-shrink:4; min-height:34px; margin-bottom:2px; padding:2px; }
+  .composer:has(.photo-stack) .upload-list { flex-shrink:4; min-height:34px; margin-bottom:var(--space-half); padding:var(--space-half); }
   .composer .upload-list:has(.photo-toggle[aria-expanded=true]) { max-height:30vh; }
   .composer:has(.photo-stack) > :is(.upload-review,.composer-actions) { flex:none; }
-  .composer .photo-stack { padding:2px; }
-  .composer .photo-toggle { padding-block:2px; }
+  .composer .photo-stack { padding:var(--space-half); }
+  .composer .photo-toggle { padding-block:var(--space-half); }
   .composer .photo-toggle[aria-expanded=true] > svg,.composer .photo-pages button { display:none; }
   .composer .photo-pages { margin-top:0; }
   .composer .photo-thumb { height:48px; }

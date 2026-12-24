@@ -1,16 +1,16 @@
 .profile-menu { position:relative; flex:1; min-width:0; }
-.profile-menu > summary { display:flex; gap:8px; align-items:center; min-height:36px; border-radius:var(--radius-control); cursor:pointer; list-style:none; }
+.profile-menu > summary { display:flex; gap:var(--space-2); align-items:center; min-height:36px; border-radius:var(--radius-control); cursor:pointer; list-style:none; }
 .profile-menu > summary::-webkit-details-marker { display:none; }
 .profile-menu > summary:hover { background:var(--surface-2); }
 .profile-menu > summary > span:last-child { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 /* Opens in the sidebar itself and pushes the chats up, so it never covers another control. */
 .profile-row:has(.profile-menu[open]) { align-items:start; }
-.profile-menu > .flyout { position:static; width:auto; margin-top:4px; max-height:40vh; overflow:auto; border-color:var(--rule); padding:var(--space-1); box-shadow:none; animation:none; }
+.profile-menu > .flyout { position:static; width:auto; margin-top:var(--space-1); max-height:40vh; overflow:auto; border-color:var(--rule); padding:var(--space-1); box-shadow:none; animation:none; }
 .profile-menu .flyout button > span { flex:1; min-width:0; overflow-wrap:anywhere; text-align:left; }
 .profile-menu .manage-models { margin-top:var(--space-1); }
 .profile-new { display:flex; gap:var(--space-2); align-items:end; flex-wrap:wrap; }
-.profile-new label { display:grid; gap:4px; flex:1; min-width:180px; font-size:var(--type-note); }
-.profile-new input { min-width:0; width:100%; min-height:36px; padding:8px; border:1px solid var(--line); border-radius:var(--radius-small); background:var(--bg); }
+.profile-new label { display:grid; gap:var(--space-1); flex:1; min-width:180px; font-size:var(--type-note); }
+.profile-new input { min-width:0; width:100%; min-height:36px; padding:var(--space-2); border:1px solid var(--line); border-radius:var(--radius-small); background:var(--bg); }
 .profile-list form { width:100%; }
 .profile-list { list-style:none; margin:0 0 var(--space-4); padding:0; }
 .profile-list li { display:flex; gap:var(--space-2); align-items:center; flex-wrap:wrap; padding:var(--space-2) 0; border-bottom:1px solid var(--rule); }

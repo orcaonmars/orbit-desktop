@@ -18,7 +18,7 @@
 .model-results button[aria-checked=true] { background:var(--surface-2); }
 .model-provider-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:var(--space-1); }
 .model-provider-heading small { font-size:var(--type-label); color:var(--muted); font-weight:500; }
-.model-results .model-context-hint { display:block; font-size:var(--type-label); margin-top:2px; color:var(--muted); }
+.model-results .model-context-hint { display:block; font-size:var(--type-label); margin-top:var(--space-half); color:var(--muted); }
 .model-empty { color:var(--muted); font-size:var(--type-note); padding:var(--space-3); line-height:1.5; }
 .model-search,.model-state { display:flex; align-items:center; gap:var(--space-2); padding:var(--space-1) var(--space-2); color:var(--muted); }
 .model-search { border-bottom:1px solid var(--rule); }
