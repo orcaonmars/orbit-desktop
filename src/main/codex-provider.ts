@@ -8,7 +8,7 @@ const failed = 'The Codex CLI could not finish this reply. Check your sign-in, m
 const unreadable = 'The Codex CLI sent an unreadable reply. Update the CLI and try again.';
 
 /** Only the CLI handles authentication. Never return its raw output (even for errors). */
-async function status(cli: InstalledCli, signal: AbortSignal): Promise<CodexStatus> {
+export async function codexSignIn(cli: InstalledCli, signal: AbortSignal): Promise<CodexStatus> {
   let summary = '';
   const collect = (text: string) => { summary = (summary + text).slice(-4096); };
   const result = await runCli(cli, ['login', 'status'], AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
@@ -21,7 +21,7 @@ async function status(cli: InstalledCli, signal: AbortSignal): Promise<CodexStat
 
 export async function codexStatus(signal = new AbortController().signal): Promise<CodexStatus> {
   const cli = await installedCli('codex');
-  return cli ? status(cli, signal) : 'missing';
+  return cli ? codexSignIn(cli, signal) : 'missing';
 }
 
 let login: Promise<CodexStatus> | undefined;
@@ -36,7 +36,7 @@ export function codexLogin() {
     const signal = AbortSignal.any([shutdown.signal, AbortSignal.timeout(5 * 60_000)]);
     const code = await runCli(cli, ['login'], signal);
     if (code !== 0) throw new Error('Sign-in did not finish. Try again, or run codex login in a terminal.');
-    return status(cli, signal);
+    return codexSignIn(cli, signal);
   })().finally(() => { login = undefined; });
 }
 
@@ -53,7 +53,7 @@ export async function streamCodex(model: string, turns: object[], signal: AbortS
   const cli = await installedCli('codex');
   if (!cli) throw new Error(unavailable);
   const active = AbortSignal.any([signal, shutdown.signal]);
-  if (await status(cli, active) !== 'signed-in') throw new Error(signIn);
+  if (await codexSignIn(cli, active) !== 'signed-in') throw new Error(signIn);
   // Exec's tool events describe operations already started, not approval requests.
   // Don't grant the CLI a workspace or native executors. Instead ask for one Orbit
   // proposal and return it to the same validator/permission gates as other providers.

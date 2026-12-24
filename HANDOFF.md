@@ -38,6 +38,9 @@ Tests use the fake agent in `test/fixtures/acp-agent.mjs`: `npm test -- test/fle
 `claude.ts` runs the owner's own `claude` with its documented flags (`claudeArgs`). `prompt-server.ts` is a server on 127.0.0.1 for one run with a random token, through which `claude` asks for permission; `permissionGate` in `agent-run.ts` then treats the request like any other.
 Orbit never opens the settings or sign-in files of `claude`. The adapter entry is an ACP agent that gets one Anthropic key from Keys in its environment. Tests: `npm test -- test/fleet-claude.test.ts`.
 
+`codex.ts` runs the owner's own `codex` through its App Server and the same gate. Chats, and tasks with the ChatGPT provider, stay on `codex exec`, because the App Server has no way to leave out the owner's own Codex settings.
+Tests: `npm test -- test/fleet-codex.test.ts`. The stand-in in `test/fixtures/codex-cli.mjs` has the message shapes of codex-cli 0.180.0. When Codex changes, compare them again with `codex app-server generate-ts`.
+
 ### What a run can touch
 
 `src/main/fleet/run-access.ts` builds the panel shown before a run starts or continues, from the rules that enforce it.

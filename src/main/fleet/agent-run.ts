@@ -2,7 +2,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import type { FleetAgentNote, FleetApproval, FleetTask } from '../../fleet-types';
 import { gitIn } from '../git';
 import { linkOnTheWay } from '../links';
-import { AcpConnection, acpLimits, AgentError, AgentReplyError, acpVersion, isObject, type AgentCommand } from './acp';
+import { RpcConnection, acpLimits, AgentError, AgentReplyError, acpVersion, isObject, type AgentCommand } from './acp';
 import { oneLine, choices, reviewRequest, type AgentReview } from './agent-request';
 
 /** What Fleet does for an agent while it runs. */
@@ -109,7 +109,7 @@ export async function runAgent({ task, command, signal, alive, hooks, version }:
     return { outcome: reject === undefined ? { outcome: 'cancelled' } : { outcome: 'selected', optionId: reject } };
   };
   signal.throwIfAborted();
-  const agent = new AcpConnection(command, directory, {
+  const agent = new RpcConnection(command, directory, {
     name, alive,
     notification(method, params) {
       if (method !== 'session/update' || params.sessionId !== session || !working || !isObject(params.update)) return;

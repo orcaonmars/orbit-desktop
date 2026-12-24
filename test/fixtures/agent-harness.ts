@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 import type { FleetTask } from '../../src/fleet-types';
 import { setNeverRun } from '../../src/main/danger';
@@ -21,6 +22,18 @@ export const logged = async (key: string) => (await entries()).filter(item => ke
 export const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 export const until = (check: () => unknown) => vi.waitFor(check, slow);
 
+/** Puts a program on the PATH the way npm does, so Orbit finds it like the real one. */
+export async function install(program: string, fixture: string, ...first: string[]) {
+  const bin = join(base, 'bin'), script = join(bin, 'node_modules', program, 'cli.js');
+  await mkdir(join(bin, 'node_modules', program), { recursive: true });
+  await writeFile(script, `process.argv.splice(2, 0, ...${JSON.stringify(first)}); void import(${JSON.stringify(pathToFileURL(resolve(fixture)).href)});\n`);
+  await writeFile(join(bin, program + '.cmd'), `SET "_prog=node"\r\n"%_prog%"  "%dp0%\\node_modules\\${program}\\cli.js" %*\r\n`);
+  if (process.platform !== 'win32') {
+    await writeFile(join(bin, program), `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`);
+    await chmod(join(bin, program), 0o755);
+  }
+  vi.stubEnv('PATH', bin + delimiter + process.env.PATH);
+}
 export async function start(mode: string, input: Record<string, unknown> = {}) {
   const quote = (path: string) => '"' + path + '"';
   const agents = await fleet.addAgent({ name: 'Test agent', command: [quote(process.execPath), quote(fixture), mode, quote(log)].join(' ') }, async () => true);

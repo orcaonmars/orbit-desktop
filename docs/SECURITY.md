@@ -66,6 +66,12 @@ and whether it is signed in by exit code only. It starts in the mode that asks f
 Settings from the project are left out, but permission rules and hooks in your own settings still count, so what you allowed there
 runs without a question. For the time of the run, it asks through a server on 127.0.0.1 that needs a random token.
 
+**Codex (your install)** is the `codex` program on your PC, unmodified and signed in by you. Orbit talks to its App Server over standard
+input and output and never asks it for the account or a token. It starts in the mode that asks a person first, and Orbit ends it if it reports
+another one, such as an automatic reviewer. For the run, the copy counts as an untrusted project, so rules in the project can't allow a
+command. Terminals are off, because a program that was allowed once could be sent more commands there without a question. Orbit doesn't start
+a version that can't turn them off. Rules and tool servers in your own Codex settings still count.
+
 ## GitHub from the Fleet lead
 
 Orbit lists issues and opens pull requests through your own `gh` program, and pushes with your own Git sign-in. It doesn't read either one.
