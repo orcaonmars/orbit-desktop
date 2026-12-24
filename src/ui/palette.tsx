@@ -10,8 +10,8 @@ import { Icon, type IconName } from './visuals';
 export const paletteOptionId = (index: number) => 'palette-option-' + index;
 
 export interface PaletteAction { label: string; icon: IconName; keys?: string; run: () => void }
-export function Palette({ actions, chats, openChat, close, resume }: {
-  resume?: string;
+export function Palette({ actions, instant, chats, openChat, close, resume }: {
+  instant?: boolean; resume?: string;
   actions: PaletteAction[]; chats: Thread[]; openChat: (chat: ChatMatch) => void; close: () => void;
 }) {
   const onlySessions = resume !== undefined;
@@ -44,7 +44,7 @@ export function Palette({ actions, chats, openChat, close, resume }: {
     ran.current = true;
     close(); action.run();
   }
-  return <div className="overlay palette-overlay" onKeyDown={keepDialogFocus}><section className="modal palette" role="dialog" aria-modal="true" aria-label={onlySessions ? uiText(en.resume_session) : uiText(en.command_palette)}>
+  return <div className={'overlay palette-overlay' + (instant ? ' instant' : '')} onKeyDown={keepDialogFocus}><section className="modal palette" role="dialog" aria-modal="true" aria-label={onlySessions ? uiText(en.resume_session) : uiText(en.command_palette)}>
     <div className="palette-search"><Icon name="search"/><input ref={search} type="search" value={query} placeholder={label} aria-label={label}
       role="combobox" aria-expanded={list.length > 0} aria-controls="palette-list" aria-autocomplete="list"
       aria-activedescendant={list.length ? paletteOptionId(current) : undefined} onChange={event => { setQuery(event.target.value); select(0); }} onKeyDown={event => {

@@ -147,12 +147,16 @@ describe('TaskControls', () => {
 });
 
 describe('utility panels', () => {
-  it.each([[undefined, 100], [50, 100], [10, 0], [Number.NaN, 100], [10, Infinity]])('hides the meter for %s of %s', (used, limit) => {
+  it.each([[undefined, 100], [0, 100], [10, 0], [Number.NaN, 100], [10, Infinity]])('hides the meter for %s of %s', (used, limit) => {
     expect(contextPercent(used, limit)).toBeUndefined();
     expect(renderToStaticMarkup(<ContextRing used={used} limit={limit}/>)).toBe('');
   });
 
-  it('starts at 51 percent and never passes 100', () => {
+  it('stays quiet up to half and never passes 100', () => {
+    const quiet = renderToStaticMarkup(<ContextRing used={34} limit={100} onSummarize={nothing}/>);
+    expect(quiet).toContain('aria-label="Context 34% used"');
+    expect(quiet).toContain('stroke="var(--field-line)"');
+    expect(quiet).not.toContain('<button');
     expect(contextPercent(50.1, 100)).toBe(51);
     expect(contextPercent(250, 100)).toBe(100);
   });
@@ -160,6 +164,7 @@ describe('utility panels', () => {
   it('turns the meter into a summarize button when it can summarize', () => {
     const button = renderToStaticMarkup(<ContextRing used={90_000} limit={100_000} onSummarize={nothing}/>);
     expect(button).toContain('<button');
+    expect(button).toContain('aria-label="Context 90% used"');
     expect(button).toContain('About 90,000 of 100,000 tokens used (90%). Orbit summarizes older work at 80%.');
     expect(button).toContain('stroke="var(--warning)"');
     const plain = renderToStaticMarkup(<ContextRing used={60_000} limit={100_000}/>);

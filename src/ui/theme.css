@@ -678,8 +678,9 @@ button, summary { transition: background-color var(--motion-tap) var(--easing), 
 .sidebar-row svg { color:var(--muted); flex:none; }
 .sidebar-empty { margin:4px 12px 8px; font-size:var(--type-label); line-height:1.4; }
 .sidebar-row span { flex:1; }
-.sidebar-row kbd { opacity:0; border:0; color:var(--faint); }
-.sidebar-row:hover kbd,.sidebar-row:focus-visible kbd { opacity:1; }
+/* Always there, but quiet. Half opacity would fall under 4.5:1. */
+.sidebar-row kbd { border:0; color:var(--faint); }
+.sidebar-row:hover kbd,.sidebar-row:focus-visible kbd { color:var(--muted); }
 .sidebar-row:hover,.chat-history-row:hover { background:color-mix(in srgb, var(--surface-2) 60%, transparent); }
 .sidebar-row.active,.chat-history-row.active { background:var(--surface-2); font-weight:500; }
 .history { min-height:0; flex:1; padding:var(--space-2) 0; margin:var(--space-2) 0; border-block-start:1px solid var(--rule); }
@@ -1567,6 +1568,8 @@ button.context-ring { padding:0; width:24px; height:24px; }
 }
 .overlay { animation:reveal-surface var(--motion-tap) var(--easing); }
 .overlay > .modal { animation:reveal-dialog var(--motion-enter) var(--easing); }
+/* Opened with a shortcut, search is just there. */
+.overlay.instant,.overlay.instant > .modal { animation:none; }
 .fleet-task { transition:border-color var(--motion-enter) var(--easing); }
 .watch-status b { transition:color var(--motion-enter) var(--easing); }
 .watch-status,.fleet-summary { font-variant-numeric:tabular-nums; }
