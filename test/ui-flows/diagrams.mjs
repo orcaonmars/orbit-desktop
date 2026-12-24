@@ -229,6 +229,14 @@ async function inChat(client, page) {
   const fits = await frame.evaluate(() => ({ page: document.documentElement.scrollHeight, window: innerHeight, text: document.querySelector('#drawing').textContent }));
   assert.ok(fits.page <= fits.window + 1, 'The frame is as high as its chart: ' + JSON.stringify(fits));
   assert.match(fits.text, /Height \(m\)/);
+  // A chart that was drawn for a narrow frame, or for one without a size yet, is drawn again for the frame it ends up in.
+  const chartWidth = () => frame.evaluate(() => Number(document.querySelector('#drawing svg').getAttribute('width')));
+  const wide = await chartWidth();
+  for (const width of ['320px', '']) {
+    await block.last().locator('iframe').evaluate((item, width) => { item.style.width = width; }, width);
+    await frame.waitForFunction(([wide, narrow]) => { const now = Number(document.querySelector('#drawing svg').getAttribute('width')); return narrow ? now < wide - 50 : Math.abs(now - wide) <= 1; },
+      [wide, width !== ''], { timeout: 5_000 });
+  }
   await block.last().getByRole('button', { name: 'Source', exact: true }).click();
   assert.match(await block.last().locator('pre').innerText(), /"field": "pool"/);
   assert.equal(await block.last().locator('iframe').count(), 0);

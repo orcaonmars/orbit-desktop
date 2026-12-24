@@ -29,9 +29,10 @@ export function drawPage(kind: DrawingKind, draw: Draw): void {
   const source = document.getElementById('source')?.textContent ?? '';
   const drawing = document.getElementById('drawing')!;
   const tell = (report: DrawingReport) => parent.postMessage(report, 'orbit://app');
-  let latest = 0, state: DrawingReport['orbitDiagram'] | undefined;
+  let latest = 0, drawnAt = 0, state: DrawingReport['orbitDiagram'] | undefined;
   async function run() {
     const turn = ++latest;
+    drawnAt = document.body.clientWidth;
     try {
       const { svg, width } = await draw(source, night.matches);
       if (turn !== latest) return;
@@ -49,6 +50,12 @@ export function drawPage(kind: DrawingKind, draw: Draw): void {
     }
   }
   new ResizeObserver(() => { if (state === 'ready') tell({ orbitDiagram: state, height: document.body.scrollHeight }); }).observe(drawing);
+  // A chart is drawn for the width of its page, and a page that is out of view may not have one yet. Draw it again once the width settles.
+  let settle: ReturnType<typeof setTimeout> | undefined;
+  if (kind === 'chart') new ResizeObserver(() => {
+    clearTimeout(settle);
+    settle = setTimeout(() => { if (document.body.clientWidth !== drawnAt) void run(); }, 100);
+  }).observe(document.body);
   night.addEventListener('change', () => void run());
   void run();
 }
