@@ -13,9 +13,10 @@ import type { LeadModel } from '../../fleet-lead';
 import { sandboxedChecks } from './lead-check';
 import { LeadEngine, type LeadAskError, type LeadHold, type LeadMessage, type LeadReply } from './lead-engine';
 import { FleetStore } from './store';
+import { ServerFolder } from './ssh';
 import { emptyEnvironment, Environments, readEnvironment, taskVariables } from './environment';
 import { WorkerPorts } from './runtime';
-import { autonomyOf, executeApproval, openFolder, fleetRules, fleetToolNames, runStep, runtimeRules, type FleetBrowser } from './steps';
+import { autonomyOf, executeApproval, openFolder, serverCommandTool, fleetRules, fleetToolNames, runStep, runtimeRules, type FleetBrowser } from './steps';
 import { browseNote } from '../browse';
 import { FleetBrowsers } from './browser-lifetime';
 import { matchesPageReview, pageProposal } from '../page-scope';
@@ -320,6 +321,7 @@ export class FleetService {
     const readPage = pageProposal(input);
     if (readPage && !this.#pageReader()) throw new Error('Turn on web pages in Settings first.');
     if (typeof input.goal !== 'string' || !input.goal.trim()) throw new Error('Describe the goal before saving the schedule.');
+    if ('server' in input && input.server !== undefined) throw new Error('A task on a server can’t repeat. Choose Run once now.');
     if (input.goal.length > fleetLimits.maxGoalLength) throw new Error(`The goal is longer than ${fleetLimits.maxGoalLength} characters.`);
     const provider = taskProvider(input.provider);
     if (typeof input.model !== 'string' || !input.model.trim() || input.model.length > 256) throw new Error('Enter the model name for this task.');
@@ -550,7 +552,7 @@ export class FleetService {
 
   async createTask(input: { title?: unknown; goal?: unknown; provider?: unknown; model?: unknown; maxTurns?: unknown;
     workspace?: unknown; autonomy?: unknown; confirmedWorkspace?: unknown; budgetHours?: unknown; spendCapUsd?: unknown; separate?: unknown; browse?: unknown; readPage?: unknown;
-    agent?: unknown; agentBill?: unknown }): Promise<FleetTask> {
+    server?: unknown; agent?: unknown; agentBill?: unknown }): Promise<FleetTask> {
     return this.#createTask(input, randomUUID());
   }
 
@@ -563,6 +565,7 @@ export class FleetService {
     const model = agent ? agent.name : input.model;
     if (typeof model !== 'string' || !model.trim() || model.length > 256) throw new Error('Enter the model name for this task.');
     spendCapFromUsd(input.spendCapUsd === '' || input.spendCapUsd === null ? undefined : input.spendCapUsd);
+    const server = input.server === undefined ? undefined : await this.#server(input);
     let workspace: Workspace | undefined;
     if (typeof input.workspace === 'string' && input.workspace.trim()) {
       workspace = await Workspace.open(input.workspace.trim());
@@ -590,6 +593,7 @@ export class FleetService {
       ...(readPage ? { readPage } : {}),
       ...(input.browse === 'ask' || input.browse === 'allow' ? { browse: input.browse } : {}),
       ...(workspace ? { workspace: workspace.directory, workspaceId: workspace.id } : {}),
+      ...(server ? { server } : {}),
       ...(copy ? { worktree: copy.worktree } : {}),
       ...(typeof input.title === 'string' ? { title: input.title } : {}),
       ...(typeof input.maxTurns === 'number' ? { maxTurns: input.maxTurns } : {}),
@@ -602,6 +606,17 @@ export class FleetService {
       if (copy) await finishWorktree(copy.worktree, '', 'discard').catch(this.#onError);
       throw error;
     }
+  }
+
+  /** Connects with the owner's own ssh and finds the folder. Nothing is saved or changed there. */
+  checkServer(host: unknown, path: unknown) { return ServerFolder.open(host, path); }
+
+  /** Only a new task on this PC can name a server: schedules, phones and the lead can't. */
+  #server(input: Parameters<FleetService['createTask']>[0]) {
+    if (input.workspace !== undefined || input.separate !== undefined || input.agent !== undefined || input.readPage !== undefined) throw new Error('A task works in a folder on this PC or on a server, not both.');
+    if (!input.goal || typeof input.goal !== 'string' || !input.goal.trim()) throw new Error('Describe the goal before starting the task.');
+    const { host, path } = (input.server ?? {}) as { host?: unknown; path?: unknown };
+    return ServerFolder.open(host, path);
   }
 
   /** Only the owner's own choice on this PC gets here: schedules, phones and the lead can't name an agent. */
@@ -773,7 +788,8 @@ export class FleetService {
     const browser = this.#browsers.forTask(task);
     const allowed = fleetToolNames(task, Boolean(browser));
     const native = allowed.length > 0 && connection.toolProtocol === 'native';
-    const tools = native ? toolDefinitions('act', 5, browser ? [browseTool, browserActionTool] : []).filter(tool => allowed.some(name => name === tool.function.name)) : undefined;
+    const tools = native ? toolDefinitions('act', 5, browser ? [browseTool, browserActionTool] : []).filter(tool => allowed.some(name => name === tool.function.name))
+      .map(tool => task.server && tool.function.name === 'run_command' ? { ...tool, function: { ...tool.function, description: serverCommandTool } } : tool) : undefined;
     const rules = native ? ['Call one tool per turn. Wait for the result before continuing.'] : fleetRules(task, Boolean(browser));
     const system = [request.system, ...rules, ...runtimeRules(task, Object.keys((task.worktree && this.#projects[task.worktree.source]?.variables) ?? {})), ...(browser ? [browseNote] : [])].join('\n\n');
     let usage: ReplyUsage | undefined;

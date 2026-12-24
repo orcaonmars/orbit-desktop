@@ -299,6 +299,16 @@ Each running task gets a port of its own in `PORT`, so two tasks can start the s
 
 Orbit shows the commands in a Windows prompt when you save them. After that they start without asking, also for schedules and for tasks from a paired phone. They run in the same sandbox as other commands, and commands that Orbit would ask you about or refuse can't be saved. Setup commands and services work on Windows only. Build and test commands of a lead run don't use these settings. If Orbit itself crashes, a service can keep running until you end it.
 
+### Work on a server
+
+A Fleet task can work in a project folder on a Linux or macOS computer that you reach with `ssh`. In **New task**, choose **Use a folder on a server**, enter the server as you type it after `ssh`, such as `devbox` or `me@example.com`, and the folder, such as `~/project`. **Connect** checks both.
+
+Orbit runs the `ssh` program on this PC, so your own SSH settings, keys and known servers apply. It can't answer a question from `ssh`: connect once in a terminal first, and add a key with a passphrase to `ssh-agent`. A password sign-in doesn't work.
+
+The task lists, reads and searches files by itself. Each change and each command waits for your approval on this PC, because Orbit has no sandbox on the server and keeps no earlier version of files there. Commands run with `sh` and the `PATH` that `ssh` gives them. They end with the task's step, at **Stop**, after 10 minutes and when the connection breaks, together with the programs they started. If the connection breaks during a step, the task waits for you, because the step may have happened.
+
+Links, secret files and paths outside the folder are refused, as in a folder on this PC. Separate copies, schedules, agent programs, Fleet lead and paired phones don't work with a server folder.
+
 ### Use an agent you already have
 
 A Fleet task can run Claude Code, Codex, Gemini CLI, OpenCode or Copilot CLI instead of a model. Install it and sign in with it first. In **New task**, choose it under **Agent programs on this PC**, then choose a folder in a Git project. **Add another agent program** takes the command that starts any other agent for the [Agent Client Protocol](https://agentclientprotocol.com). Orbit never installs, updates or starts one by itself.

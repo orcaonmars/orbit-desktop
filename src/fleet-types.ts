@@ -89,8 +89,18 @@ export interface FleetApproval {
   flags?: FleetApprovalFlag[];
 }
 
-export type FleetApprovalFlag = 'network' | 'automation' | 'package' | 'build' | 'script';
-export const fleetApprovalFlags: readonly FleetApprovalFlag[] = ['network', 'automation', 'package', 'build', 'script'];
+export type FleetApprovalFlag = 'network' | 'automation' | 'package' | 'build' | 'script' | 'server';
+export const fleetApprovalFlags: readonly FleetApprovalFlag[] = ['network', 'automation', 'package', 'build', 'script', 'server'];
+
+/** A project folder that Orbit reaches through the owner's own ssh. */
+export interface FleetServer {
+  /** The name or address the owner uses with ssh. */
+  host: string;
+  /** The folder's real path there. */
+  path: string;
+  /** The folder's number on the server's disk, to notice another folder in its place. */
+  id: string;
+}
 
 /** A task's own checkout: a git worktree on its own branch, made from the owner's folder. */
 export interface FleetWorktree {
@@ -156,6 +166,8 @@ export interface FleetTask {
   /** Folder the task may read and change. Absent for text-only tasks. */
   workspace?: string;
   workspaceId?: string;
+  /** Set when the task works in a folder on a server instead. It then has no workspace, and only the PC shows it. */
+  server?: FleetServer;
   /** Set when the task works in a separate copy instead of the owner's folder. */
   worktree?: FleetWorktree;
   environment?: FleetTaskEnvironment;

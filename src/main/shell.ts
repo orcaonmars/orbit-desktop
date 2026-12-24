@@ -10,7 +10,7 @@ type Rule = { test: RegExp; reason: string };
 
 // Never run, whatever the owner chooses: Orbit does not elevate.
 const blockedRules: Rule[] = [
-  { test: /\brunas\b|-verb\s+['"]?runas|\bsudo\b|\bgsudo\b/i, reason: 'Blocked. Orbit never runs commands as administrator.' },
+  { test: /\brunas\b|-verb\s+['"]?runas|\bsudo\b|\bgsudo\b|\bdoas\b|\bpkexec\b/i, reason: 'Blocked. Orbit never runs commands as administrator.' },
 ];
 
 const secretRisk = 'Touches a file that may hold secrets';
@@ -61,18 +61,18 @@ function outsideWorkspace(source: string, workspace: string, api = path.win32) {
   return false;
 }
 
-export function reviewShellCommand(source: string, workspace: string): ShellReview {
+export function reviewShellCommand(source: string, workspace: string, dialect: 'ps' | 'sh' = 'ps'): ShellReview {
   if (typeof source !== 'string' || !source.trim()) return { blocked: 'Blocked. The command is empty.' };
   if (source.length > 800) return { blocked: 'Blocked. Keep one command under 800 characters.' };
   if (/[\r\n\u0000]/.test(source)) return { blocked: 'Blocked. Send one command on a single line.' };
   for (const rule of blockedRules) if (rule.test.test(source)) return { blocked: rule.reason };
-  const dangers = commandDangers(source, workspace);
+  const dangers = commandDangers(source, workspace, dialect);
   const blocked = stopText(dangers);
   if (blocked) return { blocked };
   // First what always needs a person, in the words the review shows.
   const risks = [...new Set([...reasonsFor(dangers), ...riskRules.filter(rule => rule.test.test(source)).map(rule => rule.reason)])];
   if (!risks.includes(secretRisk) && namesKeyFile(source)) risks.push(secretRisk);
-  if (outsideWorkspace(source, workspace)) risks.push(outsideRisk);
+  if (dialect === 'ps' && outsideWorkspace(source, workspace)) risks.push(outsideRisk);
   return { risks };
 }
 
@@ -103,6 +103,27 @@ export function usesNetwork(source: string): boolean {
 export function reviewTaskCommand(source: string, directory: string): ShellReview {
   const review = reviewShellCommand(source, directory);
   if (review.risks?.some(item => item === secretRisk || item === outsideRisk)) {
+    return { blocked: 'Blocked. Choose a non-sensitive path in the task folder.' };
+  }
+  return review;
+}
+
+/** Paths of a server that a command names outside the task's folder. Its programs and the usual output devices are fine. */
+function outsideServerFolder(source: string, root: string) {
+  if (/(?:^|[\s'"(=,:;|&<>])\.\.(?:[/'"\s),;|&}]|$)|\/\.\.(?:\/|\W|$)/.test(source)) return true;
+  if (/\$\{?(?:HOME|OLDPWD)\b|(?:^|[\s'"(=:])~/.test(source)) return true;
+  for (const match of source.matchAll(/(?:^|[\s'"(=,:;|&<>`])(\/[^\s'"`;|&()<>]*)/g)) {
+    const path = match[1];
+    if (path === root || path.startsWith(root + '/') || /^\/dev\/(?:null|stdin|stdout|stderr)$|^\/(?:usr\/(?:local\/)?)?bin\/[\w.+-]+$/.test(path)) continue;
+    return true;
+  }
+  return false;
+}
+
+/** A command for `sh` in a task's folder on a server, by the same rules as one on this PC. */
+export function reviewServerCommand(source: string, directory: string): ShellReview {
+  const review = reviewShellCommand(source, directory, 'sh');
+  if (review.risks && (review.risks.includes(secretRisk) || outsideServerFolder(source, directory))) {
     return { blocked: 'Blocked. Choose a non-sensitive path in the task folder.' };
   }
   return review;

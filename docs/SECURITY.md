@@ -48,6 +48,19 @@ tasks from a paired phone. Orbit shows them in a prompt on the PC when you save 
 They run in the command sandbox, but a script they name is the project's own code, so it can read what your account can and use the
 network. Orbit refuses variables whose names look like keys or passwords. If Orbit crashes, a service can keep running.
 
+## Fleet tasks on a server
+
+A task can work in a folder on a server through the `ssh` program on your PC. Orbit starts it only when you choose **Connect** or a task
+with that folder runs. `ssh` signs in with your own settings. Orbit never asks for, reads, saves or passes on a key, a passphrase or a
+password, and it doesn't read your SSH settings. It turns off questions, port forwarding and agent forwarding for its connections. A server
+your PC doesn't know is refused unless your own SSH settings accept it. What `ssh` says about a failed connection can name keys and
+accounts, so Orbit replaces it with its own words and doesn't save it.
+
+There is no sandbox on the server: a command you approve can do what your account there can. Each command and each change therefore waits for
+you on the PC, also in a task that was saved as automatic. The rules for blocked commands, secret files and paths outside the folder are the
+same as on the PC. They check the text of a command, not what a program does while it runs. Commands get the server's `PATH` and a few
+harmless variables, not the rest of its environment. Orbit saves the server's name and the folder with the task, and doesn't show these tasks on phones.
+
 ## Agent programs in Fleet
 
 Fleet can start an agent program that you installed, such as Gemini CLI, when you choose it for a task. It is a separate

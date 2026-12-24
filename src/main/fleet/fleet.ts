@@ -110,6 +110,7 @@ export interface CreateTaskInput {
   maxTurns?: number;
   workspace?: string;
   workspaceId?: string;
+  server?: FleetTask['server'];
   worktree?: FleetWorktree;
   autonomy?: FleetAutonomy;
   browse?: FleetBrowse;
@@ -230,6 +231,7 @@ export class Fleet {
       ...(input.effort ? { effort: input.effort } : {}),
       ...(input.agent ? { agent: input.agent } : {}),
       ...(input.workspace ? { workspace: input.workspace, workspaceId: input.workspaceId } : {}),
+      ...(input.server && !input.workspace ? { server: input.server } : {}),
       ...(input.workspace && input.worktree ? { worktree: input.worktree } : {}),
       autonomy: input.autonomy ?? 'review',
       ...(input.browse ? { browse: input.browse } : {}),

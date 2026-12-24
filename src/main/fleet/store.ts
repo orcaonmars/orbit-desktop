@@ -7,6 +7,7 @@ import { pageProposal, pageReview } from '../page-scope';
 import type { PoolRecord } from './keys';
 import { savedEnvironments } from './environment';
 import { agentLimits, savedAgent, type SavedAgent } from './agents';
+import { savedServer } from './ssh';
 import { interruptionNote, interruptionNudge } from './monitor';
 
 const taskStatuses: FleetTaskStatus[] = ['queued', 'waiting-key', 'running', 'paused', 'needs-attention', 'done', 'stopped'];
@@ -261,6 +262,9 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
   if (!value || typeof value !== 'object') return undefined;
   const task = value as Partial<FleetTask>;
   if ('group' in task) return undefined;
+  const server = task.server === undefined ? undefined : savedServer(task.server);
+  // Without its server, nothing else may stand in for the folder.
+  if (task.server !== undefined && (!server || task.workspace || task.provider === 'agent')) return undefined;
   if (typeof task.id !== 'string' || !idPattern.test(task.id)) return undefined;
   const status = taskStatuses.includes(task.status as FleetTaskStatus) ? task.status as FleetTaskStatus : 'paused';
   const agent = task.provider === 'agent' ? agentOf(task.agent) : undefined;
@@ -292,6 +296,7 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
     ...(agent ? { agent } : {}),
     model: text(task.model, 256),
     ...(typeof task.workspaceId === 'string' && /^\d+:\d+$/.test(task.workspaceId) ? { workspaceId: task.workspaceId } : {}),
+    ...(server ? { server } : {}),
     ...(typeof task.workspace === 'string' && task.workspace ? { workspace: text(task.workspace, 1024) } : {}),
     ...(typeof task.workspace === 'string' && task.workspace && worktreeOf(task.worktree) ? { worktree: worktreeOf(task.worktree) } : {}),
     ...(task.workspace && worktreeOf(task.worktree) && task.environment?.setup === 'done' ? { environment: { setup: 'done' as const } } : {}),

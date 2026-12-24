@@ -2604,6 +2604,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('fleetUseSavedKey', connectionId => requireFleet().useSavedKey(connectionId));
   channel('fleetUpdateKey', (id, patch) => requireFleet().updateKey(id, (patch ?? {}) as Parameters<FleetService['updateKey']>[1]));
   channel('fleetRemoveKey', id => requireFleet().removeKey(id));
+  channel('fleetCheckServer', (host, path) => { onPc(); return requireFleet().checkServer(host, path); });
   channel('fleetCreateTask', input => requireFleet().createTask((input ?? {}) as Parameters<FleetService['createTask']>[0]));
   channel('fleetDecide', (id, approvalId, approved) => {
     const owner = requireFleet();

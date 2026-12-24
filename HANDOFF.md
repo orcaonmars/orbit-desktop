@@ -39,6 +39,9 @@ Tests use the fake agent in `test/fixtures/acp-agent.mjs`: `npm test -- test/fle
 Orbit never opens the settings or sign-in files of `claude`. The adapter entry is an ACP agent that gets one Anthropic key from Keys in its environment. Tests: `npm test -- test/fleet-claude.test.ts`.
 
 `codex.ts` runs the owner's own `codex` through its App Server and the same gate. Chats, and tasks with the ChatGPT provider, stay on `codex exec`, because the App Server has no way to leave out the owner's own Codex settings.
+
+`ssh.ts` gives a Fleet task a folder on a server through the owner's own `ssh`. A `task.server` never has a `workspace`, so local file code can't touch it, and every edit and command there is reviewed.
+CI runs `test/fleet-ssh.test.ts` against a real sshd on Linux and macOS (`ORBIT_TEST_SSHD=1`). On Windows it uses the stand-in `test/fixtures/ssh.mjs`.
 Tests: `npm test -- test/fleet-codex.test.ts`. The stand-in in `test/fixtures/codex-cli.mjs` has the message shapes of codex-cli 0.180.0. When Codex changes, compare them again with `codex app-server generate-ts`.
 
 ### What a run can touch

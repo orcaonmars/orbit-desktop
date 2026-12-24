@@ -46,6 +46,30 @@ jobs:
       - name: Test the browser in Electron
         run: npm run test:browser
 
+  # A real sshd on the runner, with keys made for the test. Windows runners have none, so the suite uses a stand-in there.
+  ssh:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install the SSH server
+        if: runner.os == 'Linux'
+        run: test -x /usr/sbin/sshd || (sudo apt-get update && sudo apt-get install -y openssh-server)
+      - name: Install
+        run: npm ci --ignore-scripts
+      - name: Test Fleet tasks on a server
+        run: npm test -- --testTimeout=60000 test/fleet-ssh.test.ts
+        env:
+          ORBIT_TEST_SSHD: '1'
+
   # The whole suite takes over 25 minutes on one runner, so each half has its own.
   tests:
     runs-on: windows-latest
