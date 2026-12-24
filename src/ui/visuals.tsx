@@ -48,8 +48,10 @@ export function Icon({ name, size = 19 }: { name: IconName; size?: number }) {
 export function Mark({ size = 22, orbiting = false }: { size?: number; orbiting?: boolean }) {
   return <span className="mark"><svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none">
     {orbiting ? <>
-      <circle cx="12" cy="12" r="8.25" stroke="currentColor" strokeWidth="1.75"/>
-      <g className="orbit-dot"><circle cx="16.125" cy="4.855" r="2.4" fill="currentColor"/></g>
+      <g transform="rotate(-20 12 12)">
+        <ellipse className="orbit-line" cx="12" cy="12" rx="9.6" ry="4"/>
+        <g className="orbit-across"><g className="orbit-dot"><circle cx="12" cy="12" r="2.4" fill="currentColor"/></g></g>
+      </g>
     </> : <>
       <path d="M11.5 3.6a8.4 8.4 0 1 0 8.9 8.9" stroke="var(--text)" strokeWidth="4.6" strokeLinecap="round"/>
       <path d="M3 16.5 1.6 22.4 8 21Z" fill="var(--text)"/>
@@ -57,6 +59,12 @@ export function Mark({ size = 22, orbiting = false }: { size?: number; orbiting?
     </>}
   </svg></span>;
 }
+
+/** Runs round the edge of Stop. A tilted orbit would cross the icon inside it. */
+export const StopRing = () => <svg className="stop-ring" aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none">
+  <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth=".7"/>
+  <g><circle cx="17" cy="3.34" r="1.25" fill="currentColor"/></g>
+</svg>;
 
 export function OrbitIndicator({ writing = false, size = 22 }: { writing?: boolean; size?: number }) {
   return <span className="orbit-indicator" role="status" aria-label={writing ? uiText(en.orbit_is_writing) : uiText(en.thinking)}>

@@ -4,7 +4,7 @@ import { afterRelayEdit } from '../relay';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { currentPlan, defaultAccent, planRevision, uploadAccept, type Attachment, type Accent, type PhoneHealth, type AppData, type Connection, type StreamEvent, type Thread, type ToolStep } from '../shared';
-import { Icon, Mark, OrbitIndicator, RenderMessage, ThoughtLine } from './visuals';
+import { Icon, Mark, OrbitIndicator, RenderMessage, StopRing, ThoughtLine } from './visuals';
 import { chatGroupLabel, groupChats } from './groups';
 import { ModelMenu } from './model-menu';
 import { EmptyChat, EmptyTask } from './empty-chat';
@@ -79,7 +79,7 @@ import { ErrorBoundary } from './error-boundary';
 
 /** A tool result inside the transcript, named for the file, search or command it came from. */
 /** Loaded only for a reply that has something to report. */
-const replyCost = (message: Message) => (message.usage || message.usedTokens !== undefined) && <Suspense fallback={null}><ReplyCost message={message}/></Suspense>;
+const replyCost = (message: Message, last: boolean) => (message.usage || message.usedTokens !== undefined || last && message.replyMs) && <Suspense fallback={null}><ReplyCost message={message} last={last}/></Suspense>;
 
 function ToolOutput({ step, text }: { step?: ToolStep; text: string }) {
   return <details className="tool-output"><summary><StepStatus state={step?.status}/> {step ? stepTitle(step) : uiText(en.tool_result)}</summary><pre>{text}</pre></details>;
@@ -1658,7 +1658,7 @@ function App() {
                 : message.search && message.role === 'assistant'
                 ? <div key={message.id} className="assistant-row" role="article" aria-label={uiText(en.web_search)} data-message-id={message.id} tabIndex={-1}>
                     <span className="assistant-marker"><Icon name="search"/></span>
-                    <div className="answer"><SearchAnswer text={message.text} report={message.search}/>{replyCost(message)}</div>
+                    <div className="answer"><SearchAnswer text={message.text} report={message.search}/>{replyCost(message, message.id === lastReply)}</div>
                   </div>
                 : message.picture
                 ? <Suspense key={message.id} fallback={null}><Pictures message={message} tree={activeTree} open={setViewImage} again={retryMessage}
@@ -1731,7 +1731,7 @@ function App() {
                         {message.error && friendlyError(message.error).message.includes(connectionSettings) &&
                           <button className="secondary" onClick={openConnectionSettings}>{uiText(en.open_settings)}</button>}
                       </div>}
-                      {replyCost(message)}
+                      {replyCost(message, message.id === lastReply)}
                       <div className="message-actions">
                         {activeTree && <BranchArrows siblings={siblingsOf(activeTree, message.id)} id={message.id}
                           onMove={offset => void changeBranch(message, offset)} disabled={Boolean(pending)}/>}
@@ -1898,7 +1898,7 @@ function App() {
                   {voiceEnabled(voice.count) && <button type="button" className="icon-plain" aria-label={uiText(en.voice_typing)}
                     title={uiText(en.voice_typing_ctrl_shift_space)} disabled={Boolean(pending || approval)}
                     onClick={() => { setAddOpen(false); setPromptMenu(false); void voice.toggle(); }}><Icon name="microphone" size={18}/></button>}
-                  {visiblePending || recovering ? <button type="button" className="send-button" aria-label={uiText(en.stop)} title={uiText(en.stop)} onClick={() => void window.orbit.stop(recovering ? thread!.id : pending!)}><span className="stop-orbit"><Mark size={34} orbiting/></span><Icon name="stop" size={17}/></button> : <button className="send-button" aria-label={uiText(en.send_message)} title={uiText(en.send_message)} disabled={(!draft.trim() && !uploadDraft.files.length) || needsConsent || uploadDraft.reading || Boolean(pending || keeping) || Boolean(approval) || (mode !== 'chat' && !thread?.workspace)}><Icon name="send"/></button>}
+                  {visiblePending || recovering ? <button type="button" className="send-button" aria-label={uiText(en.stop)} title={uiText(en.stop)} onClick={() => void window.orbit.stop(recovering ? thread!.id : pending!)}><StopRing/><Icon name="stop" size={17}/></button> : <button className="send-button" aria-label={uiText(en.send_message)} title={uiText(en.send_message)} disabled={(!draft.trim() && !uploadDraft.files.length) || needsConsent || uploadDraft.reading || Boolean(pending || keeping) || Boolean(approval) || (mode !== 'chat' && !thread?.workspace)}><Icon name="send"/></button>}
                 </div>
               </div>}
             </form><div className="composer-caption">{destination?.webSearch ? uiText(en.setup_copy_0, destination.name) : data.vimKeys && vim.mode === 'normal' ? uiText(en.normal_mode_press_i_to_type) : visiblePending ? uiText(en.press_tab_to_queue_a_follow_up) : hosted && connection ? uiText(en.setup_copy_1, connection.name, connection.name) : uiText(en.answers_can_be_wrong_double_check_anything_important)}</div>
