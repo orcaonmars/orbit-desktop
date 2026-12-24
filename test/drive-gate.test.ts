@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { onFloor, review, type Level } from '../src/main/drive/gate';
-import { parseAction } from '../src/main/drive/planner';
+import { driveLimits, parseAction } from '../src/main/drive/planner';
+import { move_to_pause_press_esc_twice_to_stop_sessions as shown } from '../src/ui/locales/en';
 import { screenTurn } from '../src/main/drive/context';
 import { ScreenReader, type Control } from '../src/main/drive/screen';
 import type { DriveKind } from '../src/drive-types';
@@ -70,4 +71,9 @@ it('keeps the helper on the same word list and the same first check as Orbit', (
   expect(risky).toBeTruthy();
   expect(helper).toContain('Risky = new Regex(@"' + risky + '"');
   expect(readFileSync('scripts/build-drive.mjs', 'utf8')).toContain("'gate-words.json'");
+});
+
+it('tells people and models the real session limits', () => {
+  expect(shown).toContain(driveLimits.steps + ' steps or ' + driveLimits.minutes + ' minutes');
+  expect(readFileSync('src/main/tools.ts', 'utf8')).toContain('up to ' + driveLimits.steps + ' steps');
 });
