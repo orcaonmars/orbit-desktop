@@ -14,10 +14,9 @@ internal sealed class QuietForm : Form {
     protected override bool ShowWithoutActivation { get { return true; } }
     protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x08080080; return p; } }
 }
-// Windows Server doesn't capture tool windows or owned ones, so this one is neither. It has no taskbar button either.
+// Some Windows versions refuse to capture a tool window, or one that can't be activated, unless it has a taskbar button.
 internal sealed class PlainForm : Form {
     protected override bool ShowWithoutActivation { get { return true; } }
-    protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle = p.ExStyle & ~0x40000 | 0x08080000; return p; } }
 }
 internal static partial class Drive {
     static bool Shows(Bitmap picture, Color color, Rectangle area) {
@@ -33,7 +32,7 @@ internal static partial class Drive {
         if (!Windows.Graphics.Capture.GraphicsCaptureSession.IsSupported()) { Console.WriteLine("Skipped: this PC has no window capture."); return; }
         var place = new Point(SystemInformation.VirtualScreen.Right + 200, SystemInformation.VirtualScreen.Bottom + 200);
         Exception failure = null;
-        using (var form = new PlainForm { Text = "Orbit capture test", StartPosition = FormStartPosition.Manual, Location = place, ClientSize = new Size(700, 400), BackColor = Color.White, Opacity = 0.99 })
+        using (var form = new PlainForm { Text = "Orbit capture test", StartPosition = FormStartPosition.Manual, Location = place, ClientSize = new Size(700, 400), BackColor = Color.White, ShowInTaskbar = false, Opacity = 0.99 })
         using (var cover = new QuietForm { StartPosition = FormStartPosition.Manual, Location = place, Size = new Size(500, 500), BackColor = Color.Magenta, ShowInTaskbar = false, TopMost = true }) {
             var secret = new TextBox { UseSystemPasswordChar = true, Text = "secret", BackColor = Color.Red, Location = new Point(40, 40), Width = 250, AccessibleName = "Anything" };
             var card = new TextBox { Text = "1234", BackColor = Color.Blue, Location = new Point(40, 120), Width = 250, AccessibleName = "Card number" };

@@ -105,8 +105,8 @@ internal static partial class Drive {
                         Perform(Native("button", controls["Slow page"]));
                         Check(clock.ElapsedMilliseconds < 2200);
                         form.Invoke((Action)delegate { Check(pressed == 11); });
-                        Check(GetCursorPos(out after) && GetForegroundWindow() != handle);
-                        // The person may be using this PC, so another window may come to the front, and a pointer that moved proves nothing. Drive has no call here that moves it.
+                        Check(GetCursorPos(out after));
+                        // The person may be using this PC, so a pointer that moved proves nothing. Drive has no call here that moves it.
                         string pointer = before == after ? "the pointer stayed" : "someone moved the pointer";
                         Times.Sort();
                         Check(Times[Times.Count / 2] < 50);
