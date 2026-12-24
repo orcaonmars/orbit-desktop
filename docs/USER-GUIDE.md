@@ -21,6 +21,12 @@ The first launch fetches the pinned Electron runtime. Run `npm run screenshots` 
 
 Run `pwsh -NoProfile -File scripts/verify-dist.ps1` to verify signatures and hashes, then exercise install, launch, uninstall, and portable-cache reuse in a disposable fixture under `.cache`. The installed edition exposes **Uninstall Orbit** in the Start menu and **Orbit Desktop** in Windows Installed apps. Uninstall keeps chats and settings by default. The portable edition caches its app bundle by version and package hash under `%LOCALAPPDATA%\Orbit\portable`.
 
+## Keep work and private use apart
+
+A profile has its own keys, chats, settings, paired phones and Fleet work. Add one in **Settings → Profiles**. To switch, choose your name
+at the bottom of the sidebar, then a profile. Orbit restarts, and asks first if a reply or task is still running. Nothing is copied between
+profiles. The other profiles are in the `profiles` folder of Orbit's data folder. Deleting one moves it to the Recycle Bin.
+
 ## Pick up a draft
 
 Reopen a chat, project or Quick Ask to continue typing where you left off. Orbit saves unsent text locally in `orbit-drafts-v1.json` in your profile. It keeps up to 32 recent drafts, including the empty desk, plus a separate Quick Ask draft. Reopening Orbit sends nothing from these drafts.

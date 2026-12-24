@@ -678,7 +678,8 @@ button, summary { transition: background-color var(--motion-tap) var(--easing), 
 .phone-dot { width:7px; height:7px; flex:none; border-radius:50%; background:var(--faint); }
 .phone-dot.paired { background:var(--positive); }
 .profile-row { display:flex; gap:8px; align-items:center; padding:4px 4px 0 8px; }
-.profile-row > span:nth-child(2) { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.profile-row { min-height:40px; }
+.profile-row > span { flex:1; }
 .profile-letter { width:28px; height:28px; flex:none; display:grid; place-items:center; border-radius:50%;
   color:var(--text); background:var(--surface-2); }
 .model-menu { min-width:0; position:relative; }

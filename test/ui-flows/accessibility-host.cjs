@@ -101,6 +101,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
   replace('phoneCancelPair', () => { delete phone.offer; delete phone.qr; return phone; });
   replace('phoneRevoke', id => { phone.devices = phone.devices.filter(device => device.id !== id); return phone; });
   replace('driveApps', apps => apps);
+  replace('profiles', () => ({ current: 'main', profiles: [{ id: 'main', name: '' }, { id: '0123456789abcdef', name: 'Museum work' }] }));
   replace('plugins', () => pluginFixtures.list);
   replace('reviewPlugin', () => pluginFixtures.review);
   replace('controls', () => ({ rules: [{ id: 'guide', name: 'ORBIT.md', paths: [] }], hooks: [], digest: '', agents: ['Reviewer'] }));
