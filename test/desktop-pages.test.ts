@@ -86,3 +86,24 @@ it('describes the built-in connections and the actual local download', () => {
   expect(text('docs/PAIRING.md')).toContain('Allow fleet access');
   expect(text('docs/FAQ.md')).toContain('PAIRING.md');
 });
+
+it('keeps the pictures light, at one size and without notes about who made them', () => {
+  const png = (file: string) => {
+    const data = readFileSync(file), kinds: string[] = [];
+    for (let at = 8; at < data.length; at += 12 + data.readUInt32BE(at)) kinds.push(data.toString('latin1', at + 4, at + 8));
+    return { width: data.readUInt32BE(16), height: data.readUInt32BE(20), kinds: [...new Set(kinds)] };
+  };
+  const folder = 'docs/screenshots/showcase/', names = readdirSync(folder);
+  expect(names.sort()).toEqual(['chat', 'fleet-review', 'fleet', 'goal-plan', 'light', 'receipts', 'settings', 'snip', 'usage'].map(name => name + '.png').sort());
+  const files = [...names.map(name => folder + name), 'docs/screenshots/dark/setup.png', 'docs/social-preview.png', 'docs/brand/photo-fares.png', 'docs/media/fleet-run.png'];
+  for (const file of files) {
+    const { width, height, kinds } = png(file);
+    expect(kinds.filter(kind => !['IHDR', 'sRGB', 'IDAT', 'IEND'].includes(kind)), file).toEqual([]);
+    if (file.startsWith(folder) && !file.endsWith('snip.png')) expect([width, height], file).toEqual([2560, 1600]);
+    expect(statSync(file).size, file).toBeLessThanOrEqual(file.endsWith('/fleet.png') ? 500_000 : 400_000);
+  }
+  expect(png('docs/media/fleet-run.png')).toMatchObject({ width: 1920, height: 1200 });
+  expect(statSync('docs/media/fleet-run.gif').size).toBeLessThanOrEqual(5_000_000);
+  expect(statSync('docs/media/fleet-run.mp4').size).toBeLessThanOrEqual(10_000_000);
+  expect(statSync('docs/brand/photo-fares.gif').size).toBeLessThanOrEqual(1_000_000);
+});

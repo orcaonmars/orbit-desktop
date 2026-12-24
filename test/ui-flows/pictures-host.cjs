@@ -1,7 +1,7 @@
 // Sample data for the README and site pictures, on top of the scenes in accessibility-host.cjs.
 // Everything here is made up. The names, folders, prices and receipts belong to nobody.
 const { createHash } = require('node:crypto');
-const { activePath, fromLinear } = require('../../.cache/ui-flows/codec.cjs');
+const { activePath, fleetFixture, fromLinear } = require('../../.cache/ui-flows/codec.cjs');
 
 const time = '2026-12-08T09:41:00Z', now = Date.parse(time), minute = 60_000;
 const commit = name => createHash('sha1').update(name).digest('hex');
@@ -22,6 +22,9 @@ const accepted = (worker, model, letter) => [{ worker, attempt: 1, model, at: no
 const leads = {
   'picture-plan': { ...run, phase: 'plan-review', revision: 'rev-1', spentMicros: 12_000, heldMicros: 0, log,
     tasks: planned.map(task => ({ ...task, state: 'waiting', attempt: 0 })) },
+  ...Object.fromEntries([[['running', 'waiting'], 21_000], [['running', 'running'], 96_000], [['running', 'done'], 214_000], [['done', 'done'], 293_000]].map(([states, spentMicros], step) =>
+    ['picture-run-' + (step + 1), { ...run, phase: 'running', spentMicros, heldMicros: 0, log, whole: step === 3 ? { state: 'asked' } : undefined,
+      tasks: planned.map((task, index) => ({ ...task, state: states[index], attempt: states[index] === 'waiting' ? 0 : 1, attempts: states[index] === 'done' ? accepted('w' + index, index, index ? 'd' : 'c') : undefined })) }])),
   'picture-done': { ...run, phase: 'ready', spentMicros: 312_000, heldMicros: 0, branch: 'orbit/merchant-column', candidate: commit('b'),
     approval: { by: 'owner', at: now - 12 * minute },
     costs: [{ ...mini, kind: 'plan', count: 1, micros: 12_000, unknown: 0, unknownMicros: 0 }, { ...mini, kind: 'work', count: 1, micros: 184_000, unknown: 0, unknownMicros: 0 },
@@ -35,6 +38,7 @@ const leads = {
       { seq: 5, at: now - 12 * minute, by: 'orbit', kind: 'worker-started', task: 2 }, { seq: 6, at: now - 6 * minute, by: 'lead', kind: 'result-accepted', task: 1 },
       { seq: 7, at: now - 5 * minute, by: 'lead', kind: 'result-accepted', task: 2 }, { seq: 8, at: now - 2 * minute, by: 'orbit', kind: 'checks-passed' }] },
 };
+leads['picture-applied'] = { ...leads['picture-done'], phase: 'applied', canUndo: true };
 const change = { path: 'src/receipts/columns.ts', before: 'export const columns = [\n  "date",\n  "total",\n  "currency",\n];\n',
   after: 'export const columns = [\n  "date",\n  "merchant",\n  "total",\n  "currency",\n];\n' };
 const covered = { path: 'test/columns.test.ts', before: '', after: 'it("exports the merchant", () => {\n  expect(columns).toContain("merchant");\n});\n' };
@@ -93,12 +97,20 @@ module.exports = {
       set(name, route, theme);
       state.whatsNew = { available: false, show: false };
       if (name === 'fares') Object.assign(state, { threads: [], projects: [], activeConnection: 'fares',
-        connections: [{ id: 'fares', kind: 'openai', name: 'Demo connection', url: 'https://api.openai.com/v1', model: 'gpt-5-mini' }] });
+        connections: [{ id: 'fares', kind: 'openai', name: 'OpenAI', url: 'https://api.openai.com/v1', model: 'gpt-5-mini' }] });
       if (name === 'picture-receipts') state.threads = [receiptChat(), ...state.threads.filter(chat => chat.id !== 'fixture-chat')];
     };
     app.flowProbe.snip = () => send('quickSnip', { id: 'snip-ridge', name: 'Coast.png', type: 'image/png', size: 4000 });
-    replace('fleetSnapshot', () => ({ now, concurrency: 3, savedKeys: [], keys: [], tasks: [], schedules: [],
-      totals: { keys: 2, ready: 2, cooling: 0, requests: 41, tokens: 214_800, rateLimits: 0, running: 0, queued: 0 }, lead: { full: false, run: leads[scene], scores: [] } }));
+    // The Fleet demo moves one run along without opening the page again.
+    app.flowProbe.run = name => { scene = name; };
+    const keys = [mini, flash].map(({ provider }, index) => ({ ...fleetFixture(now).keys[0], id: 'picture-key-' + index, provider, label: 'Key ' + (index + 1), state: 'ready' }));
+    const picks = { [run.folder]: { provider: mini.provider, model: mini.model, models: [mini, flash].map(({ provider, model }) => ({ provider, model })), preset: 'balanced' } };
+    replace('fleetAccess', () => ({ place: 'worker-copy', path: 'D:\\Orbit\\copies', edits: 'sensitive', commands: 'none', checks: { temp: 'D:\\Orbit\\temp' }, web: 'off',
+      workers: planned.map(({ number, name, scope }) => ({ number, name, scope, writes: true })), cap: { micros: run.capMicros, workerMicros: run.workerCapMicros, held: true, open: [], unpriced: [] },
+      models: [{ ...mini, billing: 'key', keys: 1, role: 'both', workers: [1] }, { ...flash, billing: 'key', keys: 1, role: 'workers', workers: [2] }] }));
+    replace('fleetLeadApply', () => { scene = 'picture-applied'; return true; });
+    replace('fleetSnapshot', () => ({ now, concurrency: 3, savedKeys: [], keys: scene === 'picture-start' ? keys : [], tasks: [], schedules: [],
+      totals: { keys: 2, ready: 2, cooling: 0, requests: 41, tokens: 214_800, rateLimits: 0, running: 0, queued: 0 }, lead: { full: false, run: leads[scene], scores: [], picks } }));
     replace('fleetLeadReview', () => ({ id: 'picture-review', branch: 'main', from: commit('a'), to: commit('b'), moved: false,
       files: [{ change, path: change.path }, { change: covered, path: covered.path }], tested: 'passed', touched: [], open: [], expires: now + 300_000 }));
     // The fares demo. Nothing is read or sent: the driver decides when each batch and the answer arrive.
@@ -106,7 +118,7 @@ module.exports = {
     replace('addImage', name => ({ id: fareId(++added), kind: 'image', name, size: 46_000, mime: 'image/png', checksum: String(added), width: 360, height: 480 }));
     replace('removeUpload', () => undefined);
     replace('cancelPhotoReview', () => undefined);
-    replace('reviewPhotos', () => ({ token: 'fares', connection: 'Demo connection', provider: 'OpenAI', host: 'api.openai.com', model: 'gpt-5-mini',
+    replace('reviewPhotos', () => ({ token: 'fares', connection: 'OpenAI', provider: 'OpenAI', host: 'api.openai.com', model: 'gpt-5-mini',
       ranges: Array.from({ length: 20 }, (_, index) => ({ first: index * 10 + 1, last: index * 10 + 10 })) }));
     replace('send', async (id, text, { uploads }) => {
       await new Promise(done => { answer = done; });
