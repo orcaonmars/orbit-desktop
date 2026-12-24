@@ -63,8 +63,8 @@ body { width: 1280px; height: 640px; overflow: hidden; position: relative; backg
 .words { position: absolute; left: 72px; top: 0; height: 100%; display: flex; flex-direction: column; justify-content: center }
 .words img { width: 210px; margin-left: -12px } h1 { margin-top: 32px; font-size: 64px; line-height: 1.12; font-weight: 600; letter-spacing: -.02em }
 p { margin-top: 28px; color: #a5abb2; font-size: 23px }
-.app { position: absolute; left: 664px; top: 48px; width: 640px; height: 620px; border: 1px solid #2a2d31; border-radius: 14px; background: url("fleet-dark.png") -288px -64px / 1280px auto }
-</style><div class="words"><img src="${pathToFileURL(resolve('docs/brand/logo-on-dark.svg'))}"><h1>Your models.<br>One workspace.</h1><p>Open source for Windows</p></div><div class="app"></div>`;
+.app { position: absolute; left: 664px; top: 48px; width: 640px; height: 620px; border: 1px solid #2a2d31; border-radius: 14px; background: url("fleet-dark.png") -273px -56px / 1280px auto }
+</style><div class="words"><img src="${pathToFileURL(resolve('docs/brand/logo-on-dark.svg'))}"><h1>Your models.<br>One workspace.</h1><p>Open source for Windows and Linux</p></div><div class="app"></div>`;
 
 /** The screenshot comes from the browser itself, because it can draw at twice the size without a sharper monitor. */
 async function shoot(page, file, { width, height, scale = 2 }) {
