@@ -55,5 +55,5 @@ the dark view at 1280 × 800, the compact and zoomed views, then a saved
 light appearance. Compare the same route before and after. Look for
 duplicate marks, orphaned words, hidden recovery actions, offscreen
 menus and any loss of focus. Never use a signed-in profile, a live pairing
-code or a real conversation for review captures. Keep before and after
-images of each pass in [design-review](design-review/).
+code or a real conversation for review captures. Add before and after
+images of each pass to the pull request.

@@ -9,3 +9,11 @@ release-*/
 __pycache__/
 .env
 .env.*
+
+# Working notes and review pictures stay outside the repository.
+/HANDOFF.md
+/docs/OVERNIGHT-LOG.md
+/docs/BUG-HUNT.md
+/docs/FLEET-TCM-PLAN.md
+/docs/design-review/
+/docs/LIVE-CHECKS.md
