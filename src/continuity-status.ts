@@ -84,26 +84,3 @@ export function replyWatch(facts: ReplyFacts): WatchView | undefined {
   }
   return undefined;
 }
-
-/** The task states the fleet screen already tracks, in the same plain words. */
-export type FleetWatchStatus = 'queued' | 'waiting-key' | 'running' | 'paused' | 'needs-attention' | 'done' | 'stopped';
-
-export function fleetWatch(status: FleetWatchStatus, restarts = 0): WatchView {
-  switch (status) {
-    case 'running':
-      return restarts > 0
-        ? { label: 'Restarted', detail: 'Orbit restarted this task after a silent step.', tone: 'active' }
-        : { label: 'Watching', detail: 'Orbit is watching this task and will restart it if it stalls.', tone: 'active' };
-    case 'queued':
-    case 'waiting-key':
-      return { label: 'Watching', detail: status === 'queued' ? 'Waiting to start.' : 'Waiting for a free key.', tone: 'quiet' };
-    case 'needs-attention':
-      return { label: 'Needs you', detail: 'Orbit needs an answer or a decision before it can go on.', tone: 'attention' };
-    case 'paused':
-      return { label: 'Paused', detail: 'Paused. Resume to continue.', tone: 'quiet' };
-    case 'stopped':
-      return { label: 'Paused', detail: 'Stopped. Resume to start again.', tone: 'quiet' };
-    case 'done':
-      return { label: 'Done', detail: 'Finished.', tone: 'quiet' };
-  }
-}

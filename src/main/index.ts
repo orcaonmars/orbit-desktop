@@ -115,6 +115,7 @@ import { activeSummary, compactionCut, contextTurns, estimateContext, shouldComp
 import { parseTodos, todoProgress } from '../todos';
 import type { Attachment, PhoneStatus } from '../shared';
 import { decodeChatBackup, encodeChatCode, decodePersona, decodePrompts, encodePersona, encodePrompts, mergeChats, phoneHealth, validatePrompt } from './phone';
+import { noticeText } from './fleet/notices';
 import { FleetService } from './fleet/service';
 import { agentDialog, environmentDialog, leadApplyDialog, leadPullDialog, leadUndoDialog } from './fleet/lead-apply-dialog';
 import { fleetFixture } from './fleet/fixture';
@@ -771,10 +772,10 @@ async function promptFor(thread: Thread) {
 type ReplyBranch = { parentId: string | null; previous?: string; hint?: string;
   comparison?: { originalId: string; candidateId: string } };
 
-function notify(body: string) {
+function notify(body: string, ...args: string[]) {
   if (!window || offscreen || window.isDestroyed() || window.isFocused() || !Notification.isSupported()) return;
   try {
-    const toast = new Notification({ title: 'Orbit', body: nativeText(body), silent: true });
+    const toast = new Notification({ title: 'Orbit', body: nativeText(body, ...args), silent: true });
     toast.on('click', () => { window?.show(); window?.focus(); });
     toast.show();
   } catch { /* A notification failure must never change a completed reply. */ }
@@ -3766,7 +3767,7 @@ async function ready() {
   handleIpc(new LeadDrafts(dataPath, () => Boolean(window?.isFocused()), () => requireFleet().goalReview), manualHistory, nativeLeadProof);
   fleet = new FleetService({
     version: app.getVersion(),
-    onFinished: () => notify('A fleet task finished.'),
+    onNotice: notice => notify(...noticeText(notice)),
     onChange: () => manualHistory.observe(() => requireFleet().snapshot()),
     directory: app.getPath('userData'),
     userData: app.getPath('userData'),

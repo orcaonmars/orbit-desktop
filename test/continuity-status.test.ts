@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fleetWatch, replyWatch, retryCapMs, retryDelayMs } from '../src/continuity-status';
+import { replyWatch, retryCapMs, retryDelayMs } from '../src/continuity-status';
 
 const base = { enabled: true, stallSeconds: 90 };
 
@@ -64,24 +64,5 @@ describe('retry timing', () => {
     const view = replyWatch({ ...base, status: 'error', error: 'No response for 90 seconds. Orbit is asking the model to continue.', restarts: 1, retryInSeconds: 30 });
     expect(view?.label).toBe('Restarted');
     expect(view?.detail).toContain('Retrying in 30 s.');
-  });
-});
-
-describe('fleet task status', () => {
-  it('uses the same words for running, restarted, needs-you and done tasks', () => {
-    expect(fleetWatch('running').label).toBe('Watching');
-    expect(fleetWatch('running', 2).label).toBe('Restarted');
-    expect(fleetWatch('needs-attention').label).toBe('Needs you');
-    expect(fleetWatch('done').label).toBe('Done');
-  });
-
-  it('shows stopped and paused tasks as Paused with a resume hint', () => {
-    expect(fleetWatch('paused')).toMatchObject({ label: 'Paused', detail: 'Paused. Resume to continue.' });
-    expect(fleetWatch('stopped').label).toBe('Paused');
-  });
-
-  it('explains a queued task and a task waiting for a key', () => {
-    expect(fleetWatch('queued').detail).toBe('Waiting to start.');
-    expect(fleetWatch('waiting-key').detail).toBe('Waiting for a free key.');
   });
 });

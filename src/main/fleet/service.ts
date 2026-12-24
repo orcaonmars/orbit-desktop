@@ -16,7 +16,7 @@ import { FleetStore } from './store';
 import { ServerFolder } from './ssh';
 import { emptyEnvironment, Environments, readEnvironment, taskVariables } from './environment';
 import { WorkerPorts } from './runtime';
-import { autonomyOf, executeApproval, openFolder, serverCommandTool, fleetRules, fleetToolNames, runStep, runtimeRules, type FleetBrowser } from './steps';
+import { autonomyOf, executeApproval, noteEdit, openFolder, serverCommandTool, fleetRules, fleetToolNames, runStep, runtimeRules, type FleetBrowser } from './steps';
 import { browseNote } from '../browse';
 import { FleetBrowsers } from './browser-lifetime';
 import { matchesPageReview, pageProposal } from '../page-scope';
@@ -33,6 +33,7 @@ import { availableForGoal, GoalRun } from './goal-run';
 import { createWorktree, finishWorktree } from './worktree';
 import { agentCommand, agentLimits, claudeId, codexId, listAgents, readAgent, type SavedAgent } from './agents';
 import { agentChanges, headOf, runAgent } from './agent-run';
+import { FleetNotices, type FleetNotice } from './notices';
 import { runClaude } from './claude';
 import { runCodex } from './codex';
 import { createSchedule, dueAction, maxSchedules, nextRun, readRepeat, recordRun, type ScheduleInput } from './schedules';
@@ -53,7 +54,8 @@ export interface FleetServiceOptions {
   userData: string;
   secrets: SecretStore;
   onChange?: () => void;
-  onFinished?: () => void;
+  /** A task is done, or waits for the owner. */
+  onNotice?: (notice: FleetNotice) => void;
   onError?: (error: unknown) => void;
   /** Orbit's version, which an agent is told when it starts. */
   version?: string;
@@ -131,6 +133,7 @@ export class FleetService {
   #agents: SavedAgent[] = [];
   #projects: Record<string, FleetEnvironment> = {};
   readonly #environments: Environments;
+  readonly #notices: FleetNotices;
   readonly #now: () => number;
 
   constructor(options: FleetServiceOptions) {
@@ -157,14 +160,16 @@ export class FleetService {
       persist: task => this.#enqueue(() => this.#store.saveTask(task).then(() => this.#updatePool())).then(() => undefined),
       forget: id => this.#enqueue(() => this.#store.deleteTask(id)).then(() => undefined),
       onError: this.#onError,
-      onFinished: options.onFinished,
+      onFinished: task => this.#notices.done(task),
     });
+    this.#notices = new FleetNotices(id => this.#fleet.task(id), notice => observe(() => options.onNotice?.(notice), this.#onError));
     this.goalReview = new GoalReview(() => availableForGoal(this.#fleet), () => probeLocalModels('lmstudio'), this.#now);
     this.#goalRun = new GoalRun(this.#fleet, this.#userData, id => this.#store.markGoal(id), this.#onChange);
     this.lead = new LeadEngine({ fleet: this.#fleet, directory: this.#userData, changed: this.#onChange, onError: this.#onError, now: this.#now, checks: sandboxedChecks(this.#userData, () => this.#port('lead-check')),
       approve: (id, approvalId) => this.approve(id, approvalId, true),
       ask: (...request) => this.#askLead(...request), elsewhere: use => checkCloud(use.provider, use.model) });
     this.#fleet.subscribe(() => {
+      this.#notices.observe(this.#fleet.all);
       for (const id of this.#environments.active) {
         const task = this.#fleet.task(id);
         // A task that only waits for an answer goes on with the same services.
@@ -190,6 +195,7 @@ export class FleetService {
     if (interrupted) this.#goalRun.interrupted(interrupted);
     const history = await this.#store.loadTaskHistory();
     this.#historyWarning = history.warning;
+    this.#notices.load(history.tasks);
     this.#fleet.load(history.tasks);
     this.#schedules = await this.#store.loadSchedules();
     this.#agents = await this.#store.loadAgents();
@@ -213,6 +219,7 @@ export class FleetService {
     await this.#checking?.catch(() => undefined);
     await Promise.allSettled(this.#starting.values());
     this.#fleet.dispose();
+    this.#notices.close();
     this.#browsers.closeAll();
     this.#pages.clear();
     await this.#fleet.drain().catch(() => undefined);
@@ -938,7 +945,7 @@ export class FleetService {
         return 'The command did not run. ' + (error instanceof Error ? error.message : '');
       }
       return executeApproval(snapshot, approval, this.#userData, signal, browser,
-        task.group && !task.group.lead ? change => this.#goalRun.edits.record(task, change) : undefined, () => this.#port(id), () => this.#variables(task));
+        change => { noteEdit(task, change); if (task.group && !task.group.lead) this.#goalRun.edits.record(task, change); }, () => this.#port(id), () => this.#variables(task));
     });
   }
 

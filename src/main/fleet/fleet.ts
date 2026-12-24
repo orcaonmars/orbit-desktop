@@ -65,7 +65,7 @@ export interface FleetOptions {
   persist?: (task: FleetTask) => Promise<void>;
   forget?: (id: string) => Promise<void>;
   onError?: (error: unknown) => void;
-  onFinished?: () => void;
+  onFinished?: (task: FleetTask) => void;
   concurrency?: number;
   /** A request with no output for this long is cancelled and retried with the checkpoint. */
   stallMs?: number;
@@ -154,7 +154,7 @@ export class Fleet {
   readonly #prepare: FleetOptions['prepare'];
   readonly #persist: (task: FleetTask) => Promise<void>;
   readonly #forget: (id: string) => Promise<void>;
-  readonly #onFinished?: () => void;
+  readonly #onFinished?: (task: FleetTask) => void;
   readonly #onError: (error: unknown) => void;
   readonly #stallMs: number;
   readonly #effectStallMs: number;
@@ -440,6 +440,9 @@ export class Fleet {
     while (this.#flights.size) await Promise.all([...this.#flights.values()]);
   }
 
+  /** The live tasks, for reading only. */
+  get all(): readonly FleetTask[] { return [...this.#tasks.values()]; }
+
   snapshot(): FleetSnapshot {
     const now = this.#clock();
     const keys = this.#pool.list();
@@ -602,7 +605,7 @@ export class Fleet {
       if (result.problem) Object.assign(task, { status: 'needs-attention', health: 'healthy', healthNote: '', error: result.problem });
       else {
         Object.assign(task, { status: 'done', health: 'finished', healthNote: 'The agent finished. Check its changes in the copy.', pendingNudge: '' });
-        observe(this.#onFinished, this.#onError);
+        observe(() => this.#onFinished?.(task), this.#onError);
       }
     } catch (error) {
       const { reason } = signal, stalled = reason instanceof StallError;
@@ -969,7 +972,7 @@ export class Fleet {
       task.health = 'finished';
       task.healthNote = 'The goal is complete.';
       task.pendingNudge = '';
-      observe(this.#onFinished, this.#onError);
+      observe(() => this.#onFinished?.(task), this.#onError);
       return;
     }
     // Decide the next instruction before pausing. A tool result can still replace it in #applyOutcome.

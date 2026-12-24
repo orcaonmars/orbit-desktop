@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { relative } from 'node:path';
 import type { ToolName, WorkspaceChange } from '../../shared';
-import type { FleetApproval, FleetApprovalFlag, FleetAutonomy, FleetServer, FleetTask } from '../../fleet-types';
+import { editedKept, type FleetApproval, type FleetApprovalFlag, type FleetAutonomy, type FleetServer, type FleetTask } from '../../fleet-types';
 import { actionProblem, checkBrowseUrl, controlActions, controlKey, controlLine, pageForModel, quietBrowserActions, siteOf,
   type BrowserAction, type PageControl, type PageRead } from '../browse';
 import { reviewCommand, runApprovedCommand } from '../command';
@@ -129,6 +129,11 @@ function changeDetail(change: WorkspaceChange) {
  */
 export const editsWithoutAsking = (task: Pick<FleetTask, 'server' | 'group' | 'autonomy'>) => !task.server && (!task.group || Boolean(task.group.lead)) && task.autonomy === 'auto';
 
+/** Counts each file once, however often the task edits it. */
+export function noteEdit(task: FleetTask, { path }: WorkspaceChange) {
+  if (!task.edited?.includes(path)) task.edited = [...(task.edited ?? []), path].slice(0, editedKept);
+}
+
 /** Runs the single tool call in a turn's reply. Reads run now; changes and commands wait unless the task is automatic. */
 export async function runStep(context: StepContext): Promise<StepOutcome> {
   let call: { name: string; params: object } | undefined;
@@ -183,6 +188,7 @@ async function takeStep(context: StepContext, taken: (call: { name: string; para
           await context.beforeEffect?.();
           context.signal.throwIfAborted();
           await apply(workspace, context.userData, task.id, [change]);
+          noteEdit(task, change);
           return { toolResult: 'Updated ' + String(params.path) + '.' };
         }
         return { approval: approvalFor(call.name, summary, change, params, [...(critical ? [critical] : []), ...(task.server ? ['server' as const] : [])]), toolResult: undefined };
@@ -222,7 +228,7 @@ export async function executeApproval(task: FleetTask, approval: FleetApproval, 
     if (!browser) throw new Error('Web pages are turned off for this task or in Settings.');
     return runBrowse(task, browser, approval.kind, approval.params, signal);
   }
-  if (task.server) return serverStep(task.server, approval, signal);
+  if (task.server) return serverStep(task.server, approval, signal, onChange);
   if (!task.workspace) throw new Error('This task has no workspace.');
   const workspace = await openFolder(task);
   signal.throwIfAborted();
@@ -250,7 +256,7 @@ export async function executeApproval(task: FleetTask, approval: FleetApproval, 
 }
 
 /** A lost connection throws, because the step may have happened. When the server clearly said no, the model hears why. */
-async function serverStep(server: FleetServer, approval: FleetApproval, signal: AbortSignal): Promise<string> {
+async function serverStep(server: FleetServer, approval: FleetApproval, signal: AbortSignal, onChange?: (change: WorkspaceChange) => void): Promise<string> {
   const folder = new ServerFolder(server, signal);
   try {
     if (approval.kind === 'run_command') {
@@ -263,6 +269,7 @@ async function serverStep(server: FleetServer, approval: FleetApproval, signal: 
     const change = await preview(folder, approval.kind, approval.params);
     if (approval.digest !== changeDigest(change) || approval.detail !== changeDetail(change)) throw new ServerRefused('The file changed after review. Request a new preview.');
     await folder.write(change);
+    onChange?.(change);
     return 'Updated ' + String(approval.params.path) + '.';
   } catch (error) {
     if (error instanceof ServerRefused && !signal.aborted) return 'The step did not run. ' + error.message;

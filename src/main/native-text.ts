@@ -35,7 +35,11 @@ const chinese = new Map<string, string>([
   ['Its keys, chats and settings go to the Recycle Bin or Trash.', '其中的密钥、对话和设置会移到回收站。'],
   // Notifications
   ['Your reply is ready.', '回复已就绪。'],
-  ['A fleet task finished.', '一项 Fleet 任务已完成。'],
+  ['Done · {0}', '已完成 · {0}'],
+  ['Done · {0} · 1 file changed', '已完成 · {0} · 更改了 1 个文件'],
+  ['Done · {0} · {1} files changed', '已完成 · {0} · 更改了 {1} 个文件'],
+  ['Needs you · {0} · {1}', '需要你处理 · {0} · {1}'],
+  ['Failed · {0} · {1}', '失败 · {0} · {1}'],
   // Adding an agent
   ['Add an agent', '添加代理程序'],
   ['Let Fleet start this program?', '允许 Fleet 启动这个程序吗？'],

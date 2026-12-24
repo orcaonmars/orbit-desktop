@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fleetWatch, replyWatch, restartNote, retryBaseMs, retryCapMs, retryDelayMs } from '../src/continuity-status';
+import { replyWatch, restartNote, retryBaseMs, retryCapMs, retryDelayMs } from '../src/continuity-status';
 import { historyNotice } from '../src/history-notice';
 import { shouldShowWhatsNew, whatsNewDecision, whatsNewItems } from '../src/whats-new';
 
@@ -38,15 +38,6 @@ describe('continuity status edge cases', () => {
     expect(replyWatch({ enabled: true, status: 'done', restarts: 1, stallSeconds: 30 })?.detail).toBe('Finished after 1 restart.');
     expect(replyWatch({ enabled: true, status: 'done', pausedAtLimit: true, continuation: 4, stallSeconds: 30 })?.label).toBe('Needs you');
     expect(replyWatch({ enabled: true, status: 'cancelled', restarts: 1, stallSeconds: 30 })?.label).toBe('Paused');
-  });
-
-  it('maps every fleet status', () => {
-    const statuses = ['queued', 'waiting-key', 'running', 'paused', 'needs-attention', 'done', 'stopped'] as const;
-    const labels = statuses.map(status => fleetWatch(status).label);
-    expect(labels).toEqual(['Watching', 'Watching', 'Watching', 'Paused', 'Needs you', 'Done', 'Paused']);
-    expect(fleetWatch('running', 1).label).toBe('Restarted');
-    expect(fleetWatch('waiting-key').detail).toMatch(/free key/);
-    expect(fleetWatch('needs-attention').tone).toBe('attention');
   });
 });
 

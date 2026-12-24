@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fleetLimits, type FleetKey, type FleetSchedule, type FleetSnapshot, type FleetTask } from '../src/fleet-types';
-import { Fleet, formatBudget, planHandoffState } from '../src/ui/fleet';
+import { Fleet, fleetTaskStatus, formatBudget, planHandoffState } from '../src/ui/fleet';
 import type { PlanAssistantHandoff } from '../src/ui/fleet-plan';
 import * as zh from '../src/ui/locales/zh-CN';
 import { chooseLanguage, languageChoice } from '../src/ui/locale';
@@ -432,8 +432,8 @@ describe('fleet tasks', () => {
     ]);
     expect(rows).toEqual(received);
     expect(count(html, 'role="progressbar"')).toBe(10);
-    expect(article(html, 'Task question')).toContain('<b>Question</b>');
-    expect(article(html, 'Task review')).toContain('<b>Review requested</b>');
+    expect(article(html, 'Task question')).toContain('<b>Needs you</b>');
+    expect(article(html, 'Task review')).toContain('<b>Needs you</b>');
     expect(article(html, 'Task waiting')).toContain('<b>Waiting for a key</b>');
     expect(article(html, 'Task stop')).toContain('<b>Stopped</b>');
     expect(article(html, 'Task question')).toContain('Which day?');
@@ -444,7 +444,7 @@ describe('fleet tasks', () => {
     const html = render({ snapshot: snapshot({ tasks: [
       task('next', 'queued'), task('key', 'waiting-key'), task('run', 'running'), task('halt', 'stopped'),
     ] }) });
-    for (const [id, status] of Object.entries({ next: 'Queued', key: 'Waiting for a key', run: 'Running', halt: 'Stopped' })) {
+    for (const [id, status] of Object.entries({ next: 'Queued', key: 'Waiting for a key', run: 'Working', halt: 'Stopped' })) {
       const row = article(html, 'Task ' + id);
       expect(row).toContain(`id="fleet-task-${id}-status">${status}</span>`);
       expect(row).toContain(`<b>${status}</b>`);
@@ -485,30 +485,32 @@ describe('fleet tasks', () => {
     const statuses: FleetTask['status'][] = ['queued', 'waiting-key', 'running', 'paused', 'needs-attention', 'done', 'stopped'];
     const html = render({ snapshot: snapshot({ tasks: statuses.map(status => task(status, status)) }) });
     expect(html).toContain('Questions and approvals come first. Rings show turns used.');
-    const buttons = (status: string) => [...article(html, 'Task ' + status).matchAll(/<button class="(?:primary|secondary)" aria-label="[^"]+">([^<]+)<\/button>/g)].map(match => match[1]);
-    expect(buttons('queued')).toEqual(['Pause', 'Stop', 'Remove']);
-    expect(buttons('waiting-key')).toEqual(['Pause', 'Stop', 'Remove']);
-    expect(buttons('running')).toEqual(['Pause', 'Stop', 'Remove']);
-    expect(buttons('paused')).toEqual(['Resume', 'Stop', 'Remove']);
-    expect(buttons('needs-attention')).toEqual(['Resume', 'Stop', 'Remove']);
-    expect(buttons('done')).toEqual(['Remove']);
-    expect(buttons('stopped')).toEqual(['Resume', 'Remove']);
+    // One next step stays in the row. Everything else is in its menu.
+    const row = (status: string) => article(html, 'Task ' + status).match(/<span class="fleet-row-actions">(.*?)<details class="message-menu fleet-menu">.*?<div class="flyout">(.*?)<\/div>/)!;
+    const names = (part: string) => [...part.matchAll(/<button [^>]*aria-label="[^"]+">([^<]+)<\/button>/g)].map(match => match[1]);
+    const buttons = (status: string) => [names(row(status)[1]), names(row(status)[2])];
+    for (const status of ['queued', 'waiting-key', 'running']) expect(buttons(status)).toEqual([[], ['Pause', 'Stop', 'Remove']]);
+    expect(buttons('paused')).toEqual([['Resume'], ['Stop', 'Remove']]);
+    expect(buttons('needs-attention')).toEqual([['Resume'], ['Stop', 'Remove']]);
+    expect(buttons('done')).toEqual([[], ['Remove']]);
+    expect(buttons('stopped')).toEqual([['Resume'], ['Remove']]);
   });
 
   it('tones and labels each task by its watch state', () => {
     const html = render({ snapshot: snapshot({ tasks: [
-      task('a', 'running'), task('b', 'done'), task('c', 'needs-attention'), task('d', 'paused'),
+      task('a', 'running'), task('b', 'done'), task('c', 'needs-attention'), task('d', 'paused'), task('f', 'needs-attention', { error: 'The model stopped responding.' }),
       task('e', 'running', { turns: [{ index: 1, at: 1, keyLabel: 'Key 1', nudge: '', status: 'stalled', text: '', tokens: 0 }] }),
     ] }) });
     expect(html).toContain('<article role="listitem" class="fleet-task live" aria-labelledby="fleet-task-a-title fleet-task-a-status"><header><div class="fleet-task-title"><span role="heading" aria-level="3" id="fleet-task-a-title" tabindex="-1"><strong>Task a</strong>');
-    expect(article(html, 'Task a')).toContain('<b>Running</b>');
-    expect(article(html, 'Task a')).toContain('data-watch="Watching"');
+    expect(article(html, 'Task a')).toContain('<b>Working</b>');
     expect(html).toContain('<article role="listitem" class="fleet-task done"');
     expect(article(html, 'Task b')).toContain('<b>Done</b>');
-    expect(html).toContain('<article role="listitem" class="fleet-task warn"');
+    expect(html).toContain('<article role="listitem" class="fleet-task review"');
     expect(article(html, 'Task c')).toContain('<b>Needs you</b>');
     expect(article(html, 'Task d')).toContain('<b>Paused</b>');
-    expect(article(html, 'Task e')).toContain('<b>Restarted</b>');
+    expect(html).toContain('<article role="listitem" class="fleet-task failed"');
+    expect(article(html, 'Task f')).toContain('<b>Failed</b>');
+    expect(article(html, 'Task e')).toContain('<b>Working</b>');
     expect(article(html, 'Task e')).toContain('Orbit restarted this task after a silent step.');
   });
 
@@ -537,7 +539,7 @@ describe('fleet tasks', () => {
     const row = article(html, 'Task a');
     expect(row).toContain('<span id="fleet-budget-a">Repeating itself · 0 of 30 turns · 1 h 20 min left · model-x</span>');
     expect(row).toContain('<p class="fleet-note">It keeps repeating the same step.</p>');
-    expect(row).toContain('<article role="listitem" class="fleet-task warn"');
+    expect(row).toContain('<article role="listitem" class="fleet-task live"');
     expect(row).not.toContain('>Pause</button>');
     expect(formatBudget({ budgetMs: 60_000, budgetUsedMs: 60_000 })).toBe('Time budget used');
   });
@@ -736,5 +738,14 @@ describe('fleet schedules', () => {
     expect(weekly).toContain('type="time" required="" value="17:30"');
     expect(weekly).toContain('Schedules run while Orbit is open.');
     expect(render({ section: 'create', goal: 'g', model: 'm', repeat: 'hourly' })).toContain('Minute past the hour');
+  });
+
+  it('names each state in one or two words', () => {
+    const word = (status: FleetTask['status'], extra: Partial<FleetTask> = {}) => fleetTaskStatus(task('a', status, extra));
+    expect(word('running')).toBe('Working');
+    expect(word('needs-attention')).toBe('Needs you');
+    expect(word('needs-attention', { error: 'The model stopped responding.' })).toBe('Failed');
+    expect(word('done')).toBe('Done');
+    expect([word('queued'), word('waiting-key'), word('paused'), word('stopped')]).toEqual(['Queued', 'Waiting for a key', 'Paused', 'Stopped']);
   });
 });

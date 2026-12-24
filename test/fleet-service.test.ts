@@ -98,7 +98,7 @@ it('rotates on Retry-After, receives a native question and returns the answer on
   const directory = await mkdtemp(join(tmpdir(), 'orbit-fleet-'));
   const keys = new Map<string, string>();
   const finished = vi.fn();
-  const service = new FleetService({ directory, userData: directory, onFinished: finished, secrets: {
+  const service = new FleetService({ directory, userData: directory, onNotice: finished, secrets: {
     store: async (id, value) => { keys.set(id, value); },
     read: async id => keys.get(id)!,
     forget: async id => { keys.delete(id); },
@@ -128,7 +128,7 @@ it('rotates on Retry-After, receives a native question and returns the answer on
     service.answer(task.id, 'guide.md', service.snapshot().tasks[0].questionRevision);
     await vi.waitFor(() => expect(service.snapshot().tasks[0].status).toBe('done'), { timeout: 5000 });
     expect(String(requests[2].body).match(/guide\.md/g)).toHaveLength(1);
-    expect(finished).toHaveBeenCalledTimes(1);
+    expect(finished.mock.calls.map(([notice]) => notice)).toEqual([{ kind: 'done', title: task.title, files: 0 }]);
   } finally {
     await service.dispose();
     vi.unstubAllGlobals();
