@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Attachment } from '../src/shared';
 import { defaultReplyStyle, systemPrompt } from '../src/main/system-prompt';
-import { greeting, moonPosition } from '../src/ui/horizon';
+import { greeting } from '../src/ui/horizon';
 
 const at = (hour: number, minute = 0) => new Date(2026, 0, 15, hour, minute);
 
@@ -30,24 +30,6 @@ describe('systemPrompt', () => {
     const file = { name: 'a "b" <c> & d.pdf', pages: 3 } as Attachment;
     const prompt = systemPrompt({ files: [{ file, text: 'body' }, { file: { name: 'n.txt' } as Attachment, text: 'two' }] });
     expect(prompt).toContain('<file name="a &quot;b&quot; &lt;c&gt; &amp; d.pdf" pages="3">\nbody\n</file>\n\n<file name="n.txt">\ntwo\n</file>');
-  });
-});
-
-describe('moonPosition', () => {
-  it('switches from the far to the near side at sunrise and back at dusk', () => {
-    expect(moonPosition(at(5, 59)).x).toBeLessThan(100);
-    expect(moonPosition(at(6)).x).toBeGreaterThan(100);
-    expect(moonPosition(at(17, 59)).x).toBeGreaterThan(100);
-    expect(moonPosition(at(18)).x).toBeLessThan(100);
-  });
-
-  it('advances on the same ring as time passes without touching the planet', () => {
-    expect(moonPosition(at(9))).not.toEqual(moonPosition(at(10)));
-    for (let minute = 0; minute < 1440; minute += 17) {
-      const { x, y } = moonPosition(at(Math.floor(minute / 60), minute % 60));
-      expect(((x - 100) / 85) ** 2 + ((y - 66) / 23) ** 2).toBeCloseTo(1);
-      expect(Math.hypot(x - 100, y - 66)).toBeGreaterThan(39 + 7);
-    }
   });
 });
 

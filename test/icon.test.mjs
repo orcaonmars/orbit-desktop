@@ -1,6 +1,7 @@
+import { readFile } from 'node:fs/promises';
 import { crc32, inflateSync } from 'node:zlib';
 import { expect, it } from 'vitest';
-import { macImages, orbitIcns, orbitIcon } from '../scripts/icon.mjs';
+import { iconColors, macImages, orbitIcns, orbitIcon } from '../scripts/icon.mjs';
 
 const sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
 const ico = orbitIcon();
@@ -57,23 +58,12 @@ it.each(images)('draws a decoded $size px Orbit tile, ring, tail and sun', ({ si
   const pixel = decodePng(bytes, size);
   const look = (x, y) => pixel(...at(size, x, y));
   expect(pixel(0, 0)[3]).toBe(0);
-  const field = look(30, 30);
-  expect(field[3]).toBe(255);
-  expect(Math.max(...field.slice(0, 3))).toBeLessThan(90);
-  const centre = look(54, 54);
-  expect(Math.max(...centre.slice(0, 3))).toBeLessThan(90);
-  const [sr, sg, sb, sa] = look(68.5, 39.5);
-  expect([sa, sr > 240, sg > 110 && sg < 225, sb < 110]).toEqual([255, true, true, true]);
-  // The dot is flat, and the same amber as on Android.
-  expect(look(68.5, 39.5)).toEqual([0xFF, 0xAC, 0x30, 255]);
-  if (size >= 48) for (const [x, y] of [[66, 37], [71, 42], [68.5, 35.8]]) expect(look(x, y)).toEqual([0xFF, 0xAC, 0x30, 255]);
-  const [rr, rg, rb, ra] = look(54, 74.5);
-  expect([ra, rr > 240, rg > 200, rb > 140]).toEqual([255, true, true, true]);
-  if (size >= 32) {
-    // Below 32 px the tail is about two pixels wide, so its colour only survives blended with the field.
-    const [tr, tg, tb] = look(35, 75);
-    expect([tr > 235, tg > 175, tb > 95]).toEqual([true, true, true]);
-  }
+  const solid = hex => [...Buffer.from(hex, 'hex'), 255];
+  const flat = [[30, 30, iconColors.tile], [54, 54, iconColors.tile], [68.5, 39.5, iconColors.dot], [54, 74.5, iconColors.mark]];
+  // Smaller than this the tail and the edge of the dot are blended with the tile.
+  if (size >= 48) flat.push([66, 37, iconColors.dot], [71, 42, iconColors.dot], [36, 74, iconColors.mark], [38, 75, iconColors.mark],
+    [81, 26, iconColors.tile], [35.7, 54, iconColors.mark]);
+  for (const [x, y, color] of flat) expect(look(x, y), x + ', ' + y).toEqual(solid(color));
   expect(Array.from({ length: size }, (_, x) => pixel(x, Math.floor(size * .18))[3])
     .some(alpha => alpha > 0 && alpha < 255)).toBe(true);
 });
@@ -103,7 +93,11 @@ it('keeps clear field between the ring ends and the sun', () => {
   }
 });
 
-it('folds the tail with a darker gold only at sizes above 32 px', () => {
-  const fold = size => decodePng(images.find(image => image.size === size).bytes, size)(...at(size, 38, 75.6));
-  expect(fold(256)[2]).toBeLessThan(fold(32)[2]);
+it('uses the colors of the Night theme, and the site and app draw the same dot', async () => {
+  const theme = await readFile(new URL('../src/ui/theme.css', import.meta.url), 'utf8');
+  const token = name => theme.match(new RegExp('--' + name + ':\\s*#([0-9A-Fa-f]{6})'))[1].toUpperCase();
+  expect(iconColors).toEqual({ tile: token('bg'), mark: token('text'), dot: token('accent') });
+  const page = await readFile(new URL('../docs/site/mark.svg', import.meta.url), 'utf8');
+  expect(new Set(page.toUpperCase().match(/#[0-9A-F]{6}/g))).toEqual(new Set(['#' + iconColors.mark, '#' + iconColors.dot]));
+  expect(page).toMatch(new RegExp('<circle[^>]*fill="#' + iconColors.dot + '"', 'i'));
 });

@@ -1,35 +1,30 @@
 import { deflateSync } from 'node:zlib';
 
-// The Orbit app icon: an ivory orbit ring that reads as a speech bubble with a folded gold tail,
-// and a flat amber dot in the opening. Geometry is in a 72-unit view box from (18, 18) to (90, 90),
+// The Orbit app icon: an orbit ring that reads as a speech bubble with a tail, and a dot in the
+// accent color in the opening. Every part is one flat color. Geometry is in a 72-unit view box from (18, 18) to (90, 90),
 // shared with the Android app's adaptive launcher icon.
 
 const sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
-/** At and below this size the icon drops the tail fold and uses a heavier ring for legibility. */
+/** At and below this size the icon uses a heavier ring for legibility. */
 const smallSize = 32;
 
 const tile = 'M35 18H73A17 17 0 0 1 90 35V73A17 17 0 0 1 73 90H35A17 17 0 0 1 18 73V35A17 17 0 0 1 35 18Z';
 const tail = 'M33.35 67.62Q34.1 68.75 33.83 70.45L32.58 76.68Q32.28 78.04 33.63 77.66L40.15 75.8Q41.52 75.42 42.76 76.05L43.5 72.2L37 66.25Z';
-const fold = 'M32.74 77.56Q32.97 77.85 33.63 77.66L40.15 75.8Q41.52 75.42 42.76 76.05L43.5 72.2L39 71.8Z';
 const ring = 'M54 33.5A20.5 20.5 0 1 0 74.5 54';
 const sun = radius => `M68.5 ${39.5 - radius}A${radius} ${radius} 0 0 1 68.5 ${39.5 + radius}A${radius} ${radius} 0 0 1 68.5 ${39.5 - radius}Z`;
 
-const field = { kind: 'radial', from: '412B22', to: '120E13', cx: 81, cy: 18, r: 51 };
-const tailPaint = { kind: 'linear', from: 'FFEABF', to: 'FFB95E', x1: 0, y1: 68, x2: 0, y2: 79 };
-const foldPaint = { kind: 'linear', from: 'B6622C', to: 'FFC581', x1: 41, y1: 72, x2: 36, y2: 77 };
-const ringPaint = { kind: 'linear', from: 'FFF7E6', to: 'FFD392', x1: 0, y1: 45, x2: 0, y2: 79 };
-/** One flat color, the same as Android's `orbit_mark_dot`. */
-const sunPaint = { kind: 'linear', from: 'FFAC30', to: 'FFAC30', x1: 64.5, y1: 34.5, x2: 70.5, y2: 44.5 };
+/** Night's background, text and accent (src/ui/theme.css), the same as the Android launcher icon. */
+export const iconColors = { tile: '111315', mark: 'ECEEF0', dot: '5FD0BF' };
 
 /** Drawing layers, back to front. A layer with a stroke width is an open round-capped line. */
 export const orbitLayers = {
   large: [
-    { d: tile, paint: field }, { d: tail, paint: tailPaint }, { d: fold, paint: foldPaint },
-    { d: ring, paint: ringPaint, stroke: 8.5 }, { d: sun(5.85), paint: sunPaint },
+    { d: tile, color: iconColors.tile }, { d: tail, color: iconColors.mark },
+    { d: ring, color: iconColors.mark, stroke: 8.5 }, { d: sun(5.85), color: iconColors.dot },
   ],
   small: [
-    { d: tile, paint: field }, { d: tail, paint: ringPaint },
-    { d: ring, paint: ringPaint, stroke: 9 }, { d: sun(5.5), paint: sunPaint },
+    { d: tile, color: iconColors.tile }, { d: tail, color: iconColors.mark },
+    { d: ring, color: iconColors.mark, stroke: 9 }, { d: sun(5.5), color: iconColors.dot },
   ],
 };
 
@@ -104,19 +99,8 @@ function shape(layer) {
   const xs = edges.flatMap(edge => [edge[0], edge[2]]), ys = edges.flatMap(edge => [edge[1], edge[3]]);
   const box = [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad];
   const vectors = edges.map(([ax, ay, bx, by]) => [ax, ay, bx - ax, by - ay, (bx - ax) ** 2 + (by - ay) ** 2 || 1]);
-  const paint = layer.paint;
-  const from = rgb(paint.from), to = rgb(paint.to);
   return {
-    color(px, py) {
-      let t;
-      if (paint.kind === 'radial') t = Math.hypot(px - paint.cx, py - paint.cy) / paint.r;
-      else {
-        const dx = paint.x2 - paint.x1, dy = paint.y2 - paint.y1;
-        t = ((px - paint.x1) * dx + (py - paint.y1) * dy) / (dx * dx + dy * dy);
-      }
-      t = Math.max(0, Math.min(1, t));
-      return from.map((channel, i) => channel + (to[i] - channel) * t);
-    },
+    color: rgb(layer.color),
     /** Coverage of a pixel centred at (px, py) whose side is `unit` view-box units. */
     coverage(px, py, unit) {
       if (px < box[0] || py < box[1] || px > box[2] || py > box[3]) return 0;
@@ -157,7 +141,7 @@ export function iconPixels(size) {
       for (const layer of layers) {
         const alpha = layer.coverage(px, py, unit);
         if (!alpha) continue;
-        const [lr, lg, lb] = layer.color(px, py);
+        const [lr, lg, lb] = layer.color;
         r = lr * alpha + r * (1 - alpha);
         g = lg * alpha + g * (1 - alpha);
         b = lb * alpha + b * (1 - alpha);
