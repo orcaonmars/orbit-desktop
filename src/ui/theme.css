@@ -1493,7 +1493,7 @@ button.context-ring { padding:0; width:24px; height:24px; }
 .task-controls small,.continuation,.queued-note { color:var(--muted); line-height:1.5; }
 .task-controls pre { padding:12px; background:var(--code); border-radius:var(--radius-control); }
 .task-controls input[type=checkbox] { width:16px; height:16px; accent-color:var(--accent-fill); }
-.task-controls input:not([type=checkbox]) { width:210px; }
+.task-controls input:not([type=checkbox]) { width:210px; max-width:100%; }
 .task-controls .primary { margin-top:8px; }
 .continuation { display:block; color:var(--accent); margin-bottom:8px; }
 .watch-status { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; margin:0 0 8px; color:var(--muted); line-height:1.5; font-size:var(--type-note); }
