@@ -2438,6 +2438,7 @@ const catalog = {
   "About US${0}, charged by {1} to your API key. Only this description is sent.": "约 US${0}，由 {1} 从你的 API 密钥扣费。只会发送这段描述。",
   "Make picture": "生成",
   "Picture made from your description": "根据你的描述生成的图片",
+  "Illustration made by AI": "AI 生成的插图",
   "Making the picture…": "正在生成图片…",
   "Stopped. The provider may still charge for this picture.": "已停止。服务商仍可能对这张图片收费。",
   "To make pictures, add OpenAI or Google Gemini with your own API key in Settings.": "要生成图片，请在设置中添加 OpenAI 或 Google Gemini，并使用你自己的 API 密钥。",

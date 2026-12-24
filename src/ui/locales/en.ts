@@ -2402,6 +2402,7 @@ export const picture_describe = "Describe the picture to see what it costs.";
 export const picture_cost = "About US${0}, charged by {1} to your API key. Only this description is sent.";
 export const picture_make = "Make picture";
 export const picture_made = "Picture made from your description";
+export const picture_illustration = "Illustration made by AI";
 export const picture_making = "Making the picture…";
 export const picture_stopped = "Stopped. The provider may still charge for this picture.";
 export const picture_no_service = "To make pictures, add OpenAI or Google Gemini with your own API key in Settings.";
