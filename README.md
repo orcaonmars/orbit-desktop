@@ -1,6 +1,6 @@
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-![Orbit Desktop for Windows. Your models. One workspace.](docs/brand/orbit-banner.jpg)
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-on-dark.svg"><img src="docs/brand/logo-on-light.svg" width="220" alt="Orbit Desktop"></picture>
 
 [![CI](https://github.com/orcaonmars/orbit-desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/orcaonmars/orbit-desktop/actions/workflows/ci.yml) [![License](https://img.shields.io/github/license/orcaonmars/orbit-desktop)](LICENSE) [![Release: not published yet](https://img.shields.io/badge/release-not%20published%20yet-lightgrey)](https://github.com/orcaonmars/orbit-desktop/releases/latest)
 

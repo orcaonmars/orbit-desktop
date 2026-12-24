@@ -112,7 +112,12 @@ it('is the same drawing everywhere: the masters, the app, the site and the locku
   const [app, micro, hero] = (await Promise.all(['app', 'micro', 'hero'].map(name => read('docs/brand/source/' + name + '.svg')))).map(parts);
   for (const [drawing, tilt] of [[app, -30], [micro, -28], [hero, -30]]) expect(drawing.path).toContain(` ${tilt} 1 0 `);
   expect(parts(await read('docs/site/mark.svg'))).toEqual(app);
-  expect(parts(await read('docs/brand/source/lockup.svg'))).toEqual(app);
+  const lockup = await read('docs/brand/source/lockup.svg');
+  expect(parts(lockup)).toEqual(app);
+  // The README logos are the lockup. On light pages the dot has the accent of the light theme.
+  const accent = /--accent:\s*(#[0-9a-f]{6})/i.exec((await read('src/ui/theme.css')).split('data-theme=light')[1])[1].toUpperCase();
+  expect(await read('docs/brand/logo-on-dark.svg')).toBe(lockup);
+  expect(await read('docs/brand/logo-on-light.svg')).toBe(lockup.replaceAll('#ECEEF0', '#111315').replace('#FFC53D', accent));
   expect(orbitLayers.app.slice(1).map(layer => layer.stroke ?? layer.color)).toEqual([app.width, iconColors.dot]);
   const visuals = await read('src/ui/visuals.tsx');
   for (const [drawing, name] of [[app, 'app'], [micro, 'micro']]) {
