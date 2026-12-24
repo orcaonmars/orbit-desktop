@@ -110,7 +110,7 @@ internal static partial class Drive {
     }
     static void Resume() {
         Require(paused && !preview && window != IntPtr.Zero);
-        snapshot = null;
+        snapshot = shape = null;
         identified = false;
         indicator.Invoke((Action)delegate {
             Answer.Reset();
@@ -135,6 +135,34 @@ internal static partial class Drive {
         foreach (int key in new [] { 1, 2, 4, 5, 6, 16, 17, 18, 91, 92, 119 })
             Require(GetAsyncKeyState(key) >= 0);
     }
+    // A step that can be undone runs by itself after this many seconds. F8 runs it at once. The mouse, any other key or Stop cancels it.
+    const int CountdownSeconds = 4;
+    static void Countdown(string text) {
+        Answer.Reset();
+        approved = false;
+        Ready();
+        Require(GetAsyncKeyState(119) >= 0 && !paused);
+        reviewing = true;
+        for (int left = CountdownSeconds; left > 0; left--) {
+            Show(T("Runs in {0} s", left) + "   /   " + T("F8 runs it now, moving cancels") + "\n" + app + " - " + text);
+            if (Answer.Wait(1000)) break;
+        }
+        // The hook thread owns these flags. F8 that is still held counts once it is released.
+        bool held = false;
+        indicator.Invoke((Action)delegate {
+            held = confirming;
+            if (!held) reviewing = false;
+        });
+        if (held) Require(Answer.Wait(20000) && approved);
+        Require(!paused);
+        approved = false;
+        Answer.Reset();
+        Show(T("Screen on"));
+    }
+    static void Consent(int level, string text) {
+        if (level == Key) Review(text);
+        else if (level == Count) Countdown(text);
+    }
     static void Review(string text) {
         Answer.Reset();
         approved = false;
@@ -152,24 +180,6 @@ internal static partial class Drive {
         {"Left",37}, {"Right",39}, {"Up",38}, {"Down",40}, {"Home",36}, {"End",35},
         {"PageUp",33}, {"PageDown",34}, {"Tab",9}, {"Enter",13}
     };
-    // The same rules as autoClick and review in gate.ts. Anything not listed waits for F8.
-    static readonly Regex Risky = new Regex(@"\b(?:send|pay|buy|purchase|order|checkout|check out|delete|remove|erase|format|discard|clear|reset|sign|log ?in|log ?out|submit|post|publish|share|accept|agree|allow|grant|approve|confirm|install|uninstall|transfer|close|quit|exit|save|overwrite|replace|move|rename|upload|download|run|open|empty|restore|undo|redo|reply)\b", RegexOptions.IgnoreCase);
-    static readonly HashSet<string> Moves = new HashSet<string> {
-        "back", "forward", "next", "previous", "zoom in", "zoom out", "expand", "collapse",
-        "show more", "more", "scroll up", "scroll down", "page up", "page down"
-    };
-    internal static bool Automatic(string op, Target t, string arg = "") {
-        if (op == "scroll") return true;
-        if (op == "press") return Editor(t) && t.focused && arg != "Tab" && arg != "Enter" && Navigation.ContainsKey(arg);
-        if (op != "click") return false;
-        if (app == "Calculator" && t.kind == "button"
-            && Regex.IsMatch(t.label, "^(Zero|One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Plus|Minus|Multiply by|Divide by|Equals|Decimal separator|Percent)$"))
-            return true;
-        string label = t.label.Trim().ToLowerInvariant();
-        if (Risky.IsMatch(label) && !Moves.Contains(label)) return false;
-        if (t.kind == "tab" || t.kind == "tree item") return true;
-        return t.kind == "button" && Moves.Contains(label);
-    }
     static AutomationElement Hit(Target t, bool focus) {
         var e = focus ? AutomationElement.FocusedElement
             : Owner(AutomationElement.FromPoint(new System.Windows.Point(t.Center.X, t.Center.Y)), t.identity);
@@ -214,14 +224,17 @@ internal static partial class Drive {
             x = Normalize(p.X, desktop.Left, desktop.Width),
             y = Normalize(p.Y, desktop.Top, desktop.Height) };
     }
-    static void Pointer(Target t, int ticks) {
+    /// False when hovering changed the window. Nothing is pressed then.
+    static bool Pointer(Target t, int ticks) {
         var p = t.Center;
         var move = PointerMove(p, SystemInformation.VirtualScreen, layout);
         Inject(t, false, move);
         Point now;
-        Require(GetCursorPos(out now) && now == p && Fingerprint(Inspect()) == snapshot);
+        Require(GetCursorPos(out now) && now == p);
+        if (Fingerprint(Inspect()) != snapshot) return false;
         if (ticks != 0) Inject(t, false, new Input { mouseFlags = 0x800, wheel = ticks * 120, mouseTag = Tag });
         else Inject(t, false, new Input { mouseFlags = 2, mouseTag = Tag }, new Input { mouseFlags = 4, mouseTag = Tag });
+        return true;
     }
     internal static int SemanticId(string line) {
         var match = Regex.Match(line, @"^ask click ([1-9]\d{0,2})\z");
@@ -265,23 +278,21 @@ internal static partial class Drive {
     }
     static void Execute(string line) {
         Require(!semanticOnly && !preview && !guideOnly && snapshot != null && !paused && line.Length <= 128);
-        var m = Regex.Match(line, @"^(ask|auto) (click|type|press|scroll|wait) ([1-9]\d{0,3})(?: (.+))?\z");
+        var m = Regex.Match(line, @"^(ask|count|auto) (click|type|press|scroll|wait) ([1-9]\d{0,3})(?: (.+))?\z");
         Require(m.Success);
-        bool ask = m.Groups[1].Value == "ask";
+        int asked = m.Groups[1].Value == "ask" ? Key : m.Groups[1].Value == "count" ? Count : Run;
         string op = m.Groups[2].Value, arg = m.Groups[4].Value;
         int id = Int32.Parse(m.Groups[3].Value);
         var items = Inspect();
-        Require(Fingerprint(items) == snapshot);
+        if (Fingerprint(items) != snapshot) { Changed(); return; }
         long reviewMs = 0, actionAt;
         if (op == "wait") {
             Require(id >= 100 && id <= 3000 && arg == "");
-            if (ask) {
-                long began = Clock.ElapsedMilliseconds;
-                Review(T("Wait {0} ms", id));
-                reviewMs = Clock.ElapsedMilliseconds - began;
-            }
+            long began = Clock.ElapsedMilliseconds;
+            Consent(asked, T("Wait {0} ms", id));
+            reviewMs = Clock.ElapsedMilliseconds - began;
             actionAt = Clock.ElapsedMilliseconds;
-            Require(Fingerprint(Inspect()) == snapshot);
+            if (Fingerprint(Inspect()) != snapshot) { Changed(); return; }
             Ready();
             Require(!Answer.Wait(id) && !paused);
         } else {
@@ -291,20 +302,46 @@ internal static partial class Drive {
             Require((op == "click" && arg == "") || (op == "scroll" && Regex.IsMatch(arg, @"^-?[1-5]\z")) || (editor && (
                 (op == "type" && Regex.IsMatch(arg, "^\"[a-zA-Z0-9 .,?!'()-]{1,64}\"\\z"))
                 || (op == "press" && Navigation.ContainsKey(arg)))));
-            if (ask || !Automatic(op, item, arg)) {
-                long began = Clock.ElapsedMilliseconds;
-                Review(op + " #" + id + " " + item.kind + " " + item.label + " " + arg);
-                reviewMs = Clock.ElapsedMilliseconds - began;
-            }
+            long began = Clock.ElapsedMilliseconds;
+            Consent(Math.Max(asked, Level(op, item, arg)), op + " #" + id + " " + item.kind + " " + item.label + " " + arg);
+            reviewMs = Clock.ElapsedMilliseconds - began;
             actionAt = Clock.ElapsedMilliseconds;
-            Require(Fingerprint(Inspect()) == snapshot);
+            if (Fingerprint(Inspect()) != snapshot) { Changed(); return; }
             if (op == "type") {
                 foreach (char c in arg.Substring(1, arg.Length - 2)) KeyPair(item, 0, c, 4);
             } else if (op == "press") KeyPair(item, Navigation[arg], 0, 1);
-            else Pointer(item, op == "scroll" ? Int32.Parse(arg) : 0);
+            else if (!Pointer(item, op == "scroll" ? Int32.Parse(arg) : 0)) { Changed(); return; }
         }
+        shape = Shape(items);
         snapshot = null;
         Require(!paused);
         Emit(new { executed = true, reviewMs, actionMs = Clock.ElapsedMilliseconds - actionAt }, true);
+    }
+    // The window no longer matches the reading, so nothing was sent. Orbit reads it again and plans from that.
+    static void Changed() {
+        snapshot = shape = null;
+        Emit(new { changed = true }, true);
+    }
+    // The controls of the step that just ran, whichever of them has focus now.
+    static string shape;
+    internal static string Shape(List<Target> items) {
+        var focused = new List<Target>();
+        foreach (var item in items) if (item.focused) { focused.Add(item); item.focused = false; }
+        string result = Fingerprint(items);
+        foreach (var item in focused) item.focused = true;
+        return result;
+    }
+    // Before the next line of a batch: is this still the window the lines were planned for?
+    static void Again() {
+        Require(!semanticOnly && !preview && !guideOnly && shape != null && snapshot == null && !paused);
+        var items = Inspect();
+        bool same = Shape(items) == shape;
+        shape = null;
+        int focus = 0;
+        if (same) {
+            snapshot = Fingerprint(items);
+            for (int i = 0; i < items.Count; i++) if (items[i].focused) focus = i + 1;
+        }
+        Emit(new { same, focus }, true);
     }
 }

@@ -9,7 +9,7 @@ const local = { kind: 'ollama' as const, id: 'test', name: 'Test', model: 'fixtu
 const tab = { id: 1, label: 'Downloads', kind: 'tab', focused: false, x: 0, y: 0, width: 40, height: 20 };
 
 function session(actions: Action[]) {
-  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), point: vi.fn(), execute: vi.fn(),
+  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), again: vi.fn(), point: vi.fn(), execute: vi.fn(),
     read: vi.fn().mockResolvedValue({ app: 'File Explorer', exe: 'explorer.exe', controls: [tab] }) };
   const next = vi.fn();
   for (const action of actions) next.mockResolvedValueOnce(action);
@@ -32,7 +32,7 @@ it('runs a task request without the Settings switch and reports each step by con
   const { drive, port } = session([{ op: 'click', id: 1 }, { op: 'done' }]);
   const result = await drive.runForTask({ mode: 'drive', goal: 'Open Downloads', vision: false }, local, vi.fn(), vi.fn());
   expect(result).toBe('Finished in File Explorer after 1 steps: Downloads · click 1.');
-  expect(port.execute).toHaveBeenCalledWith({ op: 'click', id: 1 }, true);
+  expect(port.execute).toHaveBeenCalledWith({ op: 'click', id: 1 }, false);
   await expect(drive.run({ mode: 'drive', goal: 'Open Downloads', vision: false }, local, vi.fn(), vi.fn())).rejects.toThrow();
 });
 

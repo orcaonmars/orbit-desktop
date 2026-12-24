@@ -3,7 +3,7 @@ import { driveShortcut, type DriveLauncherOptions, type DriveView } from '../../
 type TraySurface = { update(status: string): void; close(): void };
 const stateLabel: Record<DriveView['state'], string> = {
   reading: 'Reading the window', planning: 'Choosing a step', paused: 'Paused', guiding: 'Showing Guide',
-  confirm: 'Waiting for your review', running: 'Running', finished: 'Idle', stopped: 'Idle',
+  confirm: 'Waiting for your review', countdown: 'About to act', running: 'Running', finished: 'Idle', stopped: 'Idle',
 };
 
 export function launcherOptions(value: unknown): DriveLauncherOptions {

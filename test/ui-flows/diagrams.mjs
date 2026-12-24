@@ -253,7 +253,8 @@ async function inChat(client, page) {
   const draft = page.locator('.composer textarea').first();
   await draft.fill('Half a thought');
   await button(page, 'Fix diagram').click();
-  await drawn(block.last());
+  // A reply that is still arriving is drawn in its own place, and the saved reply takes over. Only the saved one stays.
+  await drawn(page.locator('[data-message-id] .drawing-block').nth(1));
   const sent = await page.locator('.user-bubble').last().innerText();
   assert.match(sent, /^This diagram can’t be drawn\. Line 2, column 4: /);
   assert.ok(sent.includes(chats.mistake));

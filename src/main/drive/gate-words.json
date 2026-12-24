@@ -1,0 +1,59 @@
+{
+  "moves": [
+    "back", "forward", "next", "previous", "zoom in", "zoom out", "expand", "collapse", "show more", "more", "scroll up", "scroll down", "page up",
+    "page down"
+  ],
+  "arithmetic": [
+    "Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Plus", "Minus", "Multiply by", "Divide by", "Equals",
+    "Decimal separator", "Percent"
+  ],
+  "plain": [
+    "a", "about", "align", "all", "and", "as", "back", "bold", "bottom", "by", "calendar", "cancel", "center", "changes", "chart", "collapse",
+    "color", "column", "copy", "cut", "dark", "day", "design", "details", "document", "down", "draw", "edit", "expand", "file", "files", "filter",
+    "find", "first", "folder", "font", "forward", "full", "fullscreen", "grid", "heading", "height", "help", "hide", "home", "in", "indent", "insert",
+    "italic", "item", "items", "justify", "last", "layout", "left", "less", "light", "line", "link", "list", "menu", "mode", "month", "more", "mute",
+    "new", "next", "none", "note", "of", "open", "options", "out", "outdent", "page", "pages", "pane", "panel", "pause", "picture", "pin", "play",
+    "preferences", "preview", "previous", "properties", "redo", "refresh", "reload", "results", "right", "row", "save", "screen", "search", "select",
+    "settings", "shape", "sheet", "show", "sidebar", "size", "slide", "sort", "strikethrough", "tab", "table", "tabs", "the", "theme", "to", "today",
+    "toolbar", "top", "underline", "undo", "unmute", "unpin", "up", "view", "volume", "week", "width", "window", "year", "zoom"
+  ],
+  "numbered": [
+    "page", "sheet", "slide", "tab", "column", "row", "line", "heading", "level", "day", "week"
+  ],
+  "plainNames": [
+    "后退", "返回", "前进", "上一页", "下一页", "放大", "缩小", "展开", "收起", "刷新", "查找", "搜索", "编辑", "复制", "新建", "打开", "保存", "撤销", "取消", "更多", "设置", "帮助"
+  ],
+  "floor": [
+    "send*", "resend*", "reply", "pay*", "paid", "buy*", "purchas*", "order", "order now", "preorder*", "reorder*", "checkout*", "check out",
+    "delet*", "remov*", "eras*", "wipe", "trash", "empty", "discard*", "clear", "reset*", "destroy", "purge", "shred", "format", "overwrit*",
+    "replac*", "move", "rename", "restore", "run", "download", "downloading", "upload", "uploading", "sign", "signing", "sign in", "signin*",
+    "signout*", "signup*", "signature*", "initial", "initials", "autograph", "login*", "logon*", "logout*", "logoff*", "log in", "log on", "log out",
+    "log off", "shut down", "shutdown", "restart", "reboot", "submit*", "post", "publish*", "share", "sharing", "accept*", "agree*", "allow*",
+    "grant*", "approv*", "confirm*", "authori*", "consent*", "install*", "uninstall*", "transfer*", "withdraw*", "deposit*", "donat*", "subscri*",
+    "unsubscri*", "renew", "renew*", "upgrade", "trial", "try free", "rent", "hire", "book", "reserve", "add funds", "top up", "topup", "recharge",
+    "pledge", "sponsor", "=tip", "add a tip", "bid", "offer", "=get", "get pro", "get premium", "go pro", "go premium", "try premium", "unlock*",
+    "join*", "member", "plan", "annual", "yearly", "billing", "claim*", "close*", "quit*", "exit", "end task", "kill", "terminate", "force stop",
+    "leave", "deactivat*", "invite*", "call", "dial", "merge", "deploy", "firewall", "antivirus", "defender", "protection", "admin*", "remote",
+    "permission*", "password*", "passcode*", "passphrase*", "pin", "otp", "2fa", "credential*", "secret*", "token*", "api key", "apple id",
+    "username", "user name", "card number", "account number", "routing number", "cvv", "cvc", "iban", "expiry date", "expiration date", "mm yy",
+    "cardholder*", "name on card", "authentication code", "digit code", "verification*", "security code", "wallet", "paypal", "1 click", "usd", "eur",
+    "gbp", "cad", "cny", "rmb", "jpy", "inr", "senden", "absend*", "abschick*", "losch*", "kauf*", "bestell*", "zahl*", "bezahl*", "kasse", "anmeld*",
+    "einlogg*", "abonn*", "mieten", "kartennummer", "benutzername", "entfern*", "schließen", "schliessen", "beenden", "unterschr*", "bestatig*",
+    "akzeptier*", "zustimm*", "veroffentlich*", "teilen", "supprim*", "envoy*", "connecter", "connexion", "achet*", "command*", "payer", "paiement",
+    "louer", "numero de carte", "identifiant*", "signe*", "valider", "effacer", "fermer", "quitter", "publier", "partager", "elimin*", "borrar",
+    "envi*", "iniciar sesion", "compr*", "pedido*", "pedir", "pagar", "pago", "pagamento", "finaliz*", "tramitar", "suscrib*", "alquil*", "alug*",
+    "excluir", "apagar", "assin*", "entrar", "cerrar", "salir", "fechar", "sair", "aceptar", "aceitar", "tarjeta", "cartao", "firma", "firme",
+    "firmar", "acced*", "invia*", "acquist*", "ordin*", "cassa", "abbona*", "noleggi*", "riordin*", "numero della carta", "accett*", "paga", "kopen",
+    "afrekenen", "verwijder*", "verzend*", "inloggen", "huren", "kaartnummer", "betal*", "kup", "zamow*", "zaloguj*", "subskryb*", "wypozycz*",
+    "usun*", "wyslij", "numer karty", "satın", "siparis*", "abone", "kirala", "kart numarası", "sil", "gonder*", "beli", "bayar", "berlangganan",
+    "sewa", "pesan", "nomor kartu", "hapus", "kirim", "kop", "prenumerer*", "hyr", "bestall*", "kortnummer", "osta", "tilaa", "vuokraa",
+    "kortin numero", "koupit", "objedn*", "znovu objedn*", "predplat*", "pujcit", "cislo karty", "vasarl*", "elofizet*", "kolcsonz*", "kartyaszam",
+    "ujrarendel*", "mua", "đat hang", "thanh toan", "thue", "so the", "купи*", "покуп*", "заказ*", "оформ*", "удал*", "отправ*", "войти", "подпис*",
+    "аренд*", "номер карты", "оплат*", "закры*", "выйти", "حذف", "إرسال", "دفع", "شراء", "تسجيل الدخول", "اشتر", "إتمام الطلب", "إعادة الطلب",
+    "استئجار", "رقم البطاقة", "हटा", "भेज", "भुगतान", "सबमिट", "खरीद", "ऑर्डर", "चेकआउट", "सदस्यता", "किराए पर", "कार्ड नंबर", "bhej*", "hata dein",
+    "bhugtan*", "删除", "移除", "清空", "清除", "发送", "發送", "提交", "登录", "登入", "登錄", "注销", "购买", "購買", "结算", "結算", "結帳", "结账", "支付", "付款", "付费", "下单", "订单",
+    "订阅", "訂閱", "租用", "卡号", "充值", "打赏", "转账", "关闭", "退出", "确认", "确定", "同意", "接受", "允许", "授权", "分享", "发布", "安装", "卸载", "密码", "签名", "签署", "格式化", "重置",
+    "替换", "上传", "削除", "送信", "ログイン", "サインイン", "購入", "注文", "レジ", "購読", "レンタル", "カード番号", "支払", "決済", "閉じる", "終了", "許可", "承認", "公開", "共有", "パスワード", "삭제",
+    "보내기", "전송", "제출", "로그인", "구매", "주문", "결제", "구독", "대여", "카드 번호", "종료", "닫기", "동의", "비밀번호"
+  ]
+}

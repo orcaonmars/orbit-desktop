@@ -25,6 +25,7 @@ const chinese = new Map<string, string>([
   ['Paused', '已暂停'],
   ['Showing Guide', '正在显示引导'],
   ['Waiting for your review', '等待你审核'],
+  ['About to act', '即将执行'],
   ['Running', '运行中'],
   ['Idle', '空闲'],
   // Pictures in saved documents

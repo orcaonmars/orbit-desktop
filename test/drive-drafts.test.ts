@@ -27,13 +27,13 @@ it('recognizes more exact phrases without adding automatic consent', () => {
     .toBeUndefined();
 });
 
-it('takes the new shortcut through a fresh physical approval in Drive mode', async () => {
+it('takes the new shortcut through the same gate as a planned step', async () => {
   const port = { read: vi.fn().mockResolvedValue(reading), execute: vi.fn(),
-    close: vi.fn(), point: vi.fn(), pause: vi.fn(), resume: vi.fn() };
+    close: vi.fn(), point: vi.fn(), pause: vi.fn(), resume: vi.fn(), again: vi.fn() };
   const drive = new DriveSession(() => port, async (_connection, _key, request, view, completed) =>
     fastAction(request, view, completed) ?? { op: 'done' });
   drive.enable(true);
   await drive.run({ mode: 'drive', vision: false, goal: 'Zoom in' },
     { kind: 'ollama', id: 'mock', name: 'Mock', model: 'fixture', url: '' }, vi.fn(), vi.fn());
-  expect(port.execute).toHaveBeenCalledExactlyOnceWith({ op: 'click', id: 1 }, true);
+  expect(port.execute).toHaveBeenCalledExactlyOnceWith({ op: 'click', id: 1 }, false);
 });

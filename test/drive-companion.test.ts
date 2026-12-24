@@ -55,14 +55,14 @@ it('words the companion from the view and shows only allowed step text while the
 });
 
 it('tells the companion each stage of a run without screen text', async () => {
-  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), point: vi.fn(), execute: vi.fn(), read: vi.fn().mockResolvedValue(explorer) };
+  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), again: vi.fn(), point: vi.fn(), execute: vi.fn(), read: vi.fn().mockResolvedValue(explorer) };
   const next = vi.fn(async (_c: unknown, _k: unknown, _g: unknown, _r: unknown, completed: readonly Action[], _s: unknown,
     progress: (text: string) => void) => { progress('click'); progress('click 1'); return completed.length ? { op: 'done' } : { op: 'click', id: 1 }; });
   const views: DriveView[] = [];
   const session = new DriveSession(vi.fn(() => port), next as never, undefined, view => views.push(structuredClone(view)));
   expect(await session.runForTask({ mode: 'drive', goal: 'Click Back', vision: false }, local, vi.fn(), vi.fn()))
     .toBe('Finished in File Explorer after 1 steps: Back · click 1.');
-  expect(views.map(view => view.state)).toEqual(['reading', 'planning', 'planning', 'planning', 'confirm',
+  expect(views.map(view => view.state)).toEqual(['reading', 'planning', 'planning', 'planning', 'running',
     'reading', 'planning', 'planning', 'planning', 'finished']);
   expect(views[3].next).toBe('Back · click 1');
   expect(views[4]).toMatchObject({ app: 'File Explorer', next: 'Back · click 1' });
@@ -86,7 +86,7 @@ it('keeps pause and resume in different places, and shows the last three complet
 function pauseFixture(presented?: (id: number, signal: AbortSignal) => Promise<void>) {
   const views: DriveView[] = [];
   let notify!: (reason?: 'pause') => void;
-  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), point: vi.fn(), execute: vi.fn(),
+  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), again: vi.fn(), point: vi.fn(), execute: vi.fn(),
     read: vi.fn().mockResolvedValue(explorer) };
   const next = vi.fn();
   const session = new DriveSession((_enabled, _signal, interrupt) => {
@@ -159,7 +159,7 @@ it.each(['stream', 'confirm', 'pause'] as const)('Reject during %s cancels the s
     progress('click 1');
     if (when === 'pause') movement();
     if (when !== 'confirm') reject();
-    return { op: 'click', id: 1 };
+    return { op: 'click', id: 8 };
   });
   const pending = run();
   if (when === 'confirm') {
@@ -172,24 +172,24 @@ it.each(['stream', 'confirm', 'pause'] as const)('Reject during %s cancels the s
   expect(views.at(-1)?.proposalId).toBeUndefined();
 });
 
-it('asks for every planned scroll and wait and ignores a previous step’s rejection', async () => {
+it('runs planned scrolls and waits, still offers Reject, and ignores a previous step’s rejection', async () => {
   const views: DriveView[] = [];
-  const port = { close: vi.fn(), point: vi.fn(), pause: vi.fn(), resume: vi.fn(), execute: vi.fn(),
+  const port = { close: vi.fn(), point: vi.fn(), pause: vi.fn(), resume: vi.fn(), again: vi.fn(), execute: vi.fn(),
     read: vi.fn().mockResolvedValue(explorer) };
   const next = vi.fn().mockResolvedValueOnce({ op: 'scroll', id: 5, ticks: -2 })
     .mockResolvedValueOnce({ op: 'wait', ms: 200 }).mockResolvedValueOnce({ op: 'done' });
   let stale: number | undefined;
   const session = new DriveSession(() => port, next, undefined, view => {
     views.push(view);
-    if (view.state === 'confirm') {
+    if (view.state === 'running') {
       if (stale) session.control('reject', stale);
       stale = view.proposalId;
     }
   });
   const result = await session.runForTask({ mode: 'drive', goal: 'Scroll down', vision: false }, local, vi.fn(), vi.fn());
   expect(result).toContain('Finished');
-  expect(port.execute.mock.calls.map(([, ask]) => ask)).toEqual([true, true]);
-  const approvals = views.filter(view => view.state === 'confirm');
+  expect(port.execute.mock.calls.map(([, ask]) => ask)).toEqual([false, false]);
+  const approvals = views.filter(view => view.state === 'running');
   expect(approvals[1].proposalId).not.toBe(approvals[0].proposalId);
   expect(approvals[1].next).toBe('wait 200');
   const html = renderToStaticMarkup(createElement(DrivePanel, { view: approvals[1] }));
@@ -222,7 +222,7 @@ it('does not accept typing absent from the request, even from a replacement plan
 it('turning off task access cancels a pending task review, not an unrelated direct request', async () => {
   const { session, run, next, port, views } = pauseFixture(async (_id, signal) =>
     new Promise<void>((_resolve, reject) => signal.addEventListener('abort', () => reject(new Error()), { once: true })));
-  next.mockResolvedValueOnce({ op: 'click', id: 1 }).mockImplementationOnce(async () => {
+  next.mockResolvedValueOnce({ op: 'click', id: 8 }).mockImplementationOnce(async () => {
     session.stopTask();
     return { op: 'done' };
   });
@@ -258,7 +258,9 @@ it('keeps the original deadline while waiting to resume', async () => {
     const pending = run();
     await vi.advanceTimersByTimeAsync(1);
     expect(views.at(-1)?.state).toBe('paused');
-    await vi.advanceTimersByTimeAsync(120_000);
+    await vi.advanceTimersByTimeAsync(9 * 60_000);
+    expect(views.at(-1)?.state).toBe('paused');
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(await pending).toContain('stopped');
     expect(session.available).toBe(true);
     expect(port.resume).not.toHaveBeenCalled();

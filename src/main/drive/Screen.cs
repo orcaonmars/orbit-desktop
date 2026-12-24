@@ -93,6 +93,8 @@ internal static partial class Drive {
         {"Move to pause   /   Esc twice to stop", "移动鼠标可暂停   /   连按两次 Esc 可停止"},
         {"Paused", "已暂停"},
         {"Press F8 to approve once", "按 F8 批准一次"},
+        {"Runs in {0} s", "{0} 秒后执行"},
+        {"F8 runs it now, moving cancels", "按 F8 立即执行，移动鼠标取消"},
         {"Click here", "点击此处"},
         {"Use {0} {1} without moving the pointer", "不移动指针，使用 {0} {1}"},
         {"Wait {0} ms", "等待 {0} 毫秒"},
@@ -381,6 +383,7 @@ internal static partial class Drive {
     static void ReadScreen(bool image) {
         Require(identified);
         identified = false;
+        shape = null;
         var items = Inspect();
         string before = Fingerprint(items);
         string png = image ? Frame(items, Overview(items, layout), Sample) : "";
@@ -488,6 +491,7 @@ internal static partial class Drive {
                     }
                     else if (guideOnly) PointOut(line);
                     else if (semanticOnly) ExecuteSemantic(line);
+                    else if (line == "again") Again();
                     else { Require(!preview); Execute(line); }
                 } catch { if (!paused) throw; }
             }

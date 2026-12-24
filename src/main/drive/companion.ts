@@ -105,7 +105,7 @@ export class DriveCompanion {
   acknowledge(id: unknown) {
     const view = this.latest;
     if (this.window?.isVisible() && this.receipt && this.receipt.id === id && view?.proposalId === id &&
-        (view.state === 'confirm' || view.state === 'running')) this.receipt.complete();
+        (view.state === 'confirm' || view.state === 'countdown' || view.state === 'running')) this.receipt.complete();
   }
 
   /** Replay after the lazy renderer has subscribed, even if the first view arrived during loading. */

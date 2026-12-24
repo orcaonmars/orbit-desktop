@@ -17,13 +17,23 @@ export default function DriveCompanion() {
     document.documentElement.dataset.motion = look.reduceMotion ? 'reduced' : '';
   }, [look]);
   useEffect(() => {
-    if (!view || (view.state !== 'confirm' && view.state !== 'running')) return;
+    if (!view || (view.state !== 'confirm' && view.state !== 'countdown' && view.state !== 'running')) return;
     const id = view.proposalId;
     if (id === undefined) return;
     const frame = requestAnimationFrame(() => void window.orbit.drivePresented(id));
     return () => cancelAnimationFrame(frame);
   }, [view]);
   return view ? <DrivePanel view={view}/> : null;
+}
+
+/** Whole seconds left. The Windows helper keeps the real time, so this only informs. */
+function Countdown({ seconds }: { seconds: number }) {
+  const [left, setLeft] = useState(seconds);
+  useEffect(() => {
+    const timer = setInterval(() => setLeft(value => Math.max(0, value - 1)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return <span className="drive-companion-count" aria-hidden="true">{left}</span>;
 }
 
 export function DrivePanel({ view }: { view: DriveView }) {
@@ -44,7 +54,11 @@ export function DrivePanel({ view }: { view: DriveView }) {
       {text.working && <button type="button" className="drive-companion-stop" aria-label={uiText(en.stop_drive)} {...buttons}
         onClick={() => void window.orbit.driveStop()}><Icon name="stop" size={14}/>{uiText(en.stop)}</button>}
     </header>
-    <p className="drive-companion-heading" role="status">{text.heading}</p>
+    <div className="drive-companion-line">
+      <p className="drive-companion-heading" role="status">{text.heading}</p>
+      {view.state === 'countdown' && view.seconds !== undefined && <Countdown key={proposal} seconds={view.seconds}/>}
+      {text.budget && <span className="drive-companion-budget">{text.budget}</span>}
+    </div>
     {text.next && <p className="drive-companion-next" key={proposal}>{text.next}</p>}
     {view.state === 'guiding' && Boolean(view.marks?.length) &&
       <ol className="drive-companion-steps" aria-label={uiText(en.guide_steps)}>

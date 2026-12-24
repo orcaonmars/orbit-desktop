@@ -49,7 +49,7 @@ export interface DriveDraft { name: string; goal: string }
 
 /** What Drive is doing now, for the companion window. Control names and step lines only, never screen text. */
 export interface DriveView {
-  state: 'reading' | 'planning' | 'paused' | 'guiding' | 'confirm' | 'running' | 'finished' | 'stopped';
+  state: 'reading' | 'planning' | 'paused' | 'guiding' | 'confirm' | 'countdown' | 'running' | 'finished' | 'stopped';
   app: string;
   guide?: boolean;
   /** Only the companion may return this short-lived control version. It never approves input. */
@@ -63,11 +63,15 @@ export interface DriveView {
   marks?: string[];
   steps: string[];
   message: string;
+  /** What is left of a live session: this step, the most steps, and whole minutes. */
+  budget?: { step: number; steps: number; minutes: number };
+  /** How long the countdown runs before the step does. */
+  seconds?: number;
 }
 
 const headings: Record<DriveView['state'], string> = {
   paused: 'Paused. Resume to read the window again.',
-  reading: 'Reading the window', planning: 'Choosing the next step', confirm: 'Press F8 to allow this step',
+  reading: 'Reading the window', planning: 'Choosing the next step', confirm: 'Press F8 to allow this step', countdown: 'About to run this step',
   guiding: 'Follow the numbered marks yourself', running: 'Working', finished: 'Finished', stopped: 'Stopped',
 };
 
@@ -79,7 +83,9 @@ export function companionText(view: DriveView) {
     title: where,
     heading: headings[view.state],
     next: ended ? view.message : view.next,
-    hint: ended ? '' : view.state === 'guiding' ? 'Move or press Esc to dismiss. Guide never clicks.' : view.state === 'paused' ? 'Resume needs a new review.' : 'Move to pause. Esc twice to stop.',
+    hint: ended ? '' : view.state === 'guiding' ? 'Move or press Esc to dismiss. Guide never clicks.' : view.state === 'paused' ? 'Resume needs a new review.'
+      : view.state === 'countdown' ? 'F8 runs it now. Esc cancels.' : 'Move to pause. Esc twice to stop.',
     working: !ended,
+    budget: view.budget && !ended ? `Step ${view.budget.step} of ${view.budget.steps}, ${view.budget.minutes} min left` : '',
   };
 }

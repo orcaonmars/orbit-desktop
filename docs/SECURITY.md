@@ -94,8 +94,9 @@ come from anyone. Orbit leaves out comments and invisible characters that GitHub
 
 ## Drive
 
-Drive previews tasks by default. For live tasks, check the active program and press F8 on the PC to
-confirm each input. Moving the mouse pauses input. Use Stop to end the task.
+Drive previews tasks by default. In a live task, steps that change nothing run, and changes that can be undone count down first.
+Anything that may pay, send, delete, submit, sign in, share, allow, install or close, and any name Orbit doesn't know, waits for F8 on the PC.
+That can't be switched off, and the Windows helper checks it a second time. Moving the mouse pauses input. Use Stop to end the task.
 
 ## The app itself
 
