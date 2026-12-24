@@ -30,7 +30,7 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | Saved keys on Linux | Save provider keys and pair a phone in the Linux package when GNOME Keyring or KWallet protects them. Orbit refuses without one. | [Linux notes](NATIVE-PACKAGES.md#saved-keys-on-linux) |
 | Locked-down app files | Packaged copies run only Orbit's own code, and on Windows and macOS refuse to start if it was changed. | [Security](SECURITY.md#the-app-itself) |
 | Downloads you can check | Confirm that a release file was built by this repository, from which commit. | [Verify a download](../SECURITY.md#verify-a-download) |
-| Snip to Ask | Enable a shortcut, choose a visible region, review it in Quick ask, then send deliberately. | [Windows live-check guide](LIVE-CHECKS.md) |
+| Snip to Ask | Enable a shortcut, choose a visible region, review it in Quick ask, then send deliberately. | Settings → Quick ask, on Windows |
 | Screenshot results | Review receipts, timelines or notes; explicitly approve saving CSV or text. | [Photo guide](PHOTO-BATCHES.md) |
 | Pictures | With your own OpenAI or Google key, type `/picture` and see about what it costs before anything is sent. Chat models never see the picture. | [User guide](USER-GUIDE.md#make-a-picture) |
 | Keyboard and contrast | The main screens work without a mouse, and dialogs give focus back to the button that opened them. Each change to Orbit is checked in dark and light, at normal size and at 200%. | [Accessibility check](../test/ui-flows/accessibility.mjs) |
