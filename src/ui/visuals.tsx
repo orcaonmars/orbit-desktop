@@ -66,8 +66,8 @@ export const StopRing = () => <svg className="stop-ring" aria-hidden="true" widt
   <g><circle cx="17" cy="3.34" r="1.25" fill="currentColor"/></g>
 </svg>;
 
-export function OrbitIndicator({ writing = false, size = 22 }: { writing?: boolean; size?: number }) {
-  return <span className="orbit-indicator" role="status" aria-label={writing ? uiText(en.orbit_is_writing) : uiText(en.thinking)}>
+export function OrbitIndicator({ writing = false, size = 22, quiet }: { writing?: boolean; size?: number; quiet?: boolean }) {
+  return <span className="orbit-indicator" role={quiet ? 'img' : 'status'} aria-label={writing ? uiText(en.orbit_is_writing) : uiText(en.thinking)}>
     <Mark size={size} orbiting/><span className="orbit-fallback" aria-hidden="true">{writing ? uiText(en.writing) : uiText(en.thinking)}</span>
   </span>;
 }
@@ -127,13 +127,13 @@ export function imageName(src?: string): string {
   try { return decodeURIComponent(name); } catch { return name; }
 }
 
-type MessageProps = { text: string; streaming?: boolean; photos?: PhotoLinks; openPhoto?: (photo: Attachment) => void;
+type MessageProps = { text: string; streaming?: boolean; words?: boolean; photos?: PhotoLinks; openPhoto?: (photo: Attachment) => void;
   save?: (text: string) => void; canvas?: (item: CanvasItem) => void };
 type MarkdownOptions = Pick<Options, 'remarkPlugins' | 'rehypePlugins'>;
 
 // Keep the original text selectable during the first load, or if the local chunk is missing.
 // No markup, navigation, or photo actions until the normal renderer has checked the reply.
-function PlainReply({ children, pending }: Options & { pending?: boolean }) {
+function PlainReply({ children, pending }: Options & { pending?: boolean; words?: boolean }) {
   return <p className="plain-reply" data-formatting={pending}>{children}</p>;
 }
 const Markdown = lazy(() => import('./reply-markdown').catch(() => ({ default: PlainReply })));
@@ -146,14 +146,14 @@ const MathMessage = lazy(async () => {
 export const RenderMessage = memo(function RenderMessage(props: MessageProps) {
   useSyncExternalStore(subscribeLocale, localeVersion, localeVersion);
   if (props.streaming) return streamingBlocks(props.text).map((text, index) =>
-    <RenderMessage key={index} text={text}/>);
+    <RenderMessage key={index} text={text} words/>);
   if (!/\$|\\[([]/.test(props.text)) return <MessageMarkdown {...props}/>;
   return <Suspense fallback={<MessageMarkdown {...props}/>}><MathMessage {...props}/></Suspense>;
 });
 
-function MessageMarkdown({ text, save, canvas, math, photos, openPhoto }: MessageProps & { math?: MarkdownOptions }) {
+function MessageMarkdown({ text, words, save, canvas, math, photos, openPhoto }: MessageProps & { math?: MarkdownOptions }) {
   const items = canvas ? codeCanvases(text) : [];
-  return <Suspense fallback={<PlainReply pending>{text}</PlainReply>}><Markdown remarkPlugins={math?.remarkPlugins}
+  return <Suspense fallback={<PlainReply pending>{text}</PlainReply>}><Markdown words={words} remarkPlugins={math?.remarkPlugins}
     rehypePlugins={photos && openPhoto ? [linkPhotos(photos), ...(math?.rehypePlugins ?? [])] : math?.rehypePlugins} components={{
     button: ({ node, children }) => {
       const number = Number(node?.properties.value);
@@ -189,10 +189,9 @@ const thoughtToggle = {
   border: 0, background: 'none', color: 'inherit', font: 'inherit', cursor: 'pointer', textAlign: 'start',
 } as const;
 
-export function ThoughtLine({ text, milliseconds, running }: { text?: string; milliseconds?: number; running?: boolean }) {
+export function ThoughtLine({ text, milliseconds }: { text?: string; milliseconds?: number }) {
   const [open, setOpen] = useState(false);
   const panel = useId();
-  if (running) return <div className="thought-line" aria-hidden="true">{uiText(en.thinking)}</div>;
   if (!text) return null;
   const seconds = Math.round((milliseconds ?? 0) / 1000);
   return <div className="thought-line" style={{ display: 'block' }}>

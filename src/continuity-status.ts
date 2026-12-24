@@ -19,7 +19,7 @@ export function retryDelayMs(attempt: number): number {
   return Math.min(retryCapMs, retryBaseMs * 2 ** (n - 1));
 }
 
-export type WatchLabel = 'Watching' | 'Restarted' | 'Needs you' | 'Paused' | 'Done' | 'Off';
+export type WatchLabel = 'Watching' | 'Restarted' | 'Needs you' | 'Stopped early' | 'Done' | 'Off';
 export type WatchTone = 'quiet' | 'active' | 'attention';
 
 export interface WatchView {
@@ -74,7 +74,7 @@ export function replyWatch(facts: ReplyFacts): WatchView | undefined {
     return { label: 'Restarted', detail: `Silent for ${facts.stallSeconds} seconds, so Orbit restarted it.${wait}`, tone: 'active' };
   }
   if (facts.status === 'error') return { label: 'Needs you', detail: facts.error ?? 'The reply stopped with an error. Send a message to try again.', tone: 'attention' };
-  if (facts.status === 'cancelled') return { label: 'Paused', detail: 'You stopped this reply. Send a message to continue.', tone: 'quiet' };
+  if (facts.status === 'cancelled') return { label: 'Stopped early', detail: 'What it wrote so far is kept.', tone: 'quiet' };
   if (facts.pausedAtLimit) return { label: 'Needs you', detail: 'Paused after several steps. Send a message to continue.', tone: 'attention' };
   if (facts.outputLimit) return { label: 'Needs you', detail: 'The model reached its output limit, so this reply ends early. Send a message to continue.', tone: 'attention' };
   if (facts.resumed) return { label: 'Done', detail: 'Finished the interrupted reply.', tone: 'quiet' };

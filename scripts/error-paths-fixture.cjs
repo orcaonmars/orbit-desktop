@@ -74,8 +74,9 @@ module.exports = async ({ run, contents, click, until, win }) => {
   await run(stop + '.click()');
   await until(`!!document.querySelector('button[aria-label="Send message"]')`, 'stopped');
   const stopped = await run(`${last}.innerText`);
-  assert.ok(stopped.includes('You stopped this reply') && stopped.includes('A clear night.'), stopped);
+  assert.ok(stopped.includes('Stopped early') && stopped.includes('A clear night.'), stopped);
   assert.ok(await run(`[...${last}.querySelectorAll('button')].some(b => b.textContent === 'Try again' || b.getAttribute('aria-label') === 'Try again')`));
+  assert.ok(await run(`[...${last}.querySelectorAll('button')].some(b => b.textContent === 'Continue')`), 'Continue is offered');
   // A reply cut off by the output limit keeps its words and says why it ends early, with no automatic retry.
   await ask('length');
   await until(`${last}?.querySelector('[data-watch]')?.dataset.watch === 'Needs you'`, 'output limit status', 30_000);

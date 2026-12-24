@@ -4,7 +4,7 @@ import { afterRelayEdit } from '../relay';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { currentPlan, defaultAccent, planRevision, uploadAccept, type Attachment, type Accent, type PhoneHealth, type AppData, type Connection, type StreamEvent, type Thread, type ToolStep } from '../shared';
-import { Icon, Mark, OrbitIndicator, RenderMessage, StopRing, ThoughtLine } from './visuals';
+import { Icon, Mark, RenderMessage, StopRing, ThoughtLine } from './visuals';
 import { chatGroupLabel, groupChats } from './groups';
 import { ModelMenu } from './model-menu';
 import { EmptyChat, EmptyTask } from './empty-chat';
@@ -52,7 +52,7 @@ function ReplyWatch({ message, settings, retryAt, resend, provider }: { message:
     retryInSeconds: retryAt ? Math.max(1, Math.ceil((retryAt - now) / 1000)) : message.retryInSeconds, stallSeconds: settings.stallSeconds });
   if (!watch) return null;
   const label = watch.label === 'Needs you' ? en.flow_copy_17 : watch.label === 'Restarted' ? en.flow_copy_16
-    : watch.label === 'Watching' ? en.flow_copy_15 : watch.label === 'Paused' ? en.paused : watch.label === 'Off' ? en.off : en.flow_copy_19;
+    : watch.label === 'Watching' ? en.flow_copy_15 : watch.label === 'Stopped early' ? en.stopped_early : watch.label === 'Off' ? en.off : en.flow_copy_19;
   return <small className={'watch-status ' + watch.tone} data-watch={watch.label}><b role="status">{uiText(label)}</b><span>{watch.detail === error ? translatedIssue(watch.detail, message.provider ?? provider) : translatedWatch(watch.detail)}</span></small>;
 }
 import { ContextRing, StepStatus } from './utility-panels';
@@ -62,7 +62,7 @@ import { ChangePreview } from './diff';
 import { useHunkReview } from './hunk-review';
 import { RiskList, SummaryNotice, TodoPanel } from './agent-panels';
 import { ComposerMenu, commandOptions, composerMenuId, helpText, optionId, pathOptions } from './composer-menu';
-import { vimKey, vimStart, type VimState } from './vim';
+import type { VimState } from './vim';
 import { activeBuiltIns, composerToken, initPrompt, matchCommands, parseSlash, rankPaths } from '../composer';
 import { commandScope, commandsInScope, routeSlash, type CommandList } from '../command-routing';
 import { phoneDot } from './phone-health';
@@ -108,6 +108,8 @@ const Pictures = lazy(() => import('./pictures'));
 const Canvas = lazy(() => import('./canvas').then(({ Canvas }) => ({ default: Canvas })));
 const ShortcutsSheet = lazy(() => import('./shortcuts-sheet'));
 const Onboarding = lazy(() => import('./onboarding').then(({ Onboarding }) => ({ default: Onboarding })));
+const WaitingMark = lazy(() => import('./waiting').then(({ WaitingMark }) => ({ default: WaitingMark })));
+const WaitingLine = lazy(() => import('./waiting').then(({ WaitingLine }) => ({ default: WaitingLine })));
 const ImageViewer = lazy(() => import('./image-viewer').then(({ ImageViewer }) => ({ default: ImageViewer })));
 const Palette = lazy(() => import('./palette').then(({ Palette }) => ({ default: Palette })));
 const TaskControls = lazy(() => import('./task-controls').then(({ TaskControls }) => ({ default: TaskControls })));
@@ -227,7 +229,9 @@ function App() {
   const starting = useRef(false);
   // Held from the first press until the new chat is on screen as pending, or could not be created.
   useLayoutEffect(() => { if (pendingAction) starting.current = false; }, [pendingAction]);
-  const [vim, setVim] = useState<VimState>(vimStart);
+  const [vim, setVim] = useState<VimState>({ mode: 'insert' });
+  const vimKey = useRef<typeof import('./vim').vimKey>();
+  useEffect(() => { if (data.vimKeys) void import('./vim').then(loaded => { vimKey.current = loaded.vimKey; }); }, [data.vimKeys]);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const compose = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -746,8 +750,8 @@ function App() {
       }
       if (event.key === 'Escape') { event.preventDefault(); setMenuClosed(token.kind + ':' + token.start + ':' + draft.slice(0, token.start)); return; }
     }
-    if (data.vimKeys && !event.nativeEvent.isComposing && !(event.key === 'Enter' && event.shiftKey)) {
-      const result = vimKey(vim, event.key, { text: draft, cursor: event.currentTarget.selectionStart },
+    if (data.vimKeys && vimKey.current && !event.nativeEvent.isComposing && !(event.key === 'Enter' && event.shiftKey)) {
+      const result = vimKey.current(vim, event.key, { text: draft, cursor: event.currentTarget.selectionStart },
         event.ctrlKey || event.altKey || event.metaKey);
       if (result.state.mode !== vim.mode || result.state.pending !== vim.pending) setVim(result.state);
       if (result.edit) {
@@ -1738,6 +1742,9 @@ function App() {
                         {message.error && friendlyError(message.error).message.includes(connectionSettings) &&
                           <button className="secondary" onClick={openConnectionSettings}>{uiText(en.open_settings)}</button>}
                       </div>}
+                      {message.status === 'cancelled' && message.budgetSource && thread?.messages.at(-1)?.id === message.id && !pending && <div className="reply-error">
+                        <button className="secondary" onClick={() => void streamBranch(message, () => window.orbit.resumeBudget(thread.id), '', message.text)}>{uiText(en.fleet_lead_continue)}</button>
+                      </div>}
                       {replyCost(message, message.id === lastReply)}
                       <div className="message-actions">
                         {activeTree && <BranchArrows siblings={siblingsOf(activeTree, message.id)} id={message.id}
@@ -1790,12 +1797,12 @@ function App() {
               </div>}{runningCommand && <section className="approval" aria-labelledby="command-output-title"><div className="section-label"><StepStatus state="running"/><div><h2 id="command-output-title">{uiText(en.command_output)}</h2><p className="path-text">{approval?.params.command}</p></div></div>{commandOutput ? <pre className="command-console scroll">{commandOutput}</pre> : <p className="muted" role="status">{uiText(en.waiting_for_command_output)}</p>}</section>}
               {!runningCommand || streamText ? <div className="assistant-row" role="article" aria-busy="true"
                 aria-label={thread?.model ?? connection?.model ?? uiText(en.orbit)}>
-                <span className="assistant-marker"><OrbitIndicator writing={Boolean(streamText)}/></span>
+                <span className="assistant-marker"><Suspense fallback={null}><WaitingMark run={stream.current} writing={Boolean(streamText)}/></Suspense></span>
                 <div className="answer">
                   {watch && <ReplyWatch message={{ status: 'streaming', ...watch }} settings={data.continuity ?? defaultContinuity} retryAt={watch.retryAt} resend={watch.resend}/>}
-                  {photoProgress ? <Suspense fallback={null}><PhotoBatches progress={photoProgress}/></Suspense>
-                    : !streamText && !watch?.retryAt && <ThoughtLine running/>}
-                  {waitingForModel && <p className="muted" role="status">{uiText(en.still_waiting_for_the_model)}</p>}
+                  {photoProgress && <Suspense fallback={null}><PhotoBatches progress={photoProgress}/></Suspense>}
+                  <Suspense fallback={null}><WaitingLine run={stream.current} shown={!photoProgress && !streamText && !watch?.retryAt}/></Suspense>
+                  {waitingForModel && <p className="muted">{uiText(en.still_waiting_for_the_model)}</p>}
                   {destination?.webSearch
                     ? streamText ? <div ref={replyEntry} className="web-answer-text">{streamText}</div> : <p role="status">{uiText(en.waiting_for_search_results)}</p>
                     : streamText && <><ThoughtLine text={streamThinking}/><div ref={replyEntry} className="markdown"><RenderMessage text={streamText} streaming/></div></>}

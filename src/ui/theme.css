@@ -1578,6 +1578,7 @@ label.fleet-choice { display: flex; gap: var(--space-2); align-items: flex-start
 
   /* A reply that has just finished: the dot rests, then the row below appears one control at a time. */
   @keyframes fade-in { from { opacity:0; } }
+  .word { animation:fade-in var(--motion-enter) var(--easing); }
   [data-landed] :is(.message-actions > *,.assistant-marker .mark > svg:not(.settling)) {
     animation:fade-in var(--motion-enter) var(--easing) var(--motion-panel) backwards; }
   [data-landed] .message-actions > :nth-child(2) { animation-delay:calc(var(--motion-panel) + 60ms); }

@@ -40,6 +40,10 @@ export function useChatFollow(log: RefObject<HTMLDivElement | null>, thread: str
       return !!answer;
     }
     function resize() {
+      // When a line goes away the browser moves the end of the chat up. Take that as the new place at once:
+      // if the reply grows before the scroll event arrives, it would look like the reader stepping up.
+      const top = pane!.scrollTop;
+      if (top < previous && pane!.scrollHeight - pane!.clientHeight - top < 2) previous = top;
       if (!following.current || photoResult()) return;
       glide();
     }
@@ -68,7 +72,9 @@ export function useChatFollow(log: RefObject<HTMLDivElement | null>, thread: str
     function scroll() {
       const wasFollowing = following.current;
       const top = pane!.scrollTop;
-      if (pane!.scrollHeight - pane!.clientHeight - top < 2) following.current = true;
+      const below = pane!.scrollHeight - pane!.clientHeight - top;
+      // Coming back near the end follows again. Any step up stops it, however small.
+      if (below < 2 || top >= previous && below < 60) following.current = true;
       else if (top < previous) {
         following.current = false;
         cancelAnimationFrame(frame);

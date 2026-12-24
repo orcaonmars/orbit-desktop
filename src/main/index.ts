@@ -4,7 +4,7 @@ import { afterRelayEdit } from '../relay';
 import { transferNotes } from './relay-notes';
 import { RelayReviews } from './relay-reviews';
 import { approvalDeadline, deadline, readBudget, runBudget } from '../time-budget';
-import { bookmark, budgetConnection, checkpointWriter, closingReply, continuationPrompt, discardBookmark, joinContinuation, markBudgetReached, recoverEach, recovery } from './reply-journal';
+import { bookmark, budgetConnection, canResume, checkpointWriter, closingReply, continuationPrompt, discardBookmark, joinContinuation, markBudgetReached, markStopped, recoverEach, recovery } from './reply-journal';
 import type { ReplyJournal, SendOptions } from '../shared';
 import { screenshotFile, screenshotResult } from '../screenshot-results';
 import { branchSession, sessionGuard, unreferencedUploads } from './session-branch';
@@ -784,7 +784,7 @@ function notify(body: string, ...args: string[]) {
 export async function respond(thread: Thread, connection: Connection, branch?: ReplyBranch,
   emit: (event: StreamEvent) => void = emitStream,
   runtime = { stream: streamChat, save: persist, prompt: promptFor, data: state, controller: new AbortController() },
-  { resume, remainingDeadline, relay }: { resume?: ReplyJournal; remainingDeadline?: number; relay?: RelayAccess } = {}) {
+  { resume, asked, remainingDeadline, relay }: { resume?: ReplyJournal; asked?: boolean; remainingDeadline?: number; relay?: RelayAccess } = {}) {
   const started = Date.now();
   connection = selectedModel(thread, connection);
   let fallbackUsed = false;
@@ -900,7 +900,8 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           publishWatch();
         }
         const checkDispatch = () => {
-          if (pendingNudge && !enabled() || ((resumed && resume?.launches) || stalls) && !mayResend()) controller.abort();
+          // A click on Resume or Continue is its own yes. Only what Orbit repeats by itself needs the switch.
+          if (pendingNudge && !asked && !enabled() || ((resumed && resume?.launches) || stalls) && !mayResend()) controller.abort();
           budget.throwIfAborted();
         };
         checkDispatch();
@@ -1219,7 +1220,8 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           continue;
         } else {
           assistant.status = controller.signal.aborted ? 'cancelled' : 'error';
-          if (!controller.signal.aborted) {
+          if (controller.signal.aborted) { if (!comparison && !dispatch) markStopped(assistant, thread, connection); }
+          else {
             assistant.error = stalled ? 'The model stopped responding. Try again.'
               : error instanceof SaveError ? error.message
               : error instanceof Error ? friendlyError(error, connection.name).message : 'Orbit could not finish the reply. Try again.';
@@ -2090,7 +2092,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('resumeBudget', async id => {
     const thread = findThread(id);
     const last = thread.messages.at(-1);
-    if (!last?.budgetReached || last.role !== 'assistant' || streams.has(thread.id) || sending.has(thread.id) ||
+    if (!last || !canResume(last) || streams.has(thread.id) || sending.has(thread.id) ||
         thread.steps?.some(step => step.status === 'pending' || step.status === 'running')) {
       throw new Error('This run is no longer paused.');
     }
@@ -2106,7 +2108,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
       return respond(thread, saved);
     }
     const fresh = bookmark(thread, saved, last, 0, 0, deadline(thread.options?.budgetMinutes, Date.now()));
-    return respond(thread, saved, undefined, emitStream, undefined, { resume: fresh });
+    return respond(thread, saved, undefined, emitStream, undefined, { resume: fresh, asked: true });
   });
   channel('editMessage', async (id, messageId, value) => {
     const thread = findThread(id);

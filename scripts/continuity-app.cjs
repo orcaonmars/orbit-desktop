@@ -403,12 +403,12 @@ async function check(win) {
     await send('stop');
     await status('Watching');
     await click('button[aria-label="Stop"]');
-    await status('Paused');
+    await status('Stopped early');
   } else if (stage === 'off') {
     await send('off');
     await status('Off');
     await click('button[aria-label="Stop"]');
-    await status('Paused');
+    await status('Stopped early');
   } else if (stage === 'budget') {
     await until(`!!document.querySelector('.chat-history-title[title="One minute"]')`, 'the budget chat');
     await click('.chat-history-title[title="One minute"]');
