@@ -2673,6 +2673,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const chosen = selection.canceled || !selection.filePaths[0] ? undefined : selection.filePaths[0];
     if (purpose === 'plan' && chosen) requireFleet().goalReview.picked(chosen);
     if (purpose === 'lead' && chosen) requireFleet().lead.picked(chosen);
+    if (purpose === 'lead-more' && chosen) requireFleet().lead.alsoPicked(chosen);
     return chosen;
   });
   channel('fleetLeadStart', input => { onPc(); return requireFleet().lead.start(input as Parameters<FleetService['lead']['start']>[0]); });
@@ -2688,7 +2689,9 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   });
   channel('fleetLeadAssign', (revision, task, model) => { onPc(); return requireFleet().lead.assign(revision, task, model, 'owner'); });
   channel('fleetLeadRaise', (task, raise) => { onPc(); return requireFleet().lead.raiseCap(task, raise, 'owner'); });
-  channel('fleetLeadClosing', () => requireFleet().lead.closing());
+  channel('fleetLeadNext', input => { onPc(); return requireFleet().lead.next(input as Parameters<FleetService['lead']['next']>[0]); });
+  channel('fleetLeadShow', project => { onPc(); return requireFleet().lead.show(project); });
+  channel('fleetLeadClosing', project => requireFleet().lead.closing(project));
   channel('fleetLeadReview', () => { onPc(); return requireFleet().lead.review(); });
   channel('fleetLeadCheck', commands => { onPc(); return requireFleet().lead.check(commands); });
   channel('fleetLeadRace', (revision, task, models) => { onPc(); return requireFleet().lead.race(revision, task, models, 'owner'); });

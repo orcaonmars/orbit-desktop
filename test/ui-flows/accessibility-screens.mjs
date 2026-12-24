@@ -210,6 +210,18 @@ export const screens = {
   } },
   'fleet lead, preparing a pull request': { route: 'fleet', scene: 'lead-finished', open: async page => { await lead(page); await button(page, 'Prepare a pull request…').click(); await visible(page.getByText('Try a setting')); } },
   'fleet lead, published': { route: 'fleet', scene: 'lead-published', open: async page => { await lead(page); await visible(button(page, 'Open pull request #7')); } },
+  'fleet lead, goal for two projects': { route: 'fleet', scene: 'lead-start', open: async page => {
+    await lead(page);
+    await button(page, 'Choose folder').click();
+    await page.getByText('More projects for this goal').click();
+    await button(page, 'Add a project…').click();
+    await visible(page.getByLabel('What kiosk does for this goal (optional)'));
+  } },
+  'fleet lead, projects of a goal': { route: 'fleet', scene: 'lead-projects', open: async page => {
+    await lead(page);
+    await visible(page.getByLabel('Spending cap for all projects (US$)').last());
+  } },
+  'fleet lead, plan in a second project': { route: 'fleet', scene: 'lead-projects-plan', open: lead },
   'fleet lead, applied': { route: 'fleet', scene: 'lead-applied', open: lead },
   'fleet lead, undoing applied work': { route: 'fleet', scene: 'lead-applied', open: async page => { await lead(page); await button(page, 'Undo').click(); await visible(page.getByText('docs/notes.md')); } },
   'fleet lead, clearing a run': { route: 'fleet', scene: 'lead-finished', open: async page => { await lead(page); await button(page, 'Clear and plan another').click(); await visible(page.locator('.fleet-lead [role="group"]')); } },

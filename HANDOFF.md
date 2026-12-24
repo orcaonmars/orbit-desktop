@@ -122,6 +122,8 @@ applied work out again with a new commit, after the same two steps (`src/main/fl
 The review and the prompt name applied files that later commits changed too.
 A goal can start from a GitHub issue, and **Prepare a pull request** publishes the finished branch, after the same
 two steps (`github.ts` runs the owner's `gh`, `lead-pull.ts` reviews and pushes). Tests use a fake `gh` and a local Git server.
+A goal can span up to four projects (`lead-set.ts`). Each has its own run, and only the one on view (`#run`) can work. Finished ones wait in `#parked`,
+`show()` swaps them, and the cap of the run on view holds what is left for all. `test/fleet-lead-projects.test.ts` covers it.
 A project's setup commands, variables and services for separate copies are in `environment.ts` and `environments.json`. They are never read
 from the repository, and lead checks don't use them.
 

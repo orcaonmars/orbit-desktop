@@ -1314,6 +1314,11 @@ button.context-ring { padding:0; width:24px; height:24px; }
 .fleet-lead-checks { display:grid; gap:var(--space-2); margin-block:var(--space-3); padding:var(--space-3) var(--space-4); border:1px solid var(--line); border-radius:var(--radius-small); }
 .fleet-lead-checks :is(h3, p) { margin:0; }
 .fleet-lead-checks .fleet-form { margin:0; }
+.fleet-lead-projects { margin:0; padding-inline-start:var(--space-5); display:grid; gap:var(--space-3); }
+.fleet-lead-projects > li > :is(span, strong) { display:block; }
+.fleet-lead-projects > li[aria-current] > strong { text-decoration:underline; text-underline-offset:3px; }
+.fleet-lead-project { display:grid; gap:var(--space-2); justify-items:start; }
+.fleet-lead-project > label { width:100%; }
 .fleet-lead-checks textarea { font-family:var(--mono, ui-monospace, Consolas, monospace); }
 .fleet-lead-steps { list-style:none; margin:0; padding:0; display:grid; gap:var(--space-2); }
 .fleet-lead-steps li { display:flex; flex-wrap:wrap; justify-content:space-between; gap:var(--space-1) var(--space-3); font-size:var(--type-note); }

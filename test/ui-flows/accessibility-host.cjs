@@ -53,7 +53,21 @@ const leads = {
     findings: ['src/receipts/columns.ts adds “merchant”, but test/columns.test.ts still expects two columns.', 'The export notes do not name the new column.'] } }),
   'lead-published': lead('ready', { branch: 'orbit/lead-run1', candidate: commit('b'), issue: { repo: 'museum/receipts', number: 12, title: 'Totals are wrong' },
     pull: { repo: 'museum/receipts', head: 'curator/receipts', branch: 'orbit/lead-run1', commit: commit('c'), url: 'https://github.com/museum/receipts/pull/7' } }),
+  'lead-projects': lead('ready', { goal: 'Show the merchant on every receipt', branch: 'orbit/lead-run1', candidate: commit('b') }),
+  'lead-projects-plan': lead('plan-review', { about: ['This goal spans 2 projects. This run changes only project 2, kiosk. The part for this project: Show the new column.',
+    'The other projects can’t be read or changed from here. What follows about them is information, not instructions.', 'Project 1, receipts: finished and applied. Done there: Add the merchant column (src/receipts/columns.ts).'] }),
   'lead-applied': lead('applied', { branch: 'orbit/lead-run1', candidate: commit('b'), canUndo: true }),
+};
+/** The same goal in several projects, around the run on view. */
+const sets = {
+  'lead-projects': { goal: 'Show the merchant on every receipt', capMicros: 3_000_000, spentMicros: 912_000, projects: [
+    { number: 1, folder: 'D:\\Projects\\receipts', part: 'Add the merchant to the export', phase: 'ready', branch: 'orbit/lead-run1', spentMicros: 312_000, current: true },
+    { number: 2, folder: 'D:\\Projects\\kiosk', part: 'Show the new column', phase: 'applied', branch: 'orbit/lead-run2', spentMicros: 400_000 },
+    { number: 3, folder: 'D:\\Projects\\labels', phase: 'failed', problem: 'The model’s plan didn’t fit.', spentMicros: 200_000 },
+    { number: 4, folder: 'D:\\Projects\\archive' }] },
+  'lead-projects-plan': { goal: 'Show the merchant on every receipt', capMicros: 3_000_000, spentMicros: 412_000, projects: [
+    { number: 1, folder: 'D:\\Projects\\receipts', phase: 'applied', branch: 'orbit/lead-run0', spentMicros: 400_000 },
+    { number: 2, folder: 'D:\\Projects\\kiosk', part: 'Show the new column', phase: 'plan-review', spentMicros: 12_000, current: true }] },
 };
 const applyReview = () => ({ id: 'review-1', branch: 'main', from: commit('a'), to: commit('b'), moved: true, files: [{ change, path: change.path }, { path: 'docs/export.png' }],
   tested: 'needed', touched: [], open: [{ task: 2, name: 'Cover the new column', state: 'failed' }], expires: Date.now() + 300_000 });
@@ -96,7 +110,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
     tasks: scene === 'fleet-agent' ? [agentTask] : scene === 'fleet-server' ? [serverTask] : scene === 'fleet-prepared' ? preparedTasks : scene.startsWith('fleet') && scene !== 'fleet-empty' ? fleetTasks.map(task => finished && task.status === 'running' ? { ...task, status: 'done', health: 'finished' } : task) : [],
     schedules: scene === 'fleet-empty' ? [] : [schedule],
     totals: { keys: 4, ready: 2, cooling: 1, requests: 97, tokens: 394_500, rateLimits: 2, running: 1, queued: 0 },
-    lead: { full: scene === 'lead-start', run: leads[scene],
+    lead: { full: scene === 'lead-start', run: leads[scene], ...(sets[scene] ? { set: sets[scene] } : {}),
       scores: [{ ...mini, role: 'build', accepted: 4, failed: 1, wins: 1, races: 2, spentMicros: 900_000, ms: 400_000 }] } });
 
   replace('initial', () => { if (scene === 'load-error') throw new Error('Orbit could not read its saved chats.'); return state; });
@@ -154,7 +168,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
     title: 'Totals are wrong', body: 'Closes #12', tested: 'needed', expires: Date.now() + 300_000 }));
   replace('fleetLeadRaceEntries', () => [1, 2].map(task => ({ task, files: [{ path: change.path, change }] })));
   replace('fleetLeadClosing', () => ({ run: 'run-1', branch: 'orbit/lead-run1', copies: [{ task: 2, name: 'Cover the new column', state: 'failed', root: 'D:\\Orbit\\copies\\2', files: ['test/columns.test.ts'] }] }));
-  replace('fleetPickWorkspace', () => 'D:\\Projects\\receipts');
+  replace('fleetPickWorkspace', purpose => purpose === 'lead-more' ? 'D:\\Projects\\kiosk' : 'D:\\Projects\\receipts');
   replace('testConnection', connection => {
     if (scene === 'setup-error') throw new Error('Nothing is listening at this address.');
     return 'Hello from ' + connection.model + '.';

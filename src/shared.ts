@@ -695,7 +695,7 @@ export interface Orbit {
   fleetDeleteManualRecord(): Promise<Reply<void>>;
   fleetStopGoal(id: string): Promise<Reply<void>>;
   fleetGoalEdit(id: string): Promise<Reply<WorkspaceChange>>;
-  /** Start a lead run. The folder must be the one last chosen with fleetPickWorkspace('lead'). */
+  /** Start a lead run. The folder must be the one last chosen with fleetPickWorkspace('lead'), and more projects with 'lead-more'. */
   fleetLeadStart(input: import('./fleet-lead').LeadStartInput): Promise<Reply<string>>;
   /** Dismiss takes the id of the run from fleetLeadClosing as `revision`. Continue takes 'may-bill-again' once the owner saw the unfinished paid requests. */
   fleetLeadAct(action: 'approve' | 'decline' | 'continue' | 'stop' | 'dismiss', revision?: string, note?: string): Promise<Reply<void>>;
@@ -703,8 +703,12 @@ export interface Orbit {
   fleetLeadAssign(revision: string | undefined, task: number, model: number | null): Promise<Reply<void>>;
   /** Let a capped task continue with the amounts that were shown. */
   fleetLeadRaise(task: number, raise: import('./fleet-lead').LeadRaise): Promise<Reply<void>>;
-  /** What clearing this run would delete and keep. Nothing is deleted yet. */
-  fleetLeadClosing(): Promise<Reply<import('./fleet-lead').LeadClosing>>;
+  /** Start one more project of a goal that spans several. */
+  fleetLeadNext(input: import('./fleet-lead').LeadNextInput): Promise<Reply<string>>;
+  /** Bring back the finished run of another project of the goal. */
+  fleetLeadShow(project: number): Promise<Reply<void>>;
+  /** What clearing this run would delete and keep, or the run of one project. Nothing is deleted yet. */
+  fleetLeadClosing(project?: number): Promise<Reply<import('./fleet-lead').LeadClosing>>;
   /** What applying the candidate would change. Nothing changes yet. */
   fleetLeadReview(): Promise<Reply<import('./fleet-lead').LeadApplyReview | 'applied'>>;
   /** Run these commands on the exact result applying would produce, in a separate copy. An empty list turns checks off for this project. */
@@ -739,7 +743,7 @@ export interface Orbit {
   /** Clears how models did in earlier runs on this PC. */
   fleetLeadForgetScores(): Promise<Reply<void>>;
   fleetLeadFull(on: boolean, confirmed?: true): Promise<Reply<void>>;
-  fleetPickWorkspace(purpose?: 'plan' | 'lead'): Promise<Reply<string | undefined>>;
+  fleetPickWorkspace(purpose?: 'plan' | 'lead' | 'lead-more'): Promise<Reply<string | undefined>>;
   fleetControl(id: string, action: 'pause' | 'resume' | 'stop' | 'remove'): Promise<Reply<void>>;
   fleetConcurrency(value: number): Promise<Reply<void>>;
   mcpStatus(): Promise<Reply<McpStatus>>;
