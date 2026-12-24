@@ -161,7 +161,7 @@ sync turned on gets the chosen chats.
 
 ### Models for a lead run
 
-In the **Fleet lead** tab, open **Worker models** to list up to six models the workers may use. The lead gives each task one of them, with a role, a reason and a rough cost, before anything starts. Pick **Cheapest that works**, **Balanced** or **Best results** to guide it, and set a price ceiling to refuse models above it. Orbit offers the same choices the next time you open that project.
+In the **Lead** tab, open **Worker models** to list up to six models the workers may use. The lead gives each task one of them, with a role, a reason and a rough cost, before anything starts. Pick **Cheapest that works**, **Balanced** or **Best results** to guide it, and set a price ceiling to refuse models above it. Orbit offers the same choices the next time you open that project.
 
 - Change any task's model on the plan, or write what you want, such as “use the cheaper model for the tests”, and ask for a new plan.
 - Change the model of a task that is already working. The new model takes over in the same copy when the current reply ends.
@@ -186,13 +186,13 @@ If something on your PC, such as another program using the project's Git files, 
 
 ### Mix providers in one run
 
-Each model on the list has its own provider, so one run can use, for example, an Anthropic lead, OpenAI and OpenRouter workers, and a free model on your PC. Add a key for each provider in **Keys** first. You can name a model or a provider in the goal, such as "use OpenRouter for the tests".
+Each model on the list has its own provider, so one run can use, for example, an Anthropic lead, OpenAI and OpenRouter workers, and a free model on your PC. Add a key for each provider in **Settings → Fleet keys** first. You can name a model or a provider in the goal, such as "use OpenRouter for the tests".
 
 Orbit knows standard prices for common OpenAI, Anthropic and Google models, and OpenRouter reports the cost of each reply. For any other hosted model, such as one from Mistral, Groq, DeepSeek or xAI, Orbit asks for its input and output price and uses that for estimates and the spending cap. Copy both from the provider's price page. If they are too low, the cap will be too. A custom server can't be used in a lead run yet.
 
 ### See which models work for you
 
-After a lead run, the **Fleet lead** tab shows **How models did on this PC**: how many results were accepted, races won, and the average cost and time, for each model and role. Only names and totals are saved, never a goal or a file.
+After a lead run, the **Lead** tab shows **How models did on this PC**: how many results were accepted, races won, and the average cost and time, for each model and role. Only names and totals are saved, never a goal or a file.
 
 Once a model has at least three results at one kind of task, the lead sees them when it plans, and the decision log says so. They are a hint: what you ask for comes first. **Reset results** clears them.
 
@@ -244,7 +244,7 @@ A paired phone can then read every change in a finished run, send work back with
 
 This uses GitHub's own program, [gh](https://cli.github.com). Install it and sign in once with `gh auth login` in a terminal. Orbit never sees that sign-in.
 
-To start, open **Fleet lead**, choose the project folder, then **Start from a GitHub issue…** and pick one. Its text becomes the goal. Anyone may have written it, so read and change the goal before you start.
+To start, open **Task fleet → Lead**, choose the project folder, then **Start from a GitHub issue…** and pick one. Its text becomes the goal. Anyone may have written it, so read and change the goal before you start.
 
 When the work is finished, **Prepare a pull request…** shows what would leave your PC: the repository and who can read it, the branches, every changed file, your own commits that aren't on GitHub yet, the names and email addresses in the commits, and files that may hold keys. Edit the title and description, choose **Push to GitHub…**, and answer the prompt on the PC. Nothing is pushed before that yes.
 
@@ -267,7 +267,7 @@ A paired phone sees the project that is on view on the PC, and only if you share
 
 ### Undo applied work
 
-After you apply a run, its **Fleet lead** tab has an **Undo** button until you clear the run. Orbit shows every file that would change. **Undo on my branch…** then asks once more in a Windows prompt.
+After you apply a run, its **Lead** tab has an **Undo** button until you clear the run. Orbit shows every file that would change. **Undo on my branch…** then asks once more in a Windows prompt.
 
 - Undo adds one new commit that takes out what applying brought in. Your history stays, nothing is pushed, and commits you made since are kept.
 - Switch the project to the branch you applied to, finish any merge or rebase, and commit or move your own changes to the same files first.
@@ -353,7 +353,7 @@ Set **Repeat** on a new task (every hour, day, weekday or week) and choose **Sav
 
 ### Run a task from a terminal
 
-`Orbit --task "<goal>" --model <name>` runs one fleet task without opening a window, using the keys in Task fleet, or the keys saved in Settings when the fleet has none, and prints the result. With `--provider lmstudio` or `--provider ollama` it runs on the local server and needs no key. Run it from the folder that holds `Orbit.exe`, or give its full path. It works while the Orbit window is open, and the run is not added to your task list.
+`Orbit --task "<goal>" --model <name>` runs one fleet task without opening a window, using the Fleet keys in Settings, or the keys of your model connections when there are none, and prints the result. With `--provider lmstudio` or `--provider ollama` it runs on the local server and needs no key. Run it from the folder that holds `Orbit.exe`, or give its full path. It works while the Orbit window is open, and the run is not added to your task list.
 
 ```powershell
 .\Orbit.exe --task "Summarize CHANGELOG.md in five bullets" --model gpt-5-mini --folder . --output summary.md
@@ -383,7 +383,7 @@ Approvals still stop with code 2. No reply is reused if the question changes.
 
 Orbit connects to Model Context Protocol servers over stdio. In `mcp.json` in Orbit's data folder, define a `servers` object with each server's `command`, `args` and optional `env`. Use full executable paths on Windows. Only configure servers you trust. Orbit may launch them to discover tools when Act starts.
 
-In **Task fleet → MCP servers**, check a server to set individual tools to Ask first, Always allow or Deny. Calls require review by default. Each check and call starts a fresh process and closes it afterward, so server memory does not carry across calls. A changed configuration requires new permission choices.
+In **Settings → MCP servers**, check a server to set individual tools to Ask first, Always allow or Deny. Calls require review by default. Each check and call starts a fresh process and closes it afterward, so server memory does not carry across calls. A changed configuration requires new permission choices.
 
 Some remote servers ask you to sign in instead of taking a key in a header. When a check finds one, the server shows **Sign-in needed** and a **Sign in** button. Orbit opens the sign-in page in your browser; approve Orbit there and come back. Orbit checks the server again by itself. **Cancel sign-in** stops waiting, and **Sign out** forgets the sign-in. Sign-ins are kept encrypted on this computer and are only sent to the address they were made for. A server with its own `Authorization` header in `mcp.json` always uses that header.
 

@@ -45,7 +45,7 @@ The script removes the sound, checks the length and puts the captions below the 
 
 | Seconds | Picture | English caption | 中文字幕 |
 | --- | --- | --- | --- |
-| 0 to 4 | **Task fleet → Fleet lead**. The goal is typed and the project is chosen. | One goal for a team of models | 一个目标，交给一组模型 |
+| 0 to 4 | **Task fleet → Lead**. The goal is typed and the project is chosen. | One goal for a team of models | 一个目标，交给一组模型 |
 | 4 to 10 | **Draft a plan**. Cut to the plan: two or three tasks, each with a model and a rough cost. | A lead model splits it into tasks | 主导模型把它拆成多个任务 |
 | 10 to 15 | Point at the spending cap, then **Approve and start**. | You approve the plan and the spending cap | 计划和费用上限由你批准 |
 | 15 to 23 | Workers show **Working**, then **Being reviewed by the lead**. Speed this part up. | Workers use separate copies. Waits are shortened. | 各任务在独立副本中进行。等待时间已缩短。 |
@@ -73,7 +73,7 @@ Take 200 screenshots of made-up fares, or use photos you may show. The answer di
 | 0 to 7 | PC: the first setup screen. Choose **LM Studio** or **Ollama**, test, **Start chatting**. | Start with a free model on your PC, or your own key | 使用电脑上的免费模型，或你自己的密钥 |
 | 7 to 15 | PC: a short question and its answer with a table. | Chat with the model you choose | 和你选择的模型聊天 |
 | 15 to 23 | PC: the **Phone** page. Phone: **Orbit Desktop** after pairing. Cut out the code and the fingerprint. | Pair your phone over your own network. No Orbit account. | 通过自己的网络配对手机，不需要 Orbit 账号 |
-| 23 to 32 | PC: **Fleet lead**, type the goal, **Draft a plan**. | Give one goal to a team of models | 把一个目标交给一组模型 |
+| 23 to 32 | PC: **Lead**, type the goal, **Draft a plan**. | Give one goal to a team of models | 把一个目标交给一组模型 |
 | 32 to 41 | Phone: **Fleet** shows the plan. Read it, then **Approve and start**. | Approve the plan from your phone | 在手机上批准计划 |
 | 41 to 51 | PC: workers side by side. Phone: the same run. Speed this part up. | Follow the work anywhere. Waits are shortened. | 随时查看进度。等待时间已缩短。 |
 | 51 to 62 | Phone: **Review changes**, scroll one file, **Approve and apply**. This needs the setting on the PC to be on. | Read every change before it reaches your branch | 每处改动进入分支之前，都可以先查看 |

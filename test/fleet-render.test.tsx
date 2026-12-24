@@ -2,8 +2,6 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { McpStatus } from '../src/main/mcp/registry';
-import { externalKey, type Permission } from '../src/preferences';
 import { fleetLimits, type FleetKey, type FleetSchedule, type FleetSnapshot, type FleetTask } from '../src/fleet-types';
 import { Fleet, formatBudget, planHandoffState } from '../src/ui/fleet';
 import type { PlanAssistantHandoff } from '../src/ui/fleet-plan';
@@ -23,18 +21,18 @@ vi.mock('react', async importOriginal => {
   return { ...actual, default: { ...actual, useState }, useState };
 });
 
-const stateOrder = ['section', 'answers', 'snapshot', 'notice', 'busy', 'provider', 'keysText', 'baseUrl', 'label', 'title', 'goal',
-  'model', 'taskProvider', 'maxTurns', 'budgetHours', 'spendCap', 'open', 'now', 'folder', 'server', 'autonomy', 'autoAccepted', 'separate', 'browse', 'readPage', 'discarding', 'repeat', 'time', 'day', 'mcp', 'checking', 'signingIn', 'loadError', 'confirmation', 'announcement', 'serverError', 'details', 'assistantHandoff', 'agentId', 'agentBill', 'agents'] as const;
+const stateOrder = ['section', 'answers', 'snapshot', 'notice', 'busy', 'title', 'goal',
+  'model', 'taskProvider', 'maxTurns', 'budgetHours', 'spendCap', 'open', 'now', 'folder', 'server', 'autonomy', 'autoAccepted', 'separate', 'browse', 'readPage', 'discarding', 'repeat', 'time', 'day', 'loadError', 'confirmation', 'announcement', 'details', 'assistantHandoff', 'agentId', 'agentBill', 'agents'] as const;
 type StateName = (typeof stateOrder)[number];
 
 const noop = () => {};
 const count = (html: string, needle: string) => html.split(needle).length - 1;
 
-function render(state: Partial<Record<StateName, unknown>>, policy?: Record<string, Permission>, browsePages?: boolean) {
+function render(state: Partial<Record<StateName, unknown>>, browsePages?: boolean) {
   seeds.values.clear();
   seeds.next = 0;
   for (const [name, value] of Object.entries(state)) seeds.values.set(stateOrder.indexOf(name as StateName), value);
-  try { return renderToStaticMarkup(<Fleet close={noop} policy={policy} change={noop} browsePages={browsePages}/>); }
+  try { return renderToStaticMarkup(<Fleet close={noop} openSettings={noop} browsePages={browsePages}/>); }
   finally { seeds.values.clear(); seeds.next = 0; }
 }
 
@@ -130,17 +128,17 @@ describe('saved Fleet history', () => {
 describe('fleet web pages', () => {
   it('offers web pages for a new task only while they are on in Settings', () => {
     expect(render({ snapshot: snapshot(), section: 'create' })).not.toContain('name="browse"');
-    const html = render({ snapshot: snapshot(), section: 'create', browse: 'ask' }, undefined, true);
+    const html = render({ snapshot: snapshot(), section: 'create', browse: 'ask' }, true);
     expect(html).toContain('<legend>Web pages</legend>');
     expect(count(html, 'name="browse"')).toBe(4);
     expect(html).toContain('Open pages, ask me first');
-    const daily = render({ snapshot: snapshot(), section: 'create', repeat: 'daily', browse: 'read' }, undefined, true);
+    const daily = render({ snapshot: snapshot(), section: 'create', repeat: 'daily', browse: 'read' }, true);
     expect(count(daily, 'name="browse"')).toBe(2);
     expect(daily).toContain('Each run waits for a new review on this PC.');
     expect(daily).toContain('Choose a specific built-in provider');
     expect(daily).not.toContain('Open pages without asking');
     expect(daily).not.toContain('Open pages, ask me first');
-    const withFolder = render({ snapshot: snapshot(), section: 'create', repeat: 'daily', folder: 'work' }, undefined, true);
+    const withFolder = render({ snapshot: snapshot(), section: 'create', repeat: 'daily', folder: 'work' }, true);
     expect(withFolder).not.toContain('name="browse"');
   });
 
@@ -148,7 +146,7 @@ describe('fleet web pages', () => {
     const readPage = 'https://example.com/news';
     const row = task('a', 'needs-attention', { readPage, approval: { id: 'decision', kind: 'browse_page',
       summary: 'Read one public page', detail: readPage + '\nShare public text with ollama / sample.', params: {}, requestedAt: 1 } });
-    const html = render({ snapshot: snapshot({ tasks: [row] }), section: 'tasks' }, undefined, true);
+    const html = render({ snapshot: snapshot({ tasks: [row] }), section: 'tasks' }, true);
     expect(html).toContain('Read and share once');
     expect(html).toContain('Decline and stop');
     expect(html).toContain(readPage);
@@ -350,9 +348,6 @@ describe('fleet totals', () => {
     expect(html).not.toContain('No tasks yet');
     expect(html).toContain('>Try again</button>');
     expect(render({ snapshot: snapshot(), loadError: 'Retrying.' })).toContain('Showing the last update.');
-    const servers = render({ section: 'mcp', serverError: 'Offline' });
-    expect(servers).not.toContain('Loading MCP servers');
-    expect(servers).toContain('>Try again</button>');
   });
 
   it('puts task intent before optional controls and keeps limits readable when collapsed', () => {
@@ -389,10 +384,21 @@ describe('fleet totals', () => {
     expect(html).not.toContain('Loading tasks…');
   });
 
-  it('presses only the open section', () => {
-    const html = render({ snapshot: snapshot(), section: 'keys' });
-    expect(html).toContain('data-fleet="keys" aria-pressed="true"');
-    expect(count(html, 'aria-pressed="true"')).toBe(1);
+  it('is a list of four tabs, with New task as the one main button', () => {
+    const html = render({ snapshot: snapshot(), section: 'plan' });
+    expect([...html.matchAll(/role="tab" id="fleet-tab-(\w+)"[^>]*>([^<]*)</g)].map(match => [match[1], match[2]])).toEqual([
+      ['tasks', 'Tasks'], ['lead', 'Lead'], ['plan', 'Plan'], ['schedules', 'Schedules']]);
+    expect(html).toContain('data-fleet="plan" aria-selected="true" aria-controls="fleet-panel" tabindex="0"');
+    expect(count(html, 'aria-selected="true"')).toBe(1);
+    expect(count(html, 'tabindex="0"')).toBe(1);
+    expect(html).toContain('id="fleet-panel" role="tabpanel" aria-labelledby="fleet-tab-plan"');
+    expect(html).toContain('<button class="primary">New task</button>');
+    // The form is not one of the tabs, so none is selected and the button that opened it is gone.
+    const form = render({ snapshot: snapshot(), section: 'create' });
+    expect(form).not.toContain('aria-selected="true"');
+    expect(form).not.toContain('role="tabpanel"');
+    expect(form).not.toContain('>New task</button>');
+    expect(form).toContain('data-fleet="tasks" aria-selected="false" tabindex="0"');
   });
 
   it('shows a load failure and a notice as alerts', () => {
@@ -588,117 +594,6 @@ describe('fleet tasks', () => {
     const row = article(render({ snapshot: snapshot({ tasks: [task('a', 'running')] }), busy: true }), 'Task a');
     expect(row).toContain('<button class="secondary" disabled="">Send guidance</button>');
     expect(count(row, 'disabled=""')).toBe(4);
-  });
-});
-
-describe('fleet keys', () => {
-  it('shows loading and empty states', () => {
-    expect(render({ section: 'keys' })).toContain('Loading keys…');
-    const empty = render({ section: 'keys', snapshot: snapshot() });
-    expect(empty).toContain('No keys yet. Paste one or more keys above, then choose Add keys.');
-    expect(empty).toContain('<button class="primary" disabled="">Add keys</button>');
-  });
-
-  it('labels each key state with its tooltip, wait and usage', () => {
-    const keys = [
-      key('1', 'ready'), key('2', 'busy'),
-      key('3', 'cooling', { cooldownUntil: 45_000, rateLimits: 3 }),
-      key('4', 'disabled', { disabledReason: 'The provider rejected this key.' }),
-    ];
-    const html = render({ section: 'keys', snapshot: snapshot({ keys }), now: 0 });
-    expect(html).toContain('<span class="fleet-pill ready">Ready</span>');
-    expect(html).toContain('<span class="fleet-pill busy">In use</span>');
-    expect(html).toContain('title="The provider asked Orbit to wait. Orbit uses this key again when the wait ends.">Resting · 45 s</span>');
-    expect(html).toContain('title="Orbit does not use this key. Choose Turn on to use it again.">Off</span>');
-    expect(html).toContain('<small>OpenAI · …0001</small>');
-    expect(html).toContain('12 requests · 15.4K tokens · 3 limits');
-    expect(html).toContain('<span class="fleet-key-note">The provider rejected this key.</span>');
-    expect(count(html, '>Turn off</button>')).toBe(3);
-    expect(count(html, '>Turn on</button>')).toBe(1);
-    expect(html).toContain('disabled="" title="Stop the task using this key first">Remove</button>');
-    expect(count(html, 'title="Remove this key">Remove</button>')).toBe(3);
-  });
-
-  it('rounds a long wait to minutes and enables adding pasted keys', () => {
-    const html = render({ section: 'keys', snapshot: snapshot({ keys: [key('1', 'cooling', { cooldownUntil: 600_000 })] }), now: 0, keysText: 'one\ntwo' });
-    expect(html).toContain('Resting · 10 min');
-    expect(html).toContain('<button class="primary">Add keys</button>');
-  });
-
-  it('asks for an address only for a custom provider and shows the concurrency', () => {
-    expect(render({ section: 'keys', snapshot: snapshot() })).not.toContain('API address');
-    const custom = render({ section: 'keys', snapshot: snapshot(), provider: 'custom' });
-    expect(custom).toContain('API address');
-    expect(custom).toContain('<strong>4</strong></label>');
-  });
-});
-
-describe('fleet MCP servers', () => {
-  const status = (extra: Partial<McpStatus> = {}): McpStatus => ({ servers: [], problems: [], ...extra });
-
-  it('shows loading, empty and problem states', () => {
-    expect(render({ section: 'mcp' })).toContain('Loading MCP servers…');
-    expect(render({ section: 'mcp', mcp: status() })).toContain('Add a server to mcp.json in the Orbit data folder');
-    const problems = render({ section: 'mcp', mcp: status({ problems: ['mcp.json is not valid JSON.'] }) });
-    expect(problems).toContain('<p class="error" role="alert">mcp.json is not valid JSON.</p>');
-    expect(count(problems, 'mcp.json is not valid JSON.')).toBe(1);
-    expect(problems).not.toContain('Add a server to mcp.json');
-  });
-
-  it('labels unchecked, checked and failed servers', () => {
-    const html = render({ section: 'mcp', mcp: status({ servers: [
-      { name: 'files', revision: 'r1', command: 'node server.js' },
-      { name: 'docs', revision: 'r2', command: 'https://example.com/mcp', transport: 'http', tools: ['search', 'fetch'] },
-      { name: 'broken', revision: 'r3', command: 'missing.exe', error: 'spawn missing.exe ENOENT' },
-    ] }) });
-    expect(html).toContain('<strong>files</strong><small>Local · node server.js</small></span><span class="fleet-pill ">Not checked</span>');
-    expect(html).toContain('<strong>docs</strong><small>HTTP · https://example.com/mcp</small></span><span class="fleet-pill ready">2 tools</span>');
-    expect(html).toContain('<span class="fleet-pill disabled">Failed</span>');
-    const missing = 'Orbit can&#x27;t find the file. It may have been moved, renamed or deleted. Choose it again.';
-    expect(html).toContain('<p class="error fleet-mcp-error" role="alert" title="spawn missing.exe ENOENT">' + missing + '</p>');
-    expect(count(html, missing)).toBe(1);
-    expect(count(html, 'spawn missing.exe ENOENT')).toBe(1);
-    expect(html).not.toContain('fleet-key-note');
-    for (const name of ['files', 'docs', 'broken']) expect(html).toContain(`<button class="secondary" aria-label="Check ${name}">Check</button>`);
-    expect(count(html, '>Check</button>')).toBe(3);
-  });
-
-  it('shows one rule per tool with the saved policy chosen', () => {
-    const server = { name: 'docs', revision: 'r2', command: 'https://example.com/mcp', transport: 'http' as const, tools: ['search', 'fetch'], config: 'c1' };
-    const html = render({ section: 'mcp', mcp: status({ servers: [server] }) }, { [externalKey('docs', 'fetch', 'c1')]: 'deny' });
-    expect(html).toContain('aria-label="docs · search"');
-    const picked = (tool: string) => {
-      const at = html.indexOf('aria-label="docs · ' + tool + '"');
-      return /<option value="(\w+)" selected=""/.exec(html.slice(at, html.indexOf('</select>', at)))?.[1];
-    };
-    expect(picked('search')).toBe('ask');
-    expect(picked('fetch')).toBe('deny');
-  });
-
-  it('marks the server being checked and turns every check off', () => {
-    const html = render({ section: 'mcp', checking: 'b', mcp: status({ servers: [
-      { name: 'a', revision: 'r1', command: 'a.exe' }, { name: 'b', revision: 'r2', command: 'b.exe' },
-    ] }) });
-    expect(html).toContain('<button class="secondary" aria-label="Checking b" disabled="">Checking</button>');
-    expect(html).toContain('<button class="secondary" aria-label="Check a" disabled="">Check</button>');
-    expect(count(html, 'disabled="">Check')).toBe(2);
-  });
-
-  it('offers sign-in for a server that asked, sign-out once signed in, and cancel while waiting', () => {
-    const http = { command: 'https://example.com/mcp', transport: 'http' as const };
-    const html = render({ section: 'mcp', mcp: status({ servers: [
-      { name: 'a', revision: 'r1', ...http, signIn: 'needed', error: 'a needs you to sign in.' },
-      { name: 'b', revision: 'r2', ...http, signIn: 'signed-in', tools: ['search'] },
-    ] }) });
-    expect(html).toContain('<span class="fleet-pill disabled">Sign-in needed</span>');
-    expect(html).toContain('<button class="primary" aria-label="Sign in to a">Sign in</button>');
-    expect(html).toContain('<button class="secondary" aria-label="Sign out of b">Sign out</button>');
-    expect(html).toContain('a asks you to sign in. Choose Sign in, then approve Orbit in your browser.');
-    expect(html).not.toContain('role="alert" title');
-    const waiting = render({ section: 'mcp', signingIn: 'a', mcp: status({ servers: [{ name: 'a', revision: 'r1', ...http, signIn: 'needed' }] }) });
-    expect(waiting).toContain('<button class="secondary" aria-label="Cancel sign-in to a">Cancel sign-in</button>');
-    expect(waiting).toContain('Finish signing in to a in your browser.');
-    expect(waiting).toContain('<button class="secondary" aria-label="Check a" disabled="">Check</button>');
   });
 });
 

@@ -341,7 +341,8 @@ async function prepareRenderer(screen: FixtureScreen, files: Pick<FixtureFiles, 
   } else if (screen === 'phone') {
     (await find('.phone-pairing')).scrollIntoView({ block: 'center' });
   } else if (screen === 'keys' || screen === 'mcp' || screen === 'new-task') {
-    (await find('[data-fleet="' + (screen === 'new-task' ? 'create' : screen) + '"]')).click();
+    const target = await find(screen === 'new-task' ? '.fleet-heading-actions .primary' : '#settings-' + screen);
+    if (screen === 'new-task') target.click(); else target.scrollIntoView();
     await find(screen === 'keys' ? '.fleet-keys' : screen === 'mcp' ? '.fleet-mcp .tool-rule' : '.fleet-form textarea');
   } else if (screen === 'plugins') {
     await find('.plugin-card');

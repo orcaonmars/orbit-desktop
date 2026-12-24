@@ -180,7 +180,7 @@ register('quickSend', async input => {
   ]}};
 });
 handle('fleetSnapshot',()=>({now:1,concurrency:3,keys:[],tasks:[],totals:{keys:0,ready:0,cooling:0,requests:0,tokens:0,rateLimits:0,running:0,queued:0}}));
-handle('mcpStatus',()=>({servers:[],policies:{}}));
+handle('mcpStatus',()=>({servers:[],problems:[],policies:{}}));
 // The app's own preview store, page and policy, with the script from the build.
 const previews = new CanvasPreviews();
 register('previewDiagram',async source=>{

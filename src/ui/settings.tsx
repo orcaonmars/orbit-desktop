@@ -7,11 +7,12 @@ import { OllamaSetup } from './ollama-setup';
 import RelaySettings from './relay-settings';
 import { CodexSignIn } from './codex-sign-in';
 import { rememberOpener } from './focus-return';
+import { openedForSection } from './settings-focus';
 import { ErrorNote } from './error-note';
 import { accentNames, defaultAccent, defaultContinuity, presets, requiresProviderKey, readingFontNames, stallChoices, themeNames, zoomLevels, type Accent, type AppData,
   type Connection, type ReadingFont, type Theme, type Thread, type Zoom } from '../shared';
 import { ArchivedChats, Memory, Personal } from './personal';
-import { openedForProfiles, ProfileSettings } from './profiles';
+import { ProfileSettings } from './profiles';
 import { Icon } from './visuals';
 import { Advanced } from './advanced';
 import { quickConflict, quickDefault, quickKeys, snipKeys, type QuickOptions } from '../quick-ask';
@@ -19,6 +20,7 @@ import { connectionTestMessage, connectionTestSuccess, shortcutMessage } from '.
 import { voiceHint } from './voice-input';
 import { DriveSettings } from './drive-settings';
 import { FullAutonomySetting } from './fleet-lead';
+import { FleetKeys, McpServers } from './fleet-keys';
 import { NeverRunSettings } from './never-run';
 import { checkDraft } from './connection-check';
 import { codeFonts, codeSizes, fontNameLimit, interfaceFonts, sanitizeFontName, type FontPrefs } from '../preferences';
@@ -75,7 +77,8 @@ function draftConnection(kind: Connection['kind'] = 'lmstudio'): Connection {
 
 /** Heading ids of the settings sections, in page order, with their names in the section list. */
 export const settingsSections = [
-  ['settings-general', en.general], ['settings-connection', en.model_connection], ['drive-title', en.drive_for_windows],
+  ['settings-general', en.general], ['settings-connection', en.model_connection],
+  ['settings-keys', en.fleet_keys], ['settings-mcp', en.mcp_servers], ['drive-title', en.drive_for_windows],
   ['settings-approvals', en.workspace_approvals], ['settings-continuity', en.keep_work_going], ['settings-appearance', en.appearance],
   ['settings-profile', en.personal], ['settings-memory', en.memory], ['settings-profiles', en.profiles], ['settings-archive', en.archived_chats],
 ] as const;
@@ -208,7 +211,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
   useEffect(() => {
     const restore = rememberOpener();
     // Opened for one section: that section's effect above already moved focus there.
-    if (!openedForProfiles() && !focusDrive && !focusConnection) heading.current?.focus();
+    if (!openedForSection() && !focusDrive && !focusConnection) heading.current?.focus();
     return restore;
   }, []);
   return <section className="settings scroll" aria-labelledby="settings-heading" onScroll={follow}>
@@ -312,6 +315,8 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
         </Advanced>
         <button className="setup-again" onClick={runSetup}>{uiText(en.run_setup_again)}</button>
       </section>
+      <FleetKeys/>
+      <McpServers policy={data.externalPolicy} change={(key, mode) => update(current => ({ ...current, externalPolicy: { ...current.externalPolicy, [key]: mode } }))}/>
       <DriveSettings connection={data.connections.find(item => item.id === data.activeConnection)}
         apps={data.driveApps} onApps={driveApps => update({ ...data, driveApps })}
         notes={data.driveAppNotes} onNotes={driveAppNotes => update({ ...data, driveAppNotes })}

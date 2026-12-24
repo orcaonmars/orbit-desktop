@@ -232,8 +232,8 @@ export async function runHeadless(args: HeadlessArgs, deps: HeadlessDeps): Promi
     }
     if (!ready()) {
       deps.error(provider === 'any'
-        ? 'No key is ready. Save a key in Settings, or add one in Task fleet > Keys.\n'
-        : `No ${provider} key is ready. Save one in Settings, or add one in Task fleet > Keys.\n`);
+        ? 'No key is ready. Save a key in Settings, or add one there under Fleet keys.\n'
+        : `No ${provider} key is ready. Save one in Settings, or add one there under Fleet keys.\n`);
       return 1;
     }
     const task = await fleet.createTask({

@@ -2731,7 +2731,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('fleetFinishCopy', (id, mode) => requireFleet().finishCopy(id, mode));
   channel('fleetConcurrency', value => requireFleet().setConcurrency(value));
   channel('mcpStatus', () => fixtureMode ? { servers: [{ name: 'Field guide', command: 'guide', tools: ['lookup', 'tides'] },
-    { name: 'Team docs', command: 'https://docs.example.com/mcp', transport: 'http', signIn: 'needed', error: 'Team docs needs you to sign in. Choose Sign in in Fleet, then approve Orbit in your browser.' }], problems: [] } : requireMcp().status());
+    { name: 'Team docs', command: 'https://docs.example.com/mcp', transport: 'http', signIn: 'needed', error: 'Team docs needs you to sign in. Choose Sign in in Settings, then approve Orbit in your browser.' }], problems: [] } : requireMcp().status());
   channel('mcpCheck', (name, revision) => requireMcp().check(expectText(name, 40), expectText(revision, 64)));
   channel('mcpSignIn', (name, revision) => requireMcp().signIn(expectText(name, 40), expectText(revision, 64)));
   channel('mcpCancelSignIn', name => requireMcp().cancelSignIn(expectText(name, 40)));

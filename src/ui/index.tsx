@@ -148,7 +148,7 @@ function App() {
   const liveSidebarWidth = useRef<number>();
   const [narrow, setNarrow] = useState(() => matchMedia('(max-width: 900px)').matches);
   const [active, setActive] = useState<string>();
-  const [view, setView] = useState<'thread' | 'settings' | 'library' | 'phone' | 'fleet'>(fixture === 'keys' || fixture === 'new-task' || fixture === 'mcp' ? 'fleet' : fixture?.startsWith('continuity') || fixture === 'settings-appearance' ? 'settings' : fixture === 'settings' || fixture === 'library' || fixture === 'phone' || fixture === 'fleet' ? fixture : fixture === 'personas' || fixture === 'backups' || fixture === 'plugins' ? 'library' : 'thread');
+  const [view, setView] = useState<'thread' | 'settings' | 'library' | 'phone' | 'fleet'>(fixture === 'new-task' ? 'fleet' : fixture === 'keys' || fixture === 'mcp' || fixture?.startsWith('continuity') || fixture === 'settings-appearance' ? 'settings' : fixture === 'settings' || fixture === 'library' || fixture === 'phone' || fixture === 'fleet' ? fixture : fixture === 'personas' || fixture === 'backups' || fixture === 'plugins' ? 'library' : 'thread');
   const [draft, setDraft] = useState('');
   const drafts = useRef(new DraftCache());
   const activeThreadRef = useRef<string>();
@@ -1602,8 +1602,7 @@ function App() {
           unarchive={item => changeChatFlags(item, 'archive', false)} deleteChat={item => openChatDialog('delete', item)}/></Suspense> :
           view === 'library' ? <Suspense fallback={<p className="startup-state" role="status">{uiText(en.opening_library)}</p>}><Library data={data} update={setData} openChat={changeThread} initial={fixture === 'personas' ? 'persona' : fixture === 'backups' ? 'backups' : fixture === 'plugins' ? 'plugins' : 'prompts'} reviewPlugin={fixture === 'plugins'} close={() => setView('thread')} usePrompt={value => { setDraft(value); setView('thread'); requestAnimationFrame(() => compose.current?.focus()); }}/></Suspense> :
           view === 'phone' ? <Suspense fallback={<p className="startup-state" role="status">{uiText(en.opening_phone)}</p>}><Phone close={() => setView('thread')} onHealth={setPhoneHealth}/></Suspense> :
-          view === 'fleet' ? <Suspense fallback={<section className="settings"><div className="page-inner" role="status">{uiText(en.loading_fleet)}</div></section>}><Fleet policy={data.externalPolicy} browsePages={Boolean(data.browsePages)} change={(key, permission) => setData(old => ({ ...old,
-            externalPolicy: { ...old.externalPolicy, [key]: permission } }))} close={() => setView('thread')}/></Suspense> : <>
+          view === 'fleet' ? <Suspense fallback={<section className="settings"><div className="page-inner" role="status">{uiText(en.loading_fleet)}</div></section>}><Fleet browsePages={Boolean(data.browsePages)} openSettings={() => setView('settings')} close={() => setView('thread')}/></Suspense> : <>
           {thread?.temporary && <div className="temporary-banner"><span><Icon name="temporary" size={16}/>{uiText(en.temporary_chat_it_won_t_be_saved)}</span></div>}
           {thread?.workspace && <div className="scope-bar"><Icon name="folder" size={16}/><span title={thread.workspace}>{thread.workspace}</span><button className="secondary" onClick={() => void showFiles()}>{uiText(en.browse_files)}</button>{thread.instructions && <button className="secondary" onClick={() => { setFiles(undefined); setPreview({ title: uiText(en.l10n_notes_for_orbit), text: thread.instructions! }); }}>{uiText(en.notes)}</button>}</div>}
           {!historyDismissed && data.historyNotice && <div className="history-notice voice-notice" role="status">

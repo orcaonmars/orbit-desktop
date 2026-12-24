@@ -294,7 +294,7 @@ and page body, so put no private information in the title or goal.
 
 ### Tasks from a goal plan
 
-A task started by **Plan a goal** on the PC is listed only when its project folder is shared.
+A task started by **Plan** on the PC is listed only when its project folder is shared.
 Its view adds `plan`: `{ "id": "<plan id>", "number": 2, "total": 3 }`. The project path,
 task folder and commit stay on the PC. Group by `plan.id` and sort by `number`. The phone can
 pause, resume, guide and answer each task as usual. Stopping a running plan task stops the whole

@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultData } from '../src/main/history-codec';
-import type { FleetKey, FleetSnapshot, FleetTask } from '../src/fleet-types';
+import type { FleetSnapshot, FleetTask } from '../src/fleet-types';
 import type { ToolStep } from '../src/shared';
 import { Fleet, fleetAnnouncement, fleetPromptTarget, fleetTaskStatus } from '../src/ui/fleet';
 import { ChangePreview } from '../src/ui/diff';
@@ -33,7 +33,7 @@ function renderFleet(state: Record<string, unknown>) {
   seeds.values.clear();
   seeds.next = 0;
   for (const [name, value] of Object.entries(state)) seeds.values.set(stateOrder.indexOf(name), value);
-  try { return renderToStaticMarkup(<Fleet close={noop} change={noop}/>); }
+  try { return renderToStaticMarkup(<Fleet close={noop} openSettings={noop}/>); }
   finally { seeds.values.clear(); seeds.next = 0; }
 }
 
@@ -43,11 +43,6 @@ const task = (id: string, status: FleetTask['status'], extra: Partial<FleetTask>
   id, title: 'Task ' + id, goal: 'Do the thing', provider: 'any', model: 'model-x', autonomy: 'review', maxTurns: 40,
   status, health: 'healthy', healthNote: '', checkpoint: '', turns: [], interventions: 0, stalls: 0, consecutiveErrors: 0,
   pendingNudge: '', createdAt: 1, updatedAt: 1, lastActivity: 1, ...extra,
-});
-
-const key = (id: string, state: FleetKey['state']): FleetKey => ({
-  id, provider: 'openai', label: 'Key ' + id, mask: '…' + id, enabled: state !== 'disabled',
-  requests: 1, tokens: 10, rateLimits: 0, failures: 0, state,
 });
 
 const snapshot = (extra: Partial<FleetSnapshot> = {}): FleetSnapshot => ({
@@ -138,16 +133,6 @@ describe('fleet announcements', () => {
     const message = fleetAnnouncement(before, after);
     expect(message).toBe(`Task a: ${fleetTaskStatus(after[0])}.`);
     expect(fleetAnnouncement(new Map([['b2', fleetTaskStatus(task('b2', 'running'))]]), after)).toBe('Task b2: Has a question for you.');
-  });
-});
-
-describe('fleet keys', () => {
-  it('names the key in each row action', () => {
-    const html = renderFleet({ section: 'keys', snapshot: snapshot({ keys: [key('1', 'ready'), key('2', 'disabled')] }) });
-    expect(html).toContain('aria-label="Turn off Key 1"');
-    expect(html).toContain('aria-label="Remove Key 1"');
-    expect(html).toContain('aria-label="Turn on Key 2"');
-    expect(html).toContain('aria-label="Remove Key 2"');
   });
 });
 

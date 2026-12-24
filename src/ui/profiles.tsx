@@ -5,25 +5,11 @@ import { useEffect, useRef, useState } from 'react';
 import { mainProfile, profileLimits, type Profile, type ProfileList, type Reply } from '../shared';
 import { Icon } from './visuals';
 import { ErrorNote } from './error-note';
+import { showSection } from './settings-focus';
 
 /** What src/main/profiles.ts can refuse, so it reads in the chosen language. */
 export const profileProblems: readonly string[] = [en.profile_problem_name, en.profile_problem_taken, en.profile_problem_gone, en.profile_problem_open, en.profile_problem_count];
 const nameOf = (profile: Profile) => profile.id === mainProfile ? uiText(en.profile_main) : profile.name;
-
-let wanted = false;
-function focusSection() {
-  const title = document.getElementById('settings-profiles');
-  title?.scrollIntoView(); title?.focus({ preventScroll: true });
-  return Boolean(title);
-}
-/** Settings loads on demand. When it isn't open yet, it moves focus here itself once it is. */
-function showSection() { wanted = !focusSection(); }
-/** For Settings as it opens: true when it was opened for this section, which then has focus. */
-export function openedForProfiles() {
-  const mine = wanted;
-  wanted = false;
-  return mine && focusSection();
-}
 
 function useProfiles() {
   const [list, setList] = useState<ProfileList>();
@@ -63,7 +49,7 @@ export function ProfileMenu({ name, manage }: { name: string; manage: () => void
         onClick={() => { if (profile.id === list.current) close(); else void run(() => window.orbit.openProfile(profile.id)); }}>
         <span>{nameOf(profile)}</span>{profile.id === list.current && <Icon name="check" size={16}/>}</button>)}
       {error && <ErrorNote error={error}/>}
-      <button type="button" className="manage-models" onClick={() => { close(); manage(); showSection(); }}><span>{uiText(en.profile_manage)}</span></button>
+      <button type="button" className="manage-models" onClick={() => { close(); manage(); showSection('settings-profiles'); }}><span>{uiText(en.profile_manage)}</span></button>
     </div>
   </details>;
 }

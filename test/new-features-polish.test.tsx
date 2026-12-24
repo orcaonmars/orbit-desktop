@@ -33,7 +33,7 @@ describe('MCP servers over HTTP', () => {
       ['http-timeout', 'its URL in mcp.json is right'],
       ['http-unreachable', 'Check your connection and its URL in mcp.json'],
       ['http-unreadable', 'Streamable HTTP'],
-      ['http-session', 'Choose Check in Fleet'],
+      ['http-session', 'Choose Check in Settings'],
     ] as const;
     for (const [failure, hint] of cases) {
       const message = mcpErrorMessage('Docs search', failure);
@@ -54,7 +54,7 @@ describe('MCP servers over HTTP', () => {
   });
 
   it('labels each Check button with its server and shows a failure once', () => {
-    const text = source('ui/fleet.tsx');
+    const text = source('ui/fleet-keys.tsx');
     expect(text).toContain("aria-label={(checking === server.name ? 'Checking ' : 'Check ') + server.name}");
     expect(text.match(/server\.error && </g)?.length).toBe(1);
   });

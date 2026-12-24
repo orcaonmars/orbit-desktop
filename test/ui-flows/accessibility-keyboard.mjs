@@ -145,11 +145,10 @@ async function fleetWithKeysOnly(client, page, show) {
   await show('fleet tasks');
   const nav = page.locator('.fleet-nav');
   await tabTo(page, nav.locator('[data-fleet="tasks"]'));
-  for (const section of ['schedules', 'keys', 'mcp', 'lead', 'plan', 'create']) {
+  for (const section of ['lead', 'plan']) {
     await page.keyboard.press('ArrowRight');
     assert.ok(await holds(nav.locator('[data-fleet="' + section + '"]')), 'ArrowRight did not reach ' + section);
   }
-  await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Enter');
   await tabTo(page, page.locator('#plan-goal'));
   await page.keyboard.type('Organize the museum guide');
