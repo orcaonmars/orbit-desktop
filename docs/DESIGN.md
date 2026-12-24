@@ -5,6 +5,57 @@ neutral line. On an empty desk the moon and greeting follow local time.
 In Fleet, the same arc belongs to the work. No wallpaper, neon wash,
 stock dashboards or ornamental animation.
 
+## Guardrails
+
+The guardrails and tokens come first when they differ from a later section. Code that still differs moves to them step by step.
+
+1. One accent, one job: the single primary action, links, focus ring, progress, and the logo dot. Never selection, tabs, icons, section marks, eyebrows or decoration.
+2. Color means state. Warning, error and success always come with an icon and a word. No color-only dots. Nothing blinks.
+3. Colors only from theme tokens. No raw hex outside theme files. No #000 except Midnight. No gradients, glow, blur, glass, grids or starfields. Allowed: the composer fade and the code-scroll edge fade.
+4. Two typefaces: the UI face and one mono. Weights 400/500/600. Mono only for code, numbers and telemetry. No serif titles, italic accent words or all-caps eyebrows.
+5. Sizes only from tokens: type scale, space, radius, icon sizes, widths. Child radius <= parent.
+6. No card unless it holds an interaction. Never nest cards. No icon tiles on section headers. At most one primary button per screen or section.
+7. Android uses OrbitDialog, OrbitTextField, OrbitButton, OrbitSnackbarHost, OrbitIndicator, OrbitListRow, OrbitSearchField, OrbitDivider. Never AlertDialog, OutlinedTextField, Toast, CircularProgressIndicator or raw icon dp sizes outside ui/components and ui/theme. Desktop uses the single .primary/.secondary, input and .modal rules.
+8. Icons from the app's own set. No sparkle, robot, rocket, emoji, or stock orbit icon as the logo. The orbit motif is one tilted hairline ellipse with one dot: logo, thinking indicator, and at most one empty state.
+9. Motion: keyboard and 100+/day actions don't animate. Routine UI <= 200 ms, transform and opacity only, ease-out. Standard springs (damping 0.9) for routine UI; hero spring only for send, reply finished, Fleet task done, first run done. Honor reduced motion and the in-app setting. Never block input. Never transition: all.
+10. Every view designs empty, loading (nothing under 1 s, then the orbit dot; elapsed time after 3 s), error (what happened + a fix button, input kept) and long-run (step list + elapsed time, never a fake percent) states.
+11. Copy: verb + object buttons, never "OK". Sentence case. No time-of-day greeting, no "Still up?", no "we" voice, no exclamation marks, no em dashes, no "seamless", "powerful", "unleash". One noun per concept: model (what you chat with), provider (who hosts it), assistant (saved persona). Strings over 120 characters need a Details disclosure. Whole interpolated strings, never glued fragments. Curly apostrophes.
+12. Every visual PR shows before/after screenshots, dark and light. Text >= 4.5:1, control borders >= 3:1, checked by test.
+
+## Shared tokens
+
+The same values on Android and desktop.
+
+```text
+Night (default for new installs; never change a saved choice):
+ bg #111315, sidebar #15181B, surface #1B1E22, raised #202428, surface2 and bubble #272B30, code #0C0E10,
+ line #343A40 (dividers only), fieldLine #6E747B (borders of inputs and controls, >=3:1 on every surface),
+ text #ECEEF0, muted #A6ADB4, faint #8E959D, scrim #080A0C at 68%.
+Paper (light): bg #F6F7F8, sidebar #EFF1F3, surface/raised #FFFFFF, surface2/bubble #ECEEF0, code #F1F3F5, line #DADDE1,
+ fieldLine #7B828A, text #15181B, muted #4A5158, faint #5F666E, scrim #15181B at 38%.
+Midnight (OLED option): bg #000000, sidebar #0B0C0D, surface #111315, raised #15181B, surface2 #1B1E22, line #2A2F34, Night text tiers.
+State (Night / Paper): negative #FF8A80 / #B3261E, positive #6FCF8E / #2F6B3A. Warning: yellow while Tide is the accent, #FF9548 / #A34A00 with an amber accent. Always with an icon and a word.
+Accent: Tide (Night #5FD0BF, on-accent #04201C; Paper #0F6B63, fill #0F766E, white text).
+Type scale (size/line, weight): caption 12/16 400; label 13/18 500; UI 14/20 desktop, 15/21 Android, 400; reading 16/26 400;
+ subtitle 16/22 500 (Android titleSmall); title 18/24 600 (-0.01em); large title 20/26 600 (Android titleLarge);
+ headline 24/30 600 (-0.015em); display 32/38 desktop, 34/40 Android, 600 (-0.02em), first run only; code 13/20.
+ Weights 400/500/600 only. Tabular figures for numbers (CSS font-variant-numeric: tabular-nums; Compose fontFeatureSettings "tnum").
+Space: 2, 4, 8, 12, 16, 20, 24, 32, 48. No new uses of 6.
+Radius: small 6 (inline code, tags, kbd); control 10 (buttons, inputs, rows, notices, snackbar); card 16 (cards, menus, popovers, tiles);
+ panel 20 (dialogs, composer, sheet tops, side panels); pill (chips, segment tracks); circle (avatars, Send). Child radius <= parent.
+Icons: the apps' own sets only, 24 grid, 1.75 stroke; sizes 16, 20, 24.
+Elevation: lighter surface + 1px line hairline. Shadows only on desktop menus, popovers, dialogs:
+ 0 1px 0 rgba(0,0,0,.12), 0 2px 3px rgba(0,0,0,.12), 0 6px 12px rgba(0,0,0,.08).
+Desktop z-index: --z-bar 10, --z-popover 20, --z-scrim 21, --z-overlay 30, --z-toast 40.
+Motion durations: instant 0, tap 100, follow 128, enter 150, panel 200, sheet 300, cycle 1200 ms. Exits about 70% of enter.
+Easing: default cubic-bezier(.22,.75,.24,1); strong out (.23,1,.32,1); move (.2,0,0,1); exit (.3,0,1,1); drawer (.32,.72,0,1).
+Springs (Compose spring(dampingRatio, stiffness)): fast 0.9/1400, default 0.9/700, slow 0.9/300; effects 1.0/3800, 1600, 800;
+ hero 0.8/380 (send bubble, first-run mark only).
+CSS --ease-spring: linear(0, 0.043, 0.142, 0.265, 0.392, 0.51, 0.615, 0.704, 0.776, 0.835, 0.88, 0.915, 0.941, 0.961, 0.974, 0.984, 0.991, 0.995, 1)
+CSS --ease-spring-hero (410ms): linear(0, 0.078, 0.246, 0.433, 0.604, 0.744, 0.848, 0.92, 0.967, 0.994, 1.008, 1.014, 1.015, 1.013, 1.011, 1.008, 1.005, 1.003, 1)
+ Wrap linear() in @supports with a cubic-bezier fallback; transform only.
+```
+
 ## The scale
 
 Set values once in [theme.css](../src/ui/theme.css), never in a panel.
@@ -14,9 +65,9 @@ Set values once in [theme.css](../src/ui/theme.css), never in a panel.
 | Depth | Night: `--bg` #16181A, `--sidebar` #191B1E, `--surface` #222428. Use `--inset` for a quiet row and `--raised` for the editor. Thin `--rule` lines beat nested cards. |
 | Signal | Tide `--accent` #5FD0BF (#0F6B63 in the light theme) only for the one primary action on a screen (send, save, start), inline links, progress and focus. Selection, New chat, toggles and section marks stay neutral: `--surface-2` with `--text`. Pair `--accent-fill` with `--on-accent`. Saved appearance choices remap roles, never stack colors. Sun, Nebula, Ember and Glacier stay in Settings. The default is `defaultAccent` in [shared.ts](../src/shared.ts) and the base colors in theme.css. |
 | Meaning | Warm white text, muted support, faint labels. `--positive`, `--warning` and `--negative` only reinforce words. Anything that waits for the person or warns uses `--warning`, never the accent. Syntax, diffs, user swatches and attachments retain their own meaning. |
-| Type | Geist for everything, including greetings, empty-state headings and page titles. There is no second typeface. Respect the selected interface face. `--type-*`: micro 11, label 12, note 13, UI 14, reading 16, title 18, number 24, heading 32, greeting 44, and no size outside them. Use sentence case, 400 for body, 500 for emphasis in a line and 600 for titles and buttons. Tabular digits for changing values. |
+| Type | Geist for everything, including greetings, empty-state headings and page titles. There is no second typeface. Respect the selected interface face. `--type-*`: micro 11, label 12, note 13, UI 14, reading 16, title 18, number 24, heading 32, greeting 44, and no size outside them. Use sentence case, 400 for body, 500 for buttons and emphasis in a line, and 600 for titles. Tabular digits for changing values. |
 | Space | `--space-1/2/3/4/5/6/8`: 4, 8, 12, 16, 20, 24, 32 px, on a 4 px grid. 2 px only nudges a hairline or an icon into optical alignment. Pair a close label with its field; leave more room between groups. If something feels cramped, add a step, not a pixel. |
-| Shape | `--radius-tiny/small/control/card/panel`: 4, 6, 10, 16, 20 px, and `--radius-pill` for round buttons and dots. Keys and swatches are tiny, chips small, buttons, inputs, menus and thumbnails control, cards and dialogs card, the composer panel. |
+| Shape | `--radius-tiny/small/control/card/panel`: 4, 6, 10, 16, 20 px, and `--radius-pill` for round buttons and dots. Keys and swatches are tiny, chips small, buttons, inputs, menus and thumbnails control, cards card, dialogs and the composer panel. |
 | Elevation | Depth comes from a step in surface and a 1 px line. Only floating things cast a shadow: menus (`--menu-shadow`) and the composer (`--composer-shadow`). No glow, gradient or blur behind content. |
 | Icons | Use [Icon](../src/ui/visuals.tsx) paths on a 24-unit grid with 1.75-unit rounded strokes. Use currentColor. No emoji. Decorative drawings are hidden from speech; icon-only controls have a name and a tooltip. One symbol per idea on a screen. Every disclosure uses the chevron, never the browser's triangle. |
 
@@ -55,5 +106,5 @@ the dark view at 1280 × 800, the compact and zoomed views, then a saved
 light appearance. Compare the same route before and after. Look for
 duplicate marks, orphaned words, hidden recovery actions, offscreen
 menus and any loss of focus. Never use a signed-in profile, a live pairing
-code or a real conversation for review captures. Keep before and after
-images of each pass in [design-review](design-review/).
+code or a real conversation for review captures. Add before and after
+images of each pass to the pull request.

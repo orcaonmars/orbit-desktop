@@ -55,6 +55,8 @@ jobs:
           if ($package -ne $env:VERSION) {
             "::error title=Version mismatch::package.json on this commit is $package. Raise it to $env:VERSION in a pull request first, or run with $package."; exit 1
           }
+          node scripts/release-notes.mjs --check $env:VERSION
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           if ($env:DRY_RUN -eq 'true') { "::notice title=Dry run::The files will be unsigned and nothing will be published."; exit 0 }
           # A missing tag is a 404, which is the expected answer here.
           $tagExists = $false
