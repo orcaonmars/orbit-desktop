@@ -1,6 +1,7 @@
 // Small style checks that the TypeScript compiler does not cover.
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { cssProblems } from './css-rules.mjs';
 
 const roots = ['src', 'test', 'scripts'];
 const problems = [];
@@ -18,6 +19,10 @@ function check(path, text) {
     if (/^\s*(?:debugger;|it\.only\(|describe\.only\()/.test(line)) problems.push(where + ' leftover debugging code');
     if (/[<]{7}|[>]{7}/.test(line) && /^(?:<{7}|>{7}|={7})/.test(line)) problems.push(where + ' merge conflict marker');
   });
+  if (path.endsWith('.css')) checkCss(path, text);
+}
+function checkCss(path, text) {
+  for (const { line, problem } of cssProblems(text)) problems.push(path + ':' + line + ' ' + problem);
 }
 for (const root of roots) await walk(root);
 if (problems.length) {

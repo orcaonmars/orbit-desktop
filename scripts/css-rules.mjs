@@ -1,0 +1,20 @@
+/** Sizes, colors and layers come from the tokens in :root, so a new rule can't drift from the rest. */
+export function cssProblems(text) {
+  const found = [];
+  // Comments go first, but their line breaks stay, so the line numbers still fit.
+  const css = text.replace(/\/\*[^]*?\*\//g, comment => comment.replace(/[^\n]/g, ' '));
+  for (const block of css.matchAll(/([^{};]*)\{([^{}]*)\}/g)) {
+    const tokens = block[1].trim().startsWith(':root');
+    for (const rule of block[2].matchAll(/([\w-]+)\s*:\s*([^;]+)/g)) {
+      const [, name, value] = rule;
+      const line = css.slice(0, block.index + block[1].length + 1 + rule.index).split('\n').length;
+      const add = problem => found.push({ line, problem: problem + ': ' + name + ': ' + value.trim() });
+      if (/^(?:scroll-)?(?:padding|margin)(?:-|$)|(?:^|-)gap$/.test(name) && /\d(?:px|r?em)\b/.test(value)) add('spacing outside the --space scale');
+      if (/^font(?:-size)?$/.test(name) && /\d(?:rem|em)\b/.test(value)) add('font size in rem or em');
+      if (!(tokens && name.startsWith('--')) && /#[\da-f]{3,8}\b|\b(?:rgb|hsl)a?\(|\b(?:white|black)\b/i.test(value) && !/url\(/.test(value)) add('color outside :root');
+      if (/^transition(?:-property)?$/.test(name) && /(?:^|[\s,])all\b/.test(value)) add('transition: all');
+      if (name === 'z-index' && !/^(?:[0-3]|auto|calc\(var\(--z-.*|var\(--z-.*)$/.test(value.trim())) add('layer outside the --z scale');
+    }
+  }
+  return found;
+}

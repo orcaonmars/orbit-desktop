@@ -1,0 +1,34 @@
+import { expect, it } from 'vitest';
+// @ts-expect-error A plain script without types.
+import { cssProblems } from '../scripts/css-rules.mjs';
+
+const problems = (css: string) => (cssProblems(css) as { line: number; problem: string }[]).map(({ line, problem }) => line + ' ' + problem);
+
+it('accepts tokens, percentages and the layers inside one component', () => {
+  expect(problems(`:root { --bg: #111315; --space-2: 8px; }
+.a { padding:var(--space-2) 0; margin:0 auto; gap:calc(2 * var(--space-2)); font:400 var(--type-ui)/1.4 var(--ui-font); letter-spacing:.02em; }
+.b { z-index:calc(var(--z-bar) - 1); transition:opacity 1s; background:var(--bg); width:12px; border:1px solid ButtonText; }
+.c { z-index:2; mask:linear-gradient(#000, transparent); } /* padding:3px; */`)).toEqual(['4 color outside :root: mask: linear-gradient(#000, transparent)']);
+});
+
+it('names each value that belongs in a token, with its line', () => {
+  expect(problems(`/* two
+lines */
+.a { padding:7px 0; row-gap:1rem; }
+@media (width > 900px) {
+  .b { margin-inline-start:-4px; font-size:.9rem;
+    color:rgb(0 0 0 / 38%); }
+}
+:root { background:#fff; }
+.c { transition:all .2s; z-index:40; font:600 1.2em/1 serif; }`)).toEqual([
+    '3 spacing outside the --space scale: padding: 7px 0',
+    '3 spacing outside the --space scale: row-gap: 1rem',
+    '5 spacing outside the --space scale: margin-inline-start: -4px',
+    '5 font size in rem or em: font-size: .9rem',
+    '6 color outside :root: color: rgb(0 0 0 / 38%)',
+    '8 color outside :root: background: #fff',
+    '9 transition: all: transition: all .2s',
+    '9 layer outside the --z scale: z-index: 40',
+    '9 font size in rem or em: font: 600 1.2em/1 serif',
+  ]);
+});

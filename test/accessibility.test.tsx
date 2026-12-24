@@ -113,12 +113,11 @@ describe('keyboard access', () => {
 describe('focus rings', () => {
   const css = readFileSync(resolve('src/ui/theme.css'), 'utf8');
 
-  it('draws a visible outline for every focusable kind of element', () => {
-    for (const selector of ['button:focus-visible', 'input:focus-visible', 'textarea:focus-visible', 'select:focus-visible',
-      'a:focus-visible', '[role="menuitem"]:focus-visible', '[tabindex]:focus-visible']) {
-      expect(css).toContain(selector);
-    }
-    expect(css).toMatch(/:focus-visible[^{]*\{[^}]*outline:\s*2px solid/);
+  it('draws the same visible outline on everything that takes focus', () => {
+    expect(css).toMatch(/^:focus-visible \{ outline:2px solid var\(--accent\); outline-offset:2px; \}$/m);
+    // One rule draws the ring. The other one keeps it on a decision that was focused without the keyboard.
+    expect(css.match(/^.*outline:2px solid var\(--accent\).*$/gm)).toHaveLength(2);
+    expect(css).toMatch(/^\.approval-actions button:focus \{ outline:2px solid var\(--accent\)/m);
   });
 
   it('never removes the outline', () => {

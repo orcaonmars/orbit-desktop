@@ -53,6 +53,6 @@ it('rejects an inactive source or an unrelated selection', () => {
 
 it('uses two equal columns with a 16px gap and stacks below 900px', () => {
   const css = readFileSync(new URL('../src/ui/theme.css', import.meta.url), 'utf8');
-  expect(css).toMatch(/\.compare-grid\s*\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)[^}]*gap:16px/);
+  expect(css).toMatch(/\.compare-grid\s*\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)[^}]*gap:var\(--space-4\)/);
   expect(css).toMatch(/@media \(width < 900px\)\s*\{[\s\S]*?\.compare-grid\s*\{\s*grid-template-columns:minmax\(0,1fr\)/);
 });

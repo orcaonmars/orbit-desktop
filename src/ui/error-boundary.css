@@ -5,8 +5,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  padding: 48px 24px;
+  gap: var(--space-3);
+  padding: var(--space-12) var(--space-6);
   text-align: center;
   color: var(--text);
   background: var(--bg);
@@ -15,7 +15,7 @@
 .screen-error h1 {
   max-width: 32rem;
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--type-title);
   font-weight: 600;
 }
 
