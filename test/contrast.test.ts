@@ -65,6 +65,8 @@ for (const [theme, extra] of [
         }
       }
       expect(contrast(palette['on-accent'], palette['accent-fill']), name + ' text on fill').toBeGreaterThanOrEqual(4.5);
+      const [fill, toward] = [rgb(palette['accent-fill']), rgb(palette['hover-toward'])];
+      expect(contrast(palette['on-accent'], fill.map((value, index) => value * .88 + toward[index] * .12)), name + ' text on a hovered fill').toBeGreaterThanOrEqual(4.5);
       const soft = composite(palette['accent-soft'], palette.bg);
       for (const fg of ['accent', 'text']) {
         expect(contrast(palette[fg], soft), name + ' ' + fg + ' on accent-soft').toBeGreaterThanOrEqual(4.5);
@@ -91,6 +93,15 @@ for (const [theme, palette] of [['Night', night], ['Paper', { ...night, ...paper
     }
   });
 }
+
+it('styles buttons in one place', () => {
+  const rules = css.replace(/\/\*[^]*?\*\//g, '').split('}').map(rule => rule.split('{')).filter(parts => parts.length === 2);
+  // Outside the shared rules, a button may get room around it but no look of its own.
+  const looks = rules.filter(([selector]) => /\.(primary|secondary)(?![\w-])/.test(selector) && !/^\s*(\.primary|\.secondary|button\.danger)/.test(selector))
+    .filter(([, body]) => /(^|;)\s*(font|font-size|font-weight|padding|min-height|border-radius)\s*:/.test(body));
+  expect(looks.map(([selector]) => selector.trim())).toEqual([]);
+  expect(css.match(/^\.primary,\.secondary/gm)).toHaveLength(1);
+});
 
 it('starts from the default accent until a choice is known', () => {
   expect(defaultAccent).toBe('tide');
