@@ -25,6 +25,8 @@ export interface FleetKey {
 }
 
 export type FleetTaskStatus = 'queued' | 'waiting-key' | 'running' | 'paused' | 'needs-attention' | 'done' | 'stopped';
+/** How many edited files a task remembers. */
+export const editedKept = 1000;
 /** Limits on the owner's guidance for a running task. */
 export const steerLimits = { length: 2000, pending: 5, kept: 10 } as const;
 
@@ -218,6 +220,8 @@ export interface FleetTask {
   guidance?: string[];
   /** Guidance the model has already received. Kept in the instructions for every later turn. */
   steered?: string[];
+  /** The files this task wrote or edited. What its commands changed is not known, so it is not here. */
+  edited?: string[];
   error?: string;
   createdAt: number;
   updatedAt: number;

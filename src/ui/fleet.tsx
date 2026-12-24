@@ -1,7 +1,7 @@
 import * as en from './locales/en';
 import { dateLocale, message as uiText } from './locale';
 import { compact, localAgentNote, localFleetNote } from './fleet-notes';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ProviderKind } from '../shared';
 import { isLocalProvider, presets } from '../shared';
 export { formatBudget } from '../fleet-types';
@@ -9,7 +9,6 @@ import { dayNames, formatBudget, describeRepeat, fleetLimits, type FleetAgentCho
 import { planLimits } from '../fleet-plan';
 import { Icon } from './visuals';
 import { moveFocus } from './keyboard';
-import { fleetWatch } from '../continuity-status';
 import { FleetPlanEditor, type PlanAssistantHandoff } from './fleet-plan';
 import { FleetSummary } from './fleet-summary';
 import { LocalStart } from './cloud-note';
@@ -124,56 +123,24 @@ function excerpt(text: string, limit = 360) {
   return clean.length > limit ? `${clean.slice(0, limit).trimEnd()}…` : clean;
 }
 
-function taskTone(task: FleetTask) {
-  if (task.approval || task.question) return 'review';
-  if (task.status === 'done') return 'done';
-  if (task.status === 'needs-attention' || task.health === 'stalled' || task.health === 'drifting' || task.health === 'looping') return 'warn';
-  if (task.status === 'running') return 'live';
-  return 'idle';
+/** One of four states a person acts on, or the plain reason why nothing is happening. */
+function taskState(task: FleetTask) {
+  if (task.approval || task.question) return { tone: 'review', label: en.flow_copy_17 } as const;
+  switch (task.status) {
+    case 'needs-attention': return task.error ? { tone: 'failed', label: en.failed } as const : { tone: 'review', label: en.flow_copy_17 } as const;
+    case 'running': return { tone: 'live', label: en.fleet_lead_task_running } as const;
+    case 'done': return { tone: 'done', label: en.flow_copy_19 } as const;
+    case 'queued': return { tone: 'idle', label: en.queued } as const;
+    case 'waiting-key': return { tone: 'idle', label: en.flow_copy_12 } as const;
+    case 'stopped': return { tone: 'idle', label: en.stopped } as const;
+    default: return { tone: 'idle', label: en.paused } as const;
+  }
 }
 
-function cardStatus(task: FleetTask, watch: ReturnType<typeof fleetWatch>) {
-  if (task.approval) return 'Review requested';
-  if (task.question) return 'Question';
-  if (task.status === 'queued') return 'Queued';
-  if (task.status === 'waiting-key') return 'Waiting for a key';
-  if (task.status === 'stopped') return 'Stopped';
-  if (task.status === 'running' && watch.label === 'Watching') return 'Running';
-  return watch.label;
-}
-
-const BUDGET_STATUS = [
-  en.flow_copy_9,
-  en.flow_copy_10,
-  en.queued,
-  en.flow_copy_12,
-  en.stopped,
-  en.running,
-  en.flow_copy_15,
-  en.flow_copy_16,
-  en.flow_copy_17,
-  en.paused,
-  en.flow_copy_19,
-  en.off,
-  en.waiting_for_your_approval,
-  en.flow_copy_22,
-] as const;
-const BUDGET_DETAIL = [
-  en.flow_copy_29,
-  en.flow_copy_30,
-  en.flow_copy_31,
-  en.flow_copy_32,
-  en.flow_copy_33,
-  en.flow_copy_34,
-  en.flow_copy_35,
-  en.flow_copy_36,
-] as const;
+const BUDGET_STATUS = [en.flow_copy_17, en.failed, en.fleet_lead_task_running, en.flow_copy_19, en.queued, en.flow_copy_12, en.stopped, en.paused,
+  en.waiting_for_your_approval, en.flow_copy_22] as const;
 const localStatus = (text: string) => {
   const item = BUDGET_STATUS.find(value => value === text);
-  return item ? uiText(item) : text;
-};
-const localDetail = (text: string) => {
-  const item = BUDGET_DETAIL.find(value => value === text);
   return item ? uiText(item) : text;
 };
 
@@ -181,7 +148,7 @@ const localDetail = (text: string) => {
 export function fleetTaskStatus(task: FleetTask): string {
   if (task.approval) return 'Waiting for your approval';
   if (task.question) return 'Has a question for you';
-  return cardStatus(task, fleetWatch(task.status, task.turns.filter(turn => turn.status === 'stalled').length));
+  return taskState(task).label;
 }
 
 /** The host counter advances after a whole wave; current rows can verify progress sooner. */
@@ -346,7 +313,6 @@ function promptKey(task: FleetTask) {
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
-/** Keys, concurrency and tasks for the fleet. */
 const tabs = { tasks: en.tasks, lead: en.fleet_lead_by_lead, plan: en.plan, schedules: en.schedules } as const;
 
 export function Fleet({ close, openSettings, browsePages }: { close: () => void; openSettings: () => void; browsePages?: boolean }) {
@@ -718,26 +684,29 @@ export function Fleet({ close, openSettings, browsePages }: { close: () => void;
       {!snapshot && !loadError && <p className="fleet-note" role="status">{uiText(en.loading_tasks)}</p>}
       {tasks.length > 0 && <div className="fleet-task-list" role="list" aria-label={uiText(en.task_list)}>
       {tasks.map(task => {
-        const watch = fleetWatch(task.status, task.turns.filter(turn => turn.status === 'stalled').length);
+        const state = taskState(task);
+        const restarted = task.status === 'running' && !task.approval && !task.question && task.turns.some(turn => turn.status === 'stalled');
         const draft = promptKey(task);
         const revision = task.questionRevision;
         return <article key={task.id} role="listitem"
-        className={'fleet-task ' + taskTone(task)} aria-labelledby={`fleet-task-${task.id}-title fleet-task-${task.id}-status`}>
+        className={'fleet-task ' + state.tone} aria-labelledby={`fleet-task-${task.id}-title fleet-task-${task.id}-status`}>
         <header>
           <div className="fleet-task-title"><span role="heading" aria-level={3} id={`fleet-task-${task.id}-title`} tabIndex={-1}><strong>{task.title}</strong></span>
             <span className="visually-hidden" id={`fleet-task-${task.id}-status`}>{localStatus(fleetTaskStatus(task))}</span>
             <TurnArc task={task} stale={Boolean(loadError)}/>
-            <small className={'watch-status ' + watch.tone} data-watch={watch.label} title={task.approval || task.question ? undefined : localDetail(watch.detail)}>
-              <b>{localStatus(cardStatus(task, watch))}</b>
+            <small className="fleet-state">
+              <b>{uiText(state.label)}</b>
               <span id={`fleet-budget-${task.id}`}>{task.health in healthLabels ? `${uiText(healthLabels[task.health as keyof typeof healthLabels])} · ` : ''}{turnCount(task)}{task.budgetMs ? ` · ${formatBudget(task)}` : ''}{spendLine(task)} · {task.model}</span>
             </small>
-            {watch.label === 'Restarted' && <small>{localDetail(watch.detail)}</small>}
+            {restarted && <small>{uiText(en.flow_copy_29)}</small>}
           </div>
           <span className="fleet-row-actions">
-            {(task.status === 'queued' || task.status === 'waiting-key' || task.status === 'running' && !task.healthNote) && <button className="secondary" aria-label={uiText(en.flow_copy_24, task.title)} disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'pause'))}>{uiText(en.pause)}</button>}
             {(!task.group || task.status === 'paused') && !task.question && !task.approval && task.turns.length < fleetLimits.maxTurns && (task.status === 'paused' || task.status === 'needs-attention' || task.status === 'stopped') && <button className="secondary" aria-label={uiText(en.flow_copy_25, task.title)} disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'resume'))}>{uiText(en.resume)}</button>}
-            {task.status !== 'done' && task.status !== 'stopped' && <button className="secondary" aria-label={uiText(en.flow_copy_26, task.title)} disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'stop'))}>{uiText(en.stop)}</button>}
-            <button className="secondary" aria-label={uiText(en.flow_copy_27, task.title)} disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'remove'))}>{uiText(en.remove)}</button>
+            <TaskMenu name={task.title}>
+              {(task.status === 'queued' || task.status === 'waiting-key' || task.status === 'running' && !task.healthNote) && <button type="button" aria-label={uiText(en.flow_copy_24, task.title)} disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'pause'))}>{uiText(en.pause)}</button>}
+              {task.status !== 'done' && task.status !== 'stopped' && <button type="button" aria-label={uiText(en.flow_copy_26, task.title)} disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'stop'))}>{uiText(en.stop)}</button>}
+              <button type="button" aria-label={uiText(en.flow_copy_27, task.title)} disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'remove'))}>{uiText(en.remove)}</button>
+            </TaskMenu>
           </span>
         </header>
         {task.group && <p className="fleet-folder-note">{uiText(en.plan_task)}{task.group.number}{uiText(en.of)}{task.group.total} · <code>{task.group.scope}</code>{uiText(task.group.lead ? en.fleet_lead_stop_task : en.stop_ends_this_plan)}</p>}
@@ -827,6 +796,21 @@ export function Fleet({ close, openSettings, browsePages }: { close: () => void;
     </section>}
     </div>
   </div></section>;
+}
+
+/** What else a task can do. The row keeps its one next step in view. */
+function TaskMenu({ name, children }: { name: string; children: ReactNode }) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  const close = () => { if (menu.current) menu.current.open = false; };
+  return <details className="message-menu fleet-menu" ref={menu} onClick={event => { if ((event.target as Element).closest('.flyout button')) close(); }}
+    onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close(); }}
+    onKeyDown={event => {
+      if (event.key !== 'Escape' || !menu.current?.open) return;
+      event.stopPropagation(); close(); menu.current.querySelector('summary')?.focus();
+    }}>
+    <summary className="icon-plain" aria-label={uiText(en.fleet_more_for, name)} title={uiText(en.fleet_more)}><Icon name="more" size={18}/></summary>
+    <div className="flyout">{children}</div>
+  </details>;
 }
 
 function nextTask(tasks: readonly FleetTask[], task: FleetTask) {

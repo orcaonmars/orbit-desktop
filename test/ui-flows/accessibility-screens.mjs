@@ -15,7 +15,7 @@ export async function go(page, name) {
 }
 /** Opens every closed disclosure on a page, so its contents are checked too. */
 const unfold = page => page.evaluate(() => {
-  for (const item of document.querySelectorAll('.settings details, .task-controls details, .messages .chat-usage, .work-activity details, .messages details:not(.message-menu)')) item.open = true;
+  for (const item of document.querySelectorAll('.settings details:not(.fleet-menu), .task-controls details, .messages .chat-usage, .work-activity details, .messages details:not(.message-menu)')) item.open = true;
 });
 const settings = async page => { await go(page, 'Settings'); await visible(named(page, 'heading', 'Settings')); };
 const fleet = async (page, section) => {
@@ -161,6 +161,7 @@ export const screens = {
     await walk.scrollIntoViewIfNeeded(); await walk.click(); await visible(page.getByText('Sync at most 50 chats.')); } },
 
   'fleet tasks': { route: 'fleet', scene: 'fleet', open: async page => { await fleet(page, 'tasks'); await visible(page.locator('.fleet-task').first()); await unfold(page); } },
+  'fleet, task menu': { route: 'fleet', scene: 'fleet', open: async page => { await fleet(page, 'tasks'); await page.locator('.fleet-menu summary').first().click(); await visible(page.locator('.fleet-menu .flyout').first()); } },
   'fleet, no tasks': { route: 'fleet', scene: 'fleet-empty', open: page => fleet(page, 'tasks') },
   'fleet schedules': { route: 'fleet', scene: 'fleet', open: async page => { await fleet(page, 'schedules'); await unfold(page); } },
   'settings, Fleet keys': { route: 'fleet', scene: 'fleet', open: async page => { await group('settings-keys').open(page); await visible(page.locator('.fleet-keys').first()); } },
