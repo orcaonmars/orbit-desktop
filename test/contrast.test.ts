@@ -118,6 +118,17 @@ it('styles inputs in one place', () => {
   expect(looks.slice(1)).toEqual(['.composer textarea:focus-visible', '.canvas-editor-wrap textarea', '.quick-compose textarea', 'select:not([multiple])']);
 });
 
+it('keeps the accent for actions, links, focus and progress', () => {
+  const rule = (selector: string) => css.split('\n' + selector + ' {')[1]?.split('}')[0];
+  // Selection, steps, empty states and section marks use text and surface colors.
+  for (const selector of ['.onboard-heading .onboard-step', '.fleet-empty svg', '.watch-status.active b', '.fleet-task .watch-status.active b', '.code-head',
+    '.fleet-nav button[aria-pressed=true]', '.fleet-nav button:last-child', '.composer-option.selected', '.persona-item:has([aria-pressed=true])']) {
+    expect(rule(selector), selector).toBeTruthy();
+    expect(rule(selector), selector).not.toContain('accent');
+  }
+  expect([...css.matchAll(/^.*::marker {([^}]*)}/gm)].filter(match => match[1].includes('accent'))).toEqual([]);
+});
+
 it('starts from the default accent until a choice is known', () => {
   expect(defaultAccent).toBe('tide');
   expect(night.accent).toBe('#5FD0BF');

@@ -193,11 +193,11 @@ export function Onboarding({ connections, onFinish, onSkip }: {
           <path d="M6 84a104 76 0 0 1 208 0M24 84a86 62 0 0 1 172 0"/>
           <path d="M41 84a69 48 0 0 1 138 0" strokeDasharray="1 5" strokeWidth="2"/>
           <path d="M0 84h220M24 79v10m172-10v10"/>
-          <g stroke="var(--accent)" strokeWidth="1.5">
-            <path d="M78 84a32 32 0 0 1 64 0z" fill="var(--accent-soft)"/>
+          <g stroke="var(--line)" strokeWidth="1.5">
+            <path d="M78 84a32 32 0 0 1 64 0z"/>
             <path d="M87 76h46m-40-7h34m-28-7h22"/>
             <circle className="onboard-point" data-step={choice ? 2 : 1} cx="36.46" cy="30.26" r="5"
-              fill={reply ? 'var(--accent)' : 'var(--bg)'}/>
+              stroke={reply ? 'var(--accent)' : 'var(--field-line)'} fill={reply ? 'var(--accent)' : 'var(--bg)'}/>
           </g>
         </svg>
         <div><p className="onboard-step">{uiText(en.welcome_to_orbit)}<span aria-hidden="true">·</span>{uiText(en.step)}{choice ? 2 : 1}{uiText(en.of_2)}</p>
