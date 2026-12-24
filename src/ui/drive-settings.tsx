@@ -104,7 +104,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
       onChange={event => void toggle(event.target.checked)}/>{uiText(en.enable_drive_until_i_leave_settings)}</label>
     {enabled && <>
       <p className="muted">{uiText(en.open_the_app_you_want_directly_behind_orbit_start)}{' '}{mode === 'semantic' ? uiText(en.pointer_free_checks_the_named_control_locally_no_model)
-          : uiText(en.drive_window_disclosure, connection ? connection.name + ' · ' + connection.model : uiText(en.drive_selected_model))}
+          : uiText(vision ? en.drive_picture_disclosure : en.drive_window_disclosure, connection ? connection.name + ' · ' + connection.model : uiText(en.drive_selected_model))}
         {' '}{uiText(en.never_include_passwords_or_private_information)}</p>
       {mode !== 'semantic' && recipient && <p className="muted">{rich(en.request_destination, <strong>{recipient}</strong>)}</p>}
       <div className="form-grid">

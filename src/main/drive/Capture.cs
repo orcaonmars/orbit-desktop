@@ -28,11 +28,11 @@ internal static partial class Drive {
     [DllImport("d3d11")] static extern int D3D11CreateDevice(IntPtr adapter, int driver, IntPtr software, uint flags,
         IntPtr levels, uint count, uint sdk, out IntPtr device, out int level, out IntPtr context);
     [DllImport("d3d11")] static extern int CreateDirect3D11DeviceFromDXGIDevice(IntPtr dxgi, out IntPtr device);
-    [DllImport("dwmapi")] static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out Edges value, int size);
+    [DllImport("dwmapi")] static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out FrameEdges value, int size);
     [DllImport("user32")] static extern bool EnumChildWindows(IntPtr parent, ChildWindow each, IntPtr data);
-    [DllImport("user32")] static extern bool GetWindowRect(IntPtr window, out Edges value);
+    [DllImport("user32")] static extern bool GetWindowRect(IntPtr window, out FrameEdges value);
     delegate bool ChildWindow(IntPtr window, IntPtr data);
-    [StructLayout(LayoutKind.Sequential)] internal struct Edges { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] internal struct FrameEdges { public int Left, Top, Right, Bottom; }
 
     /// Set by the last reading. A window with a password field can only be read as a picture, where the field is painted over.
     static bool pictured;
@@ -71,7 +71,7 @@ internal static partial class Drive {
         // A window of another program inside this one, such as a password manager's panel.
         EnumChildWindows(handle, delegate(IntPtr child, IntPtr data) {
             int id;
-            Edges edge;
+            FrameEdges edge;
             if (GetWindowThreadProcessId(child, out id) == 0 || id == pid || id == framePid || !IsWindowVisible(child) || !GetWindowRect(child, out edge)) return true;
             bool refused = true;
             try { using (var process = Process.GetProcessById(id)) refused = Never.Contains(process.ProcessName); } catch { }
@@ -81,9 +81,9 @@ internal static partial class Drive {
         return places;
     }
     static Rectangle WindowBounds(IntPtr handle) {
-        Edges edge;
+        FrameEdges edge;
         // The visible frame, without the invisible resize border around it. This is the part Windows captures.
-        Require(DwmGetWindowAttribute(handle, 9, out edge, Marshal.SizeOf(typeof(Edges))) == 0);
+        Require(DwmGetWindowAttribute(handle, 9, out edge, Marshal.SizeOf(typeof(FrameEdges))) == 0);
         var bounds = Rectangle.FromLTRB(edge.Left, edge.Top, edge.Right, edge.Bottom);
         Require(bounds.Width >= 32 && bounds.Height >= 32 && bounds.Width <= 16384 && bounds.Height <= 16384);
         return bounds;

@@ -1308,6 +1308,7 @@ export const watch_finished_after_restarts = "Finished after {0} restarts.";
 export const watch_finished_after_steps_and_restarts = "Finished after {0} automatic steps and {1} restarts.";
 export const drive_active_status = "Screen session active. Move to pause or press Esc twice to stop.";
 export const drive_draft_dry_run = "Loaded as a dry run. Review the request before starting.";
+export const drive_picture_disclosure = "Your request, the window’s numbered controls and a picture of the window go to {0}.";
 export const drive_window_disclosure = "Your request and the window’s numbered controls (never their contents) go to {0}.";
 export const drive_selected_model = "the selected model";
 export const drive_voice_cancelled = "Voice cancelled.";

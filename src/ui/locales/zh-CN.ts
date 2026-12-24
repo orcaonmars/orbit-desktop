@@ -1399,6 +1399,7 @@ const catalog = {
   "Screen session active. Move to pause or press Esc twice to stop.": "屏幕会话正在运行。移动鼠标可暂停，按两次 Esc 可停止。",
   "Loaded as a dry run. Review the request before starting.": "已按预演模式载入。开始前请检查请求。",
   "Your request and the window’s numbered controls (never their contents) go to {0}.": "你的请求和窗口中带编号的控件清单（不含控件内容）将发送给 {0}。",
+  "Your request, the window’s numbered controls and a picture of the window go to {0}.": "你的请求、窗口中带编号的控件清单和窗口画面将发送给 {0}。",
   "the selected model": "所选模型",
   "Voice cancelled.": "已取消语音。",
   "Starting microphone…": "正在启动麦克风…",
