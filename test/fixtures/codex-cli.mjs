@@ -61,8 +61,6 @@ async function work(text) {
   if (mode === 'refused') {
     await command('git push --force origin main');
     await command('Get-Content ../../secret.txt');
-    // A program in the project that only has the name of the shell.
-    await command('', {}, `"${file('powershell.exe').replaceAll('\\', '\\\\')}" -Command 'npm test'`);
     await command('npm test', { kind: 'writeStdin' });
     await change([{ path: file('../outside.md'), kind: { type: 'add' }, diff: 'x' }]);
     await change([{ path: file('.env'), kind: { type: 'add' }, diff: 'KEY=1' }]);

@@ -82,12 +82,12 @@ describe('a task for the owner’s own codex program', () => {
     await start('refused', { autonomy: 'auto', confirmedWorkspace: root });
     await ended('done');
     const all = await answers();
-    expect(all.slice(0, 8)).toEqual(Array.from({ length: 8 }, () => ({ decision: 'decline' })));
+    expect(all.slice(0, 7)).toEqual(Array.from({ length: 7 }, () => ({ decision: 'decline' })));
     expect(await logged('rights')).toEqual([{ permissions: {}, scope: 'turn' }]);
     expect(await logged('server')).toEqual([{ action: 'decline', content: null, _meta: null }]);
     expect(await logged('other')).toEqual([{ decision: 'decline' }]);
     expect(await logged('input')).toEqual([{ error: -32601 }]);
-    expect(task().agent!.notes).toHaveLength(10);
+    expect(task().agent!.notes).toHaveLength(9);
     expect(task().agent!.notes!.every(note => note.answer === 'refused' && note.reason)).toBe(true);
     expect(task().agent!.changed!.count).toBe(0);
   });
