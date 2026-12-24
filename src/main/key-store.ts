@@ -11,10 +11,10 @@ const protectedBackends: ReadonlySet<string> = new Set(['gnome_libsecret', 'kwal
 const keyStoreTag = 'v11';
 
 export const keyStoreMessages = {
-  none: "Orbit found no supported key store for this desktop, so it can't protect saved keys. Install GNOME Keyring, then start Orbit with --password-store=gnome-libsecret. Or use a local model without a key.",
-  unknown: "Orbit couldn't check whether this desktop protects saved keys, so it didn't save or open one. Restart Orbit to try again, or use a local model without a key.",
-  locked: "Your system key store is locked or missing, so Orbit didn't save or open the key. Open it with its password, or install GNOME Keyring or KWallet, then restart Orbit. Or use a local model without a key.",
-  changed: "Orbit can't open this key with the current key store. It may have been saved with another one. Switch back and restart Orbit, or enter the key again. The saved file is unchanged.",
+  none: "Orbit found no supported key store for this desktop, so it can’t protect saved keys. Install GNOME Keyring, then start Orbit with --password-store=gnome-libsecret. Or use a local model without a key.",
+  unknown: "Orbit couldn’t check whether this desktop protects saved keys, so it didn’t save or open one. Restart Orbit to try again, or use a local model without a key.",
+  locked: "Your system key store is locked or missing, so Orbit didn’t save or open the key. Open it with its password, or install GNOME Keyring or KWallet, then restart Orbit. Or use a local model without a key.",
+  changed: "Orbit can’t open this key with the current key store. It may have been saved with another one. Switch back and restart Orbit, or enter the key again. The saved file is unchanged.",
 } as const;
 
 /** Linux only: a key Orbit did not save or open because the system key store did not protect it. */

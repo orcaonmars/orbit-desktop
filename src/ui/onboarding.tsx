@@ -274,7 +274,7 @@ export function Onboarding({ connections, onFinish, onSkip }: {
               stroke={reply ? 'var(--accent)' : 'var(--field-line)'} fill={reply ? 'var(--accent)' : 'var(--bg)'}/>
           </g>
         </svg>
-        <div><p className="onboard-step">{uiText(en.welcome_to_orbit)}<span aria-hidden="true">·</span>{uiText(en.step)}{choice ? 2 : 1}{uiText(en.of_2)}</p>
+        <div><p className="onboard-step">{uiText(en.welcome_to_orbit)} <span aria-hidden="true">·</span> {uiText(en.step_of, choice ? 2 : 1, 2)}</p>
           <h1 id="onboard-heading" tabIndex={-1} ref={title}>{choice ? uiText(choice.title) : uiText(en.how_do_you_want_to_connect)}</h1>
           <p>{reply ? uiText(en.you_re_connected_start_chatting_to_edit_the_example)
             : choice ? uiText(en.send_a_short_greeting_to_test_your_connection_your)
@@ -303,7 +303,7 @@ export function Onboarding({ connections, onFinish, onSkip }: {
             {kind === 'codex' && <CodexSignIn disabled={waiting} onReady={ready => { setSignedIn(ready); clearResult(); }}/>}
             {kind === 'ollama' && <OllamaSetup disabled={waiting} onModels={loadedModels}>{modelField}</OllamaSetup>}
             {local ? kind !== 'ollama' && modelField : kind !== 'codex' && <>
-              <label className="wide">{uiText(en.api_key)}{kind === 'custom' && uiText(en.optional)}<input type="password" autoComplete="off"
+              <label className="wide">{uiText(kind === 'custom' ? en.api_key_optional : en.api_key)}<input type="password" autoComplete="off"
                 required={requiresProviderKey(connection.kind) && !connection.keyMask} maxLength={4096} value={key}
                 placeholder={connection.keyMask ? uiText(en.saved_key) : uiText(en.enter_your_api_key)} disabled={waiting} ref={keyField} {...problemProps('key')}
                 onChange={event => { setKey(event.target.value); setModels([]); setTyped(false); clearResult(); }}/></label>
@@ -321,7 +321,7 @@ export function Onboarding({ connections, onFinish, onSkip }: {
             {!reply && kind !== 'codex' && kind !== 'ollama' && !unchecked && (local || !models.length) && <button className="secondary" type="button" disabled={waiting}
               onClick={() => void detect(connection)}>{local ? uiText(en.refresh_models) : uiText(en.load_models)}</button>}
             <button className={reply ? 'secondary' : 'primary'} type="submit" data-test disabled={unavailable}>
-              {reply ? uiText(en.test_again) : unchecked ? uiText(kind === 'custom' ? en.setup_find_models : en.setup_check_key) : uiText(en.test_connection_5bcf31)}</button>
+              {reply ? uiText(en.test_again) : unchecked ? uiText(kind === 'custom' ? en.setup_find_models : en.setup_check_key) : uiText(en.test_connection)}</button>
             {reply && <button type="button" className="secondary" data-pair disabled={unavailable} onClick={() => void save('phone')}>{uiText(en.pair_your_phone)}</button>}
             {reply && <button type="button" className="primary" data-start disabled={unavailable} onClick={() => void save()}>{uiText(en.start_chatting)}</button>}
           </div>

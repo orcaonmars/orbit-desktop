@@ -127,7 +127,7 @@ describe('EmptyChat', () => {
     const html = renderToStaticMarkup(<EmptyChat model="qwen3:8b" projectName="Thesis" setPrompt={noop} attach={noop}/>);
     expect(html).toContain('<h1><bdi>qwen3:8b</bdi></h1>');
     expect(html).toContain('<strong>Thesis</strong>');
-    expect(html).toContain('Chats here use this project&#x27;s instructions and files.');
+    expect(html).toContain('Chats here use this project’s instructions and files.');
     expect(html).not.toContain('class="drop-zone"');
   });
 });

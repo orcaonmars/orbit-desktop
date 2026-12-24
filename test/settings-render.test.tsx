@@ -54,9 +54,10 @@ describe('settings sections', () => {
       const saved = connection(kind);
       const html = render({ ...defaultData(), connections: [saved], activeConnection: saved.id });
       const sections = html.split('<section class="setting-card').slice(1);
+      const notes = '<details class="more-text"'; // The rest of a long text, not a place for settings.
       expect(sections).toHaveLength(15);
-      for (const section of sections) expect(count(section, '<details')).toBeLessThanOrEqual(1);
-      expect(count(html, '<details')).toBe(3);
+      for (const section of sections) expect(count(section, '<details') - count(section, notes)).toBeLessThanOrEqual(1);
+      expect(count(html, '<details') - count(html, notes)).toBe(3);
       expect(count(html, '<summary>Advanced<')).toBe(3);
     }
   });
@@ -84,7 +85,7 @@ describe('settings sections', () => {
   });
 
   it('only offers the what is new button when there is a way to open it', () => {
-    expect(render(defaultData(), false, noop)).toContain('>What&#x27;s new</button>');
+    expect(render(defaultData(), false, noop)).toContain('>What’s new</button>');
     expect(render(defaultData())).not.toContain('whats-new-reopen');
   });
 
@@ -240,22 +241,22 @@ describe('settings preferences', () => {
 
   it('turns the stall picker off with automatic continuing and shows the chosen wait', () => {
     const on = render({ ...defaultData(), continuity: { autoContinue: true, stallSeconds: 180 } });
-    expect(selectedOption(on, 'Restart a silent reply after <select')).toBe('3 minutes');
-    expect(on).not.toMatch(/Restart a silent reply after <select disabled=""/);
+    expect(selectedOption(on, 'Restart a silent reply after<select')).toBe('3 minutes');
+    expect(on).not.toMatch(/Restart a silent reply after<select disabled=""/);
     const off = render({ ...defaultData(), continuity: { autoContinue: false, stallSeconds: 30 } });
-    expect(off).toMatch(/Restart a silent reply after <select disabled=""/);
-    expect(selectedOption(off, 'Restart a silent reply after <select')).toBe('30 seconds');
+    expect(off).toMatch(/Restart a silent reply after<select disabled=""/);
+    expect(selectedOption(off, 'Restart a silent reply after<select')).toBe('30 seconds');
   });
 
   it('reflects the read-only approval switch', () => {
-    const tick = (html: string) => /<input type="checkbox"( checked="")?\/> Allow read-only tools/.exec(html)?.[1];
+    const tick = (html: string) => /<input type="checkbox"( checked="")?\/>Allow read-only tools/.exec(html)?.[1];
     expect(tick(render({ ...defaultData(), approveReads: true }))).toBe(' checked=""');
     expect(tick(render({ ...defaultData(), approveReads: false }))).toBeUndefined();
   });
 
   it('keeps spell-check off until it is turned on', () => {
-    const tick = (html: string) => /<input type="checkbox"( checked="")?\/> Check spelling as I type/.exec(html)?.[0];
-    expect(tick(render(defaultData()))).toBe('<input type="checkbox"/> Check spelling as I type');
+    const tick = (html: string) => /<input type="checkbox"( checked="")?\/>Check spelling as I type/.exec(html)?.[0];
+    expect(tick(render(defaultData()))).toBe('<input type="checkbox"/>Check spelling as I type');
     expect(tick(render({ ...defaultData(), spellcheck: true }))).toContain('checked=""');
   });
 });

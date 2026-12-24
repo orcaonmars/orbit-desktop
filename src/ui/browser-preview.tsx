@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
+import { rich } from './text';
 import { useEffect, useState } from 'react';
 import type { ToolStep } from '../shared';
 import { ApprovalActions } from './approval-actions';
@@ -42,7 +43,7 @@ export default function BrowserPreviewCard({ thread, step, feedback, setFeedback
     {picture && <>
       <img className="browser-preview" src={picture.image} alt={uiText(en.tab_preview_from, step.params.site)}
         onLoad={() => setShown(picture.receipt)} onError={() => { setPicture(undefined); setNotice(uiText(en.tab_preview_unreadable)); }}/>
-      <p className="path-text">{uiText(en.send_once_to)}<bdi>{picture.model}</bdi>{uiText(en.at)}<bdi>{picture.host}</bdi>{uiText(en.the_description_not_the_picture_stays_in_the_task)}</p>
+      <p className="path-text">{rich(en.send_once_to, <bdi>{picture.model}</bdi>, <bdi>{picture.host}</bdi>)}</p>
     </>}
     {notice && <p role="alert">{notice}</p>}
     <button type="button" className="secondary" disabled={loading} onClick={() => void preview()}>

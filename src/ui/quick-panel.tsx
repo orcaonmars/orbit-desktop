@@ -116,7 +116,7 @@ export default function QuickPanel() {
     } finally { if (job.current === id) setBusy(false); }
   }
 
-  return <main className="quick-panel" ref={root} aria-label={uiText(en.quick_ask_8d5bfa)} onKeyDown={event => {
+  return <main className="quick-panel" ref={root} aria-label={uiText(en.quick_ask)} onKeyDown={event => {
     if (event.key === 'Escape') { event.preventDefault(); void window.orbit.quickHide(); }
     if (event.ctrlKey && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'n') {
       event.preventDefault();

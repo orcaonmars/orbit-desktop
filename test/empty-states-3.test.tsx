@@ -33,7 +33,7 @@ describe('voice input', () => {
 
   it('explains a missing or blocked microphone and a stopped speech service in plain words', () => {
     const microphone = renderToStaticMarkup(<VoiceNotice error="no_microphone"/>);
-    expect(microphone).toContain('Check that one is connected, and that microphone access for desktop apps is on in Windows Settings, Privacy and security.');
+    expect(microphone).toContain('Connect one, and turn on microphone access for desktop apps in Windows Settings.');
     expect(microphone).toContain('Open microphone settings');
     const failed = renderToStaticMarkup(<VoiceNotice error="failed"/>);
     expect(failed).toContain('The Windows speech service stopped. Try again, and if it keeps happening, restart Orbit.');

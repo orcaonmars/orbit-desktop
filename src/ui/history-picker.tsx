@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { interfaceLanguage, message as uiText, translatedHistoryIssue } from './locale';
+import { Note } from './text';
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { AppData, HistoryImportFailure, HistoryPreview } from '../shared';
 import { ErrorNote } from './error-note';
@@ -66,7 +67,7 @@ export function HistoryPicker({ blocked, busy, update, open }: {
     });
     setLatest(result.value.find(chat => !chat.archived)?.id);
     const archived = result.value.some(chat => chat.archived);
-    finish(uiText(en.review_copy_56, number(result.value.length, 'chat')) + (archived ? uiText(en.review_copy_57) : ''));
+    finish(uiText(en.review_copy_56, number(result.value.length, 'chat')) + (archived ? ' ' + uiText(en.review_copy_57) : ''));
   }
 
   return <details className="setting-card library-import history-picker" onToggle={event => {
@@ -77,12 +78,12 @@ export function HistoryPicker({ blocked, busy, update, open }: {
     <summary>{uiText(en.import_chatgpt_history)}</summary>
     <div className="section-label">
       <div><h2>{uiText(en.bring_your_chats_to_this_pc)}</h2>
-        <p>{uiText(en.extract_your_export_then_choose_conversations_json_or_one)}</p>
+        <Note className="">{uiText(en.extract_your_export_then_choose_conversations_json_or_one)}</Note>
       </div>
     </div>
     <div role="status">
       {notice && <p>{notice}</p>}
-      {preview && <p id="history-counts">{number(preview.count, 'new chat')} · {number(preview.messages, 'message')} · {number(preview.duplicates, 'duplicate')} · {preview.skipped.toLocaleString()}{uiText(en.skipped)}{preview.latest ? uiText(en.review_copy_49, new Date(preview.latest).toLocaleDateString(interfaceLanguage())) : ''}</p>}
+      {preview && <p id="history-counts">{number(preview.count, 'new chat')} · {number(preview.messages, 'message')} · {number(preview.duplicates, 'duplicate')} · {uiText(en.skipped, preview.skipped.toLocaleString())}{preview.latest ? ' · ' + uiText(en.review_copy_49, new Date(preview.latest).toLocaleDateString(interfaceLanguage())) : ''}</p>}
       {!!preview?.skipped && <p>{uiText(en.some_chats_had_no_visible_text_or_no_clear)}</p>}
     </div>
     {error?.error && <ErrorNote error={translatedHistoryIssue(error)}/>}
@@ -90,7 +91,7 @@ export function HistoryPicker({ blocked, busy, update, open }: {
       {request.current ? <>
         <button type="button" className="secondary" ref={cancelButton} disabled={saving} onClick={cancel}>{uiText(en.cancel)}</button>
         {preview?.token && <button type="button" className="primary" aria-describedby="history-counts" disabled={saving}
-          onClick={() => void save()}>{uiText(en.msg_import)}{number(preview.count, 'chat')}</button>}
+          onClick={() => void save()}>{uiText(en.msg_import, number(preview.count, 'chat'))}</button>}
       </> : <>
         <button type="button" className="secondary" disabled={blocked} ref={chooseButton} onClick={() => void choose()}>{uiText(en.choose_json_file)}</button>
         {latest && open && <button type="button" className="primary" onClick={() => open(latest)}>{uiText(en.open_latest_chat)}</button>}

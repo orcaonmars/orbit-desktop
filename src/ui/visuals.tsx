@@ -45,6 +45,11 @@ export function iconName(value: string): IconName {
 export function Icon({ name, size = 19 }: { name: IconName; size?: number }) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>;
 }
+
+/** The foot of the sidebar when it has no name to show. */
+export function SettingsRow({ open }: { open: () => void }) {
+  return <button type="button" className="sidebar-row" onClick={open}><Icon name="gear" size={18}/><span>{uiText(en.settings)}</span></button>;
+}
 export function Mark({ size = 22, orbiting = false }: { size?: number; orbiting?: boolean }) {
   return <span className="mark"><svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none">
     {orbiting ? <>

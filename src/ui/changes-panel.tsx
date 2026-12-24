@@ -113,7 +113,7 @@ export function ChangesPanel({ threadId, refresh, busy, onReview }: { threadId: 
             onChange={event => setMessage(event.target.value)}
             onKeyDown={event => { if (event.key === 'Enter' && event.ctrlKey && ready) { event.preventDefault(); void commit(); } }}/>
           <div className="changes-actions">
-            <small>{chosen.size === 1 ? uiText(en.n_1_file_chosen) : uiText(en.changes_chosen_count, chosen.size)}{busy ? uiText(en.commit_when_the_task_finishes_its_step) : ''}</small>
+            <small>{chosen.size === 1 ? uiText(en.n_1_file_chosen) : uiText(en.changes_chosen_count, chosen.size)}{busy ? ' · ' + uiText(en.commit_when_the_task_finishes_its_step) : ''}</small>
             {onReview && <button type="button" className="secondary" disabled={busy || committing} title={uiText(en.ask_the_model_to_look_for_problems_before_you)} onClick={onReview}>{uiText(en.review)}</button>}
             <button type="button" className="primary" disabled={!ready} onClick={() => void commit()}>{committing ? uiText(en.committing) : uiText(en.commit)}</button>
           </div>

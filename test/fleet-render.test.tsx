@@ -413,7 +413,7 @@ describe('fleet totals', () => {
 describe('fleet tasks', () => {
   it('explains an empty list once loaded', () => {
     const html = render({ snapshot: snapshot() });
-    expect(html).toContain('Choose New task to use a local server or a provider with a key.');
+    expect(html).toContain('Start a task to run work in a copy of your project.');
   });
 
   it('puts questions and reviews before active work without changing source order or reordering peers', () => {
@@ -486,7 +486,7 @@ describe('fleet tasks', () => {
   it('offers the right controls for each status', () => {
     const statuses: FleetTask['status'][] = ['queued', 'waiting-key', 'running', 'paused', 'needs-attention', 'done', 'stopped'];
     const html = render({ snapshot: snapshot({ tasks: statuses.map(status => task(status, status)) }) });
-    expect(html).toContain('Questions and approvals come first. Rings show turns used.');
+    expect(html).toContain('Tasks that need you are listed first.');
     // One next step stays in the row. Everything else is in its menu.
     const row = (status: string) => article(html, 'Task ' + status).match(/<span class="fleet-row-actions">(.*?)<details class="message-menu fleet-menu">.*?<div class="flyout">(.*?)<\/div>/)!;
     const names = (part: string) => [...part.matchAll(/<button [^>]*aria-label="[^"]+">([^<]+)<\/button>/g)].map(match => match[1]);
@@ -513,7 +513,7 @@ describe('fleet tasks', () => {
     expect(html).toContain('<article role="listitem" class="fleet-task failed"');
     expect(article(html, 'Task f')).toContain('<b>Failed</b>');
     expect(article(html, 'Task e')).toContain('<b>Working</b>');
-    expect(article(html, 'Task e')).toContain('Orbit restarted this task after a silent step.');
+    expect(article(html, 'Task e')).toContain('A step returned nothing, so Orbit restarted the task.');
   });
 
   it('uses a singular turn limit and offers Resume only when more turns are possible', () => {
@@ -696,7 +696,7 @@ describe('a task for an agent program', () => {
       agent: { id: 'gemini', name: 'Gemini CLI', ownBill: true, latest: '<b>Reading</b>', changed: { count: 1, paths: ['a<i>.md'], link: 'out' }, notes: [{ at: 1, title: '<img>', answer: 'refused', reason: 'Blocked.' }] },
       approval: { id: 'p', kind: 'agent', summary: 'Gemini CLI wants to run a command', detail: 'npm test', params: {}, requestedAt: 1 } });
     const html = render({ snapshot: snapshot({ tasks: [one] }) });
-    for (const part of ['Billed by the agent’s own account. The spending cap doesn’t cover it.', 'without asking', '&lt;b&gt;Reading&lt;/b&gt;', 'a&lt;i&gt;.md', 'Refused by Orbit: <bdi>&lt;img&gt;</bdi> · Blocked.', 'It does it by itself after you approve', 'leads out of this task']) expect(html).toContain(part);
+    for (const part of ['Billed by the agent’s own account. The spending cap doesn’t cover it.', 'without asking', '&lt;b&gt;Reading&lt;/b&gt;', 'a&lt;i&gt;.md', 'Refused by Orbit: <bdi>&lt;img&gt;</bdi> · Blocked.', 'It acts by itself after you approve', 'leads out of this task']) expect(html).toContain(part);
     for (const part of ['Changes wait for your approval', 'Keep as branch', 'US$0.00 of']) expect(html).not.toContain(part);
   });
 });

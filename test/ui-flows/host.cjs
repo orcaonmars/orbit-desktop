@@ -265,7 +265,7 @@ if (flow === 'picture') {
     const thread=state.threads.find(item=>item.id===id), number=stats.pictures.push(request);
     const {model,shape,detail,prompt}=request, picture={model,shape,detail};
     thread.messages=[{id:'asked',role:'user',status:'done',text:prompt,displayOnly:true},{id:'picture-'+number,role:'assistant',text:'',displayOnly:true,model,provider:'OpenAI',picture,
-      ...(number===1 ? {status:'error',error:'The service refused to make this picture. Describe it differently, then try again.'}
+      ...(number===1 ? {status:'error',error:'The provider refused to make this picture. Describe it differently, then try again.'}
         : {status:'done',usage:{input:10,output:1132,total:1142,estimatedUsd:.03401},attachments:[{id:'b'.repeat(32),kind:'image',name:'Picture.png',size:90000,mime:'image/png',width:1536,height:1024}]})}];
     return thread;
   });

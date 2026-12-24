@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
+import { rich } from './text';
 import type { ToolStep } from '../shared';
 import { StepStatus } from './utility-panels';
 import { ChangePreview } from './diff';
@@ -95,8 +96,8 @@ export function WorkActivity({ steps }: { steps: readonly ToolStep[] }) {
             </summary>
             <div className="work-step-detail">
               {step.name === 'delegate' && <p>{step.params.task}</p>}
-              {step.params.path && <p>{uiText(en.file)}<code>{String(step.params.path)}</code></p>}
-              {step.params.command && <p>{uiText(en.command)}<code>{String(step.params.command)}</code></p>}
+              {step.params.path && <p>{rich(en.file, <code>{String(step.params.path)}</code>)}</p>}
+              {step.params.command && <p>{rich(en.command, <code>{String(step.params.command)}</code>)}</p>}
               {step.changes?.length ? <ChangePreview changes={step.changes}/> : null}
               {step.name === 'delegate' && step.status === 'failed' && step.output ? <SubagentFailure name={String(step.params.agent)} error={step.output}/>
                 : step.output && <pre className="scroll">{step.output}</pre>}

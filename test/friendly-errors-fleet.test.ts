@@ -30,7 +30,7 @@ describe('fleet key failures', () => {
     expect(quota.message).toBe('OpenAI says this key is out of credit. Add credit with the provider or use another key.');
     expect(quota.detail).toContain('insufficient_quota');
     const limited = friendlyError('Rate limit reached for requests', 'the provider');
-    expect(limited.message).toBe("The provider says you've hit a limit. Wait a minute, then try again.");
+    expect(limited.message).toBe("The provider says you’ve hit a limit. Wait a minute, then try again.");
     expect(limited.detail).toBe('Rate limit reached for requests');
     expect(friendlyError({ status: 402, message: '402 Payment Required' }).message).toContain('out of credit');
   });
@@ -82,10 +82,10 @@ describe('hook failures', () => {
 describe('sub-agent failures', () => {
   it('names the sub-agent and keeps the raw text in the detail', () => {
     const limited = subagentErrorMessage('reviewer', 'status 429: too many requests');
-    expect(limited.message).toBe("Reviewer says you've hit a limit. Wait a minute, then try again.");
+    expect(limited.message).toBe("Reviewer says you’ve hit a limit. Wait a minute, then try again.");
     expect(limited.detail).toBe('status 429: too many requests');
     expect(subagentErrorMessage('reviewer', 'This request changed. Ask the sub-agent again.').message)
       .toBe('Reviewer could not finish. This request changed. Ask the sub-agent again.');
-    expect(subagentErrorMessage('reviewer', 'fetch failed').message).toBe("Orbit couldn't reach reviewer. Check your connection and try again.");
+    expect(subagentErrorMessage('reviewer', 'fetch failed').message).toBe("Orbit couldn’t reach reviewer. Check your connection and try again.");
   });
 });

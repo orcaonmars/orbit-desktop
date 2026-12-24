@@ -13,12 +13,12 @@ const coded = (code: string, message = code + ': failed, open \'/data/private/re
 
 describe('file errors', () => {
   it.each([
-    ['ENOENT', "Orbit can't find the file. It may have been moved, renamed or deleted. Choose it again."],
-    ['EACCES', "Orbit doesn't have permission to open the file. Check its permissions or choose another location."],
-    ['EPERM', "Orbit doesn't have permission to open the file. Check its permissions or choose another location."],
+    ['ENOENT', "Orbit can’t find the file. It may have been moved, renamed or deleted. Choose it again."],
+    ['EACCES', "Orbit doesn’t have permission to open the file. Check its permissions or choose another location."],
+    ['EPERM', "Orbit doesn’t have permission to open the file. Check its permissions or choose another location."],
     ['EBUSY', 'The file is in use by another app. Close it there, then try again.'],
     ['EISDIR', 'The file is a folder. Choose a file instead.'],
-    ['ENOSPC', "There isn't enough free disk space. Free up some space, then try again."],
+    ['ENOSPC', "There isn’t enough free disk space. Free up some space, then try again."],
     ['EMFILE', 'Too many files are open right now. Close some apps, then try again.'],
   ])('explains %s without showing the path', (code, message) => {
     expect(fileErrorMessage(coded(code))).toBe(message);
@@ -28,7 +28,7 @@ describe('file errors', () => {
 
   it('names the thing and reads codes from raw text', () => {
     expect(fileErrorMessage("ENOENT: no such file or directory, scandir '/data/work'", 'the workspace folder'))
-      .toBe("Orbit can't find the workspace folder. It may have been moved, renamed or deleted. Choose it again.");
+      .toBe("Orbit can’t find the workspace folder. It may have been moved, renamed or deleted. Choose it again.");
     expect(fileErrorMessage(coded('EBUSY'), 'report.pdf')).toBe('report.pdf is in use by another app. Close it there, then try again.');
     expect(fileErrorMessage(new Error('plain'))).toBeUndefined();
     expect(fileErrorMessage(coded('ECONNREFUSED'))).toBeUndefined();
@@ -37,7 +37,7 @@ describe('file errors', () => {
   it('keeps the path out of the headline in friendlyError and keeps it in the detail', () => {
     const raw = "EACCES: permission denied, open '/data/private/notes.txt'";
     const result = friendlyError(raw);
-    expect(result.message).toBe("Orbit doesn't have permission to open the file. Check its permissions or choose another location.");
+    expect(result.message).toBe("Orbit doesn’t have permission to open the file. Check its permissions or choose another location.");
     expect(result.detail).toBe(raw);
     expect(friendlyError(coded('EADDRINUSE')).message).toBe('Another app is using the port Orbit needs. Close that app, then try again.');
   });
@@ -46,7 +46,7 @@ describe('file errors', () => {
     expect(pickedFileMessage(new DOMException('A requested file could not be found', 'NotFoundError'), 'plan.docx'))
       .toBe('plan.docx was moved or deleted before Orbit could read it. Find it and add it again.');
     expect(pickedFileMessage(new DOMException('The file could not be read', 'NotReadableError'), 'plan.docx'))
-      .toBe("Orbit can't open plan.docx. It may be open in another app or need permission. Close it there, then add it again.");
+      .toBe("Orbit can’t open plan.docx. It may be open in another app or need permission. Close it there, then add it again.");
     expect(pickedFileMessage(new Error('plan.docx is too big. The limit for Word files is 20 MB.'), 'plan.docx')).toBeUndefined();
   });
 });
@@ -63,7 +63,7 @@ describe('attachment and workspace errors', () => {
     const store = new AttachmentStore(root, () => { throw new Error('Unexpected image'); });
     await expect(store.add('scan.pdf', Buffer.from('%PDF-1.7\nnot really a pdf'), false)).rejects.toThrow(damagedFile('scan.pdf'));
     expect(() => inputKind('Word.docx', Buffer.from([0x50, 0x4b, 3, 4]), false)).toThrow(damagedFile('Word.docx'));
-    expect(() => inputKind('archive.zip', Buffer.from([0x50, 0x4b, 3, 4]), false)).toThrow("Orbit can't read archive.zip. Try a PDF, Word, text or image file.");
+    expect(() => inputKind('archive.zip', Buffer.from([0x50, 0x4b, 3, 4]), false)).toThrow("Orbit can’t read archive.zip. Try a PDF, Word, text or image file.");
     expect(damagedFile('scan.pdf')).not.toMatch(banned);
   });
 
@@ -74,7 +74,7 @@ describe('attachment and workspace errors', () => {
     const file = await store.add('notes.txt', Buffer.from('hello'), false);
     await rm(join(root, 'attachments', file.id + '.txt'));
     await expect(store.text(file.id)).rejects.toThrow(
-      "Orbit can't find this attachment. It may have been moved, renamed or deleted. Choose it again.");
+      "Orbit can’t find this attachment. It may have been moved, renamed or deleted. Choose it again.");
   });
 
   it('explains a workspace folder that is gone', async () => {
@@ -83,7 +83,7 @@ describe('attachment and workspace errors', () => {
     const missing = join(root, 'moved-away');
     const failure = await Workspace.open(missing).catch((error: Error) => error);
     expect(failure).toBeInstanceOf(Error);
-    expect((failure as Error).message).toBe("Orbit can't find the workspace folder. It may have been moved, renamed or deleted. Choose it again.");
+    expect((failure as Error).message).toBe("Orbit can’t find the workspace folder. It may have been moved, renamed or deleted. Choose it again.");
     expect((failure as Error).message).not.toContain(root);
   });
 });
@@ -92,7 +92,7 @@ describe('phone port errors', () => {
   it('explains a busy port, a blocked port and a missing network', () => {
     expect(portErrorMessage(coded('EADDRINUSE'), 18813))
       .toBe('Another app is using port 18813, which Orbit uses for phones. Close that app, then turn phone access off and on again.');
-    expect(portErrorMessage(coded('EACCES'), 80)).toContain("Orbit isn't allowed to use port 80.");
+    expect(portErrorMessage(coded('EACCES'), 80)).toContain("Orbit isn’t allowed to use port 80.");
     expect(portErrorMessage(coded('EADDRNOTAVAIL'), 18813))
       .toBe('This PC has no network connection. Connect to Wi-Fi or Ethernet, then turn phone access off and on again.');
     expect(portErrorMessage(new Error('odd'), 18813)).toBe('Orbit could not open the phone port. Turn phone access off and on again.');

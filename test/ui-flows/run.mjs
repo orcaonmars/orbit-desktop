@@ -398,7 +398,7 @@ async function picture(client,page){
   await dialog.getByLabel('Shape').selectOption('wide');
   await dialog.getByLabel('Detail').selectOption('medium');
   await button(dialog,'Make picture').dblclick();
-  await visible(page.getByText('The service refused to make this picture.',{exact:false}));
+  await visible(page.getByText('The provider refused to make this picture.',{exact:false}));
   assert.equal((await sent()).length,1,'A double click must send one request');
   await shot('picture-refused');
 

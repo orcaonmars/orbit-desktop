@@ -1,9 +1,12 @@
 import { translatedIssue } from './locale';
 import { friendlyError } from '../friendly-error';
+import { Details, shortened } from './text';
 
-/** Shows an error as a short, calm sentence, with the original text kept in the tooltip. */
+/** Shows an error as a short, calm sentence. The rest of it, and the original text, wait behind Details. */
 export function ErrorNote({ error, name, className = 'error', id }: { error: string; name?: string; className?: string; id?: string }) {
   const { message, detail } = friendlyError(error, name);
-  const text = translatedIssue(message, name);
-  return <p id={id} className={className} role="alert" title={detail && detail !== message ? detail : undefined}>{text}</p>;
+  const [short, rest] = shortened(translatedIssue(message, name));
+  const raw = detail && detail !== message ? detail : '';
+  return <><p id={id} className={className} role="alert">{short}</p>
+    {(rest || raw) && <Details>{rest && <p>{rest}</p>}{raw && <code>{raw}</code>}</Details>}</>;
 }

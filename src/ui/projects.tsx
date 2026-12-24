@@ -8,7 +8,7 @@ import { Icon } from './visuals';
 
 export const projectNameError = 'Enter a project name to save.';
 
-export const projectHint = "How should Orbit work in this project? For example: \"I'm writing my thesis on coral reefs. Keep answers short and cite sources.\"";
+export const projectHint = "How should Orbit work in this project? For example: \"I’m writing my thesis on coral reefs. Keep answers short and cite sources.\"";
 
 export function ProjectColors({ value, change }: { value: ProjectColor; change: (value: ProjectColor) => void }) {
   return <div className="accent-choices" role="group" aria-label={uiText(en.project_color)}>

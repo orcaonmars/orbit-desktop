@@ -925,7 +925,7 @@ it('asks when the whole run nears its cap, and only raises that cap by the amoun
   await begin(env, hosted({ capUsd: 0.2 }));
   const waits = (replies: number) => until(() => states(env)[0] === 'capped' && states(env)[1] === 'done' && seen.length === replies);
   await waits(1);
-  // The first raise still fits inside the run's cap, so that cap isn't part of the question.
+  // The first raise still fits inside the run’s cap, so that cap isn't part of the question.
   expect(env.run().tasks[0].capped!.raise).not.toHaveProperty('runCapMicros');
   await env.engine.raiseCap(1, env.run().tasks[0].capped!.raise, 'owner');
   expect(env.run().capMicros).toBe(200_000);

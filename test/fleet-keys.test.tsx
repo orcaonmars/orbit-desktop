@@ -74,7 +74,7 @@ describe('fleet keys', () => {
     expect(html).toContain('title="The provider asked Orbit to wait. Orbit uses this key again when the wait ends.">Resting · 45 s</span>');
     expect(html).toContain('title="Orbit does not use this key. Choose Turn on to use it again.">Off</span>');
     expect(html).toContain('<small>OpenAI · …0001</small>');
-    expect(html).toContain('12 requests · 15.4K tokens · 3 limits');
+    expect(html).toContain('12 requests · 15.4K tokens · Limits: 3');
     expect(html).toContain('<span class="fleet-key-note">The provider rejected this key.</span>');
     expect(count(html, '>Turn off</button>')).toBe(3);
     expect(count(html, '>Turn on</button>')).toBe(1);
@@ -117,8 +117,8 @@ describe('fleet MCP servers', () => {
     expect(html).toContain('<strong>files</strong><small>Local · node server.js</small></span><span class="fleet-pill ">Not checked</span>');
     expect(html).toContain('<strong>docs</strong><small>HTTP · https://example.com/mcp</small></span><span class="fleet-pill ready">2 tools</span>');
     expect(html).toContain('<span class="fleet-pill disabled">Failed</span>');
-    const missing = 'Orbit can&#x27;t find the file. It may have been moved, renamed or deleted. Choose it again.';
-    expect(html).toContain('<p class="error fleet-mcp-error" role="alert" title="spawn missing.exe ENOENT">' + missing + '</p>');
+    const missing = 'Orbit can’t find the file. It may have been moved, renamed or deleted. Choose it again.';
+    expect(html).toContain('<p class="error fleet-mcp-error" role="alert">' + missing + '</p><details class="more-text"><summary>Details</summary><div><code>spawn missing.exe ENOENT</code>');
     expect(count(html, missing)).toBe(1);
     expect(count(html, 'spawn missing.exe ENOENT')).toBe(1);
     expect(html).not.toContain('fleet-key-note');

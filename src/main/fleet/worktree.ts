@@ -77,7 +77,7 @@ export async function finishWorktree(worktree: FleetWorktree, title: string, mod
       if (!await inPlace(worktree.root) || relative(await realpath(top), await realpath(worktree.root))) throw new Error('Git answered for another folder.');
     } catch (error) {
       const linked = await inPlace(worktree.root).then(there => !there, () => false);
-      if (mode !== 'discard' || !(linked || await forgotten())) throw new Error('Git could not read the separate copy, so nothing was removed. Check the copy\'s folder, then try again.', { cause: error });
+      if (mode !== 'discard' || !(linked || await forgotten())) throw new Error('Git could not read the separate copy, so nothing was removed. Check the copy’s folder, then try again.', { cause: error });
       await removeFolder(worktree.root);
       exists = false;
     }

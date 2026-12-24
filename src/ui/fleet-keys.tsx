@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
+import { Note } from './text';
 import { compact, localFleetNote } from './fleet-notes';
 import { externalKey, permissions, type Permission } from '../preferences';
 import { useEffect, useRef, useState } from 'react';
@@ -98,8 +99,8 @@ export function FleetKeys() {
           <button className="primary" disabled={busy || !keysText.trim()} onClick={() => void run(() => window.orbit.fleetAddKeys({ provider, text: keysText, baseUrl, label }), result => {
             setKeysText('');
             setConfirmation(uiText(result.added === 1 ? en.fleet_one_key_added : en.fleet_more_keys_added, result.added)
-              + (result.duplicates ? uiText(en.fleet_key_already_present, result.duplicates) : '')
-              + (result.rejected ? uiText(en.fleet_key_rows_skipped, result.rejected) : ''));
+              + (result.duplicates ? ' ' + uiText(en.fleet_key_already_present, result.duplicates) : '')
+              + (result.rejected ? ' ' + uiText(en.fleet_key_rows_skipped, result.rejected) : ''));
           })}>{uiText(en.add_keys)}</button>
         </div>
       </div>
@@ -107,9 +108,9 @@ export function FleetKeys() {
       {snapshot && !loadError && keys.length === 0 && <p className="fleet-note">{snapshot.savedKeys?.length ? uiText(en.no_keys_yet_use_a_key_saved_in_settings) : uiText(en.no_keys_yet_paste_one_or_more_keys_above)}</p>}
       {keys.length > 0 && <ul className="fleet-keys" aria-label={uiText(en.saved_keys)}>
         {keys.map(key => <li key={key.id}>
-          <span className="fleet-key-name"><strong>{key.label}</strong><small>{presets[key.provider].label} · {key.mask}{key.connectionId ? uiText(en.from_settings) : ''}</small></span>
+          <span className="fleet-key-name"><strong>{key.label}</strong><small>{presets[key.provider].label} · {key.mask}{key.connectionId ? ' · ' + uiText(en.from_settings) : ''}</small></span>
           <span className={'fleet-pill ' + key.state} title={key.state === "cooling" || key.state === "disabled" ? uiText(keyHints[key.state]) : undefined}>{uiText(keyLabels[key.state])}{key.state === 'cooling' && key.cooldownUntil ? ` · ${formatWait(key.cooldownUntil - now)}` : ''}</span>
-          <span className="fleet-key-usage">{key.requests}{uiText(en.requests)}{compact.format(key.tokens)}{uiText(en.tokens)}{key.rateLimits ? uiText(en.fleet_key_limit_count, key.rateLimits) : ''}</span>
+          <span className="fleet-key-usage">{uiText(en.fleet_key_usage, key.requests, compact.format(key.tokens))}{key.rateLimits ? ' · ' + uiText(en.fleet_key_limit_count, key.rateLimits) : ''}</span>
           {key.disabledReason && <span className="fleet-key-note">{localFleetNote(key.disabledReason)}</span>}
           <span className="fleet-row-actions">
             <button className="secondary" aria-label={uiText(key.enabled ? en.fleet_key_turn_off : en.fleet_key_turn_on, key.label)} disabled={busy} onClick={() => void run(() => window.orbit.fleetUpdateKey(key.id, { enabled: !key.enabled }))}>{key.enabled ? uiText(en.turn_off) : uiText(en.turn_on)}</button>
@@ -157,7 +158,7 @@ export function McpServers({ policy, change }: { policy?: Record<string, Permiss
 
   return <section className="setting-card fleet-mcp" role="group" aria-labelledby="settings-mcp">
       <div className="section-label"><div><h2 id="settings-mcp">{uiText(en.mcp_servers)}</h2>
-        <p>{uiText(en.check_starts_a_local_server_s_program_or_opens)}</p></div></div>
+        <Note className="">{uiText(en.check_starts_a_local_server_s_program_or_opens)}</Note></div></div>
       {notice && <ErrorNote error={notice}/>}
       {!mcp && !serverError && <p className="fleet-note" role="status">{uiText(en.loading_mcp_servers)}</p>}
       {serverError && <div className="fleet-recover">
@@ -166,10 +167,10 @@ export function McpServers({ policy, change }: { policy?: Record<string, Permiss
         <button className="secondary" onClick={() => void refreshMcp()}>{uiText(en.try_again)}</button>
       </div>}
       {mcp?.problems.map(problem => <ErrorNote key={problem} error={problem}/>)}
-      {mcp && !serverError && mcp.servers.length === 0 && mcp.problems.length === 0 && <p className="fleet-note">{uiText(en.add_a_server_to_mcp_json_in_the_orbit)}</p>}
+      {mcp && !serverError && mcp.servers.length === 0 && mcp.problems.length === 0 && <Note className="fleet-note">{uiText(en.add_a_server_to_mcp_json_in_the_orbit)}</Note>}
       {mcp && mcp.servers.length > 0 && <ul className="fleet-keys">
         {mcp.servers.map(server => <li key={server.name}>
-          <span className="fleet-key-name"><strong>{server.name}</strong><small>{server.transport === 'http' ? uiText(en.http) : uiText(en.local)}{server.command}</small></span>
+          <span className="fleet-key-name"><strong>{server.name}</strong><small>{server.transport === 'http' ? uiText(en.http) : uiText(en.local)} · {server.command}</small></span>
           <span className={'fleet-pill ' + (server.error ? 'disabled' : server.tools ? 'ready' : '')}>{server.signIn === 'needed' && !server.tools ? uiText(en.sign_in_needed) : server.error ? uiText(en.failed) : server.tools ? `${server.tools.length} tools` : uiText(en.not_checked)}</span>
           <span className="fleet-row-actions">
             <button className="secondary" aria-label={(checking === server.name ? 'Checking ' : 'Check ') + server.name} disabled={busy || checking !== undefined || signingIn !== undefined} onClick={() => {

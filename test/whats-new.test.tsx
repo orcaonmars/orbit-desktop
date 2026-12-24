@@ -62,5 +62,5 @@ it('renders a named dialog and buttons and hides the assurance after recovery', 
   expect(render(false)).not.toContain('Your chats and settings came with you.');
   const settings = renderToStaticMarkup(<Settings data={defaultData()} voiceMissing={false} update={noop} close={noop}
     runSetup={noop} unarchive={noop} deleteChat={noop} openWhatsNew={noop}/>);
-  expect(settings).toContain('>What&#x27;s new</button>');
+  expect(settings).toContain('>What’s new</button>');
 });

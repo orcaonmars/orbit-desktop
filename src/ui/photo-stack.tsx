@@ -54,7 +54,7 @@ export default function PhotoStack({ photos, open, remove, documents, firstPhoto
           <span aria-hidden="true" className="photo-fan">{photos.slice(0, 3).reverse().map(({ key, file }) =>
             <span key={key}>{file && <Thumb file={file}/>}</span>)}</span>
           <span className="photo-summary"><strong>{title}</strong>
-            <span>{range ?? sizeLabel(bytes) + uiText(en.l10n_view_photos)}</span></span>
+            <span>{range ?? sizeLabel(bytes) + ' · ' + uiText(en.l10n_view_photos)}</span></span>
         </>}
         {!range && <Icon name={expanded ? 'down' : 'right'} size={17}/>}
       </button>
@@ -93,7 +93,7 @@ export default function PhotoStack({ photos, open, remove, documents, firstPhoto
       </ol>}
     </div>
     {tooLarge && fit > 0 && <button type="button" className="photo-trim"
-      onClick={() => { remove(photos.slice(fit).map(row => row.key)); toggle.current?.focus(); }}>{uiText(en.keep_only_the_first)}{fit} {fit === 1 ? uiText(en.photo) : uiText(en.photos)}
+      onClick={() => { remove(photos.slice(fit).map(row => row.key)); toggle.current?.focus(); }}>{uiText(fit === 1 ? en.keep_only_the_first_one : en.keep_only_the_first, fit)}
     </button>}
   </div>;
 }

@@ -45,7 +45,7 @@ describe('item names on list actions', () => {
     expect(prompts).toContain('aria-label="Use prompt Weekly summary Sum up the week"');
     expect(prompts).toContain('aria-label="Use prompt Untitled prompt text"');
     const personas = renderToStaticMarkup(<Library data={data} update={noop} close={noop} usePrompt={noop} initial="persona"/>);
-    expect(personas).toContain('aria-label="Copy code for persona Tutor"');
+    expect(personas).toContain('aria-label="Copy code for assistant Tutor"');
     expect(personas).toMatch(/aria-label="In use: Tutor" aria-pressed="true"/);
   });
 

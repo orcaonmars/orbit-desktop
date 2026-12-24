@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
+import { rich } from './text';
 import { useEffect, useState } from 'react';
 import type { DriveAppNote, DriveApps, DriveDraft, DriveLauncherOptions, DriveRequest, DriveSetup, DriveTiming } from '../drive-types';
 import type { Connection } from '../shared';
@@ -102,10 +103,10 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
     <label className="checkbox"><input type="checkbox" role="switch" checked={enabled}
       onChange={event => void toggle(event.target.checked)}/>{uiText(en.enable_drive_until_i_leave_settings)}</label>
     {enabled && <>
-      <p className="muted">{uiText(en.open_the_app_you_want_directly_behind_orbit_start)}{mode === 'semantic' ? uiText(en.pointer_free_checks_the_named_control_locally_no_model)
+      <p className="muted">{uiText(en.open_the_app_you_want_directly_behind_orbit_start)}{' '}{mode === 'semantic' ? uiText(en.pointer_free_checks_the_named_control_locally_no_model)
           : uiText(en.drive_window_disclosure, connection ? connection.name + ' · ' + connection.model : uiText(en.drive_selected_model))}
         {' '}{uiText(en.never_include_passwords_or_private_information)}</p>
-      {mode !== 'semantic' && recipient && <p className="muted">{uiText(en.request_destination)}<strong>{recipient}</strong></p>}
+      {mode !== 'semantic' && recipient && <p className="muted">{rich(en.request_destination, <strong>{recipient}</strong>)}</p>}
       <div className="form-grid">
         <label>{uiText(en.mode)}<select disabled={busy} value={mode} onChange={event => setMode(event.target.value as DriveRequest['mode'])}>
           <option value="dry">{uiText(en.dry_run)}</option><option value="guide">{uiText(en.guide)}</option><option value="ask">{uiText(en.ask_each_step)}</option><option value="drive">{uiText(en.drive)}</option>

@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText, translatedCommandDescription } from './locale';
+import { rich } from './text';
 import { activeBuiltIns, type SlashCommand } from '../composer';
 import { Icon } from './visuals';
 
@@ -25,7 +26,7 @@ export function ComposerMenu({ label, options, selected, empty, problem, choose,
       {option.note && <span className="composer-option-note">{option.note}</span>}
     </div>) : <p className="composer-menu-empty">{empty}</p>}
     {problem && <p className="composer-menu-empty error" role="alert" title={problem.detail && problem.detail !== problem.message ? problem.detail : undefined}>{problem.message}</p>}
-    <p className="composer-menu-keys" aria-hidden="true"><kbd>{uiText(en.up)}</kbd> <kbd>{uiText(en.down)}</kbd>{uiText(en.to_move)}<kbd>{uiText(en.enter)}</kbd>{uiText(en.to_choose)}<kbd>{uiText(en.esc)}</kbd>{uiText(en.to_close)}</p>
+    <p className="composer-menu-keys" aria-hidden="true">{rich(en.menu_keys, <kbd>{uiText(en.up)}</kbd>, <kbd>{uiText(en.down)}</kbd>, <kbd>{uiText(en.enter)}</kbd>, <kbd>{uiText(en.esc)}</kbd>)}</p>
   </div>;
 }
 
@@ -58,7 +59,7 @@ export function helpText(custom: readonly SlashCommand[], inTask: boolean) {
   for (const command of activeBuiltIns(custom)) if (inTask || !command.task) lines.push('/' + command.name + '  ' + commandDescription(command));
   const commands = custom.filter(command => !command.skill);
   const skills = custom.filter(command => command.skill);
-  const tag = (command: SlashCommand) => uiText(command.source === 'workspace' ? en.command_workspace_tag : en.command_personal_tag);
+  const tag = (command: SlashCommand) => uiText(command.source === 'workspace' ? en.command_workspace_tag : en.command_personal_tag).replace(/^\(/, ' (');
   if (commands.length) {
     lines.push('', uiText(en.command_help_own_commands), '');
     for (const command of commands) lines.push('/' + command.name + '  ' + command.description + tag(command));

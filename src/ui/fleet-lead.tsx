@@ -1,6 +1,7 @@
 import * as en from './locales/en';
 import { standardPrice } from '../model-prices';
 import { dateLocale, message as uiText } from './locale';
+import { Note } from './text';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { planLimits } from '../fleet-plan';
 import { leadActive, leadEstimate, leadCostOpen, leadPassedOn, leadLimits, maxLeadRate, validRate, leadPaid, leadPresets, leadSpentUp, type LeadApplyReview, type LeadWholeReview, type LeadCheckView, type LeadRaceEntry, type LeadDecision, type LeadModel, type LeadClosing,
@@ -115,7 +116,7 @@ function RacePicker({ run, task, act, busy }: { run: LeadRunView; task: LeadRunV
   </details>;
 }
 
-const time = (ms: number) => ms < 60_000 ? uiText(en.fleet_lead_check_seconds, (ms / 1000).toFixed(0)) : uiText(en.fleet_lead_race_minutes, Math.floor(ms / 60_000), Math.floor(ms % 60_000 / 1000));
+const time = (ms: number) => ms < 60_000 ? uiText(en.s, (ms / 1000).toFixed(0)) : uiText(en.fleet_lead_race_minutes, Math.floor(ms / 60_000), Math.floor(ms % 60_000 / 1000));
 
 /** The finished versions next to each other. Only one can be kept. */
 function RaceChoice({ run, first, act, busy }: { run: LeadRunView; first: number; act: Act; busy: boolean }) {
@@ -163,7 +164,7 @@ function RunCost({ run }: { run: LeadRunView }) {
   if (!leadPaid(run) || !costs?.length) return null;
   return <details className="fleet-options fleet-lead-scores">
     <summary>{uiText(en.fleet_lead_costs)}<span>US${spent(run.spentMicros)}</span></summary>
-    <p className="fleet-note">{uiText(en.fleet_lead_costs_help)}</p>
+    <Note className="fleet-note">{uiText(en.fleet_lead_costs_help)}</Note>
     {unknownMicros > 0 && <p className="fleet-note">{uiText(en.fleet_lead_costs_unknown, spent(unknownMicros))}</p>}
     {heldMicros > 0 && <p className="fleet-note">{uiText(en.fleet_lead_costs_held, usd(heldMicros))}</p>}
     <div className="table-wrap" tabIndex={0} role="region" aria-label={uiText(en.fleet_lead_costs)}><table>
@@ -220,7 +221,7 @@ function PlanDecision({ run, act, busy }: { run: LeadRunView; act: Act; busy: bo
     <RunAccess run={run}/>
     {run.about && <div className="fleet-note"><p>{uiText(en.fleet_lead_projects_about)}</p><ul>{run.about.map((line, index) => <li key={index}><bdi>{plain(line)}</bdi></li>)}</ul></div>}
     {readers.map(kind => <p className="fleet-note" key={kind}>{uiText(isLocalProvider(kind) ? en.fleet_lead_shared_local : en.fleet_lead_shared, presets[kind].label)}</p>)}
-    <p className="fleet-note">{uiText(en.fleet_lead_edits)}</p>
+    <Note className="fleet-note">{uiText(en.fleet_lead_edits)}</Note>
     <div className="fleet-form"><label className="fleet-wide">{uiText(en.fleet_lead_changes_label)}
       <textarea rows={2} maxLength={500} value={note} placeholder={run.models.length > 1 ? uiText(en.fleet_lead_changes_hint) : undefined} onChange={event => setNote(event.target.value)}/></label></div>
     <div className="fleet-row-actions">
@@ -244,7 +245,7 @@ function CheckReport({ check, failed = en.fleet_lead_checks_failed }: { check: L
     {check.state === 'passed' && <CheckTouched files={check.touched}/>}
     <ol className="fleet-lead-steps">{check.steps.map((step, index) => <li key={index} data-state={step.state}>
       <code>{plain(step.command)}</code>
-      <span>{uiText(checkStates[step.state])}{step.ms !== undefined && ' · ' + uiText(en.fleet_lead_check_seconds, (step.ms / 1000).toFixed(1))}
+      <span>{uiText(checkStates[step.state])}{step.ms !== undefined && ' · ' + uiText(en.s, (step.ms / 1000).toFixed(1))}
         {step.exitCode ? ' · ' + uiText(en.fleet_lead_check_exit, step.exitCode) : ''}</span>
       {step.output && <details open={step.state === 'failed' || step.state === 'timed-out' || undefined}><summary>{uiText(en.fleet_lead_checks_output)}</summary>
         <pre dir="ltr" tabIndex={0} role="region" aria-label={uiText(en.fleet_lead_checks_output) + ': ' + plain(step.command)}>{step.output}</pre></details>}
@@ -260,7 +261,7 @@ function CheckForm({ title, help, checks = { commands: [], saved: false }, runni
   const commands = text.split('\n').map(line => line.trim()).filter(Boolean);
   return <section className="fleet-lead-checks" aria-labelledby={id}>
     <h3 id={id}>{uiText(title)}</h3>
-    <p className="fleet-note">{uiText(help)}</p>
+    <p className="fleet-note">{uiText(help)} {uiText(en.fleet_lead_checks_reach)}</p>
     {!running && <div className="fleet-form"><label className="fleet-wide">{uiText(en.fleet_lead_checks_label)}
       <textarea rows={Math.min(6, Math.max(2, text.split('\n').length))} value={text} spellCheck={false} onChange={event => setText(event.target.value)}/></label></div>}
     {children}
@@ -296,7 +297,7 @@ function SendBack({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolea
   if (number === undefined) return null;
   return <details className="fleet-options fleet-lead-send-back" open={Boolean(failed) || undefined}>
     <summary>{uiText(en.fleet_lead_send_back_title)}</summary>
-    <p className="fleet-note" id={id}>{uiText(en.fleet_lead_send_back_help)}</p>
+    <Note className="fleet-note" id={id}>{uiText(en.fleet_lead_send_back_help)}</Note>
     <div className="fleet-form">
       <label className="fleet-wide">{uiText(en.fleet_lead_send_back_task)}<select value={number} onChange={event => setChosen(Number(event.target.value))}>
         {tasks.map(task => <option key={task.number} value={task.number}>{task.number + '. ' + plain(task.name)}</option>)}
@@ -671,13 +672,13 @@ function StartForm({ keys, act, busy, full, picks }: { keys: FleetKey[]; act: Ac
         <label>{uiText(en.fleet_lead_ceiling)}<input type="number" min="0" step="0.01" value={ceiling} aria-invalid={ceilingWrong} onChange={event => setCeiling(event.target.value)}/></label>
       </div>}
       {models.length > 0 && <div className="settings-toggle"><label className="checkbox"><input type="checkbox" checked={mixed && localFirst} disabled={!mixed} aria-describedby={localHelp} onChange={event => setLocalFirst(event.target.checked)}/>{uiText(en.fleet_lead_local)}</label>
-        <p className="fleet-note" id={localHelp}>{uiText(en.fleet_lead_local_help)}</p></div>}
+        <Note className="fleet-note" id={localHelp}>{uiText(en.fleet_lead_local_help)}</Note></div>}
     </details>
     {/* A lead run refuses these models at the start, so nothing here may call them free or local before that. */}
     {[{ provider, model }, ...models].filter(item => isCloudModel(item.provider, item.model)).map((item, index) =>
       <p className="fleet-warning" key={index}>{uiText(en.cloud_model_note, item.model.trim())}</p>)}
     {[...new Set([{ provider, model }, ...models].filter(item => !isCloudModel(item.provider, item.model)).map(item => item.provider))].map(kind =>
-      <p className="fleet-note" key={kind}>{uiText(isLocalProvider(kind) ? en.fleet_lead_start_local : en.fleet_lead_start_help, presets[kind].label)}</p>)}
+      <p className="fleet-note" key={kind}>{uiText(isLocalProvider(kind) ? en.fleet_lead_start_local : en.fleet_lead_start_help, presets[kind].label)}{!isLocalProvider(kind) && ' ' + uiText(en.fleet_lead_start_over)}</p>)}
     {full && <p className="fleet-warning">{uiText(en.fleet_lead_start_full)}</p>}
     {folder && model.trim() && <AccessPanel full={full} request={{ kind: 'lead', ...sent(lead), models: models.filter(item => item.model.trim()).map(sent),
       ...(local || cap.trim() ? { capUsd } : {}), ...(!local && workerCap.trim() ? { workerCapUsd: Number(workerCap) } : {}) }}/>}
@@ -698,7 +699,7 @@ function MoreProjects({ folder, part, setPart, others, setOthers, act, busy }: {
     <input maxLength={leadLimits.part} value={value} onChange={event => change(event.target.value)}/></label>;
   return <details className="fleet-options fleet-lead-workers fleet-lead-more fleet-wide" open={others.length > 0 || undefined}>
     <summary>{uiText(en.fleet_lead_projects_more)}<span>{others.length || ''}</span></summary>
-    <p className="fleet-note">{uiText(en.fleet_lead_projects_help)}</p>
+    <Note className="fleet-note">{uiText(en.fleet_lead_projects_help)}</Note>
     {others.length > 0 && <div className="fleet-form">
       {field(folder, part, setPart)}
       {others.map((item, index) => <div className="fleet-lead-project fleet-wide" key={item.folder}>
@@ -732,7 +733,7 @@ function NextProject({ set, project, paid, act, busy }: { set: LeadSetView; proj
       {paid && <label>{uiText(en.fleet_lead_projects_cap)}<input type="number" min={fleetLimits.minSpendCapUsd} max={fleetLimits.maxSpendCapUsd} step="0.01" value={cap} aria-invalid={wrong} onChange={event => setCap(event.target.value)}/></label>}
     </div>
     {wrong && <p className="error" role="alert">{uiText(en.fleet_lead_projects_cap_problem, spent(set.spentMicros))}</p>}
-    <p className="fleet-note">{uiText(en.fleet_lead_projects_told)}</p>
+    <Note className="fleet-note">{uiText(en.fleet_lead_projects_told)}</Note>
     <div className="fleet-row-actions"><button type="button" className="primary" disabled={busy || wrong} aria-label={uiText(en.fleet_lead_start) + ': ' + folderName(project.folder)} onClick={() => void act(async () => {
       if (!project.phase) return next();
       const reply = await window.orbit.fleetLeadClosing(project.number);
@@ -782,7 +783,7 @@ function Scores({ scores, act, busy }: { scores: LeadScore[]; act: Act; busy: bo
   const each = (item: LeadScore, value: string) => item.accepted ? value : '–';
   return <details className="fleet-options fleet-lead-scores">
     <summary>{uiText(en.fleet_lead_scores)}<span>{scores.length}</span></summary>
-    <p className="fleet-note">{uiText(en.fleet_lead_scores_help, leadLimits.scoreFrom)}</p>
+    <Note className="fleet-note">{uiText(en.fleet_lead_scores_help, leadLimits.scoreFrom)}</Note>
     <div className="table-wrap" tabIndex={0} role="region" aria-label={uiText(en.fleet_lead_scores)}><table>
       <thead><tr>{([en.model, en.fleet_lead_scores_role, en.fleet_lead_scores_accepted, en.fleet_lead_scores_races, en.fleet_lead_scores_cost, en.fleet_lead_scores_time] as const).map(name => <th key={name} scope="col">{uiText(name)}</th>)}</tr></thead>
       <tbody>{[...scores].sort((a, b) => a.role.localeCompare(b.role) || b.accepted - a.accepted).map((item, index) => <tr key={index}>
@@ -809,7 +810,7 @@ export function ClosingQuestion({ closing, busy, cancel, confirm }: { closing: L
   const copies = closing.copies.filter(copy => !copy.commit), versions = closing.copies.filter(copy => copy.commit);
   return <div className="fleet-warning" role="group" aria-label={uiText(copies.length ? en.fleet_lead_closing : en.fleet_lead_closing_versions)}>
     {copies.length > 0 && <><p>{uiText(en.fleet_lead_closing)}</p>{list(copies)}</>}
-    {versions.length > 0 && <><p>{uiText(en.fleet_lead_closing_versions)}</p>{list(versions)}</>}
+    {versions.length > 0 && <><p>{uiText(en.fleet_lead_closing_versions)} {uiText(en.fleet_lead_closing_keep)}</p>{list(versions)}</>}
     <p>{closing.branch ? <>{uiText(en.fleet_lead_closing_stays)} <code>{closing.branch}</code></> : uiText(en.fleet_lead_closing_no_branch)}</p>
     {closing.others && <><p>{uiText(en.fleet_lead_projects_stay)}</p><ul>{closing.others.map(item => <li key={item.folder}><span className="fleet-folder-path">{item.folder}</span> <code>{item.branch}</code></li>)}</ul></>}
     <div className="fleet-row-actions">
@@ -849,7 +850,7 @@ function SaveRecord({ run }: { run: LeadRunView }) {
   };
   return <div className="fleet-lead-record">
     <button className="secondary" disabled={state === 'saving'} onClick={() => void save()}>{uiText(en.fleet_lead_record_save)}</button>
-    <p className="fleet-note" role="status">{uiText(state === 'saved' ? en.fleet_lead_record_saved : en.fleet_lead_record_help)}</p>
+    {state === 'saved' ? <p className="fleet-note" role="status">{uiText(en.fleet_lead_record_saved)}</p> : <Note className="fleet-note">{uiText(en.fleet_lead_record_help)}</Note>}
     {typeof state === 'object' && <p className="error" role="alert">{state.problem}</p>}
   </div>;
 }
@@ -887,7 +888,7 @@ export function LeadPanel({ status, keys, stale, refresh }: { status?: LeadStatu
         <p role="status">{uiText(run.phase === 'running' && run.whole?.state === 'asked' ? en.fleet_lead_whole_asked : phaseText(run))}</p>
         {run.problem && <p className="error">{run.problem}</p>}
         <p className="fleet-note">{presets[run.provider].label} · {modelName(run)}{!leadPaid(run) ? ' · ' + uiText(en.fleet_lead_free)
-          : uiText(run.unknownMicros ? en.fleet_lead_counted_of_cap : en.fleet_spent_of_cap, spent(run.spentMicros), usd(run.capMicros), spent(run.unknownMicros ?? 0)) + (leadCostOpen(run) ? ' · ' + uiText(en.fleet_lead_cost_open) : '')} · {uiText(en.fleet_lead_limits, run.parallel, run.turns, run.minutes)}</p>
+          : ' · ' + uiText(run.unknownMicros ? en.fleet_lead_counted_of_cap : en.fleet_spent_of_cap, spent(run.spentMicros), usd(run.capMicros), spent(run.unknownMicros ?? 0)) + (leadCostOpen(run) ? ' · ' + uiText(en.fleet_lead_cost_open) : '')} · {uiText(en.fleet_lead_limits, run.parallel, run.turns, run.minutes)}</p>
         <p className="fleet-note">{uiText(en.fleet_lead_from)} <code>{run.commit.slice(0, 12)}</code></p>
       </div>
       {status?.set && <Projects set={status.set} run={run} act={act} busy={blocked}/>}
@@ -960,7 +961,7 @@ export function FullAutonomySetting() {
             <li>{uiText(en.fleet_autonomy_warning_money)}</li>
             <li>{uiText(en.fleet_autonomy_warning_mistakes)}</li>
           </ul>
-          <p>{uiText(en.fleet_autonomy_warning_limits)}</p>
+          <p>{uiText(en.fleet_autonomy_warning_limits)} {uiText(en.fleet_autonomy_warning_yours)}</p>
         </div>
         <label className="checkbox"><input type="checkbox" checked={read} onChange={event => setRead(event.target.checked)}/>{uiText(en.fleet_autonomy_understand)}</label>
         <div className="form-actions">

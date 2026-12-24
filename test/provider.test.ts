@@ -146,12 +146,12 @@ it.each(['reasoning_content', 'reasoning'])('streams %s separately from the answ
 });
 
 it.each([
-  [undefined, '', "Can't reach Mock. Make sure it's running, then try again."],
+  [undefined, '', "Can’t reach Mock. Make sure it’s running, then try again."],
   [409, 'no models loaded', 'Mock is running, but no model is loaded. Load one, then try again.'],
   [401, '', "Mock turned down the API key. Check it in Settings > Model connection."],
   [403, '', "Mock turned down the API key. Check it in Settings > Model connection."],
-  [429, '', "Mock says you've hit a limit. Wait a minute, then try again."],
-  [400, 'This model does not support images', "This model can't read images. Pick a vision model, or remove the image."],
+  [429, '', "Mock says you’ve hit a limit. Wait a minute, then try again."],
+  [400, 'This model does not support images', "This model can’t read images. Pick a vision model, or remove the image."],
   [400, '{"error":{"message":"API key expired. Please renew the API key.","status":"INVALID_ARGUMENT"}}',
     "Mock turned down the API key. Check it in Settings > Model connection."],
   [400, '{"error":{"message":"API key not valid. Please pass a valid API key."}}', "Mock turned down the API key. Check it in Settings > Model connection."],
@@ -167,7 +167,7 @@ it('explains a wrong endpoint and a closed loopback listener', async () => {
     response.end('unused route');
   });
   await expect(streamChat(connection, undefined, [], AbortSignal.timeout(1000), () => {}))
-    .rejects.toThrow("Couldn't find the model server at that address. Check the address and model in Settings > Model connection.");
+    .rejects.toThrow("Couldn’t find the model server at that address. Check the address and model in Settings > Model connection.");
   await new Promise<void>(resolve => { server!.close(() => resolve()); server!.closeAllConnections(); });
   server = undefined;
   await expect(streamChat(connection, undefined, [], AbortSignal.timeout(1000), () => {}))
@@ -222,5 +222,5 @@ it('accepts finish_reason followed by EOF and rejects unreadable output without 
   });
   expect(await streamChat(connection, undefined, [], AbortSignal.timeout(1000), () => {})).toMatchObject({ content: 'Finished' });
   await expect(streamChat(connection, undefined, [], AbortSignal.timeout(1000), () => {}))
-    .rejects.toThrow("The model sent a reply Orbit couldn't read. Check the server and try again.");
+    .rejects.toThrow("The model sent a reply Orbit couldn’t read. Check the server and try again.");
 });

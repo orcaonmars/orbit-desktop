@@ -94,7 +94,7 @@ export function TalkButton({ connection, setGoal, setActive }: {
   }
 
   return <div className="quick-settings">
-    <p className="muted">{uiText(en.hold_for_up_to_12_seconds_wait_for_microphone)}{local ? uiText(en.voice_stays_on_this_pc) : uiText(en.drive_voice_upload_disclosure, connection?.name)}</p>
+    <p className="muted">{uiText(en.hold_for_up_to_12_seconds_wait_for_microphone)}{' '}{local ? uiText(en.voice_stays_on_this_pc) : uiText(en.drive_voice_upload_disclosure, connection?.name)}</p>
     <div className="form-grid">
       {canSend && <label>{uiText(en.voice_processing)}<select disabled={phase !== 'idle'} value={source}
         onChange={e => setSource(e.target.value === 'service' ? 'service' : 'pc')}>

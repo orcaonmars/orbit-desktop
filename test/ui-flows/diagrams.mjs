@@ -124,7 +124,7 @@ export async function diagrams(client, page) {
       await preview(page).evaluate(() => { for (const item of document.querySelectorAll('#drawing *')) item.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); });
       assert.equal(await preview(page).evaluate(() => window.hit), undefined, title);
     } else {
-      assert.match(outcome, /couldn't be drawn/, title);
+      assert.match(outcome, /couldn’t be drawn/, title);
       assert.equal(await page.locator('.canvas-preview iframe').count(), 0);
       assert.equal(await page.locator('.canvas-source code').innerText(), text, title + ' keeps its text');
     }

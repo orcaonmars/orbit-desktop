@@ -56,10 +56,10 @@ describe('ProjectPage', () => {
 
   it('stops adding files at twenty', () => {
     const full = page(project({ files: Array.from({ length: 20 }, (_, index) => file('f' + index)) }));
-    expect(full).toMatch(/<button type="button" class="secondary" disabled="">.*? Add files<\/button>/);
+    expect(full).toMatch(/<button type="button" class="secondary" disabled="">.*?Add files<\/button>/);
     const room = page(project({ files: Array.from({ length: 19 }, (_, index) => file('f' + index)) }));
     expect(room).not.toContain('disabled=""');
-    expect(room).toMatch(/<button type="button" class="secondary"><svg[^]*? Add files<\/button>/);
+    expect(room).toMatch(/<button type="button" class="secondary"><svg[^]*?Add files<\/button>/);
   });
 });
 
@@ -135,6 +135,6 @@ describe('DropOverlay', () => {
   it('tells the user what can be dropped', () => {
     const html = renderToStaticMarkup(<DropOverlay/>);
     expect(html).toContain('<strong>Drop files here</strong>');
-    expect(html).toContain('Prepare up to 500 photos. Send up to 10 files and 12 MB of photos at once. Supported models can review larger sets in batches.');
+    expect(html).toContain('Up to 500 photos, or 10 files and 12 MB at once. Some models read larger sets in batches.');
   });
 });

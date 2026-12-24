@@ -43,11 +43,11 @@ describe('continuity status edge cases', () => {
 
 describe('history notice edge cases', () => {
   it('prefers the session-only warning over everything else', () => {
-    expect(historyNotice({ unreadable: true, skippedChats: 3, settingsReset: true }, true)).toMatch(/won't be saved/);
+    expect(historyNotice({ unreadable: true, skippedChats: 3, settingsReset: true }, true)).toMatch(/won’t be saved/);
   });
 
   it('words skipped chats in singular and plural with and without reset settings', () => {
-    expect(historyNotice({ skippedChats: 1, settingsReset: false })).toBe("1 saved chat couldn't be read and was left out. A copy is kept on this PC.");
+    expect(historyNotice({ skippedChats: 1, settingsReset: false })).toBe("1 saved chat couldn’t be read and was left out. A copy is kept on this PC.");
     expect(historyNotice({ skippedChats: 2, settingsReset: true })).toMatch(/^2 saved chats .* were left out, and some settings were reset\./);
   });
 

@@ -1857,3 +1857,11 @@ input[type=checkbox]:disabled { opacity:.5; cursor:default; }
   .settings-nav { position:static; display:flex; overflow-x:auto; scrollbar-width:none; gap:var(--space-1); padding-bottom:var(--space-2); border-bottom:1px solid var(--rule); }
   .settings-nav button { white-space:nowrap; flex:none; }
 }
+.more-text { min-width:0; margin-top:var(--space-1); color:var(--muted); font-size:var(--type-note); }
+.more-text > summary { width:max-content; max-width:100%; cursor:pointer; }
+.more-text > div { margin-top:var(--space-1); overflow-wrap:anywhere; }
+.more-text > div > :is(p, code) { display:block; margin:0; }
+.more-text > div > p + code { margin-top:var(--space-1); }
+:is(.form-actions, .task-options-retry) > .more-text { flex:1 0 100%; }
+.settings-toggle .more-text { margin-left:var(--space-6); }
+.fleet-field { display:grid; gap:var(--space-2); align-content:start; min-width:0; }

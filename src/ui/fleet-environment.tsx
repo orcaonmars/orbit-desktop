@@ -2,6 +2,7 @@ import * as en from './locales/en';
 import { useEffect, useId, useState } from 'react';
 import { environmentLimits, type FleetEnvironment, type FleetTask } from '../fleet-types';
 import { message as uiText } from './locale';
+import { Note } from './text';
 
 const rows = (text: string) => text.split('\n').map(line => line.trim()).filter(Boolean);
 /** NAME=value lines as the owner typed them. A line that isn't one gives nothing, so it can't be lost without a word. */
@@ -47,7 +48,7 @@ export function ProjectEnvironment({ folder }: { folder: string }) {
   return <details className="fleet-wide fleet-options">
     <summary>{uiText(en.fleet_env_title)}<span>{(saved && count(saved)) || ''}</span></summary>
     <div className="fleet-form">
-      <p className="fleet-note fleet-wide">{uiText(en.fleet_env_help)}</p>
+      <div className="fleet-wide"><Note className="fleet-note">{uiText(en.fleet_env_help)}</Note></div>
       <label className="fleet-wide">{uiText(en.fleet_env_setup)}<textarea rows={3} spellCheck={false} value={setup} disabled={!saved} onChange={event => setSetup(event.target.value)}/></label>
       <label className="fleet-wide">{uiText(en.fleet_env_variables)}<textarea rows={3} spellCheck={false} value={variables} disabled={!saved} aria-describedby={values} onChange={event => setVariables(event.target.value)}/></label>
       <p className="fleet-note fleet-wide" id={values}>{uiText(en.fleet_env_variables_help)}</p>

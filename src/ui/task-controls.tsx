@@ -95,7 +95,7 @@ export function TaskControls({ thread, connection, close, save, reads }: {
       }}><option value="">{uiText(en.model_default)}</option>{efforts.map(level => <option value={level} key={level}>{uiText(effortLabels[level])}</option>)}</select></label>}
     {model && <small>{uiText(en.current_model, model)}</small>}
     <TimeBudget minutes={value.budgetMinutes} change={budgetMinutes => set({ ...value, budgetMinutes })}/>
-    <small>{uiText(en.each_run_includes_retries)}{task ? uiText(en.the_clock_pauses_for_approvals) : ''}{uiText(en.resume_starts_a_fresh_budget)}</small>
+    <small>{uiText(en.each_run_includes_retries)}{task ? ' ' + uiText(en.the_clock_pauses_for_approvals) : ''} {uiText(en.resume_starts_a_fresh_budget)}</small>
     <label>{uiText(en.search_the_web)}<input type="checkbox" checked={Boolean(value.webSearch)} disabled={Boolean(searchProblem) && !value.webSearch}
       aria-describedby="web-search-note" onChange={event => set({ ...value, webSearch: event.target.checked || undefined })}/></label>
     <small id="web-search-note">{searchProblem ? searchLabel ? uiText(searchLabel) : searchProblem : uiText(en.the_provider_runs_the_search_and_may_charge_for)}</small>
@@ -132,7 +132,7 @@ export function TaskControls({ thread, connection, close, save, reads }: {
       {info && <small>{info.agents.join(' · ') || uiText(en.add_a_markdown_file_to_orbit_agents_to_delegate)}</small>}
       <h3>{uiText(en.project_hooks)}</h3>
       {info && !info.hooks.length && <small>{uiText(en.add_commands_to_orbit_hooks_json_to_check_tools)}</small>}
-      {info?.hooks.map((hook, index) => <div key={index}>{hook.event} · {hook.timeout / 1000}{uiText(en.s)}<pre>{hook.command}</pre></div>)}
+      {info?.hooks.map((hook, index) => <div key={index}>{hook.event} · {uiText(en.s, hook.timeout / 1000)}<pre>{hook.command}</pre></div>)}
       {!!info?.hooks.length && <small id="hook-trust-note">{uiText(en.trusted_commands_run_locally_with_your_account_and_can)}</small>}
       {info && (!!info.hooks.length || value.trusted) && <label>{uiText(en.trust_these_hooks_for_this_task)}<input type="checkbox" checked={!!value.trusted && value.trusted === info.digest}
           aria-describedby={info.hooks.length ? 'hook-trust-note' : undefined}

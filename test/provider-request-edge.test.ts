@@ -159,7 +159,7 @@ describe('request building per provider kind', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(new ReadableStream({ cancel() { cancelled = true; } }),
       { headers: { 'content-type': 'application/json' } })));
     await expect(streamChat(connection('openai'), fakeKey(), [user('hi')], new AbortController().signal, () => {}))
-      .rejects.toThrow("couldn't read");
+      .rejects.toThrow("couldn’t read");
     expect(cancelled).toBe(true);
   });
 });

@@ -72,8 +72,8 @@ it('lists files that later commits changed too under their own label, in both la
 it('names each paid request that Orbit may send twice, right before Continue', () => {
   const unfinished = [{ kind: 'review' as const, provider: 'openai' as const, model: 'gpt-5-mini', task: 2 }];
   const html = render(run({ phase: 'interrupted', unfinished }));
-  expect(html).toMatch(/you may be billed a second time\..*Reviews · Task 2 · OpenAI · <bdi>.*Continue<\/button>/s);
-  expect(render(run({ phase: 'interrupted' }))).not.toContain('billed a second time');
+  expect(html).toMatch(/bill them a second time\..*Reviews · Task 2 · OpenAI · <bdi>.*Continue<\/button>/s);
+  expect(render(run({ phase: 'interrupted' }))).not.toContain('bill them a second time');
   const plan = render(run({ phase: 'stopped', unfinished: [{ kind: 'plan', provider: 'openai', model: 'gpt-5-mini' }] }));
   expect(plan).toContain('a new run sends another one');
   expect(plan).toContain('Planning · OpenAI');
@@ -82,11 +82,11 @@ it('names each paid request that Orbit may send twice, right before Continue', (
 it('names a paid worker that was between replies, with what it already cost, right before Continue', () => {
   const use = { kind: 'work' as const, provider: 'openai' as const, model: 'gpt-5-mini', idle: true as const };
   const html = render(run({ phase: 'interrupted', unfinished: [{ ...use, task: 1, paid: { micros: 5_000 } }, { ...use, task: 2, paid: { micros: 0, unknown: true } }] }));
-  expect(html).toMatch(/already paid for when Orbit closed.*that costs more\..*Task 1 .*US\$0\.0050 already spent.*Task 2 .*Already spent: unknown.*Continue<\/button>/s);
-  expect(html).toContain('goes on from the files that are left, or starts the task again if it can’t');
-  expect(html).not.toContain('billed a second time');
+  expect(html).toMatch(/already paid for when Orbit closed.*Continuing costs more.*Task 1 .*US\$0\.0050 already spent.*Task 2 .*Already spent: unknown.*Continue<\/button>/s);
+  expect(html).toContain('another worker goes on, or starts again');
+  expect(html).not.toContain('bill them a second time');
   const both = render(run({ phase: 'interrupted', unfinished: [{ ...use, idle: undefined, task: 1, paid: { micros: 5_000, unknown: true } }, { ...use, task: 2, paid: { micros: 20_000 } }] }));
-  expect(both).toMatch(/billed a second time\..*US\$0\.0050 already spent · Part of the cost is unknown.*that costs more\..*US\$0\.02 already spent/s);
+  expect(both).toMatch(/bill them a second time\..*US\$0\.0050 already spent · Part of the cost is unknown.*Continuing costs more.*US\$0\.02 already spent/s);
 });
 
 it('disables decisions while the view is stale but always leaves Stop available', () => {
@@ -169,7 +169,7 @@ it('shows what the review of all changes together found, or that nobody did one'
 it('shows the checks as a clear report and offers Stop only while they run', async () => {
   const ready = (patch: Partial<LeadRunView>) => render(run({ phase: 'ready', branch: 'orbit/lead-1', checks: { commands: ['npm.cmd ci', 'npm.cmd run test'], saved: true }, ...patch }));
   let html = ready({});
-  for (const text of ['Test the combined result', 'npm.cmd run test</textarea>', 'Run checks', 'Turn off checks', 'code the workers wrote']) expect(html).toContain(text);
+  for (const text of ['Test the combined result', 'npm.cmd run test</textarea>', 'Run checks', 'Turn off checks', 'the workers’ code']) expect(html).toContain(text);
   const check: NonNullable<LeadRunView['check']> = { state: 'failed', at: 1, branch: 'main', commit: 'c'.repeat(40),
     steps: [{ command: 'npm.cmd ci', state: 'passed', ms: 1500 }, { command: 'npm.cmd run test', state: 'failed', ms: 300, exitCode: 1, output: '<b>1 failed</b>' }] };
   html = ready({ check });
@@ -285,7 +285,7 @@ it('lists what clearing a run deletes and what stays', () => {
   expect(other).toContain('no branch with accepted work');
   const commit = 'c'.repeat(40);
   const race = show({ run: 'run', copies: [{ task: 1, name: 'Reader', state: 'skipped', commit, model: 'gpt-5-mini', files: ['src/new.md'] }] });
-  for (const text of ['finished race versions', 'gpt-5-mini', 'git branch kept-cccccccccccc ' + commit, 'src/new.md', 'Clear anyway']) expect(race).toContain(text);
+  for (const text of ['race versions aren’t in the result', 'gpt-5-mini', 'git branch kept-cccccccccccc ' + commit, 'src/new.md', 'Clear anyway']) expect(race).toContain(text);
   expect(race).not.toMatch(/workers’ copies|Delete copies/);
 });
 

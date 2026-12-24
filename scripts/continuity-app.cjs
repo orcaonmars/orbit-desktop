@@ -260,7 +260,7 @@ async function check(win) {
           && node.getBoundingClientRect().top >= 0 && node.scrollHeight <= node.clientHeight + 1;
         return { caption: visible(caption), review: visible(review), send: visible(send), text: caption.textContent };
       })()`);
-      assert.match(layout.text, /Your messages and files go to Demo Connection/);
+      assert.match(layout.text, /Sent to Demo Connection\./);
       assert.deepEqual({ caption: layout.caption, review: layout.review, send: layout.send },
         { caption: true, review: true, send: true });
     };

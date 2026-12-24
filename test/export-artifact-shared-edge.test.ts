@@ -121,7 +121,7 @@ describe('shared helpers', () => {
   });
 
   it('explains unreadable and oversized files', () => {
-    expect(unreadableFile('x.bin')).toMatch(/^Orbit can't read x\.bin\./);
+    expect(unreadableFile('x.bin')).toMatch(/^Orbit can’t read x\.bin\./);
     expect(uploadTooLarge('scan.pdf', 'pdf')).toBe('scan.pdf is too big. The limit for PDFs is ' + uploadSizeMB.pdf + ' MB.');
     expect(uploadTooLarge('a.txt', 'text')).toContain('text files');
   });
