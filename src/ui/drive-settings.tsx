@@ -129,7 +129,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
         : mode === 'guide' ? uiText(en.mark_up_to_three_controls_in_order_you_do)
         : mode === 'semantic' ? uiText(en.name_a_visible_navigation_button_or_tab_such_as)
         : mode === 'ask' ? uiText(en.press_f8_to_confirm_each_step) : uiText(en.drive_runs_safe_steps_and_counts_down)}
-        {' '}{uiText(en.move_to_pause_press_esc_twice_to_stop_sessions)}</p>
+        {' '}{uiText(mode === 'ask' || mode === 'drive' ? en.move_to_pause_press_esc_twice_to_stop_sessions : en.move_to_pause_press_esc_twice_to_stop)}</p>
       <div className="form-actions">
         {busy ? <button className="secondary" onClick={() => void window.orbit.driveStop()}>{uiText(en.stop_drive)}</button>
           : <button className="primary" disabled={speaking || !goal.trim() || (mode !== 'semantic' && !connection?.model)} onClick={() => void start()}>
