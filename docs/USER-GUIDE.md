@@ -75,6 +75,14 @@ Type `/` to browse commands. `/clear` starts a new conversation and keeps the cu
 
 Use `/fork` to copy a saved chat, `/export` to save Markdown, and `/recap` or `/side your question` to get an answer outside the transcript. During a reply, press Tab to queue a text follow-up, up to 10 per chat. Queued follow-ups are saved with the chat: if Orbit closes or crashes, the reply continues when it opens again and the follow-ups send after it. In Act, `!` followed by a command opens a review card.
 
+#### Make a picture
+
+In a chat, type `/picture` and a description, or choose **+ → Make a picture**. You need an OpenAI or Google Gemini connection with your own API key. Choose the image model, shape and detail, and Orbit shows about what the picture costs. Nothing is sent until you choose **Make picture**, and then only the description is. Orbit sends one request and never repeats it by itself. **Try again** shows the price first and keeps the earlier picture.
+
+The picture stays on this PC. Select it to see it larger or save a copy. Chat models get neither the picture nor its description. If a request is stopped or lost, the chat says that the service may still charge for it.
+
+#### Your own commands
+
 Save a custom command as a Markdown file in `.orbit/commands` in a project or in the `commands` folder in Orbit's data folder. The file name becomes the command. The optional first line `description: ...` sets the menu text. Use `$ARGUMENTS` where the words after the command go.
 
 #### Skills

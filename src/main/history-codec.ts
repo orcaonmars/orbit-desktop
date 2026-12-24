@@ -138,7 +138,8 @@ function recoverThread(value: unknown, connections: AppData['connections']): Thr
       turn.status = 'cancelled';
       // Orbit closed without a goodbye. A hosted service may still have counted this request.
       const connection = connections.find(item => item.id === thread.connectionId);
-      if (connection && mayBeBilled({ ...connection, model: turn.model ?? connection.model }, undefined)) turn.usage ??= { costUnknown: true };
+      if (turn.picture) turn.usage ??= { costUnknown: true };
+      else if (connection && mayBeBilled({ ...connection, model: turn.model ?? connection.model }, undefined)) turn.usage ??= { costUnknown: true };
     }
   }
   return thread;

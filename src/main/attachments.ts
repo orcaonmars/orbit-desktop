@@ -196,7 +196,7 @@ export class AttachmentStore {
     }
   }
 
-  async add(value: unknown, input: unknown, image: boolean, temporary = false, draft = true): Promise<Attachment> {
+  async add(value: unknown, input: unknown, image: boolean, temporary = false, draft = true, longest = 2048): Promise<Attachment> {
     const name = displayName(value);
     if (!(input instanceof Uint8Array)) throw new Error(unreadableFile(name));
     const bytes = Buffer.from(input.buffer, input.byteOffset, input.byteLength);
@@ -233,7 +233,7 @@ export class AttachmentStore {
       };
       if (kind === 'image') {
         const result = this.#inspect(bytes);
-        if (!result.width || !result.height || Math.max(result.width, result.height) > 2048) throw new Error(unreadableFile(name));
+        if (!result.width || !result.height || Math.max(result.width, result.height) > longest) throw new Error(unreadableFile(name));
         file.mime = startsWith(bytes, png) ? 'image/png' : 'image/jpeg';
         file.checksum = createHash('sha256').update(bytes).digest('hex');
         file.width = result.width;

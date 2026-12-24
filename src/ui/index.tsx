@@ -104,6 +104,7 @@ const PhotoBatches = lazy(() => import('./photo-batch-review'));
 const ScreenshotPresets = lazy(() => import('./screenshot-review').then(({ ScreenshotPresets }) => ({ default: ScreenshotPresets })));
 const ScreenshotReview = lazy(() => import('./screenshot-review').then(({ ScreenshotReview }) => ({ default: ScreenshotReview })));
 const RelayDialog = lazy(() => import('./relay-review'));
+const Pictures = lazy(() => import('./pictures'));
 const Canvas = lazy(() => import('./canvas').then(({ Canvas }) => ({ default: Canvas })));
 const ShortcutsSheet = lazy(() => import('./shortcuts-sheet'));
 const Onboarding = lazy(() => import('./onboarding').then(({ Onboarding }) => ({ default: Onboarding })));
@@ -179,6 +180,7 @@ function App() {
   const [viewImage, setViewImage] = useState<Attachment>();
   const [dropping, setDropping] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [picture, setPicture] = useState<import('./pictures').PictureDraft>();
   const uploadDraft = useUploads();
   const [uploadConfirmation, confirmUpload] = useState<string>();
   const [feedback, setFeedback] = useState<string>();
@@ -787,6 +789,10 @@ function App() {
       if (inTask) setControlsOpen(true); else setStatus(uiText(en.review_copy_9));
       return true;
     }
+    if (name === 'picture') {
+      if (!pending && (mode === 'chat' && thread || await newThread('chat'))) setPicture({ prompt: args });
+      return true;
+    }
     if (name === 'undo') {
       const checkpoint = [...(thread?.steps ?? [])].reverse().find(step => step.checkpoint && step.status === 'approved');
       if (!checkpoint || mode !== 'act') setStatus(uiText(en.review_copy_10));
@@ -970,11 +976,23 @@ function App() {
       setBranchPreview(undefined); setPending(undefined); setOutgoing(''); setStreamText(''); setStreamThinking('');
     }
   }
+  async function makePicture(request: import('../pictures').PictureRequest) {
+    setPicture(undefined);
+    if (!thread || pending) return;
+    setOutgoing(request.prompt); setOutgoingFiles([]); setStreamText(''); setStatus(''); setPending(thread.id);
+    const result = await window.orbit.makePicture(thread.id, request);
+    if (result.ok) record(result.value); else setStatus(result.error);
+    setPending(undefined); setOutgoing('');
+  }
   function retryMessage(message: Message, style?: 'shorter' | 'longer', model?: string) {
     if (!thread) return;
     if (thread.mode !== 'chat') {
       const previous = [...visibleMessages].reverse().find(turn => turn.role === 'user');
       if (previous) void submit(previous.text);
+      return;
+    }
+    if (message.picture) {
+      setPicture({ prompt: thread.messages[thread.messages.indexOf(message) - 1]?.text, again: message });
       return;
     }
     void streamBranch(message, () => window.orbit.retryMessage(thread.id, message.id, style, model));
@@ -1638,6 +1656,9 @@ function App() {
                     <span className="assistant-marker"><Icon name="search"/></span>
                     <div className="answer"><SearchAnswer text={message.text} report={message.search}/>{replyCost(message)}</div>
                   </div>
+                : message.picture
+                ? <Suspense key={message.id} fallback={null}><Pictures message={message} tree={activeTree} open={setViewImage} again={retryMessage}
+                    busy={Boolean(pending)} move={changeBranch}/></Suspense>
                 : message.role === 'tool'
                 ? <ToolOutput key={message.id} step={thread?.steps?.find(step => step.callId === message.toolId)} text={message.text}/>
                 : message.role === 'user' ? <div key={message.id} className="user-row" role="article" aria-label={uiText(en.you)} data-message-id={message.id} tabIndex={-1}>
@@ -1842,6 +1863,7 @@ function App() {
                       {mode !== 'chat' && <button type="button" disabled={!thread?.workspace} onClick={() => {
                         setAddOpen(false); void showFiles();
                       }}>{uiText(en.add_from_workspace)}</button>}
+                      {mode === 'chat' && <button type="button" onClick={() => { setAddOpen(false); void runCommand('picture', ''); }}>{uiText(en.picture_title)}</button>}
                       <button type="button" onClick={() => { setAddOpen(false); setView('library'); }}>{uiText(en.use_a_prompt)}</button>
                     </div>}
                   </div>
@@ -1894,6 +1916,8 @@ function App() {
         </>}
       </main>
     </div>
+    {picture && <Suspense fallback={null}><Pictures draft={picture} connections={data.connections} active={connection?.id}
+      make={makePicture} close={() => setPicture(undefined)}/></Suspense>}
     {relayReview && view === 'thread' && active === relayReview.chat && <Suspense fallback={null}>
       <RelayDialog key={relayReview.token} review={relayReview} answer={(token, approve) => {
         void window.orbit.relayDecision(token, approve).catch(() => setStatus(uiText(en.review_copy_22)));

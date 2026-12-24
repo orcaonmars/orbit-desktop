@@ -252,6 +252,24 @@ if (flow === 'first-run') {
   replace('dictationStart',()=>undefined);
   replace('dictationStop',()=>undefined);
 }
+// A made-up image service: it refuses the first picture and makes the second. Every request is kept with the price it carried.
+const kite = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1536 1024" width="1536" height="1024"><rect width="1536" height="1024" fill="#8fc1e3"/><path d="M0 820Q400 700 800 800T1536 760V1024H0Z" fill="#4d7f52"/><path d="M900 160 1080 400 900 640 720 400Z" fill="#c8372d"/><path d="M900 640Q820 760 640 860" stroke="#fff" stroke-width="8" fill="none"/></svg>';
+if (flow === 'picture') {
+  state.firstRun = false;
+  state.activeConnection = 'museum';
+  state.connections = [{id:'museum',name:'Museum local',kind:'lmstudio',model:'Museum fixture',url:'http://127.0.0.1:1234/v1'},
+    {id:'openai',name:'OpenAI',kind:'openai',model:'gpt-5-mini',url:'https://api.openai.com/v1',keyMask:'••••'},
+    {id:'google',name:'Google Gemini',kind:'google',model:'gemini-3-flash',url:'https://generativelanguage.googleapis.com/v1beta/openai',keyMask:'••••'}];
+  stats.pictures = [];
+  handle('makePicture',(id,request)=>{
+    const thread=state.threads.find(item=>item.id===id), number=stats.pictures.push(request);
+    const {model,shape,detail,prompt}=request, picture={model,shape,detail};
+    thread.messages=[{id:'asked',role:'user',status:'done',text:prompt,displayOnly:true},{id:'picture-'+number,role:'assistant',text:'',displayOnly:true,model,provider:'OpenAI',picture,
+      ...(number===1 ? {status:'error',error:'The service refused to make this picture. Describe it differently, then try again.'}
+        : {status:'done',usage:{input:10,output:1132,total:1142,estimatedUsd:.03401},attachments:[{id:'b'.repeat(32),kind:'image',name:'Picture.png',size:90000,mime:'image/png',width:1536,height:1024}]})}];
+    return thread;
+  });
+}
 const scenes = flow === 'accessibility' || flow === 'pictures';
 const sceneHost = {
   app, state, phone,
@@ -276,7 +294,7 @@ app.whenReady().then(async()=>{
     const type={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'}[extname(file)]??'application/octet-stream';
     try{return new Response(await readFile(file),{headers:{'Content-Type':type}});}catch{return new Response(null,{status:404});}});
   ses.protocol.handle('orbit-preview',request=>previews.handle(request.url,request.method));
-  ses.protocol.handle('orbit-file',request=>flow === 'pictures' ? require('./pictures-host.cjs').photo(new URL(request.url).pathname) : new URL(request.url).pathname==='/sample.thumb.jpg'
+  ses.protocol.handle('orbit-file',request=>flow === 'picture' ? new Response(kite,{headers:{'Content-Type':'image/svg+xml'}}) : flow === 'pictures' ? require('./pictures-host.cjs').photo(new URL(request.url).pathname) : new URL(request.url).pathname==='/sample.thumb.jpg'
     ? new Response(demoPng,{headers:{'Content-Type':'image/png'}})
     : new Response(null,{status:404}));
   window=new BrowserWindow({width:1280,height:840,show:true,webPreferences:{session:ses,contextIsolation:true,sandbox:true,nodeIntegration:false,preload:resolve(__dirname,'../../dist/preload/index.cjs')}});
