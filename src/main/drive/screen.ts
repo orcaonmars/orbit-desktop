@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { driveKinds, isEditor, type DriveApps, type DriveKind } from '../../drive-types';
 import { appAllowed, neverDriven } from './apps';
-import { review, reviewSemantic } from './gate';
+import { onFloor, review, reviewSemantic } from './gate';
 import { guideTargets, type GuideMark } from './guide';
 import { driveLimits, privateText, type Action } from './planner';
 import { decodeNativeTiming } from './timing';
@@ -20,6 +20,8 @@ export interface Control {
   height: number;
   /** Kept so IDs match the helper's list, but never shown to the model or used as a target. */
   hidden?: true;
+  /** The full name Windows gave is on the safety floor, even if the shorter one shown here is not. Never sent to a model. */
+  guarded?: true;
 }
 
 export interface Reading {
@@ -81,6 +83,7 @@ export class ScreenReader {
         if (!text && label.trim()) control.hidden = true;
       } else if (text) control.label = text;
       else { control.label = kind; control.hidden = true; }
+      if (!control.hidden && onFloor(kind, label)) control.guarded = true;
       return control;
     });
     if (!vision && png === '') return { app: name, exe: file, controls };
@@ -116,12 +119,14 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
   let paused = false;
   let pauseTimeout: NodeJS.Timeout | undefined;
   let current: Reading | undefined;
+  // The reading behind the step that just ran, until something else is asked of the helper.
+  let settled: Reading | undefined;
   function close() {
     if (closed) return;
     closed = true;
     clearTimeout(timeout);
     signal.removeEventListener('abort', close);
-    current = undefined;
+    current = settled = undefined;
     clearTimeout(pauseTimeout);
     child.kill();
     pending?.reject(invalid());
@@ -150,7 +155,7 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
           clearTimeout(pauseTimeout);
           clearTimeout(timeout);
           paused = true;
-          current = undefined;
+          current = settled = undefined;
           pending?.reject(invalid());
           pending = undefined;
           interrupt('pause');
@@ -186,7 +191,7 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
       paused = false;
     },
     async read(vision: boolean) {
-      current = undefined;
+      current = settled = undefined;
       if (dry === 'semantic' && vision) throw invalid();
       try {
         const identity = reader.identify(await request('identify', 10_000), apps());
@@ -217,14 +222,34 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
       close();
       throw invalid();
     },
+    /** The same reading again if the window still has the same controls after a step, or undefined if it changed. */
+    async again() {
+      const last = settled;
+      settled = undefined;
+      if (preview || dry === 'semantic' || !last || !appAllowed(last, apps())) throw invalid();
+      const reply = await request('again', 20_000);
+      try {
+        if (closed || paused || signal.aborted || !reply || typeof reply !== 'object' || Object.keys(reply).length !== 2) throw invalid();
+        const { same, focus } = reply as { same: unknown; focus: unknown };
+        if (typeof same !== 'boolean' || !Number.isSafeInteger(focus) || (focus as number) < 0 || (focus as number) > last.controls.length) throw invalid();
+        if (!same) return undefined;
+        current = { ...last, frame: undefined, controls: last.controls.map(item => ({ ...item, focused: item.id === focus })) };
+        return current;
+      } catch { close(); throw invalid(); }
+    },
+    /** Runs one step, or answers `changed` without input when the window no longer matches the reading. */
     async execute(action: Action, askEach: boolean) {
       if (preview || !current || !appAllowed(current, apps()) || action.op === 'done') throw invalid();
       const step = dry === 'semantic' ? reviewSemantic(current, action) : review(current, action, askEach);
-      current = undefined;
-      const result = await request((step.ask ? 'ask ' : 'auto ') + step.line, 35_000);
+      const acted = current;
+      current = settled = undefined;
+      const result = await request({ run: 'auto ', count: 'count ', key: 'ask ' }[step.level] + step.line, 35_000);
       try {
         if (closed || paused || signal.aborted) throw invalid();
-        return decodeNativeTiming(result);
+        if (JSON.stringify(result) === '{"changed":true}') return 'changed' as const;
+        const timing = decodeNativeTiming(result);
+        settled = acted;
+        return timing;
       } catch { close(); throw invalid(); }
     },
   };

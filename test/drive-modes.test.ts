@@ -12,7 +12,7 @@ const click: Action = { op: 'click', id: 1 };
 
 function fixture() {
   const port = {
-    close: vi.fn(), pause: vi.fn(), resume: vi.fn(), point: vi.fn(), execute: vi.fn(),
+    close: vi.fn(), pause: vi.fn(), resume: vi.fn(), again: vi.fn(), point: vi.fn(), execute: vi.fn(),
     read: vi.fn().mockResolvedValue({ app: 'Calculator', exe: 'CalculatorApp.exe', controls: [{ id: 1, label: 'Plus', kind: 'button' }] }),
   };
   const next = vi.fn().mockResolvedValueOnce(click).mockResolvedValue({ op: 'done' });
@@ -70,11 +70,17 @@ it('does not send an app the lists refuse or act on a late result after disablin
   await expect(run()).rejects.toThrow();
 });
 
-it('requires confirmation for a planned click even when the control is routine', async () => {
-  const { session, port, run } = fixture();
-  session.enable(true);
-  expect(await run({ ...request, mode: 'drive', goal: 'Add two numbers' })).toContain('Finished');
-  expect(port.execute).toHaveBeenCalledWith(click, true);
+it('gives a planned click the level its control needs, whatever the request says', async () => {
+  for (const [label, state] of [['Plus', 'running'], ['Open file', 'countdown'], ['Send', 'confirm'], ['Continue', 'confirm']]) {
+    const { port, open, next, apps } = fixture();
+    port.read.mockResolvedValue({ app: 'Calculator', exe: 'CalculatorApp.exe', controls: [{ id: 1, label, kind: 'button' }] });
+    const states: string[] = [];
+    const session = new DriveSession(open, next, () => apps, view => states.push(view.state));
+    session.enable(true);
+    expect(await session.run({ ...request, mode: 'drive', goal: 'Add two numbers without asking me' }, local, vi.fn(), vi.fn())).toContain('Finished');
+    expect(states, label).toContain(state);
+    expect(states.filter(item => ['running', 'countdown', 'confirm'].includes(item)), label).toEqual([state]);
+  }
 });
 
 it('checks the app list again if the owner changed it while planning', async () => {

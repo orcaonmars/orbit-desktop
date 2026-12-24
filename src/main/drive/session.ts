@@ -7,7 +7,7 @@ import { openScreen, RefusedWindow, type Control, type Reading } from './screen'
 import { review, reviewSemantic } from './gate';
 import { guideTargets, planGuide } from './guide';
 import { fastAction } from './fast';
-import { checkGoal, driveLimits, plan, type Action, type KeyReader } from './planner';
+import { checkGoal, driveLimits, plan, planSteps, type Action, type KeyReader } from './planner';
 import { DriveTimer } from './timing';
 
 function validate(raw: unknown): DriveRequest {
@@ -35,6 +35,16 @@ function untilStop<T>(pending: Promise<T>, signal: AbortSignal) {
   });
 }
 
+/** What a planner may answer with: one step, or steps as they arrive. */
+type Planned = Promise<Action> | AsyncIterable<Action>;
+type Planner = (...options: [...Required<Parameters<typeof plan>>, batch: boolean]) => Planned;
+const planner: Planner = (connection, readKey, goal, reading, completed, signal, progress, notes, batch) =>
+  (batch ? planSteps : plan)(connection, readKey, goal, reading, completed, signal, progress, notes);
+async function* stepsOf(planned: Planned) {
+  if (Symbol.asyncIterator in planned) yield* planned;
+  else yield await planned;
+}
+
 export type DriveWatcher = (view: DriveView, avoid?: DriveOverlayPoints) => void;
 
 export class DriveSession {
@@ -53,7 +63,7 @@ export class DriveSession {
     this.handleControl?.(action, id);
   }
 
-  constructor(private readonly open = openScreen, private readonly next = plan,
+  constructor(private readonly open = openScreen, private readonly next: Planner = planner,
     private readonly apps: () => DriveApps = () => ({ only: [], never: [] }),
     private readonly watch: DriveWatcher = () => {},
     private readonly presented: (id: number, signal: AbortSignal) => Promise<void> = async () => {},
@@ -110,7 +120,10 @@ export class DriveSession {
     const controller = this.active = new AbortController();
     this.taskActive = source === 'task';
     const signal = controller.signal;
-    const deadline = setTimeout(() => controller.abort(), 120_000);
+    const live = mode === 'drive' || mode === 'ask';
+    const minutes = live ? driveLimits.minutes : 2;
+    const ends = Date.now() + minutes * 60_000;
+    const deadline = setTimeout(() => controller.abort(), minutes * 60_000);
     const timer = new DriveTimer();
     if (source === 'settings') this.timing = undefined;
     let port: ReturnType<typeof openScreen> | undefined;
@@ -119,7 +132,7 @@ export class DriveSession {
     const steps = () => done.length ? ': ' + done.join('; ') + '.' : '.';
     let app = '', exe = '';
     let pointing = false;
-    const interactive = mode === 'drive' || mode === 'ask' || mode === 'semantic';
+    const interactive = live || mode === 'semantic';
     let controlId = ++this.serial;
     let interrupted = false;
     let rejected = false;
@@ -131,7 +144,9 @@ export class DriveSession {
     const center = (target: Control) => ({ x: target.x + Math.floor(target.width / 2), y: target.y + Math.floor(target.height / 2) });
     const show = (state: DriveView['state'], next = '', message = '', target?: Control | Control[], marks?: string[]) => {
       const avoid = Array.isArray(target) ? target.map(center) : target ? center(target) : undefined;
-      try { this.watch({ state, app, proposalId, controlId: interactive ? controlId : undefined, preview: mode === 'dry' || mode === 'guide', guide: mode === 'guide', next, marks, steps: done.slice(-4), message }, avoid); } catch { /* display only */ }
+      try { this.watch({ state, app, proposalId, controlId: interactive ? controlId : undefined, preview: mode === 'dry' || mode === 'guide', guide: mode === 'guide', next, marks, steps: done.slice(-4), message,
+        ...(live && { budget: { step: Math.min(done.length + 1, driveLimits.steps), steps: driveLimits.steps, minutes: Math.max(1, Math.ceil((ends - Date.now()) / 60_000)) } }),
+        ...(state === 'countdown' && { seconds: driveLimits.countdown }) }, avoid); } catch { /* display only */ }
     };
     const end = (state: DriveView['state'], message: string) => {
       proposalId = undefined;
@@ -180,6 +195,8 @@ export class DriveSession {
       signal.throwIfAborted();
       port = this.open(true, signal, reason => reason === 'pause' ? pause(true) : controller.abort(), 'any', mode === 'guide' ? speakGuide ? 'guide-voice' : 'guide' : mode === 'semantic' ? mode : mode === 'dry', this.apps);
       const completed: Action[] = [];
+      // Readings in a row that went out of date before their step could run.
+      let stale = 0;
       while (completed.length < driveLimits.steps) {
         signal.throwIfAborted();
         if (waiting) {
@@ -193,10 +210,11 @@ export class DriveSession {
           acknowledged = false;
         }
         const stepSignal = AbortSignal.any([signal, phase.signal]);
+        const batch = new AbortController();
         try {
           show('reading');
           stepSignal.throwIfAborted();
-          const reading = await timer.measure('observation', () => port!.read(vision));
+          let reading = await timer.measure('observation', () => port!.read(vision));
           // The display name alone does not identify the window's program. Recheck
           // owner policy on each reading, and after any time spent planning.
           const check = () => {
@@ -225,57 +243,73 @@ export class DriveSession {
             await sleep(8000, undefined, { signal: stepSignal });
             return end('finished', 'Guide ended. No input sent.');
           }
-          let streamed = false;
           let planning = true;
-          const action = await timer.measure('planning', async () => mode === 'semantic' ? fastAction(goal, reading, completed)
-            : connection && await untilStop(this.next(connection, readKey, goal, reading, completed, stepSignal,
-            text => {
-              streamed = true;
+          const lines = mode === 'semantic' ? undefined : connection && stepsOf(this.next(connection, readKey, goal, reading, completed,
+            AbortSignal.any([stepSignal, batch.signal]), text => {
               if (planning && !stepSignal.aborted) show('planning', streamedStep(text, reading));
-            }, notes), stepSignal));
-          planning = false;
-          check();
-          if (!action) return end('stopped', 'Name one visible navigation button or tab. No input sent.');
-          if (mode === 'semantic' && action.op !== 'click' && action.op !== 'done')
-            return end('stopped', 'Pointer-free can only use a named navigation button or tab. No input sent.');
-          if (action.op === 'type' && !goal.includes(action.text)) throw new Error();
-          // Only the owner's direct one-step Settings request can name a click.
-          // Screen text, task goals and planned input never count as that consent.
-          const direct = source === 'settings' && mode === 'drive' ? fastAction(goal, reading, completed, false) : undefined;
-          const namedClick = action.op === 'click' && direct?.op === 'click' && direct.id === action.id;
-          const namedScroll = action.op === 'scroll' && direct?.op === 'scroll' && direct.id === action.id && direct.ticks === action.ticks;
-          // All planned actions, including waits and scrolling, need local review.
-          const step = mode === 'semantic' && action.op !== 'done' ? reviewSemantic(reading, action)
-            : review(reading, action, streamed || interrupted || mode === 'ask' || !(namedClick || namedScroll));
-          const label = action.op === 'wait' ? step.line : action.op === 'type'
-            ? 'Type in control ' + action.id : step.summary.split(' · ').slice(1).join(' · ');
-          if (mode === 'dry') {
-            const summary = action.op === 'type' ? app + ' · ' + label : step.summary;
-            return end('finished', 'Dry-run · ' + summary + ' · No input sent.');
+            }, notes, mode !== 'dry'));
+          for (let first = true; completed.length < driveLimits.steps; first = false) {
+            const action = await timer.measure('planning', async () => {
+              if (mode === 'semantic') return fastAction(goal, reading, completed);
+              if (!lines) return undefined;
+              try { return (await untilStop(lines.next(), stepSignal)).value || undefined; }
+              catch (error) {
+                // Steps that already ran stand. Drive reads the window again rather than trust the rest of a broken reply.
+                if (first || stepSignal.aborted) throw error;
+                return undefined;
+              }
+            });
+            planning = false;
+            check();
+            if (!action && !first) break;
+            if (!action) return end('stopped', 'Name one visible navigation button or tab. No input sent.');
+            if (!first) {
+              // Later lines were planned from the first reading. They stand only while the window still has the same controls.
+              const same = await timer.measure('observation', () => port!.again());
+              check();
+              if (!same) break;
+              reading = same;
+              proposalId = ++this.serial;
+            }
+            if (mode === 'semantic' && action.op !== 'click' && action.op !== 'done')
+              return end('stopped', 'Pointer-free can only use a named navigation button or tab. No input sent.');
+            if (action.op === 'type' && !goal.includes(action.text)) throw new Error();
+            // Orbit's own rules decide what a step needs. Neither the request, the screen nor a model can lower it, and
+            // after a pause every remaining step waits for F8.
+            const step = mode === 'semantic' && action.op !== 'done' ? reviewSemantic(reading, action)
+              : review(reading, action, interrupted || mode === 'ask');
+            const label = action.op === 'wait' ? step.line : action.op === 'type'
+              ? 'Type in control ' + action.id : step.summary.split(' · ').slice(1).join(' · ');
+            if (mode === 'dry') {
+              const summary = action.op === 'type' ? app + ' · ' + label : step.summary;
+              return end('finished', 'Dry-run · ' + summary + ' · No input sent.');
+            }
+            const pointer = action.op === 'click' || action.op === 'scroll'
+              ? reading.controls.find(item => item.id === action.id) : undefined;
+            if (action.op === 'done') return end('finished', 'Finished in ' + app + ' after ' + completed.length + ' steps' + steps());
+            show(step.level === 'key' ? 'confirm' : step.level === 'count' ? 'countdown' : 'running', label, '', pointer);
+            check();
+            if (proposalId === undefined) throw new Error();
+            const shownId = proposalId;
+            await timer.measure('display', () => this.presented(shownId, stepSignal));
+            check();
+            const receipt = await port.execute(action, interrupted || mode === 'ask' || mode === 'semantic');
+            stepSignal.throwIfAborted();
+            proposalId = undefined;
+            if (receipt === 'changed') {
+              if (mode === 'semantic' || ++stale >= 5) throw new Error();
+              break;
+            }
+            stale = 0;
+            timer.native(receipt);
+            completed.push(action);
+            done.push(label);
+            if (mode === 'semantic') return end('finished', 'Used one control without moving the pointer' + steps());
+            await timer.measure('settle', () => sleep(250, undefined, { signal: stepSignal }));
           }
-          const pointer = action.op === 'click' || action.op === 'scroll'
-            ? reading.controls.find(item => item.id === action.id) : undefined;
-          if (action.op === 'done') return end('finished', 'Finished in ' + app + ' after ' + completed.length + ' steps' + steps());
-          show(step.ask ? 'confirm' : 'running', label, '', pointer);
-          check();
-          if (proposalId === undefined) throw new Error();
-          const shownId = proposalId;
-          await timer.measure('display', () => this.presented(shownId, stepSignal));
-          check();
-          // F8 is the only approval for a proposal. A direct, already named
-          // navigation request gets a short opportunity to cancel as well.
-          if (!step.ask) await sleep(1500, undefined, { signal: stepSignal });
-          check();
-          timer.native(await port.execute(action, step.ask));
-          stepSignal.throwIfAborted();
-          proposalId = undefined;
-          completed.push(action);
-          done.push(label);
-          if (mode === 'semantic') return end('finished', 'Used one control without moving the pointer' + steps());
-          await timer.measure('settle', () => sleep(250, undefined, { signal: stepSignal }));
         } catch (error) {
           if (!waiting || signal.aborted) throw error;
-        }
+        } finally { batch.abort(); }
       }
       return end('stopped', 'Stopped at the ' + driveLimits.steps + '-step limit in ' + app + steps());
     } catch (error) {

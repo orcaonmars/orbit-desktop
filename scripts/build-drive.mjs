@@ -10,7 +10,8 @@ if (process.platform === 'win32') {
     execFileSync(join(runtime, 'csc.exe'), ['/nologo', '/target:exe', '/platform:x64', '/optimize+',
       '/out:' + output, '/reference:System.Drawing.dll', '/reference:System.Windows.Forms.dll',
       '/reference:System.Web.Extensions.dll', ...references, join('src', 'main', 'drive', 'Screen.cs'),
-      join('src', 'main', 'drive', 'Hands.cs'), join('src', 'main', 'drive', 'Voice.cs'), ...extra],
+      join('src', 'main', 'drive', 'Hands.cs'), join('src', 'main', 'drive', 'Voice.cs'), join('src', 'main', 'drive', 'Gate.cs'),
+      '/resource:' + join('src', 'main', 'drive', 'gate-words.json') + ',gate-words.json', ...extra],
     { windowsHide: true, stdio: 'inherit' });
   }
   const picker = join('src', 'main', 'quick-snip', 'Picker.cs');
@@ -22,7 +23,8 @@ if (process.platform === 'win32') {
   } else if (process.argv.includes('--test-screen')) {
     mkdirSync('.cache', { recursive: true });
     const fixture = join('.cache', 'drive-screen-test.exe');
-    compile(fixture, ['/main:ScreenFixture', join('test', 'drive', 'ScreenFixture.cs')]);
+    compile(fixture, ['/main:ScreenFixture', join('test', 'drive', 'ScreenFixture.cs'),
+      '/resource:' + join('test', 'fixtures', 'drive-gate-names.json') + ',names.json', '/resource:' + join('test', 'fixtures', 'drive-gate-cases.json') + ',cases.json']);
     execFileSync(fixture, [], { windowsHide: true, stdio: 'inherit' });
   } else {
     compile(join('dist', 'main', 'OrbitDrive.exe'));

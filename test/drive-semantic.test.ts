@@ -9,7 +9,7 @@ const request = { mode: 'semantic', goal: 'Click Plus', vision: false };
 
 function fixture() {
   const port = { read: vi.fn().mockResolvedValue(reading), execute: vi.fn(), point: vi.fn(), close: vi.fn(),
-    pause: vi.fn(), resume: vi.fn() };
+    pause: vi.fn(), resume: vi.fn(), again: vi.fn() };
   const open = vi.fn(() => port);
   const plan = vi.fn();
   const present = vi.fn(async () => {});

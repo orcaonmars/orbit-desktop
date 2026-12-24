@@ -33,18 +33,20 @@ controls; they do not use a model, capture your screen or move the pointer.
    Guide never clicks or types. For spoken guidance, choose **Read the Guide marks aloud on
    this PC** before you start. This uses an installed Windows voice and no speech provider.
    It is off by default and silence does not stop the written guide.
-4. **Ask each step** waits for a physical F8 press and release for each step. **Drive** can follow a
-   direct, low-risk click or scroll you name in Settings. It briefly shows the target first. Planned
-   actions, typing, keystrokes and changes such as Save, Delete, Send and Pay always require F8.
-   Approval is for one operation only. The F8 prompt expires after 20 seconds without granting approval.
+4. **Ask each step** waits for a physical F8 press and release for each step. **Drive** decides by step:
+   scrolling, waiting, moving the caret, tabs and buttons such as Back run at once. Typing, ticking a box, choosing
+   from a list and buttons such as Save or New folder count down for 4 seconds: F8 runs the step now, and moving
+   the mouse or Esc cancels it. Everything else waits for F8. That always covers paying, sending, deleting,
+   submitting, signing in, sharing, allowing, installing, closing, Enter, and any button Orbit doesn't know.
+   No setting, request or model can lower this. The F8 prompt expires after 20 seconds without granting approval.
 5. The corner shows the proposal as it forms, then the final control and operation. Review the exact
    input in the Windows prompt. **Reject** ends the run. **Pause** or move the mouse to cancel the
    pending step. **Resume** reads the original window again and requires F8 for every remaining step.
    Up to three completed steps stay visible. Hovering over a button is the only time the
    companion takes clicks. It moves clear of the target.
 6. **Stop** or press Esc twice to end the session, even while paused. Other physical input takes
-   control back; in Guide or preview it ends the session. The original two-minute deadline and
-   12-step cap still apply. Start again to change windows or after changing the display layout.
+   control back; in Guide or preview it ends the session. A live session ends after 50 steps or
+   10 minutes, and the corner shows what is left. Start again to change windows or after changing the display layout.
 
 ### Use a control without moving the pointer
 
@@ -66,13 +68,18 @@ masked button samples. UI Automation supplies short control names, not the docum
 Use an image-capable model. No search, planner, command or input runs. The screenshot is not
 saved to the conversation. Phone requests and queued messages cannot start this flow.
 
+### Several steps at once
+
+A model can plan up to six steps in one reply. Each runs only when its whole line has arrived and the Windows helper has
+found the same window with the same controls. If anything changed, the rest is dropped and Drive reads the window again.
+
 ### Fast commands
 
 These run without a model when exactly one visible control matches, and use the same gate:
 
 - `click Back`, `go back`, `open the Home tab`, `select Downloads folder`, `press OK button`
 - `scroll down`, `scroll up 2` (focused control or the one document, up to 5)
-- `type "some text"` into the focused field (always asks)
+- `type "some text"` into the focused field (counts down)
 
 Anything else, or a name that matches more than one control, goes to the planner.
 
@@ -100,13 +107,13 @@ Do not save private details. Load it any time as a fresh Dry-run with images off
 doesn't save past screen contents, coordinates, recorded steps or approvals in a draft.
 Check the app behind Orbit and press Start to preview it. Model-free phrases include
 “zoom in” or “next tab” for an exactly named visible button, and “scroll down a little”.
-These phrases still ask when acting.
+These phrases go through the same gate as a planned step.
 
 ### From a task
 
 Turn on **Let tasks use Drive** in the same Settings page. An Act task can then call `drive_app` with a
 goal. Each call shows an approval card in the chat and uses that chat's provider. Preview runs it as a
-dry run. Every live task step waits for F8. Stopping the task or turning off task access stops Drive.
+dry run. Live steps go through the same gate. Stopping the task or turning off task access stops Drive.
 
 ## Optional voice input
 
@@ -161,8 +168,9 @@ Windows account and a model you are allowed to use. Do not enter credentials or 
    harmless click at 125%, 150% and 200%, with Calculator on each monitor and across the seam.
    Confirm the same control lights up and receives the click. Change the layout between reading
    and approval and confirm the old target is refused.
-6. In a blank Notepad window, check that typing harmless sample text waits for F8. Select a Save
-   control for review and reject it. Put Calculator in Never and confirm it cannot be read or driven.
+6. In a blank Notepad window, check that typing harmless sample text counts down. Let one countdown
+   run out, press F8 during the next, and cancel others with the mouse and with Esc. Check that Close waits for
+   F8 and never runs by itself. Put Calculator in Never and confirm it cannot be read or driven.
    Check a built-in blocked app with a dry run only, without entering any text into that app.
 7. In Chat, ask “What’s on my screen?” Cancel once, then share a demo Calculator window once.
    Check for a text answer about visible controls, no saved screenshot and no input. Stop another
@@ -204,7 +212,8 @@ on 16 December 2026. Sources: [README](https://github.com/walidboulanouar/freefa
 [benchmarks](https://github.com/walidboulanouar/freefall/blob/e369e3ecf6733df6e6de389d2050f487c8f361cf/BENCHMARKS.md), [desktop settings](https://github.com/walidboulanouar/freefall/blob/e369e3ecf6733df6e6de389d2050f487c8f361cf/app/Sources/FreefallApp/SettingsView.swift),
 [recent work and replay](https://github.com/walidboulanouar/freefall/blob/e369e3ecf6733df6e6de389d2050f487c8f361cf/app/Sources/FreefallApp/HistoryView.swift), and the
 [command menu](https://github.com/walidboulanouar/freefall/blob/e369e3ecf6733df6e6de389d2050f487c8f361cf/app/Sources/FreefallApp/PopoverView.swift).
-Orbit uses none of Freefall's code, assets, installers, models or wire protocol.
+Orbit uses none of Freefall's app code, assets, installers, models or wire protocol. The risky button names in
+`test/fixtures/drive-gate-names.json` come from its gate tests, under MIT (see [the notice](../THIRD_PARTY_NOTICES.md)).
 
 The center column distinguishes released behavior, previews and ancillary system features of
 the pinned project. The Windows equivalents below use Orbit's own UI and consent rules.
@@ -218,7 +227,7 @@ Physical Windows checks are separate from automated fixture coverage.
 | Push-to-talk and floating voice entry | Hold a system shortcut or mic control; voice activity, listening cues, recording across apps, transcript feedback | Held Space or pointer while Drive Settings is focused, local text review and explicit discard. No hidden listening or automatic start, including from another app. |
 | Stop and takeover | Double Escape, dedicated Stop, input release, local keyboard/mouse takeover, optional assistive drift tolerance | Stop in Orbit, the corner or tray, and double Esc; native takeover cancels pending input. Resume rereads the same window and asks for fresh local approval. No prolonged held keys or reduced takeover sensitivity. |
 | Modes | Dry-run, acting Background with the pointer untouched, foreground Drive and read-only Guide | Dry-run remains the default; Ask each step and Drive use reviews; Guide only draws. Pointer-free is one exact, approved navigation button/tab via UI Automation, in the foreground, without pointer movement. No input to a hidden window or fallback. |
-| Confirmations and timing | Review card, expiry, cancel, direct approval, variable countdown, optional disabling | Physical F8 press and release, exact step preview, Reject and Stop. Expiry rejects; neither a renderer receipt, phone, model, screen text nor an automatic timeout approves. Confirmations cannot be switched off. |
+| Confirmations and timing | Review card, expiry, cancel, direct approval, variable countdown, optional disabling | Three fixed levels: harmless steps run, undoable changes count down for 4 seconds, everything else needs a physical F8 press and release. An F8 prompt that expires rejects. No renderer receipt, phone, model or screen text approves. The levels cannot be switched off. |
 | Companion | Live states, recent steps, position hints, style/speed/visibility, animations, reduced motion, optional cursor following | Dark themed corner status, staged proposals, pause/review, click-through except controls, reposition away from targets. No decorative pointer travel, idle following or capture of the companion. |
 | Guide and annotation | Boxes, rings, arrows, highlighter, numbered labels, freehand marks, answer card, clear/dismiss | Up to three ordered boxes, rings or arrows pinned to currently verified controls, with matching written direction in the companion. Optional installed Windows voice. Esc or movement dismisses. No freehand marks, untrusted overlay copy, arbitrary pixels or input. |
 | Written answers | Screen-aware answers, written card with formatting, Copy and Insert | One-time screen answer in Chat, with screenshot and control labels only after recipient review; normal copy/read controls. Receiving an answer never inserts it into the foreground app. |
@@ -244,7 +253,7 @@ Physical Windows checks are separate from automated fixture coverage.
 | Accounts and provider catalogs | OS-protected keys, separate account choice, environment wiring for terminal clients, live and cached model catalogs, provider pings | Orbit's OS-protected storage, provider bindings and connection tests. Ollama discovery and model pulls are shared app settings. No new environment-based key import, remote provider probe on view open, or unreviewed second destination. |
 | Setup, permissions and offline demo | Native permission walkthrough, data disclosure, permission doctor and plain next steps, repeat onboarding, scripted no-key demo | Drive setup check validates the signed-in desktop without reading it, shows the selected destination, and links the user back to Test connection. Three offline Settings fixtures show a highlight, a review and an app denial without model, capture or input. |
 | Instant commands | Scroll, scroll again, next/previous tab, zoom, key chords, pointer clicks, typing, opening apps/files/sites and mail drafts | Exact named controls, visible navigation buttons and tabs, bounded scroll including small increments, and reviewed literal typing. New exact phrases still require review. No implicit replay, arbitrary key chords, pointer gestures, app or link launch, or shell commands. |
-| Streamed planner | Line-based commands, streamed preview and dispatch, settled-state checks, numbered accessibility references, pointer and coordinate fallback | Stream a proposal for review, read again after every step, and validate one bounded current action. All planned actions require local approval. No executing a partial line, free sequence, coordinate guess or held gesture. |
+| Streamed planner | Line-based commands, streamed preview and dispatch, settled-state checks, numbered accessibility references, pointer and coordinate fallback | Up to six complete lines per reply, each checked against the current window and its own level before it runs. Any change drops the rest. No executing a partial line, coordinate guess or held gesture. |
 | Separate decision and pointer models | Offline heuristics; structured decisions; dedicated decision backends; optional Dexter pointer grounding, additional provider selection | Local deterministic app, control and approval checks. No other model can grant permission or receive a second copy of a screen for risk or pointer decisions. |
 | Realtime and computer-use preview | Always-on voice and frame stream, OpenAI Realtime/Gemini Live and experimental Qwen; model tools, alternate planners, computer-use adapter | Not enabled: one user-started, bounded request, completed voice review before planning, and the same native approval. No always-on audio/capture or remote coordinates. |
 | Local brain, tool server and headless clients | Loopback brain, optional remote service and protocol, MCP observation and control, CLI planner/doctor/replay, Windows and Linux headless integration | No new external screen/control server or headless capture. Existing local task access stays opt-in, previews by default and still requires local review. The offline demo and native fixture provide repeatable checks without access to real screens or input. |

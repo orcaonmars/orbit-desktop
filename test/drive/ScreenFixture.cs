@@ -59,8 +59,46 @@ internal static partial class Drive {
             Check(T("Not a caption") == "Not a caption");
         } finally { chinese = before; }
     }
+    static T Fixture<T>(string name) {
+        using (var stream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
+        using (var reader = new StreamReader(stream, System.Text.Encoding.UTF8)) return Json.Deserialize<T>(reader.ReadToEnd());
+    }
+    // The same cases as drive-gate.test.ts, through the helper's own copy of the rules.
+    static void VerifyGate() {
+        app = "Any app";
+        var levels = new List<string> { "run", "count", "key" };
+        foreach (var item in Fixture<List<string[]>>("cases.json")) {
+            int level = Level("click", new Target { kind = item[0], label = item[1] });
+            if (levels[level] != item[2]) throw new InvalidOperationException("Gate case: " + item[0] + " " + item[1] + " is " + levels[level]);
+        }
+        var names = Fixture<Dictionary<string, object>>("names.json");
+        int count = 0;
+        foreach (var list in names.Values) {
+            if (list is string) continue;
+            foreach (string name in (System.Collections.IEnumerable)list)
+                foreach (string kind in new [] { "button", "link", "menu item", "list item", "tab", "tree item", "checkbox", "radio button", "combo box" }) {
+                    if (Level("click", new Target { kind = kind, label = name }) != Key) throw new InvalidOperationException("Gate name: " + kind + " " + name);
+                    count++;
+                }
+        }
+        Check(count > 2500);
+        var field = new Target { kind = "text field", label = "Search", focused = true };
+        Check(Level("type", field, "x") == Count && Level("press", field, "Tab") == Count);
+        Check(Level("press", field, "Enter") == Key && Level("press", field, "Down") == Run && Level("scroll", field, "1") == Run);
+        field.label = "Card number";
+        Check(Level("type", field, "x") == Key);
+        // Focus may move between two steps of a batch. Nothing else may.
+        var items = new List<Target> { field, new Target { kind = "button", label = "Plus", identity = "1" } };
+        string shape = Shape(items);
+        Check(field.focused);
+        field.focused = false;
+        Check(Shape(items) == shape);
+        items[1].x = 1;
+        Check(Shape(items) != shape);
+    }
     internal static void TestScreen() {
         VerifyCaptions();
+        VerifyGate();
         Check(System.Runtime.InteropServices.Marshal.SizeOf(typeof(WaveHeader)) == 48);
         Check(System.Runtime.InteropServices.Marshal.SizeOf(typeof(WaveFormat)) == 18);
         Check(System.Runtime.InteropServices.Marshal.SizeOf(typeof(Input)) == 40);
