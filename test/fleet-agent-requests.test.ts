@@ -84,12 +84,16 @@ describe('permission requests', () => {
     fleet.control(task().id, 'remove');
     await until(() => expect(fleet.snapshot().tasks).toEqual([]));
     const { id } = await start('many');
+    // Eight wait and the other four are refused. An answer before the last one arrives would free a place for it.
+    const refused = async () => (await logged('outcome')).filter(item => (item as { code?: number }).code === -32603);
+    await until(async () => expect(await refused()).toHaveLength(4));
     for (let count = 0; count < 8; count++) {
       await waits();
       fleet.approve(id, task().approval!.id, false);
     }
     await ended('done');
-    expect((await logged('outcome')).filter(item => (item as { code?: number }).code === -32603)).toHaveLength(4);
+    expect(await refused()).toHaveLength(4);
+    expect(await logged('outcome')).toHaveLength(13);
   });
 });
 

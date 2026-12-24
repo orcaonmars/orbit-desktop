@@ -123,6 +123,7 @@ import { DeskBridge, type BridgeStatus } from './bridge/server';
 import { fileReviewDialog } from './bridge/file-review-dialog';
 import { PhoneHost, startPhoneFleet } from './bridge/host';
 import { KeyStoreError } from './key-store';
+import { isPackaged } from './packaged';
 import { loadBridgeConfig, loadIdentity, qrPath, saveBridgeConfig } from './bridge/store';
 import { homedir, hostname } from 'node:os';
 import { accentNames, presets, requiresProviderKey, readingFontNames, projectColors, themeNames, zoomLevels, type Project, type ProjectColor, type Accent, type ReadingFont, type AppData, type ChatTree, type Connection, type Message, type ProviderKind, type Reply, type Theme, type Thread, type ToolName, type ToolStep, type Zoom } from '../shared';
@@ -134,9 +135,10 @@ const origin = 'orbit://app';
 const qaFlags = new Set(['--orbit-a11y-0.2', '--orbit-damaged-upgrade', '--orbit-d2-qa', '--orbit-d2-search-qa', '--orbit-dictation-probe',
   '--orbit-draft-qa', '--orbit-history-fixture', '--orbit-polish-access', '--orbit-polish-size', '--orbit-screenshots', '--orbit-scroll-qa',
   '--orbit-upgrade-fixture']);
-const fixtureMode = !app.isPackaged && process.argv.some(argument => qaFlags.has(argument) || argument.startsWith('--orbit-capture='));
+const packaged = isPackaged(app);
+const fixtureMode = !packaged && process.argv.some(argument => qaFlags.has(argument) || argument.startsWith('--orbit-capture='));
 /** Unpackaged test runs on a desktop someone is using: render offscreen and never show, focus or notify. */
-const hiddenRun = !app.isPackaged && process.env.ORBIT_HEADLESS === '1';
+const hiddenRun = !packaged && process.env.ORBIT_HEADLESS === '1';
 const offscreen = fixtureMode || hiddenRun;
 app.commandLine.appendSwitch('disable-background-networking');
 app.commandLine.appendSwitch('disable-component-update');
@@ -148,7 +150,7 @@ const requestedProfile = app.commandLine.getSwitchValue('user-data-dir');
 const overrideProfile = requestedProfile ? resolve(requestedProfile) : '';
 const isolatedProfile = Boolean(overrideProfile);
 const nativeLeadProof = fleetLeadNativeProof ? openLeadNativeProof({
-  packaged: app.isPackaged, stage: app.commandLine.getSwitchValue('stage'), entry: process.argv[1],
+  packaged, stage: app.commandLine.getSwitchValue('stage'), entry: process.argv[1],
   root: process.cwd(), profile: overrideProfile,
 }) : undefined;
 if (fleetLeadNativeProof && !nativeLeadProof) {
@@ -3071,7 +3073,7 @@ function makeWindow() {
     webPreferences: {
       preload: join(__dirname, '..', 'preload', 'index.cjs'),
       sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true,
-      spellcheck: true, navigateOnDragDrop: false, devTools: !app.isPackaged,
+      spellcheck: true, navigateOnDragDrop: false, devTools: !packaged,
       offscreen, backgroundThrottling: !offscreen,
     },
   }, () => state.theme);
@@ -3716,7 +3718,7 @@ async function ready() {
       await persist().catch(() => undefined);
     }
     updatable = isolatedProfile ? Promise.resolve(false)
-      : installedBuild(app.isPackaged, process.platform, process.execPath, process.env.LOCALAPPDATA);
+      : installedBuild(packaged, process.platform, process.execPath, process.env.LOCALAPPDATA);
     // The saved accent, so the opening screen never shows another one first.
     await window.loadURL(origin + '/?accent=' + state.accent);
     if (storage.draftsReadOnly && !storage.sessionOnly) {
