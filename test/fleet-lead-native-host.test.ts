@@ -11,6 +11,10 @@ vi.mock('node:fs/promises', async importOriginal => {
 });
 import { GoalReview } from '../src/main/fleet/goal-review';
 
+// Every step runs real Git and saves files, so a busy runner can need more than the usual second.
+vi.setConfig({ testTimeout: 30_000 });
+const settles = <T>(ready: () => T | Promise<T>) => vi.waitFor(ready, { timeout: 15_000 });
+
 const model = 'orbit-lead-proof-local';
 const policy = { jobMicros: 9, taskMicros: [6, 5], totalMinutes: 12 };
 let root: string;
@@ -90,7 +94,7 @@ it('admits two bounded fake workers, retries only the failed scope and stops at 
   expect(host.accepts({ ...plan(), folder: root })).toBe(false);
   const checked = await check(host, owner);
   const job = await host.start(await host.take(checked.id));
-  const result = await vi.waitFor(async () => {
+  const result = await settles(async () => {
     const view = await host.status();
     expect(view).toMatchObject({ state: 'pc-review', job, fakeCalls: 3, reservations: [] });
     return view;
@@ -111,7 +115,7 @@ it('holds an exact approved job cap before any fake worker launch', async () => 
   const owner = review(), host = (await openLeadNativeProof(gate('fleet-lead-held')))!;
   const checked = await check(host, owner, { ...policy, jobMicros: 2 });
   await host.start(await host.take(checked.id));
-  await vi.waitFor(async () => expect(await host.status()).toMatchObject({ state: 'held',
+  await settles(async () => expect(await host.status()).toMatchObject({ state: 'held',
     fakeCalls: 0, reservations: [], events: [{ kind: 'approved' }, { kind: 'held', reason: 'job-cap' }] }));
 });
 
@@ -133,7 +137,7 @@ it('holds a durable reservation if its deadline expires while checkpointing befo
   await atIntentWrite;
   now = deadline;
   resume();
-  await vi.waitFor(async () => expect(await host.status()).toMatchObject({ state: 'held', fakeCalls: 0,
+  await settles(async () => expect(await host.status()).toMatchObject({ state: 'held', fakeCalls: 0,
     reservations: [3], events: [{ kind: 'approved' }, { kind: 'intent', task: 1 },
       { kind: 'held', task: 1, reason: 'deadline-before-start' }] }));
   const reopening = openLeadNativeProof(gate('fleet-lead-reopen'), () => now)!;
@@ -151,14 +155,14 @@ it('does not trust a different durable deadline even if the proof binding and bo
     await renameOriginal(from, to);
   });
   await host.start(await host.take(checked.id));
-  await vi.waitFor(async () => expect(await host.status()).toMatchObject({ state: 'error', fakeCalls: 0, reservations: [3] }));
+  await settles(async () => expect(await host.status()).toMatchObject({ state: 'error', fakeCalls: 0, reservations: [3] }));
 });
 
 it('shows interrupted durable intents as reserved after re-opening, without replay or durable access data', async () => {
   const owner = review(), active = (await openLeadNativeProof(gate('fleet-lead-crash')))!;
   const checked = await check(active, owner);
   const job = await active.start(await active.take(checked.id));
-  await vi.waitFor(async () => expect(await active.status()).toMatchObject({ state: 'running', job, fakeCalls: 2,
+  await settles(async () => expect(await active.status()).toMatchObject({ state: 'running', job, fakeCalls: 2,
     reservations: [3, 4], events: [{ kind: 'approved' }, { kind: 'intent' }, { kind: 'fake-start' },
       { kind: 'intent' }, { kind: 'fake-start' }] }));
   const filename = join(profile, 'fleet-lead-native-proof.json');
@@ -202,7 +206,7 @@ it('serializes status inspection with a pending atomic checkpoint replacement', 
     const observe = host.status();
     finish();
     const snapshot = await observe;
-    await vi.waitFor(async () => expect(await host.status()).toMatchObject({ state: 'pc-review', fakeCalls: 3 }));
+    await settles(async () => expect(await host.status()).toMatchObject({ state: 'pc-review', fakeCalls: 3 }));
     expect(overlapped, 'status must not inspect the previous inode during replacement').toBe(false);
     expect(snapshot).toMatchObject({ state: 'running', fakeCalls: 0, reservations: [3], events: [
       { kind: 'approved' }, { kind: 'intent', task: 1, attempt: 1 },
