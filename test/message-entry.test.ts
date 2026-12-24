@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { enteringMessages, unpaintedEntries } from '../src/ui/use-message-entry';
+import { restingPath } from '../src/ui/motion';
+import { enteringMessages, finishedReply, unpaintedEntries } from '../src/ui/use-message-entry';
 
 const before = { user: 'question', reply: 'answer' };
 const idle = { thread: 'a', sending: false, streaming: false, ...before };
@@ -24,6 +25,31 @@ describe('chat entrances', () => {
     expect(unpaintedEntries({ ...receipt, reply: false }, done)).toEqual(['new-question']);
     expect(unpaintedEntries({ ...receipt, user: false, reply: false }, done)).toEqual([]);
     expect(unpaintedEntries(receipt, stream)).toEqual([]);
+  });
+
+  it('settles only a new reply that ended in the open chat', () => {
+    expect(finishedReply(stream, done)).toBe(true);
+    expect(finishedReply(send, done)).toBe(true);
+    expect(finishedReply(stream, idle)).toBe(false);
+    expect(finishedReply(stream, { ...idle, user: 'new-question', reply: undefined })).toBe(false);
+    expect(finishedReply(idle, done)).toBe(false);
+    expect(finishedReply(stream, { ...done, thread: 'b' })).toBe(false);
+    expect(finishedReply({ ...stream, thread: 'b' }, done)).toBe(false);
+    expect(finishedReply(send, stream)).toBe(false);
+  });
+
+  it('takes the dot from where it is to the right end, forwards and slowing down', () => {
+    const points = (turn: number) => restingPath(turn).map(value => value.match(/-?[\d.]+/g)!.map(Number));
+    expect(points(0)[0]).toEqual([9.6, 0]);
+    expect(points(.25)[0]).toEqual([0, 4]);
+    for (const turn of [0, .25, .5, .99]) {
+      const path = points(turn);
+      expect(path.at(-1)![0]).toBeCloseTo(9.6);
+      expect(path.at(-1)![1]).toBeCloseTo(0);
+      const first = Math.hypot(path[1][0] - path[0][0], path[1][1] - path[0][1]);
+      const last = Math.hypot(path.at(-1)![0] - path.at(-2)![0], path.at(-1)![1] - path.at(-2)![1]);
+      expect(last).toBeLessThanOrEqual(first);
+    }
   });
 
   it('allows no saved movement on failure, prior history or navigation', () => {

@@ -255,7 +255,7 @@ let quickNotice: string | undefined;
 let quickActive: string | undefined;
 let quickLast: string | undefined;
 const dictation = new Dictation();
-const companion = new DriveCompanion(origin, () => ({ theme: state.theme, accent: state.accent }));
+const companion = new DriveCompanion(origin, () => ({ theme: state.theme, accent: state.accent, reduceMotion: state.reduceMotion }));
 const driveLauncher = new DriveLauncher((key, action) => globalShortcut.register(key, action), key => globalShortcut.unregister(key),
   async (open, stop) => {
     const icon = await app.getFileIcon(process.execPath, { size: 'small' });
@@ -1713,7 +1713,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     return { options: state.quickAsk, notice: quickNotice };
   });
   channel('quickInfo', () => ({
-    theme: state.theme, accent: state.accent, readingFont: state.readingFont,
+    theme: state.theme, accent: state.accent, readingFont: state.readingFont, reduceMotion: state.reduceMotion,
     draft: drafts.quickDraft,
     model: state.connections.find(item => item.id === state.activeConnection)?.model,
   }), 'quick');
@@ -2401,6 +2401,11 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     state.hideFollowUps = value;
     await persist();
   });
+  channel('reduceMotion', async value => {
+    if (typeof value !== 'boolean') throw new Error('Choose on or off.');
+    state.reduceMotion = value;
+    await persist();
+  });
   channel('checkUpdates', async value => {
     if (typeof value !== 'boolean') throw new Error('Choose on or off.');
     if (!await updatable) throw new Error('This copy of Orbit does not update itself.');
@@ -2866,7 +2871,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('copyChatCode', id => clipboard.writeText(encodeChatCode(findThread(id))));
   channel('previewCanvas', source => canvasPreviews.add(expectText(source, 1_000_000, true)));
   channel('previewDiagram', async source => {
-    const { body, csp } = diagramPage(expectText(source, diagramLimit, true), await diagramScript());
+    const { body, csp } = diagramPage(expectText(source, diagramLimit, true), await diagramScript(), state.reduceMotion);
     return canvasPreviews.add(body, csp);
   });
   channel('releaseCanvas', id => canvasPreviews.delete(expectText(id, 32)));

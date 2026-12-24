@@ -34,7 +34,7 @@ async function draw() {
     // A wide diagram shrinks to three quarters at most, then scrolls, so its labels stay readable.
     picture.style.minWidth = width * .75 + 'px';
     drawing!.replaceChildren(picture);
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) picture.pauseAnimations();
+    if (document.documentElement.dataset.motion || matchMedia('(prefers-reduced-motion: reduce)').matches) picture.pauseAnimations();
   } catch (error) {
     if (turn !== latest) return;
     drawing?.replaceChildren();

@@ -6,6 +6,7 @@ import { Icon } from './visuals';
 import { HistoryPicker } from './history-picker';
 import { ErrorNote } from './error-note';
 import { moveFocus } from './keyboard';
+import { useTabFade } from './motion';
 import { itemName } from './personal';
 import { phoneDot } from './phone-health';
 import { PhoneChats } from './phone-chats';
@@ -17,6 +18,7 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
   initial?: 'prompts' | 'persona' | 'backups' | 'plugins'; reviewPlugin?: boolean;
 }) {
   const [tab, setTab] = useState(initial);
+  const panel = useTabFade(tab);
   const [code, setCode] = useState('');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -78,6 +80,7 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
     <div className="page-heading"><div><h1 id="library-title">{uiText(en.library)}</h1><p>{uiText(en.keep_the_prompts_personas_and_tools_you_use_again)}</p></div><button className="icon-plain" aria-label={uiText(en.close_library)} title={uiText(en.close_library)} onClick={close}><Icon name="close"/></button></div>
     <div className="segment library-tabs" role="group" aria-label={uiText(en.library_section)} onKeyDown={event => moveFocus(event, 'horizontal')}>{(['prompts', 'persona', 'plugins', 'backups'] as const).map(value => <button key={value} className={value === tab ? 'selected' : ''} disabled={blocked} aria-pressed={value === tab} onClick={() => { setTab(value); setCode(''); setCodeInvalid(false); note(''); }}>{value === 'persona' ? uiText(en.personas) : value === 'backups' ? uiText(en.chat_backups) : value === 'plugins' ? uiText(en.plugins) : uiText(en.saved_prompts)}</button>)}</div>
     {status && (error ? <ErrorNote id="library-error" error={status}/> : <p className="page-notice" role="status">{status}</p>)}
+    <div ref={panel}>
     {tab === 'prompts' && <>
       <section className="setting-card"><div className="section-label"><div><h2>{uiText(en.saved_prompts)}</h2><p>{uiText(en.use_a_prompt_to_put_it_in_the_composer)}</p></div></div>
         <div className="saved-list" aria-busy={saving}>{data.prompts.map(prompt => <button key={prompt.text} className="saved-item" aria-label={uiText(en.library_use_prompt, [prompt.title, prompt.text].filter(Boolean).join(' '))} onClick={() => usePrompt(prompt.text)}><span><strong>{prompt.title}</strong>{' '}<small>{prompt.text}</small></span><Icon name="send" size={16}/></button>)}
@@ -123,6 +126,7 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
     </details> : <section className="setting-card"><div className="section-label"><div><h2>{uiText(en.import_android_chats)}</h2><p>{uiText(en.choose_an_orbit_chat_backup_json_file_existing_chats)}</p></div></div><button className="primary" disabled={backupPending} onClick={() => void importBackup()}>{uiText(en.choose_a_backup)}</button></section>}
     {tab === 'backups' && <HistoryPicker blocked={blocked} busy={setBackupPending} update={update} open={openChat}/>}
     {tab === 'backups' && <details className="setting-card library-import"><summary>{uiText(en.import_a_session_file)}</summary><div className="section-label"><div><h2>{uiText(en.continue_a_claude_code_or_codex_session)}</h2><p>{uiText(en.choose_a_session_file_jsonl_claude_code_keeps_them)}</p></div></div><button className="secondary" disabled={backupPending} onClick={() => void importSession()}>{uiText(en.choose_a_session)}</button></details>}
+    </div>
   </div></section>;
 }
 

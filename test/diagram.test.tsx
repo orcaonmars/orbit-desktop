@@ -34,6 +34,8 @@ describe('the diagram page', () => {
   it('is served with its own policy while HTML previews keep theirs', () => {
     const previews = new CanvasPreviews();
     const { body, csp } = diagramPage('flowchart LR', 'let a');
+    expect(body).not.toContain('data-motion');
+    expect(diagramPage('flowchart LR', 'let a', true).body).toContain('<html data-motion="reduced">');
     const served = (id: string) => previews.handle('orbit-preview://' + id + '/').headers.get('content-security-policy');
     expect(served(previews.add(body, csp))).toBe(csp);
     expect(served(previews.add('<p>Hi</p>'))).toBe(previewCsp);

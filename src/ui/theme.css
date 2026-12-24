@@ -110,6 +110,7 @@
   --motion-follow: 128ms;
   --motion-enter: 150ms;
   --motion-panel: 200ms;
+  --motion-pulse: 600ms;
   --motion-cycle: 1200ms;
   --sine: cubic-bezier(.37,0,.63,1);
   --easing: cubic-bezier(.22,.75,.24,1);
@@ -265,7 +266,7 @@ p,h1,h2,h3 { margin:0; }
 .empty-chat p { margin:0 0 var(--space-4); }
 .drop-zone { display:flex; gap:var(--space-3); align-items:flex-start; text-align:left; padding:var(--space-4);
   border:1px dashed var(--line); border-radius:var(--radius-card); background:none; color:var(--text);
-  transition:background var(--motion-tap) var(--easing), border-color var(--motion-tap) var(--easing); }
+  transition:background var(--motion-tap) var(--easing), border-color var(--motion-tap) var(--easing), scale var(--motion-tap) var(--easing); }
 .drop-zone:hover { border-color:var(--muted); background:var(--inset); }
 .drop-zone svg { flex:none; color:var(--muted); margin-top:var(--space-half); }
 .drop-zone strong { display:block; font-size:var(--type-ui); font-weight:600; }
@@ -309,7 +310,6 @@ p,h1,h2,h3 { margin:0; }
 .send-button { display:grid; place-items:center; position:relative; height:34px; width:34px; border-radius:50%;
   background:var(--accent-fill); box-shadow:inset 0 0 0 1px var(--accent-edge); color:var(--on-accent); }
 .send-button:disabled { background:var(--surface-2); box-shadow:none; color:var(--faint); }
-.send-button:active:not(:disabled) { transform:scale(.92); transition:transform var(--motion-tap) var(--easing); }
 .stop-ring { position:absolute; inset:0; }
 .stop-ring g { transform-origin:12px 12px; animation:orbital-turn var(--motion-cycle) linear infinite; }
 .messages { width:min(768px,calc(100% - 80px)); padding:var(--space-4) 0 var(--space-12); margin:0 auto; }
@@ -412,7 +412,6 @@ details.thought-line { display:block; }
 .primary { background:var(--accent-fill); border-color:var(--accent-edge); color:var(--on-accent); }
 .primary:hover { background:var(--accent-hover); }
 .secondary { background:var(--surface-2); color:var(--text); }
-.primary:active:not(:disabled),.secondary:active:not(:disabled),button.danger:active:not(:disabled) { transform:scale(.97); transition:transform var(--motion-tap) var(--easing); }
 .primary:disabled,.secondary:disabled { opacity:.4; }
 .overlay { position:fixed; inset:0; display:grid; place-items:start center; padding:calc(var(--space-12) + var(--space-6)) var(--space-5) var(--space-5); background:var(--scrim); z-index:var(--z-overlay); }
 .modal { width:min(440px,100%); border:1px solid var(--line); background:var(--surface); border-radius:var(--radius-panel); padding:var(--space-5); box-shadow:var(--menu-shadow); }
@@ -567,7 +566,7 @@ kbd { display:inline-block; font:var(--type-micro)/1.2 var(--code-font); padding
 .provider-choices { display:grid; gap:var(--space-3); grid-template-columns:minmax(0,1fr); }
 .provider-choice { display:grid; align-items:center; grid-template-columns:auto minmax(0,1fr) auto; gap:var(--space-4);
   padding:var(--space-5); text-align:left; border:1px solid var(--rule); border-radius:var(--radius-card); background:var(--inset);
-  transition:background var(--motion-follow) var(--easing), border-color var(--motion-follow) var(--easing); }
+  transition:background var(--motion-follow) var(--easing), border-color var(--motion-follow) var(--easing), scale var(--motion-tap) var(--easing); }
 .provider-choice .section-icon { width:40px; height:40px; border-radius:var(--radius-control); }
 .provider-choice[data-route=local] { padding-block:var(--space-6); background:var(--surface); }
 .provider-choice[data-route=local] strong { font-size:var(--type-title); }
@@ -658,7 +657,10 @@ kbd { display:inline-block; font:var(--type-micro)/1.2 var(--code-font); padding
 :root[data-reading-font=serif] .answer .markdown { font-family: "Sitka Text", Georgia, serif; }
 h1,h2,h3 { font-family: var(--ui-font); font-weight: 600; }
 .icon-plain { width:32px; height:32px; flex:none; border-radius:var(--radius-control); }
-button, summary { transition: background-color var(--motion-tap) var(--easing), color var(--motion-tap) var(--easing), border-color var(--motion-tap) var(--easing); }
+button, summary { transition: background-color var(--motion-tap) var(--easing), color var(--motion-tap) var(--easing), border-color var(--motion-tap) var(--easing),
+  scale var(--motion-tap) var(--easing); }
+/* A press with the pointer. Space and Enter leave the control still. */
+:is(button,summary):active:not(:disabled,:focus-visible) { scale:.97; }
 .thread-bar,.sidebar-brand { height:var(--caption-height); flex:none; display:flex; align-items:center; -webkit-app-region:drag; }
 .thread-bar { position:relative; z-index:var(--z-bar); min-width:0; justify-content:space-between; gap:var(--space-2);
   padding:0 max(var(--space-3), calc(100vw - env(titlebar-area-width, calc(100vw - var(--window-buttons))))) 0 var(--space-4); background:var(--bg); }
@@ -787,6 +789,11 @@ button, summary { transition: background-color var(--motion-tap) var(--easing), 
   .orbit-fallback { display:inline; }
   .assistant-marker .orbit-fallback { display:none; }
 }
+/* The same, from Settings. */
+[data-motion=reduced],[data-motion=reduced] *,[data-motion=reduced] *::before,[data-motion=reduced] *::after {
+  animation:none!important; transition:none!important; scroll-behavior:auto!important; }
+[data-motion=reduced] .orbit-fallback { display:inline; }
+[data-motion=reduced] .assistant-marker .orbit-fallback { display:none; }
 
 @media(forced-colors:active) {
   :root:not(#forced-color-fallback):not(#forced-color-theme) {
@@ -955,7 +962,7 @@ label.upload-review { cursor:pointer; }
 }
 
 .restart-update { flex:none; margin-inline-start:auto; padding:var(--space-2) var(--space-2); color:var(--accent); font-size:var(--type-label);
-  border-radius:var(--radius-small); transition:background var(--motion-tap) var(--easing); }
+  border-radius:var(--radius-small); transition:background var(--motion-tap) var(--easing), scale var(--motion-tap) var(--easing); }
 .restart-update:hover:not(:disabled) { background:var(--accent-soft); }
 .restart-update:disabled { opacity:.6; }
 .restart-update + .header-actions { margin-inline-start:0; }
@@ -1117,6 +1124,7 @@ label.upload-review { cursor:pointer; }
 .voice-notice { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--space-2); margin-bottom:var(--space-2); }
 .voice-notice p { margin:0; }
 @media (prefers-reduced-motion: reduce) { .voice-wave i { height:40% !important; } }
+[data-motion=reduced] .voice-wave i { height:40% !important; }
 
 
 .quick-document, .quick-document body { background:transparent; }
@@ -1314,6 +1322,8 @@ button.context-ring { padding:0; width:24px; height:24px; }
 .fleet-turn-arc > svg:first-child { width:100%; }
 .fleet-arc-track { stroke:var(--line); stroke-width:3px; }
 .fleet-arc-value { stroke-width:3px; }
+.fleet-arc-pulse { stroke:var(--positive); stroke-width:3px; opacity:0; }
+.fleet-turn-arc > svg:first-child { overflow:visible; }
 .fleet-arc-track[stroke-dasharray] { stroke:var(--muted); }
 .fleet-task.live .fleet-turn-arc { color:var(--accent); }
 .fleet-task.review .fleet-turn-arc { color:var(--warning); }
@@ -1335,6 +1345,8 @@ button.context-ring { padding:0; width:24px; height:24px; }
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
   .fleet-arc-value { transition:stroke-dashoffset var(--motion-panel) var(--easing); }
   .fleet-arc-tip, .fleet-details svg { transition:transform var(--motion-panel) var(--easing); }
+  @keyframes ring-pulse { from { opacity:.4; transform:scale(1); } to { opacity:0; transform:scale(1.2); } }
+  .fleet-arc-pulse { transform-origin:center; animation:ring-pulse var(--motion-pulse) var(--easing) var(--motion-panel) backwards; }
 }
 @media (forced-colors:active) {
   .fleet-turn-arc .fleet-arc-track { stroke:GrayText; stroke-dasharray:2 4; stroke-width:1.5; }
@@ -1564,15 +1576,35 @@ label.fleet-choice { display: flex; gap: var(--space-2); align-items: flex-start
   @keyframes message-in { from { opacity:.6; transform:translateY(var(--space-1)); } }
   .messages [data-arriving] { animation:message-in var(--motion-enter) var(--easing); }
 
+  /* A reply that has just finished: the dot rests, then the row below appears one control at a time. */
+  @keyframes fade-in { from { opacity:0; } }
+  [data-landed] :is(.message-actions > *,.assistant-marker .mark > svg:not(.settling)) {
+    animation:fade-in var(--motion-enter) var(--easing) var(--motion-panel) backwards; }
+  [data-landed] .message-actions > :nth-child(2) { animation-delay:calc(var(--motion-panel) + 60ms); }
+  [data-landed] .message-actions > :nth-child(3) { animation-delay:calc(var(--motion-panel) + 120ms); }
+  [data-landed] .message-actions > :nth-child(n+4) { animation-delay:calc(var(--motion-panel) + 180ms); }
+  [data-landed] :is(.reply-cost,.follow-ups) { animation:review-in var(--motion-enter) var(--easing) var(--motion-panel) backwards; }
+
   @keyframes panel-in { from { opacity:.76; transform:translateX(var(--panel-entry)); } }
   .workspace > .sidebar { --panel-entry:calc(-1 * var(--space-3)); }
   .side-panel,.canvas-panel { --panel-entry:var(--space-3); }
   :is(.workspace > .sidebar,.side-panel,.canvas-panel)[data-panel-entering] { animation:panel-in var(--motion-panel) var(--easing); }
 }
 
+/* The dot of a finished reply, on its way to rest over the mark. */
+.mark:has(> .settling) { position:relative; }
+.mark > .settling { position:absolute; inset:0; }
+.settling :is(.orbit-across,.orbit-dot) { animation:none; }
+.sent-words { position:fixed; z-index:var(--z-bar); overflow:hidden; pointer-events:none; padding:var(--space-1); color:var(--text);
+  white-space:pre-wrap; overflow-wrap:break-word; }
+/* Only the main view crosses over. Everything beside it stays live. See switchView. */
+:root { view-transition-name:none; }
+::view-transition { pointer-events:none; }
+::view-transition-old(*),::view-transition-new(*) { animation-duration:var(--motion-panel); animation-timing-function:var(--easing); }
+
 @keyframes reveal-surface { from { opacity:.62; } }
 @keyframes reveal-dialog { from { opacity:.55; transform:translateY(5px); } }
-.settings > .page-inner,.fleet-panel > .setting-card:first-child,.risk-confirm,.quick-content {
+.risk-confirm,.quick-content {
   animation:reveal-surface var(--motion-enter) var(--easing);
 }
 .overlay { animation:reveal-surface var(--motion-tap) var(--easing); }

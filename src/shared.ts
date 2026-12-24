@@ -407,6 +407,8 @@ export interface AppData {
   vimKeys?: boolean;
   /** Turn off the two suggested follow-up questions under a finished chat reply. */
   hideFollowUps?: boolean;
+  /** Keep Orbit still even when the computer allows motion. The computer's own setting always counts too. */
+  reduceMotion?: boolean;
   /** Let an installed Windows copy ask GitHub for newer releases. Missing until the owner answers; nothing is checked before a yes. */
   checkUpdates?: boolean;
   /** Sent to the window, never saved: this copy can update itself, so Settings offers the choice. */
@@ -480,7 +482,7 @@ export interface Orbit {
   drivePresented(id: number): Promise<Reply<void>>;
   driveControl(action: 'pause' | 'resume' | 'reject', controlId: number): Promise<Reply<void>>;
   driveCompanionHover(over: boolean): Promise<Reply<void>>;
-  onDriveView(listener: (view: DriveView, look: { theme: string; accent?: string }) => void): () => void;
+  onDriveView(listener: (view: DriveView, look: { theme: string; accent?: string; reduceMotion?: boolean }) => void): () => void;
   driveApps(apps: import('./drive-types').DriveApps): Promise<Reply<import('./drive-types').DriveApps>>;
   driveTasks(value: boolean): Promise<Reply<void>>;
   driveLauncher(options: import('./drive-types').DriveLauncherOptions): Promise<Reply<{
@@ -620,6 +622,7 @@ export interface Orbit {
   removePlugin(name: string): Promise<Reply<PluginInfo[]>>;
   spellcheck(value: boolean): Promise<Reply<void>>;
   hideFollowUps(value: boolean): Promise<Reply<void>>;
+  reduceMotion(value: boolean): Promise<Reply<void>>;
   checkUpdates(value: boolean): Promise<Reply<void>>;
   vimKeys(value: boolean): Promise<Reply<void>>;
   /** Save the follow-ups waiting in a chat, oldest first. */

@@ -44,6 +44,12 @@ describe('follow-up questions', () => {
     expect(decodeHistory(JSON.stringify({ ...defaultData(), hideFollowUps: true })).data.hideFollowUps).toBe(true);
     expect(decodeHistory(JSON.stringify({ ...defaultData(), hideFollowUps: 'yes' })).data.hideFollowUps).toBe(false);
   });
+
+  it('keeps Reduce motion the same way, and leaves it to the computer until it is chosen', () => {
+    expect(defaultData().reduceMotion).toBeUndefined();
+    expect(decodeHistory(JSON.stringify({ ...defaultData(), reduceMotion: true })).data.reduceMotion).toBe(true);
+    expect(decodeHistory(JSON.stringify({ ...defaultData(), reduceMotion: 1 })).data.reduceMotion).toBe(false);
+  });
 });
 
 describe('screenshot results on the PC', () => {

@@ -8,12 +8,13 @@ import './drive-companion.css';
 
 export default function DriveCompanion() {
   const [view, setView] = useState<DriveView>();
-  const [look, setLook] = useState<{ theme: string; accent?: string }>({ theme: 'dark' });
+  const [look, setLook] = useState<{ theme: string; accent?: string; reduceMotion?: boolean }>({ theme: 'dark' });
   useEffect(() => window.orbit.onDriveView((next, nextLook) => { setView(next); setLook(nextLook); }), []);
   useLayoutEffect(() => {
     document.documentElement.classList.add('quick-document');
     document.documentElement.dataset.theme = look.theme;
     document.documentElement.dataset.accent = look.accent ?? defaultAccent;
+    document.documentElement.dataset.motion = look.reduceMotion ? 'reduced' : '';
   }, [look]);
   useEffect(() => {
     if (!view || (view.state !== 'confirm' && view.state !== 'running')) return;

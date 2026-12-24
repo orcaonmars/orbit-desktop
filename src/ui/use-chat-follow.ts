@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
+import { reduced as asked } from './use-message-entry';
 
 /** Follow changes in the rendered height, never the network token rate. */
 export function useChatFollow(log: RefObject<HTMLDivElement | null>, thread: string | undefined, view: string, hasContent: boolean) {
@@ -20,7 +21,7 @@ export function useChatFollow(log: RefObject<HTMLDivElement | null>, thread: str
     let from = 0;
     let start = 0;
     function tick(now: number) {
-      const t = reduced.matches ? 1 : Math.min(1, Math.max(0, now - start) / duration);
+      const t = reduced.matches || asked() ? 1 : Math.min(1, Math.max(0, now - start) / duration);
       pane!.scrollTop = from + (target - from) * (1 - (1 - t) ** 3);
       frame = t < 1 ? requestAnimationFrame(tick) : 0;
     }
@@ -49,7 +50,7 @@ export function useChatFollow(log: RefObject<HTMLDivElement | null>, thread: str
       from = pane!.scrollTop;
       cancelAnimationFrame(frame);
       start = performance.now();
-      if (target - from > 1 && !reduced.matches) frame = requestAnimationFrame(tick);
+      if (target - from > 1 && !reduced.matches && !asked()) frame = requestAnimationFrame(tick);
       else { pane!.scrollTop = target; frame = 0; }
     }
     // A reader can jump into older replies while the local formatter is loading.

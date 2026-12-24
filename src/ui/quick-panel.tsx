@@ -71,6 +71,7 @@ export default function QuickPanel() {
     document.documentElement.dataset.theme = info.theme;
     document.documentElement.dataset.accent = info.accent ?? defaultAccent;
     document.documentElement.dataset.readingFont = info.readingFont ?? 'sans';
+    document.documentElement.dataset.motion = info.reduceMotion ? 'reduced' : '';
     const element = root.current;
     if (!element) return;
     const questionBar = element.querySelector('form')!;

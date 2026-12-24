@@ -17,7 +17,7 @@ export class DriveCompanion {
   private hideTimer?: ReturnType<typeof setTimeout>;
   private receipt?: { id: number; complete: () => void };
 
-  constructor(private readonly origin: string, private readonly look: () => { theme: string; accent?: string }) {}
+  constructor(private readonly origin: string, private readonly look: () => { theme: string; accent?: string; reduceMotion?: boolean }) {}
 
   controlled(contents: Electron.WebContents) {
     return this.window?.webContents === contents;
