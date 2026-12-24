@@ -50,17 +50,20 @@ export function Icon({ name, size = 19 }: { name: IconName; size?: number }) {
 export function SettingsRow({ open }: { open: () => void }) {
   return <button type="button" className="sidebar-row" onClick={open}><Icon name="gear" size={18}/><span>{uiText(en.settings)}</span></button>;
 }
+
+/** The drawings in docs/brand/source: micro.svg below 24 px, app.svg from there. */
 export function Mark({ size = 22, orbiting = false }: { size?: number; orbiting?: boolean }) {
-  return <span className="mark"><svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none">
+  const small = size < 24;
+  return <span className="mark"><svg aria-hidden="true" width={size} height={size} viewBox={orbiting ? '0 0 24 24' : small ? '0 0 16 16' : '24 24 60 60'} fill="none">
     {orbiting ? <>
-      <g transform="rotate(-20 12 12)">
+      <g transform="rotate(-30 12 12)">
         <ellipse className="orbit-line" cx="12" cy="12" rx="9.6" ry="4"/>
         <g className="orbit-across"><g className="orbit-dot"><circle cx="12" cy="12" r="2.4" fill="currentColor"/></g></g>
       </g>
     </> : <>
-      <path d="M11.5 3.6a8.4 8.4 0 1 0 8.9 8.9" stroke="var(--text)" strokeWidth="4.6" strokeLinecap="round"/>
-      <path d="M3 16.5 1.6 22.4 8 21Z" fill="var(--text)"/>
-      <circle cx="18.2" cy="5.8" r="3.25" fill="currentColor"/>
+      <path d={small ? 'M5.57 6.57A6.5 2.9 -28 1 0 12.75 4.69' : 'M46.44 43.95A30 12.5 -30 1 0 73.39 35.6'}
+        stroke="var(--text)" strokeWidth={small ? 1.5 : 4.5} strokeLinecap="round"/>
+      {small ? <circle cx="9" cy="5" r="2" fill="currentColor"/> : <circle cx="59.32" cy="37.85" r="6" fill="currentColor"/>}
     </>}
   </svg></span>;
 }

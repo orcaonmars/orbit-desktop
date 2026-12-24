@@ -196,7 +196,7 @@ describe('visuals', () => {
     expect(renderToStaticMarkup(<Mark/>)).not.toContain('orbit-dot');
     expect(renderToStaticMarkup(<Mark orbiting/>)).toContain('class="orbit-dot"');
     // One hairline ellipse and one dot, tilted together.
-    expect(renderToStaticMarkup(<Mark orbiting/>)).toMatch(/<g transform="rotate\(-20 12 12\)"><ellipse [^>]*><\/ellipse><g class="orbit-across">/);
+    expect(renderToStaticMarkup(<Mark orbiting/>)).toMatch(/<g transform="rotate\(-30 12 12\)"><ellipse [^>]*><\/ellipse><g class="orbit-across">/);
     expect(renderToStaticMarkup(<OrbitIndicator writing/>)).toContain('aria-label="Orbit is writing"');
   });
 
