@@ -6,14 +6,14 @@ import type { FleetGoalCheckResult, FleetSchedule, FleetSnapshot, FleetTask, Sch
 import type { McpServerStatus, McpStatus } from './main/mcp/registry';
 import type { FontPrefs } from './preferences';
 export type Theme = 'system' | 'dark' | 'light' | 'midnight';
-export type Accent = 'sun' | 'tide' | 'nebula' | 'ember' | 'glacier';
+export type Accent = 'signal' | 'sun' | 'tide' | 'nebula' | 'ember' | 'glacier';
 export type ReadingFont = 'sans' | 'serif';
 /** The longest Mermaid text Canvas draws, in characters. */
 export const diagramLimit = 50_000;
 export const themeNames: Record<Theme, string> = { system: 'System', dark: 'Night', light: 'Paper', midnight: 'Midnight' };
-export const accentNames: Record<Accent, string> = { sun: 'Sun', tide: 'Tide', nebula: 'Nebula', ember: 'Ember', glacier: 'Glacier' };
+export const accentNames: Record<Accent, string> = { signal: 'Signal', sun: 'Sun', tide: 'Tide', nebula: 'Nebula', ember: 'Ember', glacier: 'Glacier' };
 /** What a new install starts with, and what shows until a choice is known. The base colors in theme.css match it. */
-export const defaultAccent: Accent = 'tide';
+export const defaultAccent: Accent = 'signal';
 export const readingFontNames: Record<ReadingFont, string> = { sans: 'Sans', serif: 'Serif' };
 export const zoomLevels = [1, 1.25, 1.5, 2] as const;
 export type Zoom = (typeof zoomLevels)[number];

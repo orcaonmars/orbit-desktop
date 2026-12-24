@@ -72,7 +72,10 @@ for (const [theme, extra] of [
       }
       // Buttons, checkboxes and focus rings: their edge on every surface they sit on.
       for (const bg of ['bg', 'sidebar', 'surface', 'surface-2', 'raised']) {
-        for (const edge of ['accent', 'accent-fill']) {
+        // A fill that is too close to the page has an outline instead.
+        const outlined = palette['accent-edge'] !== 'rgba(0,0,0,0)';
+        expect(outlined, name).toBe(theme === 'Paper' && name === 'signal');
+        for (const edge of ['accent', outlined ? 'accent-edge' : 'accent-fill']) {
           expect(contrast(palette[edge], palette[bg]), name + ' ' + edge + ' edge on ' + bg).toBeGreaterThanOrEqual(3);
         }
       }
@@ -92,7 +95,7 @@ for (const [theme, extra] of [
 }
 
 for (const [theme, palette] of [['Night', night], ['Paper', { ...night, ...paper }], ['Midnight', { ...night, ...colors(':root[data-theme=midnight]') }]] as const) {
-  it('keeps success, warning and error readable and apart from Tide in ' + theme, () => {
+  it('keeps success, warning and error readable and apart from the accent in ' + theme, () => {
     const status = ['positive', 'warning', 'negative'];
     for (const name of status) {
       for (const bg of ['bg', 'surface', 'surface-2', 'raised']) {
@@ -104,9 +107,9 @@ for (const [theme, palette] of [['Night', night], ['Paper', { ...night, ...paper
         expect(contrast(palette[name], composite(tint, palette[bg])), name + ' on its tint over ' + bg).toBeGreaterThanOrEqual(4.5);
       }
       for (const other of ['accent', ...status].filter(other => other !== name)) {
-        // The shared success green is nearer to Tide than the other pairs. It always comes with an icon or a word.
-        const near = [name, other].includes('positive') && [name, other].includes('accent');
-        expect(difference(palette[name], palette[other]), name + ' next to ' + other).toBeGreaterThan(near ? .06 : .08);
+        // The shared orange is nearer to the error red, and in Paper to the accent text. A warning always comes with an icon or a word.
+        const least = [name, other].includes('warning') ? { negative: .07, accent: theme === 'Paper' ? .055 : .08 }[name === 'warning' ? other : name] ?? .08 : .08;
+        expect(difference(palette[name], palette[other]), name + ' next to ' + other).toBeGreaterThan(least);
       }
     }
   });
@@ -153,9 +156,10 @@ it('keeps the accent for actions, links, focus and progress', () => {
 });
 
 it('starts from the default accent until a choice is known', () => {
-  expect(defaultAccent).toBe('tide');
-  expect(night.accent).toBe('#5FD0BF');
-  expect(paper.accent).toBe('#0F6B63');
+  expect(defaultAccent).toBe('signal');
+  expect(night).toMatchObject({ accent: '#FFC53D', 'accent-fill': '#FFC53D', 'on-accent': '#111315', warning: '#FF9548' });
+  expect(paper).toMatchObject({ accent: '#8A5A00', 'accent-fill': '#FFC53D', 'on-accent': '#15181B', warning: '#A34A00' });
+  expect(colors(':root[data-accent=signal]')).toEqual({ 'accent-hover': '#FFD36B' });
   // The default needs no rule of its own. Every other accent has one.
   for (const name of Object.keys(accentNames)) {
     expect('accent' in colors(':root[data-accent=' + name + ']'), name).toBe(name !== defaultAccent);

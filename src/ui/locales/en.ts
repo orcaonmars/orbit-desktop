@@ -1095,6 +1095,7 @@ export const label_paper = "Paper";
 export const label_midnight = "Midnight";
 export const label_sun = "Sun";
 export const label_tide = "Tide";
+export const label_signal = "Signal";
 export const label_nebula = "Nebula";
 export const label_ember = "Ember";
 export const label_glacier = "Glacier";

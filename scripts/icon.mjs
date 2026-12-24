@@ -14,7 +14,7 @@ const ring = 'M54 33.5A20.5 20.5 0 1 0 74.5 54';
 const sun = radius => `M68.5 ${39.5 - radius}A${radius} ${radius} 0 0 1 68.5 ${39.5 + radius}A${radius} ${radius} 0 0 1 68.5 ${39.5 - radius}Z`;
 
 /** Night's background, text and accent (src/ui/theme.css), the same as the Android launcher icon. */
-export const iconColors = { tile: '111315', mark: 'ECEEF0', dot: '5FD0BF' };
+export const iconColors = { tile: '111315', mark: 'ECEEF0', dot: 'FFC53D' };
 
 /** Drawing layers, back to front. A layer with a stroke width is an open round-capped line. */
 export const orbitLayers = {

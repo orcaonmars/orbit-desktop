@@ -1155,6 +1155,7 @@ const catalog = {
   "Midnight": "午夜",
   "Sun": "暖阳",
   "Tide": "海潮",
+  "Signal": "信号",
   "Nebula": "星云",
   "Ember": "余烬",
   "Glacier": "冰川",

@@ -34,8 +34,8 @@ Night (default for new installs; never change a saved choice):
 Paper (light): bg #F6F7F8, sidebar #EFF1F3, surface/raised #FFFFFF, surface2/bubble #ECEEF0, code #F1F3F5, line #DADDE1,
  fieldLine #7B828A, text #15181B, muted #4A5158, faint #5F666E, scrim #15181B at 38%.
 Midnight (OLED option): bg #000000, sidebar #0B0C0D, surface #111315, raised #15181B, surface2 #1B1E22, line #2A2F34, Night text tiers.
-State (Night / Paper): negative #FF8A80 / #B3261E, positive #6FCF8E / #2F6B3A. Warning: yellow while Tide is the accent, #FF9548 / #A34A00 with an amber accent. Always with an icon and a word.
-Accent: Tide (Night #5FD0BF, on-accent #04201C; Paper #0F6B63, fill #0F766E, white text).
+State (Night / Paper): negative #FF8A80 / #B3261E, positive #6FCF8E / #2F6B3A. Warning: orange, #FF9548 / #A34A00, because amber is the accent. Always with an icon and a word.
+Accent: Signal (Night #FFC53D, hover #FFD36B, on-accent #111315; Paper text #8A5A00, fill #FFC53D with a 1px #8A5A00 edge, on-accent #15181B).
 Type scale (size/line, weight): caption 12/16 400; label 13/18 500; UI 14/20 desktop, 15/21 Android, 400; reading 16/26 400;
  subtitle 16/22 500 (Android titleSmall); title 18/24 600 (-0.01em); large title 20/26 600 (Android titleLarge);
  headline 24/30 600 (-0.015em); display 32/38 desktop, 34/40 Android, 600 (-0.02em), first run only; code 13/20.
@@ -63,7 +63,7 @@ Set values once in [theme.css](../src/ui/theme.css), never in a panel.
 | Role | Token and use |
 | --- | --- |
 | Depth | Night: `--bg` #111315, `--sidebar` #15181B, `--surface` #1B1E22. Use `--inset` for a quiet row and `--raised` for the editor. Thin `--rule` lines beat nested cards. |
-| Signal | Tide `--accent` #5FD0BF (#0F6B63 in the light theme) only for the one primary action on a screen (send, save, start), inline links, progress and focus. Selection, New chat, toggles and section marks stay neutral: `--surface-2` with `--text`. Pair `--accent-fill` with `--on-accent`. Saved appearance choices remap roles, never stack colors. Sun, Nebula, Ember and Glacier stay in Settings. The default is `defaultAccent` in [shared.ts](../src/shared.ts) and the base colors in theme.css. |
+| Signal | `--accent` #FFC53D (#8A5A00 in the light theme) only for the one primary action on a screen (send, save, start), inline links, progress and focus. Selection, New chat, toggles and section marks stay neutral: `--surface-2` with `--text`. Pair `--accent-fill` with `--on-accent`. Saved appearance choices remap roles, never stack colors. Sun, Nebula, Ember and Glacier stay in Settings. The default is `defaultAccent` in [shared.ts](../src/shared.ts) and the base colors in theme.css. |
 | Meaning | Off-white text, muted support, faint labels. Edges of inputs and controls use `--field-line`, dividers `--line`. In code, keywords follow the accent. `--positive`, `--warning` and `--negative` only reinforce words. Anything that waits for the person or warns uses `--warning`, never the accent. Syntax, diffs, user swatches and attachments retain their own meaning. |
 | Type | Geist for everything, including greetings, empty-state headings and page titles. There is no second typeface. Respect the selected interface face. `--type-*`: micro 11, label 12, note 13, UI 14, reading 16, title 18, number 24, heading 32, greeting 44, and no size outside them. Use sentence case, 400 for body, 500 for buttons and emphasis in a line, and 600 for titles. Tabular digits for changing values. |
 | Space | `--space-1/2/3/4/5/6/8/12`: 4, 8, 12, 16, 20, 24, 32, 48 px, on a 4 px grid. `--space-half`, 2 px, only nudges a hairline or an icon into optical alignment. Pair a close label with its field; leave more room between groups. If something feels cramped, add a step, not a pixel. |
