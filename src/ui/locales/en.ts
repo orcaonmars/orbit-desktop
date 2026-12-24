@@ -1183,6 +1183,7 @@ export const review_copy_31 = "Approve {0} of {1}";
 export const review_copy_32 = "Chat only";
 export const review_copy_33 = "Files only";
 export const review_copy_34 = "Chat and files";
+export const context_used = "Context {0}% used";
 export const review_copy_35 = "About {0} of {1} tokens used ({2}%). Orbit summarizes older work at 80%. Select to summarize now.";
 export const review_copy_36 = "About {0} of {1} tokens used ({2}%). Older messages may be left out.";
 export const review_copy_37 = " Ask this service to cache the shared text for five minutes. Writes can cost extra. Reuse refreshes the timer.";

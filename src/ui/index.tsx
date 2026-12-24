@@ -219,7 +219,7 @@ function App() {
   const slashRequest = useRef(0);
   const [skillProblem, setSkillProblem] = useState<{ message: string; detail?: string }>();
   const [mentionFiles, setMentionFiles] = useState<{ threadId: string; items: { path: string; kind: string }[] }>();
-  const [paletteOpen, setPaletteOpen] = useState<boolean | { resume: string }>(false);
+  const [paletteOpen, setPaletteOpen] = useState<boolean | 'keys' | { resume: string }>(false);
   const [controlsOpen, setControlsOpen] = useState(false);
   const [queue, setQueue] = useState<{ id: string; value: string }[]>([]);
   const queueRetries = useRef(0);
@@ -1357,7 +1357,7 @@ function App() {
         }
       } else if (!modal && action === 'voice' && view === 'thread' && (voice.recording || (!pending && !approval && voiceEnabled(voice.count)))) {
         if (!event.repeat) { setAddOpen(false); setPromptMenu(false); void voice.toggle(); }
-      } else if (!modal && action === 'palette') setPaletteOpen(true);
+      } else if (!modal && action === 'palette') setPaletteOpen('keys');
       else if (!modal && view === 'thread' && (action === 'fork' || action === 'export')) void runCommand(action, '');
       else if (!modal && action === 'new-chat') void newThread('chat');
       else if (!modal && action === 'new-task') void newThread('plan');
@@ -1486,7 +1486,12 @@ function App() {
           </section>
           {!groups.length && <p className="muted sidebar-empty">{uiText(en.no_chats_yet_choose_new_chat_to_start_one)}</p>}
           {groups.map(group => <section key={group.label}>
-            <h2>{chatGroupLabel(group.label)}</h2>{group.chats.map(item => <div key={item.id} className={'chat-history-row' + (item.id === active && view === 'thread' ? ' active' : '')}>
+            <h2>{chatGroupLabel(group.label)}</h2>{group.chats.map(item => <div key={item.id} className={'chat-history-row' + (item.id === active && view === 'thread' ? ' active' : '')}
+              onContextMenu={event => {
+                const menu = event.currentTarget.querySelector('details')!;
+                if (menu.contains(event.target as Node)) return;
+                event.preventDefault(); menu.open = true;
+              }}>
               <button className="chat-history-title" title={item.title} aria-current={item.id === active && view === 'thread' ? 'page' : undefined} onClick={() => changeThread(item.id)}>{item.title}</button>
               <details className="thread-actions" name="chat-actions" onToggle={event => {
                 const target = event.currentTarget;
@@ -1948,8 +1953,8 @@ function App() {
           disabled={projectDialog === 'new' && !newProjectName.trim()}>{projectDialog === 'new' ? uiText(en.create) : uiText(en.msg_delete)}</button>
       </div>
     </form></div>}
-    {paletteOpen && <Suspense fallback={<div className="overlay"><p className="modal muted" role="status">{uiText(en.opening_search)}</p></div>}>
-      <Palette actions={actions} resume={typeof paletteOpen === 'object' ? paletteOpen.resume : undefined} chats={data.threads} openChat={openChatMatch} close={() => setPaletteOpen(false)}/>
+    {paletteOpen && <Suspense fallback={<div className={paletteOpen === 'keys' ? 'overlay instant' : 'overlay'}><p className="modal muted" role="status">{uiText(en.opening_search)}</p></div>}>
+      <Palette actions={actions} instant={paletteOpen === 'keys'} resume={typeof paletteOpen === 'object' ? paletteOpen.resume : undefined} chats={data.threads} openChat={openChatMatch} close={() => setPaletteOpen(false)}/>
     </Suspense>}
     {controlsOpen && thread && <Suspense fallback={null}><TaskControls key={thread.id} thread={thread} reads={!!data.approveReads} connection={connection}
       save={record} close={() => setControlsOpen(false)}/></Suspense>}

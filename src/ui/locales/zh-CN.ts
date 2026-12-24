@@ -1243,6 +1243,7 @@ const catalog = {
   "Chat only": "仅对话",
   "Files only": "仅文件",
   "Chat and files": "对话和文件",
+  "Context {0}% used": "上下文已用 {0}%",
   "About {0} of {1} tokens used ({2}%). Orbit summarizes older work at 80%. Select to summarize now.": "已用约 {0}/{1} 个词元（{2}%）。达到 80% 时，Orbit 会整理较早的内容。点击立即整理。",
   "About {0} of {1} tokens used ({2}%). Older messages may be left out.": "已用约 {0}/{1} 个词元（{2}%）。较早的消息可能不再发给模型。",
   " Ask this service to cache the shared text for five minutes. Writes can cost extra. Reuse refreshes the timer.": " 请求此服务缓存共享文字五分钟。写入缓存可能另收费，再次使用会重新计时。",

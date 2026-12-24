@@ -117,6 +117,7 @@ export const screens = {
   'retry menu': { route: 'chat', open: page => page.locator('.last-reply summary[aria-label="Try again"]').click() },
   'reply menu': { route: 'chat', open: page => page.locator('.last-reply summary[aria-label="More reply actions"]').click() },
   'chat menu': { route: 'chat', open: page => chatAction(page) },
+  'chat menu, right click': { route: 'chat', open: async page => { await sidebar(page); await page.locator('.chat-history-title').first().click({ button: 'right' }); await visible(page.locator('.thread-actions[open] .flyout')); } },
   'sidebar': { route: 'chat', open: async page => { await sidebar(page); await visible(page.locator('.sidebar')); } },
 
   'search': { route: 'chat', open: async page => { await visible(page.locator('#message-box')); await page.keyboard.press('Control+k'); await page.locator('.palette input').fill('o'); await visible(page.locator('.palette [role="option"]').first()); } },
