@@ -2,13 +2,10 @@
 
 **Where do I get the Windows app?**
 
-Open [Windows package](https://github.com/orcaonmars/orbit-desktop/actions/workflows/windows-package.yml?query=branch%3Amain)
-while signed in to GitHub. Pick the latest successful run on `main`. Download and extract
-the artifact starting with `Orbit-Windows-x64-`. Artifacts expire after 14 days.
+Open the [latest release](https://github.com/orcaonmars/orbit-desktop/releases/latest).
 Use Orbit-Setup for an installed copy or extract the portable ZIP.
-Check the file against the included SHA256SUMS.txt before running it. It isn't signed
-yet, so Windows may warn, and a managed PC may block it. The
-[release download](https://github.com/orcaonmars/orbit-desktop/releases/latest) is for published builds only.
+Check the file against `SHA256SUMS.txt` from the same release before running it. If the release
+notes say it isn't signed, Windows may warn, and a managed PC may block it.
 
 **Do I need an API key?**
 

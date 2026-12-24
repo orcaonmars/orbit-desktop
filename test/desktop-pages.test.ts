@@ -42,7 +42,8 @@ it('ships an offline project page with relative assets and working section links
   }
   expect(links.has(repo + '/releases/latest')).toBe(true);
   expect(links.has(repo + '/blob/main/docs/CODE-SIGNING-POLICY.md')).toBe(true);
-  expect([...links].some(link => link.startsWith(repo + '/actions/workflows/windows-package.yml'))).toBe(true);
+  // Downloads come from releases, never from test builds.
+  expect([...links].filter(link => link.includes('/actions/'))).toEqual([]);
   for (const name of ['geist_variable.ttf', 'OFL-Geist.txt']) {
     expect(readFileSync('docs/site/fonts/' + name).equals(readFileSync('public/fonts/' + name))).toBe(true);
   }

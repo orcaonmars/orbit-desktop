@@ -1,42 +1,59 @@
-[English](README.md) · [简体中文](README.zh-CN.md)
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-on-dark.svg"><img width="220" alt="Orbit" src="docs/brand/logo-on-light.svg"></picture>
+</p>
 
-![Orbit Desktop for Windows. Your models. One workspace.](docs/brand/orbit-banner.jpg)
+<p align="center"><b>One goal, a team of models, and you approve every change.</b></p>
 
-[![CI](https://github.com/orcaonmars/orbit-desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/orcaonmars/orbit-desktop/actions/workflows/ci.yml) [![License](https://img.shields.io/github/license/orcaonmars/orbit-desktop)](LICENSE) [![Release](https://img.shields.io/github/v/release/orcaonmars/orbit-desktop)](https://github.com/orcaonmars/orbit-desktop/releases/latest)
+<p align="center">
+  <a href="https://github.com/orcaonmars/orbit-desktop/releases/latest">Download</a> · <a href="INSTALL-WINDOWS.md">Install guide</a> · <a href="docs/README.md">Documentation</a> · <a href="https://github.com/orcaonmars/Orbit">Orbit for Android</a> · <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-**Orbit Desktop is an open-source AI workspace for Windows and Linux.** Give one goal to a team of models and approve the result, or just chat, with your own keys or free models on your PC.
+<p align="center">
+  <a href="https://github.com/orcaonmars/orbit-desktop/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/orcaonmars/orbit-desktop?style=flat-square&labelColor=111315&color=343A40"></a>
+  <a href="https://github.com/orcaonmars/orbit-desktop/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/orcaonmars/orbit-desktop/total?style=flat-square&labelColor=111315&color=343A40"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/orcaonmars/orbit-desktop?style=flat-square&labelColor=111315&color=343A40"></a>
+</p>
 
-**[Download for Windows or Linux](https://github.com/orcaonmars/orbit-desktop/releases/latest)** · [Install guide](INSTALL-WINDOWS.md) · [Android app](https://github.com/orcaonmars/Orbit) · Made by [orcaonmars](https://github.com/orcaonmars)
+<a href="docs/screenshots/showcase/fleet.png"><img width="100%" alt="A finished Fleet run: two tasks done by two models, US$0.31 of a US$2.00 cap spent, and the work on its own branch" src="docs/screenshots/showcase/fleet.png"></a>
+
+Orbit Desktop is an open-source app for Windows and Linux. Give it one goal: a lead model plans the tasks, other models do them in separate copies of your project, and your branch stays as it is until you apply the result. You can also just chat, with your own keys or a free model on your PC. There is no Orbit account and no telemetry.
+
+## Download
+
+Get Orbit from the [latest release](https://github.com/orcaonmars/orbit-desktop/releases/latest). On 64-bit Windows, run the **Orbit-Setup** installer, or extract the **Orbit-Portable** ZIP and open `Orbit.exe`. On 64-bit Debian or Ubuntu, install the `.deb` package. The [install guide](INSTALL-WINDOWS.md) covers setup and removal on Windows. If the release notes say the installer isn’t signed, Windows may warn before it runs, so check the file first.
+
+**Verify your download.** Compare the file’s SHA-256 with `SHA256SUMS.txt` from the same release. With the [GitHub CLI](https://cli.github.com), run `gh attestation verify <file> -R orcaonmars/orbit-desktop` to see that this repository built it. [All checks](SECURITY.md#verify-a-download) · [Code signing policy](docs/CODE-SIGNING-POLICY.md)
+
+## What it does
+
+- **Splits one goal between models.** A lead model drafts the tasks and picks a model for each. You approve [the plan](docs/screenshots/showcase/goal-plan.png) and a spending cap before the work starts.
+- **Keeps your branch safe.** Read every change and test the combined result, then apply it to your branch. One more commit undoes it.
+- **Follows you to your phone.** [Pair Orbit for Android](docs/PAIRING.md) over your own network to approve plans, answer questions and stop runs.
+- **Works with agents you already have.** Give a task to [Gemini CLI, OpenCode, Copilot CLI or another ACP agent](docs/USER-GUIDE.md#use-an-agent-you-already-have), and answer its requests in Orbit.
+- **Reads hundreds of screenshots at once.** With a [supported model](docs/PHOTO-BATCHES.md#capability-check), click **photo 37** in the answer to open that exact photo.
+- **Uses the models you choose.** Connect OpenAI, Anthropic, Google Gemini, xAI, OpenRouter and [more](docs/PROVIDERS.md), sign in with your ChatGPT plan, or run a model in [LM Studio or Ollama](docs/OLLAMA.md) without a key.
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/photo-fares.png"><img width="100%" src="docs/brand/photo-fares.gif" alt="After approval, Orbit reads 20 groups of 10 fares and makes one text request. The sample answer ranks Lyon (€17), Nice (€21) and Paris (€26). Photo 37 opens the Lyon ticket."></picture>
 
-*This 10-second demo uses fictional fares and a simulated reply. Waits are shortened.* [Still image](docs/brand/photo-fares.png)
+*This demo uses fictional fares and a simulated reply. Waits are shortened.* [Still image](docs/brand/photo-fares.png)
+
+To see a whole run without spending anything, [try a Fleet goal with a free model](docs/GETTING-STARTED.md#try-a-fleet-goal-for-free) on your own PC. It takes one small practice project and needs no key.
+
+## Screenshots
 
 <p align="center">
-  <a href="docs/screenshots/showcase/fleet.png"><img width="49%" alt="A finished Fleet run: two tasks done by two models, US$0.31 of a US$2.00 cap spent, and the work on its own branch" src="docs/screenshots/showcase/fleet.png"></a>
-  <a href="docs/screenshots/showcase/fleet-review.png"><img width="49%" alt="Reviewing that result: the checks passed, and two changed files wait for Apply to my branch" src="docs/screenshots/showcase/fleet-review.png"></a>
-  <a href="docs/screenshots/showcase/chat.png"><img width="49%" alt="An answer with Python code, a table and a formula" src="docs/screenshots/showcase/chat.png"></a>
-  <a href="docs/screenshots/showcase/screenshot-results.png"><img width="49%" alt="Three receipt photos turned into a table, ready to save as CSV" src="docs/screenshots/showcase/screenshot-results.png"></a>
+  <a href="docs/screenshots/showcase/chat.png"><img width="24%" alt="An answer with Python code, a table and a formula" src="docs/screenshots/showcase/chat.png"></a>
+  <a href="docs/screenshots/showcase/screenshot-results.png"><img width="24%" alt="Three receipt photos turned into a table, ready to save as CSV" src="docs/screenshots/showcase/screenshot-results.png"></a>
+  <a href="docs/screenshots/showcase/usage.png"><img width="24%" alt="What each reply cost, by model" src="docs/screenshots/showcase/usage.png"></a>
+  <a href="docs/screenshots/showcase/settings.png"><img width="24%" alt="Settings with the provider, the model and a connection test" src="docs/screenshots/showcase/settings.png"></a>
 </p>
 
-## What you can do
+*The chats, projects and costs are examples.*
 
-- **Give one goal to several models.** A lead model plans the tasks. You approve [the plan](docs/screenshots/showcase/goal-plan.png) and a spending cap first.
-- **Keep your branch safe.** Workers use separate copies of your project. Read every change, then apply it. You can undo it later.
-- **Use your phone as the remote.** [Pair Orbit for Android](docs/PAIRING.md) over your own network to approve plans, answer questions and stop runs.
-- **Send hundreds of screenshots at once.** With a [supported model](docs/PHOTO-BATCHES.md#capability-check), click **photo 37** in the answer to open that photo.
-- **Choose your models.** OpenAI, Anthropic, Google Gemini, xAI, OpenRouter and [more](docs/PROVIDERS.md), or your ChatGPT plan.
+## Help and contributing
 
-## Free to start
+Start with the [documentation](docs/README.md), the [FAQ](docs/FAQ.md) or [troubleshooting](docs/TROUBLESHOOTING.md). If something still goes wrong, [report a bug](https://github.com/orcaonmars/orbit-desktop/issues/new/choose) without keys, pairing codes or private files. Report a security problem privately, as described in [Security](SECURITY.md). To work on Orbit, read [Contributing](CONTRIBUTING.md) and pick a [good first issue](https://github.com/orcaonmars/orbit-desktop/labels/good%20first%20issue). For a larger change, describe the workflow you want to improve before you write code.
 
-Orbit is free. Run a downloaded model with [LM Studio or Ollama](docs/OLLAMA.md) and you need no key. [Try a Fleet goal for free](docs/GETTING-STARTED.md#try-a-fleet-goal-for-free).
+## License
 
-## Private by default
-
-No Orbit account and no telemetry. Chats are saved on your PC, and go only to the services you set up or choose to use. [What leaves your PC](docs/FAQ.md)
-
-## Verify your download
-
-Run `gh attestation verify <file> -R orcaonmars/orbit-desktop` to see that this repository built it. If the release notes say the installer isn’t signed, Windows may warn before it runs. [All checks](SECURITY.md#verify-a-download) · [Code signing policy](docs/CODE-SIGNING-POLICY.md)
-
-[Documentation](docs/README.md) · [Features](docs/FEATURES.md) · [FAQ](docs/FAQ.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [License](LICENSE)
+Orbit Desktop is released under the [Apache License 2.0](LICENSE). Orbit is made by [Orcaonmars](https://github.com/orcaonmars).
