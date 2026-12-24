@@ -20,6 +20,7 @@ export function parseBridgeConfig(text: string): BridgeConfig {
   config.tailnet = data.tailnet === true;
   config.fleetAccess = data.fleetAccess === true;
   config.approveResults = data.approveResults === true;
+  config.chatSync = data.chatSync === true;
   if (Number.isInteger(data.port) && (data.port as number) >= 1024 && (data.port as number) <= 65535) config.port = data.port as number;
   for (const raw of Array.isArray(data.folders) ? data.folders.slice(0, 20) : []) {
     const item = raw as Record<string, unknown>;

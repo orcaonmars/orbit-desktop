@@ -52,6 +52,22 @@ export interface FleetTaskView {
   /** Present for a task from a Fleet goal plan. Stopping any running plan task stops the whole plan. */
   plan?: { id: string; number: number; total: number };
 }
+/** A chat both sides chose to sync. `revision` names its exact words and title. */
+export interface ChatSummary { id: string; title: string; updated: number; revision: string; count: number }
+export interface ChatMessageView {
+  id: string; role: 'user' | 'assistant'; text: string;
+  /** The reply ended early. */
+  stopped?: true;
+  model?: string;
+  /** The PC hid something that looks like a key, so a phone that has this message keeps its own text. */
+  hidden?: true;
+}
+export interface ChatView { id: string; title: string; updated: number; revision: string; messages: ChatMessageView[] }
+export interface ChatPut { chat: string; base?: string; title: string; messages: ChatMessageView[] }
+/** A conflict saves nothing: read the chat again and combine the two first. */
+export type ChatPutResult = { revision: string; conflict?: true };
+export const chatSyncLimits = { chats: 50, messages: 2000, text: 200_000, title: 100, bytes: 3_000_000 } as const;
+
 type FleetText = { goal: string; title?: string; model: string; provider: string };
 export type FleetStartInput = FleetText & ({ readPage?: string; spendCapUsd?: never } | { readPage?: never; spendCapUsd: number });
 export interface SharedFleetStart {
@@ -85,6 +101,9 @@ export type Request =
   | { id: number; type: 'files.list'; folder: string; folderName: string; directory?: string }
   | { id: number; type: 'files.preview'; folder: string; folderName: string; file: string }
   | { id: number; type: 'files.poll' | 'files.cancel'; ticket: string }
+  | { id: number; type: 'chats.follow' | 'chats.unfollow' }
+  | { id: number; type: 'chats.get'; chat: string }
+  | ({ id: number; type: 'chats.put' } & ChatPut)
   | { id: number; type: 'tasks.list' }
   | { id: number; type: 'task.start'; folder: string; prompt: string }
   | { id: number; type: 'task.send'; task: string; text: string }
@@ -141,6 +160,21 @@ function reference(value: unknown) {
   return value;
 }
 
+function chatMessages(value: unknown): ChatMessageView[] {
+  const wrong = () => new ProtocolError('bad-request', 'The chat is damaged or too long.');
+  if (!Array.isArray(value) || value.length > chatSyncLimits.messages) throw wrong();
+  const seen = new Set<string>();
+  return value.map(item => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw wrong();
+    const { id: key, role, text: words, stopped, model } = item as Record<string, unknown>;
+    const message = id(key, 'message');
+    if (seen.has(message) || message === '__proto__' || (role !== 'user' && role !== 'assistant') || (stopped !== undefined && stopped !== true)) throw wrong();
+    seen.add(message);
+    return { id: message, role, text: text(words, chatSyncLimits.text, 'message'), ...(stopped ? { stopped } : {}),
+      ...(model === undefined ? {} : { model: text(model, 256, 'model') }) };
+  });
+}
+
 /** The loopback-only fixture has its own strict request shape and is not enabled by default. */
 export function parseRequest(raw: Buffer, fixtureLeadTimeline = false): Request {
   let value: unknown;
@@ -156,6 +190,17 @@ export function parseRequest(raw: Buffer, fixtureLeadTimeline = false): Request 
       return { ...base, type: 'hello', protocol: input.protocol as number, ...(input.app === undefined ? {} : { app: text(input.app, 80, 'app name') }) };
     case 'ping': case 'folders.list': case 'tasks.list':
       return { ...base, type: input.type };
+    case 'chats.follow': case 'chats.unfollow':
+      return { ...base, type: input.type };
+    case 'chats.get':
+      return { ...base, type: 'chats.get', chat: id(input.chat, 'chat') };
+    case 'chats.put': {
+      if (Object.keys(input).some(key => !['id', 'type', 'chat', 'base', 'title', 'messages'].includes(key))) throw new ProtocolError('bad-request', 'Send one chat.');
+      const title = text(input.title, chatSyncLimits.title, 'title').replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').trim();
+      if (!title || (input.base !== undefined && !/^[a-f0-9]{32}$/.test(String(input.base)))) throw new ProtocolError('bad-request', 'Read the chat again first.');
+      return { ...base, type: 'chats.put', chat: id(input.chat, 'chat'), title, messages: chatMessages(input.messages),
+        ...(input.base === undefined ? {} : { base: String(input.base) }) };
+    }
     case 'files.list': case 'files.preview': {
       const allowed = ['id', 'type', 'folder', 'folderName', input.type === 'files.preview' ? 'file' : 'directory'];
       if (Object.keys(input).some(key => !allowed.includes(key))) throw new ProtocolError('bad-request', 'Choose one shared item.');

@@ -24,6 +24,7 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | Model scorecard | See each model's accepted results, races won, cost and time from your own runs. The lead uses them when it plans. | [User guide](USER-GUIDE.md#see-which-models-work-for-you) |
 | Run record | Save one readable file about a Fleet lead run: who decided what, which models answered, the checks and the cost, with recognized keys and paths hidden. | [User guide](USER-GUIDE.md#save-a-run-record) |
 | Never-run list | Shutdowns, forced pushes, deletes outside the project and similar commands are blocked, whoever approves them. Add your own patterns in Settings. | [User guide](USER-GUIDE.md#work-in-a-project) |
+| Chats on both devices | Keep chosen chats the same on this PC and a paired phone over the encrypted link. Off by default. | [User guide](USER-GUIDE.md#keep-chats-in-sync-with-your-phone) |
 | Phone steering | Watch a paired task, answer a question, send guidance or stop. | [Pairing guide](PAIRING.md) |
 | Saved keys on Linux | Save provider keys and pair a phone in the Linux package when GNOME Keyring or KWallet protects them. Orbit refuses without one. | [Linux notes](NATIVE-PACKAGES.md#saved-keys-on-linux) |
 | Locked-down app files | Packaged copies run only Orbit's own code, and on Windows and macOS refuse to start if it was changed. | [Security](SECURITY.md#the-app-itself) |

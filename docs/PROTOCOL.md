@@ -76,6 +76,9 @@ Error codes: `bad-request`, `not-found`, `denied`, `busy`, `rate-limited`, `unsu
 | `files.preview` | `folder`, `folderName`, `file` | `{ ticket, expiresInMs: 60000 }` |
 | `files.poll` | `ticket` | Pending or a one-time result, below |
 | `files.cancel` | `ticket` | `{}` |
+| `chats.follow`, `chats.unfollow` | | The chats the owner chose, then an event when they change. See [Syncing chosen chats](#syncing-chosen-chats) |
+| `chats.get` | `chat` | One chosen chat |
+| `chats.put` | `chat`, `base?`, `title`, `messages` | The new revision, or a conflict |
 | `tasks.list` | | `[TaskSummary]`, newest first, only tasks in shared folders |
 | `task.start` | `folder`, `prompt` (at most 64,000 chars) | `{ task: TaskSummary, seq: 0 }`; starts in Plan mode and subscribes |
 | `task.get` | `task` | `{ task: TaskSnapshot, seq }`; subscribes |
@@ -154,7 +157,7 @@ StepView     { id, kind, status, title, command?, risks?, diff?, diffTruncated?,
 
 Pending reviews share a single decision on the desktop and phone. The first answer wins. Risky commands require a second confirmation with `confirmRisk: true`. A rejection can include a note. External tools require desktop review when set to Ask because the phone view omits their arguments. Explicit Allow and Deny rules run before a review is created.
 
-The phone only sees tasks whose folder is inside a folder on the allowlist, and can only start tasks there. Chats and temporary threads are never visible.
+The phone only sees tasks whose folder is inside a folder on the allowlist, and can only start tasks there. Temporary chats are never visible, and other chats only as described in [Syncing chosen chats](#syncing-chosen-chats).
 
 ## Security limits
 
@@ -178,6 +181,47 @@ Never forward port 18813 on a router. The PC refuses public addresses even if it
 ## Windows firewall
 
 The first time phone access is turned on, Windows asks whether Orbit may accept connections. Allow it on **Private networks** only.
+
+## Syncing chosen chats
+
+A PC that can sync chats adds `chatSync: true` to its `hello` reply. This signals support, not permission. Three choices have to
+come together before a word of a chat travels: the owner turns on **Sync the chats I choose** on the PC, turns sync on in the
+phone app, and chooses the chat on either device. Both switches are off by default. While the PC's is off, `chats.follow`,
+`chats.get` and `chats.put` return `denied`. A phone that isn't following gets no chat events.
+
+```ts
+ChatSummary { id, title, updated, revision, count }
+ChatView    { id, title, updated, revision, messages: ChatMessage[] }
+ChatMessage { id, role: 'user' | 'assistant', text, stopped?: true, model?, hidden?: true }
+```
+
+1. `chats.follow` returns `{ chats: ChatSummary[] }`. After that the PC sends the whole list again when a chosen chat changed:
+   `{ "type": "event", "event": "chats", "chats": [...] }`. These events have no `task` or `seq`. `off: true` instead of `chats` means
+   the owner turned sync off: stop, and ask again later.
+2. `revision` (32 lowercase hex characters) names the exact title and messages. Compare it with the last one you stored. When it
+   differs, call `chats.get`.
+3. To send a change, use `chats.put` with the whole conversation and the last `revision` you read as `base`. The reply is
+   `{ revision }`. If the PC changed in the meantime it saves nothing and replies `{ "conflict": true, "revision": "..." }`: read the
+   chat, combine the two on the phone, and send again only if the phone still has something new.
+4. A chat has one `id` on both devices. To share a phone chat, send `chats.put` without `base` and with that chat's own id. If the PC
+   already syncs it, that is a conflict; if the owner hasn't chosen it there, the PC answers `denied` and changes nothing.
+
+What travels is the finished conversation on screen: the owner's messages and the replies. A file is only named, as `[file: name]`
+at the end of its message. Thinking, tool calls and results, instructions, project files, comparisons, notes and a reply that is
+still running stay on their device. Tasks and temporary chats can't be chosen.
+
+- A message keeps its `id` on both sides. The text of a known message may change, its role may not.
+- When the phone's conversation continues differently, the PC shows the phone's version and keeps its own behind the version arrows.
+- `hidden: true` means the PC replaced something that looks like a key with `[hidden]`. If you have that message, keep your own text.
+  Sending the hidden form back changes nothing on the PC.
+- `busy` means a reply is running in that chat on the PC. Try again after the next event.
+- `not-found` for a chat with a `base` means the owner stopped syncing or deleted it. Keep the phone's copy and stop sending it.
+  Deleting a chat on one device never deletes it on the other.
+- Limits: 50 chats, 2,000 messages and 3,000,000 bytes of messages in a chat, 200,000 characters in a message, 100 in a title. The PC leaves a longer
+  chat out of the list.
+
+Every paired phone that turned sync on sees the same chosen chats. `test/fixtures/chat-sync-v1.json` holds one example that the
+tests of both apps read.
 
 ## Differences from the product spec
 

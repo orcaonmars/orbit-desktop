@@ -2404,6 +2404,17 @@ const catalog = {
   "The picture was too large for Orbit to receive. The service may still charge for it.": "图片太大，Orbit 无法接收。服务仍可能收费。",
   "The picture was made, but Orbit couldn’t save it on this PC. Free up some space first.": "图片已生成，但 Orbit 无法保存到这台电脑。请先清理一些空间。",
   "Make a picture, with the price first": "生成图片，先看价格",
+  "Chats on your phone": "手机上的聊天",
+  "Keep chosen chats the same on this PC and your paired phones.": "让所选聊天在这台电脑和已配对的手机上保持一致。",
+  "Sync the chats I choose": "同步我选择的聊天",
+  "Off by default. Turn it on in Orbit on your phone too. Your phone gets the words of the chats you choose and can add to them. Files, keys and other chats stay on this PC. A chat you choose on the phone appears here.": "默认关闭。手机上的 Orbit 也需要打开此选项。手机会收到所选聊天的文字，并可以继续添加内容。文件、密钥和其他聊天都留在这台电脑上。你在手机上选择的聊天会出现在这里。",
+  "No saved chats yet.": "还没有已保存的聊天。",
+  "Find a chat": "查找聊天",
+  "No chat has this in its title.": "没有标题包含这些文字的聊天。",
+  "Showing {0} of {1} chats. Search to find the others.": "显示 {1} 个聊天中的 {0} 个。搜索可找到其他聊天。",
+  "Only saved chats can sync with your phone.": "只有已保存的聊天可以与手机同步。",
+  "Sync at most 50 chats. Turn one off first.": "最多同步 50 个聊天。请先关闭一个。",
+  "This chat is too long to sync.": "这个聊天太长，无法同步。",
 } satisfies Record<(typeof english)[keyof typeof english], string>;
 
 export default catalog;

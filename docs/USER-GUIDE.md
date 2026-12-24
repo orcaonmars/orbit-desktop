@@ -145,6 +145,18 @@ Follow [Pair Orbit Desktop with Android](PAIRING.md) to connect on your local ne
 or a private Tailscale network. On Android, choose **Orbit Desktop** from the sidebar
 profile menu. Use **Revoke** on the PC to remove a phone.
 
+### Keep chats in sync with your phone
+
+This is off by default. On the PC, open **Phone** and turn on **Sync the chats I choose**, then tick the chats. In Orbit on Android, open
+**Orbit Desktop** and turn on **Sync chosen chats with this PC**. You can also choose a chat on the phone.
+
+While Orbit is open on both, a new message or reply shows up on the other device a moment after it is finished. Only the words go over the
+encrypted link, never through a server. Files are named but stay where they are, and so do keys, instructions and tasks. If you wrote on both
+devices while they were apart, nothing is lost: the other version is behind the arrows next to the message.
+
+To stop, untick the chat. Both devices keep their copy, and deleting a chat on one never deletes it on the other. Every paired phone with
+sync turned on gets the chosen chats.
+
 ## Task fleet
 
 ### Models for a lead run
