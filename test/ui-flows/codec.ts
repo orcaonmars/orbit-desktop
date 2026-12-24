@@ -4,7 +4,7 @@ export { ComposerDrafts } from '../../src/main/composer-drafts';
 export { restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } from '../../src/main/follow-ups';
 export { decodeHistory } from '../../src/main/history-codec';
 export { CanvasPreviews } from '../../src/main/canvas-preview';
-export { diagramPage, diagramScript } from '../../src/main/diagram-page';
+export { diagramPage, drawingScript } from '../../src/main/diagram-page';
 export { diagramSample, fixtureData } from '../../src/main/fixtures';
 export { fleetFixture } from '../../src/main/fleet/fixture';
 export { pluginFixtures } from '../../src/main/plugin-fixture';

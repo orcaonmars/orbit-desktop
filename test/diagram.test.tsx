@@ -3,13 +3,17 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createMermaid } from 'mermaid';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { diagramOptions } from '../src/diagram/options';
 import { CanvasPreviews, previewCsp } from '../src/main/canvas-preview';
 import { diagramPage } from '../src/main/diagram-page';
 import { diagramLimit } from '../src/shared';
-import { Canvas, DiagramProblem } from '../src/ui/canvas';
+import { Canvas } from '../src/ui/canvas';
 import { codeCanvases } from '../src/ui/canvas-content';
+import { DrawingError } from '../src/ui/drawing';
+import { fixRequest, readReport } from '../src/ui/drawing-report';
+import { RenderMessage } from '../src/ui/visuals';
+import { chartSvg } from '../src/diagram/chart-view';
 // @ts-expect-error The Electron flow's sample chats are plain JavaScript.
 import chats from './ui-flows/diagram-chats.cjs';
 
@@ -110,16 +114,100 @@ describe('diagrams in Canvas', () => {
   });
 
   it.each([['invalid', 'be drawn'], ['large', 'too large to draw'], ['slow', 'too long to draw']] as const)('says why a drawing is missing and shows the text: %s', (state, words) => {
-    const html = renderToStaticMarkup(<DiagramProblem state={state} source={'flowchart LR\n  A["<b>"]'}/>);
-    expect(html).toMatch(new RegExp('role="alert">[^<]*' + words));
+    const html = renderToStaticMarkup(<DrawingError failure={{ state }} kind="diagram" language="mermaid" source={'flowchart LR\n  A["<b>"]'}/>);
+    expect(html).toMatch(new RegExp('role="alert"><p>[^<]*' + words));
     expect(html).toContain('canvas-source');
     expect(html).toContain('&lt;b&gt;');
   });
 
-  it('keeps Mermaid out of the interface and the main program', async () => {
+  it('keeps Mermaid and Vega out of the interface and the main program', async () => {
     const imports = async (folder: string): Promise<string[]> => (await Promise.all((await readdir(folder, { withFileTypes: true, recursive: true }))
       .filter(entry => entry.isFile() && /\.tsx?$/.test(entry.name))
-      .map(async entry => /(?:from|import\()\s*'(?:mermaid|@mermaid-js|[^']*\/diagram\/)/.test(await readFile(join(entry.parentPath, entry.name), 'utf8')) ? entry.name : ''))).filter(Boolean);
+      .map(async entry => /(?:from|import\()\s*'(?:mermaid|@mermaid-js|vega|dompurify|[^']*\/diagram\/)/.test(await readFile(join(entry.parentPath, entry.name), 'utf8')) ? entry.name : ''))).filter(Boolean);
     expect([...await imports('src/ui'), ...await imports('src/main')]).toEqual([]);
+  });
+});
+
+const text = (await readFile('test/fixtures/drawings.md', 'utf8')).replace(/\r/g, '');
+const samples = Object.fromEntries(codeCanvases(text).map((item, index) => [item.fileName ?? item.language + ' ' + index, item]));
+
+describe('the sample drawings', () => {
+  const mermaid = createMermaid();
+  const drawings = Object.entries(samples);
+  it('hold the five diagram kinds and two charts', () => {
+    expect(drawings.map(([, item]) => item.kind)).toEqual(['diagram', 'diagram', 'diagram', 'diagram', 'diagram', 'chart', 'chart']);
+  });
+  it.each(drawings)('draws %s', async (_name, { kind, source }) => {
+    mermaid.initialize(diagramOptions(true));
+    const { svg } = kind === 'chart' ? await chartSvg(source, true, 600) : await mermaid.render('diagram', source);
+    expect(svg).toMatch(/^<svg/);
+    expect(svg.match(/<text/g)!.length).toBeGreaterThan(2);
+  });
+});
+
+describe('charts', () => {
+  it('draw without the nearest-point hover a model may ask for', async () => {
+    const line = (select: object) => JSON.stringify({ data: { values: [{ day: 1, runs: 3 }, { day: 2, runs: 5 }] },
+      encoding: { x: { field: 'day', type: 'quantitative' }, y: { field: 'runs', type: 'quantitative' } },
+      layer: [{ mark: 'line' }, { mark: 'point', params: [{ name: 'hover', select: { type: 'point', on: 'pointerover', ...select } }] }] });
+    const { svg } = await chartSvg(line({ nearest: true }), true, 500);
+    expect(svg).toContain('<path');
+    expect(svg).toBe((await chartSvg(line({}), true, 500)).svg);
+  });
+  const bars = '{"data":{"values":[{"a":"One","b":2},{"a":"Two","b":5}]},"mark":"bar","encoding":{"x":{"field":"a"},"y":{"field":"b","type":"quantitative"}}}';
+  it('fit the width they get and follow the theme', async () => {
+    const [dark, light] = [await chartSvg(bars, true, 500), await chartSvg(bars, false, 500)];
+    expect(dark.width).toBe(500);
+    expect(dark.svg).toContain('#338CED');
+    expect(light.svg).toContain('#257DE0');
+  });
+  it('say where broken JSON goes wrong', async () => {
+    await expect(chartSvg('{\n  "mark": "bar",\n  oops\n}', true, 500)).rejects.toMatchObject({ message: expect.stringContaining('not valid JSON'), line: 3, column: 3 });
+    await expect(chartSvg('[1]', true, 500)).rejects.toThrow('one JSON object');
+    await expect(chartSvg('{"data":{"values":[]}}', true, 500)).rejects.toThrow('no "mark"');
+  });
+  it('read no address, wherever it is written', async () => {
+    const url = { url: 'https://outside.invalid/a.csv' };
+    const mark = { mark: 'point', encoding: { x: { field: 'a' } } };
+    for (const spec of [{ data: url, ...mark }, { layer: [{ data: url, ...mark }] },
+      { ...mark, data: { values: [{ a: 1 }] }, transform: [{ lookup: 'a', from: { data: url, key: 'a', fields: ['b'] } }] }]) {
+      await expect(chartSvg(JSON.stringify(spec), true, 500)).rejects.toThrow('only use data written in it');
+    }
+  });
+  it('calculate without eval', async () => {
+    const { Function: real } = globalThis;
+    globalThis.Function = (() => { throw new Error('eval'); }) as unknown as FunctionConstructor;
+    try {
+      const sums = JSON.stringify({ ...JSON.parse(bars), transform: [{ calculate: 'datum.b * 2', as: 'c' }, { filter: 'datum.c > 4' }] });
+      expect((await chartSvg(sums, true, 500)).svg).toContain('Two');
+    } finally { globalThis.Function = real; }
+  });
+});
+
+describe('drawings in a reply', () => {
+  const inReply = (markdown: string, streaming = false) => renderToStaticMarkup(<RenderMessage text={markdown} streaming={streaming}/>);
+  it('trusts nothing a drawing page says', () => {
+    expect(readReport({ orbitDiagram: 'ready', height: 120.2 })).toEqual({ orbitDiagram: 'ready', height: 121 });
+    expect(readReport({ orbitDiagram: 'ready', height: 1e9 })).toEqual({ orbitDiagram: 'ready', height: undefined });
+    for (const data of [undefined, 'ready', { orbitDiagram: 'other' }, { orbitDiagram: ['ready'] }]) expect(readReport(data)).toBeUndefined();
+    expect(readReport({ orbitDiagram: 'invalid', problem: { message: 'a\n\u202Eb' + 'c'.repeat(999), line: -1, column: '2' } }))
+      .toEqual({ orbitDiagram: 'invalid', problem: { message: ('a b' + 'c'.repeat(999)).slice(0, 400), line: undefined, column: undefined } });
+  });
+  it('asks for a fix with the place, the reason and the whole block', () => {
+    const request = fixRequest('diagram', 'mermaid', 'flowchart LR\n  A[One', { message: 'No closing bracket.', line: 2, column: 4 });
+    expect(request).toBe('This diagram can’t be drawn. Line 2, column 4: No closing bracket. Send the whole diagram again, corrected.\n\n```mermaid\nflowchart LR\n  A[One\n```');
+    expect(fixRequest('chart', 'chart', '````')).toMatch(/^This chart can’t be drawn\. No reason was given\.[^]*\n`{5}chart\n````\n`{5}$/);
+  });
+  it('shows the text while a block is being written', async () => {
+    const open = '```mermaid\nflowchart LR\n  A --> B', closed = open + '\n```';
+    const drawn = /class="code-block drawing-block"/;
+    // The Markdown part and the drawing block load on demand, so the first renders only start them.
+    await vi.waitFor(() => expect(inReply(closed)).toMatch(drawn));
+    for (const streaming of [true, false]) {
+      expect(inReply(open, streaming)).not.toMatch(drawn);
+      expect(inReply(open + '\n``', streaming)).not.toMatch(drawn);
+      expect(inReply(closed, streaming)).toMatch(drawn);
+    }
+    expect(inReply('```python\na\n```')).not.toMatch(drawn);
   });
 });

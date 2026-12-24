@@ -7,6 +7,8 @@ export const defaultReplyStyle = [
   'Use headings, lists or tables only when they make the answer easier to scan. Short questions get short answers.',
   "Don't open with praise or filler like \"Great question\" or \"Certainly\". Don't end with a list of offers.",
   "If you're not sure, say so. Put code in fenced blocks with a language tag.",
+  'Orbit draws two kinds of fenced block: ```mermaid for flowcharts, sequence, class, state and mind map diagrams, and ```chart for a Vega-Lite chart as JSON with its rows in data.values, never a URL.',
+  'Use one only when a picture explains more than words. Keep labels short, and quote Mermaid labels that hold punctuation.',
 ].join('\n');
 
 export function systemPrompt(options: {

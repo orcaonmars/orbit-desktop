@@ -8,8 +8,15 @@ import type { FontPrefs } from './preferences';
 export type Theme = 'system' | 'dark' | 'light' | 'midnight';
 export type Accent = 'signal' | 'sun' | 'tide' | 'nebula' | 'ember' | 'glacier';
 export type ReadingFont = 'sans' | 'serif';
-/** The longest Mermaid text Canvas draws, in characters. */
+/** The longest diagram or chart Orbit draws, in characters. */
 export const diagramLimit = 50_000;
+/** The longest reason a drawing page may give, in characters. */
+export const problemLimit = 400;
+export type DrawingKind = 'diagram' | 'chart';
+/** Where a drawing's text went wrong. It comes from the sandbox, so it is only ever shown as text. */
+export interface DrawingProblem { message: string; line?: number; column?: number }
+/** What a drawing page tells Orbit. */
+export interface DrawingReport { orbitDiagram: 'ready' | 'invalid' | 'large'; height?: number; problem?: DrawingProblem }
 export const themeNames: Record<Theme, string> = { system: 'System', dark: 'Night', light: 'Paper', midnight: 'Midnight' };
 export const accentNames: Record<Accent, string> = { signal: 'Signal', sun: 'Sun', tide: 'Tide', nebula: 'Nebula', ember: 'Ember', glacier: 'Glacier' };
 /** What a new install starts with, and what shows until a choice is known. The base colors in theme.css match it. */
@@ -551,7 +558,7 @@ export interface Orbit {
   deleteProfile(id: string): Promise<Reply<ProfileList>>;
   copyChatCode(id: string): Promise<Reply<void>>;
   previewCanvas(source: string): Promise<Reply<string>>;
-  previewDiagram(source: string): Promise<Reply<string>>;
+  previewDiagram(source: string, kind?: DrawingKind): Promise<Reply<string>>;
   releaseCanvas(id: string): Promise<Reply<void>>;
   setCanvasWidth(width: number): Promise<Reply<void>>;
   saveArtifactEdit(threadId: string, key: string, source: string): Promise<Reply<string>>;

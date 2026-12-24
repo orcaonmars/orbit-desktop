@@ -21,7 +21,17 @@ const chat = (title, text, index) => ({ id: 'd' + index, title, updated: 1000 - 
   { id: 'q' + index, role: 'user', text: 'Draw it.' }, { id: 'a' + index, role: 'assistant', status: 'done', text }] });
 const block = text => fence + 'mermaid\n' + text + '\n' + fence;
 const all = { ...hostile, ...huge, ...slow };
-module.exports = { hostile, huge, slow, diagramChats: diagramSample => [
+// The same samples as the unit tests, and one mistake with a place to point at.
+const samples = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../fixtures/drawings.md'), 'utf8').replace(/\r/g, '');
+const mistake = 'flowchart LR\n  A[Start --> B';
+const hostileChart = JSON.stringify({ data: { values: [{ a: 'One <img src=x onerror=window.hit=1>', b: 2 }, { a: 'Two', b: 5 }] }, usermeta: { embedOptions: { actions: true } },
+  layer: [{ mark: 'bar', encoding: { x: { field: 'a' }, y: { field: 'b', type: 'quantitative' }, href: { value: outside + 'h' } } },
+    { mark: { type: 'image', url: outside + 'i.png', width: 20, height: 20 }, encoding: { x: { field: 'a' }, y: { field: 'b', type: 'quantitative' } } }] });
+module.exports = { hostileChart, mistake, hostile, huge, slow, diagramChats: diagramSample => [
   chat('Tide pools', 'The mean depth is:\n\n$$\n\\bar{d} = \\frac{1}{n}\\sum_{i=1}^{n} d_i\n$$\n\n' + block(diagramSample), 0),
   ...Object.entries(all).map(([title, text], index) => chat(title, block(text), index + 1)),
+  chat('Every sample', samples, 100),
+  chat('A mistake', 'Here it is.\n\n' + block(mistake), 101),
+  chat('Cut off', 'Here it is.\n\n' + fence + 'mermaid\nflowchart LR\n  A --> B', 102),
+  chat('Hostile chart', fence + 'chart\n' + hostileChart + '\n' + fence, 103),
 ] };

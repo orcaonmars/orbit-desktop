@@ -28,12 +28,18 @@ for (const [name, entry] of [['main', 'src/main/index.ts'], ['preload', 'src/pre
     }
   });
 }
-// Mermaid, for diagrams in Canvas. One plain script that the app puts into the sandboxed page when a diagram opens.
-await build({ configFile: false, publicDir: false, build: {
-  outDir: 'dist/diagram',
-  lib: { entry: resolve('src/diagram/render.ts'), formats: ['iife'], name: 'orbitDiagram', fileName: () => 'index.js' },
-  rollupOptions: { output: { inlineDynamicImports: true } },
-  minify: 'esbuild',
-  target: 'chrome140'
-} });
+// Mermaid and Vega-Lite. Each is one plain script that the app puts into a sandboxed page when a drawing needs it.
+// The script sits inside a page, so text that would end or hide its own tag is written with an escape. It only occurs in strings.
+const insidePage = { name: 'orbit-inside-page', enforce: 'post', generateBundle(_options, bundle) {
+  for (const item of Object.values(bundle)) if (item.type === 'chunk') item.code = item.code.replaceAll('<!--', '<\\!--').replaceAll('</script', '<\\/script');
+} };
+for (const [name, entry] of [['diagram', 'src/diagram/render.ts'], ['chart', 'src/diagram/chart.ts']]) {
+  await build({ configFile: false, publicDir: false, plugins: [insidePage], build: {
+    outDir: 'dist/' + name,
+    lib: { entry: resolve(entry), formats: ['iife'], name: 'orbitDrawing', fileName: () => 'index.js' },
+    rollupOptions: { output: { inlineDynamicImports: true } },
+    minify: 'esbuild',
+    target: 'chrome140'
+  } });
+}
 await import('./build-drive.mjs');
