@@ -807,6 +807,12 @@ workflow has read-only repository access. It cannot tag, draft or publish a rele
   pre-release off, select latest, check the four names, then choose **Publish release**. Repeat
   with a higher version for updates. No publishing or tag creation is part of this workflow.
 
+### Launch files
+
+`docs/RELEASE-NOTES.md` needs 3 to 8 bullets for each version, in English and Simplified Chinese, or CI and **Publish release** stop.
+`docs/launch/` has the demo video guide ([CAPTURE.md](docs/launch/CAPTURE.md)), its captions (`cuts.json`) and numbers with links
+([FACTS.md](docs/launch/FACTS.md)). Check the numbers again before a release. The owner records the videos.
+
 ### Code signing policy
 
 [The policy](docs/CODE-SIGNING-POLICY.md) follows SignPath Foundation's terms, checked on December 22, 2026. The owner still

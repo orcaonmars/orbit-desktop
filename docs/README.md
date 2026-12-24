@@ -6,4 +6,5 @@
 - [Phone and PC pairing](PAIRING.md).
 - [Feature guide](FEATURES.md): photos, tasks and result exports.
 - [FAQ](FAQ.md) and [troubleshooting](TROUBLESHOOTING.md).
+- [Demo videos](launch/CAPTURE.md) and [facts](launch/FACTS.md).
 - [Security](SECURITY.md), [code signing policy](CODE-SIGNING-POLICY.md), [contributing](../CONTRIBUTING.md) and [bug hunt log](BUG-HUNT.md).
