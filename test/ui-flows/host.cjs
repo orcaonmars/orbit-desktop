@@ -6,7 +6,7 @@ if (process.argv.includes('--flow=pictures')) { const fixed = Date.parse(require
 const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
 const { resolve, relative, extname, isAbsolute } = require('node:path');
-const { CanvasPreviews, diagramPage, diagramSample, diagramScript, fixtureData, encodeChatCode, decodeChatBackup, mergeChats, ComposerDrafts, decodeHistory, restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } = require('../../.cache/ui-flows/codec.cjs');
+const { CanvasPreviews, diagramPage, diagramSample, drawingScript, fixtureData, encodeChatCode, decodeChatBackup, mergeChats, ComposerDrafts, decodeHistory, restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } = require('../../.cache/ui-flows/codec.cjs');
 const { longChat } = require('./long-chat.cjs');
 const { diagramChats } = require('./diagram-chats.cjs');
 const demoPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AP/MAP8HZALLHq9xLwAAAABJRU5ErkJggg==', 'base64');
@@ -143,7 +143,9 @@ if (paidFlow) {
   });
 } else {
 handle('create',mode=>{assert.equal(mode,'chat'); const thread={id:'tour',title:'Museum tour',updated:1,mode,messages:[],steps:[],connectionId:'museum',model:'Museum fixture'}; state.threads=[thread]; return thread;});
-handle('send',(id,text,options)=>{const thread=state.threads.find(t=>t.id===id); assert.ok(thread); assert.deepEqual(options.uploads,[]); assert.equal(text,'Which room has the sundial?');
+handle('send',(id,text,options)=>{const thread=state.threads.find(t=>t.id===id); assert.ok(thread); assert.deepEqual(options.uploads,[]);
+  if (text.startsWith('This diagram can’t be drawn.')) { thread.messages.push({id:'fix',role:'user',text},{id:'fixed',role:'assistant',status:'done',text:'```mermaid\nflowchart LR\n  A[Start] --> B\n```'}); return thread; }
+  assert.equal(text,'Which room has the sundial?');
   thread.messages.push({id:'question',role:'user',text},{id:'answer',role:'assistant',text:'The sundial is in room 7.',status:'complete'}); return thread;});
 }
 handle('profiles', ()=> ({current:'main',profiles:[{id:'main',name:''}]}));
@@ -183,12 +185,13 @@ handle('fleetSnapshot',()=>({now:1,concurrency:3,keys:[],tasks:[],totals:{keys:0
 handle('mcpStatus',()=>({servers:[],problems:[],policies:{}}));
 // The app's own preview store, page and policy, with the script from the build.
 const previews = new CanvasPreviews();
-register('previewDiagram',async source=>{
+register("previewDiagram",async (source,kind)=>{
   // Mermaid stops itself on large work, so a script that never ends stands in for one that doesn't.
-  const {body,csp}=diagramPage(source,source.includes('Never finishes') ? 'for(;;);' : await diagramScript(resolve(__dirname,'../../dist/diagram')));
+  const {body,csp}=diagramPage(source,source.includes('Never finishes') ? 'for(;;);' : await drawingScript(kind === "chart" ? "chart" : "diagram",resolve(__dirname,"../../dist")));
   return {ok:true,value:previews.add(body,csp)};
 });
 handle('releaseCanvas',id=>previews.delete(id));
+handle('artifactEdit',(id,key,source)=>{const thread=state.threads.find(t=>t.id===id); thread.artifactEdits={...thread.artifactEdits,[key]:source}; return source;});
 handle('copy',text=>{stats.clipboard=text;});
 // Record a mistaken start even if the renderer catches the rejected call. Never launch a task.
 handle('fleetStartGoal',()=>{throw new Error('A preview tried to start a task');});

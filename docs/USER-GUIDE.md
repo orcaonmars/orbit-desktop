@@ -33,9 +33,11 @@ Reopen a chat, project or Quick Ask to continue typing where you left off. Orbit
 
 Sending a message or deleting its chat clears that draft. In Quick Ask, press **Ctrl+N** to start over. Temporary chats, attachments you have yet to send and unsaved Canvas edits stay in the current session.
 
-## See a diagram
+## See diagrams and charts
 
-When a reply has a `mermaid` block, choose **Canvas** above it to see the diagram. It is drawn on this PC, without links or pictures. Choose **Code** for its text and **Copy** to take the text elsewhere. A diagram that is too large, takes too long or has a mistake shows its text instead.
+Orbit draws a `mermaid` block as a diagram and a `chart` block (Vega-Lite) as a chart, in the reply, once the block is complete. Both are drawn on this PC, without links, pictures or data from the web. Choose **Source** for the text and **Canvas** for more room.
+
+If a drawing has a mistake, Orbit shows where it is, with the text. Choose **Fix diagram** or **Fix chart** to send that back to the model. In Canvas, the last version that could be drawn stays below. A drawing that is too large or takes too long shows its text instead.
 
 ## Work in a project
 

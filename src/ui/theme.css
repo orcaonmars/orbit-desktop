@@ -1040,8 +1040,20 @@ label.upload-review { cursor:pointer; }
 .canvas-source pre { margin:0; font:var(--type-note)/1.55 var(--code-font); }
 .canvas-numbers { text-align:right; color:var(--faint); user-select:none; flex:none; }
 .canvas-document { padding:var(--space-4) var(--space-6); min-height:0; }
-.canvas-preview { display:flex; flex-direction:column; flex:1; min-height:0; }
+.canvas-preview { position:relative; display:flex; flex-direction:column; flex:1; min-height:0; }
+/* Clear instead of hidden, because a drawing is fitted to its place, and the browser may not paint a hidden frame. */
+.canvas-preview.away { position:absolute; inset:0; opacity:0; pointer-events:none; }
 .canvas-preview p { color:var(--faint); padding:var(--space-2) var(--space-3); font-size:var(--type-label); }
+.drawing { position:relative; border-radius:0 0 var(--radius-card) var(--radius-card); overflow:hidden; font-family:var(--ui-font); }
+.drawing iframe { display:block; width:100%; height:var(--drawing-height); border:0; background:var(--surface); }
+.drawing-space { height:var(--drawing-height); }
+.drawing > p { margin:0; padding:var(--space-3) var(--space-4); }
+.drawing .drawing-next { position:absolute; inset:0; opacity:0; pointer-events:none; }
+.canvas-preview .drawing-next { position:absolute; inset:0; height:100%; opacity:0; pointer-events:none; }
+.drawing-error { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--space-2) var(--space-4); padding:var(--space-3) var(--space-4); }
+.drawing-error p { margin:0; }
+.drawing-reason { color:var(--muted); overflow-wrap:anywhere; }
+.drawing .canvas-source { max-height:320px; overflow:auto; }
 .canvas-preview iframe { flex:1; min-height:0; display:block; width:100%; border:0; background:var(--surface); }
 .canvas-meta { display:flex; justify-content:space-between; gap:var(--space-3); flex-wrap:wrap; padding:var(--space-2) var(--space-4);
   border-bottom:1px solid var(--line); font-size:var(--type-label); color:var(--faint); }

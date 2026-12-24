@@ -1,10 +1,10 @@
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
-import type { Message } from '../shared';
+import type { DrawingKind, Message } from '../shared';
 
 export interface CanvasItem {
   key: string;
-  kind: 'code' | 'diagram' | 'document' | 'page';
+  kind: 'code' | DrawingKind | 'document' | 'page';
   source: string;
   language: string;
   fileName?: string;
@@ -18,8 +18,14 @@ function fileName(meta?: string | null) {
   return name && /^[^<>:"/\\|?*\p{Cc}]{1,120}$/u.test(name) ? name : undefined;
 }
 
+/** What a fence draws, if anything: Mermaid, or a Vega-Lite chart. */
+export function drawingKind(language: string): DrawingKind | undefined {
+  return /^mermaid$/i.test(language) ? 'diagram' : /^(?:chart|vega-?lite)$/i.test(language) ? 'chart' : undefined;
+}
+export const isDrawing = (kind: CanvasItem['kind']): kind is DrawingKind => kind === 'diagram' || kind === 'chart';
+
 export function codeCanvas(source: string, language: string, name?: string): CanvasItem {
-  const kind = /^(html|svg)$/i.test(language) ? 'page' : /^mermaid$/i.test(language) ? 'diagram' : 'code';
+  const kind = /^(html|svg)$/i.test(language) ? 'page' : drawingKind(language) ?? 'code';
   const key = name ? 'file:' + name.toLowerCase() : 'code:' + language + ':' + source.split('\n')[0].trim();
   return { key, kind, source, language, fileName: name };
 }

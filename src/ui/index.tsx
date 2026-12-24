@@ -338,6 +338,9 @@ function App() {
     };
   }, [chatMenu, sidebarHidden]);
   const saveReplyCode = useCallback((text: string) => void saveCode(text), []);
+  const sendFix = useRef<(text: string) => void>();
+  sendFix.current = text => void submit(text, false, undefined, true);
+  const fixDrawing = useCallback((text: string) => sendFix.current?.(text), []);
   const showReplyCanvas = useCallback((item: CanvasItem) => openCanvas(item), []);
   const { sentEntry, replyEntry, beginMessageEntry } = useMessageEntry(log, {
     thread: view === 'thread' ? active : undefined, pending: pendingAction,
@@ -624,10 +627,10 @@ function App() {
     else if (!target.temporary) drafts.current.save(slot, text);
   }
 
-  async function submit(supplied?: string, queued = false, photoReview?: SendOptions['photoReview']) {
+  async function submit(supplied?: string, queued = false, photoReview?: SendOptions['photoReview'], keepDraft = false) {
     const text = supplied ?? draft;
     let value = text.trim();
-    const uploads = queued ? [] : uploadDraft.files;
+    const uploads = queued || keepDraft ? [] : uploadDraft.files;
     if ((!value && !uploads.length) || pending || approval || uploadDraft.reading || keeping || voice.recording) return;
     if (photoReview && (queued || mode !== 'chat' || !value || /^[!/]/.test(value) || destination?.webSearch)) return;
     if (!queued && !photoReview && needsConsent) { setStatus(uiText(en.review_copy_2)); return; }
@@ -666,14 +669,14 @@ function App() {
     stream.current.text = '';
     stream.current.thinking = '';
     setStreamThinking('');
-    if (!queued) { motions?.liftText(compose.current); drafts.current.discard(draftSlot(target.id, target.projectId)); setDraft(''); }
+    if (!queued && !keepDraft) { motions?.liftText(compose.current); drafts.current.discard(draftSlot(target.id, target.projectId)); setDraft(''); }
     beginMessageEntry(target);
     setOutgoing(value); setOutgoingFiles(uploads); setStreamText(''); setStatus(''); setPending(target.id);
-    const result = await window.orbit.send(target.id, value, { workspaceFiles: queued ? [] : attachments, uploads: uploads.map(file => file.id),
+    const result = await window.orbit.send(target.id, value, { workspaceFiles: queued || keepDraft ? [] : attachments, uploads: uploads.map(file => file.id),
       ...(!queued && !slash && supplied === undefined && data.relay ? { reviewRelay: true } : {}),
       ...(!queued && destination?.webSearch ? { searchConfirmation: searchConfirmation(destination, text.trim()) } : {}),
       ...(photoReview ? { photoReview } : uploads.length ? { uploadConfirmation } : {}), ...(queued ? { fromQueue: true } : {}) });
-    if (result.ok) { if (queued) queueRetries.current = 0; record(result.value); if (!queued) { setAttachments([]); uploadDraft.clear(false); } }
+    if (result.ok) { if (queued) queueRetries.current = 0; record(result.value); if (!queued && !keepDraft) { setAttachments([]); uploadDraft.clear(false); } }
     else if (queued && result.error === stillClosing && queueRetries.current < 3) {
       // Any other error can come after the model has answered. Only this one means nothing was sent. Put the follow-up back at the front and try again shortly.
       queueRetries.current++;
@@ -1725,6 +1728,7 @@ function App() {
                       <ThoughtLine text={message.thinking} milliseconds={message.thinkingMs}/>
                       {message.text && (() => {
                         const body = <div className="markdown"><RenderMessage text={message.text} save={saveReplyCode} canvas={showReplyCanvas}
+                          fix={pending || approval || destination?.webSearch ? undefined : fixDrawing}
                           photos={photosByAnswer?.get(message.id)} openPhoto={setViewImage}/></div>;
                         // A reply that became a reviewed table below would only repeat it as rows of | signs.
                         const index = visibleMessages.indexOf(message);

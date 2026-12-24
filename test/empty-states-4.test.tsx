@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { attachRejectionMessage } from '../src/friendly-error';
-import { PreviewProblem } from '../src/ui/canvas';
+import { PreviewProblem } from '../src/ui/drawing';
 import { CopyNote } from '../src/ui/copy-status';
 import { AttachmentList } from '../src/ui/uploads';
 

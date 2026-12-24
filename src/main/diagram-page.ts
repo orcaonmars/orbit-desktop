@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { diagramLimit } from '../shared';
+import { diagramLimit, type DrawingKind } from '../shared';
 
 export interface PreviewPage { body: string; csp: string }
 
@@ -13,7 +13,7 @@ body{margin:0;padding:16px;color:CanvasText;font:14px/1.4 "Segoe UI",system-ui,s
 const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**
- * A Canvas page that draws one Mermaid diagram. The diagram's text is only ever escaped text on it, and is what screen
+ * A sandboxed page that draws one Mermaid diagram or Vega-Lite chart. The drawing's text is only ever escaped text on it, and is what screen
  * readers get. Its policy is the Canvas policy with less in it: no images or fonts, and one script, known by its hash.
  */
 export function diagramPage(source: string, script: string, still = false): PreviewPage {
@@ -29,9 +29,12 @@ export function diagramPage(source: string, script: string, still = false): Prev
   };
 }
 
-let loading: Promise<string> | undefined;
-/** Mermaid is read from disk when the first diagram opens, never at startup. */
-export function diagramScript(folder = join(__dirname, '..', 'diagram')): Promise<string> {
-  loading ??= readFile(join(folder, 'index.js'), 'utf8').catch(error => { loading = undefined; throw error; });
-  return loading;
+const loading = new Map<DrawingKind, Promise<string>>();
+/** Mermaid and Vega are read from disk when the first drawing needs them, never at startup. */
+export function drawingScript(kind: DrawingKind, dist = join(__dirname, '..')): Promise<string> {
+  const known = loading.get(kind);
+  if (known) return known;
+  const script = readFile(join(dist, kind, 'index.js'), 'utf8').catch(error => { loading.delete(kind); throw error; });
+  loading.set(kind, script);
+  return script;
 }

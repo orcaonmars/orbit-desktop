@@ -10,7 +10,7 @@ import { linkPhotos, type PhotoLinks } from './photo-links';
 import { streamingBlocks } from './streaming';
 import { toCsv } from './csv';
 import { Syntax } from './syntax';
-import { codeCanvas, codeCanvases, type CanvasItem } from './canvas-content';
+import { codeCanvas, codeCanvases, drawingKind, type CanvasItem } from './canvas-content';
 
 const paths = {
   key: 'M13 6a5 5 0 1 1 2 8l-2 2H9v3H6v2H3v-4l9-9a5 5 0 0 1 1-2M17 8h.01',
@@ -80,7 +80,7 @@ export function OrbitIndicator({ writing = false, size = 22, quiet }: { writing?
   </span>;
 }
 
-function CopyButton({ read, label, name }: { read: () => string; label: string; name?: string }) {
+export function CopyButton({ read, label, name }: { read: () => string; label: string; name?: string }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -136,7 +136,7 @@ export function imageName(src?: string): string {
 }
 
 type MessageProps = { text: string; streaming?: boolean; words?: boolean; photos?: PhotoLinks; openPhoto?: (photo: Attachment) => void;
-  save?: (text: string) => void; canvas?: (item: CanvasItem) => void };
+  save?: (text: string) => void; canvas?: (item: CanvasItem) => void; fix?: (text: string) => void };
 type MarkdownOptions = Pick<Options, 'remarkPlugins' | 'rehypePlugins'>;
 
 // Keep the original text selectable during the first load, or if the local chunk is missing.
@@ -144,6 +144,9 @@ type MarkdownOptions = Pick<Options, 'remarkPlugins' | 'rehypePlugins'>;
 function PlainReply({ children, pending }: Options & { pending?: boolean; words?: boolean }) {
   return <p className="plain-reply" data-formatting={pending}>{children}</p>;
 }
+const DrawingBlock = lazy(() => import('./drawing-block'));
+/** Whether a code block has its closing fence. A drawing waits for it, also in a reply that was cut off. */
+const fenceClosed = (block: string) => /\n[ \t>]*(?:`{3,}|~{3,})[ \t]*$/.test(block.trimEnd());
 const Markdown = lazy(() => import('./reply-markdown').catch(() => ({ default: PlainReply })));
 
 const MathMessage = lazy(async () => {
@@ -159,7 +162,7 @@ export const RenderMessage = memo(function RenderMessage(props: MessageProps) {
   return <Suspense fallback={<MessageMarkdown {...props}/>}><MathMessage {...props}/></Suspense>;
 });
 
-function MessageMarkdown({ text, words, save, canvas, math, photos, openPhoto }: MessageProps & { math?: MarkdownOptions }) {
+function MessageMarkdown({ text, words, save, canvas, fix, math, photos, openPhoto }: MessageProps & { math?: MarkdownOptions }) {
   const items = canvas ? codeCanvases(text) : [];
   return <Suspense fallback={<PlainReply pending>{text}</PlainReply>}><Markdown words={words} remarkPlugins={math?.remarkPlugins}
     rehypePlugins={photos && openPhoto ? [linkPhotos(photos), ...(math?.rehypePlugins ?? [])] : math?.rehypePlugins} components={{
@@ -186,8 +189,11 @@ function MessageMarkdown({ text, words, save, canvas, math, photos, openPhoto }:
       const code = child.children.map(part => part.type === 'text' ? part.value : '').join('').replace(/\n$/, '');
       const label = typeof language === 'string' ? language.slice(9) : 'text';
       const item = items.find(candidate => candidate.source === code && candidate.language === label);
-      return <CodeBlock code={code} language={label} save={save}
-        canvas={canvas ? () => canvas(item ?? codeCanvas(code, label)) : undefined}/>;
+      const open = canvas ? () => canvas(item ?? codeCanvas(code, label)) : undefined;
+      const plain = <CodeBlock code={code} language={label} save={save} canvas={open}/>;
+      const kind = drawingKind(label), { start, end } = node?.position ?? {};
+      if (!kind || !code.trim() || !fenceClosed(text.slice(start?.offset, end?.offset))) return plain;
+      return <Suspense fallback={plain}><DrawingBlock source={code} language={label} kind={kind} canvas={open} fix={fix}/></Suspense>;
     },
   }}>{text}</Markdown></Suspense>;
 }

@@ -71,7 +71,7 @@ import type { PictureRequest } from '../pictures';
 import { updateArtifactEdits } from '../artifact-edits';
 import { systemPrompt } from './system-prompt';
 import { CanvasPreviews } from './canvas-preview';
-import { diagramPage, diagramScript } from './diagram-page';
+import { diagramPage, drawingScript } from './diagram-page';
 import { attachmentFixtures, captureRoute, captureScreens, reviewScreens, fixtureData, fixtureFetch, prepareCapture, verifyComparison, type FixtureScreen } from './fixtures';
 import { addComparedReply, comparisonParent, keepComparedReply } from '../comparison';
 import { activePath, addChild, allTurns, fromLinear, switchSibling, treeOf } from '../tree';
@@ -2873,8 +2873,9 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('copyDiagnostics', () => clipboard.writeText(crashes?.diagnostics(diagnostics?.recent() ?? []) ?? ''));
   channel('copyChatCode', id => clipboard.writeText(encodeChatCode(findThread(id))));
   channel('previewCanvas', source => canvasPreviews.add(expectText(source, 1_000_000, true)));
-  channel('previewDiagram', async source => {
-    const { body, csp } = diagramPage(expectText(source, diagramLimit, true), await diagramScript(), state.reduceMotion);
+  channel('previewDiagram', async (source, kind) => {
+    const script = await drawingScript(kind === 'chart' ? 'chart' : 'diagram');
+    const { body, csp } = diagramPage(expectText(source, diagramLimit, true), script, state.reduceMotion);
     return canvasPreviews.add(body, csp);
   });
   channel('releaseCanvas', id => canvasPreviews.delete(expectText(id, 32)));

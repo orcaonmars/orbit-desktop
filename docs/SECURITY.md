@@ -113,10 +113,12 @@ and where in the code it happened. It leaves out the error message, because that
 is sent unless you choose GitHub or email and then send it there yourself. Memory dumps are never uploaded, and Orbit
 deletes them at the next start.
 
-Canvas shows HTML and SVG from answers in a sandbox with no network and no access to Orbit. Mermaid diagrams are drawn
-there too, under a tighter policy: one script, known by its hash, and no pictures or fonts. Diagram text can't change
-Mermaid's security settings. Links, click actions, HTML labels and pictures are left out. Text over 50,000 characters isn't
-drawn, and a drawing that takes over 10 seconds is stopped. The text stays readable either way.
+Canvas shows HTML and SVG from answers in a sandbox with no network and no access to Orbit. Diagrams and charts, in Canvas
+and in replies, are each drawn in such a sandbox under a tighter policy: one script, known by its hash, no `eval`, and no
+pictures or fonts. Diagram text can't change Mermaid's security settings, and a chart can only use data written in it.
+Links, click actions, HTML labels and pictures are left out, and DOMPurify cleans each drawing before it is shown. Text
+over 50,000 characters isn't drawn, and a drawing that takes over 10 seconds is stopped. The text stays readable either way.
+The sandbox tells Orbit only whether it worked, the height, and the place and reason of a mistake, shown as plain text.
 
 ## Phone access
 

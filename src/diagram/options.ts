@@ -5,14 +5,14 @@ import { diagramLimit } from '../shared';
 const ownerOnly = ['theme', 'themeVariables', 'themeCSS', 'fontFamily', 'altFontFamily', 'look', 'htmlLabels'];
 
 // Orbit's own neutral surfaces (docs/DESIGN.md, src/ui/theme.css). The sandboxed page can't read the app's styles.
-const colors = {
+export const drawingColors = {
   dark: { background: '#1B1E22', mainBkg: '#272B30', border: '#8E959D', text: '#ECEEF0' },
   light: { background: '#FFFFFF', mainBkg: '#ECEEF0', border: '#5F666E', text: '#15181B' },
 };
 
 /** One fixed setup for every diagram. "stricter" is Mermaid's tightest level: no HTML, no callbacks, no outside addresses. */
 export function diagramOptions(dark: boolean): InitializeConfig {
-  const { background, mainBkg, border, text } = colors[dark ? 'dark' : 'light'];
+  const { background, mainBkg, border, text } = drawingColors[dark ? 'dark' : 'light'];
   return {
     startOnLoad: false,
     securityLevel: 'stricter',
