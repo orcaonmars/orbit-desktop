@@ -4,12 +4,20 @@ import { deflateSync } from 'node:zlib';
 // The Orbit app icon: a flat tile with the mark from docs/brand/source, one tilted ellipse with a gap around one dot.
 // The tile is 72 units wide, from (18, 18) to (90, 90), the middle of the 108 units that the Android icon has.
 
-const sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
+/** Windows asks for these at 100% to 400% in the taskbar, title bar, Start and file lists. */
+export const icoSizes = [16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256];
 
-const tile = 'M35 18H73A17 17 0 0 1 90 35V73A17 17 0 0 1 73 90H35A17 17 0 0 1 18 73V35A17 17 0 0 1 35 18Z';
+/** The tile with 16-unit corners (22% of its side), drawn `inset` units inside its edge. */
+export function plate(inset = 0) {
+  const a = 18 + inset, b = 90 - inset, r = 16 - inset, c = a + r, d = b - r;
+  return `M${c} ${a}H${d}A${r} ${r} 0 0 1 ${b} ${c}V${d}A${r} ${r} 0 0 1 ${d} ${b}H${c}A${r} ${r} 0 0 1 ${a} ${d}V${c}A${r} ${r} 0 0 1 ${c} ${a}Z`;
+}
 
-/** Night's background, text and accent (src/ui/theme.css), the same as the Android launcher icon. */
+/** Night's background, text and accent (src/ui/theme.css), the same as the Android launcher icon. scripts/verify-dist.ps1 reads this line. */
 export const iconColors = { tile: '111315', mark: 'ECEEF0', dot: 'FFC53D' };
+
+/** The edge of a small tile. */
+export const iconEdge = '2A2D31';
 
 /** One drawing from docs/brand/source as layers, back to front. A layer with a stroke width is an open round-capped line. */
 function master(name) {
@@ -20,7 +28,7 @@ function master(name) {
   // micro.svg is drawn on 16 pixels that fill the tile.
   const scale = width === 16 ? 72 / 16 : 1, shift = width === 16 ? 18 : 0;
   return [
-    { d: tile, color: iconColors.tile },
+    { d: plate(), color: iconColors.tile },
     { d, color: iconColors.mark, stroke: Number(stroke), scale, shift },
     { d: `M${cx - r} ${cy}A${r} ${r} 0 0 1 ${cx + r} ${cy}A${r} ${r} 0 0 1 ${cx - r} ${cy}Z`, color: iconColors.dot, scale, shift },
   ];
@@ -135,13 +143,18 @@ function shape(layer) {
 
 const shapes = Object.fromEntries(Object.entries(orbitLayers).map(([name, layers]) => [name, layers.map(shape)]));
 
-/** Straight-alpha RGBA pixels for one icon size. */
-export function iconPixels(size) {
-  const layers = shapes[drawingFor(size)];
-  // Larger sizes leave a margin around the tile, like other Windows app icons on the taskbar.
-  const tileSize = size <= 24 ? size : size * 7 / 8;
+/**
+ * Straight-alpha RGBA pixels for one icon size. Larger sizes leave a margin round the tile, like other Windows app icons
+ * on the taskbar, and small ones get an edge that shows on a dark taskbar. With `square`, the tile color fills the whole
+ * picture, which then shows that many units across.
+ */
+export function iconPixels(size, { square = 0, margin = !square && size > 24 } = {}) {
+  const tileSize = square ? size * 72 / square : margin ? size * 7 / 8 : size;
   const offset = (size - tileSize) / 2;
   const unit = 72 / tileSize;
+  const [tile, ...mark] = shapes[drawingFor(size)];
+  const edge = size <= 32 ? [shape({ d: plate(unit / 2), color: iconEdge, stroke: unit })] : [];
+  const layers = square ? [{ color: tile.color, coverage: () => 1 }, ...mark] : [tile, ...edge, ...mark];
   const pixels = Buffer.alloc(size * size * 4);
   for (let row = 0; row < size; row++) {
     for (let column = 0; column < size; column++) {
@@ -186,8 +199,8 @@ function chunk(name, body) {
   return Buffer.concat([header, body, checksum]);
 }
 
-export function iconPng(size) {
-  const pixels = iconPixels(size);
+export function iconPng(size, options) {
+  const pixels = iconPixels(size, options);
   const stride = 1 + size * 4;
   const rows = Buffer.alloc(size * stride);
   for (let row = 0; row < size; row++) pixels.copy(rows, row * stride + 1, row * size * 4, (row + 1) * size * 4);
@@ -222,11 +235,12 @@ export function orbitIcns() {
   return Buffer.concat([header, body]);
 }
 
-export function orbitIcon() {
+/** An ICO file with one image per size. */
+export function orbitIcon(sizes = icoSizes, options) {
   const directory = Buffer.alloc(6 + 16 * sizes.length);
   directory.writeUInt16LE(1, 2);
   directory.writeUInt16LE(sizes.length, 4);
-  const images = sizes.map(iconPng);
+  const images = sizes.map(size => iconPng(size, options));
   let position = directory.length;
   for (const [index, image] of images.entries()) {
     const size = sizes[index];

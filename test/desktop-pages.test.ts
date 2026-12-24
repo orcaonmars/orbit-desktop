@@ -63,7 +63,8 @@ it('uses the colors of the app in the dark theme', () => {
     expect(token(page, name), name).toMatch(/^#/);
     expect(token(page, name), name).toBe(token(night, name));
   }
-  expect(readdirSync('docs/site').sort()).toEqual(['desktop.css', 'fonts', 'mark.svg']);
+  expect(readdirSync('docs/site').sort()).toEqual(['apple-touch-icon.png', 'desktop.css', 'favicon.ico', 'fonts',
+    'icon-192.png', 'icon-512.png', 'icon-mask.png', 'icon.svg', 'manifest.webmanifest', 'mark.svg']);
 });
 
 it('links the code signing policy, and the policy names what Orbit does by itself', () => {
