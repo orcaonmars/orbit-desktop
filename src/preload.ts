@@ -172,6 +172,7 @@ const orbit: Orbit = {
   remember: text => ipcRenderer.invoke('orbit:remember', text),
   copy: text => ipcRenderer.invoke('orbit:copy', text),
   proposeSave: (text, format) => ipcRenderer.invoke('orbit:proposeSave', text, format),
+  proposeDocument: (text, format, title) => ipcRenderer.invoke('orbit:proposeDocument', text, format, title),
   proposeScreenshotSave: (threadId, answerId) => ipcRenderer.invoke('orbit:proposeScreenshotSave', threadId, answerId),
   decideSave: (id, approved) => ipcRenderer.invoke('orbit:decideSave', id, approved),
   chooseWorkspace: id => ipcRenderer.invoke('orbit:workspace', id),

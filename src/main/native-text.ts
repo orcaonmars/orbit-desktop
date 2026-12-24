@@ -27,6 +27,10 @@ const chinese = new Map<string, string>([
   ['Waiting for your review', '等待你审核'],
   ['Running', '运行中'],
   ['Idle', '空闲'],
+  // Pictures in saved documents
+  ['Diagram', '图表'],
+  ['Chart', '数据图'],
+  ['Formula', '公式'],
   // Profiles
   ['Switch profile', '切换配置'],
   ['Replies and tasks that are still running will stop.', '仍在进行的回复和任务会停止。'],

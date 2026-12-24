@@ -98,6 +98,16 @@ each package folder under `licenses` has a `THIRD_PARTY_NOTICES` file where that
 | `@mermaid-js/shared@13.0.0` | MIT |
 | `mermaid@13.0.0` | MIT |
 
+Packages used to make PDF and Word files:
+
+| Package | License |
+| --- | --- |
+| `docx@9.17.0` | MIT |
+| `fflate@0.8.4` | MIT |
+| `hast-util-to-html@9.0.7` | MIT |
+| `html-void-elements@3.0.0` | MIT |
+| `nanoid@6.0.2` | MIT |
+
 Packages used to draw charts, and to clean every drawing before it is shown. DOMPurify is offered under MPL-2.0 or
 Apache-2.0, and Orbit uses it under Apache-2.0.
 

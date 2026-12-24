@@ -120,6 +120,8 @@ Links, click actions, HTML labels and pictures are left out, and DOMPurify clean
 over 50,000 characters isn't drawn, and a drawing that takes over 10 seconds is stopped. The text stays readable either way.
 The sandbox tells Orbit only whether it worked, the height, and the place and reason of a mistake, shown as plain text.
 
+PDF and Word files are made in a hidden window with its own session, no network and no access to Orbit. It runs only scripts from the app, each known by its hash, leaves out HTML and picture addresses from the text, and closes when the file is ready or after 90 seconds.
+
 ## Phone access
 
 Pair only after checking the PC fingerprint. One-time codes expire after five minutes. The connection

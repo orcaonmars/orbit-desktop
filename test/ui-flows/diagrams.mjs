@@ -153,7 +153,56 @@ export async function diagrams(client, page) {
     await page.waitForTimeout(250);
   }
   await inChat(client, page);
+  await documents(client, page);
   assert.deepEqual(await network(client), [], 'No request left the app');
+}
+
+/** A document in a reply, and the three places that save a PDF or Word file. */
+async function documents(client, page) {
+  const files = async () => (await stats(client)).files;
+  const last = async count => { for (let i = 0; (await files()).length < count; i++) { assert.ok(i < 40, 'The request must arrive'); await page.waitForTimeout(100); } return (await files()).slice(-1)[0]; };
+  const approve = async () => { await button(page, 'Approve').click(); await visible(page.getByText('Saved', { exact: true })); };
+  await page.locator('.sidebar').getByText('A worksheet', { exact: true }).click();
+  const card = page.locator('.document-card');
+  await visible(card.getByText('Tide pool worksheet', { exact: true }));
+  const reply = page.locator('.assistant-row').last();
+  assert.doesNotMatch(await reply.innerText(), /<\/?pdf|Which pool was the warmest/);
+  await visible(reply.getByText('Check question 1.'));
+  for (const name of ['light', 'dark']) {
+    await theme(client, page, name);
+    await writeFile(join(folder, 'document-card-' + name + '.png'), await page.screenshot());
+  }
+  const text = '# Tide pool worksheet\n\n1. Which pool was the warmest?\n   **Answer:** Pool D';
+  await card.getByRole('button', { name: 'Save as Word', exact: true }).click();
+  assert.deepEqual(await last(1), [text, 'docx', 'Tide pool worksheet']);
+  await visible(page.getByText('D:\\MuseumDemo\\file.docx'));
+  await approve();
+  assert.deepEqual(await last(2), ['file-1', true]);
+
+  await card.getByRole('button', { name: 'Canvas', exact: true }).click();
+  const canvas = page.locator('.canvas-panel');
+  await visible(canvas.getByRole('heading', { name: 'Tide pool worksheet', exact: true }).first());
+  await canvas.locator('summary').click();
+  await writeFile(join(folder, 'document-canvas.png'), await page.screenshot());
+  await canvas.getByRole('button', { name: 'Save as PDF', exact: true }).click();
+  assert.deepEqual(await last(3), [text, 'pdf', 'Tide pool worksheet']);
+  await button(page, 'Cancel').click();
+  assert.deepEqual(await last(4), ['file-3', false]);
+  await canvas.getByRole('button', { name: 'Close canvas' }).click();
+
+  await reply.hover();
+  await reply.locator('summary[aria-label="More reply actions"]').click();
+  await reply.getByRole('button', { name: 'Save as PDF', exact: true }).last().click();
+  const whole = await last(5);
+  assert.match(whole[0], /^Your worksheet is ready\./);
+  assert.equal(whole[1], 'pdf');
+  await button(page, 'Cancel').click();
+  await last(6);
+
+  await page.locator('.share-menu summary').click();
+  await page.locator('.share-menu').getByRole('button', { name: 'Save as PDF', exact: true }).click();
+  assert.deepEqual(await last(7), ['d104', 'pdf']);
+  await approve();
 }
 
 /** Drawings between the words of a reply. */

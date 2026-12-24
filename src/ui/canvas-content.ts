@@ -1,5 +1,6 @@
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
+import { drawingKind } from '../drawing-kind';
 import type { DrawingKind, Message } from '../shared';
 
 export interface CanvasItem {
@@ -18,10 +19,6 @@ function fileName(meta?: string | null) {
   return name && /^[^<>:"/\\|?*\p{Cc}]{1,120}$/u.test(name) ? name : undefined;
 }
 
-/** What a fence draws, if anything: Mermaid, or a Vega-Lite chart. */
-export function drawingKind(language: string): DrawingKind | undefined {
-  return /^mermaid$/i.test(language) ? 'diagram' : /^(?:chart|vega-?lite)$/i.test(language) ? 'chart' : undefined;
-}
 export const isDrawing = (kind: CanvasItem['kind']): kind is DrawingKind => kind === 'diagram' || kind === 'chart';
 
 export function codeCanvas(source: string, language: string, name?: string): CanvasItem {

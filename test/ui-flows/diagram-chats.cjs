@@ -33,5 +33,6 @@ module.exports = { hostileChart, mistake, hostile, huge, slow, diagramChats: dia
   chat('Every sample', samples, 100),
   chat('A mistake', 'Here it is.\n\n' + block(mistake), 101),
   chat('Cut off', 'Here it is.\n\n' + fence + 'mermaid\nflowchart LR\n  A --> B', 102),
+  chat('A worksheet', 'Your worksheet is ready.\n\n<pdf title="Tide pool worksheet">\n# Tide pool worksheet\n\n1. Which pool was the warmest?\n   **Answer:** Pool D\n</pdf>\n\nCheck question 1.', 104),
   chat('Hostile chart', fence + 'chart\n' + hostileChart + '\n' + fence, 103),
 ] };

@@ -5,12 +5,13 @@ import { message as uiText } from './locale';
 import { lazy, memo, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Options } from 'react-markdown';
 import { answerLink } from '../answer-links';
+import { drawingKind } from '../drawing-kind';
 import type { Attachment } from '../shared';
 import { linkPhotos, type PhotoLinks } from './photo-links';
 import { streamingBlocks } from './streaming';
 import { toCsv } from './csv';
 import { Syntax } from './syntax';
-import { codeCanvas, codeCanvases, drawingKind, type CanvasItem } from './canvas-content';
+import { codeCanvas, codeCanvases, type CanvasItem } from './canvas-content';
 
 const paths = {
   key: 'M13 6a5 5 0 1 1 2 8l-2 2H9v3H6v2H3v-4l9-9a5 5 0 0 1 1-2M17 8h.01',
@@ -135,8 +136,12 @@ export function imageName(src?: string): string {
   try { return decodeURIComponent(name); } catch { return name; }
 }
 
-type MessageProps = { text: string; streaming?: boolean; words?: boolean; photos?: PhotoLinks; openPhoto?: (photo: Attachment) => void;
-  save?: (text: string) => void; canvas?: (item: CanvasItem) => void; fix?: (text: string) => void };
+export type MessageProps = { text: string; streaming?: boolean; words?: boolean; photos?: PhotoLinks; openPhoto?: (photo: Attachment) => void;
+  save?: (text: string) => void; canvas?: (item: CanvasItem) => void; fix?: (text: string) => void;
+  /** Saves a document as a PDF or Word file. */
+  make?: (text: string, format: 'pdf' | 'docx', title?: string) => void;
+  /** Set once its documents are taken out, so a pdf tag that is only an example stays text. */
+  plain?: boolean };
 type MarkdownOptions = Pick<Options, 'remarkPlugins' | 'rehypePlugins'>;
 
 // Keep the original text selectable during the first load, or if the local chunk is missing.
@@ -144,6 +149,7 @@ type MarkdownOptions = Pick<Options, 'remarkPlugins' | 'rehypePlugins'>;
 function PlainReply({ children, pending }: Options & { pending?: boolean; words?: boolean }) {
   return <p className="plain-reply" data-formatting={pending}>{children}</p>;
 }
+const DocumentReply = lazy(() => import('./document-reply'));
 const DrawingBlock = lazy(() => import('./drawing-block'));
 /** Whether a code block has its closing fence. A drawing waits for it, also in a reply that was cut off. */
 const fenceClosed = (block: string) => /\n[ \t>]*(?:`{3,}|~{3,})[ \t]*$/.test(block.trimEnd());
@@ -156,6 +162,7 @@ const MathMessage = lazy(async () => {
 
 export const RenderMessage = memo(function RenderMessage(props: MessageProps) {
   useSyncExternalStore(subscribeLocale, localeVersion, localeVersion);
+  if (!props.plain && /<pdf[\s>]/i.test(props.text)) return <Suspense fallback={null}><DocumentReply {...props}/></Suspense>;
   if (props.streaming) return streamingBlocks(props.text).map((text, index) =>
     <RenderMessage key={index} text={text} words/>);
   if (!/\$|\\[([]/.test(props.text)) return <MessageMarkdown {...props}/>;

@@ -1,11 +1,11 @@
-import type { Thread } from './shared';
+import type { ChatFileFormat, Thread } from './shared';
 
 const roles = { user: 'You', assistant: 'Orbit', tool: 'Workspace' } as const;
 
-export function chatMarkdown(thread: Thread): string {
+export function chatMarkdown(thread: Thread, read = (text: string) => text): string {
   const messages = thread.messages.map(message => {
     const files = message.attachments?.map(file => '- ' + file.name).join('\n');
-    return ['## ' + roles[message.role], files ? 'Files:\n' + files : '', message.text].filter(Boolean).join('\n\n');
+    return ['## ' + roles[message.role], files ? 'Files:\n' + files : '', read(message.text)].filter(Boolean).join('\n\n');
   });
   return ['# ' + thread.title.replace(/[\r\n]+/g, ' '), ...messages].join('\n\n') + '\n';
 }
@@ -25,8 +25,9 @@ export function chatJson(thread: Thread): string {
   }, null, 2) + '\n';
 }
 
-export function chatFileName(title: string, format: 'markdown' | 'json' = 'markdown') {
+const extensions = { markdown: '.md', json: '.json', pdf: '.pdf', docx: '.docx' };
+export function chatFileName(title: string, format: ChatFileFormat = 'markdown', fallback = 'orbit-chat') {
   const cleaned = title.replace(/[<>:"/\\|?*\p{Cc}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 92).replace(/[ .]+$/, '');
   const reserved = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(cleaned);
-  return (cleaned && !reserved ? cleaned : 'orbit-chat') + (format === 'json' ? '.json' : '.md');
+  return (cleaned && !reserved ? cleaned : fallback) + extensions[format];
 }

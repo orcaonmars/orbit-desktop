@@ -470,6 +470,7 @@ export type Reply<T> = { ok: true; value: T } | { ok: false; error: string };
 export type HistoryImportErrorKey = 'historyImport.windowUnavailable' | 'historyImport.previewExpired' | 'historyImport.savePending';
 export type HistoryImportFailure = { ok: false; error: string; errorKey?: HistoryImportErrorKey };
 type HistoryReply<T> = { ok: true; value: T } | HistoryImportFailure;
+export type ChatFileFormat = 'markdown' | 'json' | 'pdf' | 'docx';
 export type ChatExportErrorKey = 'chatExport.unsupportedFormat' | 'chatExport.temporaryChat';
 export type ChatExportFailure = { ok: false; error: string; errorKey?: ChatExportErrorKey };
 export type LibraryImportErrorKey = 'libraryImport.duplicatePersona' | 'libraryImport.personaCapacity';
@@ -546,7 +547,7 @@ export interface Orbit {
   deleteProject(id: string): Promise<Reply<AppData>>;
   addProjectFile(id: string, name: string, bytes: Uint8Array, image: boolean): Promise<Reply<Project>>;
   removeProjectFile(id: string, attachmentId: string): Promise<Reply<Project>>;
-  proposeChatExport(id: string, format?: 'markdown' | 'json'): Promise<
+  proposeChatExport(id: string, format?: ChatFileFormat): Promise<
     { ok: true; value: { id: string; path: string } | undefined } | ChatExportFailure
   >;
   copyDiagnostics(): Promise<Reply<void>>;
@@ -607,6 +608,8 @@ export interface Orbit {
   remember(text: string): Promise<Reply<MemoryItem>>;
   copy(text: string): Promise<Reply<void>>;
   proposeSave(text: string, format: 'code' | 'markdown' | 'run-record'): Promise<Reply<{ id: string; path: string } | undefined>>;
+  /** Starts making a PDF or Word file from Markdown and asks where to save it. A title is given only for a document that has its own. */
+  proposeDocument(text: string, format: 'pdf' | 'docx', title?: string): Promise<Reply<{ id: string; path: string } | undefined>>;
   /** Rebuilds the reviewed screenshot table from the saved chat and asks where to save it. */
   proposeScreenshotSave(threadId: string, answerId: string): Promise<Reply<{ id: string; path: string } | undefined>>;
   decideSave(id: string, approved: boolean): Promise<Reply<void>>;

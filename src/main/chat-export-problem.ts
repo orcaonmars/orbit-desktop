@@ -1,7 +1,7 @@
-import type { ChatExportErrorKey, ChatExportFailure, Thread } from '../shared';
+import type { ChatFileFormat, ChatExportErrorKey, ChatExportFailure, Thread } from '../shared';
 
 const chatExportEnglish = {
-  'chatExport.unsupportedFormat': 'Choose Markdown or JSON.',
+  'chatExport.unsupportedFormat': 'Choose Markdown, PDF, Word or JSON.',
   'chatExport.temporaryChat': 'This temporary chat will not be saved.',
 } satisfies Record<ChatExportErrorKey, string>;
 
@@ -12,8 +12,8 @@ class ChatExportProblem extends Error {
 }
 
 /** Validate the existing Save chat request before its dialog or any export proposal is created. */
-export function chatExportRequest(format: unknown, find: () => Thread): { format: 'markdown' | 'json'; thread: Thread } {
-  if (format !== 'markdown' && format !== 'json') throw new ChatExportProblem('chatExport.unsupportedFormat');
+export function chatExportRequest(format: unknown, find: () => Thread): { format: ChatFileFormat; thread: Thread } {
+  if (format !== 'markdown' && format !== 'json' && format !== 'pdf' && format !== 'docx') throw new ChatExportProblem('chatExport.unsupportedFormat');
   const thread = find();
   if (thread.temporary) throw new ChatExportProblem('chatExport.temporaryChat');
   return { format, thread };

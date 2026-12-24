@@ -10,7 +10,7 @@ body{margin:0;padding:16px;color:CanvasText;font:14px/1.4 "Segoe UI",system-ui,s
 #source{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%)}
 #drawing svg{display:block;height:auto;margin:auto}`;
 
-const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+export const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**
  * A sandboxed page that draws one Mermaid diagram or Vega-Lite chart. The drawing's text is only ever escaped text on it, and is what screen
@@ -29,9 +29,10 @@ export function diagramPage(source: string, script: string, still = false): Prev
   };
 }
 
-const loading = new Map<DrawingKind, Promise<string>>();
-/** Mermaid and Vega are read from disk when the first drawing needs them, never at startup. */
-export function drawingScript(kind: DrawingKind, dist = join(__dirname, '..')): Promise<string> {
+type PageScript = DrawingKind | 'document';
+const loading = new Map<PageScript, Promise<string>>();
+/** Mermaid, Vega and the document writer are read from disk when they are first needed, never at startup. */
+export function drawingScript(kind: PageScript, dist = join(__dirname, '..')): Promise<string> {
   const known = loading.get(kind);
   if (known) return known;
   const script = readFile(join(dist, kind, 'index.js'), 'utf8').catch(error => { loading.delete(kind); throw error; });
