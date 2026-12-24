@@ -64,24 +64,39 @@ public static class OrbitPackageNative
 '@
 }
 
+# The tile, mark and dot colors that scripts/icon.mjs draws the icon with.
+function Get-IconColors {
+    $line = Select-String -LiteralPath (Join-Path $root 'scripts\icon.mjs') -Pattern '^export const iconColors' | Select-Object -First 1
+    $colors = @{}
+    foreach ($m in [regex]::Matches("$($line.Line)", "(\w+): '([0-9A-Fa-f]{6})'")) {
+        $colors[$m.Groups[1].Value] = [Drawing.ColorTranslator]::FromHtml('#' + $m.Groups[2].Value)
+    }
+    if ($colors.Count -ne 3) { throw 'Could not read the icon colors from scripts/icon.mjs' }
+    $colors
+}
+
 function Test-OrbitIcon([IntPtr]$Handle, [string]$Source) {
     if ($Handle -eq [IntPtr]::Zero) { throw "Missing icon for $Source" }
     $icon = [Drawing.Icon]::FromHandle($Handle)
     try {
         $bitmap = $icon.ToBitmap()
         try {
-            # The small icon has a gradient, so allow Windows to resample pixels.
-            $gold = $ivory = $dark = $false
+            # Windows may resample the icon, so a pixel close to each color is enough.
+            $wanted = Get-IconColors
+            $found = @{}
             for ($y = 0; $y -lt $bitmap.Height; $y++) {
                 for ($x = 0; $x -lt $bitmap.Width; $x++) {
                     $p = $bitmap.GetPixel($x, $y)
                     if ($p.A -lt 200) { continue }
-                    if ($p.R -gt 225 -and $p.G -gt 100 -and $p.G -lt 225 -and $p.B -lt 110) { $gold = $true }
-                    if ($p.R -gt 215 -and $p.G -gt 190 -and $p.B -gt 138) { $ivory = $true }
-                    if ($p.R -lt 90 -and $p.G -lt 70 -and $p.B -lt 65) { $dark = $true }
+                    foreach ($name in $wanted.Keys) {
+                        $c = $wanted[$name]
+                        if ([Math]::Abs($p.R - $c.R) -le 24 -and [Math]::Abs($p.G - $c.G) -le 24 -and
+                            [Math]::Abs($p.B - $c.B) -le 24) { $found[$name] = $true }
+                    }
                 }
             }
-            if (!$gold -or !$ivory -or !$dark) { throw "Orbit palette was missing from $Source" }
+            $missing = @($wanted.Keys | Where-Object { !$found[$_] } | Sort-Object)
+            if ($missing.Count) { throw "Orbit's icon colors ($($missing -join ', ')) were missing from $Source" }
         } finally { $bitmap.Dispose() }
     } finally { $icon.Dispose() }
 }
