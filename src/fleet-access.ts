@@ -5,7 +5,7 @@ import type { ProviderKind } from './shared';
 /** What the owner is about to start. The main process answers with what it would enforce, and starts nothing. */
 export type FleetAccessRequest =
   /** An agent program by its name. It always works in a separate copy. */
-  | { kind: 'agent'; name: string; key?: boolean; autonomy?: FleetAutonomy; spendCapUsd?: number }
+  | { kind: 'agent'; name: string; key?: boolean; workspace?: string; autonomy?: FleetAutonomy; spendCapUsd?: number }
   | { kind: 'task'; provider: ProviderKind | 'any'; model: string; workspace?: string; autonomy?: FleetAutonomy; separate?: boolean;
       browse?: FleetBrowse; readPage?: string; spendCapUsd?: number }
   | { kind: 'plan'; model: string; tasks: { name: string; scope: string }[] }
@@ -50,6 +50,8 @@ export interface FleetAccess {
   /** ask: every edit waits. sensitive: only sensitive files wait. auto: none wait. */
   edits?: 'ask' | 'sensitive' | 'auto';
   commands: AccessCommands;
+  /** The owner's setup commands and services for this project. They start in the copy without asking. */
+  starts?: string[];
   /** The owner's own build and test commands on the finished result of a lead run. */
   checks: AccessCommands;
   /** page: one approved page. ask: each page waits. open: pages open without asking. */

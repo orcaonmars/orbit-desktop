@@ -289,7 +289,15 @@ Open **Add guidance** on a task that is still working, write a short note such a
 
 When a folder task's folder is inside a Git repository, tick **Work in a separate copy**. Fleet makes a Git worktree on a new `orbit/` branch from the folder's last commit, so tasks running side by side never edit the same files. Uncommitted changes in your folder are not included. When the task is not running, **Keep as branch** commits what is left and removes the copy; **Discard copy** removes the copy and its branch. Removing the task keeps its work on the branch.
 
-Each running task gets a port of its own in `PORT`, so two tasks can start the same project's server at once. A separate copy installs its own packages, and downloads for npm, pnpm, Yarn, pip, uv, NuGet, Gradle, Go and Cargo go to a temporary folder that Orbit removes with the copy. The first install in a new copy therefore takes longer.
+Each running task gets a port of its own in `PORT`, so two tasks can start the same project's server at once. A separate copy installs its own packages, and downloads for npm, pnpm, Yarn, pip, uv, NuGet, Gradle, Go and Cargo go to a temporary folder that Orbit removes with the copy. The first install in a new copy therefore takes longer. `ORBIT_DATA` holds the path of a folder for the task's databases and other files, which goes with the copy too.
+
+**Setup, variables and services for this project** appears in **New task** once a folder is chosen and the task works in a separate copy. Orbit saves these settings on this PC for that folder. It never reads them from the project's files.
+
+- **Setup commands** run once in each new copy, in order, before the first request to a model. If one fails, nothing is sent and the task waits with the end of the output. Fix the problem, then choose **Resume**.
+- **Variables** go to every command of the task. `{port}`, `{port+1}` to `{port+9}`, `{data}` and `{task}` become the task's own port, the ports after it, its data folder and its short ID. For example, `DATABASE_FILE={data}/app.db` gives each task its own database file. Orbit refuses names that look like keys or passwords.
+- **Services** (up to 4), such as a development server, run while the task works. They stop when it pauses, stops or finishes, when its copy is removed, and when Orbit closes. If a service ends by itself, the task shows its output. Orbit doesn't restart it until the task is resumed.
+
+Orbit shows the commands in a Windows prompt when you save them. After that they start without asking, also for schedules and for tasks from a paired phone. They run in the same sandbox as other commands, and commands that Orbit would ask you about or refuse can't be saved. Setup commands and services work on Windows only. Build and test commands of a lead run don't use these settings. If Orbit itself crashes, a service can keep running until you end it.
 
 ### Use an agent you already have
 

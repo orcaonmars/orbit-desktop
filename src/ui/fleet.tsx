@@ -18,6 +18,7 @@ import { LocalStart } from './cloud-note';
 import { AutonomyBadge, LeadPanel } from './fleet-lead';
 import { ErrorNote } from './error-note';
 import { AccessPanel } from './fleet-access';
+import { ProjectEnvironment, TaskEnvironment } from './fleet-environment';
 import { AgentEditor, AgentOptions, AgentStatus, AgentTerms, useAgents } from './fleet-agents';
 
 const approvalFlagText = {
@@ -642,6 +643,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
         </div>
         {folder && !agent && <label className="fleet-wide fleet-choice fleet-separate"><input type="checkbox" checked={separate} onChange={event => setSeparate(event.target.checked)}/>
           <span><strong>{uiText(en.work_in_a_separate_copy)}</strong> <small>{uiText(en.fleet_works_on_a_new_git_branch_in_its)}</small></span></label>}
+        {folder && (separate || agent) && <ProjectEnvironment key={folder} folder={folder}/>}
         {folder && <fieldset className="fleet-wide fleet-autonomy">
           <legend>{uiText(en.when_fleet_wants_to_change_files_or_run_a)}</legend>
           <label className="fleet-choice"><input type="radio" name="autonomy" checked={autonomy === 'review'} onChange={() => setAutonomy('review')}/>
@@ -711,7 +713,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
             </div>
           </div>
         </details>
-        {agent ? <AccessPanel request={{ kind: 'agent', name: agent.name, key: agent.key, autonomy, ...(spendCap.trim() ? { spendCapUsd: Number(spendCap) } : {}) }}/> : model.trim() && <AccessPanel repeats={repeat !== 'once'} request={{ kind: 'task', provider: taskProvider, model,
+        {agent ? <AccessPanel request={{ kind: 'agent', name: agent.name, key: agent.key, autonomy, ...(folder ? { workspace: folder } : {}), ...(spendCap.trim() ? { spendCapUsd: Number(spendCap) } : {}) }}/> : model.trim() && <AccessPanel repeats={repeat !== 'once'} request={{ kind: 'task', provider: taskProvider, model,
           ...(folder ? { workspace: folder, autonomy, separate } : {}), ...(reading ? { readPage } : {}),
           ...(browsePages && repeat === 'once' && (browse === 'ask' || browse === 'allow') ? { browse } : {}),
           ...(spendCap.trim() ? { spendCapUsd: Number(spendCap) } : {}) }}/>}
@@ -889,6 +891,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
             </>}
           </span>}
         </div>}
+        <TaskEnvironment task={task}/>
         {task.agent && <AgentStatus task={task}/>}
         {task.question && <form key={draft} className="fleet-approval" onSubmit={event => {
           event.preventDefault();

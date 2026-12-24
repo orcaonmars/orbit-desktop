@@ -2,9 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { keyedConnections, type ProviderKind } from '../../shared';
-import { agentKept, fleetApprovalFlags, fleetLimits, steerLimits, type FleetApproval, type FleetApprovalFlag, type FleetTaskAgent, type FleetHealth, type FleetHistoryWarning, type FleetTask, type FleetTaskStatus, type FleetTurn, type FleetWorktree, type FleetSchedule, type FleetScheduleRun, scheduleRepeats } from '../../fleet-types';
+import { agentKept, fleetApprovalFlags, fleetLimits, steerLimits, type FleetApproval, type FleetApprovalFlag, type FleetEnvironment, type FleetTaskAgent, type FleetHealth, type FleetHistoryWarning, type FleetTask, type FleetTaskStatus, type FleetTurn, type FleetWorktree, type FleetSchedule, type FleetScheduleRun, scheduleRepeats } from '../../fleet-types';
 import { pageProposal, pageReview } from '../page-scope';
 import type { PoolRecord } from './keys';
+import { savedEnvironments } from './environment';
 import { agentLimits, savedAgent, type SavedAgent } from './agents';
 import { interruptionNote, interruptionNudge } from './monitor';
 
@@ -13,8 +14,8 @@ const healthValues: FleetHealth[] = ['healthy', 'stalled', 'drifting', 'looping'
 const providerValues: (ProviderKind | 'any')[] = ['any', 'codex', 'lmstudio', 'ollama', ...keyedConnections];
 const idPattern = /^[a-zA-Z0-9_-]{1,64}$/;
 
-type SharedFile = 'pool.json' | 'schedules.json' | 'agents.json';
-const sharedNames = { 'pool.json': 'keys', 'schedules.json': 'schedules', 'agents.json': 'agents' };
+type SharedFile = 'pool.json' | 'schedules.json' | 'agents.json' | 'environments.json';
+const sharedNames = { 'pool.json': 'keys', 'schedules.json': 'schedules', 'agents.json': 'agents', 'environments.json': 'environments' };
 
 export interface PoolFile {
   concurrency: number;
@@ -132,6 +133,15 @@ export class FleetStore {
   async saveAgents(agents: SavedAgent[]): Promise<void> {
     this.checkReadable('agents.json');
     await this.#atomic(this.#dir, 'agents.json', JSON.stringify(agents, null, 2));
+  }
+
+  async loadEnvironments() {
+    return savedEnvironments(await this.#shared('environments.json', (item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object' && !Array.isArray(item)));
+  }
+
+  async saveEnvironments(environments: Record<string, FleetEnvironment>): Promise<void> {
+    this.checkReadable('environments.json');
+    await this.#atomic(this.#dir, 'environments.json', JSON.stringify(environments, null, 2));
   }
 
   async #atomic(directory: string, name: string, contents: string) {
@@ -284,6 +294,7 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
     ...(typeof task.workspaceId === 'string' && /^\d+:\d+$/.test(task.workspaceId) ? { workspaceId: task.workspaceId } : {}),
     ...(typeof task.workspace === 'string' && task.workspace ? { workspace: text(task.workspace, 1024) } : {}),
     ...(typeof task.workspace === 'string' && task.workspace && worktreeOf(task.worktree) ? { worktree: worktreeOf(task.worktree) } : {}),
+    ...(task.workspace && worktreeOf(task.worktree) && task.environment?.setup === 'done' ? { environment: { setup: 'done' as const } } : {}),
     ...endedSourceOf(task, status),
     autonomy: !uncertain && task.autonomy === 'auto' && typeof task.workspaceId === 'string' && /^\d+:\d+$/.test(task.workspaceId) ? 'auto' : 'review',
     ...(task.browse === 'ask' || task.browse === 'allow' ? { browse: uncertain ? 'ask' as const : task.browse } : {}),

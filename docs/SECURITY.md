@@ -41,6 +41,13 @@ that spells out a common key file, a path outside the folder or a variable of yo
 program opens: one you approve can read `.env` in the project, and can ask Windows to open what Windows protects
 for your account, Orbit's saved keys included. Check scripts before you approve them, and keep keys out of project folders.
 
+## Setup commands and services
+
+The setup commands and services you save for a project start in each new separate copy without asking, also for schedules and
+tasks from a paired phone. Orbit shows them in a prompt on the PC when you save them, and never takes them from the project's files.
+They run in the command sandbox, but a script they name is the project's own code, so it can read what your account can and use the
+network. Orbit refuses variables whose names look like keys or passwords. If Orbit crashes, a service can keep running.
+
 ## Agent programs in Fleet
 
 Fleet can start an agent program that you installed, such as Gemini CLI, when you choose it for a task. It is a separate

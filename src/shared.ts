@@ -655,6 +655,10 @@ export interface Orbit {
   fleetSnapshot(): Promise<Reply<FleetSnapshot>>;
   /** The agent programs a task can use. Looks for them and starts none. */
   fleetAgents(): Promise<Reply<import('./fleet-types').FleetAgentChoice[]>>;
+  /** Setup, variables and services for the separate copies of this project. */
+  fleetEnvironment(folder: string): Promise<Reply<import('./fleet-types').FleetEnvironment>>;
+  /** Commands are asked about once more in a native prompt. No value means the owner cancelled. */
+  fleetSaveEnvironment(folder: string, value: import('./fleet-types').FleetEnvironment): Promise<Reply<import('./fleet-types').FleetEnvironment | undefined>>;
   fleetAddAgent(input: { name: string; command: string }): Promise<Reply<import('./fleet-types').FleetAgentChoice[]>>;
   fleetRemoveAgent(id: string): Promise<Reply<import('./fleet-types').FleetAgentChoice[]>>;
   /** What a run could touch if it started now. Starts nothing. */

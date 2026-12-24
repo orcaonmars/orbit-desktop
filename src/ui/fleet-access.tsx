@@ -16,6 +16,9 @@ function Row({ name, answer, children }: { name: string; answer: ReactNode; chil
 }
 const Path = ({ children }: { children?: string }) => children ? <code>{plain(children)}</code> : null;
 
+/** The owner's own commands for this project, which wait for nobody. */
+const Starts = ({ list }: { list?: string[] }) => list ? <><p>{uiText(en.fleet_access_starts)}</p><ul>{list.map((item, index) => <li key={index}><code>{plain(item)}</code></li>)}</ul></> : null;
+
 function bill({ provider, billing, keys = 1, server = '' }: AccessModel) {
   const name = provider ? presets[provider].label : '';
   switch (billing) {
@@ -54,6 +57,7 @@ function Facts({ access, kind, repeats, full }: { access: FleetAccess; kind: Fle
       {place === 'copy' && <p>{uiText(en.fleet_access_project_copy)}</p>}
       {place === 'worker-copy' && <p>{uiText(lead ? en.fleet_access_project_lead : en.fleet_access_project_plan)}</p>}
       {runs && <p>{uiText(en.fleet_access_write_commands)} <Path>{commands.temp}</Path></p>}
+      <Starts list={access.starts}/>
       {tests && <p>{uiText(en.fleet_access_write_checks)} <Path>{checks.temp}</Path></p>}
     </Row>
     <Row name={uiText(names.read)} answer={uiText(place === 'none' ? en.fleet_access_read_none : runs ? en.fleet_access_read_commands : en.fleet_access_read_scope_only)}>
@@ -96,7 +100,7 @@ export function AccessFacts({ access, state, ...about }: { access?: FleetAccess;
   return <section className="fleet-access" aria-labelledby={title} aria-busy={state === 'checking'}>
     <h3 id={title}>{uiText(en.fleet_access_title)}{state === 'checking' && <span>{uiText(en.checking_ec963f)}</span>}</h3>
     {state === 'unavailable' && <p role="status">{uiText(en.fleet_access_unavailable)}</p>}
-    {access?.agent && state !== 'unavailable' ? <AgentFacts access={access}/> : access && state !== 'unavailable' ? <Facts access={access} {...about}/>
+    {access?.agent && state !== 'unavailable' ? <><AgentFacts access={access}/><Starts list={access.starts}/></> : access && state !== 'unavailable' ? <Facts access={access} {...about}/>
       : <dl>{Object.values(names).map(name => <Row key={name} name={uiText(name)} answer={uiText(state === 'checking' ? en.checking_ec963f : en.l10n_unknown)}/>)}</dl>}
   </section>;
 }

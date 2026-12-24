@@ -101,6 +101,22 @@ export interface FleetWorktree {
   source: string;
 }
 
+/** What the owner saved for a project. It applies to separate copies only. */
+export interface FleetEnvironment {
+  /** Run once in each new copy, one after another. */
+  setup: string[];
+  /** Values can hold {port}, {port+1} to {port+9}, {data} and {task}, which differ for each task. */
+  variables: Record<string, string>;
+  /** Run while the task works. */
+  services: string[];
+}
+export const environmentLimits = { setup: 8, services: 4, variables: 30, value: 1000, projects: 50, output: 4000, setupMs: 20 * 60_000, serviceMs: 1000 } as const;
+export interface FleetTaskService { command: string; state: 'running' | 'ended'; exitCode?: number; output?: string }
+/** How a task's copy was prepared. Only a finished setup is saved. */
+export interface FleetTaskEnvironment { setup?: 'running' | 'done' | 'failed';
+  /** The end of the failed command's output. It stays on this PC. */
+  output?: string; services?: FleetTaskService[] }
+
 /** Metadata only: approved text stays on the PC and is not sent with Fleet polling. */
 export type FleetGoalEdit = { id: string; taskId: string; path: string; created: boolean; preview: boolean };
 
@@ -142,6 +158,7 @@ export interface FleetTask {
   workspaceId?: string;
   /** Set when the task works in a separate copy instead of the owner's folder. */
   worktree?: FleetWorktree;
+  environment?: FleetTaskEnvironment;
   /** The owner's folder that an ended separate copy came from, so the task stays as private as that folder. Empty when unknown. */
   endedSource?: string;
   autonomy: FleetAutonomy;

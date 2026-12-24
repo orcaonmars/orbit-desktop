@@ -79,6 +79,11 @@ const chinese = new Map<string, string>([
   ['Later commits also changed these files: {0}', '后续提交也更改了这些文件：{0}'],
   ['{0} and {1} more', '{0}，另有 {1} 个'],
   ['Undo on my branch', '在我的分支上撤销'],
+  // Project environment
+  ['Project environment', '项目环境'],
+  ['Let Fleet start these commands without asking?', '允许 Fleet 无需询问就启动这些命令吗？'],
+  ['They run in every new separate copy of this project, also for schedules and tasks from your phone. They can read your files and use the network, but write only in the copy.', '它们会在此项目的每个新独立副本中运行，包括定时任务和手机发起的任务。它们可以读取你的文件并使用网络，但只能在副本中写入。'],
+  ['Save', '保存'],
   // Fleet lead pull request
   ['Publish Fleet work', '发布 Fleet 的成果'],
   ['Push to {0} and open a pull request?', '要推送到 {0} 并创建拉取请求吗？'],

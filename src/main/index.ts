@@ -116,7 +116,7 @@ import { parseTodos, todoProgress } from '../todos';
 import type { Attachment, PhoneStatus } from '../shared';
 import { decodeChatBackup, encodeChatCode, decodePersona, decodePrompts, encodePersona, encodePrompts, mergeChats, phoneHealth, validatePrompt } from './phone';
 import { FleetService } from './fleet/service';
-import { agentDialog, leadApplyDialog, leadPullDialog, leadUndoDialog } from './fleet/lead-apply-dialog';
+import { agentDialog, environmentDialog, leadApplyDialog, leadPullDialog, leadUndoDialog } from './fleet/lead-apply-dialog';
 import { fleetFixture } from './fleet/fixture';
 import { McpRegistry } from './mcp/registry';
 import { createMcpClient } from './mcp/http';
@@ -2593,6 +2593,11 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('fleetAgents', () => requireFleet().agents());
   channel('fleetAddAgent', input => requireFleet().addAgent((input ?? {}) as Parameters<FleetService['addAgent']>[0],
     agentDialog(() => window, (owner, options) => dialog.showMessageBox(owner, options))));
+  channel('fleetEnvironment', folder => requireFleet().environment(folder));
+  channel('fleetSaveEnvironment', (folder, value) => {
+    onPc();
+    return requireFleet().saveEnvironment(folder, value, environmentDialog(() => window, (owner, options) => dialog.showMessageBox(owner, options)));
+  });
   channel('fleetRemoveAgent', id => requireFleet().removeAgent(id));
   channel('fleetAccess', request => requireFleet().access(request as Parameters<FleetService['access']>[0]));
   channel('fleetAddKeys', input => requireFleet().addKeys(input as Parameters<FleetService['addKeys']>[0]));

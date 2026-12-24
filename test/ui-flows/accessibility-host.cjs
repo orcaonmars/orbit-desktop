@@ -70,6 +70,10 @@ const agentTask = { ...tasks[0], id: 'fx-agent', title: 'Tidy the tide notes', p
   worktree: { root: 'D:\\Orbit\\copy', branch: 'orbit/tidy-the-tide-notes', source: 'D:\\Projects\\guide' },
   agent: { id: 'gemini', name: 'Gemini CLI', ownBill: true, latest: 'Reading the notes', changed: { count: 1, paths: ['tides.md'] }, notes: [{ at: now, title: 'Edit .env', answer: 'refused', reason: 'Orbit skips secret files.' }] },
   approval: { id: 'agent-1', kind: 'agent', summary: 'Gemini CLI wants to run a command', detail: 'npm test', params: {}, requestedAt: now, flags: ['script'] } };
+const preparedTasks = [
+  { ...agentTask, id: 'fx-prepared', title: 'Serve the field guide', agent: undefined, approval: undefined, provider: 'openai', model: 'gpt-5-mini', status: 'running', environment: { setup: 'done', services: [{ command: 'npm.cmd run dev', state: 'running' }, { command: 'npm.cmd run worker', state: 'ended', exitCode: 1, output: 'Cannot find module queue' }] } },
+  { ...agentTask, id: 'fx-unprepared', title: 'Check the guide links', agent: undefined, approval: undefined, provider: 'openai', model: 'gpt-5-mini', error: 'The setup command “npm.cmd ci” failed. Nothing was sent to a model. Fix it, then choose Resume.', environment: { setup: 'failed', output: 'npm error code E404' } },
+];
 const schedule = { id: 'weekly', title: 'Weekly tide summary', repeat: 'weekly', time: '09:00', day: 1, enabled: true, createdAt: now - 9e8, nextRun: now + 9e7,
   task: { goal: 'Summarize the tide notes.', provider: 'openai', model: 'gpt-5-mini', maxTurns: 10, spendCapUsd: 1 },
   runs: [{ at: now - 5e8, result: 'started', taskId: 'fx-task-3' }, { at: now - 1e7, result: 'failed', note: 'No key was free.' }] };
@@ -87,7 +91,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
   const add = (chat, parentId, message) => { Object.assign(chat, addChild(chat, parentId, message)); chat.messages = activePath(chat); };
   const fleet = () => ({ now: Date.now(), concurrency: 3, savedKeys: [{ connectionId: 'saved', provider: 'openai', name: 'Work account', mask: '••••9Kd2' }],
     keys: scene === 'fleet-empty' ? [] : keys.map(key => ({ ...key, state: !key.enabled ? 'disabled' : key.cooldownUntil ? 'cooling' : 'ready' })),
-    tasks: scene === 'fleet-agent' ? [agentTask] : scene.startsWith('fleet') && scene !== 'fleet-empty' ? fleetTasks.map(task => finished && task.status === 'running' ? { ...task, status: 'done', health: 'finished' } : task) : [],
+    tasks: scene === 'fleet-agent' ? [agentTask] : scene === 'fleet-prepared' ? preparedTasks : scene.startsWith('fleet') && scene !== 'fleet-empty' ? fleetTasks.map(task => finished && task.status === 'running' ? { ...task, status: 'done', health: 'finished' } : task) : [],
     schedules: scene === 'fleet-empty' ? [] : [schedule],
     totals: { keys: 4, ready: 2, cooling: 1, requests: 97, tokens: 394_500, rateLimits: 2, running: 1, queued: 0 },
     lead: { full: scene === 'lead-start', run: leads[scene],
@@ -128,6 +132,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
   replace('decideSave', () => undefined);
   replace('remember', text => ({ ...state, memory: [{ id: 'm', text, created: now }] }));
   replace('rename', (id, title) => Object.assign(thread(id), { title }));
+  replace('fleetEnvironment', () => ({ setup: ['npm.cmd ci'], variables: { API_PORT: '{port+1}', DATA_DIR: '{data}' }, services: ['npm.cmd run dev'] }));
   replace('fleetLeadReview', applyReview);
   replace('fleetLeadUndoReview', () => ({ id: 'undo-1', branch: 'main', from: commit('b'), to: commit('e'), files: [{ change, path: change.path }], later: ['docs/notes.md'], expires: Date.now() + 300_000 }));
   replace('fleetLeadIssues', () => ({ repo: 'museum/receipts', issues: [{ number: 12, title: 'Totals are wrong' }, { number: 9, title: 'Add a tide column' }] }));
