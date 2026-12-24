@@ -1,4 +1,6 @@
 {
+  "tabPrograms": ["chrome", "msedge", "firefox", "brave", "vivaldi", "opera", "notepad", "explorer"],
+  "zoomPrograms": ["chrome", "msedge", "firefox", "brave", "vivaldi", "opera", "notepad"],
   "moves": [
     "back", "forward", "next", "previous", "zoom in", "zoom out", "expand", "collapse", "show more", "more", "scroll up", "scroll down", "page up",
     "page down"

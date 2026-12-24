@@ -1,6 +1,6 @@
 import { helperPath } from '../helper-path';
 import { createHash } from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { driveKinds, isEditor, type DriveApps, type DriveKind } from '../../drive-types';
 import { appAllowed, neverDriven } from './apps';
 import { onFloor, review, reviewSemantic } from './gate';
@@ -116,6 +116,17 @@ export class ScreenReader {
 /** The helper gets only what it needs: the Windows folder and the language for its on-screen captions. */
 export function helperEnvironment(): NodeJS.ProcessEnv {
   return { SystemRoot: process.env.SystemRoot, ORBIT_LANGUAGE: nativeLanguage() };
+}
+
+/** Opens one program from the Start menu by its exact name. The helper refuses anything that isn't a single, allowed program. */
+export function openStartApp(name: string, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    execFile(helperPath('OrbitDrive.exe'), ['--open-app', name], { windowsHide: true, encoding: 'utf8', maxBuffer: 1024, timeout: 15_000,
+      signal, env: helperEnvironment() }, (error, output) => {
+      if (error || output.trim() !== '{"opened":true}') reject(invalid());
+      else resolve();
+    });
+  });
 }
 
 // One short-lived child per explicit session. No filesystem or chat history is involved.

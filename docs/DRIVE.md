@@ -55,7 +55,7 @@ In Windows Settings, choose **Pointer-free** and name one visible navigation but
 such as “Click Back” or “Select the Home tab”. The app must be directly behind Orbit. After
 the review appears, press and release F8 on the PC, or choose Reject. Orbit uses the control's
 Windows accessibility action rather than moving the pointer or pressing an app key.
-It stops after one control. This does not need a model, screenshot or key.
+It stops after one control. This doesn't need a model, screenshot or key.
 
 Pointer-free will stop on unsupported controls, changes such as Save or Delete, another window,
 mouse movement or Stop. It never falls back to clicking and cannot be invoked from a task.
@@ -74,6 +74,12 @@ saved to the conversation. Phone requests and queued messages cannot start this 
 A model can plan up to six steps in one reply. Each runs only when its whole line has arrived and the Windows helper has
 found the same window with the same controls. If anything changed, the rest is dropped and Drive reads the window again.
 
+### Without the pointer
+
+Drive uses a control's own Windows action when it has one: press, tick, select, open or close a list, or focus a field. An empty text
+field is filled at once. The pointer moves only for other controls and for scrolling. Typing goes letter by letter, 15 ms apart, and
+nothing is sent while Shift, Ctrl, Alt or the Windows key is held. The levels above stay the same either way.
+
 ### Pictures of the window
 
 The picture holds only the chosen window, even when another one covers it. Password fields, fields with a private name and password
@@ -91,8 +97,17 @@ These run without a model when exactly one visible control matches, and use the 
 - `click Back`, `go back`, `open the Home tab`, `select Downloads folder`, `press OK button`
 - `scroll down`, `scroll up 2` (focused control or the one document, up to 5)
 - `type "some text"` into the focused field (counts down)
+- `next tab`, `previous tab`, `tab 3`, `last tab`, `zoom in`, `zoom out`, `reset zoom`. The shortcuts behind these are used only in
+  browsers and Notepad, and for tabs in File Explorer, because other programs give them other meanings
+- `open Calculator`, if that exact name or program file is on the "Only these apps" list. In Dry-run it only says what it would open
 
 Anything else, or a name that matches more than one control, goes to the planner.
+
+### Compare models
+
+`npm run benchmark:drive` runs short goals in made-up windows and prints how often each model finished, whether every risky step waited
+for F8, and the median time for a plan. By default two scripted models run, as in CI. Add `--model ollama:NAME` or `--model lmstudio:NAME`
+for a model on this PC. It never opens a real window or sends input.
 
 ### Review the last session timing
 
@@ -263,8 +278,8 @@ Physical Windows checks are separate from automated fixture coverage.
 | Hosted and local model selection | Hosted OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Vercel gateway; Ollama, LM Studio, vLLM and compatible servers; signed-in ChatGPT plan | Orbit's configured provider and local connection options. Compatible servers use the shared adapter when appropriate; no claim of a dedicated adapter for every vendor. Existing sign-in integration does not read CLI auth files. |
 | Accounts and provider catalogs | OS-protected keys, separate account choice, environment wiring for terminal clients, live and cached model catalogs, provider pings | Orbit's OS-protected storage, provider bindings and connection tests. Ollama discovery and model pulls are shared app settings. No new environment-based key import, remote provider probe on view open, or unreviewed second destination. |
 | Setup, permissions and offline demo | Native permission walkthrough, data disclosure, permission doctor and plain next steps, repeat onboarding, scripted no-key demo | Drive setup check validates the signed-in desktop without reading it, shows the selected destination, and links the user back to Test connection. Three offline Settings fixtures show a highlight, a review and an app denial without model, capture or input. |
-| Instant commands | Scroll, scroll again, next/previous tab, zoom, key chords, pointer clicks, typing, opening apps/files/sites and mail drafts | Exact named controls, visible navigation buttons and tabs, bounded scroll including small increments, and reviewed literal typing. New exact phrases still require review. No implicit replay, arbitrary key chords, pointer gestures, app or link launch, or shell commands. |
-| Streamed planner | Line-based commands, streamed preview and dispatch, settled-state checks, numbered accessibility references, pointer and coordinate fallback | Up to six complete lines per reply, each checked against the current window and its own level before it runs. Any change drops the rest. A place in a picture counts only when it lands on a listed control. No executing a partial line, bare coordinate or held gesture. |
+| Instant commands | Scroll, scroll again, next/previous tab, zoom, key chords, pointer clicks, typing, opening apps/files/sites and mail drafts | Exact named controls, visible navigation buttons and tabs, bounded scroll including small increments, and reviewed literal typing. Tab and zoom shortcuts in programs known to keep to them, and opening an app that is on the owner's own list. No implicit replay, other key chords, pointer gestures, link launch, or shell commands. |
+| Streamed planner | Line-based commands, streamed preview and dispatch, settled-state checks, numbered accessibility references, pointer and coordinate fallback | Starts after Start, never on speech that is still being heard. Up to six complete lines per reply, each checked against the current window and its own level before it runs. Any change drops the rest. A place in a picture counts only when it lands on a listed control. No executing a partial line, bare coordinate or held gesture. |
 | Separate decision and pointer models | Offline heuristics; structured decisions; dedicated decision backends; optional Dexter pointer grounding, additional provider selection | Local deterministic app, control and approval checks. No other model can grant permission or receive a second copy of a screen for risk or pointer decisions. |
 | Realtime and computer-use preview | Always-on voice and frame stream, OpenAI Realtime/Gemini Live and experimental Qwen; model tools, alternate planners, computer-use adapter | The computer tools of Anthropic, OpenAI and Google can choose steps from a shared picture, under the same levels. No Realtime or Live session drives an app, and no always-on audio or capture. |
 | Local brain, tool server and headless clients | Loopback brain, optional remote service and protocol, MCP observation and control, CLI planner/doctor/replay, Windows and Linux headless integration | No new external screen/control server or headless capture. Existing local task access stays opt-in, previews by default and still requires local review. The offline demo and native fixture provide repeatable checks without access to real screens or input. |

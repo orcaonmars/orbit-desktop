@@ -522,6 +522,12 @@ internal static partial class Drive {
                 else Talk(args.Length == 2, args.Length == 2 ? args[1] : "");
                 return;
             }
+            if (args.Length == 2 && args[0] == "--open-app") {
+                Require(Console.IsOutputRedirected);
+                Require(!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator));
+                OpenApp(args[1]);
+                return;
+            }
             Require(args.Length == 3 && args[0] == "--session" && Console.IsInputRedirected
                 && (args[2] == "preview" || args[2] == "guide" || args[2] == "input" || args[2] == "semantic" || args[2] == "guide-voice"));
             requestedApp = args[1];

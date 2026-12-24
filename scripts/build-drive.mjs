@@ -14,7 +14,7 @@ if (process.platform === 'win32') {
     execFileSync(join(runtime, 'csc.exe'), ['/nologo', '/target:exe', '/platform:x64', '/optimize+',
       '/out:' + output, '/reference:System.Drawing.dll', '/reference:System.Windows.Forms.dll',
       '/reference:System.Web.Extensions.dll', ...references, join('src', 'main', 'drive', 'Screen.cs'),
-      join('src', 'main', 'drive', 'Hands.cs'), join('src', 'main', 'drive', 'Voice.cs'), join('src', 'main', 'drive', 'Gate.cs'), join('src', 'main', 'drive', 'Capture.cs'),
+      join('src', 'main', 'drive', 'Hands.cs'), join('src', 'main', 'drive', 'Voice.cs'), join('src', 'main', 'drive', 'Gate.cs'), join('src', 'main', 'drive', 'Capture.cs'), join('src', 'main', 'drive', 'Act.cs'),
       '/resource:' + join('src', 'main', 'drive', 'gate-words.json') + ',gate-words.json', ...extra],
     { windowsHide: true, stdio: 'inherit' });
   }
@@ -30,6 +30,11 @@ if (process.platform === 'win32') {
     // Check and the fixture data come from the screen fixture.
     compile(fixture, ['/main:CaptureFixture', join('test', 'drive', 'CaptureFixture.cs'), join('test', 'drive', 'ScreenFixture.cs')]);
     execFileSync(fixture, process.argv.slice(process.argv.indexOf('--test-capture') + 1), { windowsHide: true, stdio: 'inherit' });
+  } else if (process.argv.includes('--test-actions')) {
+    mkdirSync('.cache', { recursive: true });
+    const fixture = join('.cache', 'drive-act-test.exe');
+    compile(fixture, ['/main:ActFixture', join('test', 'drive', 'ActFixture.cs'), join('test', 'drive', 'CaptureFixture.cs'), join('test', 'drive', 'ScreenFixture.cs')]);
+    execFileSync(fixture, [], { windowsHide: true, stdio: 'inherit' });
   } else if (process.argv.includes('--test-screen')) {
     mkdirSync('.cache', { recursive: true });
     const fixture = join('.cache', 'drive-screen-test.exe');

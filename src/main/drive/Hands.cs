@@ -278,6 +278,8 @@ internal static partial class Drive {
     }
     static void Execute(string line) {
         Require(!semanticOnly && !preview && !guideOnly && snapshot != null && !paused && line.Length <= 128);
+        var view = Regex.Match(line, @"^(ask|auto) view ([a-z-]{1,20})\z");
+        if (view.Success) { ExecuteView(view.Groups[1].Value == "ask" ? Key : Run, view.Groups[2].Value); return; }
         var m = Regex.Match(line, @"^(ask|count|auto) (click|type|press|scroll|wait) ([1-9]\d{0,3})(?: (.+))?\z");
         Require(m.Success);
         int asked = m.Groups[1].Value == "ask" ? Key : m.Groups[1].Value == "count" ? Count : Run;
@@ -308,14 +310,27 @@ internal static partial class Drive {
             actionAt = Clock.ElapsedMilliseconds;
             if (Fingerprint(Inspect()) != snapshot) { Changed(); return; }
             if (op == "type") {
-                foreach (char c in arg.Substring(1, arg.Length - 2)) KeyPair(item, 0, c, 4);
+                TypeText(item, arg.Substring(1, arg.Length - 2));
             } else if (op == "press") KeyPair(item, Navigation[arg], 0, 1);
+            else if (op == "click" && ActNatively(item)) { }
             else if (!Pointer(item, op == "scroll" ? Int32.Parse(arg) : 0)) { Changed(); return; }
         }
         shape = Shape(items);
         snapshot = null;
         Require(!paused);
         Emit(new { executed = true, reviewMs, actionMs = Clock.ElapsedMilliseconds - actionAt }, true);
+    }
+    static void ExecuteView(int asked, string name) {
+        var keys = ViewKeys(name, exe);
+        if (Fingerprint(Inspect()) != snapshot) { Changed(); return; }
+        long began = Clock.ElapsedMilliseconds;
+        Consent(asked, name.Replace('-', ' '));
+        long action = Clock.ElapsedMilliseconds;
+        if (asked != Run && Fingerprint(Inspect()) != snapshot) { Changed(); return; }
+        PressView(keys);
+        snapshot = shape = null;
+        Require(!paused);
+        Emit(new { executed = true, reviewMs = action - began, actionMs = Clock.ElapsedMilliseconds - action }, true);
     }
     // The window no longer matches the reading, so nothing was sent. Orbit reads it again and plans from that.
     static void Changed() {

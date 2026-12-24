@@ -12,6 +12,7 @@ export type Action =
   | { op: 'press'; id: number; key: DriveKey }
   | { op: 'scroll'; id: number; ticks: number }
   | { op: 'wait'; ms: number }
+  | { op: 'view'; name: ViewCommand }
   | { op: 'done' };
 /** A step as a planner hands it over. `ask` means its service wants a person to confirm it, which can only make Drive stricter. */
 export type Step = Action & { ask?: true };
@@ -20,6 +21,9 @@ export type Step = Action & { ask?: true };
 export const driveLimits = { controls: 150, steps: 50, minutes: 10, lines: 6, countdown: 4 } as const;
 export const driveKeys = ['Left', 'Right', 'Up', 'Down', 'Home', 'End', 'PageUp', 'PageDown', 'Tab', 'Enter'] as const;
 export type DriveKey = typeof driveKeys[number];
+/** Shortcuts that only change what a window shows. The person asks for them in so many words. A model can't. */
+export const viewCommands = ['next-tab', 'previous-tab', 'zoom-in', 'zoom-out', 'zoom-reset'] as const;
+export type ViewCommand = typeof viewCommands[number];
 
 const refused = () => new Error('Drive needs one clear, supported action.');
 export const privateText = /password|passphrase|passcode|secret|token|credential|private key|api[ -]?key|access key|bearer|verification code|security code|recovery|authenticator|one.time|credit card|card number|bank account|\b(?:pin|otp|cvv|ssn|2fa|mfa|pwd)\b|(?:\d[ .-]*){4}|[A-Za-z0-9]{24}/i;
@@ -42,6 +46,8 @@ export function parseAction(raw: string): Action {
   if (line === 'done') return { op: 'done' };
   const delay = /^wait ([1-9]\d{1,3})$/.exec(line);
   if (delay && +delay[1] >= 100 && +delay[1] <= 3000) return { op: 'wait', ms: +delay[1] };
+  const view = viewCommands.find(name => line === 'view ' + name);
+  if (view) return { op: 'view', name: view };
   const match = /^(click|type|press|scroll) ([1-9]\d?|1[0-4]\d|150)( .+)?$/.exec(line);
   if (!match) throw refused();
   const [, op, target, arg] = match;
@@ -66,6 +72,7 @@ export function describe(action: Action) {
     case 'press': return 'press ' + action.id + ' ' + action.key;
     case 'scroll': return 'scroll ' + action.id + ' ' + action.ticks;
     case 'wait': return 'wait ' + action.ms;
+    case 'view': return 'view ' + action.name;
     case 'done': return 'done';
   }
 }
@@ -100,6 +107,7 @@ function checkedAction(line: string, request: string, reading: Reading) {
   const target = place ? controlAt(reading, +place[1], +place[2]) : undefined;
   if (place && !target) throw refused();
   const action = parseAction(target ? 'click ' + target.id : line);
+  if (action.op === 'view') throw refused();
   if ('id' in action && reading.controls.filter(item => item.id === action.id && !item.hidden).length !== 1) throw refused();
   if (action.op === 'type' && !request.includes(action.text)) throw refused();
   return action;

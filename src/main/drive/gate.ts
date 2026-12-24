@@ -1,4 +1,4 @@
-import { describe, parseAction, type Action } from './planner';
+import { describe, parseAction, type Action, type ViewCommand } from './planner';
 import { isEditor, type DriveKind } from '../../drive-types';
 import type { Control, Reading } from './screen';
 import words from './gate-words.json';
@@ -72,6 +72,12 @@ export function autoClick(app: string, target: Control) {
   return target.kind === 'tab' || target.kind === 'tree item';
 }
 
+const tabPrograms = new Set(words.tabPrograms), zoomPrograms = new Set(words.zoomPrograms);
+/** Whether this shortcut is known to change nothing but the view in this program. In Excel, for one, Ctrl + 0 hides columns. */
+export function viewAllowed({ exe }: Reading, name: ViewCommand) {
+  return (name.endsWith('-tab') ? tabPrograms : zoomPrograms).has(exe.toLowerCase().replace(/\.exe$/, ''));
+}
+
 function clickLevel(app: string, target: Control): Level {
   if (autoClick(app, target)) return 'run';
   if (target.guarded || onFloor(target.kind, target.label) || target.kind === 'document') return 'key';
@@ -88,6 +94,7 @@ export function review(reading: Reading, action: Action, askEach: boolean): { li
     return { line, ask: needed !== 'run', level: needed, summary };
   };
   if (action.op === 'done' || action.op === 'wait') return result('run', line);
+  if (action.op === 'view') return viewAllowed(reading, action.name) ? result('run', reading.app + ' · ' + action.name.replace('-', ' ')) : refuse();
   const matches = reading.controls.filter(c => c.id === action.id);
   const target = matches[0];
   if (matches.length !== 1 || !target || target.hidden
