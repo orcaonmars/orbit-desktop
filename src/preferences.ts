@@ -52,7 +52,8 @@ export function permissionFor(options: Options | undefined, tool: string, reads 
     return policy[tool];
   }
   // Delegated work sends task context to a provider, so it asks unless the owner allows it.
-  return tool === 'use_skill' || (reads && ['list_files','read_file','search_files'].includes(tool)) ? 'allow' : 'ask';
+  // A visual only shows something in the chat, in a page that can't reach anything.
+  return tool === 'use_skill' || tool === 'render_visualization' || (reads && ['list_files','read_file','search_files'].includes(tool)) ? 'allow' : 'ask';
 }
 
 export function forkChat(thread: Thread, id: string, now: number): Thread {

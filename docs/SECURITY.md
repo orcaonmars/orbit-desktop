@@ -120,6 +120,10 @@ Links, click actions, HTML labels and pictures are left out, and DOMPurify clean
 over 50,000 characters isn't drawn, and a drawing that takes over 10 seconds is stopped. The text stays readable either way.
 The sandbox tells Orbit only whether it worked, the height, and the place and reason of a mistake, shown as plain text.
 
+An interactive visual runs a model's own script, in a sandbox without a network, storage, `eval`, or access to Orbit or the chat. It can use only Chart.js, three.js and KaTeX, from the app. It can offer a message of up to 500 characters, which you see in full and send yourself.
+
+A page's rules don't cover WebRTC, so Orbit also closes the network of its own windows. They load only Orbit's files.
+
 PDF and Word files are made in a hidden window with its own session, no network and no access to Orbit. It runs only scripts from the app, each known by its hash, leaves out HTML and picture addresses from the text, and closes when the file is ready or after 90 seconds.
 
 ## Phone access

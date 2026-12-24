@@ -108,6 +108,14 @@ Packages used to make PDF and Word files:
 | `html-void-elements@3.0.0` | MIT |
 | `nanoid@6.0.2` | MIT |
 
+Packages an interactive visual can use:
+
+| Package | License |
+| --- | --- |
+| `@kurkle/color@0.6.6` | MIT |
+| `chart.js@4.6.3` | MIT |
+| `three@0.187.0` | MIT |
+
 Packages used to draw charts, and to clean every drawing before it is shown. DOMPurify is offered under MPL-2.0 or
 Apache-2.0, and Orbit uses it under Apache-2.0.
 

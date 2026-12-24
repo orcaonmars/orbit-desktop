@@ -6,6 +6,7 @@ import { lazy, memo, Suspense, useEffect, useId, useRef, useState, type ReactNod
 import type { Options } from 'react-markdown';
 import { answerLink } from '../answer-links';
 import { drawingKind } from '../drawing-kind';
+import { visualFence } from '../visual';
 import type { Attachment } from '../shared';
 import { linkPhotos, type PhotoLinks } from './photo-links';
 import { streamingBlocks } from './streaming';
@@ -151,6 +152,7 @@ function PlainReply({ children, pending }: Options & { pending?: boolean; words?
 }
 const DocumentReply = lazy(() => import('./document-reply'));
 const DrawingBlock = lazy(() => import('./drawing-block'));
+const VisualBlock = lazy(() => import('./visual-block'));
 /** Whether a code block has its closing fence. A drawing waits for it, also in a reply that was cut off. */
 const fenceClosed = (block: string) => /\n[ \t>]*(?:`{3,}|~{3,})[ \t]*$/.test(block.trimEnd());
 const Markdown = lazy(() => import('./reply-markdown').catch(() => ({ default: PlainReply })));
@@ -199,8 +201,10 @@ function MessageMarkdown({ text, words, save, canvas, fix, math, photos, openPho
       const open = canvas ? () => canvas(item ?? codeCanvas(code, label)) : undefined;
       const plain = <CodeBlock code={code} language={label} save={save} canvas={open}/>;
       const kind = drawingKind(label), { start, end } = node?.position ?? {};
-      if (!kind || !code.trim() || !fenceClosed(text.slice(start?.offset, end?.offset))) return plain;
-      return <Suspense fallback={plain}><DrawingBlock source={code} language={label} kind={kind} canvas={open} fix={fix}/></Suspense>;
+      const visual = visualFence(label, (child.data as { meta?: string | null } | undefined)?.meta);
+      if ((!kind && !visual) || !code.trim() || !fenceClosed(text.slice(start?.offset, end?.offset))) return plain;
+      if (visual) return <Suspense fallback={plain}><VisualBlock html={code} libraries={visual} send={fix}/></Suspense>;
+      return <Suspense fallback={plain}><DrawingBlock source={code} language={label} kind={kind!} canvas={open} fix={fix}/></Suspense>;
     },
   }}>{text}</Markdown></Suspense>;
 }

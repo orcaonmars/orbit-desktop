@@ -17,6 +17,7 @@ const tools = {
   run_command: en.permission_tool_run_command,
   delegate: en.permission_tool_delegate,
   use_skill: en.permission_tool_use_skill,
+  render_visualization: en.permission_tool_render_visualization,
   browse_page: en.permission_tool_browse_page,
   browser_action: en.permission_tool_browser_action,
 } as const;
@@ -117,7 +118,7 @@ export function TaskControls({ thread, connection, close, save, reads }: {
       {Object.entries(tools).map(([name, label]) => <label key={name}>{uiText(label)}
         <select value={permissionFor(value, name, reads)} onChange={event => set({ ...value,
           policy: { ...value.policy, [name]: event.target.value as typeof permissions[number] } })}>
-          {permissions.filter(mode => (name !== 'use_skill' || mode !== 'ask')
+          {permissions.filter(mode => ((name !== 'use_skill' && name !== 'render_visualization') || mode !== 'ask')
             && (mode !== 'allow' || (name !== 'browser_action' && name !== 'run_command'))).map(mode => <option value={mode} key={mode}>{uiText(permissionLabels[mode])}</option>)}
         </select></label>)}
       <h3>{uiText(en.instructions)}</h3>

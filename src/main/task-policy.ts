@@ -1,6 +1,6 @@
 import { currentPlan, type Mode, type Thread, type ToolStep } from '../shared';
 
-const planTools = new Set<string>(['list_files', 'read_file', 'search_files', 'update_todos', 'delegate', 'use_skill']);
+const planTools = new Set<string>(['list_files', 'read_file', 'search_files', 'update_todos', 'delegate', 'use_skill', 'render_visualization']);
 
 /** Apply the mode boundary again at dispatch. A stored approval cannot turn Plan into Act. */
 export function taskToolInMode(mode: Mode, tool: ToolStep['name']) {

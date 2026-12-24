@@ -120,6 +120,7 @@ const orbit: Orbit = {
   copyChatCode: id => ipcRenderer.invoke('orbit:copyChatCode', id),
   previewCanvas: source => ipcRenderer.invoke('orbit:previewCanvas', source),
   previewDiagram: (source, kind) => ipcRenderer.invoke('orbit:previewDiagram', source, kind),
+  previewVisual: (html, libraries) => ipcRenderer.invoke('orbit:previewVisual', html, libraries),
   releaseCanvas: id => ipcRenderer.invoke('orbit:releaseCanvas', id),
   setCanvasWidth: width => ipcRenderer.invoke('orbit:canvasWidth', width),
   saveArtifactEdit: (threadId, key, source) => ipcRenderer.invoke('orbit:artifactEdit', threadId, key, source),

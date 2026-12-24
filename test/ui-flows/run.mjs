@@ -5,6 +5,7 @@ import ts from 'typescript';
 import { button, run, stats, visible } from './launch.mjs';
 import longChat from './long-chat.cjs';
 import { diagrams } from './diagrams.mjs';
+import { visuals } from './visuals.mjs';
 import { firstRun } from './first-run.mjs';
 import { motion } from './motion.mjs';
 
@@ -418,6 +419,7 @@ async function picture(client,page){
 }
 
 await run('diagrams',diagrams);
+await run('diagrams',visuals);
 console.log('Diagrams and math passed in both themes, offline.');
 await run('accessibility',motion);
 console.log('Motion passed: it plays, never holds up a click, and stops when asked.');

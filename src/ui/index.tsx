@@ -58,6 +58,7 @@ function ReplyWatch({ message, settings, retryAt, resend, provider }: { message:
 }
 import { ContextRing, StepStatus } from './utility-panels';
 import { WorkActivity, siteName, stepTitle } from './work-activity';
+import { isVisualLibrary } from '../visual';
 import { canvasVersions, codeCanvases, latestCanvas, replyCanvas, type CanvasItem } from './canvas-content';
 import { ChangePreview } from './diff';
 import { useHunkReview } from './hunk-review';
@@ -82,7 +83,10 @@ import { ErrorBoundary } from './error-boundary';
 /** Loaded only for a reply that has something to report. */
 const replyCost = (message: Message, last: boolean) => (message.usage || message.usedTokens !== undefined || last && message.replyMs) && <Suspense fallback={null}><ReplyCost message={message} last={last}/></Suspense>;
 
-function ToolOutput({ step, text }: { step?: ToolStep; text: string }) {
+const VisualBlock = lazy(() => import('./visual-block'));
+function ToolOutput({ step, text, send }: { step?: ToolStep; text: string; send?: (text: string) => void }) {
+  if (step?.name === 'render_visualization' && step.params.html) return <div className="step-visual"><Suspense fallback={null}><VisualBlock
+    html={String(step.params.html)} title={String(step.params.title)} libraries={String(step.params.libraries).split(' ').filter(isVisualLibrary)} send={send}/></Suspense></div>;
   return <details className="tool-output"><summary><StepStatus state={step?.status}/> {step ? stepTitle(step) : uiText(en.tool_result)}</summary><pre>{text}</pre></details>;
 }
 
@@ -1682,7 +1686,8 @@ function App() {
                 ? <Suspense key={message.id} fallback={null}><Pictures message={message} tree={activeTree} open={setViewImage} again={retryMessage}
                     busy={Boolean(pending)} move={changeBranch}/></Suspense>
                 : message.role === 'tool'
-                ? <ToolOutput key={message.id} step={thread?.steps?.find(step => step.callId === message.toolId)} text={message.text}/>
+                ? <ToolOutput key={message.id} step={thread?.steps?.find(step => step.callId === message.toolId)} text={message.text}
+                  send={pending || approval || destination?.webSearch ? undefined : fixDrawing}/>
                 : message.role === 'user' ? <div key={message.id} className="user-row" role="article" aria-label={uiText(en.you)} data-message-id={message.id} tabIndex={-1}>
                   {message.attachments?.length ? <SentAttachments files={message.attachments} firstPhoto={message.firstPhoto} open={file => void showUpload(file)}/> : null}
                   {editingMessage?.id === message.id && thread ? <form className="edit-message" onSubmit={event => {
