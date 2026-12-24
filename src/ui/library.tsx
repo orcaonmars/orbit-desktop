@@ -8,6 +8,7 @@ import { ErrorNote } from './error-note';
 import { moveFocus } from './keyboard';
 import { itemName } from './personal';
 import { phoneDot } from './phone-health';
+import { PhoneChats } from './phone-chats';
 // Loaded on first use to keep the main bundle small.
 const Plugins = lazy(() => import('./plugins').then(module => ({ default: module.Plugins })));
 
@@ -247,6 +248,7 @@ export function Phone({ close, onHealth }: { close: () => void; onHealth?: (valu
         : <p className="muted">{uiText(en.no_folders_yet_choose_add_a_folder_to_let)}</p>}
       <button className="secondary phone-add-folder" disabled={busy || !status} onClick={() => void act(() => window.orbit.phoneAddFolder())}><Icon name="plus"/>{uiText(en.add_a_folder)}</button>
     </section>
+    <PhoneChats on={Boolean(status?.chatSync)} busy={busy || !status} change={chatSync => void act(() => window.orbit.phoneSettings({ chatSync }))}/>
     </>}
   </div></section>;
 }

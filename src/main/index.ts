@@ -123,6 +123,7 @@ import { createMcpClient } from './mcp/http';
 import { McpOAuth, safeEndpoint } from './mcp/oauth';
 import { DeskBridge, type BridgeStatus } from './bridge/server';
 import { fileReviewDialog } from './bridge/file-review-dialog';
+import { ChatSync } from './bridge/chats';
 import { PhoneHost, startPhoneFleet } from './bridge/host';
 import { KeyStoreError } from './key-store';
 import { isPackaged } from './packaged';
@@ -305,6 +306,11 @@ const saveProposals = new Map<string, { path: string; text: string | Uint8Array 
 let saveWindow: NodeJS.Timeout | undefined;
 let savedBounds = { width: 1280, height: 800 };
 let bridge: DeskBridge | undefined;
+const chatSync = new ChatSync({
+  threads: () => state.threads, busy: thread => replyBusy(thread) || sending.has(thread.id),
+  add: thread => { state.threads.unshift(thread); }, drop: thread => { state.threads = state.threads.filter(item => item !== thread); },
+  save: () => persist(), changed: thread => publishThread(thread),
+});
 let phoneHost: PhoneHost | undefined;
 /** Tasks whose current work the phone started, so the desktop window is told when they change. */
 const phoneDriven = new Set<string>();
@@ -386,8 +392,10 @@ const historyReview = new HistoryReview();
 async function persist() {
   if (fixtureMode) return;
   if (historyReview.saving) await historyReview.saving.catch(() => undefined);
-  try { await storage.write(state); }
-  catch (error) {
+  try {
+    await storage.write(state);
+    bridge?.chatsChanged();
+  } catch (error) {
     // The IPC reply carries the SaveError's plain message to the window; the log keeps only the event.
     diagnostics?.record('save-failed');
     throw error;
@@ -1385,6 +1393,7 @@ async function startBridge() {
     decide: (thread, step, approved, note, confirmRisk) => fromPhone(thread, () => decideTool(thread, step, approved, note, confirmRisk)),
     stop: thread => stopTask(thread.id),
     publish: (task, event) => bridge?.publish(task, event),
+    chats: chatSync,
     fleet: {
       tasks: () => requireFleet().snapshot().tasks,
       start: input => startPhoneFleet(input, Boolean(state.browsePages), task => requireFleet().createTask(task)),
@@ -2560,8 +2569,8 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   });
   channel('phoneSettings', async value => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid phone settings.');
-    const input = value as { enabled?: unknown; tailnet?: unknown; fleetAccess?: unknown; approveResults?: unknown; port?: unknown };
-    const change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; port?: number } = {};
+    const input = value as { enabled?: unknown; tailnet?: unknown; fleetAccess?: unknown; approveResults?: unknown; chatSync?: unknown; port?: unknown };
+    const change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; chatSync?: boolean; port?: number } = {};
     if (input.enabled !== undefined) { if (typeof input.enabled !== 'boolean') throw new Error('Choose on or off.'); change.enabled = input.enabled; }
     if (input.fleetAccess !== undefined) { if (typeof input.fleetAccess !== 'boolean') throw new Error('Choose on or off.'); change.fleetAccess = input.fleetAccess; }
     if (input.approveResults !== undefined) {
@@ -2569,11 +2578,23 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
       if (input.approveResults) onPc();
       change.approveResults = input.approveResults;
     }
+    if (input.chatSync !== undefined) {
+      if (typeof input.chatSync !== 'boolean') throw new Error('Choose on or off.');
+      if (input.chatSync) onPc();
+      change.chatSync = input.chatSync;
+    }
     if (input.tailnet !== undefined) { if (typeof input.tailnet !== 'boolean') throw new Error('Choose on or off.'); change.tailnet = input.tailnet; }
     if (input.port !== undefined) { if (!Number.isInteger(input.port)) throw new Error('Choose a port from 1024 to 65535.'); change.port = input.port as number; }
     try { await requireBridge().update(change); }
     catch (error) { if (!requireBridge().status().error) throw error; }
     return phoneStatus();
+  });
+  channel('phoneChats', () => chatSync.choices());
+  channel('phoneSyncChat', async (id, on) => {
+    if (typeof on !== 'boolean') throw new Error('Choose on or off.');
+    if (on) onPc();
+    await chatSync.choose(expectText(id, 128), on);
+    return chatSync.choices();
   });
   channel('phonePair', () => { requireBridge().createOffer(); return phoneStatus(); });
   channel('phoneCancelPair', () => { requireBridge().cancelOffer(); return phoneStatus(); });

@@ -123,5 +123,7 @@ drawn, and a drawing that takes over 10 seconds is stopped. The text stays reada
 Pair only after checking the PC fingerprint. One-time codes expire after five minutes. The connection
 is authenticated and encrypted. You choose which task folders to share and can revoke a phone at
 any time. Applying a finished Fleet run from the phone is a separate setting, off by default.
+So is chat sync. With it on, paired phones that also turned it on can read and add to the chats you ticked, and to no others.
+Only words travel: no files, keys, instructions or tool results. Text that looks like a key is hidden first.
 Phone approvals need a complete command or file preview. Risky commands, and every command of an agent program, need a second
 confirmation. Browser input, Drive and external tools require desktop review.

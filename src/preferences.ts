@@ -60,6 +60,7 @@ export function forkChat(thread: Thread, id: string, now: number): Thread {
   const copy = structuredClone(thread);
   delete copy.resume;
   delete copy.queued;
+  delete copy.phoneSync;
   // A file can remain visible without carrying the original chat's sharing decision.
   for (const message of [...copy.messages, ...Object.values(copy.nodes ?? {})]) {
     delete message.uploadReceipt;

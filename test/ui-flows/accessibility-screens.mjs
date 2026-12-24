@@ -156,6 +156,8 @@ export const screens = {
   'phone': { route: 'phone', open: async page => { await go(page, 'Phone'); await visible(page.getByText('No phones are paired.')); await unfold(page); } },
   'phone, pairing code': { route: 'phone', open: async page => { await go(page, 'Phone'); await button(page, 'Show pairing code').click(); await visible(page.locator('.phone-qr')); } },
   'phone, paired': { route: 'phone', scene: 'phone-paired', open: async page => { await go(page, 'Phone'); await visible(page.getByText('Museum phone')); } },
+  'phone, chats to sync': { route: 'phone', scene: 'phone-paired', open: async page => { await go(page, 'Phone'); const walk = page.getByRole('checkbox', { name: 'Walk 1', exact: true });
+    await walk.scrollIntoViewIfNeeded(); await walk.click(); await visible(page.getByText('Sync at most 50 chats.')); } },
 
   'fleet tasks': { route: 'fleet', scene: 'fleet', open: async page => { await fleet(page, 'tasks'); await visible(page.locator('.fleet-task').first()); await unfold(page); } },
   'fleet, no tasks': { route: 'fleet', scene: 'fleet-empty', open: page => fleet(page, 'tasks') },

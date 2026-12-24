@@ -111,6 +111,11 @@ module.exports = ({ app, state, phone, replace, send }) => {
   replace('mcpStatus', () => ({ policies: {}, problems: ['The server “Notes” has no command.'], servers: [{ name: 'Field guide', command: 'guide', tools: ['lookup', 'tides'] },
     { name: 'Team docs', command: 'https://docs.example.com/mcp', transport: 'http', signIn: 'needed', error: 'Team docs needs you to sign in.' }] }));
   replace('phoneStatus', () => phone);
+  const phoneChats = [{ id: 'tides', title: 'Tide times for the field guide', updated: 1_766_000_000_000, synced: true },
+    { id: 'long', title: 'Every sighting since spring', updated: 1_765_900_000_000, synced: true, tooLong: true },
+    ...Array.from({ length: 9 }, (_, index) => ({ id: 'walk-' + index, title: 'Walk ' + (index + 1), updated: 1_765_800_000_000 - index * 86_400_000, synced: false }))];
+  replace('phoneChats', () => phoneChats);
+  replace('phoneSyncChat', id => { if (id === 'walk-0') throw new Error('Sync at most 50 chats. Turn one off first.'); return phoneChats; });
   replace('phoneCancelPair', () => { delete phone.offer; delete phone.qr; return phone; });
   replace('phoneRevoke', id => { phone.devices = phone.devices.filter(device => device.id !== id); return phone; });
   replace('driveApps', apps => apps);
@@ -199,7 +204,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
     if (name === 'budget') markBudgetReached(state.threads[0].messages.at(-1), state.threads[0], state.connections[0]);
     for (const key of Object.keys(phone)) delete phone[key];
     Object.assign(phone, { available: true, enabled: true, listening: true, hosts: ['127.0.0.1'], port: 19881, folders: [], devices: [] });
-    if (name === 'phone-paired') Object.assign(phone, { fleetAccess: true, folders: [{ id: 'guide', name: 'Field guide', path: 'D:\\Projects\\guide' }],
+    if (name === 'phone-paired') Object.assign(phone, { fleetAccess: true, chatSync: true, folders: [{ id: 'guide', name: 'Field guide', path: 'D:\\Projects\\guide' }],
       devices: [{ id: 'museum', name: 'Museum phone', fingerprint: '42F0 78C5', added: 1, connected: true }] });
   };
   app.flowProbe.finishReply = () => release?.();

@@ -1,5 +1,6 @@
 import { phoneJson, phoneText } from './privacy';
 import { FileReviews, shareableName, type ReviewFiles } from './files';
+import type { ChatBridge } from './chats';
 import type { FleetFolderGrant } from '../fleet/service';
 import type { LeadCoordinator } from '../fleet/lead-coordinator';
 import { projectLeadTimeline } from '../fleet/lead-projection';
@@ -20,9 +21,11 @@ export interface BridgeFolder { id: string; name: string; path: string; workspac
 export interface BridgeDevice { id: string; name: string; key: string; added: number; lastSeen?: number }
 export interface BridgeConfig { enabled: boolean; port: number; tailnet: boolean; fleetAccess: boolean;
   /** Lets a paired phone apply a finished Fleet lead run to the owner's branch. Off unless the owner turns it on here. */
-  approveResults: boolean; folders: BridgeFolder[]; devices: BridgeDevice[] }
+  approveResults: boolean;
+  /** Lets paired phones read and add to the chats the owner chose. Off unless the owner turns it on. */
+  chatSync: boolean; folders: BridgeFolder[]; devices: BridgeDevice[] }
 
-export const defaultBridgeConfig = (): BridgeConfig => ({ enabled: false, port: defaultPort, tailnet: false, fleetAccess: false, approveResults: false, folders: [], devices: [] });
+export const defaultBridgeConfig = (): BridgeConfig => ({ enabled: false, port: defaultPort, tailnet: false, fleetAccess: false, approveResults: false, chatSync: false, folders: [], devices: [] });
 
 /** What the desktop app offers the phone. Every call must enforce the folder allowlist and the approval gate. */
 export interface DeskHost {
@@ -43,6 +46,7 @@ export interface DeskHost {
   decideFleet?(task: string, approval: string, approve: boolean, confirmRisk: boolean): void;
   steerFleet(task: string, text: string): void;
   answerFleet(task: string, text: string, revision?: string): void;
+  chats?: ChatBridge;
   hasLead?(): boolean;
   /** `label` names a project folder only while it is shared for Fleet. */
   leadRun?(label: (path: string) => string | undefined, picks?: boolean, review?: boolean): { run?: LeadPhoneView };
@@ -53,7 +57,7 @@ export interface DeskHost {
 export type BridgeLog = (entry: { event: string; device?: string; reach?: string; reason?: string }) => void;
 
 export interface BridgeStatus {
-  enabled: boolean; listening: boolean; port: number; tailnet: boolean; fleetAccess: boolean; approveResults: boolean; hosts: string[];
+  enabled: boolean; listening: boolean; port: number; tailnet: boolean; fleetAccess: boolean; approveResults: boolean; chatSync: boolean; hosts: string[];
   folders: BridgeFolder[]; devices: (Omit<BridgeDevice, 'key'> & { connected: boolean; fingerprint: string })[];
   offer?: { qr: string; expires: number; fingerprint: string }; error?: string;
 }
@@ -84,7 +88,7 @@ type OrdinaryRequest = Exclude<Request, { type: 'fleet.lead.timeline' }>;
 
 const limits = {
   handshakeMs: 10_000, idleMs: 90_000, sessions: 16, unauthenticatedPerAddress: 4,
-  offerMs: 5 * 60_000, offerAttempts: 5, journal: 1000, journalTasks: 50, writeBuffer: 8 * 1024 * 1024,
+  offerMs: 5 * 60_000, offerAttempts: 5, journal: 1000, journalTasks: 50, writeBuffer: 8 * 1024 * 1024, chatWaitMs: 250,
 };
 
 interface Offer { id: string; code: string; expires: number; attempts: number }
@@ -102,6 +106,8 @@ class Session {
   pairingDevice: BridgeDevice | undefined;
   pairingOffer: string | undefined;
   authenticated = false;
+  /** The chat list this phone last got, once it asked to follow chats. */
+  chats: string | undefined;
   confirming = false;
   lastRequest = -1;
   timer: NodeJS.Timeout | undefined;
@@ -120,6 +126,7 @@ export class DeskBridge {
   #offer: Offer | undefined;
   #error: string | undefined;
   #writes: Promise<void> = Promise.resolve();
+  #chatTimer: NodeJS.Timeout | undefined;
 
   constructor(private readonly options: {
     identity: KeyPair; config: BridgeConfig; host: DeskHost;
@@ -152,7 +159,7 @@ export class DeskBridge {
     const offer = this.#offer && this.#offer.expires > this.now() ? this.#offer : undefined;
     return {
       enabled: this.#config.enabled, listening: Boolean(this.#server?.listening), port: this.port ?? this.#config.port,
-      tailnet: this.#config.tailnet, fleetAccess: this.#config.fleetAccess, approveResults: this.#config.approveResults, hosts: this.hosts(), folders: structuredClone(this.#config.folders),
+      tailnet: this.#config.tailnet, fleetAccess: this.#config.fleetAccess, approveResults: this.#config.approveResults, chatSync: this.#config.chatSync, hosts: this.hosts(), folders: structuredClone(this.#config.folders),
       devices: this.#config.devices.map(({ key, ...device }) => ({ ...device, connected: connected.has(device.id), fingerprint: fingerprint(Buffer.from(key, 'base64url')) })),
       ...(offer ? { offer: { qr: this.qr(offer), expires: offer.expires, fingerprint: fingerprint(this.options.identity.publicKey) } } : {}),
       ...(this.#error ? { error: this.#error } : {}),
@@ -187,11 +194,12 @@ export class DeskBridge {
     return write;
   }
 
-  async update(change: Partial<Pick<BridgeConfig, 'enabled' | 'tailnet' | 'fleetAccess' | 'approveResults' | 'port'>>) {
+  async update(change: Partial<Pick<BridgeConfig, 'enabled' | 'tailnet' | 'fleetAccess' | 'approveResults' | 'chatSync' | 'port'>>) {
     if (change.port !== undefined && (!Number.isInteger(change.port) || change.port < 1024 || change.port > 65535)) throw new Error('Choose a port from 1024 to 65535.');
     const restart = (change.port !== undefined && change.port !== this.#config.port) || (change.enabled !== undefined && change.enabled !== this.#config.enabled);
     if (change.fleetAccess !== undefined && change.fleetAccess !== this.#config.fleetAccess) this.#fleetEpoch++;
     Object.assign(this.#config, change);
+    if (change.chatSync === false) this.stopChats();
     if (change.tailnet === false) for (const session of this.#sessions) if (reachOf(session.address) === 'tailnet') session.socket.destroy();
     if (restart) await this.close();
     await this.persist();
@@ -269,6 +277,8 @@ export class DeskBridge {
     const server = this.#server;
     this.#server = undefined;
     this.#offer = undefined;
+    clearTimeout(this.#chatTimer);
+    this.#chatTimer = undefined;
     this.clearJournals();
     for (const session of this.#sessions) {
       this.#files?.clear(session);
@@ -303,6 +313,30 @@ export class DeskBridge {
       journal.bytes -= journal.events.shift()!.data.length;
     }
     for (const session of this.#sessions) if (session.authenticated && session.subscribed.has(task)) this.write(session, data);
+  }
+
+  /** Call after a save. Phones that follow chats hear about it shortly after, and only when a synced chat changed. */
+  chatsChanged() {
+    if (this.#chatTimer || !this.#config.chatSync || ![...this.#sessions].some(session => session.chats !== undefined)) return;
+    this.#chatTimer = setTimeout(() => {
+      this.#chatTimer = undefined;
+      if (!this.#config.chatSync) return;
+      const chats = this.options.host.chats?.list() ?? [];
+      const text = JSON.stringify(chats);
+      for (const session of this.#sessions) {
+        if (session.chats === undefined || session.chats === text || !session.authenticated) continue;
+        session.chats = text;
+        this.write(session, phoneJson({ type: 'event', event: 'chats', chats }));
+      }
+    }, limits.chatWaitMs);
+  }
+
+  private stopChats() {
+    for (const session of this.#sessions) {
+      if (session.chats === undefined) continue;
+      session.chats = undefined;
+      this.write(session, phoneJson({ type: 'event', event: 'chats', off: true }));
+    }
   }
 
   private accept(socket: Socket) {
@@ -468,6 +502,12 @@ export class DeskBridge {
     return this.#files && this.pinnedFolder(folder) && shareableName(folder.name);
   }
 
+  private chats() {
+    const { chats } = this.options.host;
+    if (!chats) throw new ProtocolError('unsupported', 'Update Orbit on the PC to sync chats.');
+    return chats;
+  }
+
   private folders(): FolderView[] {
     return this.#config.folders.map(folder => ({ id: folder.id, name: folder.name,
       ...(this.sharedForFleet(folder) ? { fleet: true as const } : {}),
@@ -517,10 +557,13 @@ export class DeskBridge {
     if (request.type.startsWith('fleet.') && !this.#config.fleetAccess) {
       throw new ProtocolError('fleet-disabled', 'Enable fleet access on the PC.');
     }
+    if (request.type.startsWith('chats.') && request.type !== 'chats.unfollow' && !this.#config.chatSync) {
+      throw new ProtocolError('denied', 'Turn on chat sync on the Phone page on the PC.');
+    }
     switch (request.type) {
       case 'hello':
         if (request.protocol !== protocolVersion) throw new ProtocolError('unsupported', 'Update Orbit on this phone or PC so both speak the same version.');
-        return { protocol: protocolVersion, fleetReadPage: true, ...(host.decideFleet ? { fleetDecide: true } : {}), ...(host.hasLead?.() ? { fleetLead: true, fleetLeadPicks: true } : {}), ...(this.#files ? { fileReview: true } : {}),
+        return { protocol: protocolVersion, fleetReadPage: true, ...(host.chats ? { chatSync: true } : {}), ...(host.decideFleet ? { fleetDecide: true } : {}), ...(host.hasLead?.() ? { fleetLead: true, fleetLeadPicks: true } : {}), ...(this.#files ? { fileReview: true } : {}),
           ...(this.#fixtureTimeline && this.leadTimelineScope(session, this.#fixtureTimeline.source) ? { fleetLeadTimeline: true } : {}),
           desk: { name: host.name(), version: host.version() }, device: { id: session.device!.id, name: session.device!.name }, folders: this.folders() };
       case 'ping': return {};
@@ -539,6 +582,19 @@ export class DeskBridge {
       case 'files.poll': case 'files.cancel':
         if (!this.#files) throw new ProtocolError('unsupported', 'File review is unavailable on this PC.');
         return this.#files.result(session, request);
+      case 'chats.follow': {
+        const chats = this.chats().list();
+        session.chats = JSON.stringify(chats);
+        return { chats };
+      }
+      case 'chats.unfollow': session.chats = undefined; return {};
+      case 'chats.get': return this.chats().get(request.chat);
+      case 'chats.put': {
+        const { chat, base, title, messages } = request;
+        const saved = await this.chats().put({ chat, title, messages, ...(base === undefined ? {} : { base }) });
+        this.chatsChanged();
+        return saved;
+      }
       case 'tasks.list': return host.tasks();
       case 'task.start': {
         const folder = this.folder(request.folder);

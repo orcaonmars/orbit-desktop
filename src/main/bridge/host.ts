@@ -6,6 +6,7 @@ import { createTwoFilesPatch, formatPatch } from 'diff';
 import { currentPlan, planRevision, type StreamEvent, type Thread, type ToolStep, type WorkspaceChange } from '../../shared';
 import { fleetQuestionLimit, ProtocolError, type FleetAction, type FleetStartInput, type FleetTaskView, type MessageView, type StepView, type TaskEvent, type TaskSnapshot, type TaskSummary } from './protocol';
 import type { BridgeFolder, DeskHost } from './server';
+import type { ChatBridge } from './chats';
 import type { SharedFleetStart } from './protocol';
 import { actOnLead, leadPhoneReview, leadPhoneView, reviewOff, type LeadBridge, type LeadPhoneReview, type LeadPhoneView } from './fleet-lead';
 import type { FleetFolderGrant } from '../fleet/service';
@@ -36,6 +37,8 @@ export function startPhoneFleet(input: FleetStartInput, pages: boolean, create: 
 
 export interface HostDeps {
   fleet?: FleetBridge;
+  /** The chats the owner chose to sync. */
+  chats?: ChatBridge;
   name(): string;
   version(): string;
   threads(): Thread[];
@@ -200,8 +203,9 @@ export class PhoneHost implements DeskHost {
 
   name() { return this.deps.name(); }
   version() { return this.deps.version(); }
+  get chats() { return this.deps.chats; }
 
-  /** Only tasks inside a shared folder are visible to phones. Chats never are. */
+  /** Only tasks inside a shared folder are visible here. Chats have their own requests and their own choice. */
   private visible(id: string) {
     const matches = this.deps.threads().filter(item => item.id === id);
     const thread = matches.length === 1 ? matches[0] : undefined;

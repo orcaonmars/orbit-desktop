@@ -8,6 +8,14 @@
 - Run one live goal with **Claude Code (your install)**: sign in with `claude` first, then try a command, an edit, a yes from the phone, and Stop.
 - After pictures are merged: make one picture with an OpenAI key and one with a Google key (a few cents), and compare the shown price with the bill.
 
+- Try chat sync on a real phone and PC: turn it on in both, tick one chat, write on each side, then write on both with Wi-Fi off.
+
+## Chat sync
+
+`bridge/chats.ts` decides what a phone may read and how its version joins the PC's chat tree; `docs/PROTOCOL.md` has the rules and `phoneSync` on a
+chat is the owner's choice. The Phone page holds the list because the first window has no room left. `test/fixtures/chat-sync-v1.json` is read
+by the tests of both apps: change it in both or not at all.
+
 ## Pictures
 
 `src/pictures.ts` holds the image models, their published prices and token counts (read on 2026-12-23): update them there. `picture-maker.ts` sends one

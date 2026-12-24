@@ -282,6 +282,8 @@ const orbit: Orbit = {
   mcpSignOut: name => ipcRenderer.invoke('orbit:mcpSignOut', name),
   phoneStatus: opened => ipcRenderer.invoke('orbit:phoneStatus', opened === true),
   phoneSettings: change => ipcRenderer.invoke('orbit:phoneSettings', change),
+  phoneChats: () => ipcRenderer.invoke('orbit:phoneChats'),
+  phoneSyncChat: (id, on) => ipcRenderer.invoke('orbit:phoneSyncChat', id, on),
   phonePair: () => ipcRenderer.invoke('orbit:phonePair'),
   phoneCancelPair: () => ipcRenderer.invoke('orbit:phoneCancelPair'),
   phoneRevoke: id => ipcRenderer.invoke('orbit:phoneRevoke', id),
