@@ -99,7 +99,7 @@ Use `/fork` to copy a saved chat, `/export` to save Markdown, and `/recap` or `/
 
 In a chat, type `/picture` and a description, or choose **+ → Make a picture**. You need an OpenAI or Google Gemini connection with your own API key. Choose the image model, shape and detail, and Orbit shows about what the picture costs. Nothing is sent until you choose **Make picture**, and then only the description is. Orbit sends one request and never repeats it by itself. **Try again** shows the price first and keeps the earlier picture.
 
-The picture stays on this PC. Select it to see it larger or save a copy. Chat models get neither the picture nor its description. If a request is stopped or lost, the chat says that the service may still charge for it.
+The picture is labelled as an illustration made by AI and stays on this PC. Select it to see it larger or save a copy. Chat models get neither the picture nor its description. If a request is stopped or lost, the chat says that the service may still charge for it.
 
 #### Your own commands
 

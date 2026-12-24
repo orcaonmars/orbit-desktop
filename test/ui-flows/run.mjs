@@ -410,6 +410,7 @@ async function picture(client,page){
   assert.equal(await dialog.getByLabel('Shape').inputValue(),'wide');
   await button(dialog,'Make picture').click();
   await visible(page.getByAltText('Picture made from your description'));
+  await visible(page.getByText('Illustration made by AI', { exact: true }));
   const [one,two]=await sent();
   assert.deepEqual(two,{...one,replaces:'picture-1'});
   assert.equal(one.nanoUsd,33975000);
