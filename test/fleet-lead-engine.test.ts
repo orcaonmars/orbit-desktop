@@ -1059,7 +1059,11 @@ it('spends nothing on a worker that never started', async () => {
   vi.spyOn(env.fleet, 'create').mockImplementation(() => { throw new Error('No room.'); });
   await env.engine.approve(env.run().revision, 'owner');
   await until(() => env.run().phase === 'failed');
-  expect(env.fleet.create).toHaveBeenCalledTimes(6);
+  // Three tries each. On a busy PC a try can also end earlier, while its copy is made, so the tries are counted and not the calls.
+  const tries = async () => JSON.parse(await readFile(join(data, 'fleet-lead.json'), 'utf8')).run.tasks.map((task: { trips?: number }) => task.trips);
+  await until(async () => (await tries()).every((count: number) => count === 3));
+  expect(vi.mocked(env.fleet.create).mock.calls.length).toBeGreaterThan(0);
+  expect(vi.mocked(env.fleet.create).mock.calls.length).toBeLessThanOrEqual(6);
   expect(cost(env, 'work')).toBeUndefined();
   expect(env.run().spentMicros).toBe(1_000);
 }, 60_000);
