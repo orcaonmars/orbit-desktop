@@ -148,7 +148,7 @@ profile menu. Use **Revoke** on the PC to remove a phone.
 ### Keep chats in sync with your phone
 
 This is off by default. On the PC, open **Phone** and turn on **Sync the chats I choose**, then tick the chats. In Orbit on Android, open
-**Desktop** and turn on **Sync chosen chats with this PC**. You can also choose a chat on the phone.
+**Orbit Desktop** and turn on **Sync chosen chats with this PC**. You can also choose a chat on the phone.
 
 While Orbit is open on both, a new message or reply shows up on the other device a moment after it is finished. Only the words go over the
 encrypted link, never through a server. Files are named but stay where they are, and so do keys, instructions and tasks. If you wrote on both
