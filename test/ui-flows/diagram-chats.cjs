@@ -22,6 +22,7 @@ const chat = (title, text, index) => ({ id: 'd' + index, title, updated: 1000 - 
 const block = text => fence + 'mermaid\n' + text + '\n' + fence;
 const all = { ...hostile, ...huge, ...slow };
 // The same samples as the unit tests, and one mistake with a place to point at.
+const read = name => require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../fixtures', name), 'utf8').replace(/\r/g, '').trim();
 const samples = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../fixtures/drawings.md'), 'utf8').replace(/\r/g, '');
 const mistake = 'flowchart LR\n  A[Start --> B';
 const hostileChart = JSON.stringify({ data: { values: [{ a: 'One <img src=x onerror=window.hit=1>', b: 2 }, { a: 'Two', b: 5 }] }, usermeta: { embedOptions: { actions: true } },
@@ -33,6 +34,8 @@ module.exports = { hostileChart, mistake, hostile, huge, slow, diagramChats: dia
   chat('Every sample', samples, 100),
   chat('A mistake', 'Here it is.\n\n' + block(mistake), 101),
   chat('Cut off', 'Here it is.\n\n' + fence + 'mermaid\nflowchart LR\n  A --> B', 102),
+  chat('A talk', 'Your talk and its budget are ready.\n\n<slides title="Tide pools">\n' + read('office-slides.json') + '\n</slides>\n\n<sheets title="Budget">\n' + read('office-sheets.json')
+    + '\n</sheets>\n\n<sheets title="Plan">{"sheets":[{"name":"Plan","columns":["Cost"],"rows":[["=SUM(A1:A2)"]]}]}</sheets>', 105),
   chat('A worksheet', 'Your worksheet is ready.\n\n<pdf title="Tide pool worksheet">\n# Tide pool worksheet\n\n1. Which pool was the warmest?\n   **Answer:** Pool D\n</pdf>\n\nCheck question 1.', 104),
   chat('Hostile chart', fence + 'chart\n' + hostileChart + '\n' + fence, 103),
 ] };

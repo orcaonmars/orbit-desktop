@@ -56,6 +56,7 @@ export function documentPage(job: DocumentJob, scripts: readonly string[]): Prev
   };
 }
 
-export async function documentScripts(markdown: string, dist?: string): Promise<string[]> {
+export async function documentScripts({ format, markdown }: Pick<DocumentJob, 'format' | 'markdown'>, dist?: string): Promise<string[]> {
+  if (format === 'pptx' || format === 'xlsx') return [await drawingScript('office', dist)];
   return Promise.all((['document', ...drawingsIn(markdown)] as const).map(kind => drawingScript(kind, dist)));
 }

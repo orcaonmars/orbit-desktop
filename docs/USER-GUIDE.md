@@ -51,6 +51,12 @@ Ask for a PDF, a Word file or a document to keep, and it appears as a card in th
 
 Both keep headings, tables, formulas, diagrams and charts. In Word, formulas stay editable; one that Word has no equation for becomes a picture. The file is made on this PC, and Orbit asks before it saves it.
 
+## Save a presentation or spreadsheet
+
+Ask for a presentation or a spreadsheet, and it appears as a card in the reply. Open **Contents** to read it, then choose **Save as PowerPoint** or **Save as Excel**. Text, tables, charts and formulas stay editable. Orbit makes these files itself, so you don't need Office to save one.
+
+Orbit checks every formula first. If the model made a mistake, the card says where, and **Fix presentation** or **Fix spreadsheet** asks for a corrected version. Excel works the formulas out when it opens the file, so a preview in another app may show empty cells.
+
 ## Work in a project
 
 Choose **New task**, open a folder and ask for a plan. Plan can inspect files. **Start** switches to Act. File writes show a diff and commands show a preview by default. Open **Task controls** to allow, ask about or deny individual tools. General PowerShell commands always need approval. File restores also require review.

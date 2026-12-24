@@ -136,6 +136,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `escape-string-regexp@5.0.0` | MIT |
 | `estree-util-is-identifier-name@3.0.0` | MIT |
 | `estree-walker@3.0.3` | MIT |
+| `exceljs@4.4.0` | MIT |
 | `expect-type@1.4.0` | Apache-2.0 |
 | `extend@3.0.2` | MIT |
 | `fdir@6.5.0` | MIT |
@@ -174,6 +175,8 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `jsonfile@6.2.1` | MIT |
 | `katex@0.19.1` | MIT |
 | `lazy-val@1.0.5` | MIT |
+| `left-out@1.0.0` | MIT |
+| `left-out@undefined` | MIT |
 | `lodash.escaperegexp@4.1.2` | MIT |
 | `lodash.isequal@4.5.0` | MIT |
 | `longest-streak@3.1.0` | MIT |
@@ -240,6 +243,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `picomatch@4.0.7` | MIT |
 | `playwright-core@1.56.1` | Apache-2.0 |
 | `postcss@8.5.33` | MIT |
+| `pptxgenjs@4.0.1` | MIT |
 | `progress@2.0.3` | MIT |
 | `property-information@7.2.0` | MIT |
 | `qrcode-generator@2.0.4` | MIT |

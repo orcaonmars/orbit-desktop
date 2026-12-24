@@ -1,0 +1,8 @@
+{"sheets": [
+  {"name": "Costs", "columns": ["Item", {"header": "Visits", "format": "integer"}, {"header": "Price", "format": "money:USD"}, {"header": "Cost", "format": "money:USD"}],
+   "rows": [["Ferry", 24, 11.5, "=B2*C2"], ["Bus", 24, 2.75, "=B3*C3"], ["Thermometer", 2, 34, "=B4*C4"], ["Buckets", 6, "4.20", "=B5*C5"], ["Total", null, null, "=SUM(D2:D5)"]]},
+  {"name": "Readings", "columns": [{"header": "Date", "format": "date"}, "Pool", {"header": "Water °C", "format": "number"}, "Warm?"],
+   "rows": [["2026-03-02", "A", 9.1, "=IF(C2>Limits!$B$2,\"yes\",\"no\")"], ["2026-06-01", "A", 18.2, "=IF(C3>Limits!$B$2,\"yes\",\"no\")"], ["2026-07-06", "B", 16.3, "=IF(C4>Limits!$B$2,\"yes\",\"no\")"], ["2026-08-03", "C", 21.1, "=IF(C5>Limits!$B$2,\"yes\",\"no\")"]]},
+  {"name": "Limits", "columns": ["What", "Value"],
+   "rows": [["Warm from", 18], ["Average water", "=AVERAGE(Readings!C2:C5)"], ["Warm days", "=COUNTIF(Readings!D:D,\"yes\")"], ["Cost of the ferry", "=XLOOKUP(\"Ferry\",Costs!A2:A5,Costs!D2:D5)"], ["All costs", "=Costs!D6"]]}
+]}

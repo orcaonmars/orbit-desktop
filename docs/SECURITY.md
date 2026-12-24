@@ -126,7 +126,7 @@ An interactive visual runs a model's own script, in a sandbox without a network,
 
 A page's rules don't cover WebRTC, so Orbit also closes the network of its own windows. They load only Orbit's files.
 
-PDF and Word files are made in a hidden window with its own session, no network and no access to Orbit. It runs only scripts from the app, each known by its hash, leaves out HTML and picture addresses from the text, and closes when the file is ready or after 90 seconds.
+PDF, Word, PowerPoint and Excel files are made in a hidden window with its own session, no network and no access to Orbit. It runs only scripts from the app, each known by its hash, leaves out HTML and picture addresses from the text, and closes when the file is ready or after 90 seconds. Spreadsheet formulas can use only functions on a fixed list. None of them can open a web address, another file or a program.
 
 ## Phone access
 

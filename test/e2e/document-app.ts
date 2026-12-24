@@ -53,6 +53,26 @@ async function run() {
   check('Word: Chinese has its own font', new TextDecoder().decode(readZipEntry(word.data, 'word/styles.xml',
     { maxEntries: 1000, maxOutputLength: 20_000_000 })).includes('w:eastAsia="Microsoft YaHei"'));
 
+  const office = (format: 'pptx' | 'xlsx', spec: string) => makeDocument({ ...job(format, spec) }, { dist });
+  const limits = { maxEntries: 1000, maxOutputLength: 20_000_000 };
+  const [slides, sheets] = await Promise.all([office('pptx', readFileSync(option('slides'), 'utf8')), office('xlsx', readFileSync(option('sheets'), 'utf8'))]);
+  writeFileSync(join(out, 'sample.pptx'), slides.data);
+  writeFileSync(join(out, 'sample.xlsx'), sheets.data);
+  const read = (data: Buffer, name: string) => new TextDecoder().decode(readZipEntry(data, name, limits));
+  const deck = Array.from({ length: 10 }, (_, index) => read(slides.data, 'ppt/slides/slide' + (index + 1) + '.xml'));
+  check('PowerPoint: ten slides', count(read(slides.data, 'ppt/presentation.xml'), '<p:sldId ') === 10);
+  check('PowerPoint: titles are titles', deck.filter(slide => slide.includes('type="title"')).length === 10);
+  check('PowerPoint: a paragraph has its properties once', !deck.some(slide => /<\/a:r><a:pPr/.test(slide)));
+  check('PowerPoint: charts stay charts', ['lineChart', 'barChart', 'pieChart'].every((kind, index) => read(slides.data, 'ppt/charts/chart' + (index + 1) + '.xml').includes('<c:' + kind + '>')));
+  check('PowerPoint: Chinese has its own font', deck[8].includes('上层水池') && deck[8].includes('<a:ea typeface="Microsoft YaHei"'));
+  check('PowerPoint: notes are kept', read(slides.data, 'ppt/notesSlides/notesSlide1.xml').includes('Welcome everyone'));
+  check('Excel: three sheets', count(read(sheets.data, 'xl/workbook.xml'), '<sheet ') === 3 && read(sheets.data, 'xl/workbook.xml').includes('fullCalcOnLoad="1"'));
+  check('Excel: formulas stay formulas', read(sheets.data, 'xl/worksheets/sheet1.xml').includes('<f>SUM(D2:D5)</f>')
+    && read(sheets.data, 'xl/worksheets/sheet3.xml').includes('<f>_xlfn.XLOOKUP(&quot;Ferry&quot;,Costs!A2:A5,Costs!D2:D5)</f>') && read(sheets.data, 'xl/worksheets/sheet3.xml').includes('<f>Costs!D6</f>'));
+  check('Excel: dates and money', /<v>46083<\/v>/.test(read(sheets.data, 'xl/worksheets/sheet2.xml')) && read(sheets.data, 'xl/styles.xml').includes('yyyy-mm-dd'));
+  const wrong = await office('xlsx', '{"sheets":[{"name":"A","columns":["x"],"rows":[["=NOPE()"]]}]}').then(() => 'made', () => 'refused');
+  check('Excel: a wrong formula makes no file', wrong === 'refused');
+
   // A hostile document gets no script, no page but its own, and no window that stays.
   const hostile = await makeDocument(job('pdf', '<img src="https://example.com/x.png" onerror="document.body.textContent=1">\n\nStill here.\n\n'
     + '[link](javascript:alert(1)) ![pic](https://example.com/y.png)\n\n$\\href{javascript:alert(1)}{x}$ $\\includegraphics{https://example.com/z.png}$\n\n</pre><script>document.body.textContent=1</script>'), { dist });
