@@ -4,6 +4,9 @@ import type * as english from './en';
 
 // The English tuple indexes in braces identify arguments, not pieces of translated content.
 const catalog = {
+  "Cut off before its end": "文档不完整",
+  "Orbit couldn’t make this file. Try again, or save a shorter part.": "Orbit 无法生成此文件。请重试，或保存较短的部分。",
+  "This is too long for one file. Save a shorter part.": "内容太长，无法放入一个文件。请保存较短的部分。",
   "Step {0} of {1}": "第 {0} 步，共 {1} 步",
   "Plan task {0} of {1}": "计划任务 {0}，共 {1} 项",
   "Step {0}": "步骤 {0}",
@@ -2454,7 +2457,7 @@ export function localizeHistoryIssue(key: HistoryImportErrorKey): string | undef
 }
 
 const chatExportIssues = {
-  'chatExport.unsupportedFormat': '请选择 Markdown 或 JSON。',
+  'chatExport.unsupportedFormat': '请选择 Markdown、PDF、Word 或 JSON。',
   'chatExport.temporaryChat': '临时聊天不会保存。',
 } satisfies Record<ChatExportErrorKey, string>;
 
@@ -2490,6 +2493,8 @@ const curly = (text: string) => text.replace(/(\w)'(?=\w)/g, '$1’');
 /** Provider details stay verbatim unless they match an entire sentence written by Orbit. */
 export function localizeIssue(original: string, name: string, render: (english: string, args: readonly unknown[]) => string): string {
   const fixed = ([
+    en.document_not_made,
+    en.document_too_long,
     en.flow_copy_37,
     en.flow_copy_38,
     en.flow_copy_46,

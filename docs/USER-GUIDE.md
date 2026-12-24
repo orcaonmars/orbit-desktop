@@ -39,6 +39,12 @@ Orbit draws a `mermaid` block as a diagram and a `chart` block (Vega-Lite) as a 
 
 If a drawing has a mistake, Orbit shows where it is, with the text. Choose **Fix diagram** or **Fix chart** to send that back to the model. In Canvas, the last version that could be drawn stays below. A drawing that is too large or takes too long shows its text instead.
 
+## Save a PDF or Word file
+
+Ask for a PDF, a Word file or a document to keep, and it appears as a card in the reply. Choose **Save as PDF** or **Save as Word** there, in **Export** in Canvas, in the menu under any reply, or in the share menu for a whole chat.
+
+Both keep headings, tables, formulas, diagrams and charts. In Word, formulas stay editable; one that Word has no equation for becomes a picture. The file is made on this PC, and Orbit asks before it saves it.
+
 ## Work in a project
 
 Choose **New task**, open a folder and ask for a plan. Plan can inspect files. **Start** switches to Act. File writes show a diff and commands show a preview by default. Open **Task controls** to allow, ask about or deny individual tools. General PowerShell commands always need approval. File restores also require review.

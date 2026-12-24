@@ -338,6 +338,7 @@ function App() {
     };
   }, [chatMenu, sidebarHidden]);
   const saveReplyCode = useCallback((text: string) => void saveCode(text), []);
+  const makeDocument = useCallback((...values: Parameters<typeof saveDocument>) => void saveDocument(...values), []);
   const sendFix = useRef<(text: string) => void>();
   sendFix.current = text => void submit(text, false, undefined, true);
   const fixDrawing = useCallback((text: string) => sendFix.current?.(text), []);
@@ -1278,9 +1279,9 @@ function App() {
       .catch(() => ({ ok: false as const, error: uiText(en.l10n_orbit_couldn_t_prepare_this_file_try_again) }));
     if (result.ok) setSaveProposal(result.value); else setStatus(result.error);
   }
-  async function shareThread(item: Thread, kind: 'markdown' | 'file' | 'json' | 'code') {
-    if (kind === 'file' || kind === 'json') {
-      const result = await window.orbit.proposeChatExport(item.id, kind === 'json' ? 'json' : 'markdown');
+  async function shareThread(item: Thread, kind: 'markdown' | 'file' | 'pdf' | 'docx' | 'json' | 'code') {
+    if (kind !== 'markdown' && kind !== 'code') {
+      const result = await window.orbit.proposeChatExport(item.id, kind === 'file' ? 'markdown' : kind);
       if (result.ok) setSaveProposal(result.value); else setStatus(translatedChatExportIssue(result));
       return;
     }
@@ -1439,10 +1440,15 @@ function App() {
     if (result.ok) setSaveProposal(result.value);
     else setStatus(result.error);
   }
+  async function saveDocument(text: string, format: 'pdf' | 'docx', title?: string) {
+    const result = await window.orbit.proposeDocument(text, format, title);
+    if (result.ok) setSaveProposal(result.value); else setStatus(result.error);
+  }
   async function decideSave(approved: boolean) {
     if (!saveProposal) return;
-    const result = await window.orbit.decideSave(saveProposal.id, approved);
+    // Closed first: a PDF or Word file may still be on its way, and a second click must not ask for it again.
     setSaveProposal(undefined);
+    const result = await window.orbit.decideSave(saveProposal.id, approved);
     if (!result.ok) setStatus(result.error);
     else if (approved) setToast({ text: uiText(en.flow_copy_0) });
   }
@@ -1600,9 +1606,9 @@ function App() {
                 {mode === 'chat' && <button type="button" disabled={Boolean(pending)} onClick={event => {
                   event.currentTarget.closest('details')!.open = false; void runCommand('fork', '');
                 }}>{uiText(en.fork_chat)}</button>}
-                {(['markdown', 'file', 'json', 'code'] as const).map(kind => <button type="button" key={kind} onClick={event => {
+                {(['markdown', 'file', 'pdf', 'docx', 'json', 'code'] as const).map(kind => <button type="button" key={kind} onClick={event => {
                 event.currentTarget.closest('details')!.open = false; void shareThread(thread, kind);
-              }}>{kind === 'markdown' ? uiText(en.copy_as_markdown) : kind === 'file' ? uiText(en.export_as_markdown_file) : kind === 'json' ? uiText(en.export_as_json) : uiText(en.copy_share_code)}</button>)}</div>
+              }}>{kind === 'markdown' ? uiText(en.copy_as_markdown) : kind === 'file' ? uiText(en.export_as_markdown_file) : kind === 'json' ? uiText(en.export_as_json) : kind !== 'code' ? uiText(en.save_as, kind === 'pdf' ? 'PDF' : 'Word') : uiText(en.copy_share_code)}</button>)}</div>
             </details>}
           </div>}
         </header>
@@ -1727,7 +1733,7 @@ function App() {
                       </p>)}
                       <ThoughtLine text={message.thinking} milliseconds={message.thinkingMs}/>
                       {message.text && (() => {
-                        const body = <div className="markdown"><RenderMessage text={message.text} save={saveReplyCode} canvas={showReplyCanvas}
+                        const body = <div className="markdown"><RenderMessage text={message.text} save={saveReplyCode} canvas={showReplyCanvas} make={makeDocument}
                           fix={pending || approval || destination?.webSearch ? undefined : fixDrawing}
                           photos={photosByAnswer?.get(message.id)} openPhoto={setViewImage}/></div>;
                         // A reply that became a reviewed table below would only repeat it as rows of | signs.
@@ -1774,6 +1780,10 @@ function App() {
                               const item = replyCanvas(message.text);
                               if (item) openCanvas(item);
                             }}>{uiText(en.open_in_canvas)}</button>}
+                            {(['pdf', 'docx'] as const).map(format => <button type="button" key={format} onClick={event => {
+                              event.currentTarget.closest('details')!.open = false;
+                              makeDocument(message.text, format);
+                            }}>{uiText(en.save_as, format === 'pdf' ? 'PDF' : 'Word')}</button>)}
                             <button type="button" onClick={event => {
                               event.currentTarget.closest('details')!.open = false;
                               setMemoryDraft((window.getSelection()?.toString() || message.text).slice(0, 300));
@@ -1922,7 +1932,7 @@ function App() {
           {(files || preview) && <aside className="side-panel" ref={previewEntry} aria-label={uiText(en.workspace_file_preview)}><div className="panel-heading"><h2>{preview?.title ?? uiText(en.workspace_files)}</h2><button className="icon-plain" aria-label={uiText(en.close_preview)} title={uiText(en.close_preview)} onClick={() => { setFiles(undefined); setPreview(undefined); }}><Icon name="close" size={16}/></button></div>{preview ? <>{preview.rich ? <div className="markdown side-review scroll"><RenderMessage text={preview.text}/></div> : <pre className="scroll">{preview.text}</pre>}{files && <div className="approval-actions"><button className="secondary" onClick={() => setPreview(undefined)}>{uiText(en.back_to_files)}</button><button className="primary" disabled={attachments.length >= 4 || attachments.includes(preview.title)} onClick={() => { setAttachments(current => [...current, preview.title]); setPreview(undefined); setFiles(undefined); }}>{uiText(en.attach)}</button></div>}</> : <div className="panel-files scroll">{files?.filter(item => item.kind === 'file').map(item => <button key={item.path} onClick={() => void showFile(item.path)}><Icon name="file" size={16}/>{item.path}</button>)}{!files?.some(item => item.kind === 'file') && <p className="muted">{uiText(en.no_files_to_preview)}</p>}</div>}</aside>}
           {canvas && versions.length > 0 && <Suspense fallback={null}><Canvas key={canvas.key} versions={versions} selected={canvasIndex}
             change={index => setCanvas(versions[index])} close={() => setCanvas(undefined)}
-            copy={text => void copyCanvas(text)} save={(text, document) => void saveCode(text, document)}
+            copy={text => void copyCanvas(text)} save={(text, document) => void saveCode(text, document)} make={makeDocument}
             savedSource={thread?.artifactEdits?.[canvas.key]} saveEdit={saveCanvasEdit}
             unsavedSource={thread ? canvasDrafts.current.get(thread.id + ':' + canvas.key) : undefined}
             saveDraft={source => {

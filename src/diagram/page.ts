@@ -1,10 +1,15 @@
-import { problemLimit, type DrawingProblem, type DrawingReport } from '../shared';
+import { problemLimit, type DrawingKind, type DrawingProblem, type DrawingReport } from '../shared';
 
 /** A finished drawing, and the width at which its text has the size it was meant to have. */
 export interface Drawn { svg: SVGSVGElement; width: number }
 
 /** Thrown for a source that is over a limit, not wrong. */
 export class TooLarge extends Error {}
+
+type Draw = (source: string, dark: boolean) => Promise<Drawn>;
+/** A document page holds several drawings. It sets this first, and then asks for each one itself. */
+export type Drawers = Partial<Record<DrawingKind, Draw>>;
+declare global { interface Window { orbitDrawers?: Drawers } }
 
 const night = matchMedia('(prefers-color-scheme: dark)');
 
@@ -19,7 +24,8 @@ function problemOf(error: unknown): DrawingProblem {
  * Runs one drawing page. It sits in a sandbox with an opaque origin, no Orbit access and no network, and is allowed there by
  * its hash (src/main/diagram-page.ts). Orbit hears one of three words, the height, and for a mistake where it is.
  */
-export function drawPage(draw: (source: string, dark: boolean) => Promise<Drawn>): void {
+export function drawPage(kind: DrawingKind, draw: Draw): void {
+  if (window.orbitDrawers) { window.orbitDrawers[kind] = draw; return; }
   const source = document.getElementById('source')?.textContent ?? '';
   const drawing = document.getElementById('drawing')!;
   const tell = (report: DrawingReport) => parent.postMessage(report, 'orbit://app');

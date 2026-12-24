@@ -9,6 +9,8 @@ export function noticeRoot(name) {
     if (name === 'sax') return dirname(createRequire(updater.resolve('builder-util-runtime')).resolve('sax/package.json'));
     return dirname(updater.resolve('js-yaml/package.json'));
   }
+  // The app has docx's own copy. The one at the top is an older version that only build tools use.
+  if (name === 'nanoid') return join('node_modules', 'docx', 'node_modules', name);
   return join('node_modules', name);
 }
 

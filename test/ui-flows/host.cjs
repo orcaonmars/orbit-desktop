@@ -14,7 +14,7 @@ const root = resolve(__dirname, '../../dist/ui');
 const fresh = () => ({firstRun:true, theme:'dark', connections:[], threads:[], prompts:[], personas:[], whatsNew:{available:false, show:false}});
 const state = fresh();
 const phone = {available:true,enabled:true,listening:true,hosts:['127.0.0.1'],port:19881,devices:[],folders:[]};
-const stats = {calls:[], clipboard:'', network:[], languages:[], phoneCode:'', quickQuestions:[]};
+const stats = {calls:[], clipboard:'', network:[], languages:[], phoneCode:'', quickQuestions:[], files:[]};
 const flow = process.argv.find(value => value.startsWith('--flow='))?.slice('--flow='.length);
 if (flow === 'long-chat') {
   state.firstRun = false;
@@ -190,6 +190,10 @@ register("previewDiagram",async (source,kind)=>{
   const {body,csp}=diagramPage(source,source.includes('Never finishes') ? 'for(;;);' : await drawingScript(kind === "chart" ? "chart" : "diagram",resolve(__dirname,"../../dist")));
   return {ok:true,value:previews.add(body,csp)};
 });
+// The names a real save dialog would return. Making the files is tested by scripts/document-e2e.mjs.
+handle('proposeDocument',(text,format,title)=>{stats.files.push([text,format,title]);return {id:'file-'+stats.files.length,path:'D:\\MuseumDemo\\file.'+format};});
+handle('proposeChatExport',(id,format)=>{stats.files.push([id,format]);return {id:'file-'+stats.files.length,path:'D:\\MuseumDemo\\chat.'+format};});
+handle('decideSave',(id,approved)=>{stats.files.push([id,approved]);});
 handle('releaseCanvas',id=>previews.delete(id));
 handle('artifactEdit',(id,key,source)=>{const thread=state.threads.find(t=>t.id===id); thread.artifactEdits={...thread.artifactEdits,[key]:source}; return source;});
 handle('copy',text=>{stats.clipboard=text;});

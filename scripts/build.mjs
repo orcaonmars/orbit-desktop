@@ -33,8 +33,12 @@ for (const [name, entry] of [['main', 'src/main/index.ts'], ['preload', 'src/pre
 const insidePage = { name: 'orbit-inside-page', enforce: 'post', generateBundle(_options, bundle) {
   for (const item of Object.values(bundle)) if (item.type === 'chunk') item.code = item.code.replaceAll('<!--', '<\\!--').replaceAll('</script', '<\\/script');
 } };
-for (const [name, entry] of [['diagram', 'src/diagram/render.ts'], ['chart', 'src/diagram/chart.ts']]) {
-  await build({ configFile: false, publicDir: false, plugins: [insidePage], build: {
+// Every browser that shows these pages reads WOFF2, so KaTeX's older font files stay out of them.
+const newestFonts = { name: 'orbit-newest-fonts', enforce: 'pre', transform: (code, id) => id.includes('katex.min.css')
+  ? code.replace(/,url\([^)]*\.(?:woff|ttf)\) format\("(?:woff|truetype)"\)/g, '') : undefined };
+for (const [name, entry] of [['diagram', 'src/diagram/render.ts'], ['chart', 'src/diagram/chart.ts'], ['document', 'src/docgen/page.ts']]) {
+  await build({ configFile: false, publicDir: false, plugins: [newestFonts, insidePage], build: {
+    assetsInlineLimit: 1_000_000,
     outDir: 'dist/' + name,
     lib: { entry: resolve(entry), formats: ['iife'], name: 'orbitDrawing', fileName: () => 'index.js' },
     rollupOptions: { output: { inlineDynamicImports: true } },

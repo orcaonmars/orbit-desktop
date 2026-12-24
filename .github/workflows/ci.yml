@@ -45,6 +45,8 @@ jobs:
         run: npm run test:continuity
       - name: Test the browser in Electron
         run: npm run test:browser
+      - name: Make a PDF and a Word file in Electron
+        run: npm run test:documents
 
   # A real sshd on the runner, with keys made for the test. Windows runners have none, so the suite uses a stand-in there.
   ssh:

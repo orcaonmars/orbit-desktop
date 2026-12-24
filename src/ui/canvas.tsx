@@ -6,11 +6,13 @@ import { Icon, RenderMessage } from './visuals';
 import { usePanelEntry } from './use-message-entry';
 import { ErrorNote } from './error-note';
 import { isDrawing, type CanvasItem } from './canvas-content';
+import { SaveAs } from './document-reply';
 import { Drawing, PreviewProblem, Source } from './drawing';
 
-export function Canvas({ versions, selected, change, close, copy, save, resize, storeWidth, savedSource, saveEdit, unsavedSource, saveDraft }: {
+export function Canvas({ versions, selected, change, close, copy, save, make, resize, storeWidth, savedSource, saveEdit, unsavedSource, saveDraft }: {
   versions: CanvasItem[]; selected: number; change: (index: number) => void; close: () => void;
   copy: (text: string) => void; save: (text: string, document: boolean) => void;
+  make?: (text: string, format: 'pdf' | 'docx', title?: string) => void;
   resize: (width: number) => void; storeWidth: () => void;
   savedSource?: string; saveEdit: (source: string) => Promise<boolean>;
   unsavedSource?: string; saveDraft: (source: string | undefined) => void;
@@ -116,7 +118,15 @@ export function Canvas({ versions, selected, change, close, copy, save, resize, 
           </button>
         </> : <>
           <button className="text-action" type="button" onClick={() => copy(source)}>{uiText(en.copy)}</button>
-          <button className="text-action" type="button" onClick={() => save(source, item.kind === 'document')}>{uiText(en.msg_export)}</button>
+          {item.kind === 'document' && make ? <details className="message-menu" onClick={event => {
+            if ((event.target as Element).closest('.flyout button')) event.currentTarget.open = false;
+          }}>
+            <summary className="text-action">{uiText(en.msg_export)}<Icon name="down" size={14}/></summary>
+            <div className="flyout">
+              <SaveAs save={format => make(source, format, item.fileName)}/>
+              <button type="button" onClick={() => save(source, true)}>{uiText(en.save_as, 'Markdown')}</button>
+            </div>
+          </details> : <button className="text-action" type="button" onClick={() => save(source, item.kind === 'document')}>{uiText(en.msg_export)}</button>}
           <button className="text-action" type="button" onClick={() => { saveDraft(undefined); setDraft(source); setEditing(true); setMode('code'); }}>{uiText(en.edit)}</button>
           {previewable && <div className="canvas-mode" role="group" aria-label={uiText(en.canvas_view)}>
             <button className="text-action" type="button" aria-pressed={mode === 'code'} onClick={() => setMode('code')}>{uiText(en.code)}</button>

@@ -62,6 +62,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `@types/mdast@4.0.4` | MIT |
 | `@types/ms@2.1.0` | MIT |
 | `@types/node@24.19.2` | MIT |
+| `@types/node@26.6.12` | MIT |
 | `@types/prismjs@1.26.6` | MIT |
 | `@types/prop-types@15.7.15` | MIT |
 | `@types/react-dom@18.3.7` | MIT |
@@ -120,6 +121,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `dequal@2.0.3` | MIT |
 | `devlop@1.1.0` | MIT |
 | `diff@9.0.0` | BSD-3-Clause |
+| `docx@9.17.0` | MIT |
 | `dompurify@3.5.2` | (MPL-2.0 OR Apache-2.0) |
 | `electron-updater@6.8.11` | MIT |
 | `electron@45.8.2` | MIT |
@@ -135,6 +137,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `expect-type@1.4.0` | Apache-2.0 |
 | `extend@3.0.2` | MIT |
 | `fdir@6.5.0` | MIT |
+| `fflate@0.8.4` | MIT |
 | `fs-extra@10.1.0` | MIT |
 | `fs.realpath@1.0.0` | ISC |
 | `get-caller-file@2.0.5` | ISC |
@@ -146,11 +149,13 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `hast-util-from-html@2.1.0` | MIT |
 | `hast-util-from-parse5@8.0.4` | MIT |
 | `hast-util-parse-selector@4.0.0` | MIT |
+| `hast-util-to-html@9.0.7` | MIT |
 | `hast-util-to-jsx-runtime@2.3.7` | MIT |
 | `hast-util-to-text@4.0.5` | MIT |
 | `hast-util-whitespace@3.0.0` | MIT |
 | `hastscript@9.0.3` | MIT |
 | `html-url-attributes@3.0.1` | MIT |
+| `html-void-elements@3.0.0` | MIT |
 | `iconv-lite@0.6.3` | MIT |
 | `ignore@7.0.16` | MIT |
 | `inflight@1.0.6` | ISC |
@@ -223,6 +228,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `minimatch@3.1.5` | ISC |
 | `ms@2.1.3` | MIT |
 | `nanoid@3.3.20` | MIT |
+| `nanoid@6.0.2` | MIT |
 | `obug@3.0.0` | MIT |
 | `once@1.4.0` | ISC |
 | `parse-entities@4.0.2` | MIT |
@@ -271,6 +277,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `tslib@2.8.1` | 0BSD |
 | `typescript@5.9.3` | Apache-2.0 |
 | `undici-types@7.24.6` | MIT |
+| `undici-types@8.9.0` | MIT |
 | `undici@7.30.2` | MIT |
 | `unified@11.0.5` | MIT |
 | `unist-util-is@6.0.1` | MIT |

@@ -82,6 +82,9 @@ import { checkUploadBudget, confirmUploads, mentionedPhotos, photoReply, uploads
 import { checkSearch, searchQuestion } from './search-question';
 import { HistoryReview, historyWorker } from './history-review';
 import { HistoryImportProblem, historyImportFailure } from './history-import-problem';
+import { withoutTags, titleOf } from '../docgen/reply';
+import type { DocumentFormat, DocumentJob } from '../docgen/types';
+import { makeDocument } from './document-maker';
 import { chatExportFailure, chatExportRequest } from './chat-export-problem';
 import { appendImportedPersona, libraryImportFailure } from './library-import-problem';
 import { LibraryFileImportProblem, libraryFileImportFailure } from './library-file-import-problem';
@@ -303,7 +306,7 @@ const uploadJobs = new Set<Promise<unknown>>();
 const projectJobs = new Set<string>();
 const canvasPreviews = new CanvasPreviews();
 let temporaryClosing: Promise<void> | undefined;
-const saveProposals = new Map<string, { path: string; text: string | Uint8Array }>();
+const saveProposals = new Map<string, { path: string; text: string | Uint8Array | Promise<Uint8Array> }>();
 let saveWindow: NodeJS.Timeout | undefined;
 let savedBounds = { width: 1280, height: 800 };
 let bridge: DeskBridge | undefined;
@@ -2810,6 +2813,29 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     saveProposals.set(id, { path: choice.filePath, text: file.text });
     return { id, path: choice.filePath };
   });
+  /** Starts on the file at once, so it is usually finished when the owner approves it. */
+  function proposeFile(path: string, job: Pick<DocumentJob, 'format' | 'title' | 'heading' | 'markdown'>) {
+    const file = makeDocument({ ...job, words: { diagram: nativeText('Diagram'), chart: nativeText('Chart'), formula: nativeText('Formula') } })
+      .then(made => made.data);
+    // Reported when the owner approves. A file that was turned down can fail unseen.
+    file.catch(() => undefined);
+    const id = randomUUID();
+    saveProposals.clear();
+    saveProposals.set(id, { path, text: file });
+    return { id, path };
+  }
+  const documentFilter = (format: DocumentFormat) => [format === 'pdf' ? { name: 'PDF', extensions: ['pdf'] } : { name: 'Word', extensions: ['docx'] }];
+  channel('proposeDocument', async (value, format, name) => {
+    const markdown = withoutTags(expectText(value, 1_000_000));
+    if (format !== 'pdf' && format !== 'docx') throw new Error('Unknown export format.');
+    const heading = name === undefined ? undefined : expectText(name, 1000);
+    if (!window || fixtureMode) return undefined;
+    const title = heading ?? titleOf(markdown);
+    const result = await dialog.showSaveDialog(window, { title: nativeText('Choose an export destination'),
+      defaultPath: chatFileName(title, format, 'orbit-document'), filters: documentFilter(format) });
+    if (result.canceled || !result.filePath) return undefined;
+    return proposeFile(result.filePath, { format, title, heading, markdown });
+  });
   channel('decideSave', async (value, approved) => {
     const id = expectText(value, 128);
     if (typeof approved !== 'boolean') throw new Error('Choose Approve or Cancel.');
@@ -2817,7 +2843,8 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     saveProposals.delete(id);
     if (!proposal) throw new Error('This export is no longer pending.');
     if (!approved) return;
-    try { await writeFile(proposal.path, proposal.text, { encoding: 'utf8', flag: 'wx' }); }
+    const data = await proposal.text;
+    try { await writeFile(proposal.path, data, { encoding: 'utf8', flag: 'wx' }); }
     catch { throw new Error('Orbit couldn’t save a new file at that destination. Choose an unused name.'); }
   });
   channel('addImage', (name, bytes, threadId) => addTrackedUpload(uploads.add(name, bytes, true,
@@ -2832,9 +2859,10 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const result = await dialog.showSaveDialog(window, {
       title: nativeText('Choose an export destination'),
       defaultPath: chatFileName(thread.title, format),
-      filters: format === 'json' ? [{ name: 'JSON', extensions: ['json'] }] : [{ name: 'Markdown', extensions: ['md'] }],
+      filters: format === 'json' ? [{ name: 'JSON', extensions: ['json'] }] : format === 'markdown' ? [{ name: 'Markdown', extensions: ['md'] }] : documentFilter(format),
     });
     if (result.canceled || !result.filePath) return undefined;
+    if (format === 'pdf' || format === 'docx') return proposeFile(result.filePath, { format, title: thread.title, markdown: chatMarkdown(thread, withoutTags) });
     const proposal = randomUUID();
     saveProposals.clear();
     saveProposals.set(proposal, { path: result.filePath, text: format === 'json' ? chatJson(thread) : chatMarkdown(thread) });
