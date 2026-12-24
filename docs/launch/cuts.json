@@ -1,0 +1,51 @@
+{
+  "desktop": {
+    "about": "One goal, a team of models, on the PC",
+    "min": 30,
+    "max": 45,
+    "width": 1920,
+    "height": 1080,
+    "shots": [
+      {"from": 0, "to": 4, "picture": "**Task fleet → Fleet lead**. The goal is typed and the project is chosen.", "en": "One goal for a team of models", "zh-CN": "一个目标，交给一组模型"},
+      {"from": 4, "to": 10, "picture": "**Draft a plan**. Cut to the plan: two or three tasks, each with a model and a rough cost.", "en": "A lead model splits it into tasks", "zh-CN": "主导模型把它拆成多个任务"},
+      {"from": 10, "to": 15, "picture": "Point at the spending cap, then **Approve and start**.", "en": "You approve the plan and the spending cap", "zh-CN": "计划和费用上限由你批准"},
+      {"from": 15, "to": 23, "picture": "Workers show **Working**, then **Being reviewed by the lead**. Speed this part up.", "en": "Workers use separate copies. Waits are shortened.", "zh-CN": "各任务在独立副本中进行。等待时间已缩短。"},
+      {"from": 23, "to": 31, "picture": "**Review changes**. Scroll slowly through one changed file.", "en": "Your branch is still untouched", "zh-CN": "你的分支还没有任何改动"},
+      {"from": 31, "to": 37, "picture": "**Apply to my branch…**, confirm in the Windows prompt, then **Applied to your branch.**", "en": "Apply it when you are ready", "zh-CN": "确认后再应用"},
+      {"from": 37, "to": 40, "picture": "Hold on the finished run with its cost.", "en": "Orbit Desktop. Free and open source.", "zh-CN": "Orbit Desktop：免费开源"}
+    ]
+  },
+  "android": {
+    "about": "200 screenshots in one message, on the phone",
+    "min": 15,
+    "max": 30,
+    "width": 1080,
+    "height": 1920,
+    "shots": [
+      {"from": 0, "to": 4, "picture": "An empty chat. **+ → Photos**, select 200 screenshots, back to the chat with the stack of photos.", "en": "200 fare screenshots, one message", "zh-CN": "200 张票价截图，一条消息"},
+      {"from": 4, "to": 9, "picture": "Send “Which three fares are the cheapest?”. Hold on the question that says how many parts it will read.", "en": "Orbit asks before a big job", "zh-CN": "任务较大时，Orbit 会先询问"},
+      {"from": 9, "to": 14, "picture": "The reading progress, part by part. Speed this part up.", "en": "It reads them in parts. Waits are shortened.", "zh-CN": "分批读取。等待时间已缩短。"},
+      {"from": 14, "to": 19, "picture": "The answer, with its photo numbers.", "en": "The answer names the photos", "zh-CN": "回答会指出是哪几张照片"},
+      {"from": 19, "to": 23, "picture": "Tap **photo 37**. The full photo opens.", "en": "Tap one to check it", "zh-CN": "点一下就能核对"},
+      {"from": 23, "to": 25, "picture": "Hold on the photo.", "en": "Orbit for Android. Free and open source.", "zh-CN": "Orbit 安卓版：免费开源"}
+    ]
+  },
+  "walkthrough": {
+    "about": "From setup to finished work, on the PC and the phone",
+    "min": 60,
+    "max": 90,
+    "width": 1920,
+    "height": 1080,
+    "shots": [
+      {"from": 0, "to": 7, "picture": "PC: the first setup screen. Choose **LM Studio** or **Ollama**, test, **Start chatting**.", "en": "Start with a free model on your PC, or your own key", "zh-CN": "使用电脑上的免费模型，或你自己的密钥"},
+      {"from": 7, "to": 15, "picture": "PC: a short question and its answer with a table.", "en": "Chat with the model you choose", "zh-CN": "和你选择的模型聊天"},
+      {"from": 15, "to": 23, "picture": "PC: the **Phone** page. Phone: **Orbit Desktop** after pairing. Cut out the code and the fingerprint.", "en": "Pair your phone over your own network. No Orbit account.", "zh-CN": "通过自己的网络配对手机，不需要 Orbit 账号"},
+      {"from": 23, "to": 32, "picture": "PC: **Fleet lead**, type the goal, **Draft a plan**.", "en": "Give one goal to a team of models", "zh-CN": "把一个目标交给一组模型"},
+      {"from": 32, "to": 41, "picture": "Phone: **Fleet** shows the plan. Read it, then **Approve and start**.", "en": "Approve the plan from your phone", "zh-CN": "在手机上批准计划"},
+      {"from": 41, "to": 51, "picture": "PC: workers side by side. Phone: the same run. Speed this part up.", "en": "Follow the work anywhere. Waits are shortened.", "zh-CN": "随时查看进度。等待时间已缩短。"},
+      {"from": 51, "to": 62, "picture": "Phone: **Review changes**, scroll one file, **Approve and apply**. This needs the setting on the PC to be on.", "en": "Read every change before it reaches your branch", "zh-CN": "每处改动进入分支之前，都可以先查看"},
+      {"from": 62, "to": 71, "picture": "PC: **Applied to your branch.** Then show **Undo** and its list of files, without confirming.", "en": "Changed your mind? Undo it.", "zh-CN": "改主意了？可以撤销。"},
+      {"from": 71, "to": 75, "picture": "PC and phone side by side.", "en": "Orbit. Free and open source.", "zh-CN": "Orbit：免费开源"}
+    ]
+  }
+}

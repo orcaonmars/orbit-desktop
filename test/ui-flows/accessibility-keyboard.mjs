@@ -118,7 +118,7 @@ async function setUpAndChatWithKeysOnly(client, page, show) {
   await tabTo(page, box);
   await page.keyboard.type('What should I bring?');
   await page.keyboard.press('Enter');
-  await visible(page.locator('[aria-busy="true"] .markdown strong'));
+  await visible(page.locator('.assistant-row[aria-busy="true"] .markdown strong'));
   await press(page, button(page, 'Stop'));
   await visible(page.getByText('Bring a notebook and a tide table.'));
   await until(async () => await focused(page) !== 'BODY', 'Focus was lost when the reply ended');
