@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
-import { leadDecisions, leadOutcomes, leadPhases, type LeadClosing, type LeadRunView } from '../src/fleet-lead';
+import { leadDecisions, leadOutcomes, leadPhases, type LeadClosing, type LeadRunView, type LeadSetView } from '../src/fleet-lead';
 import { runRecord } from '../src/ui/lead-record';
 import { AutonomyBadge, ClosingQuestion, FullAutonomySetting, LaterFiles, LeadPanel } from '../src/ui/fleet-lead';
 import { chooseLanguage } from '../src/ui/locale';
@@ -326,4 +326,35 @@ it('offers a pull request only for finished work, and says where published work 
   expect(render(run({ phase: 'applied', revision: undefined, pull }))).toContain('Open pull request #7');
   await language('zh-CN');
   expect(render(run(done))).toContain('准备拉取请求…');
+});
+
+it('lists every project of a goal, and offers only what can be done now', async () => {
+  const set: LeadSetView = { goal: 'Add a receipt column', capMicros: 3_000_000, spentMicros: 500_000, projects: [
+    { number: 1, folder: 'C:\\Projects\\Receipts', phase: 'ready', branch: 'orbit/lead-1', spentMicros: 300_000, current: true },
+    { number: 2, folder: 'C:\\Projects\\Labels', phase: 'failed', problem: 'No plan.', spentMicros: 200_000 },
+    { number: 3, folder: 'C:\\Projects\\Kiosk', part: 'Show <b>it</b>' }] };
+  const show = (patch: Partial<LeadRunView>) => renderToStaticMarkup(<LeadPanel status={{ full: false, run: run(patch), set }} keys={[]} stale={false} refresh={async () => {}}/>);
+  const html = show({ phase: 'ready', branch: 'orbit/lead-1' });
+  for (const text of ['Projects for this goal', 'US$0.50 of US$3.00 used across all projects.', 'Applying works for each project on its own', 'Start this project again', 'aria-label="Draft a plan: Kiosk"', 'Show &lt;b&gt;it&lt;/b&gt;', 'Clear all projects and plan another']) expect(html).toContain(text);
+  expect(html.match(/>Show this run</g)).toHaveLength(1);
+  expect(html).toContain('aria-current="true"><strong><bdi>Receipts');
+  // While one project works, the others wait.
+  const working = show({ phase: 'running' });
+  expect(working).not.toContain('Start this project');
+  expect(working).toMatch(/disabled="" aria-label="Show this run: Labels"/);
+  expect(render(run({ phase: 'ready' }))).not.toContain('Projects for this goal');
+  await language('zh-CN');
+  expect(show({ phase: 'ready' })).toContain('此目标的项目');
+});
+
+it('shows what the models hear about the other projects before the plan is approved', () => {
+  const html = render(run({ about: ['This run changes only project 2, kiosk.', 'Project 1, <api>: not finished'] }));
+  expect(html).toMatch(/The models are also told:.*project 2, kiosk\..*&lt;api&gt;: not finished.*Approve and start/s);
+  expect(render(run())).not.toContain('The models are also told');
+});
+
+it('names the project of each copy and every branch that stays', () => {
+  const closing: LeadClosing = { run: 'run', branch: 'orbit/lead-1', others: [{ folder: 'C:\\Kiosk', branch: 'orbit/lead-2' }], copies: [{ folder: 'C:\\Kiosk', task: 1, name: 'Add it', state: 'failed', root: 'D:\\copy', files: ['src/a.md'] }] };
+  const html = renderToStaticMarkup(<ClosingQuestion closing={closing} busy={false} cancel={() => {}} confirm={() => {}}/>);
+  expect(html).toMatch(/C:\\Kiosk<\/div>.*Add it.*D:\\copy.*orbit\/lead-1.*other projects stay too.*orbit\/lead-2/s);
 });

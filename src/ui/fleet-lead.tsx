@@ -4,7 +4,7 @@ import { dateLocale, message as uiText } from './locale';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { planLimits } from '../fleet-plan';
 import { leadActive, leadEstimate, leadCostOpen, leadPassedOn, leadLimits, maxLeadRate, validRate, leadPaid, leadPresets, leadSpentUp, type LeadApplyReview, type LeadWholeReview, type LeadCheckView, type LeadRaceEntry, type LeadDecision, type LeadModel, type LeadClosing,
-  type LeadPicks, type LeadPullReview, type LeadIssue, type LeadIssueRow, type LeadPreset, type LeadPrice, type LeadRunView, type LeadScore, type LeadStatus, type LeadUndoReview } from '../fleet-lead';
+  type LeadPicks, type LeadPullReview, type LeadIssue, type LeadIssueRow, type LeadPreset, type LeadPrice, type LeadProjectView, type LeadRunView, type LeadScore, type LeadSetView, type LeadStatus, type LeadUndoReview } from '../fleet-lead';
 import { fleetLimits, type FleetKey } from '../fleet-types';
 import { efforts, type Effort } from '../preferences';
 import { isCloudModel } from '../cloud-model';
@@ -13,7 +13,7 @@ import { ChangePreview } from './diff';
 import { AccessPanel } from './fleet-access';
 import { localFleetNote } from './fleet-notes';
 import { keepDialogFocus } from './keyboard';
-import { actors, checkStates, costKinds, decisions, effortNames, outcomes, phaseText, presetNames, roles, spent, taskStates, usd } from './lead-labels';
+import { actors, checkStates, costKinds, decisions, effortNames, outcomes, phases, phaseText, presetNames, roles, spent, taskStates, usd } from './lead-labels';
 import { runRecord, servedNames } from './lead-record';
 import { Icon } from './visuals';
 
@@ -219,6 +219,7 @@ function PlanDecision({ run, act, busy }: { run: LeadRunView; act: Act; busy: bo
   return <>
     <PlanCost run={run}/>
     <RunAccess run={run}/>
+    {run.about && <div className="fleet-note"><p>{uiText(en.fleet_lead_projects_about)}</p><ul>{run.about.map((line, index) => <li key={index}><bdi>{plain(line)}</bdi></li>)}</ul></div>}
     {readers.map(kind => <p className="fleet-note" key={kind}>{uiText(isLocalProvider(kind) ? en.fleet_lead_shared_local : en.fleet_lead_shared, presets[kind].label)}</p>)}
     <p className="fleet-note">{uiText(en.fleet_lead_edits)}</p>
     <div className="fleet-form"><label className="fleet-wide">{uiText(en.fleet_lead_changes_label)}
@@ -583,6 +584,8 @@ function StartForm({ keys, act, busy, full, picks }: { keys: FleetKey[]; act: Ac
   const [preset, setPreset] = useState<LeadPreset>('balanced');
   const [localFirst, setLocalFirst] = useState(false);
   const [ceiling, setCeiling] = useState('');
+  const [part, setPart] = useState('');
+  const [others, setOthers] = useState<{ folder: string; part: string }[]>([]);
   const hosted = keyedConnections.filter(kind => kind !== 'custom' && keys.some(key => key.provider === kind && key.state !== 'disabled'));
   const provider = chosen ?? hosted[0] ?? 'lmstudio';
   const kinds: ProviderKind[] = [...hosted, 'lmstudio', 'ollama'];
@@ -634,6 +637,7 @@ function StartForm({ keys, act, busy, full, picks }: { keys: FleetKey[]; act: Ac
         <span className="fleet-folder-path">{folder || uiText(en.local_git_project)}</span>
       </div>
       {folder && <IssuePicker key={folder} folder={folder} act={act} busy={busy} issue={issue} choose={next => { setIssue(next); if (next) setGoal(next.goal); }}/>}
+      {folder && <MoreProjects folder={folder} part={part} setPart={setPart} others={others} setOthers={setOthers} act={act} busy={busy}/>}
       <label>{uiText(en.provider)}<select value={provider} onChange={event => { setChosen(event.target.value as ProviderKind); setRate(undefined); }}>
         {kinds.map(kind => <option key={kind} value={kind}>{presets[kind].label}</option>)}
       </select></label>
@@ -679,10 +683,85 @@ function StartForm({ keys, act, busy, full, picks }: { keys: FleetKey[]; act: Ac
     {folder && model.trim() && <AccessPanel full={full} request={{ kind: 'lead', ...sent(lead), models: models.filter(item => item.model.trim()).map(sent),
       ...(local || cap.trim() ? { capUsd } : {}), ...(!local && workerCap.trim() ? { workerCapUsd: Number(workerCap) } : {}) }}/>}
     <div className="fleet-row-actions">
-      <button className="primary" disabled={busy || !ready} onClick={() => void act(() => window.orbit.fleetLeadStart({ goal, folder, ...(issue ? { issue: issue.number } : {}), ...sent(lead), capUsd, ...(!local && workerCap.trim() ? { workerCapUsd: Number(workerCap) } : {}),
+      <button className="primary" disabled={busy || !ready} onClick={() => void act(() => window.orbit.fleetLeadStart({ goal, folder, ...(issue ? { issue: issue.number } : {}),
+        ...(others.length ? { part, others } : {}), ...sent(lead), capUsd, ...(!local && workerCap.trim() ? { workerCapUsd: Number(workerCap) } : {}),
         ...(models.length ? { models: models.map(sent), preset, ...(ceiling.trim() ? { maxOutputUsd: Number(ceiling) } : {}), ...(mixed && localFirst ? { localFirst } : {}) } : {}) }))}>{uiText(en.fleet_lead_start)}</button>
     </div>
   </>;
+}
+
+const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
+
+/** More projects for the same goal, and what each one does. */
+function MoreProjects({ folder, part, setPart, others, setOthers, act, busy }: { folder: string; part: string; setPart(part: string): void;
+  others: { folder: string; part: string }[]; setOthers(others: { folder: string; part: string }[]): void; act: Act; busy: boolean }) {
+  const field = (path: string, value: string, change: (part: string) => void) => <label className="fleet-wide">{uiText(en.fleet_lead_projects_part, folderName(path))}
+    <input maxLength={leadLimits.part} value={value} onChange={event => change(event.target.value)}/></label>;
+  return <details className="fleet-options fleet-lead-workers fleet-lead-more fleet-wide" open={others.length > 0 || undefined}>
+    <summary>{uiText(en.fleet_lead_projects_more)}<span>{others.length || ''}</span></summary>
+    <p className="fleet-note">{uiText(en.fleet_lead_projects_help)}</p>
+    {others.length > 0 && <div className="fleet-form">
+      {field(folder, part, setPart)}
+      {others.map((item, index) => <div className="fleet-lead-project fleet-wide" key={item.folder}>
+        <span className="fleet-folder-path">{item.folder}</span>
+        {field(item.folder, item.part, value => setOthers(others.map((other, place) => place === index ? { ...other, part: value } : other)))}
+        <button type="button" className="secondary" aria-label={uiText(en.remove) + ': ' + folderName(item.folder)} onClick={() => setOthers(others.filter((_, place) => place !== index))}>{uiText(en.remove)}</button>
+      </div>)}
+    </div>}
+    <div className="fleet-row-actions"><button type="button" className="secondary" disabled={busy || others.length + 1 >= leadLimits.projects} onClick={() => void act(async () => {
+      const reply = await window.orbit.fleetPickWorkspace('lead-more');
+      const path = reply.ok ? reply.value : undefined;
+      if (path && path !== folder && !others.some(item => item.folder === path)) setOthers([...others, { folder: path, part: '' }]);
+      return reply;
+    })}>{uiText(en.fleet_lead_projects_add)}</button></div>
+  </details>;
+}
+
+/** Start a project that waits its turn, or one whose run came to nothing. Its part can still change, for example after what the first project did. */
+function NextProject({ set, project, paid, act, busy }: { set: LeadSetView; project: LeadProjectView; paid: boolean; act: Act; busy: boolean }) {
+  const [part, setPart] = useState(project.part ?? '');
+  const [cap, setCap] = useState(String(set.capMicros / 1_000_000));
+  const [closing, setClosing] = useState<LeadClosing>();
+  const capUsd = Number(cap), wrong = paid && !(capUsd <= fleetLimits.maxSpendCapUsd && Math.round(capUsd * 1_000_000) - set.spentMicros >= fleetLimits.minSpendCapUsd * 1_000_000);
+  const next = (clear?: string) => window.orbit.fleetLeadNext({ project: project.number, part, ...(paid ? { capUsd } : {}), ...(clear ? { clear } : {}) });
+  if (closing) return <ClosingQuestion closing={closing} busy={busy} cancel={() => setClosing(undefined)}
+    confirm={() => void act(() => next(closing.run)).then(() => setClosing(undefined))}/>;
+  return <details className="fleet-options fleet-lead-workers">
+    <summary>{uiText(project.phase ? en.fleet_lead_projects_again : en.fleet_lead_projects_start)}</summary>
+    <div className="fleet-form">
+      <label className="fleet-wide">{uiText(en.fleet_lead_projects_part, folderName(project.folder))}<input maxLength={leadLimits.part} value={part} onChange={event => setPart(event.target.value)}/></label>
+      {paid && <label>{uiText(en.fleet_lead_projects_cap)}<input type="number" min={fleetLimits.minSpendCapUsd} max={fleetLimits.maxSpendCapUsd} step="0.01" value={cap} aria-invalid={wrong} onChange={event => setCap(event.target.value)}/></label>}
+    </div>
+    {wrong && <p className="error" role="alert">{uiText(en.fleet_lead_projects_cap_problem, spent(set.spentMicros))}</p>}
+    <p className="fleet-note">{uiText(en.fleet_lead_projects_told)}</p>
+    <div className="fleet-row-actions"><button type="button" className="primary" disabled={busy || wrong} aria-label={uiText(en.fleet_lead_start) + ': ' + folderName(project.folder)} onClick={() => void act(async () => {
+      if (!project.phase) return next();
+      const reply = await window.orbit.fleetLeadClosing(project.number);
+      if (!reply.ok) return reply;
+      if (!reply.value.copies.length) return next(reply.value.run);
+      setClosing(reply.value);
+      return reply;
+    })}>{uiText(en.fleet_lead_start)}</button></div>
+  </details>;
+}
+
+/** Every project of one goal. Only one works at a time, and each keeps its own approval and branch. */
+function Projects({ set, run, act, busy }: { set: LeadSetView; run: LeadRunView; act: Act; busy: boolean }) {
+  const id = useId(), quiet = !leadActive(run.phase) && run.check?.state !== 'running', paid = leadPaid(run);
+  return <section className="fleet-lead-checks" aria-labelledby={id}>
+    <h3 id={id}>{uiText(en.fleet_lead_projects)}</h3>
+    <p className="fleet-note">{uiText(en.fleet_lead_projects_each)}{paid && ' ' + uiText(en.fleet_lead_projects_spent, spent(set.spentMicros), usd(set.capMicros))}</p>
+    <ol className="fleet-lead-projects">{set.projects.map(project => <li key={project.number} aria-current={project.current}>
+      <strong><bdi>{folderName(project.folder)}</bdi></strong>
+      <span className="fleet-folder-path">{project.folder}</span>
+      {project.part && <span className="fleet-note"><bdi>{plain(project.part)}</bdi></span>}
+      <span>{uiText(project.undone ? en.fleet_lead_undone : project.phase ? phases[project.phase] : en.fleet_lead_task_waiting)}{project.branch && <> <code>{project.branch}</code></>}</span>
+      {!project.current && project.problem && <span className="error">{project.problem}</span>}
+      {project.phase && !project.current && <div className="fleet-row-actions"><button type="button" className="secondary" disabled={busy || !quiet} aria-label={uiText(en.fleet_lead_projects_show) + ': ' + folderName(project.folder)}
+        onClick={() => void act(() => window.orbit.fleetLeadShow(project.number))}>{uiText(en.fleet_lead_projects_show)}</button></div>}
+      {quiet && (!project.phase || project.phase === 'failed' || project.phase === 'stopped') && <NextProject key={(project.phase ?? '') + set.capMicros} set={set} project={project} paid={paid} act={act} busy={busy}/>}
+    </li>)}</ol>
+  </section>;
 }
 
 /** Orbit has no price for this model and its provider doesn't report one, so the cap needs the owner's. */
@@ -722,6 +801,7 @@ function Scores({ scores, act, busy }: { scores: LeadScore[]; act: Act; busy: bo
 /** What goes and what stays, before a run with unfinished or rejected work is cleared. */
 export function ClosingQuestion({ closing, busy, cancel, confirm }: { closing: LeadClosing; busy: boolean; cancel: () => void; confirm: () => void }) {
   const list = (rows: LeadClosing['copies']) => <ul>{rows.map(copy => <li key={copy.commit ?? copy.root}>
+      {copy.folder && <div className="fleet-folder-path">{copy.folder}</div>}
       {copy.task}. <bdi>{plain(copy.name)}</bdi> · {copy.commit ? <bdi>{plain(copy.model ?? '')}</bdi> : uiText(taskStates[copy.state])}
       <div className="fleet-folder-path"><code>{copy.commit ? 'git branch kept-' + copy.commit.slice(0, 12) + ' ' + copy.commit : copy.root}</code></div>
       {copy.files ? <ul>{copy.files.map(path => <li key={path}><code>{plain(path)}</code></li>)}{copy.more ? <li>{uiText(en.fleet_lead_closing_more, copy.more)}</li> : null}</ul>
@@ -732,6 +812,7 @@ export function ClosingQuestion({ closing, busy, cancel, confirm }: { closing: L
     {copies.length > 0 && <><p>{uiText(en.fleet_lead_closing)}</p>{list(copies)}</>}
     {versions.length > 0 && <><p>{uiText(en.fleet_lead_closing_versions)}</p>{list(versions)}</>}
     <p>{closing.branch ? <>{uiText(en.fleet_lead_closing_stays)} <code>{closing.branch}</code></> : uiText(en.fleet_lead_closing_no_branch)}</p>
+    {closing.others && <><p>{uiText(en.fleet_lead_projects_stay)}</p><ul>{closing.others.map(item => <li key={item.folder}><span className="fleet-folder-path">{item.folder}</span> <code>{item.branch}</code></li>)}</ul></>}
     <div className="fleet-row-actions">
       <button className="secondary" autoFocus disabled={busy} onClick={cancel}>{uiText(en.cancel)}</button>
       <button className="secondary" disabled={busy} onClick={confirm}>{uiText(copies.length ? en.fleet_lead_closing_delete : en.fleet_lead_closing_anyway)}</button>
@@ -740,7 +821,7 @@ export function ClosingQuestion({ closing, busy, cancel, confirm }: { closing: L
 }
 
 /** Clearing a run asks first when it would delete work. */
-function ClearRun({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean }) {
+function ClearRun({ run, all, act, busy }: { run: LeadRunView; all: boolean; act: Act; busy: boolean }) {
   const [closing, setClosing] = useState<LeadClosing>();
   const dismiss = () => window.orbit.fleetLeadAct('dismiss', run.id);
   if (closing) return <ClosingQuestion closing={closing} busy={busy} cancel={() => setClosing(undefined)}
@@ -751,7 +832,7 @@ function ClearRun({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolea
     if (!reply.value.copies.length) return dismiss();
     setClosing(reply.value);
     return reply;
-  })}>{uiText(en.fleet_lead_new)}</button>;
+  })}>{uiText(all ? en.fleet_lead_projects_clear : en.fleet_lead_new)}</button>;
 }
 
 /** One readable file about this run. Nothing is written before the owner picks a place for it. */
@@ -810,6 +891,7 @@ export function LeadPanel({ status, keys, stale, refresh }: { status?: LeadStatu
           : uiText(run.unknownMicros ? en.fleet_lead_counted_of_cap : en.fleet_spent_of_cap, spent(run.spentMicros), usd(run.capMicros), spent(run.unknownMicros ?? 0)) + (leadCostOpen(run) ? ' · ' + uiText(en.fleet_lead_cost_open) : '')} · {uiText(en.fleet_lead_limits, run.parallel, run.turns, run.minutes)}</p>
         <p className="fleet-note">{uiText(en.fleet_lead_from)} <code>{run.commit.slice(0, 12)}</code></p>
       </div>
+      {status?.set && <Projects set={status.set} run={run} act={act} busy={blocked}/>}
       {run.tasks.length > 0 && <Tasks run={run} act={act} busy={blocked}/>}
       {run.phase === 'plan-review' && <PlanDecision key={run.revision} run={run} act={act} busy={blocked}/>}
       {run.phase === 'ready' && <Apply key={run.id} run={run} act={act} busy={blocked}/>}
@@ -827,7 +909,7 @@ export function LeadPanel({ status, keys, stale, refresh }: { status?: LeadStatu
         {run.phase === 'interrupted' && <button className="primary" disabled={blocked} onClick={() => void act(() => window.orbit.fleetLeadAct('continue', run.unfinished && 'may-bill-again'))}>{uiText(en.fleet_lead_continue)}</button>}
         {/* Stop stays available while another request is pending or the last refresh failed. */}
         {leadActive(run.phase) && run.phase !== 'plan-review' && <button className="secondary" onClick={() => void act(() => window.orbit.fleetLeadAct('stop'))}>{uiText(en.stop_plan)}</button>}
-        {!leadActive(run.phase) && <ClearRun key={run.id + run.phase} run={run} act={act} busy={blocked}/>}
+        {!leadActive(run.phase) && <ClearRun key={run.id + run.phase} run={run} all={Boolean(status?.set)} act={act} busy={blocked}/>}
       </div>
       <RunCost run={run}/>
       <SaveRecord run={run}/>

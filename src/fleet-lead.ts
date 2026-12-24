@@ -179,6 +179,8 @@ export interface LeadRunView {
   approval?: { by: LeadActor; at: number };
   /** This run was started in Full autonomy and it is still on. */
   full: boolean;
+  /** What the models were told about the goal's other projects, exactly. */
+  about?: string[];
   branch?: string;
   candidate?: string;
   /** Commands to test the combined result with. `saved` means the owner chose them, so applying needs them to pass. */
@@ -202,7 +204,15 @@ export interface LeadRunView {
 /** Totals for one model at one kind of task on this PC. `wins` counts the races where its version was kept, `unknown` the times its cost never fully arrived. */
 export interface LeadScore extends LeadModel { role: LeadRole; accepted: number; failed: number; wins: number; races: number; spentMicros: number; ms: number; unknown?: number }
 
-export interface LeadStatus { full: boolean; run?: LeadRunView; picks?: Record<string, LeadPicks>; scores?: LeadScore[] }
+/** One project of a goal that spans several. The fields after `part` are about its run, and absent until it starts. */
+export interface LeadProjectView { number: number; folder: string; part?: string;
+  phase?: LeadPhase; undone?: true; branch?: string; problem?: string; spentMicros?: number;
+  /** Its run is the one on view, and the only one that can be working. */
+  current?: true }
+/** One cap covers all projects. `spentMicros` includes runs that were started again. */
+export interface LeadSetView { goal: string; capMicros: number; spentMicros: number; projects: LeadProjectView[] }
+
+export interface LeadStatus { full: boolean; run?: LeadRunView; set?: LeadSetView; picks?: Record<string, LeadPicks>; scores?: LeadScore[] }
 
 export interface LeadIssueRow { number: number; title: string }
 /** An issue as a goal the owner can still change. `cut` means that only its first part fits. */
@@ -240,6 +250,10 @@ export interface LeadPullReview {
 }
 
 export interface LeadStartInput extends LeadModel { goal: string; folder: string; capUsd: number;
+  /** What this project does for the goal. Only with `others`. */
+  part?: string;
+  /** More projects for the same goal. Nothing starts there until the owner starts it. */
+  others?: { folder: string; part?: string }[];
   /** The number of the issue that was read last for this folder. */
   issue?: number;
   /** The most one worker may use before Orbit asks. Without it, workers share the run's cap. */
@@ -251,6 +265,11 @@ export interface LeadStartInput extends LeadModel { goal: string; folder: string
   /** The most a worker's model may cost per million output tokens. */
   maxOutputUsd?: number }
 
+/** Start one more project of the goal. `capUsd` is a new cap for all projects together. */
+export interface LeadNextInput { project: number; part?: string; capUsd?: number;
+  /** A project whose run failed or was stopped starts again. This is that run, from the closing question. */
+  clear?: string }
+
 /** One model's version of a raced task, with everything it changed. */
 export interface LeadRaceEntry { task: number; files: { path: string; change?: WorkspaceChange }[] }
 
@@ -258,9 +277,13 @@ export interface LeadRaceEntry { task: number; files: { path: string; change?: W
 export interface LeadClosing {
   run: string;
   /** `files` is absent when the work couldn't be read. A finished race version has no folder any more, only its commit. */
-  copies: { task: number; name: string; state: LeadTaskState; root?: string; commit?: string; model?: string; files?: string[]; more?: number }[];
+  copies: { task: number; name: string; state: LeadTaskState; root?: string; commit?: string; model?: string; files?: string[]; more?: number;
+    /** The project, when the goal spans several. */
+    folder?: string }[];
   /** The branch with the accepted work. It stays. */
   branch?: string;
+  /** The branches of the goal's other projects. They stay too. */
+  others?: { folder: string; branch: string }[];
 }
 
 /** A task the owner should look at before applying: it has no finished work in the result, or a task it built on changed later. */
@@ -303,7 +326,7 @@ export const maxLeadRate = 10_000;
 export const validRate = (rate?: LeadPrice) => Boolean(rate && [rate.input, rate.output].every(item => Number.isFinite(item) && item >= 0 && item <= maxLeadRate));
 
 export const leadLimits = { turns: 20, minutes: 30, parallel: 2, log: 300, note: 1000, reviewMs: 5 * 60_000, models: 6, picks: 20, why: 160, capAsk: 0.85,
-  served: 5, tasks: 12, racers: 3, fixes: 2, findings: 5, attempts: 20, sendBack: 1000, comment: 500, scores: 60, scoreFrom: 3, checks: 8, checkMs: 20 * 60_000, checkOutput: 4000, pullTitle: 256, pullBody: 20_000 } as const;
+  served: 5, tasks: 12, racers: 3, fixes: 2, findings: 5, attempts: 20, sendBack: 1000, comment: 500, scores: 60, scoreFrom: 3, checks: 8, checkMs: 20 * 60_000, checkOutput: 4000, pullTitle: 256, pullBody: 20_000, projects: 4, part: 500 } as const;
 
 export const leadActive = (phase: LeadPhase) => phase === 'planning' || phase === 'plan-review' || phase === 'running' || phase === 'interrupted';
 

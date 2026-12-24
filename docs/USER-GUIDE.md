@@ -253,6 +253,18 @@ When the work is finished, **Prepare a pull request…** shows what would leave 
 - If you ask for a change afterwards, **Update the pull request…** adds the new commits after the same review.
 - The review works once, for five minutes. A paired phone and Full autonomy can't push.
 
+### One goal in several projects
+
+When a goal needs changes in more than one project, such as an API and the app that uses it, choose the first folder and open **More projects for this goal**. Add up to three more, and write what each one does. Every folder must be the root of its own Git project.
+
+- Each project gets its own run: a plan you approve, its own branch, checks, review and pull request. Orbit works on one project at a time and starts the next only when you choose **Start this project**. You can change its part first.
+- The models of a run hear the names of the other projects, their parts, and which tasks and files the finished ones changed. They never get another project's file contents. The plan shows that text before you approve it.
+- One spending cap covers all projects. If a run fails or you stop it, **Start this project again** plans it anew, and what it used still counts.
+- **Show this run** brings back a finished project, so you can wait until all are done before you apply any. Applying and undoing work for each project on its own. Orbit doesn't test the projects together.
+- Clearing the run clears all projects. Branches with accepted work stay.
+
+A paired phone sees the project that is on view on the PC, and only if you shared its folder.
+
 ### Undo applied work
 
 After you apply a run, its **Fleet lead** tab has an **Undo** button until you clear the run. Orbit shows every file that would change. **Undo on my branch…** then asks once more in a Windows prompt.
