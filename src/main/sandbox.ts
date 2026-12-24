@@ -21,6 +21,8 @@ export interface CommandSandbox {
   temp: string; sid: string;
   /** A port of the worker's own, given to its commands as PORT. */
   port?: number;
+  /** The owner's variables for this project. They never replace one of Orbit's. */
+  variables?: Record<string, string>;
   /** The folder is a worker's own copy, so package tools keep their downloads with it too. */
   copy?: boolean;
 }
@@ -144,10 +146,15 @@ export function programLauncherScript(scope: string) {
   ], '$program', '$line');
 }
 
+/** A folder of the task's own for databases and other files that don't belong in the project. It goes with the copy. */
+const dataName = 'data';
+export const sandboxData = (dataFolder: string, id: string) => path.join(sandboxTemp(dataFolder), workspaceSid(id), dataName);
+
 function scratchEnvironment(base: Record<string, string>, sandbox: CommandSandbox) {
-  return { ...base, TEMP: sandbox.temp, TMP: sandbox.temp, npm_config_cache: path.join(sandbox.temp, 'npm-cache'),
+  return { ...base, ...sandbox.variables, TEMP: sandbox.temp, TMP: sandbox.temp, npm_config_cache: path.join(sandbox.temp, 'npm-cache'),
     PIP_CACHE_DIR: path.join(sandbox.temp, 'pip-cache'),
     ...(sandbox.copy ? Object.fromEntries(Object.entries(copyCaches).map(([name, folder]) => [name, path.join(sandbox.temp, folder)])) : {}),
+    ORBIT_DATA: path.join(sandbox.temp, dataName),
     ...(sandbox.port ? { PORT: String(sandbox.port) } : {}), ORBIT_SANDBOX_SOURCE: launcherSource };
 }
 
@@ -232,7 +239,7 @@ export async function prepareSandbox(dataFolder: string, directory: string, expe
   await mkdir(dataFolder, { recursive: true });
   const data = await Workspace.open(dataFolder);
   const temp = path.join(sandboxTemp(data.directory), sid);
-  await mkdir(temp, { recursive: true });
+  await mkdir(path.join(temp, dataName), { recursive: true });
   const scratch = await Workspace.open(temp);
   if (path.relative(temp, scratch.directory)) throw new Error('Choose a local temporary folder.');
   await grantSandbox([temp, workspace.directory], sid);

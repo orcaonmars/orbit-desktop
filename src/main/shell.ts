@@ -49,8 +49,8 @@ function outsideWorkspace(source: string, workspace: string, api = path.win32) {
   // Folders of the PC that .NET and rooted paths reach without a drive or a variable.
   if (/\b(?:getfolderpath|getenvironmentvariables?|expandenvironmentvariables|getparent|getdirectoryroot)\b|\)\.parent\b/i.test(source)) return true;
   if (/(?:^|[\s'"(=,])(?:\\(?:users|windows|programdata)\b|\/(?:users|home|mnt|[a-z])\/)/i.test(source)) return true;
-  // A worker's own port is the one variable its commands may read.
-  source = source.replace(/\$env:PORT\b(?!\s*=)/gi, '0');
+  // A worker's own port and data folder are the only variables its commands may read.
+  source = source.replace(/\$env:(?:PORT|ORBIT_DATA)\b(?!\s*=)/gi, '0');
   if (/\$env:|\$home\b|%[a-z_]+%|(?:^|[\s'"(])~(?:[\\/]|$)/i.test(source)) return true;
   if (/(?:^|[\s'"(=,])\\\\[^\s\\]/.test(source)) return true;
   const root = api.resolve(workspace);

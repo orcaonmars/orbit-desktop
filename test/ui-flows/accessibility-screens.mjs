@@ -166,6 +166,11 @@ export const screens = {
   'fleet, new agent task': { route: 'fleet', scene: 'fleet', open: async page => {
     await fleet(page, 'create'); await page.locator('select:has(option[value="agent:gemini"])').selectOption('agent:gemini'); await visible(page.getByText('gemini --acp')); await unfold(page);
   } },
+  'fleet, project environment': { route: 'fleet', scene: 'fleet', open: async page => {
+    await fleet(page, 'create'); await button(page, 'Choose folder').click(); await page.getByLabel('Work in a separate copy').check(); await unfold(page);
+    await page.getByLabel('Variables, one NAME=value per line').fill('no value'); await button(page, 'Save for this project').click(); await visible(page.getByText('Write each variable once, as NAME=value.'));
+  } },
+  'fleet, prepared copies': { route: 'fleet', scene: 'fleet-prepared', open: async page => { await fleet(page, 'tasks'); await visible(page.getByText('Ended with code 1')); await unfold(page); } },
   'fleet, agent asks': { route: 'fleet', scene: 'fleet-agent', open: async page => { await fleet(page, 'tasks'); await visible(page.getByText('Gemini CLI wants to run a command')); await unfold(page); } },
   'plan a goal': { route: 'fleet', open: async page => { await fleet(page, 'plan'); await unfold(page); } },
   'plan a goal, preview': { route: 'fleet', open: async page => {

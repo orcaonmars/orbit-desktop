@@ -1453,7 +1453,7 @@ button.context-ring { padding:0; width:24px; height:24px; }
 .fleet-autonomy { display: grid; gap: 8px; border: 1px solid currentColor; border-radius: var(--radius-control); padding: 12px; opacity: 1; }
 .fleet-autonomy legend { padding: 0 8px; font-size: 0.9rem; }
 .fleet-choice { display: flex; gap: 8px; align-items: flex-start; }
-.fleet-choice small { display: block; opacity: 0.75; }
+.fleet-choice small { display: block; color: var(--muted); }
 .fleet-warning { display: grid; gap: 8px; border-left: 3px solid var(--warning); padding: 8px 12px; }
 .fleet-warning p { margin: 0; }
 .fleet-approval-flags ul { margin: 0; padding-left: 18px; }

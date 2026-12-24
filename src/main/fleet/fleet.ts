@@ -59,6 +59,8 @@ export interface LeadTurns { before(task: FleetTask): Promise<void>; after(task:
 export interface FleetOptions {
   pool: KeyPool;
   runTurn: TurnRunner;
+  /** Runs before each turn, and before anything is sent. A PrepareError stops the task until the owner resumes it. */
+  prepare?: (task: FleetTask, signal: AbortSignal, alive: () => void) => Promise<void>;
   /** Saves a task after every change that matters. Failures are reported through onError. */
   persist?: (task: FleetTask) => Promise<void>;
   forget?: (id: string) => Promise<void>;
@@ -83,6 +85,10 @@ export function observe(callback: (() => void) | undefined, report: (error: unkn
 
 export class StallError extends Error {
   override name = 'StallError';
+}
+/** The task's own folder couldn't be made ready. No model was asked, so trying again by itself would change nothing. */
+export class PrepareError extends Error {
+  override name = 'PrepareError';
 }
 export class PauseError extends Error {
   override name = 'PauseError';
@@ -144,6 +150,7 @@ const systemRules = 'You are carrying out one long task for the owner, one turn 
 export class Fleet {
   readonly #pool: KeyPool;
   readonly #runTurn: TurnRunner;
+  readonly #prepare: FleetOptions['prepare'];
   readonly #persist: (task: FleetTask) => Promise<void>;
   readonly #forget: (id: string) => Promise<void>;
   readonly #onFinished?: () => void;
@@ -171,6 +178,7 @@ export class Fleet {
   constructor(options: FleetOptions) {
     this.#pool = options.pool;
     this.#runTurn = options.runTurn;
+    this.#prepare = options.prepare;
     this.#persist = options.persist ?? (async () => undefined);
     this.#forget = options.forget ?? (async () => undefined);
     this.#onFinished = options.onFinished;
@@ -549,6 +557,7 @@ export class Fleet {
       task.turns = [...task.turns, { index: task.turns.length + 1, at: this.#clock(), keyLabel: name, nudge, status, text: text.slice(-20_000), tokens: 0 }].slice(-200);
     };
     try {
+      if (this.#prepare) await this.#prepare(task, signal, alive);
       await this.#beforeEffect(task, controller);
       const result = await this.#runTurn({ task, system: '', history: [], signal, onProgress: alive, beforeEffect: async () => {}, agent: {
         note,
@@ -668,16 +677,17 @@ export class Fleet {
         this.#notify();
       }
     };
+    const alive = () => { if (!signal.aborted && this.#controllers.get(task.id) === controller && task.status === 'running') task.lastActivity = this.#clock(); };
     try {
+      if (this.#prepare) await this.#prepare(task, signal, alive);
+      signal.throwIfAborted();
       const send = () => { asked = true; return this.#runTurn({
         task,
         key: lease?.key,
         system: systemPrompt(task),
         history: history(task, sent),
         signal,
-        onProgress: () => {
-          if (!signal.aborted && this.#controllers.get(task.id) === controller && task.status === 'running') task.lastActivity = this.#clock();
-        },
+        onProgress: alive,
         beforeEffect: () => this.#beforeEffect(task, controller),
         onCost: charge,
         ...(money ? { money } : {}),
@@ -708,6 +718,11 @@ export class Fleet {
       // The step this turn asked for still waits for review; only the next turn is held back.
       if (task.status !== 'done' && task.status !== 'stopped' && !task.approval && task.question === undefined) this.#pauseForSpend(task);
     } catch (error) {
+      if (error instanceof PrepareError && !signal.aborted) {
+        this.#pool.settle(lease, { kind: 'released' });
+        Object.assign(task, { status: 'needs-attention', health: 'healthy', healthNote: '', error: error.message });
+        return;
+      }
       // A request that was refused or never sent has no bill. Anything else that broke off may still be billed, so what was held for it stays spent.
       const free = unsent || error instanceof SpendCapError || refused(error);
       if (!charged) settleHold(free);
@@ -1055,6 +1070,13 @@ export class Fleet {
     task.updatedAt = this.#clock();
     try { this.#persist(structuredClone(task)).catch(this.#onError); }
     catch (error) { this.#onError(error); }
+  }
+
+  /** Something about a task changed outside its turns. */
+  touched(task: FleetTask) {
+    if (this.#tasks.get(task.id) !== task) return;
+    this.#save(task);
+    this.#notify();
   }
 
   #notify() {
