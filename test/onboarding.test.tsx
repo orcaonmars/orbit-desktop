@@ -9,6 +9,7 @@ it('starts with exactly three routes and a skip button, not a wall of providers 
   const screen = renderToStaticMarkup(<Onboarding connections={[]} onFinish={() => {}} onSkip={() => {}}/>);
   expect(screen.match(/data-route=/g)).toHaveLength(3);
   for (const title of ['Use a free model on this PC', 'Use an API key', 'Sign in with ChatGPT', 'Skip setup']) expect(screen).toContain(title);
+  expect(screen).toContain('Answers can be wrong. Double-check anything important.');
   expect(screen).toContain('Step 1 of 2');
   expect(screen).toContain('class="onboard-track" aria-hidden="true"');
   expect(screen).toContain('class="provider-choices" role="group" aria-labelledby="onboard-heading"');

@@ -138,6 +138,7 @@ export const screens = {
   'settings, Full autonomy': group('settings-autonomy'),
   'settings, keep work going': group('settings-continuity'),
   'settings, appearance': group('settings-appearance'),
+  'settings, about': group('settings-about'),
   'settings, personal': group('settings-profile'),
   'settings, memory': group('settings-memory'),
   'settings, profiles': group('settings-profiles'),

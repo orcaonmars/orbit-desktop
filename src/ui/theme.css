@@ -87,7 +87,6 @@
   --type-title: 18px;
   --type-number: 24px;
   --type-heading: 32px;
-  --type-greeting: 44px;
   --radius-tiny: 4px;
   --radius-small: 6px;
   --radius-control: 10px;
@@ -260,9 +259,9 @@ p,h1,h2,h3 { margin:0; }
   align-items:center; text-align:center; padding:var(--space-4) 0 var(--space-6); }
 .welcome h1 { font:600 var(--type-heading)/1.15 var(--ui-font); }
 .welcome p { color:var(--muted); font-size:var(--type-reading); line-height:1.5; margin:var(--space-2) 0 var(--space-8); }
-/* The empty chat is quiet and left-aligned: a short greeting, then only what Orbit itself can do. */
-.empty-chat { width:min(560px,calc(100% - 32px)); align-items:stretch; text-align:left; }
-.empty-chat h1 { font-size:var(--type-number); color:var(--muted); margin-bottom:var(--space-5); }
+/* The empty chat sits over the message box and lines up with it: the model's name, then only what Orbit itself can do. */
+.empty-chat { width:min(768px,calc(100% - var(--space-12))); margin:auto auto var(--space-8); padding:var(--space-4) 0 0; align-items:stretch; text-align:left; }
+.empty-chat h1 { font-size:var(--type-number); color:var(--text); margin-bottom:var(--space-5); }
 .empty-chat p { margin:0 0 var(--space-4); }
 .drop-zone { display:flex; gap:var(--space-3); align-items:flex-start; text-align:left; padding:var(--space-4);
   border:1px dashed var(--line); border-radius:var(--radius-card); background:none; color:var(--text);
@@ -306,7 +305,8 @@ p,h1,h2,h3 { margin:0; }
 .segment button:hover:not(:disabled) { background:var(--surface-2); }
 .segment button.mode-on,.segment button.selected { background:var(--surface-2); color:var(--text); }
 .segment button:disabled { opacity:.65; }
-.composer-caption { color:var(--faint); font-size:var(--type-label); line-height:1.4; text-align:center; margin-top:var(--space-2); }
+/* Keeps one line even with nothing to say, so the message box stays put when a reply starts. */
+.composer-caption { min-height:1.4em; color:var(--faint); font-size:var(--type-label); line-height:1.4; text-align:center; margin-top:var(--space-2); }
 .send-button { display:grid; place-items:center; position:relative; height:34px; width:34px; border-radius:50%;
   background:var(--accent-fill); box-shadow:inset 0 0 0 1px var(--accent-edge); color:var(--on-accent); }
 .send-button:disabled { background:var(--surface-2); box-shadow:none; color:var(--faint); }
@@ -1631,6 +1631,7 @@ label.fleet-choice { display: flex; gap: var(--space-2); align-items: flex-start
 @media (max-height:620px) {
   .welcome { padding:var(--space-2) 0 var(--space-4); }
   .welcome h1 { font-size:var(--type-heading); }
+  .empty-chat { margin-bottom:var(--space-3); }
   .empty-chat h1 { font-size:var(--type-title); margin-bottom:var(--space-3); }
   .drop-zone span span { display:none; }
   .welcome p { margin:var(--space-1) 0 var(--space-3); font-size:var(--type-reading); }

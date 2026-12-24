@@ -85,7 +85,7 @@ async function dialogsKeepAndReturnFocus(client, page, show) {
     ['remember this', 'chat with code and a table', more, 'Remember this'],
     ['save a file', 'chat with code and a table', page.locator('.code-block').getByRole('button', { name: /^Save/ }).first()],
     ['task controls', 'chat with code and a table', button(page, 'Task controls')],
-    ['what’s new', 'settings, general', page.locator('.whats-new-reopen')],
+    ['what’s new', 'settings, about', page.locator('.whats-new-reopen')],
     ['Full autonomy', 'settings, general', page.locator('[aria-labelledby="settings-autonomy"] input')],
   ]) {
     await show(screen);

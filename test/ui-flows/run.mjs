@@ -161,7 +161,7 @@ async function languages(client,page){
   assert.deepEqual((await stats(client)).languages.slice(-2),['zh-CN','en']);
 }
 async function summaryLocale(client,page){
-  await page.getByRole('button',{name:/^Museum notes /}).click();
+  await page.locator('.chat-history-title[title="Museum notes"]').click();
   const summary=page.locator('.summary-notice summary');
   assert.equal(await summary.innerText(),'Earlier work summarized, 1 message');
   await button(page,'Settings').click();

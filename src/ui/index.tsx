@@ -7,7 +7,7 @@ import { currentPlan, defaultAccent, planRevision, uploadAccept, type Attachment
 import { Icon, Mark, RenderMessage, StopRing, ThoughtLine } from './visuals';
 import { chatGroupLabel, groupChats } from './groups';
 import { ModelMenu } from './model-menu';
-import { EmptyChat, EmptyTask } from './empty-chat';
+import { EmptyChat, EmptyTask, modelTitle } from './empty-chat';
 import { useChatFollow } from './use-chat-follow';
 import { messageEntries, motions, useMessageEntry, usePanelEntry } from './use-message-entry';
 import { shouldShowJumpToLatest } from './chat-scroll';
@@ -1643,11 +1643,9 @@ function App() {
               openChat={openChat} openFile={file => void showUpload(file)} deleteProject={() => setProjectDialog('delete')}/></Suspense>
             : !thread?.messages.length && !visiblePending ? mode === 'chat' ? <EmptyChat key={active ?? 'new'}
               persona={data.personas.find(persona => persona.name === (thread?.persona ?? data.activePersona))}
-              name={thread?.temporary ? undefined : data.personal?.name} projectName={project?.name}
+              model={modelTitle(thread?.model ?? connection?.model, connection)} projectName={project?.name}
               attach={pickFiles} setPrompt={text => { setDraft(text); compose.current?.focus(); }}
-              recent={data.threads.filter(item => item.id !== active && !item.archived && !item.temporary && item.messages.length)
-                .sort((a, b) => b.updated - a.updated).slice(0, 3)}
-              openChat={openChat} phonePaired={phoneHealth?.status === 'paired'} openPhone={() => show('phone')}/>
+              phonePaired={phoneHealth?.status === 'paired'} openPhone={() => show('phone')}/>
             : <EmptyTask hasWorkspace={inTask} openFolder={() => void chooseWorkspace()}/>
             : <div className="messages" role="log" aria-label={uiText(en.messages)} aria-relevant="additions"
               aria-busy={Boolean(visiblePending)} key={active}
@@ -1915,7 +1913,7 @@ function App() {
                   {visiblePending || recovering ? <button type="button" className="send-button" aria-label={uiText(en.stop)} title={uiText(en.stop)} onClick={() => void window.orbit.stop(recovering ? thread!.id : pending!)}><StopRing/><Icon name="stop" size={17}/></button> : <button className="send-button" aria-label={uiText(en.send_message)} title={uiText(en.send_message)} disabled={(!draft.trim() && !uploadDraft.files.length) || needsConsent || uploadDraft.reading || Boolean(pending || keeping) || Boolean(approval) || (mode !== 'chat' && !thread?.workspace)}><Icon name="send"/></button>}
                 </div>
               </div>}
-            </form><div className="composer-caption">{destination?.webSearch ? uiText(en.setup_copy_0, destination.name) : data.vimKeys && vim.mode === 'normal' ? uiText(en.normal_mode_press_i_to_type) : visiblePending ? uiText(en.press_tab_to_queue_a_follow_up) : hosted && connection ? uiText(en.setup_copy_1, connection.name, connection.name) : uiText(en.answers_can_be_wrong_double_check_anything_important)}</div>
+            </form><div className="composer-caption">{destination?.webSearch ? uiText(en.setup_copy_0, destination.name) : data.vimKeys && vim.mode === 'normal' ? uiText(en.normal_mode_press_i_to_type) : visiblePending ? uiText(en.press_tab_to_queue_a_follow_up) : hosted && connection ? uiText(en.setup_copy_1, connection.name, connection.name) : null}</div>
           </div></div>
           {(files || preview) && <aside className="side-panel" ref={previewEntry} aria-label={uiText(en.workspace_file_preview)}><div className="panel-heading"><h2>{preview?.title ?? uiText(en.workspace_files)}</h2><button className="icon-plain" aria-label={uiText(en.close_preview)} title={uiText(en.close_preview)} onClick={() => { setFiles(undefined); setPreview(undefined); }}><Icon name="close" size={16}/></button></div>{preview ? <>{preview.rich ? <div className="markdown side-review scroll"><RenderMessage text={preview.text}/></div> : <pre className="scroll">{preview.text}</pre>}{files && <div className="approval-actions"><button className="secondary" onClick={() => setPreview(undefined)}>{uiText(en.back_to_files)}</button><button className="primary" disabled={attachments.length >= 4 || attachments.includes(preview.title)} onClick={() => { setAttachments(current => [...current, preview.title]); setPreview(undefined); setFiles(undefined); }}>{uiText(en.attach)}</button></div>}</> : <div className="panel-files scroll">{files?.filter(item => item.kind === 'file').map(item => <button key={item.path} onClick={() => void showFile(item.path)}><Icon name="file" size={16}/>{item.path}</button>)}{!files?.some(item => item.kind === 'file') && <p className="muted">{uiText(en.no_files_to_preview)}</p>}</div>}</aside>}
           {canvas && versions.length > 0 && <Suspense fallback={null}><Canvas key={canvas.key} versions={versions} selected={canvasIndex}

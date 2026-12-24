@@ -82,10 +82,9 @@ it('renders actual Settings labels in Chinese without changing stable IDs, names
   expect(page).toContain('设置分类');
   expect(page).toContain('id="font-interface-font"');
   expect(page).toContain('id="font-code-font"');
-  const chat = renderToStaticMarkup(<EmptyChat setPrompt={noop} openChat={noop}
-    recent={[{ id: 'one', title: 'Close settings', updated: 1 }]}/>);
+  const chat = renderToStaticMarkup(<EmptyChat model="Close settings" setPrompt={noop} openPhone={noop}/>);
   expect(chat).toContain('Close settings');
-  expect(chat).toContain('继续上次的对话');
+  expect(chat).toContain('配对');
 });
 
 
