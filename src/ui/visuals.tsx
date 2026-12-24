@@ -139,9 +139,9 @@ export function imageName(src?: string): string {
 
 export type MessageProps = { text: string; streaming?: boolean; words?: boolean; photos?: PhotoLinks; openPhoto?: (photo: Attachment) => void;
   save?: (text: string) => void; canvas?: (item: CanvasItem) => void; fix?: (text: string) => void;
-  /** Saves a document as a PDF or Word file. */
-  make?: (text: string, format: 'pdf' | 'docx', title?: string) => void;
-  /** Set once its documents are taken out, so a pdf tag that is only an example stays text. */
+  /** Saves a document as a PDF or Word file, or a deck or a workbook as its own kind. */
+  make?: (text: string, format: 'pdf' | 'docx' | 'pptx' | 'xlsx', title?: string) => void;
+  /** Set once its documents are taken out, so a tag that is only an example stays text. */
   plain?: boolean };
 type MarkdownOptions = Pick<Options, 'remarkPlugins' | 'rehypePlugins'>;
 
@@ -164,7 +164,7 @@ const MathMessage = lazy(async () => {
 
 export const RenderMessage = memo(function RenderMessage(props: MessageProps) {
   useSyncExternalStore(subscribeLocale, localeVersion, localeVersion);
-  if (!props.plain && /<pdf[\s>]/i.test(props.text)) return <Suspense fallback={null}><DocumentReply {...props}/></Suspense>;
+  if (!props.plain && /<(?:pdf|slides|sheets)[\s>]/i.test(props.text)) return <Suspense fallback={null}><DocumentReply {...props}/></Suspense>;
   if (props.streaming) return streamingBlocks(props.text).map((text, index) =>
     <RenderMessage key={index} text={text} words/>);
   if (!/\$|\\[([]/.test(props.text)) return <MessageMarkdown {...props}/>;

@@ -85,8 +85,8 @@ import { checkUploadBudget, confirmUploads, mentionedPhotos, photoReply, uploads
 import { checkSearch, searchQuestion } from './search-question';
 import { HistoryReview, historyWorker } from './history-review';
 import { HistoryImportProblem, historyImportFailure } from './history-import-problem';
-import { withoutTags, titleOf } from '../docgen/reply';
-import type { DocumentFormat, DocumentJob } from '../docgen/types';
+import { officeSpec, withoutTags, titleOf } from '../docgen/reply';
+import { officeFormats, type DocumentFormat, type DocumentJob } from '../docgen/types';
 import { makeDocument } from './document-maker';
 import { chatExportFailure, chatExportRequest } from './chat-export-problem';
 import { appendImportedPersona, libraryImportFailure } from './library-import-problem';
@@ -2834,13 +2834,16 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     saveProposals.set(id, { path, text: file });
     return { id, path };
   }
-  const documentFilter = (format: DocumentFormat) => [format === 'pdf' ? { name: 'PDF', extensions: ['pdf'] } : { name: 'Word', extensions: ['docx'] }];
+  const documentNames = { pdf: 'PDF', docx: 'Word', pptx: 'PowerPoint', xlsx: 'Excel' };
+  const documentFilter = (format: DocumentFormat) => [{ name: documentNames[format], extensions: [format] }];
   channel('proposeDocument', async (value, format, name) => {
-    const markdown = withoutTags(expectText(value, 1_000_000));
-    if (format !== 'pdf' && format !== 'docx') throw new Error('Unknown export format.');
+    const text = expectText(value, 1_000_000), office = (['slides', 'sheets'] as const).find(kind => officeFormats[kind] === format);
+    if (format !== 'pdf' && format !== 'docx' && format !== 'pptx' && format !== 'xlsx') throw new Error('Unknown export format.');
+    if (office && officeSpec(office, text) instanceof Error) throw new Error('Orbit couldn’t make this file. Try again, or save a shorter part.');
+    const markdown = office ? text : withoutTags(text);
     const heading = name === undefined ? undefined : expectText(name, 1000);
     if (!window || fixtureMode) return undefined;
-    const title = heading ?? titleOf(markdown);
+    const title = heading ?? (office ? '' : titleOf(markdown));
     const result = await dialog.showSaveDialog(window, { title: nativeText('Choose an export destination'),
       defaultPath: chatFileName(title, format, 'orbit-document'), filters: documentFilter(format) });
     if (result.canceled || !result.filePath) return undefined;

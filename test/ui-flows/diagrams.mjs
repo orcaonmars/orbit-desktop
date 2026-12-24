@@ -154,6 +154,7 @@ export async function diagrams(client, page) {
   }
   await inChat(client, page);
   await documents(client, page);
+  await office(client, page);
   assert.deepEqual(await network(client), [], 'No request left the app');
 }
 
@@ -203,6 +204,30 @@ async function documents(client, page) {
   await page.locator('.share-menu').getByRole('button', { name: 'Save as PDF', exact: true }).click();
   assert.deepEqual(await last(7), ['d104', 'pdf']);
   await approve();
+}
+
+/** A deck and a workbook in a reply, and one with a mistake. */
+async function office(client, page) {
+  await page.locator('.sidebar').getByText('A talk', { exact: true }).click();
+  const card = name => page.locator('.document-card').filter({ has: page.getByText(name, { exact: true }) });
+  await visible(card('Tide pools').getByText('10 slides', { exact: true }));
+  await visible(card('Budget').getByText('3 sheets', { exact: true }));
+  const files = async () => (await stats(client)).files, before = (await files()).length;
+  await card('Tide pools').getByText('Contents', { exact: true }).click();
+  await visible(card('Tide pools').getByText('The deepest pool'));
+  await card('Tide pools').getByText('Contents', { exact: true }).click();
+  for (const name of ['light', 'dark']) {
+    await theme(client, page, name);
+    await writeFile(join(folder, 'office-cards-' + name + '.png'), await page.screenshot());
+  }
+  await card('Budget').getByRole('button', { name: 'Save as Excel', exact: true }).click();
+  for (let i = 0; (await files()).length === before; i++) { assert.ok(i < 40, 'The request must arrive'); await page.waitForTimeout(100); }
+  const [text, format, title] = (await files())[before];
+  assert.deepEqual([JSON.parse(text).sheets.length, format, title], [3, 'xlsx', 'Budget']);
+  await button(page, 'Cancel').click();
+  await visible(card('Plan').getByText('This spreadsheet has a mistake.', { exact: true }));
+  assert.equal(await card('Plan').getByRole('button', { name: 'Save as Excel' }).count(), 0);
+  await visible(card('Plan').getByRole('button', { name: 'Fix spreadsheet', exact: true }));
 }
 
 /** Drawings between the words of a reply. */

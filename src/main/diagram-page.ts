@@ -29,7 +29,7 @@ export function diagramPage(source: string, script: string, still = false): Prev
   };
 }
 
-type PageScript = DrawingKind | 'document';
+type PageScript = DrawingKind | 'document' | 'office';
 const loading = new Map<PageScript, Promise<string>>();
 /** Mermaid, Vega and the document writer are read from disk when they are first needed, never at startup. */
 export function drawingScript(kind: PageScript, dist = join(__dirname, '..')): Promise<string> {

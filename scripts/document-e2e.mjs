@@ -18,7 +18,8 @@ delete env.ELECTRON_RUN_AS_NODE;
 const root = process.platform === 'linux' && process.getuid?.() === 0 ? ['--no-sandbox'] : [];
 const headless = process.platform === 'linux' && !env.DISPLAY && !env.WAYLAND_DISPLAY ? ['--ozone-platform=headless'] : [];
 const child = spawn(electron, [join(out, 'index.cjs'), ...root, ...headless, '--dist=' + resolve('dist'), '--out=' + join(out, 'files'),
-  '--sample=' + resolve('test/fixtures/document-sample.md'), '--user-data-dir=' + join(out, 'profile')], { env, stdio: 'inherit', windowsHide: true });
+  '--sample=' + resolve('test/fixtures/document-sample.md'),
+  '--slides=' + resolve('test/fixtures/office-slides.json'), '--sheets=' + resolve('test/fixtures/office-sheets.json'), '--user-data-dir=' + join(out, 'profile')], { env, stdio: 'inherit', windowsHide: true });
 const timer = setTimeout(() => child.kill(), 180_000);
 const [code] = await once(child, 'exit');
 clearTimeout(timer);

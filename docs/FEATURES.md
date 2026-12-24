@@ -33,6 +33,7 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | Snip to Ask | Enable a shortcut, choose a visible region, review it in Quick ask, then send deliberately. | Settings → Quick ask, on Windows |
 | Diagrams and charts | Read Mermaid diagrams and Vega-Lite charts inside a reply, drawn offline in a sandbox. Send a broken one back to be fixed. | [User guide](USER-GUIDE.md#see-diagrams-and-charts) |
 | Interactive visuals | Move a slider or watch a model run inside a reply, offline and in a sandbox. | [User guide](USER-GUIDE.md#try-an-interactive-visual) |
+| PowerPoint and Excel files | Ask for a presentation or a spreadsheet, and save it with editable text, charts and formulas. | [User guide](USER-GUIDE.md#save-a-presentation-or-spreadsheet) |
 | PDF and Word files | Save a reply, a Canvas document or a whole chat, with its tables, formulas, diagrams and charts. | [User guide](USER-GUIDE.md#save-a-pdf-or-word-file) |
 | Screenshot results | Review receipts, timelines or notes; explicitly approve saving CSV or text. | [Photo guide](PHOTO-BATCHES.md) |
 | Pictures | With your own OpenAI or Google key, type `/picture` and see about what it costs before anything is sent. Chat models never see the picture. | [User guide](USER-GUIDE.md#make-a-picture) |

@@ -25,9 +25,8 @@ export function chatJson(thread: Thread): string {
   }, null, 2) + '\n';
 }
 
-const extensions = { markdown: '.md', json: '.json', pdf: '.pdf', docx: '.docx' };
-export function chatFileName(title: string, format: ChatFileFormat = 'markdown', fallback = 'orbit-chat') {
+export function chatFileName(title: string, format: ChatFileFormat | 'pptx' | 'xlsx' = 'markdown', fallback = 'orbit-chat') {
   const cleaned = title.replace(/[<>:"/\\|?*\p{Cc}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 92).replace(/[ .]+$/, '');
   const reserved = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(cleaned);
-  return (cleaned && !reserved ? cleaned : fallback) + extensions[format];
+  return (cleaned && !reserved ? cleaned : fallback) + '.' + (format === 'markdown' ? 'md' : format);
 }

@@ -21,7 +21,7 @@ function documentSession() {
 }
 
 let last: Promise<unknown> = Promise.resolve();
-/** Makes a PDF or a Word file from Markdown, one at a time, in a hidden window that is always closed again. */
+/** Makes a PDF or a Word file from Markdown, or a deck or a workbook from its JSON, one at a time, in a hidden window that is always closed again. */
 export function makeDocument(job: DocumentJob, options: { dist?: string; timeout?: number } = {}): Promise<{ data: Buffer; missing: number }> {
   if (job.markdown.length > documentLimit) return Promise.reject(new Error('This is too long for one file. Save a shorter part.'));
   const next = last.then(() => make(job, options));
@@ -30,7 +30,7 @@ export function makeDocument(job: DocumentJob, options: { dist?: string; timeout
 }
 
 async function make(job: DocumentJob, { dist, timeout = 90_000 }: { dist?: string; timeout?: number }) {
-  const { body, csp } = documentPage(job, await documentScripts(job.markdown, dist));
+  const { body, csp } = documentPage(job, await documentScripts(job, dist));
   const id = pages.add(body, csp);
   const window = new BrowserWindow({ show: false, width: 794, height: 1123, skipTaskbar: true, webPreferences: {
     session: documentSession(), sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, devTools: false,
@@ -51,7 +51,7 @@ async function make(job: DocumentJob, { dist, timeout = 90_000 }: { dist?: strin
     const work = async () => {
       await window.loadURL('orbit-preview://' + id + '/');
       const result = await webContents.executeJavaScript('window.orbitDocument') as DocumentResult;
-      if (job.format === 'docx') return { data: Buffer.from(result.data ?? '', 'base64'), missing: result.missing };
+      if (job.format !== 'pdf') return { data: Buffer.from(result.data ?? '', 'base64'), missing: result.missing };
       const data = await webContents.printToPDF({
         pageSize: 'A4', printBackground: true, generateTaggedPDF: true, generateDocumentOutline: true,
         margins: { top: .8, bottom: .8, left: .85, right: .85 },

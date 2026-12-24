@@ -1882,5 +1882,7 @@ input[type=checkbox]:disabled { opacity:.5; cursor:default; }
 .document-card { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3); margin:var(--space-3) 0; padding:var(--space-3) var(--space-4);
   border:1px solid var(--line); border-radius:var(--radius-card); background:var(--surface); }
 .document-card > div:first-of-type { display:grid; flex:1; min-width:120px; overflow-wrap:anywhere; }
+.document-card > details { flex:1 0 100%; min-width:0; }
+.document-card > details > summary { cursor:pointer; color:var(--muted); }
 .document-actions { display:flex; flex-wrap:wrap; gap:var(--space-1); }
 .canvas-actions .message-menu .flyout { inset:100% 0 auto auto; }

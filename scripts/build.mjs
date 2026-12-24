@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { builtinModules } from 'node:module';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { orbitIcon } from './icon.mjs';
+import { officeParts } from './office-parts.mjs';
 import { checkLocaleStartup, inlineEnglishMessages } from './locale-build.mjs';
 
 const external = id => id === 'electron' || id.startsWith('node:') || builtinModules.includes(id);
@@ -36,9 +37,9 @@ const insidePage = { name: 'orbit-inside-page', enforce: 'post', generateBundle(
 // Every browser that shows these pages reads WOFF2, so KaTeX's older font files stay out of them.
 const newestFonts = { name: 'orbit-newest-fonts', enforce: 'pre', transform: (code, id) => id.includes('katex.min.css')
   ? code.replace(/,url\([^)]*\.(?:woff|ttf)\) format\("(?:woff|truetype)"\)/g, '') : undefined };
-for (const [name, entry] of [['diagram', 'src/diagram/render.ts'], ['chart', 'src/diagram/chart.ts'], ['document', 'src/docgen/page.ts'],
+for (const [name, entry] of [['diagram', 'src/diagram/render.ts'], ['chart', 'src/diagram/chart.ts'], ['document', 'src/docgen/page.ts'], ['office', 'src/office/page.ts'],
   ['visual/frame', 'src/visual/frame.ts'], ['visual/chart', 'src/visual/chart.ts'], ['visual/three', 'src/visual/three.ts'], ['visual/katex', 'src/visual/katex.ts']]) {
-  await build({ configFile: false, publicDir: false, plugins: [newestFonts, insidePage], build: {
+  await build({ configFile: false, publicDir: false, plugins: [newestFonts, officeParts, insidePage], ...(name === 'office' && { define: { global: 'globalThis' } }), build: {
     assetsInlineLimit: 1_000_000,
     outDir: 'dist/' + name,
     lib: { entry: resolve(entry), formats: ['iife'], name: 'orbitDrawing', fileName: () => 'index.js' },

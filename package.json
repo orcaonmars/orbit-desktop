@@ -35,11 +35,14 @@
     "docx": "9.17.0",
     "dompurify": "3.5.2",
     "electron-updater": "6.8.11",
+    "exceljs": "4.4.0",
+    "fflate": "0.8.4",
     "hast-util-to-html": "9.0.7",
     "ignore": "7.0.16",
     "katex": "0.19.1",
     "mermaid": "13.0.0",
     "parse5": "8.1.1",
+    "pptxgenjs": "4.0.1",
     "qrcode-generator": "2.0.4",
     "react": "18.3.1",
     "react-dom": "18.3.1",
@@ -63,6 +66,7 @@
     "@types/react-dom": "18.3.7",
     "axe-core": "4.14.1",
     "electron": "45.8.2",
+    "left-out": "file:scripts/left-out",
     "playwright-core": "1.56.1",
     "rollup": "npm:@rollup/wasm-node@4.68.7",
     "safe-extract": "file:scripts/safe-extract",
@@ -83,6 +87,18 @@
         "sax": "1.4.1"
       },
       "semver": "7.8.6"
-    }
+    },
+    "@types/node": "$@types/node",
+    "archiver": "$left-out",
+    "dayjs": "$left-out",
+    "fast-csv": "$left-out",
+    "https": "$left-out",
+    "image-size": "$left-out",
+    "jszip": "$left-out",
+    "readable-stream": "$left-out",
+    "saxes": "$left-out",
+    "tmp": "$left-out",
+    "unzipper": "$left-out",
+    "uuid": "$left-out"
   }
 }

@@ -1444,7 +1444,7 @@ function App() {
     if (result.ok) setSaveProposal(result.value);
     else setStatus(result.error);
   }
-  async function saveDocument(text: string, format: 'pdf' | 'docx', title?: string) {
+  async function saveDocument(text: string, format: 'pdf' | 'docx' | 'pptx' | 'xlsx', title?: string) {
     const result = await window.orbit.proposeDocument(text, format, title);
     if (result.ok) setSaveProposal(result.value); else setStatus(result.error);
   }

@@ -612,7 +612,7 @@ export interface Orbit {
   copy(text: string): Promise<Reply<void>>;
   proposeSave(text: string, format: 'code' | 'markdown' | 'run-record'): Promise<Reply<{ id: string; path: string } | undefined>>;
   /** Starts making a PDF or Word file from Markdown and asks where to save it. A title is given only for a document that has its own. */
-  proposeDocument(text: string, format: 'pdf' | 'docx', title?: string): Promise<Reply<{ id: string; path: string } | undefined>>;
+  proposeDocument(text: string, format: 'pdf' | 'docx' | 'pptx' | 'xlsx', title?: string): Promise<Reply<{ id: string; path: string } | undefined>>;
   /** Rebuilds the reviewed screenshot table from the saved chat and asks where to save it. */
   proposeScreenshotSave(threadId: string, answerId: string): Promise<Reply<{ id: string; path: string } | undefined>>;
   decideSave(id: string, approved: boolean): Promise<Reply<void>>;
