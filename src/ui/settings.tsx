@@ -16,6 +16,7 @@ import { ArchivedChats, Memory, Personal } from './personal';
 import { ProfileSettings } from './profiles';
 import { Icon } from './visuals';
 import { Advanced } from './advanced';
+import { normalizeBaseUrl } from '../base-url';
 import { quickConflict, quickDefault, quickKeys, snipKeys, type QuickOptions } from '../quick-ask';
 import { connectionTestMessage, connectionTestSuccess, shortcutMessage } from '../friendly-error';
 import { voiceHint } from './voice-input';
@@ -265,7 +266,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
               {Object.entries(presets).map(([kind, spec]) => <option key={kind} value={kind}>{spec.label}</option>)}
             </select></label>
             <label>{uiText(en.connection_name)}<input value={edit.name} maxLength={80} onChange={event => setEdit({ ...edit, name: event.target.value })}/></label>
-            {edit.kind === 'codex' ? <CodexSignIn disabled={busy} onReady={setSignedIn}/> : <label className="wide">{uiText(en.base_url)}<input value={edit.url} aria-describedby={failed ? 'connection-notice' : undefined} readOnly={edit.kind !== 'custom'} placeholder={uiText(en.http_localhost_8000_v1)} onChange={event => setEdit({ ...edit, url: event.target.value })}/></label>}
+            {edit.kind === 'codex' ? <CodexSignIn disabled={busy} onReady={setSignedIn}/> : <label className="wide">{uiText(en.base_url)}<input value={edit.url} aria-describedby={failed ? 'connection-notice' : undefined} readOnly={edit.kind !== 'custom'} placeholder={uiText(en.http_localhost_8000_v1)} onBlur={() => { const url = normalizeBaseUrl(edit.url); if (edit.kind === 'custom' && url !== edit.url) setEdit({ ...edit, url }); }} onChange={event => setEdit({ ...edit, url: event.target.value })}/></label>}
             {edit.kind === 'ollama' ? <>
               <OllamaSetup disabled={busy} onModels={(list, preferred) => {
                 setModels(list); setNotice('');

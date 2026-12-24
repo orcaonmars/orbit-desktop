@@ -92,7 +92,9 @@ describe('task controls', () => {
 describe('form validation', () => {
   it('finds the first setup field that stops Continue, in screen order', () => {
     expect(setupProblem(connection('custom', { url: ' ' }), '', [])?.field).toBe('url');
-    expect(setupProblem(connection('openai'), '', [])).toEqual({ field: 'model', message: 'Enter a model ID, or choose Load models to pick one.' });
+    expect(setupProblem(connection('openai'), '', [])).toEqual({ field: 'key', message: 'Enter your API key.' });
+    expect(setupProblem(connection('openai'), 'k', [])).toEqual({ field: 'model', message: 'Enter a model ID.' });
+    expect(setupProblem(connection('openai'), 'k', ['gpt'])).toEqual({ field: 'model', message: 'Choose a model to continue.' });
     expect(setupProblem(connection('openai', { model: 'gpt' }), '', [])).toEqual({ field: 'key', message: 'Enter your API key.' });
     expect(setupProblem(connection('openai', { model: 'gpt', keyMask: '...abcd' }), '', [])).toBeUndefined();
     expect(setupProblem(connection('openai', { model: 'gpt' }), 'k', [])).toBeUndefined();
@@ -118,7 +120,7 @@ describe('form validation', () => {
     expect(onboarding).toContain('<p id="onboard-error"');
     expect(onboarding).toContain('noValidate');
     expect(onboarding).toContain('problemAt(problem.message, problem.field)');
-    expect(onboarding).toContain('requestAnimationFrame(() => input?.focus())');
+    expect(onboarding).toMatch(/input\?\.focus\(\);\s*\}, \[target\]\);/);
     expect(onboarding).toContain('type="submit" data-test disabled={unavailable}');
     expect(onboarding).toContain('type="button" className="primary" data-start disabled={unavailable}');
   });

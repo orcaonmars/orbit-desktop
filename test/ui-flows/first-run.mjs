@@ -6,6 +6,7 @@ import { button, launchedHost, stats, visible } from './launch.mjs';
 const outward = ['testConnection', 'models', 'saveConnection', 'create', 'send', 'quickSend', 'ollamaPull', 'ollamaDownload',
   'openKeyPage', 'openLink', 'codexLogin', 'dictationStart', 'driveVoice'];
 const checks = ['ollamaStatus', 'probeLocal', 'codexStatus', 'cloudModel'];
+const looked = ['probeLocal', 'probeLocal'];
 const example = /small project/;
 
 export async function firstRun(client, page) {
@@ -19,8 +20,9 @@ export async function firstRun(client, page) {
     await client.evaluate(({ app }, pc) => app.flowProbe.begin(pc), pc);
     await page.goto('orbit://app/index.html');
     await visible(route('local'));
-    // The first screen alone sends nothing and doesn't look around the PC either.
-    assert.deepEqual(await calls([...outward, ...checks]), []);
+    // The first screen only asks this PC's own two model servers whether they are there.
+    for (let wait = 0; wait < 100 && (await calls(checks)).length < 2; wait++) await page.waitForTimeout(50);
+    assert.deepEqual(await calls([...outward, ...checks]), looked);
   }
   async function finish(sent) {
     await test.click();
@@ -67,39 +69,47 @@ export async function firstRun(client, page) {
   await button(page, 'Get llama3.2:3b · 2 GB').click();
   await finish([['testConnection', 'ollama', 'llama3.2:3b', false]]);
 
-  // Ollama ready. A model on Ollama's servers is listed but not picked.
+  // Ollama ready. A model on Ollama's servers is listed but not picked, and not counted.
   await begin({ ollama: { state: 'running', models: ['demo:120b-cloud', 'demo:4b'] } });
+  await visible(route('local').getByText('Found Ollama with 1 model. Use it?', { exact: true }));
+  await page.setViewportSize({ width: 400, height: 300 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), 'Only the setup page itself scrolls');
+  await page.setViewportSize({ width: 1280, height: 840 });
   await route('local').click();
   await status(/Ollama is running on this PC/);
   assert.equal(await model.inputValue(), 'demo:4b');
   assert.deepEqual(await calls(outward), []);
   await finish([['testConnection', 'ollama', 'demo:4b', false]]);
 
-  // LM Studio, under the same choice.
-  await begin({ lmstudio: ['demo-local'] });
+  // LM Studio alone: the same choice goes straight to it.
+  await begin({ lmstudio: ['demo-local', 'demo-other'] });
+  await visible(route('local').getByText('Found LM Studio with 2 models. Use it?', { exact: true }));
   await route('local').click();
-  await page.locator('[data-provider]').selectOption('lmstudio');
+  assert.equal(await page.locator('[data-provider]').inputValue(), 'lmstudio');
   await visible(page.locator('[data-test]:enabled'));
   assert.equal(await model.inputValue(), 'demo-local');
   assert.deepEqual(await calls(outward), []);
   await finish([['testConnection', 'lmstudio', 'demo-local', false]]);
 
-  // An API key. Neither button contacts the provider before there is one.
+  // An API key. The key comes first; the model is asked for once the provider has answered.
   await begin();
   await route('key').click();
   const key = page.locator('input[type=password]');
-  await button(page, 'Load models').click();
+  assert.equal(await page.getByLabel('Model', { exact: false }).count(), 0, 'No model field before the key is checked');
+  await button(page, 'Check key').click();
   await visible(page.locator('#onboard-error').getByText('Enter your API key.', { exact: true }));
   assert.equal(await key.getAttribute('aria-invalid'), 'true');
   // Focus moves to the key a frame later. Typing before that would land in the wrong field.
   await visible(page.locator('input[type=password]:focus'));
-  await page.locator('input[list]').fill('demo-model');
-  await test.click();
-  await visible(page.locator('#onboard-error').getByText('Enter your API key.', { exact: true }));
-  assert.deepEqual(await calls([...outward, ...checks]), [], 'Nothing is sent before a key is set');
+  assert.deepEqual(await calls([...outward, ...checks]), looked, 'Nothing is sent before a key is set');
   await key.fill('not-a-real-key');
   const provider = await page.locator('[data-provider]').inputValue();
-  await finish([['testConnection', provider, 'demo-model', true]]);
+  await button(page, 'Check key').click();
+  await visible(page.locator('.onboard-fields select:focus'));
+  assert.equal(await model.inputValue(), '', 'No hosted model is picked for the person');
+  assert.deepEqual(await calls(outward), ['models']);
+  await model.selectOption('demo-model');
+  await finish([['models', provider, '', true], ['testConnection', provider, 'demo-model', true]]);
 
   // The ChatGPT plan, through the Codex CLI.
   await begin();
@@ -121,5 +131,5 @@ export async function firstRun(client, page) {
   await button(page, 'Skip setup').click();
   await visible(page.locator('#message-box'));
   assert.equal(await page.locator('#message-box').inputValue(), '');
-  assert.deepEqual(await calls([...outward, ...checks]), [], 'Skipping sends nothing');
+  assert.deepEqual(await calls([...outward, ...checks]), looked, 'Skipping sends nothing');
 }
