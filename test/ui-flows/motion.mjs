@@ -37,6 +37,33 @@ async function reply(client, page) {
   return played(page);
 }
 
+/** A line that goes away moves the end of the chat up. Growing again right after must not look like a reader stepping up. */
+async function keepsFollowing(page) {
+  const below = await page.evaluate(async () => {
+    const pane = document.querySelector('.thread'), messages = pane.querySelector('.messages');
+    const frames = async count => { while (count--) await new Promise(done => requestAnimationFrame(done)); };
+    const line = height => Object.assign(document.createElement('div'), { style: 'flex:none;height:' + height + 'px' });
+    const waiting = line(1200), answer = line(1500);
+    pane.scrollTop = pane.scrollHeight;
+    messages.append(waiting);
+    await frames(40);
+    const grown = new Promise(done => {
+      // Runs after the chat's own observer, in the same frame and before the scroll event.
+      const watch = new ResizeObserver(() => { if (waiting.isConnected) return; watch.disconnect(); messages.append(answer); done(); });
+      watch.observe(messages);
+    });
+    await frames(2);
+    waiting.remove();
+    await grown;
+    await frames(40);
+    const left = pane.scrollHeight - pane.clientHeight - pane.scrollTop;
+    answer.remove();
+    await frames(2);
+    return left;
+  });
+  assert.ok(below < 2, 'The chat stopped following ' + below + ' px from its end');
+}
+
 export async function motion(client, page) {
   await launchedHost(client);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -44,6 +71,7 @@ export async function motion(client, page) {
   await record(page);
   const sent = await reply(client, page);
   for (const name of ['sent-words', 'message-in', 'orbit-across', 'fade-in']) assert.ok(sent.includes(name), name + ' did not play. Played: ' + sent);
+  await keepsFollowing(page);
 
   // A click crosses over, and the next clicks land while the picture is still moving, beside the view and in it.
   await nav(page, 'Library').click();
