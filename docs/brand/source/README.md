@@ -9,6 +9,8 @@ One tilted ellipse with a gap around one dot. These drawings are the originals. 
 | `micro.svg` | 16 to 23 px, on a 16 px grid |
 | `lockup.svg` | The mark with the name, 80 px wide or more |
 
+`../logo-on-dark.svg` is the lockup, and `../logo-on-light.svg` is the same drawing for light pages: name and ellipse `#111315`, dot `#8A5A00`, the accent of the light theme.
+
 - Colors in icon files: plate `#111315`, mark `#ECEEF0`, dot `#FFC53D`. In the apps the dot has the chosen accent.
 - In one color, everything is `#ECEEF0` or `#111315`.
 - Keep free space around the mark of twice the width of the dot.

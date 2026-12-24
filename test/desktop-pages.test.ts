@@ -95,13 +95,14 @@ it('keeps the pictures light, at one size and without notes about who made them'
   };
   const folder = 'docs/screenshots/showcase/', names = readdirSync(folder);
   expect(names.sort()).toEqual(['chat', 'fleet-review', 'fleet', 'goal-plan', 'light', 'receipts', 'settings', 'snip', 'usage'].map(name => name + '.png').sort());
-  const files = [...names.map(name => folder + name), 'docs/screenshots/dark/setup.png', 'docs/social-preview.png', 'docs/brand/photo-fares.png', 'docs/media/fleet-run.png'];
+  const files = [...names.map(name => folder + name), 'docs/screenshots/dark/setup.png', 'docs/brand/social-preview.png', 'docs/brand/photo-fares.png', 'docs/media/fleet-run.png'];
   for (const file of files) {
     const { width, height, kinds } = png(file);
     expect(kinds.filter(kind => !['IHDR', 'sRGB', 'IDAT', 'IEND'].includes(kind)), file).toEqual([]);
     if (file.startsWith(folder) && !file.endsWith('snip.png')) expect([width, height], file).toEqual([2560, 1600]);
     expect(statSync(file).size, file).toBeLessThanOrEqual(file.endsWith('/fleet.png') ? 500_000 : 400_000);
   }
+  expect(png('docs/brand/social-preview.png')).toMatchObject({ width: 1280, height: 640 });
   expect(png('docs/media/fleet-run.png')).toMatchObject({ width: 1920, height: 1200 });
   expect(statSync('docs/media/fleet-run.gif').size).toBeLessThanOrEqual(5_000_000);
   expect(statSync('docs/media/fleet-run.mp4').size).toBeLessThanOrEqual(10_000_000);
