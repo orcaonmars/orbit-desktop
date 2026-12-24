@@ -28,7 +28,7 @@ import { codeFonts, codeSizes, fontNameLimit, interfaceFonts, sanitizeFontName, 
 const otherFont = '\u0000other';
 const translatedThemeNames = { system: en.label_system, dark: en.label_night, light: en.label_paper, midnight: en.label_midnight } as const;
 
-const translatedAccentNames = { sun: en.label_sun, tide: en.label_tide, nebula: en.label_nebula, ember: en.label_ember, glacier: en.label_glacier } as const;
+const translatedAccentNames = { signal: en.label_signal, sun: en.label_sun, tide: en.label_tide, nebula: en.label_nebula, ember: en.label_ember, glacier: en.label_glacier } as const;
 
 const translatedReadingFontNames = { sans: en.label_sans, serif: en.label_serif } as const;
 

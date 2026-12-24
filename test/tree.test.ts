@@ -61,7 +61,7 @@ it('migrates a previously saved Orbit 0.1.0 profile without losing its chat, set
     const data = await storage.load();
     expect(data).toMatchObject(legacy);
     expect(ids(activePath(treeOf(data.threads[0])))).toEqual(['user', 'assistant']);
-    expect(data).toMatchObject({ sidebarCollapsed: false, accent: 'tide', readingFont: 'sans' });
+    expect(data).toMatchObject({ sidebarCollapsed: false, accent: 'signal', readingFont: 'sans' });
     await storage.write(data);
     const saved = await readFile(join(directory, 'orbit-v1.json'), 'utf8');
     expect(saved).toContain('"parentId":"user"');
