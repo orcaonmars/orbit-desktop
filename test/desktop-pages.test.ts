@@ -56,6 +56,16 @@ it('shows real screens, one primary action and no decoration', () => {
   expect(text('docs/site/desktop.css')).not.toMatch(/gradient|box-shadow|text-shadow|blur\(/);
 });
 
+it('uses the colors of the app in the dark theme', () => {
+  const night = text('src/ui/theme.css').split('\n:root {')[1].split('\n}')[0], page = text('docs/site/desktop.css');
+  const token = (css: string, name: string) => new RegExp('--' + name + ':\\s*(#[0-9a-f]{6})', 'i').exec(css)?.[1].toLowerCase();
+  for (const name of ['bg', 'text', 'muted', 'line', 'field-line', 'accent', 'on-accent']) {
+    expect(token(page, name), name).toMatch(/^#/);
+    expect(token(page, name), name).toBe(token(night, name));
+  }
+  expect(readdirSync('docs/site').sort()).toEqual(['desktop.css', 'fonts', 'mark.svg']);
+});
+
 it('links the code signing policy, and the policy names what Orbit does by itself', () => {
   for (const file of ['README.md', 'README.zh-CN.md']) expect(text(file)).toContain('](docs/CODE-SIGNING-POLICY.md)');
   const policy = text('docs/CODE-SIGNING-POLICY.md');

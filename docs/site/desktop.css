@@ -4,29 +4,31 @@
   font-weight: 400 900;
   font-display: swap;
 }
-/* Schibsted Grotesk throughout, like the app. Tide marks the one primary action. */
+/* Schibsted Grotesk throughout, like the app. Signal marks the one primary action, and the colors are the app’s dark theme. */
 :root {
   color-scheme: dark;
-  --night: #0b0c0d;
-  --text: #f1ede6;
-  --muted: #a9a29a;
-  --line: #2a2c30;
-  --tide: #5fd0bf;
-  --on-tide: #04201c;
+  --bg: #111315;
+  --text: #eceef0;
+  --muted: #a6adb4;
+  --line: #343a40;
+  --field-line: #6e747b;
+  --accent: #ffc53d;
+  --on-accent: #111315;
+  --accent-hover: #ffd36b;
   font: 100% / 1.55 "Schibsted Grotesk", "Segoe UI", system-ui, sans-serif;
-  background: var(--night);
+  background: var(--bg);
   color: var(--text);
   overflow-wrap: anywhere;
 }
 * { box-sizing: border-box; }
 body { max-width: 80rem; margin: auto; padding: 0 clamp(1.125rem, 5vw, 4rem); }
 h1, h2, p, figure { margin: 0; }
-h1 { font-size: clamp(2.5rem, 5.5vw, 4rem); font-weight: 600; line-height: 1.08; letter-spacing: -.025em; text-wrap: balance; }
+h1 { font-size: clamp(2.5rem, 5vw, 4rem); font-weight: 600; line-height: 1.05; letter-spacing: -.03em; text-wrap: balance; }
 h2 { font-size: clamp(1.375rem, 2.2vw, 1.75rem); font-weight: 600; line-height: 1.25; letter-spacing: -.015em; text-wrap: balance; }
 .lead { color: var(--text); font-size: clamp(1.1875rem, 1.8vw, 1.375rem); max-width: 34rem; }
 .facts { display: flex; flex-wrap: wrap; gap: 1rem 3rem; margin: 2rem 0 0; padding-top: 1.25rem; border-top: 1px solid var(--line); max-width: 40rem; }
 .facts dt { color: var(--muted); font-size: .8125rem; }
-.facts dd { margin: .25rem 0 0; font-weight: 550; }
+.facts dd { margin: .25rem 0 0; font-weight: 500; }
 .after { margin-top: 1rem; }
 p { max-width: 40rem; font-size: clamp(1.0625rem, 1.3vw, 1.1875rem); color: var(--muted); text-wrap: pretty; }
 h1 + p, h2 + p, p + p, .actions + p { margin-top: 1rem; }
@@ -34,16 +36,16 @@ strong { color: var(--text); font-weight: 500; }
 .note { font-size: .9375rem; }
 img { display: block; max-width: 100%; height: auto; }
 a { color: var(--text); text-underline-offset: .22em; text-decoration-thickness: 1px; text-decoration-color: var(--muted); }
-a:hover { text-decoration-color: var(--tide); }
-a:focus-visible { outline: 2px solid var(--tide); outline-offset: 4px; }
-.skip { position: absolute; top: .75rem; left: .75rem; padding: .75rem; background: var(--night); }
+a:hover { text-decoration-color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.skip { position: absolute; top: .75rem; left: .75rem; padding: .75rem; background: var(--bg); }
 .skip:not(:focus) { clip-path: inset(50%); pointer-events: none; }
 header, footer, nav, .actions, .brand { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.5rem; }
 header, footer { justify-content: space-between; padding-block: 1.25rem; }
 nav a, .brand { text-decoration: none; padding-block: .65rem; }
 nav a { color: var(--muted); font-size: .9375rem; white-space: nowrap; }
 nav a:hover { color: var(--text); }
-.brand { font-weight: 550; font-size: 1.0625rem; gap: .5rem; }
+.brand { font-weight: 500; font-size: 1.0625rem; gap: .5rem; }
 footer { margin-top: clamp(4rem, 10vw, 8rem); border-top: 1px solid var(--line); padding-block: 2rem 3rem; }
 .actions { margin-top: 2rem; gap: .75rem 1.75rem; }
 .actions a { padding-block: .8rem; }
@@ -51,19 +53,19 @@ footer { margin-top: clamp(4rem, 10vw, 8rem); border-top: 1px solid var(--line);
   display: inline-block;
   border-radius: .55rem;
   padding-inline: 1.25rem;
-  background: var(--tide);
-  color: var(--on-tide);
-  font-weight: 550;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 500;
   text-decoration: none;
 }
-.primary:hover { background: var(--text); }
-.button { display: inline-block; border: 1px solid var(--line); border-radius: .55rem; padding-inline: 1.25rem; font-weight: 550; text-decoration: none; }
-.button:hover { border-color: #4a4d52; }
+.primary:hover { background: var(--accent-hover); }
+.button { display: inline-block; border: 1px solid var(--field-line); border-radius: .55rem; padding-inline: 1.25rem; font-weight: 500; text-decoration: none; }
+.button:hover { border-color: var(--muted); }
 .hero { padding-block: clamp(3.5rem, 9vw, 7rem) clamp(2.5rem, 5vw, 4rem); }
 .feature { padding-block: clamp(4rem, 9vw, 7rem) clamp(1.5rem, 3vw, 2.5rem); }
 .shot a { display: block; }
 .shot img { border: 1px solid var(--line); border-radius: .75rem; }
-.shot a:hover img { border-color: #4a4d52; }
+.shot a:hover img { border-color: var(--muted); }
 /* On a phone, show the working pane of each screenshot instead of a full window too small to read. */
 @media (max-width: 40rem) {
   /* The main area only: 2000 of 2560 pixels holds the whole message column without the sidebar. */
