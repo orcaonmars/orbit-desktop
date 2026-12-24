@@ -82,6 +82,7 @@ The project page keeps its own fonts in [site/fonts](site/fonts).
 - Keep focus visible. Let controls wrap, long text break, and dialogs scroll within the window. Preserve keyboard order and usable controls at 150% and 200%. Test forced colors and reduced motion.
 - Use the existing `--easing` and `--motion-*` tokens: tap 100 ms, follow 128 ms, enter 150 ms, panel 200 ms. Only ongoing work repeats (cycle 1200 ms). Reduced motion shows a stable state with a text equivalent.
 - **Motion.** `src/ui/motion.ts` holds what CSS can't do alone, and loads after the first screen. A press scales a control to .97. A sent message rises out of the box. When a reply finishes, its dot completes the turn and rests, then the buttons, usage line and follow-ups appear. A finished Fleet task closes its ring and pulses once. Tabs fade in 128 ms and main views cross over in 200 ms, after a click only: shortcuts are instant.
+- **Replies being written.** Tokens are painted once a frame. Only a new word fades in; code, math and tables don't. The chat follows only from within 60 px of its end. A wait shows nothing for a second, then the dot, then the seconds from the third one on. One live region says "Still working" every five seconds, and the finished reply is read once. A stopped reply keeps its text and offers Continue.
 - **Reduce motion** in Settings, Appearance sets `data-motion="reduced"` on the page. It adds to the computer's own setting and never overrides it. New motion must stop for both.
 
 ## Screens

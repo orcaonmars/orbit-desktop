@@ -68,7 +68,9 @@ export function useChatFollow(log: RefObject<HTMLDivElement | null>, thread: str
     function scroll() {
       const wasFollowing = following.current;
       const top = pane!.scrollTop;
-      if (pane!.scrollHeight - pane!.clientHeight - top < 2) following.current = true;
+      const below = pane!.scrollHeight - pane!.clientHeight - top;
+      // Coming back near the end follows again. Any step up stops it, however small.
+      if (below < 2 || top >= previous && below < 60) following.current = true;
       else if (top < previous) {
         following.current = false;
         cancelAnimationFrame(frame);

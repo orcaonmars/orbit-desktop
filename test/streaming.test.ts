@@ -1,5 +1,27 @@
 import { describe, expect, it } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createElement } from 'react';
+import ReplyMarkdown, { wordsOf } from '../src/ui/reply-markdown';
 import { streamingBlocks } from '../src/ui/streaming';
+
+describe('words of a reply being written', () => {
+  const words = (text: string) => [...renderToStaticMarkup(createElement(ReplyMarkdown, { words: true, children: text })).matchAll(/<span class="word">([^<]*)<\/span>/g)].map(match => match[1]);
+
+  it('cuts at spaces, and Chinese where a word ends, without losing a character', () => {
+    expect(wordsOf('Low tide, at six.')).toEqual(['Low', ' ', 'tide,', ' ', 'at', ' ', 'six.']);
+    const chinese = '潮水在六点退去。';
+    expect(wordsOf(chinese).join('')).toBe(chinese);
+    expect(wordsOf(chinese).length).toBeGreaterThan(3);
+    expect(wordsOf(chinese).length).toBeLessThan(chinese.length);
+  });
+
+  it('leaves code and tables whole, and a finished reply alone', () => {
+    expect(words('Use **low tide** and `a b`.')).toEqual(['Use', 'low', 'tide', 'and', '.']);
+    expect(words('```\none two\n```')).toEqual([]);
+    expect(words('| A b |\n| --- |\n| c d |')).toEqual([]);
+    expect(renderToStaticMarkup(createElement(ReplyMarkdown, { children: 'Low tide' }))).toBe('<p>Low tide</p>');
+  });
+});
 
 const preview = (text: string) => streamingBlocks(text).join('\n\n');
 

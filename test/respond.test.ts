@@ -4,7 +4,7 @@ import { uploadReview } from '../src/upload-sharing';
 import { defaultData } from '../src/main/history-codec';
 import { HttpStatusError, type streamChat } from '../src/main/provider';
 import { respond } from '../src/main/index';
-import { budgetConnection, closingReply, continuationPrompt, continueReply, recovery } from '../src/main/reply-journal';
+import { bookmark, canResume, budgetConnection, closingReply, continuationPrompt, continueReply, recovery } from '../src/main/reply-journal';
 import { decodeHistory } from '../src/main/history-codec';
 import { continuationLimit, stalledNudge } from '../src/main/continuity';
 import { SaveError } from '../src/main/storage';
@@ -234,6 +234,33 @@ it('a budget can expire in the retry delay without starting another request', as
   expect(thread.messages.at(-1)).toMatchObject({ status: 'error', budgetReached: true });
   expect(thread.resume).toBeUndefined();
   expect(stream).toHaveBeenCalledTimes(1);
+});
+
+it('Continue finishes a stopped reply in place, also with auto-continue off, and only with its own model', async () => {
+  const data = defaultData();
+  data.connections = [{ ...connection }];
+  data.continuity = { autoContinue: false, stallSeconds: 30 };
+  const thread: Thread = { id: 'stop', title: 'Stop', updated: 0, mode: 'chat', connectionId: connection.id, messages: [{ id: 'm', role: 'user', text: 'Hello' }] };
+  data.threads = [thread];
+  const controller = new AbortController();
+  const base = { data, save: async () => {}, prompt: async () => '' };
+  await respond(thread, connection, undefined, () => {}, { ...base, controller, stream: async (_model, _key, _turns, _signal, delta) => {
+    delta('Low tide'); controller.abort(); throw new Error('stopped');
+  } });
+  const stopped = thread.messages.at(-1)!;
+  expect(stopped).toMatchObject({ status: 'cancelled', text: 'Low tide' });
+  expect(canResume(stopped)).toBe(true);
+  const saved = budgetConnection(data, thread)!;
+  expect(saved).toMatchObject(connection);
+  await respond(thread, saved, undefined, () => {}, { ...base, controller: new AbortController(), stream: async (_model, _key, _turns, _signal, delta) => {
+    delta(' is at six.'); return { content: ' is at six.', calls: [], tokens: 3 };
+  } }, { resume: bookmark(thread, saved, stopped, 0, 0), asked: true });
+  expect(thread.messages).toHaveLength(2);
+  expect(thread.messages.at(-1)).toMatchObject({ id: stopped.id, status: 'done', text: 'Low tide is at six.' });
+  expect(canResume(thread.messages.at(-1))).toBe(false);
+  // A changed address must never receive the partial reply.
+  Object.assign(stopped, { status: 'cancelled', budgetSource: '0'.repeat(64) });
+  expect(budgetConnection(data, thread)).toBeUndefined();
 });
 
 it('a stop while waiting revokes the restart journal', async () => {

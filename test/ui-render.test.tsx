@@ -202,7 +202,6 @@ describe('visuals', () => {
 
   it('describes how long the model thought', () => {
     expect(renderToStaticMarkup(<ThoughtLine/>)).toBe('');
-    expect(renderToStaticMarkup(<ThoughtLine running/>)).toContain('Thinking');
     expect(renderToStaticMarkup(<ThoughtLine text="hmm" milliseconds={1999}/>)).toContain('Thought for a moment');
     expect(renderToStaticMarkup(<ThoughtLine text="hmm" milliseconds={12_400}/>)).toContain('Thought for 12 seconds');
   });

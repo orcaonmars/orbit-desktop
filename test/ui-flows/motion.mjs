@@ -27,8 +27,10 @@ async function reply(client, page) {
   await played(page);
   await button(page, 'Send message').click();
   await visible(page.locator('.assistant-row[aria-busy="true"] .markdown strong'));
+  assert.ok(await page.locator('.assistant-row[aria-busy="true"] .word').count() > 3, 'Each new word has its own fade');
   await client.evaluate(({ app }) => app.flowProbe.finishReply());
   await visible(page.locator('.last-reply').getByText('tide table'));
+  assert.equal(await page.locator('.word').count(), 0, 'A finished reply is plain text again');
   await wait(page, 900);
   assert.equal(await page.locator('.sent-words, .settling, [data-landed]').count(), 0, 'Decoration must leave the page when it ends');
   assert.equal(await page.locator('.last-reply .assistant-marker svg').count(), 1);
