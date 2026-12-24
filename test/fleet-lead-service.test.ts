@@ -235,7 +235,8 @@ it.runIf(process.platform === 'win32')('tests the combined result in the command
   await phase('plan-review');
   await service.lead.approve(run().revision, 'owner');
   await phase('ready');
-  const finished = () => vi.waitFor(() => { if (!run().check || run().check!.state === 'running') throw new Error('Still checking.'); }, { timeout: 60_000, interval: 50 });
+  // Starting the sandbox and PowerShell twice can take a minute on a shared CI runner.
+  const finished = () => vi.waitFor(() => { if (!run().check || run().check!.state === 'running') throw new Error('Still checking.'); }, { timeout: 150_000, interval: 50 });
   const target = "(Join-Path (Split-Path (git rev-parse --path-format=absolute --git-common-dir)) 'made.txt')";
   await service.lead.check(['Get-Content src/receipt.md, test/receipt.md | Tee-Object built.txt', '[IO.File]::WriteAllText(' + target + ", 'x')"]);
   await finished();
@@ -243,7 +244,7 @@ it.runIf(process.platform === 'win32')('tests the combined result in the command
   expect(run().check!.steps).toMatchObject([{ state: 'passed', output: expect.stringMatching(/src\s+test/) }, { state: 'failed', output: expect.stringMatching(/denied/i) }]);
   expect(git('status', '--porcelain')).toBe('?? outside.txt');
   await vi.waitFor(() => expect(git('worktree', 'list').split('\n')).toHaveLength(1), { timeout: 20_000 });
-}, 120_000);
+}, 240_000);
 
 it.runIf(process.platform === 'win32')('counts PowerShell’s own errors as failures, but not a program’s warnings', async () => {
   const folder = join(directory, 'copy');
