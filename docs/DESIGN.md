@@ -1,7 +1,7 @@
 # Orbit Desktop · Observatory
 
 A graphite desk with a single sea-green signal. The active thread gets a short
-neutral line. On an empty desk the moon and greeting follow local time.
+neutral line. An empty desk shows the model's name.
 In Fleet, the same arc belongs to the work. No wallpaper, neon wash,
 stock dashboards or ornamental animation.
 
@@ -65,7 +65,7 @@ Set values once in [theme.css](../src/ui/theme.css), never in a panel.
 | Depth | Night: `--bg` #111315, `--sidebar` #15181B, `--surface` #1B1E22. Use `--inset` for a quiet row and `--raised` for the editor. Thin `--rule` lines beat nested cards. |
 | Signal | `--accent` #FFC53D (#8A5A00 in the light theme) only for the one primary action on a screen (send, save, start), inline links, progress and focus. Selection, New chat, toggles and section marks stay neutral: `--surface-2` with `--text`. Pair `--accent-fill` with `--on-accent`. Saved appearance choices remap roles, never stack colors. Sun, Tide, Nebula, Ember and Glacier stay in Settings. The default is `defaultAccent` in [shared.ts](../src/shared.ts) and the base colors in theme.css. |
 | Meaning | Off-white text, muted support, faint labels. Edges of inputs and controls use `--field-line`, dividers `--line`. In code, keywords follow the accent. `--positive`, `--warning` and `--negative` only reinforce words. Anything that waits for the person or warns uses `--warning`, never the accent. Syntax, diffs, user swatches and attachments retain their own meaning. |
-| Type | Schibsted Grotesk for everything, including greetings, empty-state headings and page titles. Commit Mono only for code, numbers and telemetry. There is no third typeface. Respect the selected interface face. `--type-*`: micro 11, label 12, note 13, UI 14, reading 16, title 18, number 24, heading 32, greeting 44, and no size outside them. Use sentence case, 400 for body, 500 for buttons and emphasis in a line, and 600 for titles. Tabular digits for changing values. |
+| Type | Schibsted Grotesk for everything, including empty-state headings and page titles. Commit Mono only for code, numbers and telemetry. There is no third typeface. Respect the selected interface face. `--type-*`: micro 11, label 12, note 13, UI 14, reading 16, title 18, number 24, heading 32, and no size outside them. Use sentence case, 400 for body, 500 for buttons and emphasis in a line, and 600 for titles. Tabular digits for changing values. |
 | Space | `--space-1/2/3/4/5/6/8/12`: 4, 8, 12, 16, 20, 24, 32, 48 px, on a 4 px grid. `--space-half`, 2 px, only nudges a hairline or an icon into optical alignment. Pair a close label with its field; leave more room between groups. If something feels cramped, add a step, not a pixel. |
 | Shape | `--radius-tiny/small/control/card/panel`: 4, 6, 10, 16, 20 px, and `--radius-pill` for round buttons and dots. Keys and swatches are tiny, chips small, buttons, inputs, menus and thumbnails control, cards card, dialogs and the composer panel. |
 | Elevation | Depth comes from a step in surface and a 1 px line. Only menus, popovers and dialogs cast a shadow (`--menu-shadow`). The composer is `--raised` with a line. No glow, gradient or blur behind content. |
@@ -87,7 +87,8 @@ The project page keeps its own fonts in [site/fonts](site/fonts).
 
 ## Screens
 
-- **Empty chat.** A quiet greeting, then only what Orbit can do: a drop zone for any number of screenshots, the last three chats, the phone link. No suggestion cards, no illustration.
+- **Empty chat.** The model's name as the title, over the message box and as wide as it. One thing stands out: the drop row for screenshots and files. An assistant's own prompts and the phone link are plain rows. No greeting, no recent chats (the sidebar has them), no illustration.
+- **Answers can be wrong.** Said on the first page of setup and in Settings, About Orbit. Never under the message box.
 - **Settings.** A section list on the left, flat sections on the right split by a rule. Sub-options are plain rows in a list, not boxes inside boxes. One primary button per section, at most. One line of help per setting and one **Advanced** disclosure per section, at most. Safety switches and warnings about money, keys, commands or data leaving the PC never go in Advanced; an advanced option keeps its own warning beside it.
 - **Reply cost.** One muted line under a reply. The newest reply's line is telemetry in the code face: model, tokens, cost and time, with unknown parts left out. Hover or focus opens the details. An unknown cost says so.
 - **Thinking.** One dot travels a tilted hairline ellipse in 1.2 seconds. Without motion the dot rests and the word "Thinking" stands beside it.

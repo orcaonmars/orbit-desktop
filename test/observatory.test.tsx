@@ -60,7 +60,7 @@ describe('Observatory', () => {
   });
 
   it('keeps the empty chat free of template suggestion cards', () => {
-    const html = renderToStaticMarkup(<EmptyChat name="Long name" setPrompt={() => undefined} attach={() => undefined}/>);
+    const html = renderToStaticMarkup(<EmptyChat model="A long model name" setPrompt={() => undefined} attach={() => undefined}/>);
     expect(html).not.toContain('class="horizon"');
     expect(html).not.toContain('class="starter"');
     expect(html.match(/<button/g)).toHaveLength(1);

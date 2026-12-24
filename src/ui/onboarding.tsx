@@ -253,6 +253,7 @@ export function Onboarding({ connections, onFinish, onSkip }: {
         </form>}
         {busy && <p className="onboard-status" role="status">{busy}</p>}
         {error && <p id="onboard-error" className="onboard-status error" role="alert">{error}</p>}
+        {!choice && <p className="muted font-note">{uiText(en.answers_can_be_wrong_double_check_anything_important)}</p>}
         <footer className="onboard-footer">
           {choice && <button type="button" className="secondary" disabled={waiting} onClick={() => {
             setChoice(undefined); setConnection(undefined); setKey(''); setModels([]); clearResult();

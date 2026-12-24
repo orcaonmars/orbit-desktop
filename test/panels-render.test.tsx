@@ -4,7 +4,7 @@ import { maxDraftPhotos, maxDraftUploads, type Connection, type Persona } from '
 import type { SlashCommand } from '../src/composer';
 import { RiskList, SummaryNotice, TodoPanel } from '../src/ui/agent-panels';
 import { ComposerMenu, commandOptions, composerMenuId, optionId, pathOptions } from '../src/ui/composer-menu';
-import { EmptyChat, EmptyTask, when } from '../src/ui/empty-chat';
+import { EmptyChat, EmptyTask, modelTitle } from '../src/ui/empty-chat';
 import { ModelMenu } from '../src/ui/model-menu';
 import { Palette, paletteOptionId } from '../src/ui/palette';
 import { Syntax } from '../src/ui/syntax';
@@ -84,31 +84,29 @@ describe('EmptyTask', () => {
 });
 
 describe('EmptyChat', () => {
-  const recent = [
-    { id: 'a', title: 'Observation totals', updated: Date.now() - 5 * 60_000 },
-    { id: 'b', title: 'Update the field guide', updated: Date.now() - 3 * 3_600_000 },
-  ];
-
-  it('offers the drop zone, recent chats and the phone link, with no suggestion cards', () => {
-    const html = renderToStaticMarkup(<EmptyChat setPrompt={noop} attach={noop} recent={recent} openChat={noop}
-      phonePaired={false} openPhone={noop}/>);
+  it('is titled with the model and offers the drop row and the phone link, with nothing the sidebar already has', () => {
+    const html = renderToStaticMarkup(<EmptyChat model="qwen3:8b" setPrompt={noop} attach={noop} phonePaired={false} openPhone={noop}/>);
+    expect(html).toContain('<h1><bdi>qwen3:8b</bdi></h1>');
     expect(html).toContain('class="drop-zone"');
-    expect(html).toContain('Pick up where you left off');
-    expect(html).toContain('<span>Observation totals</span><small>5 min ago</small>');
-    expect(html).toContain('<span>Update the field guide</span><small>3 h ago</small>');
     expect(html).toContain('Pair your phone');
-    expect(html).not.toContain('class="starter"');
+    expect(html).not.toMatch(/Good (?:morning|afternoon|evening)|Still up|Pick up where|class="starter"/);
+  });
+
+  it('asks for a model when there is none, and names the sign-in when the plan picks the model', () => {
+    expect(renderToStaticMarkup(<EmptyChat setPrompt={noop}/>)).toContain('<h1>Choose a model</h1>');
+    expect(modelTitle('default', { name: 'ChatGPT' })).toBe('ChatGPT');
+    expect(modelTitle('qwen3:8b', { name: 'Ollama' })).toBe('qwen3:8b');
+    expect(modelTitle('')).toBeUndefined();
+    expect(modelTitle(undefined, { name: 'Ollama' })).toBeUndefined();
   });
 
   it('says when the phone is already paired', () => {
     expect(renderToStaticMarkup(<EmptyChat setPrompt={noop} phonePaired openPhone={noop}/>)).toContain('Your phone is paired');
   });
 
-  it('puts the screenshot action first, then at most three chats, with the real limits in one line', () => {
-    const many = ['a', 'b', 'c', 'd', 'e'].map((id, index) => ({ id, title: 'Chat ' + id, updated: Date.now() - index * 60_000 }));
-    const html = renderToStaticMarkup(<EmptyChat setPrompt={noop} attach={noop} recent={many} openChat={noop} openPhone={noop}/>);
+  it('puts the screenshot action first, with the real limits in one line', () => {
+    const html = renderToStaticMarkup(<EmptyChat setPrompt={noop} attach={noop} openPhone={noop}/>);
     expect(html.indexOf('<button')).toBe(html.indexOf('<button type="button" class="drop-zone"'));
-    expect(html.match(/<span>Chat \w<\/span>/g)).toEqual(['<span>Chat a</span>', '<span>Chat b</span>', '<span>Chat c</span>']);
     expect(count(html, `<span>Up to ${maxDraftPhotos} photos, read in batches, or ${maxDraftUploads} files.</span>`)).toBe(1);
   });
 
@@ -120,26 +118,17 @@ describe('EmptyChat', () => {
     expect(html).toContain('<span>Quiz me</span><small>Five quick questions</small>');
   });
 
-  it('shows nothing extra for an assistant with no prompts and no history', () => {
+  it('shows nothing extra for an assistant with no prompts', () => {
     const persona: Persona = { name: 'Plain', instructions: '', tagline: '', greeting: '', starters: [] };
     expect(count(renderToStaticMarkup(<EmptyChat persona={persona} setPrompt={noop}/>), 'class="empty-row"')).toBe(0);
   });
 
-  it('keeps the greeting in a project and names it', () => {
-    const html = renderToStaticMarkup(<EmptyChat projectName="Thesis" setPrompt={noop} attach={noop} recent={recent} openChat={noop}/>);
-    expect(html).toMatch(/<h1>(?:Good morning|Good afternoon|Good evening|Still up\?)<\/h1>/);
+  it('keeps the model as the title in a project and names the project', () => {
+    const html = renderToStaticMarkup(<EmptyChat model="qwen3:8b" projectName="Thesis" setPrompt={noop} attach={noop}/>);
+    expect(html).toContain('<h1><bdi>qwen3:8b</bdi></h1>');
     expect(html).toContain('<strong>Thesis</strong>');
     expect(html).toContain('Chats here use this project&#x27;s instructions and files.');
     expect(html).not.toContain('class="drop-zone"');
-  });
-});
-
-describe('when', () => {
-  const now = Date.UTC(2026, 11, 18, 12);
-  it('reads recent times plainly', () => {
-    expect(when(now - 20_000, now)).toBe('Just now');
-    expect(when(now - 12 * 60_000, now)).toBe('12 min ago');
-    expect(when(now - 26 * 3_600_000, now)).toBe('Yesterday');
   });
 });
 

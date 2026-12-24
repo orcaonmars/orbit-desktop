@@ -82,6 +82,7 @@ export const settingsSections = [
   ['settings-keys', en.fleet_keys], ['settings-mcp', en.mcp_servers], ['drive-title', en.drive_for_windows],
   ['settings-approvals', en.workspace_approvals], ['settings-continuity', en.keep_work_going], ['settings-appearance', en.appearance],
   ['settings-profile', en.personal], ['settings-memory', en.memory], ['settings-profiles', en.profiles], ['settings-archive', en.archived_chats],
+  ['settings-about', en.about_orbit],
 ] as const;
 
 export default function Settings({ data, voiceMissing, update, close, runSetup, unarchive, deleteChat, openWhatsNew, focusDrive, onDriveFocus, focusConnection, onConnectionFocus }: {
@@ -254,21 +255,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
             if (snipKey) void updateQuick({ ...quick, snipKey });
           }}>{snipKeys.map(key => <option key={key}>{key}</option>)}</select></label>
         </div>
-        {data.updatable && <div className="settings-toggle">
-          <label className="checkbox"><input type="checkbox" role="switch" checked={Boolean(data.checkUpdates)} onChange={event => {
-            const value = event.target.checked;
-            void window.orbit.checkUpdates(value).then(result => result.ok ? update(current => ({ ...current, checkUpdates: value })) : setPreferenceError(result.error)).catch(preferenceFailed);
-          }}/>{uiText(en.check_for_updates)}</label>
-          <p className="muted font-note">{uiText(en.check_for_updates_note)}</p>
-        </div>}
         {voiceMissing && <p className="muted">{uiText(voiceHint)}</p>}
-        <div>
-          <button type="button" className="secondary" onClick={() => {
-            void window.orbit.copyDiagnostics().then(result => result.ok ? setDiagnosed(true) : setPreferenceError(result.error)).catch(preferenceFailed);
-          }}>{uiText(diagnosed ? en.copied : en.copy_diagnostics)}</button>
-          <p className="muted font-note">{uiText(en.copy_diagnostics_note)}</p>
-        </div>
-        {openWhatsNew && <button type="button" className="secondary whats-new-reopen" onClick={openWhatsNew}>{uiText(en.what_s_new)}</button>}
       </section>
       <section className="setting-card" role="group" aria-labelledby="settings-connection">
         <div className="section-label"><div><h2 id="settings-connection">{uiText(en.model_connection)}</h2><p>{uiText(en.connect_to_a_model_you_already_use)}</p></div></div>
@@ -428,6 +415,23 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
       <Memory data={data} update={update}/>
       <ProfileSettings/>
       <ArchivedChats chats={data.threads.filter(chat => chat.archived)} unarchive={unarchive} remove={deleteChat}/>
+      <section className="setting-card about-orbit" role="group" aria-labelledby="settings-about">
+        <div className="section-label"><div><h2 id="settings-about">{uiText(en.about_orbit)}</h2><p>{uiText(en.answers_can_be_wrong_double_check_anything_important)}</p></div></div>
+        {data.updatable && <div className="settings-toggle">
+          <label className="checkbox"><input type="checkbox" role="switch" checked={Boolean(data.checkUpdates)} onChange={event => {
+            const value = event.target.checked;
+            void window.orbit.checkUpdates(value).then(result => result.ok ? update(current => ({ ...current, checkUpdates: value })) : setPreferenceError(result.error)).catch(preferenceFailed);
+          }}/>{uiText(en.check_for_updates)}</label>
+          <p className="muted font-note">{uiText(en.check_for_updates_note)}</p>
+        </div>}
+        <div>
+          <button type="button" className="secondary" onClick={() => {
+            void window.orbit.copyDiagnostics().then(result => result.ok ? setDiagnosed(true) : setPreferenceError(result.error)).catch(preferenceFailed);
+          }}>{uiText(diagnosed ? en.copied : en.copy_diagnostics)}</button>
+          <p className="muted font-note">{uiText(en.copy_diagnostics_note)}</p>
+        </div>
+        {openWhatsNew && <button type="button" className="secondary whats-new-reopen" onClick={openWhatsNew}>{uiText(en.what_s_new)}</button>}
+      </section>
       </div>
       </div>
     </div>

@@ -1,21 +1,7 @@
 import * as en from './locales/en';
-import { interfaceLanguage, message as uiText } from './locale';
-import { useEffect, useState } from 'react';
+import { message as uiText } from './locale';
 import { maxDraftPhotos, maxDraftUploads, type Persona } from '../shared';
-import { greeting } from './horizon';
 import { Icon, iconName } from './visuals';
-
-export type RecentChat = { id: string; title: string; updated: number };
-
-/** "Just now", "12 min ago", "3 h ago", "Yesterday", then the date. */
-export function when(updated: number, now: number): string {
-  const minutes = Math.max(0, Math.round((now - updated) / 60_000));
-  if (minutes < 1) return uiText(en.label_just_now);
-  if (minutes < 60) return uiText(en.label_0_min_ago, minutes);
-  if (minutes < 24 * 60) return uiText(en.label_0_h_ago, Math.round(minutes / 60));
-  if (minutes < 48 * 60) return uiText(en.label_yesterday);
-  return new Date(updated).toLocaleDateString(interfaceLanguage(), { month: 'short', day: 'numeric' });
-}
 
 export function EmptyTask({ hasWorkspace, openFolder }: { hasWorkspace: boolean; openFolder: () => void }) {
   return <div className="welcome task-welcome">
@@ -30,18 +16,19 @@ export function EmptyTask({ hasWorkspace, openFolder }: { hasWorkspace: boolean;
   </div>;
 }
 
-export function EmptyChat({ persona, name, projectName, setPrompt, attach, recent = [], openChat, phonePaired, openPhone }: {
-  persona?: Persona; name?: string; projectName?: string; setPrompt: (text: string) => void; attach?: () => void;
-  recent?: RecentChat[]; openChat?: (id: string) => void; phonePaired?: boolean; openPhone?: () => void;
+/** What the empty chat is titled. A plan sign-in says "default", which names no model, so its connection is shown. */
+export function modelTitle(model?: string, connection?: { name: string }): string | undefined {
+  return model === 'default' ? connection?.name : model || undefined;
+}
+
+export function EmptyChat({ model, persona, projectName, setPrompt, attach, phonePaired, openPhone }: {
+  /** The model that answers here, or the connection's name when the model is left to the provider. */
+  model?: string; persona?: Persona; projectName?: string; setPrompt: (text: string) => void; attach?: () => void;
+  phonePaired?: boolean; openPhone?: () => void;
 }) {
-  const [date, setDate] = useState(() => new Date());
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDate(new Date()), 60_000 - Date.now() % 60_000);
-    return () => window.clearTimeout(timer);
-  }, [date]);
   const starters = persona?.starters ?? [];
   return <div className="welcome empty-chat">
-    <h1>{greeting(date, name)}</h1>
+    <h1>{model ? <bdi>{model}</bdi> : uiText(en.choose_a_model)}</h1>
     {projectName && <p><strong>{projectName}</strong><br/>{uiText(en.chats_here_use_this_project_s_instructions_and_files)}</p>}
     {!projectName && <>
       {attach && <button type="button" className="drop-zone" onClick={attach}>
@@ -53,12 +40,6 @@ export function EmptyChat({ persona, name, projectName, setPrompt, attach, recen
         <h2>{persona?.name}</h2>
         {starters.map(card => <button type="button" className="empty-row" key={card.title} onClick={() => setPrompt(card.prompt)}>
           <Icon name={iconName(card.icon)} size={16}/><span>{card.title}</span><small>{card.hint}</small>
-        </button>)}
-      </section>}
-      {recent.length > 0 && openChat && <section className="empty-list" aria-label={uiText(en.recent_chats)}>
-        <h2>{uiText(en.pick_up_where_you_left_off)}</h2>
-        {recent.slice(0, 3).map(chat => <button type="button" className="empty-row" key={chat.id} onClick={() => openChat(chat.id)}>
-          <Icon name="chat" size={16}/><span>{chat.title || uiText(en.untitled_chat)}</span><small>{when(chat.updated, date.getTime())}</small>
         </button>)}
       </section>}
       {openPhone && <button type="button" className="empty-row phone-link" onClick={openPhone}>

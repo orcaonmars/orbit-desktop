@@ -39,7 +39,7 @@ describe('settings sections', () => {
   it('shows every section heading in order', () => {
     const html = render(defaultData());
     const headings = [...html.matchAll(/<h2(?: [^>]*)?>([^<]*)<\/h2>/g)].map(match => match[1]);
-    expect(headings).toEqual(['General', 'Model connection', 'Fleet keys', 'MCP servers', 'Screen and voice control', 'File and command approvals', 'Commands Orbit never runs', 'Full autonomy', 'Resume interrupted replies', 'Appearance', 'Personal', 'Memory', 'Profiles', 'Archived chats']);
+    expect(headings).toEqual(['General', 'Model connection', 'Fleet keys', 'MCP servers', 'Screen and voice control', 'File and command approvals', 'Commands Orbit never runs', 'Full autonomy', 'Resume interrupted replies', 'Appearance', 'Personal', 'Memory', 'Profiles', 'Archived chats', 'About Orbit']);
   });
 
   it('offers update checks only in a copy that can update itself, and never turned on before an answer', () => {
@@ -54,7 +54,7 @@ describe('settings sections', () => {
       const saved = connection(kind);
       const html = render({ ...defaultData(), connections: [saved], activeConnection: saved.id });
       const sections = html.split('<section class="setting-card').slice(1);
-      expect(sections).toHaveLength(14);
+      expect(sections).toHaveLength(15);
       for (const section of sections) expect(count(section, '<details')).toBeLessThanOrEqual(1);
       expect(count(html, '<details')).toBe(3);
       expect(count(html, '<summary>Advanced<')).toBe(3);
@@ -86,6 +86,12 @@ describe('settings sections', () => {
   it('only offers the what is new button when there is a way to open it', () => {
     expect(render(defaultData(), false, noop)).toContain('>What&#x27;s new</button>');
     expect(render(defaultData())).not.toContain('whats-new-reopen');
+  });
+
+  it('says that answers can be wrong once, in About Orbit', () => {
+    const html = render(defaultData());
+    expect(html.match(/Answers can be wrong/g)).toHaveLength(1);
+    expect(html.indexOf('Answers can be wrong')).toBeGreaterThan(html.indexOf('id="settings-about"'));
   });
 
   it('shows a quick ask problem as an alert tied to the shortcut picker', () => {
