@@ -26,7 +26,8 @@ controls; they do not use a model, capture your screen or move the pointer.
    desktop, sign-in and UAC screens and Orbit itself are always refused.
 2. Enter a short request. The model sees numbered controls with their kind and a short name. Names that
    look like addresses, links, long numbers or private text are hidden, and field values, document text
-   and window titles are never sent. Optional images show a masked overview.
+   and window titles are never sent. **Share a picture of the window with the model** is off by default. With it on, the
+   model sees that one window as it looks, text included. See [Pictures of the window](#pictures-of-the-window).
 3. Keep **Dry-run** (the default) for one proposed step with no input. **Guide** can mark up to
    three visible controls with boxes, rings or arrows, in the order listed in the companion.
    The click-through marks last up to eight seconds. Esc or moving the mouse dismisses them.
@@ -72,6 +73,16 @@ saved to the conversation. Phone requests and queued messages cannot start this 
 
 A model can plan up to six steps in one reply. Each runs only when its whole line has arrived and the Windows helper has
 found the same window with the same controls. If anything changed, the rest is dropped and Drive reads the window again.
+
+### Pictures of the window
+
+The picture holds only the chosen window, even when another one covers it. Password fields, fields with a private name and password
+manager pages are blacked out before the picture is made smaller, and the picture is dropped if one of them moved meanwhile.
+Other private text in the window isn't found, so don't share a picture of it. Pictures are never saved. Tasks never send one.
+
+With an Anthropic, OpenAI or Google connection, current models choose steps with that service's own computer tool. Every other
+model writes Orbit's own lines. Either way a click must land on, or within 8 pixels of, a control Windows listed; otherwise it is
+refused. Double clicks, right clicks, dragging and key combinations are never used. If the service wants a step confirmed, it waits for F8.
 
 ### Fast commands
 
@@ -239,7 +250,7 @@ Physical Windows checks are separate from automated fixture coverage.
 | Speech inputs | Microphone selection, WAV files, voice activity, partial/final transcripts, configurable language, retry/error feedback | Windows system input and installed speech languages, max 12-second held clip, local accepted phrase and text review. Settings explains recognition errors. No WAV file ingestion or planning from partial speech. |
 | Speech engines | Cloud transcription, local loopback Whisper, on-device Parakeet/Canary/Whisper, download status, cache reuse/remove, language choice | On-PC recognition by default, using installed Windows speech packs. Windows manages packs and devices. Optional reviewed transcription through the selected compatible audio connection only. No bundled model runtime, remote fallback or secondary recipient. |
 | Spoken replies | Off by default, local or cloud playback, voice and rate choices, samples, stop and avoid mic echo | Local read-aloud for chat answers and opt-in spoken Guide marks using the installed Windows voice. Guide narration is off by default, stops on dismissal, continues silently if speech is unavailable, and never starts the mic. |
-| Capture and disclosure | Whole display or private app, changed frames, app exclusion, hide own windows, recipient/capture indicators and disclosure | Only the verified foreground window, app allow/deny lists, visible indicator, changed masked samples when chosen, and request destination in Drive setup. One-time screen questions show a separate share dialog. No whole-screen or continuous unattended stream. |
+| Capture and disclosure | Whole display or private app, changed frames, app exclusion, hide own windows, recipient/capture indicators and disclosure | Only the verified foreground window, app allow/deny lists, visible indicator, a picture of that window with private fields blacked out when chosen, and request destination in Drive setup. One-time screen questions show a separate share dialog. No whole-screen or continuous unattended stream. |
 | Native visibility and geometry | Window capture permissions, target/owner identity, secure text omission, multi-display and scaled frames, revalidation | Checks the signed-in desktop and exact app/window before inspecting any controls. Refuses secure areas and app exclusions, hides private names, verifies target identity and spans across monitors. Native fixture covers 125%, 150% and 200%, negative origin, seams and gaps. |
 | Per-app notes and memory | Owner-written notes scoped by app, view/edit/remove, optional local memories and recent task summaries sent with a request | Up to ten short program-specific notes; choose to include the matching note for this request only. The selected model gets it only when planning in that app. No automatic memory from screen, voice or actions and no cross-app sharing. |
 | Recent tasks, history and replay | History, status, copy logs, replay in dry-run, store named routines from successful actions | Recent Drive steps in the corner. Save owner-written requests and load them into a new Dry-run with images and optional sharing off. No action recordings, cached approvals or coordinate replay. |
@@ -253,8 +264,8 @@ Physical Windows checks are separate from automated fixture coverage.
 | Accounts and provider catalogs | OS-protected keys, separate account choice, environment wiring for terminal clients, live and cached model catalogs, provider pings | Orbit's OS-protected storage, provider bindings and connection tests. Ollama discovery and model pulls are shared app settings. No new environment-based key import, remote provider probe on view open, or unreviewed second destination. |
 | Setup, permissions and offline demo | Native permission walkthrough, data disclosure, permission doctor and plain next steps, repeat onboarding, scripted no-key demo | Drive setup check validates the signed-in desktop without reading it, shows the selected destination, and links the user back to Test connection. Three offline Settings fixtures show a highlight, a review and an app denial without model, capture or input. |
 | Instant commands | Scroll, scroll again, next/previous tab, zoom, key chords, pointer clicks, typing, opening apps/files/sites and mail drafts | Exact named controls, visible navigation buttons and tabs, bounded scroll including small increments, and reviewed literal typing. New exact phrases still require review. No implicit replay, arbitrary key chords, pointer gestures, app or link launch, or shell commands. |
-| Streamed planner | Line-based commands, streamed preview and dispatch, settled-state checks, numbered accessibility references, pointer and coordinate fallback | Up to six complete lines per reply, each checked against the current window and its own level before it runs. Any change drops the rest. No executing a partial line, coordinate guess or held gesture. |
+| Streamed planner | Line-based commands, streamed preview and dispatch, settled-state checks, numbered accessibility references, pointer and coordinate fallback | Up to six complete lines per reply, each checked against the current window and its own level before it runs. Any change drops the rest. A place in a picture counts only when it lands on a listed control. No executing a partial line, bare coordinate or held gesture. |
 | Separate decision and pointer models | Offline heuristics; structured decisions; dedicated decision backends; optional Dexter pointer grounding, additional provider selection | Local deterministic app, control and approval checks. No other model can grant permission or receive a second copy of a screen for risk or pointer decisions. |
-| Realtime and computer-use preview | Always-on voice and frame stream, OpenAI Realtime/Gemini Live and experimental Qwen; model tools, alternate planners, computer-use adapter | Not enabled: one user-started, bounded request, completed voice review before planning, and the same native approval. No always-on audio/capture or remote coordinates. |
+| Realtime and computer-use preview | Always-on voice and frame stream, OpenAI Realtime/Gemini Live and experimental Qwen; model tools, alternate planners, computer-use adapter | The computer tools of Anthropic, OpenAI and Google can choose steps from a shared picture, under the same levels. No Realtime or Live session drives an app, and no always-on audio or capture. |
 | Local brain, tool server and headless clients | Loopback brain, optional remote service and protocol, MCP observation and control, CLI planner/doctor/replay, Windows and Linux headless integration | No new external screen/control server or headless capture. Existing local task access stays opt-in, previews by default and still requires local review. The offline demo and native fixture provide repeatable checks without access to real screens or input. |
 | Install and maintenance | macOS bundle, unsigned setup notes, signed-update check and rollback design, Windows MSI and Linux AppImage previews | Windows installer/portable artifact and update check are separate Orbit Desktop work. No new release, port, security permission exception or copied installer in Drive. |

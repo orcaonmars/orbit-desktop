@@ -118,8 +118,11 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
       {!busy && <TalkButton connection={connection} setGoal={setGoal} setActive={setSpeaking}/>}
       {mode !== 'semantic' && Boolean(notes?.length) && <label className="checkbox"><input type="checkbox" checked={useNotes} disabled={busy}
         onChange={event => setNoteConsent(event.target.checked ? notesScope : '')}/>{uiText(en.share_the_matching_app_note_for_this_request)}</label>}
-      {mode !== 'semantic' && <label className="checkbox"><input type="checkbox" checked={vision} disabled={busy}
-        onChange={event => setVision(event.target.checked)}/>{uiText(en.include_changed_masked_images_for_a_vision_model)}</label>}
+      {mode !== 'semantic' && <>
+        <label className="checkbox"><input type="checkbox" checked={vision} disabled={busy} aria-describedby="drive-picture-note"
+          onChange={event => setVision(event.target.checked)}/>{uiText(en.share_a_picture_of_the_window_with_the_model)}</label>
+        <p id="drive-picture-note" className="muted">{uiText(en.the_model_sees_the_window_as_it_looks)}</p>
+      </>}
       {mode === 'guide' && <label className="checkbox"><input type="checkbox" checked={speakGuide} disabled={busy}
         onChange={event => setSpeakGuide(event.target.checked)}/>{uiText(en.read_the_guide_marks_aloud_on_this_pc)}</label>}
       <p className="muted">{mode === 'dry' ? uiText(en.preview_one_step_without_sending_input)

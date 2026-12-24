@@ -96,8 +96,49 @@ internal static partial class Drive {
         items[1].x = 1;
         Check(Shape(items) != shape);
     }
+    // Masks are painted at full size, before a picture is scaled, and the marks land on the controls.
+    static void VerifyPicture() {
+        var bounds = new Rectangle(-2560, -100, 2560, 1440);
+        var items = new List<Target> {
+            new Target { kind = "button", label = "Plus", x = -2360, y = 100, width = 400, height = 200 },
+            new Target { kind = "text field", label = "Search", x = -1000, y = 900, width = 300, height = 60 }
+        };
+        var secrets = new List<Rectangle> { new Rectangle(-1960, 500, 300, 40) };
+        Size size;
+        string png;
+        using (var full = new Bitmap(bounds.Width, bounds.Height)) {
+            using (var g = Graphics.FromImage(full)) {
+                g.Clear(Color.White);
+                g.FillRectangle(Brushes.Red, new Rectangle(600, 600, 300, 40));
+                g.FillRectangle(Brushes.Lime, new Rectangle(200, 200, 400, 200));
+            }
+            png = Picture(full, bounds, items, secrets, 1920, 3700, out size);
+            Check(full.GetPixel(595, 595).ToArgb() == Color.Black.ToArgb() && full.GetPixel(905, 645).ToArgb() == Color.Black.ToArgb());
+        }
+        Check(size == new Size(1920, 1080));
+        using (var stream = new MemoryStream(Convert.FromBase64String(png)))
+        using (var picture = new Bitmap(stream)) {
+            Check(picture.Size == size);
+            for (int y = 0; y < 1080; y++) for (int x = 0; x < 1920; x++) { var c = picture.GetPixel(x, y); Check(!(c.R > 60 && c.G < 60 && c.B < 60)); }
+            Check(picture.GetPixel(300, 225).G > 200 && picture.GetPixel(300, 225).R < 60);
+            // The number sits above its control, so the control itself stays readable.
+            Check(picture.GetPixel(151, 138).ToArgb() == Color.FromArgb(255, 197, 61).ToArgb());
+        }
+        Check(Fit(new Size(1000, 500), 1920, 3700) == new Size(1000, 500) && Fit(new Size(3840, 2160), 1568, 1150).Width * Fit(new Size(3840, 2160), 1568, 1150).Height <= 1150000);
+        Check(PictureSize("read-window 1568 1150")[1] == 1150);
+        foreach (string bad in new [] { "read-window 2576 3700", "read-window 1920 4784", "read-window 100 300", "read-window 1920", "read-window 1920 3700\n", "read-window -1 300" }) {
+            bool refused = false;
+            try { PictureSize(bad); } catch (InvalidOperationException) { refused = true; }
+            Check(refused);
+        }
+        var document = System.Windows.Automation.ControlType.Document;
+        var edit = System.Windows.Automation.ControlType.Edit;
+        Check(IsVault(document, "Vaults | Bitwarden Web Vault") && IsVault(document, "1Password") && !IsVault(document, "Tide pools") && !IsVault(edit, "Bitwarden"));
+        Check(PrivateField(edit, "Card number") && PrivateField(edit, "PIN code") && PrivateField(edit, "Password") && !PrivateField(edit, "Search") && !PrivateField(document, "Password"));
+    }
     internal static void TestScreen() {
         VerifyCaptions();
+        VerifyPicture();
         VerifyGate();
         Check(System.Runtime.InteropServices.Marshal.SizeOf(typeof(WaveHeader)) == 48);
         Check(System.Runtime.InteropServices.Marshal.SizeOf(typeof(WaveFormat)) == 18);
