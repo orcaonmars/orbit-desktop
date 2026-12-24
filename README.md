@@ -33,7 +33,7 @@ Pair [**Orbit for Android**](https://github.com/orcaonmars/Orbit) over your own 
 
 *This 10-second demo uses fictional fares and a simulated reply. Waits are shortened.* [Still image](docs/brand/photo-fares.png)
 
-See also [a chat](docs/screenshots/showcase/chat.png), [Snip to Ask](docs/screenshots/showcase/snip.png), [receipts as a table](docs/screenshots/showcase/screenshot-results.png) and [cost per reply](docs/screenshots/showcase/usage.png), or read the [feature guide](docs/FEATURES.md).
+See also [a chat](docs/screenshots/showcase/chat.png), [Snip to Ask](docs/screenshots/showcase/snip.png), [receipts as a table](docs/screenshots/showcase/receipts.png) and [cost per reply](docs/screenshots/showcase/usage.png), or read the [feature guide](docs/FEATURES.md).
 
 ## Download · Windows x64
 

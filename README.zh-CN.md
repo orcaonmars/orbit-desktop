@@ -33,7 +33,7 @@
 
 *这段 10 秒演示使用虚构票价和模拟回复，省略了部分等待时间。* [查看静态图](docs/brand/photo-fares.png)
 
-更多截图：[聊天](docs/screenshots/showcase/chat.png)、[截屏提问](docs/screenshots/showcase/snip.png)、[收据整理成表格](docs/screenshots/showcase/screenshot-results.png)、[每条回复的费用](docs/screenshots/showcase/usage.png)。另见[功能说明（英文）](docs/FEATURES.md)。
+更多截图：[聊天](docs/screenshots/showcase/chat.png)、[截屏提问](docs/screenshots/showcase/snip.png)、[收据整理成表格](docs/screenshots/showcase/receipts.png)、[每条回复的费用](docs/screenshots/showcase/usage.png)。另见[功能说明（英文）](docs/FEATURES.md)。
 
 ## 安装到 Windows x64
 

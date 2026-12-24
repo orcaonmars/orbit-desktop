@@ -39,7 +39,7 @@ const pictures = {
     await button(page, 'Apply to my branch…').evaluate(element => element.scrollIntoView({ block: 'end', behavior: 'instant' }));
     await scroll(page, 28);
   } },
-  'screenshot-results': { route: 'chat', scene: 'picture-receipts', open: async page => { await visible(button(page, 'Save as CSV')); await scroll(page, -2000); } },
+  receipts: { route: 'chat', scene: 'picture-receipts', open: async page => { await visible(button(page, 'Save as CSV')); await scroll(page, -2000); } },
   usage: { route: 'chat-usage', open: async page => { await screens.usage.open(page); await scroll(page, -36); } },
   settings: { route: 'settings', open: screens['settings, connection'].open },
   setup: { route: 'setup-lm', scene: 'first-run', open: page => visible(page.locator('[data-route="local"]')) },
@@ -51,7 +51,8 @@ const pictures = {
   } },
 };
 const published = Object.fromEntries([
-  ...['chat', 'goal-plan', 'fleet', 'fleet-review', 'screenshot-results', 'usage', 'settings', 'snip'].map(name => ['docs/screenshots/showcase/' + name + '.png', name + '-dark.png']),
+  ...['chat', 'goal-plan', 'fleet', 'fleet-review', 'receipts', 'usage', 'settings', 'snip'].map(name => ['docs/screenshots/showcase/' + name + '.png', name + '-dark.png']),
+  ['docs/screenshots/showcase/light.png', 'chat-light.png'],
   ['docs/screenshots/dark/setup.png', 'setup-dark.png'],
   ['docs/brand/orbit-banner.jpg', 'banner.jpg'],
   ['docs/social-preview.png', 'social.png'],
@@ -61,12 +62,12 @@ const published = Object.fromEntries([
 const card = ({ width, height, type, gap, shot, from, left }) => `<!doctype html><meta charset="utf-8"><style>
 @font-face { font-family: "Schibsted Grotesk"; src: url("${pathToFileURL(resolve('docs/site/fonts/schibsted_grotesk_variable.ttf'))}"); font-weight: 400 900 }
 * { box-sizing: border-box; margin: 0 }
-body { width: ${width}px; height: ${height}px; overflow: hidden; position: relative; background: #0b0c0e; color: #f3f0ea; font-family: "Schibsted Grotesk" }
+body { width: ${width}px; height: ${height}px; overflow: hidden; position: relative; background: #111315; color: #eceef0; font-family: "Schibsted Grotesk" }
 .words { position: absolute; left: ${left}px; top: 0; height: 100%; display: flex; flex-direction: column; justify-content: center }
 .name { display: flex; align-items: center; gap: .35em; font-size: ${type * .54}px; font-weight: 600 } .name img { width: 1.35em; height: 1.35em }
 h1 { margin-top: ${gap}px; font-size: ${type}px; line-height: 1.14; font-weight: 600; letter-spacing: -.02em }
-p { margin-top: ${gap}px; color: #b9b2a8; font-size: ${type * .33}px }
-.app { position: absolute; left: ${from}px; top: ${gap * 1.6}px; width: ${shot}px; border-radius: 14px; outline: 1px solid #2a2c30 }
+p { margin-top: ${gap}px; color: #a5abb2; font-size: ${type * .33}px }
+.app { position: absolute; left: ${from}px; top: ${gap * 1.6}px; width: ${shot}px; border-radius: 14px; outline: 1px solid #2a2d31 }
 </style><div class="words"><div class="name"><img src="${pathToFileURL(resolve('docs/site/mark.svg'))}">Orbit Desktop</div>
 <h1>Your models.<br>One workspace.</h1><p>Open source for Windows</p></div><img class="app" src="empty-small-dark.png">`;
 

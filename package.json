@@ -13,6 +13,7 @@
     "test:accessibility": "node test/ui-flows/accessibility.mjs",
     "pictures": "node test/ui-flows/pictures.mjs",
     "pictures:fares": "node test/ui-flows/fares.mjs",
+    "pictures:fleet": "node test/ui-flows/fleet-run.mjs",
     "test:continuity": "node scripts/continuity-e2e.mjs",
     "test:browser": "node scripts/browse-e2e.mjs",
     "test:key-store": "node scripts/key-store-e2e.mjs",
