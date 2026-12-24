@@ -73,7 +73,7 @@ export function ProfileSettings() {
   const [name, setName] = useState('');
   const [edit, setEdit] = useState<Profile>();
   return <section className="setting-card" role="group" aria-labelledby="settings-profiles">
-    <div className="section-label"><span className="section-icon"><Icon name="profile"/></span><div><h2 id="settings-profiles" tabIndex={-1}>{uiText(en.profiles)}</h2>
+    <div className="section-label"><div><h2 id="settings-profiles" tabIndex={-1}>{uiText(en.profiles)}</h2>
       <p>{uiText(en.profiles_note)}</p></div></div>
     <ul className="profile-list">{list?.profiles.map(profile => {
       const label = nameOf(profile), open = profile.id === list.current;

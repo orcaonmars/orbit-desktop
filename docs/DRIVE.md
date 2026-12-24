@@ -2,7 +2,7 @@
 
 ## Check setup
 
-In **Settings > Drive for Windows > Advanced**, find **Check Drive setup** and check the selected connection's destination before starting. Use
+In **Settings > Screen and voice control > Advanced**, find **Check Drive setup** and check the selected connection's destination before starting. Use
 **Check this PC** if the Windows helper isn't starting. This checks the signed-in desktop
 without capture, input or a provider request. For an online model check, use **Test connection**
 in Settings.
@@ -20,7 +20,7 @@ If you're new to Drive, open **Advanced** in Drive's settings and find **Try Dri
 Calculator highlight, a Save review or a refused system window. These examples use made-up
 controls; they do not use a model, capture your screen or move the pointer.
 
-1. Put the app you want Drive to use directly behind Orbit. In **Settings > Drive for Windows**, enable
+1. Put the app you want Drive to use directly behind Orbit. In **Settings > Screen and voice control**, enable
    Drive. "Only these apps" and "Never these apps" decide where it may run; an empty "Only" list means
    any app that is not refused. Terminals, Registry Editor, Task Manager, password managers, remote
    desktop, sign-in and UAC screens and Orbit itself are always refused.
@@ -143,7 +143,7 @@ the target again before input. Only the companion placement uses display-indepen
 These are manual checks, **not** results from CI. Use disposable windows and demo data, a standard
 Windows account and a model you are allowed to use. Do not enter credentials or use private content.
 
-1. Build and launch Orbit. Put Calculator behind it. Open Settings → Drive for Windows. Confirm
+1. Build and launch Orbit. Put Calculator behind it. Open Settings → Screen and voice control. Confirm
    Drive is off initially, then enable it. Dry-run “Click plus” must not change Calculator.
 2. Choose Guide. Check a single direct highlight and caption, then a request that points out
    two or three Calculator controls. Verify their numbered marks match the companion and do not

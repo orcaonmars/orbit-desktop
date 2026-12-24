@@ -3,7 +3,6 @@ import { message as uiText } from './locale';
 import { useEffect, useState } from 'react';
 import type { DriveAppNote, DriveApps, DriveDraft, DriveLauncherOptions, DriveRequest, DriveSetup, DriveTiming } from '../drive-types';
 import type { Connection } from '../shared';
-import { Icon } from './visuals';
 import { Advanced } from './advanced';
 import { TalkButton } from './drive-voice';
 import { DriveDemoPanel } from './drive-demo';
@@ -91,7 +90,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
   }
 
   return <section className="setting-card" aria-labelledby="drive-title">
-    <div className="section-label"><span className="section-icon"><Icon name="desktop"/></span>
+    <div className="section-label">
       <div><h2 id="drive-title" tabIndex={-1}>{uiText(en.drive_for_windows)}</h2><p>{uiText(en.plan_a_step_or_control_the_app_directly_behind)}</p></div>
     </div>
     <DriveAppLists apps={apps} onSaved={onApps}/>

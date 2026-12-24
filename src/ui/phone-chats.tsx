@@ -2,7 +2,6 @@ import * as en from './locales/en';
 import { interfaceLanguage, message as uiText } from './locale';
 import { useEffect, useRef, useState } from 'react';
 import type { PhoneChat, Reply } from '../shared';
-import { Icon } from './visuals';
 import { ErrorNote } from './error-note';
 
 const shownChats = 8;
@@ -42,7 +41,7 @@ export function PhoneChats({ on, busy, change }: { on: boolean; busy: boolean; c
   }, [on]);
   const list = listedChats(chats ?? [], find);
   return <section className="setting-card" aria-labelledby="phone-chats">
-    <div className="section-label"><span className="section-icon"><Icon name="chat"/></span><div><h2 id="phone-chats">{uiText(en.phone_chats)}</h2><p>{uiText(en.phone_chats_intro)}</p></div></div>
+    <div className="section-label"><div><h2 id="phone-chats">{uiText(en.phone_chats)}</h2><p>{uiText(en.phone_chats_intro)}</p></div></div>
     <div className="settings-toggle"><label className="checkbox"><input type="checkbox" role="switch" checked={on} disabled={busy} aria-describedby="phone-chats-help"
       onChange={event => change(event.target.checked)}/>{uiText(en.phone_chats_switch)}</label>
     <p id="phone-chats-help" className="muted font-note">{uiText(en.phone_chats_help)}</p></div>

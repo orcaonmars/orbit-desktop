@@ -209,7 +209,7 @@ export function FleetPlanEditor({ active, slots, started = () => {}, checkedPlan
   }
 
   return <section className="setting-card fleet-plan" aria-labelledby="plan-heading">
-    <div className="section-label"><span className="section-icon"><Icon name="fleet"/></span><div>
+    <div className="section-label"><div>
       <h2 id="plan-heading" ref={heading} tabIndex={-1}>{preview ? uiText(en.plan_preview) : redraft ? uiText(en.fleet_draft_new_outline) :
         first ? uiText(en.plan_a_goal) : uiText(en.divide_the_work)}</h2>
       <p>{redraft ? uiText(en.fleet_redraft_full_goal) : first ? uiText(en.split_a_project_change_into_tasks_draft_plan_suggests) :

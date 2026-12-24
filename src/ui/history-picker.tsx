@@ -3,7 +3,6 @@ import { interfaceLanguage, message as uiText, translatedHistoryIssue } from './
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { AppData, HistoryImportFailure, HistoryPreview } from '../shared';
 import { ErrorNote } from './error-note';
-import { Icon } from './visuals';
 
 const counts = {
   'new chat': [en.review_copy_41, en.review_copy_42],
@@ -76,7 +75,7 @@ export function HistoryPicker({ blocked, busy, update, open }: {
     if (event.key === 'Escape' && request.current) { event.preventDefault(); event.stopPropagation(); cancel(); }
   }}>
     <summary>{uiText(en.import_chatgpt_history)}</summary>
-    <div className="section-label"><span className="section-icon"><Icon name="file"/></span>
+    <div className="section-label">
       <div><h2>{uiText(en.bring_your_chats_to_this_pc)}</h2>
         <p>{uiText(en.extract_your_export_then_choose_conversations_json_or_one)}</p>
       </div>

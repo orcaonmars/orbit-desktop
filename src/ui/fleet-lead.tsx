@@ -15,7 +15,6 @@ import { localFleetNote } from './fleet-notes';
 import { keepDialogFocus } from './keyboard';
 import { actors, checkStates, costKinds, decisions, effortNames, outcomes, phases, phaseText, presetNames, roles, spent, taskStates, usd } from './lead-labels';
 import { runRecord, servedNames } from './lead-record';
-import { Icon } from './visuals';
 
 const checkResults = {
   running: en.fleet_lead_checks_running, passed: en.fleet_lead_checks_passed, failed: en.fleet_lead_checks_failed, stopped: en.fleet_lead_checks_stopped,
@@ -876,7 +875,7 @@ export function LeadPanel({ status, keys, stale, refresh }: { status?: LeadStatu
   };
   const blocked = busy || stale;
   return <section className="setting-card fleet-plan fleet-lead" aria-labelledby={title}>
-    <div className="section-label"><span className="section-icon"><Icon name="fleet"/></span><div>
+    <div className="section-label"><div>
       <h2 id={title}>{uiText(en.fleet_lead_title)}</h2><p>{uiText(en.fleet_lead_help)}</p>
     </div></div>
     {problem && <p className="error" role="alert">{problem}</p>}
@@ -943,7 +942,7 @@ export function FullAutonomySetting() {
     finally { setBusy(false); setWarning(false); }
   }
   return <section className="setting-card" role="group" aria-labelledby="settings-autonomy">
-    <div className="section-label"><span className="section-icon"><Icon name="fleet"/></span><div><h2 id="settings-autonomy">{uiText(en.fleet_autonomy_title)}</h2>
+    <div className="section-label"><div><h2 id="settings-autonomy">{uiText(en.fleet_autonomy_title)}</h2>
       <p>{uiText(en.fleet_autonomy_help)}</p></div></div>
     <label className="checkbox"><input type="checkbox" ref={toggle} checked={Boolean(on)} disabled={busy || on === undefined} onChange={event => {
       if (event.target.checked) { setRead(false); setWarning(true); } else void set(false);

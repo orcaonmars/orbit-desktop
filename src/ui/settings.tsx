@@ -227,7 +227,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
       </nav>
       <div className="settings-sections">
       <section className="setting-card general-settings" role="group" aria-labelledby="settings-general">
-        <div className="section-label"><span className="section-icon"><Icon name="gear"/></span><div><h2 id="settings-general">{uiText(en.general)}</h2></div></div>
+        <div className="section-label"><div><h2 id="settings-general">{uiText(en.general)}</h2></div></div>
         <div className="quick-settings" role="group" aria-label={uiText(en.quick_ask_8d5bfa)}>
           <label className="checkbox"><input type="checkbox" role="switch" checked={quick.enabled} disabled={quickBusy}
             onChange={event => void updateQuick({ ...quick, enabled: event.target.checked })}/>{uiText(en.quick_ask)}</label>
@@ -266,7 +266,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
         {openWhatsNew && <button type="button" className="secondary whats-new-reopen" onClick={openWhatsNew}>{uiText(en.what_s_new)}</button>}
       </section>
       <section className="setting-card" role="group" aria-labelledby="settings-connection">
-        <div className="section-label"><span className="section-icon"><Icon name="bolt"/></span><div><h2 id="settings-connection">{uiText(en.model_connection)}</h2><p>{uiText(en.connect_to_a_model_you_already_use)}</p></div></div>
+        <div className="section-label"><div><h2 id="settings-connection">{uiText(en.model_connection)}</h2><p>{uiText(en.connect_to_a_model_you_already_use)}</p></div></div>
         <form id="connection-form" onSubmit={event => void save(event).catch(connectionFailed)} onChange={() => setNotice('')}>
           <div className="form-grid" role="group" aria-label={uiText(en.connection_details)} aria-busy={busy}>
             <label>{uiText(en.provider)}<select disabled={busy} value={edit.kind} onChange={event => { setEdit(draftConnection(event.target.value as Connection['kind'])); setKey(''); setSignedIn(false); setModels([]); setNotice(''); }}>
@@ -319,7 +319,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
         drafts={data.driveDrafts} onDrafts={driveDrafts => update({ ...data, driveDrafts })}
         launcherOptions={data.driveLauncher} onLauncher={driveLauncher => update({ ...data, driveLauncher })}/>
       <section className="setting-card" role="group" aria-labelledby="settings-approvals">
-        <div className="section-label"><span className="section-icon"><Icon name="folder"/></span><div><h2 id="settings-approvals">{uiText(en.workspace_approvals)}</h2><p>{uiText(en.choose_which_edits_can_proceed_in_task_controls_commands)}</p></div></div>
+        <div className="section-label"><div><h2 id="settings-approvals">{uiText(en.workspace_approvals)}</h2><p>{uiText(en.choose_which_edits_can_proceed_in_task_controls_commands)}</p></div></div>
         <label className="checkbox"><input type="checkbox" checked={Boolean(data.approveReads)} onChange={event => {
           const value = event.target.checked;
           void window.orbit.approveReads(value).then(result => result.ok ? update({ ...data, approveReads: value }) : setPreferenceError(result.error)).catch(preferenceFailed);
@@ -334,7 +334,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
       <NeverRunSettings rules={data.neverRun} saved={neverRun => update({ ...data, neverRun })}/>
       <FullAutonomySetting/>
       <section className="setting-card continuity" role="group" aria-labelledby="settings-continuity">
-        <div className="section-label"><span className="section-icon"><Icon name="bolt"/></span><div><h2 id="settings-continuity">{uiText(en.keep_work_going)}</h2><p>{uiText(en.retry_silent_replies_and_continue_interrupted_chats_when_orbit)}</p></div></div>
+        <div className="section-label"><div><h2 id="settings-continuity">{uiText(en.keep_work_going)}</h2><p>{uiText(en.retry_silent_replies_and_continue_interrupted_chats_when_orbit)}</p></div></div>
         <label className="checkbox"><input type="checkbox" checked={(data.continuity ?? defaultContinuity).autoContinue} onChange={event => {
           const next = { ...(data.continuity ?? defaultContinuity), autoContinue: event.target.checked };
           void window.orbit.continuity(next).then(result => result.ok ? update({ ...data, continuity: next }) : setPreferenceError(result.error)).catch(preferenceFailed);
@@ -350,7 +350,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
         <p id="resend-hosted-note" className="muted">{uiText(en.resend_hosted_note)}</p>
       </section>
       <section className="setting-card appearance" role="group" aria-labelledby="settings-appearance">
-        <div className="section-label"><span className="section-icon"><Icon name="sun"/></span><div><h2 id="settings-appearance">{uiText(en.appearance)}</h2></div></div>
+        <div className="section-label"><div><h2 id="settings-appearance">{uiText(en.appearance)}</h2></div></div>
         <div className="appearance-row"><strong><label htmlFor="interface-language">{uiText(en.language)}</label></strong>
           <select id="interface-language" value={languageChoice()} onChange={event => {
             void chooseLanguage(asChoice(event.target.value)).catch(() => setPreferenceError(uiText(en.language_preference_could_not_be_saved)));
