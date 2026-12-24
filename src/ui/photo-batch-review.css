@@ -15,7 +15,7 @@
   max-height:25dvh; overflow:auto; white-space:pre-wrap;
 }
 .photo-review-dialog summary { cursor:pointer; color:var(--accent); }
-.photo-review-dialog ol { margin:var(--space-2) 0; padding-inline-start:var(--space-8); font-variant-numeric:tabular-nums; }
+.photo-review-dialog ol { margin:var(--space-2) 0; padding-inline-start:var(--space-8); }
 .photo-review-dialog .form-actions { display:flex; gap:var(--space-2); flex-wrap:wrap; }
 /* Keep the whole ring above the composer at 800 × 600 and 200% text. */
 .messages:has(.photo-read) { padding-block-end:var(--space-4); }

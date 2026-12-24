@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs';
 import { expect, it } from 'vitest';
 // @ts-expect-error A plain script without types.
 import { cssProblems } from '../scripts/css-rules.mjs';
@@ -31,4 +32,11 @@ lines */
     '9 layer outside the --z scale: z-index: 40',
     '9 font size in rem or em: font: 600 1.2em/1 serif',
   ]);
+});
+
+it('widens digits only where whole numbers change or line up', () => {
+  // Schibsted Grotesk also widens . , and : with its tabular digits, so a sentence would read "US$0 . 31".
+  const users = readdirSync('src/ui').filter(file => file.endsWith('.css')).flatMap(file =>
+    [...readFileSync('src/ui/' + file, 'utf8').matchAll(/([^{};]*)\{[^{}]*tabular-nums[^{}]*\}/g)].map(match => match[1]!.replace(/\/\*[^]*?\*\//g, '').trim().replace(/\s+/g, ' ')));
+  expect(users.sort()).toEqual(['.diff-line-number', '.photo-read', '.photo-thumb b,.photo-remove', '.todo-count', '.voice-toolbar time', '.work-step-number']);
 });
