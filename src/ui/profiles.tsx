@@ -10,11 +10,19 @@ import { ErrorNote } from './error-note';
 export const profileProblems: readonly string[] = [en.profile_problem_name, en.profile_problem_taken, en.profile_problem_gone, en.profile_problem_open, en.profile_problem_count];
 const nameOf = (profile: Profile) => profile.id === mainProfile ? uiText(en.profile_main) : profile.name;
 
-/** Settings loads on demand, so its section appears a moment after the page opens. */
-function showSection(tries = 120) {
+let wanted = false;
+function focusSection() {
   const title = document.getElementById('settings-profiles');
-  if (title) { title.scrollIntoView(); title.focus({ preventScroll: true }); }
-  else if (tries) requestAnimationFrame(() => showSection(tries - 1));
+  title?.scrollIntoView(); title?.focus({ preventScroll: true });
+  return Boolean(title);
+}
+/** Settings loads on demand. When it isn't open yet, it moves focus here itself once it is. */
+function showSection() { wanted = !focusSection(); }
+/** For Settings as it opens: true when it was opened for this section, which then has focus. */
+export function openedForProfiles() {
+  const mine = wanted;
+  wanted = false;
+  return mine && focusSection();
 }
 
 function useProfiles() {

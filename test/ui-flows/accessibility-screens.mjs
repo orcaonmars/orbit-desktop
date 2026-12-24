@@ -141,7 +141,8 @@ export const screens = {
   'settings, memory': group('settings-memory'),
   'settings, profiles': group('settings-profiles'),
   'settings, from the profile menu': { route: 'empty', open: async page => { await sidebar(page); await page.locator('.profile-menu summary').click();
-    await button(page, 'Manage profiles').click(); await page.locator('#settings-profiles:focus').waitFor(); } },
+    await button(page, 'Manage profiles').click(); await page.locator('#settings-profiles:focus').waitFor();
+    await page.waitForTimeout(300); await page.locator('#settings-profiles:focus').waitFor({ timeout: 1000 }); } },
   'settings, archived chats': group('settings-archive'),
   'Full autonomy warning': { route: 'settings', open: async page => {
     await settings(page); await page.locator('[aria-labelledby="settings-autonomy"] input').click(); await visible(page.getByRole('alertdialog'));
