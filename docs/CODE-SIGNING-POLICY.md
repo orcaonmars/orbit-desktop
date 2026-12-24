@@ -29,7 +29,8 @@ Everyone with a role must use multi-factor authentication on GitHub and SignPath
 
 ## Privacy
 
-Orbit has no account and sends the project no usage data. It connects to other systems in these cases:
+Orbit has no account and sends the project no usage data. It sends your chats and files only to the AI providers and servers
+you set up or choose to use. It connects to other systems in these cases:
 
 - **Services you set up or use:** model providers, local model servers, web search, tools and paired phones get what a request
   needs. Read [what leaves your PC](FAQ.md) before sharing files, and the privacy policy of each service you choose.

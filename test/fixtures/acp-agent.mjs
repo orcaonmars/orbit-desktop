@@ -63,7 +63,7 @@ async function work(id, text) {
     outcome(await asked);
     return finish();
   }
-  if (mode === 'many') { for (const reply of await Promise.all(Array.from({ length: 12 }, () => command('npm test')))) outcome(reply); return finish(); }
+  if (mode === 'many') { await Promise.all(Array.from({ length: 12 }, () => command('npm test').then(outcome))); return finish(); }
   if (mode === 'twice') { say(text.includes('owner added guidance') ? 'Second.' : 'First.'); setTimeout(finish, text.includes('owner added guidance') ? 0 : 1500); return; }
   finish(mode === 'limit' ? 'max_tokens' : 'end_turn');
 }
