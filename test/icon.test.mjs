@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { crc32, inflateSync } from 'node:zlib';
 import { expect, it } from 'vitest';
-import { iconColors, macImages, orbitIcns, orbitIcon } from '../scripts/icon.mjs';
+import { iconColors, macImages, orbitIcns, orbitIcon, orbitLayers } from '../scripts/icon.mjs';
 
 const sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
 const ico = orbitIcon();
@@ -54,18 +54,32 @@ function at(size, x, y) {
   return [Math.floor(offset + (x - 18) * tileSize / 72), Math.floor(offset + (y - 18) * tileSize / 72)];
 }
 
-it.each(images)('draws a decoded $size px Orbit tile, ring, tail and sun', ({ size, bytes }) => {
+/** A point on the ellipse of docs/brand/source/app.svg, in degrees from its right end. */
+function onOrbit(degrees) {
+  const turn = degrees * Math.PI / 180, tilt = -30 * Math.PI / 180;
+  const x = 30 * Math.cos(turn), y = 12.5 * Math.sin(turn);
+  return [54 + x * Math.cos(tilt) - y * Math.sin(tilt), 54 + x * Math.sin(tilt) + y * Math.cos(tilt)];
+}
+const solid = hex => [...Buffer.from(hex, 'hex'), 255];
+
+it.each(images)('draws a decoded $size px tile with the orbit and its dot', ({ size, bytes }) => {
   const pixel = decodePng(bytes, size);
-  const look = (x, y) => pixel(...at(size, x, y));
   expect(pixel(0, 0)[3]).toBe(0);
-  const solid = hex => [...Buffer.from(hex, 'hex'), 255];
-  const flat = [[30, 30, iconColors.tile], [54, 54, iconColors.tile], [68.5, 39.5, iconColors.dot], [54, 74.5, iconColors.mark]];
-  // Smaller than this the tail and the edge of the dot are blended with the tile.
-  if (size >= 48) flat.push([66, 37, iconColors.dot], [71, 42, iconColors.dot], [36, 74, iconColors.mark], [38, 75, iconColors.mark],
-    [81, 26, iconColors.tile], [35.7, 54, iconColors.mark]);
-  for (const [x, y, color] of flat) expect(look(x, y), x + ', ' + y).toEqual(solid(color));
-  expect(Array.from({ length: size }, (_, x) => pixel(x, Math.floor(size * .18))[3])
-    .some(alpha => alpha > 0 && alpha < 255)).toBe(true);
+  expect(pixel(...at(size, 54, 58)), 'nothing in the middle').toEqual(solid(iconColors.tile));
+  expect(pixel(...at(size, 59.32, 37.85)), 'dot').toEqual(solid(iconColors.dot));
+  // Smaller than this a line of one or two pixels is blended with the tile.
+  if (size >= 48) for (const degrees of [0, 45, 90, 135, 180, 215]) {
+    const [r, g, b] = pixel(...at(size, ...onOrbit(degrees)));
+    expect(Math.min(r, g, b), 'orbit at ' + degrees).toBeGreaterThan(200);
+  }
+  expect(Array.from({ length: size }, (_, x) => pixel(x, Math.floor(size * .18))[3]).some(alpha => alpha > 0)).toBe(true);
+});
+
+it('puts the dot of the smallest icon on whole pixels, with a clear pixel on each side', () => {
+  const pixel = decodePng(images[0].bytes, 16);
+  for (const [x, y] of [[8, 4], [9, 4], [8, 5], [9, 5]]) expect(pixel(x, y)).toEqual(solid(iconColors.dot));
+  // Left and right of the dot, on its middle rows, the tile shows before the line begins.
+  for (const x of [6, 11]) expect(Math.max(...pixel(x, 5).slice(0, 3)), 'clear at ' + x).toBeLessThan(120);
 });
 
 it('writes a macOS icon whose entries match the size their type stands for', () => {
@@ -84,13 +98,32 @@ it('writes a macOS icon whose entries match the size their type stands for', () 
   expect(Object.fromEntries(found)).toEqual({ ic07: 128, ic08: 256, ic09: 512, ic10: 1024, ic11: 32, ic12: 64, ic13: 256, ic14: 512 });
 }, 60_000);
 
-it('keeps clear field between the ring ends and the sun', () => {
+it('keeps a gap between the ends of the orbit and the dot', () => {
   const pixel = decodePng(images.at(-1).bytes, 256);
-  for (const degrees of [-70, -20]) {
-    const angle = degrees * Math.PI / 180;
-    const [r, g, b] = pixel(...at(256, 54 + 20.5 * Math.cos(angle), 54 + 20.5 * Math.sin(angle)));
-    expect(Math.max(r, g, b)).toBeLessThan(90);
+  for (const degrees of [-77, -53]) expect(pixel(...at(256, ...onOrbit(degrees))), String(degrees)).toEqual(solid(iconColors.tile));
+});
+
+it('is the same drawing everywhere: the masters, the app, the site and the lockup', async () => {
+  const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
+  const parts = svg => ({ path: / d="(M[^"]+A[^"]+)"/.exec(svg)[1], width: Number(/stroke-width="([\d.]+)"/.exec(svg)[1]),
+    dot: /<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/.exec(svg).slice(1).map(Number) });
+  const [app, micro, hero] = (await Promise.all(['app', 'micro', 'hero'].map(name => read('docs/brand/source/' + name + '.svg')))).map(parts);
+  for (const [drawing, tilt] of [[app, -30], [micro, -28], [hero, -30]]) expect(drawing.path).toContain(` ${tilt} 1 0 `);
+  expect(parts(await read('docs/site/mark.svg'))).toEqual(app);
+  expect(parts(await read('docs/brand/source/lockup.svg'))).toEqual(app);
+  expect(orbitLayers.app.slice(1).map(layer => layer.stroke ?? layer.color)).toEqual([app.width, iconColors.dot]);
+  const visuals = await read('src/ui/visuals.tsx');
+  for (const [drawing, name] of [[app, 'app'], [micro, 'micro']]) {
+    expect(visuals, name).toContain("'" + drawing.path + "'");
+    const [cx, cy, r] = drawing.dot;
+    expect(visuals, name).toContain(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="currentColor"/>`);
   }
+  // Orbit thinking moves the dot round the same ellipse.
+  expect(visuals).toContain('rotate(-30 12 12)');
+  const [, rx, ry] = /<ellipse className="orbit-line"[^>]*rx="([\d.]+)" ry="([\d.]+)"/.exec(visuals);
+  expect(ry / rx).toBeCloseTo(12.5 / 30, 5);
+  // The old speech bubble had a tail and a body in the middle.
+  for (const svg of [visuals, await read('docs/site/mark.svg')]) expect(svg).not.toMatch(/M3 16\.5|M11\.5 3\.6a8\.4/);
 });
 
 it('uses the colors of the Night theme, and the site and app draw the same dot', async () => {
