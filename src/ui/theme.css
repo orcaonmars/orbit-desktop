@@ -111,6 +111,7 @@
   --motion-enter: 150ms;
   --motion-panel: 200ms;
   --motion-cycle: 1200ms;
+  --sine: cubic-bezier(.37,0,.63,1);
   --easing: cubic-bezier(.22,.75,.24,1);
   --diff-add-bg: color-mix(in srgb, var(--positive) 14%, var(--bg));
   --diff-remove-bg: color-mix(in srgb, var(--negative) 14%, var(--bg));
@@ -309,10 +310,8 @@ p,h1,h2,h3 { margin:0; }
   background:var(--accent-fill); box-shadow:inset 0 0 0 1px var(--accent-edge); color:var(--on-accent); }
 .send-button:disabled { background:var(--surface-2); box-shadow:none; color:var(--faint); }
 .send-button:active:not(:disabled) { transform:scale(.92); transition:transform var(--motion-tap) var(--easing); }
-.stop-orbit { position:absolute; inset:0; display:grid; place-items:center; }
-.stop-orbit .mark { color:inherit; }
-.stop-orbit svg > circle { r:10; stroke-width:.7; }
-.stop-orbit svg g > circle { cx:17; cy:3.34; r:1.25; }
+.stop-ring { position:absolute; inset:0; }
+.stop-ring g { transform-origin:12px 12px; animation:orbital-turn var(--motion-cycle) linear infinite; }
 .messages { width:min(768px,calc(100% - 80px)); padding:var(--space-4) 0 var(--space-12); margin:0 auto; }
 .user-row { display:flex; position:relative; flex-direction:column; align-items:flex-end; gap:var(--space-2); margin:0 0 var(--space-6); }
 .user-bubble { max-width:80%; padding:var(--space-3) var(--space-4); border-radius:var(--radius-card) var(--radius-small) var(--radius-card) var(--radius-card);
@@ -760,7 +759,12 @@ button, summary { transition: background-color var(--motion-tap) var(--easing), 
 .manage-models { margin-top:var(--space-1); }
 .prompt-popover { top:auto; bottom:100%; left:0; right:auto; }
 .orbit-indicator { display:inline-flex; align-items:center; gap:var(--space-2); flex:none; }
-.orbit-dot { transform-origin:12px 12px; animation:orbital-turn var(--motion-cycle) linear infinite; }
+/* Two sine swings a quarter turn apart carry the dot round the ellipse. Without motion it rests at the right end. */
+.orbit-line { stroke:var(--muted); stroke-width:1; vector-effect:non-scaling-stroke; }
+.orbit-across { transform:translateX(9.6px); animation:orbit-across calc(var(--motion-cycle) / 2) var(--sine) infinite alternate; }
+.orbit-dot { animation:orbit-along calc(var(--motion-cycle) / 2) var(--sine) calc(var(--motion-cycle) / -4) infinite alternate; }
+@keyframes orbit-across { from { transform:translateX(9.6px); } to { transform:translateX(-9.6px); } }
+@keyframes orbit-along { from { transform:translateY(-4px); } to { transform:translateY(4px); } }
 .orbit-fallback { display:none; color:var(--faint); font-size:var(--type-label); }
 @keyframes orbital-turn { to { transform:rotate(360deg); } }
 .appearance-row { display:flex; flex-wrap:wrap; gap:var(--space-2) var(--space-3); align-items:center; margin-top:var(--space-3); }
@@ -886,6 +890,9 @@ label.upload-review { cursor:pointer; }
 /* What one reply cost: a quiet line, with the rest on hover or focus. It opens upward, like the reply's menus. */
 .reply-cost { position:relative; margin-top:var(--space-1); color:var(--muted); font-size:var(--type-label); font-variant-numeric:tabular-nums; }
 .reply-cost button { position:relative; z-index:3; min-height:24px; max-width:100%; padding:0; color:inherit; font:inherit; text-align:start; overflow-wrap:anywhere; cursor:default; }
+/* The last reply's line also names the model and the time. */
+.reply-cost.telemetry { color:var(--faint); font-family:var(--code-font); }
+.reply-cost.telemetry .reply-cost-details { color:var(--text); font-family:var(--ui-font); }
 .reply-cost-details { position:absolute; z-index:2; bottom:100%; left:0; display:grid; gap:var(--space-1); width:max-content; max-width:min(420px,100%);
   padding:var(--space-2) var(--space-3); border:1px solid var(--line); border-radius:var(--radius-control); background:var(--surface); box-shadow:var(--menu-shadow);
   color:var(--text); overflow-wrap:anywhere; }
@@ -1676,7 +1683,7 @@ label.fleet-choice { display: flex; gap: var(--space-2); align-items: flex-start
 .quick-settings > .checkbox + p.muted, .setting-card > .checkbox + p.muted { margin:calc(-1 * var(--space-1)) 0 var(--space-2) var(--space-6); }
 /* Code shows the characters as typed. Some code fonts draw >= as one symbol and !== as another, which misreads in code. */
 .markdown code, .code-block, .code-head, .path-text, .side-panel pre, .command-console, kbd, .canvas-source pre,
-.canvas-editor-wrap textarea, .work-step-detail pre, .composer-option-label, .fleet-form textarea, .fleet-lead-checks textarea, .changes-name { font-variant-ligatures:none; }
+.canvas-editor-wrap textarea, .work-step-detail pre, .composer-option-label, .fleet-form textarea, .fleet-lead-checks textarea, .changes-name, .reply-cost.telemetry { font-variant-ligatures:none; }
 
 /* Form controls: Orbit's own chevron and accent-tinted checks in every theme */
 select:not([multiple]) { appearance:none; padding-inline-end:var(--space-8); background:var(--inset) var(--select-arrow) no-repeat right 12px center / 16px; }

@@ -987,6 +987,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
         delete thread.resume;
         if (!assistant.text && !result.calls.length) throw new Error('The model returned an empty reply.');
         assistant.status = 'done';
+        if (!resumed && !stalls && !partial) assistant.replyMs = performance.now() - thinkingStart;
         // Never retried on its own: the owner decides whether a longer answer is worth another request.
         if ('cutOff' in result && result.cutOff) assistant.outputLimit = true;
         const references = mentionedPhotos(photoSources, assistant.text);
@@ -2950,13 +2951,15 @@ async function searchOnce(thread: Thread, text: string, connection: Connection) 
   try {
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)]);
     const key = connection.keyMask ? await storage.key(connection.id, providerBinding(connection)) : undefined;
+    const asked = performance.now();
     const answer = await searchQuestion(connection, text, key, signal, delta => {
       emitStream({ threadId: thread.id, messageId, delta });
     });
+    const replyMs = performance.now() - asked;
     signal.throwIfAborted();
     if (!thread.messages.length) thread.title = text.split(/\r?\n/)[0].slice(0, 54);
     appendTurn(thread, { id: randomUUID(), role: 'user', text, status: 'done', displayOnly: true });
-    appendTurn(thread, { id: messageId, role: 'assistant', model: connection.model, provider: connection.name, ...answer, status: 'done', displayOnly: true });
+    appendTurn(thread, { id: messageId, role: 'assistant', model: connection.model, provider: connection.name, ...answer, replyMs, status: 'done', displayOnly: true });
     thread.updated = Date.now();
     thread.connectionId = connection.id;
     await persist();

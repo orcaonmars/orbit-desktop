@@ -180,7 +180,7 @@ export function fixtureData(theme: Theme, screen: FixtureScreen | 'a11y-review',
     '| Item | Result |\n| --- | ---: |\n| Total | 12 |',
     'The mean is $12 / 3 = 4$. For the continuous case:',
     '$$\n' + String.raw`\int_0^1 x\,dx = \frac{1}{2}` + '\n$$',
-  ].join('\n\n'), { thinking: 'Check the arithmetic, then give a short Python example.', thinkingMs: 12_100, usedTokens: 7200 });
+  ].join('\n\n'), { thinking: 'Check the arithmetic, then give a short Python example.', thinkingMs: 12_100, replyMs: 18_400, usedTokens: 7200 });
   const tree = addChild(fromLinear([prompt, initialReply]), prompt.id, readingReply);
   const chats = [
     thread('fixture-chat', 'Observation totals', now - 6 * 60_000, [], { ...tree, messages: activePath(tree), pinned: true, usedTokens: 7200 }),
@@ -245,7 +245,7 @@ export function fixtureData(theme: Theme, screen: FixtureScreen | 'a11y-review',
         { model: 'gpt-5-mini', provider: 'OpenAI', usage: { input: 1840, output: 420, total: 2260, estimatedUsd: 0.00130 } }),
       question('spend-3', 'Make it a packing list for the group.'),
       reply('spend-4', '- Tide table and a watch\n- Reef shoes and gloves\n- Sample jars, labels and a pencil\n- Water and a first aid kit',
-        { model: 'gemini-3-flash', provider: 'Google Gemini', usage: { input: 2410, output: 160, cached: 1800, total: 2570, estimatedUsd: 0.00041, savedUsd: 0.00020 } }),
+        { model: 'gemini-3-flash', provider: 'Google Gemini', usage: { input: 2410, output: 160, cached: 1800, total: 2570, estimatedUsd: 0.00041, savedUsd: 0.00020 }, replyMs: 3100 }),
     ], { pinned: true, created: now - 3 * 3_600_000 }));
   }
   if (screen === 'task-empty') chats.unshift(thread('fixture-empty', 'New task', now, [], { mode: 'plan' }));

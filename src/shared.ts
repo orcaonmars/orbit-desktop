@@ -273,6 +273,8 @@ export interface Message {
   model?: string;
   thinking?: string;
   thinkingMs?: number;
+  /** From sending to the last word. Left out when a restart or an earlier part makes it unknown. */
+  replyMs?: number;
   continuation?: number;
   /** Silent replies Orbit restarted for this reply. */
   restarts?: number;
