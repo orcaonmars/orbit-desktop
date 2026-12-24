@@ -8,7 +8,13 @@
 - Run one live goal with **Claude Code (your install)**: sign in with `claude` first, then try a command, an edit, a yes from the phone, and Stop.
 - After pictures are merged: make one picture with an OpenAI key and one with a Google key (a few cents), and compare the shown price with the bill.
 
+- Set a budget for the reviewer benchmark here, in US dollars, and name the models. Then `node scripts/review-benchmark.mjs` can run ([how](docs/REVIEW-BENCHMARK.md)). Nothing has been sent yet.
 - Try chat sync on a real phone and PC: turn it on in both, tick one chat, write on each side, then write on both with Wi-Fi off.
+
+## Reviewer benchmark
+
+`fleet/lead-review.ts` holds the reviewer's instructions, and `test/review-benchmark/` sends the same ones about 12 cases. A changed prompt or case gives a new case set number,
+and the table refuses older results. Run it only with a budget from the list above.
 
 ## Chat sync
 
