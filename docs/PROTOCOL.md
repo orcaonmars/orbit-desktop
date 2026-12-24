@@ -373,6 +373,9 @@ To send work back, use `action: "send-back"` with a `note` (up to 500 characters
 that don't know the field keep working, and `log` ends with a decision of the kind `undone`. Say that the work was undone
 instead of applied. Older PCs never send it. A phone can't start or approve an undo: there is no request or action for it.
 
+`log` can hold `branch-pushed`, `pull-opened` and `pull-updated` when the owner published a finished run on GitHub from the PC.
+`detail` then has the repository or the address. A phone can't publish: there is no request or action for it.
+
 After a disconnect, read the run again. Never resend an action automatically. Local paths and worker notes
 stay on the PC, and so do changes while `canReview` is missing. A phone can't start a run, approve a
 sensitive edit or turn on Full autonomy.

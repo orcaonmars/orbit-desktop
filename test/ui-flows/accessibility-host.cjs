@@ -51,6 +51,8 @@ const leads = {
   'lead-finished': lead('ready', { branch: 'orbit/lead-run1', candidate: commit('b'), checks: { commands: ['npm.cmd run build', 'npm.cmd test'], saved: true }, check }),
   'lead-whole': lead('ready', { branch: 'orbit/lead-run1', candidate: commit('b'), whole: { state: 'problems', cut: true, reason: 'The export and its test disagree.',
     findings: ['src/receipts/columns.ts adds “merchant”, but test/columns.test.ts still expects two columns.', 'The export notes do not name the new column.'] } }),
+  'lead-published': lead('ready', { branch: 'orbit/lead-run1', candidate: commit('b'), issue: { repo: 'museum/receipts', number: 12, title: 'Totals are wrong' },
+    pull: { repo: 'museum/receipts', head: 'curator/receipts', branch: 'orbit/lead-run1', commit: commit('c'), url: 'https://github.com/museum/receipts/pull/7' } }),
   'lead-applied': lead('applied', { branch: 'orbit/lead-run1', candidate: commit('b'), canUndo: true }),
 };
 const applyReview = () => ({ id: 'review-1', branch: 'main', from: commit('a'), to: commit('b'), moved: true, files: [{ change, path: change.path }, { path: 'docs/export.png' }],
@@ -128,6 +130,11 @@ module.exports = ({ app, state, phone, replace, send }) => {
   replace('rename', (id, title) => Object.assign(thread(id), { title }));
   replace('fleetLeadReview', applyReview);
   replace('fleetLeadUndoReview', () => ({ id: 'undo-1', branch: 'main', from: commit('b'), to: commit('e'), files: [{ change, path: change.path }], later: ['docs/notes.md'], expires: Date.now() + 300_000 }));
+  replace('fleetLeadIssues', () => ({ repo: 'museum/receipts', issues: [{ number: 12, title: 'Totals are wrong' }, { number: 9, title: 'Add a tide column' }] }));
+  replace('fleetLeadIssue', () => ({ repo: 'museum/receipts', number: 12, title: 'Totals are wrong', goal: 'Resolve issue #12: Totals are wrong. The total skips the last row.', cut: true }));
+  replace('fleetLeadPullReview', () => ({ id: 'pull-1', repo: 'museum/receipts', fork: 'curator/receipts', visibility: 'public', base: 'main', branch: 'orbit/lead-run1', commit: commit('b'), commits: 3,
+    files: [{ change, path: change.path }], earlier: ['docs/old-notes.md'], secrets: ['docs/.env'], own: [{ commit: commit('c'), subject: 'Try a setting' }], authors: ['Museum <museum@example.com>'],
+    title: 'Totals are wrong', body: 'Closes #12', tested: 'needed', expires: Date.now() + 300_000 }));
   replace('fleetLeadRaceEntries', () => [1, 2].map(task => ({ task, files: [{ path: change.path, change }] })));
   replace('fleetLeadClosing', () => ({ run: 'run-1', branch: 'orbit/lead-run1', copies: [{ task: 2, name: 'Cover the new column', state: 'failed', root: 'D:\\Orbit\\copies\\2', files: ['test/columns.test.ts'] }] }));
   replace('fleetPickWorkspace', () => 'D:\\Projects\\receipts');

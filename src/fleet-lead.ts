@@ -20,7 +20,7 @@ export const leadDecisions = ['goal-set', 'plan-drafted', 'plan-changes', 'plan-
   'worker-retry', 'result-accepted', 'result-rejected', 'result-unreviewed', 'conflict', 'edit-approved', 'question-answered',
   'task-skipped', 'interrupted', 'continued', 'stopped', 'budget-stop', 'candidate-ready', 'run-failed', 'applied',
   'autonomy-off', 'model-changed', 'model-raised', 'model-asked', 'raise-declined', 'cap-asked', 'cap-raised', 'task-stopped', 'checks-started', 'checks-passed', 'checks-failed', 'checks-off',
-  'race-set', 'race-off', 'race-entered', 'race-kept', 'fix-started', 'sent-back', 'no-changes', 'undone',
+  'race-set', 'race-off', 'race-entered', 'race-kept', 'fix-started', 'sent-back', 'no-changes', 'undone', 'branch-pushed', 'pull-opened', 'pull-updated',
   'whole-accepted', 'whole-rejected', 'whole-unreviewed'] as const;
 export type LeadDecisionKind = (typeof leadDecisions)[number];
 
@@ -191,6 +191,10 @@ export interface LeadRunView {
   canUndo?: true;
   /** The commit on the owner's branch that took the applied work out again. */
   undone?: string;
+  /** The GitHub issue the goal came from. */
+  issue?: LeadIssueRow & { repo: string };
+  /** What the owner published. `url` is absent when the branch is on GitHub and its pull request isn't open yet. */
+  pull?: LeadPull;
   log: LeadDecision[];
   createdAt: number;
 }
@@ -200,7 +204,44 @@ export interface LeadScore extends LeadModel { role: LeadRole; accepted: number;
 
 export interface LeadStatus { full: boolean; run?: LeadRunView; picks?: Record<string, LeadPicks>; scores?: LeadScore[] }
 
+export interface LeadIssueRow { number: number; title: string }
+/** An issue as a goal the owner can still change. `cut` means that only its first part fits. */
+export interface LeadIssue extends LeadIssueRow { repo: string; goal: string; cut?: true }
+/** `commit` is the finished result that is on GitHub, in `branch` of the repository `head`. */
+export interface LeadPull { repo: string; head: string; branch: string; commit: string; url?: string }
+
+/** What the owner sees before a finished branch is pushed. The id works once and expires. */
+export interface LeadPullReview {
+  id: string;
+  /** Where the pull request goes, as owner/name, and who can read it. */
+  repo: string;
+  visibility: 'public' | 'private' | 'internal';
+  /** The project's own copy of that repository, when the branch is pushed there. */
+  fork?: string;
+  base: string;
+  branch: string;
+  commit: string;
+  files: { path: string; change?: WorkspaceChange }[];
+  /** Files that only earlier commits touched. Their older text is published too. */
+  earlier: string[];
+  /** Files whose names are typical for keys and passwords. */
+  secrets: string[];
+  /** The owner's own commits that aren't on GitHub yet and would go along. */
+  own: { commit: string; subject: string }[];
+  commits: number;
+  /** Names and email addresses in these commits. */
+  authors: string[];
+  title: string;
+  body: string;
+  /** An open pull request for this branch. It gets the new commits, and its text stays. */
+  update?: string;
+  tested: LeadApplyReview['tested'];
+  expires: number;
+}
+
 export interface LeadStartInput extends LeadModel { goal: string; folder: string; capUsd: number;
+  /** The number of the issue that was read last for this folder. */
+  issue?: number;
   /** The most one worker may use before Orbit asks. Without it, workers share the run's cap. */
   workerCapUsd?: number;
   /** Models the workers may use. Empty means the lead's own model. */
@@ -262,7 +303,7 @@ export const maxLeadRate = 10_000;
 export const validRate = (rate?: LeadPrice) => Boolean(rate && [rate.input, rate.output].every(item => Number.isFinite(item) && item >= 0 && item <= maxLeadRate));
 
 export const leadLimits = { turns: 20, minutes: 30, parallel: 2, log: 300, note: 1000, reviewMs: 5 * 60_000, models: 6, picks: 20, why: 160, capAsk: 0.85,
-  served: 5, tasks: 12, racers: 3, fixes: 2, findings: 5, attempts: 20, sendBack: 1000, comment: 500, scores: 60, scoreFrom: 3, checks: 8, checkMs: 20 * 60_000, checkOutput: 4000 } as const;
+  served: 5, tasks: 12, racers: 3, fixes: 2, findings: 5, attempts: 20, sendBack: 1000, comment: 500, scores: 60, scoreFrom: 3, checks: 8, checkMs: 20 * 60_000, checkOutput: 4000, pullTitle: 256, pullBody: 20_000 } as const;
 
 export const leadActive = (phase: LeadPhase) => phase === 'planning' || phase === 'plan-review' || phase === 'running' || phase === 'interrupted';
 

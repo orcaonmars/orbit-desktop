@@ -1,7 +1,8 @@
 import type { BrowserWindow, MessageBoxOptions } from 'electron';
-import type { LeadOpenTask, LeadWholeReview } from '../../fleet-lead';
+import type { LeadOpenTask, LeadPullReview, LeadWholeReview } from '../../fleet-lead';
 import { nativeText } from '../native-text';
 import type { PreparedApply } from './lead-git';
+import type { PreparedPull } from './lead-pull';
 import type { PreparedUndo } from './lead-undo';
 import { commandLine, type SavedAgent } from './agents';
 
@@ -48,4 +49,20 @@ function alsoChanged(later: string[]) {
 export function leadUndoDialog<T extends Owner>(getWindow: () => T | undefined, show: Show<T>) {
   return async (review: PreparedUndo) => ask(getWindow, show, nativeText('Undo Fleet work'), nativeText('Undo the applied work on your branch {0}?', review.branch),
     filesChange(review) + nativeText('A new commit takes this work out. Your other commits stay.') + '\n' + alsoChanged(review.later) + listed(review), nativeText('Undo on my branch'));
+}
+
+const some = (list: string[]) => list.slice(0, 5).join(', ') + (list.length > 5 ? '…' : '');
+
+/** The last step before anything leaves this PC for GitHub. */
+export function leadPullDialog<T extends Owner>(getWindow: () => T | undefined, show: Show<T>) {
+  return async (review: PreparedPull, title: string, tested: LeadPullReview['tested']) => ask(getWindow, show, nativeText('Publish Fleet work'),
+    nativeText(review.update ? 'Push to {0} and update its pull request?' : 'Push to {0} and open a pull request?', review.repo),
+    nativeText(review.visibility === 'public' ? 'This repository is public. Anyone can read what you push, and copies can stay after you delete it.' : 'Everyone with access to this repository can read what you push.') + '\n'
+      + nativeText('Commits: {0}. Files: {1}. Branch: {2}', String(review.commits), String(review.files.length + review.earlier.length), review.branch) + '\n'
+      + (review.fork ? nativeText('The branch is pushed to your fork {0}.', review.fork) + '\n' : '')
+      + (review.own.length ? nativeText('Your own commits that aren’t on GitHub yet go along: {0}', String(review.own.length)) + '\n' : '')
+      + (review.secrets.length ? nativeText('These files may hold keys or passwords: {0}', some(review.secrets)) + '\n' : '')
+      + (tested === 'passed' ? nativeText('Your checks passed on this exact result.') : nativeText('This result has not been tested.')) + '\n'
+      + (review.update ? '' : '\n' + title + '\n') + '\n' + review.commit.slice(0, 12) + ' → ' + review.base,
+    nativeText('Push to GitHub'));
 }

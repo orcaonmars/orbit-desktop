@@ -100,6 +100,8 @@ branch, index and files don't change. **Review changes** shows the diff, and **A
 opens a system prompt on the PC. That review works once and expires after five minutes. **Undo** takes
 applied work out again with a new commit, after the same two steps (`src/main/fleet/lead-undo.ts`).
 The review and the prompt name applied files that later commits changed too.
+A goal can start from a GitHub issue, and **Prepare a pull request** publishes the finished branch, after the same
+two steps (`github.ts` runs the owner's `gh`, `lead-pull.ts` reviews and pushes). Tests use a fake `gh` and a local Git server.
 
 - A failed worker starts again in a fresh copy. When it keeps failing, its task and the ones waiting
   for it are left out, and finished work is kept.

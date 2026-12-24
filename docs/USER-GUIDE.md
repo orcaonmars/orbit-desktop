@@ -228,6 +228,19 @@ This is off by default. On the PC, open **Phone**, then **Network and task acces
 
 A paired phone can then read every change in a finished run, send work back with a note, or approve it. Approving applies the result to your project's current branch on the PC without another prompt there. It works only if your checks pass, or the project has none, and only when the phone could show the whole change. Orbit never pushes, and the run's decision log shows what came from the phone.
 
+### From a GitHub issue to a pull request
+
+This uses GitHub's own program, [gh](https://cli.github.com). Install it and sign in once with `gh auth login` in a terminal. Orbit never sees that sign-in.
+
+To start, open **Fleet lead**, choose the project folder, then **Start from a GitHub issue…** and pick one. Its text becomes the goal. Anyone may have written it, so read and change the goal before you start.
+
+When the work is finished, **Prepare a pull request…** shows what would leave your PC: the repository and who can read it, the branches, every changed file, your own commits that aren't on GitHub yet, the names and email addresses in the commits, and files that may hold keys. Edit the title and description, choose **Push to GitHub…**, and answer the prompt on the PC. Nothing is pushed before that yes.
+
+- Orbit pushes one branch, `orbit/lead-…`, to the remote `origin`, without your Git hooks and never with force. With a remote named `upstream`, issues and the pull request belong to that repository and the branch goes to your fork.
+- The pull request goes into the branch your project is on if GitHub has it, or else into the repository's default branch.
+- If you ask for a change afterwards, **Update the pull request…** adds the new commits after the same review.
+- The review works once, for five minutes. A paired phone and Full autonomy can't push.
+
 ### Undo applied work
 
 After you apply a run, its **Fleet lead** tab has an **Undo** button until you clear the run. Orbit shows every file that would change. **Undo on my branch…** then asks once more in a Windows prompt.

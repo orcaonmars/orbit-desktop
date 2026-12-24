@@ -116,7 +116,7 @@ import { parseTodos, todoProgress } from '../todos';
 import type { Attachment, PhoneStatus } from '../shared';
 import { decodeChatBackup, encodeChatCode, decodePersona, decodePrompts, encodePersona, encodePrompts, mergeChats, phoneHealth, validatePrompt } from './phone';
 import { FleetService } from './fleet/service';
-import { agentDialog, leadApplyDialog, leadUndoDialog } from './fleet/lead-apply-dialog';
+import { agentDialog, leadApplyDialog, leadPullDialog, leadUndoDialog } from './fleet/lead-apply-dialog';
 import { fleetFixture } from './fleet/fixture';
 import { McpRegistry } from './mcp/registry';
 import { createMcpClient } from './mcp/http';
@@ -2681,6 +2681,14 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('fleetLeadUndo', id => {
     onPc();
     return requireFleet().lead.undo(id, leadUndoDialog(() => window, (owner, options) => dialog.showMessageBox(owner, options)));
+  });
+  // Asks GitHub through the owner's gh program, and only after a click here. The phone and Full autonomy have no way to push.
+  channel('fleetLeadIssues', folder => { onPc(); return requireFleet().lead.issues(folder); });
+  channel('fleetLeadIssue', (folder, number) => { onPc(); return requireFleet().lead.issue(folder, number); });
+  channel('fleetLeadPullReview', () => { onPc(); return requireFleet().lead.pullReview(); });
+  channel('fleetLeadPull', (id, title, body) => {
+    onPc();
+    return requireFleet().lead.pull(id, title, body, leadPullDialog(() => window, (owner, options) => dialog.showMessageBox(owner, options)));
   });
   channel('fleetLeadForgetScores', () => { onPc(); return requireFleet().lead.forgetScores(); });
   channel('fleetLeadFull', (on, confirmed) => {

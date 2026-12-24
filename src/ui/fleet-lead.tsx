@@ -4,7 +4,7 @@ import { dateLocale, message as uiText } from './locale';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { planLimits } from '../fleet-plan';
 import { leadActive, leadEstimate, leadCostOpen, leadPassedOn, leadLimits, maxLeadRate, validRate, leadPaid, leadPresets, leadSpentUp, type LeadApplyReview, type LeadWholeReview, type LeadCheckView, type LeadRaceEntry, type LeadDecision, type LeadModel, type LeadClosing,
-  type LeadPicks, type LeadPreset, type LeadPrice, type LeadRunView, type LeadScore, type LeadStatus, type LeadUndoReview } from '../fleet-lead';
+  type LeadPicks, type LeadPullReview, type LeadIssue, type LeadIssueRow, type LeadPreset, type LeadPrice, type LeadRunView, type LeadScore, type LeadStatus, type LeadUndoReview } from '../fleet-lead';
 import { fleetLimits, type FleetKey } from '../fleet-types';
 import { efforts, type Effort } from '../preferences';
 import { isCloudModel } from '../cloud-model';
@@ -393,6 +393,83 @@ function Undo({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean })
   </section>;
 }
 
+/** Opens in the browser after Orbit's own question. */
+function PullLink({ url }: { url: string }) {
+  return <button type="button" className="secondary" onClick={() => void window.orbit.openLink(url)}>{uiText(en.fleet_lead_pull_open, url.split('/').at(-1)!)}</button>;
+}
+
+/** What is on GitHub from this run, in any phase. */
+function Published({ run }: { run: LeadRunView }) {
+  const { pull, issue } = run;
+  return <>
+    {issue && <p className="fleet-note">{uiText(en.fleet_lead_issue_from)} <bdi>{issue.repo}#{issue.number}</bdi></p>}
+    {pull && <div role="group" aria-label={uiText(en.fleet_lead_pull)}>
+      <p className="fleet-note">{uiText(pull.url ? en.fleet_lead_pull_there : en.fleet_lead_pull_branch, pull.head)} <code>{pull.branch}</code> <code>{pull.commit.slice(0, 12)}</code></p>
+      {run.phase === 'ready' && run.candidate !== pull.commit && <p className="fleet-note">{uiText(en.fleet_lead_pull_older)}</p>}
+      {pull.url && <div className="fleet-row-actions"><PullLink url={pull.url}/></div>}
+    </div>}
+  </>;
+}
+
+const visibilities = { public: en.fleet_lead_pull_public, private: en.fleet_lead_pull_private, internal: en.fleet_lead_pull_internal } as const satisfies Record<LeadPullReview['visibility'], string>;
+
+/** Publishes the finished branch as a pull request. The review shows everything that would leave this PC, and a prompt on the PC decides. */
+function PullRequest({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean }) {
+  const [review, setReview] = useState<LeadPullReview>();
+  const [title, setTitle] = useState(''), [body, setBody] = useState('');
+  const [cancelled, setCancelled] = useState(false);
+  const summary = useRef<HTMLParagraphElement>(null), button = useRef<HTMLButtonElement>(null), opened = useRef(false);
+  const help = useId();
+  useEffect(() => {
+    if (review) { opened.current = true; summary.current?.focus(); }
+    else if (opened.current) { opened.current = false; button.current?.focus(); }
+    if (!review) return;
+    const timer = setTimeout(() => setReview(undefined), Math.max(0, review.expires - Date.now()));
+    return () => clearTimeout(timer);
+  }, [review]);
+  // A review is about one exact result.
+  useEffect(() => setReview(undefined), [run.candidate]);
+  const open = () => act(async () => {
+    setCancelled(false);
+    const reply = await window.orbit.fleetLeadPullReview();
+    if (reply.ok) { setTitle(reply.value.title); setBody(reply.value.body); setReview(reply.value); }
+    return reply;
+  });
+  const publish = (id: string) => act(async () => {
+    const reply = await window.orbit.fleetLeadPull(id, title, body);
+    setReview(undefined);
+    setCancelled(reply.ok && !reply.value);
+    return reply;
+  });
+  if (run.pull?.url && run.pull.commit === run.candidate) return null;
+  return <section className="fleet-lead-apply" aria-label={uiText(en.fleet_lead_pull)}>
+    {cancelled && <p className="fleet-note" role="status">{uiText(en.fleet_lead_pull_cancelled)}</p>}
+    {!review ? <>
+      <p className="fleet-note" id={help}>{uiText(en.fleet_lead_pull_help)}</p>
+      <div className="fleet-row-actions"><button ref={button} className="secondary" aria-disabled={busy} aria-describedby={help} onClick={() => { if (!busy) void open(); }}>{uiText(run.pull?.url ? en.fleet_lead_pull_update : en.fleet_lead_pull_review)}</button></div>
+    </> : <>
+      <p ref={summary} tabIndex={-1}>{uiText(en.fleet_lead_pull_files, review.commits, review.files.length)} <code>{review.branch}</code> → <code>{review.base}</code></p>
+      <p className={review.visibility === 'public' ? 'fleet-warning' : 'fleet-note'}><span><bdi>{review.repo}</bdi>: {uiText(visibilities[review.visibility])}</span></p>
+      {review.fork && <p className="fleet-note">{uiText(en.fleet_lead_pull_fork)} <bdi>{review.fork}</bdi></p>}
+      <p className="fleet-note">{uiText(en.fleet_lead_pull_authors)} <bdi>{review.authors.map(plain).join(', ')}</bdi></p>
+      {review.own.length > 0 && <div className="fleet-warning"><p>{uiText(en.fleet_lead_pull_own)}</p><ul>{review.own.map(item => <li key={item.commit}><code>{item.commit.slice(0, 12)}</code> <bdi>{plain(item.subject)}</bdi></li>)}</ul></div>}
+      {review.secrets.length > 0 && <div className="fleet-warning"><p>{uiText(en.fleet_lead_pull_secrets)}</p><ul>{review.secrets.map(path => <li key={path}><code>{plain(path)}</code></li>)}</ul></div>}
+      {review.earlier.length > 0 && <div className="fleet-warning"><p>{uiText(en.fleet_lead_pull_earlier)}</p><ul>{review.earlier.map(path => <li key={path}><code>{plain(path)}</code></li>)}</ul></div>}
+      {review.update ? <p className="fleet-note">{uiText(en.fleet_lead_pull_updates)}</p> : <div className="fleet-form">
+        <label className="fleet-wide">{uiText(en.fleet_lead_pull_title)}<input maxLength={leadLimits.pullTitle} value={title} onChange={event => setTitle(event.target.value)}/></label>
+        <label className="fleet-wide">{uiText(en.fleet_lead_pull_body)}<textarea rows={5} maxLength={leadLimits.pullBody} value={body} onChange={event => setBody(event.target.value)}/></label>
+      </div>}
+      <ChangePreview changes={review.files.flatMap(file => file.change ?? [])}/>
+      <Hidden files={review.files}/>
+      <p className={review.tested === 'needed' ? 'fleet-warning' : 'fleet-note'}>{uiText(review.tested === 'needed' ? en.fleet_lead_pull_untested : testResults[review.tested])}</p>
+      <div className="fleet-row-actions">
+        <button className="secondary" disabled={busy} onClick={() => setReview(undefined)}>{uiText(en.cancel)}</button>
+        <button className="primary" disabled={busy || !title.trim()} onClick={() => void publish(review.id)}>{uiText(en.fleet_lead_pull_push)}</button>
+      </div>
+    </>}
+  </section>;
+}
+
 const wholeResults = { asked: en.fleet_lead_whole_asked, passed: en.fleet_lead_whole_passed, problems: en.fleet_lead_whole_problems, none: en.fleet_lead_whole_none } as const satisfies Record<LeadWholeReview['state'], string>;
 
 /** What one more look at all finished work together found. It is advice, and the owner still decides. */
@@ -467,9 +544,35 @@ function EffortSelect({ label, value, onChange }: { label: string; value?: Effor
   </select>;
 }
 
+/** Fills the goal from an open issue. It asks GitHub only after a click, through the owner's gh program. */
+function IssuePicker({ folder, act, busy, issue, choose }: { folder: string; act: Act; busy: boolean; issue?: LeadIssue; choose(issue?: LeadIssue): void }) {
+  const [list, setList] = useState<{ repo: string; issues: LeadIssueRow[] }>();
+  const help = useId();
+  const load = () => act(async () => {
+    const reply = await window.orbit.fleetLeadIssues(folder);
+    if (reply.ok) setList(reply.value);
+    return reply;
+  });
+  const pick = (number: number) => act(async () => {
+    const reply = await window.orbit.fleetLeadIssue(folder, number);
+    if (reply.ok) choose(reply.value);
+    return reply;
+  });
+  return <div className="fleet-wide">
+    {!list ? <div className="fleet-row-actions"><button type="button" className="secondary" disabled={busy} aria-describedby={help} onClick={() => void load()}>{uiText(en.fleet_lead_issue_start)}</button></div>
+      : list.issues.length === 0 ? <p className="fleet-note" role="status">{uiText(en.fleet_lead_issue_none, list.repo)}</p>
+      : <label>{uiText(en.fleet_lead_issue_pick, list.repo)}<select disabled={busy} value={issue?.number ?? ''} onChange={event => { if (event.target.value) void pick(Number(event.target.value)); else choose(undefined); }}>
+        <option value="">{uiText(en.fleet_lead_issue_no)}</option>
+        {list.issues.map(item => <option key={item.number} value={item.number}>#{item.number} {item.title}</option>)}
+      </select></label>}
+    <p className={issue ? 'fleet-warning' : 'fleet-note'} id={help}>{uiText(issue ? en.fleet_lead_issue_read : en.fleet_lead_issue_help)}{issue?.cut && ' ' + uiText(en.fleet_lead_issue_cut)}</p>
+  </div>;
+}
+
 function StartForm({ keys, act, busy, full, picks }: { keys: FleetKey[]; act: Act; busy: boolean; full: boolean; picks?: Record<string, LeadPicks> }) {
   const [goal, setGoal] = useState('');
   const [folder, setFolder] = useState('');
+  const [issue, setIssue] = useState<LeadIssue>();
   const [chosen, setChosen] = useState<ProviderKind>();
   const [model, setModel] = useState('');
   const [cap, setCap] = useState('');
@@ -490,6 +593,7 @@ function StartForm({ keys, act, busy, full, picks }: { keys: FleetKey[]; act: Ac
   function recall(path: string) {
     const saved = picks?.[path];
     setFolder(path);
+    setIssue(undefined);
     if (!saved || !kinds.includes(saved.provider)) return;
     setChosen(saved.provider);
     setModel(saved.model);
@@ -529,6 +633,7 @@ function StartForm({ keys, act, busy, full, picks }: { keys: FleetKey[]; act: Ac
         })}>{uiText(folder ? en.change_folder : en.choose_folder)}</button>
         <span className="fleet-folder-path">{folder || uiText(en.local_git_project)}</span>
       </div>
+      {folder && <IssuePicker key={folder} folder={folder} act={act} busy={busy} issue={issue} choose={next => { setIssue(next); if (next) setGoal(next.goal); }}/>}
       <label>{uiText(en.provider)}<select value={provider} onChange={event => { setChosen(event.target.value as ProviderKind); setRate(undefined); }}>
         {kinds.map(kind => <option key={kind} value={kind}>{presets[kind].label}</option>)}
       </select></label>
@@ -574,7 +679,7 @@ function StartForm({ keys, act, busy, full, picks }: { keys: FleetKey[]; act: Ac
     {folder && model.trim() && <AccessPanel full={full} request={{ kind: 'lead', ...sent(lead), models: models.filter(item => item.model.trim()).map(sent),
       ...(local || cap.trim() ? { capUsd } : {}), ...(!local && workerCap.trim() ? { workerCapUsd: Number(workerCap) } : {}) }}/>}
     <div className="fleet-row-actions">
-      <button className="primary" disabled={busy || !ready} onClick={() => void act(() => window.orbit.fleetLeadStart({ goal, folder, ...sent(lead), capUsd, ...(!local && workerCap.trim() ? { workerCapUsd: Number(workerCap) } : {}),
+      <button className="primary" disabled={busy || !ready} onClick={() => void act(() => window.orbit.fleetLeadStart({ goal, folder, ...(issue ? { issue: issue.number } : {}), ...sent(lead), capUsd, ...(!local && workerCap.trim() ? { workerCapUsd: Number(workerCap) } : {}),
         ...(models.length ? { models: models.map(sent), preset, ...(ceiling.trim() ? { maxOutputUsd: Number(ceiling) } : {}), ...(mixed && localFirst ? { localFirst } : {}) } : {}) }))}>{uiText(en.fleet_lead_start)}</button>
     </div>
   </>;
@@ -708,6 +813,8 @@ export function LeadPanel({ status, keys, stale, refresh }: { status?: LeadStatu
       {run.tasks.length > 0 && <Tasks run={run} act={act} busy={blocked}/>}
       {run.phase === 'plan-review' && <PlanDecision key={run.revision} run={run} act={act} busy={blocked}/>}
       {run.phase === 'ready' && <Apply key={run.id} run={run} act={act} busy={blocked}/>}
+      <Published run={run}/>
+      {run.phase === 'ready' && <PullRequest key={run.id + ' pull'} run={run} act={act} busy={blocked}/>}
       {run.phase === 'applied' && <Undo key={run.id} run={run} act={act} busy={blocked}/>}
       {run.phase === 'stopped' && run.branch && <p>{uiText(en.fleet_lead_partial)} <code>{run.branch}</code></p>}
       {[false, true].map(idle => [idle, run.unfinished?.filter(item => Boolean(item.idle) === idle) ?? []] as const).map(([idle, list]) => list.length > 0 && <div key={String(idle)} role="note">

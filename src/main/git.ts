@@ -24,7 +24,7 @@ export function gitIn(directory: string): Run {
     }, (error, stdout, stderr) => {
       if (!error) return resolve(stdout);
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return reject(new Error('Install Git to see and commit changes here.'));
-      reject(Object.assign(new Error(gitMessage(String(stderr || error.message))), { git: true }));
+      reject(Object.assign(new Error(gitMessage(String(stderr || error.message)), { cause: String(stderr) }), { git: true }));
     });
   });
 }

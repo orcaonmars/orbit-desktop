@@ -184,6 +184,12 @@ export const screens = {
   'fleet lead, review of changes': { route: 'fleet', scene: 'lead-finished', open: async page => {
     await lead(page); await button(page, 'Review changes').click(); await page.getByRole('button', { name: /^Comment: / }).first().click(); await visible(page.locator('.fleet-lead-comment textarea'));
   } },
+  'fleet lead, goal from an issue': { route: 'fleet', scene: 'lead-start', open: async page => {
+    await lead(page); await button(page, 'Choose folder').click(); await button(page, 'Start from a GitHub issue…').click();
+    await page.getByLabel('Open issues in museum/receipts').selectOption('12'); await visible(page.getByText('Only the first part of the issue fits.'));
+  } },
+  'fleet lead, preparing a pull request': { route: 'fleet', scene: 'lead-finished', open: async page => { await lead(page); await button(page, 'Prepare a pull request…').click(); await visible(page.getByText('Try a setting')); } },
+  'fleet lead, published': { route: 'fleet', scene: 'lead-published', open: async page => { await lead(page); await visible(button(page, 'Open pull request #7')); } },
   'fleet lead, applied': { route: 'fleet', scene: 'lead-applied', open: lead },
   'fleet lead, undoing applied work': { route: 'fleet', scene: 'lead-applied', open: async page => { await lead(page); await button(page, 'Undo').click(); await visible(page.getByText('docs/notes.md')); } },
   'fleet lead, clearing a run': { route: 'fleet', scene: 'lead-finished', open: async page => { await lead(page); await button(page, 'Clear and plan another').click(); await visible(page.locator('.fleet-lead [role="group"]')); } },
