@@ -87,8 +87,8 @@ describe('Mermaid with Orbit\'s options', () => {
 
   it('draws in both themes', async () => {
     const [dark, light] = [await render('flowchart LR\n  A --> B'), await render('flowchart LR\n  A --> B', false)];
-    expect(dark.svg).toContain('#2D3034');
-    expect(light.svg).toContain('#EFEAE1');
+    expect(dark.svg).toContain('#272B30');
+    expect(light.svg).toContain('#ECEEF0');
   });
 });
 

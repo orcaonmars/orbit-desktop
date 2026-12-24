@@ -16,10 +16,10 @@ function caption(theme: Theme, windows: boolean) {
   if (windows && contrast()) {
     return { color: systemPreferences.getColor('window'), symbolColor: systemPreferences.getColor('window-text'), height: 52 };
   }
-  if (theme === 'midnight') return { color: '#000000', symbolColor: '#B3AA9C', height: 52 };
+  if (theme === 'midnight') return { color: '#000000', symbolColor: '#A6ADB4', height: 52 };
   return nativeTheme.shouldUseDarkColors
-    ? { color: '#16181A', symbolColor: '#B3AA9C', height: 52 }
-    : { color: '#F8F5EF', symbolColor: '#5E574B', height: 52 };
+    ? { color: '#111315', symbolColor: '#A6ADB4', height: 52 }
+    : { color: '#F6F7F8', symbolColor: '#4A5158', height: 52 };
 }
 
 /** Only the desktop shell uses a system backdrop. Keep offscreen captures reproducible. */

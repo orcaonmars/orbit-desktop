@@ -42,6 +42,18 @@ function colors(selector: string): Record<string, string> {
 }
 
 const night = colors(':root');
+// The same values as Orbit for Android, from the shared tokens in docs/DESIGN.md.
+it('uses the shared neutrals', () => {
+  expect(night).toMatchObject({ bg: '#111315', sidebar: '#15181B', surface: '#1B1E22', raised: '#202428', 'surface-2': '#272B30', bubble: '#272B30', code: '#0C0E10',
+    line: '#343A40', 'field-line': '#6E747B', text: '#ECEEF0', muted: '#A6ADB4', faint: '#8E959D', negative: '#FF8A80', positive: '#6FCF8E' });
+  const system = css.match(/data-theme=system\] \{([^}]*)\}/)![1].replace(/\s+/g, ' ').trim();
+  const light = css.match(/data-theme=light\] \{([^}]*)\}/)![1].replace(/\s+/g, ' ').trim();
+  expect(system, 'Paper chosen by the system is the same Paper').toBe(light);
+});
+it('casts shadows only from menus, popovers and dialogs', () => {
+  const casting = css.replace(/\/\*[^]*?\*\//g, '').split('}').map(rule => rule.split('{')).filter(([, body]) => /box-shadow:\s*(?!inset|none)/.test(body ?? ''));
+  expect(casting.map(([selector]) => selector.trim()).sort()).toEqual(['.flyout', '.modal', '.reply-cost-details']);
+});
 const paper = colors(':root[data-theme=light]');
 for (const [theme, extra] of [
   ['Night', {}], ['Paper', paper], ['Midnight', colors(':root[data-theme=midnight]')],
@@ -53,7 +65,7 @@ for (const [theme, extra] of [
       // Red buttons and the Full autonomy badge write in the background color.
       expect(contrast(palette.bg, palette.negative), name + ' text on a red fill').toBeGreaterThanOrEqual(4.5);
       for (const fg of ['text', 'muted', 'faint', 'accent']) {
-        const backgrounds = fg === 'accent' ? ['bg', 'surface', 'surface-2', 'raised', 'code'] : ['bg', 'surface', 'raised'];
+        const backgrounds = fg === 'accent' ? ['bg', 'surface', 'surface-2', 'raised', 'code'] : ['bg', 'sidebar', 'surface', 'surface-2', 'raised', 'bubble', 'code'];
         for (const bg of backgrounds) {
           expect(contrast(palette[fg], palette[bg]), name + ' ' + fg + ' on ' + bg).toBeGreaterThanOrEqual(4.5);
         }
@@ -92,7 +104,9 @@ for (const [theme, palette] of [['Night', night], ['Paper', { ...night, ...paper
         expect(contrast(palette[name], composite(tint, palette[bg])), name + ' on its tint over ' + bg).toBeGreaterThanOrEqual(4.5);
       }
       for (const other of ['accent', ...status].filter(other => other !== name)) {
-        expect(difference(palette[name], palette[other]), name + ' next to ' + other).toBeGreaterThan(.08);
+        // The shared success green is nearer to Tide than the other pairs. It always comes with an icon or a word.
+        const near = [name, other].includes('positive') && [name, other].includes('accent');
+        expect(difference(palette[name], palette[other]), name + ' next to ' + other).toBeGreaterThan(near ? .06 : .08);
       }
     }
   });

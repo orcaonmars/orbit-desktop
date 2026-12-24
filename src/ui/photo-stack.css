@@ -19,7 +19,7 @@
 .photo-fan > span {
   grid-area:1 / 1; display:block; width:39px; height:46px; overflow:hidden;
   background:var(--surface-2); border:2px solid var(--surface); border-radius:var(--radius-small);
-  box-shadow:var(--menu-shadow); color:var(--muted); font-size:var(--type-micro);
+  color:var(--muted); font-size:var(--type-micro);
 }
 .photo-fan > span:first-child { transform:translateX(-13px) rotate(-14deg); }
 .photo-fan > span:nth-child(2) { transform:translateX(13px) rotate(14deg); }
