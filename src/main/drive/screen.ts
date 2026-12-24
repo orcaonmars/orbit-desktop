@@ -6,6 +6,7 @@ import { appAllowed, neverDriven } from './apps';
 import { onFloor, review, reviewSemantic } from './gate';
 import { guideTargets, type GuideMark } from './guide';
 import { driveLimits, privateText, type Action } from './planner';
+import type { PictureSize, PictureView } from './pointing';
 import { decodeNativeTiming } from './timing';
 import { nativeLanguage } from '../native-text';
 
@@ -29,6 +30,8 @@ export interface Reading {
   exe: string;
   controls: Control[];
   frame?: Buffer;
+  /** Set when the frame is a picture of the window itself. */
+  view?: PictureView;
 }
 
 const invalid = () => new Error('Drive could not verify the foreground window.');
@@ -40,6 +43,10 @@ export function cleanLabel(raw: string) {
   if (!text || privateText.test(text) || /@|https?:|www\.|\\\\/i.test(text)) return undefined;
   return text.length > 60 ? text.slice(0, 59).trimEnd() + '…' : text;
 }
+
+/** The most a picture may be. The masked overview is far smaller than a picture of the window. */
+const overview = { characters: 512_000, edge: 800 }, pictured = { characters: 4_000_000, edge: 1920 };
+const whole = (value: unknown, least: number): value is number => Number.isSafeInteger(value) && value as number >= least && value as number <= 65536;
 
 function appName(value: unknown) {
   return typeof value === 'string' && /^[\p{L}\p{N} _.()&+-]{1,60}$/u.test(value) ? value : undefined;
@@ -59,14 +66,15 @@ export class ScreenReader {
     return { app, exe };
   }
 
-  decode(raw: unknown, vision: boolean): Reading {
+  decode(raw: unknown, vision: boolean | PictureSize): Reading {
     if (!raw || typeof raw !== 'object') throw invalid();
-    const { app, exe, items, png } = raw as Record<string, unknown>;
+    const { app, exe, items, png, view } = raw as Record<string, unknown>;
+    const real = typeof vision === 'object', most = real ? pictured : overview;
     const name = appName(app), file = appName(exe);
-    if (Object.keys(raw).length !== 4 || !name || !file || !/\.exe$/i.test(file)
+    if (Object.keys(raw).length !== (real ? 5 : 4) || !name || !file || !/\.exe$/i.test(file)
         || (neverDriven as readonly string[]).includes(file.toLowerCase().replace(/\.exe$/, ''))
         || !Array.isArray(items) || !items.length || items.length > driveLimits.controls
-        || typeof png !== 'string' || png.length > 512_000) throw invalid();
+        || typeof png !== 'string' || png.length > most.characters) throw invalid();
     const controls = items.map((item, index): Control => {
       if (!item || typeof item !== 'object') throw invalid();
       const { kind, label, x, y, width, height, focused } = item;
@@ -90,7 +98,14 @@ export class ScreenReader {
     if (!/^[A-Za-z0-9+/]+={0,2}$/.test(png)) throw invalid();
     const image = Buffer.from(png, 'base64');
     if (image.length < 24 || image.toString('hex', 0, 8) !== '89504e470d0a1a0a'
-        || [16, 20].some(i => !image.readUInt32BE(i) || image.readUInt32BE(i) > 800)) throw invalid();
+        || [16, 20].some(i => !image.readUInt32BE(i) || image.readUInt32BE(i) > most.edge)) throw invalid();
+    if (real) {
+      if (!view || typeof view !== 'object' || Object.keys(view).length !== 4) throw invalid();
+      const { x, y, width, height } = view as Record<string, unknown>;
+      if (!whole(x, -65536) || !whole(y, -65536) || !whole(width, 1) || !whole(height, 1)) throw invalid();
+      return { app: name, exe: file, controls, frame: image,
+        view: { x, y, width, height, pictureWidth: image.readUInt32BE(16), pictureHeight: image.readUInt32BE(20) } };
+    }
     const hash = createHash('sha256').update(image).digest('hex');
     const frame = vision && hash !== this.previous ? image : undefined;
     if (vision) this.previous = hash;
@@ -144,7 +159,7 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
   child.stdin.on('error', lost);
   child.stdout.on('error', lost).setEncoding('utf8').on('data', (chunk: string) => {
     buffer += chunk;
-    if (buffer.length > 600_000) return lost();
+    if (buffer.length > 5_500_000) return lost();
     while (!closed && buffer.includes('\n')) {
       const end = buffer.indexOf('\n');
       try {
@@ -190,14 +205,16 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
       if (closed || JSON.stringify(reply) !== '{"resumed":true}') { close(); throw invalid(); }
       paused = false;
     },
-    async read(vision: boolean) {
+    /** `true` reads the masked overview. A size reads a picture of the window itself, with private parts blacked out. */
+    async read(vision: boolean | PictureSize) {
       current = settled = undefined;
       if (dry === 'semantic' && vision) throw invalid();
       try {
         const identity = reader.identify(await request('identify', 10_000), apps());
         if (closed || paused || signal.aborted) throw invalid();
         // Large windows such as web pages can take a few seconds to read twice.
-        const raw = await request(vision ? 'read-image' : 'read', 20_000);
+        const raw = await request(typeof vision === 'object' ? 'read-window ' + vision.edge + ' ' + vision.kilopixels
+          : vision ? 'read-image' : 'read', 20_000);
         if (closed || paused) throw invalid();
         current = reader.decode(raw, vision);
         if (identity.app !== current.app || identity.exe !== current.exe || !appAllowed(current, apps())) throw invalid();

@@ -122,7 +122,7 @@ internal static partial class Drive {
     [DllImport("user32")] static extern bool GetWindowDisplayAffinity(IntPtr window, out uint affinity);
     [DllImport("user32", CharSet = CharSet.Unicode)]
     static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string title);
-    static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
+    static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 8000000 };
     static Indicator indicator;
     static IntPtr window;
     static int pid, framePid;
@@ -233,8 +233,10 @@ internal static partial class Drive {
     static void Visit(AutomationElement e, List<Target> items, int depth, ref int count) {
         if (++count > 1000 || depth > 40 || items.Count >= MaxItems) return;
         var current = e.Current;
-        Require(!current.IsPassword);
         var type = current.ControlType;
+        // With a picture, a password field is painted over and left out of the list. While it takes the keys, nothing is read.
+        if (current.IsPassword) { Require(pictured && !current.HasKeyboardFocus); return; }
+        if (pictured && IsVault(type, current.Name)) return;
         // Nested windows are other surfaces, such as dialogs or embedded processes. Leave them out.
         if ((type == ControlType.Window && depth > 0) || current.IsOffscreen) return;
         if (type == ControlType.Text || type == ControlType.Image) return;
@@ -384,6 +386,7 @@ internal static partial class Drive {
         Require(identified);
         identified = false;
         shape = null;
+        pictured = false;
         var items = Inspect();
         string before = Fingerprint(items);
         string png = image ? Frame(items, Overview(items, layout), Sample) : "";
@@ -488,6 +491,10 @@ internal static partial class Drive {
                     else if (line == "read" || line == "read-image") {
                         Require(!semanticOnly || line == "read");
                         ReadScreen(line == "read-image");
+                    }
+                    else if (line.StartsWith("read-window ", StringComparison.Ordinal)) {
+                        var size = PictureSize(line);
+                        ReadPicture(size[0], size[1]);
                     }
                     else if (guideOnly) PointOut(line);
                     else if (semanticOnly) ExecuteSemantic(line);

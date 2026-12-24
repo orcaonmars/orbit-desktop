@@ -96,7 +96,8 @@ come from anyone. Orbit leaves out comments and invisible characters that GitHub
 
 Drive previews tasks by default. In a live task, steps that change nothing run, and changes that can be undone count down first.
 Anything that may pay, send, delete, submit, sign in, share, allow, install or close, and any name Orbit doesn't know, waits for F8 on the PC.
-That can't be switched off, and the Windows helper checks it a second time. Moving the mouse pauses input. Use Stop to end the task.
+That can't be switched off, and the Windows helper checks it a second time. A picture of the window goes to the model only if you
+choose it for that run. Password fields are blacked out; other text in the window is not. Moving the mouse pauses input. Use Stop to end the task.
 
 ## The app itself
 

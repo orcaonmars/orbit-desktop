@@ -1,0 +1,67 @@
+{
+  "anthropic": {
+    "done": { "type": "message", "role": "assistant", "stop_reason": "end_turn", "content": [{ "type": "text", "text": "The search is finished." }] },
+    "search": {
+      "type": "message", "role": "assistant", "stop_reason": "tool_use",
+      "content": [
+        { "type": "thinking", "thinking": "", "signature": "fixture" },
+        { "type": "text", "text": "I will search." },
+        { "type": "tool_use", "id": "toolu_1", "name": "left_click", "toolset_name": "computer", "input": { "coordinate": [250, 20] } },
+        { "type": "tool_use", "id": "toolu_2", "name": "type", "toolset_name": "computer", "input": { "text": "blue boats" } },
+        { "type": "tool_use", "id": "toolu_3", "name": "key", "toolset_name": "computer", "input": { "text": "Return" } }
+      ]
+    },
+    "scroll": {
+      "type": "message", "role": "assistant", "stop_reason": "tool_use",
+      "content": [
+        { "type": "tool_use", "id": "toolu_1", "name": "scroll", "toolset_name": "computer", "input": { "coordinate": [500, 300], "scroll_direction": "down", "scroll_amount": 3 } },
+        { "type": "tool_use", "id": "toolu_2", "name": "wait", "toolset_name": "computer", "input": { "duration": 1 } }
+      ]
+    }
+  },
+  "openai": {
+    "done": { "id": "resp_0", "status": "completed", "output": [{ "type": "message", "role": "assistant", "content": [{ "type": "output_text", "text": "The search is finished." }] }] },
+    "picture": {
+      "id": "resp_1", "status": "completed",
+      "output": [
+        { "type": "reasoning", "id": "rs_0", "summary": [], "encrypted_content": "fixture" },
+        { "type": "computer_call", "id": "cu_0", "call_id": "call_0", "status": "completed", "pending_safety_checks": [], "actions": [{ "type": "screenshot" }] }
+      ]
+    },
+    "search": {
+      "id": "resp_2", "status": "completed",
+      "output": [
+        { "type": "computer_call", "id": "cu_1", "call_id": "call_1", "status": "completed", "pending_safety_checks": [],
+          "actions": [
+            { "type": "click", "button": "left", "x": 250, "y": 20 },
+            { "type": "type", "text": "blue boats" },
+            { "type": "keypress", "keys": ["ENTER"] }
+          ] }
+      ]
+    },
+    "scroll": {
+      "id": "resp_3", "status": "completed",
+      "output": [
+        { "type": "computer_call", "id": "cu_1", "call_id": "call_1", "status": "completed", "pending_safety_checks": [],
+          "actions": [{ "type": "scroll", "x": 500, "y": 300, "scroll_x": 0, "scroll_y": 300 }, { "type": "wait" }] }
+      ]
+    }
+  },
+  "google": {
+    "done": { "id": "int_0", "status": "completed", "steps": [{ "type": "model_output", "content": [{ "type": "text", "text": "The search is finished." }] }] },
+    "search": {
+      "id": "int_1", "status": "requires_action",
+      "steps": [
+        { "type": "function_call", "id": "f1", "name": "click", "arguments": { "x": 250, "y": 40, "intent": "Focus the search field" } },
+        { "type": "function_call", "id": "f2", "name": "type", "arguments": { "text": "blue boats", "press_enter": true, "intent": "Search" } }
+      ]
+    },
+    "scroll": {
+      "id": "int_2", "status": "requires_action",
+      "steps": [
+        { "type": "function_call", "id": "f1", "name": "scroll", "arguments": { "x": 500, "y": 600, "direction": "down", "magnitude_in_pixels": 300, "intent": "Read on" } },
+        { "type": "function_call", "id": "f2", "name": "wait", "arguments": { "seconds": 1, "intent": "Let it settle" } }
+      ]
+    }
+  }
+}

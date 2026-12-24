@@ -2,12 +2,13 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { DriveApps, DriveOverlayPoints, DriveRequest, DriveTiming, DriveView } from '../../drive-types';
 import type { Connection } from '../../shared';
 import { appAllowed } from './apps';
+import { pictureSize } from './computer-use';
 import { answerWindow, type WindowPermission } from './question';
 import { openScreen, RefusedWindow, type Control, type Reading } from './screen';
 import { review, reviewSemantic } from './gate';
 import { guideTargets, planGuide } from './guide';
 import { fastAction } from './fast';
-import { checkGoal, driveLimits, plan, planSteps, type Action, type KeyReader } from './planner';
+import { checkGoal, driveLimits, plan, planSteps, type Action, type KeyReader, type Step } from './planner';
 import { DriveTimer } from './timing';
 
 function validate(raw: unknown): DriveRequest {
@@ -36,7 +37,7 @@ function untilStop<T>(pending: Promise<T>, signal: AbortSignal) {
 }
 
 /** What a planner may answer with: one step, or steps as they arrive. */
-type Planned = Promise<Action> | AsyncIterable<Action>;
+type Planned = Promise<Step> | AsyncIterable<Step>;
 type Planner = (...options: [...Required<Parameters<typeof plan>>, batch: boolean]) => Planned;
 const planner: Planner = (connection, readKey, goal, reading, completed, signal, progress, notes, batch) =>
   (batch ? planSteps : plan)(connection, readKey, goal, reading, completed, signal, progress, notes);
@@ -214,7 +215,7 @@ export class DriveSession {
         try {
           show('reading');
           stepSignal.throwIfAborted();
-          let reading = await timer.measure('observation', () => port!.read(vision));
+          let reading = await timer.measure('observation', () => port!.read(vision && connection ? pictureSize(connection) : false));
           // The display name alone does not identify the window's program. Recheck
           // owner policy on each reading, and after any time spent planning.
           const check = () => {
@@ -249,7 +250,7 @@ export class DriveSession {
               if (planning && !stepSignal.aborted) show('planning', streamedStep(text, reading));
             }, notes, mode !== 'dry'));
           for (let first = true; completed.length < driveLimits.steps; first = false) {
-            const action = await timer.measure('planning', async () => {
+            const planned: Step | undefined = await timer.measure('planning', async () => {
               if (mode === 'semantic') return fastAction(goal, reading, completed);
               if (!lines) return undefined;
               try { return (await untilStop(lines.next(), stepSignal)).value || undefined; }
@@ -261,8 +262,12 @@ export class DriveSession {
             });
             planning = false;
             check();
-            if (!action && !first) break;
-            if (!action) return end('stopped', 'Name one visible navigation button or tab. No input sent.');
+            if (!planned && !first) break;
+            if (!planned) return end('stopped', 'Name one visible navigation button or tab. No input sent.');
+            const { ask, ...rest } = planned;
+            const action = rest as Action;
+            // F8 for this step: in Ask each step, after a pause, and when the model's service wants a person to confirm it.
+            const askEach = () => interrupted || mode === 'ask' || ask === true;
             if (!first) {
               // Later lines were planned from the first reading. They stand only while the window still has the same controls.
               const same = await timer.measure('observation', () => port!.again());
@@ -277,7 +282,7 @@ export class DriveSession {
             // Orbit's own rules decide what a step needs. Neither the request, the screen nor a model can lower it, and
             // after a pause every remaining step waits for F8.
             const step = mode === 'semantic' && action.op !== 'done' ? reviewSemantic(reading, action)
-              : review(reading, action, interrupted || mode === 'ask');
+              : review(reading, action, askEach());
             const label = action.op === 'wait' ? step.line : action.op === 'type'
               ? 'Type in control ' + action.id : step.summary.split(' · ').slice(1).join(' · ');
             if (mode === 'dry') {
@@ -293,7 +298,7 @@ export class DriveSession {
             const shownId = proposalId;
             await timer.measure('display', () => this.presented(shownId, stepSignal));
             check();
-            const receipt = await port.execute(action, interrupted || mode === 'ask' || mode === 'semantic');
+            const receipt = await port.execute(action, askEach() || mode === 'semantic');
             stepSignal.throwIfAborted();
             proposalId = undefined;
             if (receipt === 'changed') {
