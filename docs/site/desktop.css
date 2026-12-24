@@ -1,10 +1,10 @@
 @font-face {
-  font-family: Geist;
-  src: url("fonts/geist_variable.ttf") format("truetype");
-  font-weight: 100 900;
+  font-family: "Schibsted Grotesk";
+  src: url("fonts/schibsted_grotesk_variable.ttf") format("truetype");
+  font-weight: 400 900;
   font-display: swap;
 }
-/* Geist throughout, like the app. Tide marks the one primary action. */
+/* Schibsted Grotesk throughout, like the app. Tide marks the one primary action. */
 :root {
   color-scheme: dark;
   --night: #0b0c0d;
@@ -13,7 +13,7 @@
   --line: #2a2c30;
   --tide: #5fd0bf;
   --on-tide: #04201c;
-  font: 100% / 1.55 Geist, "Segoe UI", system-ui, sans-serif;
+  font: 100% / 1.55 "Schibsted Grotesk", "Segoe UI", system-ui, sans-serif;
   background: var(--night);
   color: var(--text);
   overflow-wrap: anywhere;

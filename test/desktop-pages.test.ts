@@ -43,11 +43,8 @@ it('ships an offline project page with relative assets and working section links
   expect(links.has(repo + '/releases/latest')).toBe(true);
   expect(links.has(repo + '/blob/main/docs/CODE-SIGNING-POLICY.md')).toBe(true);
   expect([...links].some(link => link.startsWith(repo + '/actions/workflows/windows-package.yml'))).toBe(true);
-  for (const name of ['geist_variable.ttf', 'OFL-Geist.txt']) {
-    expect(readFileSync('docs/site/fonts/' + name).equals(readFileSync('public/fonts/' + name))).toBe(true);
-  }
   // One typeface, like the app.
-  expect(readdirSync('docs/site/fonts').sort()).toEqual(['OFL-Geist.txt', 'geist_variable.ttf']);
+  expect(readdirSync('docs/site/fonts').sort()).toEqual(['OFL-SchibstedGrotesk.txt', 'schibsted_grotesk_variable.ttf']);
 });
 
 it('shows real screens, one primary action and no decoration', () => {

@@ -4,6 +4,8 @@ import { join } from 'node:path';
 const allowed = /^(?:MIT|Apache-2\.0|BSD-(?:2|3)-Clause|ISC)$/;
 // Test tools that never ship, each allowed by name with its license. Everything else must match the list above.
 const testOnly = new Map([['axe-core', 'MPL-2.0']]);
+// Fonts that ship, each allowed by name with its license.
+const fonts = new Map([['@fontsource-variable/schibsted-grotesk', 'OFL-1.1'], ['@fontsource/commit-mono', 'OFL-1.1']]);
 const lock = JSON.parse(await readFile('package-lock.json', 'utf8'));
 const dependencies = new Map();
 const rejected = [];
@@ -21,7 +23,7 @@ for (const [path, pkg] of Object.entries(lock.packages)) {
     const license = installed.license ?? pkg.license ?? '';
     const key = installed.name + '@' + pkg.version;
     const test = pkg.dev === true && testOnly.get(installed.name) === license;
-    if (!allowed.test(license) && !test) rejected.push(key + ' (' + license + ')');
+    if (!allowed.test(license) && !test && fonts.get(installed.name) !== license) rejected.push(key + ' (' + license + ')');
     dependencies.set(key, license);
   } catch (error) {
     if (error.code !== 'ENOENT' || !pkg.optional) throw error;

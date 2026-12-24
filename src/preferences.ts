@@ -75,8 +75,8 @@ export interface FontPrefs { ui?: string; code?: string; codeSize?: number }
 export const interfaceFonts = ['Segoe UI', 'Segoe UI Variable', 'Calibri', 'Georgia', 'Verdana', 'Tahoma'] as const;
 export const codeFonts = ['Cascadia Code', 'Cascadia Mono', 'Consolas', 'Courier New', 'Lucida Console'] as const;
 export const codeSizes = [12, 13, 14, 15, 16] as const;
-export const defaultUiStack = '"Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif';
-export const defaultCodeStack = '"Cascadia Code", "Cascadia Mono", Consolas, monospace';
+export const defaultUiStack = '"Schibsted Grotesk", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif';
+export const defaultCodeStack = '"Commit Mono", "Cascadia Code", "Cascadia Mono", Consolas, monospace';
 export const fontNameLimit = 64;
 
 /** A font family name Orbit will quote into CSS: letters, digits, single spaces and hyphens, at most 64 characters. */

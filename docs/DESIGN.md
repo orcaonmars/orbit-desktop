@@ -65,15 +65,14 @@ Set values once in [theme.css](../src/ui/theme.css), never in a panel.
 | Depth | Night: `--bg` #111315, `--sidebar` #15181B, `--surface` #1B1E22. Use `--inset` for a quiet row and `--raised` for the editor. Thin `--rule` lines beat nested cards. |
 | Signal | `--accent` #FFC53D (#8A5A00 in the light theme) only for the one primary action on a screen (send, save, start), inline links, progress and focus. Selection, New chat, toggles and section marks stay neutral: `--surface-2` with `--text`. Pair `--accent-fill` with `--on-accent`. Saved appearance choices remap roles, never stack colors. Sun, Tide, Nebula, Ember and Glacier stay in Settings. The default is `defaultAccent` in [shared.ts](../src/shared.ts) and the base colors in theme.css. |
 | Meaning | Off-white text, muted support, faint labels. Edges of inputs and controls use `--field-line`, dividers `--line`. In code, keywords follow the accent. `--positive`, `--warning` and `--negative` only reinforce words. Anything that waits for the person or warns uses `--warning`, never the accent. Syntax, diffs, user swatches and attachments retain their own meaning. |
-| Type | Geist for everything, including greetings, empty-state headings and page titles. There is no second typeface. Respect the selected interface face. `--type-*`: micro 11, label 12, note 13, UI 14, reading 16, title 18, number 24, heading 32, greeting 44, and no size outside them. Use sentence case, 400 for body, 500 for buttons and emphasis in a line, and 600 for titles. Tabular digits for changing values. |
+| Type | Schibsted Grotesk for everything, including greetings, empty-state headings and page titles. Commit Mono only for code, numbers and telemetry. There is no third typeface. Respect the selected interface face. `--type-*`: micro 11, label 12, note 13, UI 14, reading 16, title 18, number 24, heading 32, greeting 44, and no size outside them. Use sentence case, 400 for body, 500 for buttons and emphasis in a line, and 600 for titles. Tabular digits for changing values. |
 | Space | `--space-1/2/3/4/5/6/8/12`: 4, 8, 12, 16, 20, 24, 32, 48 px, on a 4 px grid. `--space-half`, 2 px, only nudges a hairline or an icon into optical alignment. Pair a close label with its field; leave more room between groups. If something feels cramped, add a step, not a pixel. |
 | Shape | `--radius-tiny/small/control/card/panel`: 4, 6, 10, 16, 20 px, and `--radius-pill` for round buttons and dots. Keys and swatches are tiny, chips small, buttons, inputs, menus and thumbnails control, cards card, dialogs and the composer panel. |
 | Elevation | Depth comes from a step in surface and a 1 px line. Only menus, popovers and dialogs cast a shadow (`--menu-shadow`). The composer is `--raised` with a line. No glow, gradient or blur behind content. |
 | Icons | Use [Icon](../src/ui/visuals.tsx) paths on a 24-unit grid with 1.75-unit rounded strokes. Use currentColor. No emoji. Decorative drawings are hidden from speech; icon-only controls have a name and a tooltip. One symbol per idea on a screen. Every disclosure uses the chevron, never the browser's triangle. |
 
-The fonts ship offline in [public/fonts](../public/fonts), unchanged from
-[Orbit for Android](https://github.com/orcaonmars/Orbit/tree/595c4e77c29f97b1d786ce9b6bf3f019ad78f882/app/src/main/res/font).
-Keep the SIL Open Font License for [Geist](../public/fonts/OFL-Geist.txt) beside the font file.
+Both faces are bundled from the `@fontsource` packages, so nothing loads from the web. They are under the SIL Open Font
+License, which ships in the app's `licenses` folder. Orbit for Android uses the same two.
 The project page keeps its own fonts in [site/fonts](site/fonts).
 
 ## Behavior

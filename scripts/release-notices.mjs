@@ -31,6 +31,9 @@ export async function copyReleaseNotices(app, version) {
       await cp(join('node_modules', 'electron-updater', 'LICENSE'), join(destination, 'LICENSE'));
     } else if (!licenses.length && name === 'qrcode-generator') {
       await cp(join('third-party', 'licenses', 'qrcode-generator.txt'), join(destination, 'LICENSE'));
+    } else if (name === '@fontsource/commit-mono') {
+      // The package leaves out the copyright line, so this is the font's own license file.
+      await cp(join('third-party', 'licenses', 'commit-mono.txt'), join(destination, 'LICENSE'));
     } else {
       if (!licenses.length) throw new Error('No license file was found for ' + name + '.');
       for (const license of licenses) await cp(join(root, license.name), join(destination, license.name));

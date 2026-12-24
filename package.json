@@ -25,6 +25,8 @@
     "screenshots:review": "node scripts/run-electron.mjs --orbit-screenshots --orbit-review"
   },
   "dependencies": {
+    "@fontsource-variable/schibsted-grotesk": "5.3.1",
+    "@fontsource/commit-mono": "5.3.1",
     "diff": "9.0.0",
     "electron-updater": "6.8.11",
     "ignore": "7.0.16",
