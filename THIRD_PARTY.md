@@ -13,6 +13,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `@jridgewell/resolve-uri@3.1.3` | MIT |
 | `@jridgewell/sourcemap-codec@1.6.0` | MIT |
 | `@jridgewell/trace-mapping@0.3.31` | MIT |
+| `@kurkle/color@0.6.6` | MIT |
 | `@mermaid-js/core@13.0.0` | MIT |
 | `@mermaid-js/diagram-agentflow@13.0.0` | MIT |
 | `@mermaid-js/diagram-architecture@13.0.0` | MIT |
@@ -88,6 +89,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `character-entities-legacy@3.0.0` | MIT |
 | `character-entities@2.0.2` | MIT |
 | `character-reference-invalid@2.0.1` | MIT |
+| `chart.js@4.6.3` | MIT |
 | `cliui@9.0.1` | ISC |
 | `comma-separated-tokens@2.0.3` | MIT |
 | `commander@15.1.0` | MIT |
@@ -267,6 +269,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `strip-ansi@7.2.0` | MIT |
 | `style-to-object@2.0.2` | MIT |
 | `sumchecker@3.0.1` | Apache-2.0 |
+| `three@0.187.0` | MIT |
 | `tiny-typed-emitter@2.1.0` | MIT |
 | `tinybench@6.2.5` | MIT |
 | `tinyexec@1.5.1` | MIT |

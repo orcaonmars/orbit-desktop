@@ -6,9 +6,10 @@ if (process.argv.includes('--flow=pictures')) { const fixed = Date.parse(require
 const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
 const { resolve, relative, extname, isAbsolute } = require('node:path');
-const { CanvasPreviews, diagramPage, diagramSample, drawingScript, fixtureData, encodeChatCode, decodeChatBackup, mergeChats, ComposerDrafts, decodeHistory, restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } = require('../../.cache/ui-flows/codec.cjs');
+const { closeSession, CanvasPreviews, visualPage, diagramPage, diagramSample, drawingScript, fixtureData, encodeChatCode, decodeChatBackup, mergeChats, ComposerDrafts, decodeHistory, restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } = require('../../.cache/ui-flows/codec.cjs');
 const { longChat } = require('./long-chat.cjs');
 const { diagramChats } = require('./diagram-chats.cjs');
+const { listen, visualChats } = require('./visual-chats.cjs');
 const demoPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AP/MAP8HZALLHq9xLwAAAABJRU5ErkJggg==', 'base64');
 const root = resolve(__dirname, '../../dist/ui');
 const fresh = () => ({firstRun:true, theme:'dark', connections:[], threads:[], prompts:[], personas:[], whatsNew:{available:false, show:false}});
@@ -37,7 +38,7 @@ if (flow === 'backup-import') {
       messages:[{id:'tickets-question',role:'user',text:'When is the next tour?'}]},
   ];
 }
-if (flow === 'diagrams') Object.assign(state,fixtureData('dark','canvas-diagram'),{firstRun:false,whatsNew:{available:false,show:false}},{threads:diagramChats(diagramSample)});
+if (flow === 'diagrams') Object.assign(state,fixtureData('dark','canvas-diagram'),{firstRun:false,whatsNew:{available:false,show:false}},{threads:[...visualChats, ...diagramChats(diagramSample)]});
 const paidFlow = ['double-send','create-fails','queue-save-failure','queue-returned'].includes(flow);
 if (paidFlow) {
   state.firstRun = false;
@@ -145,6 +146,7 @@ if (paidFlow) {
 handle('create',mode=>{assert.equal(mode,'chat'); const thread={id:'tour',title:'Museum tour',updated:1,mode,messages:[],steps:[],connectionId:'museum',model:'Museum fixture'}; state.threads=[thread]; return thread;});
 handle('send',(id,text,options)=>{const thread=state.threads.find(t=>t.id===id); assert.ok(thread); assert.deepEqual(options.uploads,[]);
   if (text.startsWith('This diagram can’t be drawn.')) { thread.messages.push({id:'fix',role:'user',text},{id:'fixed',role:'assistant',status:'done',text:'```mermaid\nflowchart LR\n  A[Start] --> B\n```'}); return thread; }
+  if (flow === 'diagrams') { thread.messages.push({id:'more-'+thread.messages.length,role:'user',text},{id:'done-'+thread.messages.length,role:'assistant',status:'done',text:'Here is more.'}); return thread; }
   assert.equal(text,'Which room has the sundial?');
   thread.messages.push({id:'question',role:'user',text},{id:'answer',role:'assistant',text:'The sundial is in room 7.',status:'complete'}); return thread;});
 }
@@ -188,6 +190,10 @@ const previews = new CanvasPreviews();
 register("previewDiagram",async (source,kind)=>{
   // Mermaid stops itself on large work, so a script that never ends stands in for one that doesn't.
   const {body,csp}=diagramPage(source,source.includes('Never finishes') ? 'for(;;);' : await drawingScript(kind === "chart" ? "chart" : "diagram",resolve(__dirname,"../../dist")));
+  return {ok:true,value:previews.add(body,csp)};
+});
+register("previewVisual",async (html,libraries)=>{
+  const {body,csp}=await visualPage(html,libraries,resolve(__dirname,"../../dist"));
   return {ok:true,value:previews.add(body,csp)};
 });
 // The names a real save dialog would return. Making the files is tested by scripts/document-e2e.mjs.
@@ -293,6 +299,8 @@ app.commandLine.appendSwitch('disable-background-networking');
 protocol.registerSchemesAsPrivileged([{scheme:'orbit',privileges:{standard:true,secure:true,supportFetchAPI:true}},{scheme:'orbit-file',privileges:{standard:true,secure:true}},{scheme:'orbit-preview',privileges:{standard:true,secure:true}}]);
 app.whenReady().then(async()=>{
   const ses=session.fromPartition('ui-flow');
+  await closeSession(app, ses);
+  if (state.threads?.some(thread => thread.title === 'Ways out')) await listen(state.threads, stats);
   ses.setPermissionRequestHandler((_w,_p,answer)=>answer(false));
   ses.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*','ws://*/*','wss://*/*']}, (request,next)=>{stats.network.push(new URL(request.url).origin);next({cancel:true});});
   ses.protocol.handle('orbit',async request=>{const url=new URL(request.url); if(url.host!=='app')return new Response(null,{status:404});

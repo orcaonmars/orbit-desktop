@@ -5,6 +5,7 @@ import type { DriveView } from './drive-types';
 import type { FleetGoalCheckResult, FleetSchedule, FleetSnapshot, FleetTask, ScheduleRepeat } from './fleet-types';
 import type { McpServerStatus, McpStatus } from './main/mcp/registry';
 import type { FontPrefs } from './preferences';
+import type { VisualLibrary } from './visual';
 export type Theme = 'system' | 'dark' | 'light' | 'midnight';
 export type Accent = 'signal' | 'sun' | 'tide' | 'nebula' | 'ember' | 'glacier';
 export type ReadingFont = 'sans' | 'serif';
@@ -75,7 +76,7 @@ export interface GitChanges { repository: boolean; branch?: string; files: GitCh
 export interface ToolStep {
   id: string;
   /** A built-in tool, a restore, or an MCP tool (mcp__server__tool). */
-  name: ToolName | 'restore' | 'delegate' | 'use_skill' | 'browse_page' | 'browser_action' | 'drive_app' | `mcp__${string}`;
+  name: ToolName | 'restore' | 'delegate' | 'use_skill' | 'browse_page' | 'browser_action' | 'drive_app' | 'render_visualization' | `mcp__${string}`;
   params: Record<string, string | number>;
   callId?: string;
   status: 'pending' | 'running' | 'approved' | 'rejected' | 'failed' | 'interrupted' | 'blocked';
@@ -560,6 +561,8 @@ export interface Orbit {
   copyChatCode(id: string): Promise<Reply<void>>;
   previewCanvas(source: string): Promise<Reply<string>>;
   previewDiagram(source: string, kind?: DrawingKind): Promise<Reply<string>>;
+  /** A page for an interactive visual, with Orbit's own copies of the libraries it asks for. */
+  previewVisual(html: string, libraries: readonly VisualLibrary[]): Promise<Reply<string>>;
   releaseCanvas(id: string): Promise<Reply<void>>;
   setCanvasWidth(width: number): Promise<Reply<void>>;
   saveArtifactEdit(threadId: string, key: string, source: string): Promise<Reply<string>>;

@@ -1,6 +1,7 @@
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import { drawingKind } from '../drawing-kind';
+import { visualFence } from '../visual';
 import type { DrawingKind, Message } from '../shared';
 
 export interface CanvasItem {
@@ -30,6 +31,8 @@ export function codeCanvas(source: string, language: string, name?: string): Can
 export function codeCanvases(markdown: string): CanvasItem[] {
   const result: CanvasItem[] = [];
   function visit(node: { type: string; children?: unknown[]; lang?: string | null; meta?: string | null; value?: string }) {
+    // A visual runs where it stands in the reply, with libraries that Canvas doesn't have.
+    if (node.type === 'code' && visualFence(node.lang ?? '', node.meta)) return;
     if (node.type === 'code' && typeof node.value === 'string') {
       result.push(codeCanvas(node.value, node.lang ?? 'text', fileName(node.meta)));
     } else {

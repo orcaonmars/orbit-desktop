@@ -39,6 +39,12 @@ Orbit draws a `mermaid` block as a diagram and a `chart` block (Vega-Lite) as a 
 
 If a drawing has a mistake, Orbit shows where it is, with the text. Choose **Fix diagram** or **Fix chart** to send that back to the model. In Canvas, the last version that could be drawn stays below. A drawing that is too large or takes too long shows its text instead.
 
+## Try an interactive visual
+
+Ask for something you can move, such as an orbit with a speed slider, and it runs in the reply. In a task, the model shows it with a tool you can turn off in **Task controls**. Visuals work offline. If your PC is set to show less motion, choose **Show visual** to start one.
+
+A visual can suggest a follow-up message. Orbit shows you the exact text, and nothing is sent until you choose **Send this message**. If a visual has a mistake, choose **Fix visual**. A saved PDF or Word file has the visual's text, not a picture of it.
+
 ## Save a PDF or Word file
 
 Ask for a PDF, a Word file or a document to keep, and it appears as a card in the reply. Choose **Save as PDF** or **Save as Word** there, in **Export** in Canvas, in the menu under any reply, or in the share menu for a whole chat.

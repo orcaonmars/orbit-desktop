@@ -1,6 +1,7 @@
 import { browseLimits, browserActions, controlActions } from './browse';
 import type { Mode, ToolCall, ToolStep, ToolName } from '../shared';
 import { todoReminder, type Todo } from '../todos';
+import { readVisual, visualLibraries } from '../visual';
 import { isMcpToolName } from './mcp/names';
 
 /** A tool served by an MCP server. Its name starts with mcp__ and its schema comes from the server. */
@@ -88,6 +89,20 @@ export const driveTool: ExtraTool = {
   } },
 };
 
+/** Shows one interactive page in the chat. It needs no approval, because the page can't reach anything. */
+export const visualTool: ExtraTool = {
+  name: 'render_visualization',
+  description: 'Show the owner one small interactive visual, when moving or trying something explains more than words. '
+    + 'html is the body of a page with its own inline style and script. It runs offline: no web addresses, storage or eval. '
+    + 'Libraries, loaded for you as globals: chart.js (Chart), three (THREE with OrbitControls), katex (katex, renderMathInElement). '
+    + 'It must fit 320 to 720 px wide, in light and dark: use the CSS colors --text, --muted, --line and --accent. '
+    + 'Label every control and give units. orbit.ask(text) offers the owner a follow-up message to send.',
+  parameters: { type: 'object', additionalProperties: false, required: ['title', 'html'], properties: {
+    title: { type: 'string', maxLength: 80 }, html: { type: 'string' },
+    libraries: { type: 'array', items: { type: 'string', enum: [...visualLibraries] } },
+  } },
+};
+
 export function toolDefinitions(mode: Mode, level: number, extra: readonly ExtraTool[] = []) {
   const builtIn = toolNames(mode, level).map(name => {
     const spec = definitions[name];
@@ -114,6 +129,11 @@ export function validateTool(name: unknown, argumentsValue: unknown, allowed: re
       throw new Error('The use_skill tool needs a skill name.');
     }
     return { name, params: { name: args.name } };
+  }
+  if (name === 'render_visualization' && allowed.includes(name)) {
+    // What is wrong goes back to the model as the tool's result, so a visual that is too large doesn't end the task.
+    const visual = readVisual(argumentsValue);
+    return { name, params: 'problem' in visual ? { problem: visual.problem } : { ...visual, libraries: visual.libraries.join(' ') } };
   }
   if (name === 'delegate' && allowed.includes('delegate')) {
     // A sub-agent call needs only a short agent name and the task text. The sub-agent itself has no tools.

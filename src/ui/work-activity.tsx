@@ -49,6 +49,7 @@ export function stepTitle(step: Pick<ToolStep, 'name' | 'params'>): string {
   switch (name) {
     case 'delegate': return uiText(en.activity_asked_agent, String(params.agent));
     case 'use_skill': return uiText(en.activity_read_skill, String(params.name));
+    case 'render_visualization': return params.title ? uiText(en.activity_showed_visual, short(String(params.title), 60)) : uiText(en.activity_visual_failed);
     case 'browse_page': return uiText(params.new_tab === 'yes' ? en.activity_opened_new_tab : en.activity_opened_page, siteName(params.url));
     case 'browser_action': return browserStepTitle(params);
     case 'drive_app': return uiText(params.preview !== 'no' ? en.activity_drive_previewed : en.activity_drive_ran, short(String(params.goal ?? ''), 40));

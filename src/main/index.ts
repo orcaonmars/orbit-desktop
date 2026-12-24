@@ -70,8 +70,11 @@ import { acceptPicture, addPicture } from './picture-chat';
 import type { PictureRequest } from '../pictures';
 import { updateArtifactEdits } from '../artifact-edits';
 import { systemPrompt } from './system-prompt';
+import { closeSession } from './closed-session';
 import { CanvasPreviews } from './canvas-preview';
 import { diagramPage, drawingScript } from './diagram-page';
+import { visualPage } from './visual-page';
+import { isVisualLibrary, visualLimit } from '../visual';
 import { attachmentFixtures, captureRoute, captureScreens, reviewScreens, fixtureData, fixtureFetch, prepareCapture, verifyComparison, type FixtureScreen } from './fixtures';
 import { addComparedReply, comparisonParent, keepComparedReply } from '../comparison';
 import { activePath, addChild, allTurns, fromLinear, switchSibling, treeOf } from '../tree';
@@ -101,7 +104,7 @@ import { codexLogin, codexStatus, stopCli } from './codex-provider';
 import { checkOpenRouterKey, HttpStatusError, listModels, mayBeBilled, onThisPc, probeLocalModels, providerBinding, providerUrl, sendSetupTest, streamChat } from './provider';
 import { checkCloud } from './ollama-cloud';
 import { withoutPrice } from './usage-meter';
-import { agentInstructions, parseTool, repeatsRejected, toolDefinitions, toolNames } from './tools';
+import { agentInstructions, parseTool, repeatsRejected, toolDefinitions, toolNames, visualTool } from './tools';
 import { isSecret, requiresReview, Workspace } from './workspace';
 import { applyChanges, prepareRestore, previewWrite } from './journal';
 import { reviewCommand, runApprovedCommand } from './command';
@@ -839,6 +842,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
     const browsing = thread.mode === 'act' && Boolean(runtime.data.browsePages) && permissionFor(thread.options, 'browse_page') !== 'deny';
     const extraTools = [...externalTools.map(tool => ({ name: tool.name, description: tool.description, parameters: tool.inputSchema })),
       ...(subAgents.length ? [delegateTool(subAgents, subAgentReads(thread, connection).length > 0)] : []), ...(skills.length ? [skillTool(skills)] : []),
+      ...(thread.mode !== 'chat' && permissionFor(thread.options, 'render_visualization') === 'allow' ? [visualTool] : []),
       ...(browsing ? [browseTool, pageActions(acceptsFrame(connection))] : []),
       // Drive for tasks is opt-in in Settings and only on Windows. Each request waits for the owner.
       ...(thread.mode === 'act' && runtime.data.driveTasks && process.platform === 'win32' && permissionFor(thread.options, 'drive_app') !== 'deny' ? [driveTool] : [])];
@@ -1068,6 +1072,12 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
             step.status = 'failed';
             appendToolResult(thread, step, error instanceof Error ? error.message : 'Orbit could not read that skill.');
           }
+          continue;
+        }
+        if (step.name === 'render_visualization') {
+          (thread.steps ??= []).push(step);
+          step.status = step.params.problem ? 'failed' : 'approved';
+          appendToolResult(thread, step, step.params.problem ? String(step.params.problem) : 'Shown to the owner. Say in a sentence what to try.');
           continue;
         }
         if (step.name === 'delegate') {
@@ -2906,6 +2916,11 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const { body, csp } = diagramPage(expectText(source, diagramLimit, true), script, state.reduceMotion);
     return canvasPreviews.add(body, csp);
   });
+  channel('previewVisual', async (html, libraries) => {
+    if (!Array.isArray(libraries) || !libraries.every(isVisualLibrary)) throw new Error('This visual asks for an unknown library.');
+    const { body, csp } = await visualPage(expectText(html, visualLimit, true), libraries);
+    return canvasPreviews.add(body, csp);
+  });
   channel('releaseCanvas', id => canvasPreviews.delete(expectText(id, 32)));
   channel('artifactEdit', async (threadId, key, source) => {
     const thread = findThread(threadId);
@@ -3755,6 +3770,7 @@ async function ready() {
   Menu.setApplicationMenu(null);
   app.setAppUserModelId('io.orcaonmars.orbit.desktop');
   serveAssets();
+  await closeSession(app, session.defaultSession);
   if (!fixtureMode) {
     diagnostics = new DesktopDiagnostics(join(app.getPath('userData'), 'orbit.log'));
     crashes = new CrashReports(join(app.getPath('userData'), 'crash-report.txt'),
