@@ -6,8 +6,8 @@ const ownerOnly = ['theme', 'themeVariables', 'themeCSS', 'fontFamily', 'altFont
 
 // Orbit's own neutral surfaces (docs/DESIGN.md, src/ui/theme.css). The sandboxed page can't read the app's styles.
 const colors = {
-  dark: { background: '#222428', mainBkg: '#2D3034', border: '#ABA499', text: '#F3F0EA' },
-  light: { background: '#FFFDF9', mainBkg: '#EFEAE1', border: '#6F675A', text: '#1E1B16' },
+  dark: { background: '#1B1E22', mainBkg: '#272B30', border: '#8E959D', text: '#ECEEF0' },
+  light: { background: '#FFFFFF', mainBkg: '#ECEEF0', border: '#5F666E', text: '#15181B' },
 };
 
 /** One fixed setup for every diagram. "stricter" is Mermaid's tightest level: no HTML, no callbacks, no outside addresses. */

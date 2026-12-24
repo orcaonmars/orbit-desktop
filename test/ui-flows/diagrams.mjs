@@ -6,7 +6,7 @@ import { button, stats, visible } from './launch.mjs';
 import chats from './diagram-chats.cjs';
 
 const folder = join('.cache', 'qa-screenshots');
-const colors = { dark: { page: [0x16, 0x18, 0x1a], canvas: [0x22, 0x24, 0x28] }, light: { page: [0xf8, 0xf5, 0xef], canvas: [0xff, 0xfd, 0xf9] } };
+const colors = { dark: { page: [0x11, 0x13, 0x15], canvas: [0x1b, 0x1e, 0x22] }, light: { page: [0xf6, 0xf7, 0xf8], canvas: [0xff, 0xff, 0xff] } };
 const preview = page => page.frames().find(frame => frame.url().startsWith('orbit-preview://'));
 const processes = client => client.evaluate(({ app }) => app.getAppMetrics().filter(item => item.type === 'Tab').map(item => item.pid));
 const network = client => client.evaluate(({ app }) => app.flowProbe.takeNetwork());
