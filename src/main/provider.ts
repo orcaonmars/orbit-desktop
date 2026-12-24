@@ -216,6 +216,12 @@ export async function listModels(connection: Connection, key?: string, timeoutMs
   return modelNames(payload.data.map(item => item?.id));
 }
 
+/** OpenRouter lists its models to anyone, so a list says nothing about the key. This asks about the key itself. */
+export async function checkOpenRouterKey(connection: Connection, key: string): Promise<void> {
+  const response = await request(connection, 'key', key, AbortSignal.timeout(8000));
+  await response.body?.cancel();
+}
+
 function modelNames(names: unknown[]): string[] {
   return [...new Set(names.filter((name): name is string =>
     typeof name === 'string' && name.trim().length > 0 && name.length <= 256 && !/[\p{Cc}\p{Cf}]/u.test(name)))].slice(0, 200);

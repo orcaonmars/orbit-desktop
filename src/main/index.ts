@@ -95,7 +95,7 @@ import { CrashReports, crashIssueAddress, crashMailAddress, takeDumps } from './
 import { askAboutUpdates, installedBuild, installedUpdater, updateChoice } from './updates';
 import { cancelOllamaPull, ollamaStatus, pullOllama } from './ollama-setup';
 import { codexLogin, codexStatus, stopCli } from './codex-provider';
-import { HttpStatusError, listModels, mayBeBilled, onThisPc, probeLocalModels, providerBinding, providerUrl, sendSetupTest, streamChat } from './provider';
+import { checkOpenRouterKey, HttpStatusError, listModels, mayBeBilled, onThisPc, probeLocalModels, providerBinding, providerUrl, sendSetupTest, streamChat } from './provider';
 import { checkCloud } from './ollama-cloud';
 import { withoutPrice } from './usage-meter';
 import { agentInstructions, parseTool, repeatsRejected, toolDefinitions, toolNames } from './tools';
@@ -1990,6 +1990,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const entered = secret === undefined ? '' : expectText(secret, 4096, true).trim();
     const saved = matchingConnection(connection);
     if (connection.kind === 'codex') return listModels(connection);
+    if (connection.kind === 'openrouter' && entered) await checkOpenRouterKey(connection, entered);
     return listModels(connection, entered || (saved?.keyMask ? await storage.key(saved.id, providerBinding(saved)) : undefined));
   });
   channel('codexStatus', () => fixtureMode ? 'signed-out' : codexStatus());

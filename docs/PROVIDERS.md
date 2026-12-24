@@ -1,6 +1,7 @@
 # Connect a model on Windows
 
-Choose a route on first launch. To repeat setup, use **Settings → Model connection →
+Choose a route on first launch. Setup looks for Ollama and LM Studio on this PC and offers
+one that answers. To repeat setup, use **Settings → Model connection →
 Run first-run again**. A test sends a short greeting to the selected service. Hosted
 tests can incur charges. Start with a non-sensitive example.
 
@@ -8,7 +9,8 @@ tests can incur charges. Start with a non-sensitive example.
 
 Choose **Use an API key**, then select **Provider**. Use only a key issued for that
 service. Enter it in the masked **API key** field, never in a chat, URL or file.
-Choose **Load models** and select a chat model, or enter an exact **Model ID**.
+Choose **Check key** and select a chat model from the list. If the provider has no list, enter
+an exact **Model ID**. In Settings, use **Load models**.
 
 | Provider | Where to get access | What to check |
 | --- | --- | --- |
