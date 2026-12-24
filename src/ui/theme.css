@@ -735,7 +735,7 @@ button, summary { transition: background-color var(--motion-tap) var(--easing), 
 .thread-actions summary:hover { background:var(--surface-2); }
 .thread-actions .flyout { position:fixed; left:48px; top:auto; width:208px; max-height:calc(100vh - 24px); overflow:auto; }
 .thread-actions .chat-times { display:grid; gap:var(--space-half); margin:0 0 var(--space-1); padding:var(--space-1) var(--space-2) var(--space-2); border-bottom:1px solid var(--line);
-  color:var(--muted); font-size:var(--type-label); font-variant-numeric:tabular-nums; }
+  color:var(--muted); font-size:var(--type-label); }
 .sidebar-foot { flex:none; display:grid; gap:var(--space-1); border-block-start:1px solid var(--rule); padding-top:var(--space-2); }
 .phone-dot { width:7px; height:7px; flex:none; border-radius:50%; background:var(--faint); }
 .phone-dot.paired { background:var(--positive); }
@@ -908,7 +908,7 @@ label.upload-review { cursor:pointer; }
 .image-viewer section > div { display:flex; flex-wrap:wrap; gap:var(--space-2); align-items:center; }
 
 /* What one reply cost: a quiet line, with the rest on hover or focus. It opens upward, like the reply's menus. */
-.reply-cost { position:relative; margin-top:var(--space-1); color:var(--muted); font-size:var(--type-label); font-variant-numeric:tabular-nums; }
+.reply-cost { position:relative; margin-top:var(--space-1); color:var(--muted); font-size:var(--type-label); }
 .reply-cost button { position:relative; z-index:3; min-height:24px; max-width:100%; padding:0; color:inherit; font:inherit; text-align:start; overflow-wrap:anywhere; cursor:default; }
 /* The last reply's line also names the model and the time. */
 .reply-cost.telemetry { color:var(--faint); font-family:var(--code-font); }
@@ -917,7 +917,7 @@ label.upload-review { cursor:pointer; }
   padding:var(--space-2) var(--space-3); border:1px solid var(--line); border-radius:var(--radius-control); background:var(--surface); box-shadow:var(--menu-shadow);
   color:var(--text); overflow-wrap:anywhere; }
 .reply-cost-details[hidden] { display:none; }
-.chat-usage { align-self:stretch; color:var(--muted); font-size:var(--type-note); font-variant-numeric:tabular-nums;
+.chat-usage { align-self:stretch; color:var(--muted); font-size:var(--type-note);
   overflow-wrap:anywhere; margin-block:var(--space-2); }
 .chat-usage summary { width:fit-content; max-width:100%; cursor:pointer; padding:var(--space-2); }
 .chat-usage summary:hover { color:var(--accent); }
@@ -1287,7 +1287,7 @@ button.context-ring { padding:0; width:24px; height:24px; }
 .fleet-summary > .fleet-stat:nth-child(n+4) { border-top:1px solid var(--line); }
 .fleet-summary > .fleet-stat:nth-child(n+4) strong { font-size:var(--type-title); }
 .fleet-stat span,.fleet-options summary > span { font-size:var(--type-note); color:var(--muted); }
-.fleet-stat strong { font:600 var(--type-number)/1.15 var(--ui-font); font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+.fleet-stat strong { font:600 var(--type-number)/1.15 var(--ui-font); letter-spacing:-.02em; }
 .fleet-capacity { position:relative; display:grid; align-content:end; padding:var(--space-3) 0; min-width:0; }
 .fleet-capacity > * { grid-area:1 / 1; }
 .fleet-track { display:block; width:166px; max-width:100%; justify-self:center; color:var(--line); }
@@ -1319,7 +1319,7 @@ button.context-ring { padding:0; width:24px; height:24px; }
 .fleet-task header { display:flex; justify-content:space-between; gap:var(--space-3); align-items:center; flex-wrap:wrap; }
 .fleet-task-title { display:grid; gap:var(--space-1); min-width:0; }
 .fleet-task-title strong { font-weight:600; font-size:var(--type-reading); }
-.fleet-task-title small { color:var(--muted); font-size:var(--type-note); font-variant-numeric:tabular-nums; line-height:1.6; }
+.fleet-task-title small { color:var(--muted); font-size:var(--type-note); line-height:1.6; }
 .fleet-task .fleet-steer { margin-block-start:0; }
 .fleet-task .fleet-steer summary { cursor:pointer; color:var(--muted); font-size:var(--type-note); }
 .fleet-state b { font:600 var(--type-note)/1.5 var(--ui-font); margin-inline-end:var(--space-2); }
@@ -1431,7 +1431,7 @@ button.context-ring { padding:0; width:24px; height:24px; }
 @media (max-width: 760px) { .fleet-lead-workers li { grid-template-columns:1fr; } }
 .fleet-lead-log ol { list-style:none; margin:0; padding:var(--space-3) var(--space-4); display:grid; gap:var(--space-2); max-height:320px; overflow:auto; }
 .fleet-lead-log li { display:grid; grid-template-columns:auto minmax(0,1fr); gap:var(--space-3); font-size:var(--type-note); }
-.fleet-lead-log time { color:var(--muted); font-variant-numeric:tabular-nums; }
+.fleet-lead-log time { color:var(--muted); }
 .fleet-lead-log small { display:block; color:var(--muted); }
 @media (forced-colors:active) { .fleet-autonomy-badge { border:2px solid ButtonText; } }
 .fleet-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-3) var(--space-4); margin:var(--space-3) 0; }
@@ -1510,7 +1510,7 @@ button.context-ring { padding:0; width:24px; height:24px; }
 .fleet-plan .fleet-task legend { padding-inline-end:var(--space-2); }
 .fleet-plan .fleet-choice { align-items:center; min-height:32px; font-size:var(--type-note); }
 .fleet-plan > button { justify-self:start; }
-.fleet-plan-summary { display:grid; gap:var(--space-1); font-variant-numeric:tabular-nums; }
+.fleet-plan-summary { display:grid; gap:var(--space-1); }
 .fleet-plan-summary strong { font:600 var(--type-number)/1.3 var(--ui-font); }
 
 /* Fleet folders, autonomy and approvals */
@@ -1626,7 +1626,6 @@ label.fleet-choice { display: flex; gap: var(--space-2); align-items: flex-start
 /* Opened with a shortcut, search is just there. */
 .overlay.instant,.overlay.instant > .modal { animation:none; }
 .watch-status b { transition:color var(--motion-enter) var(--easing); }
-.watch-status,.fleet-summary { font-variant-numeric:tabular-nums; }
 
 .effort-orbit { flex:none; color:var(--accent); transition:color var(--motion-panel) var(--easing); }
 .effort-orbit[data-level=auto] { color:var(--faint); }
@@ -1799,7 +1798,7 @@ input[type=checkbox]:disabled { opacity:.5; cursor:default; }
 .screenshot-raw summary:hover { color:var(--accent); }
 .screenshot-review-head { display:flex; flex-wrap:wrap; gap:var(--space-2); align-items:center; justify-content:space-between; }
 .screenshot-table { max-height:min(50vh, 420px); overflow:auto; }
-.screenshot-table table { width:100%; border-collapse:collapse; font-size:var(--type-note); font-variant-numeric:tabular-nums; }
+.screenshot-table table { width:100%; border-collapse:collapse; font-size:var(--type-note); }
 .screenshot-table th, .screenshot-table td { padding:var(--space-1) var(--space-2); border-bottom:1px solid var(--line); text-align:start;
   vertical-align:top; overflow-wrap:anywhere; }
 .screenshot-table th { position:sticky; top:0; background:var(--bg); color:var(--muted); font-weight:600; }
