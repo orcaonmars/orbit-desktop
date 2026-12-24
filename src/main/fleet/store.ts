@@ -151,7 +151,13 @@ export class FleetStore {
     const temp = `${destination}.${randomUUID()}.tmp`;
     try {
       await writeFile(temp, contents, { encoding: 'utf8', flag: 'wx' });
-      await rename(temp, destination);
+      // On Windows a backup or virus scanner can hold the file for a moment.
+      for (let attempt = 0; ; attempt++) {
+        try { await rename(temp, destination); break; } catch (error) {
+          if (attempt >= 5 || !['EPERM', 'EACCES', 'EBUSY'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
+          await new Promise(done => setTimeout(done, 25 * 2 ** attempt));
+        }
+      }
     } finally {
       await rm(temp, { force: true });
     }
