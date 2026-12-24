@@ -30,9 +30,10 @@ import { fleetAccess } from './run-access';
 import { draftGoalPlan } from './goal-planner';
 import { availableForGoal, GoalRun } from './goal-run';
 import { createWorktree, finishWorktree } from './worktree';
-import { agentCommand, agentLimits, claudeId, listAgents, readAgent, type SavedAgent } from './agents';
+import { agentCommand, agentLimits, claudeId, codexId, listAgents, readAgent, type SavedAgent } from './agents';
 import { agentChanges, headOf, runAgent } from './agent-run';
 import { runClaude } from './claude';
+import { runCodex } from './codex';
 import { createSchedule, dueAction, maxSchedules, nextRun, readRepeat, recordRun, type ScheduleInput } from './schedules';
 
 /** Providers that take a pasted API key. Local servers need no key, so they are not pooled. */
@@ -638,7 +639,7 @@ export class FleetService {
     command.env = { ...await this.#variables(task), ...(port ? { PORT: String(port) } : {}), ORBIT_DATA: data, ...(task.agent.key ? { ANTHROPIC_API_KEY: await this.#agentKey() } : {}) };
     delete task.agent.changed;
     try {
-      const { text, problem } = await (task.agent.id === claudeId ? runClaude : runAgent)({ task: { ...task, workspace: workspace.directory }, command, signal, alive: onProgress, hooks, version: this.#version });
+      const { text, problem } = await (task.agent.id === claudeId ? runClaude : task.agent.id === codexId ? runCodex : runAgent)({ task: { ...task, workspace: workspace.directory }, command, signal, alive: onProgress, hooks, version: this.#version });
       return { text, tokens: 0, ...(problem ? { problem } : {}) };
     } finally {
       // Also after a crash or Stop. A copy that Git can't read is left for the owner.

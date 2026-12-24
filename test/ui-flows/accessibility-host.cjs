@@ -99,7 +99,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
 
   replace('initial', () => { if (scene === 'load-error') throw new Error('Orbit could not read its saved chats.'); return state; });
   replace('fleetSnapshot', fleet);
-  replace('fleetAgents', () => [{ id: 'claude-code', name: 'Claude Code (your install)', command: 'claude -p', found: true }, { id: 'claude-acp', name: 'Claude Code (your API key)', command: 'claude-agent-acp', found: true, key: true }, { id: 'gemini', name: 'Gemini CLI', command: 'gemini --acp', found: true }, { id: 'opencode', name: 'OpenCode', command: 'opencode acp', found: false },
+  replace('fleetAgents', () => [{ id: 'claude-code', name: 'Claude Code (your install)', command: 'claude -p', found: true }, { id: 'claude-acp', name: 'Claude Code (your API key)', command: 'claude-agent-acp', found: true, key: true }, { id: 'codex-app', name: 'Codex (your install)', command: 'codex app-server', found: true }, { id: 'gemini', name: 'Gemini CLI', command: 'gemini --acp', found: true }, { id: 'opencode', name: 'OpenCode', command: 'opencode acp', found: false },
     { id: 'own-1', name: 'Museum agent', command: 'museum-agent --acp', found: true, own: true }]);
   replace('mcpStatus', () => ({ policies: {}, problems: ['The server “Notes” has no command.'], servers: [{ name: 'Field guide', command: 'guide', tools: ['lookup', 'tides'] },
     { name: 'Team docs', command: 'https://docs.example.com/mcp', transport: 'http', signIn: 'needed', error: 'Team docs needs you to sign in.' }] }));

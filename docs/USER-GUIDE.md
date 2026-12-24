@@ -301,9 +301,11 @@ Orbit shows the commands in a Windows prompt when you save them. After that they
 
 ### Use an agent you already have
 
-A Fleet task can run Claude Code, Gemini CLI, OpenCode or Copilot CLI instead of a model. Install it and sign in with it first. In **New task**, choose it under **Agent programs on this PC**, then choose a folder in a Git project. **Add another agent program** takes the command that starts any other agent for the [Agent Client Protocol](https://agentclientprotocol.com). Orbit never installs, updates or starts one by itself.
+A Fleet task can run Claude Code, Codex, Gemini CLI, OpenCode or Copilot CLI instead of a model. Install it and sign in with it first. In **New task**, choose it under **Agent programs on this PC**, then choose a folder in a Git project. **Add another agent program** takes the command that starts any other agent for the [Agent Client Protocol](https://agentclientprotocol.com). Orbit never installs, updates or starts one by itself.
 
 **Claude Code (your install)** runs your own `claude` program, version 2.1.207 or later, with the sign-in you made in it. Rules you set in its own settings still apply, so commands you allowed there run without asking. Settings in the project are left out. **Claude Code (your API key)** needs the `@agentclientprotocol/claude-agent-acp` adapter and an Anthropic key in **Keys**, which pays.
+
+**Codex (your install)** runs your own `codex` program through its App Server, with the sign-in you made in it. It asks before each command and each file change, on the PC or a paired phone, unless your own Codex rules allow a command. The project's Codex settings and rules are left out, and so are web search, Codex apps and plugins. Tool servers you set up in Codex still start, but Orbit declines their questions. Whether commands run in a sandbox depends on how Codex is set up. If your version can't ask Orbit first, the task says so. Update Codex, or choose **ChatGPT · Codex CLI** as the provider, which runs `codex exec` with Orbit's own tools and reviews.
 
 The agent is a separate program that runs as you. It works in a separate copy, but Orbit can't keep it there, and it can act without asking. Read **What this run can touch** before you start. When it asks, you see what it says it will do. Orbit refuses blocked commands, files outside the copy and secret files. **Make changes automatically** lets it edit ordinary files in the copy when it asks.
 

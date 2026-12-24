@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { readFile, stat } from 'node:fs/promises';
+import { join as joinPath } from 'node:path';
 import type { AgentAsk, FleetApproval, FleetApprovalFlag, FleetTask } from '../../fleet-types';
 import type { WorkspaceChange } from '../../shared';
 import { stopText, toolDangers } from '../danger';
@@ -11,7 +13,7 @@ import { editsWithoutAsking } from './steps';
 
 type Json = Record<string, unknown>;
 /** The most text one request can show. A longer one can't be reviewed in full, so it is refused. */
-const showLimit = 200_000;
+const showLimit = 200_000, fileLimit = 1_000_000;
 const fileKinds = ['read', 'edit', 'delete', 'move', 'search'];
 /** `switch_mode` is missing on purpose: another mode can mean that the agent stops asking. */
 const kinds = [...fileKinds, 'execute', 'fetch', 'think', 'other'];
@@ -97,6 +99,15 @@ export async function pathIn(directory: string, value: unknown): Promise<string>
   const link = await linkOnTheWay(directory, [path]);
   if (link) refuse(outsideLink(link));
   return path;
+}
+
+/** What the file holds now, or null without one. Some programs send only the new text, so the owner sees both. */
+export async function fileNow(directory: string, path: string) {
+  const file = joinPath(directory, path);
+  const found = await stat(file).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return undefined; throw new Error('The file can’t be read.'); });
+  if (!found) return null;
+  if (!found.isFile() || found.size > fileLimit) throw new Error('It is too long to review in full.');
+  return readFile(file, 'utf8');
 }
 
 /**
