@@ -406,8 +406,8 @@ export class Fleet {
         task.status = 'needs-attention';
         task.health = 'healthy';
         task.error = task.provider === 'any'
-          ? 'No enabled key is available. Add a key in Keys.'
-          : `No enabled key for ${task.provider}. Add a key for this provider in Keys.`;
+          ? 'No enabled key is available. Add one in Settings, under Fleet keys.'
+          : `No enabled key for ${task.provider}. Add one for this provider in Settings, under Fleet keys.`;
         task.healthNote = '';
         this.#save(task);
         continue;

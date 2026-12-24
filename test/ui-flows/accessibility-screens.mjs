@@ -20,7 +20,7 @@ const unfold = page => page.evaluate(() => {
 const settings = async page => { await go(page, 'Settings'); await visible(named(page, 'heading', 'Settings')); };
 const fleet = async (page, section) => {
   await go(page, 'Task fleet');
-  await page.locator('[data-fleet="' + section + '"]').click();
+  await page.locator(section === 'create' ? '.fleet-heading-actions .primary' : '[data-fleet="' + section + '"]').click();
 };
 const lead = async page => { await fleet(page, 'lead'); await visible(named(page, 'heading', 'Fleet lead')); await unfold(page); };
 const chatAction = async (page, name) => {
@@ -163,8 +163,8 @@ export const screens = {
   'fleet tasks': { route: 'fleet', scene: 'fleet', open: async page => { await fleet(page, 'tasks'); await visible(page.locator('.fleet-task').first()); await unfold(page); } },
   'fleet, no tasks': { route: 'fleet', scene: 'fleet-empty', open: page => fleet(page, 'tasks') },
   'fleet schedules': { route: 'fleet', scene: 'fleet', open: async page => { await fleet(page, 'schedules'); await unfold(page); } },
-  'fleet keys': { route: 'fleet', scene: 'fleet', open: async page => { await fleet(page, 'keys'); await visible(page.locator('.fleet-keys').first()); } },
-  'fleet MCP servers': { route: 'fleet', scene: 'fleet', open: async page => { await fleet(page, 'mcp'); await unfold(page); } },
+  'settings, Fleet keys': { route: 'fleet', scene: 'fleet', open: async page => { await group('settings-keys').open(page); await visible(page.locator('.fleet-keys').first()); } },
+  'settings, MCP servers': { route: 'fleet', scene: 'fleet', open: async page => { await group('settings-mcp').open(page); await visible(page.locator('.tool-rule').first()); } },
   'fleet, new task': { route: 'fleet', scene: 'fleet', open: async page => { await fleet(page, 'create'); await unfold(page); } },
   'fleet, new agent task': { route: 'fleet', scene: 'fleet', open: async page => {
     await fleet(page, 'create'); await page.locator('select:has(option[value="agent:gemini"])').selectOption('agent:gemini'); await visible(page.getByText('gemini --acp')); await unfold(page);

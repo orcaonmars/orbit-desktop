@@ -23,7 +23,7 @@ A Fleet lead splits one goal between several workers. This practice run uses a m
    ```
 
    If Git asks who you are, run the two commands it shows, then the last line again.
-3. In Orbit, open **Task fleet → Fleet lead**. Choose the `orbit-practice` folder, pick **LM Studio** or **Ollama**, and enter the model's name as that program lists it.
+3. In Orbit, open **Task fleet → Lead**. Choose the `orbit-practice` folder, pick **LM Studio** or **Ollama**, and enter the model's name as that program lists it.
 4. Paste this goal and choose **Draft a plan**:
 
    > Add three useful items to the packing list, and one line about putting the fire out to the campfire guide.

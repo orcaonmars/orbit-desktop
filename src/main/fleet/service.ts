@@ -100,7 +100,7 @@ function isPooled(value: unknown): value is PooledProvider {
  * Connects the key pool, the fleet and saved storage to the app. The renderer talks to it
  * through IPC; the secrets go through encrypted storage, and the fleet's files hold metadata only.
  */
-const needsKey = 'This agent needs an Anthropic key. Add one in Keys, then try again.';
+const needsKey = 'This agent needs an Anthropic key. Add one in Settings, under Fleet keys, then try again.';
 export class FleetService {
   readonly #store: FleetStore;
   readonly #userData: string;
@@ -839,7 +839,7 @@ export class FleetService {
     const signal = AbortSignal.any([stop, AbortSignal.timeout(leadRequestMs)]);
     let lease: Lease | undefined, sent = false;
     while (!isLocalProvider(kind) && !(lease = this.#pool.lease(kind))) {
-      if (!this.#pool.hasUsableKey(kind)) throw askError(new Error(`No enabled key for ${presets[kind].label}. Add a key for this provider in Keys.`), 0);
+      if (!this.#pool.hasUsableKey(kind)) throw askError(new Error(`No enabled key for ${presets[kind].label}. Add one for this provider in Settings, under Fleet keys.`), 0);
       await wait(500, undefined, { signal }).catch(error => { throw askError(error, 0); });
     }
     let usage: ReplyUsage | undefined, served: string | undefined;

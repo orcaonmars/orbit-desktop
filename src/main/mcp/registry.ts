@@ -166,7 +166,7 @@ export class McpRegistry {
     }
     const checked = this.#checks.get(server);
     if (this.#disposed || checked?.config !== expectedConfig || !checked.tools?.includes(tool)) {
-      throw new Error('Check this server in Fleet before using its tools.');
+      throw new Error('Check this server in Settings before using its tools.');
     }
     const token = await this.#token(config);
     // Refreshing the token can take a while. Nothing starts if the owner pressed Stop meanwhile.

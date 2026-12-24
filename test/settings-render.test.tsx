@@ -39,7 +39,7 @@ describe('settings sections', () => {
   it('shows every section heading in order', () => {
     const html = render(defaultData());
     const headings = [...html.matchAll(/<h2(?: [^>]*)?>([^<]*)<\/h2>/g)].map(match => match[1]);
-    expect(headings).toEqual(['General', 'Model connection', 'Screen and voice control', 'File and command approvals', 'Commands Orbit never runs', 'Full autonomy', 'Resume interrupted replies', 'Appearance', 'Personal', 'Memory', 'Profiles', 'Archived chats']);
+    expect(headings).toEqual(['General', 'Model connection', 'Fleet keys', 'MCP servers', 'Screen and voice control', 'File and command approvals', 'Commands Orbit never runs', 'Full autonomy', 'Resume interrupted replies', 'Appearance', 'Personal', 'Memory', 'Profiles', 'Archived chats']);
   });
 
   it('offers update checks only in a copy that can update itself, and never turned on before an answer', () => {
@@ -54,7 +54,7 @@ describe('settings sections', () => {
       const saved = connection(kind);
       const html = render({ ...defaultData(), connections: [saved], activeConnection: saved.id });
       const sections = html.split('<section class="setting-card').slice(1);
-      expect(sections).toHaveLength(12);
+      expect(sections).toHaveLength(14);
       for (const section of sections) expect(count(section, '<details')).toBeLessThanOrEqual(1);
       expect(count(html, '<details')).toBe(3);
       expect(count(html, '<summary>Advanced<')).toBe(3);

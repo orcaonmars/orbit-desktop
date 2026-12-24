@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { ToolStep } from '../src/shared';
-import { Fleet, keyHints } from '../src/ui/fleet';
+import { Fleet } from '../src/ui/fleet';
+import { keyHints } from '../src/ui/fleet-keys';
 import { VoiceDraft, VoiceNotice, type Recording } from '../src/ui/voice-input';
 import { SubagentFailure, WorkActivity } from '../src/ui/work-activity';
 
@@ -10,7 +11,7 @@ const noop = () => {};
 
 describe('fleet while loading', () => {
   it('says the tasks are loading instead of showing an empty list', () => {
-    const screen = renderToStaticMarkup(<Fleet close={noop} change={noop}/>);
+    const screen = renderToStaticMarkup(<Fleet close={noop} openSettings={noop}/>);
     expect(screen).toContain('<p class="fleet-note" role="status">Loading tasks…</p>');
     expect(screen).not.toContain('No keys yet.');
   });
