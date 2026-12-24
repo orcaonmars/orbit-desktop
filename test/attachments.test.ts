@@ -43,9 +43,9 @@ it('recognizes only supported magic bytes and text names', () => {
   expect(inputKind('picture.bad', Buffer.from([0xff, 0xd8, 0xff]), true)).toBe('image');
   expect(inputKind('picture.bad', Buffer.from([0x89, 0x50, 0x4e, 0x47]), true)).toBe('image');
   expect(inputKind('Pasted text', Buffer.from('test'), false)).toBe('text');
-  expect(() => inputKind('picture.png', Buffer.from('test'), true)).toThrow("can't read picture.png");
-  expect(() => inputKind('page.pdf', Buffer.from('test'), false)).toThrow("can't read page.pdf");
-  expect(() => inputKind('Word.docx', Buffer.from([0x50, 0x4b, 3, 4]), false)).toThrow("can't read Word.docx");
+  expect(() => inputKind('picture.png', Buffer.from('test'), true)).toThrow("can’t read picture.png");
+  expect(() => inputKind('page.pdf', Buffer.from('test'), false)).toThrow("can’t read page.pdf");
+  expect(() => inputKind('Word.docx', Buffer.from([0x50, 0x4b, 3, 4]), false)).toThrow("can’t read Word.docx");
   const png = Buffer.alloc(24);
   png.set([0x89, 0x50, 0x4e, 0x47]);
   png.write('IHDR', 12);

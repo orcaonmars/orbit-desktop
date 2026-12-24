@@ -14,13 +14,13 @@ const failure = (code: string, path = '/home/someone/.config/Orbit/orbit-v1.json
 describe('saveErrorMessage', () => {
   it.each([
     ['ENOSPC', 'the disk is full. Free up some space.'],
-    ['EACCES', "Orbit can't write to its data folder. Check its permissions."],
-    ['EPERM', "Orbit can't write to its data folder."],
-    ['EROFS', "Orbit can't write to its data folder."],
+    ['EACCES', "Orbit can’t write to its data folder. Check its permissions."],
+    ['EPERM', "Orbit can’t write to its data folder."],
+    ['EROFS', "Orbit can’t write to its data folder."],
     ['EBUSY', 'another app, such as a backup tool, is using'],
   ])('says the latest changes were not saved and why for %s', (code, reason) => {
     const message = saveErrorMessage(failure(code));
-    expect(message.startsWith("Your latest changes weren't saved because ")).toBe(true);
+    expect(message.startsWith("Your latest changes weren’t saved because ")).toBe(true);
     expect(message).toContain(reason);
     expect(message).toMatch(/Keep Orbit open\. It saves again with your next change\.$/);
   });
@@ -31,8 +31,8 @@ describe('saveErrorMessage', () => {
   });
 
   it('falls back to a short message for anything else', () => {
-    expect(saveErrorMessage(new Error('boom'))).toBe("Your latest changes weren't saved. Keep Orbit open. It saves again with your next change.");
-    expect(saveErrorMessage(undefined)).toContain("weren't saved");
+    expect(saveErrorMessage(new Error('boom'))).toBe("Your latest changes weren’t saved. Keep Orbit open. It saves again with your next change.");
+    expect(saveErrorMessage(undefined)).toContain("weren’t saved");
   });
 
   it('never names a path, never shouts and never uses an em dash', () => {
@@ -75,7 +75,7 @@ describe('Storage.write failures', () => {
     const storage = new Storage(blocked);
     const error = await storage.write(data('First')).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(SaveError);
-    expect((error as Error).message).toMatch(/^Your latest changes weren't saved/);
+    expect((error as Error).message).toMatch(/^Your latest changes weren’t saved/);
     expect((error as Error).message).not.toContain(dir);
     expect('code' in (error as object)).toBe(false);
     expect((error as { cause?: { code?: string } }).cause?.code).toMatch(/^E[A-Z]+$/);
@@ -96,7 +96,7 @@ describe('Storage.write failures', () => {
     const storage = new Storage(dir);
     await chmod(dir, 0o500);
     const error = await storage.write(data('Locked')).catch((caught: unknown) => caught);
-    expect((error as Error).message).toContain("can't write to its data folder");
+    expect((error as Error).message).toContain("can’t write to its data folder");
     await chmod(dir, 0o700);
     await storage.write(data('Unlocked'));
     expect(JSON.parse(await readFile(join(dir, 'orbit-v1.json'), 'utf8')).threads[0].title).toBe('Unlocked');

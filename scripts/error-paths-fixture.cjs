@@ -45,7 +45,7 @@ module.exports = async ({ run, contents, click, until, win }) => {
   const expected = {
     key: ['turned down the API key', ['Try again', 'Open Settings']],
     expired: ['turned down the API key', ['Try again', 'Open Settings']],
-    limit: ["you've hit a limit. Wait a minute", ['Try again']],
+    limit: ["you’ve hit a limit. Wait a minute", ['Try again']],
     offline: ['Check your connection', ['Try again', 'Open Settings']],
     local: ['If it runs on this PC, start it', ['Try again']],
   };

@@ -258,7 +258,7 @@ export class AttachmentStore {
       await Promise.allSettled(names.map(path => rm(path, { force: true })));
       if (error instanceof EmptyPdf) throw new Error(name + ' has no text Orbit can read. It may be a scan.');
       if (error instanceof EmptyDocx) throw new Error(name + ' has no text Orbit can read.');
-      const disk = fileErrorMessage(error, "Orbit's attachments folder");
+      const disk = fileErrorMessage(error, "Orbit’s attachments folder");
       if (disk) throw new Error(disk);
       throw new Error(kind === 'pdf' || kind === 'docx' ? damagedFile(name) : unreadableFile(name));
     } finally {

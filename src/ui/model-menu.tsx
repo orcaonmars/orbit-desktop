@@ -88,7 +88,7 @@ function ModelGroups({ connections, selected, model, choose, settings, query: in
           {rows.length > 0 && <div role="radiogroup" aria-label={item.name + ' models'}>{rows.map(name => <button type="button" role="radio" key={name}
             aria-checked={selected?.id === item.id && name === (model ?? selected.model)} onClick={() => choose(item.id, name)}>
             <span>{name}{selected?.id === item.id && name === (model ?? selected.model) && item.contextTokens
-              ? <small className="model-context-hint">{uiText(en.context)}{item.contextTokens.toLocaleString()}{uiText(en.tokens)}</small> : null}</span>
+              ? <small className="model-context-hint">{uiText(en.context, item.contextTokens.toLocaleString())}</small> : null}</span>
             {selected?.id === item.id && name === (model ?? selected.model) && <Icon name="check" size={16}/>}
           </button>)}</div>}
         </section>;

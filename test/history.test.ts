@@ -30,7 +30,7 @@ it.each(['{"threads": [', 'not json {', '[]', '42', 'null', '{"threads":{}}', '{
     const result = decodeHistory(raw);
     expect(result).toEqual({ data: defaultData(), hadSavedData: false,
       problem: { unreadable: true, skippedChats: 0, settingsReset: false } });
-    expect(historyNotice(result.problem)).toBe("Orbit couldn't read your saved history, so it started fresh. A copy of the old file is kept on this PC.");
+    expect(historyNotice(result.problem)).toBe("Orbit couldn’t read your saved history, so it started fresh. A copy of the old file is kept on this PC.");
   });
 
 it.each([{ messages: null }, { messages: [{ role: 'user', text: 'No id' }] }, { steps: 'not a list' },
@@ -43,7 +43,7 @@ it.each([{ messages: null }, { messages: [{ role: 'user', text: 'No id' }] }, { 
     expect(result.data.threads.map(thread => thread.id)).toEqual(['good']);
     expect(result.hadSavedData).toBe(true);
     expect(result.problem).toEqual({ skippedChats: 1, settingsReset: false });
-    expect(historyNotice(result.problem)).toBe("1 saved chat couldn't be read and was left out. A copy is kept on this PC.");
+    expect(historyNotice(result.problem)).toBe("1 saved chat couldn’t be read and was left out. A copy is kept on this PC.");
   });
 
 it.each([{ projects: [{ id: 'p', name: 'Project', instructions: '', color: 'sun', files: {} }] },
@@ -53,7 +53,7 @@ it.each([{ projects: [{ id: 'p', name: 'Project', instructions: '', color: 'sun'
     const result = decodeHistory(JSON.stringify(bad));
     expect(result.problem).toEqual({ skippedChats: 0, settingsReset: true });
     expect(result.hadSavedData).toBe(false);
-    expect(historyNotice(result.problem)).toBe("Some saved settings couldn't be read and were reset. A copy is kept on this PC.");
+    expect(historyNotice(result.problem)).toBe("Some saved settings couldn’t be read and were reset. A copy is kept on this PC.");
   });
 
 it('keeps newer fields and accepts a pre-chat profile and old identities', async () => {
@@ -212,10 +212,10 @@ it('keeps a permanently locked history untouched for the entire run', async () =
 
 it('uses the exact singular, plural, combined and session-only notices', () => {
   const notices = [
-    [historyNotice({ skippedChats: 1, settingsReset: true }), "1 saved chat couldn't be read and was left out, and some settings were reset. A copy is kept on this PC."],
-    [historyNotice({ skippedChats: 2, settingsReset: false }), "2 saved chats couldn't be read and were left out. A copy is kept on this PC."],
-    [historyNotice({ skippedChats: 2, settingsReset: true }), "2 saved chats couldn't be read and were left out, and some settings were reset. A copy is kept on this PC."],
-    [historyNotice(undefined, true), "Orbit couldn't open your saved history, so this session won't be saved. Close Orbit and open it again."],
+    [historyNotice({ skippedChats: 1, settingsReset: true }), "1 saved chat couldn’t be read and was left out, and some settings were reset. A copy is kept on this PC."],
+    [historyNotice({ skippedChats: 2, settingsReset: false }), "2 saved chats couldn’t be read and were left out. A copy is kept on this PC."],
+    [historyNotice({ skippedChats: 2, settingsReset: true }), "2 saved chats couldn’t be read and were left out, and some settings were reset. A copy is kept on this PC."],
+    [historyNotice(undefined, true), "Orbit couldn’t open your saved history, so this session won’t be saved. Close Orbit and open it again."],
   ];
   for (const [actual, expected] of notices) {
     expect(actual).toBe(expected);

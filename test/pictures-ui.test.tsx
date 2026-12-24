@@ -42,7 +42,7 @@ it('shows the picture with its cost, or why there is none', () => {
   expect(reply(turn)).toContain('alt="Picture made from your description"');
   expect(reply(turn)).toContain('Try again');
   expect(reply(turn)).toContain('0.025');
-  expect(reply({ ...turn, attachments: undefined, status: 'cancelled' })).toContain('The service may still charge for this picture.');
+  expect(reply({ ...turn, attachments: undefined, status: 'cancelled' })).toContain('The provider may still charge for this picture.');
   expect(reply({ ...turn, attachments: undefined, status: 'error', error: pictureIssues.refused })).toContain('refused to make this picture');
 });
 

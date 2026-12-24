@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { interfaceLanguage, message as uiText, translatedLibraryFileImportIssue, translatedLibraryImportIssue } from './locale';
+import { Note } from './text';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type { AppData, PhoneHealth, PhoneStatus } from '../shared';
 import { Icon } from './visuals';
@@ -125,7 +126,7 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
       </form>
     </details> : <section className="setting-card"><div className="section-label"><div><h2>{uiText(en.import_android_chats)}</h2><p>{uiText(en.choose_an_orbit_chat_backup_json_file_existing_chats)}</p></div></div><button className="primary" disabled={backupPending} onClick={() => void importBackup()}>{uiText(en.choose_a_backup)}</button></section>}
     {tab === 'backups' && <HistoryPicker blocked={blocked} busy={setBackupPending} update={update} open={openChat}/>}
-    {tab === 'backups' && <details className="setting-card library-import"><summary>{uiText(en.import_a_session_file)}</summary><div className="section-label"><div><h2>{uiText(en.continue_a_claude_code_or_codex_session)}</h2><p>{uiText(en.choose_a_session_file_jsonl_claude_code_keeps_them)}</p></div></div><button className="secondary" disabled={backupPending} onClick={() => void importSession()}>{uiText(en.choose_a_session)}</button></details>}
+    {tab === 'backups' && <details className="setting-card library-import"><summary>{uiText(en.import_a_session_file)}</summary><div className="section-label"><div><h2>{uiText(en.continue_a_claude_code_or_codex_session)}</h2><Note className="">{uiText(en.choose_a_session_file_jsonl_claude_code_keeps_them)}</Note></div></div><button className="secondary" disabled={backupPending} onClick={() => void importSession()}>{uiText(en.choose_a_session)}</button></details>}
     </div>
   </div></section>;
 }
@@ -211,21 +212,21 @@ export function Phone({ close, onHealth }: { close: () => void; onHealth?: (valu
       {status.listening && <p className="muted">{uiText(en.listening_on_port, status.port)}</p>}
       <div className="settings-toggle"><label className="checkbox"><input type="checkbox" checked={Boolean(status?.fleetAccess)} disabled={busy || !status}
         onChange={event => void act(() => window.orbit.phoneSettings({ fleetAccess: event.target.checked }))}/>{uiText(en.allow_fleet_access)}</label>
-      <p className="muted font-note">{uiText(en.paired_phones_can_control_text_tasks_and_tasks_in)}</p></div>
+      <Note className="muted font-note">{uiText(en.paired_phones_can_control_text_tasks_and_tasks_in)}</Note></div>
       <div className="settings-toggle"><label className="checkbox"><input type="checkbox" checked={Boolean(status?.approveResults)} disabled={busy || !status || (!status.fleetAccess && !status.approveResults)}
         onChange={event => void act(() => window.orbit.phoneSettings({ approveResults: event.target.checked }))}/>{uiText(en.phone_approve_results)}</label>
-      <p className="muted font-note">{uiText(en.phone_approve_results_help)}</p></div>
+      <Note className="muted font-note">{uiText(en.phone_approve_results_help)}</Note></div>
       <div className="settings-toggle"><label className="checkbox"><input type="checkbox" checked={Boolean(status?.tailnet)} disabled={busy || !status}
         onChange={event => void act(() => window.orbit.phoneSettings({ tailnet: event.target.checked }))}/>{uiText(en.also_accept_phones_on_my_tailscale_network)}</label>
-      <p className="muted font-note">{uiText(en.off_by_default_with_it_on_phones_signed_in)}</p></div>
+      <Note className="muted font-note">{uiText(en.off_by_default_with_it_on_phones_signed_in)}</Note></div>
       </details>
     </section>
     <section className="setting-card">
-      <div className="section-label"><div><h2>{uiText(en.pair_a_phone)}</h2><p>{uiText(en.open_orbit_desktop_from_your_profile_on_android_scan)}</p></div></div>
+      <div className="section-label"><div><h2>{uiText(en.pair_a_phone)}</h2><Note className="">{uiText(en.open_orbit_desktop_from_your_profile_on_android_scan)}</Note></div></div>
       {offer && status?.qr ? <div className="phone-pairing">
         <svg className="phone-qr" role="img" aria-label={uiText(en.pairing_code)} viewBox={'-4 -4 ' + (status.qr.size + 8) + ' ' + (status.qr.size + 8)} shapeRendering="crispEdges">
           <rect x="-4" y="-4" width={status.qr.size + 8} height={status.qr.size + 8} fill="#ffffff"/><path d={status.qr.path} fill="#000000"/></svg>
-        <div><p role="status">{uiText(en.expires_in)}{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</p>
+        <div><p role="status">{uiText(en.expires_in, Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'))}</p>
           <p>{uiText(en.pc_fingerprint)}<br/><strong className="mono">{offer.fingerprint}</strong></p>
           {!status.hosts?.length && <p className="error" role="alert">{uiText(en.this_pc_has_no_local_network_address_connect_to)}</p>}
           <div className="form-actions"><button className="secondary" onClick={() => void window.orbit.copy(offer.qr).then(result => {

@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
+import { Note } from './text';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon, RenderMessage } from './visuals';
 import { Syntax } from './syntax';
@@ -178,11 +179,11 @@ export function Canvas({ versions, selected, change, close, copy, save, resize, 
     <div className="canvas-meta" role="status">
       <span>{editing ? (dirty ? uiText(en.unsaved_changes) : uiText(en.editing_local_copy)) :
         savedSource !== undefined ? uiText(en.saved_local_copy) : uiText(en.original_response_read_only)}</span>
-      <span>{lines.toLocaleString()}{uiText(lines === 1 ? en.line : en.lines)}{source.length.toLocaleString()}{uiText(source.length === 1 ? en.character : en.characters)}</span>
+      <span>{uiText(lines === 1 ? en.line : en.lines, lines.toLocaleString())} · {uiText(source.length === 1 ? en.character : en.characters, source.length.toLocaleString())}</span>
     </div>
     {error && <ErrorNote error={error}/>}
     {editing ? <div className="canvas-editor-wrap">
-      <p>{uiText(en.unsaved_changes_stay_in_this_window_when_switching_chats)}</p>
+      <Note className="">{uiText(en.unsaved_changes_stay_in_this_window_when_switching_chats)}</Note>
       <textarea aria-label={uiText(en.edit_artifact_source)} spellCheck={false} value={draft} maxLength={1_000_000}
         onChange={event => { setDraft(event.target.value); saveDraft(event.target.value); }} onKeyDown={editorKey}/>
       <p>{uiText(en.ctrl_s_saves_this_local_version_esc_discards_unsaved)}</p>

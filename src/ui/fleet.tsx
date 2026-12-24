@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { dateLocale, message as uiText } from './locale';
+import { rich, Note } from './text';
 import { compact, localAgentNote, localFleetNote } from './fleet-notes';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ProviderKind } from '../shared';
@@ -49,10 +50,10 @@ export function spendCapProblem(value: string): string | undefined {
 
 function spendLine(task: FleetTask): string {
   const usd = (micros: number) => (micros / 1_000_000).toFixed(2);
-  const unknown = !task.unknownReplies ? '' : task.lostMicros ? uiText(en.fleet_spent_counted, task.unknownReplies, usd(task.lostMicros)) : uiText(en.fleet_spent_unknown, task.unknownReplies);
+  const unknown = !task.unknownReplies ? '' : ' · ' + (task.lostMicros ? uiText(en.fleet_spent_counted, task.unknownReplies, usd(task.lostMicros)) : uiText(en.fleet_spent_unknown, task.unknownReplies));
   if (task.agent) return '';
-  if (task.spendCapMicros !== undefined) return uiText(en.fleet_spent_of_cap, usd(task.spentMicros ?? 0), usd(task.spendCapMicros)) + unknown;
-  return task.spentMicros ? uiText(en.fleet_spent, usd(task.spentMicros)) + unknown : unknown && ' · ' + uiText(en.fleet_lead_cost_unknown);
+  if (task.spendCapMicros !== undefined) return ' · ' + uiText(en.fleet_spent_of_cap, usd(task.spentMicros ?? 0), usd(task.spendCapMicros)) + unknown;
+  return task.spentMicros ? ' · ' + uiText(en.fleet_spent, usd(task.spentMicros)) + unknown : unknown && ' · ' + uiText(en.fleet_lead_cost_unknown);
 }
 
 export function budgetProblem(value: string): string | undefined {
@@ -506,7 +507,7 @@ export function Fleet({ close, openSettings, browsePages }: { close: () => void;
     {section === 'create' && <section className="setting-card">
       <div className="section-label"><div><h2 ref={createHeading} tabIndex={-1}>{uiText(en.new_task)}</h2>
         <p>{agent ? null : taskProvider === 'codex' ? uiText(en.sign_in_to_chatgpt_in_settings_use_default_or)
-          : isLocalProvider(taskProvider) ? <LocalStart kind={taskProvider} model={model}/> : uiText(en.choose_a_model_and_describe_the_result_you_want)}{uiText(en.add_a_folder_to_work_with_files)}</p></div></div>
+          : isLocalProvider(taskProvider) ? <LocalStart kind={taskProvider} model={model}/> : uiText(en.choose_a_model_and_describe_the_result_you_want)}{' '}{uiText(en.add_a_folder_to_work_with_files)}</p></div></div>
       <div className="fleet-form">
         <label className="fleet-wide">{uiText(en.goal)}<textarea className="fleet-goal" rows={3} aria-required="true" value={goal} maxLength={fleetLimits.maxGoalLength} placeholder={uiText(en.review_the_billing_service_and_summarize_any_retry_issues)} onChange={event => setGoal(event.target.value)}/>
         </label>
@@ -533,7 +534,7 @@ export function Fleet({ close, openSettings, browsePages }: { close: () => void;
         </label>}
         {agent && <AgentTerms agent={agent} capped={Boolean(spendCap.trim())} accepted={agentBill} accept={setAgentBill}/>}
         <div className="fleet-wide fleet-folder">
-          <span className="fleet-folder-label">{uiText(en.folder)}<span className="hint">{uiText(en.optional_without_one_the_task_only_writes_text)}</span></span>
+          <span className="fleet-folder-label">{uiText(en.folder)} <span className="hint">{uiText(en.optional_without_one_the_task_only_writes_text)}</span></span>
           <span className="fleet-folder-row">
             <span className="fleet-folder-path" title={remotePath ?? folder}>{remotePath ?? (folder || uiText(en.no_folder_chosen))}</span>
             <button className="secondary" disabled={busy} onClick={() => void run(() => window.orbit.fleetPickWorkspace(), value => { if (value) { setFolder(value); setServer(undefined); setAutoAccepted(false); setBrowse('off'); setReadPage(''); } })}>{uiText(en.choose_folder)}</button>
@@ -553,7 +554,7 @@ export function Fleet({ close, openSettings, browsePages }: { close: () => void;
           <label className="fleet-choice"><input type="radio" name="autonomy" checked={autonomy === 'auto'} onChange={() => { setAutonomy('auto'); setAutoAccepted(false); }}/>
             <span><strong>{uiText(en.make_changes_automatically)}</strong> <small>{uiText(agent ? en.fleet_agent_access_sensitive : en.fleet_can_edit_files_in_this_folder_commands_always)}</small></span></label>
           {autonomy === 'auto' && <div className="fleet-warning" role="alert">
-            <p>{uiText(en.automatic_mode_can_overwrite_files_in_the_folder_while)}</p>
+            <p>{uiText(en.automatic_mode_can_overwrite_files_in_the_folder_while)} {uiText(en.automatic_mode_backups)}</p>
             <label className="fleet-choice"><input type="checkbox" checked={autoAccepted} onChange={event => setAutoAccepted(event.target.checked)}/>
               <span>{separate || agent ? uiText(en.i_understand_fleet_will_change_files_in_its_copy) : uiText(en.i_understand_fleet_will_change_files_in_this_folder)}</span></label>
           </div>}
@@ -563,7 +564,7 @@ export function Fleet({ close, openSettings, browsePages }: { close: () => void;
           <label className="fleet-choice"><input type="radio" name="browse" checked={browse === 'off'} onChange={() => setBrowse('off')}/>
             <span><strong>{uiText(en.don_t_open_web_pages)}</strong></span></label>
           {!folder && !remote && <label className="fleet-choice"><input type="radio" name="browse" checked={browse === 'read'} onChange={() => setBrowse('read')}/>
-            <span><strong>{uiText(en.read_one_public_page)}</strong> <small>{repeat === 'once' ? uiText(en.review_the_address_on_this_pc_first) : uiText(en.each_run_waits_for_a_new_review_on_this)}{uiText(en.no_sign_in_links_or_clicks)}</small></span></label>}
+            <span><strong>{uiText(en.read_one_public_page)}</strong> <small>{repeat === 'once' ? uiText(en.review_the_address_on_this_pc_first) : uiText(en.each_run_waits_for_a_new_review_on_this)}{' '}{uiText(en.no_sign_in_links_or_clicks)}</small></span></label>}
           {reading && <label>{uiText(en.page_address)}<input type="url" value={readPage} autoComplete="off" spellCheck={false} maxLength={511} aria-required="true"
               placeholder={uiText(en.https_example_com_news)} onChange={event => setReadPage(event.target.value)}/>
             <small>{needsProvider ? uiText(en.choose_a_specific_built_in_provider_for_the_page) : uiText(en.use_a_direct_https_address_without_a_query_or)}</small>
@@ -587,11 +588,11 @@ export function Fleet({ close, openSettings, browsePages }: { close: () => void;
                 onChange={event => setBudgetHours(event.target.value)}/>
               {budgetError && <ErrorNote id="fleet-budget-error" error={budgetError}/>}
             </label>
-            <label>{uiText(en.fleet_spend_cap_optional)}<input type="number" min={fleetLimits.minSpendCapUsd} max={fleetLimits.maxSpendCapUsd} step={0.01} value={spendCap}
+            <div className="fleet-field"><label>{uiText(en.fleet_spend_cap_optional)}<input type="number" min={fleetLimits.minSpendCapUsd} max={fleetLimits.maxSpendCapUsd} step={0.01} value={spendCap}
                 placeholder={uiText(en.no_limit)} aria-invalid={spendError ? true : undefined} aria-describedby={spendError ? 'fleet-spend-error' : 'fleet-spend-help'}
-                onChange={event => setSpendCap(event.target.value)}/>
-              {spendError ? <ErrorNote id="fleet-spend-error" error={spendError}/> : <small id="fleet-spend-help">{uiText(en.fleet_spend_cap_help)}</small>}
-            </label>
+                onChange={event => setSpendCap(event.target.value)}/></label>
+              {spendError ? <ErrorNote id="fleet-spend-error" error={spendError}/> : <Note className="fleet-note" id="fleet-spend-help">{uiText(en.fleet_spend_cap_help)}</Note>}
+            </div>
             <div className="fleet-wide fleet-repeat">
               <label>{uiText(en.repeat)}<select value={repeat} disabled={Boolean(agent || remote)} onChange={event => {
                   setRepeat(event.target.value as ScheduleRepeat | 'once');
@@ -611,7 +612,7 @@ export function Fleet({ close, openSettings, browsePages }: { close: () => void;
               {repeat !== 'once' && <label>{repeat === 'hourly' ? uiText(en.minute_past_the_hour) : uiText(en.time)}
                 <input type="time" value={time} required onChange={event => setTime(event.target.value)}/>
               </label>}
-              {repeat !== 'once' && <p className="hint fleet-wide">{uiText(en.schedules_run_while_orbit_is_open_a_run_missed)}</p>}
+              {repeat !== 'once' && <p className="hint fleet-wide">{uiText(en.schedules_run_while_orbit_is_open_a_run_missed)} {uiText(en.schedules_never_overlap)}</p>}
             </div>
           </div>
         </details>
@@ -650,7 +651,7 @@ export function Fleet({ close, openSettings, browsePages }: { close: () => void;
             <div className="fleet-task-title"><strong>{schedule.title}</strong>
               <small>{describeRepeat(schedule)} · {schedule.enabled ? uiText(en.l10n_next_run_0, formatRunTime(schedule.nextRun, now)) : uiText(en.off)}</small>
               {schedule.task.readPage && <small>{uiText(en.review_on_this_pc_each_run, schedule.task.readPage)}</small>}
-              <small>{schedule.task.model}{schedule.task.budgetHours ? uiText(en.l10n_0_h_budget_per_run, schedule.task.budgetHours) : ''}{schedule.task.spendCapUsd ? uiText(en.fleet_spend_cap_per_run, schedule.task.spendCapUsd.toFixed(2)) : ''}{schedule.task.workspace ? (schedule.task.separate ? uiText(en.l10n_separate_copy_of_0, schedule.task.workspace) : ' · ' + schedule.task.workspace) : ''}</small>
+              <small>{schedule.task.model}{schedule.task.budgetHours ? ' · ' + uiText(en.l10n_0_h_budget_per_run, schedule.task.budgetHours) : ''}{schedule.task.spendCapUsd ? ' · ' + uiText(en.fleet_spend_cap_per_run, schedule.task.spendCapUsd.toFixed(2)) : ''}{schedule.task.workspace ? ' · ' + (schedule.task.separate ? uiText(en.l10n_separate_copy_of_0, schedule.task.workspace) : schedule.task.workspace) : ''}</small>
             </div>
             <span className="fleet-row-actions">
               <button className="secondary" disabled={busy} onClick={() => void run(() => window.orbit.fleetScheduleControl(schedule.id, 'run'))}>{uiText(en.run_now)}</button>
@@ -658,7 +659,7 @@ export function Fleet({ close, openSettings, browsePages }: { close: () => void;
               <button className="secondary" disabled={busy} title={uiText(en.tasks_this_schedule_started_stay_in_tasks)} onClick={() => void run(() => window.orbit.fleetScheduleControl(schedule.id, 'remove'))}>{uiText(en.remove)}</button>
             </span>
           </header>
-          {last ? <p className={'fleet-run ' + last.result}>{uiText(en.last_run)}{formatRunTime(last.at, now)}: {uiText(runLabels[last.result])}{last.note ? '. ' + last.note : '.'}</p>
+          {last ? <p className={'fleet-run ' + last.result}>{uiText(last.note ? en.last_run_note : en.last_run, formatRunTime(last.at, now), uiText(runLabels[last.result]), last.note)}</p>
             : <p className="fleet-run">{uiText(en.no_runs_yet)}</p>}
           {schedule.runs.length > 1 && <details className="fleet-runs"><summary>{uiText(en.run_history, schedule.runs.length)}</summary>
             <ol>{[...schedule.runs].reverse().map(item => <li key={item.at + item.result}>{formatRunTime(item.at, now)} · {uiText(runLabels[item.result])}{item.note ? ' · ' + item.note : ''}</li>)}</ol>
@@ -720,13 +721,13 @@ export function Fleet({ close, openSettings, browsePages }: { close: () => void;
             </TaskMenu>
           </span>
         </header>
-        {task.group && <p className="fleet-folder-note">{uiText(en.plan_task)}{task.group.number}{uiText(en.of)}{task.group.total} · <code>{task.group.scope}</code>{uiText(task.group.lead ? en.fleet_lead_stop_task : en.stop_ends_this_plan)}</p>}
-        {task.readPage && !task.approval && <p className="fleet-folder-note">{uiText(en.read_only_39b5db)}<code>{task.readPage}</code></p>}
+        {task.group && <p className="fleet-folder-note">{uiText(en.plan_task_of, task.group.number, task.group.total)} · <code>{task.group.scope}</code> · {uiText(task.group.lead ? en.fleet_lead_stop_task : en.stop_ends_this_plan)}</p>}
+        {task.readPage && !task.approval && <p className="fleet-folder-note">{rich(en.read_only_39b5db, <code>{task.readPage}</code>)}</p>}
         {task.browse && <p className="fleet-folder-note">{task.browse === 'allow' ? uiText(en.opens_pages_automatically_page_input_waits_for_approval) : uiText(en.web_pages_wait_for_your_approval)}</p>}
         {task.server && <p className="fleet-folder-note"><code title={task.server.host + ':' + task.server.path}>{task.server.host}:{task.server.path}</code> {uiText(en.changes_wait_for_your_approval)}</p>}
         {task.workspace && !task.worktree && <p className="fleet-folder-note"><code title={task.workspace}>{task.workspace}</code> {task.autonomy === 'auto' ? uiText(en.changes_apply_automatically) : uiText(en.changes_wait_for_your_approval)}</p>}
         {task.worktree && <div className="fleet-copy">
-          <p className="fleet-folder-note">{uiText(en.separate_copy_of)}<code title={task.worktree.source}>{task.worktree.source}</code>{uiText(en.on_branch)}<code>{task.worktree.branch}</code>. {task.agent ? null : task.autonomy === 'auto' ? uiText(en.changes_apply_automatically) : uiText(en.changes_wait_for_your_approval)}</p>
+          <p className="fleet-folder-note">{rich(en.separate_copy_of, <code title={task.worktree.source}>{task.worktree.source}</code>, <code>{task.worktree.branch}</code>)} {task.agent ? null : task.autonomy === 'auto' ? uiText(en.changes_apply_automatically) : uiText(en.changes_wait_for_your_approval)}</p>
           {task.status !== 'running' && task.status !== 'queued' && task.status !== 'waiting-key' && task.approval?.kind !== 'agent' && <span className="fleet-row-actions">
             {discarding === task.id ? <>
               <span className="fleet-copy-warning" role="alert">{uiText(en.discard_the_copy_and_branch_its_work_is_deleted, task.worktree.branch)}</span>
@@ -789,7 +790,7 @@ export function Fleet({ close, openSettings, browsePages }: { close: () => void;
         {open === task.id && <ol className="fleet-turns" id={`fleet-task-${task.id}-turns`} aria-label={uiText(en.l10n_turns_for_0, task.title)}>
           {task.turns.length === 0 && <li className="fleet-turn-empty">{uiText(en.no_turns_yet)}</li>}
           {task.turns.slice(-12).reverse().map(turn => <li key={turn.index}>
-            <span className="fleet-turn-meta">{uiText(en.turn)}{turn.index} · {turn.keyLabel} · {turn.status === 'done' ? uiText(en.finished) : turn.status === 'stalled' ? uiText(en.no_response_retried) : uiText(en.failed)}</span>
+            <span className="fleet-turn-meta">{uiText(en.turn, turn.index)} · {turn.keyLabel} · {turn.status === 'done' ? uiText(en.finished) : turn.status === 'stalled' ? uiText(en.no_response_retried) : uiText(en.failed)}</span>
             {turn.text && <p>{excerpt(turn.text)}</p>}
           </li>)}
         </ol>}

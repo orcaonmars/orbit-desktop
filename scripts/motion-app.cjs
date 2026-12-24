@@ -300,8 +300,8 @@ app.whenReady().then(async () => {
   // Exercise the real selector, renderer and CSS at 200% with a 400 CSS-pixel viewport.
   // The disposable profile contains only the synthetic history above.
   if (zoom === 2) {
-    if (!await run("!!document.querySelector('[aria-label=\"Settings\"]')")) await click('[aria-label="Show sidebar"]');
-    await click('[aria-label="Settings"]');
+    if (!await run("!!document.querySelector('.profile-row > button')")) await click('[aria-label="Show sidebar"]');
+    await click('.profile-row > button');
     await wait("!!document.getElementById('interface-language')", 'language choice');
     await run("const select = document.getElementById('interface-language'); select.value = 'zh-CN'; select.dispatchEvent(new Event('change', {bubbles:true}));");
     await wait("document.documentElement.lang === 'zh-CN' && document.getElementById('settings-heading')?.textContent === '设置'", 'Chinese Settings');

@@ -107,7 +107,7 @@ describe('rewind to here', () => {
     expect(denied).toContain('Nothing was changed.');
     expect(denied).toContain('permissions');
     expect(rewindErrorMessage(new Error('EBUSY: resource busy'))).toContain('open in another app');
-    expect(rewindErrorMessage(new Error('something odd'))).toBe("Orbit couldn't rewind the files. Nothing was changed. Try again.");
+    expect(rewindErrorMessage(new Error('something odd'))).toBe("Orbit couldn’t rewind the files. Nothing was changed. Try again.");
     for (const code of ['EACCES', 'EBUSY', 'ENOSPC', 'EOTHER']) {
       const message = rewindErrorMessage({ code, message: path.join('folder', 'secret.txt') });
       expect(message).not.toContain('secret.txt');
@@ -138,7 +138,7 @@ describe('skills in the slash menu', () => {
     try {
       writeFileSync(path.join(data, 'skills'), 'x');
       const problem = await personalSkillProblem(data);
-      expect(problem?.message).toContain("isn't a folder");
+      expect(problem?.message).toContain("isn’t a folder");
       expect(problem?.message).not.toContain(data);
     } finally { rmSync(data, { recursive: true, force: true }); }
   });
@@ -150,7 +150,7 @@ describe('skills in the slash menu', () => {
       mkdirSync(folder);
       chmodSync(folder, 0o000);
       const problem = await personalSkillProblem(data);
-      expect(problem?.message).toBe("Orbit can't read your skills folder, so your personal skills are missing from the menu. Check the folder's permissions in Orbit's data folder, then type / again.");
+      expect(problem?.message).toBe("Orbit can’t read your skills folder, so your personal skills are missing from the menu. Check the folder’s permissions in Orbit’s data folder, then type / again.");
       expect(problem?.detail).toMatch(/EACCES/);
     } finally {
       chmodSync(folder, 0o700);
@@ -160,9 +160,9 @@ describe('skills in the slash menu', () => {
 
   it('shows the skills folder problem in the slash menu with the raw text in the tooltip', () => {
     const screen = renderToStaticMarkup(<ComposerMenu label="Commands" options={[]} selected={0} empty="No command or skill starts with /x."
-      problem={{ message: "Orbit can't read your skills folder.", detail: 'EACCES: permission denied' }} choose={noop} hover={noop}/>);
+      problem={{ message: "Orbit can’t read your skills folder.", detail: 'EACCES: permission denied' }} choose={noop} hover={noop}/>);
     expect(screen).toContain('<p class="composer-menu-empty">No command or skill starts with /x.</p>');
-    expect(screen).toContain('role="alert" title="EACCES: permission denied">Orbit can&#x27;t read your skills folder.</p>');
+    expect(screen).toContain('role="alert" title="EACCES: permission denied">Orbit can’t read your skills folder.</p>');
   });
 
   it('mentions skills when nothing matches what was typed', () => {

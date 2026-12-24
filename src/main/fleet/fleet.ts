@@ -891,7 +891,7 @@ export class Fleet {
     const text = value.trim().slice(0, steerLimits.length);
     if (!text) throw new Error('Enter the guidance to send.');
     if (task.status === 'done' || task.status === 'stopped') throw new Error('This task has ended. Start a new task instead.');
-    if (task.question) throw new Error('Answer the task\'s question instead.');
+    if (task.question) throw new Error('Answer the task’s question instead.');
     if ((task.guidance ?? []).length >= steerLimits.pending) throw new Error('Wait for the task to read the guidance you already sent.');
     task.guidance = [...(task.guidance ?? []), text];
     this.#save(task);

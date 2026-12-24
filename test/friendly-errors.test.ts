@@ -6,9 +6,9 @@ const banned = /\u2014|!/;
 it.each([
   [401, 'OpenAI turned down the API key. Check it in Settings > Model connection.'],
   [403, 'OpenAI turned down the API key. Check it in Settings > Model connection.'],
-  [404, "Couldn't find the model server at that address. Check the address and model in Settings > Model connection."],
+  [404, "Couldn’t find the model server at that address. Check the address and model in Settings > Model connection."],
   [408, 'OpenAI took too long to respond. Try again in a moment.'],
-  [429, "OpenAI says you've hit a limit. Wait a minute, then try again."],
+  [429, "OpenAI says you’ve hit a limit. Wait a minute, then try again."],
   [500, 'OpenAI is unavailable right now. Try again later.'],
   [503, 'OpenAI is unavailable right now. Try again later.'],
   [504, 'OpenAI took too long to respond. Try again in a moment.'],
@@ -36,20 +36,20 @@ it('explains timeouts, lost networks and bare fetch failures', () => {
   expect(friendlyError(new DOMException('The operation was aborted due to timeout', 'TimeoutError')).message)
     .toBe('The model server took too long to respond. Try again in a moment.');
   expect(friendlyError('getaddrinfo ENOTFOUND api.example.com', 'OpenAI').message)
-    .toBe("Orbit couldn't find OpenAI. Check your connection and the address in Settings > Model connection.");
-  expect(friendlyError('Failed to fetch', 'OpenAI').message).toBe("Orbit couldn't reach OpenAI. Check your connection and try again.");
+    .toBe("Orbit couldn’t find OpenAI. Check your connection and the address in Settings > Model connection.");
+  expect(friendlyError('Failed to fetch', 'OpenAI').message).toBe("Orbit couldn’t reach OpenAI. Check your connection and try again.");
 });
 
 it('maps status codes carried on an error or in raw text', () => {
   expect(friendlyError(Object.assign(new Error('Request failed with status 429'), { status: 429 }), 'Gemini').message)
-    .toBe("Gemini says you've hit a limit. Wait a minute, then try again.");
+    .toBe("Gemini says you’ve hit a limit. Wait a minute, then try again.");
   expect(friendlyError('HTTP 401 Unauthorized').message)
     .toBe('The model server turned down the API key. Check it in Settings > Model connection.');
   expect(friendlyError(403).message).toContain('turned down the API key');
 });
 
 it('keeps messages Orbit already wrote for people', () => {
-  for (const message of ['No enabled key for google.', 'Mock says you\'ve hit a limit. Wait a minute, then try again.',
+  for (const message of ['No enabled key for google.', 'Mock says you’ve hit a limit. Wait a minute, then try again.',
     'OpenAI took too long to respond. Try again in a moment.', 'Choose a model before running the test.']) {
     expect(friendlyError(message)).toEqual({ message });
   }

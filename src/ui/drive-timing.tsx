@@ -11,8 +11,8 @@ const timeText = (milliseconds: number) => milliseconds >= 1000 ? (milliseconds 
   : Math.round(milliseconds) + ' ms';
 
 export function DriveTimingPanel({ timing }: { timing: DriveTiming }) {
-  return <AdvancedGroup title={<>{uiText(en.last_session_timing)}{timeText(timing.total)}</>}>
-    <p className="muted">{timing.completed} {timing.completed === 1 ? uiText(en.step_3e64cc) : uiText(en.steps)}{uiText(en.completed_includes_pauses_in_the_total_timings_stay_in)}</p>
+  return <AdvancedGroup title={uiText(en.last_session_timing, timeText(timing.total))}>
+    <p className="muted">{uiText(timing.completed === 1 ? en.drive_steps_one : en.drive_steps_many, timing.completed)} {uiText(en.completed_includes_pauses_in_the_total_timings_stay_in)}</p>
     <dl className="form-grid" aria-label={uiText(en.last_session_phases)}>
       {Object.entries(phases).map(([key, label]) => {
         const time = timing.stages[key as keyof typeof phases];

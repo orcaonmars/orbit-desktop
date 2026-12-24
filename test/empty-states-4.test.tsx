@@ -12,7 +12,7 @@ describe('canvas preview that fails', () => {
   it('offers Retry when the preview can load again', () => {
     const html = renderToStaticMarkup(<PreviewProblem detail="Preview failed" retry={noop}/>);
     expect(html).toContain('role="alert"');
-    expect(html).toContain("The preview couldn&#x27;t load. Choose Retry, or check the code for mistakes.");
+    expect(html).toContain("The preview couldn’t load. Choose Retry, or check the code for mistakes.");
     expect(html).toContain('title="Preview failed"');
     expect(html).toContain('>Retry</button>');
     expect(html).not.toMatch(banned);
@@ -31,7 +31,7 @@ describe('copy status', () => {
     expect(renderToStaticMarkup(<CopyNote state="done"/>)).toBe('');
     const failed = renderToStaticMarkup(<CopyNote state="failed"/>);
     expect(failed).toContain('role="status"');
-    expect(failed).toContain('Couldn&#x27;t copy.');
+    expect(failed).toContain('Couldn’t copy.');
   });
 });
 
@@ -45,8 +45,8 @@ describe('attachments that cannot be added', () => {
     ]}/>);
     expect(html).toContain('photos is a folder. Add the files inside it instead.');
     expect(html).toContain('blank.txt is empty');
-    expect(html).toContain('eleventh.txt wasn&#x27;t added');
-    expect(html).toContain('twelfth.txt wasn&#x27;t added');
+    expect(html).toContain('eleventh.txt wasn’t added');
+    expect(html).toContain('twelfth.txt wasn’t added');
     expect(html.match(/upload-error/g)).toHaveLength(4);
     expect(html).not.toMatch(banned);
   });

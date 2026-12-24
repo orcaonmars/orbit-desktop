@@ -91,7 +91,7 @@ export async function motion(client, page) {
   await visible(page.getByRole('heading', { name: 'Library', exact: true }));
   await wait(page, 300);
   await played(page);
-  await button(page, 'Personas').click();
+  await button(page, 'Assistants').click();
   assert.deepEqual((await played(page)).filter(name => name === 'DIV' || name === 'view'), ['DIV'], 'A tab fades its own content only');
 
   // Shortcuts are instant.

@@ -1,6 +1,7 @@
 import * as en from './locales/en';
 import { CloudNote } from './cloud-note';
 import { asChoice, chooseLanguage, interfaceLanguage, interpolate, languageChoice, message as uiText, translatedIssue } from './locale';
+import { Note } from './text';
 import { afterRelayEdit, relayRoute } from '../relay';
 import { useEffect, useRef, useState, type FormEvent, type UIEvent } from 'react';
 import { useSystemCalm } from './motion';
@@ -235,7 +236,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
       <div className="settings-sections">
       <section className="setting-card general-settings" role="group" aria-labelledby="settings-general">
         <div className="section-label"><div><h2 id="settings-general">{uiText(en.general)}</h2></div></div>
-        <div className="quick-settings" role="group" aria-label={uiText(en.quick_ask_8d5bfa)}>
+        <div className="quick-settings" role="group" aria-label={uiText(en.quick_ask)}>
           <label className="checkbox"><input type="checkbox" role="switch" checked={quick.enabled} disabled={quickBusy}
             onChange={event => void updateQuick({ ...quick, enabled: event.target.checked })}/>{uiText(en.quick_ask)}</label>
           <p className="muted">{uiText(en.open_a_small_orbit_window_from_any_app_with)}</p>
@@ -246,7 +247,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
           }}>{quickKeys.map(key => <option key={key}>{key}</option>)}</select></label>
           {quickNotice && <p className="error" role="alert" id="quick-ask-notice">{quickNotice}</p>}
         </div>
-        <div className="quick-settings" role="group" aria-label={uiText(en.snip_to_ask_9a8320)}>
+        <div className="quick-settings" role="group" aria-label={uiText(en.snip_to_ask)}>
           <label className="checkbox"><input type="checkbox" role="switch" checked={quick.enabled && quick.snip === true}
             disabled={quickBusy || !quick.enabled} onChange={event => void updateQuick({ ...quick, snip: event.target.checked })}/>{uiText(en.snip_to_ask)}</label>
           <p className="muted">{uiText(quick.enabled ? en.drag_over_part_of_the_window_you_re_using : en.turn_on_quick_ask_first)}</p>
@@ -282,14 +283,14 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
               <div className="wide"><CloudNote kind={edit.kind} model={edit.model}/></div>
             </> : <>
             <label>{uiText(en.model)}<input value={edit.model} aria-describedby={failed ? 'connection-notice' : undefined} list="available-models" placeholder={uiText(en.enter_a_model_id)} maxLength={256} onChange={event => setEdit({ ...edit, model: event.target.value })}/><datalist id="available-models">{models.map(model => <option key={model} value={model}/>)}</datalist></label>
-            {edit.kind === 'codex' ? <p className="muted">{uiText(en.use_default_to_let_the_cli_choose_or_enter)}</p> : <label>{uiText(en.api_key)}<span className="muted">{requiresProviderKey(edit.kind) ? uiText(en.required) : uiText(en.optional)}</span><input type="password" name="provider-pass" autoComplete="off"
+            {edit.kind === 'codex' ? <p className="muted">{uiText(en.use_default_to_let_the_cli_choose_or_enter)}</p> : <label>{uiText(en.api_key)} <span className="muted">{requiresProviderKey(edit.kind) ? uiText(en.required) : uiText(en.optional)}</span><input type="password" name="provider-pass" autoComplete="off"
               aria-required={requiresProviderKey(edit.kind) && !edit.keyMask} aria-describedby={failed ? 'connection-notice' : undefined} maxLength={4096} value={key} placeholder={edit.keyMask ? uiText(en.saved_key_mask, edit.keyMask) : uiText(en.enter_an_api_key)} onChange={event => setKey(event.target.value)}/></label>}
             </>}
           </div>
           {(notice || busy) && <p id="connection-notice" className={failed ? 'error' : 'muted'} role={failed ? 'alert' : 'status'}>{busy ? uiText(en.working_with_the_model_connection) : notice}</p>}
           <div className="form-actions"><button type="button" disabled={busy || disabled} onClick={() => void connect().catch(connectionFailed)} className="secondary"><Icon name="bolt" size={16}/>{uiText(en.test_connection)}</button><button className="primary" disabled={busy || disabled}>{uiText(en.save_connection)}</button></div>
         </form>
-        <Advanced section={uiText(en.model_connection)} status={relayRoute(data.relay, data.connections) && uiText(en.provider_relay) + uiText(en.on_130011)}>
+        <Advanced section={uiText(en.model_connection)} status={relayRoute(data.relay, data.connections) && uiText(en.relay_is_on)}>
           <div className="form-grid" role="group" aria-label={uiText(en.connection_details)} onChange={() => setNotice('')}>
             <label>{uiText(en.context_length_tokens)}<input form="connection-form" type="number" min={1} max={1000000000} step={1} value={edit.contextTokens ?? ''}
               aria-describedby="connection-advanced-note" onChange={event => setEdit({ ...edit, contextTokens: event.target.value ? Number(event.target.value) : undefined })}/></label>
@@ -423,7 +424,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
             const value = event.target.checked;
             void window.orbit.checkUpdates(value).then(result => result.ok ? update(current => ({ ...current, checkUpdates: value })) : setPreferenceError(result.error)).catch(preferenceFailed);
           }}/>{uiText(en.check_for_updates)}</label>
-          <p className="muted font-note">{uiText(en.check_for_updates_note)}</p>
+          <Note className="muted font-note">{uiText(en.check_for_updates_note)}</Note>
         </div>}
         <div>
           <button type="button" className="secondary" onClick={() => {

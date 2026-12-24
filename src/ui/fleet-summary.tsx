@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
+import { rich, Note } from './text';
 import { localFleetNote } from './fleet-notes';
 import { useId, useState } from 'react';
 import type { FleetGoalCombine, FleetGoalEdit, FleetGoalPart, FleetGoalStatus, FleetTask } from '../fleet-types';
@@ -51,7 +52,7 @@ function TaskReport({ task, edits }: { task: FleetTask; edits: FleetGoalEdit[] }
   return <details onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>{task.group!.number}. <bdi>{task.title}</bdi> · {finished ? uiText(en.reported_back) : uiText(en.stopped)}</summary>
     {open && <div className="fleet-result-body">
-      <p className="fleet-note">{uiText(en.folder_1d16ae)}<bdi>{task.group!.scope}</bdi></p>
+      <p className="fleet-note">{rich(en.folder_1d16ae, <bdi>{task.group!.scope}</bdi>)}</p>
       {finished && <><strong>{uiText(en.task_report)}</strong><p dir="auto">{report ? plain(report) : uiText(en.no_summary_was_returned)}</p></>}
       <strong>{uiText(en.confirmed_copy_edits)}</strong>
       {edits.length ? edits.map((edit, index) => <Edit key={edit.id} edit={edit} number={index + 1}/>) :
@@ -67,8 +68,8 @@ const partState = {
 function CombineResult({ result }: { result: FleetGoalCombine }) {
   const conflicts = result.parts.filter(part => part.state === 'conflict').length;
   return <div className="fleet-combine-result">
-    <p role="status">{result.branch ? <>{uiText(en.combined_into)}<code>{result.branch}</code>.</> : uiText(en.nothing_was_combined)}
-      {conflicts > 0 && ` ${conflicts} ${conflicts === 1 ? 'task has a conflict' : 'tasks have conflicts'}.`}</p>
+    <p role="status">{result.branch ? rich(en.combined_into, <code>{result.branch}</code>) : uiText(en.nothing_was_combined)}
+      {conflicts > 0 && ' ' + uiText(conflicts === 1 ? en.combine_conflict_one : en.combine_conflict_many, conflicts)}</p>
     <ul>{result.parts.map(part => <li key={part.number} data-state={part.state}>
       <strong>{part.number}. <bdi>{plain(part.name)}</bdi></strong> · {partState[part.state]}
       {part.note && <span className="fleet-note"> {plain(localFleetNote(part.note))}</span>}
@@ -94,7 +95,7 @@ function Combine({ status }: { status: FleetGoalStatus }) {
     finally { setBusy(false); }
   }
   return <div className="fleet-combine">
-    <p className="fleet-note">{uiText(en.combine_checks_each_finished_task_s_copy_and_commits)}</p>
+    <Note className="fleet-note">{uiText(en.combine_checks_each_finished_task_s_copy_and_commits)}</Note>
     <button className="primary" disabled={busy} onClick={() => void combine()}>{uiText(en.combine_into_a_goal_branch)}</button>
     {busy && <p role="status" className="fleet-note">{uiText(en.combining)}</p>}
     {problem && <p role="alert" className="error">{problem}</p>}
@@ -107,8 +108,8 @@ export function FleetSummary({ status, tasks }: { status: FleetGoalStatus; tasks
   const finished = rows.filter(task => task.status === 'done').length;
   return <section className="fleet-results" aria-label={uiText(en.plan_results)}>
     {rows.length ? <>
-      <strong>{uiText(en.plan_results_494304)}{finished} {finished === 1 ? uiText(en.report) : uiText(en.reports)}{uiText(en.available)}</strong>
-      <p className="fleet-note">{uiText(en.edits_show_what_you_approved_not_the_current_files)}{!status.combined?.branch && uiText(en.l10n_nothing_was_merged_into_your_project)}</p>
+      <strong>{uiText(finished === 1 ? en.plan_reports_one : en.plan_reports_many, finished)}</strong>
+      <p className="fleet-note">{uiText(en.edits_show_what_you_approved_not_the_current_files)}{!status.combined?.branch && ' ' + uiText(en.l10n_nothing_was_merged_into_your_project)}</p>
       {rows.map(task => <TaskReport key={task.id} task={task}
         edits={status.edits?.filter(edit => edit.taskId === task.id) ?? []}/>)}
       <Combine status={status}/>

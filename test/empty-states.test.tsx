@@ -19,9 +19,9 @@ it('explains an empty memory list', () => {
   expect(screen).toContain('Nothing saved yet. Choose Remember this on a message to add it here.');
 });
 
-it('shows a friendly error and keeps the raw text in the tooltip', () => {
+it('shows a friendly error and keeps the raw text behind Details', () => {
   const screen = renderToStaticMarkup(<ErrorNote error="connect ECONNREFUSED 127.0.0.1:1234" name="LM Studio"/>);
   expect(screen).toContain('Nothing answered at LM Studio. If it runs on this PC, start it, then try again.');
-  expect(screen).toContain('title="connect ECONNREFUSED 127.0.0.1:1234"');
-  expect(renderToStaticMarkup(<ErrorNote error="Prompt saved."/>)).not.toContain('title=');
+  expect(screen).toContain('<summary>Details</summary><div><code>connect ECONNREFUSED 127.0.0.1:1234</code></div></details>');
+  expect(renderToStaticMarkup(<ErrorNote error="Prompt saved."/>)).not.toContain('<details');
 });

@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { dateLocale, message as uiText } from './locale';
+import { rich, Note } from './text';
 import type { ManualFleetRecordView } from '../shared';
 import { AccessPanel } from './fleet-access';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -37,7 +38,7 @@ function Preview({ plan, slots, edit, started, drafter, checkedPlanObservation, 
       <p>{budget}</p><p className="fleet-note">{limits}</p>
     </div>
     {waves.map((wave, step) => <section className="fleet-task" key={step}>
-      <h3>{uiText(en.step_474a98)}{step + 1}{wave.length > 1 ? uiText(en.in_parallel) : ''}</h3>
+      <h3>{uiText(wave.length > 1 ? en.step_number_parallel : en.step_number, step + 1)}</h3>
       {wave.map(n => {
         const task = plan.tasks[n - 1];
         return <div className="fleet-task-title" key={n}>
@@ -46,7 +47,7 @@ function Preview({ plan, slots, edit, started, drafter, checkedPlanObservation, 
         </div>;
       })}
     </section>)}
-    <p className="fleet-note">{uiText(en.each_task_would_use_its_own_copy_of_the)}</p>
+    <Note className="fleet-note">{uiText(en.each_task_would_use_its_own_copy_of_the)}</Note>
     <div className="fleet-row-actions">
       <button className="secondary" onClick={edit}>{uiText(en.edit_plan)}</button>
       <button className="primary" onClick={() => void copy()}>{uiText(en.copy_plan)}</button>
@@ -218,7 +219,7 @@ export function FleetPlanEditor({ active, slots, started = () => {}, checkedPlan
     <label className="fleet-choice"><input type="checkbox" checked={keepDraft} disabled={draftActionBusy}
       onChange={event => void checkedDraft(event.target.checked ? 'enable' : 'disable')}/>{uiText(en.fleet_lead_draft_toggle)}</label>
     {keepDraft && <>
-      <p className="fleet-note">{uiText(en.fleet_lead_draft_help)}</p>
+      <Note className="fleet-note">{uiText(en.fleet_lead_draft_help)}</Note>
       <div className="fleet-row-actions">
         {first && !plan.goal && !plan.folder && !picking && !drafting && slots > 0 &&
           <button className="secondary" disabled={draftActionBusy} onClick={() => void checkedDraft('open')}>{uiText(en.fleet_lead_draft_open)}</button>}
@@ -255,7 +256,7 @@ export function FleetPlanEditor({ active, slots, started = () => {}, checkedPlan
           </select></label>}
         </div>
         {helpers.length > 1 && !helper && !drafting && <p id="plan-model-hint" className="fleet-note" role="status">{uiText(en.lm_studio_has_several_models_loaded_choose_one_then)}</p>}
-        <p className="fleet-note">{uiText(en.a_local_model_sees_the_goal_and_the_project)}</p>
+        <Note className="fleet-note">{uiText(en.a_local_model_sees_the_goal_and_the_project)}</Note>
         {drafting && <p className="fleet-note" role="status">{helper ? uiText(en.l10n_drafting_a_plan_with_0, helper) : uiText(en.drafting_a_plan)}</p>}
       </> : <>
         {plan.tasks.map((task, index) => <fieldset className="fleet-task" key={index}>
@@ -270,7 +271,7 @@ export function FleetPlanEditor({ active, slots, started = () => {}, checkedPlan
             <span className="fleet-note">{uiText(en.wait_for)}</span>
             {plan.tasks.slice(0, index).map((_, i) => <label className="fleet-choice" key={i}>
               <input type="checkbox" checked={task.after.includes(i + 1)}
-                onChange={event => edit(index, { after: event.target.checked ? [...task.after, i + 1] : task.after.filter(n => n !== i + 1) })}/>{uiText(en.task)}{i + 1}
+                onChange={event => edit(index, { after: event.target.checked ? [...task.after, i + 1] : task.after.filter(n => n !== i + 1) })}/>{uiText(en.task_724742, i + 1)}
             </label>)}
           </div>}
           {plan.tasks.length > 2 && <button className="fleet-toggle" aria-label={uiText(en.l10n_remove_task_0, index + 1)} onClick={() => {
@@ -380,7 +381,7 @@ function LocalPlanCheck({ plan, started, drafter, checkedPlanObservation, saveDr
   return <section className="fleet-task fleet-plan-local">
     <div className="fleet-task-title">
       <strong>{uiText(en.run_on_this_pc)}</strong>
-      <p className="fleet-note">{uiText(en.use_a_model_running_locally_in_lm_studio_orbit)}</p>
+      <Note className="fleet-note">{uiText(en.use_a_model_running_locally_in_lm_studio_orbit)}</Note>
       <div className="fleet-row-actions">
         <button className="secondary" disabled={busy} onClick={() => void act('list')}>{models.length ? uiText(en.refresh_models) : uiText(en.list_local_models)}</button>
         {models.length > 0 && <label>{uiText(en.local_model)}<select disabled={busy} value={model}
@@ -397,7 +398,7 @@ function LocalPlanCheck({ plan, started, drafter, checkedPlanObservation, saveDr
         disabled={busy} onChange={event => setKeepRecord(event.target.checked)}/>{uiText(en.fleet_manual_record_opt_in)}</label>}
       {receipt && <AccessPanel request={{ kind: 'plan', model, tasks: plan.tasks.map(({ name, scope }) => ({ name, scope })) }}/>}
       {receipt && <div className="fleet-row-actions">
-        <span role="status">{uiText(en.use_commit)}<code>{receipt.commit.slice(0, 12)}</code>{uiText(en.msg_with)}{model}{uiText(en.copies_stay_on_this_pc)}</span>
+        <span role="status">{rich(en.use_commit, <code>{receipt.commit.slice(0, 12)}</code>, model)}</span>
         {saveDraft && <button className="secondary" disabled={busy || saveDraft.busy}
           onClick={() => saveDraft.save(receipt.displayRevision)}>{uiText(en.fleet_lead_draft_save)}</button>}
         <button className="primary" disabled={busy || saveDraft?.busy} onClick={() => void act('start')}>{uiText(en.start_plan)}</button>
@@ -443,7 +444,7 @@ function ManualRunRecord() {
     if (event.currentTarget.open) void update('read');
   }}>
     <summary>{uiText(en.fleet_manual_record_title)}</summary>
-    <p className="fleet-note">{uiText(en.fleet_manual_record_help)}</p>
+    <Note className="fleet-note">{uiText(en.fleet_manual_record_help)}</Note>
     <div className="fleet-row-actions">
       <button className="secondary" disabled={busy} onClick={() => void update('read')}>{uiText(en.fleet_manual_record_refresh)}</button>
       <button className="secondary" disabled={busy} onClick={() => void update('delete')}>{uiText(en.fleet_manual_record_delete)}</button>

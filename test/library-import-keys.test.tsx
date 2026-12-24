@@ -29,23 +29,23 @@ it('keeps case-insensitive duplicate detection first, even when the library is f
   const failure = libraryImportFailure('importCode', problem)!;
   expect(failure).toEqual({
     ok: false,
-    error: 'A persona with this name is already in your library.',
+    error: 'An assistant with this name is already in your library.',
     errorKey: 'libraryImport.duplicatePersona',
   });
   expect(roster).toHaveLength(20);
   expect(roster[0].name).toBe('Guide');
-  expect(notice(failure)).toBe('<p class="error" role="alert">A persona with this name is already in your library.</p>');
+  expect(notice(failure)).toBe('<p class="error" role="alert">An assistant with this name is already in your library.</p>');
   await chooseLanguage('zh-CN');
-  expect(notice({ ...failure, error: 'Alternate fallback wording.' })).toBe('<p class="error" role="alert">资料库中已有同名角色。</p>');
+  expect(notice({ ...failure, error: 'Alternate fallback wording.' })).toBe('<p class="error" role="alert">资料库中已有同名助手。</p>');
 });
 
 it('does not append at the existing limit, and with a slot returns a new list', async () => {
   const roster = Object.freeze(capacity());
   const decoded = decodePersona(code('Guide'));
   const failure = libraryImportFailure('importCode', caught(() => appendImportedPersona(roster, decoded)))!;
-  expect(failure).toEqual({ ok: false, error: 'The persona library is full.', errorKey: 'libraryImport.personaCapacity' });
+  expect(failure).toEqual({ ok: false, error: 'The assistant library is full.', errorKey: 'libraryImport.personaCapacity' });
   await chooseLanguage('zh-CN');
-  expect(notice(failure)).toBe('<p class="error" role="alert">角色库已满。</p>');
+  expect(notice(failure)).toBe('<p class="error" role="alert">助手库已满。</p>');
   expect(notice(failure)).not.toContain('Synthetic example');
   const room = Object.freeze(roster.slice(0, 19));
   const result = appendImportedPersona(room, decoded);
@@ -60,7 +60,7 @@ it('leaves neighboring channels, decoder errors, lookalikes, and unknown keys al
   for (const channel of ['copyShareCode', 'persona', 'savePrompt', 'importBackup']) {
     expect(libraryImportFailure(channel, failure)).toBeUndefined();
   }
-  const english = 'The persona library is full.';
+  const english = 'The assistant library is full.';
   expect(libraryImportFailure('importCode', new Error(english))).toBeUndefined();
   expect(libraryImportFailure('importCode', { errorKey: 'libraryImport.personaCapacity', error: english })).toBeUndefined();
   const damaged = caught(() => decodePersona('orbit-persona:v1:*'));

@@ -151,7 +151,7 @@ export const screens = {
   } },
 
   'library, prompts': { route: 'library', open: page => library(page, 'Saved prompts') },
-  'library, personas': { route: 'library', open: page => library(page, 'Personas') },
+  'library, personas': { route: 'library', open: page => library(page, 'Assistants') },
   'library, plugins': { route: 'library', open: async page => { await library(page, 'Plugins'); await visible(page.locator('.plugin-card').first()); } },
   'library, backups': { route: 'library', open: page => library(page, 'Chat backups') },
 

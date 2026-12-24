@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { subscribeLocale, localeVersion } from './locale';
+import { Note } from './text';
 import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { memo, useEffect, useId, useState } from 'react';
@@ -59,7 +60,7 @@ function time(ms?: number) {
   if (!valid(ms) || ms > 86_400_000) return;
   // Rounded first, so 59.96 seconds is a minute and not "60.0 s".
   const tenths = Math.round(ms / 100), seconds = Math.round(tenths / 10);
-  return tenths < 600 ? uiText(en.fleet_lead_check_seconds, (tenths / 10).toFixed(1)) : uiText(en.fleet_lead_race_minutes, Math.floor(seconds / 60), seconds % 60);
+  return tenths < 600 ? uiText(en.s, (tenths / 10).toFixed(1)) : uiText(en.fleet_lead_race_minutes, Math.floor(seconds / 60), seconds % 60);
 }
 
 /** "Gemini 2.5 Flash · 7,200 tokens · $0.004 · 3.1 s" for the newest reply. What isn't known is left out, except a cost that was expected. */
@@ -138,7 +139,7 @@ export const ChatUsage = memo(function ChatUsage({ messages }: { messages: reado
     <p>{label(totals)}</p>
     {completed > 0 && <p>{uiText(en.current_branch_completed_replies_only_token_totals_for_of, counted, completed, priced, completed)}</p>}
     {unfinished > 0 && <p>{uiText(en.usage_unfinished)}</p>}
-    <p>{uiText(en.credits_come_from_the_provider_dollar_estimates_use_standard)}</p>
+    <Note className="">{uiText(en.credits_come_from_the_provider_dollar_estimates_use_standard)}</Note>
     <ol reversed start={completed} tabIndex={0} aria-label={uiText(en.usage)}>{rows.map(({ model, provider, usage }, index) =>
       <li key={completed - index}><strong>{model}</strong>{provider && <small>{provider} ·</small>}<span>{label(usage)}</span></li>)}</ol>
     {completed > rows.length && <p>{uiText(en.showing_the_latest_30_replies_totals_include_all_reports)}</p>}

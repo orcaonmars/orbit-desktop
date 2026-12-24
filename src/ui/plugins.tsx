@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
+import { Note } from './text';
 import { useEffect, useState } from 'react';
 import type { PluginInfo, PluginReview } from '../shared';
 import { ErrorNote } from './error-note';
@@ -60,12 +61,12 @@ export function Plugins({ note, initialReview = false }: { note: (text: string, 
   return <>
     <section className="setting-card">
       <div className="section-label"><div><h2>{uiText(en.plugins)}</h2>
-        <p>{uiText(en.a_plugin_adds_skills_and_sub_agents_from_a)}</p></div></div>
+        <Note className="">{uiText(en.a_plugin_adds_skills_and_sub_agents_from_a)}</Note></div></div>
       {review ? <div className="plugin-review" role="group" aria-label={uiText(en.plugin_review, review.name)}>
         <h3>{review.replaces ? uiText(en.plugin_update_title, review.name, review.replaces, review.version) : uiText(en.plugin_install_title, review.name, review.version)}</h3>
-        <p className="muted">{review.publisher ? uiText(en.plugin_publisher, review.publisher) : ''}{review.description}</p>
+        <p className="muted">{review.publisher ? uiText(en.plugin_publisher, review.publisher) + ' · ' : ''}{review.description}</p>
         <Contents plugin={review}/>
-        <p className="muted">{uiText(en.orbit_copies_these_files_into_its_data_folder_and)}{review.skipped ? uiText(review.skipped === 1 ? en.plugin_one_excluded : en.plugin_many_excluded, review.skipped) : ''}{uiText(en.read_the_instructions_before_you_install_a_model_follows)}</p>
+        <p className="muted">{uiText(en.orbit_copies_these_files_into_its_data_folder_and)}{review.skipped ? ' ' + uiText(review.skipped === 1 ? en.plugin_one_excluded : en.plugin_many_excluded, review.skipped) : ''} {uiText(en.read_the_instructions_before_you_install_a_model_follows)}</p>
         <div className="form-actions"><button className="secondary" disabled={busy} onClick={() => setReview(undefined)}>{uiText(en.cancel)}</button>
           <button className="primary" disabled={busy || !plugins} onClick={() => void act(() => window.orbit.installPlugin(review.digest), uiText(review.replaces ? en.plugin_updated_name : en.plugin_installed_name, review.name)).then(ok => ok && setReview(undefined))}>{review.replaces ? uiText(en.update) : uiText(en.install)}</button></div>
       </div> : <button className="secondary" disabled={busy || !plugins} onClick={() => void choose()}>{uiText(en.add_a_plugin_folder)}</button>}

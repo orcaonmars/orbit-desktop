@@ -1,8 +1,8 @@
 import type { LibraryImportErrorKey, LibraryImportFailure, Persona } from '../shared';
 
 const libraryImportEnglish = {
-  'libraryImport.duplicatePersona': 'A persona with this name is already in your library.',
-  'libraryImport.personaCapacity': 'The persona library is full.',
+  'libraryImport.duplicatePersona': 'An assistant with this name is already in your library.',
+  'libraryImport.personaCapacity': 'The assistant library is full.',
 } satisfies Record<LibraryImportErrorKey, string>;
 
 class LibraryImportProblem extends Error {

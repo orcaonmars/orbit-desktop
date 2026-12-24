@@ -55,15 +55,15 @@ export async function personalSkillProblem(dataFolder: string): Promise<{ messag
   const folder = path.join(dataFolder, 'skills');
   try {
     const stat = await lstat(folder);
-    if (!stat.isDirectory()) return { message: "Orbit can't use your skills folder because it isn't a folder. Rename it, then make a folder called skills in Orbit's data folder." };
-    if (stat.isSymbolicLink()) return { message: "Orbit doesn't follow links for the skills folder. Put your skill folders in a real skills folder in Orbit's data folder." };
+    if (!stat.isDirectory()) return { message: "Orbit can’t use your skills folder because it isn’t a folder. Rename it, then make a folder called skills in Orbit’s data folder." };
+    if (stat.isSymbolicLink()) return { message: "Orbit doesn’t follow links for the skills folder. Put your skill folders in a real skills folder in Orbit’s data folder." };
     await readdir(folder);
     return undefined;
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code === 'ENOENT') return undefined;
     const detail = error instanceof Error ? error.message.slice(0, 300) : undefined;
-    return { message: "Orbit can't read your skills folder, so your personal skills are missing from the menu. Check the folder's permissions in Orbit's data folder, then type / again.", detail };
+    return { message: "Orbit can’t read your skills folder, so your personal skills are missing from the menu. Check the folder’s permissions in Orbit’s data folder, then type / again.", detail };
   }
 }
 

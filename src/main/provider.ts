@@ -75,7 +75,7 @@ export function providerError(name: string, status?: number, detail = ''): strin
   if (status === 401 || status === 403 || status === 404 || status === 429) return statusMessage(status, name);
   if (/\b(?:imag(?:e|es)|vision|multimodal)\b/i.test(detail)
       && /not support|only supports text|not capable|unavailable|does not accept|cannot (?:read|process)/i.test(detail)) {
-    return "This model can't read images. Pick a vision model, or remove the image.";
+    return "This model can’t read images. Pick a vision model, or remove the image.";
   }
   // Some providers, such as Gemini, refuse an expired or invalid key with 400 rather than 401.
   if (/\bAPI[ _-]?key\b[^.\n]{0,40}\b(?:expired|not valid|invalid|revoked)\b|\b(?:invalid|expired)[ _-]api[ _-]key\b|API_KEY_INVALID/i.test(detail)) {
@@ -84,7 +84,7 @@ export function providerError(name: string, status?: number, detail = ''): strin
   if (/no models? (?:is |are )?loaded|no loaded models?|load (?:a|the) model|model_not_loaded/i.test(detail)) {
     return `${name} is running, but no model is loaded. Load one, then try again.`;
   }
-  if (status === undefined) return `Can't reach ${name}. Make sure it's running, then try again.`;
+  if (status === undefined) return `Can’t reach ${name}. Make sure it’s running, then try again.`;
   return statusMessage(status, name);
 }
 
@@ -241,7 +241,7 @@ export async function probeLocalModels(kind: LocalProviderKind, fetcher = fetch,
     for (const item of payload.models) { const name = item?.name ?? item?.model; if (typeof name === 'string' && names.includes(name) && passedOn(item)) noteOllama(name, item); }
     return names;
   }
-  throw new Error('The local server returned an unreadable model list. Check that the selected service is running.');
+  throw new Error('The local server returned an unreadable model list. Check that the selected server is running.');
 }
 
 export async function sendSetupTest(connection: Connection, key?: string): Promise<string> {
@@ -533,7 +533,7 @@ export async function streamChat(connection: Connection, key: string | undefined
       });
     if (!response.body || !response.headers.get('content-type')?.includes('text/event-stream')) {
       void response.body?.cancel().catch(() => undefined);
-      throw new Error("The model sent a reply Orbit couldn't read. Check the server and try again.");
+      throw new Error("The model sent a reply Orbit couldn’t read. Check the server and try again.");
     }
     try {
       const meter = new UsageMeter(cache === 'messages' ? 'anthropic' : native);
@@ -549,7 +549,7 @@ export async function streamChat(connection: Connection, key: string | undefined
       if (relay && error instanceof HttpStatusError && error.interrupted) throw error;
       // Words that already arrived stay on screen; the line below them says the reply was cut off.
       if (hadOutput) throw new Error(replyCutOffMessage);
-      throw new Error(reachErrorMessage(error, connection.name) ?? "The model sent a reply Orbit couldn't read. Check the server and try again.");
+      throw new Error(reachErrorMessage(error, connection.name) ?? "The model sent a reply Orbit couldn’t read. Check the server and try again.");
     }
   } catch (error) {
     // No receipt came back, which says nothing about what the service charged.

@@ -2334,7 +2334,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     streams.set(thread.id, controller);
     try {
       const key = await storage.key(connection.id, providerBinding(connection));
-      if (!key) throw new Error('Add your API key for this service first. Nothing was sent.');
+      if (!key) throw new Error('Add your API key for this provider first. Nothing was sent.');
       return await addPicture(thread, { prompt, connection, job, ...(replaces === undefined ? {} : { replaces: expectText(replaces, 128) }) }, {
         key, signal: controller.signal, save: persist,
         append: (message, parentId) => appendTurn(thread, message, parentId),
@@ -2518,12 +2518,12 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
       clipboard.writeText(encodePrompts(state.prompts));
     } else if (type === 'persona') {
       const persona = state.personas.find(item => item.name === name);
-      if (!persona) throw new Error('Choose a saved persona.');
+      if (!persona) throw new Error('Choose a saved assistant.');
       clipboard.writeText(encodePersona(persona));
     } else throw new Error('Unknown share code type.');
   });
   channel('persona', async name => {
-    if (name !== undefined && !state.personas.some(item => item.name === name)) throw new Error('Choose a saved persona.');
+    if (name !== undefined && !state.personas.some(item => item.name === name)) throw new Error('Choose a saved assistant.');
     relayReviews.invalidate();
     state.activePersona = name as string | undefined;
     await persist();
@@ -3530,7 +3530,7 @@ async function screenshots() {
       contents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
       const focused = "!" + dialog + " && document.activeElement === document.querySelector('.composer textarea')";
       await waitFor(contents, focused);
-      await contents.executeJavaScript("document.querySelector('[aria-label=Settings]').click()");
+      await contents.executeJavaScript("document.querySelector('.profile-row > button').click()");
       await waitFor(contents, "Boolean(document.querySelector('.whats-new-reopen'))");
       await contents.executeJavaScript("document.querySelector('.whats-new-reopen').click()");
       await waitFor(contents, ready);
@@ -3545,7 +3545,7 @@ async function screenshots() {
     window = makeWindow();
     try {
       await window.loadURL(origin + '/?fixture=damaged-history');
-      await waitFor(window.webContents, "document.querySelector('.history-notice')?.textContent.includes(\"1 saved chat couldn't be read\")");
+      await waitFor(window.webContents, "document.querySelector('.history-notice')?.textContent.includes(\"1 saved chat couldn’t be read\")");
       await waitFor(window.webContents, "['First recovered chat', 'Second recovered chat'].every(title => [...document.querySelectorAll('.chat-history-title')].some(item => item.textContent.includes(title)))");
       if (!openedHistory?.keptCopy) throw new Error('The history copy is missing.');
       await settleFixture(window.webContents);

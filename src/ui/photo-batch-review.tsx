@@ -25,14 +25,14 @@ function Approval({ review, question, cancel, send }: {
     <h2 id="photo-review-title">{uiText(en.share_photos, count)}</h2>
     <p><bdi>{review.connection}</bdi> · {review.model}<br/><span className="muted">{review.provider} · {review.host}</span></p>
     <p className="photo-question" tabIndex={0}>{question}</p>
-    <p><strong>{uiText(en.photo_requests, review.ranges.length)}</strong>{uiText(en.each_gets_your_question_and_one_group_in_order)}</p>
+    <p><strong>{uiText(en.photo_requests, review.ranges.length)}</strong> {uiText(en.each_gets_your_question_and_one_group_in_order)}</p>
     <details>
       <summary>{uiText(en.check_the_groups)}</summary>
       <ol>{review.ranges.map(({ first, last }) => <li key={first}>
         {first === last ? uiText(en.photo_range_one, first) : uiText(en.photo_range_many, first, last)}
       </li>)}</ol>
     </details>
-    <p><strong>{uiText(en.n_1_text_request)}</strong>{uiText(en.the_same_model_gets_your_question_and_its_numbered)}</p>
+    <p><strong>{uiText(en.n_1_text_request)}</strong> {uiText(en.the_same_model_gets_your_question_and_its_numbered)}</p>
     <p className="muted">{uiText(en.no_chat_history_tools_or_web_search_this_exchange)}</p>
     <p>{uiText(en.each_request_may_be_billed_stop_cancels_the_remaining)}</p>
     <div className="form-actions">

@@ -20,8 +20,8 @@ function field(value: unknown, maximum: number, required = false, trim = true) {
   if (text.length > maximum || (required && !text.trim())) throw new Error('A shared field exceeds its size limit or is blank.');
   return text;
 }
-const prefixKinds: [string, CodeKind][] = [['orbit-prompts:', 'prompt pack'], ['orbit-persona:', 'persona'],
-  ['hydrogen-persona:', 'persona'], ['orbit-chat:', 'chat backup']];
+const prefixKinds: [string, CodeKind][] = [['orbit-prompts:', 'prompt pack'], ['orbit-persona:', 'assistant'],
+  ['hydrogen-persona:', 'assistant'], ['orbit-chat:', 'chat backup']];
 function unpack(text: string, prefix: string, limit: number, kind: CodeKind) {
   const start = text.indexOf(prefix);
   if (start < 0) {
@@ -67,7 +67,7 @@ export function encodePrompts(prompts: Prompt[]) {
 export function validatePersona(value: unknown): Persona {
   const data = object(value);
   const starterData = data.starters ?? [];
-  if (!Array.isArray(starterData) || starterData.length > 4) throw new Error('A persona can have at most four starters.');
+  if (!Array.isArray(starterData) || starterData.length > 4) throw new Error('An assistant can have at most four starters.');
   const starters = starterData.map(input => {
     const item = object(input);
     const icon = typeof item.icon === 'string' ? item.icon.trim() : 'idea';
@@ -79,7 +79,7 @@ export function validatePersona(value: unknown): Persona {
     greeting: field(data.greeting, 200), instructions: field(data.instructions, 4000, true), starters };
 }
 export function decodePersona(text: string) {
-  return validatePersona(unpack(text, text.includes(personaPrefix) || !text.includes(legacyPersonaPrefix) ? personaPrefix : legacyPersonaPrefix, 16_000, 'persona'));
+  return validatePersona(unpack(text, text.includes(personaPrefix) || !text.includes(legacyPersonaPrefix) ? personaPrefix : legacyPersonaPrefix, 16_000, 'assistant'));
 }
 export function encodePersona(value: Persona) {
   const persona = validatePersona(value);
