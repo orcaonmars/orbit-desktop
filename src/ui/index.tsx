@@ -23,7 +23,7 @@ import { AttachmentList, DropOverlay, markDroppedFolders, SentAttachments, Uploa
 import { photoLinks } from './photo-links';
 import { copyWith } from './copy-status';
 import { BranchArrows, CopyMessage, RetryMenu, RewindMenu } from './message-actions';
-import { rewindBlocked, rewindEffects, type RewindScope } from '../rewind';
+import { rewindBlocked, rewindEffects, type RewindRefusal, type RewindScope } from '../rewind';
 import { siblingsOf, treeOf } from '../tree';
 import type { ContinuitySettings, CreateChatOptions, Message, Project, ProjectColor, PhoneAction, Queue, QueueChange, Reply } from '../shared';
 import { defaultContinuity, maxDraftUploads, maxQueued, searchConfirmation, searchInputIssue, stillClosing, type SendOptions } from '../shared';
@@ -124,6 +124,7 @@ const Onboarding = lazy(() => import('./onboarding').then(({ Onboarding }) => ({
 const WorkingLine = lazy(() => import('./working-line').then(({ WorkingLine }) => ({ default: WorkingLine })));
 const QueueStrip = lazy(() => import('./queue-strip'));
 const GoalRow = lazy(() => import('./goal-row'));
+const RewindRefused = lazy(() => import('./rewind-refused'));
 const WorkedFor = lazy(() => import('./working-line').then(({ WorkedFor }) => ({ default: WorkedFor })));
 const ImageViewer = lazy(() => import('./image-viewer').then(({ ImageViewer }) => ({ default: ImageViewer })));
 const Palette = lazy(() => import('./palette').then(({ Palette }) => ({ default: Palette })));
@@ -174,6 +175,7 @@ function App() {
   const [modelOpen, setModelOpen] = useState(false);
   const [modelQuery, setModelQuery] = useState('');
   const [status, setStatus] = useState('');
+  const [refusal, setRefusal] = useState<{ id: string; message: Message; refused: RewindRefusal }>();
   const [pendingAction, setPending] = useState<string>();
   const [watch, setWatch] = useState<StreamEvent['watch']>();
   const [photoProgress, setPhotoProgress] = useState<StreamEvent['photoProgress']>();
@@ -425,6 +427,7 @@ function App() {
   }, []);
   useEffect(() => { if (view !== 'thread') setCanvas(undefined); }, [view]);
   const visiblePending = Boolean(pendingAction && pendingAction === active);
+  useEffect(() => { if (visiblePending) setRefusal(undefined); }, [visiblePending]);
   lineNeeded.current ||= visiblePending;
   const mode = thread?.mode ?? 'chat';
   const photoDraft = !visiblePending && mode === 'chat' && uploadDraft.rows.length > 0
@@ -1369,6 +1372,9 @@ function App() {
     const result = await window.orbit.rewind(thread.id, message.id, scope)
       .catch(() => ({ ok: false as const, error: uiText(en.l10n_orbit_couldn_t_rewind_this_chat_nothing_was_chan) }));
     if (!result.ok) { setStatus(result.error); return; }
+    const { refused } = result.value;
+    setRefusal(refused && { id: thread.id, message, refused });
+    if (refused) return;
     record(result.value.thread);
     const text = result.value.text;
     if (text) { setDraft(current => current.trim() ? text + '\n' + current : text); focusComposer(); }
@@ -1376,6 +1382,7 @@ function App() {
   /** The same words, another way: a copy of the chat up to here, with this message back in the box. */
   async function branchFrom(message: Message) {
     if (!thread || pending) return;
+    setRefusal(undefined);
     const result = await window.orbit.branchFrom(thread.id, message.id);
     if (!result.ok) { setStatus(result.error); return; }
     record(result.value.thread, true);
@@ -2154,6 +2161,8 @@ function App() {
               && <EditOffer accept={() => void changeAccess(thread.id, 'edit')}
                 dismiss={() => void window.orbit.dismissEditOffer(thread.id).then(result => { if (!result.ok) setStatus(result.error); }).catch(() => undefined)}/>}
             {status && <ErrorNote error={status}/>}
+            {refusal && refusal.id === thread?.id && !visiblePending && <Suspense fallback={null}><RewindRefused refusal={refusal.refused}
+              branch={thread.temporary ? undefined : () => void branchFrom(refusal.message)} dismiss={() => { setRefusal(undefined); focusComposer(); }}/></Suspense>}
             {voice.error && <VoiceNotice error={voice.error}/>}
             {thread?.goal && mode === 'act' && planText === undefined && <Suspense fallback={null}><GoalRow key={thread.id} thread={thread} goal={thread.goal} run={visiblePending ? stream.current : undefined}
               stop={() => void window.orbit.stop(thread.id)} resume={() => void submit(uiText(en.goal_continue), false, undefined, true)}

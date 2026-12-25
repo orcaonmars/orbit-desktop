@@ -66,7 +66,7 @@ import { readFile, lstat, mkdir, writeFile } from 'node:fs/promises';
 import { basename, join, resolve, relative, extname, isAbsolute } from 'node:path';
 import { historyNotice } from '../history-notice';
 import { fileErrorMessage, friendlyError, mainProblemMessage, reachErrorMessage, rendererGoneMessage, rendererUnresponsiveMessage,
-  rewindErrorMessage, screenErrorMarker } from '../friendly-error';
+  rewindCommitted, rewindEdited, rewindErrorMessage, screenErrorMarker } from '../friendly-error';
 import { whatsNewDecision } from '../whats-new';
 import { nativeText, setNativeLanguage } from './native-text';
 import { defaultData, maskKey, SaveError, Storage, type HistoryStartup } from './storage';
@@ -83,7 +83,7 @@ import { isVisualLibrary, visualLimit } from '../visual';
 import { attachmentFixtures, captureRoute, captureScreens, reviewScreens, fixtureData, fixtureFetch, prepareCapture, verifyComparison, type FixtureScreen } from './fixtures';
 import { addComparedReply, comparisonParent, keepComparedReply } from '../comparison';
 import { activePath, addChild, allTurns, fromLinear, switchSibling, treeOf } from '../tree';
-import { branchBefore, currentTurn, isRewindScope, rewindBlocked, rewindChat, rewindCheckpoints } from '../rewind';
+import { branchBefore, commitsBefore, currentTurn, isRewindScope, rewindBlocked, rewindChat, rewindCheckpoints } from '../rewind';
 import { PhotoReviews } from './photo-batches';
 import { AttachmentStore, attachmentImageUrl, cleanTemporaryUploads, uploadImageDimensions } from './attachments';
 import { checkUploadBudget, confirmUploads, mentionedPhotos, photoReply, uploadsForReply } from './attachment-turns';
@@ -100,7 +100,7 @@ import { importLimits, parseAgentSession } from './agent-import';
 import { readPublicPage } from './read-page';
 import { parseHeadlessArgs, runHeadless } from './headless';
 import { settingsKeys } from './saved-keys';
-import { gitChanges, gitCommit, gitDiff, gitBranchReviewDiff, gitReviewDiff, branchReviewInstructions, reviewInstructions, reviewPrompt } from './git';
+import { committedSince, gitChanges, gitCommit, gitDiff, gitHead, gitBranchReviewDiff, gitReviewDiff, branchReviewInstructions, reviewInstructions, reviewPrompt } from './git';
 import { DesktopDiagnostics, type DiagnosticEvent } from './diagnostics';
 import { CrashReports, crashIssueAddress, crashMailAddress, takeDumps } from './crash-report';
 import { askAboutUpdates, installedBuild, installedUpdater, updateChoice } from './updates';
@@ -690,8 +690,15 @@ async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeo
   }
   if (step.name === 'write_file' || step.name === 'edit_file' || step.name === 'restore') {
     if (thread.mode !== 'act' || !step.changes?.length) throw new Error('A reviewed change is required in Act.');
+    // Someone can commit while a restore waits for its answer.
+    if (step.name === 'restore' && step.head) {
+      const files = await committedSince(scope.directory, new Map(step.changes.map(change => [change.path, step.head!])));
+      if (files.length) throw new Error(rewindCommitted(files));
+    }
+    const head = await gitHead(scope.directory);
     await applyChanges(scope, app.getPath('userData'), thread.id, step.id, step.changes);
     step.checkpoint = true;
+    if (head) step.head = head; else delete step.head;
     const names = step.changes.map(change => change.path).join(', ');
     const count = step.selectedHunks;
     const note = count ? ' The owner approved ' + count.accepted + ' of ' + count.total + ' changes. Leave the others as they are.' : '';
@@ -2632,10 +2639,14 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const start = steps.findIndex(step => step.id === stepId && step.checkpoint);
     if (start < 0) throw new Error('This checkpoint is not available.');
     const scope = await taskWorkspace(thread);
-    const changes = await prepareRestore(scope, app.getPath('userData'), thread.id, steps.slice(start).filter(step => step.checkpoint).map(step => step.id));
+    const undone = steps.slice(start).filter(step => step.checkpoint).map(step => step.id);
+    const committed = await committedSince(scope.directory, commitsBefore(steps, undone));
+    if (committed.length) throw new Error(rewindCommitted(committed));
+    const changes = await prepareRestore(scope, app.getPath('userData'), thread.id, undone);
     if (!changes.length) throw new Error('The workspace already matches that checkpoint.');
+    const head = await gitHead(scope.directory);
     if (!current()) throw new Error('The task changed. Reopen the restore review.');
-    steps.push({ id: randomUUID(), name: 'restore', params: {}, status: 'pending', changes, turn: currentTurn(thread.messages) });
+    steps.push({ id: randomUUID(), name: 'restore', params: {}, status: 'pending', changes, ...(head ? { head } : {}), turn: currentTurn(thread.messages) });
     await persist();
     return thread;
   });
@@ -2655,15 +2666,22 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const reason = blocked();
     if (reason) throw new Error(reason);
     const message = chatMessage(thread, messageId, 'user');
-    let changes: WorkspaceChange[] = [];
+    let changes: WorkspaceChange[] = [], head: string | undefined;
     if (value !== 'chat') {
       const current = sessionGuard(thread, () => state.threads.includes(thread) && !replyBusy(thread));
       const checkpoints = rewindCheckpoints(treeOf(thread), thread.steps ?? [], message.id);
       if (!checkpoints.length) throw new Error('No files were changed after this message.');
       if (thread.mode !== 'act') throw new Error('Files can be restored in Act only.');
       const scope = await taskWorkspace(thread);
+      const committed = await committedSince(scope.directory, commitsBefore(thread.steps ?? [], checkpoints));
+      if (committed.length) return { thread, refused: { why: 'committed', files: committed } };
       try { changes = await prepareRestore(scope, app.getPath('userData'), thread.id, [...checkpoints].reverse()); }
-      catch (error) { throw new Error(rewindErrorMessage(error)); }
+      catch (error) {
+        const reason = rewindErrorMessage(error);
+        if (reason === rewindEdited) return { thread, refused: { why: 'edited', files: [] } };
+        throw new Error(reason);
+      }
+      head = await gitHead(scope.directory);
       if (!changes.length && value === 'files') throw new Error('The workspace already matches that point.');
       if (!current()) throw new Error('The task changed. Reopen the rewind review.');
     }
@@ -2674,7 +2692,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
       text = result.text;
       thread.usedTokens = [...thread.messages].reverse().find(turn => turn.usedTokens !== undefined)?.usedTokens;
     }
-    if (changes.length) (thread.steps ??= []).push({ id: randomUUID(), name: 'restore', params: {}, status: 'pending', changes, turn: currentTurn(thread.messages) });
+    if (changes.length) (thread.steps ??= []).push({ id: randomUUID(), name: 'restore', params: {}, status: 'pending', changes, ...(head ? { head } : {}), turn: currentTurn(thread.messages) });
     thread.updated = Date.now();
     await persist();
     return { thread, text };

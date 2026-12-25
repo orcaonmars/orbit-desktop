@@ -114,6 +114,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
     lead: { full: scene === 'lead-start', run: leads[scene], ...(sets[scene] ? { set: sets[scene] } : {}),
       scores: [{ ...mini, role: 'build', accepted: 4, failed: 1, wins: 1, races: 2, spentMicros: 900_000, ms: 400_000 }] } });
 
+  replace('rewind', id => ({ thread: state.threads.find(item => item.id === id), refused: { why: 'committed', files: ['field-guide.md'] } }));
   replace('allowed', () => ({ offers: scene === 'edit-offer' ? ['fixture'] : [], grants: scene === 'allowed' || scene === 'edit-offer'
     ? ['npm run lint', 'npm test'].slice(0, scene === 'allowed' ? 1 : 2).map(command => ({ id: command, folderId: 'fixture', folder: 'D:\\Projects\\guide', command, granted: 1, used: 1 })) : [] }));
   replace('initial', () => { if (scene === 'load-error') throw new Error('Orbit could not read its saved chats.'); if (scene === 'phone-work') setTimeout(() => send('phoneAction', 'fixture-chat', 'approved'), 500); return state; });
@@ -234,7 +235,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
       task.steps = task.steps.filter(step => step.status !== 'pending');
       add(task, task.messages.at(-1).id, { id: 'stopped-task', role: 'assistant', text: '', status: 'cancelled' });
     }
-    if (name === 'rewind') {
+    if (name.startsWith('rewind')) {
       const step = state.threads.flatMap(item => item.steps ?? []).find(item => item.status === 'pending');
       Object.assign(step, { status: 'approved', checkpoint: true, turn: 'task-user', output: 'Edited field-guide.md' });
     }

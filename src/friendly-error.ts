@@ -255,7 +255,16 @@ export function rewindErrorMessage(error: unknown): string {
   }
   if (code === 'EBUSY' || code === 'ELOCKED') return "Orbit couldn’t rewind the files because one is open in another app. Nothing was changed. Close it there, then try again.";
   if (code === 'ENOSPC') return "Orbit couldn’t rewind the files because the disk is full. Nothing was changed. Free up some space, then try again.";
+  if (/^A file changed since review\./.test(textOf(error))) return rewindEdited;
   return "Orbit couldn’t rewind the files. Nothing was changed. Try again.";
+}
+
+/** Older files would replace work that isn't Orbit's, so it leaves them and the window offers a branch. */
+export const rewindEdited = 'A file was changed after Orbit’s last edit, so the files were left as they are. Nothing was changed.';
+export function rewindCommitted(files: readonly string[]): string {
+  const [first] = files;
+  return files.length === 1 ? `${first} is in a newer commit, so the files were left as they are. Nothing was changed.`
+    : `${files.length} files are in newer commits, so the files were left as they are. Nothing was changed.`;
 }
 
 export type HookFailure = 'timeout' | 'exit' | 'missing' | 'output';
