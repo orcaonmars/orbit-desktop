@@ -312,7 +312,8 @@ async function queueStrip(client,page){
   const box=page.locator('#message-box'), rows=page.locator('.queue-text');
   const texts=async ()=>(await stats(client)).texts;
   const waiting=async list=>{ await page.waitForFunction(n=>document.querySelectorAll('.queue-text').length===n,list.length); assert.deepEqual(await rows.allInnerTexts(),list); };
-  await button(page,'Museum tour').first().click(); await visible(box);
+  // The empty chat has a message box too, so wait for the saved chat before typing.
+  await button(page,'Museum tour').first().click(); await visible(page.getByText('The map is by the entrance.',{exact:true})); await visible(box);
   await box.fill('Tell me about the hall.'); await box.press('Enter'); await visible(button(page,'Stop'));
   for (const text of ['One','Two','Three','Four']) { await box.fill(text); await box.press('Enter'); await page.waitForFunction(()=>document.querySelector('#message-box').value===''); }
   await waiting(['One','Two','Three']);
