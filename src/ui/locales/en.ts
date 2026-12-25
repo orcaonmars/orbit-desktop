@@ -2624,3 +2624,5 @@ export const rewind_committed_one = "{0} is in a newer commit, so its older text
 export const rewind_committed = "{0} files are in newer commits, so their older text was not put back.";
 export const rewind_edited = "A file was changed after Orbit’s last edit, so its older text was not put back.";
 export const rewind_nothing_changed = "Nothing was changed.";
+export const fleet_copy_restore = "Restore copy";
+export const fleet_copy_restore_named = "Restore copy of {0}";

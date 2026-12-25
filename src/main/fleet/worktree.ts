@@ -1,5 +1,5 @@
-import { lstat, mkdir, realpath, rm } from 'node:fs/promises';
-import { basename, join, relative, resolve } from 'node:path';
+import { lstat, mkdir, realpath, rename, rm } from 'node:fs/promises';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import type { FleetWorktree } from '../../fleet-types';
 import { gitIn } from '../git';
 import { inPlace, linkOnTheWay, outsideLink, removeFolder } from '../links';
@@ -13,6 +13,9 @@ export function branchSlug(title: string) {
 export function branchFor(title: string, taskId: string) {
   return 'orbit/' + branchSlug(title) + '-' + taskId.replace(/[^a-z0-9]/gi, '').slice(0, 6).toLowerCase();
 }
+
+/** Finished copies past this many are put away, the oldest first. Their work stays on their branches. */
+export const copiesKept = 15;
 
 /** Where the separate copies are kept, inside Orbit's data folder. */
 export const copiesFolder = (userData: string) => join(userData, 'worktrees');
@@ -52,11 +55,54 @@ export async function createWorktree(source: string, userData: string, taskId: s
   return { worktree, directory: prefix ? join(root, ...prefix.split('/').filter(Boolean)) : root };
 }
 
+/** A task can write hooks into its own copy. Git must not run those when nobody asked for a commit or when a copy comes back. */
+const withoutHooks = (root: string) => ['-c', 'core.hooksPath=' + join(dirname(root), '.no-hooks')];
+
+/** What a build or an install makes again. Any other file Git ignores would be lost with the folder. */
+const madeAgain = new Set(['node_modules', 'dist', 'build', 'out', 'target', 'coverage', '.gradle', '.venv', 'venv', '__pycache__', '.next', '.cache', '.pytest_cache', '.turbo']);
+
+/**
+ * Puts away a finished copy that nobody asked to end: its last changes are committed to its branch, then the folder goes.
+ * A copy with anything a branch can't hold, or with a file that is open, stays as it is and this throws.
+ */
+export async function putAwayWorktree(worktree: FleetWorktree, title: string, git = gitIn) {
+  const ignored = (await git(worktree.root)(['status', '--porcelain', '-z', '--no-renames', '--ignored=traditional', '--untracked-files=normal']))
+    .split('\0').filter(row => row.startsWith('!! ')).map(row => row.slice(3).replace(/\/$/, ''));
+  const only = ignored.find(path => !path.split('/').some(part => madeAgain.has(part)));
+  if (only) throw new Error(basename(only) + ' is not in Git, so the copy was left as it is.');
+  return finishWorktree(worktree, title, 'keep', git, true);
+}
+
+/** Brings back a copy that was removed after its work was kept, from its branch and in its old place. */
+export async function restoreWorktree(worktree: FleetWorktree, inner: string, git = gitIn) {
+  const inSource = git(worktree.source);
+  await inSource(['rev-parse', '--verify', '--quiet', 'refs/heads/' + worktree.branch + '^{commit}']).catch(error => {
+    if (error instanceof Error && 'git' in error) throw new Error(`The branch ${worktree.branch} is gone, so its copy can’t come back.`);
+    throw error;
+  });
+  if (await lstat(worktree.root).then(() => true, () => false)) throw new Error('Another folder is in this copy’s place. Move it, then try again.');
+  await mkdir(dirname(worktree.root), { recursive: true });
+  await inSource(['worktree', 'prune']);
+  await inSource([...withoutHooks(worktree.root), 'worktree', 'add', '--quiet', worktree.root, worktree.branch], { timeout: 120_000 }).catch(error => {
+    if (error instanceof Error && /already (checked out|used by worktree)/.test(String(error.cause))) throw new Error(`${worktree.branch} is open in another folder. Switch that folder to another branch, then try again.`);
+    throw error;
+  });
+  const parts = inner.split('/').filter(Boolean), directory = join(worktree.root, ...parts);
+  const problem = await linkOnTheWay(worktree.root, [inner]).then(link => link ? outsideLink(link) : undefined);
+  if (problem || !await lstat(directory).then(found => found.isDirectory(), () => false)) {
+    await rm(join(worktree.root, '.git'), { force: true });
+    await inSource(['worktree', 'prune']);
+    await removeFolder(worktree.root);
+    throw new Error(problem ?? 'The task’s folder is not on its branch any more, so the copy was not restored.');
+  }
+  return directory;
+}
+
 /**
  * Ends a task's separate copy. 'keep' commits anything left uncommitted to the task's branch, then
  * removes the checkout, so the branch holds all the work. 'discard' removes the checkout and the branch.
  */
-export async function finishWorktree(worktree: FleetWorktree, title: string, mode: 'keep' | 'discard', git = gitIn) {
+export async function finishWorktree(worktree: FleetWorktree, title: string, mode: 'keep' | 'discard', git = gitIn, unasked = false) {
   const inCopy = git(worktree.root);
   const inSource = git(worktree.source);
   // Git's record of a copy can be gone while the folder is still there, for example when a file in it was open.
@@ -98,7 +144,7 @@ export async function finishWorktree(worktree: FleetWorktree, title: string, mod
         await inCopy(['reset', '--quiet']);
         throw new Error(outsideLink(late));
       }
-      await inCopy(['commit', '--quiet', '-m', 'Work from the Orbit task "' + title.replace(/["\s]+/g, ' ').trim() + '"'], { timeout: 120_000 });
+      await inCopy([...(unasked ? [...withoutHooks(worktree.root), '-c', 'commit.gpgsign=false'] : []), 'commit', '--quiet', '-m', 'Work from the Orbit task "' + title.replace(/["\s]+/g, ' ').trim() + '"'], { timeout: 120_000 });
       committed = true;
     }
   }
@@ -109,12 +155,16 @@ export async function finishWorktree(worktree: FleetWorktree, title: string, mod
       const modules = await lstat(resolve(worktree.root, (await inCopy(['rev-parse', '--git-path', 'modules'])).trim())).catch(() => undefined);
       // A submodule can hold commits of its own. A list that is too long to read is Git's to judge.
       const nested = unsaved || modules || await inCopy(['ls-files', '--stage', '--abbrev=7']).then(rows => /^160000 /m.test(rows), () => true);
+      if (nested && unasked) throw new Error('This copy has unsaved work or another repository in it, so it was left as it is.');
       if (nested) await inSource(['worktree', 'remove', worktree.root], { timeout: 120_000 });
     }
+    // Moving it first fails while a file in it is open, before anything is deleted.
+    const place = unasked ? worktree.root + '.removing' : worktree.root;
+    if (unasked) await rename(worktree.root, place);
     // Without its .git file, a copy that is only half deleted is never taken for the task's work.
-    await rm(join(worktree.root, '.git'), { force: true });
+    await rm(join(place, '.git'), { force: true });
     await inSource(['worktree', 'prune']);
-    await removeFolder(worktree.root);
+    await removeFolder(place);
   } else await inSource(['worktree', 'prune']);
   if (mode === 'discard') {
     try { await inSource(['branch', '-D', worktree.branch]); } catch (error) { if (!(error instanceof Error && 'git' in error)) throw error; }

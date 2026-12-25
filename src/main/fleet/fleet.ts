@@ -328,8 +328,19 @@ export class Fleet {
     this.#notify();
   }
 
+  /** A removed copy is back. The task stays finished; its folder can be looked at, run and kept or discarded again. */
+  reopenWorktree(id: string, workspace: { directory: string; id: string }) {
+    const task = this.require(id);
+    if (!task.keptCopy) throw new Error('This task has no copy to restore.');
+    const { inner: _inner, ...worktree } = task.keptCopy;
+    Object.assign(task, { worktree, workspace: workspace.directory, workspaceId: workspace.id, healthNote: 'The separate copy was restored from its branch.' });
+    delete task.keptCopy; delete task.endedSource; delete task.environment;
+    this.#save(task);
+    this.#notify();
+  }
+
   /** The owner ended the task's separate copy: it no longer has a folder to work in, so it is finished. */
-  closeWorktree(id: string, note: string) {
+  closeWorktree(id: string, note: string, kept?: FleetTask['keptCopy']) {
     const task = this.require(id);
     if (this.#flights.has(id) || task.status === 'running') throw new Error('Pause or stop the task first.');
     // The task's folder is gone, so it cannot continue: it ends here, with its work on the branch or discarded.
@@ -338,6 +349,7 @@ export class Fleet {
     task.question = undefined;
     task.questionRevision = undefined;
     task.endedSource = task.worktree?.source ?? task.workspace ?? '';
+    task.keptCopy = kept;
     task.worktree = undefined;
     task.workspace = undefined;
     task.workspaceId = undefined;

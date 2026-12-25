@@ -173,6 +173,8 @@ export interface FleetTask {
   /** Set when the task works in a separate copy instead of the owner's folder. */
   worktree?: FleetWorktree;
   environment?: FleetTaskEnvironment;
+  /** A separate copy that was removed after its work was kept on its branch. `inner` is the task's folder inside it. */
+  keptCopy?: FleetWorktree & { inner: string };
   /** The owner's folder that an ended separate copy came from, so the task stays as private as that folder. Empty when unknown. */
   endedSource?: string;
   autonomy: FleetAutonomy;

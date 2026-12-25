@@ -749,6 +749,10 @@ export function Fleet({ close, openSettings, browsePages }: { close: () => void;
         {task.approval && <FleetApprovalCard key={task.approval.id} task={task} busy={busy}
           decide={(approved, note) => void run(() => window.orbit.fleetDecide(task.id, task.approval!.id, approved, note))}/>}
         {task.healthNote && <p className="fleet-note">{localFleetNote(task.healthNote)}</p>}
+        {task.keptCopy && <div className="fleet-copy">
+          <span className="fleet-row-actions"><button className="secondary" aria-label={uiText(en.fleet_copy_restore_named, task.title)} disabled={busy}
+            onClick={() => void run(() => window.orbit.fleetRestoreCopy(task.id))}>{uiText(en.fleet_copy_restore)}</button></span>
+        </div>}
         {task.error && <ErrorNote error={task.agent ? localAgentNote(task.error, task.agent.name) : task.error}/>}
         {task.checkpoint && <p className="fleet-checkpoint"><strong>{uiText(en.checkpoint)}</strong> {excerpt(task.checkpoint, 260)}</p>}
         <div className="fleet-task-tools">

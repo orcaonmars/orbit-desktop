@@ -1,6 +1,7 @@
+import { dirname, relative, sep } from 'node:path';
 import { browseTool, browserActionTool, toolDefinitions } from '../tools';
 import { randomUUID } from 'node:crypto';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, realpath } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 import { isKeylessProvider, isLocalProvider, keyedConnections, presets, type Connection, type Message, type ProviderKind, type ReplyUsage } from '../../shared';
 import type { FleetAccess, FleetAccessRequest } from '../../fleet-access';
@@ -30,7 +31,7 @@ import { GoalReview } from './goal-review';
 import { fleetAccess } from './run-access';
 import { draftGoalPlan } from './goal-planner';
 import { availableForGoal, GoalRun } from './goal-run';
-import { createWorktree, finishWorktree } from './worktree';
+import { copiesFolder, copiesKept, createWorktree, finishWorktree, putAwayWorktree, restoreWorktree } from './worktree';
 import { agentCommand, agentLimits, claudeId, codexId, listAgents, readAgent, type SavedAgent } from './agents';
 import { agentChanges, headOf, runAgent } from './agent-run';
 import { FleetNotices, type FleetNotice } from './notices';
@@ -102,6 +103,8 @@ function isPooled(value: unknown): value is PooledProvider {
  * Connects the key pool, the fleet and saved storage to the app. The renderer talks to it
  * through IPC; the secrets go through encrypted storage, and the fleet's files hold metadata only.
  */
+/** The task's folder inside its copy, with forward slashes. */
+const innerOf = async (task: FleetTask) => relative(await realpath(task.worktree!.root), await realpath(task.workspace!)).split(sep).join('/');
 const needsKey = 'This agent needs an Anthropic key. Add one in Settings, under Fleet keys, then try again.';
 export class FleetService {
   readonly #store: FleetStore;
@@ -128,6 +131,8 @@ export class FleetService {
   #checking?: Promise<void>;
   readonly #starting = new Map<string, Promise<void>>();
   readonly #closing = new Set<string>();
+  #tidying: Promise<void> = Promise.resolve();
+  #disposed = false;
   readonly #ports = new WorkerPorts();
   readonly #version: string;
   #agents: SavedAgent[] = [];
@@ -160,7 +165,7 @@ export class FleetService {
       persist: task => this.#enqueue(() => this.#store.saveTask(task).then(() => this.#updatePool())).then(() => undefined),
       forget: id => this.#enqueue(() => this.#store.deleteTask(id)).then(() => undefined),
       onError: this.#onError,
-      onFinished: task => this.#notices.done(task),
+      onFinished: task => { this.#notices.done(task); void this.putAwayCopies(); },
     });
     this.#notices = new FleetNotices(id => this.#fleet.task(id), notice => observe(() => options.onNotice?.(notice), this.#onError));
     this.goalReview = new GoalReview(() => availableForGoal(this.#fleet), () => probeLocalModels('lmstudio'), this.#now);
@@ -205,6 +210,7 @@ export class FleetService {
     }
     await this.#recoverRuns();
     this.#fleet.start(1000);
+    void this.putAwayCopies();
     await this.lead.load().catch(this.#onError);
     await this.checkSchedules();
     this.#scheduleTimer = setInterval(() => { void this.checkSchedules(); }, 15_000);
@@ -213,6 +219,8 @@ export class FleetService {
   /** Stop scheduling, pause anything running, and wait until the files are written. */
   async dispose() {
     clearInterval(this.#scheduleTimer);
+    this.#disposed = true;
+    await this.#tidying;
     this.goalReview.picked();
     await this.#goalRun.dispose();
     await this.lead.dispose();
@@ -683,13 +691,42 @@ export class FleetService {
     const copy = task.worktree;
     return this.#closeTask(id, async () => {
       await this.#environments.stop(task);
-      const result = await finishWorktree(copy, task.title, mode);
+      const inner = mode === 'keep' ? await innerOf(task).catch(() => undefined) : undefined, result = await finishWorktree(copy, task.title, mode);
       this.#clearCopy(task);
       this.#fleet.closeWorktree(id, mode === 'keep'
         ? `Work kept on branch ${result.branch}${result.committed ? ', with the last changes committed' : ''}. The separate copy was removed.`
-        : 'The separate copy and its branch were discarded.');
+        : 'The separate copy and its branch were discarded.', inner === undefined ? undefined : { ...copy, inner });
       return result;
     });
+  }
+
+  /** Brings back a copy whose work was kept on its branch. */
+  async restoreCopy(id: unknown) {
+    if (typeof id !== 'string') throw new Error('That task is no longer in the fleet.');
+    const { keptCopy } = this.#fleet.require(id);
+    if (!keptCopy) throw new Error('This task has no copy to restore.');
+    // A saved place outside the copies folder is never made or removed.
+    if (relative(copiesFolder(this.#userData), dirname(keptCopy.root))) throw new Error('This copy was not made on this PC.');
+    await this.#closeTask(id, async () => {
+      this.#fleet.reopenWorktree(id, await Workspace.open(await restoreWorktree(keptCopy, keptCopy.inner)));
+    });
+  }
+
+  /** Keeps the newest copies. An older one goes only when its task is finished and Git holds all of its work. */
+  putAwayCopies(): Promise<void> {
+    return this.#tidying = this.#tidying.then(async () => {
+      const copies = this.#fleet.all.filter(task => task.worktree).sort((a, b) => b.updatedAt - a.updatedAt);
+      for (const task of copies.slice(copiesKept).reverse()) {
+        const copy = task.worktree;
+        if (this.#disposed || !copy || task.status !== 'done' || this.#closing.has(task.id)) continue;
+        await this.#closeTask(task.id, async () => {
+          await this.#environments.stop(task);
+          const inner = await innerOf(task), { branch } = await putAwayWorktree(copy, task.title);
+          this.#clearCopy(task);
+          this.#fleet.closeWorktree(task.id, `Work kept on branch ${branch}. Its copy was put away to make room for newer ones.`, { ...copy, inner });
+        }).catch(() => undefined); // It stays as it is, and the next finished task tries again.
+      }
+    }).catch(this.#onError);
   }
 
   #checkOpen(id: string) {
