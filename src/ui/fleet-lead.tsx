@@ -10,7 +10,7 @@ import { fleetLimits, type FleetKey } from '../fleet-types';
 import { efforts, type Effort } from '../preferences';
 import { isCloudModel } from '../cloud-model';
 import { isLocalProvider, keyedConnections, presets, type ProviderKind, type Reply } from '../shared';
-import { ChangePreview } from './diff';
+import { ChangePreview, LineNumber } from './diff';
 import { AccessPanel } from './fleet-access';
 import { localFleetNote } from './fleet-notes';
 import { keepDialogFocus } from './keyboard';
@@ -308,11 +308,6 @@ function SendBack({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolea
     <div className="fleet-row-actions"><button type="button" className="secondary" disabled={busy || run.check?.state === 'running' || !(note.trim() || (failed && output))}
       onClick={() => void act(() => window.orbit.fleetLeadSendBack(number, note, Boolean(failed && output)))}>{uiText(en.fleet_lead_send_back)}</button></div>
   </details>;
-}
-
-/** A line number that starts a comment. The file's own Comment button does the same from the keyboard. */
-function LineNumber({ line, pick }: { line: number; pick: () => void }) {
-  return <button type="button" className="diff-line-number diff-line-pick" tabIndex={-1} aria-label={uiText(en.fleet_lead_comment_line, line)} title={uiText(en.fleet_lead_comment_line, line)} onClick={pick}>{line}</button>;
 }
 
 /** A note on one changed file, on one line or as a whole. */

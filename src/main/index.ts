@@ -83,6 +83,7 @@ import { isVisualLibrary, visualLimit } from '../visual';
 import { attachmentFixtures, captureRoute, captureScreens, reviewScreens, fixtureData, fixtureFetch, prepareCapture, verifyComparison, type FixtureScreen } from './fixtures';
 import { addComparedReply, comparisonParent, keepComparedReply } from '../comparison';
 import { activePath, addChild, allTurns, fromLinear, switchSibling, treeOf } from '../tree';
+import { undoChoice, undoneChanges } from '../work-changes';
 import { branchBefore, commitsBefore, currentTurn, isRewindScope, rewindBlocked, rewindChat, rewindCheckpoints } from '../rewind';
 import { PhotoReviews } from './photo-batches';
 import { AttachmentStore, attachmentImageUrl, cleanTemporaryUploads, uploadImageDimensions } from './attachments';
@@ -111,7 +112,7 @@ import { checkCloud } from './ollama-cloud';
 import { withoutPrice } from './usage-meter';
 import { agentInstructions, parseTool, repeatsRejected, toolDefinitions, toolNames, visualTool } from './tools';
 import { isSecret, requiresReview, Workspace } from './workspace';
-import { applyChanges, prepareRestore, previewWrite } from './journal';
+import { applyChanges, currentMatches, prepareRestore, previewWrite } from './journal';
 import { reviewCommand, runApprovedCommand } from './command';
 import { reviewTool, setNeverRun } from './danger';
 import { editNeverRun } from '../never-run';
@@ -2652,6 +2653,33 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     if (!current()) throw new Error('The task changed. Reopen the restore review.');
     steps.push({ id: randomUUID(), name: 'restore', params: {}, status: 'pending', changes, ...(head ? { head } : {}), turn: currentTurn(thread.messages) });
     await persist();
+    return thread;
+  });
+  channel('undoWork', async (id, value) => {
+    const thread = findThread(id), choice = undoChoice(value);
+    const current = sessionGuard(thread, () => state.threads.includes(thread) && !replyBusy(thread));
+    if (thread.mode !== 'act' || !current()) throw new Error('Wait until the task is done before undoing changes.');
+    const turn = currentTurn(thread.messages), changes = undoneChanges(thread.steps ?? [], turn, choice);
+    const scope = await taskWorkspace(thread), head = await gitHead(scope.directory);
+    for (const change of changes) {
+      try { await currentMatches(scope, change); }
+      catch { throw new Error('A file was edited after Orbit changed it. Undo it there, or ask Orbit to change it back.'); }
+    }
+    if (!current()) throw new Error('The task changed. Open the review again.');
+    const step: ToolStep = { id: randomUUID(), name: 'restore', params: {}, status: 'running', changes, decision: 'once', ...(head ? { head } : {}), turn };
+    sending.add(thread.id);
+    try {
+      thread.steps!.push(step);
+      await persist();
+      await applyChanges(scope, app.getPath('userData'), thread.id, step.id, changes);
+      Object.assign(step, { status: 'approved', checkpoint: true, output: 'Restored ' + changes.map(change => change.path).join(', ') + '.' });
+    } catch (error) {
+      Object.assign(step, { status: 'failed', output: error instanceof Error ? error.message : 'The changes could not be undone.' });
+      throw error;
+    } finally {
+      sending.delete(thread.id);
+      await persist();
+    }
     return thread;
   });
   channel('branchFrom', async (id, messageId) => {

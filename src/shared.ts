@@ -723,6 +723,8 @@ export interface Orbit {
   setGoal(id: string, text: string | null): Promise<Reply<import('./goal').TaskGoal | undefined>>;
   startAct(id: string, planRevision?: string, choice?: { access?: 'ask' | 'edit'; text?: string }): Promise<Reply<Thread>>;
   restore(id: string, step: string): Promise<Reply<Thread>>;
+  /** Takes chosen changes back out of the files. It is saved as a step, so it can be undone like any other. */
+  undoWork(id: string, choice: import('./work-changes').UndoChoice): Promise<Reply<Thread>>;
   /** Copies the chat as it was before a message and returns that message's text. The files stay as they are. */
   branchFrom(id: string, message: string): Promise<Reply<{ thread: Thread; text: string }>>;
   rewind(id: string, message: string, scope: import('./rewind').RewindScope): Promise<Reply<{ thread: Thread; text?: string; refused?: import('./rewind').RewindRefusal }>>;

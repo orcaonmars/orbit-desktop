@@ -6,7 +6,7 @@ if (process.argv.includes('--flow=pictures')) { const fixed = Date.parse(require
 const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
 const { resolve, relative, extname, isAbsolute } = require('node:path');
-const { closeSession, contextMenu, messageMenu, CanvasPreviews, visualPage, diagramPage, diagramSample, drawingScript, fixtureData, encodeChatCode, decodeChatBackup, mergeChats, ComposerDrafts, decodeHistory, restoreFollowUps, returnFollowUp, sentByHand, changeQueue, takeFollowUp } = require('../../.cache/ui-flows/codec.cjs');
+const { closeSession, contextMenu, messageMenu, CanvasPreviews, visualPage, diagramPage, diagramSample, drawingScript, fixtureData, encodeChatCode, decodeChatBackup, mergeChats, ComposerDrafts, decodeHistory, restoreFollowUps, returnFollowUp, sentByHand, changeQueue, takeFollowUp, currentTurn, undoneChanges } = require('../../.cache/ui-flows/codec.cjs');
 const { longChat } = require('./long-chat.cjs');
 const { diagramChats } = require('./diagram-chats.cjs');
 const { listen, visualChats } = require('./visual-chats.cjs');
@@ -21,7 +21,7 @@ if (flow === 'long-chat') {
   state.firstRun = false;
   state.threads = [longChat()];
 }
-if (flow === 'context-menu' || flow === 'shortcuts' || flow === 'modes' || flow === 'approvals' || flow === 'plans') {
+if (flow === 'context-menu' || flow === 'shortcuts' || flow === 'modes' || flow === 'approvals' || flow === 'plans' || flow === 'changes') {
   state.firstRun = false;
   state.threads = [{id:'garden',title:'Garden plan',updated:1,mode:'chat',steps:[],messages:[
     {id:'asked',role:'user',status:'done',text:'What grows in **shade**?',attachments:[{id:'c'.repeat(32),kind:'image',name:'Garden.png',size:90,mime:'image/png',width:1,height:1}]},
@@ -147,6 +147,24 @@ if (flow === 'approvals') {
   handle('removeGrant', id => { stats.decided.push(['removed', id]); allowed.grants = []; tell(); });
   handle('dismissEditOffer', id => { stats.decided.push(['dismissed', id]); allowed.offers = []; tell(); });
 }
+if (flow === 'changes') {
+  stats.undone = [];
+  state.connections = [{ id: 'museum', name: 'Museum local', kind: 'lmstudio', model: 'Museum fixture', url: 'http://127.0.0.1:1234/v1' }];
+  state.activeConnection = 'museum';
+  const before = Array.from({ length: 20 }, (_, line) => 'Page ' + line + '\n').join('');
+  const step = (id, path, before, after) => ({ id, name: 'edit_file', params: { path }, callId: id, status: 'approved', checkpoint: true, output: 'Updated ' + path + '.', turn: 'ask', changes: [{ path, before, after }] });
+  state.threads.push({ id: 'tides', title: 'Tide pages', updated: 9, mode: 'act', workspace: 'C:\\Orbit\\guide', workspaceId: '1:2',
+    steps: [step('one', 'guide.md', before, before.replace('Page 2\n', 'Page two\n').replace('Page 15\n', 'Page fifteen\n')), step('two', 'new.md', null, 'Tides\n')],
+    messages: [{ id: 'ask', role: 'user', status: 'done', text: 'Correct the pages' }, ...['one', 'two'].map(id => ({ id: id + '-done', role: 'tool', toolId: id, status: 'done', text: 'Updated.' })), { id: 'end', role: 'assistant', status: 'done', text: 'Both pages are right.' }] });
+  handle('gitChanges', () => ({ repository: false, files: [] }));
+  handle('undoWork', (id, choice) => {
+    const thread = state.threads.find(item => item.id === id), turn = currentTurn(thread.messages);
+    stats.undone.push([id, choice]);
+    const changes = undoneChanges(thread.steps, turn, choice);
+    thread.steps = [...thread.steps, { id: 'undo-' + thread.steps.length, name: 'restore', params: {}, status: 'approved', checkpoint: true, output: 'Restored.', turn, changes }];
+    return thread;
+  });
+}
 if (flow === 'plans') {
   stats.plans = [];
   state.connections = [{ id: 'museum', name: 'Museum local', kind: 'lmstudio', model: 'Museum fixture', url: 'http://127.0.0.1:1234/v1' }];
@@ -220,7 +238,7 @@ if (paidFlow) {
 handle('create',mode=>{if (flow === 'modes') { const made={id:'made-'+state.threads.length,title:'New '+mode,updated:Date.now(),mode,messages:[],steps:[]}; state.threads.unshift(made); return made; } assert.equal(mode,'chat'); const thread={id:'tour',title:'Museum tour',updated:1,mode,messages:[],steps:[],connectionId:'museum',model:'Museum fixture'}; state.threads=[thread]; return thread;});
 handle('send',(id,text,options)=>{const thread=state.threads.find(t=>t.id===id); assert.ok(thread); assert.deepEqual(options.uploads,[]);
   if (text.startsWith('This diagram can’t be drawn.')) { thread.messages.push({id:'fix',role:'user',text},{id:'fixed',role:'assistant',status:'done',text:'```mermaid\nflowchart LR\n  A[Start] --> B\n```'}); return thread; }
-  if (flow === 'diagrams' || flow === 'plans') { thread.messages.push({id:'more-'+thread.messages.length,role:'user',text},{id:'done-'+thread.messages.length,role:'assistant',status:'done',text:'Here is more.'}); return thread; }
+  if (flow === 'diagrams' || flow === 'plans' || flow === 'changes') { thread.messages.push({id:'more-'+thread.messages.length,role:'user',text},{id:'done-'+thread.messages.length,role:'assistant',status:'done',text:'Here is more.'}); return thread; }
   assert.equal(text,'Which room has the sundial?');
   thread.messages.push({id:'question',role:'user',text},{id:'answer',role:'assistant',text:'The sundial is in room 7.',status:'complete'}); return thread;});
 }

@@ -80,7 +80,7 @@ import { fontVariables, selectedModel } from '../preferences';
 import { uploadReview } from '../upload-sharing';
 import { keepDialogFocus, moveFocus, nextIndex } from './keyboard';
 import { CommandRow } from './command-row';
-import { EditedRow } from './edited-row';
+import { EditedRow, WorkPill } from './edited-row';
 import { exploredText, stepRuns, type StepRun, readDetailed, saveDetailed } from './explored';
 import { keepRestoredFocus, rememberOpener, takeRestoredFocus } from './focus-return';
 import { useVoiceInput, VoiceDraft, VoiceNotice, VoiceToolbar, voiceEnabled } from './voice-input';
@@ -117,6 +117,7 @@ const WhatsNew = lazy(() => import('./whats-new').then(({ WhatsNew }) => ({ defa
 const QuickPanel = lazy(() => import('./quick-panel'));
 const DriveCompanion = lazy(() => import('./drive-companion'));
 const ComparisonView = lazy(() => import('./comparison-view').then(({ ComparisonView }) => ({ default: ComparisonView })));
+const ChangeReview = lazy(() => import('./change-review'));
 const ChangesPanel = lazy(() => import('./changes-panel').then(({ ChangesPanel }) => ({ default: ChangesPanel })));
 // Keep the first window small; these pages only load when they are opened.
 const Library = lazy(() => import('./library').then(({ Library }) => ({ default: Library })));
@@ -220,7 +221,7 @@ function App() {
   const [uploadConfirmation, confirmUpload] = useState<string>();
   const [feedback, setFeedback] = useState<string>();
   const [riskConfirm, setRiskConfirm] = useState<{ threadId: string; stepId: string }>();
-  const [diffOpen, setDiffOpen] = useState(false);
+  const [diffOpen, setDiffOpen] = useState<false | 'approval' | 'work'>(false);
   const [taskDialog, setTaskDialog] = useState<'rename'>();
   const [titleDraft, setTitleDraft] = useState('');
   const [managedId, setManagedId] = useState<string>();
@@ -553,7 +554,7 @@ function App() {
       if (fixture === 'chat-usage') setActive('fixture-spend');
       if (fixture === 'file-preview') setActive('fixture-plan');
       if (fixture === 'act' || fixture === 'diff' || fixture === 'a11y-review') setActive('fixture-act');
-      if (fixture === 'diff') setDiffOpen(true);
+      if (fixture === 'diff') setDiffOpen('approval');
       if (fixture === 'command' || fixture === 'blocked-command') setActive('fixture-' + fixture);
       if (fixture === 'file-preview') setPreview({ title: 'docs/onboarding.md', text: '1: # Onboarding\n2: \n3: Choose a model source.\n4: Connect and test.\n5: Start a chat.' });
     }).catch(() => {
@@ -1431,6 +1432,7 @@ function App() {
     else if (result.value === 'rewind') { if (rewinder) { rewinder.open = true; rewinder.querySelector<HTMLElement>('button:not(:disabled)')?.focus(); } }
     else await runCommand('fork', '');
   }
+  function openWork() { setFiles(undefined); setPreview(undefined); setCanvas(undefined); setDiffOpen('work'); }
   async function restore(stepId: string) {
     if (!thread) return;
     const result = await window.orbit.restore(thread.id, stepId);
@@ -1592,6 +1594,7 @@ function App() {
     ...listed('rename', 'edit', uiText(en.rename_chat), uiText(en.words_rename)),
     ...listed('fork', 'fleet', uiText(en.fork_chat), uiText(en.words_fork)),
     ...listed('details', 'task', uiText(detailed ? en.details_hide : en.details_show), uiText(en.words_details)),
+    ...inChat && thread?.steps?.some(step => step.checkpoint) ? [{ label: uiText(en.review_changes), icon: 'edit' as const, words: uiText(en.words_work), run: openWork }] : [],
     ...listed('export', 'share', uiText(en.l10n_export_markdown), uiText(en.words_export)),
     ...listed('delete', 'close', uiText(en.keys_delete_chat), uiText(en.words_delete)),
   ];
@@ -1674,10 +1677,10 @@ function App() {
         else if (openComparison) closeComparison();
         else if (view !== 'thread') setView('thread');
         else if (finding) closeFind();
-        else if (pending && pending === active) void window.orbit.stop(pending);
-        else if (phoneRun && phoneRun.id === active) void window.orbit.stop(phoneRun.id);
         else if (canvas) setCanvas(undefined);
         else if (diffOpen || files || preview) { setDiffOpen(false); setFiles(undefined); setPreview(undefined); }
+        else if (pending && pending === active) void window.orbit.stop(pending);
+        else if (phoneRun && phoneRun.id === active) void window.orbit.stop(phoneRun.id);
         else return;
       } else if (action === 'palette' && paletteOpen) setPaletteOpen(false);
       else if (!action || action === 'edit-last' || modal) return;
@@ -2157,7 +2160,7 @@ function App() {
               </div> : null}</>}
               {!visiblePending && !approval && <Suspense fallback={null}><ChatUsage messages={visibleMessages}/></Suspense>}
               {thread?.steps?.filter(step => step.status === 'blocked').map(step => <section key={step.id} className="approval blocked"><div className="section-label"><StepStatus state="blocked"/><div><h2>{step.name === 'run_command' ? uiText(en.command_blocked) : uiText(en.tool_blocked)}</h2><p>{translatedIssue(step.output ?? '')}</p></div></div>{step.params.command && <pre className="command-console">{step.params.command}</pre>}</section>)}
-              {thread?.steps?.filter(step => step.checkpoint).map(step => <details key={step.id} className="tool-output"><summary>{step.output}</summary><button className="secondary" disabled={Boolean(approval) || visiblePending} onClick={() => void restore(step.id)}>{uiText(en.restore_to_before_this_step)}</button></details>)}
+              {thread && !visiblePending && !approval && <WorkPill thread={thread} open={openWork}/>}
               {planText !== undefined && planId && thread && <Suspense fallback={<p className="muted" role="status">{uiText(en.opening_review_controls)}</p>}>
                 <PlanCard key={planId} id={planId} goal={planGoal(thread, planText)} plan={planText} apart={Boolean(planAround)} escape={!layered && !finding && !editingMessage} busy={Boolean(pending)} shown={setCardShown}
                   run={(access, text) => void startAct({ access, ...(text === undefined ? {} : { text }) })}
@@ -2169,7 +2172,7 @@ function App() {
                     decide={(yes, receipt) => void decideTool(approval, yes, false, receipt)}/>
                 </Suspense> : <Suspense fallback={<p className="muted" role="status">{uiText(en.opening_review_controls)}</p>}>
                   <ApprovalCard key={approval.id} shown={setCardShown} step={approval} folder={thread?.workspace} messages={visibleMessages} review={review} changes={previewChanges}
-                    diffOpen={diffOpen} toggleDiff={() => { setFiles(undefined); setPreview(undefined); setCanvas(undefined); setDiffOpen(!diffOpen); }}
+                    diffOpen={diffOpen === 'approval'} toggleDiff={() => { setFiles(undefined); setPreview(undefined); setCanvas(undefined); setDiffOpen(diffOpen === 'approval' ? false : 'approval'); }}
                     feedback={feedback} setFeedback={setFeedback} draft={Boolean(draft.trim())} escape={!layered && !finding && !editingMessage}
                     confirming={riskConfirm?.threadId === thread?.id && riskConfirm?.stepId === approval.id}
                     setConfirming={show => setRiskConfirm(show && thread ? { threadId: thread.id, stepId: approval.id } : undefined)}
@@ -2270,7 +2273,9 @@ function App() {
               else canvasDrafts.current.set(key, source);
             }}
             resize={resizeCanvas} storeWidth={rememberCanvasWidth}/></Suspense>}
-          {diffOpen && previewChanges && <aside className="side-panel diff-panel" ref={reviewEntry} aria-label={uiText(en.change_review)}><div className="panel-heading"><h2>{uiText(en.review_changes)}</h2><button className="icon-plain" aria-label={uiText(en.close_review_panel)} title={uiText(en.close_review_panel)} onClick={() => setDiffOpen(false)}><Icon name="close" size={16}/></button></div><div className="scroll">{previewChanges.length ? <ChangePreview changes={previewChanges}/> : <p role="status">{uiText(en.no_changes_selected)}</p>}</div></aside>}
+          {diffOpen === 'work' && thread && <aside className="side-panel diff-panel" ref={reviewEntry} aria-label={uiText(en.change_review)}><div className="panel-heading"><h2>{uiText(en.review_changes)}</h2><button className="icon-plain" aria-label={uiText(en.close_review_panel)} title={uiText(en.close_review_panel)} onClick={() => setDiffOpen(false)}><Icon name="close" size={16}/></button></div><Suspense fallback={null}><ChangeReview key={thread.id} thread={thread}
+            busy={Boolean(pending || approval || phoneHere)} undone={record} restore={step => { setDiffOpen(false); void restore(step); }} send={text => void submit(text, false, undefined, true)}/></Suspense></aside>}
+          {diffOpen === 'approval' && previewChanges && <aside className="side-panel diff-panel" ref={reviewEntry} aria-label={uiText(en.change_review)}><div className="panel-heading"><h2>{uiText(en.review_changes)}</h2><button className="icon-plain" aria-label={uiText(en.close_review_panel)} title={uiText(en.close_review_panel)} onClick={() => setDiffOpen(false)}><Icon name="close" size={16}/></button></div><div className="scroll">{previewChanges.length ? <ChangePreview changes={previewChanges}/> : <p role="status">{uiText(en.no_changes_selected)}</p>}</div></aside>}
         </>}
       </main>
     </div>

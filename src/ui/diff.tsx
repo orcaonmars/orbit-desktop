@@ -1,6 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
-import { useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { diffLines } from 'diff';
 import type { WorkspaceChange } from '../shared';
 
@@ -61,16 +61,34 @@ export function LineCounts({ changes }: { changes: readonly WorkspaceChange[] })
 
 const number = (line?: number) => <span className="diff-line-number" aria-hidden="true">{line}</span>;
 
-function DiffRows({ rows, side, empty, mark, unfold }: {
+/** A line number that starts a comment. */
+export function LineNumber({ line, pick }: { line: number; pick: () => void }) {
+  return <button type="button" className="diff-line-number diff-line-pick" tabIndex={-1} aria-label={uiText(en.fleet_lead_comment_line, line)} title={uiText(en.fleet_lead_comment_line, line)} onClick={pick}>{line}</button>;
+}
+
+/** Where each changed stretch ends, in the order `reviewHunks` finds them. */
+function runEnds(rows: readonly (Row | Gap)[]): Map<number, number> {
+  const ends = new Map<number, number>();
+  rows.forEach((row, index) => {
+    const next = rows[index + 1];
+    if ('kind' in row && row.kind && !(next && 'kind' in next && next.kind)) ends.set(index, ends.size);
+  });
+  return ends;
+}
+
+function DiffRows({ rows, side, empty, mark, unfold, under }: {
   rows: (Row | Gap)[]; unfold: (at: number) => void; side?: 'before' | 'after'; empty: string; mark?: (line: number) => ReactNode;
+  /** Goes under each changed stretch, by its number. */
+  under?: (change: number) => ReactNode;
 }) {
+  const ends = under && runEnds(rows);
   return <pre className="scroll diff-code" tabIndex={0} role="region" aria-label={side === 'before' ? uiText(en.before) : side === 'after' ? uiText(en.after) : uiText(en.inline_diff)}>
-    {rows.length ? rows.map((row, index) => 'gap' in row ? <button type="button" className="diff-gap" key={index} aria-label={uiText(en.diff_show_unchanged, row.gap)} title={uiText(en.diff_show_unchanged, row.gap)} onClick={() => unfold(row.at)}>⋮</button> : <span className={['diff-row', row.kind, side ? 'diff-one-number' : 'diff-two-numbers'].filter(Boolean).join(' ')} key={index}>
+    {rows.length ? rows.map((row, index) => <Fragment key={index}>{'gap' in row ? <button type="button" className="diff-gap" aria-label={uiText(en.diff_show_unchanged, row.gap)} title={uiText(en.diff_show_unchanged, row.gap)} onClick={() => unfold(row.at)}>⋮</button> : <span className={['diff-row', row.kind, side ? 'diff-one-number' : 'diff-two-numbers'].filter(Boolean).join(' ')}>
       {side !== 'after' && number(row.before)}
       {side !== 'before' && (mark && row.after ? mark(row.after) : number(row.after))}
       <span className="diff-sign" role={row.kind ? 'img' : undefined} aria-label={row.kind ? uiText(row.kind === 'added' ? en.diff_added_line : en.diff_removed_line) : undefined}>{row.kind === 'added' ? '+' : row.kind === 'removed' ? '−' : ' '}</span>
       <span>{row.text || ' '}</span>
-    </span>) : <span className="diff-empty">{empty}</span>}
+    </span>}{ends?.has(index) && under!(ends.get(index)!)}</Fragment>) : <span className="diff-empty">{empty}</span>}
   </pre>;
 }
 
@@ -79,7 +97,10 @@ export function ChangePreview({ changes, mark, footer }: { changes: WorkspaceCha
   return <div className="diff-list">{changes.map(change => <DiffFile key={change.path} change={change} mark={mark && (line => mark(change.path, line))} footer={footer?.(change.path)}/>)}</div>;
 }
 
-function DiffFile({ change, mark, footer }: { change: WorkspaceChange; mark?: (line: number) => ReactNode; footer?: ReactNode }) {
+/** One changed file. `actions` sits beside its name, and `under` puts the lines in one column with something below each change. */
+export function DiffFile({ change, mark, footer, actions, under }: {
+  change: WorkspaceChange; mark?: (line: number) => ReactNode; footer?: ReactNode; actions?: ReactNode; under?: (change: number) => ReactNode;
+}) {
   const [opened, setOpened] = useState<ReadonlySet<number>>(new Set());
   const all = useMemo(() => changesBetween(change.before, change.after), [change.before, change.after]);
   const rows = all && foldRows(all, opened), unfold = (at: number) => setOpened(new Set([...opened, at]));
@@ -88,13 +109,13 @@ function DiffFile({ change, mark, footer }: { change: WorkspaceChange; mark?: (l
   const after = rows?.filter(row => 'gap' in row || row.after !== undefined) ??
     lines(change.after ?? '').map((text, index) => ({ text, after: index + 1 }));
   return <section className="diff-file">
-    <div className="diff-label"><strong role="heading" aria-level={3}>{change.path}</strong><span>{change.before === null ? uiText(en.new_file) : change.after === null ? uiText(en.remove_file) : uiText(en.edit)}</span></div>
-    <div className="diff-columns">
+    <div className="diff-label"><strong role="heading" aria-level={3}>{change.path}</strong><span>{change.before === null ? uiText(en.new_file) : change.after === null ? uiText(en.remove_file) : uiText(en.edit)}</span>{actions}</div>
+    {!under && <div className="diff-columns">
       <div><p>{uiText(en.before)}</p><DiffRows rows={before} unfold={unfold} side="before" empty={uiText(change.before === null ? en.diff_file_absent : en.diff_file_empty)}/></div>
       <div><p>{uiText(en.after)}</p><DiffRows rows={after} unfold={unfold} side="after" mark={mark} empty={uiText(change.after === null ? en.diff_file_absent : en.diff_file_empty)}/></div>
-    </div>
-    <div className="diff-inline">
-      <DiffRows rows={rows ?? []} unfold={unfold} mark={mark} empty={uiText(rows ? en.diff_file_empty : en.diff_too_large_inline)}/>
+    </div>}
+    <div className={under ? undefined : 'diff-inline'}>
+      <DiffRows rows={rows ?? []} unfold={unfold} mark={mark} under={under} empty={uiText(rows ? en.diff_file_empty : en.diff_too_large_inline)}/>
     </div>
     {footer}
   </section>;
