@@ -95,7 +95,7 @@ const VisualBlock = lazy(() => import('./visual-block'));
 function ToolOutput({ step, text, open, send }: { step?: ToolStep; text: string; open?: boolean; send?: (text: string) => void }) {
   if (step?.name === 'render_visualization' && step.params.html) return <div className="step-visual"><Suspense fallback={null}><VisualBlock
     html={String(step.params.html)} title={String(step.params.title)} libraries={String(step.params.libraries).split(' ').filter(isVisualLibrary)} send={send}/></Suspense></div>;
-  return <details className="tool-output" open={open}><summary>{answered(step) ? <Receipt step={step!}/> : <><StepStatus state={step?.status}/> {step ? stepTitle(step) : uiText(en.tool_result)}</>}</summary><pre>{text}</pre></details>;
+  return <details className="tool-output" open={open}><summary>{answered(step) ? <Receipt step={step!}/> : <><StepStatus state={step?.status}/> {step ? stepTitle(step) : uiText(en.tool_result)}</>}</summary><pre tabIndex={0}>{text}</pre></details>;
 }
 
 // These are only opened after a user chooses a project or checks the update notes.
