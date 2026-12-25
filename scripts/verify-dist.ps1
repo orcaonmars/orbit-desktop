@@ -210,7 +210,8 @@ function Test-App([string]$File, [string]$Arguments, [string]$Under, [bool]$Chec
             try {
                 if ($child.HasExited -or $child.Path -ne $proc.ExecutablePath) { continue }
                 if (!$child.CloseMainWindow() -or !$child.WaitForExit(2500)) {
-                    if (!$child.HasExited) { $child.Kill() }
+                    # Windows refuses to end a process that is already ending. Only one that stays is a failure.
+                    if (!$child.HasExited) { try { $child.Kill() } catch [System.ComponentModel.Win32Exception] { } }
                     if (!$child.WaitForExit(4000)) { throw 'The isolated process did not exit.' }
                 }
             } catch [InvalidOperationException] {
