@@ -2,7 +2,7 @@ import type { DictationEvent } from './dictation-types';
 import type { DriveView } from './drive-types';
 import { fleetLeadNativeProof } from './fleet-lead-native-proof';
 import { contextBridge, ipcRenderer } from 'electron';
-import type { Allowed, OllamaProgress, Orbit, PhoneAction, StreamEvent, Thread } from './shared';
+import type { Allowed, OllamaProgress, Orbit, PhoneAction, StreamEvent, Thread, NoticeTarget, OwnerNotice } from './shared';
 
 // A one-way visual hint, with no native controls exposed to the page.
 ipcRenderer.on('orbit:mica', (_event, enabled) => {
@@ -108,6 +108,16 @@ const orbit: Orbit = {
   allowInProject: (thread, id, feedback) => ipcRenderer.invoke('orbit:allowInProject', thread, id, feedback),
   removeGrant: id => ipcRenderer.invoke('orbit:removeGrant', id),
   dismissEditOffer: thread => ipcRenderer.invoke('orbit:dismissEditOffer', thread),
+  onNotice(listener) {
+    const handler = (_event: unknown, target: NoticeTarget, notice?: OwnerNotice) => listener(target, notice);
+    ipcRenderer.on('orbit:notice', handler);
+    return () => ipcRenderer.removeListener('orbit:notice', handler);
+  },
+  onOpenNotice(listener) {
+    const handler = (_event: unknown, target: NoticeTarget) => listener(target);
+    ipcRenderer.on('orbit:openNotice', handler);
+    return () => ipcRenderer.removeListener('orbit:openNotice', handler);
+  },
   onAllowed(listener) {
     const handler = (_event: unknown, allowed: Allowed) => listener(allowed);
     ipcRenderer.on('orbit:allowed', handler);
@@ -207,6 +217,8 @@ const orbit: Orbit = {
   removePlugin: name => ipcRenderer.invoke('orbit:removePlugin', name),
   spellcheck: value => ipcRenderer.invoke('orbit:spellcheck', value),
   checkUpdates: value => ipcRenderer.invoke('orbit:checkUpdates', value),
+  setNoticeSound: value => ipcRenderer.invoke('orbit:noticeSound', value),
+  viewing: place => ipcRenderer.invoke('orbit:viewing', place),
   showThinking: value => ipcRenderer.invoke('orbit:showThinking', value),
   hideFollowUps: value => ipcRenderer.invoke('orbit:hideFollowUps', value),
   reduceMotion: value => ipcRenderer.invoke('orbit:reduceMotion', value),

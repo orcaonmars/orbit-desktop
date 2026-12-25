@@ -25,7 +25,7 @@ import { copyWith } from './copy-status';
 import { BranchArrows, CopyChoice, CopyMessage, RetryMenu, RewindMenu } from './message-actions';
 import { rewindBlocked, rewindEffects, type RewindRefusal, type RewindScope } from '../rewind';
 import { siblingsOf, treeOf } from '../tree';
-import type { ContinuitySettings, CreateChatOptions, Message, Project, ProjectColor, PhoneAction, Queue, QueueChange, Reply } from '../shared';
+import type { ContinuitySettings, CreateChatOptions, Message, NoticeTarget, OwnerNotice, Project, ProjectColor, PhoneAction, Queue, QueueChange, Reply } from '../shared';
 import { defaultContinuity, maxDraftUploads, maxQueued, searchConfirmation, searchInputIssue, stillClosing, type SendOptions } from '../shared';
 import { SearchAnswer } from './search-answer';
 import { followUps } from '../follow-up';
@@ -39,6 +39,7 @@ import { ErrorNote, SettingLink } from './error-note';
 import { cantReadImages, copyFailedMessage, friendlyError } from '../friendly-error';
 import { questionWithImages } from '../unread-images';
 
+const placeOf = (target: NoticeTarget) => 'task' in target ? target.task : target.thread;
 /** A plain status line for one reply: Watching, Restarted, Needs you, Paused or Done. */
 function ReplyWatch({ message, settings, retryAt, resend, provider }: { message: Partial<Message>; settings: ContinuitySettings; retryAt?: number; resend?: boolean; provider?: string }) {
   const [now, setNow] = useState(Date.now);
@@ -646,6 +647,23 @@ function App() {
     const timeout = setTimeout(() => setToast(undefined), toast.ms ?? 3000);
     return () => clearTimeout(timeout);
   }, [toast]);
+  const [called, setCalled] = useState<OwnerNotice>();
+  const [fleetTask, setFleetTask] = useState<{ id: string }>();
+  useEffect(() => {
+    if (!called) return;
+    const timeout = setTimeout(() => setCalled(undefined), 30_000);
+    return () => clearTimeout(timeout);
+  }, [called]);
+  // Orbit only calls about chats and tasks that are not on screen.
+  useEffect(() => { void window.orbit.viewing(view === 'fleet' ? 'fleet' : view === 'thread' && active || '').catch(() => {}); }, [view, active]);
+  useEffect(() => window.orbit.onNotice((target, notice) => setCalled(now => notice ?? (now && placeOf(now.target) === placeOf(target) ? undefined : now))), []);
+  const openNotice = useRef<(target: NoticeTarget) => void>(() => {});
+  openNotice.current = target => {
+    setCalled(undefined);
+    if ('task' in target) { setFleetTask({ id: target.task }); show('fleet'); }
+    else if (data.threads.some(item => item.id === target.thread)) openChat(target.thread);
+  };
+  useEffect(() => window.orbit.onOpenNotice(target => openNotice.current(target)), []);
   const activeTemporary = data.threads.find(item => item.temporary);
   useEffect(() => {
     if (!activeTemporary || (view === 'thread' && activeTemporary.id === active)) return;
@@ -1989,7 +2007,7 @@ function App() {
           unarchive={item => changeChatFlags(item, 'archive', false)} deleteChat={item => deleteChat(item)}/></Suspense> :
           view === 'library' ? <Suspense fallback={<p className="startup-state" role="status">{uiText(en.opening_library)}</p>}><Library data={data} update={setData} openChat={openChat} initial={fixture === 'personas' ? 'persona' : fixture === 'backups' ? 'backups' : fixture === 'plugins' ? 'plugins' : 'prompts'} reviewPlugin={fixture === 'plugins'} close={closePage} usePrompt={value => { setDraft(value); setView('thread'); requestAnimationFrame(() => compose.current?.focus()); }}/></Suspense> :
           view === 'phone' ? <Suspense fallback={<p className="startup-state" role="status">{uiText(en.opening_phone)}</p>}><Phone close={closePage} onHealth={setPhoneHealth}/></Suspense> :
-          view === 'fleet' ? <Suspense fallback={<section className="settings fleet"><div className="page-inner" role="status">{uiText(en.loading_fleet)}</div></section>}><Fleet browsePages={Boolean(data.browsePages)} openSettings={() => show('settings')} close={closePage}/></Suspense> : <>
+          view === 'fleet' ? <Suspense fallback={<section className="settings fleet"><div className="page-inner" role="status">{uiText(en.loading_fleet)}</div></section>}><Fleet focusTask={fleetTask} browsePages={Boolean(data.browsePages)} openSettings={() => show('settings')} close={closePage}/></Suspense> : <>
           {thread?.temporary && <div className="temporary-banner"><span><Icon name="temporary" size={16}/>{uiText(en.temporary_chat_it_won_t_be_saved)}</span></div>}
           {thread?.workspace && <div className="scope-bar"><Icon name="folder" size={16}/><span title={thread.workspace}>{thread.workspace}</span><GrantChips allowed={allowed} folder={thread.workspaceId} failed={setStatus}/><button className="secondary" onClick={() => void showFiles()}>{uiText(en.browse_files)}</button>{thread.instructions && <button className="secondary" onClick={() => { setFiles(undefined); setPreview({ title: uiText(en.l10n_notes_for_orbit), text: thread.instructions! }); }}>{uiText(en.notes)}</button>}</div>}
           {!historyDismissed && data.historyNotice && <div className="history-notice voice-notice" role="status">
@@ -2369,6 +2387,9 @@ function App() {
       save={record} close={() => setControlsOpen(false)}/></Suspense>}
     {confirmFull && <FullAccessDialog cancel={() => setConfirmFull(undefined)} allow={() => { setConfirmFull(undefined); void changeAccess(confirmFull, 'full'); }}/>}
     {shortcutsOpen && <Suspense fallback={null}><ShortcutsSheet close={() => setShortcutsOpen(false)}/></Suspense>}
+    {called && !toast && <div className="toast called" role="status"><span><b>{called.title}</b> {called.body}</span>
+      <button type="button" onClick={() => openNotice.current(called.target)}>{uiText(en.profile_open)}</button>
+      <button type="button" className="called-close" aria-label={uiText(en.dismiss)} title={uiText(en.dismiss)} onClick={() => setCalled(undefined)}><Icon name="close" size={16}/></button></div>}
     {toast && <div className="toast" role="status">{toast.text}
       {toast.action && <button type="button" onClick={() => { toast.action?.(); setToast(undefined); }}>{uiText(en.undo)}</button>}</div>}
   </div>;

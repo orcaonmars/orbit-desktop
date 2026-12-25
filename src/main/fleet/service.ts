@@ -34,7 +34,8 @@ import { availableForGoal, GoalRun } from './goal-run';
 import { copiesFolder, copiesKept, createWorktree, finishWorktree, putAwayWorktree, restoreWorktree } from './worktree';
 import { agentCommand, agentLimits, claudeId, codexId, listAgents, readAgent, type SavedAgent } from './agents';
 import { agentChanges, headOf, runAgent } from './agent-run';
-import { FleetNotices, type FleetNotice } from './notices';
+import { FleetNotices, type Notice } from '../notices';
+import type { NoticeTarget } from '../../shared';
 import { runClaude } from './claude';
 import { runCodex } from './codex';
 import { createSchedule, dueAction, maxSchedules, nextRun, readRepeat, recordRun, type ScheduleInput } from './schedules';
@@ -56,7 +57,9 @@ export interface FleetServiceOptions {
   secrets: SecretStore;
   onChange?: () => void;
   /** A task is done, or waits for the owner. */
-  onNotice?: (notice: FleetNotice) => void;
+  onNotice?: (notice: Notice) => void;
+  /** The thing a task waited for was answered, here or on the phone. */
+  onAnswered?: (target: NoticeTarget) => void;
   onError?: (error: unknown) => void;
   /** Orbit's version, which an agent is told when it starts. */
   version?: string;
@@ -167,7 +170,8 @@ export class FleetService {
       onError: this.#onError,
       onFinished: task => { this.#notices.done(task); void this.putAwayCopies(); },
     });
-    this.#notices = new FleetNotices(id => this.#fleet.task(id), notice => observe(() => options.onNotice?.(notice), this.#onError));
+    this.#notices = new FleetNotices(id => this.#fleet.task(id), notice => observe(() => options.onNotice?.(notice), this.#onError),
+      target => observe(() => options.onAnswered?.(target), this.#onError));
     this.goalReview = new GoalReview(() => availableForGoal(this.#fleet), () => probeLocalModels('lmstudio'), this.#now);
     this.#goalRun = new GoalRun(this.#fleet, this.#userData, id => this.#store.markGoal(id), this.#onChange);
     this.lead = new LeadEngine({ fleet: this.#fleet, directory: this.#userData, changed: this.#onChange, onError: this.#onError, now: this.#now, checks: sandboxedChecks(this.#userData, () => this.#port('lead-check')),

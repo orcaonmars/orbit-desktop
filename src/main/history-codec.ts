@@ -17,7 +17,7 @@ import { artifactEdits } from '../artifact-edits';
 import { validTodos } from '../todos';
 import { validGoal } from '../goal';
 import { validSummary } from './compaction';
-import { accentNames, defaultAccent, presets, projectColors, readingFontNames, themeNames, zoomLevels,
+import { accentNames, defaultAccent, presets, noticeSounds, projectColors, readingFontNames, themeNames, zoomLevels,
   type AppData, type Attachment, type Message, type Thread } from '../shared';
 import { activePath, addChild, allTurns, treeOf } from '../tree';
 
@@ -247,6 +247,10 @@ export function decodeHistory(raw: string): DecodedHistory {
   }
   if (Object.hasOwn(parsed, 'zoom') && !zoomLevels.includes(data.zoom as typeof zoomLevels[number])) {
     delete data.zoom;
+    problem.settingsReset = true;
+  }
+  if (Object.hasOwn(parsed, 'noticeSound') && !noticeSounds.includes(data.noticeSound!)) {
+    delete data.noticeSound;
     problem.settingsReset = true;
   }
   if (Object.hasOwn(parsed, 'sidebarWidth') && (!Number.isInteger(data.sidebarWidth) || data.sidebarWidth! < 220 || data.sidebarWidth! > 420)) {

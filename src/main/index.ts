@@ -129,7 +129,7 @@ import { activeSummary, compactionCut, contextTurns, estimateContext, shouldComp
 import { parseTodos, todoProgress } from '../todos';
 import type { Attachment, PhoneStatus } from '../shared';
 import { decodeChatBackup, encodeChatCode, decodePersona, decodePrompts, encodePersona, encodePrompts, mergeChats, phoneHealth, validatePrompt } from './phone';
-import { noticeText } from './fleet/notices';
+import { Notices, question, settleMs, threadNotice } from './notices';
 import { FleetService } from './fleet/service';
 import { agentDialog, environmentDialog, leadApplyDialog, leadPullDialog, leadUndoDialog } from './fleet/lead-apply-dialog';
 import { fleetFixture } from './fleet/fixture';
@@ -145,7 +145,7 @@ import { isPackaged } from './packaged';
 import { Profiles } from './profiles';
 import { loadBridgeConfig, loadIdentity, qrPath, saveBridgeConfig } from './bridge/store';
 import { homedir, hostname } from 'node:os';
-import { accentNames, mainProfile, presets, requiresProviderKey, readingFontNames, projectColors, themeNames, zoomLevels, type Project, type ProjectColor, type PhoneAction, type Queue, type QueueChange, type Accent, type ReadingFont, type AppData, type ChatTree, type Connection, type Message, type ProviderKind, type Reply, type Theme, type Thread, type ToolName, type ToolStep, type Zoom } from '../shared';
+import { accentNames, mainProfile, noticeSounds, presets, requiresProviderKey, readingFontNames, projectColors, themeNames, zoomLevels, type NoticeSound, type Project, type ProjectColor, type PhoneAction, type Queue, type QueueChange, type Accent, type ReadingFont, type AppData, type ChatTree, type Connection, type Message, type ProviderKind, type Reply, type Theme, type Thread, type ToolName, type ToolStep, type Zoom } from '../shared';
 
 const milestone = 5;
 
@@ -338,12 +338,13 @@ const allowedNow = (): Allowed => ({ grants: grants.list(), offers: Object.entri
 function tellAllowed() { if (window && !window.isDestroyed()) window.webContents.send('orbit:allowed', allowedNow()); }
 
 const reminders = new Set<string>();
-/** One nudge for a request that nobody answered. It never answers for them. */
-export function remindOnce(thread: Thread, after = 300_000, kept = () => state.threads.includes(thread), tell = () => notify('Orbit is waiting for your answer.')) {
+/** One call for a request that nobody answered. It never answers for them. */
+export function remindOnce(thread: Thread, after = settleMs, kept = () => state.threads.includes(thread),
+  tell = (step: ToolStep) => notices.show({ kind: 'needs-you', target: { thread: thread.id }, title: thread.title, body: question(step) })) {
   const step = thread.steps?.find(item => item.status === 'pending');
   if (!step || reminders.has(step.id)) return;
   reminders.add(step.id);
-  setTimeout(() => { reminders.delete(step.id); if (step.status === 'pending' && kept()) tell(); }, after).unref();
+  setTimeout(() => { reminders.delete(step.id); if (step.status === 'pending' && kept()) tell(step); }, after).unref();
 }
 
 function emitStream(event: StreamEvent) {
@@ -365,6 +366,7 @@ function tellTask(thread: Thread) {
   window?.webContents.send('orbit:stream', { threadId: thread.id, messageId: '', task: { mode, title, plan, todos, goal } } satisfies StreamEvent);
 }
 function taskChanged(thread: Thread) {
+  if (!thread.steps?.some(step => step.status === 'pending')) notices.answered({ thread: thread.id });
   try { phoneHost?.changed(thread); } catch { /* A phone update never stops the task. */ }
   if (phoneDriven.has(thread.id)) window?.webContents.send('orbit:thread', thread);
 }
@@ -865,14 +867,23 @@ async function promptFor(thread: Thread) {
 type ReplyBranch = { parentId: string | null; previous?: string; hint?: string;
   comparison?: { originalId: string; candidateId: string } };
 
-function notify(body: string, ...args: string[]) {
-  if (!window || offscreen || window.isDestroyed() || window.isFocused() || !Notification.isSupported()) return;
-  try {
-    const toast = new Notification({ title: 'Orbit', body: nativeText(body, ...args), silent: true });
-    toast.on('click', () => { window?.show(); window?.focus(); });
-    toast.show();
-  } catch { /* A notification failure must never change a completed reply. */ }
-}
+const notices = new Notices({
+  focused: () => Boolean(window && !window.isDestroyed() && window.isFocused()),
+  system({ title, body, silent }, open) {
+    if (!window || offscreen || window.isDestroyed() || !Notification.isSupported()) return;
+    try {
+      const toast = new Notification({ title, body, silent });
+      toast.on('click', open);
+      toast.show();
+      return toast;
+    } catch { /* A notification failure must never change a completed reply. */ }
+  },
+  inside(target, notice) { if (window && !window.isDestroyed()) window.webContents.send('orbit:notice', target, notice); },
+  beep: () => shell.beep(),
+  open(target) { if (window && !window.isDestroyed()) { window.show(); window.focus(); window.webContents.send('orbit:openNotice', target); } },
+  // Tests run replies without a profile.
+  sound: () => state?.noticeSound ?? 'never',
+});
 
 function pauseAtLimit(thread: Thread, assistant: Message) {
   assistant.pausedAtLimit = true;
@@ -1390,9 +1401,9 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
       pauseForBudget(thread, connection);
       await runtime.save();
     }
-    if (thread.id !== quickActive && Date.now() - started >= 15000 && thread.messages.at(-1)?.status === 'done'
-      && thread.messages.at(-1)?.role === 'assistant' && !thread.steps?.some(step => step.status === 'pending')) notify('Your reply is ready.');
   } finally {
+    const notice = thread.id === quickActive || branch?.comparison ? undefined : threadNotice(thread, worked + Date.now() - started);
+    if (notice) notices.show(notice);
     remindOnce(thread);
     writer.dispose();
     budget.dispose();
@@ -2631,6 +2642,12 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     state.hideFollowUps = value;
     await persist();
   });
+  channel('noticeSound', async value => {
+    if (!noticeSounds.includes(value as NoticeSound)) throw new Error('Choose when notifications make a sound.');
+    state.noticeSound = value as NoticeSound;
+    await persist();
+  });
+  channel('viewing', async place => { notices.viewing(expectText(place, 256, true)); });
   channel('showThinking', async value => {
     if (typeof value !== 'boolean') throw new Error('Choose on or off.');
     state.showThinking = value;
@@ -3597,6 +3614,7 @@ function makeWindow() {
   result.webContents.on('render-process-gone', () => relayReviews.invalidate());
   result.once('closed', () => relayReviews.invalidate());
   result.on('blur', () => talk.discard());
+  result.on('focus', () => notices.seen());
   result.webContents.on('before-input-event', (_event, input) => {
     if (input.key === 'Escape' || talk.sending) talk.discard();
   });
@@ -4153,7 +4171,8 @@ async function ready() {
   handleIpc(new LeadDrafts(dataPath, () => Boolean(window?.isFocused()), () => requireFleet().goalReview), manualHistory, nativeLeadProof);
   fleet = new FleetService({
     version: app.getVersion(),
-    onNotice: notice => notify(...noticeText(notice)),
+    onNotice: notice => notices.show(notice),
+    onAnswered: target => notices.answered(target),
     onChange: () => manualHistory.observe(() => requireFleet().snapshot()),
     directory: app.getPath('userData'),
     userData: app.getPath('userData'),

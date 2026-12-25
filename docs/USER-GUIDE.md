@@ -157,6 +157,8 @@ Commands receive one JSON line on stdin. `PreToolUse` receives `event`, `tool` a
 
 Use Ctrl+K for the palette, Ctrl+N for chat, Ctrl+Shift+N for a task, and Ctrl+L for the message box. Esc stops an active response.
 
+Orbit notifies you about a chat or task that is not on screen, and for three things only: it needs you, it is done, or it failed. A question waits six seconds before Orbit calls you, and only runs of 20 seconds or more report their end. Choosing the notification opens that chat or task. With Orbit in front, the same words show at the top of the window for 30 seconds. **Notification sound** in Settings > General is off until you change it.
+
 Settings > Appearance has the text size, from 85% to 200%, and under **Advanced** the size of code, from 12 to 16 px. Turn on **Always show thinking** to see what a model thought before each reply without opening it.
 
 To underline misspelled words as you type, turn on **Check spelling as I type** in Settings > Appearance. It uses the Windows spell checker on this computer. Right-click an underlined word for suggestions, or to add it to the dictionary.

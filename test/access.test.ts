@@ -142,7 +142,7 @@ describe('a command allowed for the project', () => {
   });
 });
 
-it('reminds once about a request nobody answered, and never answers it', () => {
+it('calls once about a request nobody answered, and never answers it', () => {
   vi.useFakeTimers();
   try {
     const tell = vi.fn(), waiting = (id: string) => ({ id: 't', steps: [{ id, name: 'run_command', params: {}, status: 'pending' }] }) as unknown as Thread;

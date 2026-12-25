@@ -1154,6 +1154,9 @@ label.upload-review { cursor:pointer; }
 .toast { display:flex; align-items:center; gap:var(--space-1); position:fixed; z-index:var(--z-toast); bottom:124px; left:50%;
   transform:translateX(-50%); color:var(--bg); background:var(--text); border-radius:var(--radius-pill); padding:var(--space-2) var(--space-3);
   max-width:calc(100% - 48px); font-size:var(--type-note); animation:menu-in var(--motion-enter) var(--easing); }
+.toast.called { bottom:auto; top:var(--space-12); border-radius:var(--radius-card); gap:var(--space-2); width:max-content; max-width:min(520px,calc(100% - 48px)); }
+.called > span { min-width:0; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow-wrap:anywhere; }
+.toast .called-close { display:flex; align-items:center; }
 .toast button { font-weight:600; text-decoration:underline; min-height:32px; }
 
 .main.has-canvas { --canvas-width:min(75vw,max(380px,var(--canvas-sized,46vw))); }

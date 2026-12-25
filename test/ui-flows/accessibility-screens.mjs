@@ -192,6 +192,7 @@ export const screens = {
   'what’s new': { route: 'settings', open: async page => { await settings(page); await page.locator('.whats-new-reopen').click(); await visible(page.locator('.whats-new')); } },
   'task controls': { route: 'delegate', open: async page => { await button(page, 'Task controls').click(); await visible(page.locator('.task-controls select').first()); await unfold(page); } },
 
+  'word from another chat': { route: 'chat', scene: 'called', open: page => visible(page.locator('.called')) },
   'settings, general': group('settings-general'),
   'settings, connection': group('settings-connection'),
   'settings, Drive': group('drive-title'),

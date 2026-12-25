@@ -403,6 +403,13 @@ export interface Persona {
   greeting: string;
   starters: { title: string; hint: string; prompt: string; icon: string }[];
 }
+/** A chat or task, or a task in Fleet. */
+export type NoticeTarget = { thread: string } | { task: string };
+export interface OwnerNotice { target: NoticeTarget; title: string; body: string }
+export const noticeSounds = ['never', 'background', 'always'] as const;
+/** When a notification makes a sound. */
+export type NoticeSound = typeof noticeSounds[number];
+
 export interface AppData {
   relay?: import('./relay').RelayRoute;
   lastSeenVersion?: string;
@@ -441,6 +448,7 @@ export interface AppData {
   hideFollowUps?: boolean;
   /** Show what a model thought before its reply, instead of one closed line. */
   showThinking?: boolean;
+  noticeSound?: NoticeSound;
   /** Keep Orbit still even when the computer allows motion. The computer's own setting always counts too. */
   reduceMotion?: boolean;
   /** Let an installed Windows copy ask GitHub for newer releases. Missing until the owner answers; nothing is checked before a yes. */
@@ -702,6 +710,13 @@ export interface Orbit {
   spellcheck(value: boolean): Promise<Reply<void>>;
   hideFollowUps(value: boolean): Promise<Reply<void>>;
   showThinking(value: boolean): Promise<Reply<void>>;
+  setNoticeSound(value: NoticeSound): Promise<Reply<void>>;
+  /** Tells Orbit what is on screen: a chat's id, "fleet", or nothing of either. Its notifications go away. */
+  viewing(place: string): Promise<Reply<void>>;
+  /** Words for something that happened elsewhere. Without a notice, the one for this place goes away. */
+  onNotice(listener: (target: NoticeTarget, notice?: OwnerNotice) => void): () => void;
+  /** The owner chose a notification. */
+  onOpenNotice(listener: (target: NoticeTarget) => void): () => void;
   reduceMotion(value: boolean): Promise<Reply<void>>;
   checkUpdates(value: boolean): Promise<Reply<void>>;
   vimKeys(value: boolean): Promise<Reply<void>>;
