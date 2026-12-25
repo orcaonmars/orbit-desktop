@@ -3,7 +3,7 @@
   color:var(--text); border-radius:var(--radius-panel); font:var(--type-ui)/1.5 var(--ui-font);
 }
 .picture-dialog::backdrop { background:var(--scrim); }
-.picture-dialog h2 { font:600 var(--type-title)/1.2 var(--ui-font); }
+.picture-dialog h2 { font:600 var(--type-title)/1.2 var(--ui-font); letter-spacing:-.01em; }
 .picture-dialog label { display:block; margin-bottom:var(--space-3); font-size:var(--type-label); color:var(--muted); }
 .picture-dialog :is(textarea,select) { display:block; width:100%; margin-top:var(--space-1); color:var(--text); font-size:var(--type-ui); }
 .picture-choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); column-gap:var(--space-3); }

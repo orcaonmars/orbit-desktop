@@ -20,12 +20,12 @@ const entry = (name: string) => {
   expect(found, name).toBeTruthy();
   return found!;
 };
-const names: Record<string, string[]> = { surface2: ['surface-2'], bubble: ['bubble'], fieldLine: ['field-line'] };
+const names: Record<string, string[]> = { surface2: ['surface-2'], bubble: ['bubble'], textReading: ['text-reading'], fieldLine: ['field-line'] };
 /** "surface2 and bubble #272B30" gives both names the color. */
 const colors = (text: string) => [...text.matchAll(/([a-zA-Z\d/ ]+?)\s(#[\dA-F]{6})/g)].flatMap(match =>
   match[1]!.trim().split(/\/| and /).flatMap(name => (names[name.trim()] ?? [name.trim()]).map(token => [token, match[2]!] as const)));
 
-it.each([['Night', night, 10], ['Paper', paper, 10], ['Midnight', midnight, 6]] as const)('lists the %s colors that the app uses', (name, theme, least) => {
+it.each([['Night', night, 12], ['Paper', paper, 12], ['Midnight', midnight, 6]] as const)('lists the %s colors that the app uses', (name, theme, least) => {
   const listed = colors(entry(name)).filter(([token]) => token !== 'scrim');
   expect(listed.length).toBeGreaterThanOrEqual(least);
   for (const [token, color] of listed) expect(theme[token], name + ' ' + token).toBe(color);

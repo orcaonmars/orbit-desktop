@@ -8,7 +8,7 @@
   overflow-wrap:anywhere; font:var(--type-ui)/1.5 var(--ui-font);
 }
 .photo-review-dialog::backdrop { background:var(--scrim); }
-.photo-review-dialog h2 { font:600 var(--type-heading)/1.15 var(--ui-font); }
+.photo-review-dialog h2 { font:600 var(--type-heading)/1.15 var(--ui-font); letter-spacing:-.02em; }
 .photo-review-dialog :is(details,p) { margin:0 0 var(--space-3); }
 .photo-review-dialog .photo-question {
   padding:var(--space-3); border-radius:var(--radius-control); background:var(--inset);

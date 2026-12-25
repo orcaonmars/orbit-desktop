@@ -128,11 +128,11 @@ describe('chat usage ledger', () => {
     const last = (fields: Partial<Message>) => renderToStaticMarkup(<ReplyCost last message={reply('l', { model: 'Gemini 2.5 Flash', ...fields })}/>)
       .replace(/<span class="reply-cost-details.*/, '').replace(/<[^>]*>/g, '');
     const usage = { input: 7000, output: 200, total: 7200, estimatedUsd: .00412 };
-    expect(last({ usage, replyMs: 3100 })).toBe('Gemini 2.5 Flash · 7,200 tokens · $0.0041 · 3.1 s');
-    expect(last({ usage: { total: 900, credits: 1.5 } })).toBe('Gemini 2.5 Flash · 900 tokens · 1.50 credits');
+    expect(last({ usage, replyMs: 3100 })).toBe('7,200 tokens · $0.0041 · 3.1 s');
+    expect(last({ usage: { total: 900, credits: 1.5 } })).toBe('900 tokens · 1.50 credits');
     expect(last({ model: undefined, replyMs: 59_960 })).toBe('1 min 0 s');
-    expect(last({ replyMs: 125_400 })).toBe('Gemini 2.5 Flash · 2 min 5 s');
-    expect(last({ usage: { total: 5, costUnknown: true } })).toBe('Gemini 2.5 Flash · 5 tokens · Cost unknown');
+    expect(last({ replyMs: 125_400 })).toBe('2 min 5 s');
+    expect(last({ usage: { total: 5, costUnknown: true } })).toBe('5 tokens · Cost unknown');
     expect(last({})).toBe('');
     expect(last({ replyMs: Number.NaN })).toBe('');
     // A stopped reply keeps the plain cost line, and so does every older reply.

@@ -1,3 +1,5 @@
+const tracking = { heading: '-.02em', number: '-.015em', title: '-.01em' };
+
 /** Links, the focus ring, the logo and progress. The one primary button uses --accent-fill, and so do ticked boxes. */
 const accent = /\.(?:text-link|key-page|photo-reference|mark|todo-meter|todo-item|fleet-turn-arc)\b|:focus/;
 
@@ -20,6 +22,11 @@ export function cssProblems(text) {
       if (/^(?:scroll-)?(?:padding|margin)(?:-|$)|(?:^|-)gap$/.test(name) && /\d(?:px|r?em)\b/.test(value)) add('spacing outside the --space scale');
       if (/^font(?:-size)?$/.test(name) && /\d(?:rem|em)\b/.test(value)) add('font size in rem or em');
       if (!(tokens && name.startsWith('--')) && /#[\da-f]{3,8}\b|\b(?:rgb|hsl)a?\(|\b(?:white|black)\b/i.test(value) && !/url\(/.test(value)) add('color outside :root');
+      if (/^font(?:-size)?$/.test(name) && /\b(?:\d|1[01])px\b/.test(value)) add('text smaller than 12 px');
+      if (/^font(?:-size)?$/.test(name)) {
+        const size = /var\(--type-(heading|number|title)\)/.exec(value)?.[1];
+        if (size && !block[2].includes('letter-spacing:' + tracking[size])) add('title without its tracking, ' + tracking[size]);
+      }
       if (/^transition(?:-property)?$/.test(name) && /(?:^|[\s,])all\b/.test(value)) add('transition: all');
       if (disclosure && (name === 'list-style' || /summary::(?:before|marker|-webkit-details-marker)/.test(selector) && !/^margin|^order$/.test(name))) add('disclosure mark outside the one rule');
       if (field && /^(?:border|background)/.test(name) && !/^(?:0|none|transparent)$/.test(value.trim())) add('field look outside the one input rule');
