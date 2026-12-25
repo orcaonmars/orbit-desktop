@@ -172,6 +172,19 @@ describe.runIf(process.platform === 'win32')('sandboxed commands', () => {
     await expect.poll(() => readFile(path.join(work, 'left.txt'), 'utf8').catch(() => ''), { timeout: 20_000 }).toBe('held');
   }, 90_000);
 
+  it('opens https addresses with the TLS built into Windows, as curl uses', async ctx => {
+    const online = await new Promise<boolean>(done => {
+      const socket = connect({ host: 'github.com', port: 443, timeout: 5000 });
+      socket.once('connect', () => { socket.destroy(); done(true); }).once('timeout', () => { socket.destroy(); done(false); }).once('error', () => done(false));
+    });
+    if (!online || await openAdapter()) return ctx.skip();
+    const work = path.join(base, 'tls');
+    await mkdir(work);
+    const result = await runShellCommand(work, "curl.exe -sS -o NUL -w 'status %{http_code}' https://github.com", new AbortController().signal, () => undefined, 60_000, 65_536,
+      await prepareSandbox(path.join(base, 'data'), work));
+    expect(result.output).toMatch(/status [23]\d\d/);
+  }, 90_000);
+
   it('keeps .git and .orbit locked, while reads and the owner’s own Git still work', async () => {
     const work = path.join(base, 'repo'), data = path.join(base, 'data');
     await mkdir(path.join(work, '.orbit'), { recursive: true });

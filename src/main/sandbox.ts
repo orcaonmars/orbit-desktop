@@ -248,11 +248,8 @@ const local = 'localhost,127.0.0.1,::1';
 // Windows treats names that differ only in case as one variable.
 const offlineProxy = { HTTP_PROXY: noProxy, HTTPS_PROXY: noProxy, ALL_PROXY: noProxy, NO_PROXY: local, npm_config_fetch_retries: '0', PIP_RETRIES: '0' };
 
-/** Git uses the TLS that comes with it, which works the same in the sandbox and out of it. */
-const gitTls = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'http.sslBackend', GIT_CONFIG_VALUE_0: 'openssl' };
-
 function scratchEnvironment(base: Record<string, string>, sandbox: CommandSandbox) {
-  return { ...base, ...gitTls, ...sandbox.variables, TEMP: sandbox.temp, TMP: sandbox.temp, npm_config_cache: path.join(sandbox.temp, 'npm-cache'),
+  return { ...base, ...sandbox.variables, TEMP: sandbox.temp, TMP: sandbox.temp, npm_config_cache: path.join(sandbox.temp, 'npm-cache'),
     PIP_CACHE_DIR: path.join(sandbox.temp, 'pip-cache'),
     ...(sandbox.copy ? Object.fromEntries(Object.entries(copyCaches).map(([name, folder]) => [name, path.join(sandbox.temp, folder)])) : {}),
     ORBIT_DATA: path.join(sandbox.temp, dataName),
