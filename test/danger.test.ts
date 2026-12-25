@@ -55,18 +55,20 @@ const dangerous: Record<Exclude<Danger, 'custom'>, string[]> = {
     'kubectl replace --force -f x.yml', 'bash -c "kubectl delete pod x"',
   ],
   force: [
+    "git rebase -x 'git push -f' main",
     // A single word after these is a whole command line for a shell or for env to split.
     "git submodule foreach 'git push --force'", 'git submodule foreach --recursive "git push -f"', "git submodule foreach 'git fetch; git push -f'",
     "env -S 'git push --force'", "env -S'git push --force'", "env --split-string='git push -f'", 'env -S "git push" --force',
     'git push --force', 'git push -f origin main', 'git push --force-with-lease', 'git -C src push --force', 'git -c user.name=x push origin main -f', 'git push origin +main', 'git push -uf origin x',
     'git push --force-with-lease=main origin main', 'git push -fu origin x', 'git push origin HEAD:main --force', 'git send-pack --force x', 'gh repo sync me/x --force', 'git diff && git push -f', 'bash -c "git push -f"', 'git --no-pager push --force', 'git push --mirror', '"C:\\Program Files\\Git\\bin\\git.exe" | Out-Null; & "C:\\Program Files\\Git\\bin\\git.exe" push --force', 'GIT PUSH --FORCE', 'git push `\n--force',
   ],
-  wipe: ['git reset --hard', 'git reset --hard HEAD~3', 'git -C src reset --hard origin/main', 'git reset HEAD~1 --hard', 'git reset --har', 'git --git-dir=.git reset --hard', 'git clean -fdx', 'git clean -xdf',
+  wipe: ['git --work-tree=.. clean -fdx', 'git -C src clean -fdx', 'git --git-dir=../other/.git reset --hard', 'git reset --hard', 'git reset --hard HEAD~3', 'git -C src reset --hard origin/main', 'git reset HEAD~1 --hard', 'git reset --har', 'git --git-dir=.git reset --hard', 'git clean -fdx', 'git clean -xdf',
     'git clean -f -d -x', 'git clean -fdX', 'git clean --force -d -x', 'git stash; git clean -fdx', 'cmd /c "git clean -fdx"', "bash -c 'git reset --hard'"],
   reset: ['git -C $folder reset --hard', 'cd $folder; git reset --hard'],
-  gitmove: ['Move-Item .git ..\\x', 'Rename-Item .git x', 'mv .git /tmp/x', 'Move-Item -Path .git -Destination ..\\x', 'ren .git old', 'cmd /c "move .git ..\\x"', "bash -c 'mv ./.git/ ../x'", 'Get-Item .git -Force | Move-Item -Destination ..\\x',
+  gitmove: ['mv -t ../x .git', 'Move-Item .git ..\\x', 'Rename-Item .git x', 'mv .git /tmp/x', 'Move-Item -Path .git -Destination ..\\x', 'ren .git old', 'cmd /c "move .git ..\\x"', "bash -c 'mv ./.git/ ../x'", 'Get-Item .git -Force | Move-Item -Destination ..\\x',
     'mv a.ts .git ..', 'npm test; mv .git x', "[IO.Directory]::Move('.git', 'x')", 'robocopy .git ..\\x /MOVE /E'],
   gitfolder: [
+    "git rebase --exec='rm -rf .git' main", 'rm -rf -- .git',
     "git submodule foreach 'rm -rf .git'", "bash -c 'ls -a | xargs rm -rf'", "bash -c 'ls -A | xargs rm -rf'", `bash -c 'for f in * .*; do rm -rf "$f"; done'`,
     'fd -H . -x rm -rf', 'fd -H -t d .git -x rm -rf', 'fd -u -X rm -rf', 'fd --hidden --glob .git -x rm -rf {}', 'fd -H -t f . -x rm', 'fd -H . -x rm -rf {//}', 'rm -rf .[g]it', 'rm -rf .[a-h]it', 'rm -rf .g[a-z]t', 'rm -rf .[fgh]it',
     'Get-ChildItem -Recurse -File -Force | Remove-Item', "bash -c 'find . -type f | xargs rm -f'", "bash -c 'find .git -type f | xargs rm -f'", 'bash -c "find . -type f -delete"',
@@ -117,14 +119,14 @@ const dangerous: Record<Exclude<Danger, 'custom'>, string[]> = {
     'find / -name x -delete', 'find .. -name x -exec rm -rf {} +', 'robocopy empty C:\\x /MIR', "[IO.Directory]::Delete('C:\\x', $true)", 'python -c "import shutil; shutil.rmtree(\'C:/x\')"',
     'Remove-Item src,C:\\x -Recurse', 'Remove-Item build\\*\\..\\..\\.. -Recurse', 'rm -rf \\\\server\\share\\x', 'Remove-Item HKCU:\\Software\\x -Recurse',
   ],
-  database: [
+  database: ['mysqladmin drop shop', 'mysqladmin -u root drop shop', 'dbmate drop',
     'psql -c "DROP TABLE users"', 'psql -c "drop   table if exists users"', 'psql --command="TRUNCATE users"', 'mysql -e "TRUNCATE TABLE users" demo', 'mysql -e"DROP DATABASE demo"', 'sqlite3 app.db "DROP TABLE users;"',
     'sqlcmd -Q "DROP DATABASE demo"', 'Invoke-Sqlcmd -Query "DROP TABLE x"', 'psql -c "ALTER TABLE a DROP COLUMN b"', 'psql -c "DROP/**/TABLE x"', 'echo "DROP TABLE users" | psql', "'DROP TABLE users;' | sqlite3 app.db",
     'docker exec db psql -U me -c "DROP TABLE users"', 'docker compose exec -T db sh -c "mysql -e \'DROP TABLE x\'"', 'kubectl exec pod -- psql -c "DROP TABLE x"', 'bash -c "psql <<< \'DROP TABLE x\'"',
     'npx prisma migrate reset', 'npx prisma db push --force-reset', 'rails db:drop', 'bundle exec rake db:reset', 'php artisan migrate:fresh', 'php artisan db:wipe', 'python manage.py flush', 'dropdb demo',
     'dotnet ef database drop', 'npx sequelize-cli db:drop', 'flyway clean', "python -c \"import sqlite3; sqlite3.connect('a.db').execute('DROP TABLE x')\"",
   ],
-  hidden: [
+  hidden: ['git -c remote.origin.push=+refs/heads/*:refs/heads/* push', 'git --config-env=alias.x=CMD x',
     '& $command', '& (Get-Content x.txt)', 'iex $code', 'Invoke-Expression (Get-Content x.txt -Raw)', 'powershell -Command $code', 'powershell -EncodedCommand $code', 'powershell -enc notbase64!', 'cmd /c %CODE%',
     'bash -c "$CODE"', 'Get-Content x.txt | iex', 'rm -rf "build', 'bash -c "echo (a"', 'git config alias.x "push --force"', 'type x.txt | cmd', 'cat x.sh | bash', 'Start-Process $program', 'Set-Alias x shutdown; x /s', 'git -c alias.x="push --force" x', "[scriptblock]::Create($x)", 'git $verb --force',
   ],
@@ -169,6 +171,8 @@ describe('commands that always need a person', () => {
 });
 
 const ordinary = [
+  'dbmate up', 'mysqladmin status', 'flyway migrate', 'git submodule update --init', 'git submodule status', 'git bisect start', 'git rebase -i main',
+  'mv .git/hooks/pre-commit x', 'rm -- -rf',
   // Only options, with no command after them.
   'git --version', 'git --no-pager', 'git -C', 'sudo -v', 'env -i', 'nice -n 5', 'npx --yes', 'xargs -0', 'timeout -s KILL',
   // A wildcard that can't reach `.git`, and a search for risky words.
