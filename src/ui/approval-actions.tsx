@@ -1,6 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText, type English } from './locale';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import './review-compact.css';
 
 const dangers: readonly string[] = [en.danger_shutdown, en.danger_disk, en.danger_outside, en.danger_gitfolder, en.danger_force, en.danger_wipe, en.danger_registry,
@@ -12,22 +12,25 @@ export const settleMs = 500;
 
 type Press = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey' | 'repeat' | 'isComposing' | 'defaultPrevented'>;
 /** What a key answers. The no is always 3, so it never moves to where a yes was. */
-export function approvalKey(event: Press, where: { typing: boolean; draft: boolean; confirming: boolean; escape: boolean; age: number }): 'yes' | 'no' | undefined {
+export function approvalKey(event: Press, where: { typing: boolean; draft: boolean; confirming: boolean; escape: boolean; age: number; standing?: boolean }): 'yes' | 'project' | 'no' | undefined {
   if (event.defaultPrevented || event.isComposing || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return undefined;
   if (where.confirming || where.draft || where.typing || where.age < settleMs) return undefined;
   if (event.key === '1') return 'yes';
+  if (event.key === '2' && where.standing) return 'project';
   if (event.key === '3' || event.key === 'Escape' && where.escape) return 'no';
   return undefined;
 }
 
 /** The numbered answers to a request. A risky one takes a second yes. */
-export function ApprovalActions({ feedback, setFeedback, confirming, setConfirming, requiresConfirmation, decide, approvalLabel, rejectLabel, noSelection, risks, command, draft = false, escape = false }: {
+export function ApprovalActions({ feedback, setFeedback, confirming, setConfirming, requiresConfirmation, decide, approvalLabel, rejectLabel, noSelection, risks, command, standing, draft = false, escape = false }: {
   feedback?: string; setFeedback: (value?: string) => void; confirming: boolean;
   setConfirming: (value: boolean) => void; requiresConfirmation: boolean;
   decide: (approved: boolean, confirmRisk?: boolean) => void;
   approvalLabel?: string; rejectLabel?: string; noSelection?: boolean;
   /** Why the command needs a second yes, and its exact text. */
   risks?: readonly string[]; command?: string | number;
+  /** The answer that also covers the next time, only when its whole scope fits in its label. */
+  standing?: { label: ReactNode; allow: () => void };
   /** The message box holds text, so keys belong to it. */
   draft?: boolean;
   /** Nothing else is open that Escape would close first. */
@@ -58,10 +61,10 @@ export function ApprovalActions({ feedback, setFeedback, confirming, setConfirmi
       const target = event.target as HTMLElement | null;
       // Escape is a no also from the empty message box. A number typed there is a message.
       const typing = Boolean(target?.closest?.('input, textarea, select, [contenteditable]')) && !(event.key === 'Escape' && target?.id === 'message-box');
-      const answer = approvalKey(event, { typing, draft, confirming: checkingRisk, escape, age: performance.now() - since.current });
+      const answer = approvalKey(event, { typing, draft, confirming: checkingRisk, escape, age: performance.now() - since.current, standing: Boolean(standing) });
       if (!answer) return;
       event.preventDefault();
-      if (answer === 'yes') yes(); else decide(false);
+      if (answer === 'yes') yes(); else if (answer === 'project') standing!.allow(); else decide(false);
     };
     // First in line, so Escape doesn't also reach what the app does with it.
     window.addEventListener('keydown', press, true);
@@ -81,6 +84,8 @@ export function ApprovalActions({ feedback, setFeedback, confirming, setConfirmi
     }}>
       <button type="button" className="primary" ref={approve} disabled={checkingRisk || noSelection} aria-keyshortcuts="1"
         onClick={event => { if (settled(event)) yes(); }}><span>{approvalLabel ?? uiText(en.approval_allow_once)}</span><kbd aria-hidden="true">1</kbd></button>
+      {standing && !requiresConfirmation && <button type="button" className="secondary" aria-keyshortcuts="2"
+        onClick={event => { if (settled(event)) standing.allow(); }}><span>{standing.label}</span><kbd aria-hidden="true">2</kbd></button>}
       <button type="button" className="secondary" disabled={checkingRisk} aria-keyshortcuts={escape ? '3 Escape' : '3'}
         onClick={event => { if (settled(event)) decide(false); }}><span>{rejectLabel ?? uiText(en.approval_dont_allow)}</span><kbd aria-hidden="true">3</kbd></button>
       <textarea id={id + '-note'} className="approval-note" aria-label={uiText(en.approval_note)} placeholder={uiText(en.approval_note)}

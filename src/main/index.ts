@@ -9,7 +9,8 @@ import type { MessageMenuChoice, ReplyJournal, SendOptions } from '../shared';
 import { screenshotFile, screenshotResult } from '../screenshot-results';
 import { branchSession, sessionGuard, unreferencedUploads } from './session-branch';
 import { forkChat, externalKey, fontsFor, optionsFor, permissions, selectedModel, permissionFor } from '../preferences';
-import { accessLevels, rememberEdit, runsUnseen, stepPermission, withAccess } from '../access';
+import { accessLevels, accessOf, answerOffer, countEdit, offerAfter, rememberEdit, runsUnseen, stepPermission, withAccess } from '../access';
+import { Grants, grantScope } from './grants';
 import { hookFile, runHooks } from './hooks';
 import { actPlan, stillCurrentPlan, taskHookTrust, taskToolInMode } from './task-policy';
 import { app, crashReporter, Notification, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Tray, nativeImage, nativeTheme, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
@@ -45,7 +46,7 @@ import { consumeDelegation, delegationContext, stageDelegation, loadSubAgents, s
 import { verifyJumpToLatest } from './scroll-fixture';
 import { verifyDraftRetention } from './draft-fixture';
 import { verifyD2Canvas, verifyD2Sidebar, verifyD2Work, verifyD2Search } from './d2-fixture';
-import type { StreamEvent, WorkspaceChange } from '../shared';
+import type { Allowed, StreamEvent, WorkspaceChange } from '../shared';
 import { Dictation } from './dictation';
 import { DriveSession } from './drive/session';
 import { isScreenQuestion, questionAllowed, screenMessages } from './drive/question';
@@ -326,6 +327,19 @@ const phoneDriven = new Set<string>();
 /** Tasks with Full access. Only this window sets it, it is never saved, and work the phone started still asks. */
 export const fullAccess = new Set<string>();
 const hasFullAccess = (thread: Thread) => fullAccess.has(thread.id) && !phoneDriven.has(thread.id);
+/** Commands the owner allowed for a project. Work the phone started asks anyway. */
+export const grants = new Grants(tellAllowed);
+const allowedNow = (): Allowed => ({ grants: grants.list(), offers: Object.entries(state.editCounts ?? {}).filter(([, count]) => count === offerAfter).map(([id]) => id) });
+function tellAllowed() { if (window && !window.isDestroyed()) window.webContents.send('orbit:allowed', allowedNow()); }
+
+const reminders = new Set<string>();
+/** One nudge for a request that nobody answered. It never answers for them. */
+export function remindOnce(thread: Thread, after = 300_000, kept = () => state.threads.includes(thread), tell = () => notify('Orbit is waiting for your answer.')) {
+  const step = thread.steps?.find(item => item.status === 'pending');
+  if (!step || reminders.has(step.id)) return;
+  reminders.add(step.id);
+  setTimeout(() => { reminders.delete(step.id); if (step.status === 'pending' && kept()) tell(); }, after).unref();
+}
 
 function emitStream(event: StreamEvent) {
   window?.webContents.send('orbit:stream', event);
@@ -1221,13 +1235,16 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
               if (shell.blocked) throw new Error(shell.blocked);
               step.shell = true;
               step.risks = shell.risks;
+              if (grantScope(step.params.command, step.risks)) step.standing = true;
             } else await (await taskWorkspace(thread)).resolve(review.command.path);
           } catch (error) {
             step.status = 'blocked';
             appendToolResult(thread, step, error instanceof Error && !('code' in error) ? error.message : 'This command’s path is unavailable.');
           }
-          // Only Full access runs a command unseen. A saved permission never does.
-          if (step.status === 'blocked' || policy !== 'allow' || !runsUnseen(String(step.params.command), step.risks)) break;
+          // Only Full access and a command the owner allowed for this project run unseen. A saved permission never does.
+          const command = String(step.params.command);
+          const granted = () => !phoneDriven.has(thread.id) && grantScope(command, step.risks) !== undefined && grants.use(thread.workspaceId, command);
+          if (step.status === 'blocked' || !(policy === 'allow' ? runsUnseen(command, step.risks) : granted())) break;
           window?.webContents.send('orbit:command', { threadId: thread.id, delta: '', command: step.params.command });
           try { await completeTool(thread, step, true, '', budget, undefined, runtime.save); }
           finally { window?.webContents.send('orbit:command', { threadId: thread.id, delta: '', command: '' }); }
@@ -1299,6 +1316,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
     if (thread.id !== quickActive && Date.now() - started >= 15000 && thread.messages.at(-1)?.status === 'done'
       && thread.messages.at(-1)?.role === 'assistant' && !thread.steps?.some(step => step.status === 'pending')) notify('Your reply is ready.');
   } finally {
+    remindOnce(thread);
     writer.dispose();
     budget.dispose();
     streams.delete(thread.id);
@@ -1352,11 +1370,21 @@ async function recoverChats() {
 }
 
 /** The one approval gate. The desktop window and a paired phone both answer through it; the first answer wins. */
-async function decideTool(thread: Thread, step: ToolStep, approved: boolean, feedback: string, confirmRisk: boolean, selection?: unknown, pageReceipt?: unknown) {
+async function decideTool(thread: Thread, step: ToolStep, approved: boolean, feedback: string, confirmRisk: boolean, selection?: unknown, pageReceipt?: unknown,
+  decision: ToolStep['decision'] = approved ? 'once' : 'no') {
   if (streams.has(thread.id)) throw new Error('Wait for the current response.');
   if (approved && step.risks?.length && !confirmRisk) throw new Error('Confirm the risky command before it runs.');
   if (selection !== undefined) Object.assign(step, partialReview(thread, step, approved, selection));
-  if (step.status === 'pending') step.decision = approved ? 'once' : 'no';
+  if (step.status === 'pending') {
+    step.decision = decision;
+    if (approved && thread.workspaceId && thread.workspace && !phoneDriven.has(thread.id)) {
+      if (decision === 'project') grants.add(randomUUID(), thread.workspaceId, thread.workspace, String(step.params.command));
+      if ((step.name === 'edit_file' || step.name === 'write_file') && accessOf(thread.options, false) === 'ask') {
+        state.editCounts = countEdit(state.editCounts, thread.workspaceId);
+        tellAllowed();
+      }
+    }
+  }
   const now = Date.now();
   const limit = step.name === 'restore' ? undefined : approvalDeadline(thread.options?.budgetMinutes, step.budgetLeftMs, now);
   const budget = runBudget(limit, () => commands.get(thread.id)?.abort());
@@ -1920,8 +1948,26 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     fullAccess.delete(thread.id);
     thread.options = withAccess(thread.options, level as 'ask' | 'edit');
     state.editFolders = rememberEdit(state.editFolders, thread.workspaceId, thread.workspace, level === 'edit');
+    if (level === 'edit') state.editCounts = answerOffer(state.editCounts, thread.workspaceId);
     await persist();
+    tellAllowed();
     return thread;
+  });
+  channel('allowed', () => allowedNow());
+  channel('allowInProject', async (threadId, id, feedback) => {
+    const thread = findThread(threadId);
+    const step = thread.steps?.find(item => item.id === expectText(id, 128));
+    if (step?.status !== 'pending' || step.name !== 'run_command' || !step.standing || thread.mode !== 'act' || !thread.workspaceId
+      || !grantScope(step.params.command, step.risks)) throw new Error('Orbit can’t allow this for the project. Choose another answer.');
+    return decideTool(thread, step, true, feedback === undefined ? '' : expectText(feedback, 2000, true), false, undefined, undefined, 'project');
+  });
+  channel('removeGrant', id => grants.remove(expectText(id, 128)));
+  channel('dismissEditOffer', async id => {
+    const { workspaceId } = findThread(id);
+    if (!workspaceId) return;
+    state.editCounts = answerOffer(state.editCounts, workspaceId);
+    await persist();
+    tellAllowed();
   });
   channel('updateChat', async (id, action, value) => {
     const thread = findThread(id);

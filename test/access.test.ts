@@ -6,9 +6,9 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { accessOf, editFolders, rememberEdit, runsUnseen, stepPermission, withAccess, type Access } from '../src/access';
+import { accessOf, answerOffer, countEdit, editCounts, editFolders, offerAfter, rememberEdit, runsUnseen, stepPermission, withAccess, type Access, type EditCounts } from '../src/access';
 import { decodeHistory, defaultData } from '../src/main/history-codec';
-import { fullAccess, respond } from '../src/main/index';
+import { fullAccess, grants, remindOnce, respond } from '../src/main/index';
 import { streamChat } from '../src/main/provider';
 import { agentInstructions, toolNames } from '../src/main/tools';
 import { Workspace } from '../src/main/workspace';
@@ -46,6 +46,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   fullAccess.clear();
+  for (const grant of grants.list()) grants.remove(grant.id);
   server.closeAllConnections();
   await new Promise(resolve => server.close(resolve));
   for (const path of [folder, profile.folder]) await rm(path, { recursive: true, force: true });
@@ -103,6 +104,57 @@ describe('the tools each level lets through', () => {
       expect(await run('act', 'full', { name: 'run_command', arguments: { command: source } }), source).toEqual(['run_command pending']);
     }
   });
+});
+
+describe('a command allowed for the project', () => {
+  const allow = async (text: string, id?: string) => grants.add('g', id ?? (await Workspace.open(folder)).id, folder, text);
+  it('runs without a question, and only that exact text', async () => {
+    await allow('Get-ChildItem');
+    expect(await run('act', 'ask', command, { name: 'run_command', arguments: { command: 'Get-ChildItem .' } })).toEqual(['run_command approved', 'run_command pending']);
+  });
+  it('still asks in another folder, and once it was removed', async () => {
+    await allow('Get-ChildItem', '9:9');
+    expect(await run('act', 'ask', command)).toEqual(['run_command pending']);
+    await allow('Get-ChildItem');
+    for (const grant of grants.list()) grants.remove(grant.id);
+    expect(await run('act', 'ask', command)).toEqual(['run_command pending']);
+  });
+  it('never covers a risky command or Plan, even if one got into the list', async () => {
+    await allow('Remove-Item build -Recurse');
+    expect(await run('act', 'ask', { name: 'run_command', arguments: { command: 'Remove-Item build -Recurse' } })).toEqual(['run_command pending']);
+    await allow('Get-ChildItem');
+    expect((await run('plan', 'ask', command)).some(step => /approved|pending/.test(step))).toBe(false);
+  });
+});
+
+it('reminds once about a request nobody answered, and never answers it', () => {
+  vi.useFakeTimers();
+  try {
+    const tell = vi.fn(), waiting = (id: string) => ({ id: 't', steps: [{ id, name: 'run_command', params: {}, status: 'pending' }] }) as unknown as Thread;
+    const open = waiting('open'), answered = waiting('answered'), deleted = waiting('deleted');
+    remindOnce(open, 300_000, () => true, tell);
+    remindOnce(open, 300_000, () => true, tell);
+    remindOnce(answered, 300_000, () => true, tell);
+    remindOnce(deleted, 300_000, () => false, tell);
+    answered.steps![0].status = 'approved';
+    vi.advanceTimersByTime(299_999);
+    expect(tell).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(3_600_000);
+    expect(tell).toHaveBeenCalledTimes(1);
+    expect(open.steps![0].status).toBe('pending');
+  } finally { vi.useRealTimers(); }
+});
+it('offers Auto-edit once in a folder, after ten edits allowed by hand', () => {
+  let counts: EditCounts = {};
+  for (let edit = 1; edit <= offerAfter + 3; edit++) {
+    counts = countEdit(counts, '1:2');
+    expect(counts['1:2'] === offerAfter).toBe(edit >= offerAfter);
+  }
+  counts = answerOffer(counts, '1:2');
+  expect(countEdit(counts, '1:2')['1:2']).not.toBe(offerAfter);
+  expect(countEdit(counts, '3:4')).toEqual({ '1:2': offerAfter + 1, '3:4': 1 });
+  expect(editCounts({ '1:2': 3, no: 3, '3:4': 99, '5:6': 'x' })).toEqual({ '1:2': 3 });
+  expect(decodeHistory(JSON.stringify({ threads: [], editCounts: { '1:2': 4, bad: 1 } })).data.editCounts).toEqual({ '1:2': 4 });
 });
 
 it('knows which commands Full access may run unseen', () => {

@@ -94,6 +94,8 @@ export const screens = {
 
   'approval of an edit': { route: 'plan-act', open: page => visible(page.locator('.approval-actions button.secondary')) },
   'approval of a command': { route: 'command', open: page => visible(page.locator('.approval-actions button.secondary')) },
+  'approval with a project answer': { route: 'command', scene: 'allowed', open: page => visible(page.locator('.approval-actions button').nth(2)) },
+  'offer of auto-edit': { route: 'command', scene: 'edit-offer', open: page => visible(page.locator('.edit-offer')) },
   'approval, second confirmation': { route: 'command', open: async page => {
     await page.locator('.approval-actions button.primary').click(); await visible(page.locator('.risk-confirm'));
   } },
@@ -139,7 +141,7 @@ export const screens = {
   'settings, general': group('settings-general'),
   'settings, connection': group('settings-connection'),
   'settings, Drive': group('drive-title'),
-  'settings, approvals': group('settings-approvals'),
+  'settings, approvals': { ...group('settings-approvals'), scene: 'allowed' },
   'settings, Full autonomy': group('settings-autonomy'),
   'settings, keep work going': group('settings-continuity'),
   'settings, appearance': group('settings-appearance'),

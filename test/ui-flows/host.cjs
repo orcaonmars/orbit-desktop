@@ -27,8 +27,8 @@ if (flow === 'context-menu' || flow === 'shortcuts' || flow === 'modes' || flow 
     {id:'asked',role:'user',status:'done',text:'What grows in **shade**?',attachments:[{id:'c'.repeat(32),kind:'image',name:'Garden.png',size:90,mime:'image/png',width:1,height:1}]},
     {id:'answered',role:'assistant',status:'done',text:'Plant **ferns** first.\n\n- [Fern guide](https://example.com/ferns)'}]}];
 }
-if (flow === 'approvals') state.threads.push(...[['tests','Run the tests','npm test',[]],['build','Clear the build','Remove-Item build -Recurse',['Deletes folders and everything inside them']]].map(([id,title,command,risks])=>({
-  id,title,updated:2,mode:'act',workspace:'C:/Harbor',workspaceId:'1:2',steps:[{id:id+'-step',name:'run_command',shell:true,status:'pending',callId:id+'-call',params:{command},risks}],
+if (flow === 'approvals') state.threads.push(...[['tests','Run the tests','npm test',[]],['lint','Check the style','npm run lint',[]],['build','Clear the build','Remove-Item build -Recurse',['Deletes folders and everything inside them']]].map(([id,title,command,risks])=>({
+  id,title,updated:2,mode:'act',workspace:'C:/Harbor',workspaceId:'1:2',steps:[{id:id+'-step',name:'run_command',shell:true,status:'pending',callId:id+'-call',params:{command},risks,standing:id==='lint'}],
   messages:[{id:id+'-asked',role:'user',status:'done',text:'Go on'},{id:id+'-call-turn',role:'assistant',status:'done',text:'The next step.',toolCalls:[{id:id+'-call',name:'run_command',arguments:'{}'}]}]})));
 if (flow === 'modes') state.threads.push({id:'harbor',title:'Harbor survey',updated:2,mode:'plan',workspace:'C:/Harbor',workspaceId:'1:2',steps:[],messages:[]},{id:'boat',title:'Boat trip',updated:1,mode:'chat',steps:[],messages:[{id:'boat-asked',role:'user',status:'done',text:'Where to?'}]});
 if (flow === 'shortcuts') state.threads.push(...['Museum notes','Boat trip'].map(title=>({id:title,title,updated:1,mode:'chat',steps:[],messages:[{id:title+'-asked',role:'user',status:'done',text:'Where to?'}]})));
@@ -121,6 +121,7 @@ if (flow === 'backup-import') register('importBackup',async ()=>{
 handle('interfaceLanguage',locale=>{assert.ok(['en','zh-CN'].includes(locale));stats.languages.push(locale);});
 handle('updateReady',()=>false);
 handle('removeOnClose',()=>undefined);
+handle('allowed',()=>({grants:[],offers:[]}));
 if (flow === 'approvals') {
   stats.decided = [];
   handle('gitChanges', () => ({ repository: false, files: [] }));
@@ -131,6 +132,19 @@ if (flow === 'approvals') {
     thread.messages.push({ id: id + '-result', role: 'tool', status: 'done', toolId: step.callId, text: 'Result' });
     return thread;
   });
+  const allowed = { grants: [], offers: [] }, tell = () => window.webContents.send('orbit:allowed', allowed);
+  handle('allowInProject', (id, stepId) => {
+    const thread = state.threads.find(item => item.id === id), step = thread.steps.find(item => item.id === stepId);
+    stats.decided.push([id, 'project']);
+    Object.assign(step, { status: 'approved', decision: 'project' });
+    thread.messages.push({ id: id + '-result', role: 'tool', status: 'done', toolId: step.callId, text: 'Result' });
+    allowed.grants = [{ id: 'g', folderId: thread.workspaceId, folder: thread.workspace, command: step.params.command, granted: 1, used: 1 }];
+    allowed.offers = [thread.workspaceId];
+    tell();
+    return thread;
+  });
+  handle('removeGrant', id => { stats.decided.push(['removed', id]); allowed.grants = []; tell(); });
+  handle('dismissEditOffer', id => { stats.decided.push(['dismissed', id]); allowed.offers = []; tell(); });
 }
 if (flow === 'modes') {
   const task = id => state.threads.find(thread => thread.id === id);

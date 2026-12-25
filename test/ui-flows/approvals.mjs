@@ -45,6 +45,18 @@ export async function approvals(client, page) {
   await visible(page.locator('.receipt').filter({ hasText: 'Ran npm test once' }));
   assert.deepEqual(await decided(), [['tests', true, false, null]]);
 
+  // 2 allows the exact command for the project. A chip over the chat ends it, and the offer of Auto-edit goes away for good.
+  await open('Check the style');
+  await visible(card.getByRole('button', { name: 'Allow npm run lint in this project' }));
+  await settle();
+  await page.keyboard.press('2');
+  await visible(page.locator('.receipt').filter({ hasText: 'Allowed npm run lint in this project' }));
+  await page.getByRole('button', { name: 'npm run lint allowed. Select to stop allowing it.' }).click();
+  await page.locator('.grant-chip').waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: 'Not now' }).click();
+  await page.locator('.edit-offer').waitFor({ state: 'detached' });
+  assert.deepEqual((await decided()).slice(1), [['lint', 'project'], ['removed', 'g'], ['dismissed', 'lint']]);
+
   // A risky one: 1 only opens the second question, Escape goes back, and a note goes along with the no.
   await open('Clear the build');
   await visible(card.getByText('Can’t be undone'));
@@ -53,9 +65,9 @@ export async function approvals(client, page) {
   await visible(page.getByRole('alertdialog'));
   await page.keyboard.press('Escape');
   await page.getByRole('alertdialog').waitFor({ state: 'detached' });
-  assert.equal((await decided()).length, 1);
+  assert.equal((await decided()).length, 4);
   await card.locator('.approval-note').fill('Keep the old build');
   await card.locator('.approval-note').press('Enter');
   await visible(page.locator('.receipt').filter({ hasText: 'Didn’t run Remove-Item build -Recurse' }));
-  assert.deepEqual((await decided())[1], ['build', false, false, 'Keep the old build']);
+  assert.deepEqual((await decided())[4], ['build', false, false, 'Keep the old build']);
 }

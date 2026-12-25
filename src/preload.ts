@@ -2,7 +2,7 @@ import type { DictationEvent } from './dictation-types';
 import type { DriveView } from './drive-types';
 import { fleetLeadNativeProof } from './fleet-lead-native-proof';
 import { contextBridge, ipcRenderer } from 'electron';
-import type { OllamaProgress, Orbit, StreamEvent, Thread } from './shared';
+import type { Allowed, OllamaProgress, Orbit, StreamEvent, Thread } from './shared';
 
 // A one-way visual hint, with no native controls exposed to the page.
 ipcRenderer.on('orbit:mica', (_event, enabled) => {
@@ -104,6 +104,15 @@ const orbit: Orbit = {
   closeTemporary: id => ipcRenderer.invoke('orbit:closeTemporary', id),
   setMode: (id, mode) => ipcRenderer.invoke('orbit:setMode', id, mode),
   setAccess: (id, level) => ipcRenderer.invoke('orbit:setAccess', id, level),
+  allowed: () => ipcRenderer.invoke('orbit:allowed'),
+  allowInProject: (thread, id, feedback) => ipcRenderer.invoke('orbit:allowInProject', thread, id, feedback),
+  removeGrant: id => ipcRenderer.invoke('orbit:removeGrant', id),
+  dismissEditOffer: thread => ipcRenderer.invoke('orbit:dismissEditOffer', thread),
+  onAllowed(listener) {
+    const handler = (_event: unknown, allowed: Allowed) => listener(allowed);
+    ipcRenderer.on('orbit:allowed', handler);
+    return () => ipcRenderer.removeListener('orbit:allowed', handler);
+  },
   updateChat: (id, action, value) => ipcRenderer.invoke('orbit:updateChat', id, action, value),
   setPersonal: value => ipcRenderer.invoke('orbit:setPersonal', value),
   setUseMemory: value => ipcRenderer.invoke('orbit:setUseMemory', value),

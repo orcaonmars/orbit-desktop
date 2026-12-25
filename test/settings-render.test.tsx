@@ -65,7 +65,7 @@ describe('settings sections', () => {
   it('keeps safety switches and warnings out of Advanced', () => {
     const open = render(defaultData()).replace(/<details[\s\S]*?<\/details>/g, '');
     for (const text of ['Only these apps', 'Never these apps', 'Always refused: terminals, password managers', 'Let tasks use Drive', 'risky steps with F8',
-      'Enable Drive until I leave Settings', 'Commands always wait for approval', 'can still read files and use the network', 'You confirm every click',
+      'Enable Drive until I leave Settings', 'Commands wait for approval unless you allowed them', 'can still read files and use the network', 'You confirm every click',
       'No approval can start these', 'This is a safety net, not a sandbox', 'Let the lead work without asking me', 'may charge again']) {
       expect(open).toContain(text);
     }

@@ -22,6 +22,13 @@ describe('the answers', () => {
     expect(html.match(/class="primary"/g)).toHaveLength(1);
     expect(html).toContain('placeholder="Tell Orbit what to do instead (optional)"');
   });
+  it('put the project between them, without moving the no', () => {
+    const standing = { label: 'Allow npm test in this project', allow: vi.fn() };
+    const html = render({ standing });
+    expect(html).toContain('<span>Allow npm test in this project</span><kbd aria-hidden="true">2</kbd>');
+    expect([...html.matchAll(/<kbd aria-hidden="true">(\d)/g)].map(match => match[1])).toEqual(['1', '2', '3']);
+    expect(render({ standing, requiresConfirmation: true })).not.toContain('Allow npm test');
+  });
   it('keep a typed note', () => {
     expect(render({ feedback: 'Try a smaller edit.' })).toContain('>Try a smaller edit.</textarea>');
   });
@@ -47,12 +54,16 @@ describe('the answers', () => {
 });
 
 describe('the keys', () => {
-  const free = { typing: false, draft: false, confirming: false, escape: true, age: settleMs };
+  const free = { typing: false, draft: false, confirming: false, escape: true, age: settleMs, standing: false };
   const press = (key: string, where: Partial<typeof free> = {}, event = {}) => approvalKey({ key, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false,
     repeat: false, isComposing: false, defaultPrevented: false, ...event }, { ...free, ...where });
   it('answer with 1, 3 and Escape', () => {
     expect([press('1'), press('3'), press('Escape')]).toEqual(['yes', 'no', 'no']);
     for (const other of ['2', '4', 'Enter', ' ', 'y']) expect(press(other)).toBeUndefined();
+  });
+  it('answer for the project with 2 only when the card offers it', () => {
+    expect(press('2', { standing: true })).toBe('project');
+    for (const where of [{ draft: true }, { typing: true }, { confirming: true }, { age: 0 }]) expect(press('2', { standing: true, ...where })).toBeUndefined();
   });
   it('do nothing while a message or a note is being written, a second yes is open or the card is new', () => {
     for (const where of [{ draft: true }, { typing: true }, { confirming: true }, { age: settleMs - 1 }]) {
@@ -78,16 +89,22 @@ describe('the card', () => {
   it('shows the exact command, its folder, the reason and what can’t be undone', () => {
     const messages: Message[] = [{ id: 'a', role: 'assistant', text: 'The old build is in the way.\n```orbit-tool\n{}\n```', toolCalls: [{ id: 'c', name: 'run_command', arguments: '{}' }] }];
     const html = renderToStaticMarkup(<ApprovalCard step={step('run_command', { command: 'Remove-Item build -Recurse' }, { callId: 'c', shell: true, risks: ['Deletes folders and everything inside them'] })}
-      folder="C:/Work" messages={messages} diffOpen={false} toggleDiff={vi.fn()} setFeedback={vi.fn()} confirming={false} setConfirming={vi.fn()} decide={vi.fn()}/>);
+      folder="C:/Work" messages={messages} diffOpen={false} toggleDiff={vi.fn()} allowInProject={vi.fn()} setFeedback={vi.fn()} confirming={false} setConfirming={vi.fn()} decide={vi.fn()}/>);
     expect(html).toContain('>Remove-Item build -Recurse</pre><p>C:/Work · Runs in the sandbox</p>');
     expect(html).toContain('Why: The old build is in the way.');
     expect(html).not.toContain('orbit-tool');
     expect(html).toContain('<strong>Can’t be undone</strong>');
   });
+  it('offers the project answer with the whole command in its label', () => {
+    const card = (more: Partial<ToolStep>) => renderToStaticMarkup(<ApprovalCard step={step('run_command', { command: 'npm test' }, more)} messages={[]} diffOpen={false}
+      toggleDiff={vi.fn()} allowInProject={vi.fn()} setFeedback={vi.fn()} confirming={false} setConfirming={vi.fn()} decide={vi.fn()}/>);
+    expect(card({ standing: true })).toContain('<span>Allow <code>npm test</code> in this project</span>');
+    expect(card({})).not.toContain('in this project');
+  });
   it('lists five of many files and counts the rest', () => {
     const changes = Array.from({ length: 7 }, (_, index) => change('file-' + index));
     const html = renderToStaticMarkup(<ApprovalCard step={step('restore', {}, { changes })} changes={changes} messages={[]} diffOpen={false}
-      toggleDiff={vi.fn()} setFeedback={vi.fn()} confirming={false} setConfirming={vi.fn()} decide={vi.fn()}/>);
+      toggleDiff={vi.fn()} allowInProject={vi.fn()} setFeedback={vi.fn()} confirming={false} setConfirming={vi.fn()} decide={vi.fn()}/>);
     expect(html).toContain('file-0\nfile-1\nfile-2\nfile-3\nfile-4</pre><p>2 more</p>');
   });
   it('gives no reason when the model gave none', () => {
@@ -106,6 +123,7 @@ describe('the receipt', () => {
     renderToStaticMarkup(<Receipt step={step(name, params, more)}/>).replace(/<svg.*?<\/svg>/, '').replace(/<\/?span[^>]*>/g, '');
   it('says what was answered', () => {
     expect(line({ status: 'approved', decision: 'once' })).toBe('Ran <code>npm test</code> once');
+    expect(line({ status: 'approved', decision: 'project' })).toBe('Allowed <code>npm test</code> in this project');
     expect(line({ status: 'rejected', decision: 'no' })).toBe('Didn’t run <code>npm test</code>');
     expect(line({ status: 'rejected', decision: 'no' }, 'edit_file', { path: 'a.md' })).toBe('Didn’t edit <code>a.md</code>');
   });

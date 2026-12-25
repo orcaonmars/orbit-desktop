@@ -24,6 +24,7 @@ import { voiceHint } from './voice-input';
 import { DriveSettings } from './drive-settings';
 import { FullAutonomySetting } from './fleet-lead';
 import { FleetKeys, McpServers } from './fleet-keys';
+import { GrantList } from './grants';
 import { NeverRunSettings } from './never-run';
 import { checkDraft } from './connection-check';
 import { codeFonts, codeSizes, fontNameLimit, interfaceFonts, sanitizeFontName, type FontPrefs } from '../preferences';
@@ -326,6 +327,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
         }}/>{uiText(en.let_tasks_open_public_web_pages)}</label>
         <p id="browse-pages-note" className="muted">{uiText(en.pages_open_in_a_private_hidden_window_with_no)}</p>
         <p id="sandbox-note" className="muted">{uiText(en.approved_powershell_commands_run_in_a_separate_write_sandbox)}</p>
+        <GrantList/>
       </section>
       <NeverRunSettings rules={data.neverRun} saved={neverRun => update({ ...data, neverRun })}/>
       <FullAutonomySetting/>

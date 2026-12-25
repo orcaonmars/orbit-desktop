@@ -48,6 +48,18 @@ export function editFolders(input: unknown): EditFolders {
   return Object.fromEntries(Object.entries(input).filter(([id, folder]) => /^\d+:\d+$/.test(id) && typeof folder === 'string'
     && folder.length > 0 && folder.length <= 4096).slice(-256));
 }
+/** Edits allowed by hand in a folder. At ten Orbit offers Auto-edit there once; one more means the offer was answered. */
+export type EditCounts = Record<string, number>;
+export const offerAfter = 10;
+export function editCounts(input: unknown): EditCounts {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
+  return Object.fromEntries(Object.entries(input).filter(([id, count]) => /^\d+:\d+$/.test(id) && Number.isInteger(count) && count > 0 && count <= offerAfter + 1).slice(-256));
+}
+export const countEdit = (counts: EditCounts | undefined, id: string): EditCounts => {
+  const { [id]: before = 0, ...rest } = counts ?? {};
+  return editCounts({ ...rest, [id]: before > offerAfter ? before : Math.min(before + 1, offerAfter) });
+};
+export const answerOffer = (counts: EditCounts | undefined, id: string): EditCounts => editCounts({ ...counts, [id]: offerAfter + 1 });
 export function rememberEdit(folders: EditFolders | undefined, id: string, folder: string, edit: boolean): EditFolders {
   const { [id]: _old, ...rest } = folders ?? {};
   return editFolders(edit ? { ...rest, [id]: folder } : rest);

@@ -435,7 +435,7 @@ details.thought-line { display:block; }
 .path-text { font-family:var(--code-font); color:var(--muted); overflow-wrap:anywhere; }
 .scope-bar { display:flex; align-items:center; gap:var(--space-2); min-width:0; padding:var(--space-2) var(--space-6); border-bottom:1px solid var(--line); color:var(--muted); font-size:var(--type-label); }
 .scope-bar .secondary { white-space:nowrap; }
-.scope-bar span { min-width:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.scope-bar > span { min-width:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .approval { padding:var(--space-4); margin:var(--space-3) 0; border:1px solid var(--rule); background:var(--surface); border-radius:var(--radius-card); }
 .approval .section-label { margin-bottom:var(--space-3); }
 .approval .section-label h2,.plan-start h2 { font-size:var(--type-ui); }
@@ -450,6 +450,15 @@ details.thought-line { display:block; }
 .approval-object p { margin:var(--space-1) 0 0; font-size:var(--type-label); color:var(--muted); overflow-wrap:anywhere; }
 .approval-why { margin:var(--space-2) 0 0; font-size:var(--type-ui); line-height:20px; color:var(--muted); overflow-wrap:anywhere; }
 .approval-hint { margin:var(--space-2) 0 0; font-size:var(--type-note); color:var(--muted); }
+.grant-chips { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:var(--space-1); min-width:0; max-height:64px; overflow-y:auto; }
+.grant-chip { display:inline-flex; align-items:center; gap:var(--space-1); min-width:0; max-width:240px; min-height:28px; padding:0 var(--space-2); border:1px solid var(--line); border-radius:var(--radius-control); background:transparent; color:var(--muted); font-size:var(--type-label); }
+.grant-chip:hover { background:var(--surface2); color:var(--text); }
+.grant-chip span { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+#settings-grants { margin:var(--space-4) 0 var(--space-1); }
+.grant-folder { display:block; overflow-wrap:anywhere; }
+.edit-offer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--space-2); padding:var(--space-2) var(--space-3); margin-bottom:var(--space-2); border:1px solid var(--line); border-radius:var(--radius-control); background:var(--surface); }
+.edit-offer p { margin:0; font-size:var(--type-ui); }
+.edit-offer div { display:flex; flex-wrap:wrap; gap:var(--space-2); }
 .receipt { display:inline-flex; align-items:flex-start; gap:var(--space-2); font-size:var(--type-note); line-height:18px; color:var(--muted); vertical-align:top; }
 .receipt svg { flex:none; color:var(--faint); }
 .receipt.yes svg { color:var(--positive); }

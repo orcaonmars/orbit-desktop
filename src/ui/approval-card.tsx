@@ -5,6 +5,7 @@ import { ApprovalActions } from './approval-actions';
 import { ChangePreview } from './diff';
 import { message as uiText, type English } from './locale';
 import * as en from './locales/en';
+import { rich } from './text';
 import { siteName } from './work-activity';
 
 const count = (many: English, one: English, number: number) => number === 1 ? uiText(one) : uiText(many, number);
@@ -42,10 +43,10 @@ export function approvalReason(messages: readonly Message[], step: Pick<ToolStep
 const answers = (step: ToolStep): [English, English] => step.name === 'run_command' ? [en.approval_run_once, en.approval_dont_run]
   : step.name === 'write_file' || step.name === 'edit_file' ? [en.approval_edit_once, en.approval_dont_edit] : [en.approval_allow_once, en.approval_dont_allow];
 
-export default function ApprovalCard({ step, folder, messages, review, changes, diffOpen, toggleDiff, shown, ...actions }: {
+export default function ApprovalCard({ step, folder, messages, review, changes, diffOpen, toggleDiff, shown, allowInProject, ...actions }: {
   step: ToolStep; folder?: string; messages: readonly Message[];
   review?: { label?: string; choices: ReactNode }; changes?: WorkspaceChange[];
-  diffOpen: boolean; toggleDiff: () => void;
+  diffOpen: boolean; toggleDiff: () => void; allowInProject: () => void;
   /** The card loads a moment after the chat, which can only then bring it into view. */
   shown?: (id: string) => void;
 } & Pick<Parameters<typeof ApprovalActions>[0], 'feedback' | 'setFeedback' | 'confirming' | 'setConfirming' | 'decide' | 'draft' | 'escape'>) {
@@ -71,7 +72,8 @@ export default function ApprovalCard({ step, folder, messages, review, changes, 
                 : well(params.path ?? '.', params.pattern ? String(params.pattern) : uiText(en.read_only))}
     {reason && <p className="approval-why">{uiText(en.approval_why, reason)}</p>}
     <RiskList risks={step.risks}/>
-    <ApprovalActions {...actions} approvalLabel={review?.label ?? uiText(yes)} rejectLabel={uiText(no)} noSelection={changes?.length === 0}
+    <ApprovalActions {...actions} approvalLabel={review?.label ?? uiText(yes)} rejectLabel={uiText(no)}
+      standing={step.standing ? { label: rich(en.approval_allow_project, <code>{params.command}</code>), allow: allowInProject } : undefined} noSelection={changes?.length === 0}
       requiresConfirmation={Boolean(step.risks?.length)} risks={step.risks} command={params.command ?? params.arguments}/>
   </section>;
 }
