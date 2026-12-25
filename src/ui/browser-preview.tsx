@@ -9,9 +9,9 @@ import './browser-preview.css';
 type Preview = { receipt: string; image: string; host: string; model: string; expiresAt: number };
 
 /** Never render a live page inside Orbit. The receipt names precisely the pixels displayed below. */
-export default function BrowserPreviewCard({ thread, step, feedback, setFeedback, decide }: {
+export default function BrowserPreviewCard({ thread, step, feedback, setFeedback, decide, draft, escape }: {
   thread: string; step: ToolStep; feedback?: string; setFeedback: (value?: string) => void;
-  decide: (yes: boolean, receipt?: string) => void;
+  decide: (yes: boolean, receipt?: string) => void; draft?: boolean; escape?: boolean;
 }) {
   const [picture, setPicture] = useState<Preview>();
   const [shown, setShown] = useState('');
@@ -37,7 +37,7 @@ export default function BrowserPreviewCard({ thread, step, feedback, setFeedback
     finally { setLoading(false); }
   }
   return <section className="approval review-card" aria-labelledby="review-browser-title">
-    <p className="review-step" role="status">{uiText(en.waiting_for_your_approval)}</p>
+    <p className="approval-asker" role="status">{uiText(en.orbit)}<span className="visually-hidden">{uiText(en.waiting_for_your_approval)}</span></p>
     <h2 id="review-browser-title">{uiText(en.share_a_screenshot_of, step.params.site)}</h2>
     <p className="muted">{uiText(en.only_this_private_tab_not_your_desktop_check_for)}</p>
     {picture && <>
@@ -49,7 +49,7 @@ export default function BrowserPreviewCard({ thread, step, feedback, setFeedback
     <button type="button" className="secondary" disabled={loading} onClick={() => void preview()}>
       {loading ? uiText(en.preparing_preview) : picture ? uiText(en.refresh_preview) : uiText(en.preview_on_this_pc)}
     </button>
-    <ApprovalActions feedback={feedback} setFeedback={setFeedback} confirming={false} setConfirming={() => {}} requiresConfirmation={false}
+    <ApprovalActions feedback={feedback} setFeedback={setFeedback} confirming={false} setConfirming={() => {}} requiresConfirmation={false} draft={draft} escape={escape}
       noSelection={!picture || shown !== picture.receipt} approvalLabel={uiText(en.share_once)} decide={yes => decide(yes, yes ? picture?.receipt : undefined)}/>
   </section>;
 }

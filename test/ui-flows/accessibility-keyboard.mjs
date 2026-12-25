@@ -137,6 +137,8 @@ async function setUpAndChatWithKeysOnly(client, page, show) {
     assert.ok(await holds(opener), 'Escape did not go back to the button of ' + menu);
   }
   await show('approval of a command');
+  // A key that comes with the card itself doesn't answer it.
+  await page.waitForTimeout(550);
   await press(page, page.locator('.approval-actions button.primary'));
   await visible(page.locator('.risk-confirm'));
 }

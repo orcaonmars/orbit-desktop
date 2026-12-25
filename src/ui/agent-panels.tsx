@@ -8,10 +8,16 @@ import { Icon, RenderMessage } from './visuals';
 /** Reasons come from Orbit's own list. The catalog translates those it knows and leaves the rest as they are. */
 const riskText = (risk: string) => uiText(risk as Parameters<typeof uiText>[0]);
 
+/** What makes a risk matter most, in three words. Orbit's reasons are fixed texts, so their wording decides. */
+export function riskEffect(risks: readonly string[]) {
+  if (risks.some(risk => /^(?:Deletes|Throws away|Force-pushes|Moves the project)/.test(risk))) return en.risk_gone;
+  return risks.some(risk => /^(?:Publishes|Uses the network|Sends)/.test(risk)) ? en.risk_leaves : en.risky;
+}
+
 export function RiskList({ risks }: { risks?: readonly string[] }) {
   if (!risks?.length) return null;
   return <div className="risk-box" role="note" aria-label={uiText(en.why_this_command_is_risky)}>
-    <p className="risk-heading"><span className="risk-label">{uiText(en.risky)}</span>{uiText(en.orbit_asks_twice_before_it_runs_this_command)}</p>
+    <p className="risk-heading"><Icon name="warning" size={16}/><strong>{uiText(riskEffect(risks))}</strong> {uiText(en.orbit_asks_twice_before_it_runs_this_command)}</p>
     <ul>{risks.map(risk => <li key={risk}>{riskText(risk)}</li>)}</ul>
   </div>;
 }

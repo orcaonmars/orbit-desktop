@@ -82,8 +82,8 @@ it('labels individual hunks and blocks an empty approval while keeping Reject av
   expect(html).toContain('notes.txt, line 3');
   expect(html.match(/checked=""/g)).toHaveLength(2);
   expect(html).toContain('gone.txt, remove file');
-  const buttons = renderToStaticMarkup(<ApprovalActions noSelection approvalLabel="Approve 0 of 5"
+  const buttons = renderToStaticMarkup(<ApprovalActions noSelection approvalLabel="Apply 0 of 5" rejectLabel="Don’t edit"
     requiresConfirmation={false} setFeedback={vi.fn()} confirming={false} setConfirming={vi.fn()} decide={vi.fn()}/>);
-  expect(buttons).toContain('disabled="">Approve 0 of 5</button>');
-  expect(buttons).toContain('class="secondary">Reject</button>');
+  expect(buttons).toMatch(/class="primary" disabled=""[^>]*><span>Apply 0 of 5</);
+  expect(buttons).toMatch(/class="secondary" aria-keyshortcuts="3"><span>Don’t edit</);
 });

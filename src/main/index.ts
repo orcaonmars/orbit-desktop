@@ -1356,6 +1356,7 @@ async function decideTool(thread: Thread, step: ToolStep, approved: boolean, fee
   if (streams.has(thread.id)) throw new Error('Wait for the current response.');
   if (approved && step.risks?.length && !confirmRisk) throw new Error('Confirm the risky command before it runs.');
   if (selection !== undefined) Object.assign(step, partialReview(thread, step, approved, selection));
+  if (step.status === 'pending') step.decision = approved ? 'once' : 'no';
   const now = Date.now();
   const limit = step.name === 'restore' ? undefined : approvalDeadline(thread.options?.budgetMinutes, step.budgetLeftMs, now);
   const budget = runBudget(limit, () => commands.get(thread.id)?.abort());

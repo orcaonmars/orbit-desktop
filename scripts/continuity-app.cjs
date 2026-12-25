@@ -338,7 +338,7 @@ async function check(win) {
     await until('document.querySelectorAll(' + JSON.stringify(choices) + ').length === 2', 'two changes');
     await click('.review-card details.tool-output > summary');
     await run('document.querySelectorAll(' + JSON.stringify(choices) + ')[1].click()');
-    await until("document.querySelector('.approval-actions .primary')?.textContent === 'Approve 1 of 2'", 'partial decision');
+    await until("document.querySelector('.approval-actions .primary span')?.textContent === 'Apply 1 of 2'", 'partial decision');
     await click('.diff-button');
     await until("document.querySelector('.diff-panel')?.textContent.includes('First')", 'selected preview');
     assert.equal(await run("document.querySelector('.diff-panel')?.textContent.includes('Last')"), false);
@@ -347,6 +347,8 @@ async function check(win) {
     await click(choices);
     await until("!!document.querySelector('.approval-actions .primary:enabled')", 'explicit approval');
     assert.equal(await readFile(source, 'utf8'), 'Updated\r\nKeep\r\nChanged\r\n');
+    // The card ignores a press without a pointer in its first half second.
+    await delay(600);
     await click('.approval-actions .primary');
     await wait(async () => (await saved()).threads[0].steps[1]?.checkpoint, 'first review receipt');
     assert.equal(await readFile(source, 'utf8'), 'First\r\nKeep\r\nChanged\r\n');
@@ -354,6 +356,7 @@ async function check(win) {
     await command('/undo');
     await until("!!document.querySelector('.approval-actions .primary:enabled')", 'restore review');
     assert.equal(await readFile(source, 'utf8'), 'First\r\nKeep\r\nChanged\r\n');
+    await delay(600);
     await click('.approval-actions .primary');
     await wait(async () => (await saved()).threads[0].steps[2]?.checkpoint, 'restore receipt');
     await until("!!document.querySelector('.send-button:not([aria-label=Stop])') && !document.querySelector('.approval-actions')", 'ready to branch');
