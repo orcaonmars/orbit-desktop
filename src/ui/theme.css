@@ -1847,7 +1847,7 @@ label.fleet-choice { display: flex; gap: var(--space-2); align-items: flex-start
 .quick-settings > .checkbox + p.muted, .setting-card > .checkbox + p.muted { margin:calc(-1 * var(--space-1)) 0 var(--space-2) var(--space-6); }
 /* Code shows the characters as typed. Some code fonts draw >= as one symbol and !== as another, which misreads in code. */
 .markdown code, .code-block, .code-head, .path-text, .side-panel pre, .command-console, kbd, .canvas-source pre,
-.canvas-editor-wrap textarea, .approval-object pre, .work-step-detail pre, .composer-option-label, .fleet-form textarea, .fleet-lead-checks textarea, .changes-name { font-variant-ligatures:none; }
+.canvas-editor-wrap textarea, .approval-object pre, .work-step-detail pre, .composer-option-label, .fleet-form textarea, .fleet-lead-checks textarea, .changes-name, .command-row pre, .diff-file .diff-code, .side-panel .diff-file .diff-code { font-variant-ligatures:none; }
 
 /* Form controls: Orbit's own chevron and accent-tinted checks in every theme */
 select:not([multiple]) { appearance:none; padding-inline-end:var(--space-8); background:var(--inset) var(--select-arrow) no-repeat right 12px center / 16px; }
