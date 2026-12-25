@@ -1742,9 +1742,9 @@ label.fleet-choice { display: flex; gap: var(--space-2); align-items: flex-start
 ::view-transition-old(*),::view-transition-new(*) { animation-duration:var(--motion-panel); animation-timing-function:var(--easing); }
 
 /* Where a button in an error message leads. It stays for 1.2 s and then fades, or just goes under reduced motion. */
-[data-flash] { box-shadow:0 0 0 2px var(--accent); animation:setting-flash 1.2s var(--easing); }
+[data-flash] { outline:2px solid var(--accent); animation:setting-flash 1.2s var(--easing); }
 .checkbox[data-flash] { border-radius:var(--radius-small); }
-@keyframes setting-flash { 80% { box-shadow:0 0 0 2px var(--accent); } to { box-shadow:0 0 0 2px transparent; } }
+@keyframes setting-flash { 80% { outline-color:var(--accent); } to { outline-color:transparent; } }
 @media (forced-colors:active) { [data-flash] { outline:2px solid Highlight; } }
 @keyframes reveal-surface { from { opacity:.62; } }
 @keyframes reveal-dialog { from { opacity:0; transform:translateY(var(--space-1)); } }
