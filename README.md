@@ -16,28 +16,28 @@
 
 <a href="docs/screenshots/showcase/fleet.png"><img width="100%" alt="A finished Fleet run: two tasks done by two models, US$0.31 of a US$2.00 cap spent, and the work on its own branch" src="docs/screenshots/showcase/fleet.png"></a>
 
-Orbit Desktop is an open-source app for Windows and Linux. Give it one goal: a lead model plans the tasks, other models do them in separate copies of your project, and your branch stays as it is until you apply the result. You can also just chat, with your own keys or a free model on your PC. There is no Orbit account and no telemetry.
+Orbit Desktop is an open-source app for Windows and Linux. Give it one goal: a lead model plans the tasks, other models do them in separate copies of your project, and your branch changes only when you apply the result. You can also just chat. There is no Orbit account and no telemetry.
 
 ## Download
 
-Get Orbit from the [latest release](https://github.com/orcaonmars/orbit-desktop/releases/latest). On 64-bit Windows, run the **Orbit-Setup** installer, or extract the **Orbit-Portable** ZIP and open `Orbit.exe`. On 64-bit Debian or Ubuntu, install the `.deb` package. The [install guide](INSTALL-WINDOWS.md) covers setup and removal on Windows. If the release notes say the installer isn’t signed, Windows may warn before it runs, so check the file first.
+Get the [latest release](https://github.com/orcaonmars/orbit-desktop/releases/latest) for a 64-bit PC. On Windows, run **Orbit-Setup**, or extract **Orbit-Portable** and open `Orbit.exe`. On Debian or Ubuntu, install the `.deb` package. The [install guide](INSTALL-WINDOWS.md) helps if Windows shows a warning.
 
-**Verify your download.** Compare the file’s SHA-256 with `SHA256SUMS.txt` from the same release. With the [GitHub CLI](https://cli.github.com), run `gh attestation verify <file> -R orcaonmars/orbit-desktop` to see that this repository built it. [All checks](SECURITY.md#verify-a-download) · [Code signing policy](docs/CODE-SIGNING-POLICY.md)
+To see that this repository built your file, run `gh attestation verify <file> -R orcaonmars/orbit-desktop` with the [GitHub CLI](https://cli.github.com). [Other checks](SECURITY.md#verify-a-download) · [Code signing policy](docs/CODE-SIGNING-POLICY.md)
 
 ## What it does
 
-- **Splits one goal between models.** A lead model drafts the tasks and picks a model for each. You approve [the plan](docs/screenshots/showcase/goal-plan.png) and a spending cap before the work starts.
-- **Keeps your branch safe.** Read every change and test the combined result, then apply it to your branch. One more commit undoes it.
-- **Follows you to your phone.** [Pair Orbit for Android](docs/PAIRING.md) over your own network to approve plans, answer questions and stop runs.
-- **Works with agents you already have.** Give a task to [Gemini CLI, OpenCode, Copilot CLI or another ACP agent](docs/USER-GUIDE.md#use-an-agent-you-already-have), and answer its requests in Orbit.
-- **Reads hundreds of screenshots at once.** With a [supported model](docs/PHOTO-BATCHES.md#capability-check), click **photo 37** in the answer to open that exact photo. [See an example](docs/brand/photo-fares.gif).
-- **Uses the models you choose.** Connect OpenAI, Anthropic, Google Gemini, xAI, OpenRouter and [more](docs/PROVIDERS.md), sign in with your ChatGPT plan, or run a model in [LM Studio or Ollama](docs/OLLAMA.md) without a key.
+- **Splits one goal between models.** You approve [the plan](docs/screenshots/showcase/goal-plan.png) and a spending cap before work starts.
+- **Keeps your branch safe.** Review and test the result, then apply it. One more commit undoes it.
+- **Follows you to your phone.** [Pair Orbit for Android](docs/PAIRING.md) to approve plans, answer questions and stop runs.
+- **Works with agents you already have**, such as [Gemini CLI, OpenCode or Copilot CLI](docs/USER-GUIDE.md#use-an-agent-you-already-have).
+- **Reads hundreds of screenshots at once.** Click **photo 37** in the answer to [open that photo](docs/brand/photo-fares.gif). This needs a [supported model](docs/PHOTO-BATCHES.md#capability-check).
+- **Uses the models you choose.** Bring a key from [many providers](docs/PROVIDERS.md), sign in with ChatGPT, or run [LM Studio or Ollama](docs/OLLAMA.md) without a key.
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/media/fleet-run.png"><img width="100%" src="docs/media/fleet-run.gif" alt="A Fleet lead run from the goal to the finished work: the plan, two workers side by side, the checks, and Review changes"></picture>
 
-*The real app with an example project and a simulated run. Waits are shortened.* [Still image](docs/media/fleet-run.png) · [Longer video](docs/media/fleet-run.mp4)
+*The real app with an example project and a simulated run. Waits are shortened.* [Longer video](docs/media/fleet-run.mp4)
 
-To see a whole run without spending anything, [try a Fleet goal with a free model](docs/GETTING-STARTED.md#try-a-fleet-goal-for-free) on your own PC. It takes one small practice project and needs no key.
+You can [try a Fleet goal for free](docs/GETTING-STARTED.md#try-a-fleet-goal-for-free) with a model on your own PC.
 
 ## Screenshots
 
@@ -54,8 +54,8 @@ To see a whole run without spending anything, [try a Fleet goal with a free mode
 
 ## Help and contributing
 
-Start with the [documentation](docs/README.md), the [FAQ](docs/FAQ.md) or [troubleshooting](docs/TROUBLESHOOTING.md). If something still goes wrong, [report a bug](https://github.com/orcaonmars/orbit-desktop/issues/new/choose) without keys, pairing codes or private files. Report a security problem privately, as described in [Security](SECURITY.md). To work on Orbit, read [Contributing](CONTRIBUTING.md) and pick a [good first issue](https://github.com/orcaonmars/orbit-desktop/labels/good%20first%20issue). For a larger change, describe the workflow you want to improve before you write code.
+Read the [documentation](docs/README.md), the [FAQ](docs/FAQ.md) or [troubleshooting](docs/TROUBLESHOOTING.md). [Report a bug](https://github.com/orcaonmars/orbit-desktop/issues/new/choose) without keys or private files, and a security problem [privately](SECURITY.md). To help out, read [Contributing](CONTRIBUTING.md) and pick a [good first issue](https://github.com/orcaonmars/orbit-desktop/labels/good%20first%20issue).
 
 ## License
 
-Orbit Desktop is released under the [Apache License 2.0](LICENSE). Orbit is made by [Orcaonmars](https://github.com/orcaonmars).
+[Apache License 2.0](LICENSE). Made by [Orcaonmars](https://github.com/orcaonmars).
