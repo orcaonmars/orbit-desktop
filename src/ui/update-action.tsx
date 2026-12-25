@@ -28,7 +28,7 @@ export function UpdateAction({ busy, hasDrafts, notify }: {
     } catch { notify(uiText(en.l10n_orbit_couldn_t_restart_try_again_later)); }
     finally { setRestarting(false); }
   }
-  return ready ? <button type="button" className="restart-update" disabled={busy || restarting}
+  return ready ? <button type="button" className="primary restart-update" disabled={busy || restarting}
     title={busy ? uiText(en.finish_or_pause_your_work_before_restarting) : uiText(en.restart_orbit_to_install_the_downloaded_update)}
     onClick={() => void restart()}>{restarting ? uiText(en.restarting) : uiText(en.restart_to_update)}</button> : null;
 }

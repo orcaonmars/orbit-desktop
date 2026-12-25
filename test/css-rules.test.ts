@@ -74,3 +74,17 @@ it('gives a field its look in one place', () => {
     '4 field look outside the one input rule: background: var(--bg)',
   ]);
 });
+
+it('keeps the accent for links, focus and progress', () => {
+  expect(problems(`.text-link { color:var(--accent); }
+.a:focus-visible { border-color:var(--accent); }
+.todo-meter > span { background:var(--accent); }
+.primary { background:var(--accent-fill); }
+.b:hover { color:var(--accent); }
+.c { border-inline-start:2px solid var(--accent); }
+.d { background:color-mix(in srgb, var(--accent) 7%, var(--raised)); }`)).toEqual([
+    '5 accent on something other than a link, focus or progress: color: var(--accent)',
+    '6 accent on something other than a link, focus or progress: border-inline-start: 2px solid var(--accent)',
+    '7 accent on something other than a link, focus or progress: background: color-mix(in srgb, var(--accent) 7%, var(--raised))',
+  ]);
+});

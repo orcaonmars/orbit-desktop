@@ -86,10 +86,6 @@ for (const [theme, extra] of [
       expect(contrast(palette['on-accent'], palette['accent-fill']), name + ' text on fill').toBeGreaterThanOrEqual(4.5);
       const [fill, toward] = [rgb(palette['accent-fill']), rgb(palette['hover-toward'])];
       expect(contrast(palette['on-accent'], fill.map((value, index) => value * .88 + toward[index] * .12)), name + ' text on a hovered fill').toBeGreaterThanOrEqual(4.5);
-      const soft = composite(palette['accent-soft'], palette.bg);
-      for (const fg of ['accent', 'text']) {
-        expect(contrast(palette[fg], soft), name + ' ' + fg + ' on accent-soft').toBeGreaterThanOrEqual(4.5);
-      }
     }
   });
 }

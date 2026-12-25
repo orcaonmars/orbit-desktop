@@ -91,7 +91,7 @@ describe('Canvas editing', () => {
     expect(html).toContain('aria-label="Edit artifact source"');
     expect(html).toContain('>draft text</textarea>');
     expect(html).toContain('>Discard</button>');
-    expect(html).toContain('<button class="text-action canvas-save-edit" type="button">Save changes</button>');
+    expect(html).toContain('<button class="primary" type="button">Save changes</button>');
     expect(html).not.toContain('>Copy</button>');
     expect(html).toContain('aria-label="Close canvas" title="Close canvas" disabled=""');
     expect(count(html, 'disabled="" aria-label="Previous canvas version"') + count(html, 'disabled="" aria-label="Next canvas version"')).toBe(2);
