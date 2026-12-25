@@ -23,6 +23,7 @@ const encoded = (text: string) => Buffer.from(text, 'utf16le').toString('base64'
 
 const dangerous: Record<Exclude<Danger, 'custom'>, string[]> = {
   shutdown: [
+    'init 0', 'init 6', 'telinit 0',
     'shutdown /r /t 0', 'SHUTDOWN.EXE -s', 'C:\\Windows\\System32\\shutdown.exe /s', '& "C:\\Windows\\System32\\shutdown.exe" /s', "& 'shutdown' /s",
     'Stop-Computer -Force', 'Restart-Computer', 'npm test; shutdown /s', 'npm test && shutdown /s', 'npm test || shutdown /s', 'echo hi | shutdown /s', 'npm test & shutdown /s',
     's`hut`down /s', "shut'down' /s", 'cmd /c shutdown /s', 'cmd.exe /d /s /c "shutdown /s"', 'cmd /cshutdown /s', 'cmd /c "shut^down /s"', 'cmd /c "shutdown/s"',
@@ -38,15 +39,18 @@ const dangerous: Record<Exclude<Danger, 'custom'>, string[]> = {
     'git rebase --exec "reboot" main', 'git submodule foreach --recursive reboot', 'find . -name x -exec reboot ;', 'forfiles /c "cmd /c shutdown /s"',
   ],
   service: [
+    'sc stop wuauserv', 'chkconfig nginx off', 'nssm remove x',
     'systemctl restart nginx', 'systemctl --user stop app', 'wsl systemctl disable ssh', 'service nginx stop', '/etc/init.d/nginx restart', 'sc.exe stop Spooler', 'sc \\\\pc delete x',
     'net stop Spooler', 'NET.EXE START Spooler', 'Stop-Service Spooler', 'Get-Service x | Stop-Service', 'Set-Service x -StartupType Disabled', 'spsv x', 'launchctl unload x.plist',
   ],
   disk: [
+    'diskutil eraseDisk JHFS+ x disk2', 'zpool destroy tank', 'zfs destroy tank/x', 'manage-bde -off C:', 'wbadmin delete catalog',
     'diskpart /s x.txt', 'format D: /q', 'cmd /c format D: /y', 'Format-Volume -DriveLetter D', 'Clear-Disk -Number 1', 'Remove-Partition -DriveLetter D', 'Initialize-Disk 1',
     'wsl mkfs.ext4 -L data /dev/sdb1', 'fdisk /dev/sda', 'parted /dev/sda rm 1', 'dd if=/dev/zero of=/dev/sda bs=1M', 'bash -c "wipefs -a /dev/sda"', 'bcdedit /set testsigning on',
     'wsl --unregister Ubuntu', 'vssadmin delete shadows /all', 'cipher /w:C',
   ],
   container: [
+    'docker container rm web', 'docker volume prune -f', 'docker system reset', 'docker-compose down -v', 'docker compose rm -f', 'podman rm -f web',
     'docker rm app', 'docker rmi demo:latest', 'docker system prune -f', 'docker.exe --context prod rm -f app', 'docker -H tcp://x container rm app', 'docker volume prune', 'docker image rm x',
     'docker compose down -v', 'docker-compose -f a.yml down --volumes', 'docker compose rm -sf', 'podman rm x', 'docker ps -aq | xargs docker rm', 'docker rm $(docker ps -aq)', 'docker builder prune', 'wmic process call create "docker rm x"',
   ],
@@ -83,6 +87,7 @@ const dangerous: Record<Exclude<Danger, 'custom'>, string[]> = {
     'cd HKLM:\\Software; Remove-Item x', "[Microsoft.Win32.Registry]::LocalMachine.DeleteSubKeyTree('x')",
   ],
   firewall: [
+    'ufw disable', 'nft flush ruleset',
     'netsh advfirewall set allprofiles state off', 'netsh firewall set opmode disable', 'netsh advfirewall firewall add rule name=x dir=in action=allow', 'New-NetFirewallRule -DisplayName x', 'Set-NetFirewallProfile -Enabled False',
     'Remove-NetFirewallRule -All', 'Disable-NetFirewallRule x', 'wsl ufw disable', 'bash -c "iptables -F"', 'wsl iptables -t nat -A x', 'wsl nft flush ruleset', 'cmd /c "netsh advfirewall reset"', 'wsl firewall-cmd --add-port=80/tcp', 'pfctl -d',
   ],
@@ -119,14 +124,14 @@ const dangerous: Record<Exclude<Danger, 'custom'>, string[]> = {
     'find / -name x -delete', 'find .. -name x -exec rm -rf {} +', 'robocopy empty C:\\x /MIR', "[IO.Directory]::Delete('C:\\x', $true)", 'python -c "import shutil; shutil.rmtree(\'C:/x\')"',
     'Remove-Item src,C:\\x -Recurse', 'Remove-Item build\\*\\..\\..\\.. -Recurse', 'rm -rf \\\\server\\share\\x', 'Remove-Item HKCU:\\Software\\x -Recurse',
   ],
-  database: ['mysqladmin drop shop', 'mysqladmin -u root drop shop', 'dbmate drop',
+  database: ['docker exec db psql -c "DROP TABLE x"', 'docker run --rm postgres psql -c "DROP TABLE x"', 'kubectl -n prod exec db -- mysql -e "drop database shop"', 'mysqladmin drop shop', 'mysqladmin -u root drop shop', 'dbmate drop',
     'psql -c "DROP TABLE users"', 'psql -c "drop   table if exists users"', 'psql --command="TRUNCATE users"', 'mysql -e "TRUNCATE TABLE users" demo', 'mysql -e"DROP DATABASE demo"', 'sqlite3 app.db "DROP TABLE users;"',
     'sqlcmd -Q "DROP DATABASE demo"', 'Invoke-Sqlcmd -Query "DROP TABLE x"', 'psql -c "ALTER TABLE a DROP COLUMN b"', 'psql -c "DROP/**/TABLE x"', 'echo "DROP TABLE users" | psql', "'DROP TABLE users;' | sqlite3 app.db",
     'docker exec db psql -U me -c "DROP TABLE users"', 'docker compose exec -T db sh -c "mysql -e \'DROP TABLE x\'"', 'kubectl exec pod -- psql -c "DROP TABLE x"', 'bash -c "psql <<< \'DROP TABLE x\'"',
     'npx prisma migrate reset', 'npx prisma db push --force-reset', 'rails db:drop', 'bundle exec rake db:reset', 'php artisan migrate:fresh', 'php artisan db:wipe', 'python manage.py flush', 'dropdb demo',
     'dotnet ef database drop', 'npx sequelize-cli db:drop', 'flyway clean', "python -c \"import sqlite3; sqlite3.connect('a.db').execute('DROP TABLE x')\"",
   ],
-  hidden: ['git -c remote.origin.push=+refs/heads/*:refs/heads/* push', 'git --config-env=alias.x=CMD x',
+  hidden: ['regedit /s x.reg', 'git -c remote.origin.push=+refs/heads/*:refs/heads/* push', 'git --config-env=alias.x=CMD x',
     '& $command', '& (Get-Content x.txt)', 'iex $code', 'Invoke-Expression (Get-Content x.txt -Raw)', 'powershell -Command $code', 'powershell -EncodedCommand $code', 'powershell -enc notbase64!', 'cmd /c %CODE%',
     'bash -c "$CODE"', 'Get-Content x.txt | iex', 'rm -rf "build', 'bash -c "echo (a"', 'git config alias.x "push --force"', 'type x.txt | cmd', 'cat x.sh | bash', 'Start-Process $program', 'Set-Alias x shutdown; x /s', 'git -c alias.x="push --force" x', "[scriptblock]::Create($x)", 'git $verb --force',
   ],
@@ -171,6 +176,7 @@ describe('commands that always need a person', () => {
 });
 
 const ordinary = [
+  'docker system df', 'docker exec web ls', 'kubectl replace -f x.yml', 'init 3', 'service --status-all', 'sc query wuauserv', 'chkconfig --list', 'ufw status', 'nft list ruleset', 'regedit', 'diskutil list', 'zfs list', 'manage-bde -status', 'vssadmin list shadows',
   'dbmate up', 'mysqladmin status', 'flyway migrate', 'git submodule update --init', 'git submodule status', 'git bisect start', 'git rebase -i main',
   'mv .git/hooks/pre-commit x', 'rm -- -rf',
   // Only options, with no command after them.
