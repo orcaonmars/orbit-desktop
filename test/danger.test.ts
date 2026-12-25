@@ -262,6 +262,16 @@ it('checks what an external tool is asked to run, not what it is asked to find o
   expect(toolDangers('web_search', { query: 'how to drop table in postgres' })).toEqual([]);
   expect(toolDangers('run_tests', { pattern: '*.ts', path: 'service' })).toEqual([]);
   expect(toolDangers('get_weather', {})).toEqual([]);
+  // A tool that types into a running shell, a command line under another key, and code for an interpreter.
+  expect(toolDangers('interact_with_process', { pid: 4, input: 'git push -f' })).toEqual(['force']);
+  expect(toolDangers('interact_with_process', { pid: 4, input: 'npm test' })).toEqual([]);
+  expect(toolDangers('tmux_send_keys', { keys: 'git push -f Enter' })).toEqual(['force']);
+  expect(toolDangers('process_start', { cmdline: 'git push -f' })).toEqual(['force']);
+  expect(toolDangers('run_python', { code: "import os; os.system('git push -f')" })).toEqual(['force']);
+  expect(toolDangers('python_repl', { code: "import shutil; shutil.rmtree('.git')" })).toContain('gitfolder');
+  expect(toolDangers('notebook_run', { source: "cur.execute('DROP TABLE users')" })).toEqual(['database']);
+  expect(toolDangers('python_repl', { code: "import pandas as pd\ndf = pd.read_csv('x.csv')\nprint(df.head())" })).toEqual([]);
+  expect(toolDangers('code_search', { code: "rmtree('.git')" })).toEqual([]);
 });
 
 it('never lets a saved permission answer for one of these actions', () => {

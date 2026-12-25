@@ -1069,7 +1069,8 @@ export function programDangers(command: string, args: readonly string[], directo
   return collect((found, line) => launch([command, ...args].map(plain), { found, line, root: directory, base: known ? directory : undefined, dialect: 'sh', depth: 0 }));
 }
 
-const commandKey = /^(?:commands?|cmd|commandline|script|shell|exec|program|executable|run)$/;
+const commandKey = /^(?:commands?|cmd|cmdline|commandline|script|shell|exec|program|executable|run)$/;
+const codeKey = /^(?:code|source|snippet|program)$/;
 const sqlKey = /^(?:sql|query|queries|statements?)$/;
 const nameParts = (name: string) => name.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase().split(/[^a-z0-9]+/);
 const label = (key: string) => key.toLowerCase().replace(/[^a-z]/g, '');
@@ -1081,7 +1082,9 @@ const label = (key: string) => key.toLowerCase().replace(/[^a-z]/g, '');
  */
 export function toolDangers(tool: string, input: unknown, directory?: string): Danger[] {
   const names = nameParts(tool);
-  const runs = names.some(part => /^(?:run|exec|execute|shell|bash|sh|terminal|powershell|pwsh|cmd|command|console|spawn|ssh)$/.test(part));
+  // `interact_with_process` and `tmux_send_keys` type into a shell that is already running.
+  const runs = names.some(part => /^(?:run|exec|execute|shell|bash|sh|terminal|powershell|pwsh|cmd|command|console|spawn|ssh|process|tmux|pty|tty)$/.test(part));
+  const evaluates = runs || names.some(part => /^(?:python|py|python3|node|nodejs|javascript|js|typescript|ts|deno|bun|ruby|php|perl|repl|interpreter|eval|evaluate|jupyter|notebook|kernel)$/.test(part));
   const queries = names.some(part => /^(?:sql|query|queries|db|database|postgres|postgresql|mysql|sqlite|mariadb|execute)$/.test(part));
   return collect(found => {
     const text = (value: string, key: string) => {
@@ -1090,6 +1093,10 @@ export function toolDangers(tool: string, input: unknown, directory?: string): D
         for (const dialect of ['ps', 'cmd', 'sh'] as const) {
           for (const danger of commandDangers(value, directory, dialect, false)) if (isCommand || danger !== 'hidden') found.add(danger);
         }
+      }
+      // Code for an interpreter: what it starts, deletes or sends to a database.
+      if (codeKey.test(key) && evaluates) {
+        for (const danger of programDangers('python', ['-c', value], directory, false)) if (danger !== 'hidden') found.add(danger);
       }
       if (sqlKey.test(key) || queries || isCommand) {
         const sql = sqlText(value);
