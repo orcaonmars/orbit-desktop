@@ -194,6 +194,7 @@ if (flow === 'shortcuts') {
 handle('phoneStatus',()=>phone);
 handle('ollamaStatus',()=>({state:'running',models:['Museum fixture']}));
 handle('probeLocal',()=>['Museum fixture']);
+handle('localContext',()=>undefined);
 // Closing Settings resets the preview. This offline fixture never enables Drive.
 handle('driveEnable',enabled=>{assert.equal(enabled,false);});
 handle('testConnection',(connection,key)=>{ assert.equal(connection.model,'Museum fixture'); assert.ok(!key); return 'The in-process model is ready.'; });

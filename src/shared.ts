@@ -644,6 +644,8 @@ export interface Orbit {
   /** Opens the provider's own API key page in the browser. */
   openKeyPage(kind: ProviderKind): Promise<Reply<void>>;
   onOllamaProgress(listener: (event: OllamaProgress) => void): () => void;
+  /** The context a local server loaded this model with, or nothing when it isn't loaded or doesn't say. */
+  localContext(connection: string, model: string): Promise<Reply<number | undefined>>;
   probeLocal(kind: LocalProviderKind): Promise<Reply<string[]>>;
   /** Whether Ollama passes this model's requests on to its own servers. */
   cloudModel(model: string): Promise<Reply<boolean>>;

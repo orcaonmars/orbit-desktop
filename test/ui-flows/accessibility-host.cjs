@@ -120,6 +120,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
   replace('allowed', () => ({ offers: scene === 'edit-offer' ? ['fixture'] : [], grants: scene === 'allowed' || scene === 'edit-offer'
     ? ['npm run lint', 'npm test'].slice(0, scene === 'allowed' ? 1 : 2).map(command => ({ id: command, folderId: 'fixture', folder: 'D:\\Projects\\guide', command, granted: 1, used: 1 })) : [] }));
   replace('initial', () => { if (scene === 'load-error') throw new Error('Orbit could not read its saved chats.'); if (scene === 'phone-work') setTimeout(() => send('phoneAction', 'fixture-chat', 'approved'), 500); return state; });
+  replace('localContext', () => scene === 'small-context' ? 8192 : undefined);
   replace('fleetSnapshot', fleet);
   replace('reduceMotion', value => { state.reduceMotion = value; });
   replace('fleetAccess', request => {
@@ -266,6 +267,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
       task.goal = { text: 'Add the tide times to the field guide and check every link in it', ms: 725_000 };
       if (name === 'goal-held') { task.steps = task.steps.filter(step => step.status !== 'pending'); add(task, task.messages.at(-1).id, { id: 'held', role: 'assistant', text: 'The first two pages are done.', status: 'cancelled' }); }
     }
+    if (name === 'small-context') state.threads.find(item => item.id === 'fixture-chat').usedTokens = 8300;
     if (name === 'nearly-full') { state.connections.find(item => item.id === 'fixture-lm').contextTokens = 200_000; state.threads.find(item => item.id === 'fixture-chat').usedTokens = 184_300; }
     if (name === 'budget') markBudgetReached(state.threads[0].messages.at(-1), state.threads[0], state.connections[0]);
     for (const key of Object.keys(phone)) delete phone[key];

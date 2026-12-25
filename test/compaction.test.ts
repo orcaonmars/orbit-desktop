@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { Message } from '../src/shared';
 import { activeSummary, compactionCut, contextTurns, estimateContext, estimateTokens, shouldCompact,
   summaryTurnId, transcriptForSummary, validSummary } from '../src/main/compaction';
-import { shortCount } from '../src/ui/short-count';
+import { nextRequest, shortCount } from '../src/ui/short-count';
 import { summarizedView } from '../src/ui/summary-view';
 
 const turn = (id: string, role: Message['role'], text = id): Message => ({ id, role, text, status: 'done' });
@@ -78,6 +78,11 @@ it('validates saved summaries', () => {
 
 it('shortens token counts', () => {
   expect([0, 999, 1000, 7200, 45_249, 99_960, 200_000, 999_499, 999_500, 1_000_000, 1_250_000].map(shortCount)).toEqual(['0', '999', '1k', '7.2k', '45.2k', '100k', '200k', '999k', '1M', '1M', '1.3M']);
+});
+
+it('estimates the next request from the last count, or from the words when there is none', () => {
+  expect(nextRequest(4000, [], 'x'.repeat(360))).toBe(4100);
+  expect(nextRequest(undefined, [{ text: 'x'.repeat(720) }, { text: 'x'.repeat(720), displayOnly: true }], '')).toBe(200);
 });
 
 it('puts the summary where it takes over and keeps the originals behind it', () => {
