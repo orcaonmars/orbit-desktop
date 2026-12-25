@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { commandEnvironment, outputForModel, changesGit, reviewSandboxCommand, reviewShellCommand, reviewTaskCommand, runShellCommand } from '../src/main/shell';
+import { commandEnvironment, outputForModel, changesGit, reviewSandboxCommand, reviewShellCommand, reviewTaskCommand, runShellCommand, sandboxLimit } from '../src/main/shell';
 
 const root = 'C:\\work\\demo';
 const risks = (source: string) => {
@@ -31,6 +31,13 @@ it('refuses commands that change .git and leaves the ones that read it', () => {
   for (const command of ['git status --short', 'git log -5', 'git diff', 'git branch', 'git branch -a', 'git branch --show-current', 'git tag -l', 'git remote -v', 'git stash list',
     'git worktree list', 'git init', 'git show HEAD', 'echo git commit', 'npm run git add']) expect(changesGit(command), command).toBe(false);
   expect(reviewSandboxCommand('git status', root).blocked).toBeUndefined();
+});
+
+it('explains failures that come from the sandbox and no others', () => {
+  expect(sandboxLimit('Error: spawn EPERM\n    at ChildProcess.spawn')).toContain('Vitest, Jest and Vite');
+  expect(sandboxLimit('Error: spawnSync C:\\Program Files\\nodejs\\node.exe EPERM')).toContain('own terminal');
+  expect(sandboxLimit('curl: (35) schannel: AcquireCredentialsHandle failed: SEC_E_NO_CREDENTIALS (0x8009030e)')).toContain('https');
+  for (const other of ['EPERM: operation not permitted, unlink a.txt', 'Error: spawn ENOENT', '2 tests failed', '']) expect(sandboxLimit(other)).toBeUndefined();
 });
 
 it('never runs elevated commands', () => {
