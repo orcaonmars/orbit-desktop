@@ -4,7 +4,7 @@
 
 In **Settings > Screen and voice control > Advanced**, find **Check Drive setup** and check the selected connection's destination before starting. Use
 **Check this PC** if the Windows helper isn't starting. This checks the signed-in desktop
-without capture, input or a provider request. For an online model check, use **Test connection**
+without capture, input or a provider request. For an online model check, use **Test model**
 in Settings.
 
 ## Open Drive quickly on Windows
@@ -182,7 +182,7 @@ Rejected, uncertain or multiple phrases stop there. Check the words, then choose
 or **Discard**. The text fills the request box but cannot start a screen session.
 
 On a connection with a compatible audio transcription endpoint you can instead select
-**With the selected connection** and choose a transcription model. Only **Send audio to
+**With the selected model** and choose a transcription model. Only **Send audio to
 transcribe** sends the clip to that connection. Listen for background speech yourself: detection
 can miss words, and no automatic filter can certify audio as safe. Never dictate credentials,
 private information or secrets. No recording is sent if local recognition fails.
@@ -304,7 +304,7 @@ Physical Windows checks are separate from automated fixture coverage.
 | --- | --- | --- |
 | Hosted and local model selection | Hosted OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Vercel gateway; Ollama, LM Studio, vLLM and compatible servers; signed-in ChatGPT plan | Orbit's configured provider and local connection options. Compatible servers use the shared adapter when appropriate; no claim of a dedicated adapter for every vendor. Existing sign-in integration does not read CLI auth files. |
 | Accounts and provider catalogs | OS-protected keys, separate account choice, environment wiring for terminal clients, live and cached model catalogs, provider pings | Orbit's OS-protected storage, provider bindings and connection tests. Ollama discovery and model pulls are shared app settings. No new environment-based key import, remote provider probe on view open, or unreviewed second destination. |
-| Setup, permissions and offline demo | Native permission walkthrough, data disclosure, permission doctor and plain next steps, repeat onboarding, scripted no-key demo | Drive setup check validates the signed-in desktop without reading it, shows the selected destination, and links the user back to Test connection. Three offline Settings fixtures show a highlight, a review and an app denial without model, capture or input. |
+| Setup, permissions and offline demo | Native permission walkthrough, data disclosure, permission doctor and plain next steps, repeat onboarding, scripted no-key demo | Drive setup check validates the signed-in desktop without reading it, shows the selected destination, and links the user back to Test model. Three offline Settings fixtures show a highlight, a review and an app denial without model, capture or input. |
 | Instant commands | Scroll, scroll again, next/previous tab, zoom, key chords, pointer clicks, typing, opening apps/files/sites and mail drafts | Exact named controls, visible navigation buttons and tabs, bounded scroll including small increments, and reviewed literal typing. Tab and zoom shortcuts in programs known to keep to them, and opening an app that is on the owner's own list. No implicit replay, other key chords, pointer gestures, link launch, or shell commands. |
 | Streamed planner | Line-based commands, streamed preview and dispatch, settled-state checks, numbered accessibility references, pointer and coordinate fallback | Starts after Start, never on speech that is still being heard. Up to six complete lines per reply, each checked against the current window and its own level before it runs. Any change drops the rest. A place in a picture counts only when it lands on a listed control. No executing a partial line, bare coordinate or held gesture. |
 | Separate decision and pointer models | Offline heuristics; structured decisions; dedicated decision backends; optional Dexter pointer grounding, additional provider selection | Local deterministic app, control and approval checks. No other model can grant permission or receive a second copy of a screen for risk or pointer decisions. |

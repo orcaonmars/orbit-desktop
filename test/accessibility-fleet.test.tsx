@@ -99,9 +99,9 @@ describe('fleet prompts', () => {
   it('names the approval prompt and lets it take focus', () => {
     const waiting = task('a', 'needs-attention', { approval: { id: 'p1', summary: 'Run a command', kind: 'run_command', detail: 'npm test', params: {} } as FleetTask['approval'] });
     const html = renderFleet({ snapshot: snapshot({ tasks: [waiting] }) });
-    expect(html).toContain('<div class="fleet-approval approval" role="group" id="fleet-approval-a" tabindex="-1" aria-label="Approval for Task a">');
+    expect(html).toContain('<div class="fleet-approval approval" role="group" id="fleet-approval-a" tabindex="-1" aria-label="Permission for Task a">');
     expect(fleetPromptTarget(waiting)).toBe('fleet-approval-a');
-    expect(fleetTaskStatus(waiting)).toBe('Waiting for your approval');
+    expect(fleetTaskStatus(waiting)).toBe('Needs you');
   });
 
   it('sends focus to the answer box of a question', () => {
@@ -167,7 +167,7 @@ describe('settings groups', () => {
       expect(html).toContain('<h2 id="' + id + '">');
     }
     expect(html).toContain('class="quick-settings" role="group" aria-label="Quick ask"');
-    expect(html).toContain('class="form-grid" role="group" aria-label="Connection details"');
+    expect(html).toContain('class="form-grid" role="group" aria-label="Model details"');
   });
 });
 

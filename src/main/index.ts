@@ -564,7 +564,7 @@ function chatMessage(thread: Thread, id: unknown, role?: Message['role']) {
 
 function chatConnection(thread: Thread, model?: string) {
   const selected = state.connections.find(item => item.id === (thread.model ? thread.connectionId : state.activeConnection));
-  if (!selected) throw new Error('Choose a model connection in Settings first.');
+  if (!selected) throw new Error('Choose a model in Settings first.');
   return { ...selected, model: model ?? thread.model ?? selected.model };
 }
 
@@ -680,7 +680,7 @@ async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeo
       signal.throwIfAborted();
       const current = browserReview(thread, step);
       if (current.connection.id !== connection.id || providerBinding(current.connection) !== providerBinding(connection))
-        throw new Error('The connection changed. Request a new screenshot.');
+        throw new Error('The model changed. Request a new screenshot.');
       const png = current.page.preview.take(step.id, current.page.revision(), current.connection, pageReceipt);
       return describeBrowserFrame(current.connection, key, png, signal);
     }
@@ -1570,7 +1570,7 @@ async function startAct(thread: Thread, revision?: string, choice: PlanChoice = 
   const plan = actPlan(thread);
   const connectionForPlan = () => state.connections.find(item => item.id === (thread.connectionId ?? state.activeConnection));
   const connection = connectionForPlan();
-  if (!plan || !connection) throw new Error('A numbered plan, workspace and model connection are required.');
+  if (!plan || !connection) throw new Error('A numbered plan, workspace and model are required.');
   if (revision !== undefined && revision !== plan.reply.id) throw new Error('The plan changed. Review it before starting Act.');
   await needTrust(thread);
   await taskWorkspace(thread);
@@ -1908,7 +1908,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const connection = state.connections.find(item => item.id === state.activeConnection);
     if (fixtureMode || !drive.available || !window?.isFocused() || dictationSession !== undefined) {
       talk.discard();
-      throw new Error('Enable Drive with a compatible connection and stop voice typing first.');
+      throw new Error('Turn on Drive with a compatible model and stop voice typing first.');
     }
     if (action === 'hold') { await talk.hold(drive.available, connection, options); return ''; }
     if (action === 'release') return talk.release();
@@ -2001,7 +2001,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const text = expectText(input && typeof input === 'object' ? (input as { text?: unknown }).text : input, 64_000).trim();
     if (snipId !== undefined && (!quickSnip || snipId !== quickSnip.id)) throw new Error('That snip is no longer available. Take it again.');
     const connection = state.connections.find(item => item.id === state.activeConnection);
-    if (!connection?.model) throw new Error('Choose a model connection in Settings first.');
+    if (!connection?.model) throw new Error('Choose a model in Settings first.');
     const attachments = snipId !== undefined && quickSnip ? [quickSnip] : [];
     // Once sent, the snip belongs to the chat like any other photo.
     if (attachments.length) quickSnip = undefined;
@@ -2076,7 +2076,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   });
   channel('setModel', async (id, choice, threadId) => {
     const connection = state.connections.find(item => item.id === id);
-    if (!connection) throw new Error('Choose a saved connection.');
+    if (!connection) throw new Error('Choose a saved model.');
     const model = expectText(choice, 256).trim();
     if (!model) throw new Error('Choose a model.');
     const thread = threadId === undefined ? undefined : findThread(threadId);
@@ -2266,7 +2266,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     return project;
   });
   channel('model', async id => {
-    if (!state.connections.some(item => item.id === id)) throw new Error('Choose a saved connection.');
+    if (!state.connections.some(item => item.id === id)) throw new Error('Choose a saved model.');
     photoReviews.invalidate();
     relayReviews.invalidate();
     state.activeConnection = id as string;
@@ -2425,7 +2425,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
       throw new Error('This run is no longer paused.');
     }
     const saved = budgetConnection(state, thread);
-    if (!saved) throw new Error('The original connection or model changed. Send a new message to use the current one.');
+    if (!saved) throw new Error('The original model changed. Send a new message to use the current one.');
     if (thread.mode !== 'chat') {
       await taskWorkspace(thread);
       if (thread.messages.at(-1) !== last || replyBusy(thread) || !budgetConnection(state, thread)) throw new Error('This task changed.');
@@ -3359,7 +3359,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     if (thread) canChangeChat(thread);
     const connection = thread ? selectedModel(thread, chatConnection(thread))
       : state.connections.find(item => item.id === state.activeConnection);
-    if (!connection || connection.id !== connectionId) throw new Error('Check the photo connection again.');
+    if (!connection || connection.id !== connectionId) throw new Error('Check the photo model again.');
     return photoReviews.prepare({ chat: thread?.id ?? '', connection, question: expectText(input, 64_000).trim(),
       files: draftPhotos(ids, thread?.temporary) });
   });
@@ -4256,7 +4256,7 @@ async function ready() {
   setNeverRun(state.neverRun);
   drafts = new ComposerDrafts(state, snapshot => fixtureMode ? Promise.resolve() : storage.writeDrafts(snapshot), error => {
     diagnostics?.record('save-failed');
-    if (window && !closingUploads && error instanceof SaveError) offerReload(window, error.message, undefined, 'OK');
+    if (window && !closingUploads && error instanceof SaveError) offerReload(window, error.message, undefined, 'Close');
   });
   if (!fixtureMode) {
     drafts.restore(await storage.readDrafts());
@@ -4335,7 +4335,7 @@ async function ready() {
     // The saved accent, so the opening screen never shows another one first.
     await window.loadURL(origin + '/?accent=' + state.accent);
     if (storage.draftsReadOnly && !storage.sessionOnly) {
-      offerReload(window, 'Orbit couldn’t open saved drafts. Copy any new drafts before closing Orbit, then try again.', undefined, 'OK');
+      offerReload(window, 'Orbit couldn’t open saved drafts. Copy any new drafts before closing Orbit, then try again.', undefined, 'Close');
     }
     if (state.zoom && zoomLevels.includes(state.zoom)) window.webContents.setZoomFactor(state.zoom);
     void recoverChats().catch(() => undefined);
@@ -4406,7 +4406,7 @@ function mainFailure(event: DiagnosticEvent, reason?: unknown) {
   if (!(reason instanceof SaveError)) { diagnostics?.record(event); crashes?.record(event, reason); }
   // Once the window is up, a stray error should not close Orbit and lose what is on screen.
   if (event !== 'startup-failed' && window && !window.isDestroyed() && !fixtureMode) {
-    if (reason instanceof SaveError) offerReload(window, reason.message, undefined, 'OK');
+    if (reason instanceof SaveError) offerReload(window, reason.message, undefined, 'Close');
     else offerReload(window, mainProblemMessage, 'Reload', 'Keep working');
     return;
   }

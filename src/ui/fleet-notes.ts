@@ -23,7 +23,7 @@ export const localAgentNote = (text: string, name: string) => {
 export function localFleetNote(text: string): string {
   const fixed = FLEET_NOTES.find(value => value === text);
   if (fixed) return uiText(fixed);
-  const stalled = /^No response for (\d+) seconds\. Retrying with the checkpoint\.$/.exec(text);
+  const stalled = /^No reply for (\d+) seconds\. Retrying with the checkpoint\.$/.exec(text);
   if (stalled) return uiText(en.l10n_no_response_for_0_seconds_retrying_with_the_chec, stalled[1]);
   const resting = /^All keys are resting\. The next one is free in (\d+) seconds\.$/.exec(text);
   if (resting) return uiText(en.l10n_all_keys_are_resting_the_next_one_is_free_in_0_s, resting[1]);

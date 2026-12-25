@@ -11,8 +11,8 @@ describe('links from an error to a setting', () => {
     expect(settingFor(statusMessage(404))).toEqual(['connection-url', 'settings-connection']);
     expect(settingFor(statusMessage(400))).toEqual(['connection-model', 'settings-connection']);
     expect(settingFor(reachErrorMessage({ code: 'ENOTFOUND' })!)).toEqual(['connection-url', 'settings-connection']);
-    expect(settingFor('Choose a model connection in Settings first.')).toEqual(['settings-connection']);
-    expect(settingFor('Sign in with ChatGPT in Settings before using this connection.')).toEqual(['settings-connection']);
+    expect(settingFor('Choose a model in Settings first.')).toEqual(['connection-model', 'settings-connection']);
+    expect(settingFor('Sign in with ChatGPT in Settings before using this model.')).toEqual(['settings-connection']);
   });
 
   it('goes to the section for keys, servers, web pages and Drive', () => {

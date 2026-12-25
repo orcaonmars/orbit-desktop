@@ -1,5 +1,5 @@
 /** Where people fix a model connection. Matches the heading in the Settings view. */
-export const connectionSettings = 'Settings > Model connection';
+export const connectionSettings = 'Settings > Models';
 
 /** A model that only takes text was sent an image. */
 export const noImagesMessage = 'This model can’t read images.';
@@ -336,7 +336,7 @@ export const screenErrorMessage = 'Something went wrong on this screen. Your cha
 const localProviders = new Set(['LM Studio', 'Ollama']);
 
 /**
- * A short message for a failed Settings > Test connection, naming the provider and the field to check.
+ * A short message for a failed Settings > Test model, naming the provider and the field to check.
  * It takes the text the main process sent back and leaves messages it cannot place to friendlyError.
  */
 export function connectionTestMessage(error: unknown, provider: string, model = '', keyField = true): string {
@@ -373,7 +373,7 @@ export function connectionTestMessage(error: unknown, provider: string, model = 
   return friendlyError(error, provider).message;
 }
 
-/** A short success line for Test connection that says which model answered. */
+/** A short success line for Test model that says which model answered. */
 export function connectionTestSuccess(provider: string, model: string | undefined, count: number): string {
   if (model) return `Connected to ${provider}. ${model} answered.`;
   return count ? `Connected to ${provider}. Choose a model from the list.` : `Connected to ${provider}, but it didn’t list any models. Type a model ID in the Model field.`;

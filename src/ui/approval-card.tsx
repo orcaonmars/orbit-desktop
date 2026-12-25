@@ -29,7 +29,7 @@ export function approvalQuestion({ name, params, changes }: Pick<ToolStep, 'name
     case 'read_file': return uiText(en.ask_read_file);
     case 'search_files': return uiText(en.ask_search_files);
     case 'list_files': return uiText(en.ask_list_folder);
-    default: return name.startsWith('mcp__') ? uiText(en.ask_use_tool, params.tool, params.server) : uiText(en.waiting_for_your_approval);
+    default: return name.startsWith('mcp__') ? uiText(en.ask_use_tool, params.tool, params.server) : uiText(en.flow_copy_17);
   }
 }
 
@@ -55,7 +55,7 @@ export default function ApprovalCard({ step, folder, messages, review, changes, 
   useLayoutEffect(() => shown?.(step.id), []);
   const well = (text: ReactNode, under?: ReactNode) => <div className="approval-object"><pre className="scroll">{text}</pre>{under && <p>{under}</p>}</div>;
   return <section className="approval review-card" aria-labelledby="review-operation-title">
-    <p className="approval-asker" role="status">{uiText(en.orbit)}<span className="visually-hidden">{uiText(en.waiting_for_your_approval)}</span></p>
+    <p className="approval-asker" role="status">{uiText(en.orbit)}<span className="visually-hidden">{uiText(en.flow_copy_17)}</span></p>
     <h2 id="review-operation-title">{approvalQuestion(step)}</h2>
     {changes ? <>
       {changes.length > 1 && well(changes.slice(0, 5).map(change => change.path).join('\n'), changes.length > 5 && uiText(en.approval_more, changes.length - 5))}

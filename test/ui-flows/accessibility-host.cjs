@@ -99,7 +99,7 @@ const schedule = { id: 'weekly', title: 'Weekly tide summary', repeat: 'weekly',
   runs: [{ at: now - 5e8, result: 'started', taskId: 'fx-task-3' }, { at: now - 1e7, result: 'failed', note: 'No key was free.' }] };
 
 const replies = {
-  error: { status: 'error', text: '', error: 'OpenAI turned down the API key. Check it in Settings > Model connection.' },
+  error: { status: 'error', text: '', error: 'OpenAI turned down the API key. Check it in Settings > Models.' },
   'unread-images': { status: 'error', text: '', error: 'This model can’t read images.' },
   stopped: { status: 'cancelled', text: 'Visit around low', budgetSource: 'fixture' },
   worked: { workedMs: 125_000 },
@@ -290,7 +290,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
     }
     if (name === 'drive-log') {
       const task = state.threads.find(item => item.steps?.some(step => step.status === 'pending'));
-      const output = 'Drive stopped. Check the window behind Orbit and the model connection. Done before that: Data · click 9; Sort · click 14; Type in control 30; down.';
+      const output = 'Drive stopped. Check the window behind Orbit and the model. Done before that: Data · click 9; Sort · click 14; Type in control 30; down.';
       task.steps = [{ id: 'drive-1', callId: 'drive-1', name: 'drive_app', params: { goal: 'Sort the visitors by date', preview: 'no' }, status: 'approved', output, turn: 'task-user', actions: driven, instructed: true }];
       add(task, task.messages.at(-1).id, { id: 'drive-result', role: 'tool', toolId: 'drive-1', text: output });
     }

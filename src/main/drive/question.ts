@@ -50,7 +50,7 @@ export async function answerWindow(connection: Connection, readKey: KeyReader, s
   signal.throwIfAborted();
   const key = !isLocalProvider(connection.kind) && connection.keyMask
     ? await readKey(connection.id, providerBinding(connection)) : undefined;
-  if (requiresProviderKey(connection.kind) && !key) return 'Check the connection in Settings before sharing a window.';
+  if (requiresProviderKey(connection.kind) && !key) return 'Check the model in Settings before sharing a window.';
   signal.throwIfAborted();
   const restore = access.hide();
   let reading: Reading;

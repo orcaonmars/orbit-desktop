@@ -39,7 +39,7 @@ describe('settings sections', () => {
   it('shows every section heading in order', () => {
     const html = render(defaultData());
     const headings = [...html.matchAll(/<h2(?: [^>]*)?>([^<]*)<\/h2>/g)].map(match => match[1]);
-    expect(headings).toEqual(['General', 'Model connection', 'Fleet keys', 'MCP servers', 'Screen and voice control', 'File and command approvals', 'Commands Orbit never runs', 'Full autonomy', 'Resume interrupted replies', 'Appearance', 'Personal', 'Memory', 'Profiles', 'Archived chats', 'About Orbit']);
+    expect(headings).toEqual(['General', 'Models', 'Fleet keys', 'MCP servers', 'Screen and voice control', 'Files and commands', 'Commands Orbit never runs', 'Full autonomy', 'Resume interrupted replies', 'Appearance', 'Personal', 'Memory', 'Profiles', 'Archived chats', 'About Orbit']);
   });
 
   it('offers update checks only in a copy that can update itself, and never turned on before an answer', () => {
@@ -65,8 +65,8 @@ describe('settings sections', () => {
   it('keeps safety switches and warnings out of Advanced', () => {
     const open = render(defaultData()).replace(/<details[\s\S]*?<\/details>/g, '');
     for (const text of ['Only these apps', 'Never these apps', 'Always refused: terminals, password managers', 'Let tasks use Drive', 'risky steps with F8',
-      'Enable Drive until I leave Settings', 'Commands wait for approval unless you allowed them', 'can still read files and use the network', 'You confirm every click',
-      'No approval can start these', 'This is a safety net, not a sandbox', 'Let the lead work without asking me', 'may charge again']) {
+      'Enable Drive until I leave Settings', 'Orbit asks before commands you haven’t allowed', 'can still read files and use the network', 'You confirm every click',
+      'Nothing can allow these', 'This is a safety net, not a sandbox', 'Let the lead work without asking me', 'may charge again']) {
       expect(open).toContain(text);
     }
     expect(render({ ...defaultData(), quickAsk: { enabled: true, key: quickKeys[0], snip: false } })).toContain('Nothing is sent until you do.');
@@ -105,8 +105,8 @@ describe('settings sections', () => {
   it('starts with no connection notice and both connection buttons enabled', () => {
     const html = render(defaultData());
     expect(html).not.toContain('id="connection-notice"');
-    expect(html).toMatch(/<button type="button" class="secondary">.*Test connection<\/button>/);
-    expect(html).toContain('<button class="primary">Save connection</button>');
+    expect(html).toMatch(/<button type="button" class="secondary">.*Test model<\/button>/);
+    expect(html).toContain('<button class="primary">Save model</button>');
     expect(html).toContain('Run setup again');
   });
 });
@@ -115,7 +115,7 @@ describe('settings model connection', () => {
   it('keeps the main fields and text size outside advanced controls', () => {
     const html = render(defaultData());
     const advanced = (section: string) => html.indexOf('<summary>Advanced<span class="visually-hidden"> · ' + section + '</span>');
-    const connection = advanced('Model connection');
+    const connection = advanced('Models');
     expect(connection).toBeGreaterThan(html.indexOf('name="provider-pass"'));
     expect(connection).toBeLessThan(html.indexOf('Context length (tokens)'));
     expect(html.indexOf('aria-label="Text size"')).toBeLessThan(advanced('Appearance'));
@@ -182,7 +182,7 @@ describe('settings model connection', () => {
     expect(html).toContain('Installed model<select disabled=""');
     expect(html).toContain('Refresh models');
     expect(html).not.toContain('name="provider-pass"');
-    expect(html).toMatch(/disabled="">Save connection/);
+    expect(html).toMatch(/disabled="">Save model/);
   });
 
   it('keeps Refresh models in the same group as the model it refreshes', () => {

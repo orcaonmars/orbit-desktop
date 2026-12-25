@@ -159,14 +159,14 @@ it.each(['reasoning_content', 'reasoning'])('streams %s separately from the answ
 it.each([
   [undefined, '', "Can’t reach Mock. Make sure it’s running, then try again."],
   [409, 'no models loaded', 'Mock is running, but no model is loaded. Load one, then try again.'],
-  [401, '', "Mock turned down the API key. Check it in Settings > Model connection."],
-  [403, '', "Mock turned down the API key. Check it in Settings > Model connection."],
+  [401, '', "Mock turned down the API key. Check it in Settings > Models."],
+  [403, '', "Mock turned down the API key. Check it in Settings > Models."],
   [429, '', "Mock says you’ve hit a limit. Wait a minute, then try again."],
   [400, 'This model does not support images', noImagesMessage],
   [400, '{"error":{"message":"API key expired. Please renew the API key.","status":"INVALID_ARGUMENT"}}',
-    "Mock turned down the API key. Check it in Settings > Model connection."],
-  [400, '{"error":{"message":"API key not valid. Please pass a valid API key."}}', "Mock turned down the API key. Check it in Settings > Model connection."],
-  [400, '{"error":{"message":"The api_key field is optional for this model."}}', "Mock rejected the request. Check the model in Settings > Model connection."],
+    "Mock turned down the API key. Check it in Settings > Models."],
+  [400, '{"error":{"message":"API key not valid. Please pass a valid API key."}}', "Mock turned down the API key. Check it in Settings > Models."],
+  [400, '{"error":{"message":"The api_key field is optional for this model."}}', "Mock rejected the request. Check the model in Settings > Models."],
 ])('explains provider failures without reflecting the response', (status, detail, message) => {
   expect(providerError('Mock', status, detail)).toBe(message);
 });
@@ -178,7 +178,7 @@ it('explains a wrong endpoint and a closed loopback listener', async () => {
     response.end('unused route');
   });
   await expect(streamChat(connection, undefined, [], AbortSignal.timeout(1000), () => {}))
-    .rejects.toThrow("Couldn’t find the model server at that address. Check the address and model in Settings > Model connection.");
+    .rejects.toThrow("Couldn’t find the model server at that address. Check the address and model in Settings > Models.");
   await new Promise<void>(resolve => { server!.close(() => resolve()); server!.closeAllConnections(); });
   server = undefined;
   await expect(streamChat(connection, undefined, [], AbortSignal.timeout(1000), () => {}))
@@ -193,7 +193,7 @@ it('handles hosted-style unauthorized replies through a loopback test double', a
     response.end('This server echoed ' + value);
   });
   await expect(streamChat(connection, value, [], AbortSignal.timeout(1000), () => {}))
-    .rejects.toThrow("Mock turned down the API key. Check it in Settings > Model connection.");
+    .rejects.toThrow("Mock turned down the API key. Check it in Settings > Models.");
 });
 
 it('reports the first-token wait while leaving Stop available', async () => {

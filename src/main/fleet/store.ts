@@ -15,6 +15,9 @@ const healthValues: FleetHealth[] = ['healthy', 'stalled', 'drifting', 'looping'
 const providerValues: (ProviderKind | 'any')[] = ['any', 'codex', 'lmstudio', 'ollama', ...keyedConnections];
 const idPattern = /^[a-zA-Z0-9_-]{1,64}$/;
 
+/** What a task says while a step you allowed runs. Tasks saved by earlier versions hold the second text. */
+const runningNotes = ['Running the step you allowed.', 'Running the approved step.'];
+
 type SharedFile = 'pool.json' | 'schedules.json' | 'agents.json' | 'environments.json';
 const sharedNames = { 'pool.json': 'keys', 'schedules.json': 'schedules', 'agents.json': 'agents', 'environments.json': 'environments' };
 
@@ -280,7 +283,7 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
   // Older records have no phase. Do not guess whether an automatic or approved step ran.
   // An agent can change files at any time, so one that was still running never continues by itself.
   const uncertain = task.effectInFlight === true || (task.provider === 'agent' && status === 'running') || (task.effectInFlight !== false && !task.approval && !task.question && status === 'running' &&
-    (task.healthNote === 'Running the approved step.' || task.autonomy === 'auto' || task.browse === 'allow'));
+    (runningNotes.includes(task.healthNote ?? '') || task.autonomy === 'auto' || task.browse === 'allow'));
   const canWait = !uncertain && status !== 'done' && status !== 'stopped';
   // No stored grant or body: rebuild the page review from the proposal. An uncertain read still waits for Resume.
   let readPage: string | undefined;

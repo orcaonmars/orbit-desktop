@@ -178,7 +178,7 @@ export class Storage {
     const record = credentialPrefix + JSON.stringify({ id, binding, key });
     if (this.platform === 'linux') return this.#atomic(credentialName(id), await sealWithKeyStore(safeStorage, record));
     if (!await safeStorage.isAsyncEncryptionAvailable())
-      throw new Error('Your system could not protect this credential. Unlock the system key store or choose a keyless connection.');
+      throw new Error('Your system could not protect this credential. Unlock the system key store or choose a model that needs no key.');
     const encrypted = await safeStorage.encryptStringAsync(record);
     await this.#atomic(credentialName(id), encrypted);
   }

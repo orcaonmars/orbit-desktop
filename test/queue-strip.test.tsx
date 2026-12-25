@@ -24,7 +24,7 @@ it('shows nothing when nothing waits', () => {
 });
 it('says what the phone did in the same strip, within the same height', () => {
   const html = renderToStaticMarkup(<QueueStrip queue={{ queued: ['One', 'Two', 'Three', 'Four'], queuedByPhone: ['Two'] }} phone="approved" edit={noop} remove={noop}/>);
-  expect(html).toContain('Your phone approved a step');
+  expect(html).toContain('Your phone allowed a step');
   expect(html.match(/<li>/g)).toHaveLength(2);
   expect(html).toContain('2 more');
   expect(html.match(/aria-label="From your phone"/g)).toHaveLength(1);

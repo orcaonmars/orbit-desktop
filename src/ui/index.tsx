@@ -2363,7 +2363,7 @@ function App() {
     {whatsNew && <Suspense fallback={null}><WhatsNew carriedSettings={upgradedCleanly} close={closeWhatsNew}/></Suspense>}
     {dropping && <DropOverlay/>}
     {viewImage && !saveProposal && <Suspense fallback={null}><ImageViewer file={viewImage} close={() => setViewImage(undefined)} save={() => void saveImage()}/></Suspense>}
-    {saveProposal && <div className="overlay" onKeyDown={keepDialogFocus}><section className="modal" role="dialog" aria-modal="true" aria-label={uiText(en.approve_file_export)}><h2>{uiText(en.save_this_file)}</h2><p className="path-text">{saveProposal.path}</p><div className="form-actions"><button type="button" className="secondary" onClick={() => void decideSave(false)}>{uiText(en.cancel)}</button><button type="button" className="primary" onClick={() => void decideSave(true)}>{uiText(en.approve)}</button></div></section></div>}
+    {saveProposal && <div className="overlay" onKeyDown={keepDialogFocus}><section className="modal" role="dialog" aria-modal="true" aria-label={uiText(en.save_this_file)}><h2>{uiText(en.save_this_file)}</h2><p className="path-text">{saveProposal.path}</p><div className="form-actions"><button type="button" className="secondary" onClick={() => void decideSave(false)}>{uiText(en.cancel)}</button><button type="button" className="primary" onClick={() => void decideSave(true)}>{uiText(en.save)}</button></div></section></div>}
     {memoryDraft !== undefined && <div className="overlay" onKeyDown={keepDialogFocus}><form className="modal" role="dialog" aria-modal="true" aria-label={uiText(en.remember_this)}
       onSubmit={event => { event.preventDefault(); void remember(); }}>
       <h2>{uiText(en.remember_this)}</h2>

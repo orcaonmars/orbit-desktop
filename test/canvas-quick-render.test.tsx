@@ -22,7 +22,7 @@ describe('Canvas header and status', () => {
   it('shows a read-only code answer with its file name, line count and line numbers', () => {
     const html = render([code]);
     expect(html).toContain('<h2 title="values.ts">values.ts</h2>');
-    expect(html).toContain('<span>Original response · read only</span>');
+    expect(html).toContain('<span>Original reply · read only</span>');
     expect(html).toContain('<span>3 lines · 30 characters</span>');
     expect(html).toContain('<pre class="canvas-numbers" aria-hidden="true">1\n2\n3</pre>');
     expect(html).toContain('const b = a &lt; 2;');
@@ -100,7 +100,7 @@ describe('Canvas editing', () => {
   it('does not open the editor when the kept draft matches the source', () => {
     const html = render([code], { unsavedSource: code.source });
     expect(html).not.toContain('Edit artifact source');
-    expect(html).toContain('Original response · read only');
+    expect(html).toContain('Original reply · read only');
   });
 });
 

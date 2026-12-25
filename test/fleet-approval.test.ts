@@ -37,7 +37,7 @@ describe('fleet approvals and tool results', () => {
     await env.fleet.drain();
 
     expect(task.status).toBe('needs-attention');
-    expect(task.healthNote).toBe('Waiting for your approval.');
+    expect(task.healthNote).toBe('Needs you.');
     expect(env.fleet.approvalOf(task.id)?.summary).toBe('Edit notes.md');
 
     env.fleet.runApprovedStep(task.id, async () => 'Updated notes.md.');

@@ -6,9 +6,11 @@ import * as english from '../src/ui/locales/en';
 import chinese from '../src/ui/locales/zh-CN';
 import { chooseLanguage, translatedIssue } from '../src/ui/locale';
 import { Note, rich, shortened } from '../src/ui/text';
+import { chinese as nativeChinese } from '../src/main/native-text';
 import { ErrorNote } from '../src/ui/error-note';
 
 const texts = Object.entries(english) as [string, string][];
+const natives = [...nativeChinese];
 const code = readdirSync('src/ui').filter(name => name.endsWith('.tsx')).map(name => readFileSync(join('src/ui', name), 'utf8')).join('\n');
 
 describe('the texts of the app', () => {
@@ -23,6 +25,25 @@ describe('the texts of the app', () => {
 
   it('never say OK, and never raise their voice', () => {
     expect(texts.filter(([, text]) => /\bok(?:ay)?\b/i.test(text) || /\w!(?:\s|$)/.test(text))).toEqual([]);
+  });
+
+  it('use one word for each thing', () => {
+    const all = [...texts.map(([, text]) => text), ...natives.map(([text]) => text)];
+    const network = /\b(?:your|the) connection (?:and|to|dropped)|secure connection|accepts connections/gi;
+    // What you chat with is a model, and the network is the only connection.
+    expect(all.filter(text => /\bconnections?\b/i.test(text.replace(network, '')))).toEqual([]);
+    // The model writes replies.
+    expect(all.filter(text => /\bresponses?\b/i.test(text))).toEqual([]);
+    // Steps are allowed. Only a lead's plan and its result are approved.
+    expect(all.filter(text => /\b(?:grant|approval|approve request)/i.test(text))).toEqual([]);
+    expect(all.filter(text => /\b(?:attention|action required|completed successfully|abort|kill|persona)\b(?!:)/i.test(text))).toEqual([]);
+  });
+
+  it('stay calm: no greetings, no dashes, no jokes while working', () => {
+    const all = [...texts.map(([, text]) => text), ...natives.map(([text]) => text)];
+    expect(all.filter(text => /—|\bgood (?:morning|afternoon|evening)\b|^(?:hi|hello|hey|welcome)\b/i.test(text))).toEqual([]);
+    expect(all.filter(text => /\b(?:pondering|brewing|conjuring|cooking|noodling|vibing|percolating|wizarding)\b/i.test(text))).toEqual([]);
+    expect(natives.filter(([text]) => /\bok(?:ay)?\b/i.test(text) || /\w!(?:\s|$)/.test(text))).toEqual([]);
   });
 
   it('put the rest behind Details once they pass 120 characters', () => {

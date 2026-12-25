@@ -1,7 +1,7 @@
 # Connect a model on Windows
 
 Choose a route on first launch. Setup looks for Ollama and LM Studio on this PC and offers
-one that answers. To repeat setup, use **Settings → Model connection →
+one that answers. To repeat setup, use **Settings → Models →
 Run first-run again**. A test sends a short greeting to the selected service. Hosted
 tests can incur charges. Start with a non-sensitive example.
 
@@ -23,9 +23,9 @@ an exact **Model ID**. In Settings, use **Load models**.
 | DeepSeek | [DeepSeek Platform](https://platform.deepseek.com/api_keys) | Load models and use the ID your account returns. |
 | xAI | [xAI Console](https://console.x.ai) | Pick a Grok chat model. Hidden thinking is billed too, so Orbit counts it as output. |
 
-Choose **Test connection**, then **Start chatting** after a reply appears. The
+Choose **Test model**, then **Start chatting** after a reply appears. The
 example in the composer is a draft. If you used **Settings** directly, choose
-**Test connection** with a model selected, then **Save connection**.
+**Test model** with a model selected, then **Save model**.
 
 ## Other connections
 

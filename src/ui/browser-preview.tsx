@@ -37,7 +37,7 @@ export default function BrowserPreviewCard({ thread, step, feedback, setFeedback
     finally { setLoading(false); }
   }
   return <section className="approval review-card" aria-labelledby="review-browser-title">
-    <p className="approval-asker" role="status">{uiText(en.orbit)}<span className="visually-hidden">{uiText(en.waiting_for_your_approval)}</span></p>
+    <p className="approval-asker" role="status">{uiText(en.orbit)}<span className="visually-hidden">{uiText(en.flow_copy_17)}</span></p>
     <h2 id="review-browser-title">{uiText(en.share_a_screenshot_of, step.params.site)}</h2>
     <p className="muted">{uiText(en.only_this_private_tab_not_your_desktop_check_for)}</p>
     {picture && <>

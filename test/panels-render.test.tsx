@@ -230,17 +230,17 @@ describe('ModelMenu', () => {
     const html = renderToStaticMarkup(<ModelMenu connections={[local, cloud]} selected={cloud} open toggle={noop} choose={noop} settings={noop}/>);
     expect(html).toContain('aria-expanded="true"');
     expect(html).toContain('<section aria-label="Ollama"><h2 class="model-provider-heading">Ollama</h2>');
-    expect(html).toContain('<h2 class="model-provider-heading">OpenAI<small>Current connection</small></h2>');
+    expect(html).toContain('<h2 class="model-provider-heading">OpenAI<small>Current</small></h2>');
     expect(count(html, 'class="model-state"')).toBe(2);
     expect(html).toContain('aria-label="Search models"');
-    expect(html).toContain('>Manage connections</button>');
-    expect(html).not.toContain('No model connections yet.');
+    expect(html).toContain('>Manage models</button>');
+    expect(html).not.toContain('No models yet.');
   });
 
   it('explains how to add a connection when there are none', () => {
     const html = renderToStaticMarkup(<ModelMenu connections={[]} open toggle={noop} choose={noop} settings={noop}/>);
     expect(html).toContain('<span>Choose a model</span>');
-    expect(html).toContain('No model connections yet. Add a local model or provider in Settings.');
+    expect(html).toContain('No models yet. Add a local model or provider in Settings.');
     expect(html).not.toContain('Search models');
   });
 });

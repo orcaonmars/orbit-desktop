@@ -205,7 +205,7 @@ describe('current manual Fleet plan progress', () => {
   });
 
   it.each([
-    [{ approval: { ...awaiting.approval!, id: 'additional-review' } }, 'Approval for Task finished'],
+    [{ approval: { ...awaiting.approval!, id: 'additional-review' } }, 'Permission for Task finished'],
     [{ question: 'Which sample should be used?', questionRevision: 'question-revision' }, 'Which sample should be used?'],
     [{ error: 'Synthetic conflicting error' }, 'Synthetic conflicting error'],
   ] as const)('does not count a done row with a contradictory pending issue (%j)', (extra, detail) => {
@@ -251,19 +251,19 @@ describe('current manual Fleet plan reviews', () => {
     const unrelated = task('ordinary-review', 'needs-attention', { approval: review });
     const html = render({ snapshot: snapshot({ goalRun: running, tasks: [asking, old, unrelated, approving] }) });
     const reviews = extract(html);
-    expect(reviews).toContain('What needs my attention in this plan?');
+    expect(reviews).toContain('What needs me in this plan?');
     expect(reviews).not.toMatch(/<details[^>]*\bopen/);
-    expect(reviews).toContain('Task 1 · Waiting for your approval');
+    expect(reviews).toContain('Task 1 · Needs you');
     expect(reviews).toContain('Task 2 · Has a question for you');
     expect(reviews).toContain('Go to task 1');
     expect(reviews).toContain('Go to task 2');
     expect(reviews.indexOf('Go to task 1')).toBeLessThan(reviews.indexOf('Go to task 2'));
     expect(reviews).not.toMatch(/Go to task 3|Which sample\?|Sample only|<kbd/);
-    expect(html).toContain('Approval for Task old-review');
+    expect(html).toContain('Permission for Task old-review');
   });
 
   it('distinguishes fresh empty, pending data unavailable, terminal and replaced plans', () => {
-    const empty = 'No approvals or questions in this plan right now.';
+    const empty = 'Nothing in this plan needs you right now.';
     const unavailable = 'Plan reviews unavailable.';
     expect(extract(render({}))).toBe('');
     expect(queue([approving], { ...running, state: 'stopped' })).toBe('');
@@ -290,10 +290,10 @@ describe('current manual Fleet plan reviews', () => {
       await chooseLanguage('zh-CN');
       const html = queue([approving, asking]);
       expect(html).toContain('这个计划中有哪些任务需要我处理？');
-      expect(html).toContain('等待你批准');
+      expect(html).toContain('等你处理');
       expect(html).toContain('有问题等你回答');
       expect(html).toContain('前往任务 2');
-      expect(queue([])).toContain('这个计划目前没有待批准的事项或待回答的问题。');
+      expect(queue([])).toContain('这个计划目前没有需要你处理的事项。');
       expect(queue([approving], running, 'Could not refresh')).toContain('暂时无法查看计划中待处理的事项。');
     } finally {
       await chooseLanguage(previous);
@@ -434,7 +434,7 @@ describe('fleet tasks', () => {
     expect(rows).toEqual(received);
     expect(count(html, 'role="progressbar"')).toBe(5);
     expect(article(html, 'Task question')).toContain('<b>Question</b>');
-    expect(article(html, 'Task review')).toContain('<b>Approval</b>');
+    expect(article(html, 'Task review')).toContain('<b>Permission</b>');
     expect(article(html, 'Task retry')).toContain('<b>Needs you</b>');
     expect(article(html, 'Task waiting')).toContain('<b>Waiting for a key</b>');
     expect(article(html, 'Task stop')).toContain('<b>Stopped</b>');
@@ -581,7 +581,7 @@ describe('fleet tasks', () => {
     expect(row).toContain('<pre class="scroll">npm test</pre>');
     expect(row).toContain('<span>Run once</span>');
     expect(row).toContain('<span>Don’t run</span>');
-    expect(row).toContain('Changes wait for your approval.');
+    expect(row).toContain('Orbit asks before each change.');
     const auto = article(render({ snapshot: snapshot({ tasks: [task('a', 'running', { workspace: 'C:\\work\\site', autonomy: 'auto' })] }), open: 'a' }), 'Task a');
     expect(auto).toContain('Changes apply automatically.');
   });
@@ -597,7 +597,7 @@ describe('fleet tasks', () => {
     expect(row).toContain('The provider refused the key.');
     expect(row).toContain('<strong>Checkpoint</strong> ' + 'x'.repeat(260) + '…</p>');
     const metas = [...row.matchAll(/<span class="fleet-turn-meta">([^<]*)<\/span>/g)].map(match => match[1]);
-    expect(metas).toEqual(['Turn 3 · Key 1 · Failed', 'Turn 2 · Key 2 · No response, retried', 'Turn 1 · Key 1 · Finished']);
+    expect(metas).toEqual(['Turn 3 · Key 1 · Failed', 'Turn 2 · Key 2 · No reply, retried', 'Turn 1 · Key 1 · Finished']);
     expect(row).toContain('<p>First pass done</p>');
   });
 
@@ -708,7 +708,7 @@ describe('a task for an agent program', () => {
       approval: { id: 'p', kind: 'agent', summary: 'Gemini CLI wants to run a command', detail: 'npm test', params: {}, requestedAt: 1 } });
     const html = render({ snapshot: snapshot({ tasks: [one] }), open: 'a' });
     for (const part of ['Billed by the agent’s own account. The spending cap doesn’t cover it.', 'without asking', '&lt;b&gt;Reading&lt;/b&gt;', 'a&lt;i&gt;.md', 'Refused by Orbit: <bdi>&lt;img&gt;</bdi> · Blocked.', 'It acts by itself after your yes', 'leads out of this task']) expect(html).toContain(part);
-    for (const part of ['Changes wait for your approval', 'Keep as branch', 'US$0.00 of']) expect(html).not.toContain(part);
+    for (const part of ['Orbit asks before each change', 'Keep as branch', 'US$0.00 of']) expect(html).not.toContain(part);
   });
 });
 

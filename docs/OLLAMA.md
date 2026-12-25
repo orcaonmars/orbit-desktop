@@ -5,12 +5,12 @@
    firewall rule is needed.
 2. In first-run setup choose **Free model**. Setup says when it has found
    Ollama and how many models it has. If you already use
-   Orbit, open **Settings → Model connection** and select **Ollama** as the provider.
+   Orbit, open **Settings → Models** and select **Ollama** as the provider.
 3. Choose **Refresh models**. Pick an installed chat model, or choose
    **Get llama3.2:3b** if offered. The download needs internet access and about
    2 GB. Wait for verification or choose **Cancel download**.
-4. Choose **Test connection**. When a short reply appears, select **Start chatting**
-   in setup or **Save connection** in Settings.
+4. Choose **Test model**. When a short reply appears, select **Start chatting**
+   in setup or **Save model** in Settings.
 
 Models with names ending in `cloud` run on Ollama's servers. Your messages leave this PC,
 and Ollama's own limits or charges apply. Orbit says so where you choose the model and

@@ -42,10 +42,10 @@ it('shows each worker of a lead run, who bills each model and what nobody knows'
   }
 });
 
-it('says plainly that approved commands read other files, use the network and reach sign-ins', () => {
+it('says plainly that commands you allow read other files, use the network and reach sign-ins', () => {
   const shown = html(task);
-  expect(row(shown, 'Files it can read')).toMatch(/^ Any file your account can read, through commands you approve\./);
-  expect(row(shown, 'Network access')).toMatch(/^ Yes, through commands you approve\. Orbit doesn’t limit/);
+  expect(row(shown, 'Files it can read')).toMatch(/^ Any file your account can read, through commands you allow\./);
+  expect(row(shown, 'Network access')).toMatch(/^ Yes, through commands you allow\. Orbit doesn’t limit/);
   expect(row(shown, 'Credentials it can see')).toMatch(/^ None given to it, but commands can reach yours\./);
   expect(row(shown, 'Folders it can write to')).toContain('places Windows opens to everyone');
   expect(row(shown, 'Spending cap')).toMatch(/^ None\. Nothing stops the spending/);
@@ -55,7 +55,7 @@ it('says plainly that approved commands read other files, use the network and re
   expect(row(elsewhere, 'Network access')).toMatch(/^ No\. .*commands can’t start on this system/);
   expect(row(elsewhere, 'Files it can read')).toMatch(/^ Only files in the folders above/);
   // Web pages don't hide the commands.
-  expect(row(html({ ...task, web: 'open' }), 'Network access')).toMatch(/^ Yes, public web pages without asking\..*through commands you approve/);
+  expect(row(html({ ...task, web: 'open' }), 'Network access')).toMatch(/^ Yes, public web pages without asking\..*through commands you allow/);
 });
 
 it('says that a reply can pass the cap only for a model that has no price beforehand', () => {

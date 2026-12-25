@@ -52,7 +52,7 @@ export default function RelaySettings({ connections, active, saved, disabled, co
             setCache(false);
             setNotice('');
           }}>
-            <option value="">{uiText(en.choose_a_connection)}</option>
+            <option value="">{uiText(en.choose_a_model)}</option>
             {options.map(item => <option key={item.id} value={item.id}>{item.name} · {item.model} · {new URL(item.url).host}</option>)}
           </select>
         </label>
