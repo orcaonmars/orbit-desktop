@@ -215,7 +215,10 @@ export function fixtureData(theme: Theme, screen: FixtureScreen | 'a11y-review',
     reply('compare-original', 'Visit around low tide, when more of the shore is exposed. Start by photographing each location, then collect a labelled sample.\n\nBring jars, gloves and a field notebook. Record the time and tide height for each sample.'),
   ]));
   if (['external', 'delegate', 'checkpoint', 'plan', 'controls'].includes(screen)) {
-    const text = screen === 'plan' ? '1. Read the field guide.\n2. Check the tide windows.\n3. Update the packing list.'
+    const text = screen === 'plan' ? ['## Prepare the North Cove visit', 'The guide covers the tides but not what to bring.',
+      ['1. Read `field-guide.md` and note what it says about North Cove.', '2. Add the tide windows to `field-guide.md`.',
+        '3. Update the packing list in `lists/packing.md` with labels and a spare pencil. (after 1)', '4. Run the guide tests. (after 2 and 3)'].join('\n'),
+      'Nothing outside the guide changes.'].join('\n\n')
       : screen === 'external' ? 'I can check the tide windows for North Cove before we set a time.'
       : screen === 'checkpoint' ? 'I added waterproof labels and a spare pencil to the packing list.'
       : 'The reviewer found two missing items in the packing list.';
@@ -441,7 +444,7 @@ async function prepareRenderer(screen: FixtureScreen, files: Pick<FixtureFiles, 
       header.scrollIntoView({ block: 'start' });
     }
   }
-  if (screen === 'plan') await find('.plan-start');
+  if (screen === 'plan') await find('.plan-card .approval-actions');
   if (screen === 'plan-act' || screen === 'external') {
     const review = await find('[aria-label="Review decision"]');
     if (review.closest('form') || Array.from(review.querySelectorAll('button')).some(button => button.type !== 'button')) {

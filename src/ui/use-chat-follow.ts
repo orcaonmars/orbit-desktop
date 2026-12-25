@@ -39,12 +39,25 @@ export function useChatFollow(log: RefObject<HTMLDivElement | null>, thread: str
       anchored = answer;
       return !!answer;
     }
+    // A request longer than the window is read from its question down, not from its answers up.
+    let opened: Element | null = null;
+    function longCard() {
+      const card = messages!.querySelector('.review-card');
+      if (!card || card === opened || card.clientHeight <= pane!.clientHeight) return false;
+      opened = card;
+      cancelAnimationFrame(frame);
+      frame = 0;
+      pane!.scrollTop += card.getBoundingClientRect().top - pane!.getBoundingClientRect().top - 4;
+      previous = pane!.scrollTop;
+      following.current = false;
+      return true;
+    }
     function resize() {
       // When a line goes away the browser moves the end of the chat up. Take that as the new place at once:
       // if the reply grows before the scroll event arrives, it would look like the reader stepping up.
       const top = pane!.scrollTop;
       if (top < previous && pane!.scrollHeight - pane!.clientHeight - top < 2) previous = top;
-      if (!following.current || photoResult()) return;
+      if (!following.current || photoResult() || longCard()) return;
       glide();
     }
     function glide() {
@@ -98,7 +111,7 @@ export function useChatFollow(log: RefObject<HTMLDivElement | null>, thread: str
     }
     // Establish the correct position before the first paint, including returning from settings.
     following.current = true;
-    if (!photoResult()) pane.scrollTop = pane.scrollHeight;
+    if (!photoResult() && !longCard()) pane.scrollTop = pane.scrollHeight;
     previous = pane.scrollTop;
     pane.addEventListener('scroll', scroll);
     // Jump to latest uses the same glide as following, so a reply that grows or older
