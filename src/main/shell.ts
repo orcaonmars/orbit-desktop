@@ -100,6 +100,30 @@ export function usesNetwork(source: string): boolean {
   return typeof source === 'string' && networkUse.test(source);
 }
 
+const gitWrites = new Set(['add', 'am', 'bisect', 'checkout', 'cherry-pick', 'commit', 'fetch', 'filter-branch', 'gc', 'maintenance', 'merge', 'mv', 'notes', 'pull',
+  'rebase', 'reset', 'restore', 'revert', 'rm', 'sparse-checkout', 'stash', 'switch', 'update-index', 'update-ref']);
+const gitCall = new RegExp(String.raw`(?:^|[;|&({])\s*git(?:\.exe)?\s+${options}([a-z][a-z-]*)([^;|&)}]*)`, 'gi');
+
+/**
+ * Whether a command plainly asks Git to change its own folder. The sandbox stops that anyway, also in a script.
+ * This only says so before anyone is asked.
+ */
+export function changesGit(source: string): boolean {
+  return [...source.matchAll(gitCall)].some(([, name, text]) => {
+    const verb = name.toLowerCase(), args = text.trim().split(/\s+/).filter(Boolean), first = args[0] ?? '';
+    if (verb === 'stash') return !/^(?:list|show)$/.test(first);
+    if (verb === 'branch' || verb === 'tag') return first !== '' && !first.startsWith('-') ||
+      args.some(arg => (verb === 'tag' ? /^-(?:[asdfmFu]|-(?:annotate|sign|delete|force|message|file|local-user)\b)/
+        : /^-(?:[dDmMcCfu]|-(?:delete|move|copy|force|set-upstream-to|unset-upstream|edit-description)\b)/).test(arg));
+    if (verb === 'remote') return /^(?:add|remove|rm|rename|set-url|set-head|set-branches|update|prune)$/.test(first);
+    if (verb === 'worktree') return first !== 'list';
+    if (verb === 'submodule') return /^(?:add|init|deinit|update|set-url|set-branch|sync|absorbgitdirs)$/.test(first);
+    return gitWrites.has(verb);
+  });
+}
+
+export const gitLocked = 'Blocked. Commands can’t change .git. Commit from the Changes panel or in your own terminal.';
+
 /** Task commands must stay inside the chosen folder and away from credential files. */
 export function reviewTaskCommand(source: string, directory: string): ShellReview {
   const review = reviewShellCommand(source, directory);
@@ -107,6 +131,12 @@ export function reviewTaskCommand(source: string, directory: string): ShellRevie
     return { blocked: 'Blocked. Choose a non-sensitive path in the task folder.' };
   }
   return review;
+}
+
+/** The same for a command that runs in Orbit's sandbox, where `.git` is locked. */
+export function reviewSandboxCommand(source: string, directory: string): ShellReview {
+  const review = reviewTaskCommand(source, directory);
+  return !review.blocked && changesGit(source) ? { blocked: gitLocked } : review;
 }
 
 /** Paths of a server that a command names outside the task's folder. Its programs and the usual output devices are fine. */

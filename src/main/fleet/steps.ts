@@ -7,7 +7,7 @@ import { actionProblem, checkBrowseUrl, controlActions, controlKey, controlLine,
 import { reviewCommand, runApprovedCommand } from '../command';
 import { applyChanges, previewWrite } from '../journal';
 import { needsPerson } from '../danger';
-import { reviewServerCommand, reviewTaskCommand, runShellCommand, outputForModel, usesNetwork, type ShellReview } from '../shell';
+import { reviewServerCommand, reviewSandboxCommand, runShellCommand, outputForModel, usesNetwork, type ShellReview } from '../shell';
 import { prepareSandbox } from '../sandbox';
 import { parseTool } from '../tools';
 import { requiresReview, Workspace } from '../workspace';
@@ -202,7 +202,7 @@ async function takeStep(context: StepContext, taken: (call: { name: string; para
         }
         const review = reviewCommand(command);
         if (!review.command) {
-          const refused = refusedCommand(reviewTaskCommand(command, workspace.directory));
+          const refused = refusedCommand(reviewSandboxCommand(command, workspace.directory));
           if (refused) return { toolResult: refused };
           return { approval: { id: randomUUID(), kind: 'run_command', summary: 'Review a PowerShell command',
             detail: command, params: { command }, requestedAt: Date.now(), ...flagged(usesNetwork(command) || params.network === 'yes' ? ['network'] : []) } };
@@ -237,7 +237,7 @@ export async function executeApproval(task: FleetTask, approval: FleetApproval, 
     const review = reviewCommand(String(approval.params.command));
     if (!review.command) {
       const command = String(approval.params.command);
-      const shell = reviewTaskCommand(command, workspace.directory);
+      const shell = reviewSandboxCommand(command, workspace.directory);
       if (command !== approval.detail || shell.blocked || shell.risks?.length) throw new Error('This command needs a new review.');
       const sandbox = { ...await prepareSandbox(userData, workspace.directory, workspace.id), copy: Boolean(task.worktree), port: await port?.(), variables: await variables?.() };
       const result = await runShellCommand(workspace.directory, command, signal, () => {}, undefined, undefined, sandbox);

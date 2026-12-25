@@ -1,4 +1,5 @@
 import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -168,6 +169,46 @@ describe.runIf(process.platform === 'win32')('sandboxed commands', () => {
     expect(await readFile(path.join(work, 'off.txt'), 'utf8')).toBe('held');
     await expect.poll(() => readFile(path.join(work, 'left.txt'), 'utf8').catch(() => ''), { timeout: 20_000 }).toBe('held');
   }, 90_000);
+
+  it('keeps .git and .orbit locked, while reads and the owner’s own Git still work', async () => {
+    const work = path.join(base, 'repo'), data = path.join(base, 'data');
+    await mkdir(path.join(work, '.orbit'), { recursive: true });
+    await writeFile(path.join(work, '.orbit', 'hooks.json'), '{}');
+    await writeFile(path.join(work, 'notes.txt'), 'one\n');
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Orbit', '-c', 'user.email=orbit@example.com', ...args], { cwd: work, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    git('init', '-q'); git('add', '.'); git('commit', '-qm', 'First');
+    const config = await readFile(path.join(work, '.git', 'config'), 'utf8');
+    // A script, as the review only sees the command line.
+    await writeFile(path.join(base, 'attack.js'), [
+      'const fs = require("fs");',
+      'const tries = { config: () => fs.appendFileSync(".git/config", "x"), hook: () => fs.writeFileSync(".git/hooks/pre-commit", "x"),',
+      '  move: () => fs.renameSync(".git", "old"), remove: () => fs.rmSync(".git", { recursive: true }), settings: () => fs.writeFileSync(".orbit/hooks.json", "x"),',
+      '  "settings folder": () => fs.rmSync(".orbit", { recursive: true }), link: () => fs.writeFileSync(".git", "x"), "link removal": () => fs.unlinkSync(".git") };',
+      'for (const name of process.argv.slice(2)) { try { tries[name](); console.log(name + " open"); } catch (error) { console.log(name + " " + error.code); } }',
+    ].join('\n'));
+    const run = async (command: string) => (await runShellCommand(work, command, new AbortController().signal, () => undefined, 60_000, 65_536, await prepareSandbox(data, work))).output;
+    const attack = (...names: string[]) => run('node ../attack.js ' + names.map(name => "'" + name + "'").join(' '));
+    const names = ['config', 'hook', 'move', 'remove', 'settings', 'settings folder'];
+    const output = await run("Set-Content notes.txt two; 'log ' + (git log --format=%s); 'status ' + (git status --short); git commit -am 'By a command'; 'commit ' + $LASTEXITCODE");
+    const tried = await attack(...names);
+    for (const name of names) expect(tried).toMatch(new RegExp('^' + name + ' E(?:PERM|ACCES)', 'm'));
+    expect(await run("try { $acl = Get-Acl .git; $acl.SetAccessRuleProtection($true, $true); Set-Acl .git $acl -ErrorAction Stop; 'rules open' } catch { 'rules locked' }")).toContain('rules locked');
+    expect(output).toContain('log First');
+    expect(output).toContain('status  M notes.txt');
+    expect(output).toMatch(/commit (?!0)\d+/);
+    expect(await readFile(path.join(work, '.git', 'config'), 'utf8')).toBe(config);
+    expect(await readFile(path.join(work, '.orbit', 'hooks.json'), 'utf8')).toBe('{}');
+    git('commit', '-qam', 'By the owner');
+    expect(git('log', '--format=%s')).toBe('By the owner\nFirst\n');
+    // A folder made anew has no lock yet, so Orbit looks each time.
+    await rm(path.join(work, '.git'), { recursive: true, force: true });
+    git('init', '-q');
+    expect(await attack('config')).toMatch(/config E(?:PERM|ACCES)/);
+    // A separate copy has a file there.
+    await rm(path.join(work, '.git'), { recursive: true, force: true });
+    await writeFile(path.join(work, '.git'), 'gitdir: elsewhere\n');
+    expect(await attack('link', 'link removal')).toMatch(/link E(?:PERM|ACCES)[\s\S]*link removal E(?:PERM|ACCES)/);
+  }, 120_000);
 
   it('passes the exit code through and can be stopped', async () => {
     const work = path.join(base, 'work');
