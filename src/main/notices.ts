@@ -2,6 +2,7 @@ import type { FleetTask } from '../fleet-types';
 import { currentTurn } from '../rewind';
 import type { NoticeSound, NoticeTarget, OwnerNotice, Thread, ToolStep } from '../shared';
 import { mergeChanges, workSteps } from '../work-changes';
+import { stripStatus } from './continuity';
 import { nativeText } from './native-text';
 
 /** Orbit calls the owner for three things only. */
@@ -20,8 +21,8 @@ const short = (text: string, limit: number) => {
   const line = text.replace(/\s+/g, ' ').trim();
   return line.length > limit ? line.slice(0, limit - 1).trimEnd() + '…' : line;
 };
-/** Markdown reads as noise in a notification. */
-const plain = (text: string) => text.replace(/```[^]*?(?:```|$)/g, ' ').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/^[#>\s-]+|[*_`|]/gm, ' ');
+/** Markdown and the closing status line read as noise in a notification. */
+const plain = (text: string) => stripStatus(text).replace(/```[^]*?(?:```|$)/g, ' ').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/^[#>\s-]+|[*_`|]/gm, ' ');
 
 export const changedFiles = (count: number): NoticeBody => count === 1 ? ['1 file changed'] : ['{0} files changed', String(count)];
 
