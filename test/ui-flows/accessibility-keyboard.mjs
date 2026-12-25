@@ -203,6 +203,22 @@ async function changesAreAnnouncedOnce(client, page, show) {
   assert.deepEqual(problems, []);
 }
 
+/** Opening a step at the end of the chat leaves it in place, and the way back to the newest message appears. */
+async function openingAStepKeepsItsPlace(_client, page, show) {
+  await show('steps of a task');
+  const step = page.locator('.explored.edited > summary'), pane = page.locator('.thread');
+  const top = () => step.evaluate(item => item.getBoundingClientRect().top);
+  await tabTo(page, step);
+  // Close to the end, where the chat still follows new replies.
+  await pane.evaluate(item => { item.scrollTop = item.scrollHeight; });
+  await page.waitForTimeout(300);
+  const before = await top();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(700);
+  assert.ok(await step.evaluate(item => item.parentElement.open), 'The step opened');
+  assert.ok(Math.abs(await top() - before) < 2, 'The step stayed where it was: ' + before + ' and ' + await top());
+}
+
 /** The cost line opens its details on focus and closes them with Escape. The details stay inside the window. */
 async function replyCostOpensOnFocus(_client, page, show) {
   for (const view of [undefined, small]) {
@@ -277,4 +293,4 @@ async function focusStaysClearOfJumpToLatest(_client, page, show) {
   assert.deepEqual(problems, []);
 }
 
-export const keyboardChecks = [focusStaysClearOfJumpToLatest, replyCostOpensOnFocus, refreshStaysWithItsModelField, everyControlIsReachable, dialogsKeepAndReturnFocus, setUpAndChatWithKeysOnly, fleetWithKeysOnly, changesAreAnnouncedOnce];
+export const keyboardChecks = [focusStaysClearOfJumpToLatest, openingAStepKeepsItsPlace, replyCostOpensOnFocus, refreshStaysWithItsModelField, everyControlIsReachable, dialogsKeepAndReturnFocus, setUpAndChatWithKeysOnly, fleetWithKeysOnly, changesAreAnnouncedOnce];

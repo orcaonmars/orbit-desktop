@@ -52,9 +52,28 @@ export function useChatFollow(log: RefObject<HTMLDivElement | null>, thread: str
       following.current = false;
       return true;
     }
+    // Opening a step is reading, not a reply that grew, so its row stays under the pointer.
+    let held: { row: Element; top: number; until: number } | undefined;
+    function press(event: Event) {
+      const row = event.target instanceof Element ? event.target.closest('summary, [aria-expanded]') : null;
+      // A menu floats over the chat and doesn't change its height.
+      if (row && !row.closest('.message-menu')) held = { row, top: row.getBoundingClientRect().top, until: performance.now() + 400 };
+    }
+    function hold() {
+      if (!held || performance.now() > held.until || !held.row.isConnected) { held = undefined; return false; }
+      cancelAnimationFrame(frame);
+      frame = 0;
+      pane!.scrollTop += held.row.getBoundingClientRect().top - held.top;
+      previous = pane!.scrollTop;
+      following.current = pane!.scrollHeight - pane!.clientHeight - previous < 60;
+      // Nothing scrolled, but the button that jumps to the latest message may be needed now.
+      pane!.dispatchEvent(new Event('scroll'));
+      return true;
+    }
     function resize() {
       // When a line goes away the browser moves the end of the chat up. Take that as the new place at once:
       // if the reply grows before the scroll event arrives, it would look like the reader stepping up.
+      if (hold()) return;
       const top = pane!.scrollTop;
       if (top < previous && pane!.scrollHeight - pane!.clientHeight - top < 2) previous = top;
       if (!following.current || photoResult() || longCard()) return;
@@ -114,6 +133,7 @@ export function useChatFollow(log: RefObject<HTMLDivElement | null>, thread: str
     if (!photoResult() && !longCard()) pane.scrollTop = pane.scrollHeight;
     previous = pane.scrollTop;
     pane.addEventListener('scroll', scroll);
+    messages.addEventListener('click', press, true);
     // Jump to latest uses the same glide as following, so a reply that grows or older
     // history that loads mid-jump retargets it instead of cancelling a native smooth scroll.
     jump.current = () => { following.current = true; glide(); };
@@ -125,6 +145,7 @@ export function useChatFollow(log: RefObject<HTMLDivElement | null>, thread: str
       cancelAnimationFrame(frame);
       observer.disconnect();
       pane.removeEventListener('scroll', scroll);
+      messages.removeEventListener('click', press, true);
       formatted.disconnect();
     };
   }, [log, thread, view, hasContent]);
