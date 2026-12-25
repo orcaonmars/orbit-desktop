@@ -3,6 +3,7 @@ import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { useEffect, useRef, useState } from 'react';
 import { mainProfile, profileLimits, type Profile, type ProfileList, type Reply } from '../shared';
+import { ariaKeys } from './shortcuts';
 import { Icon, SettingsRow } from './visuals';
 import { ErrorNote } from './error-note';
 import { showSection } from './settings-focus';
@@ -54,7 +55,7 @@ export function ProfileMenu({ name, manage }: { name?: string; manage: () => voi
       <button type="button" className="manage-models" onClick={() => { close(); manage(); showSection('settings-profiles'); }}><span>{uiText(en.profile_manage)}</span></button>
     </div>
   </details>
-  <button className="icon-plain" aria-label={uiText(en.settings)} title={uiText(en.settings)} onClick={manage}><Icon name="gear" size={18}/></button></>;
+  <button className="icon-plain" aria-label={uiText(en.settings)} title={uiText(en.settings)} aria-keyshortcuts={ariaKeys('settings')} onClick={manage}><Icon name="gear" size={18}/></button></>;
 }
 
 export function ProfileSettings() {

@@ -557,6 +557,10 @@ details.thought-line { display:block; }
 .composer { position:relative; }
 .prompt-popover { top:auto; bottom:100%; left:0; right:auto; max-height:250px; overflow:auto; }
 kbd { display:inline-block; font:var(--type-label)/1.2 var(--code-font); padding:var(--space-1) var(--space-1); border:1px solid var(--line); border-radius:var(--radius-tiny); color:var(--muted); white-space:nowrap; }
+/* In the top layer, so it also covers a dialog. */
+.tooltip { position:fixed; inset:auto; margin:0; width:max-content; max-width:min(320px,calc(100vw - 2 * var(--space-2))); padding:var(--space-1) var(--space-2); color:var(--text); background:var(--raised);
+  border:1px solid var(--line); border-radius:var(--radius-small); font:500 var(--type-label)/16px var(--ui-font); white-space:pre-line; overflow-wrap:anywhere; pointer-events:none; }
+.tooltip kbd { margin-inline-start:var(--space-2); padding:0 var(--space-1); }
 .palette-overlay { padding-top:calc(2 * var(--space-12)); }
 .palette { padding:0; }
 .palette-search { display:flex; align-items:center; gap:var(--space-3); padding:var(--space-2) var(--space-3); color:var(--muted); border-bottom:1px solid var(--line); }

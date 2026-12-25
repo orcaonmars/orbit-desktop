@@ -49,6 +49,9 @@ export const keysOf = (action: Shortcut, mac = onMac()) => keyHint(shortcuts[act
 export const ariaKeys = (action: Shortcut, mac = onMac()) => shortcuts[action].keys.map(keys => mac && keys === 'Del' ? 'Meta+Backspace' : keys
   .replace('Ctrl', mac && keys !== control ? 'Meta' : 'Control').replace(/Del$/, 'Delete').replace(/Esc$/, 'Escape').replace(/Up arrow$/, 'ArrowUp')).join(' ');
 
+/** The keys as printed, read back from the ones a control names for assistive technology. */
+export const hintFrom = (aria: string | null) => aria ? keyHint(aria.split(' ')[0]!.replace(/^Control|^Meta/, 'Ctrl').replace('Delete', 'Del').replace('Escape', 'Esc')) : '';
+
 type Key = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey' | 'isComposing'>;
 const names: Record<string, string> = { ' ': 'Space', ':': ';', escape: 'Esc', delete: 'Del', arrowup: 'Up arrow' };
 const byKeys = new Map((Object.keys(shortcuts) as Shortcut[]).flatMap(action => shortcuts[action].keys.map(keys => [keys.toLowerCase(), action] as const)));
