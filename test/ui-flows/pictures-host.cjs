@@ -39,6 +39,19 @@ const leads = {
       { seq: 7, at: now - 5 * minute, by: 'lead', kind: 'result-accepted', task: 2 }, { seq: 8, at: now - 2 * minute, by: 'orbit', kind: 'checks-passed' }] },
 };
 leads['picture-applied'] = { ...leads['picture-done'], phase: 'applied', canUndo: true };
+// The task list: work of its own beside the lead's run. One waits for an answer, one is ready to read, two are at work.
+const job = { ...fleetFixture(now).tasks[0], provider: mini.provider, model: mini.model, turns: [], guidance: undefined, pendingNudge: '', checkpoint: '', workspace: run.folder, spendCapMicros: 500_000 };
+const board = [
+  { ...job, id: 'board-ask', title: 'Rename the export file', goal: 'Give the receipt export a clearer file name.', status: 'needs-attention', health: 'waiting', spentMicros: 18_000,
+    question: 'Should the old name keep working for people who already use it?', questionRevision: 'question-1', createdAt: now - 12 * minute, updatedAt: now - 2 * minute },
+  { ...job, id: 'board-ready', title: 'Correct the ferry times', goal: 'Use summer time from March to October.', status: 'done', health: 'finished', healthNote: 'The goal is complete.', spentMicros: 41_000,
+    workspace: 'D:\\Projects\\ferries', edited: ['src/ferries.ts', 'src/times.ts', 'docs/ferries.md'], createdAt: now - 26 * minute, updatedAt: now - 4 * minute,
+    turns: [{ index: 1, at: now - 4 * minute, keyLabel: 'Key 1', nudge: '', status: 'done', text: 'The ferry times now use summer time from March to October. The timetable page shows both.', tokens: 2140 }] },
+  { ...job, id: 'board-totals', title: 'Check the receipt totals', goal: 'Compare every total with its lines.', provider: flash.provider, model: flash.model, status: 'running', health: 'healthy', spentMicros: 27_000,
+    createdAt: now - 8 * minute, updatedAt: now - 20_000, lastActivity: now - 20_000 },
+  { ...job, id: 'board-guide', title: 'Shorten the setup guide', goal: 'Cut the setup guide to one page.', status: 'running', health: 'healthy', spentMicros: 9_000,
+    workspace: 'D:\\Projects\\guide', createdAt: now - 5 * minute, updatedAt: now - 9_000, lastActivity: now - 9_000 },
+];
 const change = { path: 'src/receipts/columns.ts', before: 'export const columns = [\n  "date",\n  "total",\n  "currency",\n];\n',
   after: 'export const columns = [\n  "date",\n  "merchant",\n  "total",\n  "currency",\n];\n' };
 const covered = { path: 'test/columns.test.ts', before: '', after: 'it("exports the merchant", () => {\n  expect(columns).toContain("merchant");\n});\n' };
@@ -109,8 +122,8 @@ module.exports = {
       workers: planned.map(({ number, name, scope }) => ({ number, name, scope, writes: true })), cap: { micros: run.capMicros, workerMicros: run.workerCapMicros, held: true, open: [], unpriced: [] },
       models: [{ ...mini, billing: 'key', keys: 1, role: 'both', workers: [1] }, { ...flash, billing: 'key', keys: 1, role: 'workers', workers: [2] }] }));
     replace('fleetLeadApply', () => { scene = 'picture-applied'; return true; });
-    replace('fleetSnapshot', () => ({ now, concurrency: 3, savedKeys: [], keys: scene === 'picture-start' ? keys : [], tasks: [], schedules: [],
-      totals: { keys: 2, ready: 2, cooling: 0, requests: 41, tokens: 214_800, rateLimits: 0, running: 0, queued: 0 }, lead: { full: false, run: leads[scene], scores: [], picks } }));
+    replace('fleetSnapshot', () => ({ now, concurrency: 3, savedKeys: [], keys: scene === 'picture-start' || scene === 'picture-board' ? keys : [], tasks: scene === 'picture-board' ? board : [], schedules: [],
+      totals: { keys: 2, ready: 2, cooling: 0, requests: 41, tokens: 214_800, rateLimits: 0, running: scene === 'picture-board' ? 2 : 0, queued: 0 }, lead: { full: false, run: leads[scene], scores: [], picks } }));
     replace('fleetLeadReview', () => ({ id: 'picture-review', branch: 'main', from: commit('a'), to: commit('b'), moved: false,
       files: [{ change, path: change.path }, { change: covered, path: covered.path }], tested: 'passed', touched: [], open: [], expires: now + 300_000 }));
     // The fares demo. Nothing is read or sent: the driver decides when each batch and the answer arrive.

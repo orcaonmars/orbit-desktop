@@ -32,6 +32,12 @@ const pictures = {
   chat: { route: 'chat', open: async page => { await visible(page.locator('.markdown-table')); await visible(page.locator('.code-block .token.keyword').first()); await visible(page.locator('.katex-display')); await scroll(page, 4000); } },
   'goal-plan': { route: 'fleet', scene: 'picture-plan', open: lead },
   fleet: { route: 'fleet', scene: 'picture-done', open: async page => { await lead(page); await top(page, '.fleet-lead'); } },
+  'fleet-tasks': { route: 'fleet', scene: 'picture-board', open: async page => {
+    await go(page, 'Task fleet');
+    await page.locator('[data-fleet="tasks"]').click();
+    await visible(page.getByText('Rename the export file').first());
+    await scroll(page, 176);
+  } },
   'fleet-review': { route: 'fleet', scene: 'picture-done', open: async page => {
     await lead(page); await button(page, 'Review changes').click();
     await button(page, 'Apply to my branch…').evaluate(element => element.scrollIntoView({ block: 'end', behavior: 'instant' }));
@@ -49,7 +55,7 @@ const pictures = {
   } },
 };
 const published = Object.fromEntries([
-  ...['chat', 'goal-plan', 'fleet', 'fleet-review', 'receipts', 'usage', 'settings', 'snip'].map(name => ['docs/screenshots/showcase/' + name + '.png', name + '-dark.png']),
+  ...['chat', 'goal-plan', 'fleet', 'fleet-tasks', 'fleet-review', 'receipts', 'usage', 'settings', 'snip'].map(name => ['docs/screenshots/showcase/' + name + '.png', name + '-dark.png']),
   ['docs/screenshots/showcase/light.png', 'chat-light.png'],
   ['docs/screenshots/dark/setup.png', 'setup-dark.png'],
   ['docs/brand/social-preview.png', 'social.png'],
