@@ -31,6 +31,7 @@ export const defaultBridgeConfig = (): BridgeConfig => ({ enabled: false, port: 
 export interface DeskHost {
   name(): string;
   version(): string;
+  inUse?(): boolean;
   tasks(): TaskSummary[];
   snapshot(task: string): TaskSnapshot;
   startTask(folder: BridgeFolder, prompt: string): Promise<TaskSummary>;
@@ -566,7 +567,7 @@ export class DeskBridge {
         return { protocol: protocolVersion, fleetReadPage: true, ...(host.chats ? { chatSync: true } : {}), ...(host.decideFleet ? { fleetDecide: true } : {}), ...(host.hasLead?.() ? { fleetLead: true, fleetLeadPicks: true } : {}), ...(this.#files ? { fileReview: true } : {}),
           ...(this.#fixtureTimeline && this.leadTimelineScope(session, this.#fixtureTimeline.source) ? { fleetLeadTimeline: true } : {}),
           desk: { name: host.name(), version: host.version() }, device: { id: session.device!.id, name: session.device!.name }, folders: this.folders() };
-      case 'ping': return {};
+      case 'ping': return host.inUse?.() ? { inUse: true } : {};
       case 'folders.list': return this.folders();
       case 'files.list': case 'files.preview': {
         if (!this.#files) throw new ProtocolError('unsupported', 'File review is unavailable on this PC.');

@@ -70,7 +70,7 @@ Error codes: `bad-request`, `not-found`, `denied`, `busy`, `rate-limited`, `unsu
 | Type | Fields | Result |
 | --- | --- | --- |
 | `hello` | `protocol`, `app?` | PC name and version, the phone's id, shared folders |
-| `ping` | | `{}` |
+| `ping` | | `{ inUse?: true }` |
 | `folders.list` | | `[{ id, name, fleet?, browse? }]` |
 | `files.list` | `folder`, `folderName`, `directory?` | `{ ticket, expiresInMs: 60000 }` |
 | `files.preview` | `folder`, `folderName`, `file` | `{ ticket, expiresInMs: 60000 }` |
@@ -90,6 +90,10 @@ Error codes: `bad-request`, `not-found`, `denied`, `busy`, `rate-limited`, `unsu
 | `task.stop` | `task` | `{}` |
 
 Ids are 1 to 128 characters from `A-Z a-z 0-9 _ -`. Unknown fields are ignored unless a request explicitly restricts them. A wrong type refuses the request.
+
+`inUse: true` means someone typed or moved the mouse on the PC in the last minute and it isn't locked. A phone that watches
+for alerts holds new ones back meanwhile, because the PC shows them too, and shows what still matters once the field is gone.
+The PC sends only this one fact, never what was typed or in which app. Older PCs, and Linux with Wayland, always leave it out.
 
 ### Reviewing shared files
 
