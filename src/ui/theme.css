@@ -1462,6 +1462,9 @@ button.danger:hover { filter:brightness(1.06); }
 .fleet-empty svg { color:var(--muted); }
 /* A task is a row, not a card. The ring says how far it is, the word beside it says what it needs. */
 .fleet-task-list { --fleet-ring:48px; display:grid; grid-template-columns:minmax(0,1fr); }
+.fleet-group:not(.working) .fleet-task-list { --fleet-ring:16px; }
+.fleet-group > h3 { margin:0; padding-top:var(--space-2); font:600 var(--type-ui)/20px var(--ui-font); }
+.fleet-group > h3 span { color:var(--muted); font-weight:400; font-variant-numeric:tabular-nums; margin-inline-start:var(--space-1); }
 .fleet-tasks { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space-3); }
 .fleet-schedules { gap:0; }
 .fleet-task { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space-2); padding:var(--space-4) 0; }
@@ -1477,9 +1480,29 @@ button.danger:hover { filter:brightness(1.06); }
 .fleet-task.done .fleet-state b { color:var(--positive); }
 .fleet-task.failed .fleet-state b { color:var(--negative); }
 .fleet-menu .flyout { inset:100% 0 auto auto; min-width:160px; }
-.fleet-task-list .fleet-task-title { grid-template-columns:auto minmax(0,1fr); gap:var(--space-2) var(--space-4); flex:1 1 22rem; }
-.fleet-task-list .fleet-task-title > :not(.fleet-turn-arc) { grid-column:2; }
-.fleet-turn-arc { grid-area:1 / 1 / 3 / 2; display:grid; width:var(--fleet-ring); align-self:center; color:var(--muted); }
+.fleet-task-list .fleet-task header { flex-wrap:nowrap; align-items:flex-start; }
+.fleet-task-list .fleet-task-title { flex:1 1 0; }
+.fleet-task-list .fleet-task-title strong { font:500 var(--type-ui)/20px var(--ui-font); }
+.fleet-open { display:block; max-width:100%; min-height:24px; padding:0; border:0; background:none; color:inherit; text-align:start; cursor:pointer; overflow-wrap:anywhere; }
+.fleet-open:hover strong { text-decoration:underline; text-underline-offset:3px; }
+.fleet-task-title .fleet-line { margin:0; color:var(--muted); font-size:var(--type-note); line-height:18px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+form.fleet-approval > .primary { justify-self:start; }
+.fleet-headline { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 var(--space-3); }
+.fleet-state > span { color:var(--muted); font-variant-numeric:tabular-nums; }
+.fleet-task-title .fleet-facts { display:flex; flex-wrap:wrap; gap:0 var(--space-3); color:var(--faint); }
+.fleet-facts i { display:inline-block; width:8px; height:8px; margin-inline-end:var(--space-2); border-radius:50%; background:var(--swatch); }
+.fleet-state .fleet-unread { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--accent); }
+.fleet-glyph { display:grid; flex:none; width:16px; height:20px; place-items:center; color:var(--faint); }
+.fleet-glyph > * { grid-area:1 / 1; }
+.fleet-glyph > svg:nth-child(2) { width:20px; height:20px; overflow:visible; }
+.fleet-task.review .fleet-glyph { color:var(--warning); }
+.fleet-task.done .fleet-glyph { color:var(--positive); }
+.fleet-task.failed .fleet-glyph { color:var(--negative); }
+.fleet-task-details { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space-2); }
+.fleet-task-details > .fleet-toggle { justify-self:start; }
+.fleet-edited { font-size:var(--type-note); }
+.fleet-edited ul { margin:var(--space-1) 0 0; padding-inline-start:var(--space-5); }
+.fleet-turn-arc { flex:none; display:grid; width:var(--fleet-ring); color:var(--faint); }
 .fleet-turn-arc > svg { grid-area:1 / 1; place-self:center; }
 .fleet-turn-arc > svg:first-child { width:100%; }
 .fleet-arc-track { stroke:var(--line); stroke-width:3px; }
@@ -1488,21 +1511,13 @@ button.danger:hover { filter:brightness(1.06); }
 .fleet-turn-arc > svg:first-child { overflow:visible; }
 .fleet-arc-track[stroke-dasharray] { stroke:var(--muted); }
 .fleet-task.live .fleet-turn-arc { color:var(--accent); }
-.fleet-task.review .fleet-turn-arc { color:var(--warning); }
-.fleet-task.failed .fleet-turn-arc { color:var(--negative); }
 .fleet-task-list form.fleet-approval { border:none; border-radius:0; margin:0; padding:var(--space-2) 0; }
 .fleet-approval.approval { display:block; padding:var(--space-4); border-color:var(--rule); border-radius:var(--radius-card); }
 .fleet-approval.approval :is(.approval-note, .fleet-warning) { margin-block:var(--space-2) 0; }
 .fleet-task-list form.fleet-approval textarea { margin-bottom:0; }
 @container flight (min-width:680px) {
-  .fleet-task-list .fleet-task > :not(header) { margin-inline-start:calc(var(--fleet-ring) + var(--space-4)); }
+  .fleet-task-list .fleet-task > :not(header) { margin-inline-start:calc(var(--fleet-ring) + var(--space-3)); }
 }
-.fleet-task.done .fleet-turn-arc { color:var(--positive); }
-.fleet-task-tools { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2) var(--space-5);
-  border-top:1px solid var(--rule); padding-top:var(--space-2); }
-.fleet-task-tools .fleet-steer[open], .fleet-task-tools .fleet-guidance { flex:1 0 100%; min-width:0; }
-.fleet-task-tools .fleet-steer summary, .fleet-task-tools .fleet-toggle { min-height:30px; font-size:var(--type-note); }
-.fleet-task-tools .fleet-steer-row { flex-wrap:wrap; }
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
   .fleet-arc-value { transition:stroke-dashoffset var(--motion-panel) var(--easing); }
   .fleet-arc-tip, .fleet-details svg { transition:transform var(--motion-panel) var(--easing); }
@@ -1517,9 +1532,7 @@ button.danger:hover { filter:brightness(1.06); }
 .fleet-note[role=status] { padding:var(--space-3); }
 @container flight (max-width:560px) {
   .fleet-track { display:none; }
-  .fleet-task-list .fleet-task-title { column-gap:var(--space-2); }
-  .fleet-task-list .fleet-turn-arc { width:36px; align-self:start; }
-  .fleet-task-list .fleet-row-actions { justify-content:flex-start; }
+  .fleet-task-list .fleet-turn-arc { width:36px; }
   .fleet-summary { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .fleet-summary .fleet-stat { padding:var(--space-2) var(--space-1); }
   .fleet-summary .fleet-stat strong { font-size:var(--type-title); letter-spacing:-.01em; }

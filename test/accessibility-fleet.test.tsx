@@ -60,10 +60,10 @@ describe('fleet task list', () => {
 
   it('is a list with one item per task, named by its title and status', () => {
     const html = renderFleet({ snapshot: snapshot({ tasks: [task('a', 'running'), task('b', 'done')] }) });
-    expect(count(html, 'role="list" aria-label="Task list"')).toBe(1);
+    expect(count(html, 'role="list" aria-labelledby="fleet-group-')).toBe(2);
     expect(count(html, 'role="listitem"')).toBe(2);
     expect(html).toContain('aria-labelledby="fleet-task-a-title fleet-task-a-status"');
-    expect(html).toContain('<span role="heading" aria-level="3" id="fleet-task-a-title" tabindex="-1"><strong>Task a</strong></span>');
+    expect(html).toContain('<span role="heading" aria-level="4" id="fleet-task-a-title" tabindex="-1"><button type="button" class="fleet-open" aria-expanded="false"><strong>Task a</strong></button></span>');
     expect(html).toContain('<span class="visually-hidden" id="fleet-task-b-status">' + fleetTaskStatus(task('b', 'done')) + '</span>');
   });
 
@@ -87,7 +87,7 @@ describe('fleet task list', () => {
 
   it('lets a long open log be skipped to the next task', () => {
     const html = renderFleet({ snapshot: snapshot({ tasks: [task('a', 'running', { turns: [turn(1), turn(2)] }), task('b', 'queued')] }), open: 'a' });
-    expect(html).toContain('aria-controls="fleet-task-a-turns" aria-expanded="true"');
+    expect(html).toContain('aria-expanded="true" aria-controls="fleet-task-a-details"');
     expect(html).toContain('<ol class="fleet-turns" id="fleet-task-a-turns" aria-label="Turns for Task a">');
     expect(count(html, '>Skip to next task</button>')).toBe(1);
     expect(fleetSource).toContain("return next ? `fleet-task-${next.id}-title` : 'fleet-tasks-end';");
