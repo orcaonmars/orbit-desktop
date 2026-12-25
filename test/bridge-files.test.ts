@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { link, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -144,6 +144,39 @@ describe('reviewed files over an encrypted loopback connection', () => {
     answer(false);
     await expect(phone.request('files.poll', receipt)).rejects.toMatchObject({ code: 'denied' });
     expect(scan).not.toHaveBeenCalled();
+  });
+
+  it('lets one request wait for the owner at a time, and one request per connection', async () => {
+    let answer!: (approved: boolean) => void;
+    review.mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
+    const first = await ask();
+    const peer = await client();
+    try {
+      await expect(peer.request('files.list', selected)).rejects.toMatchObject({ code: 'busy' });
+      answer(true);
+      // Once the owner has answered, another connection may ask, but this one still has a result to collect.
+      const second = await vi.waitFor(() => peer.request<Receipt>('files.list', selected), { interval: 5, timeout: 5000 });
+      expect(second.ticket).toMatch(uuid);
+      await expect(phone.request('files.list', selected)).rejects.toMatchObject({ code: 'busy' });
+      expect(await phone.request('files.poll', first)).toMatchObject({ state: 'listed' });
+    } finally { peer.close(); }
+  });
+
+  it('lists 50 names at most, keeps names to 128 characters and skips a file with a second link', async () => {
+    for (let index = 0; index < 49; index++) await writeFile(join(project, 'f' + String(index).padStart(2, '0') + '.txt'), 'x');
+    expect((await list()).limited).toBe(false);
+    await writeFile(join(project, 'f49.txt'), 'x');
+    expect((await list()).limited).toBe(true);
+    for (let index = 30; index < 50; index++) await rm(join(project, 'f' + index + '.txt'));
+    await writeFile(join(project, 'a'.repeat(124) + '.txt'), 'x');
+    await writeFile(join(project, 'b'.repeat(125) + '.txt'), 'x');
+    await link(join(project, 'notes.txt'), join(project, 'f47-link.txt'));
+    const names = (await list()).entries.map(entry => entry.name);
+    expect(names).toContain('a'.repeat(124) + '.txt');
+    expect(names).not.toContain('b'.repeat(125) + '.txt');
+    expect(names).toContain('f29.txt');
+    expect(names).not.toContain('notes.txt');
+    expect(names).not.toContain('f47-link.txt');
   });
 
   it('expires or cancels the prompt and never applies a late decision to another ticket', async () => {
