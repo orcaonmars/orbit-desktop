@@ -124,6 +124,7 @@ export const screens = {
   'search, nothing found': { route: 'chat', open: async page => { await visible(page.locator('#message-box')); await page.keyboard.press('Control+k'); await page.locator('.palette input').fill('zzzz'); await visible(page.locator('.palette-empty')); } },
   'rename dialog': { route: 'chat', open: page => chatAction(page, 'Rename') },
   'deleted chat': { route: 'chat', open: async page => { await chatAction(page, 'Delete'); await visible(page.locator('.toast button')); } },
+  'tooltip': { route: 'chat', open: async page => { await page.locator('.tooltip').waitFor({ state: 'attached' }); await button(page, 'Temporary chat').hover(); await visible(page.locator('.tooltip')); } },
   'find in chat': { route: 'chat', open: async page => { await visible(page.locator('#message-box')); await page.keyboard.press('Control+f'); await page.locator('#find-words').fill('the'); await visible(page.locator('.find-count').filter({ hasText: /\d/ })); } },
   'new project dialog': { route: 'chat', open: async page => { await go(page, 'New project'); await visible(page.getByRole('dialog').locator('[data-swatch]').first()); } },
   'memory dialog': { route: 'chat', open: async page => { await page.locator('.last-reply summary[aria-label="More reply actions"]').click(); await button(page, 'Remember this').click(); } },

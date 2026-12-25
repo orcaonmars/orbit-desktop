@@ -607,7 +607,7 @@ export async function verifyComparison(contents: WebContents, files: FixtureFile
 
   await contents.executeJavaScript("document.querySelector('.composer textarea').focus()");
   await contents.insertText('Follow up on the plan.');
-  await waitFor("!!document.querySelector('.send-button[title=\"Send message\"]:not(:disabled)')");
-  await contents.executeJavaScript("document.querySelector('.send-button[title=\"Send message\"]').click()");
+  await waitFor("!!document.querySelector('.send-button[aria-label=\"Send message\"]:not(:disabled)')");
+  await contents.executeJavaScript("document.querySelector('.send-button[aria-label=\"Send message\"]').click()");
   await waitFor("!document.querySelector('.comparison') && document.querySelector('.last-reply .markdown')?.textContent.includes('Follow the original plan')");
 }
