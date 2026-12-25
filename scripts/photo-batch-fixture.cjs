@@ -7,6 +7,11 @@ module.exports = function offlinePhotos() {
   const question = 'Sort these 200 receipts by category. Which ones tie for first?';
   const photos = new Set();
   globalThis.fetch = async (url, init) => {
+    // How much context a server on this PC loaded. The question holds nothing from the chat.
+    if (/^http:\/\/127\.0\.0\.1:(?:11434\/api\/(?:ps|show)|1234\/api\/v1\/models)$/.test(url)) {
+      assert.ok(!init.body || Object.keys(JSON.parse(init.body)).join() === 'model');
+      return new Response('{}', { status: 404 });
+    }
     try {
       const n = ++calls;
       assert.equal(url, 'https://api.openai.com/v1/chat/completions');
