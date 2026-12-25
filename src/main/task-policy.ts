@@ -1,5 +1,5 @@
 import { withAccess } from '../access';
-import { acceptPlan, planGoal, planLength } from '../plan';
+import { acceptPlan, planGoal, planLength, planTodos } from '../plan';
 import { currentPlan, numberedPlan, type Mode, type Thread, type ToolStep } from '../shared';
 
 const planTools = new Set<string>(['list_files', 'read_file', 'search_files', 'update_todos', 'delegate', 'use_skill', 'render_visualization']);
@@ -45,6 +45,9 @@ export function applyPlan(thread: Thread, written: string, choice: PlanChoice = 
   if (choice.access) thread.options = withAccess(thread.options, choice.access);
   thread.mode = 'act';
   thread.plan = text;
+  const todos = planTodos(text);
+  // A checklist from planning is about reading the project, not about this work.
+  if (todos) thread.todos = todos; else delete thread.todos;
   return acceptPlan(text, text !== written);
 }
 
