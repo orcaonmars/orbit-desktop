@@ -81,10 +81,10 @@ export async function firstRun(client, page) {
   assert.deepEqual(await calls(outward), []);
   await finish([['testConnection', 'ollama', 'demo:4b', false]]);
 
-  // LM Studio alone: the same choice goes straight to it.
+  // LM Studio alone: the choice for a model on this PC goes straight to it.
   await begin({ lmstudio: ['demo-local', 'demo-other'] });
-  await visible(route('local').getByText('Found LM Studio with 2 models. Use it?', { exact: true }));
-  await route('local').click();
+  await visible(route('pc').getByText('Found LM Studio with 2 models. Use it?', { exact: true }));
+  await route('pc').click();
   assert.equal(await page.locator('[data-provider]').inputValue(), 'lmstudio');
   await visible(page.locator('[data-test]:enabled'));
   assert.equal(await model.inputValue(), 'demo-local');

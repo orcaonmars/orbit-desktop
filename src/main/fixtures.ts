@@ -309,7 +309,7 @@ async function prepareRenderer(screen: FixtureScreen, files: Pick<FixtureFiles, 
   if (screen.startsWith('setup-')) {
     await find('.provider-choice');
     if (screen !== 'setup-lm') {
-      (await find(screen === 'setup-hosted' ? '[data-route="key"]' : '[data-route="local"]')).click();
+      (await find(screen === 'setup-hosted' ? '[data-route="key"]' : '[data-route="pc"]')).click();
       const provider = await find<HTMLSelectElement>('select[data-provider]');
       if (screen === 'setup-test' || screen === 'setup-ready') {
         provider.value = 'lmstudio';

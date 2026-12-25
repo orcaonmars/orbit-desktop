@@ -6,24 +6,25 @@ import { decodeHistory } from '../src/main/history-codec';
 import { normalizeBaseUrl, versionedBaseUrl } from '../src/base-url';
 import { findLocalServers, firstModel, Onboarding, setupChoices, setupProblem } from '../src/ui/onboarding';
 
-it('starts with exactly three routes and a skip button, not a wall of providers or credential fields', () => {
+it('starts with exactly four ways to start and a skip button, not a wall of providers or credential fields', () => {
   const screen = renderToStaticMarkup(<Onboarding connections={[]} onFinish={() => {}} onSkip={() => {}}/>);
-  expect(screen.match(/data-route=/g)).toHaveLength(3);
-  for (const title of ['Use a free model on this PC', 'Use an API key', 'Sign in with ChatGPT', 'Skip setup']) expect(screen).toContain(title);
+  expect(screen.match(/data-route=/g)).toHaveLength(4);
+  for (const title of ['How do you want to start?', 'Free model', 'Use my API key', 'Model on my PC', 'Sign in with ChatGPT', 'Skip setup']) expect(screen).toContain(title);
   expect(screen).toContain('Answers can be wrong. Double-check anything important.');
   expect(screen).toContain('Step 1 of 2');
   expect(screen).toMatch(/<header class="onboard-heading"><span class="mark"><svg aria-hidden="true" width="48"/);
   expect(screen).toContain('class="provider-choices" role="group" aria-labelledby="onboard-heading"');
-  expect(screen.match(/<button /g)).toHaveLength(4);
-  expect(screen.match(/class="section-icon"/g)).toHaveLength(3);
+  expect(screen.match(/<button /g)).toHaveLength(5);
+  expect(screen.match(/class="section-icon"/g)).toHaveLength(4);
   expect(screen).not.toContain('<input');
 });
 
-it('puts the free model on this PC first, says what it needs, then a key, then the ChatGPT plan', () => {
+it('puts the free model on this PC first, says what it needs, then a key, a model that is already here, and the ChatGPT plan', () => {
   const screen = renderToStaticMarkup(<Onboarding connections={[]} onFinish={() => {}} onSkip={() => {}}/>);
-  expect([...screen.matchAll(/data-route="(\w+)"/g)].map(match => match[1])).toEqual(['local', 'key', 'plan']);
-  expect(setupChoices[0].providers).toEqual(['ollama', 'lmstudio']);
-  expect(screen).toContain('No account or API key.');
+  expect([...screen.matchAll(/data-route="(\w+)"/g)].map(match => match[1])).toEqual(['local', 'key', 'pc', 'plan']);
+  expect(setupChoices[0].providers).toEqual(['ollama']);
+  expect(setupChoices[2].providers).toEqual(['lmstudio', 'ollama']);
+  expect(screen).toContain('no account or API key.');
   // The size in the hint is the one on the download button.
   expect(setupChoices[0].hint).toContain(en.get_2_gb.split('· ')[1]);
 });
@@ -76,9 +77,9 @@ it('never picks a model on Ollama’s servers for the person', () => {
   expect(firstModel('lmstudio', ['gemma', 'other'])).toBe('gemma');
 });
 
-it('keeps every provider reachable exactly once without asking a local or signed-in account for a key', () => {
+it('keeps every provider reachable without asking a local or signed-in account for a key', () => {
   const routes = setupChoices.map(route => [...route.providers]).flat();
-  expect(routes.sort()).toEqual(Object.keys(presets).sort());
+  expect([...new Set(routes)].sort()).toEqual(Object.keys(presets).sort());
   for (const kind of Object.keys(presets) as ProviderKind[]) {
     expect(requiresProviderKey(kind)).toBe(!['codex', 'custom', 'lmstudio', 'ollama'].includes(kind));
     const connection = { kind, id: '', name: presets[kind].label, url: presets[kind].url || 'http://localhost:9000/v1', model: 'default' };

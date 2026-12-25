@@ -105,8 +105,8 @@ it('localizes first-run setup while keeping field routing and connection values 
   vi.stubGlobal('localStorage', { setItem: noop });
   await chooseLanguage('zh-CN');
   const html = renderToStaticMarkup(<Onboarding connections={[]} onFinish={noop} onSkip={noop}/>);
-  expect(html).toContain('在这台电脑上使用免费模型');
-  expect(html).toContain('无需账号或 API 密钥。推荐的模型需下载 2 GB');
+  expect(html).toContain('免费模型');
+  expect(html).toContain('在这台电脑上运行，无需账号或 API 密钥。推荐的模型需下载 2 GB');
   expect(html).toContain('data-route="local"');
   expect(setupProblem({ id: '', kind: 'custom', name: 'Example', model: 'demo', url: '' }, '', [], message))
     .toEqual({ field: 'url', message: '请输入服务器的基础网址。' });

@@ -103,7 +103,7 @@ assertBackupErrorHandoff(await readFile(resolve('src/main/index.ts'),'utf8'),
   await readFile(resolve('src/main/library-file-import-problem.ts'),'utf8'));
 
 async function setupAndChat(client,page){
-  await page.locator('[data-route="local"]').click();
+  await page.locator('[data-route="pc"]').click();
   await page.locator('[data-provider]').selectOption('lmstudio');
   await button(page,'Test connection').click();
   await visible(page.getByText('The in-process model is ready.',{exact:true}));
@@ -143,7 +143,7 @@ async function setupAndChat(client,page){
   await languages(client,page);
 }
 async function setupThenPhone(client,page){
-  await page.locator('[data-route="local"]').click();
+  await page.locator('[data-route="pc"]').click();
   await page.locator('[data-provider]').selectOption('lmstudio');
   assert.equal(await button(page,'Pair your phone').count(),0,'Pairing is offered only after the model answers');
   await button(page,'Test connection').click();

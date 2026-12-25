@@ -64,12 +64,12 @@ export const screens = {
   'first setup': { route: 'setup-lm', scene: 'first-run', open: page => visible(page.locator('[data-route="local"]')) },
   'first setup, service': { route: 'setup-lm', scene: 'first-run', open: page => setup(page, 'key') },
   'first setup, plan': { route: 'setup-lm', scene: 'first-run', open: page => setup(page, 'plan') },
-  'first setup, Ollama': { route: 'setup-lm', scene: 'first-run', open: page => setup(page, 'local', 'ollama') },
+  'first setup, Ollama': { route: 'setup-lm', scene: 'first-run', open: page => setup(page, 'local') },
   'first setup, connected': { route: 'setup-lm', open: async page => {
-    await setup(page, 'local', 'lmstudio'); await button(page, 'Test connection').click(); await visible(button(page, 'Start chatting'));
+    await setup(page, 'pc', 'lmstudio'); await button(page, 'Test connection').click(); await visible(button(page, 'Start chatting'));
   } },
   'first setup, failed test': { route: 'setup-lm', scene: 'setup-error', open: async page => {
-    await setup(page, 'local', 'lmstudio'); await button(page, 'Test connection').click(); await visible(page.locator('#onboard-error'));
+    await setup(page, 'pc', 'lmstudio'); await button(page, 'Test connection').click(); await visible(page.locator('#onboard-error'));
   } },
 
   'empty chat': { route: 'empty', open: page => visible(page.locator('#message-box')) },

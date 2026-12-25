@@ -10,10 +10,11 @@ import { CodexSignIn } from './codex-sign-in';
 import { Icon, Mark } from './visuals';
 
 export const setupChoices = [
-  { id: 'local', title: en.setup_copy_6, hint: en.setup_copy_7, icon: 'desktop',
-    providers: ['ollama', 'lmstudio'] },
+  { id: 'local', title: en.setup_copy_6, hint: en.setup_copy_7, icon: 'star', providers: ['ollama'] },
   { id: 'key', title: en.setup_copy_4, hint: en.setup_copy_5, icon: 'key',
     providers: keyedConnections },
+  // Ollama is here too, for someone who runs it and looks for their own model.
+  { id: 'pc', title: en.setup_pc, hint: en.setup_pc_hint, icon: 'desktop', providers: ['lmstudio', 'ollama'] },
   { id: 'plan', title: en.setup_copy_2, hint: en.setup_copy_3, icon: 'chat', providers: ['codex'] },
 ] as const;
 type Choice = (typeof setupChoices)[number];
@@ -201,9 +202,9 @@ export function Onboarding({ connections, onFinish, onSkip }: {
   const local = isLocalProvider(kind);
   const loaded = models.includes(connection?.model ?? '');
   const waiting = Boolean(busy);
-  // Said on the first choice itself, so nothing moves under the pointer when the answer comes in.
-  const offer = found[0] && (found[0].count === 1 ? uiText(en.setup_found_one, presets[found[0].kind].label)
-    : uiText(en.setup_found, presets[found[0].kind].label, found[0].count));
+  // Said on the choice itself, so nothing moves under the pointer when the answer comes in.
+  const offers = found.map(({ kind, count }) => ({ route: kind === 'ollama' ? 'local' : 'pc',
+    text: count === 1 ? uiText(en.setup_found_one, presets[kind].label) : uiText(en.setup_found, presets[kind].label, count) }));
   // A key or an address comes first: the model is asked for once the provider has answered.
   const unchecked = Boolean(connection) && !local && kind !== 'codex' && !connection?.model && !models.length && !typed;
   const versioned = kind === 'custom' && connection?.url ? versionedBaseUrl(connection.url) : undefined;
@@ -273,14 +274,14 @@ export function Onboarding({ connections, onFinish, onSkip }: {
       </header>
       <div className="onboard-actions">
         {!choice && <div className="provider-choices" role="group" aria-labelledby="onboard-heading">{setupChoices.map(route => <button type="button" key={route.id}
-          className="provider-choice" data-route={route.id} disabled={waiting} onClick={() => choose(route, route.id === 'local' ? found[0]?.kind : undefined)}>
+          className="provider-choice" data-route={route.id} disabled={waiting} onClick={() => choose(route)}>
           <span className="section-icon"><Icon name={route.icon}/></span>
-          <span><strong>{uiText(route.title)}</strong><small>{route.id === 'local' && offer || uiText(route.hint)}</small></span>
+          <span><strong>{uiText(route.title)}</strong><small>{offers.find(offer => offer.route === route.id)?.text ?? uiText(route.hint)}</small></span>
           <Icon name="right" size={18}/>
         </button>)}</div>}
         {choice && connection && <form className="onboard-panel" noValidate onSubmit={event => void test(event)}>
           <div className="form-grid onboard-fields">
-            {choice.id !== 'plan' && <label className="wide">{uiText(en.provider)}<select data-provider value={kind} disabled={waiting}
+            {choice.providers.length > 1 && <label className="wide">{uiText(en.provider)}<select data-provider value={kind} disabled={waiting}
               onChange={event => choose(choice, event.target.value as ProviderKind)}>
               {choice.providers.map(provider => <option key={provider} value={provider}>{presets[provider].label}</option>)}
             </select></label>}
@@ -318,7 +319,7 @@ export function Onboarding({ connections, onFinish, onSkip }: {
         </form>}
         {busy && <p className="onboard-status" role="status">{busy}</p>}
         {error && <p id="onboard-error" className="onboard-status error" role="alert">{error}</p>}
-        {!choice && <p className="visually-hidden" role="status">{offer}</p>}
+        {!choice && <p className="visually-hidden" role="status">{offers.map(offer => offer.text).join(' ')}</p>}
         {!choice && <Example/>}
         {!choice && <p className="muted onboard-note">{uiText(en.answers_can_be_wrong_double_check_anything_important)}</p>}
         <footer className="onboard-footer">
