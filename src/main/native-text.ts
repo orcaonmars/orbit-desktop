@@ -40,6 +40,7 @@ const chinese = new Map<string, string>([
   ['Its keys, chats and settings go to the Recycle Bin or Trash.', '其中的密钥、对话和设置会移到回收站。'],
   // Notifications
   ['Your reply is ready.', '回复已就绪。'],
+  ['Orbit is waiting for your answer.', 'Orbit 正在等你答复。'],
   ['Done · {0}', '已完成 · {0}'],
   ['Done · {0} · 1 file changed', '已完成 · {0} · 更改了 1 个文件'],
   ['Done · {0} · {1} files changed', '已完成 · {0} · 更改了 {1} 个文件'],

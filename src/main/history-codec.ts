@@ -2,7 +2,7 @@ import { savedNeverRun } from '../never-run';
 import { readBookmark } from './reply-journal';
 import { mayBeBilled } from './provider';
 import { maxRelayTargets, relayRoute } from '../relay';
-import { editFolders } from '../access';
+import { editCounts, editFolders } from '../access';
 import { fontsFor, optionsFor } from '../preferences';
 import { randomUUID } from 'node:crypto';
 import type { HistoryProblem } from '../history-notice';
@@ -217,6 +217,7 @@ export function decodeHistory(raw: string): DecodedHistory {
   if (Object.hasOwn(parsed, 'driveDrafts')) data.driveDrafts = savedDrafts(parsed.driveDrafts);
   if (parsed.externalPolicy) data.externalPolicy = optionsFor({ policy: parsed.externalPolicy }).policy;
   if (Object.hasOwn(parsed, 'editFolders')) data.editFolders = editFolders(parsed.editFolders);
+  if (Object.hasOwn(parsed, 'editCounts')) data.editCounts = editCounts(parsed.editCounts);
   if (Object.hasOwn(parsed, 'neverRun')) {
     const saved = savedNeverRun(parsed.neverRun);
     data.neverRun = saved.rules;

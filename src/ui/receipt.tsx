@@ -10,7 +10,7 @@ export function Receipt({ step }: { step: ToolStep }) {
   const yes = step.status === 'approved', { command, path } = step.params;
   const line = String(command ?? '').replace(/\s+/g, ' ').trim();
   const code = <code title={line.length > 80 ? line : undefined}>{line.length > 80 ? line.slice(0, 79) + '…' : line}</code>;
-  return <span className={'receipt' + (yes ? ' yes' : '')}><Icon name={yes ? 'check' : 'close'} size={16}/><span>{command !== undefined ? rich(yes ? en.receipt_ran : en.receipt_not_run, code)
+  return <span className={'receipt' + (yes ? ' yes' : '')}><Icon name={yes ? 'check' : 'close'} size={16}/><span>{command !== undefined ? rich(!yes ? en.receipt_not_run : step.decision === 'project' ? en.receipt_project : en.receipt_ran, code)
     : yes ? stepTitle(step) : (step.name === 'edit_file' || step.name === 'write_file') && path ? rich(en.receipt_not_edited, <code>{path}</code>)
       : uiText(en.receipt_not_allowed)}</span></span>;
 }

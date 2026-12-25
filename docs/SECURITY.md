@@ -14,7 +14,10 @@ instructions, not executable code. Tasks and Fleet ask before running commands o
 a browser. The one exception in a task is **Full access**, which you turn on for that task in its
 permission menu: it then edits files and runs commands without asking until Orbit closes. Orbit never
 saves it, a paired phone can't turn it on, and work started from the phone still asks. Risky commands,
-commands that change Git and files that steer Orbit or other tools ask every time. A script that a
+commands that change Git and files that steer Orbit or other tools ask every time. You can also allow
+one exact command for a project. It then runs there without asking until it has not run for 2 hours, 24
+hours have passed, you remove it, or Orbit closes. Orbit offers this only for a short command it does not
+recognize as deleting or overwriting files, changing Git or using the network, and never on the phone. A script that a
 command starts is not checked line by line. Check the exact command before approving it: Windows
 restricts writes to the task folder, its temporary area and locations Windows permits for everyone.
 Commands that run can read files and use the network.

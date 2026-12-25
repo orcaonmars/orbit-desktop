@@ -6,6 +6,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { createRoot } from 'react-dom/client';
 import { currentPlan, defaultAccent, planRevision, uploadAccept, type Attachment, type Accent, type PhoneHealth, type AppData, type Connection, type Mode, type StreamEvent, type Thread, type ToolStep } from '../shared';
 import { accessOf, type Access } from '../access';
+import { EditOffer, GrantChips, useAllowed } from './grants';
 import { FullAccessDialog, ModeChips } from './mode-chips';
 import { Icon, Mark, RenderMessage, SettingsRow, StopRing, ThoughtLine, type IconName } from './visuals';
 import { chatGroupLabel, groupChats } from './groups';
@@ -227,6 +228,7 @@ function App() {
   const [commandOutput, setCommandOutput] = useState('');
   const [runningCommand, setRunningCommand] = useState(false);
   const [unseenCommand, setUnseenCommand] = useState('');
+  const allowed = useAllowed();
   const [fullAccess, setFullAccess] = useState<ReadonlySet<string>>(new Set());
   const [confirmFull, setConfirmFull] = useState<string>();
   const [promptMenu, setPromptMenu] = useState(false);
@@ -1259,7 +1261,7 @@ function App() {
     const result = await window.orbit.preview(thread.id, path);
     if (result.ok) setPreview({ title: path, text: result.value }); else setStatus(result.error);
   }
-  async function decideTool(step: ToolStep, approved: boolean, confirmRisk = false, pageReceipt?: string) {
+  async function decideTool(step: ToolStep, approved: boolean, confirmRisk = false, pageReceipt?: string, standing = false) {
     if (!thread || pending) return;
     setRiskConfirm(undefined);
     stream.current.threadId = thread.id;
@@ -1270,7 +1272,7 @@ function App() {
     setRunningCommand(approved && step.name === 'run_command');
     setStreamText(''); setPending(thread.id); setStatus('');
     const result = await Promise.resolve(approved ? review?.selection?.(thread.id) : undefined)
-      .then(selection => window.orbit.decideTool(thread.id, step.id, approved, feedback, confirmRisk, selection, pageReceipt))
+      .then(selection => standing ? window.orbit.allowInProject(thread.id, step.id, feedback) : window.orbit.decideTool(thread.id, step.id, approved, feedback, confirmRisk, selection, pageReceipt))
       .catch(() => ({ ok: false as const, error: uiText(en.l10n_orbit_could_not_confirm_the_decision_check_the_t) }));
     if (result.ok) record(result.value); else setStatus(result.error);
     if (stream.current.frame) cancelAnimationFrame(stream.current.frame);
@@ -1833,7 +1835,7 @@ function App() {
           view === 'phone' ? <Suspense fallback={<p className="startup-state" role="status">{uiText(en.opening_phone)}</p>}><Phone close={closePage} onHealth={setPhoneHealth}/></Suspense> :
           view === 'fleet' ? <Suspense fallback={<section className="settings fleet"><div className="page-inner" role="status">{uiText(en.loading_fleet)}</div></section>}><Fleet browsePages={Boolean(data.browsePages)} openSettings={() => show('settings')} close={closePage}/></Suspense> : <>
           {thread?.temporary && <div className="temporary-banner"><span><Icon name="temporary" size={16}/>{uiText(en.temporary_chat_it_won_t_be_saved)}</span></div>}
-          {thread?.workspace && <div className="scope-bar"><Icon name="folder" size={16}/><span title={thread.workspace}>{thread.workspace}</span><button className="secondary" onClick={() => void showFiles()}>{uiText(en.browse_files)}</button>{thread.instructions && <button className="secondary" onClick={() => { setFiles(undefined); setPreview({ title: uiText(en.l10n_notes_for_orbit), text: thread.instructions! }); }}>{uiText(en.notes)}</button>}</div>}
+          {thread?.workspace && <div className="scope-bar"><Icon name="folder" size={16}/><span title={thread.workspace}>{thread.workspace}</span><GrantChips allowed={allowed} folder={thread.workspaceId} failed={setStatus}/><button className="secondary" onClick={() => void showFiles()}>{uiText(en.browse_files)}</button>{thread.instructions && <button className="secondary" onClick={() => { setFiles(undefined); setPreview({ title: uiText(en.l10n_notes_for_orbit), text: thread.instructions! }); }}>{uiText(en.notes)}</button>}</div>}
           {!historyDismissed && data.historyNotice && <div className="history-notice voice-notice" role="status">
             <p className="error">{data.historyNotice.message}</p>
             <div className="history-notice-actions">
@@ -2047,6 +2049,7 @@ function App() {
                     feedback={feedback} setFeedback={setFeedback} draft={Boolean(draft.trim())} escape={!layered && !finding && !editingMessage}
                     confirming={riskConfirm?.threadId === thread?.id && riskConfirm?.stepId === approval.id}
                     setConfirming={show => setRiskConfirm(show && thread ? { threadId: thread.id, stepId: approval.id } : undefined)}
+                    allowInProject={() => void decideTool(approval, true, false, undefined, true)}
                     decide={(approved, confirmRisk) => void decideTool(approval, approved, confirmRisk)}/>
                 </Suspense>)}
             </div>}
@@ -2054,6 +2057,9 @@ function App() {
           <div className="composer-zone"><div className="composer-wrap">
             {showJumpToLatest && <button type="button" className="jump-latest" aria-label={uiText(en.jump_to_latest_message)}
               title={uiText(en.jump_to_latest_message)} onClick={jumpToLatest}><Icon name="down" size={16}/>{uiText(en.latest)}</button>}
+            {thread?.workspaceId && mode === 'act' && !approval && !visiblePending && allowed.offers.includes(thread.workspaceId) && accessOf(thread.options, fullAccess.has(thread.id)) === 'ask'
+              && <EditOffer accept={() => void changeAccess(thread.id, 'edit')}
+                dismiss={() => void window.orbit.dismissEditOffer(thread.id).then(result => { if (!result.ok) setStatus(result.error); }).catch(() => undefined)}/>}
             {status && <ErrorNote error={status}/>}
             {voice.error && <VoiceNotice error={voice.error}/>}
             <div className="queued-list scroll" aria-live="polite">{queue.filter(item => item.id === active).map((item, index) => <div className="queued-note" key={index}>

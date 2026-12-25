@@ -113,6 +113,8 @@ module.exports = ({ app, state, phone, replace, send }) => {
     lead: { full: scene === 'lead-start', run: leads[scene], ...(sets[scene] ? { set: sets[scene] } : {}),
       scores: [{ ...mini, role: 'build', accepted: 4, failed: 1, wins: 1, races: 2, spentMicros: 900_000, ms: 400_000 }] } });
 
+  replace('allowed', () => ({ offers: scene === 'edit-offer' ? ['fixture'] : [], grants: scene === 'allowed' || scene === 'edit-offer'
+    ? ['npm run lint', 'npm test'].slice(0, scene === 'allowed' ? 1 : 2).map(command => ({ id: command, folderId: 'fixture', folder: 'D:\\Projects\\guide', command, granted: 1, used: 1 })) : [] }));
   replace('initial', () => { if (scene === 'load-error') throw new Error('Orbit could not read its saved chats.'); return state; });
   replace('fleetSnapshot', fleet);
   replace('reduceMotion', value => { state.reduceMotion = value; });
@@ -211,6 +213,8 @@ module.exports = ({ app, state, phone, replace, send }) => {
       quickAsk: { enabled: true, key: 'Alt+Shift+Space', snip: true }, continuity: { autoContinue: true, stallSeconds: 60 } });
     if (name === 'first-run') Object.assign(state, { threads: [], projects: [], connections: [], activeConnection: undefined });
     if (name === 'history-notice') state.historyNotice = { message: '1 saved chat couldn’t be read. The rest are here.', canShowFile: true };
+    if (route === 'command' && (name === 'allowed' || name === 'edit-offer')) Object.assign(state.threads[0].steps[0], { params: { command: 'npm test' }, risks: [], standing: true },
+      name === 'edit-offer' && { status: 'approved', decision: 'project' });
     if (replies[name]) {
       const chat = state.threads.find(item => item.id === 'fixture-chat'), message = chat.messages.at(-1);
       Object.assign(message, { thinking: undefined }, replies[name]);

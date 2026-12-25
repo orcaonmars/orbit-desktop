@@ -95,7 +95,9 @@ export interface ToolStep {
   risks?: string[];
   exitCode?: number;
   /** A person answered this one. Steps that ran by a setting have none. */
-  decision?: 'once' | 'no';
+  decision?: 'once' | 'project' | 'no';
+  /** The owner may allow this exact command for the project. Orbit checks again when they do. */
+  standing?: boolean;
 }
 
 export interface Connection {
@@ -427,6 +429,7 @@ export interface AppData {
   externalPolicy?: import('./preferences').Options['policy'];
   /** Folders where tasks edit files without asking. Full access is never saved. */
   editFolders?: import('./access').EditFolders;
+  editCounts?: import('./access').EditCounts;
   /** The owner's changes to the commands Orbit never runs. */
   neverRun?: import('./never-run').NeverRun;
   memory?: MemoryItem[];
@@ -435,6 +438,8 @@ export interface AppData {
   projects?: Project[];
   canvasWidth?: number;
 }
+/** Commands that may run without a question right now, and the folders where Orbit offers Auto-edit. */
+export interface Allowed { grants: import('./main/grants').Grant[]; offers: string[] }
 export interface InitialData extends AppData {
   chatDrafts?: [string, string][];
   whatsNew: { show: boolean; available: boolean };
@@ -551,6 +556,13 @@ export interface Orbit {
   /** Moves a task between Plan and Act. It starts nothing by itself. */
   setMode(id: string, mode: 'plan' | 'act'): Promise<Reply<Thread>>;
   setAccess(id: string, level: import('./access').Access): Promise<Reply<Thread>>;
+  allowed(): Promise<Reply<Allowed>>;
+  /** Approves the command under review and lets the same text run in this project for a while. */
+  allowInProject(thread: string, id: string, feedback?: string): Promise<Reply<Thread>>;
+  removeGrant(id: string): Promise<Reply<void>>;
+  /** Keeps Ask first in this task's folder, and doesn't offer Auto-edit there again. */
+  dismissEditOffer(thread: string): Promise<Reply<void>>;
+  onAllowed(listener: (allowed: Allowed) => void): () => void;
   updateChat(id: string, action: 'pin' | 'archive' | 'project', value: boolean | string | null): Promise<Reply<Thread>>;
   setPersonal(settings: PersonalSettings): Promise<Reply<PersonalSettings>>;
   setUseMemory(value: boolean): Promise<Reply<void>>;
