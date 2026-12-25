@@ -219,7 +219,7 @@ const catalog = {
   "API address": "API 地址",
   "API key": "API 密钥",
   "Appearance": "外观",
-  "Commands write only in a sandbox but can read and delete other files. The network is off unless Orbit says it’s on.": "命令只能在沙盒中写入，但可以读取和删除其他文件。除非 Orbit 显示网络已开启，否则网络保持关闭。",
+  "Commands change only the project and its sandbox but can read other files. The network is off unless Orbit says it’s on.": "命令只能更改项目及其沙盒，但可以读取其他文件。除非 Orbit 显示网络已开启，否则网络保持关闭。",
   "Archive": "归档",
   "Archived chats": "已归档的对话",
   "{0}. Ask a question about it.": "{0}。可以就此提问。",
