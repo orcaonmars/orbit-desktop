@@ -60,6 +60,10 @@ const dangerous: Record<Exclude<Danger, 'custom'>, string[]> = {
   ],
   force: [
     "git rebase -x 'git push -f' main",
+    // Programs that start the command after their own options.
+    "bash -c 'chroot / git push -f'", "bash -c 'flock /tmp/x git push -f'", `bash -c 'flock /tmp/x -c "git push -f"'`, `bash -c 'script -c "git push -f"'`, "bash -c 'xvfb-run -a git push -f'",
+    "bash -c 'strace -o log git push -f'", "bash -c 'ltrace git push -f'", "bash -c 'runuser -u x -- git push -f'", `bash -c 'runuser -l x -c "git push -f"'`, `bash -c 'su -c "git push -f"'`,
+    "bash -c 'unshare -r git push -f'", "bash -c 'firejail --net=none git push -f'",
     // A single word after these is a whole command line for a shell or for env to split.
     "git submodule foreach 'git push --force'", 'git submodule foreach --recursive "git push -f"', "git submodule foreach 'git fetch; git push -f'",
     "env -S 'git push --force'", "env -S'git push --force'", "env --split-string='git push -f'", 'env -S "git push" --force',
@@ -176,6 +180,7 @@ describe('commands that always need a person', () => {
 });
 
 const ordinary = [
+  "bash -c 'flock /tmp/x'", "bash -c 'su - x'", "bash -c 'script -q log.txt'", "bash -c 'strace -o log git status'", "bash -c 'xvfb-run -a npm test'", "bash -c 'chroot /mnt'",
   'docker system df', 'docker exec web ls', 'kubectl replace -f x.yml', 'init 3', 'service --status-all', 'sc query wuauserv', 'chkconfig --list', 'ufw status', 'nft list ruleset', 'regedit', 'diskutil list', 'zfs list', 'manage-bde -status', 'vssadmin list shadows',
   'dbmate up', 'mysqladmin status', 'flyway migrate', 'git submodule update --init', 'git submodule status', 'git bisect start', 'git rebase -i main',
   'mv .git/hooks/pre-commit x', 'rm -- -rf',

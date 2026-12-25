@@ -752,13 +752,23 @@ function follow(words: readonly Word[], context: Context, stage: Stage): void {
     return again(rest.slice(index));
   }
 
-  if (/^(?:nohup|setsid|command|builtin|exec|doas|winpty|cross-env|busybox|call|unbuffer|caffeinate|stdbuf)$/.test(name)) {
+  if (/^(?:nohup|setsid|command|builtin|exec|doas|winpty|cross-env|busybox|call|unbuffer|caffeinate|stdbuf|unshare|firejail)$/.test(name)) {
     if (name === 'command' && /^-v$/i.test(args[0] ?? '')) return;
     let next = afterOptions(rest, none);
     while (/^\w+=/.test(next[0]?.text ?? '')) next = next.slice(1);
     return again(next);
   }
   if (/^g?sudo$/.test(name)) return again(afterOptions(rest, list('-u --user -g --group -h --host -p --prompt -C -T -r -t')));
+  // These run the command after their own options, or the text after `-c`.
+  const given = args.findIndex(arg => /^(?:-c|--command)$/.test(arg)), inline = given >= 0 ? args[given + 1] : /^--command=(.*)$/s.exec(args.find(arg => arg.startsWith('--command=')) ?? '')?.[1];
+  if (/^(?:su|script|runuser|flock)$/.test(name) && inline !== undefined) return runText(inline, 'sh', context);
+  if (/^[sl]trace$/.test(name)) return again(afterOptions(rest, list('-o -e -p -s -u -E -a -b -I -P -S -X -O')));
+  if (name === 'xvfb-run') return again(afterOptions(rest, list('-n --server-num -s --server-args -f --auth-file -e --error-file -w --wait -p --xauth-protocol')));
+  if (name === 'runuser') return again(afterOptions(rest, list('-u --user -g --group -G --supp-group -s --shell -w --whitelist-environment')));
+  // `flock FILE COMMAND`: the first word after its options is the lock.
+  if (name === 'flock') return again(afterOptions(rest, list('-w --timeout -E --conflict-exit-code')).slice(1));
+  // Inside another root, paths name other files, but a push is still a push.
+  if (name === 'chroot') return launch(afterOptions(rest, list('--userspec --groups')).slice(1), { ...context, root: undefined, base: undefined }, stage);
   if (name === 'source' || name === '.' && dialect !== 'cmd') { if (args.some(has)) unreadable(context); return; }
   if (name === 'env') {
     const split = args.findIndex(arg => /^(?:-S|--split-string(?:=|$))/.test(arg));
