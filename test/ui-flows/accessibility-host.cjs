@@ -108,6 +108,7 @@ const replies = {
 module.exports = ({ app, state, phone, replace, send }) => {
   let scene = 'empty';
   const budget = { step: 4, steps: 50, minutes: 9 }, steps = ['Home · click 3', 'Sort · click 12'];
+  const driven = [{ op: 'click', target: 'Data' }, { op: 'click', target: 'Sort' }, { op: 'type', target: 'Sort by' }, { op: 'scroll', target: 'List', detail: 'down' }, { op: 'click', target: 'OK', failed: true }];
   const driving = {
     'drive-running': { state: 'running', next: 'Sort A to Z · click 14', steps, budget },
     'drive-paused': { state: 'paused', steps, budget },
@@ -173,6 +174,9 @@ module.exports = ({ app, state, phone, replace, send }) => {
   replace('driveSetup', () => ({ desktop: 'unchecked', model: 'ready', recipient: '127.0.0.1' }));
   replace('driveSpeechLanguages', () => ['en-US']);
   replace('driveTiming', () => undefined);
+  replace('driveActions', () => []);
+  replace('driveSteps', () => driven.map(({ op }, index) => ({ width: 1200, height: index === 2 ? 760 : 680, ...(op !== 'scroll' && { point: { x: 180 + index * 190, y: 62 + index * 96 } }),
+    boxes: [[0, 0, 1200, 34], ...Array.from({ length: 8 }, (_, tab) => [20 + tab * 88, 44, 76, 30]), ...Array.from({ length: 11 }, (_, tool) => [24 + tool * 104, 90, 88, 60]), ...Array.from({ length: 14 }, (_, row) => [24, 180 + row * 34, 1140, 28])] })));
   replace('copy', () => undefined);
   replace('theme', theme => { state.theme = theme; });
   replace('accent', accent => { state.accent = accent; });
@@ -279,6 +283,12 @@ module.exports = ({ app, state, phone, replace, send }) => {
         add(task, task.messages.at(-1).id, { id: 'result-' + index, role: 'tool', toolId: 'call-' + index, text: output });
       }
       add(task, task.messages.at(-1).id, { id: 'work-done', role: 'assistant', text: 'I corrected the tide times. One page still fails its check.', status: name === 'long-task' ? 'done' : 'cancelled' });
+    }
+    if (name === 'drive-log') {
+      const task = state.threads.find(item => item.steps?.some(step => step.status === 'pending'));
+      const output = 'Drive stopped. Check the window behind Orbit and the model connection. Done before that: Data · click 9; Sort · click 14; Type in control 30; down.';
+      task.steps = [{ id: 'drive-1', callId: 'drive-1', name: 'drive_app', params: { goal: 'Sort the visitors by date', preview: 'no' }, status: 'approved', output, turn: 'task-user', actions: driven }];
+      add(task, task.messages.at(-1).id, { id: 'drive-result', role: 'tool', toolId: 'drive-1', text: output });
     }
     if (name === 'same-error') {
       const task = state.threads.find(item => item.steps?.some(step => step.status === 'pending'));

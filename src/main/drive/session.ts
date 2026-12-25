@@ -9,6 +9,7 @@ import { review, reviewSemantic } from './gate';
 import { guideTargets, planGuide } from './guide';
 import { fastAction } from './fast';
 import { checkGoal, driveLimits, plan, planSteps, type Action, type KeyReader, type Step } from './planner';
+import { DriveLog, type DriveRecord } from './log';
 import { DriveTimer } from './timing';
 
 function validate(raw: unknown): DriveRequest {
@@ -59,6 +60,12 @@ export class DriveSession {
   private active?: AbortController;
   private taskActive = false;
   private timing?: DriveTiming;
+
+  private record?: DriveRecord;
+  private taskRecord?: DriveRecord;
+
+  /** What the last session did: one started from Settings, or one a task started. */
+  lastRecord(source: 'settings' | 'task') { return source === 'task' ? this.taskRecord : this.record; }
 
   lastTiming() { return this.timing; }
 
@@ -139,6 +146,8 @@ export class DriveSession {
     let port: ReturnType<typeof openScreen> | undefined;
     // Each executed step, by control and action, for the reply. Never screen text beyond control names.
     const done: string[] = [];
+    const log = new DriveLog();
+    if (source === 'task') this.taskRecord = log; else this.record = log;
     const steps = () => done.length ? ': ' + done.join('; ') + '.' : '.';
     let app = '', exe = '';
     let pointing = false;
@@ -264,6 +273,8 @@ export class DriveSession {
             if (app && (reading.app !== app || reading.exe !== exe)) throw new Error();
           };
           check();
+          // Later steps in one reply use the same window, so they keep its picture.
+          const picture = reading.view && reading.frame;
           app = reading.app;
           exe = reading.exe;
           proposalId = interactive ? ++this.serial : undefined;
@@ -331,14 +342,20 @@ export class DriveSession {
             }
             const pointer = action.op === 'click' || action.op === 'scroll'
               ? reading.controls.find(item => item.id === action.id) : undefined;
-            if (action.op === 'done') return end('finished', 'Finished in ' + app + ' after ' + completed.length + ' steps' + steps());
+            if (action.op === 'done') return end('finished', 'Finished in ' + app + ' after ' + completed.length + (completed.length === 1 ? ' step' : ' steps') + steps());
             show(step.level === 'key' ? 'confirm' : step.level === 'count' ? 'countdown' : 'running', label, '', pointer);
             check();
             if (proposalId === undefined) throw new Error();
             const shownId = proposalId;
             await timer.measure('display', () => this.presented(shownId, stepSignal));
             check();
-            const receipt = await port.execute(action, askEach() || mode === 'semantic');
+            let receipt: Awaited<ReturnType<typeof port.execute>>;
+            try { receipt = await port.execute(action, askEach() || mode === 'semantic'); }
+            catch (error) {
+              // A pause, a rejection or Stop is the owner's choice, not a failure.
+              if (!stepSignal.aborted) log.add(action, reading, picture, true);
+              throw error;
+            }
             stepSignal.throwIfAborted();
             proposalId = undefined;
             if (receipt === 'changed') {
@@ -348,6 +365,7 @@ export class DriveSession {
             stale = 0;
             timer.native(receipt);
             completed.push(action);
+            log.add(action, reading, picture, false);
             done.push(label);
             if (mode === 'semantic') return end('finished', 'Used one control without moving the pointer' + steps());
             await timer.measure('settle', () => sleep(250, undefined, { signal: stepSignal }));

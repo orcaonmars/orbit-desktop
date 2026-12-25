@@ -2,7 +2,8 @@ import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { rich } from './text';
 import { useEffect, useState } from 'react';
-import type { DriveAppNote, DriveApps, DriveDraft, DriveGrant, DriveLauncherOptions, DriveRequest, DriveSetup, DriveTiming } from '../drive-types';
+import DriveRow from './drive-row';
+import type { DriveAction, DriveAppNote, DriveApps, DriveDraft, DriveGrant, DriveLauncherOptions, DriveRequest, DriveSetup, DriveTiming } from '../drive-types';
 import type { Connection } from '../shared';
 import { Advanced } from './advanced';
 import { TalkButton } from './drive-voice';
@@ -77,6 +78,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
   const [turn, setTurn] = useState(0);
   const [notice, setNotice] = useState('');
   const [timing, setTiming] = useState<DriveTiming>();
+  const [actions, setActions] = useState<DriveAction[]>([]);
   const [mode, setMode] = useState<DriveRequest['mode']>('dry');
   const [vision, setVision] = useState(false);
   const [speakGuide, setSpeakGuide] = useState(false);
@@ -106,6 +108,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
   async function start() {
     setBusy(true);
     setTiming(undefined);
+    setActions([]);
     setNotice(uiText(en.drive_active_status));
     try {
       setSpeakGuide(false);
@@ -113,6 +116,8 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
       const result = await window.orbit.driveRun({ mode, goal: goal.trim(), vision: mode === 'semantic' ? false : vision, ...(mode !== 'semantic' && useNotes && { useNotes: true }), ...(mode === 'guide' && speakGuide && { speakGuide: true }) });
       setNotice(result.ok ? result.value : result.error);
       if (result.ok) {
+        const did = await window.orbit.driveActions();
+        if (did.ok) setActions(did.value);
         const elapsed = await window.orbit.driveTiming();
         if (elapsed.ok) setTiming(elapsed.value);
       }
@@ -167,6 +172,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
       </div>
     </>}
     {notice && <p className="muted" role="status">{notice}</p>}
+    {actions.length > 0 && <DriveRow actions={actions}/>}
     <Advanced section={uiText(en.drive_for_windows)}>
       {timing && <DriveTimingPanel timing={timing}/>}
       <DriveDemoPanel/>

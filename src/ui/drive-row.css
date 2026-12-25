@@ -1,0 +1,15 @@
+.drive-row ol { display:grid; gap:var(--space-1); margin:var(--space-2) 0; padding-inline-start:var(--space-6); }
+.drive-row > p { margin:var(--space-2) 0 0; }
+.drive-viewer { display:grid; gap:var(--space-2); margin-top:var(--space-2); max-width:640px; }
+.drive-viewer-box { position:relative; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--canvas); }
+.drive-viewer-box svg { position:absolute; inset:0; width:100%; height:100%; }
+.drive-viewer-box rect { fill:none; stroke:var(--faint); stroke-width:1; vector-effect:non-scaling-stroke; }
+.drive-viewer-box p { margin:var(--space-4); }
+.drive-viewer-ring { position:absolute; box-sizing:border-box; width:20px; height:20px; border:3px solid var(--accent); border-radius:50%; transform:translate(-50%,-50%); }
+.drive-viewer-bar { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); }
+.drive-viewer-bar p { flex:1; min-width:12rem; margin:0; color:var(--text); font-size:var(--type-note); }
+.drive-viewer-bar button { display:inline-flex; align-items:center; gap:var(--space-2); }
+.drive-viewer-bar button[aria-disabled="true"] { color:var(--faint); cursor:default; }
+.drive-viewer .muted { margin:0; }
+.drive-row .negative { color:var(--negative); }
+.drive-row .positive { color:var(--positive); }

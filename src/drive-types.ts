@@ -50,6 +50,25 @@ export interface DriveTiming {
 }
 export interface DriveDraft { name: string; goal: string }
 
+/** One thing Orbit did in an app. Names a control, never what was typed. */
+export interface DriveAction {
+  op: 'click' | 'type' | 'press' | 'scroll' | 'wait' | 'view';
+  target: string;
+  detail?: string;
+  failed?: true;
+}
+
+/** Where a step happened, in the window's own pixels. Kept in memory only. */
+export interface DriveShot {
+  width: number;
+  height: number;
+  /** Each control as left, top, width and height. */
+  boxes: number[][];
+  point?: { x: number; y: number };
+  /** Only if the owner shared a picture of the window for this session. */
+  picture?: string;
+}
+
 /** What Drive is doing now, for the companion window. Control names and step lines only, never screen text. */
 export interface DriveView {
   state: 'reading' | 'planning' | 'paused' | 'guiding' | 'confirm' | 'countdown' | 'running' | 'finished' | 'stopped';

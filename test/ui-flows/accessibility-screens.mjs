@@ -200,6 +200,13 @@ export const screens = {
   'what’s new': { route: 'settings', open: async page => { await settings(page); await page.locator('.whats-new-reopen').click(); await visible(page.locator('.whats-new')); } },
   'task controls': { route: 'delegate', open: async page => { await button(page, 'Task controls').click(); await visible(page.locator('.task-controls select').first()); await unfold(page); } },
 
+  'what Drive did': { route: 'command', scene: 'drive-log', open: async page => { await page.locator('.drive-row > summary').click(); await visible(page.locator('.drive-row ol')); } },
+  'what Drive did, one step': { route: 'command', scene: 'drive-log', open: async page => {
+    await page.locator('.drive-row > summary').click();
+    await button(page, 'Look at each step').click();
+    await page.keyboard.press('ArrowRight');
+    await visible(page.getByText('Step 2 of 5'));
+  } },
   'Drive pill, working': overlay('drive-running', 'pill'),
   'Drive pill, paused': overlay('drive-paused', 'pill'),
   'Drive steps, working': overlay('drive-running', '1'),
