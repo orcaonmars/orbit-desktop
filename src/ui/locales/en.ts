@@ -2730,3 +2730,7 @@ export const board_twice = "{0} twice";
 export const board_removed = "{0} was removed.";
 export const board_remove_again = "Press {0} again to remove {1}.";
 export const board_stopped_again = "{0} was stopped. Press {1} again to remove it.";
+export const allowed_apps = "Allowed apps";
+export const allowed_until = "Until {0}";
+export const drive_asks_before_each_app = "None. Orbit asks before it uses an app.";
+export const drive_asks_again = "Orbit asks again before it uses {0}.";

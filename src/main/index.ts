@@ -55,6 +55,8 @@ import { isScreenQuestion, questionAllowed, screenMessages } from './drive/quest
 import { DriveCompanion } from './drive/companion';
 import { DriveLauncher, launcherOptions } from './drive/launcher';
 import { driveApps } from './drive/apps';
+import type { DriveRequest } from '../drive-types';
+import { consentPlan, granted, liveGrants, withGrant, withoutGrant } from './drive/consent';
 import { driveDrafts } from './drive/drafts';
 import { driveDemo } from './drive/demo';
 import { driveSetup } from './drive/setup';
@@ -110,7 +112,7 @@ import { askAboutUpdates, installedBuild, installedUpdater, updateChoice } from 
 import { localFacts, type LeadFacts } from './fleet/lead-models';
 import { cancelOllamaPull, ollamaStatus, pullOllama } from './ollama-setup';
 import { codexLogin, codexStatus, stopCli } from './codex-provider';
-import { checkOpenRouterKey, HttpStatusError, listModels, mayBeBilled, onThisPc, probeLocalModels, providerBinding, providerUrl, sendSetupTest, streamChat } from './provider';
+import { checkOpenRouterKey, HttpStatusError, listModels, mayBeBilled, onThisPc, probeLocalModels, providerBinding, providerUrl, recipientOf, sendSetupTest, streamChat } from './provider';
 import { checkCloud } from './ollama-cloud';
 import { withoutPrice } from './usage-meter';
 import { agentInstructions, parseTool, repeatsRejected, toolDefinitions, toolNames, visualTool } from './tools';
@@ -302,8 +304,29 @@ const drive = new DriveSession(undefined, undefined, () => driveApps(state.drive
   driveLauncher.update(view.state);
   companion.update(view, avoid);
 },
-  (id, signal) => companion.presented(id, signal), undefined, exe => notesForProgram(state.driveAppNotes, exe));
+  (id, signal) => companion.presented(id, signal), undefined, exe => notesForProgram(state.driveAppNotes, exe), undefined, allowDrive);
 const talk = new PushToTalk();
+/** "Let Orbit use Excel?", asked by the main process so no page can answer it. */
+async function allowDrive(app: { app: string; exe: string }, request: DriveRequest, connection: Connection | undefined, signal: AbortSignal) {
+  if (granted(state.driveGrants, app)) return true;
+  const owner = window;
+  if (!owner || owner.isDestroyed()) return false;
+  if (owner.isMinimized()) owner.restore();
+  owner.focus();
+  const recipient = connection ? connection.model + ' · ' + recipientOf(connection) : '';
+  const { response } = await dialog.showMessageBox(owner, {
+    type: 'question', title: 'Orbit Drive', message: nativeText('Let Orbit use {0}?', app.app),
+    detail: consentPlan(request, app.app, recipient).join('\n'),
+    buttons: [nativeText('Allow for 2 hours'), nativeText('Allow once'), nativeText('Cancel')], defaultId: 2, cancelId: 2, noLink: true, signal,
+  });
+  if (signal.aborted || (response !== 0 && response !== 1)) return false;
+  if (response === 0) { state.driveGrants = withGrant(state.driveGrants, app); await persist(); }
+  if (owner.isDestroyed()) return false;
+  // Back to the app behind Orbit. Drive stops if another one is there now.
+  owner.minimize();
+  return true;
+}
+
 function disableDrive() {
   talk.discard();
   drive.enable(false);
@@ -1804,6 +1827,16 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     state.driveApps = next;
     await persist();
     return state.driveApps;
+  });
+  // The apps allowed for two hours. A program file takes that one off the list, and stops Drive in case it is there now.
+  channel('driveAllowed', async remove => {
+    if (remove !== undefined && typeof remove !== 'string') throw new Error('Choose an allowed app.');
+    if (remove !== undefined) {
+      drive.stop();
+      state.driveGrants = withoutGrant(state.driveGrants, remove);
+      await persist();
+    }
+    return liveGrants(state.driveGrants);
   });
   channel('driveSpeechLanguages', () => {
     if (fixtureMode || process.platform !== 'win32' || !drive.available || !window?.isFocused() || talk.busy)

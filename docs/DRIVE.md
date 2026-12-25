@@ -24,6 +24,10 @@ controls; they do not use a model, capture your screen or move the pointer.
    Drive. "Only these apps" and "Never these apps" decide where it may run; an empty "Only" list means
    any app that is not refused. Terminals, Registry Editor, Task Manager, password managers, remote
    desktop, sign-in and UAC screens and Orbit itself are always refused.
+   The first time, Orbit asks "Let Orbit use Excel?" before it reads anything there, and lists what it will do: the
+   app, where the control names go, the limits and how to stop. **Allow once** covers that session. **Allow for 2 hours**
+   puts the app under **Allowed apps** on the same page, where **Remove** takes it off and stops Drive. Every new app is
+   asked about on its own, and what waits for F8 stays the same.
 2. Enter a short request. The model sees numbered controls with their kind and a short name. Names that
    look like addresses, links, long numbers or private text are hidden, and field values, document text
    and window titles are never sent. **Share a picture of the window with the model** is off by default. With it on, the

@@ -195,7 +195,7 @@ export const screens = {
   'word from another chat': { route: 'chat', scene: 'called', open: page => visible(page.locator('.called')) },
   'settings, general': group('settings-general'),
   'settings, connection': group('settings-connection'),
-  'settings, Drive': group('drive-title'),
+  'settings, Drive': { ...group('drive-title'), scene: 'allowed' },
   'settings, approvals': { ...group('settings-approvals'), scene: 'allowed' },
   'settings, Full autonomy': group('settings-autonomy'),
   'settings, keep work going': group('settings-continuity'),

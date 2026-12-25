@@ -48,6 +48,9 @@ async function* stepsOf(planned: Planned) {
 
 export type DriveWatcher = (view: DriveView, avoid?: DriveOverlayPoints) => void;
 
+/** Asks the owner before an app is read. Answers whether Drive may go on in it. */
+export type DriveConsent = (app: { app: string; exe: string }, request: DriveRequest, connection: Connection | undefined, signal: AbortSignal) => Promise<boolean>;
+
 export class DriveSession {
   private enabled = false;
   private active?: AbortController;
@@ -70,7 +73,8 @@ export class DriveSession {
     private readonly presented: (id: number, signal: AbortSignal) => Promise<void> = async () => {},
     private readonly guide = planGuide,
     private readonly appNotes: (exe: string) => readonly string[] = () => [],
-    private readonly openApp = openStartApp) {}
+    private readonly openApp = openStartApp,
+    private readonly consent?: DriveConsent) {}
 
   get available() { return this.enabled && !this.active; }
   get busy() { return Boolean(this.active); }
@@ -117,15 +121,16 @@ export class DriveSession {
     return this.start(request, connection, readKey, begin, 'task');
   }
 
-  private async start({ mode, goal, vision, speakGuide, useNotes }: DriveRequest, connection: Connection | undefined, readKey: KeyReader, begin: () => void,
+  private async start(request: DriveRequest, connection: Connection | undefined, readKey: KeyReader, begin: () => void,
     source: 'settings' | 'task') {
+    const { mode, goal, vision, speakGuide, useNotes } = request;
     const controller = this.active = new AbortController();
     this.taskActive = source === 'task';
     const signal = controller.signal;
     const live = mode === 'drive' || mode === 'ask';
     const minutes = live ? driveLimits.minutes : 2;
-    const ends = Date.now() + minutes * 60_000;
-    const deadline = setTimeout(() => controller.abort(), minutes * 60_000);
+    let ends = Date.now() + minutes * 60_000;
+    let deadline = setTimeout(() => controller.abort(), minutes * 60_000);
     const timer = new DriveTimer();
     if (source === 'settings') this.timing = undefined;
     let port: ReturnType<typeof openScreen> | undefined;
@@ -135,6 +140,7 @@ export class DriveSession {
     let app = '', exe = '';
     let pointing = false;
     let opening = '';
+    let asking = '';
     const interactive = live || mode === 'semantic';
     let controlId = ++this.serial;
     let interrupted = false;
@@ -204,6 +210,24 @@ export class DriveSession {
         await this.openApp(wanted, signal);
         signal.throwIfAborted();
         return end('finished', 'Opened ' + wanted + '.');
+      }
+      if (this.consent) {
+        // Learn only which app is behind Orbit, and ask before any of its controls are read.
+        const probe = this.open(true, signal, () => controller.abort(), 'any', true, this.apps);
+        let found: { app: string; exe: string };
+        try { found = await probe.identify(); }
+        finally { probe.close(); }
+        signal.throwIfAborted();
+        asking = found.app;
+        if (!await untilStop(this.consent(found, request, connection, signal), signal))
+          return end('stopped', 'Drive wasn’t allowed to use ' + found.app + '. Nothing was read.');
+        signal.throwIfAborted();
+        asking = '';
+        // The answer is for this program. Any other window ends the session before a model sees it.
+        ({ app, exe } = found);
+        clearTimeout(deadline);
+        ends = Date.now() + minutes * 60_000;
+        deadline = setTimeout(() => controller.abort(), minutes * 60_000);
       }
       port = this.open(true, signal, reason => reason === 'pause' ? pause(true) : controller.abort(), 'any', mode === 'guide' ? speakGuide ? 'guide-voice' : 'guide' : mode === 'semantic' ? mode : mode === 'dry', this.apps);
       const completed: Action[] = [];
@@ -332,6 +356,7 @@ export class DriveSession {
       // Do not surface provider responses, native diagnostics, screen text or request contents.
       if (rejected) return end('stopped', 'Step rejected. Drive stopped.');
       if (opening && !signal.aborted) return end('stopped', 'Drive couldn’t open ' + opening + '. Use its exact name from the Start menu.');
+      if (asking) return end('stopped', 'Drive didn’t start in ' + asking + '. Nothing was read.');
       if (pointing) return end('stopped', 'Guide dismissed. No input sent.');
       if (error instanceof RefusedWindow) return end('stopped', 'Drive is not allowed in ' + error.message + '. Change the app lists in Settings > Screen and voice control.');
       const before = done.length ? ' Done before that' + steps() : '';

@@ -198,6 +198,7 @@ handle('probeLocal',()=>['Museum fixture']);
 handle('localContext',()=>undefined);
 // Closing Settings resets the preview. This offline fixture never enables Drive.
 handle('driveEnable',enabled=>{assert.equal(enabled,false);});
+handle('driveAllowed',remove=>{assert.equal(remove,undefined);return [];});
 handle('testConnection',(connection,key)=>{ assert.equal(connection.model,'Museum fixture'); assert.ok(!key); return 'The in-process model is ready.'; });
 handle('saveConnection',(connection,key)=>{ assert.ok(!key); assert.ok(['lmstudio','ollama'].includes(connection.kind)); const next={...connection,id:'museum'}; state.connections=[next]; state.activeConnection=next.id; state.firstRun=false; return next; });
 if (paidFlow) {

@@ -10,7 +10,7 @@ const reading: Reading = { app: 'Notepad', exe: 'notepad.exe', controls: [] };
 const raw = { mode: 'dry', vision: false, goal: 'Find a useful panel' };
 const setup = () => {
   const port = { read: vi.fn().mockResolvedValue(reading), close: vi.fn(), execute: vi.fn(), point: vi.fn(),
-    pause: vi.fn(), resume: vi.fn(), again: vi.fn() };
+    pause: vi.fn(), resume: vi.fn(), identify: vi.fn(), again: vi.fn() };
   const read = vi.fn((exe: string) => notesForProgram(editAppNotes([note]), exe));
   const next = vi.fn(async (..._args: Parameters<typeof plan>) => ({ op: 'done' as const }));
   const guide = vi.fn().mockResolvedValue([]);

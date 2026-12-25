@@ -1,0 +1,128 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { decodeHistory } from '../src/main/history-codec';
+import { appAllowed, neverDriven } from '../src/main/drive/apps';
+import { consentPlan, granted, grantMs, liveGrants, withGrant, withoutGrant } from '../src/main/drive/consent';
+import { RefusedWindow } from '../src/main/drive/screen';
+import { DriveSession, type DriveConsent } from '../src/main/drive/session';
+import { setNativeLanguage } from '../src/main/native-text';
+import type { DriveRequest } from '../src/drive-types';
+
+const excel = { app: 'Excel', exe: 'EXCEL.EXE' };
+const now = 1_800_000_000_000;
+const local = { kind: 'ollama' as const, id: 'test', name: 'Test', model: 'fixture', url: '' };
+const request: DriveRequest = { mode: 'drive', goal: 'Click plus', vision: false };
+
+afterEach(() => { vi.useRealTimers(); setNativeLanguage('en'); });
+
+it('ends a grant after two hours, to the millisecond', () => {
+  const list = withGrant(undefined, excel, now);
+  expect(granted(list, excel, now)).toBe(true);
+  expect(granted(list, { app: 'Renamed', exe: 'excel.exe' }, now + grantMs - 1)).toBe(true);
+  expect(granted(list, excel, now + grantMs)).toBe(false);
+  expect(liveGrants(list, now + grantMs)).toEqual([]);
+});
+
+it('matches the program file, never the name an app shows', () => {
+  expect(granted(withGrant([], excel, now), { app: 'Excel', exe: 'other.exe' }, now)).toBe(false);
+});
+
+it('does not trust a grant from a clock that was set back, or a damaged one', () => {
+  const list = withGrant([], excel, now);
+  expect(granted(list, excel, now - 60_000)).toBe(false);
+  for (const until of [Infinity, NaN, '9', undefined, now, now + grantMs + 1])
+    expect(liveGrants([{ ...excel, until }], now)).toEqual([]);
+  for (const exe of ['excel', '..\\excel.exe', '', 5]) expect(liveGrants([{ app: 'Excel', exe, until: now + 1 }], now)).toEqual([]);
+  expect(liveGrants('all', now)).toEqual([]);
+});
+
+it('renews instead of repeating an app, and forgets one that is removed', () => {
+  const list = withGrant(withGrant([], excel, now), excel, now + 1000);
+  expect(list).toEqual([{ ...excel, until: now + 1000 + grantMs }]);
+  expect(withoutGrant(list, 'excel.exe', now + 1000)).toEqual([]);
+});
+
+it('reads saved grants with the rest of the settings', () => {
+  const until = Date.now() + 60_000;
+  const { data } = decodeHistory(JSON.stringify({ driveGrants: [{ ...excel, until }, { ...excel, exe: 'word.exe', until: 1 }] }));
+  expect(data.driveGrants).toEqual([{ ...excel, until }]);
+});
+
+it('keeps blocked apps blocked whatever was allowed', () => {
+  for (const name of ['powershell', 'windowsterminal', 'keepass', '1password', 'bitwarden', 'consent', 'logonui', 'orbit'])
+    expect(neverDriven).toContain(name);
+  for (const name of neverDriven) {
+    expect(appAllowed({ app: 'Excel', exe: name + '.exe' }, { only: [name, 'Excel'], never: [] }), name).toBe(false);
+    expect(appAllowed({ app: name.toUpperCase(), exe: 'excel.exe' }, { only: [], never: [] }), name).toBe(false);
+  }
+});
+
+it('plans in at most six lines that start with the app, for every mode', () => {
+  for (const language of ['en', 'zh-CN']) {
+    setNativeLanguage(language);
+    for (const mode of ['dry', 'guide', 'ask', 'drive', 'semantic'] as const) for (const vision of [false, true]) {
+      const lines = consentPlan({ mode, goal: 'Sort the list', vision }, 'Excel', 'fixture · https://example.com');
+      expect(lines.length).toBeLessThanOrEqual(6);
+      expect(lines[0]).toContain('Excel');
+      expect(lines[0]).toContain('Sort the list');
+      expect(lines.join('\n')).not.toMatch(/\{\d\}/);
+      expect(lines.join('\n').includes('https://example.com')).toBe(mode !== 'semantic');
+    }
+  }
+});
+
+function fixture(consent: DriveConsent) {
+  const controls = [{ id: 1, label: 'Plus', kind: 'button' }];
+  const port = {
+    close: vi.fn(), pause: vi.fn(), resume: vi.fn(), again: vi.fn(), point: vi.fn(), execute: vi.fn(),
+    identify: vi.fn().mockResolvedValue({ app: 'Calculator', exe: 'CalculatorApp.exe' }),
+    read: vi.fn().mockResolvedValue({ app: 'Calculator', exe: 'CalculatorApp.exe', controls }),
+  };
+  const next = vi.fn().mockResolvedValueOnce({ op: 'click', id: 1 }).mockResolvedValue({ op: 'done' });
+  const open = vi.fn((..._options: unknown[]) => port);
+  const session = new DriveSession(open as never, next, undefined, undefined, undefined, undefined, undefined, undefined, consent);
+  return { session, port, next, open, run: (value: DriveRequest = request) => session.runForTask(value, local, vi.fn(), vi.fn()) };
+}
+
+it('asks with only the app name known, before any control is read', async () => {
+  const consent = vi.fn(async () => {
+    expect(port.read).not.toHaveBeenCalled();
+    expect(port.close).toHaveBeenCalledOnce();
+    return true;
+  });
+  const { port, open, run } = fixture(consent);
+  expect(await run()).toContain('Finished in Calculator');
+  expect(consent).toHaveBeenCalledExactlyOnceWith({ app: 'Calculator', exe: 'CalculatorApp.exe' }, expect.objectContaining(request), local, expect.any(AbortSignal));
+  // The question uses a helper that cannot send input.
+  expect(open.mock.calls.map(call => call[4])).toEqual([true, false]);
+});
+
+it('reads and sends nothing after Cancel', async () => {
+  const { port, next, open, run, session } = fixture(async () => false);
+  expect(await run()).toBe('Drive wasn’t allowed to use Calculator. Nothing was read.');
+  expect(open).toHaveBeenCalledOnce();
+  expect(port.read).not.toHaveBeenCalled();
+  expect(next).not.toHaveBeenCalled();
+  expect(session.busy).toBe(false);
+});
+
+it('stops when another program is behind Orbit after the answer', async () => {
+  const { port, next, run } = fixture(async () => true);
+  port.read.mockResolvedValue({ app: 'Calculator', exe: 'Other.exe', controls: [] });
+  expect(await run()).toContain('Drive stopped');
+  expect(next).not.toHaveBeenCalled();
+});
+
+it('never asks about a blocked app', async () => {
+  const consent = vi.fn(async () => true);
+  const { port, run } = fixture(consent);
+  port.identify.mockRejectedValue(new RefusedWindow('Terminal'));
+  expect(await run()).toContain('not allowed in Terminal');
+  expect(consent).not.toHaveBeenCalled();
+});
+
+it('stops while the question is open, and starts the clock after the answer', async () => {
+  const stopped = fixture(() => new Promise(() => { setTimeout(() => stopped.session.stop(), 0); }));
+  expect(await stopped.run()).toBe('Drive didn’t start in Calculator. Nothing was read.');
+  expect(stopped.session.busy).toBe(false);
+  expect(stopped.port.read).not.toHaveBeenCalled();
+});

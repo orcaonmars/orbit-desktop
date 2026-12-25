@@ -1998,6 +1998,10 @@ details > summary::-webkit-details-marker { display:none; }
 .settings-sections .settings-options:last-child { border-bottom:0; margin-bottom:calc(-1 * var(--space-3)); }
 .drive-apps { margin-bottom:var(--space-4); }
 .drive-apps p { margin:0; }
+.drive-allowed { margin-bottom:var(--space-4); }
+.drive-allowed ul { display:grid; gap:var(--space-2); margin:0; padding:0; list-style:none; }
+.drive-allowed li { display:flex; align-items:center; gap:var(--space-3); }
+.drive-allowed li button { margin-left:auto; }
 .settings-sections .settings-options[open] { background:none; padding-bottom:var(--space-4); }
 /* The named parts of an Advanced disclosure: a small heading and a rule, never a second disclosure. */
 .settings-group { display:grid; gap:var(--space-2); padding-top:var(--space-4); }
