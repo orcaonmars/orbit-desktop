@@ -39,7 +39,6 @@
 .overlay > .modal .form-actions { flex-wrap:wrap; }
 .task-model-options { border:1px solid var(--rule); background:var(--inset); border-radius:var(--radius-control); padding:var(--space-3); }
 .task-model-options > summary { cursor:pointer; font-size:var(--type-ui); font-weight:600; }
-.task-model-options > summary::marker { color:var(--accent); }
 .task-model-options > summary span { margin-inline-start:var(--space-2); font-size:var(--type-label); font-weight:400; }
 .task-options-fields { display:grid; gap:var(--space-2); margin-top:var(--space-3); }
 .task-options-retry { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-2); }
