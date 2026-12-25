@@ -13,7 +13,7 @@ export function matchLanguage(choice: LanguageChoice, systemLanguage: string | u
   return 'en';
 }
 
-type English = (typeof en)[keyof typeof en];
+export type English = (typeof en)[keyof typeof en];
 type ChineseModule = typeof import('./locales/zh-CN');
 const key = 'orbit.interface-language.v1';
 const listeners = new Set<() => void>();

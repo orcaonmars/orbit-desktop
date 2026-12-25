@@ -21,7 +21,7 @@ it('dispatches new task and escape without treating composition as a shortcut', 
 
 it.each([
   ['E', true, 'export'], ['F', true, 'search-chats'], ['f', false, 'find'], ['B', true, 'fork'], ['P', true, 'palette'], ['w', false, 'close'], ['Tab', false, 'recent'], ['t', true, 'temporary'], ['b', false, 'sidebar'], ['.', false, 'canvas'], ['u', false, 'attach'],
-  ['C', true, 'copy-code'], [':', true, 'copy-reply'], [';', true, 'copy-reply'], [',', false, 'settings'], ['/', false, 'shortcuts'],
+  ['C', true, 'copy-code'], ['M', true, 'mode'], [':', true, 'copy-reply'], [';', true, 'copy-reply'], [',', false, 'settings'], ['/', false, 'shortcuts'],
 ])('dispatches Ctrl+%s with optional Shift', (value, shiftKey, action) => {
   expect(shortcut(key(value, { ctrlKey: true, shiftKey }))).toBe(action);
 });
@@ -37,7 +37,7 @@ it('handles only a plain Up arrow and lists the exact shortcuts sheet keys', () 
   expect(shortcut(key('F6', { shiftKey: true }))).toBe('regions');
   expect(shortcut(key('Tab'))).toBeUndefined();
   expect(shortcutRows.map(([name]) => name)).toEqual([
-    'Ctrl+N', 'Ctrl+Shift+N', 'Ctrl+Shift+T', 'Ctrl+Tab', 'Ctrl+K', 'Ctrl+Shift+P', 'Ctrl+F', 'Ctrl+Shift+F', 'Ctrl+L', 'F6', 'Ctrl+B', 'Ctrl+.', 'Ctrl+W', 'Ctrl+U',
+    'Ctrl+N', 'Ctrl+Shift+N', 'Ctrl+Shift+T', 'Ctrl+Tab', 'Ctrl+K', 'Ctrl+Shift+P', 'Ctrl+F', 'Ctrl+Shift+F', 'Ctrl+L', 'F6', 'Ctrl+B', 'Ctrl+.', 'Ctrl+W', 'Ctrl+Shift+M', 'Shift+Tab', 'Ctrl+U',
     'Ctrl+Shift+Space', 'Tab', 'Up arrow', 'Ctrl+Shift+C', 'Ctrl+Shift+;', 'F2', 'Del', 'Ctrl+Shift+B', 'Ctrl+Shift+E', 'Ctrl+,', 'Ctrl+/', 'Esc',
   ]);
 });

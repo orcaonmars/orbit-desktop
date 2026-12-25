@@ -4,7 +4,9 @@ import { rich } from './text';
 import { afterRelayEdit } from '../relay';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { currentPlan, defaultAccent, planRevision, uploadAccept, type Attachment, type Accent, type PhoneHealth, type AppData, type Connection, type StreamEvent, type Thread, type ToolStep } from '../shared';
+import { currentPlan, defaultAccent, planRevision, uploadAccept, type Attachment, type Accent, type PhoneHealth, type AppData, type Connection, type Mode, type StreamEvent, type Thread, type ToolStep } from '../shared';
+import { accessOf, type Access } from '../access';
+import { FullAccessDialog, ModeChips } from './mode-chips';
 import { Icon, Mark, RenderMessage, SettingsRow, StopRing, ThoughtLine, type IconName } from './visuals';
 import { chatGroupLabel, groupChats } from './groups';
 import { ModelMenu } from './model-menu';
@@ -223,6 +225,9 @@ function App() {
   const [compact, setCompact] = useState(() => matchMedia('(max-width: 1099px)').matches);
   const [commandOutput, setCommandOutput] = useState('');
   const [runningCommand, setRunningCommand] = useState(false);
+  const [unseenCommand, setUnseenCommand] = useState('');
+  const [fullAccess, setFullAccess] = useState<ReadonlySet<string>>(new Set());
+  const [confirmFull, setConfirmFull] = useState<string>();
   const [promptMenu, setPromptMenu] = useState(false);
   const [cursor, setCursor] = useState(0);
   const [menuIndex, setMenuIndex] = useState(0);
@@ -409,7 +414,6 @@ function App() {
   useEffect(() => { if (view !== 'thread') setCanvas(undefined); }, [view]);
   const visiblePending = Boolean(pendingAction && pendingAction === active);
   const mode = thread?.mode ?? 'chat';
-  const modeName = mode === 'chat' ? uiText(en.chat) : mode === 'plan' ? uiText(en.plan) : uiText(en.act);
   const photoDraft = !visiblePending && mode === 'chat' && uploadDraft.rows.length > 0
     && uploadDraft.rows.every(row => row.file?.kind === 'image' && !row.error);
   const applyPreset = (text: string) => { setDraft(text); compose.current?.focus(); };
@@ -536,7 +540,9 @@ function App() {
       });
     });
     const unsubscribeCommand = window.orbit.onCommand(event => {
-      if (stream.current.threadId === event.threadId) setCommandOutput(output => output + event.delta);
+      if (stream.current.threadId !== event.threadId) return;
+      if (event.command === undefined) setCommandOutput(output => output + event.delta);
+      else { setUnseenCommand(event.command); setRunningCommand(Boolean(event.command)); setCommandOutput(''); }
     });
     // Work a paired phone starts or approves shows up here as well.
     const phoneThread = window.orbit.onThread(chat => record(chat));
@@ -577,6 +583,27 @@ function App() {
     }
   }, [activeTemporary, active, view]);
 
+  /** Plan and Act share a task. Chat is a conversation of its own, so going to or from it needs a new one, and says so. */
+  async function changeMode(next: Mode) {
+    if (next === mode || pending) return;
+    if (thread && mode !== 'chat' && next !== 'chat') {
+      const result = await window.orbit.setMode(thread.id, next);
+      if (result.ok) { record(result.value); setStatus(''); } else setStatus(result.error);
+      return;
+    }
+    const used = Boolean(thread?.messages.length), text = draft;
+    const created = await newThread(next === 'chat' ? 'chat' : 'plan', !used);
+    if (!created) return;
+    if (used) setToast({ text: uiText(en.mode_new_chat, uiText(next === 'chat' ? en.chat : en.plan)) });
+    else if (text) setDraft(text);
+  }
+  async function changeAccess(id: string, level: Access) {
+    const result = await window.orbit.setAccess(id, level);
+    if (!result.ok) { setStatus(result.error); return; }
+    // A run may be under way, so only the settings are taken over.
+    setData(previous => ({ ...previous, threads: previous.threads.map(item => item.id === id ? { ...item, options: result.value.options } : item) }));
+    setFullAccess(current => { const next = new Set(current); if (level === 'full') next.add(id); else next.delete(id); return next; });
+  }
   function switchDraft(nextThreadId?: string, nextProjectId?: string, discardCurrent = false) {
     const current = draftSlot(active, openProjectId);
     if (discardCurrent || thread?.temporary) drafts.current.discard(current);
@@ -735,6 +762,13 @@ function App() {
     requestAnimationFrame(() => (next ? document.getElementById('orbit-main') : compose.current)?.focus());
   }
   function composerKey(event: KeyboardEvent<HTMLTextAreaElement>) {
+    // Only a task with a folder has both. Anywhere else Shift+Tab moves focus back as usual.
+    if (event.key === 'Tab' && event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && !event.nativeEvent.isComposing
+      && mode !== 'chat' && thread?.workspace && !pending && !approval) {
+      event.preventDefault();
+      void changeMode(mode === 'plan' ? 'act' : 'plan');
+      return;
+    }
     if (event.key === 'Tab' && !event.shiftKey && !event.altKey && !event.ctrlKey && visiblePending && thread && draft.trim() && !token && !event.nativeEvent.isComposing) {
       event.preventDefault();
       if (draft.trim().startsWith('/') || draft.trim().startsWith('!')) { setStatus(uiText(en.review_copy_5)); return; }
@@ -819,7 +853,7 @@ function App() {
       return true;
     }
     if (name === 'clear') { await newThread('chat'); return true; }
-    if (name === 'act') { if (planReady) await startAct(); else setStatus(uiText(en.review_copy_11)); return true; }
+    if (name === 'act') { if (planReady) await startAct(); else if (inTask && thread?.workspace) await changeMode('act'); else setStatus(uiText(en.mode_act_needs_folder)); return true; }
     if (name === 'controls') { if (thread || await newThread('chat')) setControlsOpen(true); return true; }
     if (name === 'status') {
       setStatus([mode === 'plan' && thread?.options?.plan || thread?.model || connection?.model || 'No model',
@@ -859,7 +893,7 @@ function App() {
       return true;
     }
     if (name === 'new') { await newThread(mode === 'chat' ? 'chat' : 'plan', false, { projectId: project?.id }); return true; }
-    if (name === 'plan') { await newThread('plan'); return true; }
+    if (name === 'plan') { if (inTask) await changeMode('plan'); else await newThread('plan'); return true; }
     if (name === 'model') { setModelQuery(args.trim().slice(0, 100)); setModelOpen(true); return true; }
     if (name === 'review') { if (inTask) await reviewChanges(args); else setStatus(uiText(en.review_copy_15)); return true; }
     if (name === 'files') { if (inTask) await showFiles(); else setStatus(uiText(en.review_copy_16)); return true; }
@@ -1384,6 +1418,13 @@ function App() {
   };
   const inChat = view === 'thread', hasReply = inChat && visibleMessages.some(message => message.role === 'assistant' && message.text);
   const canSpeak = inChat && (voice.recording || (!pending && !approval && voiceEnabled(voice.count)));
+  const canCycle = mode !== 'chat' && Boolean(thread?.workspace) && !pending && !approval;
+  const openModeMenu = () => {
+    const menu = document.querySelector<HTMLDetailsElement>('.mode-menu:has(.mode-chip)');
+    if (!menu) return;
+    menu.open = !menu.open;
+    (menu.open ? menu.querySelector<HTMLElement>('[aria-pressed=true]') : compose.current)?.focus();
+  };
   const does: Partial<Record<Shortcut, (() => void) | false | undefined>> = {
     'new-chat': () => void newThread('chat'),
     'new-task': () => void newThread('plan'),
@@ -1397,6 +1438,8 @@ function App() {
     sidebar: () => void toggleSidebar(),
     canvas: inChat && (canvas || currentCanvas) && toggleCanvas,
     close: (finding > 0 || canvas || panelOpen || view !== 'thread') && closeView,
+    mode: inChat && !voice.recording && openModeMenu,
+    'plan-act': inChat && canCycle && (() => void changeMode(mode === 'plan' ? 'act' : 'plan')),
     attach: !pending && pickFiles,
     voice: canSpeak && (() => { setAddOpen(false); setPromptMenu(false); void voice.toggle(); }),
     'edit-last': inChat && lastQuestion && !lastQuestion.displayOnly && (() => edit(lastQuestion)),
@@ -1427,6 +1470,8 @@ function App() {
     ...listed('search-chats', 'search', uiText(en.keys_search_chats)),
     ...listed('temporary', 'temporary', uiText(en.temporary_chat), uiText(en.words_temporary)),
     ...listed('recent', 'chat', uiText(en.keys_recent_chats)),
+    ...listed('mode', 'task', uiText(en.mode_menu_keys), uiText(en.words_mode)),
+    ...listed('plan-act', 'bolt', uiText(en.mode_cycle_keys), uiText(en.words_mode)),
     ...listed('attach', 'file', uiText(en.add_photos_and_files), uiText(en.words_attach)),
     ...listed('voice', 'microphone', uiText(en.voice_typing), uiText(en.words_voice)),
     ...listed('edit-last', 'edit', uiText(en.l10n_edit_last_message)),
@@ -1505,6 +1550,7 @@ function App() {
         }
         else if (controlsOpen) setControlsOpen(false);
         else if (whatsNew) closeWhatsNew();
+        else if (confirmFull) setConfirmFull(undefined);
         else if (shortcutsOpen) setShortcutsOpen(false);
         else if (paletteOpen) setPaletteOpen(false);
         else if (saveProposal) void decideSave(false);
@@ -1971,7 +2017,7 @@ function App() {
               {visiblePending && comparing !== thread?.id && <>{(outgoing || outgoingFiles.length > 0) && <div ref={sentEntry} className="user-row" role="article" aria-label={uiText(en.you)}>
                 <SentAttachments files={outgoingFiles} open={file => void showUpload(file)}/>
                 {outgoing && <div className="user-bubble">{outgoing}</div>}
-              </div>}{runningCommand && <section className="approval" aria-labelledby="command-output-title"><div className="section-label"><StepStatus state="running"/><div><h2 id="command-output-title">{uiText(en.command_output)}</h2><p className="path-text">{approval?.params.command}</p></div></div>{commandOutput ? <pre className="command-console scroll">{commandOutput}</pre> : <p className="muted" role="status">{uiText(en.waiting_for_command_output)}</p>}</section>}
+              </div>}{runningCommand && <section className="approval" aria-labelledby="command-output-title"><div className="section-label"><StepStatus state="running"/><div><h2 id="command-output-title">{uiText(en.command_output)}</h2><p className="path-text">{unseenCommand || approval?.params.command}</p></div></div>{commandOutput ? <pre className="command-console scroll">{commandOutput}</pre> : <p className="muted" role="status">{uiText(en.waiting_for_command_output)}</p>}</section>}
               {!runningCommand || streamText ? <div className="assistant-row" role="article" aria-busy="true"
                 aria-label={thread?.model ?? connection?.model ?? uiText(en.orbit)}>
                 <span className="assistant-marker"><Suspense fallback={null}><WaitingMark run={stream.current} writing={Boolean(streamText)}/></Suspense></span>
@@ -2062,26 +2108,9 @@ function App() {
                       <button type="button" onClick={() => { setAddOpen(false); setView('library'); }}>{uiText(en.use_a_prompt)}</button>
                     </div>}
                   </div>
-                  <details className="mode-menu" onKeyDown={event => {
-                    if (!event.currentTarget.open) return;
-                    if (event.key === 'Escape') {
-                      event.preventDefault(); event.stopPropagation(); event.currentTarget.open = false;
-                      event.currentTarget.querySelector('summary')?.focus();
-                      return;
-                    }
-                    moveFocus(event);
-                  }}>
-                    <summary className={mode !== 'chat' ? 'active' : ''} aria-label={uiText(en.mode) + ': ' + modeName}>{modeName}<Icon name="down" size={14}/></summary>
-                    <div className="flyout">
-                      {(['chat', 'plan', 'act'] as const).map(next => <button type="button" key={next}
-                        disabled={next !== mode && next === 'act' && !planReady} onClick={event => {
-                          const menu = event.currentTarget.closest('details');
-                          if (menu) menu.open = false;
-                          if (next === mode) return;
-                          if (next === 'act') void startAct(); else void newThread(next);
-                        }}>{next === 'chat' ? uiText(en.chat) : next === 'plan' ? uiText(en.plan) : uiText(en.act)}{next === mode && <Icon name="check" size={16}/>}</button>)}
-                    </div>
-                  </details>
+                  <ModeChips mode={mode} folder={Boolean(thread?.workspace)} access={accessOf(thread?.options, Boolean(thread && fullAccess.has(thread.id)))}
+                    busy={Boolean(pending || approval)} setMode={next => void changeMode(next)}
+                    setAccess={next => { if (next === 'full') setConfirmFull(thread!.id); else void changeAccess(thread!.id, next); }}/>
                 </div>
                 <div className="composer-right">
                   <ContextRing used={thread?.usedTokens} limit={connection?.contextTokens}
@@ -2151,6 +2180,7 @@ function App() {
     </Suspense>}
     {controlsOpen && thread && <Suspense fallback={null}><TaskControls key={thread.id} thread={thread} reads={!!data.approveReads} connection={connection}
       save={record} close={() => setControlsOpen(false)}/></Suspense>}
+    {confirmFull && <FullAccessDialog cancel={() => setConfirmFull(undefined)} allow={() => { setConfirmFull(undefined); void changeAccess(confirmFull, 'full'); }}/>}
     {shortcutsOpen && <Suspense fallback={null}><ShortcutsSheet close={() => setShortcutsOpen(false)}/></Suspense>}
     {toast && <div className="toast" role="status">{toast.text}
       {toast.action && <button type="button" onClick={() => { toast.action?.(); setToast(undefined); }}>{uiText(en.undo)}</button>}</div>}

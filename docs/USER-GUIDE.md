@@ -59,7 +59,7 @@ Orbit checks every formula first. If the model made a mistake, the card says whe
 
 ## Work in a project
 
-Choose **New task**, open a folder and ask for a plan. Plan can inspect files. **Start** switches to Act. File writes show a diff and commands show a preview by default. Open **Task controls** to allow, ask about or deny individual tools. General PowerShell commands always need approval. File restores also require review.
+Choose **New task**, open a folder and ask for a plan. Plan can inspect files. **Start** accepts the plan and switches to Act. You can also switch between Plan and Act yourself with the mode menu in the message box or with Shift+Tab. File writes show a diff and commands show a preview by default. The permission menu beside it sets how much a task may do: **Ask first**, **Auto-edit** for file edits without a question, which Orbit remembers for the folder, or **Full access** for edits and commands, for this task until Orbit closes. Open **Task controls** to allow, ask about or deny individual tools. Risky commands and commands that change Git always need approval. File restores also require review.
 
 In Act, the agent can propose any PowerShell command. It runs in the task folder with secret environment variables removed, and you can stop it at any time; it stops on its own after 10 minutes. Orbit labels risky commands, such as deleting folders or using paths outside the task folder, with **Risky** and the reason, and asks a second time before running them. Commands that ask for administrator rights are blocked.
 

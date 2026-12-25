@@ -21,12 +21,13 @@ if (flow === 'long-chat') {
   state.firstRun = false;
   state.threads = [longChat()];
 }
-if (flow === 'context-menu' || flow === 'shortcuts') {
+if (flow === 'context-menu' || flow === 'shortcuts' || flow === 'modes') {
   state.firstRun = false;
   state.threads = [{id:'garden',title:'Garden plan',updated:1,mode:'chat',steps:[],messages:[
     {id:'asked',role:'user',status:'done',text:'What grows in **shade**?',attachments:[{id:'c'.repeat(32),kind:'image',name:'Garden.png',size:90,mime:'image/png',width:1,height:1}]},
     {id:'answered',role:'assistant',status:'done',text:'Plant **ferns** first.\n\n- [Fern guide](https://example.com/ferns)'}]}];
 }
+if (flow === 'modes') state.threads.push({id:'harbor',title:'Harbor survey',updated:2,mode:'plan',workspace:'C:/Harbor',workspaceId:'1:2',steps:[],messages:[]},{id:'boat',title:'Boat trip',updated:1,mode:'chat',steps:[],messages:[{id:'boat-asked',role:'user',status:'done',text:'Where to?'}]});
 if (flow === 'shortcuts') state.threads.push(...['Museum notes','Boat trip'].map(title=>({id:title,title,updated:1,mode:'chat',steps:[],messages:[{id:title+'-asked',role:'user',status:'done',text:'Where to?'}]})));
 if (flow === 'summary-locale') {
   const text='The museum visit starts in the courtyard.';
@@ -117,6 +118,13 @@ if (flow === 'backup-import') register('importBackup',async ()=>{
 handle('interfaceLanguage',locale=>{assert.ok(['en','zh-CN'].includes(locale));stats.languages.push(locale);});
 handle('updateReady',()=>false);
 handle('removeOnClose',()=>undefined);
+if (flow === 'modes') {
+  const task = id => state.threads.find(thread => thread.id === id);
+  stats.chips = [];
+  handle('gitChanges', () => ({ repository: false, files: [] }));
+  handle('setMode', (id, mode) => { stats.chips.push(mode); return Object.assign(task(id), { mode }); });
+  handle('setAccess', (id, level) => { stats.chips.push(level); const policy = level === 'edit' ? { edit_file: 'allow', write_file: 'allow' } : {}; return level === 'full' ? task(id) : Object.assign(task(id), { options: { policy } }); });
+}
 if (flow === 'shortcuts') {
   handle('rename',(id,title)=>Object.assign(state.threads.find(thread=>thread.id===id),{title}));
   handle('remove',id=>{state.threads=state.threads.filter(thread=>thread.id!==id);});
@@ -155,7 +163,7 @@ if (paidFlow) {
     return {ok:true};
   });
 } else {
-handle('create',mode=>{assert.equal(mode,'chat'); const thread={id:'tour',title:'Museum tour',updated:1,mode,messages:[],steps:[],connectionId:'museum',model:'Museum fixture'}; state.threads=[thread]; return thread;});
+handle('create',mode=>{if (flow === 'modes') { const made={id:'made-'+state.threads.length,title:'New '+mode,updated:Date.now(),mode,messages:[],steps:[]}; state.threads.unshift(made); return made; } assert.equal(mode,'chat'); const thread={id:'tour',title:'Museum tour',updated:1,mode,messages:[],steps:[],connectionId:'museum',model:'Museum fixture'}; state.threads=[thread]; return thread;});
 handle('send',(id,text,options)=>{const thread=state.threads.find(t=>t.id===id); assert.ok(thread); assert.deepEqual(options.uploads,[]);
   if (text.startsWith('This diagram can’t be drawn.')) { thread.messages.push({id:'fix',role:'user',text},{id:'fixed',role:'assistant',status:'done',text:'```mermaid\nflowchart LR\n  A[Start] --> B\n```'}); return thread; }
   if (flow === 'diagrams') { thread.messages.push({id:'more-'+thread.messages.length,role:'user',text},{id:'done-'+thread.messages.length,role:'assistant',status:'done',text:'Here is more.'}); return thread; }

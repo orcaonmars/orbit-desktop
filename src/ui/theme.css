@@ -854,13 +854,14 @@ button, summary { transition: background-color var(--motion-tap) var(--easing), 
   }
 }
 
-.composer-tools,.add-menu,.mode-menu { display:flex; align-items:center; gap:var(--space-2); }
+.composer-tools,.add-menu { display:flex; align-items:center; gap:var(--space-2); }
 .add-menu,.mode-menu { position:relative; }
 .add-button { border-radius:50%; background:var(--surface-2); }
-.mode-menu summary { display:flex; min-height:32px; align-items:center; gap:var(--space-2); padding:0 var(--space-3);
-  border-radius:var(--radius-pill); cursor:pointer; }
-.mode-menu summary:hover { background:var(--surface-2); }
-.mode-menu summary.active { background:var(--surface-2); color:var(--text); }
+.mode-menu summary { display:flex; height:28px; align-items:center; gap:var(--space-1); padding:0 var(--space-3) 0 var(--space-2);
+  border-radius:var(--radius-pill); background:var(--surface-2); color:var(--text); font-size:var(--type-note); line-height:18px; font-weight:500;
+  white-space:nowrap; cursor:pointer; }
+.mode-menu summary:hover,.mode-menu[open] summary { background:color-mix(in srgb,var(--surface-2) 90%,var(--text)); }
+.mode-menu summary svg,.mode-menu .flyout button > svg { flex:none; color:var(--muted); }
 .add-menu .flyout,.mode-menu .flyout {
   inset:auto auto calc(100% + 6px) 0;
   max-width:calc(100vw - 104px);
@@ -868,8 +869,13 @@ button, summary { transition: background-color var(--motion-tap) var(--easing), 
   overflow:auto;
 }
 .add-menu .flyout { width:206px; }
-.mode-menu .flyout { width:144px; }
-.mode-menu .flyout button { justify-content:space-between; }
+.mode-menu .flyout { width:min(428px,calc(100vw - var(--space-8))); }
+.mode-menu .flyout button { align-items:flex-start; line-height:18px; }
+.mode-menu .flyout button > span { flex:1; min-width:0; }
+.mode-menu .flyout small { display:block; font-size:var(--type-label); line-height:16px; color:var(--faint); }
+.mode-menu .flyout [aria-disabled=true] { color:var(--faint); cursor:default; }
+.menu-head { display:flex; justify-content:space-between; align-items:center; margin:0; padding:var(--space-1) var(--space-2); font-size:var(--type-label); color:var(--muted); }
+.menu-head kbd { border:0; }
 .composer-menu button { justify-content:space-between; }
 .upload-list { display:flex; flex-wrap:wrap; align-items:flex-start; gap:var(--space-2); margin-bottom:var(--space-2); padding:var(--space-1); }
 .composer .upload-list { max-height:min(24vh,180px); overflow:auto; padding:var(--space-2); }

@@ -10,10 +10,14 @@ files. Local model setup uses the loopback interface.
 ## Tasks and input
 
 Built-in file operations check the selected folder and file identity. Plugins add reviewed Markdown
-instructions, not executable code. Chat and Fleet ask before running commands or entering input in
-a browser. Check the exact command before approving it: Windows restricts writes to the task folder,
-its temporary area and locations Windows permits for everyone. Approved commands can read files
-and use the network.
+instructions, not executable code. Tasks and Fleet ask before running commands or entering input in
+a browser. The one exception in a task is **Full access**, which you turn on for that task in its
+permission menu: it then edits files and runs commands without asking until Orbit closes. Orbit never
+saves it, a paired phone can't turn it on, and work started from the phone still asks. Risky commands,
+commands that change Git and files that steer Orbit or other tools ask every time. A script that a
+command starts is not checked line by line. Check the exact command before approving it: Windows
+restricts writes to the task folder, its temporary area and locations Windows permits for everyone.
+Commands that run can read files and use the network.
 
 Some commands never run, whoever approves them and in every mode: shutting down, disk, service and
 firewall changes, deletes outside the project or of `.git`, forced pushes, throwing away work in the
