@@ -58,6 +58,13 @@ const group = id => ({ route: 'settings', open: async page => {
   await page.locator('#' + id).evaluate(element => element.closest('section').scrollIntoView({ block: 'start', behavior: 'instant' }));
 } });
 
+/** Another window, and back after twelve minutes. */
+const look = (page, here, later = 0) => page.evaluate(([here, later]) => {
+  const now = Date.now;
+  Date.now = () => now() + later;
+  document.hasFocus = () => here;
+  dispatchEvent(new Event(here ? 'focus' : 'blur'));
+}, [here, later]);
 /** The view of steps is remembered, so an earlier screen may have left every detail open. */
 const shortSteps = async page => { await visible(page.getByText('One page still fails')); if (await page.evaluate(() => localStorage.getItem('orbit-step-details') === 'shown')) await page.keyboard.press('Control+o'); await visible(page.locator('.explored:not(.edited)')); };
 export const screens = {
@@ -81,6 +88,8 @@ export const screens = {
   'chat with code and a table': { route: 'chat', open: async page => {
     await visible(page.locator('.markdown-table')); await visible(page.locator('.code-block .token.keyword').first()); await visible(page.locator('.katex-display')); await unfold(page);
   } },
+  'back at a chat that went on': { route: 'chat', open: async page => { await ask(page); await visible(page.locator('.assistant-row[aria-busy="true"]').first()); await look(page, true); await look(page, false);
+    await page.evaluate(() => window.orbit.stop('fixture-chat')); await visible(button(page, 'Send message').first()); await look(page, true, 720_000); await visible(page.locator('.recap')); } },
   'streaming reply': { route: 'chat', open: async page => { await ask(page); await visible(page.locator('.assistant-row[aria-busy="true"] .markdown strong')); } },
   'a step at work': { route: 'chat', scene: 'step', open: async page => { await ask(page); await visible(page.locator('.working-line').getByText('Running npm test')); } },
   'a model that stays quiet': { route: 'chat', scene: 'quiet', open: async page => {
