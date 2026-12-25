@@ -1,4 +1,4 @@
-import { access, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -262,6 +262,23 @@ describe.runIf(process.platform === 'win32')('sandboxed commands', () => {
     await expect(access(path.join(away, 'new.txt'))).rejects.toThrow();
     expect(await readFile(path.join(work, 'before.txt'), 'utf8')).toBe('original and changed');
   }, 90_000);
+
+  it('cannot have Windows start a program outside the sandbox for it', async () => {
+    const work = path.join(base, 'ways-out'), away = path.join(base, 'ways-out-target');
+    await mkdir(work);
+    await mkdir(away);
+    const made = (name: string) => path.join(away, name + '.txt');
+    const tries = [
+      "Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = 'cmd /c echo x > " + made('wmi') + "' } -ErrorAction Stop",
+      "[Activator]::CreateInstance([Type]::GetTypeFromCLSID('9BA05972-F6A8-11CF-A442-00A0C90A8F39')).Item().Document.Application.ShellExecute('cmd.exe', '/c echo x > " + made('windows') + "', '', 'open', 0)",
+      "(New-Object -ComObject Shell.Application).ShellExecute('cmd.exe', '/c echo x > " + made('shell') + "', '', 'open', 0)",
+      "Set-Content -LiteralPath (Join-Path ([Environment]::GetFolderPath('Startup')) 'orbit-probe.cmd') x -ErrorAction Stop",
+    ];
+    const sandbox = await prepareSandbox(path.join(base, 'data'), work);
+    for (const command of tries) await runShellCommand(work, 'try { ' + command + ' } catch { }; Start-Sleep 2', new AbortController().signal, () => undefined, 60_000, 65_536, sandbox);
+    expect(await readdir(away)).toEqual([]);
+    await expect(access(path.join(process.env.APPDATA ?? '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'orbit-probe.cmd'))).rejects.toThrow();
+  }, 120_000);
 
   it('passes the exit code through and can be stopped', async () => {
     const work = path.join(base, 'work');
