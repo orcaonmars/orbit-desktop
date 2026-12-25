@@ -761,7 +761,7 @@ export function Fleet({ close, openSettings, browsePages, focusTask }: { close: 
             {!task.agent && task.spendCapMicros !== undefined && <SpendMeter spent={(task.spentMicros ?? 0) + (task.lostMicros ?? 0)} cap={task.spendCapMicros}/>}
           </div>
           <span className="fleet-row-actions">
-            {group === 'ready' && !shown && <button type="button" className="primary" aria-label={uiText(en.board_review_named, task.title)} onClick={() => toggle(task)}>{uiText(en.review)}</button>}
+            {group === 'ready' && !shown && <button type="button" className="primary" aria-label={uiText(en.plugin_review, task.title)} onClick={() => toggle(task)}>{uiText(en.review)}</button>}
             {(!task.group || task.status === 'paused') && !task.question && !task.approval && task.turns.length < fleetLimits.maxTurns && (task.status === 'paused' || task.status === 'needs-attention' || task.status === 'stopped') && <button className="secondary" aria-label={uiText(en.flow_copy_25, task.title)} disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'resume'))}>{uiText(en.resume)}</button>}
             <TaskMenu name={task.title}>
               {(task.status === 'queued' || task.status === 'waiting-key' || task.status === 'running' && !task.healthNote) && <button type="button" aria-label={uiText(en.flow_copy_24, task.title)} disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'pause'))}>{uiText(en.pause)}</button>}

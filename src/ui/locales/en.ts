@@ -2717,5 +2717,4 @@ export const board_waiting = "waiting {0}";
 export const board_ago = "{0} ago";
 export const board_now = "just now";
 export const board_unread = "Not opened yet";
-export const board_review_named = "Review {0}";
 export const board_files = "Files changed";
