@@ -14,6 +14,7 @@ export const shortcuts = {
   regions: { keys: ['F6'], label: en.keys_regions },
   sidebar: { keys: ['Ctrl+B'], label: en.l10n_toggle_sidebar },
   canvas: { keys: ['Ctrl+.'], label: en.canvas },
+  details: { keys: ['Ctrl+O'], label: en.details_keys },
   close: { keys: ['Ctrl+W'], label: en.keys_close_view },
   mode: { keys: ['Ctrl+Shift+M'], label: en.mode_menu_keys },
   'plan-act': { keys: ['Shift+Tab'], label: en.mode_cycle_keys },

@@ -241,6 +241,18 @@ module.exports = ({ app, state, phone, replace, send }) => {
       const step = state.threads.flatMap(item => item.steps ?? []).find(item => item.status === 'pending');
       Object.assign(step, { status: 'approved', checkpoint: true, turn: 'task-user', output: 'Edited field-guide.md' });
     }
+    if (name === 'long-task') {
+      const task = state.threads.find(item => item.steps?.some(step => step.status === 'pending')), log = Array.from({ length: 51 }, (_, line) => 'ok ' + (line + 1) + ' guide page ' + (line + 1)).join('\n');
+      const work = [['read_file', { path: 'field-guide.md' }, '# Field guide'], ['read_file', { path: 'tides.md' }, '# Tides'], ['list_files', { path: 'photos' }, 'heron.jpg'], ['search_files', { pattern: 'low tide' }, 'tides.md:4'],
+        ['run_command', { command: 'npm test' }, 'Command completed. Exit code 1.\n' + log, { exitCode: 1, commandState: 'completed', shell: true, ms: 4200 }],
+        ['edit_file', { path: 'tides.md' }, 'Updated tides.md.', { checkpoint: true, changes: [{ path: 'tides.md', before: '# Tides\n\nLow at 6:10.\n', after: '# Tides\n\nLow at 6:40.\nHigh at 12:55.\n' }] }]];
+      task.steps = [];
+      for (const [index, [tool, params, output, more]] of work.entries()) {
+        task.steps.push({ id: 'work-' + index, callId: 'call-' + index, name: tool, params, status: 'approved', output, turn: 'task-user', ...more });
+        add(task, task.messages.at(-1).id, { id: 'result-' + index, role: 'tool', toolId: 'call-' + index, text: output });
+      }
+      add(task, task.messages.at(-1).id, { id: 'work-done', role: 'assistant', text: 'I corrected the tide times. One page still fails its check.', status: 'done' });
+    }
     if (name === 'phone-work') {
       const chat = state.threads.find(item => item.id === 'fixture-chat');
       add(chat, chat.messages.at(-1).id, { id: 'phone-asked', role: 'user', text: 'Now the same for last week.', status: 'done' });
