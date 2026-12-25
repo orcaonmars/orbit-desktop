@@ -72,7 +72,7 @@ export async function findLocalServers(probe: (kind: LocalProviderKind) => Promi
 /** A made-up answer, so a person can see what Orbit does before choosing a model. It asks none and says so. */
 function Example() {
   return <details className="onboard-example">
-    <summary>{uiText(en.setup_example_see)}<Icon name="down" size={16}/></summary>
+    <summary>{uiText(en.setup_example_see)}</summary>
     <div>
       <p className="muted">{uiText(en.setup_example_label)}</p>
       <p className="onboard-question">{uiText(en.setup_example_question)}</p>

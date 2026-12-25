@@ -1,6 +1,5 @@
 .profile-menu { position:relative; flex:1; min-width:0; }
-.profile-menu > summary { display:flex; gap:var(--space-2); align-items:center; min-height:36px; border-radius:var(--radius-control); cursor:pointer; list-style:none; }
-.profile-menu > summary::-webkit-details-marker { display:none; }
+.profile-menu > summary { display:flex; gap:var(--space-2); align-items:center; min-height:36px; border-radius:var(--radius-control); cursor:pointer; }
 .profile-menu > summary:hover { background:var(--surface-2); }
 .profile-menu > summary > span:last-child { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 /* Opens in the sidebar itself and pushes the chats up, so it never covers another control. */

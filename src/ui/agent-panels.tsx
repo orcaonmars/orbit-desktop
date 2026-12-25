@@ -39,7 +39,6 @@ export function TodoPanel({ todos }: { todos?: readonly Todo[] }) {
   return <section className="todo-panel" aria-label={uiText(en.task_checklist)}>
     <details open={expanded} onToggle={event => setExpanded(event.currentTarget.open)}>
       <summary>
-        <Icon name="down" size={15}/>
         <span className="todo-heading">{uiText(en.checklist)}</span>
         <span className="todo-count">{uiText(en.of_done, progress.done, progress.total)}</span>
         {progress.active && <span className="todo-current" title={progress.active}>{progress.active}</span>}

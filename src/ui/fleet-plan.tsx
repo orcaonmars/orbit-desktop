@@ -6,7 +6,6 @@ import { AccessPanel } from './fleet-access';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { planLimits, planProblem, previewPlan, proposePlan, type FleetPlan, type PlanPart } from '../fleet-plan';
 import { checkedPlanDisplayDeadline, type FleetCheckedPlanPreview, type FleetGoalCheckResult } from '../fleet-types';
-import { Icon } from './visuals';
 
 type CheckedPlanObservation = Readonly<{ facts: FleetCheckedPlanPreview; sampledAt: number }>;
 
@@ -491,7 +490,7 @@ function PlanAssistant({ observation, onToggle }: { observation?: CheckedPlanObs
     setClock(opened ? Date.now() : 0);
     setOpen(opened);
   }}>
-    <summary><Icon name="down" size={15}/><span className="todo-heading">{uiText(en.fleet_plan_assistant_preview)}</span></summary>
+    <summary><span className="todo-heading">{uiText(en.fleet_plan_assistant_preview)}</span></summary>
     {open && (facts ? <div className="fleet-note" role="status">
       <p>{uiText(en.fleet_plan_assistant_checked)} {uiText(en.fleet_plan_assistant_task_count, facts.taskCount, facts.parallel)}</p>
       <p>{uiText(en.fleet_plan_assistant_next)}</p>

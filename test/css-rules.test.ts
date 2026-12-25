@@ -40,3 +40,24 @@ it('widens digits only where whole numbers change or line up', () => {
     [...readFileSync('src/ui/' + file, 'utf8').matchAll(/([^{};]*)\{[^{}]*tabular-nums[^{}]*\}/g)].map(match => match[1]!.replace(/\/\*[^]*?\*\//g, '').trim().replace(/\s+/g, ' ')));
   expect(users.sort()).toEqual(['.diff-line-number', '.drive-companion-count', '.photo-read', '.photo-thumb b,.photo-remove', '.todo-count', '.voice-toolbar time', '.work-step-number']);
 });
+
+it('draws the mark of a disclosure in one place', () => {
+  expect(problems(`details > summary { list-style:none; }
+:where(details:not(.share-menu)) > summary::before { content:''; }
+.a > summary { cursor:pointer; }
+.a > summary::before { margin-inline-end:0; }
+.b > summary { list-style:none; }
+.b > summary::before { content:''; }
+.b summary::marker { color:red; }`)).toEqual([
+    '5 disclosure mark outside the one rule: list-style: none',
+    "6 disclosure mark outside the one rule: content: ''",
+    '7 disclosure mark outside the one rule: color: red',
+  ]);
+  // A drawn arrow is for menus, which open over the page. Everything that unfolds in place has the chevron.
+  const menus = /className="[^"]*\b(?:thread-actions|message-menu|share-menu|mode-menu|profile-menu)\b/;
+  const arrows = readdirSync('src/ui').filter(file => file.endsWith('.tsx')).flatMap(file =>
+    [...readFileSync('src/ui/' + file, 'utf8').matchAll(/<details([^]*?)<summary([^]*?)<\/summary>/g)]
+      .filter(match => /<Icon name="(?:down|right|up)"/.test(match[2]!) && !menus.test(match[1]!))
+      .map(match => file + ': ' + match[2]!.trim().slice(0, 80)));
+  expect(arrows).toEqual([]);
+});

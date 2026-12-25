@@ -220,7 +220,7 @@ function PlanReviews({ plan, tasks, stale }: { plan: FleetGoalStatus; tasks: rea
   const reviews = currentPlanReviews(plan, tasks, stale);
   const label = uiText(en.fleet_plan_attention);
   return <div className="todo-panel"><details data-plan-reviews="">
-    <summary><Icon name="down" size={15}/><span className="todo-heading">{label}</span></summary>
+    <summary><span className="todo-heading">{label}</span></summary>
     {reviews === undefined ? <p className="fleet-note" role="status">{uiText(en.fleet_plan_reviews_unavailable)}</p> :
       !reviews.length ? <p className="fleet-note">{uiText(en.fleet_plan_no_pending_reviews)}</p> :
       <ul className="todo-list" aria-label={label}>
