@@ -75,13 +75,14 @@ export function DrivePanel({ view }: { view: DriveView }) {
       {view.state === 'countdown' && view.seconds !== undefined && <Countdown key={proposal} seconds={view.seconds}/>}
       {text.budget && <span className="drive-companion-budget">{text.budget}</span>}
     </div>
+    {view.instructed && text.working && <p className="drive-companion-warning" role="alert"><Icon name="warning" size={16}/> {uiText(en.drive_instructed)}</p>}
     {text.next && <p className="drive-companion-next" key={proposal}>{text.next}</p>}
     {view.state === 'guiding' && Boolean(view.marks?.length) &&
       <ol className="drive-companion-steps" aria-label={uiText(en.guide_steps)}>
         {view.marks?.map((mark, index) => <li key={index}>{index + 1}. {mark}</li>)}
       </ol>}
     {view.steps.length > 0 && text.working && <ol className="drive-companion-steps" aria-label={uiText(en.steps_completed)}>
-      {view.steps.slice(-3).map((step, index) => <li key={index + step}>{step}</li>)}
+      {view.steps.slice(view.instructed ? -1 : -3).map((step, index) => <li key={index + step}>{step}</li>)}
     </ol>}
     {(text.hint || paused) && <footer>
       {text.hint && <p className="drive-companion-hint">{text.hint}</p>}

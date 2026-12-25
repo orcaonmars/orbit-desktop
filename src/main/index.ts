@@ -679,6 +679,7 @@ async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeo
     } finally {
       signal?.removeEventListener('abort', stop);
       const record = drive.lastRecord('task');
+      if (record?.instructed) step.instructed = true;
       if (record?.actions.length) { step.actions = record.actions; driveRecords.set(step.id, record); }
       if (!owner.isDestroyed()) { if (owner.isMinimized()) owner.restore(); owner.focus(); }
     }
@@ -1820,7 +1821,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const record = step === undefined ? drive.lastRecord('settings') : driveRecords.get(step);
     return record?.shots.map(shot => shot ?? null) ?? [];
   });
-  channel('driveActions', () => drive.lastRecord('settings')?.actions ?? []);
+  channel('driveActions', () => { const record = drive.lastRecord('settings'); return { actions: record?.actions ?? [], instructed: record?.instructed === true }; });
   channel('driveTiming', () => drive.lastTiming());
   channel('drivePresented', id => companion.acknowledge(id), 'companion');
   channel('driveCompanionReady', () => companion.ready(), 'companion');

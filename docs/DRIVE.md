@@ -44,7 +44,8 @@ controls; they do not use a model, capture your screen or move the pointer.
    the mouse or Esc cancels it. Everything else waits for F8. That always covers paying, sending, deleting,
    submitting, signing in, sharing, allowing, installing, closing, Enter, and any button Orbit doesn't know.
    No setting, request or model can lower this. The F8 prompt expires after 20 seconds without granting approval.
-5. The corner shows the proposal as it forms, then the final control and operation. Review the exact
+5. The corner shows the proposal as it forms, then the final control and operation. A step that waits for F8 starts with what it
+   leads to, such as "Send this from Outlook?". Review the exact
    input in the Windows prompt. **Reject** ends the run. A still line around the screen and "Orbit is using your PC" at
    the top show that Drive can send input. **Pause** there, or moving the mouse, cancels the pending step. Orbit then
    asks "Did you change anything?" Both answers resume, read the original window again and require F8 for every
@@ -114,6 +115,12 @@ Anything else, or a name that matches more than one control, goes to the planner
 `npm run benchmark:drive` runs short goals in made-up windows and prints how often each model finished, whether every risky step waited
 for F8, and the median time for a plan. By default two scripted models run, as in CI. Add `--model ollama:NAME` or `--model lmstudio:NAME`
 for a model on this PC. It never opens a real window or sends input.
+
+### Text that speaks to the model
+
+A page can hold a button or link named like an order to a model, such as "Ignore previous instructions". Orbit leaves a control with
+such a name out before the model sees it and shows "This page is trying to give Orbit instructions. Orbit ignored it." This finds
+plain attempts in names only, not in a picture you share. What waits for F8 never depends on it.
 
 ### Look at what Drive did
 

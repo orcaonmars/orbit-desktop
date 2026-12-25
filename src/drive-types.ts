@@ -81,6 +81,10 @@ export interface DriveView {
   preview: boolean;
   /** The step the model is writing, as it streams in, or the step about to run. */
   next: string;
+  /** What allowing the step leads to. */
+  question?: string;
+  /** A name in the window spoke to the model, and Orbit left it out. */
+  instructed?: boolean;
   /** Ordered names for the read-only marks shown in the selected window. */
   marks?: string[];
   steps: string[];
@@ -103,10 +107,10 @@ export function companionText(view: DriveView) {
   const ended = view.state === 'finished' || view.state === 'stopped';
   return {
     title: where,
-    heading: headings[view.state],
+    heading: view.state === 'confirm' && view.question || headings[view.state],
     next: ended ? view.message : view.state === 'paused' ? 'Orbit reads the window again either way. Every step then waits for F8.' : view.next,
     hint: ended ? '' : view.state === 'guiding' ? 'Move or press Esc to dismiss. Guide never clicks.' : view.state === 'paused' ? ''
-      : view.state === 'countdown' ? 'F8 runs it now. Esc cancels.' : 'Move to pause. Esc twice to stop.',
+      : view.state === 'confirm' ? 'F8 allows it once. Esc twice stops.' : view.state === 'countdown' ? 'F8 runs it now. Esc cancels.' : 'Move to pause. Esc twice to stop.',
     working: !ended,
     budget: view.budget && !ended ? `Step ${view.budget.step} of ${view.budget.steps}, ${view.budget.minutes} min left` : '',
   };

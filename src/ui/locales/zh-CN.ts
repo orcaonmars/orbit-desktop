@@ -1677,6 +1677,7 @@ const catalog = {
   "No outline for this step.": "此步骤没有轮廓。",
   "These pictures stay in memory and are gone when Orbit closes.": "这些图片只保存在内存中，Orbit 关闭后即消失。",
   "Orbit took no picture. These outlines are gone when Orbit closes.": "Orbit 没有拍摄图片。这些轮廓在 Orbit 关闭后即消失。",
+  "This page is trying to give Orbit instructions. Orbit ignored it.": "此页面试图向 Orbit 下达指令。Orbit 已忽略。",
   "Still working": "仍在处理",
   "Paused after several steps. Send a message to continue.": "已执行多个步骤，现已暂停。发送消息可继续。",
   "The model reached its output limit, so this reply ends early. Send a message to continue.": "模型已达到输出上限，回复提前结束。发送消息可继续。",

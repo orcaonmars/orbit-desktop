@@ -25,11 +25,15 @@ export function driveSummary(actions: readonly DriveAction[]) {
     ...(failed ? [uiText(en.drive_action_failed, failed)] : [])].join(' · ');
 }
 
+export function DriveWarning() {
+  return <p className="drive-warning"><Icon name="warning" size={16}/> {uiText(en.drive_instructed)}</p>;
+}
+
 /** How the session ended, without the steps that the model reads there. The list below has them in plain words. */
 const outcome = (output: string) => output.replace(/(?:\. Done before that)?: [^]*$/, '.');
 
 /** "Used your PC · 5 actions · 1 failed". `step` is the task's step; without one it is the last session from Settings. */
-export default function DriveRow({ actions, output, step, open }: { actions: readonly DriveAction[]; output?: string; step?: string; open?: boolean }) {
+export default function DriveRow({ actions, output, step, open, instructed }: { actions: readonly DriveAction[]; instructed?: boolean; output?: string; step?: string; open?: boolean }) {
   const [shown, setShown] = useState(Boolean(open));
   const [shots, setShots] = useState<(DriveShot | null)[]>();
   const [at, setAt] = useState<number>();
@@ -42,7 +46,8 @@ export default function DriveRow({ actions, output, step, open }: { actions: rea
   // What failed comes first. The numbers still tell the order.
   const order = actions.map((action, index) => ({ action, index })).sort((a, b) => Number(Boolean(b.action.failed)) - Number(Boolean(a.action.failed)));
   const failed = actions.some(action => action.failed);
-  return <details className="tool-output drive-row" open={open} onToggle={event => setShown(event.currentTarget.open)}>
+  if (!actions.length) return <>{instructed && <DriveWarning/>}{output && <p className="tool-output">{output}</p>}</>;
+  return <>{instructed && <DriveWarning/>}<details className="tool-output drive-row" open={open} onToggle={event => setShown(event.currentTarget.open)}>
     <summary><span className={failed ? 'negative' : 'positive'}><Icon name={failed ? 'warning' : 'check'} size={16}/></span> {driveSummary(actions)}</summary>
     {output && <p>{outcome(output)}</p>}
     <ol>{order.map(({ action, index }) => <li key={index} value={index + 1}>
@@ -50,7 +55,7 @@ export default function DriveRow({ actions, output, step, open }: { actions: rea
     </li>)}</ol>
     {shots?.some(Boolean) && at === undefined && <button type="button" className="secondary" onClick={() => setAt(0)}>{uiText(en.drive_show_steps)}</button>}
     {shots?.some(Boolean) && at !== undefined && <StepViewer actions={actions} shots={shots} at={at} move={setAt}/>}
-  </details>;
+  </details></>;
 }
 
 /** One step at a time: the window, and a ring where Orbit acted. */

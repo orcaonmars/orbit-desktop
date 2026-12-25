@@ -20,3 +20,4 @@
 .drive-pill button[aria-disabled="true"] { color:var(--faint); cursor:default; background:none; }
 .drive-pill.paused { border-color:var(--warning); }
 .drive-pill.paused strong { color:var(--warning); }
+.drive-companion-warning { display:flex; gap:var(--space-2); margin:0; color:var(--warning); }
