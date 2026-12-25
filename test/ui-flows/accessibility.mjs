@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { launchedHost, run } from './launch.mjs';
 import { keyboardChecks } from './accessibility-keyboard.mjs';
+import { layoutChecks } from './layout.mjs';
 import { screens } from './accessibility-screens.mjs';
 
 const axe = await readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
@@ -111,14 +112,14 @@ const report = (rule, where, item) => {
   problems.get(key).where.push(where);
 };
 let unsure = 0, covered = 0, pages = 0;
-const queue = [proveItFails, ...(only ? [] : keyboardChecks), ...views.flatMap(view => names.map(name => ({ name, view })))];
+const queue = [proveItFails, ...(only ? [] : [...keyboardChecks, ...layoutChecks]), ...views.flatMap(view => names.map(name => ({ name, view })))];
 async function work(client, page) {
   await launchedHost(client);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (let job = queue.shift(); job; job = queue.shift()) {
     if (typeof job === 'function') {
       try { await job(client, page, (name, view = views[0]) => show(client, page, name, view)); }
-      catch (error) { if (page.isClosed()) throw error; report(job.name, job === proveItFails ? 'a page broken on purpose' : 'named below', { html: '', target: '', help: 'this keyboard or focus check failed', why: error.message }); }
+      catch (error) { if (page.isClosed()) throw error; report(job.name, job === proveItFails ? 'a page broken on purpose' : 'named below', { html: '', target: '', help: 'this keyboard, focus or layout check failed', why: error.message }); }
       continue;
     }
     const { name, view } = job;
