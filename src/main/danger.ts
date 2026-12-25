@@ -86,6 +86,8 @@ const list = (text: string) => new Set(text.split(' '));
 const plain = (text: string): Word => ({ text, quoted: false });
 /** Words joined for a second program to read again. */
 const joined = (words: readonly Word[]) => words.map(({ text }) => /\s/.test(text) && !text.includes('"') ? '"' + text + '"' : text).join(' ');
+/** A command that a program hands to a shell. One word is the whole command line, as with `git submodule foreach 'git push -f'`. */
+const commandLine = (words: readonly Word[]) => words.length === 1 ? words[0].text : joined(words);
 
 const shims = /^(npm|npx|pnpm|pnpx|yarn|bun|bunx|rimraf|prisma|knex|sequelize|typeorm|supabase|wrangler|docker|kubectl|flyway|liquibase|rails|rake)\.(?:cmd|bat)$/;
 /** The program a word starts, without its folder or Windows ending. */
@@ -523,7 +525,7 @@ function git(words: readonly Word[], context: Context) {
     // A saved setting can turn a later plain command into a forced push, or into anything else.
     if (args.some((arg, at) => /^(?:alias\.|remote\..*\.(?:push|mirror)$)/i.test(arg) && args[at + 1] !== undefined)) context.found.add('hidden');
   } else if (verb === 'checkout' || verb === 'switch') context.switched = true;
-  else if (verb === 'submodule' && args[0] === 'foreach') runText(joined(rest.slice(args[1] === '--recursive' ? 2 : 1)), 'sh', context);
+  else if (verb === 'submodule' && args[0] === 'foreach') runText(commandLine(rest.slice(args[1] === '--recursive' ? 2 : 1)), 'sh', context);
   else if (verb === 'bisect' && args[0] === 'run') launch(rest.slice(1), context);
   else if (verb === 'rebase') {
     args.forEach((arg, at) => {
@@ -733,8 +735,13 @@ function follow(words: readonly Word[], context: Context, stage: Stage): void {
   if (/^g?sudo$/.test(name)) return again(afterOptions(rest, list('-u --user -g --group -h --host -p --prompt -C -T -r -t')));
   if (name === 'source' || name === '.' && dialect !== 'cmd') { if (args.some(has)) unreadable(context); return; }
   if (name === 'env') {
-    const split = args.findIndex(arg => /^(?:-S|--split-string)$/.test(arg));
-    if (split >= 0) return runText(joined(rest.slice(split + 1)), 'sh', context);
+    const split = args.findIndex(arg => /^(?:-S|--split-string(?:=|$))/.test(arg));
+    if (split >= 0) {
+      // Its text, in the next word or the same one (`-S'git push -f'`), is split into words. The words after it are added as they are.
+      const attached = /^(?:-S|--split-string=)(.+)$/s.exec(args[split])?.[1];
+      const line = attached ?? rest[split + 1]?.text ?? '';
+      return runText([line, joined(rest.slice(split + (attached === undefined ? 2 : 1)))].join(' ').trim(), 'sh', context);
+    }
     let next = afterOptions(rest, list('-u --unset -C --chdir'));
     while (/^\w+=/.test(next[0]?.text ?? '')) next = next.slice(1);
     return again(next);
@@ -776,7 +783,7 @@ function follow(words: readonly Word[], context: Context, stage: Stage): void {
     if (index < 0) return standardInput(stage, 'cmd', context);
     const tail = /\/[ckr](.*)$/is.exec(args[index])![1];
     const inner = [...(tail ? [plain(tail)] : []), ...rest.slice(index + 1)];
-    return runText(inner.length === 1 ? inner[0].text : joined(inner), 'cmd', context);
+    return runText(commandLine(inner), 'cmd', context);
   }
   if (name === 'powershell' || name === 'pwsh') return powershell(name, args, stage, context);
   if (shells.has(name)) {

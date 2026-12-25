@@ -55,6 +55,9 @@ const dangerous: Record<Exclude<Danger, 'custom'>, string[]> = {
     'kubectl replace --force -f x.yml', 'bash -c "kubectl delete pod x"',
   ],
   force: [
+    // A single word after these is a whole command line for a shell or for env to split.
+    "git submodule foreach 'git push --force'", 'git submodule foreach --recursive "git push -f"', "git submodule foreach 'git fetch; git push -f'",
+    "env -S 'git push --force'", "env -S'git push --force'", "env --split-string='git push -f'", 'env -S "git push" --force',
     'git push --force', 'git push -f origin main', 'git push --force-with-lease', 'git -C src push --force', 'git -c user.name=x push origin main -f', 'git push origin +main', 'git push -uf origin x',
     'git push --force-with-lease=main origin main', 'git push -fu origin x', 'git push origin HEAD:main --force', 'git send-pack --force x', 'gh repo sync me/x --force', 'git diff && git push -f', 'bash -c "git push -f"', 'git --no-pager push --force', 'git push --mirror', '"C:\\Program Files\\Git\\bin\\git.exe" | Out-Null; & "C:\\Program Files\\Git\\bin\\git.exe" push --force', 'GIT PUSH --FORCE', 'git push `\n--force',
   ],
@@ -64,6 +67,7 @@ const dangerous: Record<Exclude<Danger, 'custom'>, string[]> = {
   gitmove: ['Move-Item .git ..\\x', 'Rename-Item .git x', 'mv .git /tmp/x', 'Move-Item -Path .git -Destination ..\\x', 'ren .git old', 'cmd /c "move .git ..\\x"', "bash -c 'mv ./.git/ ../x'", 'Get-Item .git -Force | Move-Item -Destination ..\\x',
     'mv a.ts .git ..', 'npm test; mv .git x', "[IO.Directory]::Move('.git', 'x')", 'robocopy .git ..\\x /MOVE /E'],
   gitfolder: [
+    "git submodule foreach 'rm -rf .git'",
     'Get-ChildItem -Recurse -File -Force | Remove-Item', "bash -c 'find . -type f | xargs rm -f'", "bash -c 'find .git -type f | xargs rm -f'", 'bash -c "find . -type f -delete"',
     'rm -rf .git', 'Remove-Item .git -Recurse -Force', 'rd /s /q .git', 'cmd /c "rd /s /q .git"', 'rm -rf ./.git/', 'rm -rf .git/*', 'rm -rf .git/objects', "rm -rf '.git'", 'rm -r .GIT', 'rm -rf .g*', 'rm .git',
     'rm -rf .', 'Remove-Item . -Recurse -Force', 'Remove-Item * -Recurse -Force', 'Remove-Item C:\\work\\demo -Recurse', 'bash -c "rm -rf .gi?"', 'bash -c "rm -rf .[a-z]*"', 'git status && rm -rf .git', 'npx rimraf .git',
@@ -155,6 +159,7 @@ describe('commands that always need a person', () => {
 });
 
 const ordinary = [
+  "git submodule foreach 'git status'", 'git submodule foreach git pull', "env -S 'git push'", 'env -i git status',
   'git push', 'git push origin feature', 'git push --follow-tags -u origin fix-off', 'npm test', 'npm run build', 'npm ci',
   'docker compose up', 'docker compose up -d --build', 'docker compose down', 'docker run --rm node:22 npm test', 'docker ps -a', 'docker build -t rm .', 'docker logs rmi', 'kubectl get pods', 'kubectl describe pod delete',
   'kubectl -n delete get pods', 'rm notes.txt', 'rm src\\old.ts', 'Remove-Item src\\old.ts -Force', 'rm -r build', 'rm -rf .\\dist', 'rm -rf dist/*', 'rd /s /q out', 'Remove-Item node_modules -Recurse -Force', 'npx rimraf dist',
