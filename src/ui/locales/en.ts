@@ -2701,3 +2701,5 @@ export const strength_images = "Reads images";
 export const strength_fast = "Quick and low cost";
 export const strength_hard = "For the hardest work";
 export const strength_everyday = "Good for everyday work";
+export const show_thinking = "Always show thinking";
+export const show_thinking_note = "Opens what a model thought before its reply. When off, it is one line you can open.";

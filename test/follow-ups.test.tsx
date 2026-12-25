@@ -6,6 +6,7 @@ import type { Message } from '../src/shared';
 import { FollowUpChips } from '../src/ui/follow-up-chips';
 import { ScreenshotPresets, ScreenshotReview } from '../src/ui/screenshot-review';
 import { decodeHistory, defaultData } from '../src/main/history-codec';
+import { ThoughtLine } from '../src/ui/visuals';
 
 const chat = { mode: 'chat' as const };
 const ask = (text: string, extra: Partial<Message> = {}): Message => ({ id: 'q', role: 'user', text, status: 'done', ...extra });
@@ -43,6 +44,23 @@ describe('follow-up questions', () => {
   it('keeps the off switch across restarts and ignores a damaged value', () => {
     expect(decodeHistory(JSON.stringify({ ...defaultData(), hideFollowUps: true })).data.hideFollowUps).toBe(true);
     expect(decodeHistory(JSON.stringify({ ...defaultData(), hideFollowUps: 'yes' })).data.hideFollowUps).toBe(false);
+  });
+
+  it('keeps Always show thinking the same way, and off until it is chosen', () => {
+    expect(defaultData().showThinking).toBeUndefined();
+    expect(decodeHistory(JSON.stringify({ ...defaultData(), showThinking: true })).data.showThinking).toBe(true);
+    expect(decodeHistory(JSON.stringify({ ...defaultData(), showThinking: 1 })).data.showThinking).toBe(false);
+    const closed = renderToStaticMarkup(<ThoughtLine text="Count the birds." milliseconds={8000}/>);
+    expect(closed).toContain('Thought for 8 seconds');
+    expect(closed).toContain('hidden=""');
+    const open = renderToStaticMarkup(<ThoughtLine text="Count the birds." milliseconds={8000} shown/>);
+    expect(open).toContain('aria-expanded="true"');
+    expect(open).not.toContain('hidden=""');
+  });
+
+  it('takes every text size on offer, and no other', () => {
+    for (const zoom of [.85, 1.15, 1.5, 2]) expect(decodeHistory(JSON.stringify({ ...defaultData(), zoom })).data.zoom).toBe(zoom);
+    expect(decodeHistory(JSON.stringify({ ...defaultData(), zoom: .5 })).data.zoom).not.toBe(.5);
   });
 
   it('keeps Reduce motion the same way, and leaves it to the computer until it is chosen', () => {

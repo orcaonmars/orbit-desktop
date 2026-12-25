@@ -207,6 +207,7 @@ const orbit: Orbit = {
   removePlugin: name => ipcRenderer.invoke('orbit:removePlugin', name),
   spellcheck: value => ipcRenderer.invoke('orbit:spellcheck', value),
   checkUpdates: value => ipcRenderer.invoke('orbit:checkUpdates', value),
+  showThinking: value => ipcRenderer.invoke('orbit:showThinking', value),
   hideFollowUps: value => ipcRenderer.invoke('orbit:hideFollowUps', value),
   reduceMotion: value => ipcRenderer.invoke('orbit:reduceMotion', value),
   vimKeys: value => ipcRenderer.invoke('orbit:vimKeys', value),

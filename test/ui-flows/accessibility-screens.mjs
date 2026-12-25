@@ -152,6 +152,7 @@ export const screens = {
     await page.locator('.changes-panel summary').click(); await button(page, 'field-guide.md').click(); await visible(page.locator('.changes-diff'));
   } },
 
+  'reply with its thinking': { route: 'chat', scene: 'thinking', open: page => visible(page.locator('.thought-text').last()) },
   'model picker': { route: 'empty', open: async page => { await page.locator('.model-chip').click(); await visible(page.getByRole('radio', { name: 'local-coder' }).first()); } },
   'pasted text in the message box': { route: 'plan-act', open: async page => {
     const paste = text => page.locator('#message-box').evaluate((box, text) => {

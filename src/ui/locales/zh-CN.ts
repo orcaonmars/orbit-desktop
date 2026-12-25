@@ -1619,6 +1619,8 @@ const catalog = {
   "Quick and low cost": "快速且便宜",
   "For the hardest work": "适合最难的任务",
   "Good for everyday work": "适合日常使用",
+  "Always show thinking": "始终显示思考过程",
+  "Opens what a model thought before its reply. When off, it is one line you can open.": "直接展开模型回复前的思考内容。关闭时只显示一行，可点开查看。",
   "Still working": "仍在处理",
   "Paused after several steps. Send a message to continue.": "已执行多个步骤，现已暂停。发送消息可继续。",
   "The model reached its output limit, so this reply ends early. Send a message to continue.": "模型已达到输出上限，回复提前结束。发送消息可继续。",
