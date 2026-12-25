@@ -210,6 +210,18 @@ describe.runIf(process.platform === 'win32')('sandboxed commands', () => {
     expect(await attack('link', 'link removal')).toMatch(/link E(?:PERM|ACCES)[\s\S]*link removal E(?:PERM|ACCES)/);
   }, 120_000);
 
+  it('says so when the sandbox itself stops a program', async () => {
+    const work = path.join(base, 'pipes');
+    await mkdir(work);
+    await writeFile(path.join(work, 'child.js'), 'require("child_process").execFileSync(process.execPath, ["-e", "1"]);');
+    let shown = '';
+    const result = await runShellCommand(work, 'node child.js', new AbortController().signal, text => { shown += text; }, 60_000, 65_536, await prepareSandbox(path.join(base, 'data'), work));
+    // If Windows ever allows it, the command passes and no reason is needed.
+    if (result.state === 'completed') return;
+    expect(result.output).toContain('This says nothing about the code.');
+    expect(shown).toBe(result.output);
+  }, 90_000);
+
   it('passes the exit code through and can be stopped', async () => {
     const work = path.join(base, 'work');
     const sandbox = await prepareSandbox(path.join(base, 'data'), work);

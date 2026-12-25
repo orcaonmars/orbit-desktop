@@ -193,6 +193,15 @@ export interface ShellResult { state: 'completed' | 'stopped' | 'timed-out' | 'f
 /** What the model hears when a command fails with the network off. It may be why, and only a new request can change it. */
 export const offlineHint = 'The network was off for this command. If it needs the network, send it again with network set to true, so the owner can decide.';
 
+const sandboxLimits: Rule[] = [
+  // Windows lets a program with a restricted token make a named pipe, but not open its other end. Node uses one for each program it reads from.
+  { test: /\bspawn(?:Sync)?\b[^\n]{0,300}\bEPERM\b|\bEPERM\b[^\n]{0,40}\bspawn/, reason: 'Orbit’s sandbox stops Node from starting other programs and reading what they print, so tools such as Vitest, Jest and Vite can’t run in it. This says nothing about the code. The owner can run the command in their own terminal.' },
+  { test: /SEC_E_NO_CREDENTIALS|0x8009030e/i, reason: 'Programs that use the TLS built into Windows, such as curl, can’t open https addresses in Orbit’s sandbox. Node, Python and Git can.' },
+];
+
+/** Why a failed command may have failed: a limit of the sandbox that its own message doesn't explain. */
+export const sandboxLimit = (output: string) => sandboxLimits.find(rule => rule.test.test(output))?.reason;
+
 function wrapper(command: string, offline = false) {
   return [
     // Encoded commands otherwise send progress records, including module startup, to stderr as CLIXML.
@@ -270,6 +279,11 @@ export async function runShellCommand(
     child.on('error', () => { cleanup(); fail(new Error('Windows PowerShell could not start.')); });
     if (signal.aborted) abort();
     child.once('close', code => {
+      const limit = sandbox && !forced && code !== 0 ? sandboxLimit(output) : undefined;
+      if (limit) {
+        output += (output.endsWith('\n') ? '' : '\n') + limit + '\n';
+        try { onOutput(limit + '\n'); } catch { /* The command is over, and the result holds the text. */ }
+      }
       cleanup();
       done({ state: forced ?? (code === 0 ? 'completed' : 'failed'), output, truncated, ...(code === null ? {} : { exitCode: code }) });
     });
