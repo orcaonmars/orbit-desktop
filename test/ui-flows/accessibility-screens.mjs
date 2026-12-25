@@ -220,7 +220,7 @@ export const screens = {
   'settings, Drive turned on': { route: 'settings', scene: 'allowed', open: async page => {
     await group('drive-title').open(page);
     await page.getByRole('switch', { name: 'Enable Drive until I leave Settings' }).click();
-    await page.getByLabel('Mode', { exact: true }).selectOption('drive');
+    await page.locator('select:has(option[value="semantic"])').selectOption('drive');
     await visible(page.getByRole('checkbox', { name: 'Stop when I say' }));
   } },
   'settings, approvals': { ...group('settings-approvals'), scene: 'allowed' },
