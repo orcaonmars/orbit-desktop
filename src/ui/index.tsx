@@ -1684,8 +1684,8 @@ function App() {
               attach={pickFiles} setPrompt={text => { setDraft(text); compose.current?.focus(); }}
               phonePaired={phoneHealth?.status === 'paired'} openPhone={() => show('phone')}/>
             : <EmptyTask hasWorkspace={inTask} openFolder={() => void chooseWorkspace()}/>
-            : <div className="messages" role="log" aria-label={uiText(en.messages)} aria-relevant="additions" onContextMenu={event => void openMessageMenu(event)}
-              aria-busy={Boolean(visiblePending)} key={active}
+            : <div className="messages" role="log" aria-label={uiText(en.messages)} aria-relevant="additions"
+              aria-busy={Boolean(visiblePending)} key={active} onContextMenu={openMessageMenu}
               data-photo-result={!visiblePending && visibleMessages.at(-1)?.photoBatch ? '' : undefined}>
               <h1 className="visually-hidden">{thread?.title || uiText(en.chat)}</h1>
               {historyStart > 0 && <button type="button" className="secondary earlier-messages" onClick={showOlder}>{uiText(en.show_earlier_messages)}</button>}
