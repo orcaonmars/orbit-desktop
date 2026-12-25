@@ -23,7 +23,9 @@ import { FleetApprovalCard } from './fleet-approval';
 import { ProjectEnvironment, TaskEnvironment } from './fleet-environment';
 import { ServerForm } from './fleet-server';
 import { needKind, type NeedKind } from '../fleet-needs';
-import { board, boardGroups, filesChanged, readOpened, steadyLine, withOpened, workerColor, type BoardGroup, type Lines, type Places } from './fleet-board';
+import { useAway } from './away';
+import { FleetRecap } from './recap';
+import { board, boardGroups, filesChanged, groupOf, readOpened, steadyLine, withOpened, workerColor, type BoardGroup, type Lines, type Places } from './fleet-board';
 import { fleetAction, removeMs } from './fleet-shortcuts';
 import { keyHint, onMac } from './shortcuts';
 import { AgentEditor, AgentOptions, AgentStatus, AgentTerms, useAgents } from './fleet-agents';
@@ -534,6 +536,8 @@ export function Fleet({ close, openSettings, browsePages, focusTask }: { close: 
   const historyWarning = snapshot?.historyWarning;
   const schedules = snapshot?.schedules ?? [];
   const totals = snapshot?.totals;
+  const underWay = tasks.filter(task => groupOf(task) === 'working').map(task => task.id);
+  const cameBack = useAway('fleet', underWay.length ? { asked: underWay.join(), tasks: underWay } : undefined);
   const missing = loadError ? uiText(en.l10n_unknown) : '…';
   const providerChoices = [...new Set(keys.map(key => key.provider))];
 
@@ -547,6 +551,7 @@ export function Fleet({ close, openSettings, browsePages, focusTask }: { close: 
       </div>
     </div>
     <p className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{announcement}</p>
+    {cameBack && snapshot && <FleetRecap key={cameBack.at} tasks={tasks} back={cameBack}/>}
     <AutonomyBadge status={snapshot?.lead}/>
     {notice && <><ErrorNote error={notice}/><SettingLink error={notice} open={openSettings}/></>}
     {confirmation && !notice && <p className="fleet-confirmation" role="status">{confirmation}</p>}

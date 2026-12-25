@@ -85,6 +85,7 @@ import { rememberModel } from './model-choices';
 import { uploadReview } from '../upload-sharing';
 import { keepDialogFocus, moveFocus, nextIndex } from './keyboard';
 import { CommandRow, StepNoteLine } from './command-row';
+import { useAway } from './away';
 import { EditedRow, WorkDone } from './edited-row';
 import { exploredText, stepRuns, type StepRun, readDetailed, saveDetailed } from './explored';
 import { noteText, stepNotes, type StepNote } from './step-errors';
@@ -102,6 +103,7 @@ const copyPlain = async (text: string) => window.orbit.copy((await import('./pla
 const replyCost = (message: Message, connections: readonly Connection[]) => (message.usage || message.usedTokens !== undefined)
   && <Suspense fallback={null}><ReplyCost message={message} local={isLocalProvider(connections.find(item => item.name === message.provider)?.kind)}/></Suspense>;
 
+const ChatRecap = lazy(() => import('./recap'));
 const PlanCard = lazy(() => import('./plan-card'));
 const DriveRow = lazy(() => import('./drive-row'));
 const VisualBlock = lazy(() => import('./visual-block'));
@@ -483,6 +485,8 @@ function App() {
     && uploadDraft.rows.every(row => row.file?.kind === 'image' && !row.error);
   const applyPreset = (text: string) => { setDraft(text); compose.current?.focus(); };
   const approval = thread?.steps?.find(step => step.status === 'pending');
+  const lastAsked = visibleMessages.filter(message => message.role === 'user').at(-1)?.id;
+  const cameBack = useAway(view === 'thread' ? active : undefined, visiblePending && lastAsked ? { asked: lastAsked, steps: thread?.steps?.length ?? 0 } : undefined);
   // The message box stays open while a reply is on its way or a step waits for approval. What is sent then waits its turn.
   const phoneHere = phoneRun && phoneRun.id === thread?.id ? phoneRun.action : undefined;
   const busyHere = Boolean(thread && (visiblePending || approval || phoneHere));
@@ -2227,6 +2231,7 @@ function App() {
               </div> : null}</>}
               {!visiblePending && !approval && <Suspense fallback={null}><ChatUsage messages={visibleMessages}/></Suspense>}
               {thread?.steps?.filter(step => step.status === 'blocked').map(step => <section key={step.id} className="approval blocked"><div className="section-label"><StepStatus state="blocked"/><div><h2>{step.name === 'run_command' ? uiText(en.command_blocked) : uiText(en.tool_blocked)}</h2><p>{translatedIssue(step.output ?? '')}</p></div></div>{step.params.command && <pre className="command-console">{step.params.command}</pre>}</section>)}
+              {cameBack && thread && <Suspense fallback={null}><ChatRecap key={cameBack.at} thread={thread} back={cameBack} running={visiblePending} asked={lastAsked}/></Suspense>}
               {thread && !visiblePending && !approval && <WorkDone thread={thread} open={openWork}/>}
               {planText !== undefined && planId && thread && <Suspense fallback={<p className="muted" role="status">{uiText(en.opening_review_controls)}</p>}>
                 <PlanCard key={planId} id={planId} goal={planGoal(thread, planText)} plan={planText} apart={Boolean(planAround)} escape={!layered && !finding && !editingMessage} busy={Boolean(pending)} shown={setCardShown}
