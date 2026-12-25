@@ -1,3 +1,4 @@
+import { goalLength } from '../goal';
 import { withAccess } from '../access';
 import { acceptPlan, planGoal, planLength, planTodos } from '../plan';
 import { currentPlan, numberedPlan, type Mode, type Thread, type ToolStep } from '../shared';
@@ -45,6 +46,7 @@ export function applyPlan(thread: Thread, written: string, choice: PlanChoice = 
   if (choice.access) thread.options = withAccess(thread.options, choice.access);
   thread.mode = 'act';
   thread.plan = text;
+  thread.goal = { text: planGoal(thread, text).slice(0, goalLength), ms: 0 };
   const todos = planTodos(text);
   // A checklist from planning is about reading the project, not about this work.
   if (todos) thread.todos = todos; else delete thread.todos;

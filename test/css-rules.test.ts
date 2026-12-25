@@ -44,7 +44,7 @@ it('widens digits only where whole numbers change or line up', () => {
   // Schibsted Grotesk also widens . , and : with its tabular digits, so a sentence would read "US$0 . 31".
   const users = readdirSync('src/ui').filter(file => file.endsWith('.css')).flatMap(file =>
     [...readFileSync('src/ui/' + file, 'utf8').matchAll(/([^{};]*)\{[^{}]*tabular-nums[^{}]*\}/g)].map(match => match[1]!.replace(/\/\*[^]*?\*\//g, '').trim().replace(/\s+/g, ' ')));
-  expect(users.sort()).toEqual(['.diff-line-number', '.drive-companion-count', '.find-count', '.photo-read', '.photo-thumb b,.photo-remove', '.todo-count', '.voice-toolbar time', '.work-step-number', '.working-tail']);
+  expect(users.sort()).toEqual(['.diff-line-number', '.drive-companion-count', '.find-count', '.goal-time', '.photo-read', '.photo-thumb b,.photo-remove', '.todo-count', '.voice-toolbar time', '.work-step-number', '.working-tail']);
 });
 
 it('draws the mark of a disclosure in one place', () => {

@@ -122,6 +122,7 @@ const FindBar = lazy(() => import('./find-bar'));
 const ShortcutsSheet = lazy(() => import('./shortcuts-sheet'));
 const Onboarding = lazy(() => import('./onboarding').then(({ Onboarding }) => ({ default: Onboarding })));
 const WorkingLine = lazy(() => import('./working-line').then(({ WorkingLine }) => ({ default: WorkingLine })));
+const GoalRow = lazy(() => import('./goal-row'));
 const WorkedFor = lazy(() => import('./working-line').then(({ WorkedFor }) => ({ default: WorkedFor })));
 const ImageViewer = lazy(() => import('./image-viewer').then(({ ImageViewer }) => ({ default: ImageViewer })));
 const Palette = lazy(() => import('./palette').then(({ Palette }) => ({ default: Palette })));
@@ -544,6 +545,7 @@ function App() {
       if (event.waiting === undefined) stream.current.heard = Date.now();
       if (event.photoProgress || event.done) setPhotoProgress(event.photoProgress);
       if (event.waiting !== undefined || event.done) setWaitingForModel(event.waiting === true);
+      if (event.task) { const changed = event.task; setData(previous => ({ ...previous, threads: previous.threads.map(item => item.id === event.threadId ? { ...item, ...changed } : item) })); return; }
       if (event.step) stream.current.step = event.step;
       if (event.delta) stream.current.wrote = Date.now();
       stream.current.text += event.delta ?? '';
@@ -2091,6 +2093,13 @@ function App() {
                 setQueue(items => items.filter(entry => entry !== item));
                 if (thread) returnText(thread, item.value, true); focusComposer();
               }}>{uiText(en.edit)}</button></div>)}</div>
+            {thread?.goal && mode === 'act' && planText === undefined && <Suspense fallback={null}><GoalRow key={thread.id} thread={thread} goal={thread.goal} run={visiblePending ? stream.current : undefined}
+              stop={() => void window.orbit.stop(thread.id)} resume={() => void submit(uiText(en.goal_continue), false, undefined, true)}
+              change={text => window.orbit.setGoal(thread.id, text).then(result => {
+                if (result.ok) setData(previous => ({ ...previous, threads: previous.threads.map(item => item.id === thread.id ? { ...item, goal: result.value } : item) }));
+                else setStatus(result.error);
+                return result.ok;
+              })}/></Suspense>}
             {lineNeeded.current && <Suspense fallback={null}><WorkingLine run={visiblePending && comparing !== thread?.id ? stream.current : undefined} stop={() => void window.orbit.stop(pending!)}/></Suspense>}
             <form className="composer" onSubmit={event => { event.preventDefault(); void submit(); }}>
               {token && <ComposerMenu label={token.kind === 'command' ? uiText(en.commands) : uiText(en.files_and_folders)} options={menuOptions} selected={menuSelected}

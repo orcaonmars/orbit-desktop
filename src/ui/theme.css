@@ -311,6 +311,15 @@ p,h1,h2,h3 { margin:0; }
 .working-line { display:flex; align-items:center; gap:var(--space-2); min-width:0; margin:0 var(--space-4) var(--space-2);
   color:var(--muted); font-size:var(--type-note); line-height:20px; container:working / inline-size; }
 .working-line > :first-child,.working-line .mark { display:flex; }
+/* What a longer piece of work is for. The words give way before the state and the buttons do. */
+.goal-row { display:flex; align-items:center; gap:var(--space-2); min-width:0; min-height:40px; margin-bottom:var(--space-2);
+  padding:var(--space-1) var(--space-2) var(--space-1) var(--space-4); border:1px solid var(--line); border-radius:var(--radius-control); background:var(--surface);
+  font-size:var(--type-ui); container:goal / inline-size; }
+.goal-text { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500; }
+.goal-state { flex:none; color:var(--muted); font-size:var(--type-note); }
+.goal-time { font-variant-numeric:tabular-nums; }
+.goal-row input { flex:1; min-width:0; }
+@container goal (max-width:460px) { .goal-time { display:none; } }
 .working-quiet { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); margin-bottom:var(--space-2);
   padding:var(--space-1) var(--space-2) var(--space-1) var(--space-4); border:1px solid var(--line); border-radius:var(--radius-control); background:var(--surface); font-size:var(--type-ui); }
 .working-quiet p { margin:0; }

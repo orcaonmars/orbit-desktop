@@ -15,6 +15,7 @@ import { savedDrafts } from './drive/drafts';
 import { defaultContinuity, maxQueued } from '../shared';
 import { artifactEdits } from '../artifact-edits';
 import { validTodos } from '../todos';
+import { validGoal } from '../goal';
 import { validSummary } from './compaction';
 import { accentNames, defaultAccent, presets, projectColors, readingFontNames, themeNames, zoomLevels,
   type AppData, type Attachment, type Message, type Thread } from '../shared';
@@ -109,6 +110,9 @@ function recoverThread(value: unknown, connections: AppData['connections']): Thr
   // A bad start time never costs the chat; the time is simply not shown.
   if (thread.created !== undefined && !(number(thread.created) && thread.created > 0 && thread.created <= thread.updated)) delete thread.created;
   if (thread.todos !== undefined && !validTodos(thread.todos)) delete thread.todos;
+  if (thread.goal !== undefined && !validGoal(thread.goal)) delete thread.goal;
+  // It belongs to a step that waits, and none does after a restart.
+  delete thread.workedMs;
   if (thread.summary !== undefined && !validSummary(thread.summary)) delete thread.summary;
   if (thread.queued !== undefined && !(Array.isArray(thread.queued) && thread.queued.length > 0 && thread.queued.length <= maxQueued
     && thread.queued.every(item => typeof item === 'string' && item.trim() !== '' && item.length <= 64_000))) delete thread.queued;
