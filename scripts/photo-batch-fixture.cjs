@@ -163,7 +163,7 @@ module.exports = function offlinePhotos() {
     await run("document.querySelector('#message-box').focus()");
     paused.get(21)();
     await until("!!document.querySelector('.photo-reference')", 'combined answer');
-    await resultVisible(/ · \$0\.\d+/, '.last-reply .reply-cost-details');
+    await resultVisible(/^\$0\.\d+ · /, '.last-reply .reply-cost-details');
     assert.equal(await run("!!document.querySelector('.chat-usage')"), false);
     assert.equal(await run('document.activeElement.id'), 'message-box');
     await click('.photo-reference');

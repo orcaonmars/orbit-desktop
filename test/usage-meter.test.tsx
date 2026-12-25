@@ -124,20 +124,26 @@ describe('chat usage ledger', () => {
     expect(mixed).toMatchObject({ totals: { total: 10, estimatedUsd: .001, costUnknown: true }, completed: 1, unfinished: 1 });
   });
 
-  it('sums up the last reply in one line and leaves out what is not known', () => {
-    const last = (fields: Partial<Message>) => renderToStaticMarkup(<ReplyCost last message={reply('l', { model: 'Gemini 2.5 Flash', ...fields })}/>)
+  it('puts the cost and the size of a reply in one line and leaves out what is not known', () => {
+    const last = (fields: Partial<Message>, local?: boolean) => renderToStaticMarkup(<ReplyCost local={local} message={reply('l', { model: 'Gemini 2.5 Flash', ...fields })}/>)
       .replace(/<span class="reply-cost-details.*/, '').replace(/<[^>]*>/g, '');
     const usage = { input: 7000, output: 200, total: 7200, estimatedUsd: .00412 };
-    expect(last({ usage, replyMs: 3100 })).toBe('7,200 tokens · $0.0041 · 3.1 s');
-    expect(last({ usage: { total: 900, credits: 1.5 } })).toBe('900 tokens · 1.50 credits');
-    expect(last({ model: undefined, replyMs: 59_960 })).toBe('1 min 0 s');
-    expect(last({ replyMs: 125_400 })).toBe('2 min 5 s');
-    expect(last({ usage: { total: 5, costUnknown: true } })).toBe('5 tokens · Cost unknown');
+    expect(last({ usage, replyMs: 3100 })).toBe('$0.0041 · 7.2k tokens');
+    expect(last({ usage: { ...usage, estimatedUsd: .004 } })).toBe('$0.004 · 7.2k tokens');
+    expect(last({ usage: { ...usage, estimatedUsd: .0126 } })).toBe('$0.01 · 7.2k tokens');
+    expect(last({ usage: { ...usage, estimatedUsd: 1.5 } })).toBe('$1.50 · 7.2k tokens');
+    expect(last({ usage: { ...usage, estimatedUsd: .00002 } })).toBe('<$0.0001 · 7.2k tokens'.replace('<', '&lt;'));
+    expect(last({ usage: { total: 900, credits: 1.5 } })).toBe('1.5 credits · 900 tokens');
+    expect(last({ usage: { total: 5, costUnknown: true } })).toBe('Cost unknown · 5 tokens');
     expect(last({})).toBe('');
-    expect(last({ replyMs: Number.NaN })).toBe('');
-    // A stopped reply keeps the plain cost line, and so does every older reply.
-    expect(last({ status: 'cancelled', usage, replyMs: 3100 })).toBe('Est. US$0.00412');
-    expect(renderToStaticMarkup(<ReplyCost message={reply('o', { usage, replyMs: 3100 })}/>)).toContain('>Est. US$0.00412</button>');
+    // A model on this PC costs nothing, so its reply says nothing about it.
+    expect(last({ usage, replyMs: 3100 }, true)).toBe('');
+    // How long it took is in the details. Bad times are left out.
+    const details = (replyMs: number) => renderToStaticMarkup(<ReplyCost message={reply('o', { usage, replyMs })}/>);
+    expect(details(3100)).toContain('<span>Took 3.1 s</span>');
+    expect(details(59_960)).toContain('Took 1 min 0 s');
+    expect(details(125_400)).toContain('Took 2 min 5 s');
+    expect(details(Number.NaN)).not.toContain('Took');
   });
 
   it('keeps search usage after reopening the chat but never sends the answer or receipt on the next turn', async () => {
@@ -190,9 +196,9 @@ describe('the cost line under a reply', () => {
   const show = (fields: Partial<Message>) => renderToStaticMarkup(<ReplyCost message={{ id: 'a', role: 'assistant', status: 'done', text: 'Hi.', ...fields }}/>);
   const line = (html: string) => /<button[^>]*>([^<]*)<\/button>/.exec(html)?.[1];
 
-  it('shows the cost alone and ties the closed details to it', () => {
+  it('shows the cost first and ties the closed details to it', () => {
     const html = show({ usage: { total: 2570, input: 2410, output: 160, estimatedUsd: .00041 } });
-    expect(line(html)).toBe('Est. US$0.00041');
+    expect(line(html)).toBe('$0.0004 · 2.6k tokens');
     const id = /aria-describedby="([^"]+)"/.exec(html)?.[1];
     expect(html).toContain('role="tooltip" id="' + id + '" hidden=""');
     expect(html).toContain('2,570 tokens · 2,410 in · 160 out · Est. US$0.00041');
@@ -201,14 +207,14 @@ describe('the cost line under a reply', () => {
 
   it('says a cost is unknown and never shows it as free', () => {
     for (const usage of [{ costUnknown: true }, { total: 10, costUnknown: true }, { estimatedUsd: 0, costUnknown: true }, { credits: 0, costUnknown: true }] as ReplyUsage[]) {
-      expect(line(show({ usage }))).toBe('Cost unknown');
+      expect(line(show({ usage }))).toBe(usage.total ? 'Cost unknown · 10 tokens' : 'Cost unknown');
       expect(show({ usage })).toContain('may still charge');
       // The details add to the line. They never just repeat it.
       expect(show({ usage }).split('Cost unknown')).toHaveLength(usage.total ? 3 : 2);
     }
     expect(line(show({ usage: { estimatedUsd: .01, costUnknown: true } }))).toBe('Est. US$0.01, part unknown');
     const unpriced = show({ usage: { total: 1200 } });
-    expect(line(unpriced)).toBe('1,200 tokens');
+    expect(line(unpriced)).toBe('1.2k tokens');
     expect(unpriced).toContain('No cost was reported');
     expect(show({ usage: { total: NaN, estimatedUsd: -1 } })).toBe('');
   });
