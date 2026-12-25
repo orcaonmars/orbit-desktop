@@ -64,8 +64,8 @@ describe('calls about Fleet tasks', () => {
     for (const path of ['a.md', 'b.md', 'a.md']) noteEdit(edited, { path, before: null, after: '' });
     end('a', 20_000, { edited: edited.edited });
     end('b', 20_000, { agent: { id: 'gemini', name: 'Gemini CLI', changed: { count: 1, paths: [] } } });
-    end('c', 20_000, { turns: [{ text: '**All** links work.' } as FleetTask['turns'][number]] });
-    expect(sent.map(notice => notice.body)).toEqual([['{0} files changed', '2'], ['1 file changed'], expect.stringContaining('All')]);
+    end('c', 20_000, { turns: [{ text: '**All** links work.\nSTATUS: DONE' } as FleetTask['turns'][number]] });
+    expect(sent.map(notice => notice.body)).toEqual([['{0} files changed', '2'], ['1 file changed'], expect.stringMatching(/^\s*All\s+links work\.\s*$/)]);
     set(task('d', 'running'));
     vi.advanceTimersByTime(20_000);
     set(task('d', 'needs-attention', { error: 'The model stopped responding.' }));
