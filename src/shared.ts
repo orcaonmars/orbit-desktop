@@ -287,6 +287,8 @@ export interface Message {
   thinkingMs?: number;
   /** From sending to the last word. Left out when a restart or an earlier part makes it unknown. */
   replyMs?: number;
+  /** The work of the whole turn this reply ends, without the waits for approval. */
+  workedMs?: number;
   continuation?: number;
   /** Silent replies Orbit restarted for this reply. */
   restarts?: number;
@@ -361,6 +363,8 @@ export interface Thread extends Partial<ChatTree> {
   summary?: TaskSummary;
   plan?: string;
   finished?: boolean;
+  /** Work done so far in a turn that waits for approval. */
+  workedMs?: number;
   usedTokens?: number;
   systemPrompt?: string;
   /** The owner chose to sync this chat with paired phones. It has the same id there. */
@@ -462,6 +466,16 @@ export interface StreamEvent {
   waiting?: boolean;
   photoProgress?: PhotoBatchProgress;
   watch?: { restarts: number; resumed?: boolean; retryAt?: number; resend?: boolean };
+  step?: RunStep;
+}
+/** The step a run is at, for the line above the message box. */
+export interface RunStep {
+  name: ToolStep['name'];
+  params: Record<string, string | number>;
+  /** How many files in a row it has read. */
+  count: number;
+  /** When it ended. Left out while it runs. */
+  ended?: number;
 }
 export type ManualFleetWorkerState = 'queued' | 'done' | 'stopped' | 'needs-attention';
 export type ManualFleetRunState = 'running' | 'complete' | 'stopped' | 'failed';

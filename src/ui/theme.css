@@ -307,6 +307,19 @@ p,h1,h2,h3 { margin:0; }
   font-size:var(--type-label); font-weight:600; white-space:nowrap; }
 .jump-latest:hover { border-color:var(--field-line); background:var(--surface-2); }
 @media (forced-colors:active) { .jump-latest { border:1px solid ButtonText; } }
+/* What Orbit is doing. The time gives way first, then how to stop, and only then are the words cut short. */
+.working-line { display:flex; align-items:center; gap:var(--space-2); min-width:0; margin:0 var(--space-4) var(--space-2);
+  color:var(--muted); font-size:var(--type-note); line-height:20px; container:working / inline-size; }
+.working-line > :first-child,.working-line .mark { display:flex; }
+.working-words { display:grid; min-width:0; }
+.working-words > * { grid-area:1 / 1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; animation:words-in var(--motion-follow) linear; }
+.working-was { animation:words-out var(--motion-follow) linear forwards; }
+.working-tail { flex:none; color:var(--faint); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.worked-for { margin:0 0 var(--space-1); color:var(--faint); font-size:var(--type-label); line-height:16px; }
+@keyframes words-in { from { opacity:0; } }
+@keyframes words-out { to { opacity:0; } }
+@container working (max-width:460px) { .working-time { display:none; } }
+@container working (max-width:320px) { .working-tail { display:none; } }
 .composer { background:var(--raised); border:1px solid var(--line); border-radius:var(--radius-panel);
   padding:var(--space-3) var(--space-4);
   transition:border-color var(--motion-follow) var(--easing); }
@@ -325,8 +338,6 @@ p,h1,h2,h3 { margin:0; }
 .send-button { display:grid; place-items:center; position:relative; height:34px; width:34px; border-radius:50%;
   background:var(--accent-fill); box-shadow:inset 0 0 0 1px var(--accent-edge); color:var(--on-accent); }
 .send-button:disabled { background:var(--surface-2); box-shadow:none; color:var(--faint); }
-.stop-ring { position:absolute; inset:0; }
-.stop-ring g { transform-origin:12px 12px; animation:orbital-turn var(--motion-cycle) linear infinite; }
 .messages { width:min(768px,calc(100% - 80px)); padding:var(--space-4) 0 var(--space-12); margin:0 auto; }
 .user-row { display:flex; position:relative; flex-direction:column; align-items:flex-end; gap:var(--space-2); margin:0 0 var(--space-6); }
 .user-bubble { max-width:80%; padding:var(--space-3) var(--space-4); border-radius:var(--radius-card) var(--radius-small) var(--radius-card) var(--radius-card);
@@ -828,10 +839,10 @@ button, summary { transition: background-color var(--motion-tap) var(--easing), 
 .orbit-line { stroke:var(--muted); stroke-width:1; vector-effect:non-scaling-stroke; }
 .orbit-across { transform:translateX(9.6px); animation:orbit-across calc(var(--motion-cycle) / 2) var(--sine) infinite alternate; }
 .orbit-dot { animation:orbit-along calc(var(--motion-cycle) / 2) var(--sine) calc(var(--motion-cycle) / -4) infinite alternate; }
+:is(.rests,[data-unseen]) :is(.orbit-across,.orbit-dot) { animation-play-state:paused; }
 @keyframes orbit-across { from { transform:translateX(9.6px); } to { transform:translateX(-9.6px); } }
 @keyframes orbit-along { from { transform:translateY(-4px); } to { transform:translateY(4px); } }
 .orbit-fallback { display:none; color:var(--faint); font-size:var(--type-label); }
-@keyframes orbital-turn { to { transform:rotate(360deg); } }
 .appearance-row { display:flex; flex-wrap:wrap; gap:var(--space-2) var(--space-3); align-items:center; margin-top:var(--space-3); }
 .appearance-row > strong { flex:0 0 var(--label-width); font-weight:500; }
 .accent-choices { display:flex; flex-wrap:wrap; gap:var(--space-1); }
@@ -850,13 +861,13 @@ button, summary { transition: background-color var(--motion-tap) var(--easing), 
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; }
   .orbit-fallback { display:inline; }
-  .assistant-marker .orbit-fallback { display:none; }
+  :is(.assistant-marker,.working-line) .orbit-fallback { display:none; }
 }
 /* The same, from Settings. */
 [data-motion=reduced],[data-motion=reduced] *,[data-motion=reduced] *::before,[data-motion=reduced] *::after {
   animation:none!important; transition:none!important; scroll-behavior:auto!important; }
 [data-motion=reduced] .orbit-fallback { display:inline; }
-[data-motion=reduced] .assistant-marker .orbit-fallback { display:none; }
+[data-motion=reduced] :is(.assistant-marker,.working-line) .orbit-fallback { display:none; }
 
 @media(forced-colors:active) {
   :root:not(#forced-color-fallback):not(#forced-color-theme) {
@@ -1142,7 +1153,8 @@ label.upload-review { cursor:pointer; }
 .work-step > details > summary { display:flex; align-items:center; gap:var(--space-2); padding:var(--space-2) var(--space-3); cursor:pointer; }
 .work-step-number { display:grid; place-items:center; width:22px; height:22px; flex:none; border-radius:50%;
   background:var(--surface-2); font-variant-numeric:tabular-nums; color:var(--muted); font-size:var(--type-label); }
-.work-step-title { flex:1; min-width:0; text-transform:capitalize; }
+.work-step-title { flex:1; min-width:0; }
+.work-step-title::first-letter { text-transform:uppercase; }
 .work-step-state { color:var(--muted); font-size:var(--type-label); }
 .work-step-detail { padding:var(--space-2) var(--space-4) var(--space-3); border-top:1px solid var(--line); }
 .work-step-detail p { padding:var(--space-1) 0; font-size:var(--type-label); color:var(--muted); overflow-wrap:anywhere; }
@@ -1645,7 +1657,7 @@ label.fleet-choice { display: flex; gap: var(--space-2); align-items: flex-start
   /* A reply that has just finished: the dot rests, then the row below appears one control at a time. */
   @keyframes fade-in { from { opacity:0; } }
   .word, .mode-menu summary > span { animation:fade-in var(--motion-enter) var(--easing); }
-  [data-landed] :is(.message-actions > *,.assistant-marker .mark > svg:not(.settling)) {
+  [data-landed] :is(.message-actions > *,.assistant-marker .mark > svg) {
     animation:fade-in var(--motion-enter) var(--easing) var(--motion-panel) backwards; }
   [data-landed] .message-actions > :nth-child(2) { animation-delay:calc(var(--motion-panel) + 60ms); }
   [data-landed] .message-actions > :nth-child(3) { animation-delay:calc(var(--motion-panel) + 120ms); }
@@ -1659,9 +1671,6 @@ label.fleet-choice { display: flex; gap: var(--space-2); align-items: flex-start
 }
 
 /* The dot of a finished reply, on its way to rest over the mark. */
-.mark:has(> .settling) { position:relative; }
-.mark > .settling { position:absolute; inset:0; }
-.settling :is(.orbit-across,.orbit-dot) { animation:none; }
 .sent-words { position:fixed; z-index:var(--z-bar); overflow:hidden; pointer-events:none; padding:var(--space-1); color:var(--text);
   white-space:pre-wrap; overflow-wrap:break-word; }
 /* Only the main view crosses over. Everything beside it stays live. See switchView. */

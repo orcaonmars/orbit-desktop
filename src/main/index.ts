@@ -24,6 +24,7 @@ import { contextMenu, messageMenu, messageMenuRequest, pictureInAddress } from '
 import { checkConversation, checkKeyboard, checkNarrowApproval, largeChat, measureLargeChat, namedButtons, waitFor } from './polish-fixture';
 import { restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } from './follow-ups';
 import { restartNote, retryDelayMs } from '../continuity-status';
+import { countWork, runStep } from './run-step';
 import { continuationFor, continuationLimit, continuityOptions, instructionFor, lastGoal, stallRetries, stalledNudge, stripStatus, StallWatch, pauseFor } from './continuity';
 import { answerLink } from '../answer-links';
 import { openCrashMail, openMicrophoneSettings, openWebPage } from './open-external';
@@ -348,6 +349,9 @@ function emitStream(event: StreamEvent) {
 function emitCommand(threadId: string, delta: string) {
   window?.webContents.send('orbit:command', { threadId, delta });
   phoneHost?.output(threadId, delta);
+}
+function stepChanged(thread: Thread, step: ToolStep, ended?: number) {
+  window?.webContents.send('orbit:stream', { threadId: thread.id, messageId: step.id, step: runStep(thread.steps ?? [], step, ended) } satisfies StreamEvent);
 }
 function taskChanged(thread: Thread) {
   try { phoneHost?.changed(thread); } catch { /* A phone update never stops the task. */ }
@@ -695,6 +699,7 @@ async function completeTool(thread: Thread, step: ToolStep, approved: boolean, f
   const cancellable = step.name === 'run_command' || step.name === 'delegate' || step.name === 'browse_page' || step.name === 'browser_action'
     || step.name === 'drive_app' || step.name.startsWith('mcp__');
   if (cancellable) commands.set(thread.id, new AbortController());
+  stepChanged(thread, step);
   try {
     await save();
     taskChanged(thread);
@@ -721,6 +726,7 @@ async function completeTool(thread: Thread, step: ToolStep, approved: boolean, f
     }
   } finally {
     if (cancellable) commands.delete(thread.id);
+    stepChanged(thread, step, Date.now());
   }
   await save();
   taskChanged(thread);
@@ -834,8 +840,11 @@ function pauseAtLimit(thread: Thread, assistant: Message) {
 export async function respond(thread: Thread, connection: Connection, branch?: ReplyBranch,
   emit: (event: StreamEvent) => void = emitStream,
   runtime = { stream: streamChat, save: persist, prompt: promptFor, data: state, controller: new AbortController() },
-  { resume, asked, remainingDeadline, relay }: { resume?: ReplyJournal; asked?: boolean; remainingDeadline?: number; relay?: RelayAccess } = {}) {
+  { resume, asked, remainingDeadline, relay, worked = 0 }: { resume?: ReplyJournal; asked?: boolean; remainingDeadline?: number; relay?: RelayAccess;
+    /** Work already done in this turn, before a step waited for approval. */
+    worked?: number } = {}) {
   const started = Date.now();
+  let counted: Message | undefined;
   connection = selectedModel(thread, connection);
   let fallbackUsed = false;
   if (streams.has(thread.id)) throw new Error('A response is already in progress.');
@@ -1134,13 +1143,14 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
               stageDelegation(step, agent, connection, delegationContext(thread, thread.connectionId ?? state.activeConnection));
               break;
             }
+            stepChanged(thread, step);
             const answer = await runSubAgent(thread, connection, key, agent, String(step.params.task), signal);
             step.status = 'approved';
             appendToolResult(thread, step, answer || '(No answer)');
           } catch (error) {
             step.status = 'failed';
             appendToolResult(thread, step, error instanceof Error && !('code' in error) ? error.message : 'The sub-agent could not finish.');
-          }
+          } finally { if (step.status !== 'pending') stepChanged(thread, step, Date.now()); }
           continue;
         }
         (thread.steps ??= []).push(step);
@@ -1302,6 +1312,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
         if (pending && limit !== undefined) pending.budgetLeftMs = Math.max(0, limit - Date.now());
         clearInterval(stallTimer);
         signal.removeEventListener('abort', abortAttempt);
+        if (!branch?.comparison) counted = countWork(thread, worked + Date.now() - started, counted);
         emit({ threadId: thread.id, messageId: assistant.id, done: true });
         await runtime.save();
       }
@@ -1385,7 +1396,7 @@ async function decideTool(thread: Thread, step: ToolStep, approved: boolean, fee
       }
     }
   }
-  const now = Date.now();
+  const now = Date.now(), worked = thread.workedMs ?? 0;
   const limit = step.name === 'restore' ? undefined : approvalDeadline(thread.options?.budgetMinutes, step.budgetLeftMs, now);
   const budget = runBudget(limit, () => commands.get(thread.id)?.abort());
   const connection = state.connections.find(item => item.id === thread.connectionId);
@@ -1398,7 +1409,7 @@ async function decideTool(thread: Thread, step: ToolStep, approved: boolean, fee
     return thread;
   }
   if (connection && step.name !== 'restore' && step.commandState !== 'stopped' && !thread.finished) {
-    return respond(thread, connection, undefined, emitStream, undefined, { remainingDeadline: limit });
+    return respond(thread, connection, undefined, emitStream, undefined, { remainingDeadline: limit, worked: worked + Date.now() - now });
   }
   return thread;
 }

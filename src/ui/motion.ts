@@ -64,30 +64,11 @@ export function liftText(box: HTMLTextAreaElement | null) {
   words.animate({ opacity: [1, 0], transform: ['none', 'translateY(-4px)'] }, { duration: 150, easing }).finished.then(remove, remove);
 }
 
-/** Where the dot is on its way to the right end of the ellipse, starting `turn` (0 to 1) of the way round and slowing down. */
-export function restingPath(turn: number, steps = 12) {
-  return Array.from({ length: steps + 1 }, (_, step) => {
-    const angle = 2 * Math.PI * (turn + (1 - turn) * (1 - (1 - step / steps) ** 2));
-    return `translate(${(9.6 * Math.cos(angle)).toFixed(2)}px,${(4 * Math.sin(angle)).toFixed(2)}px)`;
-  });
-}
-
-export interface Orbiting { svg: Element; since: number }
-
-/** A reply has just finished: its dot finishes the turn and rests, then the row under the reply appears. */
-export function land(row: HTMLElement | null | undefined, orbiting?: Orbiting) {
+/** A reply has just finished: the row under it appears. */
+export function land(row: HTMLElement | null | undefined) {
   if (!row || row.querySelector('.reply-error') || !canMove()) return;
   row.dataset.landed = '';
   setTimeout(() => { delete row.dataset.landed; }, 700);
-  const mark = row.querySelector('.assistant-marker .mark');
-  const dot = orbiting?.svg.querySelector('.orbit-across');
-  if (!mark || !dot) return;
-  const { svg, since } = orbiting!;
-  svg.classList.add('settling');
-  mark.append(svg);
-  dot.animate({ transform: restingPath((performance.now() - since) / 1200 % 1) }, { duration: 200, fill: 'forwards' });
-  const remove = () => svg.remove();
-  svg.animate({ opacity: [1, 0] }, { delay: 200, duration: 150, easing, fill: 'forwards' }).finished.then(remove, remove);
 }
 
 /** Put the result on a tab's panel. Choosing another tab with the pointer fades its content in. */

@@ -1,6 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 import type { Message, Thread } from '../shared';
-import type { Orbiting } from './motion';
 
 /** Undefined until the first screen is up, and never needed for a change to happen. */
 export let motions: typeof import('./motion') | undefined;
@@ -88,7 +87,6 @@ export function useMessageEntry(log: RefObject<HTMLDivElement | null>, { thread,
   const replyEntry = useRef<HTMLDivElement>(null);
   const previous = useRef<Turn>({ sending: false, streaming: false });
   const entry = useRef<Entry>();
-  const orbiting = useRef<Orbiting>();
 
   function beginMessageEntry(target: Thread) {
     const allowed = !reduced() && matchMedia(motion).matches;
@@ -101,10 +99,7 @@ export function useMessageEntry(log: RefObject<HTMLDivElement | null>, { thread,
     const arrival = enteringMessages(before, now);
     previous.current = now;
     const row = (id: string) => log.current?.querySelector<HTMLElement>('[data-message-id="' + CSS.escape(id) + '"]');
-    if (finishedReply(before, now)) motions?.land(row(reply!), orbiting.current);
-    const svg = pending && log.current?.querySelector('.orbit-indicator svg');
-    if (!svg) orbiting.current = undefined;
-    else if (svg !== orbiting.current?.svg) orbiting.current = { svg, since: performance.now() };
+    if (finishedReply(before, now)) motions?.land(row(reply!));
 
     if (entry.current?.thread !== thread) entry.current = undefined;
     const current = entry.current;

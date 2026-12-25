@@ -72,6 +72,8 @@ export const screens = {
     await visible(page.locator('.markdown-table')); await visible(page.locator('.code-block .token.keyword').first()); await visible(page.locator('.katex-display')); await unfold(page);
   } },
   'streaming reply': { route: 'chat', open: async page => { await ask(page); await visible(page.locator('.assistant-row[aria-busy="true"] .markdown strong')); } },
+  'a step at work': { route: 'chat', scene: 'step', open: async page => { await ask(page); await visible(page.locator('.working-line').getByText('Running npm test')); } },
+  'the end of a longer turn': { route: 'chat', scene: 'worked', open: page => visible(page.getByText('Worked for 2m 5s')) },
   'queued follow-up': { route: 'chat', open: async page => {
     await ask(page); await visible(page.locator('.assistant-row[aria-busy="true"] .markdown strong'));
     await page.locator('#message-box').fill('And how long does it take?'); await page.keyboard.press('Tab'); await visible(page.locator('.queued-note'));
