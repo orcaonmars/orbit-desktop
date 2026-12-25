@@ -1541,7 +1541,7 @@ const catalog = {
   "A file was changed after Orbit’s last edit, so its older text was not put back.": "有文件在 Orbit 上次编辑之后被改动过，因此没有恢复旧内容。",
   "Nothing was changed.": "没有任何改动。",
   "Restore copy": "恢复副本",
-  "Restore the copy of {0}": "恢复“{0}”的副本",
+  "Restore copy of {0}": "恢复“{0}”的副本",
   "Still working": "仍在处理",
   "Paused after several steps. Send a message to continue.": "已执行多个步骤，现已暂停。发送消息可继续。",
   "The model reached its output limit, so this reply ends early. Send a message to continue.": "模型已达到输出上限，回复提前结束。发送消息可继续。",
