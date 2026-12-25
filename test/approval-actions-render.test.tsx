@@ -90,10 +90,17 @@ describe('the card', () => {
     const messages: Message[] = [{ id: 'a', role: 'assistant', text: 'The old build is in the way.\n```orbit-tool\n{}\n```', toolCalls: [{ id: 'c', name: 'run_command', arguments: '{}' }] }];
     const html = renderToStaticMarkup(<ApprovalCard step={step('run_command', { command: 'Remove-Item build -Recurse' }, { callId: 'c', shell: true, risks: ['Deletes folders and everything inside them'] })}
       folder="C:/Work" messages={messages} diffOpen={false} toggleDiff={vi.fn()} allowInProject={vi.fn()} setFeedback={vi.fn()} confirming={false} setConfirming={vi.fn()} decide={vi.fn()}/>);
-    expect(html).toContain('>Remove-Item build -Recurse</pre><p>C:/Work · Runs in the sandbox</p>');
+    expect(html).toContain('>Remove-Item build -Recurse</pre><p>C:/Work · Runs in the sandbox · Network off</p>');
     expect(html).toContain('Why: The old build is in the way.');
     expect(html).not.toContain('orbit-tool');
     expect(html).toContain('<strong>Can’t be undone</strong>');
+  });
+  it('says whether the command gets the network, and why Orbit can’t turn it off', () => {
+    const card = (more: Partial<ToolStep>) => renderToStaticMarkup(<ApprovalCard step={step('run_command', { command: 'npm ci' }, { shell: true, ...more })} folder="C:/Work" messages={[]} diffOpen={false}
+      toggleDiff={vi.fn()} allowInProject={vi.fn()} setFeedback={vi.fn()} confirming={false} setConfirming={vi.fn()} decide={vi.fn()}/>);
+    expect(card({ network: true })).toContain('Runs in the sandbox · Network on</p>');
+    expect(card({ network: true, openAdapter: 'Tailscale' })).toContain('Network on. Orbit can’t turn it off while “Tailscale” is connected.</p>');
+    expect(card({ shell: false })).not.toContain('Network');
   });
   it('offers the project answer with the whole command in its label', () => {
     const card = (more: Partial<ToolStep>) => renderToStaticMarkup(<ApprovalCard step={step('run_command', { command: 'npm test' }, more)} messages={[]} diffOpen={false}

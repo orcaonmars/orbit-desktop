@@ -62,7 +62,8 @@ export default function ApprovalCard({ step, folder, messages, review, changes, 
       {review?.choices}
       {changes.length ? <ChangePreview changes={changes}/> : <p role="status">{uiText(en.choose_at_least_one_change_or_reject_the_proposal)}</p>}
       <button type="button" className="secondary diff-button" onClick={toggleDiff}>{diffOpen ? uiText(en.close_review_panel) : uiText(en.open_review_panel)}</button>
-    </> : name === 'run_command' ? well(params.command, (folder ?? '') + (step.shell ? ' · ' + uiText(en.approval_runs_in_sandbox) : ''))
+    </> : name === 'run_command' ? well(params.command, (folder ?? '') + (step.shell ? ' · ' + uiText(en.approval_runs_in_sandbox) + ' · ' + uiText(step.network ? en.approval_network_on : en.approval_network_off) : '')
+      + (step.openAdapter ? '. ' + uiText(en.approval_network_open, step.openAdapter) : ''))
       : name === 'delegate' ? well(params.task, params.provider + ' · ' + params.model)
         : name === 'browse_page' ? well(params.url, uiText(en.approval_private_page, siteName(params.url)))
           : name === 'browser_action' ? well(<>{params.label}{(params.action === 'type' || params.action === 'select') && '\n' + params.text}</>,

@@ -20,7 +20,22 @@ hours have passed, you remove it, or Orbit closes. Orbit offers this only for a 
 recognize as deleting or overwriting files, changing Git or using the network, and never on the phone. A script that a
 command starts is not checked line by line. Check the exact command before approving it: Windows
 restricts writes to the task folder, its temporary area and locations Windows permits for everyone.
-Commands that run can read files and use the network.
+Commands that run can read files.
+
+**Ask first** and **Auto-edit** keep the network off for commands. Windows holds the command and every program
+it starts to one byte a second, so no connection to another machine opens. Programs on this PC can still talk to
+each other, so a local test server works. A command that looks like it needs the network, or that the model says
+needs it, has **Network on** on its card, and it gets the network for that one run when you allow it. Such a command
+is never offered for the whole project. **Full access** keeps the network on, and so do Fleet and trusted hooks.
+
+Know the limits of this:
+
+- Looking up a site's name goes through Windows, so the name itself can still leave the PC.
+- A program already running on this PC, such as a local proxy, can pass traffic on. Orbit points common tools away from
+  the proxy, but a script can look for it.
+- Some VPN adapters go around the limit. While one is connected, the card says **Network on** and names it.
+- A script written to get out can ask another program on this PC to start something for it, outside the sandbox. Orbit
+  asks about the usual ways it sees in a command line, but it doesn't read scripts.
 
 Some commands never run, whoever approves them and in every mode: shutting down, disk, service and
 firewall changes, deletes outside the project or of `.git`, forced pushes, throwing away work in the

@@ -93,6 +93,10 @@ export interface ToolStep {
   commandState?: 'completed' | 'stopped' | 'timed-out' | 'failed';
   /** A general PowerShell command (not one of the confined inspection verbs). */
   shell?: boolean;
+  /** The command can reach other machines. The card says so, and without it the network is off. */
+  network?: boolean;
+  /** The network is on only because Orbit can't turn it off while this adapter is connected. */
+  openAdapter?: string;
   /** Plain-English reasons the command is risky. Risky commands need a second confirmation. */
   risks?: string[];
   exitCode?: number;

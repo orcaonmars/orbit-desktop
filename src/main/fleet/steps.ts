@@ -198,14 +198,14 @@ async function takeStep(context: StepContext, taken: (call: { name: string; para
         if (workspace instanceof ServerFolder) {
           const refused = refusedCommand(reviewServerCommand(command, workspace.server.path));
           return refused ? { toolResult: refused } : { approval: { id: randomUUID(), kind: 'run_command', summary: 'Run a command on ' + workspace.server.host,
-            detail: command, params: { command }, requestedAt: Date.now(), ...flagged([...(usesNetwork(command) ? ['network' as const] : []), 'server']) } };
+            detail: command, params: { command }, requestedAt: Date.now(), ...flagged([...(usesNetwork(command) || params.network === 'yes' ? ['network' as const] : []), 'server']) } };
         }
         const review = reviewCommand(command);
         if (!review.command) {
           const refused = refusedCommand(reviewTaskCommand(command, workspace.directory));
           if (refused) return { toolResult: refused };
           return { approval: { id: randomUUID(), kind: 'run_command', summary: 'Review a PowerShell command',
-            detail: command, params: { command }, requestedAt: Date.now(), ...flagged(usesNetwork(command) ? ['network'] : []) } };
+            detail: command, params: { command }, requestedAt: Date.now(), ...flagged(usesNetwork(command) || params.network === 'yes' ? ['network'] : []) } };
         }
         return { approval: { id: randomUUID(), kind: 'run_command', summary: 'Run a workspace inspection',
           detail: command, params, requestedAt: Date.now() } };
