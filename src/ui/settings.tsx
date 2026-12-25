@@ -11,7 +11,7 @@ import { CodexSignIn } from './codex-sign-in';
 import { rememberOpener } from './focus-return';
 import { openedForSection } from './settings-focus';
 import { ErrorNote } from './error-note';
-import { accentNames, defaultAccent, defaultContinuity, presets, requiresProviderKey, readingFontNames, stallChoices, themeNames, zoomLevels, type Accent, type AppData,
+import { accentNames, defaultAccent, defaultContinuity, noticeSounds, presets, requiresProviderKey, readingFontNames, stallChoices, themeNames, zoomLevels, type Accent, type AppData,
   type Connection, type ReadingFont, type Theme, type Thread, type Zoom } from '../shared';
 import { ArchivedChats, Memory, Personal } from './personal';
 import { ProfileSettings } from './profiles';
@@ -29,6 +29,7 @@ import { NeverRunSettings } from './never-run';
 import { checkDraft } from './connection-check';
 import { codeFonts, codeSizes, fontNameLimit, interfaceFonts, sanitizeFontName, type FontPrefs } from '../preferences';
 
+const soundLabels = { never: en.notice_never, background: en.notice_background, always: en.notice_always } as const;
 const otherFont = '\u0000other';
 const translatedThemeNames = { system: en.label_system, dark: en.label_night, light: en.label_paper, midnight: en.label_midnight } as const;
 
@@ -250,6 +251,13 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
             const snipKey = snipKeys.find(item => item === event.target.value);
             if (snipKey) void updateQuick({ ...quick, snipKey });
           }}>{snipKeys.map(key => <option key={key}>{key}</option>)}</select></label>
+        </div>
+        <div className="quick-settings" role="group" aria-label={uiText(en.notifications)}>
+          <label>{uiText(en.notice_sound)}<select value={data.noticeSound ?? 'never'} aria-describedby="notice-sound-note" onChange={event => {
+            const noticeSound = noticeSounds.find(item => item === event.target.value)!;
+            void window.orbit.setNoticeSound(noticeSound).then(result => result.ok ? update(current => ({ ...current, noticeSound })) : setPreferenceError(result.error)).catch(preferenceFailed);
+          }}>{noticeSounds.map(value => <option key={value} value={value}>{uiText(soundLabels[value])}</option>)}</select></label>
+          <p className="muted" id="notice-sound-note">{uiText(en.notice_note)}</p>
         </div>
         {voiceMissing && <p className="muted">{uiText(voiceHint)}</p>}
       </section>

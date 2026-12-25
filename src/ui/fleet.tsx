@@ -323,7 +323,9 @@ type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
 const tabs = { tasks: en.tasks, lead: en.fleet_lead_by_lead, plan: en.plan, schedules: en.schedules } as const;
 
-export function Fleet({ close, openSettings, browsePages }: { close: () => void; openSettings: () => void; browsePages?: boolean }) {
+export function Fleet({ close, openSettings, browsePages, focusTask }: { close: () => void; openSettings: () => void; browsePages?: boolean;
+  /** The task a notification was about. */
+  focusTask?: { id: string } }) {
   const [section, setSection] = useState('tasks');
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [snapshot, setSnapshot] = useState<FleetSnapshot>();
@@ -430,6 +432,16 @@ export function Fleet({ close, openSettings, browsePages }: { close: () => void;
     const typing = active instanceof HTMLElement && (active.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName));
     if (target && !typing) document.getElementById(target)?.focus();
   }, [snapshot]);
+
+  const arrivedAt = useRef<{ id: string }>();
+  useEffect(() => {
+    if (!focusTask || arrivedAt.current === focusTask || !snapshot?.tasks?.some(task => task.id === focusTask.id)) return;
+    if (section !== 'tasks') { go('tasks'); return; }
+    arrivedAt.current = focusTask;
+    const heading = document.getElementById(`fleet-task-${focusTask.id}-title`);
+    heading?.scrollIntoView({ block: 'center' });
+    heading?.focus();
+  }, [focusTask, snapshot, section]);
 
   const runStatus = snapshot?.goalRun;
   const arrival = handoffArrival.current;

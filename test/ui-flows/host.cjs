@@ -82,6 +82,7 @@ const register = (name, fn) => ipcMain.handle('orbit:' + name, (event,...args) =
   return fn(...args);
 });
 const handle = (name, fn) => register(name, (...args) => ({ok:true,value:fn(...args)}));
+handle('viewing', () => undefined);
 // The queue and drafts are the app's own code on an in-memory disk. Each opening after the first reads that disk again.
 const disk = {history:'',drafts:'{"chats":[],"quick":""}'};
 let drafts;
