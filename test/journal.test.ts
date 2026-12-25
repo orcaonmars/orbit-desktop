@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { Workspace } from '../src/main/workspace';
 import { applyChanges, prepareRestore, previewWrite, replaceExactlyOnce, textChange } from '../src/main/journal';
 import { Storage, defaultData, maskKey } from '../src/main/storage';
+import { snapshot } from '../src/main/checkpoints';
 
 vi.mock('electron', () => ({ safeStorage: {} }));
 const task = '22cc5fdf-8018-428e-abac-fd59b6f5221a';
@@ -88,4 +89,18 @@ it('writes up to 256 KB of text, counted in bytes', () => {
   expect(() => textChange('a', 'a\u0000')).toThrow('writing limit');
   expect(() => textChange('same', 'same')).toThrow('as it is');
   expect(() => textChange(null, 'x', 'find')).toThrow('does not exist');
+});
+
+it('takes only a clean, bounded list of reviewed changes as a write plan', async () => {
+  const { scope } = await setup();
+  const change = (file: string, before: string | null = null, after: string | null = 'new') => ({ path: file, before, after });
+  expect(snapshot(scope, [change('a.txt'), change('src/b.txt', 'old', null)])).toEqual([change('a.txt'), change('src/b.txt', 'old', null)]);
+  expect(snapshot(scope, Array.from({ length: 128 }, (_, index) => change('f' + index + '.txt')))).toHaveLength(128);
+  expect(() => snapshot(scope, Array.from({ length: 129 }, (_, index) => change('f' + index + '.txt')))).toThrow('Too much');
+  expect(snapshot(scope, [change('big.txt', null, 'x'.repeat(262_144))])).toHaveLength(1);
+  for (const input of [[], {}, null, [null], [change('a.txt', 'same', 'same')], [change('./a.txt')], [change('a.txt'), change('a.txt')],
+    [{ path: 5, before: null, after: 'x' }], [change('a.txt', 'a\u0000')], [change('big.txt', null, 'x'.repeat(262_145))], [change('a.txt', null, '\ud800')]]) {
+    expect(() => snapshot(scope, input), JSON.stringify(input).slice(0, 80)).toThrow('damaged');
+  }
+  expect(() => snapshot(scope, [change('../out.txt')])).toThrow();
 });
