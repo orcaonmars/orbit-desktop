@@ -801,6 +801,8 @@ export function Fleet({ close, openSettings, browsePages, focusTask }: { close: 
         </form>}
         {task.approval && <FleetApprovalCard key={task.approval.id} task={task} busy={busy}
           decide={(approved, note) => void run(() => window.orbit.fleetDecide(task.id, task.approval!.id, approved, note))}/>}
+        {/* A copy that isn't ready, or a service that stopped, explains why a task is stuck. */}
+        {(shown || task.environment?.setup !== 'done' || task.environment.services?.some(item => item.state === 'ended')) && <TaskEnvironment task={task}/>}
         {task.error && <SettingLink error={task.error} open={openSettings}/>}
         {task.keptCopy && <div className="fleet-copy">
           <span className="fleet-row-actions"><button className="secondary" aria-label={uiText(en.fleet_copy_restore_named, task.title)} disabled={busy}
@@ -808,7 +810,6 @@ export function Fleet({ close, openSettings, browsePages, focusTask }: { close: 
         </div>}
         {shown && <div className="fleet-task-details" id={`fleet-task-${task.id}-details`}>
           <p className="fleet-note" id={`fleet-budget-${task.id}`}>{task.health in healthLabels ? `${uiText(healthLabels[task.health as keyof typeof healthLabels])} · ` : ''}{turnCount(task)}{task.budgetMs ? ` · ${formatBudget(task)}` : ''}</p>
-          <TaskEnvironment task={task}/>
           {task.agent && <AgentStatus task={task}/>}
           {task.error && <ErrorNote error={task.agent ? localAgentNote(task.error, task.agent.name) : task.error}/>}
           {task.healthNote && <p className="fleet-note">{localFleetNote(task.healthNote)}</p>}

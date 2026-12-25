@@ -224,7 +224,7 @@ export const screens = {
     await walk.scrollIntoViewIfNeeded(); await walk.click(); await visible(page.getByText('Sync at most 50 chats.')); } },
 
   'fleet tasks': { route: 'fleet', scene: 'fleet', open: async page => { await fleet(page, 'tasks'); await visible(page.locator('.fleet-task').first()); await unfold(page); } },
-  'fleet, a task opened': { route: 'fleet', scene: 'fleet', open: async page => { await page.evaluate(() => localStorage.removeItem('orbit-fleet-opened')); await fleet(page, 'tasks'); await button(page, 'Review Correct the ferry times').click(); await visible(page.getByText('src/ferries.ts')); await unfold(page); } },
+  'fleet, a task opened': { route: 'fleet', scene: 'fleet', open: async page => { await page.evaluate(() => localStorage.removeItem('orbit-fleet-opened')); await page.reload(); await fleet(page, 'tasks'); await button(page, 'Review Correct the ferry times').click(); await visible(page.getByText('src/ferries.ts')); await unfold(page); } },
   'fleet, task menu': { route: 'fleet', scene: 'fleet', open: async page => { await fleet(page, 'tasks'); await page.locator('.fleet-menu summary').first().click(); await visible(page.locator('.fleet-menu .flyout').first()); } },
   'fleet, no tasks': { route: 'fleet', scene: 'fleet-empty', open: page => fleet(page, 'tasks') },
   'fleet schedules': { route: 'fleet', scene: 'fleet', open: async page => { await fleet(page, 'schedules'); await unfold(page); } },
