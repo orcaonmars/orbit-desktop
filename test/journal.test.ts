@@ -98,6 +98,9 @@ it('takes only a clean, bounded list of reviewed changes as a write plan', async
   expect(snapshot(scope, Array.from({ length: 128 }, (_, index) => change('f' + index + '.txt')))).toHaveLength(128);
   expect(() => snapshot(scope, Array.from({ length: 129 }, (_, index) => change('f' + index + '.txt')))).toThrow('Too much');
   expect(snapshot(scope, [change('big.txt', null, 'x'.repeat(262_144))])).toHaveLength(1);
+  // Each change is at most 256 KB, but together they must fit one 8 MB checkpoint.
+  expect(() => snapshot(scope, Array.from({ length: 33 }, (_, index) => change('f' + index + '.txt', null, 'x'.repeat(262_144))))).toThrow('Too much');
+  expect(snapshot(scope, Array.from({ length: 31 }, (_, index) => change('f' + index + '.txt', null, 'x'.repeat(262_144))))).toHaveLength(31);
   for (const input of [[], {}, null, [null], [change('a.txt', 'same', 'same')], [change('./a.txt')], [change('a.txt'), change('a.txt')],
     [{ path: 5, before: null, after: 'x' }], [change('a.txt', 'a\u0000')], [change('big.txt', null, 'x'.repeat(262_145))], [change('a.txt', null, '\ud800')]]) {
     expect(() => snapshot(scope, input), JSON.stringify(input).slice(0, 80)).toThrow('damaged');
