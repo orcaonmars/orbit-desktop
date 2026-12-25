@@ -3,7 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { mcpErrorMessage, rewindErrorMessage, friendlyError } from '../src/friendly-error';
+import RewindRefused from '../src/ui/rewind-refused';
+import type { RewindRefusal } from '../src/rewind';
+import { mcpErrorMessage, rewindEdited, rewindErrorMessage, friendlyError } from '../src/friendly-error';
 import { httpFailure } from '../src/main/mcp/http';
 import { fleetLimits } from '../src/fleet-types';
 import { personalSkillProblem } from '../src/main/skills';
@@ -90,6 +92,19 @@ describe('error note', () => {
   });
 });
 
+describe('files that were not put back', () => {
+  it('says why, that nothing changed, and offers a branch', () => {
+    const shown = (refusal: RewindRefusal, branch?: () => void) => renderToStaticMarkup(<RewindRefused refusal={refusal} branch={branch} dismiss={noop}/>);
+    const one = shown({ why: 'committed', files: ['guide/tides.md'] }, noop);
+    expect(one).toContain('guide/tides.md is in a newer commit');
+    expect(one).toContain('Nothing was changed.');
+    expect(one).toContain('Branch from here');
+    expect(shown({ why: 'committed', files: ['a.md', 'b.md'] }, noop)).toContain('2 files are in newer commits');
+    expect(shown({ why: 'edited', files: [] }, noop)).toContain('changed after Orbit’s last edit');
+    expect(shown({ why: 'edited', files: [] })).not.toContain('Branch from here');
+  });
+});
+
 describe('rewind', () => {
   it('names the menu and keeps the choices keyboard operable', () => {
     const screen = renderToStaticMarkup(<RewindMenu effects={{ messages: 2, files: 1 }} rewind={noop} branch={noop}/>);
@@ -115,7 +130,8 @@ describe('rewind', () => {
       expect(message).not.toContain('secret.txt');
       expect(message).not.toMatch(banned);
     }
-    expect(source('main/index.ts')).toContain('catch (error) { throw new Error(rewindErrorMessage(error)); }');
+    expect(source('main/index.ts')).toContain('const reason = rewindErrorMessage(error);');
+    expect(rewindErrorMessage(new Error('A file changed since review. Review a fresh proposal.'))).toBe(rewindEdited);
   });
 });
 

@@ -52,6 +52,20 @@ export function rewindCheckpoints(tree: ChatTree, steps: readonly ToolStep[], me
   return steps.slice(start).filter(step => step.checkpoint).map(step => step.id).reverse();
 }
 
+/** The commit each file was at when the first of these steps changed it. Steps without one ran outside a repository. */
+export function commitsBefore(steps: readonly ToolStep[], ids: readonly string[]): Map<string, string> {
+  const undone = new Set(ids), seen = new Set<string>(), commits = new Map<string, string>();
+  for (const step of steps) {
+    if (!undone.has(step.id)) continue;
+    for (const { path } of step.changes ?? []) {
+      if (seen.has(path)) continue;
+      seen.add(path);
+      if (step.head) commits.set(path, step.head);
+    }
+  }
+  return commits;
+}
+
 /** Messages a chat rewind to `messageId` removes from view: the message and everything after it. */
 export function rewoundMessages(tree: ChatTree, messageId: string): ChatNode[] {
   const path = activePath(tree);
@@ -77,6 +91,9 @@ export function rewindBlocked(input: { streaming: boolean; steps?: readonly Tool
   if (input.steps?.some(step => step.status === 'pending' || step.status === 'running')) return 'Finish the pending review before rewinding.';
   return undefined;
 }
+
+/** Older files would replace work that isn't Orbit's. The chat and the files stay as they are, and the window offers a branch. */
+export interface RewindRefusal { why: 'committed' | 'edited'; files: string[] }
 
 /** What each choice would do, shown before it is made. */
 export interface RewindEffects {

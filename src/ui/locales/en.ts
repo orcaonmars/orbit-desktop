@@ -2620,3 +2620,7 @@ export const rewind_restores = "Restores {0} files";
 export const rewind_two_effects = "{0}. {1}";
 export const rewind_branch_effect = "This chat stays as it is";
 export const rewind_commands = "Changes made by commands aren’t undone.";
+export const rewind_committed_one = "{0} is in a newer commit, so its older text was not put back.";
+export const rewind_committed = "{0} files are in newer commits, so their older text was not put back.";
+export const rewind_edited = "A file was changed after Orbit’s last edit, so its older text was not put back.";
+export const rewind_nothing_changed = "Nothing was changed.";

@@ -84,6 +84,8 @@ export interface ToolStep {
   changes?: WorkspaceChange[];
   checkpoint?: boolean;
   selectedHunks?: { accepted: number; total: number };
+  /** The commit the folder was at when this step changed its files. A rewind never puts older files over a newer commit. */
+  head?: string;
   /** The user message whose reply produced this step. Rewind uses it to find later checkpoints. */
   turn?: string;
   /** An approval suspends the clock. Its answer spends the remaining time. */
@@ -719,7 +721,7 @@ export interface Orbit {
   restore(id: string, step: string): Promise<Reply<Thread>>;
   /** Copies the chat as it was before a message and returns that message's text. The files stay as they are. */
   branchFrom(id: string, message: string): Promise<Reply<{ thread: Thread; text: string }>>;
-  rewind(id: string, message: string, scope: import('./rewind').RewindScope): Promise<Reply<{ thread: Thread; text?: string }>>;
+  rewind(id: string, message: string, scope: import('./rewind').RewindScope): Promise<Reply<{ thread: Thread; text?: string; refused?: import('./rewind').RewindRefusal }>>;
   rename(id: string, title: string): Promise<Reply<Thread>>;
   remove(id: string): Promise<Reply<void>>;
   /** Deletes this chat if Orbit closes before `remove` is called. Without an id nothing is waiting any more. */

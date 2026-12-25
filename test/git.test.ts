@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { rmdir, symlink } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { gitChanges, gitCommit, gitDiff, gitBranchReviewDiff, gitMessage, gitReviewDiff, branchReviewInstructions, reviewInstructions, parseStatus, reviewLimit, reviewPrompt } from '../src/main/git';
+import { committedSince, gitChanges, gitCommit, gitDiff, gitHead, gitBranchReviewDiff, gitMessage, gitReviewDiff, branchReviewInstructions, reviewInstructions, parseStatus, reviewLimit, reviewPrompt } from '../src/main/git';
 import { changesSummary, defaultChoice } from '../src/ui/changes-panel';
 
 let root: string;
@@ -28,6 +28,44 @@ beforeEach(async () => {
 });
 
 afterEach(async () => { await rm(root, { recursive: true, force: true, maxRetries: 5 }); });
+
+describe('files committed since a step', () => {
+  const noted = (commit: string, ...files: string[]) => new Map(files.map(file => [file, commit]));
+
+  it('names only the files whose committed text changed', async () => {
+    const before = (await gitHead(folder))!;
+    expect(before).toMatch(/^[0-9a-f]{40}$/);
+    await writeFile(join(folder, 'src', 'kept.ts'), 'export const kept = 2;\n');
+    expect(await committedSince(folder, noted(before, 'src/kept.ts', 'old.txt'))).toEqual([]);
+    git('commit', '--quiet', '-am', 'Change one');
+    expect(await committedSince(folder, noted(before, 'src/kept.ts', 'old.txt', 'new.txt'))).toEqual(['src/kept.ts']);
+    expect(await committedSince(folder, noted((await gitHead(folder))!, 'src/kept.ts'))).toEqual([]);
+  });
+
+  it('counts a file added by a commit, and allows one that went back to what it was', async () => {
+    const before = (await gitHead(folder))!;
+    await writeFile(join(folder, 'new [1].txt'), 'new\n');
+    git('add', '-A'); git('commit', '--quiet', '-m', 'Add');
+    expect(await committedSince(folder, noted(before, 'new [1].txt'))).toEqual(['new [1].txt']);
+    git('revert', '--no-edit', 'HEAD');
+    expect(await committedSince(folder, noted(before, 'new [1].txt'))).toEqual([]);
+  });
+
+  it('counts every file when the commit is gone or not a commit id', async () => {
+    expect(await committedSince(folder, noted('a'.repeat(40), 'old.txt', 'src/kept.ts'))).toEqual(['old.txt', 'src/kept.ts']);
+    expect(await committedSince(folder, noted('--output=x', 'old.txt'))).toEqual(['old.txt']);
+    expect(existsSync(join(folder, 'x'))).toBe(false);
+  });
+
+  it('has nothing to say outside a repository or without a noted commit', async () => {
+    const plain = await mkdtemp(join(tmpdir(), 'orbit-plain-'));
+    try {
+      expect(await gitHead(plain)).toBeUndefined();
+      expect(await committedSince(plain, noted('a'.repeat(40), 'old.txt'))).toEqual([]);
+    } finally { await rm(plain, { recursive: true, force: true }); }
+    expect(await committedSince(folder, new Map())).toEqual([]);
+  });
+});
 
 describe('parseStatus', () => {
   it('keeps entries inside the folder, relative to it, with renames, conflicts and secrets', () => {

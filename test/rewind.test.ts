@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatTree, Message, Thread, ToolStep } from '../src/shared';
 import { activePath, addChild, fromLinear, siblingsOf } from '../src/tree';
-import { branchBefore, currentTurn, isRewindScope, rewindBlocked, rewindChat, rewindCheckpoints, rewindEffects, rewoundMessages } from '../src/rewind';
+import { branchBefore, commitsBefore, currentTurn, isRewindScope, rewindBlocked, rewindChat, rewindCheckpoints, rewindEffects, rewoundMessages } from '../src/rewind';
 import { decodeHistory } from '../src/main/history-codec';
 
 const turn = (id: string, role: Message['role'] = 'user', extra: Partial<Message> = {}): Message => ({ id, role, text: 'text ' + id, status: 'done', ...extra });
@@ -122,6 +122,16 @@ describe('rewind guards and effects', () => {
     expect(rewindEffects(chat(), [], 'u3')).toEqual({ messages: 2, files: 0 });
     const worked = fromLinear([turn('u1'), turn('t1', 'tool', { toolId: 'c' }), turn('a1', 'assistant')]);
     expect(rewindEffects(worked, [], 'u1').messages).toBe(2);
+  });
+});
+
+describe('commits noted on steps', () => {
+  it('takes the commit from the first undone step that touched each file', () => {
+    const change = (path: string) => ({ path, before: 'a', after: 'b' });
+    const steps = [step('s1', { head: 'one', changes: [change('early.md')] }), step('s2', { head: 'two', changes: [change('a.md')] }),
+      step('s3', { head: 'three', changes: [change('a.md'), change('b.md')] }), step('s4', { changes: [change('c.md')] }), step('s5', { head: 'five', changes: [change('c.md')] })];
+    expect([...commitsBefore(steps, ['s5', 's4', 's3', 's2'])]).toEqual([['a.md', 'two'], ['b.md', 'three']]);
+    expect(commitsBefore(steps, []).size).toBe(0);
   });
 });
 
