@@ -357,8 +357,9 @@ function walkOf(stage: Stage | undefined, context: Context): Walk | undefined {
     return context.line.walks.get(variable(words[0])) ?? (source.parts.length ? walkOf(source.parts.at(-1), context) : undefined);
   }
   const args = words.slice(1);
+  if (name === 'fd') return fdWalk(args, context);
   const { dialect } = context;
-  const search = name === 'find' || name === 'fd';
+  const search = name === 'find';
   const start = name === 'find' ? args.findIndex((arg, index) => /^[-(!]/.test(arg) && !/^-[HLP]$/.test(arg) && index >= 0) : -1;
   const folders = (start < 0 ? args : args.slice(0, start)).filter((item, index, all) => !/^-/.test(item) && !(dialect !== 'sh' && /^\/[a-z](?::|$)/i.test(item))
     && !/^-(?:filter|include|exclude|depth|name|type|e|E|t|maxdepth|mindepth|attributes|erroraction|ea)$/i.test(all[index - 1] ?? ''));
@@ -372,6 +373,27 @@ function walkOf(stage: Stage | undefined, context: Context): Walk | undefined {
   // Leaving `.git` out is not the same as asking for it.
   walk.git ||= args.some((arg, index) => /(?:^|[\\/])\.git$/i.test(arg) && !/^(?:-exclude|-prune)$/i.test(args[index - 1] ?? '') && !/^(?:!|-not)$/.test(args[index - 2] ?? ''));
   return walk;
+}
+
+const fdValues = /^(?:-e|--extension|-t|--type|-E|--exclude|-d|--max-depth|--min-depth|--exact-depth|-S|--size|--changed-within|--changed-before|-o|--owner|-j|--threads|--base-directory|--path-separator|-c|--color|--search-path|--format|--and|--ignore-file|--max-results)$/;
+/** What `fd` lists. Its first word is a pattern and the rest are folders. It goes into folders, and sees hidden names only when told to. */
+function fdWalk(args: readonly string[], context: Context): Walk {
+  const cut = args.findIndex(arg => /^(?:-x|-X|--exec|--exec-batch)$/.test(arg));
+  const own = cut < 0 ? args : args.slice(0, cut);
+  const [pattern = '', ...folders] = own.filter((arg, index) => !arg.startsWith('-') && !fdValues.test(own[index - 1] ?? ''));
+  folders.push(...own.flatMap((arg, index) => arg === '--search-path' ? [own[index + 1] ?? '.'] : /^--search-path=/.test(arg) ? [arg.slice(14)] : []));
+  if (!folders.length) folders.push('.');
+  const hidden = own.some(arg => /^(?:--hidden|--unrestricted|-[a-zA-Z]*[Hu][a-zA-Z]*)$/.test(arg));
+  const globbed = own.some(arg => /^(?:-g|--glob)$/.test(arg));
+  const kept = own.some((arg, index) => /^(?:-E|--exclude)$/.test(own[index - 1] ?? '') && glob(arg.toLowerCase(), '.git'))
+    || own.some(arg => /^--exclude=/.test(arg) && glob(arg.slice(10).toLowerCase(), '.git'));
+  const filtered = own.some(arg => /^(?:-e|--extension|-S|--size|--changed-within|--changed-before|-o|--owner|--and)$/.test(arg));
+  // A pattern that matches every name takes the folder, `.git` and all. Another one takes `.git` wherever it matches it.
+  const every = /^(?:|\.|\^|\.\*|\*)$/.test(pattern);
+  let git = false;
+  try { git = globbed ? glob(pattern.toLowerCase(), '.git') : new RegExp(pattern, 'i').test('.git'); } catch { git = true; }
+  const reaches = hidden && !kept && !filtered;
+  return { ...walkIn(folders, context, true, every && !filtered, reaches && every), git: reaches && !every && git };
 }
 
 /** The name of the variable a word is, or nothing. */
@@ -398,13 +420,17 @@ function loopWalk(loop: Stage, context: Context): Walk | undefined {
   const names = cmd ? inside?.words.map(word => word.text) ?? [] : words.slice(at + 1);
   if (!cmd && names.some(item => item.startsWith(unknown))) return names.map(item => context.line.walks.get(variable(item))).find(Boolean) ?? walkOf(loop.parts.at(-1), context);
   const all = names.filter(item => anything.test(lastPart(item)));
+  // `.*` or `.g*` spells out the dot, so it picks `.git` too.
+  const dots = cmd ? [] : names.filter(item => dotted(lastPart(item).toLowerCase(), ['.git']));
+  if (dots.length) return { ...walkIn([...all, ...dots.map(item => item.slice(0, -lastPart(item).length) || '.')], context, false, true), git: true };
   return all.length ? walkIn(all, context, false, true) : undefined;
 }
 
 /** Deleting the files another command lists. `recursive` says whether the delete itself goes into folders. */
 function deletesListed(walk: Walk, context: Context, recursive: boolean, force: boolean) {
   const wide = recursive || walk.deep;
-  if (wide && (walk.git || walk.holds && (force || walk.deep))) context.found.add('gitfolder');
+  // PowerShell needs -Force to remove a hidden item it was handed, unless it goes into the folders itself. Other shells need nothing.
+  if (wide && (walk.git || walk.holds && (force || walk.deep || context.dialect !== 'ps'))) context.found.add('gitfolder');
   if (!wide && !walk.whole) return;
   if (walk.out) context.found.add('outside');
   if (walk.unknown) context.found.add('unclear');
@@ -823,9 +849,12 @@ function follow(words: readonly Word[], context: Context, stage: Stage): void {
     args.forEach((arg, at) => {
       if (!/^(?:-exec|-execdir|-ok|-okdir|-x|-X|--exec|--exec-batch)$/.test(arg)) return;
       const end = args.findIndex((item, index) => index > at && /^(?:;|\+)$/.test(item));
-      const places = name === 'find' ? args.slice(0, args.findIndex(item => /^[-(!]/.test(item))) : [];
+      const inner = rest.slice(at + 1, end < 0 ? undefined : end);
+      // Each name fd finds stands in for `{}` and its variants, as with xargs.
+      if (name === 'fd') return launch(inner.map(word => /^\{\/?\/?\.?\}$/.test(word.text) ? plain('{}') : word), context, { words: [], call: false, methods: [], files: [], parts: [], from: stage });
+      const places = args.slice(0, args.findIndex(item => /^[-(!]/.test(item)));
       // `{}` is something below the folders searched.
-      launch(rest.slice(at + 1, end < 0 ? undefined : end).flatMap(word => word.text.includes('{}') ? (places.length ? places : ['.']).map(item => plain(item.replace(/\/+$/, '') + '/{}')) : [word]), context);
+      launch(inner.flatMap(word => word.text.includes('{}') ? (places.length ? places : ['.']).map(item => plain(item.replace(/\/+$/, '') + '/{}')) : [word]), context);
     });
     return name === 'find' ? deletes(name, rest, stage, context) : undefined;
   }

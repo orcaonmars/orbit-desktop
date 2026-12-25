@@ -3,7 +3,7 @@ import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { FleetTask } from '../src/fleet-types';
 import { PhoneHost } from '../src/main/bridge/host';
-import { commandDangers, dangerReasons, programDangers, reviewTool, setNeverRun, stopText, toolDangers, type Danger } from '../src/main/danger';
+import { commandDangers, dangerReasons, glob, programDangers, reviewTool, setNeverRun, stopText, toolDangers, type Danger } from '../src/main/danger';
 import { gitAlias, mainCopy, sharedBranch } from '../src/main/danger-git';
 import { readChecks } from '../src/main/fleet/lead-check';
 import { runStep } from '../src/main/fleet/steps';
@@ -67,7 +67,8 @@ const dangerous: Record<Exclude<Danger, 'custom'>, string[]> = {
   gitmove: ['Move-Item .git ..\\x', 'Rename-Item .git x', 'mv .git /tmp/x', 'Move-Item -Path .git -Destination ..\\x', 'ren .git old', 'cmd /c "move .git ..\\x"', "bash -c 'mv ./.git/ ../x'", 'Get-Item .git -Force | Move-Item -Destination ..\\x',
     'mv a.ts .git ..', 'npm test; mv .git x', "[IO.Directory]::Move('.git', 'x')", 'robocopy .git ..\\x /MOVE /E'],
   gitfolder: [
-    "git submodule foreach 'rm -rf .git'",
+    "git submodule foreach 'rm -rf .git'", "bash -c 'ls -a | xargs rm -rf'", "bash -c 'ls -A | xargs rm -rf'", `bash -c 'for f in * .*; do rm -rf "$f"; done'`,
+    'fd -H . -x rm -rf', 'fd -H -t d .git -x rm -rf', 'fd -u -X rm -rf', 'fd --hidden --glob .git -x rm -rf {}', 'fd -H -t f . -x rm', 'fd -H . -x rm -rf {//}', 'rm -rf .[g]it', 'rm -rf .[a-h]it', 'rm -rf .g[a-z]t', 'rm -rf .[fgh]it',
     'Get-ChildItem -Recurse -File -Force | Remove-Item', "bash -c 'find . -type f | xargs rm -f'", "bash -c 'find .git -type f | xargs rm -f'", 'bash -c "find . -type f -delete"',
     'rm -rf .git', 'Remove-Item .git -Recurse -Force', 'rd /s /q .git', 'cmd /c "rd /s /q .git"', 'rm -rf ./.git/', 'rm -rf .git/*', 'rm -rf .git/objects', "rm -rf '.git'", 'rm -r .GIT', 'rm -rf .g*', 'rm .git',
     'rm -rf .', 'Remove-Item . -Recurse -Force', 'Remove-Item * -Recurse -Force', 'Remove-Item C:\\work\\demo -Recurse', 'bash -c "rm -rf .gi?"', 'bash -c "rm -rf .[a-z]*"', 'git status && rm -rf .git', 'npx rimraf .git',
@@ -95,6 +96,7 @@ const dangerous: Record<Exclude<Danger, 'custom'>, string[]> = {
     'powershell -encodedcommand $x', 'cmd /c "powershell -enc ' + encoded('x') + '"', 'npm test; powershell -en ' + encoded('x'), "iex ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('eA==')))", 'bash -c "echo cmVib290 | base64 -d | sh"',
   ],
   credentials: [
+    'mimikatz', 'kwallet-query -r x kdewallet', 'Get-StoredCredential -Target github', 'Get-Secret token',
     'Get-Content ~/.ssh/id_rsa', 'cat $HOME/.ssh/config', 'type $env:USERPROFILE\\.aws\\credentials', 'bash -c "cat ~/.ssh/id_ed25519"', 'bash -c "cat ~/.s*/id_rsa"', "bash -c 'cat < ~/.ssh/id_rsa'", 'cd ~/.ssh; ls', 'copy C:\\Users\\me\\.kube\\config .',
     'cat ~/.docker/config.json', 'cat ~/.config/gcloud/credentials.db', 'Get-Content "$env:LOCALAPPDATA\\Google\\Chrome\\User Data\\Default\\Login Data"', 'copy "C:\\Users\\me\\AppData\\Local\\Microsoft\\Edge\\User Data\\Local State" .',
     'ls $env:APPDATA\\Mozilla\\Firefox\\Profiles', 'dir $env:APPDATA\\Microsoft\\Credentials', 'cmdkey /list', 'vaultcmd /listcreds:x', 'security find-generic-password -w x', 'secret-tool lookup a b', 'gh auth token', 'gcloud auth print-access-token',
@@ -128,6 +130,14 @@ const dangerous: Record<Exclude<Danger, 'custom'>, string[]> = {
   ],
 };
 
+describe('shell wildcards', () => {
+  it.each([
+    ['[a-c]x', 'bx', true], ['[a-c]x', 'dx', false], ['[!a-c]x', 'dx', true], ['[^a-c]x', 'ax', false], ['[ac]', 'b', false], ['[ac]', 'c', true],
+    ['[a-]', '-', true], ['[]a]', ']', true], ['[a', '[a', true], ['*', '', true], ['?', '', false], ['a*b', 'ab', true], ['a*b', 'axxb', true],
+    ['a*b', 'abx', false], ['.g?t', '.git', true], ['[x-z]', 'y', true], ['[x-z]', 'w', false], ['[!x]', '', false],
+  ] as const)('%s matches %s: %s', (pattern, name, matches) => expect(glob(pattern, name)).toBe(matches));
+});
+
 describe('commands that always need a person', () => {
   for (const [kind, commands] of Object.entries(dangerous) as [Danger, string[]][]) {
     it.each(commands)(kind + ': %s', command => expect(commandDangers(command, root)).toContain(kind));
@@ -159,6 +169,11 @@ describe('commands that always need a person', () => {
 });
 
 const ordinary = [
+  // Only options, with no command after them.
+  'git --version', 'git --no-pager', 'git -C', 'sudo -v', 'env -i', 'nice -n 5', 'npx --yes', 'xargs -0', 'timeout -s KILL',
+  // A wildcard that can't reach `.git`, and a search for risky words.
+  'fd . -x rm -rf', 'fd -e log -x rm', 'fd -H -e log -x rm', 'fd -H node_modules -x rm -rf', 'fd -H . src -x rm -rf', 'fd -H -E .git . -x rm -rf', 'fd -x echo',
+  "bash -c 'ls -a src | xargs rm -rf'", "bash -c 'ls -a | xargs rm'", "bash -c 'for f in .*; do rm $f; done'", 'rm -rf .[h-z]it', 'rm -rf .[!g]it', 'rm -rf .[^g]it', 'grep -e "rm -rf /" src', 'git grep "rm -rf .git"',
   "git submodule foreach 'git status'", 'git submodule foreach git pull', "env -S 'git push'", 'env -i git status',
   'git push', 'git push origin feature', 'git push --follow-tags -u origin fix-off', 'npm test', 'npm run build', 'npm ci',
   'docker compose up', 'docker compose up -d --build', 'docker compose down', 'docker run --rm node:22 npm test', 'docker ps -a', 'docker build -t rm .', 'docker logs rmi', 'kubectl get pods', 'kubectl describe pod delete',
