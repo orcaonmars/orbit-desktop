@@ -2,7 +2,7 @@ import * as en from './locales/en';
 import { localizedUploadReview, message as uiText, startLocale, subscribeLocale, translatedChatExportIssue, translatedIssue, translatedWatch } from './locale';
 import { rich } from './text';
 import { afterRelayEdit } from '../relay';
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { isLocalProvider, currentPlan, defaultAccent, planRevision, uploadAccept, type Attachment, type Accent, type PhoneHealth, type AppData, type Connection, type Mode, type StreamEvent, type Thread, type ToolStep } from '../shared';
 import { accessOf, type Access } from '../access';
@@ -81,9 +81,10 @@ import { setTheme } from './theme-switch';
 import { fontVariables, selectedModel } from '../preferences';
 import { uploadReview } from '../upload-sharing';
 import { keepDialogFocus, moveFocus, nextIndex } from './keyboard';
-import { CommandRow } from './command-row';
+import { CommandRow, StepNoteLine } from './command-row';
 import { EditedRow, WorkDone } from './edited-row';
 import { exploredText, stepRuns, type StepRun, readDetailed, saveDetailed } from './explored';
+import { noteText, stepNotes, type StepNote } from './step-errors';
 import { keepRestoredFocus, rememberOpener, takeRestoredFocus } from './focus-return';
 import { useVoiceInput, VoiceDraft, VoiceNotice, VoiceToolbar, voiceEnabled } from './voice-input';
 import './theme.css';
@@ -100,11 +101,13 @@ const replyCost = (message: Message, connections: readonly Connection[]) => (mes
 
 const PlanCard = lazy(() => import('./plan-card'));
 const VisualBlock = lazy(() => import('./visual-block'));
-function ToolOutput({ step, text, open, send }: { step?: ToolStep; text: string; open?: boolean; send?: (text: string) => void }) {
+function ToolOutput({ step, text, open, send, note }: { step?: ToolStep; text: string; open?: boolean; send?: (text: string) => void; note?: StepNote }) {
   if (step?.name === 'render_visualization' && step.params.html) return <div className="step-visual"><Suspense fallback={null}><VisualBlock
     html={String(step.params.html)} title={String(step.params.title)} libraries={String(step.params.libraries).split(' ').filter(isVisualLibrary)} send={send}/></Suspense></div>;
-  if (step?.name === 'run_command') return <CommandRow key={String(open)} step={step} text={text} open={open}/>;
-  return <details className="tool-output" open={open}><summary>{answered(step) ? <Receipt step={step!}/> : <><StepStatus state={step?.status}/> {step ? stepTitle(step) : uiText(en.tool_result)}</>}</summary><pre>{text}</pre></details>;
+  if (step?.name === 'run_command') return <CommandRow key={String(open)} step={step} text={text} open={open} note={note}/>;
+  const summary = <summary>{answered(step) ? <Receipt step={step!}/> : <><StepStatus state={step?.status} quiet={note?.corrected}/> {step ? stepTitle(step) : uiText(en.tool_result)}</>}</summary>;
+  return noteText(note) ? <div className="tool-output"><details open={open}>{summary}<pre>{text}</pre></details><StepNoteLine note={note}/></div>
+    : <details className="tool-output" open={open}>{summary}<pre>{text}</pre></details>;
 }
 
 function StepRunRow({ run: { kind, messages, steps }, open }: { run: StepRun; open: boolean }) {
@@ -333,6 +336,9 @@ function App() {
   // A step without a call id, such as a command the owner typed, is found by the words of its result.
   const stepsByCall = useMemo(() => new Map<string | undefined, ToolStep>((thread?.steps ?? []).flatMap(step => step.callId ? [[step.callId, step] as const] : step.output ? [['Orbit tool result (' + step.name + '):\n' + step.output, step] as const] : [])), [thread?.steps]);
   const runs = useMemo(() => stepRuns(paintedMessages, id => stepsByCall.get(id)), [paintedMessages, stepsByCall]);
+  const notes = useMemo(() => stepNotes(visibleMessages, id => stepsByCall.get(id)), [visibleMessages, stepsByCall]);
+  const lastTool = [...visibleMessages].reverse().find(message => message.role === 'tool' || message.role === 'user')?.id;
+  const stuckAt = lastTool && !notes.get(lastTool)?.corrected && notes.get(lastTool)?.times! > 2 ? lastTool : undefined;
   const lastReply = [...visibleMessages].reverse().find(message => message.role === 'assistant')?.id;
   // Search can reveal older message pages asynchronously. Retain the target until
   // React has actually rendered it instead of guessing that two animation frames suffice.
@@ -2032,8 +2038,11 @@ function App() {
                     busy={Boolean(pending)} move={changeBranch}/></Suspense>
                 : message.role === 'tool'
                 ? runs.has(message.id) && (runs.get(message.id)!.kind === 'edited' || !detailed) ? <StepRunRow key={message.id + detailed} run={runs.get(message.id)!} open={detailed}/>
-                : <ToolOutput key={message.id} step={stepsByCall.get(message.toolId ?? message.text)} text={message.text} open={detailed}
+                : <Fragment key={message.id}><ToolOutput step={stepsByCall.get(message.toolId ?? message.text)} text={message.text} open={detailed} note={notes.get(message.id)}
                   send={pending || approval || destination?.webSearch ? undefined : fixDrawing}/>
+                  {stuckAt === message.id && <div className="step-stuck">
+                    {pending === thread?.id && <button type="button" className="secondary" onClick={() => void window.orbit.stop(pending!)}>{uiText(en.stop)}</button>}
+                    <button type="button" className="secondary" onClick={focusComposer}>{uiText(en.step_steer)}</button></div>}</Fragment>
                 : message.role === 'user' ? <div key={message.id} className="user-row" role="article" aria-label={uiText(en.you)} data-message-id={message.id} tabIndex={-1}>
                   {message.attachments?.length ? <SentAttachments files={message.attachments} firstPhoto={message.firstPhoto} open={file => void showUpload(file)}/> : null}
                   {editingMessage?.id === message.id && thread ? <form className="edit-message" onSubmit={event => {

@@ -2680,3 +2680,7 @@ export const reply_took = "Took {0}";
 export const copy_text = "Copy text";
 export const not_copied = "Not copied";
 export const chars = "{0} chars";
+export const step_corrected = "Corrected since";
+export const step_again = "Same error again";
+export const step_stuck = "Stuck: same error {0} times";
+export const step_steer = "Tell it what to do";

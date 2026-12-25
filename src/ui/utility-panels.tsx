@@ -38,8 +38,8 @@ export function ContextFull({ loaded, summarize, apart }: {
   </div></div>;
 }
 
-export function StepStatus({ state }: { state?: ToolStep['status'] }) {
+export function StepStatus({ state, quiet }: { state?: ToolStep['status']; quiet?: boolean }) {
   if (state === 'running') return <OrbitIndicator size={14}/>;
-  const color = state === 'approved' ? ' positive' : state && ['rejected', 'failed', 'blocked', 'interrupted'].includes(state) ? ' negative' : '';
+  const color = quiet ? '' : state === 'approved' ? ' positive' : state && ['rejected', 'failed', 'blocked', 'interrupted'].includes(state) ? ' negative' : '';
   return <span className={'step-dot' + color} aria-hidden="true"/>;
 }

@@ -258,6 +258,15 @@ module.exports = ({ app, state, phone, replace, send }) => {
       }
       add(task, task.messages.at(-1).id, { id: 'work-done', role: 'assistant', text: 'I corrected the tide times. One page still fails its check.', status: name === 'long-task' ? 'done' : 'cancelled' });
     }
+    if (name === 'same-error') {
+      const task = state.threads.find(item => item.steps?.some(step => step.status === 'pending'));
+      const edit = (path, output, status) => ['edit_file', { path }, output, { status }], check = ['run_command', { command: 'npm test' }, 'Command completed. Exit code 1.\ntides.md: the link to the harbour page is broken', { exitCode: 1, commandState: 'completed', shell: true, ms: 2100 }];
+      task.steps = [];
+      for (const [index, [tool, params, output, more]] of [edit('tides.md', 'The text to replace was not found.', 'failed'), edit('tides.md', 'Updated tides.md.', 'approved'), check, check, check].entries()) {
+        task.steps.push({ id: 'again-' + index, callId: 'again-' + index, name: tool, params, status: 'approved', output, turn: 'task-user', ...more });
+        add(task, task.messages.at(-1).id, { id: 'again-result-' + index, role: 'tool', toolId: 'again-' + index, text: output });
+      }
+    }
     if (name === 'phone-work') {
       const chat = state.threads.find(item => item.id === 'fixture-chat');
       add(chat, chat.messages.at(-1).id, { id: 'phone-asked', role: 'user', text: 'Now the same for last week.', status: 'done' });
