@@ -163,6 +163,7 @@ export const screens = {
     await visible(page.locator('.upload-chip:enabled').getByText('1,003 chars'));
     await page.locator('#message-box').fill(Array.from({ length: 9 }, (_, line) => 'Line ' + (line + 1)).join('\n'));
   } },
+  'model picker, with chosen models': { route: 'chat', scene: 'chosen-models', open: async page => { await page.evaluate(() => { const choice = (key, ...models) => localStorage.setItem('orbit-' + key + '-models', JSON.stringify(models)); choice('recent', ['fixture-lm', 'local-coder'], ['fixture-cloud', 'gpt-5-mini']); choice('favorite', ['fixture-cloud', 'gpt-5.4']); }); await page.locator('.model-chip').click(); await visible(page.getByRole('radio', { name: 'gpt-5-mini' })); await visible(page.getByRole('radio', { name: 'gemma-orbit' }).first()); await page.evaluate(() => { localStorage.removeItem('orbit-recent-models'); localStorage.removeItem('orbit-favorite-models'); }); } },
   'commands menu': { route: 'plan-act', open: async page => { await page.locator('#message-box').fill('/'); await visible(page.locator('.composer-option').first()); } },
   'files menu': { route: 'checkpoint', open: async page => { await page.locator('#message-box').fill('@'); await visible(page.locator('.composer-option').first()); } },
   'add menu': { route: 'empty', open: page => button(page, 'Add to message').click() },

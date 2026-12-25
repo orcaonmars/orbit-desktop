@@ -152,7 +152,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
   replace('gitDiff', () => change);
   replace('commands', () => [{ name: 'tide-log', description: 'Write a tide log entry', source: 'folder' }]);
   replace('files', () => [{ path: 'docs', kind: 'folder' }, { path: 'docs/field-guide.md', kind: 'file' }]);
-  replace('models', () => ['gemma-orbit', 'local-coder']);
+  replace('models', connection => connection.id === 'fixture-cloud' ? ['gpt-5-mini', 'gpt-5.4', 'gpt-4.1', 'o3'] : ['gemma-orbit', 'local-coder']);
   replace('codexStatus', () => 'signed-out');
   replace('driveSetup', () => ({ desktop: 'unchecked', model: 'ready', recipient: '127.0.0.1' }));
   replace('driveSpeechLanguages', () => ['en-US']);
@@ -283,6 +283,11 @@ module.exports = ({ app, state, phone, replace, send }) => {
       const task = state.threads.find(item => item.steps?.some(step => step.status === 'pending'));
       task.goal = { text: 'Add the tide times to the field guide and check every link in it', ms: 725_000 };
       if (name === 'goal-held') { task.steps = task.steps.filter(step => step.status !== 'pending'); add(task, task.messages.at(-1).id, { id: 'held', role: 'assistant', text: 'The first two pages are done.', status: 'cancelled' }); }
+    }
+    if (name === 'chosen-models') {
+      state.connections.push({ id: 'fixture-cloud', kind: 'openai', name: 'OpenAI', url: 'https://api.openai.com/v1', model: 'gpt-5-mini' });
+      const chat = state.threads.find(item => item.id === 'fixture-chat');
+      Object.assign(chat, { connectionId: 'fixture-cloud', model: 'gpt-5-mini', options: { effort: { [JSON.stringify(['fixture-cloud', 'gpt-5-mini'])]: 'low' } } });
     }
     if (name === 'small-context') state.threads.find(item => item.id === 'fixture-chat').usedTokens = 8300;
     if (name === 'nearly-full') { state.connections.find(item => item.id === 'fixture-lm').contextTokens = 200_000; state.threads.find(item => item.id === 'fixture-chat').usedTokens = 184_300; }

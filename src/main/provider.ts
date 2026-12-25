@@ -7,6 +7,7 @@ import { attachmentContent, type UploadReader } from './attachment-turns';
 import { ThinkingSplitter, type ReplyChunk } from './thinking';
 import { anthropicBody, anthropicEvent, geminiBody, geminiEvent, nativeSearchHeaders, nativeSearchUrl, readEvents, usesNativeSearch, type NativeKind } from './native-search';
 import { neverReached, reachErrorMessage, replyCutOffMessage, statusMessage, noImagesMessage } from '../friendly-error';
+import { takesEffort } from '../model-notes';
 import { UsageMeter } from './usage-meter';
 import type { ReplyUsage } from '../shared';
 import type { ChatBody } from './fleet/reply-limit';
@@ -418,13 +419,9 @@ export function webSearchFields(connection: Connection) {
 }
 
 export function reasoning(connection: Connection) {
-  const { kind, effort, model } = connection;
-  if (!effort) return {};
-  if (kind === 'openrouter') return { reasoning: { effort } };
-  if (kind === 'openai' && /^(o[134]|gpt-5)(?:[-.]|$)/i.test(model) && !/chat|pro/i.test(model)
-    || kind === 'google' && /gemini-(2\.5|3)/i.test(model)
-    || kind === 'custom' || kind === 'lmstudio' || kind === 'ollama') return { reasoning_effort: effort };
-  return {};
+  const { kind, effort } = connection;
+  if (!effort || !takesEffort(connection)) return {};
+  return kind === 'openrouter' ? { reasoning: { effort } } : { reasoning_effort: effort };
 }
 
 /** Services that report usage in a stream when asked. Fleet can reach the LM Studio endpoint through a custom connection too. */
