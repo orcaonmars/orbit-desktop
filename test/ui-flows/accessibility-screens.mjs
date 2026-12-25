@@ -217,6 +217,12 @@ export const screens = {
   'settings, general': group('settings-general'),
   'settings, connection': group('settings-connection'),
   'settings, Drive': { ...group('drive-title'), scene: 'allowed' },
+  'settings, Drive turned on': { route: 'settings', scene: 'allowed', open: async page => {
+    await group('drive-title').open(page);
+    await page.getByRole('switch', { name: 'Enable Drive until I leave Settings' }).click();
+    await page.getByLabel('Mode', { exact: true }).selectOption('drive');
+    await visible(page.getByRole('checkbox', { name: 'Stop when I say' }));
+  } },
   'settings, approvals': { ...group('settings-approvals'), scene: 'allowed' },
   'settings, Full autonomy': group('settings-autonomy'),
   'settings, keep work going': group('settings-continuity'),

@@ -12,7 +12,7 @@ const click: Action = { op: 'click', id: 1 };
 
 function fixture() {
   const port = {
-    close: vi.fn(), pause: vi.fn(), resume: vi.fn(), identify: vi.fn(), again: vi.fn(), point: vi.fn(), execute: vi.fn(),
+    close: vi.fn(), pause: vi.fn(), resume: vi.fn(), listening: vi.fn(), identify: vi.fn(), again: vi.fn(), point: vi.fn(), execute: vi.fn(),
     read: vi.fn().mockResolvedValue({ app: 'Calculator', exe: 'CalculatorApp.exe', controls: [{ id: 1, label: 'Plus', kind: 'button' }] }),
   };
   const next = vi.fn().mockResolvedValueOnce(click).mockResolvedValue({ op: 'done' });

@@ -56,6 +56,13 @@ controls; they do not use a model, capture your screen or move the pointer.
    control back; in Guide or preview it ends the session. A live session ends after 50 steps or
    10 minutes, and the corner shows what is left. Start again to change windows or after changing the display layout.
 
+### Say "stop"
+
+In **Ask each step**, **Drive** and **Pointer-free**, choose **Stop when I say "stop"** before you start. Windows then listens for that
+word on this PC, in English or Chinese, until the session ends. No sound or text is kept or sent. The word ends the session at once,
+like pressing Esc twice. Speech can never approve a step: that still takes F8. If Windows can't listen, Drive doesn't start. A task
+can't turn this on.
+
 ### Use a control without moving the pointer
 
 In Windows Settings, choose **Pointer-free** and name one visible navigation button or tab,

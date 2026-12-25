@@ -60,7 +60,7 @@ it('plans in at most six lines that start with the app, for every mode', () => {
   for (const language of ['en', 'zh-CN']) {
     setNativeLanguage(language);
     for (const mode of ['dry', 'guide', 'ask', 'drive', 'semantic'] as const) for (const vision of [false, true]) {
-      const lines = consentPlan({ mode, goal: 'Sort the list', vision }, 'Excel', 'fixture · https://example.com');
+      const lines = consentPlan({ mode, goal: 'Sort the list', vision, listen: mode !== 'dry' && mode !== 'guide' }, 'Excel', 'fixture · https://example.com');
       expect(lines.length).toBeLessThanOrEqual(6);
       expect(lines[0]).toContain('Excel');
       expect(lines[0]).toContain('Sort the list');

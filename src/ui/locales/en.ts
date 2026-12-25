@@ -2759,3 +2759,5 @@ export const drive_step_unseen = "No outline for this step.";
 export const drive_pictures_kept = "These pictures stay in memory and are gone when Orbit closes.";
 export const drive_outlines_kept = "Orbit took no picture. These outlines are gone when Orbit closes.";
 export const drive_instructed = "This page is trying to give Orbit instructions. Orbit ignored it.";
+export const drive_listen = "Stop when I say “stop”";
+export const drive_listen_note = "Windows listens for that word on this PC until the session ends. Speech never approves a step.";

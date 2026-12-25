@@ -114,6 +114,40 @@ internal static partial class Drive {
         throw new InvalidOperationException();
     }
 
+    // "Stop" said aloud during a session. Only these words are in the grammar, so nothing else can be recognized,
+    // and no audio or text leaves this process. A wrong match can only stop.
+    static SpeechRecognitionEngine stopEngine;
+    internal static string[] StopWords(string culture) {
+        if (culture.StartsWith("en", StringComparison.OrdinalIgnoreCase)) return new [] { "stop", "stop orbit", "orbit stop" };
+        if (culture.StartsWith("zh", StringComparison.OrdinalIgnoreCase)) return new [] { "停止", "停下" };
+        return null;
+    }
+    internal static SpeechRecognitionEngine StopEngine() {
+        RecognizerInfo best = null;
+        foreach (var item in SpeechRecognitionEngine.InstalledRecognizers()) {
+            if (StopWords(item.Culture.Name) == null) continue;
+            if (best == null || item.Culture.Name.StartsWith(chinese ? "zh" : "en", StringComparison.OrdinalIgnoreCase)) best = item;
+        }
+        if (best == null) return null;
+        var engine = new SpeechRecognitionEngine(best);
+        engine.LoadGrammar(new Grammar(new GrammarBuilder(new Choices(StopWords(best.Culture.Name))) { Culture = best.Culture }));
+        return engine;
+    }
+    static bool ListenForStop() {
+        try {
+            stopEngine = StopEngine();
+            if (stopEngine == null) return false;
+            stopEngine.SetInputToDefaultAudioDevice();
+            stopEngine.SpeechRecognized += delegate(object sender, SpeechRecognizedEventArgs args) {
+                if (args.Result.Confidence >= 0.6) Environment.Exit(0);
+            };
+            // Windows can take the microphone away. Then the promise is broken, so the session ends as well.
+            stopEngine.RecognizeCompleted += delegate { Environment.Exit(0); };
+            stopEngine.RecognizeAsync(RecognizeMode.Multiple);
+            return true;
+        } catch { return false; }
+    }
+
     static void Talk(bool local, string language) {
         Require(Console.IsInputRedirected && Console.IsOutputRedirected);
         Require(!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator));

@@ -5,6 +5,8 @@ export interface DriveRequest {
   vision: boolean;
   speakGuide?: boolean;
   useNotes?: boolean;
+  /** Stop when the owner says "stop". Uses the microphone on this PC until the session ends. */
+  listen?: boolean;
 }
 
 export type DriveVoiceOptions = { source: 'pc'; language: string } | { source: 'service'; model: string };
