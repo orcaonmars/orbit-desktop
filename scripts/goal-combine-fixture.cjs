@@ -120,7 +120,7 @@ module.exports = async ({ win, run, click, until, profile, showcase = async () =
         assert.equal(await run("document.querySelector('details[data-plan-reviews]').open"), true);
         assert.equal(await run(queueButtons), 2);
         const beforeFocus = requests.turns;
-        const target = await run("document.querySelector('.fleet-approval[aria-label=\"Approval for Write the view notes\"]')?.id");
+        const target = await run("document.querySelector('.fleet-approval[aria-label=\"Permission for Write the view notes\"]')?.id");
         assert.match(target ?? '', /^fleet-approval-/);
         await click(queue + ' button');
         assert.equal(await run("document.activeElement.id"), target, 'Jumping focuses the first plan task’s review');
