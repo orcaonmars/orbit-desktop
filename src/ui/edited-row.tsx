@@ -1,20 +1,12 @@
 import { useMemo } from 'react';
-import type { ToolStep, WorkspaceChange } from '../shared';
+import type { Thread, ToolStep, WorkspaceChange } from '../shared';
+import { currentTurn } from '../rewind';
+import { mergeChanges, workSteps } from '../work-changes';
 import { ChangePreview, LineCounts } from './diff';
 import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { rich } from './text';
 import { Icon } from './visuals';
-
-/** Several edits of one file read as one: from how it was to how it is now. A file back at its old text is left out. */
-export function mergeChanges(steps: readonly ToolStep[]): WorkspaceChange[] {
-  const files = new Map<string, WorkspaceChange>();
-  for (const change of steps.flatMap(step => step.changes ?? [])) {
-    const first = files.get(change.path);
-    files.set(change.path, first ? { ...first, after: change.after } : change);
-  }
-  return [...files.values()].filter(change => change.before !== change.after);
-}
 
 /** "Edited 3 files +42 −7", with a row and its diff for each file. */
 export function EditedRow({ steps, open }: { steps: readonly ToolStep[]; open?: boolean }) {
@@ -31,4 +23,14 @@ export function EditedRow({ steps, open }: { steps: readonly ToolStep[]; open?: 
 function EditedFile({ change }: { change: WorkspaceChange }) {
   const changes = useMemo(() => [change], [change]);
   return <details className="tool-output"><summary><span className="path-text">{change.path}</span> <LineCounts changes={changes}/></summary><ChangePreview changes={changes}/></details>;
+}
+
+const filesText = (count: number) => count === 1 ? uiText(en.explored_file) : uiText(en.explored_files, count);
+
+/** What the latest message changed, under its reply. It opens the review, which never has to be answered. */
+export function WorkPill({ thread, open }: { thread: Thread; open: () => void }) {
+  const turn = currentTurn(thread.messages);
+  const changes = useMemo(() => mergeChanges(workSteps(thread.steps ?? [], 'turn', turn)), [thread.steps, turn]);
+  if (!changes.length) return null;
+  return <button type="button" className="secondary work-pill" title={uiText(en.review_changes)} onClick={open}><Icon name="edit" size={16}/>{filesText(changes.length)}<LineCounts changes={changes}/></button>;
 }

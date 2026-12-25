@@ -10,6 +10,8 @@ export { diagramPage, drawingScript } from '../../src/main/diagram-page';
 export { visualPage } from '../../src/main/visual-page';
 export { diagramSample, fixtureData } from '../../src/main/fixtures';
 export { fleetFixture } from '../../src/main/fleet/fixture';
+export { currentTurn } from '../../src/rewind';
+export { undoneChanges } from '../../src/work-changes';
 export { pluginFixtures } from '../../src/main/plugin-fixture';
 export { markBudgetReached } from '../../src/main/reply-journal';
 export { activePath, addChild, fromLinear } from '../../src/tree';

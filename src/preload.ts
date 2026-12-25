@@ -225,6 +225,7 @@ const orbit: Orbit = {
   continuity: value => ipcRenderer.invoke('orbit:continuity', value),
   setGoal: (id, text) => ipcRenderer.invoke('orbit:setGoal', id, text),
   startAct: (id, planRevision, choice) => ipcRenderer.invoke('orbit:startAct', id, planRevision, choice),
+  undoWork: (id, choice) => ipcRenderer.invoke('orbit:undoWork', id, choice),
   restore: (id, step) => ipcRenderer.invoke('orbit:restore', id, step),
   branchFrom: (id, message) => ipcRenderer.invoke('orbit:branchFrom', id, message),
   rewind: (id, message, scope) => ipcRenderer.invoke('orbit:rewind', id, message, scope),

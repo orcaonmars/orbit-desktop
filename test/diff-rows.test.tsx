@@ -2,7 +2,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { ToolStep, WorkspaceChange } from '../src/shared';
 import { ChangePreview, foldRows, lineCounts, type Row } from '../src/ui/diff';
-import { EditedRow, mergeChanges } from '../src/ui/edited-row';
+import { EditedRow } from '../src/ui/edited-row';
+import { mergeChanges } from '../src/work-changes';
 
 const rows = (count: number, ...changed: number[]): Row[] => Array.from({ length: count }, (_, index) => ({ before: index + 1, after: index + 1, text: 'line ' + index, kind: changed.includes(index) ? 'added' as const : undefined }));
 const outline = (shown: ReturnType<typeof foldRows>) => shown.map(row => 'gap' in row ? '⋮' + row.gap : row.text.slice(5)).join(' ');

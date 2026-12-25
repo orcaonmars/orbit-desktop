@@ -39,7 +39,7 @@ export async function previewWrite(workspace: Workspace, file: string, value: st
   return { path: target.local.split(path.sep).join('/'), before: target.text, after: textChange(target.text, value, find) };
 }
 
-async function currentMatches(workspace: Workspace, change: WorkspaceChange) {
+export async function currentMatches(workspace: Workspace, change: WorkspaceChange) {
   if (textDigest((await workspaceText(workspace, change.path)).text) !== textDigest(change.before)) {
     throw new Error('A file changed since review. Review a fresh proposal.');
   }

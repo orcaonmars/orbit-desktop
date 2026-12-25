@@ -91,6 +91,8 @@ To go back, open **Rewind** on one of your messages. Each choice says what it wo
 
 Steps that only read files, list folders or search come together in one row, such as **Explored 6 files**; open it to see each one. `Ctrl+O` shows every step with its output, and hides them again. The same choice is in the chat's menu in the sidebar. A command shows the first and last lines of its output, and how it ended if it failed or took a second or more. **Show all** opens the rest. Edits come together as **Edited 3 files** with the number of added and removed lines; open it for the changes in each file. Long unchanged parts are folded behind **⋮**, which shows them.
 
+After a task changes files, a button under the reply shows how many, such as **3 files +42 −7**. It opens **Review changes**, where you can look through the last turn or all changes of the chat. **Keep** (`K`) marks a change as seen, and **Undo** (`U`) takes it back out of the file. Undo works for one change, or for all that are left. Click a line number or **Comment** to write a note, then send your notes to Orbit in one message. You never have to answer: a change you leave alone stays. Orbit won't undo a change in a file that was edited after it.
+
 The agent keeps a checklist above the task as it works. The ring next to the send button shows how much of the model's context the task uses. Near 80 percent, Orbit summarizes older work so the task can continue; select the ring or type `/compact` to do it sooner. The full history stays in the chat.
 
 ### Commands and mentions
