@@ -89,6 +89,8 @@ describe('EmptyChat', () => {
   it('is titled with the model and offers the drop row and the phone link, with nothing the sidebar already has', () => {
     const html = renderToStaticMarkup(<EmptyChat model="qwen3:8b" setPrompt={noop} attach={noop} phonePaired={false} openPhone={noop}/>);
     expect(html).toContain('<h1><bdi>qwen3:8b</bdi></h1>');
+    expect(count(html, 'class="mark"')).toBe(1);
+    expect(html.indexOf('class="mark"')).toBeLessThan(html.indexOf('<h1>'));
     expect(html).toContain('class="drop-zone"');
     expect(html).toContain('Pair your phone');
     expect(html).not.toMatch(/Good (?:morning|afternoon|evening)|Still up|Pick up where|class="starter"/);

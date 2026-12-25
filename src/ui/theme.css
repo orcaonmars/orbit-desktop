@@ -281,6 +281,7 @@ p,h1,h2,h3 { margin:0; }
 /* The empty chat sits over the message box and lines up with it: the model's name, then only what Orbit itself can do. */
 .empty-chat { width:min(768px,calc(100% - var(--space-12))); margin:auto auto var(--space-8); padding:var(--space-4) 0 0; align-items:stretch; text-align:left; }
 .empty-chat h1 { font-size:var(--type-number); letter-spacing:-.015em; color:var(--text); margin-bottom:var(--space-5); }
+.empty-chat > .mark { align-self:flex-start; margin-bottom:var(--space-3); }
 .empty-chat p { margin:0 0 var(--space-4); }
 .drop-zone { display:flex; gap:var(--space-3); align-items:flex-start; text-align:left; padding:var(--space-4);
   border:1px dashed var(--line); border-radius:var(--radius-card); background:none; color:var(--text);
@@ -1825,6 +1826,7 @@ label.fleet-choice { display: flex; gap: var(--space-2); align-items: flex-start
 @media (max-height:470px) {
   .welcome h1 { font-size:var(--type-number); letter-spacing:-.015em; }
   .empty-list { margin-top:var(--space-3); }
+  .empty-chat > .mark { display:none; }
 }
 @media (max-width:450px) {
   .task-controls label { max-width:100%; }
