@@ -21,7 +21,8 @@ lines */
     color:rgb(0 0 0 / 38%); }
 }
 :root { background:#fff; }
-.c { transition:all .2s; z-index:40; font:600 1.2em/1 serif; }`)).toEqual([
+.c { transition:all .2s; z-index:40; font:600 1.2em/1 serif; }
+.d { backdrop-filter:blur(4px); }`)).toEqual([
     '3 spacing outside the --space scale: padding: 7px 0',
     '3 spacing outside the --space scale: row-gap: 1rem',
     '5 spacing outside the --space scale: margin-inline-start: -4px',
@@ -31,6 +32,7 @@ lines */
     '9 transition: all: transition: all .2s',
     '9 layer outside the --z scale: z-index: 40',
     '9 font size in rem or em: font: 600 1.2em/1 serif',
+    '10 blur behind content: backdrop-filter: blur(4px)',
   ]);
 });
 

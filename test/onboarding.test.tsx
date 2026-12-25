@@ -12,7 +12,7 @@ it('starts with exactly three routes and a skip button, not a wall of providers 
   for (const title of ['Use a free model on this PC', 'Use an API key', 'Sign in with ChatGPT', 'Skip setup']) expect(screen).toContain(title);
   expect(screen).toContain('Answers can be wrong. Double-check anything important.');
   expect(screen).toContain('Step 1 of 2');
-  expect(screen).toContain('class="onboard-track" aria-hidden="true"');
+  expect(screen).toMatch(/<header class="onboard-heading"><span class="mark"><svg aria-hidden="true" width="48"/);
   expect(screen).toContain('class="provider-choices" role="group" aria-labelledby="onboard-heading"');
   expect(screen.match(/<button /g)).toHaveLength(4);
   expect(screen.match(/class="section-icon"/g)).toHaveLength(3);
