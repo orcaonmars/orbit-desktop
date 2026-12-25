@@ -127,12 +127,12 @@ it('styles buttons in one place', () => {
 it('styles inputs in one place', () => {
   const rules = css.replace(/\/\*[^]*?\*\//g, '').split('}').map(rule => rule.split('{')).filter(parts => parts.length === 2);
   const field = /(input|select|textarea)(?!.*\[type=checkbox\])[\w.:()\[\]=-]*\s*(,|$)/;
-  // Only the shared rule colors and rounds a field. The canvas is a code page, and the forced-colors rules use system colors.
+  // Only the shared rule colors and rounds a field. A field inside a larger box drops its own, and a list adds its arrow.
   const looks = rules.filter(([selector, body]) => /\s(input|select|textarea|:is\((input|select))/.test(selector) && field.test(selector)
     && /(^|;)\s*(border|border-radius|background|background-color)\s*:(?!\s*(0|none|1px solid ButtonText))/.test(body))
     .map(([selector]) => selector.trim());
   expect(looks[0]).toMatch(/^input:where/);
-  expect(looks.slice(1)).toEqual(['.composer textarea:focus-visible', '.canvas-editor-wrap textarea', '.quick-compose textarea', 'select:not([multiple])']);
+  expect(looks.slice(1)).toEqual(['.composer textarea,.quick-compose textarea,.model-search input,.palette-search input', 'select:not([multiple])']);
 });
 
 it('keeps page sections flat', () => {

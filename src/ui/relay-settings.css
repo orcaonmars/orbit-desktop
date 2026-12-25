@@ -1,9 +1,5 @@
 .relay-settings { gap:var(--space-3); overflow-wrap:anywhere; }
 .relay-settings label:not(.checkbox) { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space-1); }
-.relay-settings select {
-  min-width:0; max-width:100%; background:var(--bg); color:var(--text); font:inherit;
-  padding:var(--space-2); border:1px solid var(--line); border-radius:var(--radius-control);
-}
 .relay-setting { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space-1); }
 .relay-setting button { justify-self:start; }
 .relay-settings .form-actions { display:flex; flex-wrap:wrap; gap:var(--space-2); }
