@@ -255,8 +255,12 @@ it.runIf(process.platform === 'win32')('counts PowerShell’s own errors as fail
   // A check saved before a rule existed is looked at again when it starts. The decision comes first, so nothing runs.
   await expect(runner.run('kubectl delete pod x', new AbortController().signal)).rejects.toThrow(dangerReasons.cluster);
   for (const command of commands) results.push(await runner.run(command, new AbortController().signal));
+  // A test runner starts programs and reads what they print, as Vitest and Jest do.
+  await writeFile(join(folder, 'runner.js'), 'process.stdout.write("ran " + require("child_process").execFileSync(process.execPath, ["-e", "process.stdout.write(`child`)"]));');
+  results.push(await runner.run('node runner.js', new AbortController().signal));
   await runner.close();
-  expect(results).toMatchObject([{ state: 'failed' }, { state: 'failed' }, { state: 'completed', output: expect.stringMatching(/^only a warning\s*$/) }, { state: 'failed', exitCode: 3 }]);
+  expect(results).toMatchObject([{ state: 'failed' }, { state: 'failed' }, { state: 'completed', output: expect.stringMatching(/^only a warning\s*$/) }, { state: 'failed', exitCode: 3 },
+    { state: 'completed', output: expect.stringMatching(/^ran child\s*$/) }]);
   expect(() => readChecks(['npm.cmd run build; npm.cmd test'], folder)).toThrow(/own line/);
 }, 120_000);
 
