@@ -120,8 +120,8 @@ describe('focus rings', () => {
     // One rule draws the ring. The other one keeps it on a decision that was focused without the keyboard.
     expect(css.split(ring)).toHaveLength(3);
     expect(css).toContain('\n.approval-actions button:focus { ' + ring);
-    // A surface that clips its own edge draws the ring inside.
-    expect(css.match(/^.*outline:2px solid var\(--accent\).*$/gm)).toEqual([expect.stringContaining('outline-offset:-2px')]);
+    // A surface that clips its own edge draws the ring inside. The other line marks a setting a button led to, without focus.
+    expect(css.match(/^.*outline:2px solid var\(--accent\).*$/gm)).toEqual([expect.stringContaining('outline-offset:-2px'), expect.stringMatching(/^\[data-flash\]/)]);
   });
 
   it('removes the outline only where the ring replaces it', () => {
