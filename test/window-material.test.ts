@@ -47,14 +47,14 @@ it('keeps fixture captures deterministic even on a current Windows build', () =>
 it('uses native Mica without a transparent window, resends on reload and detaches on close', () => {
   const { target } = createShellWindow(options, () => 'dark', supported);
   expect(create.mock.calls[0][0]).toEqual({ ...options, backgroundMaterial: 'mica', titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#00000000', symbolColor: '#A6ADB4', height: 52 } });
+    titleBarOverlay: { color: '#00000000', symbolColor: '#ECEEF0', height: 40 } });
   target.webContents.emit('dom-ready');
   target.webContents.emit('dom-ready');
   expect(target.webContents.send).toHaveBeenCalledTimes(2);
   expect(target.webContents.send).toHaveBeenLastCalledWith('orbit:mica', true);
   Object.assign(nativeTheme, { shouldUseDarkColors: false });
   nativeTheme.emit('updated');
-  expect(target.setTitleBarOverlay).toHaveBeenLastCalledWith({ color: '#00000000', symbolColor: '#4A5158', height: 52 });
+  expect(target.setTitleBarOverlay).toHaveBeenLastCalledWith({ color: '#00000000', symbolColor: '#15181B', height: 40 });
   expect(target.setBackgroundMaterial).not.toHaveBeenCalled();
   target.emit('closed');
   expect(nativeTheme.listenerCount('updated')).toBe(0);
@@ -64,11 +64,11 @@ it.each(['shouldUseHighContrastColors', 'inForcedColorsMode', 'prefersReducedTra
   'honors %s at startup and across live preference changes', setting => {
     const reduced = setting === 'prefersReducedTransparency';
     const color = reduced ? '#000000' : '#000060';
-    const symbolColor = reduced ? '#A6ADB4' : '#FFFF00';
+    const symbolColor = reduced ? '#ECEEF0' : '#FFFF00';
     Object.assign(nativeTheme, { [setting]: true });
     const { target } = createShellWindow(options, () => 'midnight', '10.0.26100.1');
     expect(create.mock.calls[0][0]).toMatchObject({ backgroundColor: color,
-      titleBarOverlay: { color, symbolColor, height: 52 } });
+      titleBarOverlay: { color, symbolColor, height: 40 } });
     expect(create.mock.calls[0][0]).not.toHaveProperty('backgroundMaterial');
     Object.assign(nativeTheme, { [setting]: false });
     nativeTheme.emit('updated');
@@ -78,7 +78,7 @@ it.each(['shouldUseHighContrastColors', 'inForcedColorsMode', 'prefersReducedTra
     nativeTheme.emit('updated');
     expect(target.setBackgroundMaterial).toHaveBeenLastCalledWith('none');
     expect(target.setBackgroundColor).toHaveBeenLastCalledWith(color);
-    expect(target.setTitleBarOverlay).toHaveBeenLastCalledWith({ color, symbolColor, height: 52 });
+    expect(target.setTitleBarOverlay).toHaveBeenLastCalledWith({ color, symbolColor, height: 40 });
     expect(target.webContents.send).toHaveBeenLastCalledWith('orbit:mica', false);
   });
 

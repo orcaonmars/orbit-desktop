@@ -2,7 +2,7 @@ import * as en from './locales/en';
 import { localizedUploadReview, message as uiText, startLocale, subscribeLocale, translatedChatExportIssue, translatedIssue, translatedWatch } from './locale';
 import { rich } from './text';
 import { afterRelayEdit } from '../relay';
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { currentPlan, defaultAccent, planRevision, uploadAccept, type Attachment, type Accent, type PhoneHealth, type AppData, type Connection, type StreamEvent, type Thread, type ToolStep } from '../shared';
 import { Icon, Mark, RenderMessage, SettingsRow, StopRing, ThoughtLine } from './visuals';
@@ -68,7 +68,8 @@ import { activeBuiltIns, composerToken, initPrompt, matchCommands, parseSlash, r
 import { commandScope, commandsInScope, routeSlash, type CommandList } from '../command-routing';
 import { phoneDot } from './phone-health';
 import type { PaletteAction } from './palette';
-import { shortcut } from './shortcuts';
+import { keyHint, shortcut } from './shortcuts';
+import { setTheme } from './theme-switch';
 import { fontVariables, selectedModel } from '../preferences';
 import { uploadReview } from '../upload-sharing';
 import { keepDialogFocus, moveFocus, nextIndex } from './keyboard';
@@ -543,7 +544,7 @@ function App() {
   }, []);
   useLayoutEffect(() => {
     const root = document.documentElement;
-    root.dataset.theme = data.theme;
+    setTheme(data.theme);
     root.dataset.accent = data.accent ?? defaultAccent;
     root.dataset.readingFont = data.readingFont ?? 'sans';
     root.dataset.motion = data.reduceMotion ? 'reduced' : '';
@@ -1262,6 +1263,23 @@ function App() {
     const text = result.value.text;
     if (text) { setDraft(current => current.trim() ? text + '\n' + current : text); focusComposer(); }
   }
+  async function openMessageMenu(event: ReactMouseEvent<HTMLElement>) {
+    const target = event.target as Element, row = target.closest<HTMLElement>('[data-message-id]');
+    const message = visibleMessages.find(item => item.id === row?.dataset.messageId);
+    // Selected words, links, pictures and fields have a menu of their own.
+    if (!row || !message?.text || !thread || window.getSelection()?.toString().trim()
+      || target.closest('a,img,svg,iframe,input,textarea,button,summary')) return;
+    event.preventDefault();
+    const rewinder = row.querySelector<HTMLDetailsElement>('.rewind-menu');
+    const result = await window.orbit.messageMenu({
+      rewind: Boolean(rewinder && !rewinder.querySelector('summary[aria-disabled=true]')), fork: mode === 'chat' && !pending && !thread.temporary,
+    });
+    if (!result.ok || !result.value) return;
+    if (result.value === 'markdown') await window.orbit.copy(message.text);
+    else if (result.value === 'text') await window.orbit.copy(message.role === 'user' ? message.text : (await import('./plain-text')).plainText(message.text));
+    else if (result.value === 'rewind') { if (rewinder) { rewinder.open = true; rewinder.querySelector('button')?.focus(); } }
+    else await runCommand('fork', '');
+  }
   async function restore(stepId: string) {
     if (!thread) return;
     const result = await window.orbit.restore(thread.id, stepId);
@@ -1497,12 +1515,12 @@ function App() {
         aria-modal={sidebarModal || undefined} aria-label={sidebarModal ? uiText(en.navigation) : undefined}
         style={{ '--sidebar-sized': (sidebarWidth ?? data.sidebarWidth ?? SIDEBAR_DEFAULT) + 'px' } as CSSProperties}>
         <div className="sidebar-brand"><div className="title-brand"><Mark size={26}/><strong>{uiText(en.orbit)}</strong></div>
-          <button className="icon-plain" aria-label={uiText(en.collapse_sidebar)} title={uiText(en.collapse_sidebar_ctrl_b)} onClick={() => void toggleSidebar()}><Icon name="sidebar" size={18}/></button>
+          <button className="icon-plain" aria-label={uiText(en.collapse_sidebar)} title={keyHint(uiText(en.collapse_sidebar_ctrl_b))} onClick={() => void toggleSidebar()}><Icon name="sidebar" size={18}/></button>
         </div>
         <div className="sidebar-top">
-          <button className="sidebar-row new-chat" onClick={() => void newThread('chat')}><Icon name="plus" size={18}/><span>{uiText(en.new_chat)}</span><kbd>{uiText(en.ctrl_n)}</kbd></button>
+          <button className="sidebar-row new-chat" onClick={() => void newThread('chat')}><Icon name="plus" size={18}/><span>{uiText(en.new_chat)}</span><kbd>{keyHint(uiText(en.ctrl_n))}</kbd></button>
           <button className={'sidebar-row' + (view === 'fleet' ? ' active' : '')} aria-current={view === 'fleet' ? 'page' : undefined} onClick={() => show('fleet')}><Icon name="fleet" size={18}/><span>{uiText(en.task_fleet)}</span></button>
-          <button className="sidebar-row" onClick={() => setPaletteOpen(true)}><Icon name="search" size={18}/><span>{uiText(en.search)}</span><kbd>{uiText(en.ctrl_k)}</kbd></button>
+          <button className="sidebar-row" onClick={() => setPaletteOpen(true)}><Icon name="search" size={18}/><span>{uiText(en.search)}</span><kbd>{keyHint(uiText(en.ctrl_k))}</kbd></button>
           <button className={'sidebar-row' + (view === 'library' ? ' active' : '')} aria-current={view === 'library' ? 'page' : undefined} onClick={() => show('library')}><Icon name="book" size={18}/><span>{uiText(en.library)}</span></button>
         </div>
         <nav className="history scroll" aria-label={uiText(en.chats)}>
@@ -1591,8 +1609,8 @@ function App() {
         <header className="thread-bar">
           <div className="thread-bar-controls">
             {sidebarHidden && <>
-              <button id="thread-sidebar-toggle" ref={sidebarToggle} className="icon-plain" aria-label={uiText(en.show_sidebar)} title={uiText(en.show_sidebar_ctrl_b)} onClick={() => void toggleSidebar()}><Icon name="sidebar" size={18}/></button>
-              <button className="icon-plain" aria-label={uiText(en.new_chat)} title={uiText(en.new_chat_ctrl_n)} onClick={() => void newThread('chat')}><Icon name="plus" size={18}/></button>
+              <button id="thread-sidebar-toggle" ref={sidebarToggle} className="icon-plain" aria-label={uiText(en.show_sidebar)} title={keyHint(uiText(en.show_sidebar_ctrl_b))} onClick={() => void toggleSidebar()}><Icon name="sidebar" size={18}/></button>
+              <button className="icon-plain" aria-label={uiText(en.new_chat)} title={keyHint(uiText(en.new_chat_ctrl_n))} onClick={() => void newThread('chat')}><Icon name="plus" size={18}/></button>
             </>}
             {view === 'thread' && <ModelMenu connections={data.connections} selected={connection} model={mode === 'plan' && thread?.options?.plan || thread?.model}
               open={modelOpen} toggle={() => { setModelQuery(''); setModelOpen(value => !value); }} choose={(id, name) => void choose(id, name)} query={modelQuery}
@@ -1605,10 +1623,10 @@ function App() {
             <button type="button" className="icon-plain" disabled={Boolean(pending || approval)}
               aria-label={uiText(en.task_controls)} title={uiText(en.models_and_permissions)} onClick={() => void runCommand('controls', '')}><Icon name="controls" size={18}/></button>
             <button type="button" className={'icon-plain' + (thread?.temporary ? ' active' : '')}
-              aria-label={uiText(en.temporary_chat)} title={uiText(en.temporary_chat_ctrl_shift_t)}
+              aria-label={uiText(en.temporary_chat)} title={keyHint(uiText(en.temporary_chat_ctrl_shift_t))}
               aria-pressed={Boolean(thread?.temporary)} onClick={toggleTemporary}><Icon name="temporary" size={18}/></button>
             {(canvas || currentCanvas) && <button type="button" className={'icon-plain' + (canvas ? ' active' : '')}
-              aria-label={uiText(en.canvas)} aria-pressed={Boolean(canvas)} title={uiText(en.canvas_ctrl)}
+              aria-label={uiText(en.canvas)} aria-pressed={Boolean(canvas)} title={keyHint(uiText(en.canvas_ctrl))}
               onClick={toggleCanvas}><Icon name="canvas" size={18}/></button>}
             {thread && !thread.temporary && <details className="share-menu">
               <summary className="icon-plain" aria-label={uiText(en.share)} title={uiText(en.share)}><Icon name="share" size={18}/></summary>
@@ -1666,7 +1684,7 @@ function App() {
               attach={pickFiles} setPrompt={text => { setDraft(text); compose.current?.focus(); }}
               phonePaired={phoneHealth?.status === 'paired'} openPhone={() => show('phone')}/>
             : <EmptyTask hasWorkspace={inTask} openFolder={() => void chooseWorkspace()}/>
-            : <div className="messages" role="log" aria-label={uiText(en.messages)} aria-relevant="additions"
+            : <div className="messages" role="log" aria-label={uiText(en.messages)} aria-relevant="additions" onContextMenu={event => void openMessageMenu(event)}
               aria-busy={Boolean(visiblePending)} key={active}
               data-photo-result={!visiblePending && visibleMessages.at(-1)?.photoBatch ? '' : undefined}>
               <h1 className="visually-hidden">{thread?.title || uiText(en.chat)}</h1>
@@ -1933,7 +1951,7 @@ function App() {
                   <ContextRing used={thread?.usedTokens} limit={connection?.contextTokens}
                     onSummarize={thread && !pending && !approval ? () => void summarizeOlder() : undefined}/>
                   {voiceEnabled(voice.count) && <button type="button" className="icon-plain" aria-label={uiText(en.voice_typing)}
-                    title={uiText(en.voice_typing_ctrl_shift_space)} disabled={Boolean(pending || approval)}
+                    title={keyHint(uiText(en.voice_typing_ctrl_shift_space))} disabled={Boolean(pending || approval)}
                     onClick={() => { setAddOpen(false); setPromptMenu(false); void voice.toggle(); }}><Icon name="microphone" size={18}/></button>}
                   {visiblePending || recovering ? <button type="button" className="send-button" aria-label={uiText(en.stop)} title={uiText(en.stop)} onClick={() => void window.orbit.stop(recovering ? thread!.id : pending!)}><StopRing/><Icon name="stop" size={17}/></button> : <button className="send-button" aria-label={uiText(en.send_message)} title={uiText(en.send_message)} disabled={(!draft.trim() && !uploadDraft.files.length) || needsConsent || uploadDraft.reading || Boolean(pending || keeping) || Boolean(approval) || (mode !== 'chat' && !thread?.workspace)}><Icon name="send"/></button>}
                 </div>

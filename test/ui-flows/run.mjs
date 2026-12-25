@@ -444,6 +444,43 @@ async function readAloud(client,page){
   assert.equal(await page.evaluate(()=>window.spoken.at(-1)),'cancel');
 }
 
+/** Each place has its own right-click menu: a field, a link, a picture, a chat and a message. */
+async function rightClicks(client,page){
+  const on=async (target,choose)=>{
+    await client.evaluate(({app},label)=>app.flowProbe.choose(label),choose);
+    await target.click({button:'right'});
+    for (let tries=0;tries<100;tries++) { const {menu}=await stats(client); if (menu) return menu; await page.waitForTimeout(20); }
+    throw new Error('No menu opened');
+  };
+  const row=page.locator('.chat-history-row').first();
+  await button(page,'Garden plan').click({button:'right'});
+  await visible(row.getByRole('button',{name:'Rename',exact:true}));
+  for (const name of ['Pin','Archive','Delete']) await visible(row.getByRole('button',{name,exact:true}));
+  await page.keyboard.press('Escape');
+  await button(page,'Garden plan').click();
+  const asked=page.locator('[data-message-id=asked]'), answered=page.locator('[data-message-id=answered]');
+  await visible(answered.getByText('ferns',{exact:true}));
+  assert.deepEqual(await on(page.locator('#message-box')),['Cut','Copy','Paste','Select all']);
+  assert.deepEqual(await on(answered.getByText('Fern guide')),['Copy link','Open link']);
+  assert.deepEqual(await on(asked.locator('img')),['Copy image','Save image']);
+  assert.deepEqual(await on(asked.locator('.user-bubble'),'Copy text'),['Copy text','Copy as Markdown','-','Rewind to here','Fork chat']);
+  assert.equal((await stats(client)).clipboard,'What grows in **shade**?','A question is copied as it was typed');
+  assert.deepEqual(await on(answered.locator('p'),'Copy text'),['Copy text','Copy as Markdown','-','Fork chat']);
+  await page.waitForTimeout(300);
+  assert.equal((await stats(client)).clipboard,'Plant ferns first.\n\n- Fern guide');
+  await on(answered.locator('p'),'Copy as Markdown');
+  await page.waitForTimeout(100);
+  assert.match((await stats(client)).clipboard,/\*\*ferns\*\*/);
+  await answered.locator('p').selectText();
+  assert.deepEqual(await on(answered.locator('p')),['Copy'],'Selected words can be copied on their own');
+  await page.evaluate(()=>getSelection().removeAllRanges());
+  await on(asked.locator('.user-bubble'),'Rewind to here');
+  await visible(asked.locator('.rewind-menu .flyout'));
+  await page.keyboard.press('Escape');
+  await on(answered.locator('p'),'Fork chat');
+  await visible(page.locator('.chat-history-row.active').getByText('Garden plan copy',{exact:true}));
+}
+
 await run('diagrams',diagrams);
 await run('diagrams',visuals);
 console.log('Diagrams and math passed in both themes, offline.');
@@ -466,6 +503,7 @@ for(let pass=1;pass<=3;pass++){
   await run('backup-import',backupImport);
   await run('long-chat',longChat.verifyLongChat);
   await run('long-chat',readAloud);
+  await run('context-menu',rightClicks);
   await run('picture',picture);
   console.log('Desktop UI flows passed: '+pass+'/3');
 }

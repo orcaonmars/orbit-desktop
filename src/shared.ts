@@ -481,6 +481,10 @@ export type LibraryFileImportErrorKey = 'libraryFileImport.sensitiveFile' | 'lib
   | 'libraryFileImport.sessionEmpty';
 export type LibraryFileImportFailure = { ok: false; error: string; errorKey?: LibraryFileImportErrorKey };
 type LibraryFileImportReply<T> = { ok: true; value: T } | LibraryFileImportFailure;
+/** What a right-click on a message can do besides copying it. */
+export interface MessageMenuRequest { rewind: boolean; fork: boolean }
+export type MessageMenuChoice = 'text' | 'markdown' | 'rewind' | 'fork';
+
 export interface Orbit {
   driveEnable(enabled: boolean): Promise<Reply<void>>;
   driveDemo(example: import('./drive-types').DriveDemoChoice): Promise<Reply<import('./drive-types').DriveDemo>>;
@@ -580,6 +584,10 @@ export interface Orbit {
   ollamaDownload(): Promise<Reply<void>>;
   /** Asks in a native dialog that shows the real address, then opens an https link from an answer. */
   openLink(url: string): Promise<Reply<void>>;
+  /** Shows the native menu for a message. No value means that it was closed. */
+  messageMenu(request: MessageMenuRequest): Promise<Reply<MessageMenuChoice | undefined>>;
+  /** The system Orbit runs on, as Node names it. */
+  readonly platform?: string;
   /** Opens the provider's own API key page in the browser. */
   openKeyPage(kind: ProviderKind): Promise<Reply<void>>;
   onOllamaProgress(listener: (event: OllamaProgress) => void): () => void;

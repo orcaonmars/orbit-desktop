@@ -12,12 +12,18 @@ export const shortcutRows = [
   ['Up arrow', en.l10n_edit_last_message], ['Ctrl+Shift+Space', en.voice_typing],
 ] as const satisfies readonly (readonly [string, string])[];
 
+/** macOS uses the Command key where the other systems use Ctrl. */
+export const onMac = () => typeof window !== 'undefined' && window.orbit?.platform === 'darwin';
+/** Key names in a hint, as the system writes them. */
+export const keyHint = (text: string, mac = onMac()) => mac ? text.replace(/Ctrl[+ ]Shift[+ ]/g, '⇧⌘').replace(/Ctrl[+ ]/g, '⌘') : text;
+
 type Key = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey' | 'isComposing'>;
-export function shortcut(event: Key): Shortcut | undefined {
-  if (event.isComposing || event.altKey || event.metaKey) return undefined;
+export function shortcut(event: Key, mac = onMac()): Shortcut | undefined {
+  const command = mac ? event.metaKey : event.ctrlKey;
+  if (event.isComposing || event.altKey || (mac ? event.ctrlKey : event.metaKey)) return undefined;
   const key = event.key.toLowerCase();
-  if (key === 'escape' && !event.ctrlKey) return 'escape';
-  if (!event.ctrlKey) return key === 'arrowup' && !event.shiftKey ? 'edit-last' : undefined;
+  if (key === 'escape' && !command) return 'escape';
+  if (!command) return key === 'arrowup' && !event.shiftKey ? 'edit-last' : undefined;
   if (event.shiftKey && key === ' ') return 'voice';
   if (event.shiftKey && key === 'e') return 'export';
   if (event.shiftKey && key === 'f') return 'fork';

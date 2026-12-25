@@ -51,7 +51,7 @@ it('uses the shared neutrals', () => {
   expect(system, 'Paper chosen by the system is the same Paper').toBe(light);
 });
 it('casts shadows only from menus, popovers and dialogs', () => {
-  const casting = css.replace(/\/\*[^]*?\*\//g, '').split('}').map(rule => rule.split('{')).filter(([, body]) => /box-shadow:\s*(?!inset|none)/.test(body ?? ''));
+  const casting = css.replace(/\/\*[^]*?\*\//g, '').split('}').map(rule => rule.split('{')).filter(([selector, body]) => !/:focus/.test(selector) && /box-shadow:\s*(?!inset|none)/.test(body ?? ''));
   expect(casting.map(([selector]) => selector.trim()).sort()).toEqual(['.flyout', '.modal', '.reply-cost-details']);
 });
 const paper = colors(':root[data-theme=light]');

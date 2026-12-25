@@ -43,7 +43,8 @@ async function walk(page, where) {
       seen.add(item); left.delete(item);
       const name = item.outerHTML.slice(0, 160);
       // The message box and a few fields draw the ring on the frame around them.
-      const ring = element => { const style = getComputedStyle(element); return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2; };
+      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().match(/\w\w/g).map(part => parseInt(part, 16)).join(', ');
+      const ring = element => { const style = getComputedStyle(element); return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2 || style.boxShadow.includes(accent); };
       if (!ring(item) && !(item.parentElement && ring(item.parentElement)) && !ring(item.closest('.composer') ?? item)) problems.push('No visible focus on ' + name);
       const box = item.getBoundingClientRect(), inside = [box.top + 2, (box.top + box.bottom) / 2, box.bottom - 2].flatMap(y => [box.left + 2, (box.left + box.right) / 2, box.right - 2].map(x => [x, y]));
       const shown = inside.some(([x, y]) => { const top = document.elementFromPoint(x, y); return top && (item.contains(top) || top.contains(item) && top.tagName === 'LABEL'); });

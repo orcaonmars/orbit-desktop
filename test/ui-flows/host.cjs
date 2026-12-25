@@ -6,7 +6,7 @@ if (process.argv.includes('--flow=pictures')) { const fixed = Date.parse(require
 const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
 const { resolve, relative, extname, isAbsolute } = require('node:path');
-const { closeSession, CanvasPreviews, visualPage, diagramPage, diagramSample, drawingScript, fixtureData, encodeChatCode, decodeChatBackup, mergeChats, ComposerDrafts, decodeHistory, restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } = require('../../.cache/ui-flows/codec.cjs');
+const { closeSession, contextMenu, messageMenu, CanvasPreviews, visualPage, diagramPage, diagramSample, drawingScript, fixtureData, encodeChatCode, decodeChatBackup, mergeChats, ComposerDrafts, decodeHistory, restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } = require('../../.cache/ui-flows/codec.cjs');
 const { longChat } = require('./long-chat.cjs');
 const { diagramChats } = require('./diagram-chats.cjs');
 const { listen, visualChats } = require('./visual-chats.cjs');
@@ -20,6 +20,12 @@ const flow = process.argv.find(value => value.startsWith('--flow='))?.slice('--f
 if (flow === 'long-chat') {
   state.firstRun = false;
   state.threads = [longChat()];
+}
+if (flow === 'context-menu') {
+  state.firstRun = false;
+  state.threads = [{id:'garden',title:'Garden plan',updated:1,mode:'chat',steps:[],messages:[
+    {id:'asked',role:'user',status:'done',text:'What grows in **shade**?',attachments:[{id:'c'.repeat(32),kind:'image',name:'Garden.png',size:90,mime:'image/png',width:1,height:1}]},
+    {id:'answered',role:'assistant',status:'done',text:'Plant **ferns** first.\n\n- [Fern guide](https://example.com/ferns)'}]}];
 }
 if (flow === 'summary-locale') {
   const text='The museum visit starts in the courtyard.';
@@ -203,6 +209,9 @@ handle('decideSave',(id,approved)=>{stats.files.push([id,approved]);});
 handle('releaseCanvas',id=>previews.delete(id));
 handle('artifactEdit',(id,key,source)=>{const thread=state.threads.find(t=>t.id===id); thread.artifactEdits={...thread.artifactEdits,[key]:source}; return source;});
 handle('copy',text=>{stats.clipboard=text;});
+// A native menu can't be clicked from a test. The flow reads its items and says which one is chosen.
+handle('messageMenu',request=>{let chosen; const items=messageMenu(request,choice=>{chosen=choice;}); stats.menu=items.map(item=>item.label??'-'); items.find(item=>item.label===stats.choose)?.click(); return chosen;});
+handle('fork',id=>{const copy={...state.threads.find(t=>t.id===id),id:'copy',title:'Garden plan copy'}; state.threads.unshift(copy); return copy;});
 // Record a mistaken start even if the renderer catches the rejected call. Never launch a task.
 handle('fleetStartGoal',()=>{throw new Error('A preview tried to start a task');});
 handle('fleetPickWorkspace',kind=>{assert.equal(kind,'plan');return 'D:\\MuseumDemo';});
@@ -216,6 +225,7 @@ handle('quickDropSnip',()=>undefined);
 app.flowProbe = {
   releaseCreate:()=>releaseCreate(),
   stats:()=>structuredClone(stats),
+  choose:label=>{stats.choose=label;stats.menu=undefined;},
   takeNetwork:()=>stats.network.splice(0),
   threadSnapshot:()=>structuredClone(state.threads),
   async finishPick(choice) {
@@ -309,12 +319,13 @@ app.whenReady().then(async()=>{
     const type={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'}[extname(file)]??'application/octet-stream';
     try{return new Response(await readFile(file),{headers:{'Content-Type':type}});}catch{return new Response(null,{status:404});}});
   ses.protocol.handle('orbit-preview',request=>previews.handle(request.url,request.method));
-  ses.protocol.handle('orbit-file',request=>flow === 'picture' ? new Response(kite,{headers:{'Content-Type':'image/svg+xml'}}) : flow === 'pictures' ? require('./pictures-host.cjs').photo(new URL(request.url).pathname) : new URL(request.url).pathname==='/sample.thumb.jpg'
+  ses.protocol.handle('orbit-file',request=>flow === 'picture' ? new Response(kite,{headers:{'Content-Type':'image/svg+xml'}}) : flow === 'pictures' ? require('./pictures-host.cjs').photo(new URL(request.url).pathname) : flow === 'context-menu' || new URL(request.url).pathname==='/sample.thumb.jpg'
     ? new Response(demoPng,{headers:{'Content-Type':'image/png'}})
     : new Response(null,{status:404}));
   window=new BrowserWindow({width:1280,height:840,show:true,webPreferences:{session:ses,contextIsolation:true,sandbox:true,nodeIntegration:false,preload:resolve(__dirname,'../../dist/preload/index.cjs')}});
   // Several accessibility windows share a screen. A covered window would otherwise draw one frame a second.
   if (scenes) window.webContents.setBackgroundThrottling(false);
+  window.webContents.on('context-menu',(_event,params)=>{stats.menu=contextMenu(params,true,{}).map(item=>item.label??'-');});
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   window.webContents.on('will-navigate',event=>event.preventDefault());
   window.webContents.on('will-frame-navigate',event=>{if(event.isMainFrame||!previews.has(event.url))event.preventDefault();});
