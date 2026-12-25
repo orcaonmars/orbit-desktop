@@ -125,7 +125,7 @@ import { applyChanges, currentMatches, prepareRestore, previewWrite } from './jo
 import { reviewCommand, runApprovedCommand } from './command';
 import { reviewTool, setNeverRun } from './danger';
 import { editNeverRun } from '../never-run';
-import { offlineHint, outputForModel, reviewTaskCommand, runShellCommand, usesNetwork } from './shell';
+import { offlineHint, outputForModel, reviewSandboxCommand, runShellCommand, usesNetwork } from './shell';
 import { openAdapter, prepareSandbox } from './sandbox';
 import { customCommands, discoverRules, projectNotes } from './commands';
 import { personalSkillProblem } from './skills';
@@ -732,7 +732,7 @@ async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeo
   run.throwIfAborted();
   if (step.name === 'run_command' && step.shell) {
     const source = String(step.params.command);
-    const review = reviewTaskCommand(source, scope.directory);
+    const review = reviewSandboxCommand(source, scope.directory);
     if (thread.mode !== 'act' || review.blocked) throw new Error(review.blocked ?? 'This command is blocked.');
     if ((review.risks ?? []).some(risk => !step.risks?.includes(risk))) throw new Error('This command changed after review.');
     const controller = commands.get(thread.id);
@@ -1384,7 +1384,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           const review = reviewCommand(String(step.params.command));
           try {
             if (!review.command) {
-              const shell = reviewTaskCommand(String(step.params.command), (await taskWorkspace(thread)).directory);
+              const shell = reviewSandboxCommand(String(step.params.command), (await taskWorkspace(thread)).directory);
               if (shell.blocked) throw new Error(shell.blocked);
               step.shell = true;
               step.risks = shell.risks;
@@ -2689,7 +2689,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     if (replyBusy(thread) || thread.steps?.some(step => step.status === 'pending' || step.status === 'running'))
       throw new Error('Finish the current step first.');
     const scope = await taskWorkspace(thread);
-    const review = reviewTaskCommand(command, scope.directory);
+    const review = reviewSandboxCommand(command, scope.directory);
     if (review.blocked) throw new Error(review.blocked);
     if (permissionFor(thread.options, 'run_command') === 'deny') throw new Error('Commands are disabled for this task.');
     await runHooks(scope, () => taskHookTrust(thread), 'PreToolUse', { tool: 'run_command', input: { command } }, undefined, () => hookSandbox(scope));

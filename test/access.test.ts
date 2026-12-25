@@ -119,8 +119,8 @@ describe('the tools each level lets through', () => {
       expect(steps.some(step => step.endsWith('approved')), path).toBe(false);
     }
   });
-  it('still asks in Full access before a risky command or one that changes Git', async () => {
-    for (const source of ['git push', 'git commit -m done', 'Remove-Item build -Recurse', 'Stop-Process -Id 4']) {
+  it('still asks in Full access before a risky command, and never lets one change .git', async () => {
+    for (const source of ['git push', 'Remove-Item build -Recurse', 'Stop-Process -Id 4']) {
       expect(await run('act', 'full', { name: 'run_command', arguments: { command: source } }), source).toEqual(['run_command pending']);
     }
   });

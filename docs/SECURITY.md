@@ -14,7 +14,7 @@ instructions, not executable code. Tasks and Fleet ask before running commands o
 a browser. The one exception in a task is **Full access**, which you turn on for that task in its
 permission menu: it then edits files and runs commands without asking until Orbit closes. Orbit never
 saves it, a paired phone can't turn it on, and work started from the phone still asks. Risky commands,
-commands that change Git and files that steer Orbit or other tools ask every time. You can also allow
+`git push` and files that steer Orbit or other tools ask every time. You can also allow
 one exact command for a project. It then runs there without asking until it has not run for 2 hours, 24
 hours have passed, you remove it, or Orbit closes. Orbit offers this only for a short command it does not
 recognize as deleting or overwriting files, changing Git or using the network, and never on the phone. A script that a
@@ -28,8 +28,15 @@ each other, so a local test server works. A command that looks like it needs the
 needs it, has **Network on** on its card, and it gets the network for that one run when you allow it. Such a command
 is never offered for the whole project. **Full access** keeps the network on, and so do Fleet and trusted hooks.
 
+The project's `.git` and `.orbit` are locked for commands at every permission level: they can be read, but not
+changed, moved or deleted, and no approval lifts that. The same goes for trusted hooks and for Fleet workers. You commit
+from the Changes panel or in your own terminal. A repository that a command creates is locked from the next command on,
+and one nested deeper in the project isn't locked.
+
 Know the limits of this:
 
+- Windows stops a command from writing outside those places, but not from deleting. A script can delete a file elsewhere
+  that you could delete, or move it into the project. Orbit refuses such deletes when it sees them in the command line.
 - Looking up a site's name goes through Windows, so the name itself can still leave the PC.
 - A program already running on this PC, such as a local proxy, can pass traffic on. Orbit points common tools away from
   the proxy, but a script can look for it.

@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { commandEnvironment, outputForModel, reviewShellCommand, reviewTaskCommand, runShellCommand } from '../src/main/shell';
+import { commandEnvironment, outputForModel, changesGit, reviewSandboxCommand, reviewShellCommand, reviewTaskCommand, runShellCommand } from '../src/main/shell';
 
 const root = 'C:\\work\\demo';
 const risks = (source: string) => {
@@ -20,6 +20,17 @@ it('lets ordinary build and test commands through with no risk label', () => {
   for (const source of ['npm test', 'npm run build', 'git status', 'git diff --stat', 'dotnet build', 'python -m pytest -q', 'Get-ChildItem src -Recurse -Filter *.ts']) {
     expect(risks(source), source).toEqual([]);
   }
+});
+
+it('refuses commands that change .git and leaves the ones that read it', () => {
+  for (const command of ['git add .', 'git commit -m done', 'git -C app commit -am x', 'npm test; git stash', 'git.exe checkout -b x', 'git branch new', 'git branch -D old',
+    'git tag v1', 'git remote add origin x', 'git worktree add ../x', 'if ($?) { git reset --hard }', 'git submodule update --init', 'git restore notes.txt']) {
+    expect(changesGit(command), command).toBe(true);
+    expect(reviewSandboxCommand(command, root).blocked, command).toMatch(/^Blocked\./);
+  }
+  for (const command of ['git status --short', 'git log -5', 'git diff', 'git branch', 'git branch -a', 'git branch --show-current', 'git tag -l', 'git remote -v', 'git stash list',
+    'git worktree list', 'git init', 'git show HEAD', 'echo git commit', 'npm run git add']) expect(changesGit(command), command).toBe(false);
+  expect(reviewSandboxCommand('git status', root).blocked).toBeUndefined();
 });
 
 it('never runs elevated commands', () => {

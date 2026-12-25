@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdir, rm } from 'node:fs/promises';
+import { lstat, mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
@@ -9,7 +9,8 @@ import { Workspace } from './workspace';
  * Task commands run under a write-restricted Windows token. Reads work as usual, but a write
  * succeeds only where Orbit's sandbox SID is also allowed: the task folder, Orbit's sandbox temp folder,
  * and the few places Windows opens to everyone. The user's other files, the registry and other programs'
- * folders stay read-only to the command and anything it starts. With the network off, the command and all its
+ * folders can't be written by the command or anything it starts, and the project's `.git` and `.orbit` are locked.
+ * Windows does not hold such a token back from deleting: files elsewhere that the user may delete can be removed. With the network off, the command and all its
  * programs share a job that Windows holds to one byte a second, so no connection to another machine can open.
  * Programs on this PC can still talk to each other. No administrator rights or drivers are needed.
  */
@@ -222,7 +223,7 @@ const grantScript = [
   "$ProgressPreference = 'SilentlyContinue'",
   'try {',
   "$sid = New-Object Security.Principal.SecurityIdentifier $env:ORBIT_SANDBOX_SCOPE",
-  "foreach ($folder in ($env:ORBIT_GRANT -split \"`n\")) {",
+  "foreach ($folder in ($env:ORBIT_GRANT -split \"`n\" | Where-Object { $_ })) {",
   '  $acl = Get-Acl -LiteralPath $folder',
   '  $granted = $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object {',
   "    $_.IdentityReference -eq $sid -and $_.AccessControlType -eq 'Allow' -and ($_.FileSystemRights -band [Security.AccessControl.FileSystemRights]::Modify) -eq [Security.AccessControl.FileSystemRights]::Modify -and" +
@@ -232,24 +233,61 @@ const grantScript = [
   '    Set-Acl -LiteralPath $folder -AclObject $acl',
   '  }',
   '}',
+  // A rule that denies comes before the one these get from the task folder. Reading stays possible.
+  // Windows also lets a program delete through the right to delete from the folder above, and doesn't hold a restricted
+  // token to that. So nobody gets that right here. Anyone who may delete a file itself, as its owner may, still can.
+  "$locked = [Security.AccessControl.FileSystemRights]'Write, Delete, DeleteSubdirectoriesAndFiles, ChangePermissions, TakeOwnership'",
+  "$everyone = New-Object Security.Principal.SecurityIdentifier 'S-1-1-0'",
+  "$children = [Security.AccessControl.FileSystemRights]'DeleteSubdirectoriesAndFiles'",
+  "foreach ($place in ($env:ORBIT_LOCK -split \"`n\" | Where-Object { $_ })) {",
+  '  $acl = Get-Acl -LiteralPath $place',
+  '  $held = $acl.GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier]) | Where-Object {',
+  "    $_.IdentityReference -eq $sid -and $_.AccessControlType -eq 'Deny' -and ($_.FileSystemRights -band $locked) -eq $locked }",
+  '  if (-not $held) {',
+  "    $folder = Test-Path -LiteralPath $place -PathType Container",
+  "    $inherit = if ($folder) { 'ContainerInherit, ObjectInherit' } else { 'None' }",
+  "    $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($sid, $locked, $inherit, 'None', 'Deny')))",
+  "    if ($folder) { $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($everyone, $children, 'ContainerInherit', 'None', 'Deny'))) }",
+  '    Set-Acl -LiteralPath $place -AclObject $acl',
+  '    $above = Split-Path -LiteralPath $place',
+  '    $acl = Get-Acl -LiteralPath $above',
+  "    $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($everyone, $children, 'None', 'None', 'Deny')))",
+  '    Set-Acl -LiteralPath $above -AclObject $acl',
+  '  }',
+  '}',
   '} catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }',
 ].join('\n');
 
 const granted = new Set<string>();
 
-/** Lets sandboxed commands write in these folders by adding one access rule for Orbit's sandbox SID. */
-async function grantSandbox(folders: readonly string[], sid: string) {
+/** Git's folder, or the file a separate copy has in its place, and the folder that steers Orbit. */
+const lockedNames = ['.git', '.orbit'];
+
+/** What of these the folder has now, each with a key that changes when it is made anew. */
+async function lockedPlaces(folder: string) {
+  const found: { place: string; key: string }[] = [];
+  for (const name of lockedNames) {
+    const place = path.join(folder, name);
+    const info = await lstat(place, { bigint: true }).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return undefined; throw error; });
+    if (info) found.push({ place, key: place.toLowerCase() + ':' + info.dev + ':' + info.ino + ':' + info.birthtimeNs });
+  }
+  return found;
+}
+
+/** Lets sandboxed commands write in these folders by adding one access rule for Orbit's sandbox SID, and locks some places in them again. */
+async function grantSandbox(folders: readonly string[], sid: string, locks: readonly { place: string; key: string }[]) {
   if (folders.some(folder => !path.isAbsolute(folder) || /[\r\n\0]/.test(folder))) throw new Error('Choose a local task folder.');
   const key = (folder: string) => sid + ':' + folder.toLowerCase();
   const missing = folders.map(folder => path.resolve(folder)).filter(folder => !granted.has(key(folder)));
-  if (!missing.length) return;
+  const open = locks.filter(lock => !granted.has(key(lock.key)));
+  if (!missing.length && !open.length) return;
   const root = process.env.SystemRoot ?? 'C:\\Windows';
   const executable = path.win32.resolve(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   const encoded = Buffer.from(grantScript, 'utf16le').toString('base64');
   await new Promise<void>((done, fail) => {
     const child = spawn(executable, ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], {
       shell: false, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'],
-      env: { SystemRoot: root, WINDIR: root, PATH: path.win32.resolve(root, 'System32'), ORBIT_GRANT: missing.join('\n'), ORBIT_SANDBOX_SCOPE: sid },
+      env: { SystemRoot: root, WINDIR: root, PATH: path.win32.resolve(root, 'System32'), ORBIT_GRANT: missing.join('\n'), ORBIT_LOCK: open.map(lock => lock.place).join('\n'), ORBIT_SANDBOX_SCOPE: sid },
     });
     child.stderr.on('error', () => fail(new Error('Could not read the sandbox status.')));
     child.stderr.resume();
@@ -257,6 +295,7 @@ async function grantSandbox(folders: readonly string[], sid: string) {
     child.once('close', code => code === 0 ? done() : fail(new Error('Orbit could not let the sandbox write in the task folder.')));
   });
   for (const folder of missing) granted.add(key(folder));
+  for (const lock of open) granted.add(key(lock.key));
 }
 
 /** Prints the adapters whose traffic Windows can hold back for one job. */
@@ -299,7 +338,7 @@ export async function openAdapter(names = connected(), limited = limitedAdapters
 /** Holds one temporary folder for each task folder. */
 export const sandboxTemp = (dataFolder: string) => path.join(dataFolder, 'sandbox', 'temp');
 
-/** Makes Orbit's sandbox temp folder and lets sandboxed commands write there and in the task folder. */
+/** Makes Orbit's sandbox temp folder and lets sandboxed commands write there and in the task folder, except in `.git` and `.orbit`. */
 export async function prepareSandbox(dataFolder: string, directory: string, expectedId?: string): Promise<CommandSandbox> {
   const workspace = await Workspace.open(directory, expectedId);
   const sid = workspaceSid(workspace.id);
@@ -311,7 +350,7 @@ export async function prepareSandbox(dataFolder: string, directory: string, expe
   await mkdir(path.join(temp, dataName), { recursive: true });
   const scratch = await Workspace.open(temp);
   if (path.relative(temp, scratch.directory)) throw new Error('Choose a local temporary folder.');
-  await grantSandbox([temp, workspace.directory], sid);
+  await grantSandbox([temp, workspace.directory], sid, await lockedPlaces(workspace.directory));
   await Workspace.open(directory, workspace.id);
   await Workspace.open(dataFolder, data.id);
   await Workspace.open(temp, scratch.id);
