@@ -106,7 +106,7 @@ async function dialogsKeepAndReturnFocus(client, page, show) {
 
 async function setUpAndChatWithKeysOnly(client, page, show) {
   await show('first setup');
-  await press(page, page.locator('[data-route="local"]'));
+  await press(page, page.locator('[data-route="pc"]'));
   await tabTo(page, page.locator('[data-provider]'));
   await page.keyboard.type('LM');
   await visible(page.locator('select').nth(1));

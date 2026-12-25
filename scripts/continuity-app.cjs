@@ -132,7 +132,7 @@ async function check(win) {
   };
   if (providerRelay) return providerRelay({ win, run, contents, click, until, wait, saved });
   if (stage === 'setup-connect' || stage === 'setup-skip') {
-    await until("document.querySelectorAll('.provider-choice').length === 3", 'three routes');
+    await until("document.querySelectorAll('.provider-choice').length === 4", 'four ways to start');
     if (stage === 'setup-skip') {
       await click('.setup-later');
     } else {
