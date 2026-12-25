@@ -74,10 +74,12 @@ const applyReview = () => ({ id: 'review-1', branch: 'main', from: commit('a'), 
 
 const { keys, tasks } = fleetFixture(now);
 const fleetTasks = [
-  { ...tasks[0], id: 'fx-ask', title: 'Rename the export', status: 'needs-attention', health: 'waiting', turns: [], guidance: undefined,
+  { ...tasks[0], id: 'fx-ask', title: 'Rename the export', status: 'needs-attention', health: 'waiting', turns: [], guidance: undefined, updatedAt: now - 760_000,
     question: 'Should the file keep its old name for existing users?', questionRevision: 'question-1' },
   { ...tasks[0], id: 'fx-approve', title: 'Update the field guide', status: 'needs-attention', health: 'waiting', turns: [], guidance: undefined, workspace: 'D:\\Projects\\guide',
-    approval: { id: 'approval-1', kind: 'run_command', summary: 'Run a command', detail: 'npm.cmd run build', params: { command: 'npm.cmd run build' }, requestedAt: now, flags: ['script'] } },
+    approval: { id: 'approval-1', kind: 'run_command', summary: 'Run a command', detail: 'npm.cmd run build', params: { command: 'npm.cmd run build' }, requestedAt: now - 190_000, flags: ['script'] } },
+  { ...tasks[0], id: 'fx-ready', title: 'Correct the ferry times', status: 'done', health: 'finished', healthNote: 'The goal is complete.', guidance: undefined, spentMicros: 41_000, spendCapMicros: 500_000, updatedAt: now - 240_000,
+    edited: ['src/ferries.ts', 'src/times.ts', 'docs/ferries.md'], turns: [{ ...tasks[0].turns[0], text: 'The ferry times now use summer time from March to October. The timetable page shows both.' }] },
   ...tasks,
 ];
 const serverTask = { ...tasks[0], id: 'fx-server', title: 'Check the tide tables', status: 'needs-attention', health: 'healthy', guidance: undefined, workspace: undefined, server: { host: 'devbox', path: '/home/me/tides', id: '1' },

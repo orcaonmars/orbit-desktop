@@ -28,7 +28,7 @@ export function ServerForm({ chosen, cancel }: { chosen: (server: FleetServer) =
     <div className="fleet-wide"><Note className="hint">{uiText(en.fleet_server_help)}</Note></div>
     {error && <div className="fleet-wide"><ErrorNote error={error}/></div>}
     <div className="fleet-wide fleet-row-actions">
-      <button type="button" className="secondary" disabled={connecting || !host.trim() || !path.trim()} onClick={() => void connect()}>{uiText(connecting ? en.fleet_server_connecting : en.fleet_server_connect)}</button>
+      <button type="button" className="primary" disabled={connecting || !host.trim() || !path.trim()} onClick={() => void connect()}>{uiText(connecting ? en.fleet_server_connecting : en.fleet_server_connect)}</button>
       <button type="button" className="secondary" onClick={cancel}>{uiText(en.cancel)}</button>
     </div>
   </div>;
