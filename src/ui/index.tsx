@@ -79,6 +79,7 @@ import { setTheme } from './theme-switch';
 import { fontVariables, selectedModel } from '../preferences';
 import { uploadReview } from '../upload-sharing';
 import { keepDialogFocus, moveFocus, nextIndex } from './keyboard';
+import { CommandRow } from './command-row';
 import { exploredRuns, exploredText, readDetailed, saveDetailed } from './explored';
 import { keepRestoredFocus, rememberOpener, takeRestoredFocus } from './focus-return';
 import { useVoiceInput, VoiceDraft, VoiceNotice, VoiceToolbar, voiceEnabled } from './voice-input';
@@ -95,6 +96,7 @@ const VisualBlock = lazy(() => import('./visual-block'));
 function ToolOutput({ step, text, open, send }: { step?: ToolStep; text: string; open?: boolean; send?: (text: string) => void }) {
   if (step?.name === 'render_visualization' && step.params.html) return <div className="step-visual"><Suspense fallback={null}><VisualBlock
     html={String(step.params.html)} title={String(step.params.title)} libraries={String(step.params.libraries).split(' ').filter(isVisualLibrary)} send={send}/></Suspense></div>;
+  if (step?.name === 'run_command') return <CommandRow key={String(open)} step={step} text={text} open={open}/>;
   return <details className="tool-output" open={open}><summary>{answered(step) ? <Receipt step={step!}/> : <><StepStatus state={step?.status}/> {step ? stepTitle(step) : uiText(en.tool_result)}</>}</summary><pre tabIndex={0} role="region" aria-label={uiText(en.tool_result)}>{text}</pre></details>;
 }
 
@@ -298,7 +300,8 @@ function App() {
   const historyCount = history?.id === active ? history?.count ?? 60 : 60;
   const historyStart = thread?.mode === 'chat' ? Math.max(0, visibleMessages.length - historyCount) : 0;
   const paintedMessages = historyStart ? visibleMessages.slice(historyStart) : visibleMessages;
-  const stepsByCall = useMemo(() => new Map<string | undefined, ToolStep>((thread?.steps ?? []).flatMap(step => step.callId ? [[step.callId, step] as const] : [])), [thread?.steps]);
+  // A step without a call id, such as a command the owner typed, is found by the words of its result.
+  const stepsByCall = useMemo(() => new Map<string | undefined, ToolStep>((thread?.steps ?? []).flatMap(step => step.callId ? [[step.callId, step] as const] : step.output ? [['Orbit tool result (' + step.name + '):\n' + step.output, step] as const] : [])), [thread?.steps]);
   const explored = detailed ? undefined : exploredRuns(paintedMessages, id => stepsByCall.get(id));
   const lastReply = [...visibleMessages].reverse().find(message => message.role === 'assistant')?.id;
   // Search can reveal older message pages asynchronously. Retain the target until
@@ -2000,7 +2003,7 @@ function App() {
                   <summary><Icon name="search" size={16}/> {exploredText(explored.get(message.id)!.map(item => stepsByCall.get(item.toolId)!))}</summary>
                   {explored.get(message.id)!.map(item => <ToolOutput key={item.id} step={stepsByCall.get(item.toolId)} text={item.text}/>)}
                 </details>
-                : <ToolOutput key={message.id} step={stepsByCall.get(message.toolId)} text={message.text} open={detailed}
+                : <ToolOutput key={message.id} step={stepsByCall.get(message.toolId ?? message.text)} text={message.text} open={detailed}
                   send={pending || approval || destination?.webSearch ? undefined : fixDrawing}/>
                 : message.role === 'user' ? <div key={message.id} className="user-row" role="article" aria-label={uiText(en.you)} data-message-id={message.id} tabIndex={-1}>
                   {message.attachments?.length ? <SentAttachments files={message.attachments} firstPhoto={message.firstPhoto} open={file => void showUpload(file)}/> : null}

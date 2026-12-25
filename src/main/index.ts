@@ -672,7 +672,9 @@ async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeo
     const controller = commands.get(thread.id);
     if (!controller) throw new Error('A command approval is required.');
     const sandbox = await prepareSandbox(app.getPath('userData'), scope.directory, scope.id);
+    const began = performance.now();
     const result = await runShellCommand(scope.directory, source, controller.signal, delta => emitCommand(thread.id, delta), undefined, undefined, sandbox);
+    step.ms = Math.round(performance.now() - began);
     step.commandState = result.state;
     if (result.exitCode !== undefined) step.exitCode = result.exitCode;
     const exit = result.exitCode === undefined ? '' : ' Exit code ' + result.exitCode + '.';
@@ -684,7 +686,9 @@ async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeo
     if (thread.mode !== 'act' || !review.command) throw new Error('This command is blocked.');
     const controller = commands.get(thread.id);
     if (!controller) throw new Error('A command approval is required.');
+    const began = performance.now();
     const result = await runApprovedCommand(scope, review.command, controller.signal, delta => emitCommand(thread.id, delta));
+    step.ms = Math.round(performance.now() - began);
     step.commandState = result.state;
     return 'Command ' + result.state + '.\n' + (result.output || '(No output)') + (result.truncated ? '\n[Output capped at 32 KiB]' : '');
   }
@@ -2549,7 +2553,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     if (replyBusy(thread) || thread.steps?.some(step => step.status === 'pending' || step.status === 'running'))
       throw new Error('Finish the current step first.');
     (thread.steps ??= []).push({ id: randomUUID(), name: 'run_command', status: 'pending',
-      params: { command }, shell: true, risks: review.risks, turn: currentTurn(thread.messages) });
+      params: { command }, shell: true, typed: true, risks: review.risks, turn: currentTurn(thread.messages) });
     await persist();
     return thread;
   });

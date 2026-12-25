@@ -96,6 +96,10 @@ export interface ToolStep {
   /** Plain-English reasons the command is risky. Risky commands need a second confirmation. */
   risks?: string[];
   exitCode?: number;
+  /** How long a command ran. */
+  ms?: number;
+  /** The owner typed this command instead of the model. */
+  typed?: true;
   /** A person answered this one. Steps that ran by a setting have none. */
   decision?: 'once' | 'project' | 'no';
   /** The owner may allow this exact command for the project. Orbit checks again when they do. */
