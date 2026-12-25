@@ -35,8 +35,8 @@ import { chatTimes } from './chat-times';
 import { replyWatch } from '../continuity-status';
 import { chatMarkdown } from '../chat-export';
 import type { ChatMatch } from './chat-search';
-import { ErrorNote } from './error-note';
-import { connectionSettings, copyFailedMessage, friendlyError } from '../friendly-error';
+import { ErrorNote, SettingLink } from './error-note';
+import { copyFailedMessage, friendlyError } from '../friendly-error';
 
 /** A plain status line for one reply: Watching, Restarted, Needs you, Paused or Done. */
 function ReplyWatch({ message, settings, retryAt, resend, provider }: { message: Partial<Message>; settings: ContinuitySettings; retryAt?: number; resend?: boolean; provider?: string }) {
@@ -174,7 +174,6 @@ function App() {
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   const historyAnchor = useRef<{ top: number; height: number }>();
   const [driveFocus, setDriveFocus] = useState(false);
-  const [connectionFocus, setConnectionFocus] = useState(false);
   useEffect(() => window.orbit.onDriveSettings(() => {
     setNarrowSidebar(false);
     setView('settings');
@@ -1797,11 +1796,6 @@ function App() {
     if (!result.ok) setStatus(result.error);
     else if (approved) setToast({ text: uiText(en.flow_copy_0) });
   }
-  /** A key, address or model problem is fixed in Settings. Open it at the connection, not at the top. */
-  function openConnectionSettings() {
-    setView('settings');
-    setConnectionFocus(true);
-  }
   const groups = groupChats(data.threads, new Date());
   const hosted = connection && !['127.0.0.1', 'localhost'].includes(new URL(connection.url).hostname);
   if (setup || opening || loadError) return <div className="app-shell">
@@ -1964,7 +1958,7 @@ function App() {
         </header>
         {view === 'settings' ? <Suspense fallback={<section className="settings"><div className="page-inner" role="status">{uiText(en.loading_settings)}</div></section>}>
             <Settings data={data} focusDrive={driveFocus} onDriveFocus={() => setDriveFocus(false)}
-              focusConnection={connectionFocus} onConnectionFocus={() => setConnectionFocus(false)} voiceMissing={voice.count === 0}
+              voiceMissing={voice.count === 0}
               update={next => setData(current => typeof next === 'function' ? next(current)
                 : { ...next, threads: current.threads, relay: current.relay })}
               close={closePage} runSetup={() => setSetup(true)}
@@ -2109,8 +2103,7 @@ function App() {
                               onClick={() => void streamBranch(message, () => window.orbit.resumeBudget(thread.id), '', message.text)}>{uiText(en.resume)}</button>
                           : <button className="secondary" disabled={Boolean(pending || approval)}
                               onClick={() => retryMessage(message)}>{uiText(en.try_again)}</button>}
-                        {message.error && friendlyError(message.error).message.includes(connectionSettings) &&
-                          <button className="secondary" onClick={openConnectionSettings}>{uiText(en.open_settings)}</button>}
+                        {message.error && <SettingLink error={message.error} open={() => setView('settings')}/>}
                       </div>}
                       {message.status === 'cancelled' && <div className="reply-stopped"><span role="status" data-watch="Stopped">{uiText(en.stopped)}</span>
                         {thread?.messages.at(-1)?.id === message.id && !busyHere && !pending && canContinue(message) &&
@@ -2212,7 +2205,7 @@ function App() {
                 dismiss={() => void window.orbit.dismissEditOffer(thread.id).then(result => { if (!result.ok) setStatus(result.error); }).catch(() => undefined)}/>}
             {thread && !pending && !approval && (cutOff || (contextPercent(thread.usedTokens, contextLimit) ?? 0) >= contextNearlyFull)
               && <ContextFull loaded={cutOff ? loadedContext : undefined} summarize={() => void summarizeOlder()} apart={thread.temporary ? undefined : () => void summarizeOlder(true)}/>}
-            {status && <ErrorNote error={status}/>}
+            {status && <><ErrorNote error={status}/><SettingLink error={status} open={() => setView('settings')}/></>}
             {refusal && refusal.id === thread?.id && !visiblePending && <Suspense fallback={null}><RewindRefused refusal={refusal.refused}
               branch={thread.temporary ? undefined : () => void branchFrom(refusal.message)} dismiss={() => { setRefusal(undefined); focusComposer(); }}/></Suspense>}
             {voice.error && <VoiceNotice error={voice.error}/>}

@@ -88,9 +88,9 @@ export const settingsSections = [
   ['settings-about', en.about_orbit],
 ] as const;
 
-export default function Settings({ data, voiceMissing, update, close, runSetup, unarchive, deleteChat, openWhatsNew, focusDrive, onDriveFocus, focusConnection, onConnectionFocus }: {
+export default function Settings({ data, voiceMissing, update, close, runSetup, unarchive, deleteChat, openWhatsNew, focusDrive, onDriveFocus }: {
   data: AppData; voiceMissing: boolean; update: (next: AppData | ((current: AppData) => AppData)) => void; close: () => void; runSetup: () => void;
-  focusDrive?: boolean; onDriveFocus?: () => void; focusConnection?: boolean; onConnectionFocus?: () => void;
+  focusDrive?: boolean; onDriveFocus?: () => void;
   unarchive: (chat: Thread) => void | Promise<string | undefined>; deleteChat: (chat: Thread) => void; openWhatsNew?: () => void;
 }) {
   const calm = useSystemCalm();
@@ -99,13 +99,6 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
     document.getElementById('drive-title')?.focus();
     onDriveFocus?.();
   }, [focusDrive, onDriveFocus]);
-  useEffect(() => {
-    if (!focusConnection) return;
-    const section = document.querySelector<HTMLElement>('[aria-labelledby="settings-connection"]');
-    section?.scrollIntoView({ block: 'start' });
-    section?.querySelector<HTMLElement>('select, input')?.focus();
-    onConnectionFocus?.();
-  }, [focusConnection, onConnectionFocus]);
   const [quickBusy, setQuickBusy] = useState(false);
   const quick = data.quickAsk ?? quickDefault;
   async function updateQuick(options: QuickOptions) {
@@ -217,7 +210,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
   useEffect(() => {
     const restore = rememberOpener();
     // Opened for one section: that section's effect above already moved focus there.
-    if (!openedForSection() && !focusDrive && !focusConnection) heading.current?.focus();
+    if (!openedForSection() && !focusDrive) heading.current?.focus();
     return restore;
   }, []);
   return <section className="settings scroll" aria-labelledby="settings-heading" onScroll={follow}>
@@ -268,7 +261,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
               {Object.entries(presets).map(([kind, spec]) => <option key={kind} value={kind}>{spec.label}</option>)}
             </select></label>
             <label>{uiText(en.connection_name)}<input value={edit.name} maxLength={80} onChange={event => setEdit({ ...edit, name: event.target.value })}/></label>
-            {edit.kind === 'codex' ? <CodexSignIn disabled={busy} onReady={setSignedIn}/> : <label className="wide">{uiText(en.base_url)}<input value={edit.url} aria-describedby={failed ? 'connection-notice' : undefined} readOnly={edit.kind !== 'custom'} placeholder={uiText(en.http_localhost_8000_v1)} onBlur={() => { const url = normalizeBaseUrl(edit.url); if (edit.kind === 'custom' && url !== edit.url) setEdit({ ...edit, url }); }} onChange={event => setEdit({ ...edit, url: event.target.value })}/></label>}
+            {edit.kind === 'codex' ? <CodexSignIn disabled={busy} onReady={setSignedIn}/> : <label className="wide">{uiText(en.base_url)}<input value={edit.url} aria-describedby={failed ? 'connection-notice' : undefined} readOnly={edit.kind !== 'custom'} placeholder={uiText(en.http_localhost_8000_v1)} id="connection-url" onBlur={() => { const url = normalizeBaseUrl(edit.url); if (edit.kind === 'custom' && url !== edit.url) setEdit({ ...edit, url }); }} onChange={event => setEdit({ ...edit, url: event.target.value })}/></label>}
             {edit.kind === 'ollama' ? <>
               <OllamaSetup disabled={busy} onModels={(list, preferred) => {
                 setModels(list); setNotice('');
@@ -283,8 +276,8 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
               </OllamaSetup>
               <div className="wide"><CloudNote kind={edit.kind} model={edit.model}/></div>
             </> : <>
-            <label>{uiText(en.model)}<input value={edit.model} aria-describedby={failed ? 'connection-notice' : undefined} list="available-models" placeholder={uiText(en.enter_a_model_id)} maxLength={256} onChange={event => setEdit({ ...edit, model: event.target.value })}/><datalist id="available-models">{models.map(model => <option key={model} value={model}/>)}</datalist></label>
-            {edit.kind === 'codex' ? <p className="muted">{uiText(en.use_default_to_let_the_cli_choose_or_enter)}</p> : <label>{uiText(en.api_key)} <span className="muted">{requiresProviderKey(edit.kind) ? uiText(en.required) : uiText(en.optional)}</span><input type="password" name="provider-pass" autoComplete="off"
+            <label>{uiText(en.model)}<input id="connection-model" value={edit.model} aria-describedby={failed ? 'connection-notice' : undefined} list="available-models" placeholder={uiText(en.enter_a_model_id)} maxLength={256} onChange={event => setEdit({ ...edit, model: event.target.value })}/><datalist id="available-models">{models.map(model => <option key={model} value={model}/>)}</datalist></label>
+            {edit.kind === 'codex' ? <p className="muted">{uiText(en.use_default_to_let_the_cli_choose_or_enter)}</p> : <label>{uiText(en.api_key)} <span className="muted">{requiresProviderKey(edit.kind) ? uiText(en.required) : uiText(en.optional)}</span><input id="connection-key" type="password" name="provider-pass" autoComplete="off"
               aria-required={requiresProviderKey(edit.kind) && !edit.keyMask} aria-describedby={failed ? 'connection-notice' : undefined} maxLength={4096} value={key} placeholder={edit.keyMask ? uiText(en.saved_key_mask, edit.keyMask) : uiText(en.enter_an_api_key)} onChange={event => setKey(event.target.value)}/></label>}
             </>}
           </div>
@@ -321,7 +314,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
           const value = event.target.checked;
           void window.orbit.approveReads(value).then(result => result.ok ? update({ ...data, approveReads: value }) : setPreferenceError(result.error)).catch(preferenceFailed);
         }}/>{uiText(en.allow_read_only_tools_inside_the_chosen_workspace_without)}</label>
-        <label className="checkbox"><input type="checkbox" checked={Boolean(data.browsePages)} aria-describedby="browse-pages-note" onChange={event => {
+        <label className="checkbox"><input type="checkbox" id="browse-pages" checked={Boolean(data.browsePages)} aria-describedby="browse-pages-note" onChange={event => {
           const value = event.target.checked;
           void window.orbit.browsePages(value).then(result => result.ok ? update({ ...data, browsePages: value }) : setPreferenceError(result.error)).catch(preferenceFailed);
         }}/>{uiText(en.let_tasks_open_public_web_pages)}</label>
