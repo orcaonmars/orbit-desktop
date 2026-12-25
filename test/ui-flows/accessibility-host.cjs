@@ -128,7 +128,9 @@ module.exports = ({ app, state, phone, replace, send }) => {
   replace('viewing', place => { if (scene === 'called' && place === 'fixture-chat') send('notice', { task: 'fx-task-1' }, { target: { task: 'fx-task-1' }, title: 'Needs you: Check the tide tables', body: 'Run `npm test`?' }); });
   replace('noticeSound', () => undefined);
   replace('localContext', () => scene === 'small-context' ? 8192 : undefined);
+  const answers = [];
   replace('fleetSnapshot', fleet);
+  for (const name of ['fleetControl', 'fleetDecide']) replace(name, (...values) => { answers.push([name, ...values.slice(0, 3)].join(' ')); });
   replace('reduceMotion', value => { state.reduceMotion = value; });
   replace('fleetAccess', request => {
     if (!request.server) throw new Error('No sample.');
@@ -304,4 +306,5 @@ module.exports = ({ app, state, phone, replace, send }) => {
   };
   app.flowProbe.finishReply = () => release?.();
   app.flowProbe.finishTask = () => { finished = true; };
+  app.flowProbe.taskAnswers = () => answers;
 };

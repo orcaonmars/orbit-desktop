@@ -1,18 +1,10 @@
-import { budgetUsedNote, spendCapNote, spendUnpricedNote, type FleetTask } from '../fleet-types';
+import { needKind } from '../fleet-needs';
+import type { FleetTask } from '../fleet-types';
 import { projectColors, type ProjectColor } from '../shared';
 
 /** The four parts of the task list, in the order they are shown. */
 export const boardGroups = ['needs', 'ready', 'working', 'finished'] as const;
 export type BoardGroup = (typeof boardGroups)[number];
-
-/** Why a task waits for its owner. */
-export type NeedKind = 'approval' | 'question' | 'cap' | 'time' | 'look';
-export function needKind(task: FleetTask): NeedKind | undefined {
-  if (task.approval) return 'approval';
-  if (task.question) return 'question';
-  if (task.status === 'paused') return task.healthNote === spendCapNote || task.healthNote === spendUnpricedNote ? 'cap' : task.healthNote === budgetUsedNote ? 'time' : undefined;
-  return task.status === 'needs-attention' && !task.error ? 'look' : undefined;
-}
 
 /** Files a task is known to have changed. What its commands changed isn't known. */
 export const filesChanged = (task: FleetTask) => task.agent?.changed?.count ?? task.edited?.length ?? 0;

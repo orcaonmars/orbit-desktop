@@ -369,7 +369,7 @@ describe('fleet totals', () => {
       expect(totals.includes('hidden=""')).toBe(!details);
       expect(count(totals, 'class="fleet-stat"')).toBe(6);
       expect(totals).not.toContain('Stop Task a');
-      expect(html).toContain('aria-label="Stop Task a">Stop</button>');
+      expect(html).toContain('aria-keyshortcuts="Control+X"><span>Stop</span><span class="visually-hidden"> Task a</span><kbd aria-hidden="true">Ctrl+X</kbd></button>');
     }
   });
 
@@ -492,7 +492,7 @@ describe('fleet tasks', () => {
     expect(html).toContain('Tasks that need you are listed first.');
     // One next step stays in the row. Everything else is in its menu.
     const row = (status: string) => article(html, 'Task ' + status).match(/<span class="fleet-row-actions">(.*?)<details class="message-menu fleet-menu">.*?<div class="flyout">(.*?)<\/div>/)!;
-    const names = (part: string) => [...part.matchAll(/<button [^>]*aria-label="[^"]+">([^<]+)<\/button>/g)].map(match => match[1]);
+    const names = (part: string) => [...part.matchAll(/<button [^>]*>(?:<span>)?([^<]+)(?:<\/span><span class="visually-hidden"> Task [\w-]+<\/span><kbd [^>]*>[^<]+<\/kbd>)?<\/button>/g)].map(match => match[1]);
     const buttons = (status: string) => [names(row(status)[1]), names(row(status)[2])];
     for (const status of ['queued', 'waiting-key', 'running']) expect(buttons(status)).toEqual([[], ['Pause', 'Stop', 'Remove']]);
     expect(buttons('paused')).toEqual([['Resume'], ['Stop', 'Remove']]);

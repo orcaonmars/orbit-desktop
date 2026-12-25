@@ -80,9 +80,9 @@ describe('fleet task list', () => {
   it('names each task action with the task', () => {
     const html = renderFleet({ snapshot: snapshot({ tasks: [task('a', 'running'), task('b', 'paused')] }) });
     expect(html).toContain('aria-label="Pause Task a">Pause</button>');
-    expect(html).toContain('aria-label="Stop Task a">Stop</button>');
+    expect(html).toContain('aria-keyshortcuts="Control+X"><span>Stop</span><span class="visually-hidden"> Task a</span><kbd aria-hidden="true">Ctrl+X</kbd></button>');
     expect(html).toContain('aria-label="Resume Task b">Resume</button>');
-    expect(html).toContain('aria-label="Remove Task b">Remove</button>');
+    expect(html).toContain('<span>Remove</span><span class="visually-hidden"> Task b</span><kbd aria-hidden="true">Ctrl+X twice</kbd></button>');
   });
 
   it('lets a long open log be skipped to the next task', () => {

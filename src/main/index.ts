@@ -68,6 +68,7 @@ import { historyNotice } from '../history-notice';
 import { fileErrorMessage, friendlyError, mainProblemMessage, reachErrorMessage, rendererGoneMessage, rendererUnresponsiveMessage,
   rewindCommitted, rewindEdited, rewindErrorMessage, screenErrorMarker } from '../friendly-error';
 import { whatsNewDecision } from '../whats-new';
+import { dot, WaitingSign } from './waiting-sign';
 import { nativeText, setNativeLanguage } from './native-text';
 import { defaultData, maskKey, SaveError, Storage, type HistoryStartup } from './storage';
 import { chatFileName, chatMarkdown, chatJson } from '../chat-export';
@@ -867,6 +868,14 @@ async function promptFor(thread: Thread) {
 type ReplyBranch = { parentId: string | null; previous?: string; hint?: string;
   comparison?: { originalId: string; candidateId: string } };
 
+const waiting = new WaitingSign({
+  title(text) { if (window && !window.isDestroyed()) window.setTitle(text); },
+  badge(count, text) {
+    if (offscreen || !window || window.isDestroyed()) return;
+    if (process.platform === 'win32') window.setOverlayIcon(count ? nativeImage.createFromBitmap(dot(), { width: 16, height: 16 }) : null, text);
+    else app.setBadgeCount(count);
+  },
+});
 const notices = new Notices({
   focused: () => Boolean(window && !window.isDestroyed() && window.isFocused()),
   system({ title, body, silent }, open) {
@@ -3570,6 +3579,8 @@ function makeWindow() {
     refreshTitle = refresh;
     result.once('closed', () => { refreshTitle = undefined; });
   }
+  // The page would put its own name back each time it loads.
+  result.on('page-title-updated', event => { event.preventDefault(); result.setTitle(waiting.title); });
   result.webContents.on('context-menu', (_event, params) => {
     const problem = () => {
       if (!result.isDestroyed()) void dialog.showMessageBox(result, { type: 'warning', title: 'Orbit', message: nativeText('Orbit could not save this picture.') });
@@ -4173,7 +4184,10 @@ async function ready() {
     version: app.getVersion(),
     onNotice: notice => notices.show(notice),
     onAnswered: target => notices.answered(target),
-    onChange: () => manualHistory.observe(() => requireFleet().snapshot()),
+    onChange: () => {
+      waiting.show(requireFleet().waiting);
+      manualHistory.observe(() => requireFleet().snapshot());
+    },
     directory: app.getPath('userData'),
     userData: app.getPath('userData'),
     // Fleet tasks share the chat browser and its guards, and only while web pages are on in Settings.
@@ -4197,6 +4211,7 @@ async function ready() {
   }));
   if (fixtureMode) fleet.useFixture(fleetFixture(Date.now()));
   if (!fixtureMode) await fleet.start().catch(() => diagnostics?.record('fleet-failed'));
+  waiting.show(fleet.waiting);
   if (!fixtureMode && !fleetLeadNativeProof) {
     if (process.platform === 'linux') void startLinuxBridge(false);
     else await startBridge().catch(() => undefined);

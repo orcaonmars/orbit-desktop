@@ -163,6 +163,38 @@ async function fleetWithKeysOnly(client, page, show) {
   await until(() => holds(page.locator('.fleet-lead-comment textarea')), 'The comment box did not get focus');
 }
 
+/** The task list on its own keys: move, look, approve, review, stop and remove. */
+async function taskListKeys(client, page, show) {
+  await show('fleet tasks');
+  await page.evaluate(() => { localStorage.removeItem('orbit-fleet-opened'); document.activeElement?.blur(); });
+  await show('fleet tasks');
+  const title = name => page.locator('.fleet-open', { hasText: name }), key = name => page.keyboard.press(name);
+  const at = name => until(() => holds(title(name)), 'The keys did not reach ' + name);
+  const answers = () => client.evaluate(({ app }) => app.flowProbe.taskAnswers());
+  await page.evaluate(() => document.activeElement?.blur());
+  await key('j'); await at('Rename the export');
+  await key('k'); await at('Rename the export');
+  await key('j'); await at('Update the field guide');
+  await page.waitForTimeout(600);
+  await key('a');
+  await until(async () => (await answers()).includes('fleetDecide fx-approve approval-1 true'), 'A did not approve');
+  await key('j'); await at('Correct the ferry times');
+  await key('Space'); await visible(page.getByText('src/ferries.ts'));
+  await key('Space'); await page.getByText('src/ferries.ts').waitFor({ state: 'detached' });
+  assert.ok(await page.locator('.fleet-group.ready', { hasText: 'Correct the ferry times' }).count(), 'A look with Space counted as a review');
+  await key('r'); await visible(page.getByText('src/ferries.ts'));
+  await key('j'); await at('Audit billing retries');
+  await key('Control+x');
+  await visible(page.getByText('Audit billing retries was stopped. Press Ctrl+X again to remove it.'));
+  await key('Control+x');
+  await until(async () => (await answers()).includes('fleetControl fx-task-1 remove'), 'A second Ctrl+X did not remove');
+  assert.equal((await answers()).filter(item => item.startsWith('fleetControl')).join(), 'fleetControl fx-task-1 stop,fleetControl fx-task-1 remove');
+  // Letters typed into an answer stay letters.
+  await page.locator('#fleet-question-fx-ask').focus();
+  await page.keyboard.type('jar');
+  assert.equal(await page.locator('#fleet-question-fx-ask').inputValue(), 'jar');
+}
+
 /** Listens the way a screen reader does: the nearest live region decides, and a hidden one says nothing. */
 const listen = page => page.evaluate(() => {
   const live = '[role="status"], [role="alert"], [role="log"], [aria-live="polite"], [aria-live="assertive"]';
@@ -293,4 +325,4 @@ async function focusStaysClearOfJumpToLatest(_client, page, show) {
   assert.deepEqual(problems, []);
 }
 
-export const keyboardChecks = [focusStaysClearOfJumpToLatest, openingAStepKeepsItsPlace, replyCostOpensOnFocus, refreshStaysWithItsModelField, everyControlIsReachable, dialogsKeepAndReturnFocus, setUpAndChatWithKeysOnly, fleetWithKeysOnly, changesAreAnnouncedOnce];
+export const keyboardChecks = [focusStaysClearOfJumpToLatest, openingAStepKeepsItsPlace, replyCostOpensOnFocus, refreshStaysWithItsModelField, everyControlIsReachable, dialogsKeepAndReturnFocus, setUpAndChatWithKeysOnly, fleetWithKeysOnly, taskListKeys, changesAreAnnouncedOnce];

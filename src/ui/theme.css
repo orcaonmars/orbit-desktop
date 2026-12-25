@@ -1254,6 +1254,7 @@ button.context-ring:hover { background:var(--surface-2); }
   min-height:33px; padding:var(--space-1) 0; border-bottom:1px solid var(--line); }
 .shortcuts-sheet dd { display:flex; gap:var(--space-1); margin:0; }
 .shortcuts-sheet kbd { font-size:var(--type-label); }
+.shortcuts-sheet .scroll h3 { margin:var(--space-5) 0 var(--space-2); font:600 var(--type-ui)/20px var(--ui-font); }
 .overlay { padding:var(--space-8) var(--space-4) var(--space-5); max-height:100vh; overflow:auto; }
 .image-viewer { padding:var(--space-6); }
 @media(max-width:760px) {
@@ -1487,6 +1488,8 @@ button.danger:hover { filter:brightness(1.06); }
 .fleet-open:hover strong { text-decoration:underline; text-underline-offset:3px; }
 .fleet-task-title .fleet-line { margin:0; color:var(--muted); font-size:var(--type-note); line-height:18px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 form.fleet-approval > .primary { justify-self:start; }
+.fleet-hint { margin-inline-start:auto; color:var(--faint); font-size:var(--type-note); }
+.fleet-row-actions > button > kbd { margin-inline-start:var(--space-2); padding:0; border:0; color:inherit; }
 .fleet-headline { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 var(--space-3); }
 .fleet-state > span { color:var(--muted); font-variant-numeric:tabular-nums; }
 .fleet-task-title .fleet-facts { display:flex; flex-wrap:wrap; gap:0 var(--space-3); color:var(--faint); }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { budgetUsedNote, spendCapNote, type FleetTask } from '../src/fleet-types';
-import { board, groupOf, needKind, steadyLine, summaryMs, workerColor, type Lines, type Places } from '../src/ui/fleet-board';
+import { needKind } from '../src/fleet-needs';
+import { board, groupOf, steadyLine, summaryMs, workerColor, type Lines, type Places } from '../src/ui/fleet-board';
 
 const task = (id: string, status: FleetTask['status'], extra: Partial<FleetTask> = {}): FleetTask => ({
   id, title: id, goal: 'g', provider: 'any', model: 'm', autonomy: 'review', maxTurns: 40, status, health: 'healthy', healthNote: '', checkpoint: '', turns: [],

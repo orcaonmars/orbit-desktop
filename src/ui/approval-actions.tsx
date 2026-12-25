@@ -22,7 +22,7 @@ export function approvalKey(event: Press, where: { typing: boolean; draft: boole
 }
 
 /** The numbered answers to a request. A risky one takes a second yes. */
-export function ApprovalActions({ feedback, setFeedback, confirming, setConfirming, requiresConfirmation, decide, approvalLabel, rejectLabel, noSelection, risks, command, standing, draft = false, escape = false, scoped = false, busy = false, noteLabel = uiText(en.approval_note) }: {
+export function ApprovalActions({ feedback, setFeedback, confirming, setConfirming, requiresConfirmation, decide, approvalLabel, rejectLabel, noSelection, risks, command, standing, draft = false, escape = false, scoped = false, busy = false, yesKeys = '1', noteLabel = uiText(en.approval_note) }: {
   feedback?: string; setFeedback: (value?: string) => void; confirming: boolean;
   setConfirming: (value: boolean) => void; requiresConfirmation: boolean;
   decide: (approved: boolean, confirmRisk?: boolean) => void;
@@ -37,6 +37,8 @@ export function ApprovalActions({ feedback, setFeedback, confirming, setConfirmi
   escape?: boolean;
   /** One of several cards: it takes no focus by itself, and keys count only inside it. */
   scoped?: boolean; busy?: boolean;
+  /** Every key that says yes here. The last one is shown when it isn't the number. */
+  yesKeys?: string;
   /** What the note asks for. Without one there is no note. */
   noteLabel?: string | null;
 }) {
@@ -87,8 +89,8 @@ export function ApprovalActions({ feedback, setFeedback, confirming, setConfirmi
       // The ends hold, so holding a key can't come round to the other answer.
       rows[rows.indexOf(event.target as HTMLButtonElement) + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
     }}>
-      <button type="button" className="primary" ref={approve} disabled={checkingRisk || noSelection || busy} aria-keyshortcuts="1"
-        onClick={event => { if (settled(event)) yes(); }}><span>{approvalLabel ?? uiText(en.approval_allow_once)}</span><kbd aria-hidden="true">1</kbd></button>
+      <button type="button" className="primary" ref={approve} disabled={checkingRisk || noSelection || busy} aria-keyshortcuts={yesKeys}
+        onClick={event => { if (settled(event)) yes(); }}><span>{approvalLabel ?? uiText(en.approval_allow_once)}</span><kbd aria-hidden="true">{yesKeys}</kbd></button>
       {standing && !requiresConfirmation && <button type="button" className="secondary" aria-keyshortcuts="2"
         onClick={event => { if (settled(event)) standing.allow(); }}><span>{standing.label}</span><kbd aria-hidden="true">2</kbd></button>}
       <button type="button" className="secondary" disabled={checkingRisk || busy} aria-keyshortcuts={escape ? '3 Escape' : '3'}

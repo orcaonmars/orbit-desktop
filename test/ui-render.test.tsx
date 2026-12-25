@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Connection, Thread } from '../src/shared';
 import { ChangePreview } from '../src/ui/diff';
 import { BranchArrows, CopyMessage, RetryMenu } from '../src/ui/message-actions';
+import { fleetKeys } from '../src/ui/fleet-shortcuts';
 import ShortcutsSheet from '../src/ui/shortcuts-sheet';
 import { shortcuts } from '../src/ui/shortcuts';
 import { TaskControls } from '../src/ui/task-controls';
@@ -60,8 +61,8 @@ describe('ShortcutsSheet', () => {
   it('lists every shortcut once with its keys', () => {
     const html = renderToStaticMarkup(<ShortcutsSheet close={nothing}/>);
     expect(html).toContain('aria-label="Keyboard shortcuts"');
-    expect(count(html, '<kbd>')).toBe(shortcutRows.length);
-    for (const { keys, label } of Object.values(shortcuts)) expect(html).toContain('<dt>' + label + '</dt><dd>' + keys.map(name => '<kbd>' + name + '</kbd>').join('') + '</dd>');
+    expect(count(html, '<kbd>')).toBe(shortcutRows.length + Object.keys(fleetKeys).length);
+    for (const { keys, label } of [...Object.values(shortcuts), ...Object.values(fleetKeys)]) expect(html).toContain('<dt>' + label + '</dt><dd>' + keys.map(name => '<kbd>' + name + '</kbd>').join('') + '</dd>');
   });
 });
 
