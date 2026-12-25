@@ -423,6 +423,8 @@ export interface AppData {
   updatable?: boolean;
   continuity?: ContinuitySettings;
   externalPolicy?: import('./preferences').Options['policy'];
+  /** Folders where tasks edit files without asking. Full access is never saved. */
+  editFolders?: import('./access').EditFolders;
   /** The owner's changes to the commands Orbit never runs. */
   neverRun?: import('./never-run').NeverRun;
   memory?: MemoryItem[];
@@ -544,6 +546,9 @@ export interface Orbit {
   setZoom(zoom: Zoom): Promise<Reply<void>>;
   create(mode: 'chat' | 'plan', options?: CreateChatOptions): Promise<Reply<Thread>>;
   closeTemporary(id: string): Promise<Reply<void>>;
+  /** Moves a task between Plan and Act. It starts nothing by itself. */
+  setMode(id: string, mode: 'plan' | 'act'): Promise<Reply<Thread>>;
+  setAccess(id: string, level: import('./access').Access): Promise<Reply<Thread>>;
   updateChat(id: string, action: 'pin' | 'archive' | 'project', value: boolean | string | null): Promise<Reply<Thread>>;
   setPersonal(settings: PersonalSettings): Promise<Reply<PersonalSettings>>;
   setUseMemory(value: boolean): Promise<Reply<void>>;
@@ -794,7 +799,8 @@ export interface Orbit {
   onPhone(listener: () => void): () => void;
   onThread(listener: (thread: Thread) => void): () => void;
   onStream(listener: (event: StreamEvent) => void): () => void;
-  onCommand(listener: (event: { threadId: string; delta: string }) => void): () => void;
+  /** `command` names one that runs without a card, and is empty once it ended. */
+  onCommand(listener: (event: { threadId: string; delta: string; command?: string }) => void): () => void;
 }
 declare global { interface Window { orbit: Orbit } }
 

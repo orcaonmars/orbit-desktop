@@ -15,6 +15,8 @@ export const shortcuts = {
   sidebar: { keys: ['Ctrl+B'], label: en.l10n_toggle_sidebar },
   canvas: { keys: ['Ctrl+.'], label: en.canvas },
   close: { keys: ['Ctrl+W'], label: en.keys_close_view },
+  mode: { keys: ['Ctrl+Shift+M'], label: en.mode_menu_keys },
+  'plan-act': { keys: ['Shift+Tab'], label: en.mode_cycle_keys },
   attach: { keys: ['Ctrl+U'], label: en.add_photos_and_files },
   voice: { keys: ['Ctrl+Shift+Space'], label: en.voice_typing },
   queue: { keys: ['Tab'], label: en.l10n_queue_a_follow_up_during_a_reply },

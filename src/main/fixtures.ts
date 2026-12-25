@@ -512,7 +512,7 @@ async function prepareRenderer(screen: FixtureScreen, files: Pick<FixtureFiles, 
     (await find('[aria-label="Edit message"]')).scrollIntoView({ block: 'center' });
   }
   if (screen === 'share') (await find('summary[aria-label="Share"]')).click();
-  if (screen === 'mode-menu') (await find('.mode-menu summary')).click();
+  if (screen === 'mode-menu') (await find('.mode-chip')).click();
   if (screen === 'add-menu') (await find('button[aria-label="Add to message"]')).click();
   if (screen === 'budget-paused' || screen === 'resumed') await find('.watch-status');
   if (screen === 'shortcuts') {
@@ -539,8 +539,8 @@ async function prepareRenderer(screen: FixtureScreen, files: Pick<FixtureFiles, 
     const bounds = menu.getBoundingClientRect();
     const items = [...menu.querySelectorAll('button')];
     if (!items.length || bounds.left < 0 || bounds.top < 0 || bounds.right > innerWidth ||
-        bounds.bottom > innerHeight || items.some(item => item.scrollWidth > item.clientWidth + 1 || item.offsetHeight > 42)) {
-      throw new Error('Composer menu items must fit on screen in one line.');
+        bounds.bottom > innerHeight || items.some(item => item.scrollWidth > item.clientWidth + 1 || item.offsetHeight > (screen === 'mode-menu' ? 72 : 42))) {
+      throw new Error('Composer menu items must fit on screen.');
     }
   }
   if (screen.startsWith('continuity')) {

@@ -129,7 +129,7 @@ async function setUpAndChatWithKeysOnly(client, page, show) {
   await until(() => page.evaluate(() => Boolean(document.activeElement.closest('.model-groups'))), 'ArrowDown did not enter the model list');
   await page.keyboard.press('Escape');
   assert.ok(await holds(page.locator('.model-chip')), 'Escape did not go back to the model button');
-  for (const [opener, menu] of [[button(page, 'Add to message'), '.add-menu'], [page.locator('.mode-menu summary'), '.mode-menu']]) {
+  for (const [opener, menu] of [[button(page, 'Add to message'), '.add-menu'], [page.locator('.mode-chip'), '.mode-menu']]) {
     await press(page, opener);
     await page.keyboard.press('ArrowDown');
     await until(() => page.evaluate(menu => Boolean(document.activeElement.closest(menu + ' .flyout')), menu), 'ArrowDown did not enter ' + menu);

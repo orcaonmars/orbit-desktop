@@ -9,6 +9,7 @@ import type { MessageMenuChoice, ReplyJournal, SendOptions } from '../shared';
 import { screenshotFile, screenshotResult } from '../screenshot-results';
 import { branchSession, sessionGuard, unreferencedUploads } from './session-branch';
 import { forkChat, externalKey, fontsFor, optionsFor, permissions, selectedModel, permissionFor } from '../preferences';
+import { accessLevels, rememberEdit, runsUnseen, stepPermission, withAccess } from '../access';
 import { hookFile, runHooks } from './hooks';
 import { actPlan, stillCurrentPlan, taskHookTrust, taskToolInMode } from './task-policy';
 import { app, crashReporter, Notification, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Tray, nativeImage, nativeTheme, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
@@ -322,6 +323,9 @@ const chatSync = new ChatSync({
 let phoneHost: PhoneHost | undefined;
 /** Tasks whose current work the phone started, so the desktop window is told when they change. */
 const phoneDriven = new Set<string>();
+/** Tasks with Full access. Only this window sets it, it is never saved, and work the phone started still asks. */
+export const fullAccess = new Set<string>();
+const hasFullAccess = (thread: Thread) => fullAccess.has(thread.id) && !phoneDriven.has(thread.id);
 
 function emitStream(event: StreamEvent) {
   window?.webContents.send('orbit:stream', event);
@@ -664,20 +668,21 @@ async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeo
   return performRead(scope, step.name as ToolName, step.params);
 }
 
-async function completeTool(thread: Thread, step: ToolStep, approved: boolean, feedback: string, run: ReturnType<typeof runBudget>, pageReceipt?: unknown) {
+async function completeTool(thread: Thread, step: ToolStep, approved: boolean, feedback: string, run: ReturnType<typeof runBudget>, pageReceipt?: unknown,
+  save: () => Promise<void> = persist) {
   if (step.status !== 'pending') throw new Error('This approval is no longer pending.');
   step.status = approved ? 'running' : 'rejected';
   if (!approved) {
     if (step.name === 'browser_action' && step.params.action === 'screenshot') openedPage(thread.id)?.preview.clear();
     appendToolResult(thread, step, 'The owner rejected this step. Do not request the same step again. Try another approach or ask the owner how to continue.' + (feedback ? ' Feedback: ' + feedback : ''));
-    await persist();
+    await save();
     return;
   }
   const cancellable = step.name === 'run_command' || step.name === 'delegate' || step.name === 'browse_page' || step.name === 'browser_action'
     || step.name === 'drive_app' || step.name.startsWith('mcp__');
   if (cancellable) commands.set(thread.id, new AbortController());
   try {
-    await persist();
+    await save();
     taskChanged(thread);
     if (!taskToolInMode(thread.mode, step.name) || permissionFor(thread.options, step.name) === 'deny')
       throw new Error('This tool is now blocked.');
@@ -703,7 +708,7 @@ async function completeTool(thread: Thread, step: ToolStep, approved: boolean, f
   } finally {
     if (cancellable) commands.delete(thread.id);
   }
-  await persist();
+  await save();
   taskChanged(thread);
 }
 
@@ -791,7 +796,7 @@ async function promptFor(thread: Thread) {
   return systemPrompt({
     persona: persona?.instructions, personal: state.personal, memory: state.memory, useMemory: state.useMemory,
     temporary: thread.temporary, instructions: project?.instructions, files,
-    thread: thread.mode === 'chat' ? ownPrompt : [ownPrompt, agentInstructions(thread.mode, await taskNotes(thread), milestone, thread.todos)].filter(Boolean).join('\n\n'),
+    thread: thread.mode === 'chat' ? ownPrompt : [ownPrompt, agentInstructions(thread.mode, await taskNotes(thread), milestone, thread.todos, thread.plan !== undefined)].filter(Boolean).join('\n\n'),
   });
 }
 
@@ -805,6 +810,11 @@ function notify(body: string, ...args: string[]) {
     toast.on('click', () => { window?.show(); window?.focus(); });
     toast.show();
   } catch { /* A notification failure must never change a completed reply. */ }
+}
+
+function pauseAtLimit(thread: Thread, assistant: Message) {
+  assistant.pausedAtLimit = true;
+  appendTurn(thread, { id: randomUUID(), role: 'assistant', status: 'done', text: 'I paused at the inspection limit. Send a message to continue.' });
 }
 
 export async function respond(thread: Thread, connection: Connection, branch?: ReplyBranch,
@@ -1065,7 +1075,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
         const external = mcpTool && reviewTool(mcpTool.tool, parseMcpArguments(step.params.arguments),
           permissionFor({ policy: runtime.data.externalPolicy }, externalKey(mcpTool.server, mcpTool.tool, mcpTool.config)), thread.workspace);
         if (external?.risks.length) step.risks = external.risks;
-        const policy = external ? external.permission : permissionFor(thread.options, step.name, runtime.data.approveReads);
+        const policy = external ? external.permission : stepPermission(thread.options, step.name, Boolean(runtime.data.approveReads), hasFullAccess(thread));
         try {
           if (!taskToolInMode(thread.mode, step.name)) throw new Error('This tool is not available in the current mode.');
           if (external?.stopped) throw new Error(external.stopped);
@@ -1153,7 +1163,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           }
           step.params = { url: checked.url, ...(step.params.new_tab === 'yes' ? { new_tab: 'yes' } : {}) };
           if (policy !== 'allow') break;
-          await completeTool(thread, step, true, '', budget);
+          await completeTool(thread, step, true, '', budget, undefined, runtime.save);
           continue;
         }
         if (step.name === 'drive_app') {
@@ -1187,7 +1197,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           }
           // Scrolling, going back and closing change nothing on the site, so they don't wait for approval.
           if (!quietBrowserActions.includes(action)) break;
-          await completeTool(thread, step, true, '', budget);
+          await completeTool(thread, step, true, '', budget, undefined, runtime.save);
           continue;
         }
         if (step.name === 'write_file' || step.name === 'edit_file') {
@@ -1199,7 +1209,8 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
             appendToolResult(thread, step, error instanceof Error && !('code' in error) ? error.message : 'Orbit could not preview the requested file.');
           }
           if (step.status !== 'pending' || policy !== 'allow' || requiresReview(step.changes![0].path)) break;
-          await completeTool(thread, step, true, '', budget);
+          await completeTool(thread, step, true, '', budget, undefined, runtime.save);
+          if (turn === 7) pauseAtLimit(thread, assistant);
           continue;
         }
         if (step.name === 'run_command') {
@@ -1210,22 +1221,24 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
               if (shell.blocked) throw new Error(shell.blocked);
               step.shell = true;
               step.risks = shell.risks;
-              break;
-            }
-            await (await taskWorkspace(thread)).resolve(review.command.path);
+            } else await (await taskWorkspace(thread)).resolve(review.command.path);
           } catch (error) {
             step.status = 'blocked';
             appendToolResult(thread, step, error instanceof Error && !('code' in error) ? error.message : 'This command’s path is unavailable.');
           }
-          // Neither a prior permission nor untrusted content can approve a command.
-          break;
+          // Only Full access runs a command unseen. A saved permission never does.
+          if (step.status === 'blocked' || policy !== 'allow' || !runsUnseen(String(step.params.command), step.risks)) break;
+          window?.webContents.send('orbit:command', { threadId: thread.id, delta: '', command: step.params.command });
+          try { await completeTool(thread, step, true, '', budget, undefined, runtime.save); }
+          finally { window?.webContents.send('orbit:command', { threadId: thread.id, delta: '', command: '' }); }
+          if (step.status === 'interrupted') break;
+          // A long command can use up the time one reply has.
+          if (turn === 7 || signal.aborted && !controller.signal.aborted && !budget.elapsed()) pauseAtLimit(thread, assistant);
+          continue;
         }
         if (policy !== 'allow') break;
-        await completeTool(thread, step, true, '', budget);
-        if (turn === 7) {
-          assistant.pausedAtLimit = true;
-          appendTurn(thread, { id: randomUUID(), role: 'assistant', status: 'done', text: 'I paused at the inspection limit. Send a message to continue.' });
-        }
+        await completeTool(thread, step, true, '', budget, undefined, runtime.save);
+        if (turn === 7) pauseAtLimit(thread, assistant);
       } catch (error) {
         const stalled = watch.stalled && !controller.signal.aborted;
         if (budget.elapsed()) {
@@ -1882,6 +1895,33 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const thread = state.threads.find(item => item.id === id);
     if (thread) await discardTemporary(thread);
   });
+  channel('setMode', async (id, mode) => {
+    const thread = findThread(id);
+    if (mode !== 'plan' && mode !== 'act') throw new Error('Choose Plan or Act.');
+    if (thread.mode === 'chat') throw new Error('Start a new task to plan or act.');
+    if (replyBusy(thread) || thread.steps?.some(step => step.status === 'pending' || step.status === 'running'))
+      throw new Error('Finish this step before changing the mode.');
+    if (mode === 'act' && !thread.workspace) throw new Error('Open a folder to use Act.');
+    if (thread.mode === mode) return thread;
+    thread.mode = mode;
+    // Only Start accepts a plan.
+    delete thread.plan;
+    await persist();
+    taskChanged(thread);
+    return thread;
+  });
+  // Only the main window reaches this. Nothing a phone or a model can ask for leads here.
+  channel('setAccess', async (id, level) => {
+    const thread = findThread(id);
+    if (!accessLevels.some(item => item === level)) throw new Error('Choose what the task may do.');
+    if (thread.mode === 'chat' || !thread.workspace || !thread.workspaceId) throw new Error('Open a folder first.');
+    if (level === 'full') { fullAccess.add(thread.id); return thread; }
+    fullAccess.delete(thread.id);
+    thread.options = withAccess(thread.options, level as 'ask' | 'edit');
+    state.editFolders = rememberEdit(state.editFolders, thread.workspaceId, thread.workspace, level === 'edit');
+    await persist();
+    return thread;
+  });
   channel('updateChat', async (id, action, value) => {
     const thread = findThread(id);
     if (thread.temporary) throw new Error('This temporary chat will not be saved.');
@@ -2219,6 +2259,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const scope = await Workspace.open(selection.filePaths[0]);
     thread.workspace = scope.directory;
     thread.workspaceId = scope.id;
+    if (state.editFolders?.[scope.id] === scope.directory) thread.options = withAccess(thread.options, 'edit');
     try { thread.instructions = await projectNotes(app.getPath('userData'), scope) || undefined; } catch { /* Optional notes are absent or inaccessible. */ }
     await persist();
     return thread;
@@ -3307,6 +3348,8 @@ function makeWindow() {
   result.once('closed', () => void finishRemoval());
   result.webContents.on('did-start-loading', () => void finishRemoval());
   result.webContents.on('did-start-loading', disableDrive);
+  // A reloaded window shows no Full access, so none is left.
+  result.webContents.on('did-start-loading', () => fullAccess.clear());
   result.webContents.on('did-start-loading', () => historyReview.cancel());
   result.webContents.on('render-process-gone', () => historyReview.cancel());
   result.once('closed', () => historyReview.cancel());
