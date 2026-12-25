@@ -80,6 +80,8 @@ export interface TaskSnapshot extends TaskSummary {
   messages: MessageView[];
   steps: StepView[];
   todos?: { text: string; state: string }[];
+  /** Messages that wait for the task's next step, oldest first. */
+  queued?: string[];
   planReady: boolean;
   /** Present while a plan is ready: send it with task.act to start exactly this plan. */
   planRevision?: string;

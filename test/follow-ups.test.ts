@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { ComposerDrafts } from '../src/main/composer-drafts';
-import { changeQueue, nextFollowUp, restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } from '../src/main/follow-ups';
+import { changeQueue, nextFollowUp, PhoneQueue, queueFromPhone, restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } from '../src/main/follow-ups';
 import { decodeHistory, defaultData } from '../src/main/history-codec';
 import { draftSlot } from '../src/draft-cache';
 import { maxQueued, type Thread } from '../src/shared';
@@ -114,4 +114,31 @@ it('keeps a message that could not be sent in front, and only the owner lets it 
   // Between steps only: a finished reply sends it in the window's own way.
   thread.messages.pop();
   expect(nextFollowUp(thread)).toBeUndefined();
+});
+
+it('sends what a phone queued once the task rests, but not after a stop', async () => {
+  const thread = chat();
+  queueFromPhone(thread, ' From the phone ');
+  expect(thread).toMatchObject({ queued: ['From the phone'], queuedByPhone: ['From the phone'] });
+  expect((await open(disk(thread))).thread.queuedByPhone).toEqual(['From the phone']);
+  let busy = true, held = 0;
+  const send = vi.fn(async (_thread: Thread, _text: string): Promise<void> => { throw new Error('Choose a workspace folder first.'); });
+  const queue = new PhoneQueue({ threads: () => [thread], busy: () => busy, send, held: () => { held++; } });
+  for (let i = 0; i < 5; i++) queue.check();
+  busy = false;
+  thread.messages.at(-1)!.status = 'cancelled';
+  for (let i = 0; i < 5; i++) queue.check();
+  expect(send).not.toHaveBeenCalled();
+  // The window gets two seconds to send it first.
+  thread.messages.at(-1)!.status = 'done';
+  queue.check(); queue.check();
+  expect(send).not.toHaveBeenCalled();
+  queue.check();
+  expect(send).toHaveBeenCalledWith(thread, 'From the phone');
+  await vi.waitFor(() => expect(held).toBe(1));
+  // It failed, so it is the owner's to send now.
+  for (let i = 0; i < 5; i++) queue.check();
+  expect(send).toHaveBeenCalledTimes(1);
+  changeQueue(thread, 'remove', 'From the phone');
+  expect(thread.queuedByPhone).toBeUndefined();
 });

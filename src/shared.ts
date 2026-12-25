@@ -332,7 +332,9 @@ export interface ReplyJournal {
 export const maxQueued = 10;
 /** 'add-now' and 'now' go out at once: a new text, or one that waits already. */
 export type QueueChange = 'add' | 'add-now' | 'now' | 'remove' | 'hold';
-export type Queue = Pick<Thread, 'queued' | 'queueHeld'>;
+export type Queue = Pick<Thread, 'queued' | 'queueHeld' | 'queuedByPhone'>;
+/** What a paired phone just did in a task that now runs because of it. */
+export type PhoneAction = 'message' | 'plan' | 'approved' | 'rejected';
 
 export interface Thread extends Partial<ChatTree> {
   resume?: ReplyJournal;
@@ -340,6 +342,8 @@ export interface Thread extends Partial<ChatTree> {
   queued?: string[];
   /** The one of them that could not be sent. It and what follows wait until the owner sends or removes it. */
   queueHeld?: string;
+  /** Those of them that came from a paired phone. */
+  queuedByPhone?: string[];
   /** A follow-up that was not sent, kept here until the message box has saved it. Never sent on its own. */
   heldFollowUp?: string;
   options?: import('./preferences').Options;
@@ -837,6 +841,8 @@ export interface Orbit {
   phoneRevoke(id: string): Promise<Reply<PhoneStatus>>;
   phoneAddFolder(): Promise<Reply<PhoneStatus>>;
   phoneRemoveFolder(id: string): Promise<Reply<PhoneStatus>>;
+  /** A phone started or decided something in a task. Without an action, what came of it has ended. */
+  onPhoneAction(listener: (threadId: string, action?: PhoneAction) => void): () => void;
   onPhone(listener: () => void): () => void;
   onThread(listener: (thread: Thread) => void): () => void;
   onStream(listener: (event: StreamEvent) => void): () => void;

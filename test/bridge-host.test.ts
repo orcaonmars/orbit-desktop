@@ -10,6 +10,7 @@ import { DeskClient } from '../src/main/bridge/client';
 import { PhoneHost, stepView, summary } from '../src/main/bridge/host';
 import { generateKeyPair } from '../src/main/bridge/noise';
 import { decodeQr } from '../src/main/bridge/protocol';
+import { queueFromPhone } from '../src/main/follow-ups';
 import type { Thread, ToolStep } from '../src/shared';
 
 let root: string | undefined;
@@ -105,6 +106,33 @@ describe('phone decision scope', () => {
     threads = [{ ...task, steps: [step] }, { ...task, steps: [step] }];
     await expect(host.decide('t', 's', true, '', true)).rejects.toThrow();
     expect(decisions).toBe(0);
+  });
+});
+
+describe('messages while a task works', () => {
+  it('queues them, and refuses with a reason when no more can wait', async () => {
+    const thread: Thread = { id: 't', title: 'T', mode: 'act', updated: 1, messages: [], workspace: '/w/site' };
+    let busy = true, sent = 0;
+    const host = new PhoneHost({
+      threads: () => [thread], busy: () => busy, allows: () => true,
+      name: () => 'Desktop', version: () => '1', create: async () => thread,
+      send: async () => { sent++; }, act: async () => undefined, stop: () => undefined, publish: () => undefined, decide: async () => undefined,
+      queue: async (item, text) => { queueFromPhone(item, text); },
+    });
+    await host.send('t', 'Check the links too.');
+    expect(host.snapshot('t').queued).toEqual(['Check the links too.']);
+    for (let i = 1; i < 10; i++) await host.send('t', 'More ' + i);
+    await expect(host.send('t', 'One too many')).rejects.toThrow('Up to 10 messages can wait.');
+    expect(sent).toBe(0);
+    // A step that waits for approval counts as work as well.
+    busy = false;
+    delete thread.queued;
+    thread.steps = [{ id: 's', name: 'run_command', params: { command: 'ls' }, status: 'pending' }];
+    await host.send('t', 'Then stop.');
+    expect(thread.queued).toEqual(['Then stop.']);
+    thread.steps = [];
+    await host.send('t', 'Now.');
+    expect(sent).toBe(1);
   });
 });
 

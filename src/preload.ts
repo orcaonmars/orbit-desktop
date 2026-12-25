@@ -2,7 +2,7 @@ import type { DictationEvent } from './dictation-types';
 import type { DriveView } from './drive-types';
 import { fleetLeadNativeProof } from './fleet-lead-native-proof';
 import { contextBridge, ipcRenderer } from 'electron';
-import type { Allowed, OllamaProgress, Orbit, StreamEvent, Thread } from './shared';
+import type { Allowed, OllamaProgress, Orbit, PhoneAction, StreamEvent, Thread } from './shared';
 
 // A one-way visual hint, with no native controls exposed to the page.
 ipcRenderer.on('orbit:mica', (_event, enabled) => {
@@ -309,6 +309,11 @@ const orbit: Orbit = {
   phoneRevoke: id => ipcRenderer.invoke('orbit:phoneRevoke', id),
   phoneAddFolder: () => ipcRenderer.invoke('orbit:phoneAddFolder'),
   phoneRemoveFolder: id => ipcRenderer.invoke('orbit:phoneRemoveFolder', id),
+  onPhoneAction(listener) {
+    const handle = (_event: unknown, id: string, action?: PhoneAction) => listener(id, action);
+    ipcRenderer.on('orbit:phoneAction', handle);
+    return () => { ipcRenderer.removeListener('orbit:phoneAction', handle); };
+  },
   onPhone(listener) {
     const handler = () => listener();
     ipcRenderer.on('orbit:phone', handler);

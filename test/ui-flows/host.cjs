@@ -365,7 +365,7 @@ const scenes = flow === 'accessibility' || flow === 'pictures';
 const sceneHost = {
   app, state, phone,
   replace:(name,fn)=>{ ipcMain.removeHandler('orbit:'+name); register(name, async (...args)=>{ try { return {ok:true,value:await fn(...args)}; } catch(error) { return {ok:false,error:error.message}; } }); },
-  send:(name,value)=>window.webContents.send('orbit:'+name,value),
+  send:(name,...values)=>window.webContents.send('orbit:'+name,...values),
 };
 if (scenes) require('./accessibility-host.cjs')(sceneHost);
 if (flow === 'pictures') require('./pictures-host.cjs').scenes(sceneHost);
