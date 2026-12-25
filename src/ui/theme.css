@@ -311,6 +311,9 @@ p,h1,h2,h3 { margin:0; }
 .working-line { display:flex; align-items:center; gap:var(--space-2); min-width:0; margin:0 var(--space-4) var(--space-2);
   color:var(--muted); font-size:var(--type-note); line-height:20px; container:working / inline-size; }
 .working-line > :first-child,.working-line .mark { display:flex; }
+.working-quiet { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); margin-bottom:var(--space-2);
+  padding:var(--space-1) var(--space-2) var(--space-1) var(--space-4); border:1px solid var(--line); border-radius:var(--radius-control); background:var(--surface); font-size:var(--type-ui); }
+.working-quiet p { margin:0; }
 .working-words { display:grid; min-width:0; }
 .working-words > * { grid-area:1 / 1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; animation:words-in var(--motion-follow) linear; }
 .working-was { animation:words-out var(--motion-follow) linear forwards; }

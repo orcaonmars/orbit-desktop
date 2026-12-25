@@ -2603,3 +2603,7 @@ export const working_tabs = "Changing tabs";
 export const working_using = "Using {0}";
 export const working_stop = "{0} to stop";
 export const worked_for = "Worked for {0}";
+export const retrying_in = "Retrying in {0} s (attempt {1} of {2})";
+export const retrying_spoken = "Retrying, attempt {0} of {1}";
+export const retrying_cause = "{0}. The model stopped responding.";
+export const no_response_for = "No response for {0} s. Still waiting.";

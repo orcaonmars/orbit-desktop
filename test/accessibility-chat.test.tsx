@@ -79,7 +79,7 @@ describe('reasoning disclosure', () => {
   });
 
   it('shows no toggle and one live region while still thinking', () => {
-    const html = renderToStaticMarkup(<WorkingLine run={{}}/>);
+    const html = renderToStaticMarkup(<WorkingLine run={{}} stop={() => {}}/>);
     expect(html).not.toContain('<button');
     expect(html.match(/role="status"/g)).toHaveLength(1);
   });

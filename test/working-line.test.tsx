@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { RunStep } from '../src/shared';
-import { elapsedText, nextLine, spoken, WorkedFor, workingTitle, wordsStay, type Line, type Run } from '../src/ui/working-line';
+import { elapsedText, nextLine, quietSeconds, spoken, WorkedFor, workingTitle, wordsStay, type Line, type Run } from '../src/ui/working-line';
 
 const step = (name: RunStep['name'], params: Record<string, string | number> = {}, count = 1) => ({ name, params, count });
 /** Everything the line shows from `from` to `to`, one look every 100 ms. */
@@ -59,8 +59,28 @@ describe('the working line', () => {
     expect(watch({ before: 60_000 }, 1_000_000, 1_004_000).line!.ms).toBe(64_000);
   });
 
+  it('counts down to a retry, and says why before the last one', () => {
+    const run: Run = {};
+    const { seen, line } = watch(run, 0, 12_000, undefined, now => { if (now === 2000) run.watch = { restarts: 1, retryAt: 10_000 }; });
+    expect(seen.slice(2, 5)).toEqual([{ now: 2000, words: 'Retrying in 8 s (attempt 2 of 3)' }, { now: 3000, words: 'Retrying in 7 s (attempt 2 of 3)' }, { now: 4000, words: 'Retrying in 6 s (attempt 2 of 3)' }]);
+    expect(seen.at(-1)).toEqual({ now: 10_000, words: 'Thinking' });
+    expect(line!.quiet).toBe(0);
+    const last = nextLine(undefined, { watch: { restarts: 2, retryAt: 10_000 } }, 2000)!;
+    expect(last.words).toBe('Retrying in 8 s (attempt 3 of 3). The model stopped responding.');
+    expect(spoken({ ...last, retry: true })).toBe('Retrying, attempt 3 of 3. The model stopped responding.');
+  });
+
+  it('says that a model is quiet after 20 s, but not during a step or a retry', () => {
+    expect([0, 19_999, 20_000, 39_000, 61_000].map(now => quietSeconds({}, 0, now))).toEqual([0, 0, 20, 20, 60]);
+    expect(quietSeconds({ heard: 15_000 }, 0, 30_000)).toBe(0);
+    expect(quietSeconds({ step: step('run_command') }, 0, 90_000)).toBe(0);
+    expect(quietSeconds({ step: { ...step('run_command'), ended: 60_000 } }, 0, 90_000)).toBe(20);
+    expect(quietSeconds({ watch: { restarts: 1, retryAt: 95_000 } }, 0, 90_000)).toBe(0);
+    expect(quietSeconds({ watch: { restarts: 1, retryAt: 95_000 } }, 0, 100_000)).toBe(0);
+  });
+
   it('says a step once and keeps saying that the work goes on', () => {
-    const line = (ms: number, words = 'Thinking') => spoken({ run: {}, began: 0, words, since: 0, ms });
+    const line = (ms: number, words = 'Thinking') => spoken({ run: {}, began: 0, words, since: 0, ms, quiet: 0 });
     const said = Array.from({ length: 16 }, (_, second) => line(second * 1000));
     expect(said.slice(0, 5)).toEqual(['', '', '', '', '']);
     expect(said.filter((text, index) => index && text !== said[index - 1])).toHaveLength(3);

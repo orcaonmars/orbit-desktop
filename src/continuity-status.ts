@@ -8,6 +8,8 @@ export function restartNote(stallSeconds: number): string {
   return `No response for ${stallSeconds} seconds. Orbit is asking the model to continue.`;
 }
 
+/** How many times one user message may be retried after a stall before Orbit stops. */
+export const stallRetries = 2;
 /** The first wait before a retry; each later retry waits twice as long. */
 export const retryBaseMs = 30_000;
 /** No retry waits longer than this. */

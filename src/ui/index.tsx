@@ -540,7 +540,8 @@ function App() {
     });
     const unsubscribe = window.orbit.onStream((event: StreamEvent) => {
       if (stream.current.threadId !== event.threadId) return;
-      if (event.watch) setWatch(event.watch);
+      if (event.watch) { stream.current.watch = event.watch; setWatch(event.watch); }
+      if (event.waiting === undefined) stream.current.heard = Date.now();
       if (event.photoProgress || event.done) setPhotoProgress(event.photoProgress);
       if (event.waiting !== undefined || event.done) setWaitingForModel(event.waiting === true);
       if (event.step) stream.current.step = event.step;
@@ -2046,9 +2047,8 @@ function App() {
                 aria-label={thread?.model ?? connection?.model ?? uiText(en.orbit)}>
                 <span className="assistant-marker">{streamText && <Mark/>}</span>
                 <div className="answer">
-                  {watch && <ReplyWatch message={{ status: 'streaming', ...watch }} settings={data.continuity ?? defaultContinuity} retryAt={watch.retryAt} resend={watch.resend}/>}
+                  {watch && !watch.retryAt && <ReplyWatch message={{ status: 'streaming', ...watch }} settings={data.continuity ?? defaultContinuity} resend={watch.resend}/>}
                   {photoProgress && <Suspense fallback={null}><PhotoBatches progress={photoProgress}/></Suspense>}
-                  {waitingForModel && <p className="muted">{uiText(en.still_waiting_for_the_model)}</p>}
                   {destination?.webSearch
                     ? streamText ? <div ref={replyEntry} className="web-answer-text">{streamText}</div> : <p role="status">{uiText(en.waiting_for_search_results)}</p>
                     : streamText && <><ThoughtLine text={streamThinking}/><div ref={replyEntry} className="markdown"><RenderMessage text={streamText} streaming/></div></>}
@@ -2091,7 +2091,7 @@ function App() {
                 setQueue(items => items.filter(entry => entry !== item));
                 if (thread) returnText(thread, item.value, true); focusComposer();
               }}>{uiText(en.edit)}</button></div>)}</div>
-            {lineNeeded.current && <Suspense fallback={null}><WorkingLine run={visiblePending && comparing !== thread?.id ? stream.current : undefined}/></Suspense>}
+            {lineNeeded.current && <Suspense fallback={null}><WorkingLine run={visiblePending && comparing !== thread?.id ? stream.current : undefined} stop={() => void window.orbit.stop(pending!)}/></Suspense>}
             <form className="composer" onSubmit={event => { event.preventDefault(); void submit(); }}>
               {token && <ComposerMenu label={token.kind === 'command' ? uiText(en.commands) : uiText(en.files_and_folders)} options={menuOptions} selected={menuSelected}
                 empty={token.kind === 'command' ? uiText(en.composer_no_commands, token.query) : mentionFiles ? uiText(en.composer_no_matching_files) : uiText(en.composer_reading_folder)}

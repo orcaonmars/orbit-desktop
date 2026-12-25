@@ -73,6 +73,12 @@ export const screens = {
   } },
   'streaming reply': { route: 'chat', open: async page => { await ask(page); await visible(page.locator('.assistant-row[aria-busy="true"] .markdown strong')); } },
   'a step at work': { route: 'chat', scene: 'step', open: async page => { await ask(page); await visible(page.locator('.working-line').getByText('Running npm test')); } },
+  'a model that stays quiet': { route: 'chat', scene: 'quiet', open: async page => {
+    await ask(page); await visible(page.locator('.working-line'));
+    await page.evaluate(() => { const now = Date.now; Date.now = () => now() + 21_000; });
+    await visible(page.getByText('No response for 20 s. Still waiting.'));
+  } },
+  'the last retry': { route: 'chat', scene: 'retry', open: async page => { await ask(page); await visible(page.locator('.working-line').getByText('attempt 3 of 3')); } },
   'the end of a longer turn': { route: 'chat', scene: 'worked', open: page => visible(page.getByText('Worked for 2m 5s')) },
   'queued follow-up': { route: 'chat', open: async page => {
     await ask(page); await visible(page.locator('.assistant-row[aria-busy="true"] .markdown strong'));
