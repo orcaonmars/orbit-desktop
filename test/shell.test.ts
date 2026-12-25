@@ -34,10 +34,8 @@ it('refuses commands that change .git and leaves the ones that read it', () => {
 });
 
 it('explains failures that come from the sandbox and no others', () => {
-  expect(sandboxLimit('Error: spawn EPERM\n    at ChildProcess.spawn')).toContain('Vitest, Jest and Vite');
-  expect(sandboxLimit('Error: spawnSync C:\\Program Files\\nodejs\\node.exe EPERM')).toContain('own terminal');
   expect(sandboxLimit('curl: (35) schannel: AcquireCredentialsHandle failed: SEC_E_NO_CREDENTIALS (0x8009030e)')).toContain('https');
-  for (const other of ['EPERM: operation not permitted, unlink a.txt', 'Error: spawn ENOENT', '2 tests failed', '']) expect(sandboxLimit(other)).toBeUndefined();
+  for (const other of ['EPERM: operation not permitted, unlink a.txt', 'Error: spawn EPERM', 'Error: spawn ENOENT', '2 tests failed', '']) expect(sandboxLimit(other)).toBeUndefined();
 });
 
 it('never runs elevated commands', () => {

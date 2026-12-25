@@ -6,13 +6,14 @@ import { networkInterfaces } from 'node:os';
 import { Workspace } from './workspace';
 
 /**
- * Task commands run under a write-restricted Windows token. Reads work as usual, but a write
- * succeeds only where Orbit's sandbox SID is also allowed: the task folder, Orbit's sandbox temp folder,
- * and the few places Windows opens to everyone. The user's other files, the registry and other programs'
- * folders can't be written by the command or anything it starts, and the project's `.git` and `.orbit` are locked.
- * Windows does not hold such a token back from deleting: files elsewhere that the user may delete can be removed. With the network off, the command and all its
- * programs share a job that Windows holds to one byte a second, so no connection to another machine can open.
- * Programs on this PC can still talk to each other. No administrator rights or drivers are needed.
+ * Task commands run at Windows' low integrity level. Reads and the network work as usual, but Windows lets a low
+ * program write, rename or delete only what is labeled low: the task folder and Orbit's sandbox temp folder, which
+ * Orbit labels, and the few places Windows keeps for low programs. The user's other files, the registry and other
+ * programs can't be changed, moved or deleted by the command or anything it starts, and the project's `.git` and
+ * `.orbit` keep the normal label, so they are locked too. Programs in the sandbox start and talk to each other as
+ * usual, so test runners such as Vitest and Jest work. With the network off, the command and all its programs share
+ * a job that Windows holds to one byte a second, so no connection to another machine can open. Programs on this PC
+ * can still talk to each other. No administrator rights or drivers are needed.
  */
 /** Derive the scope from the volume and directory identity, not a reusable folder name. */
 export function workspaceSid(id: string) {
@@ -37,7 +38,7 @@ export interface CommandSandbox {
 const copyCaches = { YARN_CACHE_FOLDER: 'yarn-cache', npm_config_store_dir: 'pnpm-store', UV_CACHE_DIR: 'uv-cache', NUGET_PACKAGES: 'nuget', GRADLE_USER_HOME: 'gradle',
   GOCACHE: 'go-build', GOMODCACHE: 'go-mod', CARGO_HOME: 'cargo' };
 
-/** The launcher, compiled by PowerShell each time. It starts one process with the restricted token and returns its exit code. */
+/** The launcher, compiled by PowerShell each time. It starts one process at low integrity and returns its exit code. It also labels folders. */
 export const launcherSource = String.raw`
 using System;
 using System.ComponentModel;
@@ -53,19 +54,22 @@ public static class OrbitSandbox {
   [StructLayout(LayoutKind.Sequential)] struct NetRate { public ulong most; public uint flags; public byte tag; }
   [StructLayout(LayoutKind.Sequential)] struct ProcessInfo { public IntPtr process, thread; public int processId, threadId; }
   [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
-  [DllImport("advapi32.dll", SetLastError = true)] static extern bool CreateRestrictedToken(IntPtr token, uint flags, uint disableCount, IntPtr disable, uint deleteCount, IntPtr delete, uint restrictCount, SidAndAttributes[] restrict, out IntPtr result);
+  [DllImport("advapi32.dll", SetLastError = true)] static extern bool CreateRestrictedToken(IntPtr token, uint flags, uint disableCount, SidAndAttributes[] disable, uint deleteCount, IntPtr delete, uint restrictCount, IntPtr restrict, out IntPtr result);
   [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool ConvertStringSidToSid(string sid, out IntPtr result);
-  [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool ConvertSidToStringSid(IntPtr sid, out string text);
-  [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetTokenInformation(IntPtr token, int kind, IntPtr info, int length, out int needed);
-  [DllImport("advapi32.dll", SetLastError = true)] static extern bool SetTokenInformation(IntPtr token, int kind, ref IntPtr info, int length);
+  [DllImport("advapi32.dll", SetLastError = true)] static extern int GetLengthSid(IntPtr sid);
+  [DllImport("advapi32.dll", SetLastError = true)] static extern bool SetTokenInformation(IntPtr token, int kind, ref SidAndAttributes info, int length);
   [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool ConvertStringSecurityDescriptorToSecurityDescriptor(string sddl, int revision, out IntPtr descriptor, IntPtr size);
-  [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetSecurityDescriptorDacl(IntPtr descriptor, out bool present, out IntPtr dacl, out bool defaulted);
+  [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool ConvertSecurityDescriptorToStringSecurityDescriptor(IntPtr descriptor, int revision, uint info, out string sddl, out int length);
+  [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetSecurityDescriptorSacl(IntPtr descriptor, out bool present, out IntPtr sacl, out bool defaulted);
+  [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] static extern int GetNamedSecurityInfo(string name, int type, uint info, IntPtr owner, IntPtr group, IntPtr dacl, IntPtr sacl, out IntPtr descriptor);
+  [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] static extern int SetNamedSecurityInfo(string name, int type, uint info, IntPtr owner, IntPtr group, IntPtr dacl, IntPtr sacl);
   [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool CreateProcessAsUser(IntPtr token, string application, StringBuilder command, IntPtr processAttributes, IntPtr threadAttributes, bool inherit, uint flags, IntPtr environment, string directory, ref StartupInfo startup, out ProcessInfo info);
   [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
   [DllImport("kernel32.dll")] static extern IntPtr GetStdHandle(int which);
   [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
   [DllImport("kernel32.dll")] static extern bool GetExitCodeProcess(IntPtr handle, out uint code);
   [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+  [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr memory);
   [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr CreateJobObject(IntPtr attributes, string name);
   [DllImport("kernel32.dll", SetLastError = true)] static extern bool SetInformationJobObject(IntPtr job, int kind, ref NetRate info, int length);
   [DllImport("kernel32.dll", SetLastError = true)] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
@@ -73,19 +77,6 @@ public static class OrbitSandbox {
   [DllImport("kernel32.dll", SetLastError = true)] static extern uint ResumeThread(IntPtr thread);
 
   static Exception Failed(string step) { return new Exception(step + ": " + new Win32Exception().Message); }
-
-  // The logon SID guards the window station and desktop. A write-restricted process needs it to start.
-  static IntPtr LogonSid(IntPtr token) {
-    int needed; GetTokenInformation(token, 2, IntPtr.Zero, 0, out needed);
-    IntPtr buffer = Marshal.AllocHGlobal(needed);
-    if (!GetTokenInformation(token, 2, buffer, needed, out needed)) throw Failed("Token groups");
-    int count = Marshal.ReadInt32(buffer), size = Marshal.SizeOf(typeof(SidAndAttributes));
-    for (int i = 0; i < count; i++) {
-      var group = (SidAndAttributes)Marshal.PtrToStructure(new IntPtr(buffer.ToInt64() + IntPtr.Size + i * size), typeof(SidAndAttributes));
-      if ((group.Attributes & 0xC0000000) == 0xC0000000) return group.Sid;
-    }
-    throw new Exception("This Windows session has no logon SID.");
-  }
 
   // JobObjectNetRateControlInformation. A limit of 0 would mean none, so 1 byte a second is the least there is.
   static IntPtr OfflineJob() {
@@ -96,22 +87,38 @@ public static class OrbitSandbox {
     return job;
   }
 
-  public static int Run(string application, string commandLine, string directory, string[] sids, bool offline) {
-    IntPtr token, restricted, descriptor, dacl; bool present, defaulted;
+  // SE_FILE_OBJECT and LABEL_SECURITY_INFORMATION. A protected label doesn't take the label of the folder above.
+  const int File = 1; const uint LabelInfo = 0x10, ProtectedLabel = 0x40000000;
+
+  /** Gives a file or folder this mandatory label ACE, unless it has it already. Windows passes it on to what is inside. */
+  public static bool Label(string path, string ace, bool protect) {
+    IntPtr descriptor, wanted, sacl; bool present, defaulted; string now; int length;
+    int error = GetNamedSecurityInfo(path, File, LabelInfo, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, out descriptor);
+    if (error != 0) throw new Win32Exception(error);
+    bool read = ConvertSecurityDescriptorToStringSecurityDescriptor(descriptor, 1, LabelInfo, out now, out length);
+    LocalFree(descriptor);
+    if (read && now != null && now.Contains(ace) && (!protect || now.StartsWith("S:P"))) return false;
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptor("S:" + ace, 1, out wanted, IntPtr.Zero)) throw Failed("Label");
+    GetSecurityDescriptorSacl(wanted, out present, out sacl, out defaulted);
+    error = SetNamedSecurityInfo(path, File, LabelInfo | (protect ? ProtectedLabel : 0), IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, sacl);
+    LocalFree(wanted);
+    if (error != 0) throw new Win32Exception(error);
+    return true;
+  }
+
+  public static int Run(string application, string commandLine, string directory, bool offline) {
+    IntPtr token, low, administrators, level;
     // TOKEN_ASSIGN_PRIMARY | TOKEN_DUPLICATE | TOKEN_QUERY | TOKEN_ADJUST_DEFAULT
     if (!OpenProcessToken(GetCurrentProcess(), 0x0001 | 0x0002 | 0x0008 | 0x0080, out token)) throw Failed("Open token");
-    var restrict = new SidAndAttributes[sids.Length + 1];
-    for (int i = 0; i < sids.Length; i++) if (!ConvertStringSidToSid(sids[i], out restrict[i].Sid)) throw Failed("SID");
-    restrict[sids.Length].Sid = LogonSid(token);
-    string logon; ConvertSidToStringSid(restrict[sids.Length].Sid, out logon);
-    // DISABLE_MAX_PRIVILEGE | WRITE_RESTRICTED
-    if (!CreateRestrictedToken(token, 0x1 | 0x8, 0, IntPtr.Zero, 0, IntPtr.Zero, (uint)restrict.Length, restrict, out restricted)) throw Failed("Restrict token");
-    // Objects the process creates, including its own process, must also be writable through the restricting SIDs.
-    string sddl = "D:(A;;GA;;;SY)(A;;GA;;;" + System.Security.Principal.WindowsIdentity.GetCurrent().User.Value + ")(A;;GA;;;" + logon + ")";
-    foreach (var sid in sids) sddl += "(A;;GA;;;" + sid + ")";
-    if (!ConvertStringSecurityDescriptorToSecurityDescriptor(sddl, 1, out descriptor, IntPtr.Zero)) throw Failed("Default access");
-    GetSecurityDescriptorDacl(descriptor, out present, out dacl, out defaulted);
-    if (!SetTokenInformation(restricted, 6, ref dacl, IntPtr.Size)) throw Failed("Default access");
+    // Administrators only ever denies, even when Orbit itself runs elevated.
+    if (!ConvertStringSidToSid("S-1-5-32-544", out administrators)) throw Failed("SID");
+    var disable = new SidAndAttributes[] { new SidAndAttributes { Sid = administrators } };
+    // DISABLE_MAX_PRIVILEGE
+    if (!CreateRestrictedToken(token, 0x1, 1, disable, 0, IntPtr.Zero, 0, IntPtr.Zero, out low)) throw Failed("Restrict token");
+    if (!ConvertStringSidToSid("S-1-16-4096", out level)) throw Failed("SID");
+    // TokenIntegrityLevel with SE_GROUP_INTEGRITY. What the process makes is labeled low too, so its own programs can use it.
+    var label = new SidAndAttributes { Sid = level, Attributes = 0x20 };
+    if (!SetTokenInformation(low, 25, ref label, Marshal.SizeOf(label) + GetLengthSid(level))) throw Failed("Low integrity");
     var startup = new StartupInfo();
     startup.cb = Marshal.SizeOf(startup);
     startup.flags = 0x100 | 0x1; // STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW
@@ -119,30 +126,28 @@ public static class OrbitSandbox {
     ProcessInfo info;
     IntPtr job = offline ? OfflineJob() : IntPtr.Zero;
     // CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED: the limit is in place before the first instruction.
-    if (!CreateProcessAsUser(restricted, application, new StringBuilder(commandLine), IntPtr.Zero, IntPtr.Zero, true, 0x08000000 | 0x400 | 0x4, IntPtr.Zero, directory, ref startup, out info)) throw Failed("Start");
+    if (!CreateProcessAsUser(low, application, new StringBuilder(commandLine), IntPtr.Zero, IntPtr.Zero, true, 0x08000000 | 0x400 | 0x4, IntPtr.Zero, directory, ref startup, out info)) throw Failed("Start");
     if (offline && !AssignProcessToJobObject(job, info.process)) { var error = Failed("Network limit"); TerminateProcess(info.process, 1); throw error; }
     if (ResumeThread(info.thread) == 0xFFFFFFFF) { var error = Failed("Start"); TerminateProcess(info.process, 1); throw error; }
     WaitForSingleObject(info.process, 0xFFFFFFFF);
     uint code; GetExitCodeProcess(info.process, out code);
-    CloseHandle(info.thread); CloseHandle(info.process); CloseHandle(restricted); CloseHandle(token);
+    CloseHandle(info.thread); CloseHandle(info.process); CloseHandle(low); CloseHandle(token);
     // The limit stays on programs the command left running.
     if (offline) CloseHandle(job);
     return (int)code;
   }
 }`;
 
-/** A normal PowerShell that reads what to start from the environment, removes it, and starts it under the restricted token. */
+/** A normal PowerShell that reads what to start from the environment, removes it, and starts it at low integrity. */
 function launcher(scope: string, read: string[], application: string, commandLine: string, offline = false) {
   if (!/^S-1-5-21-(?:\d{1,10}-){3}3389$/.test(scope)) throw new Error('Choose a verified workspace.');
-  const restrictingSids = [scope, 'S-1-5-12', 'S-1-1-0'];
   return [
     "$ErrorActionPreference = 'Stop'",
     "$ProgressPreference = 'SilentlyContinue'",
     'try {',
     '  Add-Type -TypeDefinition $env:ORBIT_SANDBOX_SOURCE',
     ...read.map(line => '  ' + line),
-    '  $code = [OrbitSandbox]::Run(' + application + ', ' + commandLine + ', (Get-Location).ProviderPath, @(' +
-      restrictingSids.map(sid => "'" + sid + "'").join(', ') + '), $' + offline + ')',
+    '  $code = [OrbitSandbox]::Run(' + application + ', ' + commandLine + ', (Get-Location).ProviderPath, $' + offline + ')',
     '} catch {',
     "  [Console]::Error.WriteLine('Orbit could not start the command sandbox: ' + $_.Exception.Message)",
     '  exit 1',
@@ -151,7 +156,7 @@ function launcher(scope: string, read: string[], application: string, commandLin
   ].join('\n');
 }
 
-/** Runs in a normal PowerShell. It starts the real command, passed in ORBIT_SANDBOX_COMMAND, under the restricted token. */
+/** Runs in a normal PowerShell. It starts the real command, passed in ORBIT_SANDBOX_COMMAND, at low integrity. */
 export function launcherScript(scope: string, offline = false) {
   return launcher(scope, [
     '$inner = $env:ORBIT_SANDBOX_COMMAND',
@@ -162,7 +167,7 @@ export function launcherScript(scope: string, offline = false) {
 
 /**
  * Runs in a normal PowerShell. It starts one program, ORBIT_SANDBOX_PROGRAM with the full command line in
- * ORBIT_SANDBOX_LINE, under the restricted token. Its standard input and output are the launcher's.
+ * ORBIT_SANDBOX_LINE, at low integrity. Its standard input and output are the launcher's.
  */
 export function programLauncherScript(scope: string) {
   return launcher(scope, [
@@ -182,7 +187,7 @@ const local = 'localhost,127.0.0.1,::1';
 // Windows treats names that differ only in case as one variable.
 const offlineProxy = { HTTP_PROXY: noProxy, HTTPS_PROXY: noProxy, ALL_PROXY: noProxy, NO_PROXY: local, npm_config_fetch_retries: '0', PIP_RETRIES: '0' };
 
-/** Windows gives a restricted program no keys for its own TLS, so Git uses the TLS that comes with it. */
+/** Git uses the TLS that comes with it, which works the same in the sandbox and out of it. */
 const gitTls = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'http.sslBackend', GIT_CONFIG_VALUE_0: 'openssl' };
 
 function scratchEnvironment(base: Record<string, string>, sandbox: CommandSandbox) {
@@ -225,33 +230,20 @@ const grantScript = [
   "$ErrorActionPreference = 'Stop'",
   "$ProgressPreference = 'SilentlyContinue'",
   'try {',
-  "$sid = New-Object Security.Principal.SecurityIdentifier $env:ORBIT_SANDBOX_SCOPE",
-  "foreach ($folder in ($env:ORBIT_GRANT -split \"`n\" | Where-Object { $_ })) {",
-  '  $acl = Get-Acl -LiteralPath $folder',
-  '  $granted = $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object {',
-  "    $_.IdentityReference -eq $sid -and $_.AccessControlType -eq 'Allow' -and ($_.FileSystemRights -band [Security.AccessControl.FileSystemRights]::Modify) -eq [Security.AccessControl.FileSystemRights]::Modify -and" +
-    " $_.InheritanceFlags -eq 'ContainerInherit, ObjectInherit' }",
-  '  if (-not $granted) {',
-  "    $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($sid, 'Modify, Synchronize', 'ContainerInherit, ObjectInherit', 'None', 'Allow')))",
-  '    Set-Acl -LiteralPath $folder -AclObject $acl',
-  '  }',
-  '}',
-  // A rule that denies comes before the one these get from the task folder. Reading stays possible.
-  // Windows also lets a program delete through the right to delete from the folder above, and doesn't hold a restricted
-  // token to that. So nobody gets that right here. Anyone who may delete a file itself, as its owner may, still can.
-  "$locked = [Security.AccessControl.FileSystemRights]'Write, Delete, DeleteSubdirectoriesAndFiles, ChangePermissions, TakeOwnership'",
+  'Add-Type -TypeDefinition $env:ORBIT_SANDBOX_SOURCE',
+  // Low, passed on to files and folders, and nothing of a higher level may be written by a low program.
+  "foreach ($folder in ($env:ORBIT_GRANT -split \"`n\" | Where-Object { $_ })) { [void][OrbitSandbox]::Label($folder, '(ML;OICI;NW;;;LW)', $false) }",
+  // Back to the normal level, with nothing taken from the task folder above, so a low program can't change, move or delete them.
+  // Windows also lets a program delete through the right to delete from the folder above. So nobody gets that right
+  // here. Anyone who may delete a file itself, as its owner may, still can.
   "$everyone = New-Object Security.Principal.SecurityIdentifier 'S-1-1-0'",
   "$children = [Security.AccessControl.FileSystemRights]'DeleteSubdirectoriesAndFiles'",
   "foreach ($place in ($env:ORBIT_LOCK -split \"`n\" | Where-Object { $_ })) {",
-  '  $acl = Get-Acl -LiteralPath $place',
-  '  $held = $acl.GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier]) | Where-Object {',
-  "    $_.IdentityReference -eq $sid -and $_.AccessControlType -eq 'Deny' -and ($_.FileSystemRights -band $locked) -eq $locked }",
-  '  if (-not $held) {',
-  "    $folder = Test-Path -LiteralPath $place -PathType Container",
-  "    $inherit = if ($folder) { 'ContainerInherit, ObjectInherit' } else { 'None' }",
-  "    $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($sid, $locked, $inherit, 'None', 'Deny')))",
-  "    if ($folder) { $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($everyone, $children, 'ContainerInherit', 'None', 'Deny'))) }",
-  '    Set-Acl -LiteralPath $place -AclObject $acl',
+  "  $folder = Test-Path -LiteralPath $place -PathType Container",
+  "  $level = if ($folder) { '(ML;OICI;NW;;;ME)' } else { '(ML;;NW;;;ME)' }",
+  '  if ([OrbitSandbox]::Label($place, $level, $true)) {',
+  '    $acl = Get-Acl -LiteralPath $place',
+  "    if ($folder) { $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($everyone, $children, 'ContainerInherit', 'None', 'Deny'))); Set-Acl -LiteralPath $place -AclObject $acl }",
   '    $above = Split-Path -LiteralPath $place',
   '    $acl = Get-Acl -LiteralPath $above',
   "    $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($everyone, $children, 'None', 'None', 'Deny')))",
@@ -277,8 +269,8 @@ async function lockedPlaces(folder: string) {
   return found;
 }
 
-/** Lets sandboxed commands write in these folders by adding one access rule for Orbit's sandbox SID, and locks some places in them again. */
-async function grantSandbox(folders: readonly string[], sid: string, locks: readonly { place: string; key: string }[]) {
+/** Lets sandboxed commands write in these folders by labeling them low, and locks some places in them again. */
+async function grantSandbox(folders: readonly string[], sid: string, temp: string, locks: readonly { place: string; key: string }[]) {
   if (folders.some(folder => !path.isAbsolute(folder) || /[\r\n\0]/.test(folder))) throw new Error('Choose a local task folder.');
   const key = (folder: string) => sid + ':' + folder.toLowerCase();
   const missing = folders.map(folder => path.resolve(folder)).filter(folder => !granted.has(key(folder)));
@@ -290,12 +282,14 @@ async function grantSandbox(folders: readonly string[], sid: string, locks: read
   await new Promise<void>((done, fail) => {
     const child = spawn(executable, ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], {
       shell: false, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'],
-      env: { SystemRoot: root, WINDIR: root, PATH: path.win32.resolve(root, 'System32'), ORBIT_GRANT: missing.join('\n'), ORBIT_LOCK: open.map(lock => lock.place).join('\n'), ORBIT_SANDBOX_SCOPE: sid },
+      // PowerShell compiles the labeler in TEMP.
+      env: { SystemRoot: root, WINDIR: root, PATH: path.win32.resolve(root, 'System32'), TEMP: temp, TMP: temp, ORBIT_SANDBOX_SOURCE: launcherSource,
+        ORBIT_GRANT: missing.join('\n'), ORBIT_LOCK: open.map(lock => lock.place).join('\n') },
     });
-    child.stderr.on('error', () => fail(new Error('Could not read the sandbox status.')));
-    child.stderr.resume();
+    let reason = '';
+    child.stderr.setEncoding('utf8').on('error', () => fail(new Error('Could not read the sandbox status.'))).on('data', (text: string) => { reason = (reason + text).slice(-500); });
     child.once('error', () => fail(new Error('Windows PowerShell could not start.')));
-    child.once('close', code => code === 0 ? done() : fail(new Error('Orbit could not let the sandbox write in the task folder.')));
+    child.once('close', code => code === 0 ? done() : fail(new Error('Orbit could not let the sandbox write in the task folder.' + (reason.trim() ? ' Windows said: ' + reason.trim() : ''))));
   });
   for (const folder of missing) granted.add(key(folder));
   for (const lock of open) granted.add(key(lock.key));
@@ -353,7 +347,7 @@ export async function prepareSandbox(dataFolder: string, directory: string, expe
   await mkdir(path.join(temp, dataName), { recursive: true });
   const scratch = await Workspace.open(temp);
   if (path.relative(temp, scratch.directory)) throw new Error('Choose a local temporary folder.');
-  await grantSandbox([temp, workspace.directory], sid, await lockedPlaces(workspace.directory));
+  await grantSandbox([temp, workspace.directory], sid, temp, await lockedPlaces(workspace.directory));
   await Workspace.open(directory, workspace.id);
   await Workspace.open(dataFolder, data.id);
   await Workspace.open(temp, scratch.id);

@@ -194,8 +194,6 @@ export interface ShellResult { state: 'completed' | 'stopped' | 'timed-out' | 'f
 export const offlineHint = 'The network was off for this command. If it needs the network, send it again with network set to true, so the owner can decide.';
 
 const sandboxLimits: Rule[] = [
-  // Windows lets a program with a restricted token make a named pipe, but not open its other end. Node uses one for each program it reads from.
-  { test: /\bspawn(?:Sync)?\b[^\n]{0,300}\bEPERM\b|\bEPERM\b[^\n]{0,40}\bspawn/, reason: 'Orbit’s sandbox stops Node from starting other programs and reading what they print, so tools such as Vitest, Jest and Vite can’t run in it. This says nothing about the code. The owner can run the command in their own terminal.' },
   { test: /SEC_E_NO_CREDENTIALS|0x8009030e/i, reason: 'Programs that use the TLS built into Windows, such as curl, can’t open https addresses in Orbit’s sandbox. Node, Python and Git can.' },
 ];
 
