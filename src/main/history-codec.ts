@@ -10,6 +10,7 @@ import { quickDefault, quickOptions } from '../quick-ask';
 import { continuityOptions } from './continuity';
 import { driveApps } from './drive/apps';
 import { liveGrants } from './drive/consent';
+import { savedActions } from './drive/log';
 import { launcherOptions } from './drive/launcher';
 import { savedAppNotes } from './drive/notes';
 import { savedDrafts } from './drive/drafts';
@@ -124,6 +125,10 @@ function recoverThread(value: unknown, connections: AppData['connections']): Thr
   let tree = treeOf(thread);
   thread.messages = activePath(tree);
   for (const step of thread.steps ?? []) {
+    if (step.actions !== undefined) {
+      const actions = savedActions(step.actions);
+      if (actions) step.actions = actions; else delete step.actions;
+    }
     if (step.status !== 'running' && step.status !== 'pending') continue;
     step.status = 'interrupted';
     step.output = 'Interrupted when Orbit closed. Request a fresh review to continue.';

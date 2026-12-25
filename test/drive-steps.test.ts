@@ -108,7 +108,7 @@ it('runs a batch from one model call while the window stays the same', async () 
 
 it('stops the batch when the window no longer matches and plans from a new reading', async () => {
   const { port, next, run } = live([[click(1), click(2), click(3)]], [undefined]);
-  expect(await run()).toContain('after 1 steps');
+  expect(await run()).toContain('after 1 step');
   expect(port.execute).toHaveBeenCalledExactlyOnceWith(click(1), false);
   expect(next).toHaveBeenCalledTimes(2);
 });
@@ -116,7 +116,7 @@ it('stops the batch when the window no longer matches and plans from a new readi
 it('never counts a step that found another window, and gives up when that keeps happening', async () => {
   const once = live([[click(1), click(2)], [click(1)]]);
   once.port.execute.mockResolvedValueOnce('changed');
-  expect(await once.run()).toContain('after 1 steps');
+  expect(await once.run()).toContain('after 1 step');
   expect(once.port.again).not.toHaveBeenCalled();
   const always = live(Array.from({ length: 20 }, () => [click(1)]));
   always.port.execute.mockResolvedValue('changed');

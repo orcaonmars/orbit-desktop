@@ -31,7 +31,7 @@ it('offers drive_app with one short goal and previews by default', () => {
 it('runs a task request without the Settings switch and reports each step by control', async () => {
   const { drive, port } = session([{ op: 'click', id: 1 }, { op: 'done' }]);
   const result = await drive.runForTask({ mode: 'drive', goal: 'Open Downloads', vision: false }, local, vi.fn(), vi.fn());
-  expect(result).toBe('Finished in File Explorer after 1 steps: Downloads · click 1.');
+  expect(result).toBe('Finished in File Explorer after 1 step: Downloads · click 1.');
   expect(port.execute).toHaveBeenCalledWith({ op: 'click', id: 1 }, false);
   await expect(drive.run({ mode: 'drive', goal: 'Open Downloads', vision: false }, local, vi.fn(), vi.fn())).rejects.toThrow();
 });

@@ -53,6 +53,7 @@ import { Dictation } from './dictation';
 import { DriveSession } from './drive/session';
 import { isScreenQuestion, questionAllowed, screenMessages } from './drive/question';
 import { DriveCompanion } from './drive/companion';
+import { DriveRecords } from './drive/log';
 import { setFrameAccent } from './drive/frame';
 import { DriveLauncher, launcherOptions } from './drive/launcher';
 import { driveApps } from './drive/apps';
@@ -308,6 +309,7 @@ const drive = new DriveSession(undefined, undefined, () => driveApps(state.drive
 },
   (id, signal) => companion.presented(id, signal), undefined, exe => notesForProgram(state.driveAppNotes, exe), undefined, allowDrive);
 const talk = new PushToTalk();
+const driveRecords = new DriveRecords();
 /** "Let Orbit use Excel?", asked by the main process so no page can answer it. */
 async function allowDrive(app: { app: string; exe: string }, request: DriveRequest, connection: Connection | undefined, signal: AbortSignal) {
   if (granted(state.driveGrants, app)) return true;
@@ -676,6 +678,8 @@ async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeo
         { ...connection }, (id, binding) => storage.key(id, binding), () => owner.minimize());
     } finally {
       signal?.removeEventListener('abort', stop);
+      const record = drive.lastRecord('task');
+      if (record?.actions.length) { step.actions = record.actions; driveRecords.set(step.id, record); }
       if (!owner.isDestroyed()) { if (owner.isMinimized()) owner.restore(); owner.focus(); }
     }
   }
@@ -1811,6 +1815,12 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
       throw error;
     } finally { changingDriveLauncher = false; }
   });
+  channel('driveSteps', step => {
+    if (step !== undefined && typeof step !== 'string') throw new Error('Choose a step.');
+    const record = step === undefined ? drive.lastRecord('settings') : driveRecords.get(step);
+    return record?.shots.map(shot => shot ?? null) ?? [];
+  });
+  channel('driveActions', () => drive.lastRecord('settings')?.actions ?? []);
   channel('driveTiming', () => drive.lastTiming());
   channel('drivePresented', id => companion.acknowledge(id), 'companion');
   channel('driveCompanionReady', () => companion.ready(), 'companion');

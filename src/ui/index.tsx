@@ -103,10 +103,12 @@ const replyCost = (message: Message, connections: readonly Connection[]) => (mes
   && <Suspense fallback={null}><ReplyCost message={message} local={isLocalProvider(connections.find(item => item.name === message.provider)?.kind)}/></Suspense>;
 
 const PlanCard = lazy(() => import('./plan-card'));
+const DriveRow = lazy(() => import('./drive-row'));
 const VisualBlock = lazy(() => import('./visual-block'));
 function ToolOutput({ step, text, open, send, note }: { step?: ToolStep; text: string; open?: boolean; send?: (text: string) => void; note?: StepNote }) {
   if (step?.name === 'render_visualization' && step.params.html) return <div className="step-visual"><Suspense fallback={null}><VisualBlock
     html={String(step.params.html)} title={String(step.params.title)} libraries={String(step.params.libraries).split(' ').filter(isVisualLibrary)} send={send}/></Suspense></div>;
+  if (step?.actions) return <Suspense fallback={null}><DriveRow key={String(open)} actions={step.actions} output={step.output} step={step.id} open={open}/></Suspense>;
   if (step?.name === 'run_command') return <CommandRow key={String(open)} step={step} text={text} open={open} note={note}/>;
   const summary = <summary>{answered(step) ? <Receipt step={step!}/> : <><StepStatus state={step?.status} quiet={note?.corrected}/> {step ? stepTitle(step) : uiText(en.tool_result)}</>}</summary>;
   return noteText(note) ? <div className="tool-output"><details open={open}>{summary}<pre tabIndex={0} role="region" aria-label={uiText(en.tool_result)}>{text}</pre></details><StepNoteLine note={note}/></div>

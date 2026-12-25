@@ -115,6 +115,13 @@ Anything else, or a name that matches more than one control, goes to the planner
 for F8, and the median time for a plan. By default two scripted models run, as in CI. Add `--model ollama:NAME` or `--model lmstudio:NAME`
 for a model on this PC. It never opens a real window or sends input.
 
+### Look at what Drive did
+
+A session that acted shows **Used your PC**, with the number of actions and how many failed. Open it for a plain list: what failed
+comes first, and typed words are never repeated. A task keeps this list with its chat. **Look at each step** shows the outline of the
+window with a ring where Orbit acted. If you shared a picture of the window for that session, it shows the picture. Outlines and
+pictures stay in memory and are gone when Orbit closes.
+
 ### Review the last session timing
 
 A Settings run shows **Last session timing** under **Advanced** after it stops. Observation, planning,
