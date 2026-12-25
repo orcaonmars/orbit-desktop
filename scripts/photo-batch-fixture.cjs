@@ -179,7 +179,7 @@ module.exports = function offlinePhotos() {
     await wait(() => { if (failure) throw failure; return paused.has(23); }, 'second read');
     await click('[aria-label="Stop"]');
     await until("document.body.innerText.includes('Confirmed notes for 10 of 12')", 'partial receipt');
-    await resultVisible(/ · Cost unknown$/, '.chat-usage');
+    await resultVisible(/^Cost unknown$/, '.chat-usage');
     contents.setZoomFactor(1);
     check(23);
     const thread = (await saved()).threads[0];
