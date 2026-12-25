@@ -227,6 +227,22 @@ it('remembers Auto-edit for the folder itself and never saves Full access', () =
   expect(decodeHistory(JSON.stringify({ threads: [], editFolders: { '1:2': 'C:\\Work', bad: 'x' }, fullAccess: ['task'] })).data.editFolders).toEqual({ '1:2': 'C:\\Work' });
   expect(JSON.stringify(withAccess(undefined, 'edit'))).not.toContain('full');
 });
+it('reads a damaged saved list of Auto-edit folders and edit counts as empty, and keeps them bounded', () => {
+  // A saved file is never trusted to switch Auto-edit on.
+  for (const damaged of [null, undefined, 'C:\\Work', 4, true, [['1:2', 'C:\\Work']], ['C:\\Work']]) {
+    expect(editFolders(damaged), JSON.stringify(damaged)).toEqual({});
+    expect(editCounts(damaged), JSON.stringify(damaged)).toEqual({});
+  }
+  expect(editFolders({ '1:2': '', '3:4': 'x'.repeat(4097), '5:6': 'x'.repeat(4096) })).toEqual({ '5:6': 'x'.repeat(4096) });
+  const many = Object.fromEntries(Array.from({ length: 300 }, (_, index) => [index + ':1', 'C:\\P' + index]));
+  const kept = Object.keys(editFolders(many));
+  expect(kept).toHaveLength(256);
+  expect(kept).toContain('299:1');
+  expect(kept).not.toContain('43:1');
+  expect(editCounts({ '1:2': 0, '3:4': offerAfter + 1, '5:6': offerAfter + 2, '7:8': 1.5 })).toEqual({ '3:4': offerAfter + 1 });
+  const counted = Object.fromEntries(Array.from({ length: 300 }, (_, index) => [index + ':1', 1]));
+  expect(Object.keys(editCounts(counted))).toHaveLength(256);
+});
 it('tells the model about an accepted plan only when there is one', () => {
   expect(agentInstructions('act', '', 4)).toContain('the plan the owner accepted');
   expect(agentInstructions('act', '', 4, undefined, false)).not.toContain('accepted');
