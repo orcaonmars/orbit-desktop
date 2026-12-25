@@ -6,7 +6,7 @@ import { answered, Receipt } from './receipt';
 import { noteText, type StepNote } from './step-errors';
 import { rich } from './text';
 import { StepStatus } from './utility-panels';
-import { stepTitle } from './work-activity';
+import { happened, stepTitle } from './work-activity';
 import { elapsedText } from './working-line';
 
 export interface Preview { head: string[]; hidden: number; tail: string[] }
@@ -44,7 +44,7 @@ export function CommandRow({ step, text, open = false, note }: { step: ToolStep;
   const command = String(step.params.command ?? '').replace(/\s+/g, ' ').trim();
   return <div className="tool-output command-row">
     <div className="command-line">
-      <span className="command-name">{answered(step) ? <Receipt step={step}/> : <><StepStatus state={exitedBadly(step) ? 'failed' : step.status} quiet={note?.corrected}/> {command ? rich(en.activity_ran_command, <code title={command}>{command}</code>) : stepTitle(step)}</>}</span>
+      <span className="command-name">{answered(step) ? <Receipt step={step}/> : <><StepStatus state={exitedBadly(step) ? 'failed' : step.status} quiet={note?.corrected}/> {command ? rich(happened(step) ? en.activity_ran_command : en.activity_run_command, <code title={command}>{command}</code>) : stepTitle(step)}</>}</span>
       {(how || time) && <span className="command-end">{how && <span className={note?.corrected ? undefined : 'negative'}>{how}</span>}{how && time && ' · '}{time}</span>}
     </div>
     <StepNoteLine note={note}/>

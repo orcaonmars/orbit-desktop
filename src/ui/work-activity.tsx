@@ -27,12 +27,17 @@ export function controlName(line: unknown) {
   return match ? '“' + short(match[1], 40) + '”' : uiText(en.activity_unnamed_control);
 }
 
-export function browserStepTitle(params: Record<string, string | number>) {
+type Titled = Pick<ToolStep, 'name' | 'params'> & { status?: ToolStep['status'] };
+
+/** Whether a step did what it names. One that waits, was declined or was cut short is named as a request. */
+export const happened = ({ name, status }: Titled) => !status || status === 'approved' || status === 'failed' && name === 'run_command';
+
+export function browserStepTitle(params: Record<string, string | number>, done = true) {
   switch (params.action) {
     case 'screenshot': return uiText(en.activity_tab_screenshot, short(params.site));
-    case 'click': return uiText(en.activity_clicked, controlName(params.label));
-    case 'type': return uiText(en.activity_typed, controlName(params.label));
-    case 'select': return uiText(en.activity_selected, short(String(params.text ?? ''), 40), controlName(params.label));
+    case 'click': return uiText(done ? en.activity_clicked : en.activity_click, controlName(params.label));
+    case 'type': return uiText(done ? en.activity_typed : en.activity_type, controlName(params.label));
+    case 'select': return uiText(done ? en.activity_selected : en.activity_select, short(String(params.text ?? ''), 40), controlName(params.label));
     case 'wait': return params.text ? uiText(en.activity_waited_for, short(String(params.text), 40)) : uiText(en.activity_waited_for_page);
     case 'scroll_down': return uiText(en.activity_scrolled_down);
     case 'scroll_up': return uiText(en.activity_scrolled_up);
@@ -43,25 +48,25 @@ export function browserStepTitle(params: Record<string, string | number>) {
 }
 
 /** A plain name for a step, naming the file, search or command it touched. */
-export function stepTitle(step: Pick<ToolStep, 'name' | 'params'>): string {
-  const { name, params } = step;
+export function stepTitle(step: Titled): string {
+  const { name, params } = step, done = happened(step);
   const path = params.path ? short(params.path) : '';
   switch (name) {
     case 'delegate': return uiText(en.activity_asked_agent, String(params.agent));
     case 'use_skill': return uiText(en.activity_read_skill, String(params.name));
     case 'render_visualization': return params.title ? uiText(en.activity_showed_visual, short(String(params.title), 60)) : uiText(en.activity_visual_failed);
-    case 'browse_page': return uiText(params.new_tab === 'yes' ? en.activity_opened_new_tab : en.activity_opened_page, siteName(params.url));
-    case 'browser_action': return browserStepTitle(params);
-    case 'drive_app': return uiText(params.preview !== 'no' ? en.activity_drive_previewed : en.activity_drive_ran, short(String(params.goal ?? ''), 40));
+    case 'browse_page': return uiText(!done ? en.activity_open_page : params.new_tab === 'yes' ? en.activity_opened_new_tab : en.activity_opened_page, siteName(params.url));
+    case 'browser_action': return browserStepTitle(params, done);
+    case 'drive_app': return uiText(!done ? en.activity_drive : params.preview !== 'no' ? en.activity_drive_previewed : en.activity_drive_ran, short(String(params.goal ?? ''), 40));
     case 'read_file': return path ? uiText(en.activity_read_path, path) : uiText(en.activity_read_file);
     case 'list_files': return path && path !== '.' ? uiText(en.activity_listed_path, path) : uiText(en.activity_listed_folder);
     case 'search_files': {
       const action = params.pattern ? uiText(en.activity_searched_for, short(params.pattern, 40)) : uiText(en.activity_searched_files);
       return path && path !== '.' ? uiText(en.activity_searched_path, action, path) : action;
     }
-    case 'write_file': return path ? uiText(en.activity_wrote_path, path) : uiText(en.activity_wrote_file);
-    case 'edit_file': return path ? uiText(en.activity_edited_path, path) : uiText(en.activity_edited_file);
-    case 'run_command': return params.command ? uiText(en.activity_ran_command, short(params.command)) : uiText(en.activity_ran_any_command);
+    case 'write_file': return path ? uiText(done ? en.activity_wrote_path : en.activity_write_path, path) : uiText(en.activity_wrote_file);
+    case 'edit_file': return path ? uiText(done ? en.activity_edited_path : en.activity_edit_path, path) : uiText(en.activity_edited_file);
+    case 'run_command': return params.command ? uiText(done ? en.activity_ran_command : en.activity_run_command, short(params.command)) : uiText(en.activity_ran_any_command);
     case 'update_todos': return uiText(en.activity_updated_checklist);
     case 'ask_user': return uiText(en.activity_asked_question);
     case 'finish': return uiText(en.activity_marked_done);
