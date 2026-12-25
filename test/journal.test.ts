@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Workspace } from '../src/main/workspace';
-import { applyChanges, prepareRestore, previewWrite, replaceExactlyOnce } from '../src/main/journal';
+import { applyChanges, prepareRestore, previewWrite, replaceExactlyOnce, textChange } from '../src/main/journal';
 import { Storage, defaultData, maskKey } from '../src/main/storage';
 
 vi.mock('electron', () => ({ safeStorage: {} }));
@@ -78,4 +78,14 @@ it('marks pending or running operations interrupted on restart and closes tool-c
   const loaded = await storage.load();
   expect(loaded.threads[0].steps?.[0].status).toBe('interrupted');
   expect(loaded.threads[0].messages[0].toolId).toBe('provider-call');
+});
+
+it('writes up to 256 KB of text, counted in bytes', () => {
+  expect(textChange(null, 'x'.repeat(262_144))).toHaveLength(262_144);
+  expect(() => textChange(null, 'x'.repeat(262_145))).toThrow('writing limit');
+  // Each of these characters takes three bytes.
+  expect(() => textChange(null, '中'.repeat(87_382))).toThrow('writing limit');
+  expect(() => textChange('a', 'a\u0000')).toThrow('writing limit');
+  expect(() => textChange('same', 'same')).toThrow('as it is');
+  expect(() => textChange(null, 'x', 'find')).toThrow('does not exist');
 });
