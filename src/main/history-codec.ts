@@ -3,6 +3,7 @@ import { readBookmark } from './reply-journal';
 import { mayBeBilled } from './provider';
 import { maxRelayTargets, relayRoute } from '../relay';
 import { editCounts, editFolders } from '../access';
+import { folderTrusts, trustedBefore } from './folder-trust';
 import { fontsFor, optionsFor } from '../preferences';
 import { randomUUID } from 'node:crypto';
 import type { HistoryProblem } from '../history-notice';
@@ -233,6 +234,7 @@ export function decodeHistory(raw: string): DecodedHistory {
   if (parsed.externalPolicy) data.externalPolicy = optionsFor({ policy: parsed.externalPolicy }).policy;
   if (Object.hasOwn(parsed, 'editFolders')) data.editFolders = editFolders(parsed.editFolders);
   if (Object.hasOwn(parsed, 'editCounts')) data.editCounts = editCounts(parsed.editCounts);
+  data.folderTrust = Object.hasOwn(parsed, 'folderTrust') ? folderTrusts(parsed.folderTrust) : trustedBefore(data.threads);
   if (Object.hasOwn(parsed, 'neverRun')) {
     const saved = savedNeverRun(parsed.neverRun);
     data.neverRun = saved.rules;

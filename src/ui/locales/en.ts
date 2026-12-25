@@ -2763,3 +2763,6 @@ export const drive_listen = "Stop when I say “stop”";
 export const drive_listen_note = "Windows listens for that word on this PC until the session ends. Speech never approves a step.";
 export const setup_pc = "Model on my PC";
 export const setup_pc_hint = "LM Studio or Ollama, when you already have a model there.";
+export const folder_read_only = "Read-only";
+export const folder_read_only_help = "Tasks here only read files. Choose this to trust the folder.";
+export const folder_trust_failed = "Orbit couldn’t ask about this folder. Try again.";

@@ -466,6 +466,8 @@ export interface AppData {
   /** Folders where tasks edit files without asking. Full access is never saved. */
   editFolders?: import('./access').EditFolders;
   editCounts?: import('./access').EditCounts;
+  /** Folders the owner trusts or opened read-only. A folder that isn't here counts as read-only. */
+  folderTrust?: import('./main/folder-trust').FolderTrusts;
   /** The owner's changes to the commands Orbit never runs. */
   neverRun?: import('./never-run').NeverRun;
   memory?: MemoryItem[];
@@ -475,7 +477,9 @@ export interface AppData {
   canvasWidth?: number;
 }
 /** Commands that may run without a question right now, and the folders where Orbit offers Auto-edit. */
-export interface Allowed { grants: import('./main/grants').Grant[]; offers: string[] }
+export interface Allowed { grants: import('./main/grants').Grant[]; offers: string[];
+  /** Folders the owner trusts. Any other one is open read-only. */
+  trusted?: string[] }
 export interface InitialData extends AppData {
   chatDrafts?: [string, string][];
   whatsNew: { show: boolean; available: boolean };
@@ -562,6 +566,8 @@ export interface Orbit {
   onDriveView(listener: (view: DriveView, look: { theme: string; accent?: string; reduceMotion?: boolean }) => void): () => void;
   driveApps(apps: import('./drive-types').DriveApps): Promise<Reply<import('./drive-types').DriveApps>>;
   /** Apps allowed for two hours. A program file removes that one first. */
+  /** Asks whether to trust the folder of this task. The answer is given in a system dialog. */
+  trustFolder(id: string): Promise<Reply<void>>;
   driveAllowed(remove?: string): Promise<Reply<import('./drive-types').DriveGrant[]>>;
   driveTasks(value: boolean): Promise<Reply<void>>;
   driveLauncher(options: import('./drive-types').DriveLauncherOptions): Promise<Reply<{

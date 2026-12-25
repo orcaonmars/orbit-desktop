@@ -59,6 +59,8 @@ Orbit checks every formula first. If the model made a mistake, the card says whe
 
 ## Work in a project
 
+The first time you open a folder, Orbit asks whether you trust it. In a folder you open read-only, tasks only read files, and its notes, commands, skills and sub-agents are left out. Choose **Read-only** above the chat to answer again.
+
 Choose **New task**, open a folder and ask for a plan. Plan can inspect files and changes nothing. A finished plan shows its steps in a card. **Run plan** switches the task to Act and lets it edit files in the folder without asking. **Run, asking before edits** asks first. **Keep planning** sends what you want changed, and **Edit plan** lets you change the text yourself. You can also switch between Plan and Act yourself with the mode menu in the message box or with Shift+Tab. File writes show a diff and commands show a preview by default. The permission menu beside it sets how much a task may do: **Ask first**, **Auto-edit** for file edits without a question, which Orbit remembers for the folder, or **Full access** for edits and commands, for this task until Orbit closes. Open **Task controls** to allow, ask about or deny individual tools. Risky commands and commands that change Git always need approval. File restores also require review.
 
 Answer a request with 1 for yes or 3 for no, or write what Orbit should do instead. For some commands, 2 allows the same command in this project for a while. The bar over the chat lists these, and a click on one ends it. Settings lists them for every project.

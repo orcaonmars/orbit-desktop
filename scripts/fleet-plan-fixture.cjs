@@ -96,6 +96,7 @@ module.exports = async ({ win, run, click, until }) => {
   const folder = 'D:\\Projects\\Example';
   let selectedFolder = folder;
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [selectedFolder] });
+  dialog.showMessageBox = async (...given) => { const { message, buttons } = given.at(-1); assert.equal(message, 'Trust this folder?'); return { response: buttons.indexOf('Trust and continue') }; };
   let copy;
   ipcMain.removeHandler('orbit:copy');
   ipcMain.handle('orbit:copy', (_, text) => { copy = text; return { ok: true }; });

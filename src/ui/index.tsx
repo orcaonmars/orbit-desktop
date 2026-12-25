@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { isLocalProvider, currentPlan, defaultAccent, planRevision, uploadAccept, type Attachment, type Accent, type PhoneHealth, type AppData, type Connection, type Mode, type StreamEvent, type Thread, type ToolStep } from '../shared';
 import { accessOf, type Access } from '../access';
 import { acceptedPlan, planGoal, readPlan } from '../plan';
-import { EditOffer, GrantChips, useAllowed } from './grants';
+import { EditOffer, GrantChips, ReadOnlyChip, useAllowed } from './grants';
 import { FullAccessDialog, ModeChips } from './mode-chips';
 import { Icon, Mark, RenderMessage, SettingsRow, ThoughtLine, type IconName } from './visuals';
 import { chatGroupLabel, groupChats } from './groups';
@@ -2011,7 +2011,7 @@ function App() {
           view === 'phone' ? <Suspense fallback={<p className="startup-state" role="status">{uiText(en.opening_phone)}</p>}><Phone close={closePage} onHealth={setPhoneHealth}/></Suspense> :
           view === 'fleet' ? <Suspense fallback={<section className="settings fleet"><div className="page-inner" role="status">{uiText(en.loading_fleet)}</div></section>}><Fleet focusTask={fleetTask} browsePages={Boolean(data.browsePages)} openSettings={() => show('settings')} close={closePage}/></Suspense> : <>
           {thread?.temporary && <div className="temporary-banner"><span><Icon name="temporary" size={16}/>{uiText(en.temporary_chat_it_won_t_be_saved)}</span></div>}
-          {thread?.workspace && <div className="scope-bar"><Icon name="folder" size={16}/><span title={thread.workspace}>{thread.workspace}</span><GrantChips allowed={allowed} folder={thread.workspaceId} failed={setStatus}/><button className="secondary" onClick={() => void showFiles()}>{uiText(en.browse_files)}</button>{thread.instructions && <button className="secondary" onClick={() => { setFiles(undefined); setPreview({ title: uiText(en.l10n_notes_for_orbit), text: thread.instructions! }); }}>{uiText(en.notes)}</button>}</div>}
+          {thread?.workspace && <div className="scope-bar"><Icon name="folder" size={16}/><span title={thread.workspace}>{thread.workspace}</span><ReadOnlyChip allowed={allowed} thread={thread.id} folder={thread.workspaceId} failed={setStatus}/><GrantChips allowed={allowed} folder={thread.workspaceId} failed={setStatus}/><button className="secondary" onClick={() => void showFiles()}>{uiText(en.browse_files)}</button>{thread.instructions && <button className="secondary" onClick={() => { setFiles(undefined); setPreview({ title: uiText(en.l10n_notes_for_orbit), text: thread.instructions! }); }}>{uiText(en.notes)}</button>}</div>}
           {!historyDismissed && data.historyNotice && <div className="history-notice voice-notice" role="status">
             <p className="error">{data.historyNotice.message}</p>
             <div className="history-notice-actions">
@@ -2027,7 +2027,8 @@ function App() {
           {thread && thread.mode !== 'chat' && !!thread.steps?.length && <WorkActivity steps={thread.steps}/>}
           {thread && thread.mode !== 'chat' && thread.workspace && <Suspense fallback={null}><ChangesPanel onReview={() => void reviewChanges()} threadId={thread.id} busy={Boolean(visiblePending)}
             refresh={(thread.steps ?? []).map(step => step.status).join() + (visiblePending ? ' working' : '')}/></Suspense>}
-          <div className="thread scroll" ref={log} onScroll={event => {
+          {/* An empty task has nothing to focus, and in a small window its text scrolls. */}
+          <div className="thread scroll" ref={log} tabIndex={inTask && !thread?.messages.length && !visiblePending ? 0 : undefined} onScroll={event => {
             const element = event.currentTarget;
             const hasMessages = Boolean(visibleMessages.length || visiblePending);
             // Read the follow state after its own scroll listener has run, so one jump such as Home still shows the button.

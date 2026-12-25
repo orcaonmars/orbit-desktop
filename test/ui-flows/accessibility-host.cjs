@@ -128,7 +128,8 @@ module.exports = ({ app, state, phone, replace, send }) => {
       scores: [{ ...mini, role: 'build', accepted: 4, failed: 1, wins: 1, races: 2, spentMicros: 900_000, ms: 400_000 }] } });
 
   replace('rewind', id => ({ thread: state.threads.find(item => item.id === id), refused: { why: 'committed', files: ['field-guide.md'] } }));
-  replace('allowed', () => ({ offers: scene === 'edit-offer' ? ['fixture'] : [], grants: scene === 'allowed' || scene === 'edit-offer'
+  replace('trustFolder', () => undefined);
+  replace('allowed', () => ({ ...(scene === 'read-only' && { trusted: [] }), offers: scene === 'edit-offer' ? ['fixture'] : [], grants: scene === 'allowed' || scene === 'edit-offer'
     ? ['npm run lint', 'npm test'].slice(0, scene === 'allowed' ? 1 : 2).map(command => ({ id: command, folderId: 'fixture', folder: 'D:\\Projects\\guide', command, granted: 1, used: 1 })) : [] }));
   replace('initial', () => { if (scene === 'load-error') throw new Error('Orbit could not read its saved chats.'); if (scene === 'phone-work') setTimeout(() => send('phoneAction', 'fixture-chat', 'approved'), 500); return state; });
   replace('addFile', (name, bytes) => ({ id: 'f'.repeat(32), kind: 'text', name, size: bytes.length, mime: 'text/plain', chars: bytes.length }));
@@ -251,6 +252,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
       quickAsk: { enabled: true, key: 'Alt+Shift+Space', snip: true }, continuity: { autoContinue: true, stallSeconds: 60 } });
     if (name === 'first-run') Object.assign(state, { threads: [], projects: [], connections: [], activeConnection: undefined });
     if (name === 'history-notice') state.historyNotice = { message: '1 saved chat couldn’t be read. The rest are here.', canShowFile: true };
+    if (name === 'read-only') Object.assign(state.threads[0], { workspace: 'D:\\Projects\\guide', workspaceId: 'fixture' });
     if (route === 'command' && (name === 'allowed' || name === 'edit-offer')) Object.assign(state.threads[0].steps[0], { params: { command: 'npm test' }, risks: [], standing: true },
       name === 'edit-offer' && { status: 'approved', decision: 'project' });
     if (replies[name]) {

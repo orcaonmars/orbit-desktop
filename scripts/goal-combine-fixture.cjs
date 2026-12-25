@@ -34,6 +34,7 @@ module.exports = async ({ win, run, click, until, profile, showcase = async () =
   const goalBranches = () => git('branch', '--format=%(refname:short)', '--list', 'orbit/goal-*').trim().split(/\r?\n/).filter(Boolean);
   const requests = { models: 0, drafts: 0, turns: 0 };
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
+  dialog.showMessageBox = async (...given) => { const { message, buttons } = given.at(-1); assert.equal(message, 'Trust this folder?'); return { response: buttons.indexOf('Trust and continue') }; };
   // The fixture controls the result of the real PC focus check without bypassing it.
   let focused = true;
   win.isFocused = () => focused;

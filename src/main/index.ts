@@ -11,6 +11,7 @@ import { branchSession, sessionGuard, unreferencedUploads } from './session-bran
 import { forkChat, externalKey, fontsFor, optionsFor, permissions, selectedModel, permissionFor } from '../preferences';
 import { accessLevels, accessOf, answerOffer, countEdit, offerAfter, rememberEdit, runsUnseen, stepPermission, withAccess } from '../access';
 import { Grants, grantScope } from './grants';
+import { noTrust, trustOf, trustQuestion, withTrust, type Folder, type TrustLevel, type TrustMoment } from './folder-trust';
 import { hookFile, runHooks } from './hooks';
 import { actPlan, applyPlan, planChoice, type PlanChoice, stillCurrentPlan, taskHookTrust, taskToolInMode } from './task-policy';
 import { app, crashReporter, Notification, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Tray, nativeImage, nativeTheme, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
@@ -362,7 +363,8 @@ export const fullAccess = new Set<string>();
 const hasFullAccess = (thread: Thread) => fullAccess.has(thread.id) && !phoneDriven.has(thread.id);
 /** Commands the owner allowed for a project. Work the phone started asks anyway. */
 export const grants = new Grants(tellAllowed);
-const allowedNow = (): Allowed => ({ grants: grants.list(), offers: Object.entries(state.editCounts ?? {}).filter(([, count]) => count === offerAfter).map(([id]) => id) });
+const allowedNow = (): Allowed => ({ grants: grants.list(), offers: Object.entries(state.editCounts ?? {}).filter(([, count]) => count === offerAfter).map(([id]) => id),
+  ...!fixtureMode && { trusted: Object.entries(state.folderTrust ?? {}).filter(([, { level }]) => level === 'trusted').map(([id]) => id) } });
 function tellAllowed() { if (window && !window.isDestroyed()) window.webContents.send('orbit:allowed', allowedNow()); }
 
 const reminders = new Set<string>();
@@ -492,6 +494,33 @@ async function persist() {
   }
 }
 
+/** Until its folder is trusted, a task only reads there, and nothing kept in the folder instructs the model. */
+const readsOnly = (thread: Thread, trusts = state.folderTrust) => !fixtureMode && Boolean(thread.workspace && thread.workspaceId)
+  && trustOf(trusts, { id: thread.workspaceId!, directory: thread.workspace! }) !== 'trusted';
+
+function rememberTrust(scope: Folder, level: TrustLevel) { state.folderTrust = withTrust(state.folderTrust, scope, level); }
+
+/** Asked by the main process, so neither a page nor a model can answer it. */
+async function askTrust(scope: Workspace, moment: TrustMoment) {
+  if (trustOf(state.folderTrust, scope) === 'trusted') return 'trusted';
+  const { message, detail, buttons, levels } = trustQuestion(scope.directory, moment);
+  if (!window || window.isDestroyed()) throw new Error('Open Orbit first.');
+  const { response } = await dialog.showMessageBox(window, { type: 'question', title: 'Orbit', message, detail, buttons,
+    defaultId: buttons.length - 1, cancelId: buttons.length - 1, noLink: true });
+  const level = levels[response];
+  if (level) { rememberTrust(scope, level); await persist(); tellAllowed(); }
+  return level;
+}
+
+/** Before a task may change files or run commands. A phone can't answer for the PC. */
+async function needTrust(thread: Thread) {
+  if (!readsOnly(thread)) return;
+  if (phoneDriven.has(thread.id) || await askTrust(await taskWorkspace(thread), 'again') !== 'trusted') throw new Error(noTrust);
+}
+
+/** The folder whose notes, commands, skills and sub-agents a task follows. */
+const guidingFolder = async (thread: Thread) => thread.workspace && !readsOnly(thread) ? await taskWorkspace(thread) : undefined;
+
 async function taskWorkspace(thread: Thread) {
   if (thread.mode === 'chat' || !thread.workspace || !thread.workspaceId) throw new Error('Choose a workspace folder first.');
   return Workspace.open(thread.workspace, thread.workspaceId);
@@ -542,14 +571,14 @@ function chatConnection(thread: Thread, model?: string) {
 /** Sub-agents from the owner's folder and the project's `.orbit/agents` folder. Never offered in plain chat. */
 async function chatSkills(thread: Thread): Promise<SlashCommand[]> {
   try {
-    const scope = thread.workspace ? await taskWorkspace(thread) : undefined;
+    const scope = await guidingFolder(thread);
     return await taskSkills(app.getPath('userData'), scope, (await pluginContent(app.getPath('userData'))).skills);
   } catch { return []; }
 }
 
 async function chatSubAgents(thread: Thread): Promise<SubAgent[]> {
   try {
-    const scope = thread.workspace ? await taskWorkspace(thread) : undefined;
+    const scope = await guidingFolder(thread);
     return await loadSubAgents(app.getPath('userData'), scope, (await pluginContent(app.getPath('userData'))).agents);
   } catch { return []; }
 }
@@ -748,7 +777,7 @@ async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeo
 }
 
 async function completeTool(thread: Thread, step: ToolStep, approved: boolean, feedback: string, run: ReturnType<typeof runBudget>, pageReceipt?: unknown,
-  save: () => Promise<void> = persist) {
+  save: () => Promise<void> = persist, trusts = state.folderTrust) {
   if (step.status !== 'pending') throw new Error('This approval is no longer pending.');
   step.status = approved ? 'running' : 'rejected';
   if (!approved) {
@@ -764,7 +793,7 @@ async function completeTool(thread: Thread, step: ToolStep, approved: boolean, f
   try {
     await save();
     taskChanged(thread);
-    if (!taskToolInMode(thread.mode, step.name) || permissionFor(thread.options, step.name) === 'deny')
+    if (!taskToolInMode(readsOnly(thread, trusts) && thread.mode === 'act' ? 'plan' : thread.mode, step.name) || permissionFor(thread.options, step.name) === 'deny')
       throw new Error('This tool is now blocked.');
     const trust = taskHookTrust(thread);
     if (trust && (await hookFile(await taskWorkspace(thread))).digest !== trust) {
@@ -872,12 +901,12 @@ function noteFiles(thread: Thread) {
 }
 
 /** Re-read project context on every turn; never reuse notes from a missing or replaced folder. */
-async function taskNotes(thread: Thread) {
+export async function taskNotes(thread: Thread, trusts = state.folderTrust) {
   if (thread.mode === 'chat') return '';
   delete thread.instructions;
   let scope: Workspace;
   try { scope = await taskWorkspace(thread); } catch { return ''; }
-  const notes = await projectNotes(app.getPath('userData'), scope, thread.options?.disabled, noteFiles(thread));
+  const notes = await projectNotes(app.getPath('userData'), readsOnly(thread, trusts) ? undefined : scope, thread.options?.disabled, noteFiles(thread));
   thread.instructions = notes || undefined;
   return notes;
 }
@@ -1297,7 +1326,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           }
           step.params = { url: checked.url, ...(step.params.new_tab === 'yes' ? { new_tab: 'yes' } : {}) };
           if (policy !== 'allow') break;
-          await completeTool(thread, step, true, '', budget, undefined, runtime.save);
+          await completeTool(thread, step, true, '', budget, undefined, runtime.save, runtime.data.folderTrust);
           continue;
         }
         if (step.name === 'drive_app') {
@@ -1331,7 +1360,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           }
           // Scrolling, going back and closing change nothing on the site, so they don't wait for approval.
           if (!quietBrowserActions.includes(action)) break;
-          await completeTool(thread, step, true, '', budget, undefined, runtime.save);
+          await completeTool(thread, step, true, '', budget, undefined, runtime.save, runtime.data.folderTrust);
           continue;
         }
         if (step.name === 'write_file' || step.name === 'edit_file') {
@@ -1343,7 +1372,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
             appendToolResult(thread, step, error instanceof Error && !('code' in error) ? error.message : 'Orbit could not preview the requested file.');
           }
           if (step.status !== 'pending' || policy !== 'allow' || requiresReview(step.changes![0].path)) break;
-          await completeTool(thread, step, true, '', budget, undefined, runtime.save);
+          await completeTool(thread, step, true, '', budget, undefined, runtime.save, runtime.data.folderTrust);
           if (turn === 7) pauseAtLimit(thread, assistant);
           continue;
         }
@@ -1366,7 +1395,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           const granted = () => !phoneDriven.has(thread.id) && grantScope(command, step.risks) !== undefined && grants.use(thread.workspaceId, command);
           if (step.status === 'blocked' || !(policy === 'allow' ? runsUnseen(command, step.risks) : granted())) break;
           window?.webContents.send('orbit:command', { threadId: thread.id, delta: '', command: step.params.command });
-          try { await completeTool(thread, step, true, '', budget, undefined, runtime.save); }
+          try { await completeTool(thread, step, true, '', budget, undefined, runtime.save, runtime.data.folderTrust); }
           finally { window?.webContents.send('orbit:command', { threadId: thread.id, delta: '', command: '' }); }
           if (step.status === 'interrupted') break;
           // A long command can use up the time one reply has.
@@ -1374,7 +1403,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           continue;
         }
         if (policy !== 'allow') break;
-        await completeTool(thread, step, true, '', budget, undefined, runtime.save);
+        await completeTool(thread, step, true, '', budget, undefined, runtime.save, runtime.data.folderTrust);
         if (turn === 7) pauseAtLimit(thread, assistant);
       } catch (error) {
         const stalled = watch.stalled && !controller.signal.aborted;
@@ -1543,6 +1572,7 @@ async function startAct(thread: Thread, revision?: string, choice: PlanChoice = 
   const connection = connectionForPlan();
   if (!plan || !connection) throw new Error('A numbered plan, workspace and model connection are required.');
   if (revision !== undefined && revision !== plan.reply.id) throw new Error('The plan changed. Review it before starting Act.');
+  await needTrust(thread);
   await taskWorkspace(thread);
   if (!state.threads.includes(thread) || replyBusy(thread) || !stillCurrentPlan(thread, plan) || connectionForPlan() !== connection) {
     throw new Error('The plan changed. Review it before starting Act.');
@@ -1598,9 +1628,11 @@ async function startBridge() {
     async create(folder) {
       const scope = await Workspace.open(folder.path);
       if (!bridge?.allows(scope.directory)) throw new Error('This folder is not shared with your phone.');
+      // Shared before Orbit asked about folders.
+      if (!trustOf(state.folderTrust, scope)) { rememberTrust(scope, 'trusted'); tellAllowed(); }
       const thread: Thread = { id: randomUUID(), title: 'New task', mode: 'plan', created: Date.now(), updated: Date.now(), messages: [],
         workspace: scope.directory, workspaceId: scope.id };
-      try { thread.instructions = await projectNotes(app.getPath('userData'), scope) || undefined; } catch { /* Optional notes are absent. */ }
+      try { thread.instructions = await projectNotes(app.getPath('userData'), readsOnly(thread) ? undefined : scope) || undefined; } catch { /* Optional notes are absent. */ }
       applyTree(thread, fromLinear([]));
       state.threads.unshift(thread);
       await persist();
@@ -2095,6 +2127,10 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
       throw new Error('Finish this step before changing the mode.');
     if (mode === 'act' && !thread.workspace) throw new Error('Open a folder to use Act.');
     if (thread.mode === mode) return thread;
+    if (mode === 'act') {
+      await needTrust(thread);
+      if (replyBusy(thread) || !state.threads.includes(thread)) throw new Error('Finish this step before changing the mode.');
+    }
     thread.mode = mode;
     // Only Start accepts a plan.
     delete thread.plan;
@@ -2108,6 +2144,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const thread = findThread(id);
     if (!accessLevels.some(item => item === level)) throw new Error('Choose what the task may do.');
     if (thread.mode === 'chat' || !thread.workspace || !thread.workspaceId) throw new Error('Open a folder first.');
+    if (level !== 'ask') await needTrust(thread);
     if (level === 'full') { fullAccess.add(thread.id); return thread; }
     fullAccess.delete(thread.id);
     thread.options = withAccess(thread.options, level as 'ask' | 'edit');
@@ -2118,6 +2155,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     return thread;
   });
   channel('allowed', () => allowedNow());
+  channel('trustFolder', async id => { await askTrust(await taskWorkspace(findThread(id)), 'again'); });
   channel('allowInProject', async (threadId, id, feedback) => {
     const thread = findThread(threadId);
     const step = thread.steps?.find(item => item.id === expectText(id, 128));
@@ -2350,6 +2388,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     if (streams.has(thread.id) || thread.steps?.some(step => step.status === 'running')) {
       throw new Error('Wait for the task to finish its current step, then commit.');
     }
+    await needTrust(thread);
     return gitCommit((await taskWorkspace(thread)).directory, message, paths);
   });
   channel('review', async (id, focus) => {
@@ -2477,17 +2516,19 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const selection = await dialog.showOpenDialog(window, { title: nativeText('Choose an Orbit workspace'), properties: ['openDirectory'] });
     if (selection.canceled || !selection.filePaths[0]) return thread;
     const scope = await Workspace.open(selection.filePaths[0]);
+    if (!trustOf(state.folderTrust, scope) && !await askTrust(scope, 'first')) return thread;
+    if (thread.workspace || thread.messages.length || !state.threads.includes(thread)) throw new Error('Open a new task to choose a different workspace.');
     thread.workspace = scope.directory;
     thread.workspaceId = scope.id;
     if (state.editFolders?.[scope.id] === scope.directory) thread.options = withAccess(thread.options, 'edit');
-    try { thread.instructions = await projectNotes(app.getPath('userData'), scope) || undefined; } catch { /* Optional notes are absent or inaccessible. */ }
+    try { thread.instructions = await projectNotes(app.getPath('userData'), readsOnly(thread) ? undefined : scope) || undefined; } catch { /* Optional notes are absent or inaccessible. */ }
     await persist();
     return thread;
   });
   channel('commands', async id => {
     const thread = id === undefined ? undefined : findThread(id);
     let scope: Workspace | undefined;
-    if (thread && thread.mode !== 'chat' && thread.workspace) { try { scope = await taskWorkspace(thread); } catch { /* Folder unavailable. */ } }
+    if (thread && thread.mode !== 'chat') { try { scope = await guidingFolder(thread); } catch { /* Folder unavailable. */ } }
     return customCommands(app.getPath('userData'), scope, (await pluginContent(app.getPath('userData'))).skills);
   });
   // The folder the owner reviewed stays here; the window only names the digest it agreed to.
@@ -2536,7 +2577,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const thread = findThread(id);
     if (fixtureMode && thread.workspaceId === 'fixture') return { rules: [{ id: 'guide', name: 'ORBIT.md', paths: [] }],
       hooks: [], digest: '', agents: ['Reviewer'] };
-    const scope = thread.mode === 'chat' || !thread.workspace ? undefined : await taskWorkspace(thread);
+    const scope = thread.mode === 'chat' ? undefined : await guidingFolder(thread);
     const rules = scope ? await discoverRules(app.getPath('userData'), scope, noteFiles(thread)) : [];
     const { hooks, digest } = scope ? await hookFile(scope) : { hooks: [], digest: '' };
     return { rules: rules.map(({ id, name, paths }) => ({ id, name, paths })), digest,
@@ -2635,6 +2676,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const thread = findThread(id);
     const command = expectText(input, 800).trim();
     if (thread.mode !== 'act') throw new Error('Start Act before requesting a command.');
+    await needTrust(thread);
     if (replyBusy(thread) || thread.steps?.some(step => step.status === 'pending' || step.status === 'running'))
       throw new Error('Finish the current step first.');
     const scope = await taskWorkspace(thread);
@@ -2966,6 +3008,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const selection = await dialog.showOpenDialog(window, { title: nativeText('Choose a folder your phone can work in'), properties: ['openDirectory'] });
     if (selection.canceled || !selection.filePaths[0]) return phoneStatus();
     const scope = await Workspace.open(selection.filePaths[0]);
+    if (!trustOf(state.folderTrust, scope) && !await askTrust(scope, 'first')) return phoneStatus();
     await shared.addFolder(scope.directory, basename(scope.directory), scope.id);
     return phoneStatus();
   });
@@ -3032,6 +3075,10 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const picked = { title: nativeText('Choose a folder for this task'), properties: ['openDirectory' as const] };
     const selection = owner ? await dialog.showOpenDialog(owner, picked) : await dialog.showOpenDialog(picked);
     const chosen = selection.canceled || !selection.filePaths[0] ? undefined : selection.filePaths[0];
+    // Fleet tasks are there to change files, so a folder that stays read-only isn't chosen.
+    // One that can't be opened is refused when the task starts.
+    const scope = chosen ? await Workspace.open(chosen).catch(() => undefined) : undefined;
+    if (scope && await askTrust(scope, 'work') !== 'trusted') return;
     if (purpose === 'plan' && chosen) requireFleet().goalReview.picked(chosen);
     if (purpose === 'lead' && chosen) requireFleet().lead.picked(chosen);
     if (purpose === 'lead-more' && chosen) requireFleet().lead.alsoPicked(chosen);
@@ -3481,6 +3528,10 @@ async function sendMessage(thread: Thread, input: unknown, value?: unknown, sour
     throw new Error(stillClosing);
   }
   if (value !== undefined && (!value || typeof value !== 'object' || Array.isArray(value))) throw new Error('Invalid message options.');
+  if (thread.mode === 'act') {
+    await needTrust(thread);
+    if (replyBusy(thread)) throw new Error(stillClosing);
+  }
   const options = value as SendOptions | undefined;
   const connection = chatConnection(thread);
   sending.add(thread.id);

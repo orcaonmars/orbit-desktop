@@ -28,6 +28,15 @@ const chinese = new Map<string, string>([
   ['About to act', '即将执行'],
   ['Running', '运行中'],
   ['Idle', '空闲'],
+  // Before a task opens a folder for the first time
+  ['Trust this folder?', '信任此文件夹吗？'],
+  ['Orbit can read files here and send what a task needs to the model you chose.', 'Orbit 可以读取这里的文件，并将任务所需的内容发送给你选择的模型。'],
+  ['It follows the notes, commands and assistants kept in this folder, so trust only files whose source you know.', '它会遵循此文件夹中保存的说明、命令和助手，因此请只信任来源明确的文件。'],
+  ['It can change files and run commands. It asks first, unless you allow otherwise.', '它可以更改文件和运行命令。除非你另行允许，否则会先询问。'],
+  ['Read-only: Orbit reads files, leaves their instructions out and changes nothing.', '只读：Orbit 只读取文件，不采用其中的指令，也不做任何更改。'],
+  ['Trust and continue', '信任并继续'],
+  ['Open read-only', '以只读方式打开'],
+  ['Keep read-only', '保持只读'],
   // Before Drive uses an app
   ['Let Orbit use {0}?', '允许 Orbit 使用{0}吗？'],
   ['Allow for 2 hours', '允许 2 小时'],

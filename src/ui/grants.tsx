@@ -19,6 +19,14 @@ export function useAllowed(): Allowed {
   return allowed;
 }
 
+/** Says that a folder is open read-only, and asks about it again. The question itself is a system dialog. */
+export function ReadOnlyChip({ allowed, thread, folder, failed }: { allowed: Allowed; thread: string; folder?: string; failed: (error: string) => void }) {
+  if (!folder || !allowed.trusted || allowed.trusted.includes(folder)) return null;
+  return <button type="button" className="grant-chip" title={uiText(en.folder_read_only_help)}
+    onClick={() => void window.orbit.trustFolder(thread).then(result => { if (!result.ok) failed(result.error); }).catch(() => failed(uiText(en.folder_trust_failed)))}>
+    <span>{uiText(en.folder_read_only)}</span></button>;
+}
+
 /** The commands this project may run without asking, in the bar over the chat. */
 export function GrantChips({ allowed, folder, failed }: { allowed: Allowed; folder?: string; failed: (error: string) => void }) {
   const mine = allowed.grants.filter(grant => grant.folderId === folder);
