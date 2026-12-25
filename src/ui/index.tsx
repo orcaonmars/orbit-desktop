@@ -72,7 +72,7 @@ import { answered, Receipt } from './receipt';
 import { SummaryNotice, TodoPanel } from './agent-panels';
 import { ComposerMenu, commandOptions, composerMenuId, helpText, optionId, pathOptions } from './composer-menu';
 import type { VimState } from './vim';
-import { activeBuiltIns, composerToken, initPrompt, matchCommands, parseSlash, rankPaths } from '../composer';
+import { activeBuiltIns, composerToken, initPrompt, longPaste, matchCommands, parseSlash, pastedName, rankPaths } from '../composer';
 import { commandScope, commandsInScope, routeSlash, type CommandList } from '../command-routing';
 import { phoneDot } from './phone-health';
 import type { PaletteAction } from './palette';
@@ -1339,9 +1339,9 @@ function App() {
         void addUploads(files);
       } else if (document.activeElement === compose.current) {
         const text = event.clipboardData?.getData('text/plain') ?? '';
-        if (text.length > 1500) {
+        if (longPaste(text)) {
           event.preventDefault();
-          void addUploads([new File([text], 'Pasted text', { type: 'text/plain' })]);
+          void addUploads([new File([text], pastedName, { type: 'text/plain' })]);
         }
       }
     };

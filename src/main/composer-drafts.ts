@@ -55,7 +55,7 @@ export class ComposerDrafts {
     this.dirty = true;
     clearTimeout(this.timer);
     if (immediate) void this.flush();
-    else this.timer = setTimeout(() => void this.flush(), 350);
+    else this.timer = setTimeout(() => void this.flush(), 300);
   }
 
   flush() {

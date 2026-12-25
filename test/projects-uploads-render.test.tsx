@@ -138,3 +138,9 @@ describe('DropOverlay', () => {
     expect(html).toContain('Up to 500 photos, or 10 files and 12 MB at once. Some models read larger sets in batches.');
   });
 });
+
+it('gives the length of pasted text in characters', () => {
+  const show = (name: string) => renderToStaticMarkup(<AttachmentList rows={[{ key: 'a', name, file: file('a', { name, chars: 1003 }) }]} open={noop}/>);
+  expect(show('Pasted text')).toContain('<small>1,003 chars</small>');
+  expect(show('notes.txt')).toContain('<small>Text · 2 KB</small>');
+});
