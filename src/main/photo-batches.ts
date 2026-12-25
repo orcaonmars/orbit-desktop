@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { cantReadImages } from '../friendly-error';
 import { maxDraftPhotos, maxDraftUploads, presets, uploadSizeMB, type Attachment, type Connection,
   type PhotoBatchProgress, type PhotoBatchReview, type ReplyUsage } from '../shared';
 import { imageBatchLimit, imageBytes } from '../upload-sharing';
@@ -188,7 +189,7 @@ async function dispatch(approved: ReturnType<typeof plan>, { signal, reader, che
   } catch (error) {
     const reason = signal.aborted ? 'Stopped.' : revision.aborted ? 'The connection changed.'
       : error instanceof BatchProblem ? error.message : error instanceof HttpStatusError
-        ? /can't read images/.test(error.message) ? error.message : 'The provider returned HTTP ' + error.status + '.'
+        ? cantReadImages(error.message) ? error.message : 'The provider returned HTTP ' + error.status + '.'
       : 'Orbit could not confirm the last reply.';
     const status = reason + ' Confirmed notes for ' + notes.length + ' of ' + files.length + ' photos. '
       + (last && notes.length < last ? 'Photos ' + (notes.length + 1) + ' to ' + last + ' may have been received. ' : '')

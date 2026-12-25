@@ -134,7 +134,7 @@ Orbit asks before opening a page unless you allow page opens in Task controls. T
 **Read a chart or layout.** In a desktop Act task, ask an image-capable model to read the visible part of a public HTTPS page. Choose **Preview on this PC**. Check the picture, model and destination, then **Share once** or **Reject**. This captures just the private tab, not your desktop. Previews expire after 90 seconds. Pages with private fields, filled text boxes or embedded documents may only offer a text reading. Images from other sites can be missing. The picture is not saved to the task. Its description becomes part of the task, just like a text reading.
 
 
-Type `@` and a file or folder name in a task to attach it from the task folder. Files are sent as text and folders as a list of their contents, up to 8 per message.
+Type `@` and a file or folder name in a task to attach it from the task folder. Files are sent as text and folders as a list of their contents, up to 8 per message. If the model can't read the images you sent, the reply says so and offers **Switch model** and, in a chat, **Remove images**, which sends the same words without them.
 
 ### Notes for Orbit
 

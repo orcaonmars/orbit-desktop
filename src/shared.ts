@@ -666,7 +666,7 @@ export interface Orbit {
   gitCommit(threadId: string, message: string, paths: string[]): Promise<Reply<{ hash: string; subject: string }>>;
   /** A findings-first review of the task folder's uncommitted changes. */
   review(threadId: string, focus?: string): Promise<Reply<ChangeReview>>;
-  editMessage(threadId: string, messageId: string, text: string): Promise<Reply<Thread>>;
+  editMessage(threadId: string, messageId: string, text: string, withoutImages?: boolean): Promise<Reply<Thread>>;
   compareMessage(threadId: string, originalId: string, model: string): Promise<Reply<{ thread: Thread; candidateId?: string }>>;
   keepComparedReply(threadId: string, originalId: string, chosenId: string): Promise<Reply<Thread>>;
   retryMessage(threadId: string, messageId: string, style?: 'shorter' | 'longer', model?: string): Promise<Reply<Thread>>;

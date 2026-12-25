@@ -36,7 +36,8 @@ import { replyWatch } from '../continuity-status';
 import { chatMarkdown } from '../chat-export';
 import type { ChatMatch } from './chat-search';
 import { ErrorNote, SettingLink } from './error-note';
-import { copyFailedMessage, friendlyError } from '../friendly-error';
+import { cantReadImages, copyFailedMessage, friendlyError } from '../friendly-error';
+import { questionWithImages } from '../unread-images';
 
 /** A plain status line for one reply: Watching, Restarted, Needs you, Paused or Done. */
 function ReplyWatch({ message, settings, retryAt, resend, provider }: { message: Partial<Message>; settings: ContinuitySettings; retryAt?: number; resend?: boolean; provider?: string }) {
@@ -1176,6 +1177,11 @@ function App() {
     }
     void streamBranch(message, () => window.orbit.retryMessage(thread.id, message.id, style, model));
   }
+  const withImages = (reply: Message) => thread?.mode === 'chat' ? questionWithImages(thread.messages, reply) : undefined;
+  function sendWithoutImages(reply: Message) {
+    const asked = withImages(reply);
+    if (asked) void streamBranch(asked, () => window.orbit.editMessage(thread!.id, asked.id, asked.text, true), asked.text);
+  }
   async function startComparison(message: Message, model: string) {
     if (!thread || thread.mode !== 'chat' || pending || approval || openComparison) return;
     const request = { threadId: thread.id, originalId: message.id, model };
@@ -2113,6 +2119,10 @@ function App() {
                           : <button className="secondary" disabled={Boolean(pending || approval)}
                               onClick={() => retryMessage(message)}>{uiText(en.try_again)}</button>}
                         {message.error && <SettingLink error={message.error} open={() => setView('settings')}/>}
+                        {message.error && cantReadImages(message.error) && <>
+                          <button type="button" className="secondary" disabled={Boolean(pending || approval)} onClick={() => { setModelQuery(''); setModelOpen(true); }}>{uiText(en.review_copy_26)}</button>
+                          {withImages(message) && <button type="button" className="secondary" disabled={Boolean(pending || approval)} onClick={() => sendWithoutImages(message)}>{uiText(en.images_remove)}</button>}
+                        </>}
                       </div>}
                       {message.status === 'cancelled' && <div className="reply-stopped"><span role="status" data-watch="Stopped">{uiText(en.stopped)}</span>
                         {thread?.messages.at(-1)?.id === message.id && !busyHere && !pending && canContinue(message) &&

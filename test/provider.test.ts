@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, expect, it, vi } from 'vitest';
 import { consumeStream, listModels, providerError, probeLocalModels, providerUrl, sendSetupTest, streamChat } from '../src/main/provider';
 import type { Connection } from '../src/shared';
+import { noImagesMessage } from '../src/friendly-error';
 
 let server: ReturnType<typeof createServer> | undefined;
 async function endpoint(handler: RequestListener): Promise<Connection> {
@@ -161,7 +162,7 @@ it.each([
   [401, '', "Mock turned down the API key. Check it in Settings > Model connection."],
   [403, '', "Mock turned down the API key. Check it in Settings > Model connection."],
   [429, '', "Mock says you’ve hit a limit. Wait a minute, then try again."],
-  [400, 'This model does not support images', "This model can’t read images. Pick a vision model, or remove the image."],
+  [400, 'This model does not support images', noImagesMessage],
   [400, '{"error":{"message":"API key expired. Please renew the API key.","status":"INVALID_ARGUMENT"}}',
     "Mock turned down the API key. Check it in Settings > Model connection."],
   [400, '{"error":{"message":"API key not valid. Please pass a valid API key."}}', "Mock turned down the API key. Check it in Settings > Model connection."],

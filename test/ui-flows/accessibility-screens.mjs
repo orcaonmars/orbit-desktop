@@ -99,6 +99,7 @@ export const screens = {
   'stopped reply': { route: 'chat', scene: 'stopped', open: page => visible(page.getByText('Visit around low')) },
   'a task stopped inside a step': { route: 'plan-act', scene: 'stopped-task', open: page => visible(page.locator('.reply-stopped').getByRole('button', { name: 'Continue' })) },
   'reply paused by its time budget': { route: 'chat', scene: 'budget', open: page => visible(page.locator('.watch-status')) },
+  'reply to unreadable images': { route: 'chat', scene: 'unread-images', open: page => visible(page.locator('.reply-error').getByRole('button', { name: 'Remove images' })) },
   'settings, from a failed reply': { route: 'chat', scene: 'error', open: async page => {
     await visible(page.locator('.reply-error')); await button(page, 'Open Settings').click();
     await page.waitForFunction(() => document.activeElement?.id === 'connection-key');

@@ -1,6 +1,10 @@
 /** Where people fix a model connection. Matches the heading in the Settings view. */
 export const connectionSettings = 'Settings > Model connection';
 
+/** A model that only takes text was sent an image. */
+export const noImagesMessage = 'This model can’t read images.';
+export const cantReadImages = (error: string) => /^This model can['’]t read images\./.test(error);
+
 export type FriendlyError = {
   /** A short, calm sentence that says what happened and what to do next. */
   message: string;
