@@ -108,6 +108,7 @@ export const screens = {
   } },
   'canvas': { route: 'canvas-code', open: async page => { await page.locator('.header-actions').getByRole('button', { name: 'Canvas', exact: true }).click(); await visible(page.locator('.canvas-source .token.tag').first()); } },
   'diagram': { route: 'canvas-diagram', open: async page => { await visible(page.locator('.katex-display')); await button(page, 'Canvas').first().click(); await visible(page.getByText('Drawn offline in a sandbox.', { exact: false })); await page.locator('.canvas-preview [role=status]').waitFor({ state: 'hidden' }); } },
+  'going back to a message': { route: 'plan-act', scene: 'rewind', open: async page => { await page.locator('.rewind-menu summary').first().click(); await visible(page.locator('.rewind-menu .flyout')); } },
   'message being edited': { route: 'chat', open: async page => { await button(page, 'Edit').first().click(); await visible(page.locator('.edit-message')); } },
 
   'approval of an edit': { route: 'plan-act', open: page => visible(page.locator('.approval-actions button.secondary')) },

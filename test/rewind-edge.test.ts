@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatTree, Message, ToolStep } from '../src/shared';
 import { activePath, addChild, fromLinear } from '../src/tree';
-import { currentTurn, isRewindScope, rewindBlocked, rewindChat, rewindCheckpoints, rewindScopes, rewindSummary, rewoundMessages } from '../src/rewind';
+import { currentTurn, isRewindScope, rewindBlocked, rewindChat, rewindCheckpoints, rewindEffects, rewindScopes, rewoundMessages } from '../src/rewind';
 
 const turn = (id: string, role: Message['role'] = 'user', extra: Partial<Message> = {}): Message => ({ id, role, text: 'text ' + id, status: 'done', ...extra });
 const ids = (messages: readonly Message[]) => messages.map(message => message.id);
@@ -54,7 +54,7 @@ describe('rewinding the chat only', () => {
   it('counts the last message alone when rewinding it', () => {
     const tree = fromLinear([turn('u1'), turn('a1', 'assistant'), turn('u2')]);
     expect(ids(rewoundMessages(tree, 'u2'))).toEqual(['u2']);
-    expect(rewindSummary('chat', 1, 0)).toBe('Remove this message. Its text goes back in the composer.');
+    expect(rewindEffects(tree, [], 'u2')).toEqual({ messages: 1, files: 0 });
   });
 });
 
@@ -98,23 +98,14 @@ describe('rewinding files only', () => {
     expect(rewoundMessages(tree, 'u1999')).toHaveLength(2);
   });
 
-  it('describes zero, one and many file checkpoints', () => {
-    expect(rewindSummary('files', 4, 0)).toBe('Review a restore of 0 file checkpoints made after this message, newest first.');
-    expect(rewindSummary('files', 4, 1)).toBe('Review a restore of 1 file checkpoint made after this message, newest first.');
-    expect(rewindSummary('files', 1, 12)).toMatch(/^Review a restore of 12 file checkpoints/);
+  it('counts no files for steps that kept no checkpoint or list no changes', () => {
+    expect(rewindEffects(chat(), [step('read', { turn: 'u1', checkpoint: false }), step('bare', { turn: 'u1' })], 'u1').files).toBe(0);
   });
 });
 
 describe('rewinding both', () => {
-  it('pairs the chat and file sentences in that order', () => {
-    expect(rewindSummary('both', 3, 2)).toBe('Remove this message and the 2 messages after it. Its text goes back in the composer. '
-      + 'Review a restore of 2 file checkpoints made after this message, newest first.');
-    expect(rewindSummary('both', 2, 1)).toMatch(/^Remove this message and the 1 message after it\./);
-  });
-
-  it('treats zero or negative message counts as just this message', () => {
-    expect(rewindSummary('chat', 0, 0)).toBe('Remove this message. Its text goes back in the composer.');
-    expect(rewindSummary('both', -5, 0)).toMatch(/^Remove this message\. /);
+  it('counts nothing to remove for a message that is not on the visible path', () => {
+    expect(rewindEffects(chat(), [], 'missing')).toEqual({ messages: 0, files: 0 });
   });
 
   it('finds the same checkpoints for a message on an earlier version as on the visible one', () => {

@@ -135,7 +135,7 @@ const chinese = new Map<string, string>([
   ['Orbit could not save this picture.', 'Orbit 无法保存这张图片。'],
   ['Copy text', '复制文字'],
   ['Copy as Markdown', '复制为 Markdown'],
-  ['Rewind to here', '回退到此处'],
+  ['Rewind', '回退'],
   ['Fork chat', '从此处创建对话分支'],
   ['No suggestions', '没有拼写建议'],
   ['Add to dictionary', '添加到词典'],

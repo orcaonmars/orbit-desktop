@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { ChatTree, Message, ToolStep } from '../src/shared';
+import type { ChatTree, Message, Thread, ToolStep } from '../src/shared';
 import { activePath, addChild, fromLinear, siblingsOf } from '../src/tree';
-import { currentTurn, isRewindScope, rewindBlocked, rewindChat, rewindCheckpoints, rewindSummary, rewoundMessages } from '../src/rewind';
+import { branchBefore, currentTurn, isRewindScope, rewindBlocked, rewindChat, rewindCheckpoints, rewindEffects, rewoundMessages } from '../src/rewind';
 import { decodeHistory } from '../src/main/history-codec';
 
 const turn = (id: string, role: Message['role'] = 'user', extra: Partial<Message> = {}): Message => ({ id, role, text: 'text ' + id, status: 'done', ...extra });
@@ -100,7 +100,7 @@ describe('checkpoint selection', () => {
   });
 });
 
-describe('rewind guards and wording', () => {
+describe('rewind guards and effects', () => {
   it('refuses while a reply streams or a review is pending', () => {
     expect(rewindBlocked({ streaming: true })).toMatch(/reply to finish/);
     expect(rewindBlocked({ streaming: false, steps: [step('p', { status: 'pending' })] })).toMatch(/pending review/);
@@ -113,11 +113,44 @@ describe('rewind guards and wording', () => {
     expect(isRewindScope(undefined)).toBe(false);
   });
 
-  it('describes what each choice does', () => {
-    expect(rewindSummary('chat', 1, 0)).toBe('Remove this message. Its text goes back in the composer.');
-    expect(rewindSummary('chat', 2, 0)).toBe('Remove this message and the 1 message after it. Its text goes back in the composer.');
-    expect(rewindSummary('files', 4, 1)).toBe('Review a restore of 1 file checkpoint made after this message, newest first.');
-    expect(rewindSummary('both', 4, 3)).toBe('Remove this message and the 3 messages after it. Its text goes back in the composer. '
-      + 'Review a restore of 3 file checkpoints made after this message, newest first.');
+  it('counts what each choice would change', () => {
+    const change = (path: string) => ({ path, before: 'a', after: 'b' }) as unknown as NonNullable<ToolStep['changes']>[number];
+    const steps = [step('s1', { turn: 'u1', changes: [change('early.md')] }),
+      step('s2', { turn: 'u2', changes: [change('a.md'), change('b.md')] }), step('s3', { turn: 'u3', changes: [change('a.md')] })];
+    expect(rewindEffects(chat(), steps, 'u2')).toEqual({ messages: 4, files: 2 });
+    expect(rewindEffects(chat(), steps, 'u1')).toEqual({ messages: 6, files: 3 });
+    expect(rewindEffects(chat(), [], 'u3')).toEqual({ messages: 2, files: 0 });
+    const worked = fromLinear([turn('u1'), turn('t1', 'tool', { toolId: 'c' }), turn('a1', 'assistant')]);
+    expect(rewindEffects(worked, [], 'u1').messages).toBe(2);
+  });
+});
+
+describe('branching from a message', () => {
+  const saved = (): Thread => {
+    const tree = chat();
+    return { id: 't', title: 'Plan', mode: 'act', updated: 1, messages: activePath(tree), ...tree, queued: ['later'], pinned: true,
+      steps: [step('s1', { turn: 'u1' }), step('s2', { turn: 'u2' })] } as Thread;
+  };
+
+  it('copies the chat up to the message and hands back its text', () => {
+    const thread = saved(), before = JSON.stringify(thread);
+    const { thread: branch, text } = branchBefore(thread, 'u2', 'new', 9);
+    expect(text).toBe('text u2');
+    expect(branch).toMatchObject({ id: 'new', title: 'Fork of Plan', created: 9, updated: 9 });
+    expect(ids(branch.messages)).toEqual(['u1', 'a1']);
+    expect(JSON.stringify(thread)).toBe(before);
+  });
+
+  it('leaves the queue, the pin and the file checkpoints with the chat they belong to', () => {
+    const { thread: branch } = branchBefore(saved(), 'u2', 'new', 9);
+    expect(branch.queued).toBeUndefined();
+    expect(branch.pinned).toBeUndefined();
+    expect(branch.steps?.map(item => [item.id, item.checkpoint])).toEqual([['s1', undefined]]);
+  });
+
+  it('refuses a temporary chat, a reply and a missing message', () => {
+    expect(() => branchBefore({ ...saved(), temporary: true }, 'u2', 'new', 9)).toThrow(/saved chat/);
+    expect(() => branchBefore(saved(), 'a1', 'new', 9)).toThrow(/your messages/);
+    expect(() => branchBefore(saved(), 'missing', 'new', 9)).toThrow(/your messages/);
   });
 });

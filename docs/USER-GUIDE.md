@@ -87,7 +87,7 @@ Approved PowerShell commands, in Act and in Task fleet, run under a write-restri
 
 If your model does not support native tool calls, choose **Text block fallback** in the connection settings.
 
-To go back, open **Rewind to here** on one of your messages. **Chat only** removes that message and everything after it and puts its text back in the composer; the removed turns stay as an earlier version you can reach with the version arrows. **Files only** restores the file checkpoints made after that message, newest first, through the usual restore review. **Chat and files** does both. Orbit asks you to confirm first, and rewind is unavailable while a reply is streaming or a review is pending. It also works in temporary chats.
+To go back, open **Rewind** on one of your messages. Each choice says what it would change before you pick it. **Rewind chat only** removes that message and everything after it and puts its text back in the composer; the removed turns stay as an earlier version you can reach with the version arrows. **Undo file changes only** restores the files changed after that message, newest first, through the usual restore review. **Rewind chat and files** does both. **Branch from here** leaves this chat and your files alone and opens a copy that stops just before the message. Changes made by commands aren't undone. Rewind is unavailable while a reply is streaming or a review is pending. In a temporary chat you can rewind but not branch.
 
 The agent keeps a checklist above the task as it works. The ring next to the send button shows how much of the model's context the task uses. Near 80 percent, Orbit summarizes older work so the task can continue; select the ring or type `/compact` to do it sooner. The full history stays in the chat.
 

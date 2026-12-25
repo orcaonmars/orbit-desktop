@@ -119,7 +119,7 @@ export function translatedLibraryFileImportIssue({ error, errorKey }: LibraryFil
 
 /** Only the rewind sentences written by ../rewind are translated. */
 export function translatedRewind(original: string): string {
-  return language === 'zh-CN' ? chinese?.localizeRewind(original, interpolate) ?? original : original;
+  return language === 'zh-CN' ? chinese?.localizeRewind(original) ?? original : original;
 }
 
 export function translatedWatch(original: string): string {

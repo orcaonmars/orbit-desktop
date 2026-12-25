@@ -1,4 +1,4 @@
-import type { ChatNode, ChatTree, Message, ToolStep } from './shared';
+import type { ChatNode, ChatTree, Message, Thread, ToolStep } from './shared';
 import { activePath } from './tree';
 
 /** What a rewind puts back: the conversation, the workspace files, or both. */
@@ -78,11 +78,36 @@ export function rewindBlocked(input: { streaming: boolean; steps?: readonly Tool
   return undefined;
 }
 
-/** The sentence shown before a rewind is applied. `messages` counts this message and those after it. */
-export function rewindSummary(scope: RewindScope, messages: number, checkpoints: number) {
-  const after = Math.max(0, messages - 1);
-  const chat = (after ? 'Remove this message and the ' + after + (after === 1 ? ' message' : ' messages') + ' after it.' : 'Remove this message.')
-    + ' Its text goes back in the composer.';
-  const files = 'Review a restore of ' + checkpoints + ' file checkpoint' + (checkpoints === 1 ? '' : 's') + ' made after this message, newest first.';
-  return scope === 'chat' ? chat : scope === 'files' ? files : chat + ' ' + files;
+/** What each choice would do, shown before it is made. */
+export interface RewindEffects {
+  /** This message and those after it, without tool results. */
+  messages: number;
+  /** Files a restore would put back. */
+  files: number;
+}
+
+export function rewindEffects(tree: ChatTree, steps: readonly ToolStep[], messageId: string): RewindEffects {
+  const undone = new Set(rewindCheckpoints(tree, steps, messageId));
+  return {
+    messages: rewoundMessages(tree, messageId).filter(turn => turn.role !== 'tool' && !turn.displayOnly).length,
+    files: new Set(steps.filter(step => undone.has(step.id)).flatMap(step => step.changes?.map(change => change.path) ?? [])).size,
+  };
+}
+
+/**
+ * A copy of the conversation as it was just before a message, to go another way from there. The files stay as they are,
+ * so the copy has none of the checkpoints: those belong to the chat whose steps made the changes.
+ */
+export function branchBefore(thread: Thread, messageId: string, id: string, now: number): { thread: Thread; text: string } {
+  if (thread.temporary) throw new Error('Choose a saved chat to branch from.');
+  const { tree, text } = rewindChat({ nodes: thread.nodes ?? {}, children: thread.children ?? {}, active: thread.active ?? {} }, messageId);
+  const copy = structuredClone(thread);
+  for (const key of ['resume', 'queued', 'queueHeld', 'queuedByPhone', 'heldFollowUp', 'phoneSync', 'goal', 'todos', 'finished', 'workedMs', 'usedTokens', 'archived', 'pinned'] as const) delete copy[key];
+  Object.assign(copy, structuredClone(tree), { id, title: ('Fork of ' + thread.title).slice(0, 100), created: now, updated: now });
+  // A file can remain visible without carrying the original chat's sharing decision.
+  for (const message of Object.values(copy.nodes ?? {})) { delete message.uploadReceipt; delete message.photoSources; delete message.firstPhoto; }
+  copy.messages = activePath({ nodes: copy.nodes!, children: copy.children!, active: copy.active! });
+  const kept = new Set(copy.messages.map(message => message.id));
+  copy.steps = copy.steps?.filter(step => step.turn !== undefined && kept.has(step.turn)).map(({ checkpoint: _checkpoint, ...step }) => step);
+  return { thread: copy, text };
 }

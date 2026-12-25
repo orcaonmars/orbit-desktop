@@ -90,15 +90,17 @@ describe('error note', () => {
   });
 });
 
-describe('rewind to here', () => {
+describe('rewind', () => {
   it('names the menu and keeps the choices keyboard operable', () => {
-    const screen = renderToStaticMarkup(<RewindMenu messages={2} checkpoints={1} rewind={noop}/>);
-    expect(screen).toContain('aria-label="Rewind to here"');
-    expect(screen).toContain('role="group" aria-label="Rewind chat, files or both"');
-    for (const label of ['Chat only', 'Files only', 'Chat and files']) expect(screen).toContain(`>${label}</button>`);
+    const screen = renderToStaticMarkup(<RewindMenu effects={{ messages: 2, files: 1 }} rewind={noop} branch={noop}/>);
+    expect(screen).toContain('role="group" aria-label="Rewind"');
+    const at = ['Rewind chat and files', 'Rewind chat only', 'Undo file changes only', 'Branch from here', 'Cancel'].map(label => screen.indexOf('>' + label + '<'));
+    expect(at.every(index => index > 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(screen).toContain('Restores 1 file');
+    expect(screen).toContain('Changes made by commands aren’t undone.');
     const text = source('ui/message-actions.tsx');
     expect(text).toContain('onKeyDown={event => moveFocus(event)}');
-    expect(text).toContain('aria-label={uiText(en.confirm_rewind)} aria-describedby={summaryId}');
     expect(text).toContain('opener.current?.focus()');
   });
 

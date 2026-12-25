@@ -3,7 +3,7 @@ import { message as uiText, translatedRewind } from './locale';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import type { Connection } from '../shared';
 import { replyModels } from '../comparison';
-import { rewindSummary, type RewindScope } from '../rewind';
+import type { RewindEffects, RewindScope } from '../rewind';
 import { moveFocus } from './keyboard';
 import { Icon } from './visuals';
 
@@ -95,43 +95,37 @@ export function RetryMenu({ connection, model, retry, compare, disabled }: {
   </details>;
 }
 
-const rewindChoices: { scope: RewindScope; label: Parameters<typeof uiText>[0] }[] = [
-  { scope: 'chat', label: en.review_copy_32 },
-  { scope: 'files', label: en.review_copy_33 },
-  { scope: 'both', label: en.review_copy_34 },
-];
+const removes = (count: number) => count > 1 ? uiText(en.rewind_removes, count) : uiText(en.rewind_removes_one);
+const restores = (count: number) => count > 1 ? uiText(en.rewind_restores, count) : uiText(en.rewind_restores_one);
 
-/** "Rewind to here" on a user message: pick chat, files or both, then confirm. */
-export function RewindMenu({ messages, checkpoints, blocked, rewind }: {
-  messages: number; checkpoints: number; blocked?: string; rewind: (scope: RewindScope) => void;
+/** "Rewind" on a user message. Each row says what it would do. Restored files still go through a review first. */
+export function RewindMenu({ effects: { messages, files }, blocked, rewind, branch }: {
+  effects: RewindEffects; blocked?: string; rewind: (scope: RewindScope) => void;
+  /** Left out for a temporary chat, which has nothing saved to branch from. */
+  branch?: () => void;
 }) {
-  const menu = useRef<HTMLDetailsElement>(null);
-  const [choice, setChoice] = useState<RewindScope>();
-  const summaryId = useId();
-  const opener = useRef<HTMLElement>(null);
+  const menu = useRef<HTMLDetailsElement>(null), opener = useRef<HTMLElement>(null);
+  const id = useId();
   function close() {
     if (menu.current) menu.current.open = false;
-    setChoice(undefined);
     // Put focus back on the rewind button so keyboard users are not left at the top of the page.
     opener.current?.focus();
   }
-  return <details ref={menu} className="message-menu rewind-menu" onToggle={event => { if (!event.currentTarget.open) setChoice(undefined); }}>
-    <summary ref={opener} className="icon-plain" aria-label={uiText(en.rewind_to_here)} title={blocked ? translatedRewind(blocked) : uiText(en.rewind_to_here)}
+  const row = (key: string, label: string, effect: string, run: () => void, off = false) => <button type="button" key={key} aria-describedby={id + key}
+    disabled={Boolean(blocked) || off} onClick={() => { close(); run(); }}><span className="rewind-choice">{label}<small id={id + key} aria-hidden="true">{effect}</small></span></button>;
+  const none = uiText(en.no_files_were_changed_after_this_message);
+  return <details ref={menu} className="message-menu rewind-menu">
+    <summary ref={opener} className="icon-plain" aria-label={uiText(en.rewind)} title={blocked ? translatedRewind(blocked) : uiText(en.rewind)}
       aria-disabled={Boolean(blocked)} onClick={event => { if (blocked) event.preventDefault(); }}>
       <Icon name="rewind" size={17}/>
     </summary>
-    <div className="flyout" role="group" aria-label={choice ? undefined : uiText(en.rewind_chat_files_or_both)}
-      onKeyDown={event => moveFocus(event)}>
-      {choice ? <div className="rewind-confirm" role="group" aria-label={uiText(en.confirm_rewind)} aria-describedby={summaryId}>
-        <p id={summaryId}>{translatedRewind(rewindSummary(choice, messages, checkpoints))}</p>
-        <div>
-          <button type="button" className="secondary" onClick={close}>{uiText(en.cancel)}</button>
-          <button type="button" className="primary" autoFocus disabled={Boolean(blocked)} onClick={() => { close(); rewind(choice); }}>{uiText(en.rewind)}</button>
-        </div>
-      </div> : rewindChoices.map(item => <button type="button" key={item.scope}
-        disabled={Boolean(blocked) || (item.scope !== 'chat' && !checkpoints)}
-        title={item.scope !== 'chat' && !checkpoints ? uiText(en.no_files_were_changed_after_this_message) : undefined}
-        onClick={() => setChoice(item.scope)}>{uiText(item.label)}</button>)}
+    <div className="flyout" role="group" aria-label={uiText(en.rewind)} onKeyDown={event => moveFocus(event)}>
+      {row('both', uiText(en.rewind_both), files ? uiText(en.rewind_two_effects, removes(messages), restores(files)) : none, () => rewind('both'), !files)}
+      {row('chat', uiText(en.rewind_chat), removes(messages), () => rewind('chat'))}
+      {row('files', uiText(en.rewind_files), files ? restores(files) : none, () => rewind('files'), !files)}
+      {branch && row('branch', uiText(en.rewind_branch), uiText(en.rewind_branch_effect), branch)}
+      <button type="button" onClick={close}>{uiText(en.cancel)}</button>
+      <p className="rewind-note">{uiText(en.rewind_commands)}</p>
     </div>
   </details>;
 }
