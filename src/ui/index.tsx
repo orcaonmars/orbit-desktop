@@ -107,8 +107,8 @@ function ToolOutput({ step, text, open, send, note }: { step?: ToolStep; text: s
     html={String(step.params.html)} title={String(step.params.title)} libraries={String(step.params.libraries).split(' ').filter(isVisualLibrary)} send={send}/></Suspense></div>;
   if (step?.name === 'run_command') return <CommandRow key={String(open)} step={step} text={text} open={open} note={note}/>;
   const summary = <summary>{answered(step) ? <Receipt step={step!}/> : <><StepStatus state={step?.status} quiet={note?.corrected}/> {step ? stepTitle(step) : uiText(en.tool_result)}</>}</summary>;
-  return noteText(note) ? <div className="tool-output"><details open={open}>{summary}<pre tabIndex={0}>{text}</pre></details><StepNoteLine note={note}/></div>
-    : <details className="tool-output" open={open}>{summary}<pre tabIndex={0}>{text}</pre></details>;
+  return noteText(note) ? <div className="tool-output"><details open={open}>{summary}<pre tabIndex={0} role="region" aria-label={uiText(en.tool_result)}>{text}</pre></details><StepNoteLine note={note}/></div>
+    : <details className="tool-output" open={open}>{summary}<pre tabIndex={0} role="region" aria-label={uiText(en.tool_result)}>{text}</pre></details>;
 }
 
 function StepRunRow({ run: { kind, messages, steps }, open }: { run: StepRun; open: boolean }) {
