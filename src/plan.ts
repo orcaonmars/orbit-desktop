@@ -1,4 +1,5 @@
 import type { Thread } from './shared';
+import { todoLimits, type Todo } from './todos';
 
 /** One numbered step of a plan. `text` keeps its Markdown. */
 export interface PlanStep { text: string; detail: string; after: number[] }
@@ -52,6 +53,12 @@ export function planGoal(thread: Pick<Thread, 'messages' | 'title'>, text: strin
   if (named) return short(named, 80);
   const asked = thread.messages.find(message => message.role === 'user' && !message.displayOnly)?.text.split(/\r?\n/).find(line => line.trim());
   return short(plain(asked ?? '') || thread.title, 80);
+}
+
+/** The steps as a checklist, so progress shows from the start. The agent then keeps it current. */
+export function planTodos(text: string): Todo[] | undefined {
+  const steps = readPlan(text)?.steps.slice(0, todoLimits.items) ?? [];
+  return steps.length > 1 ? steps.map(step => ({ text: short(plain(step.text) || step.text, todoLimits.text), state: 'pending' })) : undefined;
 }
 
 const accepted = 'I accept the following plan. Propose the first step.', changed = 'I changed the plan and accept it as follows. Propose the first step.';

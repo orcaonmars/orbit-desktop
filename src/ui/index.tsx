@@ -1853,7 +1853,7 @@ function App() {
           </div>}
           {finding > 0 && <Suspense fallback={null}><FindBar key={active} messages={visibleMessages} focus={finding} close={closeFind}
             reveal={id => { const index = visibleMessages.findIndex(message => message.id === id); if (active && index >= 0 && index < historyStart) setHistory({ id: active, count: visibleMessages.length - index + 20 }); }}/></Suspense>}
-          {thread && thread.mode !== 'chat' && <TodoPanel todos={thread.todos}/>}
+          {thread && thread.mode !== 'chat' && <TodoPanel todos={thread.todos} planned={thread.plan !== undefined}/>}
           {thread && thread.mode !== 'chat' && !!thread.steps?.length && <WorkActivity steps={thread.steps}/>}
           {thread && thread.mode !== 'chat' && thread.workspace && <Suspense fallback={null}><ChangesPanel onReview={() => void reviewChanges()} threadId={thread.id} busy={Boolean(visiblePending)}
             refresh={(thread.steps ?? []).map(step => step.status).join() + (visiblePending ? ' working' : '')}/></Suspense>}

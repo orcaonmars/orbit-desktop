@@ -2,8 +2,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { applyPlan, madeTitle, planChoice } from '../src/main/task-policy';
 import { agentInstructions } from '../src/main/tools';
-import { acceptedPlan, acceptPlan, planGoal, planLength, readPlan } from '../src/plan';
+import { acceptedPlan, acceptPlan, planGoal, planLength, planTodos, readPlan } from '../src/plan';
 import { accessOf } from '../src/access';
+import { validTodos } from '../src/todos';
 import type { Message, Thread } from '../src/shared';
 import PlanCard from '../src/ui/plan-card';
 import { createRandom } from './helpers/random';
@@ -72,16 +73,22 @@ describe('the answer', () => {
     for (const bad of [null, 'edit', { access: 'full' }, { access: 'edit', more: 1 }, { text: 'none' }, { text: 3 }, { text: '1. ' + 'x'.repeat(planLength) }]) expect(() => planChoice(bad)).toThrow();
   });
   it('moves this task to Act with the chosen access, and the text as the owner left it', () => {
-    const task = (): Thread => ({ id: 't', title: 'Add a tide', mode: 'plan', updated: 0, messages: [asked('Add a tide\ncheck')], options: { policy: { run_command: 'deny' } } });
+    const task = (): Thread => ({ id: 't', title: 'Add a tide', mode: 'plan', updated: 0, messages: [asked('Add a tide\ncheck')], options: { policy: { run_command: 'deny' } }, todos: [{ text: 'Old', state: 'done' }] });
     const edited = task(), asWritten = task(), named = { ...task(), title: 'My guide' };
     expect(applyPlan(edited, plan, { access: 'edit', text: '1. Only read' })).toBe(acceptPlan('1. Only read', true));
     expect(edited).toMatchObject({ mode: 'act', plan: '1. Only read', title: 'Add a tide', options: { policy: { run_command: 'deny' } } });
     expect(accessOf(edited.options, false)).toBe('edit');
+    expect(edited.todos).toBeUndefined();
     expect(applyPlan(asWritten, plan)).toBe(acceptPlan(plan));
-    expect(asWritten).toMatchObject({ title: 'Add a tide check', plan, options: { policy: { run_command: 'deny' } } });
+    expect(asWritten).toMatchObject({ title: 'Add a tide check', plan, todos: ['Read docs/guide.md.', 'Write the check in src/tide.ts.', 'Test it'].map(text => ({ text, state: 'pending' })), options: { policy: { run_command: 'deny' } } });
     applyPlan(named, plan, { access: 'ask' });
     expect(named.title).toBe('My guide');
     expect(accessOf(named.options, false)).toBe('ask');
+  });
+  it('turns long plans into a list that can be saved', () => {
+    const todos = planTodos(Array.from({ length: 40 }, (_, index) => index + 1 + '. ' + 'word '.repeat(90)).join('\n'))!;
+    expect(todos).toHaveLength(30);
+    expect(validTodos(todos)).toBe(true);
   });
   it('is read back from the message that starts the work', () => {
     expect(acceptedPlan(acceptPlan('1. One'))).toEqual({ text: '1. One', edited: false });

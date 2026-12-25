@@ -39,9 +39,9 @@ describe('TodoPanel', () => {
       { text: 'Open a review', state: 'pending' },
       { text: 'Tidy up', state: 'pending' },
     ]}/>);
-    expect(html).toContain('<span class="todo-count">1 of 4 done</span>');
+    expect(html).toContain('<span class="todo-count">· 2 of 4</span>');
     expect(html).toContain('<span class="todo-current" title="Write the tests">Write the tests</span>');
-    expect(html).toContain('aria-valuenow="25"');
+    expect(html).toContain('aria-valuenow="25" aria-valuetext="1 of 4 done"');
     expect(html).toContain('style="width:25%"');
     expect(count(html, 'class="todo-item done"')).toBe(1);
     expect(count(html, 'class="todo-item active"')).toBe(1);
@@ -52,7 +52,7 @@ describe('TodoPanel', () => {
 
   it('shows a full meter and no current item when everything is done', () => {
     const html = renderToStaticMarkup(<TodoPanel todos={[{ text: 'One', state: 'done' }, { text: 'Two', state: 'done' }]}/>);
-    expect(html).toContain('2 of 2 done');
+    expect(html).toContain('· 2 of 2</span>');
     expect(html).toContain('aria-valuenow="100"');
     expect(html).not.toContain('todo-current');
     expect(count(html, '<span class="visually-hidden">Done</span>')).toBe(2);

@@ -26,8 +26,8 @@ const stateLabel = { pending: en.l10n_not_started, active: en.l10n_in_progress, 
 
 const roomy = () => typeof matchMedia !== 'function' || !matchMedia('(max-height: 620px)').matches;
 
-/** The checklist folds away once every item is done, so a finished task gives the room back to the reply. */
-export function TodoPanel({ todos }: { todos?: readonly Todo[] }) {
+/** Where the work is: the plan the owner accepted, or the agent's own checklist. It folds away once every item is done, so a finished task gives the room back to the reply. */
+export function TodoPanel({ todos, planned = false }: { todos?: readonly Todo[]; planned?: boolean }) {
   const complete = Boolean(todos?.length) && todos!.every(todo => todo.state === 'done');
   const [expanded, setExpanded] = useState(() => !complete && roomy());
   const completeNow = useRef(complete);
@@ -41,14 +41,16 @@ export function TodoPanel({ todos }: { todos?: readonly Todo[] }) {
   }, []);
   if (!todos?.length) return null;
   const progress = todoProgress(todos);
+  const now = todos.findIndex(todo => todo.state === 'active') + 1 || progress.done;
   const percent = Math.round((progress.done / progress.total) * 100);
-  return <section className="todo-panel" aria-label={uiText(en.task_checklist)}>
+  return <section className="todo-panel" aria-label={uiText(planned ? en.plan : en.task_checklist)}>
     <details open={expanded} onToggle={event => setExpanded(event.currentTarget.open)}>
       <summary>
-        <span className="todo-heading">{uiText(en.checklist)}</span>
-        <span className="todo-count">{uiText(en.of_done, progress.done, progress.total)}</span>
+        <span className="todo-heading">{uiText(planned ? en.plan : en.checklist)}</span>
+        <span className="todo-count">· {uiText(en.flow_copy_28, now, progress.total)}</span>
         {progress.active && <span className="todo-current" title={progress.active}>{progress.active}</span>}
-        <span className="todo-meter" role="progressbar" aria-label={uiText(en.checklist_progress)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+        <span className="todo-meter" role="progressbar" aria-label={uiText(en.checklist_progress)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}
+          aria-valuetext={uiText(en.of_done, progress.done, progress.total)}>
           <span style={{ width: percent + '%' }}/>
         </span>
       </summary>
