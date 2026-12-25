@@ -116,9 +116,9 @@ if (flow === 'backup-import') register('importBackup',async ()=>{
 });
 handle('interfaceLanguage',locale=>{assert.ok(['en','zh-CN'].includes(locale));stats.languages.push(locale);});
 handle('updateReady',()=>false);
+handle('removeOnClose',()=>undefined);
 if (flow === 'shortcuts') {
   handle('rename',(id,title)=>Object.assign(state.threads.find(thread=>thread.id===id),{title}));
-  handle('removeOnClose',()=>undefined);
   handle('remove',id=>{state.threads=state.threads.filter(thread=>thread.id!==id);});
 }
 handle('phoneStatus',()=>phone);
