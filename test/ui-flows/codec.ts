@@ -2,6 +2,7 @@
 export * from '../../src/main/phone';
 export { ComposerDrafts } from '../../src/main/composer-drafts';
 export { restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } from '../../src/main/follow-ups';
+export { contextMenu, messageMenu } from '../../src/main/context-menu';
 export { decodeHistory } from '../../src/main/history-codec';
 export { closeSession } from '../../src/main/closed-session';
 export { CanvasPreviews } from '../../src/main/canvas-preview';

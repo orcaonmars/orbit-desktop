@@ -310,7 +310,7 @@ async function check(win) {
         const style = selector => getComputedStyle(document.querySelector(selector));
         return { allowed: matchMedia('(forced-colors:none) and (prefers-reduced-transparency:no-preference)').matches,
           clear: style('html').backgroundColor === 'rgba(0, 0, 0, 0)',
-          covered: style('#orbit-main').backgroundImage.includes('52px'),
+          covered: style('#orbit-main').backgroundImage.includes('40px'),
           caption: style('.thread-bar').webkitAppRegion, button: style('.thread-bar button').webkitAppRegion };
       })()`);
       assert.equal(shell.clear, mica && shell.allowed);

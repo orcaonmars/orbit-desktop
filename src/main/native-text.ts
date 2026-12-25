@@ -124,6 +124,18 @@ const chinese = new Map<string, string>([
     '将向 {0} 发送一张已遮挡敏感内容的截图和简短的控件标签，不会输入或点击。此聊天只保存问题和回答。'],
   ['Share once', '仅分享一次'],
   // Spelling menu
+  ['Cut', '剪切'],
+  ['Copy', '复制'],
+  ['Paste', '粘贴'],
+  ['Select all', '全选'],
+  ['Copy link', '复制链接'],
+  ['Copy image', '复制图片'],
+  ['Save image', '保存图片'],
+  ['Orbit could not save this picture.', 'Orbit 无法保存这张图片。'],
+  ['Copy text', '复制文字'],
+  ['Copy as Markdown', '复制为 Markdown'],
+  ['Rewind to here', '回退到此处'],
+  ['Fork chat', '从此处创建对话分支'],
   ['No suggestions', '没有拼写建议'],
   ['Add to dictionary', '添加到词典'],
   // Recovery and save warnings

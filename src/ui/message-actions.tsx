@@ -115,7 +115,7 @@ export function RewindMenu({ messages, checkpoints, blocked, rewind }: {
     // Put focus back on the rewind button so keyboard users are not left at the top of the page.
     opener.current?.focus();
   }
-  return <details ref={menu} className="message-menu" onToggle={event => { if (!event.currentTarget.open) setChoice(undefined); }}>
+  return <details ref={menu} className="message-menu rewind-menu" onToggle={event => { if (!event.currentTarget.open) setChoice(undefined); }}>
     <summary ref={opener} className="icon-plain" aria-label={uiText(en.rewind_to_here)} title={blocked ? translatedRewind(blocked) : uiText(en.rewind_to_here)}
       aria-disabled={Boolean(blocked)} onClick={event => { if (blocked) event.preventDefault(); }}>
       <Icon name="rewind" size={17}/>

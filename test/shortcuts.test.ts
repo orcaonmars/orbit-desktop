@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { shortcut, shortcutRows } from '../src/ui/shortcuts';
+import { keyHint, shortcut, shortcutRows } from '../src/ui/shortcuts';
 const key = (value: string, modifiers: Partial<Parameters<typeof shortcut>[0]> = {}) => ({
   key: value, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, isComposing: false, ...modifiers,
 });
@@ -28,4 +28,15 @@ it('handles only a plain Up arrow and lists the exact shortcuts sheet keys', () 
     'Ctrl+N', 'Ctrl+Shift+N', 'Ctrl+Shift+T', 'Ctrl+K', 'Ctrl+L', 'Ctrl+B', 'Ctrl+.', 'Ctrl+U',
     'Ctrl+Shift+C', 'Ctrl+Shift+;', 'Ctrl+,', 'Ctrl+/', 'Esc', 'Ctrl+Shift+E', 'Ctrl+Shift+F', 'Tab', 'Up arrow', 'Ctrl+Shift+Space',
   ]);
+});
+
+it('uses the Command key on macOS, and writes hints its way', () => {
+  expect(shortcut(key('k', { metaKey: true }), true)).toBe('palette');
+  expect(shortcut(key('N', { metaKey: true, shiftKey: true }), true)).toBe('new-task');
+  expect(shortcut(key('k', { ctrlKey: true }), true)).toBeUndefined();
+  expect(shortcut(key('k', { metaKey: true }), false)).toBeUndefined();
+  expect(shortcut(key('Escape'), true)).toBe('escape');
+  expect(keyHint('Temporary chat (Ctrl+Shift+T)', true)).toBe('Temporary chat (⇧⌘T)');
+  expect(keyHint('Ctrl N', true)).toBe('⌘N');
+  expect(keyHint('Ctrl+K', false)).toBe('Ctrl+K');
 });

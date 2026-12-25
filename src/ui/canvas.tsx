@@ -1,6 +1,7 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { Note } from './text';
+import { keyHint } from './shortcuts';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon, RenderMessage } from './visuals';
 import { usePanelEntry } from './use-message-entry';
@@ -149,7 +150,7 @@ export function Canvas({ versions, selected, change, close, copy, save, make, re
       <Note className="">{uiText(en.unsaved_changes_stay_in_this_window_when_switching_chats)}</Note>
       <textarea aria-label={uiText(en.edit_artifact_source)} spellCheck={false} value={draft} maxLength={1_000_000}
         onChange={event => { setDraft(event.target.value); saveDraft(event.target.value); }} onKeyDown={editorKey}/>
-      <p>{uiText(en.ctrl_s_saves_this_local_version_esc_discards_unsaved)}</p>
+      <p>{keyHint(uiText(en.ctrl_s_saves_this_local_version_esc_discards_unsaved))}</p>
     </div> : previewing ? !drawn && <div className="canvas-preview">
       <p>{uiText(en.preview_runs_offline_in_a_sandbox_with_no_orbit)}</p>
       {!previewId && !error && !previewError && <p className="muted" role="status">{uiText(en.loading_the_preview)}</p>}

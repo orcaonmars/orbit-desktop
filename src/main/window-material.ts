@@ -12,14 +12,17 @@ function contrast() {
   return nativeTheme.shouldUseHighContrastColors || nativeTheme.inForcedColorsMode;
 }
 
+/** The same height as --caption-height in theme.css. */
+const captionHeight = 40;
+
 function caption(theme: Theme, windows: boolean) {
   if (windows && contrast()) {
-    return { color: systemPreferences.getColor('window'), symbolColor: systemPreferences.getColor('window-text'), height: 52 };
+    return { color: systemPreferences.getColor('window'), symbolColor: systemPreferences.getColor('window-text'), height: captionHeight };
   }
-  if (theme === 'midnight') return { color: '#000000', symbolColor: '#A6ADB4', height: 52 };
+  if (theme === 'midnight') return { color: '#000000', symbolColor: '#ECEEF0', height: captionHeight };
   return nativeTheme.shouldUseDarkColors
-    ? { color: '#111315', symbolColor: '#A6ADB4', height: 52 }
-    : { color: '#F6F7F8', symbolColor: '#4A5158', height: 52 };
+    ? { color: '#111315', symbolColor: '#ECEEF0', height: captionHeight }
+    : { color: '#F6F7F8', symbolColor: '#15181B', height: captionHeight };
 }
 
 /** Only the desktop shell uses a system backdrop. Keep offscreen captures reproducible. */
@@ -37,6 +40,8 @@ export function createShellWindow(options: BrowserWindowConstructorOptions, them
     const titleBarOverlay = overlay();
     return new BrowserWindow({
       ...options, titleBarStyle: 'hidden', titleBarOverlay,
+      // Centred in the bar. Only macOS draws these.
+      ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 16, y: 13 } } : {}),
       ...(mica ? { backgroundMaterial: 'mica' as const } : { backgroundColor: titleBarOverlay.color }),
     });
   }

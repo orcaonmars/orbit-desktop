@@ -5,7 +5,7 @@ import { transferNotes } from './relay-notes';
 import { RelayReviews } from './relay-reviews';
 import { approvalDeadline, deadline, readBudget, runBudget } from '../time-budget';
 import { bookmark, budgetConnection, canResume, checkpointWriter, closingReply, continuationPrompt, discardBookmark, joinContinuation, markBudgetReached, markStopped, recoverEach, recovery } from './reply-journal';
-import type { ReplyJournal, SendOptions } from '../shared';
+import type { MessageMenuChoice, ReplyJournal, SendOptions } from '../shared';
 import { screenshotFile, screenshotResult } from '../screenshot-results';
 import { branchSession, sessionGuard, unreferencedUploads } from './session-branch';
 import { forkChat, externalKey, fontsFor, optionsFor, permissions, selectedModel, permissionFor } from '../preferences';
@@ -18,6 +18,7 @@ import { QuickWindow } from './quick-window';
 import { ComposerDrafts } from './composer-drafts';
 import { draftSlot } from '../draft-cache';
 import { createShellWindow } from './window-material';
+import { contextMenu, messageMenu, messageMenuRequest, pictureInAddress } from './context-menu';
 import { checkConversation, checkKeyboard, checkNarrowApproval, largeChat, measureLargeChat, namedButtons, waitFor } from './polish-fixture';
 import { restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } from './follow-ups';
 import { restartNote, retryDelayMs } from '../continuity-status';
@@ -2023,18 +2024,13 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('ollamaDownload', () => {
     if (!fixtureMode && window?.isFocused()) return openWebPage(ollamaDownloadUrl(process.platform));
   });
-  channel('openLink', async value => {
-    const address = answerLink(value);
-    // The quick panel shows answers too, so the dialog belongs to whichever of the two windows asked.
-    const owner = BrowserWindow.getFocusedWindow();
-    if (!address) throw new Error('Only https links can be opened.');
-    if (fixtureMode || !owner || (owner !== window && !quickWindow.controlled(owner.webContents))) return;
-    const result = await dialog.showMessageBox(owner, {
-      type: 'question', title: nativeText('Open link'), message: nativeText('Open this address in your browser?'),
-      detail: new URL(address).hostname + '\n\n' + address, buttons: [nativeText('Cancel'), nativeText('Open')], defaultId: 0, cancelId: 0, noLink: true,
-    });
-    if (result.response === 1) await openWebPage(address);
-  }, 'either');
+  channel('openLink', askToOpen, 'either');
+  channel('messageMenu', request => new Promise<MessageMenuChoice | undefined>(resolve => {
+    if (!window || fixtureMode) { resolve(undefined); return; }
+    // The menu closes just before its item is chosen, so an empty close answers a moment later.
+    Menu.buildFromTemplate(messageMenu(messageMenuRequest(request), resolve))
+      .popup({ window, callback: () => setTimeout(() => resolve(undefined), 200) });
+  }));
   channel('openKeyPage', kind => {
     const page = typeof kind === 'string' && Object.hasOwn(keyPages, kind) ? keyPages[kind as ProviderKind] : undefined;
     if (!page) throw new Error('This provider has no key page.');
@@ -3219,6 +3215,36 @@ function serveAssets() {
   });
 }
 
+/** Shows the real address in a native dialog before the browser opens it. */
+async function askToOpen(value: unknown) {
+  const address = answerLink(value);
+  // The quick panel shows answers too, so the dialog belongs to whichever of the two windows asked.
+  const owner = BrowserWindow.getFocusedWindow();
+  if (!address) throw new Error('Only https links can be opened.');
+  if (fixtureMode || !owner || (owner !== window && !quickWindow.controlled(owner.webContents))) return;
+  const result = await dialog.showMessageBox(owner, {
+    type: 'question', title: nativeText('Open link'), message: nativeText('Open this address in your browser?'),
+    detail: new URL(address).hostname + '\n\n' + address, buttons: [nativeText('Cancel'), nativeText('Open')], defaultId: 0, cancelId: 0, noLink: true,
+  });
+  if (result.response === 1) await openWebPage(address);
+}
+
+/** Saves the picture under the pointer: an attachment as it was added, or a drawing held in the page. */
+async function savePictureAt(owner: BrowserWindow, address: string, x: number, y: number) {
+  const attachment = attachmentImageUrl(address);
+  const stored = attachment && await uploads.image(attachment.id);
+  // The menu leaves out a long address, so the page is asked for the picture's own.
+  const zoom = owner.webContents.getZoomFactor();
+  const shown = stored ? undefined : pictureInAddress(address || String(await owner.webContents.executeJavaScriptInIsolatedWorld(998, [{
+    code: `document.elementFromPoint(${x / zoom}, ${y / zoom})?.closest('img')?.src ?? ''`,
+  }])));
+  const bytes = stored?.data ?? shown?.bytes;
+  if (!bytes) throw new Error('This picture cannot be saved.');
+  const result = await dialog.showSaveDialog(owner, { title: nativeText('Choose an export destination'),
+    defaultPath: stored?.file.name ?? 'orbit-picture.' + shown!.extension });
+  if (!result.canceled && result.filePath) await writeFile(result.filePath, bytes);
+}
+
 function makeWindow() {
   const { target: result, refresh } = createShellWindow({
     ...savedBounds, useContentSize: true, minWidth: 800, minHeight: 600,
@@ -3236,15 +3262,18 @@ function makeWindow() {
     result.once('closed', () => { refreshTitle = undefined; });
   }
   result.webContents.on('context-menu', (_event, params) => {
-    // The only menu Orbit adds: spelling suggestions for a misspelled word in a text box.
-    if (!params.isEditable || !params.misspelledWord || !state?.spellcheck) return;
-    const word = params.misspelledWord;
-    Menu.buildFromTemplate([
-      ...params.dictionarySuggestions.slice(0, 6).map(suggestion => ({ label: suggestion, click: () => result.webContents.replaceMisspelling(suggestion) })),
-      ...(params.dictionarySuggestions.length ? [] : [{ label: nativeText('No suggestions'), enabled: false }]),
-      { type: 'separator' as const },
-      { label: nativeText('Add to dictionary'), click: () => { result.webContents.session.addWordToSpellCheckerDictionary(word); } },
-    ]).popup({ window: result });
+    const problem = () => {
+      if (!result.isDestroyed()) void dialog.showMessageBox(result, { type: 'warning', title: 'Orbit', message: nativeText('Orbit could not save this picture.') });
+    };
+    const template = contextMenu(params, state?.spellcheck === true, {
+      replace: word => result.webContents.replaceMisspelling(word),
+      learn: word => { result.webContents.session.addWordToSpellCheckerDictionary(word); },
+      copyLink: address => clipboard.writeText(address),
+      openLink: address => void askToOpen(address),
+      copyImage: () => result.webContents.copyImageAt(params.x, params.y),
+      saveImage: () => void savePictureAt(result, params.srcURL, params.x, params.y).catch(problem),
+    });
+    if (template.length) Menu.buildFromTemplate(template).popup({ window: result });
   });
   result.webContents.on('render-process-gone', (_event, details) => {
     disableDrive();
