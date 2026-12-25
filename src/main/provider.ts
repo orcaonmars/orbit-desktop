@@ -444,7 +444,9 @@ export async function streamChat(connection: Connection, key: string | undefined
   // budget. The caller's Stop, setup deadline or silent-reply watch can win first.
   signal = AbortSignal.any([signal, AbortSignal.timeout(15 * 60_000)]);
   checkSignal(signal, connection.name);
-  const visible = messages.filter(message => message.status !== 'error' && !message.displayOnly);
+  // A reply stopped before its first word says nothing, and some services refuse an empty turn.
+  const visible = messages.filter(message => message.status !== 'error' && !message.displayOnly
+    && !(message.role === 'assistant' && message.status === 'cancelled' && !message.text && !message.toolCalls?.length));
   if (!connection.webSearch && requiresWebSearch(connection.kind, connection.model)) {
     throw new Error('This model always searches the web. Turn on web search or choose a different model.');
   }

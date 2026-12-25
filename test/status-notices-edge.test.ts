@@ -37,7 +37,7 @@ describe('continuity status edge cases', () => {
       .toBe('Finished after 3 automatic steps and 2 restarts.');
     expect(replyWatch({ enabled: true, status: 'done', restarts: 1, stallSeconds: 30 })?.detail).toBe('Finished after 1 restart.');
     expect(replyWatch({ enabled: true, status: 'done', pausedAtLimit: true, continuation: 4, stallSeconds: 30 })?.label).toBe('Needs you');
-    expect(replyWatch({ enabled: true, status: 'cancelled', restarts: 1, stallSeconds: 30 })?.label).toBe('Stopped early');
+    expect(replyWatch({ enabled: true, status: 'cancelled', restarts: 1, stallSeconds: 30 })).toBeUndefined();
   });
 });
 

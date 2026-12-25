@@ -36,6 +36,6 @@ describe('replies cut off by the output limit', () => {
       label: 'Needs you', detail: 'The model reached its output limit, so this reply ends early. Send a message to continue.', tone: 'attention',
     });
     expect(replyWatch({ ...base, status: 'done' })).toBeUndefined();
-    expect(replyWatch({ ...base, status: 'cancelled', outputLimit: true })?.label).toBe('Stopped early');
+    expect(replyWatch({ ...base, status: 'cancelled', outputLimit: true })).toBeUndefined();
   });
 });
