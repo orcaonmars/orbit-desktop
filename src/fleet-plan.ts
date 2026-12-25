@@ -9,13 +9,14 @@ export type FleetPlanDraft = {
   minutes: number;
 };
 
-export const planLimits = { tasks: 6, parallel: 3, turns: 30, minutes: 60, goal: 1200, name: 120, scope: 180 } as const;
+/** `usual` workers run unless the owner picks another number, and above `many` Orbit says what that costs. */
+export const planLimits = { tasks: 8, parallel: 8, usual: 3, many: 5, turns: 30, minutes: 60, goal: 1200, name: 120, scope: 180 } as const;
 
 /** Split a change by deliverable. These are editable suggestions, never inferred access to files. */
 export function proposePlan(goal: string, folder: string, slots: number): FleetPlan {
   const fix = /^(fix|correct|prevent|stop|repair)\b/i.test(goal.trim());
   return {
-    goal, folder, parallel: Math.min(2, slots), turns: 8, minutes: 15,
+    goal, folder, parallel: Math.min(planLimits.usual, slots), turns: 8, minutes: 15,
     tasks: [
       { name: fix ? 'Fix the underlying cause' : 'Implement the change', scope: 'src', after: [] },
       { name: fix ? 'Reproduce the bug in a regression test' : 'Test the main path and edge cases', scope: 'test', after: [] },
@@ -48,7 +49,7 @@ export function planProblem(plan: FleetPlan, slots: number): string | undefined 
  */
 export function draftPlanProblem(plan: FleetPlanDraft, slots: number, shareFolders = false): string | undefined {
   if (!readable(plan.goal, planLimits.goal)) return 'Write one goal on a single line.';
-  if (!Array.isArray(plan.tasks) || !bounded(plan.tasks.length, 2, planLimits.tasks)) return 'Plan 2 to 6 tasks.';
+  if (!Array.isArray(plan.tasks) || !bounded(plan.tasks.length, 2, planLimits.tasks)) return 'Plan 2 to 8 tasks.';
   if (!Number.isInteger(slots) || slots < 1) return 'Wait for Fleet to refresh its capacity.';
   const capacity = Math.min(planLimits.parallel, slots, plan.tasks.length);
   if (!bounded(plan.parallel, 1, capacity)) return capacity === 1 ? 'Fleet can run only one task at a time.' :

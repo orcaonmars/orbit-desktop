@@ -232,7 +232,7 @@ module.exports = async ({ win, run, click, until }) => {
   };
   const assistant = "document.querySelector('details[data-plan-assistant]')";
   const unavailable = assistant + "?.textContent.includes('Verified plan details unavailable.')";
-  const verified = assistant + "?.textContent.includes('3 tasks, up to 2 at once.')";
+  const verified = assistant + "?.textContent.includes('3 tasks, up to 3 at once.')";
   assert.equal(await run(assistant + '.open'), false, 'The preview starts closed');
   const beforeAssist = modelLists;
   await click('details[data-plan-assistant] summary');
@@ -417,7 +417,7 @@ module.exports = async ({ win, run, click, until }) => {
   success(revised(latestGoal));
   await until("document.querySelector('.fleet-plan fieldset input')?.value === 'Check revised receipts'", 'latest redraft');
   assert.deepEqual(proposedGoals, ['Obsolete full goal', 'Full goal that cannot be drafted', capacityGoal, invalidGoal, latestGoal]);
-  assert.deepEqual((await outline()).slice(-3), original.slice(-3), 'A new outline preserves chosen limits');
+  assert.deepEqual((await outline()).slice(-3), ['2', ...original.slice(-2)], 'A new outline preserves chosen limits, with no more workers than tasks');
   await noStart();
   await pressPlan('Preview plan');
   await noStart();

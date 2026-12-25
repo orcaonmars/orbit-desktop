@@ -197,6 +197,16 @@ export const screens = {
   'fleet, server asks': { route: 'fleet', scene: 'fleet-server', open: async page => { await fleet(page, 'tasks'); await visible(page.getByText('Run a command on devbox')); await unfold(page); } },
   'fleet, agent asks': { route: 'fleet', scene: 'fleet-agent', open: async page => { await fleet(page, 'tasks'); await visible(page.getByText('Gemini CLI wants to run a command')); await unfold(page); } },
   'plan a goal': { route: 'fleet', open: async page => { await fleet(page, 'plan'); await unfold(page); } },
+  'plan a goal, six at once': { route: 'fleet', scene: 'fleet-roomy', open: async page => {
+    await fleet(page, 'plan'); await page.locator('#plan-goal').fill('Organize the museum guide'); await button(page, 'Choose folder').click();
+    await button(page, 'Draft plan').click();
+    for (let task = 4; task <= 6; task++) await button(page, 'Add task').click();
+    for (let task = 3; task < 6; task++) {
+      await page.getByLabel('Task name', { exact: true }).nth(task).fill('Room ' + (task + 1)); await page.getByLabel('Path in project', { exact: true }).nth(task).fill('rooms/' + (task + 1));
+    }
+    await page.getByLabel('Tasks at once').fill('6');
+    await page.getByText('More workers cost more and conflict more.').scrollIntoViewIfNeeded();
+  } },
   'plan a goal, preview': { route: 'fleet', open: async page => {
     await fleet(page, 'plan'); await page.locator('#plan-goal').fill('Organize the museum guide'); await button(page, 'Choose folder').click();
     await button(page, 'Draft plan').click(); await button(page, 'Preview plan').click(); await visible(named(page, 'heading', 'Plan preview')); await unfold(page);

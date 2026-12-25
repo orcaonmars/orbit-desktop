@@ -2569,3 +2569,4 @@ export const plan_needs_step = "Keep at least one numbered step.";
 export const plan_use_original = "Use the original";
 export const plan_accepted = "Plan accepted";
 export const plan_accepted_edited = "Plan accepted with your changes";
+export const fleet_many_workers = "More workers cost more and conflict more.";

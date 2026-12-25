@@ -861,6 +861,7 @@ const catalog = {
   "This is my version of the plan:": "这是我修改后的计划：",
   "Keep at least one numbered step.": "请至少保留一个带编号的步骤。",
   "Use the original": "使用原计划",
+  "More workers cost more and conflict more.": "执行者越多，费用越高，冲突也越多。",
   "Plan accepted": "已接受计划",
   "Plan accepted with your changes": "已接受你修改后的计划",
   "Reasoning effort": "思考强度",

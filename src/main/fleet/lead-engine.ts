@@ -202,7 +202,7 @@ const passedOrFailed = (state: LeadTaskState) => passed(state) || state === 'fai
 export function leadPlannerPrompt(goal: string, folders: string[], correction?: string, models: PricedModel[] = [], preset: LeadPreset = 'balanced', note?: (use: LeadModel) => string, local?: number[]): LeadMessage[] {
   return [
     { role: 'system', content: [
-      'You lead a small team. Split one software goal into 2 to 6 tasks for separate workers on a Git project.',
+      'You lead a small team. Split one software goal into 2 to 8 tasks for separate workers on a Git project.',
       'Each worker sees only one folder from the list and edits its own copy. Give tasks different folders when you can.',
       'Two tasks may share a folder only when the work needs it; then make the later one wait for the earlier one.',
       'A task can wait for earlier tasks by number. Workers can read and edit files but cannot run commands.',
