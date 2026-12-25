@@ -2398,7 +2398,7 @@ function App() {
 const root = createRoot(document.getElementById('root')!);
 const renderOrbit = () => root.render(<ErrorBoundary>{route.has('quick-ask')
   ? <Suspense fallback={null}><QuickPanel/></Suspense>
-  : route.has('drive-companion') ? <Suspense fallback={null}><DriveCompanion/></Suspense> : <App/>}</ErrorBoundary>);
+  : route.has('drive-companion') ? <Suspense fallback={null}><DriveCompanion pill={route.get('drive-companion') === 'pill'}/></Suspense> : <App/>}</ErrorBoundary>);
 
 void startLocale().catch(() => {}).then(() => {
   subscribeLocale(renderOrbit);

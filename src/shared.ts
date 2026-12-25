@@ -548,8 +548,9 @@ export interface Orbit {
   driveStop(): Promise<Reply<void>>;
   driveTiming(): Promise<Reply<import('./drive-types').DriveTiming | undefined>>;
   drivePresented(id: number): Promise<Reply<void>>;
-  driveControl(action: 'pause' | 'resume' | 'reject', controlId: number): Promise<Reply<void>>;
-  driveCompanionHover(over: boolean): Promise<Reply<void>>;
+  /** `changed` resumes too, and tells the model that the owner changed something in the window. */
+  driveControl(action: 'pause' | 'resume' | 'changed' | 'reject', controlId: number): Promise<Reply<void>>;
+  driveCompanionHover(over: boolean, pill?: boolean): Promise<Reply<void>>;
   onDriveView(listener: (view: DriveView, look: { theme: string; accent?: string; reduceMotion?: boolean }) => void): () => void;
   driveApps(apps: import('./drive-types').DriveApps): Promise<Reply<import('./drive-types').DriveApps>>;
   /** Apps allowed for two hours. A program file removes that one first. */

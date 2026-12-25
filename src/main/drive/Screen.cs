@@ -31,7 +31,8 @@ internal sealed class Indicator : Form {
         BackColor = Color.DarkSlateGray;
         ForeColor = Color.White;
         StartPosition = FormStartPosition.Manual;
-        Bounds = new Rectangle(Screen.PrimaryScreen.WorkingArea.Right - 430, 8, 420, 92);
+        // Below the pill, which sits at the top centre and reaches this far on a narrow screen.
+        Bounds = new Rectangle(Screen.PrimaryScreen.WorkingArea.Right - 430, 56, 420, 92);
         Controls.Add(Status);
     }
 }
@@ -81,6 +82,36 @@ internal sealed class GuideFrame : Form {
     }
 }
 
+// A still line along the edge of the screen that Orbit is using. Only the line exists: the region cuts
+// the middle out, so there is nothing there to cover an app or take a click.
+internal sealed class ControlFrame : Form {
+    internal const int Line = 3;
+    protected override bool ShowWithoutActivation { get { return true; } }
+    protected override CreateParams CreateParams {
+        get { var p = base.CreateParams; p.ExStyle |= 0x080800A0; return p; }
+    }
+    internal static Region Edge(Size size, int line) {
+        var edge = new Region(new Rectangle(Point.Empty, size));
+        edge.Exclude(new Rectangle(line, line, size.Width - 2 * line, size.Height - 2 * line));
+        return edge;
+    }
+    // Six hex digits from Orbit's palette. Anything else keeps the default.
+    internal static Color Accent(string value) {
+        if (value == null || !Regex.IsMatch(value, @"^[0-9A-Fa-f]{6}\z")) value = "FFC53D";
+        return Color.FromArgb(255, Color.FromArgb(Convert.ToInt32(value, 16)));
+    }
+    internal ControlFrame(Rectangle screen, int line, Color color) {
+        AutoScaleMode = AutoScaleMode.None;
+        StartPosition = FormStartPosition.Manual;
+        TopMost = true;
+        ShowInTaskbar = false;
+        FormBorderStyle = FormBorderStyle.None;
+        BackColor = color;
+        Bounds = screen;
+        Region = Edge(screen.Size, line);
+    }
+}
+
 internal static partial class Drive {
     // Overlay captions follow the language Orbit passes in ORBIT_LANGUAGE. App names and control labels stay as read.
     static bool chinese = Environment.GetEnvironmentVariable("ORBIT_LANGUAGE") == "zh-CN";
@@ -124,6 +155,8 @@ internal static partial class Drive {
     static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string title);
     static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 8000000 };
     static Indicator indicator;
+    static ControlFrame controlFrame;
+    [DllImport("user32")] static extern uint GetDpiForWindow(IntPtr handle);
     static IntPtr window;
     static int pid, framePid;
     static string app, exe;
@@ -380,7 +413,18 @@ internal static partial class Drive {
         }
         CheckWindow();
         identified = true;
+        ShowFrame();
         Emit(new { app, exe }, true);
+    }
+    // Only a session that can send input has a frame. It stays, paused or not, until the session ends.
+    static void ShowFrame() {
+        if (preview || controlFrame != null) return;
+        indicator.Invoke((Action)delegate {
+            int line = Math.Max(ControlFrame.Line, ControlFrame.Line * (int)GetDpiForWindow(window) / 96);
+            controlFrame = new ControlFrame(Screen.FromHandle(window).Bounds, line,
+                ControlFrame.Accent(Environment.GetEnvironmentVariable("ORBIT_ACCENT")));
+            controlFrame.Show();
+        });
     }
     static void ReadScreen(bool image) {
         Require(identified);

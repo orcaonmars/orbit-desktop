@@ -107,6 +107,12 @@ const replies = {
 
 module.exports = ({ app, state, phone, replace, send }) => {
   let scene = 'empty';
+  const budget = { step: 4, steps: 50, minutes: 9 }, steps = ['Home · click 3', 'Sort · click 12'];
+  const driving = {
+    'drive-running': { state: 'running', next: 'Sort A to Z · click 14', steps, budget },
+    'drive-paused': { state: 'paused', steps, budget },
+    'drive-confirm': { state: 'confirm', next: 'Save · click 21', proposalId: 2, steps, budget },
+  };
   let release, finished = false;
   const thread = id => state.threads.find(item => item.id === id);
   // Messages are added the way the app adds them, so branches and replies stay consistent.
@@ -149,6 +155,9 @@ module.exports = ({ app, state, phone, replace, send }) => {
   replace('phoneSyncChat', id => { if (id === 'walk-0') throw new Error('Sync at most 50 chats. Turn one off first.'); return phoneChats; });
   replace('phoneCancelPair', () => { delete phone.offer; delete phone.qr; return phone; });
   replace('phoneRevoke', id => { phone.devices = phone.devices.filter(device => device.id !== id); return phone; });
+  replace('driveCompanionReady', () => { if (driving[scene]) send('driveView', { app: 'Excel', preview: false, controlId: 1, steps: [], next: '', message: '', ...driving[scene] }, { theme: state.theme, accent: state.accent }); });
+  replace('driveCompanionHover', () => undefined);
+  replace('drivePresented', () => undefined);
   replace('driveApps', apps => apps);
   replace('driveAllowed', remove => scene === 'allowed' && !remove ? [{ app: 'Excel', exe: 'EXCEL.EXE', until: now + 5_400_000 }, { app: 'File Explorer', exe: 'explorer.exe', until: now + 1_800_000 }] : []);
   replace('profiles', () => ({ current: 'main', profiles: [{ id: 'main', name: '' }, { id: '0123456789abcdef', name: 'Museum work' }] }));

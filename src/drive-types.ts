@@ -73,7 +73,7 @@ export interface DriveView {
 }
 
 const headings: Record<DriveView['state'], string> = {
-  paused: 'Paused. Resume to read the window again.',
+  paused: 'Did you change anything?',
   reading: 'Reading the window', planning: 'Choosing the next step', confirm: 'Press F8 to allow this step', countdown: 'About to run this step',
   guiding: 'Follow the numbered marks yourself', running: 'Working', finished: 'Finished', stopped: 'Stopped',
 };
@@ -85,8 +85,8 @@ export function companionText(view: DriveView) {
   return {
     title: where,
     heading: headings[view.state],
-    next: ended ? view.message : view.next,
-    hint: ended ? '' : view.state === 'guiding' ? 'Move or press Esc to dismiss. Guide never clicks.' : view.state === 'paused' ? 'Resume needs a new review.'
+    next: ended ? view.message : view.state === 'paused' ? 'Orbit reads the window again either way. Every step then waits for F8.' : view.next,
+    hint: ended ? '' : view.state === 'guiding' ? 'Move or press Esc to dismiss. Guide never clicks.' : view.state === 'paused' ? ''
       : view.state === 'countdown' ? 'F8 runs it now. Esc cancels.' : 'Move to pause. Esc twice to stop.',
     working: !ended,
     budget: view.budget && !ended ? `Step ${view.budget.step} of ${view.budget.steps}, ${view.budget.minutes} min left` : '',

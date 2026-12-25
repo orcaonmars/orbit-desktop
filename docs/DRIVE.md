@@ -45,10 +45,12 @@ controls; they do not use a model, capture your screen or move the pointer.
    submitting, signing in, sharing, allowing, installing, closing, Enter, and any button Orbit doesn't know.
    No setting, request or model can lower this. The F8 prompt expires after 20 seconds without granting approval.
 5. The corner shows the proposal as it forms, then the final control and operation. Review the exact
-   input in the Windows prompt. **Reject** ends the run. **Pause** or move the mouse to cancel the
-   pending step. **Resume** reads the original window again and requires F8 for every remaining step.
+   input in the Windows prompt. **Reject** ends the run. A still line around the screen and "Orbit is using your PC" at
+   the top show that Drive can send input. **Pause** there, or moving the mouse, cancels the pending step. Orbit then
+   asks "Did you change anything?" Both answers resume, read the original window again and require F8 for every
+   remaining step. **Yes, resume** also tells the model to check what is still true.
    Up to three completed steps stay visible. Hovering over a button is the only time the
-   companion takes clicks. It moves clear of the target.
+   companion and the pill take clicks. They move clear of the target.
 6. **Stop** or press Esc twice to end the session, even while paused. Other physical input takes
    control back; in Guide or preview it ends the session. A live session ends after 50 steps or
    10 minutes, and the corner shows what is left. Start again to change windows or after changing the display layout.

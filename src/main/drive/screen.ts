@@ -9,6 +9,7 @@ import { driveLimits, privateText, type Action } from './planner';
 import type { PictureSize, PictureView } from './pointing';
 import { decodeNativeTiming } from './timing';
 import { nativeLanguage } from '../native-text';
+import { frameColor } from './frame';
 
 export interface Control {
   id: number;
@@ -113,9 +114,9 @@ export class ScreenReader {
   }
 }
 
-/** The helper gets only what it needs: the Windows folder and the language for its on-screen captions. */
+/** The helper gets only what it needs: the Windows folder, the language for its on-screen captions and the color of its frame. */
 export function helperEnvironment(): NodeJS.ProcessEnv {
-  return { SystemRoot: process.env.SystemRoot, ORBIT_LANGUAGE: nativeLanguage() };
+  return { SystemRoot: process.env.SystemRoot, ORBIT_LANGUAGE: nativeLanguage(), ORBIT_ACCENT: frameColor() };
 }
 
 /** Opens one program from the Start menu by its exact name. The helper refuses anything that isn't a single, allowed program. */
