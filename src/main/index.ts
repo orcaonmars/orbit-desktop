@@ -2544,7 +2544,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const thread = findThread(id);
     if (!queueChanges.includes(change as QueueChange)) throw new Error('Invalid input.');
     // Both in one go, so no step can take the text between the two.
-    if (changeQueue(thread, change as QueueChange, expectText(value, 64_000)) && streams.has(thread.id)) stopTask(thread.id);
+    if (changeQueue(thread, change as QueueChange, expectText(value, 64_000)) && (streams.has(thread.id) || commands.has(thread.id))) stopTask(thread.id);
     await persist();
     return queueOf(thread);
   });
