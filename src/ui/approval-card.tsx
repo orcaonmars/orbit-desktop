@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, type ReactNode } from 'react';
 import type { Message, ToolStep, WorkspaceChange } from '../shared';
 import { RiskList } from './agent-panels';
 import { ApprovalActions } from './approval-actions';
@@ -43,13 +43,16 @@ export function approvalReason(messages: readonly Message[], step: Pick<ToolStep
 const answers = (step: ToolStep): [English, English] => step.name === 'run_command' ? [en.approval_run_once, en.approval_dont_run]
   : step.name === 'write_file' || step.name === 'edit_file' ? [en.approval_edit_once, en.approval_dont_edit] : [en.approval_allow_once, en.approval_dont_allow];
 
-export default function ApprovalCard({ step, folder, messages, review, changes, diffOpen, toggleDiff, allowInProject, ...actions }: {
+export default function ApprovalCard({ step, folder, messages, review, changes, diffOpen, toggleDiff, shown, allowInProject, ...actions }: {
   step: ToolStep; folder?: string; messages: readonly Message[];
   review?: { label?: string; choices: ReactNode }; changes?: WorkspaceChange[];
   diffOpen: boolean; toggleDiff: () => void; allowInProject: () => void;
+  /** The card loads a moment after the chat, which can only then bring it into view. */
+  shown?: (id: string) => void;
 } & Pick<Parameters<typeof ApprovalActions>[0], 'feedback' | 'setFeedback' | 'confirming' | 'setConfirming' | 'decide' | 'draft' | 'escape'>) {
   const { name, params } = step, reason = approvalReason(messages, step);
   const [yes, no] = answers(step);
+  useLayoutEffect(() => shown?.(step.id), []);
   const well = (text: ReactNode, under?: ReactNode) => <div className="approval-object"><pre className="scroll">{text}</pre>{under && <p>{under}</p>}</div>;
   return <section className="approval review-card" aria-labelledby="review-operation-title">
     <p className="approval-asker" role="status">{uiText(en.orbit)}<span className="visually-hidden">{uiText(en.waiting_for_your_approval)}</span></p>
