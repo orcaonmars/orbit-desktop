@@ -1,11 +1,11 @@
 import * as en from './locales/en';
 import { message as uiText, translatedRewind } from './locale';
-import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useId, useRef, useState } from 'react';
 import type { Connection } from '../shared';
 import { replyModels } from '../comparison';
 import type { RewindEffects, RewindScope } from '../rewind';
 import { moveFocus } from './keyboard';
-import { Icon } from './visuals';
+import { Icon, useCopied } from './visuals';
 
 export function BranchArrows({ siblings, id, onMove, disabled }: {
   siblings: string[]; id: string; onMove: (offset: -1 | 1) => void; disabled: boolean;
@@ -22,23 +22,29 @@ export function BranchArrows({ siblings, id, onMove, disabled }: {
 }
 
 export function CopyMessage({ text, label = uiText(en.copy) }: { text: string; label?: string }) {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
-  useEffect(() => () => clearTimeout(timer.current), []);
-  async function copy() {
-    if (!(await window.orbit.copy(text)).ok) return;
-    setCopied(true);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied(false), 1500);
-  }
+  const { copied, icon, copy } = useCopied(() => window.orbit.copy(text));
   // The name stays the same so focus does not re-announce the button; the hidden status says "Copied".
   return <>
     <button className="icon-plain" type="button" aria-label={label}
-      title={copied ? uiText(en.copied) : label} onClick={() => void copy()}>
-      <Icon name={copied ? 'check' : 'copy'} size={17}/>
+      title={copied ?? label} onClick={() => void copy()}>
+      <Icon name={icon} size={17}/>
     </button>
-    <span className="visually-hidden" role="status" aria-live="polite">{copied ? uiText(en.copied) : ''}</span>
+    <span className="visually-hidden" role="status" aria-live="polite">{copied}</span>
   </>;
+}
+
+/** A copy choice inside a menu. It says so in its own row, then the menu closes. */
+export function CopyChoice({ label, write }: { label: string; write: () => Promise<{ ok: boolean }> }) {
+  const row = useRef<HTMLButtonElement>(null);
+  const { copied, icon, copy } = useCopied(write, () => {
+    const menu = row.current?.closest('details');
+    if (!menu?.open) return;
+    const inside = menu.contains(document.activeElement);
+    menu.open = false;
+    if (inside) menu.querySelector('summary')?.focus();
+  });
+  return <><button ref={row} type="button" onClick={() => void copy()}>{copied ? <>{copied}<Icon name={icon} size={16}/></> : label}</button>
+    <span className="visually-hidden" role="status" aria-live="polite">{copied}</span></>;
 }
 
 export type Retry = (style?: 'shorter' | 'longer', model?: string) => void;

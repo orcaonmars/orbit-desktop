@@ -12,7 +12,7 @@ const count = (html: string, needle: string) => html.split(needle).length - 1;
 const code: CanvasItem = { key: 'k1', kind: 'code', source: 'const a = 1;\nconst b = a < 2;\n', language: 'ts', fileName: 'values.ts' };
 
 function canvas(versions: CanvasItem[], options: { selected?: number; savedSource?: string; unsavedSource?: string } = {}) {
-  return <Canvas versions={versions} selected={options.selected ?? 0} change={noop} close={noop} copy={noop} save={noop}
+  return <Canvas versions={versions} selected={options.selected ?? 0} change={noop} close={noop} save={noop}
     resize={noop} storeWidth={noop} savedSource={options.savedSource} saveEdit={saved} unsavedSource={options.unsavedSource} saveDraft={noop}/>;
 }
 
@@ -26,7 +26,7 @@ describe('Canvas header and status', () => {
     expect(html).toContain('<span>3 lines · 30 characters</span>');
     expect(html).toContain('<pre class="canvas-numbers" aria-hidden="true">1\n2\n3</pre>');
     expect(html).toContain('const b = a &lt; 2;');
-    for (const label of ['>Copy</button>', '>Export</button>', '>Edit</button>']) expect(html).toContain(label);
+    for (const label of ['>Copy</span></button>', '>Export</button>', '>Edit</button>']) expect(html).toContain(label);
     expect(html).not.toContain('Canvas versions');
     expect(html).not.toContain('Canvas view');
     expect(html).toContain('aria-label="Close canvas" title="Close canvas"><svg');
@@ -92,7 +92,7 @@ describe('Canvas editing', () => {
     expect(html).toContain('>draft text</textarea>');
     expect(html).toContain('>Discard</button>');
     expect(html).toContain('<button class="primary" type="button">Save changes</button>');
-    expect(html).not.toContain('>Copy</button>');
+    expect(html).not.toContain('>Copy</span></button>');
     expect(html).toContain('aria-label="Close canvas" title="Close canvas" disabled=""');
     expect(count(html, 'disabled="" aria-label="Previous canvas version"') + count(html, 'disabled="" aria-label="Next canvas version"')).toBe(2);
   });

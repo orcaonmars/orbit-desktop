@@ -181,7 +181,7 @@ describe('canvas copy', () => {
     expect(await copyWith(() => Promise.reject(new Error('denied')), 'x')).toBe('failed');
     expect(await copyWith(() => Promise.resolve({ ok: false }), 'x')).toBe('failed');
     const view = source('src/ui/index.tsx');
-    const handler = view.slice(view.indexOf('async function copyCanvas'), view.indexOf('async function showUpload'));
+    const handler = view.slice(view.indexOf('async function copyByKey'), view.indexOf('async function showUpload'));
     expect(handler).toMatch(/copyWith\(window\.orbit\.copy, text\)/);
     expect(handler).toMatch(/setStatus\(copyFailedMessage\)/);
     expect(copyFailedMessage).toMatch(/^Couldn’t copy\./);

@@ -104,13 +104,13 @@ describe('diagrams in Canvas', () => {
 
   it('opens a mermaid block as a drawing, with its text one step away', () => {
     expect(item).toMatchObject({ kind: 'diagram', language: 'mermaid', source: 'flowchart LR\n  A --> B' });
-    const html = renderToStaticMarkup(<Canvas versions={[item]} selected={0} change={noop} close={noop} copy={noop} save={noop}
+    const html = renderToStaticMarkup(<Canvas versions={[item]} selected={0} change={noop} close={noop} save={noop}
       resize={noop} storeWidth={noop} saveEdit={async () => true} saveDraft={noop}/>);
     expect(html).toContain('<h2>Diagram</h2>');
     expect(html).toContain('aria-pressed="false">Code</button>');
     expect(html).toContain('aria-pressed="true">Preview</button>');
     expect(html).toContain('role="status">Drawing the diagram…</p>');
-    expect(html).toContain('>Copy</button>');
+    expect(html).toContain('>Copy</span></button>');
   });
 
   it.each([['invalid', 'be drawn'], ['large', 'too large to draw'], ['slow', 'too long to draw']] as const)('says why a drawing is missing and shows the text: %s', (state, words) => {

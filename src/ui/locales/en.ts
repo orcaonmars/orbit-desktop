@@ -2677,3 +2677,5 @@ export const context_read_summary = "Read the summary";
 export const context_loaded = "Loaded with {0} tokens of context";
 export const context_cut = "This chat is longer than the {0} tokens the server loaded. It would leave out the start.";
 export const reply_took = "Took {0}";
+export const copy_text = "Copy text";
+export const not_copied = "Not copied";

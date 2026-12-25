@@ -47,7 +47,7 @@ it('restores an unsaved artifact draft within the current renderer session', asy
   const { Canvas } = await import('../src/ui/canvas');
   const html = renderToStaticMarkup(createElement(Canvas, {
     versions: [{ key: 'fixture', kind: 'code', source: 'original();', language: 'javascript' }],
-    selected: 0, change: () => {}, close: () => {}, copy: () => {}, save: () => {},
+    selected: 0, change: () => {}, close: () => {}, save: () => {},
     resize: () => {}, storeWidth: () => {}, saveEdit: async () => true,
     unsavedSource: 'editedButNotSaved();', saveDraft: () => {},
   }));
