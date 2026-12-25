@@ -4,7 +4,7 @@ import { stats, visible } from './launch.mjs';
 /** Looking through what a task changed: K keeps, U undoes, notes go back as a message, and nothing has to be answered. */
 export async function changes(client, page) {
   const undone = async () => (await stats(client)).undone;
-  const pill = page.locator('.work-pill'), panel = page.locator('.diff-panel'), box = page.locator('#message-box');
+  const pill = page.getByRole('button', { name: 'Review changes · 2 files' }), panel = page.locator('.diff-panel'), box = page.locator('#message-box');
   await page.locator('.chat-history-title').filter({ hasText: 'Tide pages' }).click();
   await pill.click();
   await visible(panel.getByText('Undo all'));

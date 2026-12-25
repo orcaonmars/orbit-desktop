@@ -574,6 +574,10 @@ details.thought-line { display:block; }
 .diff-row.added { background:var(--diff-add); }.diff-row.added .diff-sign,.diff-counts .positive { color:var(--positive); }
 .diff-row.removed { background:var(--diff-remove); }.diff-row.removed .diff-sign,.diff-counts .negative { color:var(--negative); }
 .diff-gap { display:block; width:100%; min-height:24px; border:0; border-radius:0; padding:0 var(--space-2); background:var(--surface-2); color:var(--muted); font:inherit; text-align:center; cursor:pointer; }
+.work-done { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); margin-top:var(--space-2); padding:var(--space-3); border:1px solid var(--line); border-radius:var(--radius-card); background:var(--surface); }
+.work-done svg { display:block; }
+.work-done .positive { color:var(--positive); }
+.work-done button { margin-inline-start:auto; }
 .work-pill { align-self:start; display:inline-flex; align-items:center; gap:var(--space-2); margin-top:var(--space-2); border-radius:var(--radius-pill); }
 .work-review { flex:1; min-height:0; padding-top:var(--space-2); }
 .work-head { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); }

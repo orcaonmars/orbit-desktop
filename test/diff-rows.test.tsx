@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { ToolStep, WorkspaceChange } from '../src/shared';
+import type { Thread, ToolStep, WorkspaceChange } from '../src/shared';
 import { ChangePreview, foldRows, lineCounts, type Row } from '../src/ui/diff';
-import { EditedRow } from '../src/ui/edited-row';
+import { EditedRow, WorkDone } from '../src/ui/edited-row';
 import { mergeChanges } from '../src/work-changes';
 
 const rows = (count: number, ...changed: number[]): Row[] => Array.from({ length: count }, (_, index) => ({ before: index + 1, after: index + 1, text: 'line ' + index, kind: changed.includes(index) ? 'added' as const : undefined }));
@@ -36,6 +36,27 @@ describe('the lines of a diff', () => {
 describe('the count of changed lines', () => {
   it('adds up every file', () => {
     expect(lineCounts([{ path: 'a', before: '1\n2\n', after: '1\n3\n4\n' }, { path: 'b', before: null, after: 'x\ny\n' }])).toEqual({ added: 4, removed: 1 });
+  });
+});
+
+describe('the end of a task', () => {
+  const thread = (status: string, ...steps: ToolStep[]) => ({ id: 't', messages: [{ id: 'q', role: 'user', text: 'Go', status: 'done' }, { id: 'a', role: 'assistant', text: 'There.', status }], steps }) as unknown as Thread;
+  const html = (item: Thread) => renderToStaticMarkup(<WorkDone thread={item} open={() => undefined}/>);
+  const changed = edit('a.md', '1\n', '2\n', { checkpoint: true, turn: 'q' });
+
+  it('says Done and offers the review when files changed', () => {
+    expect(html(thread('done', changed)).replace(/<[^>]+>/g, '|')).toMatch(/Done.*Review changes · 1 file/);
+  });
+
+  it('does not call a stopped task done', () => {
+    expect(html(thread('cancelled', changed))).toContain('work-pill');
+    expect(html(thread('cancelled', changed))).not.toContain('Done');
+  });
+
+  it('shows nothing when no file changed', () => {
+    expect(html(thread('done'))).toBe('');
+    expect(html(thread('done', changed, edit('a.md', '2\n', '1\n', { checkpoint: true, turn: 'q' })))).toBe('');
+    expect(html(thread('done', edit('a.md', '1\n', '2\n', { checkpoint: true, turn: 'earlier' })))).toBe('');
   });
 });
 

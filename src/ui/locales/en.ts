@@ -2668,3 +2668,6 @@ export const work_send_comment = "Send 1 comment";
 export const work_send_comments = "Send {0} comments";
 export const work_steps = "Earlier versions";
 export const words_work = "diff undo keep files edits";
+export const work_done = "Finished task";
+export const work_review_file = "Review changes · 1 file";
+export const work_review_files = "Review changes · {0} files";
