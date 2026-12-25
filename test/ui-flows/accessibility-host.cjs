@@ -105,7 +105,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
   const thread = id => state.threads.find(item => item.id === id);
   // Messages are added the way the app adds them, so branches and replies stay consistent.
   const add = (chat, parentId, message) => { Object.assign(chat, addChild(chat, parentId, message)); chat.messages = activePath(chat); };
-  const fleet = () => ({ now: Date.now(), concurrency: 3, savedKeys: [{ connectionId: 'saved', provider: 'openai', name: 'Work account', mask: '••••9Kd2' }],
+  const fleet = () => ({ now: Date.now(), concurrency: scene === 'fleet-roomy' ? 8 : 3, savedKeys: [{ connectionId: 'saved', provider: 'openai', name: 'Work account', mask: '••••9Kd2' }],
     keys: scene === 'fleet-empty' ? [] : keys.map(key => ({ ...key, state: !key.enabled ? 'disabled' : key.cooldownUntil ? 'cooling' : 'ready' })),
     tasks: scene === 'fleet-agent' ? [agentTask] : scene === 'fleet-server' ? [serverTask] : scene === 'fleet-prepared' ? preparedTasks : scene.startsWith('fleet') && scene !== 'fleet-empty' ? fleetTasks.map(task => finished && task.status === 'running' ? { ...task, status: 'done', health: 'finished' } : task) : [],
     schedules: scene === 'fleet-empty' ? [] : [schedule],

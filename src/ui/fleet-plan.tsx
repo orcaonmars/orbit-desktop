@@ -292,6 +292,7 @@ export function FleetPlanEditor({ active, slots, started = () => {}, checkedPlan
           <label>{uiText(en.minutes_per_task)}<input type="number" min={6} max={planLimits.minutes} value={plan.minutes || ''}
             onChange={event => change({ minutes: Number(event.target.value) })}/></label>
         </div>
+        {plan.parallel > planLimits.many && <p className="fleet-note" role="status">{uiText(en.fleet_many_workers)}</p>}
         {issue && <p className="error" role="status">{issue}</p>}
         <div className="fleet-row-actions">
           <button className="secondary" disabled={picking} onClick={() => change({ tasks: [] })}>{uiText(en.discard_tasks)}</button>

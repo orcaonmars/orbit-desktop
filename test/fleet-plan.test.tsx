@@ -64,17 +64,28 @@ it('does not accept network locations, ambiguous names, absolute paths or hidden
   for (const path of ['..', '/main', 'a//b', '.git', 'CON', 'nul.txt', 'D:code', 'src/*', 'src/../x', 'a\\b', 'a\u202eb', 'aux.', 'src ']) {
     const plan = draft();
     plan.tasks[0].scope = path;
-    expect(planProblem(plan, 2)).toMatch(/relative path/);
+    expect(planProblem(plan, 3)).toMatch(/relative path/);
   }
 });
 
 it('refuses invalid task counts or unbounded budgets rather than silently clamping', () => {
   const plan = draft();
-  for (const patch of [{ tasks: plan.tasks.slice(0, 1) }, { tasks: Array(7).fill(plan.tasks[0]) }, { turns: Infinity },
+  for (const patch of [{ tasks: plan.tasks.slice(0, 1) }, { tasks: Array(9).fill(plan.tasks[0]) }, { turns: Infinity },
     { turns: 0 }, { turns: 31 }, { minutes: 0 }, { minutes: 60.1 }, { minutes: 5 }, { parallel: 0 }, { parallel: 4 },
     { goal: '' }, { goal: 'a\nb' }, { goal: 'x'.repeat(1201) }]) {
     expect(() => previewPlan({ ...plan, ...patch }, 4)).toThrow();
   }
+});
+
+it('runs three tasks at once unless asked otherwise, and eight at most', () => {
+  expect(proposePlan('Add an export', folder, 8).parallel).toBe(3);
+  expect(proposePlan('Add an export', folder, 1).parallel).toBe(1);
+  const tasks = Array.from({ length: 8 }, (_, index) => ({ name: 'Part ' + index, scope: 'part-' + index, after: [] })), plan = { ...draft(), tasks, parallel: 8 };
+  expect(previewPlan(plan, 50).waves).toEqual([[1, 2, 3, 4, 5, 6, 7, 8]]);
+  expect(planProblem({ ...plan, parallel: 9 }, 50)).toContain('Choose 1 to 8 tasks at once');
+  expect(planProblem({ ...plan, tasks: [...tasks, { name: 'Part 9', scope: 'part-9', after: [] }] }, 50)).toBe('Plan 2 to 8 tasks.');
+  // Each file has one worker: a second task in the same folder is refused, however many run.
+  expect(planProblem({ ...plan, tasks: tasks.map((task, index) => index === 7 ? { ...task, scope: 'part-0/deep' } : task) }, 50)).toMatch(/overlap/);
 });
 
 it('distinguishes a repair from a feature when drafting the test assignment', () => {
