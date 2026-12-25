@@ -98,6 +98,7 @@ const schedule = { id: 'weekly', title: 'Weekly tide summary', repeat: 'weekly',
 
 const replies = {
   error: { status: 'error', text: '', error: 'OpenAI turned down the API key. Check it in Settings > Model connection.' },
+  'unread-images': { status: 'error', text: '', error: 'This model can’t read images.' },
   stopped: { status: 'cancelled', text: 'Visit around low', budgetSource: 'fixture' },
   worked: { workedMs: 125_000 },
 };
@@ -234,6 +235,11 @@ module.exports = ({ app, state, phone, replace, send }) => {
       const chat = state.threads.find(item => item.id === 'fixture-chat'), message = chat.messages.at(-1);
       Object.assign(message, { thinking: undefined }, replies[name]);
       chat.nodes[message.id] = { ...chat.nodes[message.id], ...message };
+      if (name === 'unread-images') {
+        const asked = chat.messages.at(-2);
+        asked.attachments = [{ id: 'c'.repeat(32), kind: 'image', name: 'Garden.png', size: 90, mime: 'image/png', width: 1, height: 1 }];
+        chat.nodes[asked.id] = { ...chat.nodes[asked.id], ...asked };
+      }
     }
     if (name === 'stopped-task') {
       const task = state.threads.find(item => item.steps?.some(step => step.status === 'pending'));

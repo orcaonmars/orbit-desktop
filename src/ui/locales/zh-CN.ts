@@ -1602,6 +1602,8 @@ const catalog = {
   "Same error again": "又出现同样的错误",
   "Stuck: same error {0} times": "卡住了：同一错误已出现 {0} 次",
   "Tell it what to do": "告诉它怎么做",
+  "This model can’t read images.": "此模型无法读取图片。",
+  "Remove images": "移除图片",
   "Still working": "仍在处理",
   "Paused after several steps. Send a message to continue.": "已执行多个步骤，现已暂停。发送消息可继续。",
   "The model reached its output limit, so this reply ends early. Send a message to continue.": "模型已达到输出上限，回复提前结束。发送消息可继续。",

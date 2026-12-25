@@ -416,3 +416,8 @@ it('says the cost is unknown when notes from local photos break off at a hosted 
   declined.review.mockResolvedValue(false);
   expect((await declined.run()).usage).toBeUndefined();
 });
+
+it('says in its own words that the model turned out not to read images', async () => {
+  const { take, run } = setup(11, () => new Response('This model does not support images', { status: 400 }));
+  expect((await take().run(run)).text).toMatch(/^This model can’t read images\. Confirmed notes for 0 of 11 photos\./);
+});

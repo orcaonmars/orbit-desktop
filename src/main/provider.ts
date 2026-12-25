@@ -6,7 +6,7 @@ import { streamCodex } from './codex-provider';
 import { attachmentContent, type UploadReader } from './attachment-turns';
 import { ThinkingSplitter, type ReplyChunk } from './thinking';
 import { anthropicBody, anthropicEvent, geminiBody, geminiEvent, nativeSearchHeaders, nativeSearchUrl, readEvents, usesNativeSearch, type NativeKind } from './native-search';
-import { neverReached, reachErrorMessage, replyCutOffMessage, statusMessage } from '../friendly-error';
+import { neverReached, reachErrorMessage, replyCutOffMessage, statusMessage, noImagesMessage } from '../friendly-error';
 import { UsageMeter } from './usage-meter';
 import type { ReplyUsage } from '../shared';
 import type { ChatBody } from './fleet/reply-limit';
@@ -75,7 +75,7 @@ export function providerError(name: string, status?: number, detail = ''): strin
   if (status === 401 || status === 403 || status === 404 || status === 429) return statusMessage(status, name);
   if (/\b(?:imag(?:e|es)|vision|multimodal)\b/i.test(detail)
       && /not support|only supports text|not capable|unavailable|does not accept|cannot (?:read|process)/i.test(detail)) {
-    return "This model can’t read images. Pick a vision model, or remove the image.";
+    return noImagesMessage;
   }
   // Some providers, such as Gemini, refuse an expired or invalid key with 400 rather than 401.
   if (/\bAPI[ _-]?key\b[^.\n]{0,40}\b(?:expired|not valid|invalid|revoked)\b|\b(?:invalid|expired)[ _-]api[ _-]key\b|API_KEY_INVALID/i.test(detail)) {

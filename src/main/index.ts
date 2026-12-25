@@ -83,6 +83,7 @@ import { isVisualLibrary, visualLimit } from '../visual';
 import { attachmentFixtures, captureRoute, captureScreens, reviewScreens, fixtureData, fixtureFetch, prepareCapture, verifyComparison, type FixtureScreen } from './fixtures';
 import { addComparedReply, comparisonParent, keepComparedReply } from '../comparison';
 import { activePath, addChild, allTurns, fromLinear, switchSibling, treeOf } from '../tree';
+import { rewritten } from '../unread-images';
 import { undoChoice, undoneChanges } from '../work-changes';
 import { branchBefore, commitsBefore, continuedChat, currentTurn, isRewindScope, rewindBlocked, rewindChat, rewindCheckpoints } from '../rewind';
 import { PhotoReviews } from './photo-batches';
@@ -2332,15 +2333,15 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const fresh = bookmark(thread, saved, last, 0, 0, deadline(thread.options?.budgetMinutes, Date.now()));
     return respond(thread, saved, undefined, emitStream, undefined, { resume: fresh, asked: true });
   });
-  channel('editMessage', async (id, messageId, value) => {
+  channel('editMessage', async (id, messageId, value, withoutImages) => {
     const thread = findThread(id);
     canChangeChat(thread);
     const previous = chatMessage(thread, messageId, 'user');
     if (previous.photoBatch) throw new Error('Start a new photo review instead of editing this batch.');
     const text = expectText(value, 64_000, true).trim();
-    if (!text && !previous.attachments?.length) throw new Error('Write a message or add a file.');
+    const message = rewritten(previous, randomUUID(), text, withoutImages === true);
+    if (!text && !message.attachments?.length) throw new Error('Write a message or add a file.');
     const connection = chatConnection(thread);
-    const message = { ...previous, id: randomUUID(), text };
     const branch = addChild(treeOf(thread), previous.parentId, message);
     checkUploadBudget(activePath(branch));
     applyTree(thread, branch);

@@ -2684,3 +2684,5 @@ export const step_corrected = "Corrected since";
 export const step_again = "Same error again";
 export const step_stuck = "Stuck: same error {0} times";
 export const step_steer = "Tell it what to do";
+export const images_unread = "This model can’t read images.";
+export const images_remove = "Remove images";
