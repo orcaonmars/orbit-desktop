@@ -99,6 +99,12 @@ export const screens = {
   'stopped reply': { route: 'chat', scene: 'stopped', open: page => visible(page.getByText('Visit around low')) },
   'a task stopped inside a step': { route: 'plan-act', scene: 'stopped-task', open: page => visible(page.locator('.reply-stopped').getByRole('button', { name: 'Continue' })) },
   'reply paused by its time budget': { route: 'chat', scene: 'budget', open: page => visible(page.locator('.watch-status')) },
+  'settings, from a failed reply': { route: 'chat', scene: 'error', open: async page => {
+    await visible(page.locator('.reply-error')); await button(page, 'Open Settings').click();
+    await page.waitForFunction(() => document.activeElement?.id === 'connection-key');
+    // The mark goes after 1.2 s. Keep it for the checks and the picture.
+    await page.evaluate(() => { const mark = document.querySelector('#connection-key'); mark.dataset.flash = ''; new MutationObserver(() => { if (!('flash' in mark.dataset)) mark.dataset.flash = ''; }).observe(mark, { attributes: true }); });
+  } },
   'failed send': { route: 'chat', scene: 'send-error', open: async page => { await ask(page); await visible(page.getByRole('alert')); } },
   'usage': { route: 'chat-usage', open: async page => {
     await visible(page.locator('.chat-usage')); await unfold(page); await page.locator('.chat-usage').scrollIntoViewIfNeeded();

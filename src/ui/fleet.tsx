@@ -16,7 +16,7 @@ import { FleetPlanEditor, type PlanAssistantHandoff } from './fleet-plan';
 import { FleetSummary } from './fleet-summary';
 import { LocalStart } from './cloud-note';
 import { AutonomyBadge, LeadPanel } from './fleet-lead';
-import { ErrorNote } from './error-note';
+import { ErrorNote, SettingLink } from './error-note';
 import { showSection } from './settings-focus';
 import { AccessPanel } from './fleet-access';
 import { FleetApprovalCard } from './fleet-approval';
@@ -458,7 +458,7 @@ export function Fleet({ close, openSettings, browsePages }: { close: () => void;
     </div>
     <p className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{announcement}</p>
     <AutonomyBadge status={snapshot?.lead}/>
-    {notice && <ErrorNote error={notice}/>}
+    {notice && <><ErrorNote error={notice}/><SettingLink error={notice} open={openSettings}/></>}
     {confirmation && !notice && <p className="fleet-confirmation" role="status">{confirmation}</p>}
     {loadError && <div className="fleet-recover">
       <ErrorNote error={loadError}/>
@@ -755,7 +755,7 @@ export function Fleet({ close, openSettings, browsePages }: { close: () => void;
           <span className="fleet-row-actions"><button className="secondary" aria-label={uiText(en.fleet_copy_restore_named, task.title)} disabled={busy}
             onClick={() => void run(() => window.orbit.fleetRestoreCopy(task.id))}>{uiText(en.fleet_copy_restore)}</button></span>
         </div>}
-        {task.error && <ErrorNote error={task.agent ? localAgentNote(task.error, task.agent.name) : task.error}/>}
+        {task.error && <><ErrorNote error={task.agent ? localAgentNote(task.error, task.agent.name) : task.error}/><SettingLink error={task.error} open={openSettings}/></>}
         {task.checkpoint && <p className="fleet-checkpoint"><strong>{uiText(en.checkpoint)}</strong> {excerpt(task.checkpoint, 260)}</p>}
         <div className="fleet-task-tools">
           {!task.question && task.status !== 'done' && task.status !== 'stopped' && <details className="fleet-steer">

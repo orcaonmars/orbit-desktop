@@ -134,7 +134,7 @@ describe('settings model connection', () => {
     expect(html).toContain('(optional)');
     expect(passwordInput(html)).toContain('aria-required="false"');
     expect(passwordInput(html)).toContain('placeholder="Enter an API key"');
-    expect(html).toContain('<input readonly="" placeholder="http://localhost:8000/v1" value="' + presets.lmstudio.url + '"/>');
+    expect(html).toContain('<input readonly="" placeholder="http://localhost:8000/v1" id="connection-url" value="' + presets.lmstudio.url + '"/>');
   });
 
   it('shows CLI sign-in without a key, server or tool protocol field', () => {
@@ -172,7 +172,7 @@ describe('settings model connection', () => {
   it('lets only a custom connection edit its address', () => {
     const custom = connection('custom', { url: 'http://localhost:8000/v1' });
     const html = render({ ...defaultData(), connections: [custom], activeConnection: custom.id });
-    expect(html).toContain('Base URL<input placeholder="http://localhost:8000/v1" value="http://localhost:8000/v1"/>');
+    expect(html).toContain('Base URL<input placeholder="http://localhost:8000/v1" id="connection-url" value="http://localhost:8000/v1"/>');
   });
 
   it('checks Ollama and offers an installed-model picker without an API key field', () => {

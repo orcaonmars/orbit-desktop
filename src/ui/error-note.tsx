@@ -1,4 +1,6 @@
-import { translatedIssue } from './locale';
+import * as en from './locales/en';
+import { message as uiText, translatedIssue } from './locale';
+import { settingFor, showSection } from './settings-focus';
 import { friendlyError } from '../friendly-error';
 import { Details, shortened } from './text';
 
@@ -9,4 +11,10 @@ export function ErrorNote({ error, name, className = 'error', id }: { error: str
   const raw = detail && detail !== message ? detail : '';
   return <><p id={id} className={className} role="alert">{short}</p>
     {(rest || raw) && <Details>{rest && <p>{rest}</p>}{raw && <code>{raw}</code>}</Details>}</>;
+}
+
+/** For an error that is fixed in Settings: opens them at the field or section it names. */
+export function SettingLink({ error, open }: { error: string; open: () => void }) {
+  const place = settingFor(friendlyError(error).message);
+  return place ? <button type="button" className="secondary" onClick={() => { open(); showSection(...place); }}>{uiText(en.open_settings)}</button> : null;
 }

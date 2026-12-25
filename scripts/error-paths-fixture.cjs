@@ -61,9 +61,10 @@ module.exports = async ({ run, contents, click, until, win }) => {
   healthy = true;
   await run(`[...document.querySelectorAll('.answer')].find(a => a.innerText.includes("hit a limit")).querySelector('.reply-error button').click()`);
   await until(`[...document.querySelectorAll('.answer')].some(a => a.innerText.includes('A clear night.'))`, 'answer after the limit', 30_000);
-  // The key problem opens Settings at the connection, with focus there.
+  // The key problem opens Settings at the key field, with focus there and a mark for a moment.
   await run(`[...document.querySelectorAll('.reply-error button')].find(b => b.textContent === 'Open Settings').click()`);
-  await until(`document.activeElement?.closest('[aria-labelledby="settings-connection"]') !== null`, 'connection settings focused');
+  await until(`document.activeElement?.id === 'connection-key'`, 'key field focused');
+  await until(`!document.querySelector('[data-flash]')`, 'mark gone', 5_000);
   await run(`document.querySelector('[aria-label="Close settings"]')?.click()`);
   await until(`!!document.querySelector('textarea[aria-label="Message Orbit"]')`, 'back to chat');
   // A cancelled reply keeps its text and can be tried again.

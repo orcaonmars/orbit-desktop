@@ -97,7 +97,7 @@ const schedule = { id: 'weekly', title: 'Weekly tide summary', repeat: 'weekly',
   runs: [{ at: now - 5e8, result: 'started', taskId: 'fx-task-3' }, { at: now - 1e7, result: 'failed', note: 'No key was free.' }] };
 
 const replies = {
-  error: { status: 'error', text: '', error: 'The provider rejected the API key. Check the key in Settings, then try again.' },
+  error: { status: 'error', text: '', error: 'OpenAI turned down the API key. Check it in Settings > Model connection.' },
   stopped: { status: 'cancelled', text: 'Visit around low', budgetSource: 'fixture' },
   worked: { workedMs: 125_000 },
 };
