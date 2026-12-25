@@ -41,6 +41,8 @@ Orbit Desktop 是适用于 Windows 和 Linux 的开源应用。给它一个目�
 
 ## 截图
 
+<a href="docs/screenshots/showcase/fleet-tasks.png"><img width="100%" alt="Fleet 任务列表：一个任务需要回答，一个等待审查，两个正在进行" src="docs/screenshots/showcase/fleet-tasks.png"></a>
+
 <p align="center">
   <a href="docs/screenshots/showcase/chat.png"><img width="24%" alt="一条包含 Python 代码、表格和公式的回答" src="docs/screenshots/showcase/chat.png"></a>
   <a href="docs/screenshots/showcase/receipts.png"><img width="24%" alt="三张收据照片整理成表格，可保存为 CSV" src="docs/screenshots/showcase/receipts.png"></a>

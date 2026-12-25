@@ -41,6 +41,8 @@ To see a whole run without spending anything, [try a Fleet goal with a free mode
 
 ## Screenshots
 
+<a href="docs/screenshots/showcase/fleet-tasks.png"><img width="100%" alt="The Fleet task list: one task needs an answer, one is ready to review, and two are at work" src="docs/screenshots/showcase/fleet-tasks.png"></a>
+
 <p align="center">
   <a href="docs/screenshots/showcase/chat.png"><img width="24%" alt="An answer with Python code, a table and a formula" src="docs/screenshots/showcase/chat.png"></a>
   <a href="docs/screenshots/showcase/receipts.png"><img width="24%" alt="Three receipt photos turned into a table, ready to save as CSV" src="docs/screenshots/showcase/receipts.png"></a>
