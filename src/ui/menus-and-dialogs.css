@@ -7,7 +7,9 @@
   gap:var(--space-2); padding:var(--space-1) var(--space-2); border-radius:var(--radius-control);
 }
 .palette-search { display:flex; align-items:center; gap:var(--space-3); padding:var(--space-3) var(--space-4); color:var(--muted); border-bottom:1px solid var(--rule); }
-.palette-list { max-height:min(370px,60vh); padding:var(--space-2); }
+/* Eight rows, then it scrolls. */
+.palette-list { max-height:min(calc(8 * 36px + 2 * var(--space-2)),60vh); padding:var(--space-2); }
+.palette-list button { min-height:36px; }
 .palette-empty { margin:0 var(--space-4) var(--space-4); }
 .model-groups { inset-inline:0 auto; margin-top:var(--space-1); width:min(342px,calc(100vw - 48px)); }
 .model-results { max-height:min(55vh,480px); }

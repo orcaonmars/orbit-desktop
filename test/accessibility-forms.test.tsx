@@ -10,7 +10,9 @@ import { setupError, setupProblem } from '../src/ui/onboarding';
 import { ArchivedChats, itemName, Memory } from '../src/ui/personal';
 import { ProjectPage, projectNameError } from '../src/ui/projects';
 import ShortcutsSheet from '../src/ui/shortcuts-sheet';
-import { shortcut, shortcutRows, type Shortcut } from '../src/ui/shortcuts';
+import { shortcut, shortcuts, type Shortcut } from '../src/ui/shortcuts';
+
+const shortcutRows = Object.values(shortcuts).flatMap(({ keys, label }) => keys.map(name => [name, label] as const));
 
 const noop = () => {};
 const source = (name: string) => readFileSync(resolve('src/ui', name), 'utf8').replace(/\r\n/g, '\n');
@@ -145,19 +147,17 @@ describe('form validation', () => {
 });
 
 describe('shortcuts sheet', () => {
-  const ids = [...source('shortcuts.ts').match(/export type Shortcut =([^;]+);/)![1].matchAll(/'([^']+)'/g)].map(match => match[1]);
-
   function press(keys: string) {
     const parts = keys.split('+');
     const last = parts[parts.length - 1];
-    const key = last === 'Esc' ? 'Escape' : last === 'Up arrow' ? 'ArrowUp' : last === 'Space' ? ' ' : last.toLowerCase();
+    const key = last === 'Esc' ? 'Escape' : last === 'Del' ? 'Delete' : last === 'Up arrow' ? 'ArrowUp' : last === 'Space' ? ' ' : last.toLowerCase();
     return shortcut({ key, ctrlKey: parts.includes('Ctrl'), shiftKey: parts.includes('Shift'), altKey: false, metaKey: false, isComposing: false });
   }
 
   it('lists a row for every shortcut the app handles', () => {
-    expect(ids.length).toBeGreaterThan(10);
     const listed = new Set(shortcutRows.map(([keys]) => press(keys)).filter((id): id is Shortcut => Boolean(id)));
-    expect([...listed].sort()).toEqual([...ids].sort());
+    // Tab queues a message only in the message box, which decides that itself.
+    expect([...listed].sort()).toEqual(Object.keys(shortcuts).filter(action => action !== 'queue').sort());
   });
 
   it('only lists keys that do something', () => {
@@ -170,8 +170,8 @@ describe('shortcuts sheet', () => {
 
   it('renders each row in the sheet', () => {
     const html = renderToStaticMarkup(<ShortcutsSheet close={noop}/>);
-    for (const [keys, label] of shortcutRows) {
-      expect(html).toContain('<dt>' + label + '</dt><dd><kbd>' + keys + '</kbd></dd>');
+    for (const { keys, label } of Object.values(shortcuts)) {
+      expect(html).toContain('<dt>' + label + '</dt><dd>' + keys.map(name => '<kbd>' + name + '</kbd>').join('') + '</dd>');
     }
   });
 });

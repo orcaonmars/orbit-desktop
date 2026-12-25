@@ -670,6 +670,8 @@ export interface Orbit {
   rewind(id: string, message: string, scope: import('./rewind').RewindScope): Promise<Reply<{ thread: Thread; text?: string }>>;
   rename(id: string, title: string): Promise<Reply<Thread>>;
   remove(id: string): Promise<Reply<void>>;
+  /** Deletes this chat if Orbit closes before `remove` is called. Without an id nothing is waiting any more. */
+  removeOnClose(id?: string): Promise<Reply<void>>;
   savePrompt(prompt: Prompt): Promise<Reply<AppData>>;
   importCode(type: 'prompts' | 'persona', code: string): Promise<{ ok: true; value: AppData } | LibraryImportFailure>;
   copyShareCode(type: 'prompts' | 'persona', name?: string): Promise<Reply<void>>;

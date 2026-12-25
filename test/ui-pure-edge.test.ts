@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { shouldShowJumpToLatest } from '../src/ui/chat-scroll';
 import { toCsv } from '../src/ui/csv';
-import { shortcut, shortcutRows } from '../src/ui/shortcuts';
+import { shortcut, shortcuts } from '../src/ui/shortcuts';
 import { localVoice, speakable } from '../src/ui/speech';
+
+const shortcutRows = Object.values(shortcuts).flatMap(({ keys, label }) => keys.map(name => [name, label] as const));
 
 const key = (value: string, extra: Partial<KeyboardEvent> = {}) =>
   ({ key: value, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, isComposing: false, ...extra });
@@ -18,7 +20,7 @@ describe('keyboard shortcuts edge cases', () => {
     expect(shortcut(key('N', { ctrlKey: true, shiftKey: true }))).toBe('new-task');
     expect(shortcut(key('K', { ctrlKey: true }))).toBe('palette');
     expect(shortcut(key('k', { ctrlKey: true, shiftKey: true }))).toBeUndefined();
-    expect(shortcut(key(':', { ctrlKey: true, shiftKey: true }))).toBe('copy-code');
+    expect(shortcut(key(':', { ctrlKey: true, shiftKey: true }))).toBe('copy-reply');
     expect(shortcut(key(' ', { ctrlKey: true, shiftKey: true }))).toBe('voice');
     expect(shortcut(key(' ', { ctrlKey: true }))).toBeUndefined();
   });
