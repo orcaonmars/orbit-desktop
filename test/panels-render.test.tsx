@@ -60,15 +60,16 @@ describe('TodoPanel', () => {
 });
 
 describe('SummaryNotice', () => {
-  it('says how many messages the summary replaced', () => {
-    const html = renderToStaticMarkup(<SummaryNotice text="Notes so far" replaced={12}/>);
-    expect(html).toContain('Earlier work summarized, 12 messages');
+  it('marks where the summary takes over and offers the originals', () => {
+    const html = renderToStaticMarkup(<SummaryNotice text="Notes so far" originals={{ shown: false, toggle: () => undefined }}/>);
+    expect(html).toContain('<span class="summary-title">Earlier messages summarized</span>');
+    expect(html).toContain('aria-expanded="false">Show originals<');
     expect(html).toContain('Notes so far');
+    expect(renderToStaticMarkup(<SummaryNotice text="x" originals={{ shown: true, toggle: () => undefined }}/>)).toContain('Hide originals');
   });
 
-  it('leaves the count out when it is unknown or zero', () => {
-    expect(renderToStaticMarkup(<SummaryNotice text="x"/>)).toContain('<span class="summary-title">Earlier work summarized</span>');
-    expect(renderToStaticMarkup(<SummaryNotice text="x" replaced={0}/>)).toContain('<span class="summary-title">Earlier work summarized</span>');
+  it('offers nothing when no message comes before it', () => {
+    expect(renderToStaticMarkup(<SummaryNotice text="x"/>)).not.toContain('<button');
   });
 });
 

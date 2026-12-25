@@ -93,7 +93,7 @@ Steps that only read files, list folders or search come together in one row, suc
 
 When a task that changed files ends, a card under the reply says **Done** with a **Review changes** button. A task you stopped shows only the files it changed. Either one opens the review, where you can look through the last turn or all changes of the chat. **Keep** (`K`) marks a change as seen, and **Undo** (`U`) takes it back out of the file. Undo works for one change, or for all that are left. Click a line number or **Comment** to write a note, then send your notes to Orbit in one message. You never have to answer: a change you leave alone stays. Orbit won't undo a change in a file that was edited after it.
 
-The agent keeps a checklist above the task as it works. The ring next to the send button shows how much of the model's context the task uses. Near 80 percent, Orbit summarizes older work so the task can continue; select the ring or type `/compact` to do it sooner. The full history stays in the chat.
+The agent keeps a checklist above the task as it works. Once half of the model's context is used, a ring next to the send button shows how much, such as **62%**. Near 80 percent, Orbit summarizes older work in a task so it can continue; select the ring or type `/compact` to do it sooner. At 90 percent a line above the message box offers **Summarize and continue** or **New chat with summary**, which leaves this chat as it is. In a summarized chat, **Show originals** brings the earlier messages back into view. The full history stays in the chat.
 
 ### Commands and mentions
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatTree, Message, Thread, ToolStep } from '../src/shared';
 import { activePath, addChild, fromLinear, siblingsOf } from '../src/tree';
-import { branchBefore, commitsBefore, currentTurn, isRewindScope, rewindBlocked, rewindChat, rewindCheckpoints, rewindEffects, rewoundMessages } from '../src/rewind';
+import { branchBefore, commitsBefore, continuedChat, currentTurn, isRewindScope, rewindBlocked, rewindChat, rewindCheckpoints, rewindEffects, rewoundMessages } from '../src/rewind';
 import { decodeHistory } from '../src/main/history-codec';
 
 const turn = (id: string, role: Message['role'] = 'user', extra: Partial<Message> = {}): Message => ({ id, role, text: 'text ' + id, status: 'done', ...extra });
@@ -162,5 +162,13 @@ describe('branching from a message', () => {
     expect(() => branchBefore({ ...saved(), temporary: true }, 'u2', 'new', 9)).toThrow(/saved chat/);
     expect(() => branchBefore(saved(), 'a1', 'new', 9)).toThrow(/your messages/);
     expect(() => branchBefore(saved(), 'missing', 'new', 9)).toThrow(/your messages/);
+  });
+});
+
+describe('a new chat that goes on from a summary', () => {
+  it('keeps the settings and nothing of the conversation or its work', () => {
+    const next = continuedChat({ id: 'old', title: 'Tides', created: 1, updated: 2, mode: 'act', connectionId: 'c', workspace: 'D:/guide', workspaceId: '1:2', options: { policy: { edit_file: 'allow' } },
+      messages: [{ id: 'u', role: 'user', text: 'Hi', status: 'done' }], steps: [{ id: 's', name: 'edit_file', params: {}, status: 'approved' }], pinned: true, queued: ['more'], usedTokens: 9, summary: { text: 'x', upTo: 'u', created: 1, replaced: 1 } } as Thread, 'new', 9);
+    expect(next).toEqual({ id: 'new', title: 'Continued: Tides', created: 9, updated: 9, mode: 'act', connectionId: 'c', workspace: 'D:/guide', workspaceId: '1:2', options: { policy: { edit_file: 'allow' } }, messages: [], steps: [] });
   });
 });

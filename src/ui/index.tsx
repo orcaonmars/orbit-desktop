@@ -59,7 +59,8 @@ function ReplyWatch({ message, settings, retryAt, resend, provider }: { message:
     : watch.label === 'Watching' ? en.flow_copy_15 : watch.label === 'Off' ? en.off : en.flow_copy_19;
   return <small className={'watch-status ' + watch.tone} data-watch={watch.label}><b role="status">{uiText(label)}</b><span>{watch.detail === error ? translatedIssue(watch.detail, message.provider ?? provider) : translatedWatch(watch.detail)}</span></small>;
 }
-import { ContextRing, StepStatus } from './utility-panels';
+import { summarizedView, summaryEnd } from './summary-view';
+import { ContextFull, contextNearlyFull, contextPercent, ContextRing, StepStatus } from './utility-panels';
 import { WorkActivity, stepTitle } from './work-activity';
 import type { Run } from './working-line';
 import { isVisualLibrary } from '../visual';
@@ -162,7 +163,7 @@ function App() {
   const [opening, setOpening] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const [history, setHistory] = useState<{ id: string; count: number }>();
+  const [history, setHistory] = useState<{ id: string; count: number; originals?: boolean }>();
   const [searchTarget, setSearchTarget] = useState<{ threadId: string; messageId: string }>();
   const pendingSearchFocus = useRef<{ threadId: string; messageId: string }>();
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
@@ -309,8 +310,10 @@ function App() {
   const visibleMessages = branchPreview && branchPreview.threadId === thread?.id
     ? thread.messages.slice(0, branchPreview.index) : thread?.messages ?? [];
   const historyCount = history?.id === active ? history?.count ?? 60 : 60;
-  const historyStart = thread?.mode === 'chat' ? Math.max(0, visibleMessages.length - historyCount) : 0;
-  const paintedMessages = historyStart ? visibleMessages.slice(historyStart) : visibleMessages;
+  const summarizedTo = summaryEnd(visibleMessages, thread?.summary), originals = Boolean(history?.id === active && history?.originals);
+  const shownMessages = useMemo(() => summarizedView(visibleMessages, thread?.summary, originals), [visibleMessages, thread?.summary, originals]);
+  const historyStart = thread?.mode === 'chat' ? Math.max(0, shownMessages.length - historyCount) : 0;
+  const paintedMessages = historyStart ? shownMessages.slice(historyStart) : shownMessages;
   // A step without a call id, such as a command the owner typed, is found by the words of its result.
   const stepsByCall = useMemo(() => new Map<string | undefined, ToolStep>((thread?.steps ?? []).flatMap(step => step.callId ? [[step.callId, step] as const] : step.output ? [['Orbit tool result (' + step.name + '):\n' + step.output, step] as const] : [])), [thread?.steps]);
   const runs = useMemo(() => stepRuns(paintedMessages, id => stepsByCall.get(id)), [paintedMessages, stepsByCall]);
@@ -415,7 +418,7 @@ function App() {
     if (!active || !element || !historyStart || historyAnchor.current || following.current) return;
     following.current = false;
     historyAnchor.current = { top: element.scrollTop, height: element.scrollHeight };
-    setHistory({ id: active, count: historyCount + 60 });
+    setHistory({ id: active, count: historyCount + 60, originals });
   }
   useLayoutEffect(() => {
     if (historyAnchor.current && log.current) {
@@ -685,14 +688,16 @@ function App() {
     requestAnimationFrame(() => compose.current?.focus());
     return result.value;
   }
-  async function summarizeOlder() {
+  /** Older messages become a summary, here or at the start of a new chat. */
+  async function summarizeOlder(apart = false) {
     if (!thread || pending) return;
     const target = thread.id;
     setOutgoing(''); setOutgoingFiles([]); setStreamText(''); setPending(target);
     setStatus(uiText(en.review_copy_0));
-    const result = await window.orbit.compact(target);
+    const result = await window.orbit.compact(target, apart);
     setPending(undefined);
-    if (result.ok) { record(result.value); setStatus(uiText(en.review_copy_1)); }
+    if (result.ok && apart) { record(result.value, true); changeThread(result.value.id); focusComposer(); }
+    else if (result.ok) { record(result.value); setStatus(''); }
     else setStatus(result.error);
   }
   useEffect(() => {
@@ -1497,7 +1502,7 @@ function App() {
     const chat = data.threads.find(item => item.id === match.id);
     const index = chat?.messages.findIndex(message => message.id === match.messageId) ?? -1;
     if (chat && index >= 0) {
-      setHistory({ id: match.id, count: Math.max(60, chat.messages.length - index + 20) });
+      setHistory({ id: match.id, count: Math.max(60, chat.messages.length - index + 20), originals: index <= summaryEnd(chat.messages, chat.summary) });
       pendingSearchFocus.current = { threadId: match.id, messageId: match.messageId };
       setSearchTarget({ threadId: match.id, messageId: match.messageId });
     }
@@ -1960,7 +1965,7 @@ function App() {
             </div>
           </div>}
           {finding > 0 && <Suspense fallback={null}><FindBar key={active} messages={visibleMessages} focus={finding} close={closeFind}
-            reveal={id => { const index = visibleMessages.findIndex(message => message.id === id); if (active && index >= 0 && index < historyStart) setHistory({ id: active, count: visibleMessages.length - index + 20 }); }}/></Suspense>}
+            reveal={id => { const index = visibleMessages.findIndex(message => message.id === id); if (active && index >= 0 && !paintedMessages.some(message => message.id === id)) setHistory({ id: active, count: visibleMessages.length - index + 20, originals: originals || index <= summarizedTo }); }}/></Suspense>}
           {thread && thread.mode !== 'chat' && <TodoPanel todos={thread.todos} planned={thread.plan !== undefined}/>}
           {thread && thread.mode !== 'chat' && !!thread.steps?.length && <WorkActivity steps={thread.steps}/>}
           {thread && thread.mode !== 'chat' && thread.workspace && <Suspense fallback={null}><ChangesPanel onReview={() => void reviewChanges()} threadId={thread.id} busy={Boolean(visiblePending)}
@@ -1992,7 +1997,7 @@ function App() {
               <h1 className="visually-hidden">{thread?.title || uiText(en.chat)}</h1>
               {historyStart > 0 && <button type="button" className="secondary earlier-messages" onClick={showOlder}>{uiText(en.show_earlier_messages)}</button>}
               {paintedMessages.map(message => message.notice === 'summary'
-                ? <SummaryNotice key={message.id} text={message.text} replaced={thread?.summary?.text === message.text ? thread.summary.replaced : undefined}/>
+                ? <SummaryNotice key={message.id} text={message.text} originals={summarizedTo >= 0 && !visibleMessages[summarizedTo]!.notice ? { shown: originals, toggle: () => active && setHistory({ id: active, count: originals ? 60 : Math.max(historyCount, 120), originals: !originals }) } : undefined}/>
                 : message.inherited && message.displayOnly
                 ? <div key={message.id} className={message.role === 'user' ? 'user-row' : 'assistant-row'}
                     role="article" aria-label={message.role === 'user' ? uiText(en.you_imported) : uiText(en.imported_reply)} data-message-id={message.id} tabIndex={-1}>
@@ -2187,6 +2192,8 @@ function App() {
             {thread?.workspaceId && mode === 'act' && !approval && !visiblePending && allowed.offers.includes(thread.workspaceId) && accessOf(thread.options, fullAccess.has(thread.id)) === 'ask'
               && <EditOffer accept={() => void changeAccess(thread.id, 'edit')}
                 dismiss={() => void window.orbit.dismissEditOffer(thread.id).then(result => { if (!result.ok) setStatus(result.error); }).catch(() => undefined)}/>}
+            {thread && !pending && !approval && (contextPercent(thread.usedTokens, connection?.contextTokens) ?? 0) >= contextNearlyFull
+              && <ContextFull summarize={() => void summarizeOlder()} apart={thread.temporary ? undefined : () => void summarizeOlder(true)}/>}
             {status && <ErrorNote error={status}/>}
             {refusal && refusal.id === thread?.id && !visiblePending && <Suspense fallback={null}><RewindRefused refusal={refusal.refused}
               branch={thread.temporary ? undefined : () => void branchFrom(refusal.message)} dismiss={() => { setRefusal(undefined); focusComposer(); }}/></Suspense>}

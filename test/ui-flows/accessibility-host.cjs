@@ -266,6 +266,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
       task.goal = { text: 'Add the tide times to the field guide and check every link in it', ms: 725_000 };
       if (name === 'goal-held') { task.steps = task.steps.filter(step => step.status !== 'pending'); add(task, task.messages.at(-1).id, { id: 'held', role: 'assistant', text: 'The first two pages are done.', status: 'cancelled' }); }
     }
+    if (name === 'nearly-full') { state.connections.find(item => item.id === 'fixture-lm').contextTokens = 200_000; state.threads.find(item => item.id === 'fixture-chat').usedTokens = 184_300; }
     if (name === 'budget') markBudgetReached(state.threads[0].messages.at(-1), state.threads[0], state.connections[0]);
     for (const key of Object.keys(phone)) delete phone[key];
     Object.assign(phone, { available: true, enabled: true, listening: true, hosts: ['127.0.0.1'], port: 19881, folders: [], devices: [] });

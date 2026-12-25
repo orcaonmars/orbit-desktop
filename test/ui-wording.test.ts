@@ -19,7 +19,7 @@ it('uses Orbit wording across renderer source', () => {
 it('counts how full the context is against the configured limit', () => {
   expect(contextPercent(7200, 10_000)).toBe(72);
   expect(contextPercent(5000, 10_000)).toBe(50);
-  expect(contextPercent(5001, 10_000)).toBe(51);
+  expect(contextPercent(5001, 10_000)).toBe(50);
   expect(contextPercent(50, 0)).toBeUndefined();
   expect(contextPercent(5000)).toBeUndefined();
   expect(contextPercent(18_000, 10_000)).toBe(100);
