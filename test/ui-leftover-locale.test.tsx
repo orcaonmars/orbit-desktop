@@ -29,26 +29,23 @@ afterEach(async () => {
 
 describe.each([
   ['en', {
-    summary: 'Earlier work summarized, 12 messages', version: 'Version 2 of 3', tokens: '128 tokens',
+    summary: 'Earlier messages summarized', version: 'Version 2 of 3', tokens: '128 tokens',
     review: 'Receipts review', table: 'Receipts table', labels: ['Photo', 'Merchant', 'Date', 'Total', 'Currency'],
     texts: ['Chat timeline', 'Notes'], textFile: 'Save as text file',
     retry: 'Retry 收据 {0}.txt', remove: 'Remove 收据 {0}.txt',
   }],
   ['zh-CN', {
-    summary: '此前的工作已整理为摘要，共 12 条消息', version: '第 2 个版本，共 3 个', tokens: '128 个词元',
+    summary: '较早的消息已整理为摘要', version: '第 2 个版本，共 3 个', tokens: '128 个词元',
     review: '收据核对', table: '收据表格', labels: ['照片', '商家', '日期', '总额', '币种'],
     texts: ['聊天时间线', '笔记'], textFile: '另存为 文本文件',
     retry: '重试 收据 {0}.txt', remove: '移除 收据 {0}.txt',
   }],
 ] as const)('%s presentation labels', (language, words) => {
-  it('localizes summary count without changing the summary text', async () => {
+  it('localizes the summary divider without changing the summary text', async () => {
     await useLanguage(language);
-    const html = renderToStaticMarkup(<SummaryNotice text="Museum plans" replaced={12}/>);
+    const html = renderToStaticMarkup(<SummaryNotice text="Museum plans"/>);
     expect(html).toContain(words.summary);
-    const one = renderToStaticMarkup(<SummaryNotice text="Museum plans" replaced={1}/>);
-    expect(one).toContain(language === 'en' ? 'summarized, 1 message<' : '共 1 条消息');
     expect(html).toContain('Museum plans');
-    expect(renderToStaticMarkup(<SummaryNotice text="Museum plans" replaced={0}/>)).not.toContain(language === 'en' ? '0 messages' : '0 条消息');
   });
 
   it('localizes the accessible version position without changing the visible numbers or arrows', async () => {

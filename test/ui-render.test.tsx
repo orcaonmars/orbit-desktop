@@ -7,7 +7,7 @@ import { BranchArrows, CopyMessage, RetryMenu } from '../src/ui/message-actions'
 import ShortcutsSheet from '../src/ui/shortcuts-sheet';
 import { shortcuts } from '../src/ui/shortcuts';
 import { TaskControls } from '../src/ui/task-controls';
-import { ContextRing, contextLabel, contextPercent, StepStatus } from '../src/ui/utility-panels';
+import { ContextFull, ContextRing, contextPercent, StepStatus } from '../src/ui/utility-panels';
 import { Icon, iconName, Mark, OrbitIndicator, RenderMessage, ThoughtLine } from '../src/ui/visuals';
 
 const shortcutRows = Object.values(shortcuts).flatMap(({ keys, label }) => keys.map(name => [name, label] as const));
@@ -154,26 +154,34 @@ describe('utility panels', () => {
     expect(renderToStaticMarkup(<ContextRing used={used} limit={limit}/>)).toBe('');
   });
 
-  it('stays quiet up to half and never passes 100', () => {
-    const quiet = renderToStaticMarkup(<ContextRing used={34} limit={100} onSummarize={nothing}/>);
-    expect(quiet).toContain('aria-label="Context 34% used"');
-    expect(quiet).toContain('stroke="var(--field-line)"');
-    expect(quiet).not.toContain('<button');
-    expect(contextPercent(50.1, 100)).toBe(51);
+  it('shows nothing under half and never passes 100', () => {
+    expect(renderToStaticMarkup(<ContextRing used={49} limit={100} onSummarize={nothing}/>)).toBe('');
     expect(contextPercent(250, 100)).toBe(100);
   });
 
-  it('turns the meter into a summarize button when it can summarize', () => {
-    const button = renderToStaticMarkup(<ContextRing used={90_000} limit={100_000} onSummarize={nothing}/>);
+  it('is a still gray ring with its number, then a warning, then nearly full', () => {
+    const at = (used: number) => renderToStaticMarkup(<ContextRing used={used} limit={200_000}/>);
+    expect(at(124_000)).toContain('title="124k of 200k tokens"');
+    expect(at(124_000)).toContain('aria-label="Context 62% used"');
+    expect(at(124_000)).toContain('stroke="var(--field-line)"');
+    expect(at(124_000)).toContain('stroke-dasharray="62 100"');
+    expect(at(124_000)).toContain('62%');
+    expect(at(158_000)).toContain('class="context-ring"');
+    expect(at(160_000)).toContain('class="context-ring warning"');
+    expect(at(180_000)).toContain('class="context-ring negative"');
+    expect(at(180_000)).not.toContain('accent');
+  });
+
+  it('is a button when it can summarize', () => {
+    const button = renderToStaticMarkup(<ContextRing used={45_200} limit={90_000} onSummarize={nothing}/>);
     expect(button).toContain('<button');
-    expect(button).toContain('aria-label="Context 90% used"');
-    expect(button).toContain('About 90,000 of 100,000 tokens used (90%). Orbit summarizes older work at 80%.');
-    expect(button).toContain('stroke="var(--warning)"');
-    const plain = renderToStaticMarkup(<ContextRing used={60_000} limit={100_000}/>);
-    expect(plain).toContain('role="img"');
-    expect(plain).toContain('Older messages may be left out.');
-    expect(plain).toContain('stroke-dasharray="60 100"');
-    expect(contextLabel(1234.6, 5000, 60, false)).toBe('About 1,235 of 5,000 tokens used (60%). Older messages may be left out.');
+    expect(button).toContain('title="45.2k of 90k tokens. Select to summarize older messages."');
+  });
+
+  it('offers a summary here or in a new chat when little room is left', () => {
+    const full = renderToStaticMarkup(<ContextFull summarize={nothing} apart={nothing}/>);
+    for (const text of ['This chat is nearly full', 'Summarize and continue', 'New chat with summary']) expect(full).toContain(text);
+    expect(renderToStaticMarkup(<ContextFull summarize={nothing}/>)).not.toContain('New chat');
   });
 
   it.each([['approved', 'step-dot positive'], ['failed', 'step-dot negative'], ['interrupted', 'step-dot negative'],

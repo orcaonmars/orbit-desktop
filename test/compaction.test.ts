@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import type { Message } from '../src/shared';
 import { activeSummary, compactionCut, contextTurns, estimateContext, estimateTokens, shouldCompact,
   summaryTurnId, transcriptForSummary, validSummary } from '../src/main/compaction';
-import { contextLabel } from '../src/ui/utility-panels';
+import { shortCount } from '../src/ui/short-count';
+import { summarizedView } from '../src/ui/summary-view';
 
 const turn = (id: string, role: Message['role'], text = id): Message => ({ id, role, text, status: 'done' });
 const task = (count: number) => Array.from({ length: count }, (_, index) =>
@@ -75,7 +76,19 @@ it('validates saved summaries', () => {
   expect(validSummary('notes')).toBe(false);
 });
 
-it('labels the context meter with token counts', () => {
-  expect(contextLabel(12_400, 32_000, 39, true)).toBe('About 12,400 of 32,000 tokens used (39%). Orbit summarizes older work at 80%. Select to summarize now.');
-  expect(contextLabel(6000, 8000, 75, false)).toContain('Older messages may be left out.');
+it('shortens token counts', () => {
+  expect([0, 999, 1000, 7200, 45_249, 99_960, 200_000, 999_499, 999_500, 1_000_000, 1_250_000].map(shortCount)).toEqual(['0', '999', '1k', '7.2k', '45.2k', '100k', '200k', '999k', '1M', '1M', '1.3M']);
+});
+
+it('puts the summary where it takes over and keeps the originals behind it', () => {
+  const messages = task(8), summary = { text: 'So far', upTo: 'm4', created: 1, replaced: 5 };
+  const card: Message = { ...turn('card', 'assistant', 'So far'), notice: 'summary', displayOnly: true }, older: Message = { ...card, id: 'older', text: 'Before' };
+  const all = [...messages.slice(0, 3), older, ...messages.slice(3), card], ids = (view: Message[]) => view.map(message => message.id);
+  expect(ids(summarizedView(all, summary, false))).toEqual(['card', 'm5', 'm6', 'm7']);
+  expect(ids(summarizedView(all, summary, true))).toEqual(['m0', 'm1', 'm2', 'm3', 'm4', 'card', 'm5', 'm6', 'm7']);
+  // Without its card, as on a phone's copy, the summary still marks the place. On another branch it means nothing.
+  expect(ids(summarizedView(messages, summary, false))).toEqual(['summary-m4', 'm5', 'm6', 'm7']);
+  expect(summarizedView(all, { ...summary, upTo: 'gone' }, false)).toBe(all);
+  // A chat that starts from a summary has nothing before it.
+  expect(ids(summarizedView([card, turn('next', 'user')], { ...summary, upTo: 'card' }, true))).toEqual(['card', 'next']);
 });

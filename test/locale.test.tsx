@@ -29,7 +29,7 @@ import { EmptyChat } from '../src/ui/empty-chat';
 import { followUps } from '../src/follow-up';
 import { ErrorNote } from '../src/ui/error-note';
 import { followUpText, FollowUpChips } from '../src/ui/follow-up-chips';
-import { contextLabel } from '../src/ui/utility-panels';
+import { ContextFull } from '../src/ui/utility-panels';
 import { chatTime } from '../src/ui/chat-times';
 import { chatGroupLabel } from '../src/ui/groups';
 
@@ -119,7 +119,7 @@ it('renders localized suggestions, context disclosures and dates without rewriti
   expect(followUpText('Demo content stays exact')).toBe('Demo content stays exact');
   const html = renderToStaticMarkup(<FollowUpChips questions={['What’s an example?']} draft="" use={noop}/>);
   expect(html).toContain('能举个例子吗？');
-  expect(contextLabel(5400, 10000, 54, false)).toContain('较早的消息可能不再发给模型');
+  expect(renderToStaticMarkup(<ContextFull summarize={noop}/>)).toContain('这个对话快满了');
   const now = new Date(2026, 10, 18, 9, 5).getTime();
   expect(chatTime(now, now)).toBe('今天 09:05');
   expect(chatGroupLabel('October')).toMatch(/月/);

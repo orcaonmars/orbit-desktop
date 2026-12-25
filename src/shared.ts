@@ -678,7 +678,8 @@ export interface Orbit {
   proposeScreenshotSave(threadId: string, answerId: string): Promise<Reply<{ id: string; path: string } | undefined>>;
   decideSave(id: string, approved: boolean): Promise<Reply<void>>;
   chooseWorkspace(id: string): Promise<Reply<Thread>>;
-  compact(thread: string): Promise<Reply<Thread>>;
+  /** With `apart`, the summary starts a new chat and this one stays as it is. */
+  compact(thread: string, apart?: boolean): Promise<Reply<Thread>>;
   commands(thread?: string): Promise<Reply<import('./composer').SlashCommand[]>>;
   skillProblem(): Promise<Reply<{ message: string; detail?: string } | undefined>>;
   files(id: string, deep?: boolean): Promise<Reply<{ path: string; kind: 'file' | 'folder' }[]>>;

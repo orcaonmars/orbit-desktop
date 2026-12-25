@@ -65,14 +65,16 @@ export function TodoPanel({ todos, planned = false }: { todos?: readonly Todo[];
   </section>;
 }
 
-export function SummaryNotice({ text, replaced }: { text: string; replaced?: number }) {
-  return <details className="summary-notice">
-    <summary>
-      <span className="summary-rule" aria-hidden="true"/>
-      <span className="summary-title">{replaced === 1 ? uiText(en.earlier_work_summarized_one) : replaced ? uiText(en.earlier_work_summarized_count, replaced) : uiText(en.earlier_work_summarized)}</span>
-      <span className="summary-rule" aria-hidden="true"/>
-    </summary>
-    <p className="muted">{uiText(en.orbit_now_sends_these_notes_to_the_model_in)}</p>
-    <div className="summary-text markdown"><RenderMessage text={text}/></div>
-  </details>;
+/** Where a summary takes over from the messages before it. `originals` is left out when there is nothing before it to show. */
+export function SummaryNotice({ text, originals }: { text: string; originals?: { shown: boolean; toggle: () => void } }) {
+  return <section className="summary-notice" aria-label={uiText(en.context_summarized)}>
+    <div className="summary-line">
+      <span className="summary-title">{uiText(en.context_summarized)}</span>
+      {originals && <button type="button" className="fleet-toggle" aria-expanded={originals.shown} onClick={originals.toggle}>{uiText(originals.shown ? en.context_hide_originals : en.context_show_originals)}</button>}
+    </div>
+    <details><summary>{uiText(en.context_read_summary)}</summary>
+      <p className="muted">{uiText(en.orbit_now_sends_these_notes_to_the_model_in)}</p>
+      <div className="summary-text markdown"><RenderMessage text={text}/></div>
+    </details>
+  </section>;
 }

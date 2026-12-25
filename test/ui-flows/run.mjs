@@ -169,12 +169,12 @@ async function languages(client,page){
 }
 async function summaryLocale(client,page){
   await page.locator('.chat-history-title[title="Museum notes"]').click();
-  const summary=page.locator('.summary-notice summary');
-  assert.equal(await summary.innerText(),'Earlier work summarized, 1 message');
+  const summary=page.locator('.summary-notice summary'),title=page.locator('.summary-title');
+  assert.equal(await title.innerText(),'Earlier messages summarized');
   await button(page,'Settings').click();
   await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('zh-CN');
   await button(page,'关闭设置').click();
-  assert.equal(await summary.innerText(),'此前的工作已整理为摘要，共 1 条消息');
+  assert.equal(await title.innerText(),'较早的消息已整理为摘要');
   await summary.click();
   await visible(page.getByText('The museum visit starts in the courtyard.',{exact:true}));
   assert.equal((await stats(client)).calls.includes('send'),false);

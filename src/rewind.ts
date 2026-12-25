@@ -111,6 +111,17 @@ export function rewindEffects(tree: ChatTree, steps: readonly ToolStep[], messag
   };
 }
 
+/** What belongs to one chat and its work, and never to a copy of it. */
+const ownState = ['resume', 'queued', 'queueHeld', 'queuedByPhone', 'heldFollowUp', 'phoneSync', 'goal', 'todos', 'finished', 'workedMs', 'usedTokens', 'archived', 'pinned'] as const;
+
+/** An empty chat with the same model, folder and settings, for work that goes on from a summary. */
+export function continuedChat(thread: Thread, id: string, now: number): Thread {
+  const { messages: _messages, nodes: _nodes, children: _children, active: _active, steps: _steps, summary: _summary, plan: _plan, artifactEdits: _edits, ...settings } = thread;
+  const copy: Thread = { ...structuredClone(settings), id, title: ('Continued: ' + thread.title).slice(0, 100), created: now, updated: now, messages: [], steps: [] };
+  for (const key of ownState) delete copy[key];
+  return copy;
+}
+
 /**
  * A copy of the conversation as it was just before a message, to go another way from there. The files stay as they are,
  * so the copy has none of the checkpoints: those belong to the chat whose steps made the changes.
@@ -119,7 +130,7 @@ export function branchBefore(thread: Thread, messageId: string, id: string, now:
   if (thread.temporary) throw new Error('Choose a saved chat to branch from.');
   const { tree, text } = rewindChat({ nodes: thread.nodes ?? {}, children: thread.children ?? {}, active: thread.active ?? {} }, messageId);
   const copy = structuredClone(thread);
-  for (const key of ['resume', 'queued', 'queueHeld', 'queuedByPhone', 'heldFollowUp', 'phoneSync', 'goal', 'todos', 'finished', 'workedMs', 'usedTokens', 'archived', 'pinned'] as const) delete copy[key];
+  for (const key of ownState) delete copy[key];
   Object.assign(copy, structuredClone(tree), { id, title: ('Fork of ' + thread.title).slice(0, 100), created: now, updated: now });
   // A file can remain visible without carrying the original chat's sharing decision.
   for (const message of Object.values(copy.nodes ?? {})) { delete message.uploadReceipt; delete message.photoSources; delete message.firstPhoto; }

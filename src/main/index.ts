@@ -84,7 +84,7 @@ import { attachmentFixtures, captureRoute, captureScreens, reviewScreens, fixtur
 import { addComparedReply, comparisonParent, keepComparedReply } from '../comparison';
 import { activePath, addChild, allTurns, fromLinear, switchSibling, treeOf } from '../tree';
 import { undoChoice, undoneChanges } from '../work-changes';
-import { branchBefore, commitsBefore, currentTurn, isRewindScope, rewindBlocked, rewindChat, rewindCheckpoints } from '../rewind';
+import { branchBefore, commitsBefore, continuedChat, currentTurn, isRewindScope, rewindBlocked, rewindChat, rewindCheckpoints } from '../rewind';
 import { PhotoReviews } from './photo-batches';
 import { AttachmentStore, attachmentImageUrl, cleanTemporaryUploads, uploadImageDimensions } from './attachments';
 import { checkUploadBudget, confirmUploads, mentionedPhotos, photoReply, uploadsForReply } from './attachment-turns';
@@ -123,7 +123,7 @@ import { personalSkillProblem } from './skills';
 import { installPlugin, listPlugins, pluginContent, removePlugin, reviewPlugin, setPluginEnabled } from './plugins';
 import { pluginFixtures } from './plugin-fixture';
 import { mentionedPaths, type SlashCommand } from '../composer';
-import { activeSummary, compactionCut, contextTurns, estimateContext, shouldCompact, summaryInstructions, summaryTurnId, transcriptForSummary } from './compaction';
+import { activeSummary, compactionCut, contextTurns, estimateContext, shouldCompact, summaryInstructions, summaryTurnId, transcriptForSummary, type TaskSummary } from './compaction';
 import { parseTodos, todoProgress } from '../todos';
 import type { Attachment, PhoneStatus } from '../shared';
 import { decodeChatBackup, encodeChatCode, decodePersona, decodePrompts, encodePersona, encodePrompts, mergeChats, phoneHealth, validatePrompt } from './phone';
@@ -776,8 +776,16 @@ async function compactThread(thread: Thread, connection: Connection, key: string
   const previous = activeSummary(thread.messages, thread.summary);
   const cut = compactionCut(thread.messages, previous);
   if (!cut) return false;
-  const limit = connection.contextTokens ? Math.min(120_000, Math.max(8_000, connection.contextTokens * 2)) : 120_000;
   const turns = thread.messages.slice(cut.from, cut.to).filter(turn => !turn.displayOnly);
+  const text = await writeSummary(turns, previous, connection, key, signal);
+  thread.summary = { text, upTo: cut.upTo, created: Date.now(), replaced: turns.length + (previous?.replaced ?? 0) };
+  appendTurn(thread, { id: randomUUID(), role: 'assistant', status: 'done', displayOnly: true, notice: 'summary', text });
+  thread.usedTokens = estimateContext(await promptFor(thread), contextTurns(thread.messages, thread.summary));
+  return true;
+}
+
+async function writeSummary(turns: readonly Message[], previous: TaskSummary | undefined, connection: Connection, key: string | undefined, signal: AbortSignal) {
+  const limit = connection.contextTokens ? Math.min(120_000, Math.max(8_000, connection.contextTokens * 2)) : 120_000;
   const transcript = transcriptForSummary(turns, previous, limit);
   let text = '';
   const result = await streamChat(connection, key, [{ id: '', role: 'user', status: 'done', text: transcript }], signal,
@@ -785,10 +793,7 @@ async function compactThread(thread: Thread, connection: Connection, key: string
   signal.throwIfAborted();
   text = (text || result.content || '').trim().slice(0, 12_000);
   if (!text) throw new Error('The model returned an empty summary.');
-  thread.summary = { text, upTo: cut.upTo, created: Date.now(), replaced: turns.length + (previous?.replaced ?? 0) };
-  appendTurn(thread, { id: randomUUID(), role: 'assistant', status: 'done', displayOnly: true, notice: 'summary', text });
-  thread.usedTokens = estimateContext(await promptFor(thread), contextTurns(thread.messages, thread.summary));
-  return true;
+  return text;
 }
 
 function findProject(id: unknown) {
@@ -2996,8 +3001,10 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('mcpSignIn', (name, revision) => requireMcp().signIn(expectText(name, 40), expectText(revision, 64)));
   channel('mcpCancelSignIn', name => requireMcp().cancelSignIn(expectText(name, 40)));
   channel('mcpSignOut', name => requireMcp().signOut(expectText(name, 40)));
-  channel('compact', async threadId => {
-    const thread = findThread(threadId);
+  channel('compact', (threadId, apart) => summarizeChat(findThread(threadId), apart === true));
+  /** Writes the summary into the chat, or into a new one that starts from it and leaves this one alone. */
+  async function summarizeChat(thread: Thread, apart: boolean) {
+    if (apart && thread.temporary) throw new Error('Choose a saved chat to continue in a new one.');
     if (streams.has(thread.id)) throw new Error('Wait for the current response.');
     const connection = state.connections.find(item => item.id === thread.connectionId);
     if (!connection) throw new Error('Choose a model for this chat first.');
@@ -3005,12 +3012,25 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     streams.set(thread.id, controller);
     try {
       const key = connection.keyMask ? await storage.key(connection.id, providerBinding(connection)) : undefined;
-      const done = await compactThread(thread, connection, key, AbortSignal.any([controller.signal, AbortSignal.timeout(180_000)]));
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(180_000)]);
+      if (apart) {
+        const previous = activeSummary(thread.messages, thread.summary);
+        const turns = contextTurns(thread.messages, previous).filter(turn => turn.id !== summaryTurnId);
+        if (!turns.length) throw new Error('This chat is still short, so there is nothing to summarize yet.');
+        const text = await writeSummary(turns, previous, connection, key, signal);
+        const next = continuedChat(thread, randomUUID(), Date.now());
+        const card = appendTurn(next, { id: randomUUID(), role: 'assistant', status: 'done', displayOnly: true, notice: 'summary', text });
+        next.summary = { text, upTo: card.id, created: Date.now(), replaced: turns.length + (previous?.replaced ?? 0) };
+        state.threads.unshift(next);
+        await persist();
+        return next;
+      }
+      const done = await compactThread(thread, connection, key, signal);
       if (!done) throw new Error('This chat is still short, so there is nothing to summarize yet.');
       await persist();
     } finally { streams.delete(thread.id); }
     return thread;
-  });
+  }
   channel('previewBrowser', async (threadId, id) => {
     const thread = findThread(threadId);
     const step = thread.steps?.find(item => item.id === id);
