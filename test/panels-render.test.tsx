@@ -223,7 +223,7 @@ describe('ModelMenu', () => {
     const html = renderToStaticMarkup(<ModelMenu connections={[local]} selected={local} open toggle={noop} choose={noop} settings={noop} query="small"/>);
     expect(html).toContain('placeholder="Search available models" autofocus="" value="small"');
     const plain = renderToStaticMarkup(<ModelMenu connections={[local]} selected={local} open toggle={noop} choose={noop} settings={noop}/>);
-    expect(plain).toContain('placeholder="Search available models" value=""');
+    expect(plain).toContain('placeholder="Search available models" autofocus="" value=""');
   });
 
   it('shows one loading group per connection and marks the current one', () => {

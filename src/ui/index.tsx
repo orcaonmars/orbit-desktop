@@ -79,7 +79,8 @@ import { phoneDot } from './phone-health';
 import type { PaletteAction } from './palette';
 import { ariaKeys, keysOf, onMac, shortcut, type Shortcut } from './shortcuts';
 import { setTheme } from './theme-switch';
-import { fontVariables, selectedModel } from '../preferences';
+import { fontVariables, modelKey, selectedModel, type Effort } from '../preferences';
+import { rememberModel } from './model-choices';
 import { uploadReview } from '../upload-sharing';
 import { keepDialogFocus, moveFocus, nextIndex } from './keyboard';
 import { CommandRow, StepNoteLine } from './command-row';
@@ -845,6 +846,7 @@ function App() {
   async function choose(id: string, model: string) {
     const chat = thread?.mode === 'chat' ? thread : undefined;
     const result = await window.orbit.setModel(id, model, chat?.id);
+    if (result.ok) rememberModel(id, model);
     if (result.ok && chat) record({ ...chat, connectionId: id, model });
     else if (result.ok) setData(previous => ({ ...previous, activeConnection: id,
       relay: afterRelayEdit(previous.relay, id, model),
@@ -852,6 +854,14 @@ function App() {
     }));
     else setStatus(result.error);
     setModelOpen(false);
+  }
+  const shownModel = mode === 'plan' && thread?.options?.plan || thread?.model || connection?.model;
+  async function setEffort(level?: Effort) {
+    const chat = thread ?? await newThread('chat');
+    if (!chat || !connection || !shownModel) return;
+    const { [modelKey(connection.id, shownModel)]: _was, ...effort } = chat.options?.effort ?? {};
+    const result = await window.orbit.preferences(chat.id, { ...chat.options, effort: level ? { ...effort, [modelKey(connection.id, shownModel)]: level } : effort });
+    if (result.ok) record(result.value); else setStatus(result.error);
   }
   async function toggleSidebar() {
     if (narrow) { setNarrowSidebar(previous => !previous); return; }
@@ -1940,7 +1950,8 @@ function App() {
             </>}
             {view === 'thread' && <ModelMenu connections={data.connections} selected={connection} model={mode === 'plan' && thread?.options?.plan || thread?.model}
               open={modelOpen} toggle={() => { setModelQuery(''); setModelOpen(value => !value); }} choose={(id, name) => void choose(id, name)} query={modelQuery}
-              settings={() => { setView('settings'); setModelOpen(false); }} loaded={loadedContext}/>}
+              settings={() => { setView('settings'); setModelOpen(false); }} loaded={loadedContext}
+              effort={connection && shownModel ? thread?.options?.effort?.[modelKey(connection.id, shownModel)] : undefined} setEffort={level => void setEffort(level)}/>}
           </div>
           <UpdateAction busy={Boolean(pending || approval || voice.recording || uploadDraft.reading)}
             hasDrafts={() => Boolean((thread?.temporary && draft) || attachments.length || uploadDraft.files.length || canvasDrafts.current.size)}

@@ -30,10 +30,11 @@ export function keepsTextKey(key: string, target: EventTarget | null) {
 /**
  * Moves focus between the enabled buttons inside the element that handles the key.
  * Use it as an onKeyDown handler on a menu, toolbar or segmented group.
+ * A button marked data-beside belongs to its row and is passed over.
  */
 export function moveFocus(event: KeyboardEvent<HTMLElement>, orientation: ListOrientation = 'vertical') {
   if (keepsTextKey(event.key, event.target)) return;
-  const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), [role="menuitem"], [role="option"]'));
+  const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled,[data-beside]), [role="menuitem"], [role="option"]'));
   const index = items.indexOf(document.activeElement as HTMLElement);
   const next = nextIndex(event.key, index, items.length, orientation);
   if (next === undefined) return;

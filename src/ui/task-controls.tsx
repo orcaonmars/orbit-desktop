@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { rememberOpener } from './focus-return';
 import { webSearchProblem, type Connection, type Thread } from '../shared';
 import { efforts, modelKey, permissions, permissionFor, type Options, type ProjectControls, type Effort } from '../preferences';
+import { effortLabels } from './effort-labels';
 import { ErrorNote } from './error-note';
 import { keepDialogFocus } from './keyboard';
 
@@ -23,7 +24,6 @@ const tools = {
 } as const;
 
 const permissionLabels = { ask: en.permission_ask, allow: en.permission_allow, deny: en.deny } as const;
-const effortLabels = { low: en.reasoning_low, medium: en.reasoning_medium, high: en.reasoning_high } as const;
 const searchCopy = [en.task_connect_a_model, en.task_search_unsupported_model, en.task_search_cli, en.task_search_connection, en.task_search_local] as const;
 
 // The same arc runs from dawn to full light at each effort level. No idle loop.
