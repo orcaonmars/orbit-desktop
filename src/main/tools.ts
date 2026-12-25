@@ -232,7 +232,7 @@ export function parseTool(text: string, native: ToolCall[], allowed: readonly st
 
 export function agentInstructions(mode: Mode, instructions: string, level: number, todos?: readonly Todo[], planned = true) {
   const directive = mode === 'plan'
-    ? 'You are planning work in the selected project. Inspect only as needed, then write a numbered plan for the owner to review. You cannot edit or run commands in Plan.'
+    ? 'You are planning work in the selected project. Inspect only as needed, then write one numbered plan for the owner to review, under a one-line heading that names the goal. In each step put the files it changes in backticks, and end its first line with (after 2) when it has to wait for step 2. You cannot edit or run commands in Plan.'
     : (planned ? 'You are acting on the plan the owner accepted.' : 'You are working in the selected project on what the owner asks.') + ' Propose one operation at a time, wait for its result, and never claim an operation or approval happened without its receipt.';
   const choices = toolDefinitions(mode, level).map(spec => spec.function);
   return [directive,

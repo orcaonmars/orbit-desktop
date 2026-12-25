@@ -12,7 +12,7 @@ import { forkChat, externalKey, fontsFor, optionsFor, permissions, selectedModel
 import { accessLevels, accessOf, answerOffer, countEdit, offerAfter, rememberEdit, runsUnseen, stepPermission, withAccess } from '../access';
 import { Grants, grantScope } from './grants';
 import { hookFile, runHooks } from './hooks';
-import { actPlan, stillCurrentPlan, taskHookTrust, taskToolInMode } from './task-policy';
+import { actPlan, applyPlan, planChoice, type PlanChoice, stillCurrentPlan, taskHookTrust, taskToolInMode } from './task-policy';
 import { app, crashReporter, Notification, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Tray, nativeImage, nativeTheme, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
 import { QuickRegistration, quickConflict, quickDefault, quickOptions, quickThread, snipConflict, snipOptions, type SnipKey } from '../quick-ask';
 import { chooseRegion, pickFailed } from './quick-snip/picker';
@@ -1403,8 +1403,11 @@ async function decideTool(thread: Thread, step: ToolStep, approved: boolean, fee
   return thread;
 }
 
-/** Starts Act from the plan the person reviewed. A revision names that plan; when it is given, a newer plan is refused. */
-async function startAct(thread: Thread, revision?: string) {
+/**
+ * Starts Act from the plan the person reviewed. A revision names that plan; when it is given, a newer plan is refused.
+ * Only this window can send a choice. A phone starts the plan as written, with the access the task already has.
+ */
+async function startAct(thread: Thread, revision?: string, choice: PlanChoice = {}) {
   if (replyBusy(thread)) throw new Error('Finish the pending Plan review first.');
   const plan = actPlan(thread);
   const connectionForPlan = () => state.connections.find(item => item.id === (thread.connectionId ?? state.activeConnection));
@@ -1415,9 +1418,9 @@ async function startAct(thread: Thread, revision?: string) {
   if (!state.threads.includes(thread) || replyBusy(thread) || !stillCurrentPlan(thread, plan) || connectionForPlan() !== connection) {
     throw new Error('The plan changed. Review it before starting Act.');
   }
-  thread.mode = 'act';
-  thread.plan = plan.text;
-  appendTurn(thread, { id: randomUUID(), role: 'user', status: 'done', text: 'I accept the following plan. Propose the first step.\n\n' + plan.text });
+  if (choice.access === 'ask') fullAccess.delete(thread.id);
+  appendTurn(thread, { id: randomUUID(), role: 'user', status: 'done', text: applyPlan(thread, plan.text, choice) });
+  tellAllowed();
   return respond(thread, connection);
 }
 
@@ -2541,7 +2544,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     if (!value) { closeAllPages(); fleet?.revokePages(); }
     await persist();
   });
-  channel('startAct', (id, revision) => startAct(findThread(id), revision === undefined ? undefined : expectText(revision, 128)));
+  channel('startAct', (id, revision, choice) => startAct(findThread(id), revision === undefined ? undefined : expectText(revision, 128), planChoice(choice)));
   channel('restore', async (id, stepId) => {
     const thread = findThread(id);
     const steps = thread.steps ?? [];

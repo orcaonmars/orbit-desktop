@@ -52,7 +52,7 @@ function ChipMenu<T extends string>({ name, title, rows, value, pick, keys, foot
     moveFocus(event);
   }}>
     <summary className={name} aria-label={title + ': ' + uiText(now.label)} title={title} aria-keyshortcuts={keys && ariaKeys(keys)}>
-      <Icon name={now.icon} size={16}/><span>{uiText(now.label)}</span></summary>
+      <Icon name={now.icon} size={16}/><span key={now.value}>{uiText(now.label)}</span></summary>
     <div className="flyout">
       <p className="menu-head">{title}{keys && <kbd aria-hidden="true">{keysOf(keys)}</kbd>}</p>
       {rows.map((row, index) => <button type="button" key={row.value} aria-pressed={row.value === value} aria-disabled={Boolean(busy || row.blocked)}

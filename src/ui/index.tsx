@@ -6,6 +6,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { createRoot } from 'react-dom/client';
 import { currentPlan, defaultAccent, planRevision, uploadAccept, type Attachment, type Accent, type PhoneHealth, type AppData, type Connection, type Mode, type StreamEvent, type Thread, type ToolStep } from '../shared';
 import { accessOf, type Access } from '../access';
+import { acceptedPlan, planGoal, readPlan } from '../plan';
 import { EditOffer, GrantChips, useAllowed } from './grants';
 import { FullAccessDialog, ModeChips } from './mode-chips';
 import { Icon, Mark, RenderMessage, SettingsRow, StopRing, ThoughtLine, type IconName } from './visuals';
@@ -87,6 +88,7 @@ import { ErrorBoundary } from './error-boundary';
 /** Loaded only for a reply that has something to report. */
 const replyCost = (message: Message, last: boolean) => (message.usage || message.usedTokens !== undefined || last && message.replyMs) && <Suspense fallback={null}><ReplyCost message={message} last={last}/></Suspense>;
 
+const PlanCard = lazy(() => import('./plan-card'));
 const VisualBlock = lazy(() => import('./visual-block'));
 function ToolOutput({ step, text, send }: { step?: ToolStep; text: string; send?: (text: string) => void }) {
   if (step?.name === 'render_visualization' && step.params.html) return <div className="step-visual"><Suspense fallback={null}><VisualBlock
@@ -424,14 +426,18 @@ function App() {
   const review = useHunkReview(approval);
   const previewChanges = review?.preview ?? approval?.changes;
   const [cardShown, setCardShown] = useState<string>();
+  const planText = visiblePending || !thread ? undefined : currentPlan(thread), planReady = planText !== undefined;
+  const planId = planReady ? planRevision(thread!) : undefined;
+  // A plan written in one reply shows its steps in the card only, so nobody reads them twice. The reply keeps the rest.
+  const planAround = useMemo(() => planReady && thread!.messages.find(message => message.id === planId)?.text === planText ? readPlan(planText) : undefined, [planId, planText]);
   useLayoutEffect(() => {
-    if (!approval || visiblePending || view !== 'thread' || opening || searchTarget || showJumpToLatest) return;
+    if (!approval && !planReady || visiblePending || view !== 'thread' || opening || searchTarget || showJumpToLatest) return;
     const review = log.current?.querySelector<HTMLElement>('[aria-label="Review decision"]')?.closest('.approval');
     // Reveal the proposal without focusing or activating any decision. Long reviews start at the top.
     if (review && log.current) review.scrollIntoView({
       block: review.clientHeight > log.current.clientHeight ? 'start' : 'nearest', behavior: 'instant',
     });
-  }, [active, approval?.id, visiblePending, view, opening, cardShown]);
+  }, [active, approval?.id, planId, visiblePending, view, opening, cardShown]);
   const voice = useVoiceInput(!opening && !setup && !loadError && view === 'thread', active ?? '', draft, setDraft,
     () => requestAnimationFrame(() => {
       const input = compose.current;
@@ -478,7 +484,6 @@ function App() {
   const panelOpen = Boolean(files || preview || diffOpen);
   // The question at start is a native dialog, so its answer reaches Settings from the main process.
   useEffect(() => window.orbit.onCheckUpdates(value => setData(previous => ({ ...previous, checkUpdates: value }))), []);
-  const planReady = !visiblePending && thread && currentPlan(thread) !== undefined;
 
   useEffect(() => {
     let alive = true;
@@ -1281,14 +1286,14 @@ function App() {
     setStreamThinking('');
     setPending(undefined); setFeedback(undefined); setStreamText(''); setDiffOpen(false); setRunningCommand(false);
   }
-  async function startAct() {
+  async function startAct(choice?: { access: 'ask' | 'edit'; text?: string }) {
     if (!thread || pending) return;
     stream.current.threadId = thread.id;
     stream.current.text = '';
     stream.current.thinking = '';
     setStreamThinking('');
     setStreamText(''); setPending(thread.id);
-    const result = await window.orbit.startAct(thread.id, planRevision(thread));
+    const result = await window.orbit.startAct(thread.id, planRevision(thread), choice);
     if (result.ok) record(result.value); else setStatus(result.error);
     if (stream.current.frame) cancelAnimationFrame(stream.current.frame);
     stream.current = { frame: 0, text: '', thinking: '', threadId: '' };
@@ -1913,7 +1918,11 @@ function App() {
                     <div><button type="button" className="secondary" onClick={() => stopEditing(false)}>{uiText(en.cancel)}</button>
                       <button className="primary" disabled={(!editingMessage.text.trim() && !message.attachments?.length) || Boolean(pending)}>{uiText(en.send)}</button></div>
                   </form> : <>
-                    {message.text && <div className="user-bubble">{message.text}</div>}
+                    {message.text && (() => {
+                      const plan = mode === 'chat' ? undefined : acceptedPlan(message.text);
+                      return plan ? <details className="user-bubble plan-accepted"><summary>{uiText(plan.edited ? en.plan_accepted_edited : en.plan_accepted)}</summary><div className="markdown"><RenderMessage text={plan.text}/></div></details>
+                        : <div className="user-bubble">{message.text}</div>;
+                    })()}
                     <div className="message-actions">
                       {activeTree && <BranchArrows siblings={siblingsOf(activeTree, message.id)} id={message.id}
                         onMove={offset => void changeBranch(message, offset)} disabled={Boolean(pending)}/>}
@@ -1951,7 +1960,8 @@ function App() {
                       </p>)}
                       <ThoughtLine text={message.thinking} milliseconds={message.thinkingMs}/>
                       {message.text && (() => {
-                        const body = <div className="markdown"><RenderMessage text={message.text} save={saveReplyCode} canvas={showReplyCanvas} make={makeDocument}
+                        const around = message.id === planId ? planAround : undefined;
+                        const body = <div className="markdown"><RenderMessage text={around ? [around.intro, around.outro].filter(Boolean).join('\n\n') : message.text} save={saveReplyCode} canvas={showReplyCanvas} make={makeDocument}
                           fix={pending || approval || destination?.webSearch ? undefined : fixDrawing}
                           photos={photosByAnswer?.get(message.id)} openPhoto={setViewImage}/></div>;
                         // A reply that became a reviewed table below would only repeat it as rows of | signs.
@@ -2042,7 +2052,11 @@ function App() {
               {!visiblePending && !approval && <Suspense fallback={null}><ChatUsage messages={visibleMessages}/></Suspense>}
               {thread?.steps?.filter(step => step.status === 'blocked').map(step => <section key={step.id} className="approval blocked"><div className="section-label"><StepStatus state="blocked"/><div><h2>{step.name === 'run_command' ? uiText(en.command_blocked) : uiText(en.tool_blocked)}</h2><p>{translatedIssue(step.output ?? '')}</p></div></div>{step.params.command && <pre className="command-console">{step.params.command}</pre>}</section>)}
               {thread?.steps?.filter(step => step.checkpoint).map(step => <details key={step.id} className="tool-output"><summary>{step.output}</summary><button className="secondary" disabled={Boolean(approval) || visiblePending} onClick={() => void restore(step.id)}>{uiText(en.restore_to_before_this_step)}</button></details>)}
-              {planReady && <section className="approval plan-start" aria-labelledby="review-plan-title"><div><p className="review-step" role="status">{uiText(en.plan_ready)}</p><h2 id="review-plan-title">{uiText(en.ready_to_start)}</h2><p className="muted">{uiText(en.act_follows_the_permissions_in_task_controls)}</p></div><button className="primary" onClick={() => void startAct()}>{uiText(en.start)}</button></section>}
+              {planText !== undefined && planId && thread && <Suspense fallback={<p className="muted" role="status">{uiText(en.opening_review_controls)}</p>}>
+                <PlanCard key={planId} id={planId} goal={planGoal(thread, planText)} plan={planText} apart={Boolean(planAround)} escape={!layered && !finding && !editingMessage} busy={Boolean(pending)} shown={setCardShown}
+                  run={(access, text) => void startAct({ access, ...(text === undefined ? {} : { text }) })}
+                  talk={message => { if (message) void submit(message, false, undefined, true); else focusComposer(); }}/>
+              </Suspense>}
               {approval && !visiblePending && (thread && approval.name === 'browser_action' && approval.params.action === 'screenshot'
                 ? <Suspense fallback={<p role="status">{uiText(en.opening_preview_controls)}</p>}>
                   <BrowserPreviewCard key={approval.id} thread={thread.id} step={approval} feedback={feedback} setFeedback={setFeedback} draft={Boolean(draft.trim())} escape={!layered && !finding && !editingMessage}

@@ -684,7 +684,8 @@ export interface Orbit {
   /** Add guidance to a task that is still working. It reaches the model with the next turn. */
   fleetSteer(id: string, guidance: string): Promise<Reply<void>>;
   continuity(value: ContinuitySettings): Promise<Reply<void>>;
-  startAct(id: string, planRevision?: string): Promise<Reply<Thread>>;
+  /** `access` is what the owner chose on the plan for this task, and `text` the plan as they changed it. */
+  startAct(id: string, planRevision?: string, choice?: { access?: 'ask' | 'edit'; text?: string }): Promise<Reply<Thread>>;
   restore(id: string, step: string): Promise<Reply<Thread>>;
   rewind(id: string, message: string, scope: import('./rewind').RewindScope): Promise<Reply<{ thread: Thread; text?: string }>>;
   rename(id: string, title: string): Promise<Reply<Thread>>;

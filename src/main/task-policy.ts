@@ -1,4 +1,6 @@
-import { currentPlan, type Mode, type Thread, type ToolStep } from '../shared';
+import { withAccess } from '../access';
+import { acceptPlan, planGoal, planLength } from '../plan';
+import { currentPlan, numberedPlan, type Mode, type Thread, type ToolStep } from '../shared';
 
 const planTools = new Set<string>(['list_files', 'read_file', 'search_files', 'update_todos', 'delegate', 'use_skill', 'render_visualization']);
 
@@ -26,4 +28,33 @@ export function stillCurrentPlan(thread: Thread, accepted: NonNullable<ReturnTyp
   const current = actPlan(thread);
   return !!current && current.reply === accepted.reply && current.text === accepted.text &&
     current.workspace === accepted.workspace && current.workspaceId === accepted.workspaceId && current.options === accepted.options;
+}
+
+/** True while the chat still has the name Orbit gave it. */
+export function madeTitle({ title, messages }: Pick<Thread, 'title' | 'messages'>) {
+  const first = messages.find(message => message.role === 'user')?.text.split(/\r?\n/)[0];
+  return title === 'New task' || Boolean(first) && title === first!.slice(0, 54);
+}
+
+/** Moves the task to Act on the plan and returns the message that starts the work. */
+export function applyPlan(thread: Thread, written: string, choice: PlanChoice = {}) {
+  const text = choice.text ?? written;
+  // A name the owner gave the chat stays.
+  if (madeTitle(thread)) thread.title = planGoal(thread, text);
+  // For this task only. The folder keeps what the owner chose for it.
+  if (choice.access) thread.options = withAccess(thread.options, choice.access);
+  thread.mode = 'act';
+  thread.plan = text;
+  return acceptPlan(text, text !== written);
+}
+
+/** What the plan card may send along with a yes. */
+export interface PlanChoice { access?: 'ask' | 'edit'; text?: string }
+export function planChoice(value: unknown): PlanChoice {
+  if (value === undefined) return {};
+  const { access, text, ...rest } = (value && typeof value === 'object' ? value : { bad: 1 }) as Record<string, unknown>;
+  if (Object.keys(rest).length || access !== undefined && access !== 'ask' && access !== 'edit') throw new Error('Choose how the plan should run.');
+  if (text === undefined) return { ...(access ? { access } : {}) };
+  if (typeof text !== 'string' || text.length > planLength || !numberedPlan(text)) throw new Error('Keep at least one numbered step in the plan.');
+  return { ...(access ? { access } : {}), text: text.trim() };
 }
