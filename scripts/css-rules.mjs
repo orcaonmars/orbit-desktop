@@ -24,6 +24,7 @@ export function cssProblems(text) {
       if (disclosure && (name === 'list-style' || /summary::(?:before|marker|-webkit-details-marker)/.test(selector) && !/^margin|^order$/.test(name))) add('disclosure mark outside the one rule');
       if (field && /^(?:border|background)/.test(name) && !/^(?:0|none|transparent)$/.test(value.trim())) add('field look outside the one input rule');
       if (/^(?:color|background(?:-color)?|border(?:-|$)[\w-]*|fill)$/.test(name) && /var\(--accent\)/.test(value) && !accent.test(selector)) add('accent on something other than a link, focus or progress');
+      if (/^(?:-webkit-)?backdrop-filter$/.test(name)) add('blur behind content');
       if (name === 'z-index' && !/^(?:[0-3]|auto|calc\(var\(--z-.*|var\(--z-.*)$/.test(value.trim())) add('layer outside the --z scale');
     }
   }

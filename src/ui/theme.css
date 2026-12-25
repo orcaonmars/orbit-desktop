@@ -552,9 +552,7 @@ kbd { display:inline-block; font:var(--type-micro)/1.2 var(--code-font); padding
   text-wrap:balance; }
 .onboard-heading p { font-size:var(--type-ui); color:var(--muted); line-height:1.55; max-width:40ch; }
 .onboard-heading .onboard-step { font-size:var(--type-note); font-weight:500; color:var(--muted); }
-.onboard-track { width:min(196px,100%); color:var(--line); margin-block-end:var(--space-5); display:block; }
-.onboard-point { transition:transform var(--motion-panel) var(--easing); }
-.onboard-point[data-step="2"] { transform:translateX(147.08px); }
+.onboard-heading > .mark { margin-block-end:var(--space-4); }
 .onboard-actions { min-width:0; }
 .provider-choices { display:grid; gap:var(--space-3); grid-template-columns:minmax(0,1fr); }
 .provider-choice { display:grid; align-items:center; grid-template-columns:auto minmax(0,1fr) auto; gap:var(--space-4);
@@ -601,11 +599,11 @@ kbd { display:inline-block; font:var(--type-micro)/1.2 var(--code-font); padding
 @media (max-width:850px) {
   .onboard-content { width:min(100%,640px); grid-template-columns:minmax(0,1fr); gap:var(--space-5); }
   .onboard-heading { display:flex; gap:var(--space-5); align-items:center; }
-  .onboard-track { flex:none; width:120px; margin:0; }
+  .onboard-heading > .mark { margin:0; }
   .onboard-heading p { max-width:none; }
 }
 @media (max-width:540px), (max-height:480px) {
-  .onboard-track { display:none; }
+  .onboard-heading > .mark { display:none; }
   .onboard-content { padding-block:var(--space-4); }
   .onboard-heading h1 { font-size:var(--type-number); }
   .provider-choice { padding:var(--space-3); gap:var(--space-3); }
@@ -874,8 +872,7 @@ label.upload-review { cursor:pointer; }
   color:var(--text); background:var(--surface); }
 .retry-upload:hover { background:var(--surface-2); }
 @media(forced-colors:active) { .retry-upload { border-color:ButtonText; color:LinkText; } }
-.drop-scrim { position:fixed; inset:0; z-index:var(--z-overlay); background:var(--scrim); padding:var(--space-6); pointer-events:none; display:grid;
-  backdrop-filter:blur(4px); }
+.drop-scrim { position:fixed; inset:0; z-index:var(--z-overlay); background:var(--scrim); padding:var(--space-6); pointer-events:none; display:grid; }
 .drop-scrim > div { display:flex; flex-direction:column; gap:var(--space-2); align-items:center; justify-content:center;
   border:2px dashed var(--field-line); border-radius:var(--radius-panel); color:var(--text); }
 .drop-instructions { display:grid; justify-items:center; gap:var(--space-2); max-width:calc(100% - 32px); padding:var(--space-5) var(--space-6);

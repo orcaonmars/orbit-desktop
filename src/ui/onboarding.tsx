@@ -7,7 +7,7 @@ import { isCloudModel } from '../cloud-model';
 import { normalizeBaseUrl, versionedBaseUrl } from '../base-url';
 import { OllamaSetup } from './ollama-setup';
 import { CodexSignIn } from './codex-sign-in';
-import { Icon } from './visuals';
+import { Icon, Mark } from './visuals';
 
 export const setupChoices = [
   { id: 'local', title: en.setup_copy_6, hint: en.setup_copy_7, icon: 'desktop',
@@ -263,17 +263,7 @@ export function Onboarding({ connections, onFinish, onSkip }: {
   return <main className="onboarding scroll" aria-labelledby="onboard-heading">
     <div className="onboard-content">
       <header className="onboard-heading">
-        <svg className="onboard-track" aria-hidden="true" viewBox="0 0 220 94" fill="none" stroke="currentColor">
-          <path d="M6 84a104 76 0 0 1 208 0M24 84a86 62 0 0 1 172 0"/>
-          <path d="M41 84a69 48 0 0 1 138 0" strokeDasharray="1 5" strokeWidth="2"/>
-          <path d="M0 84h220M24 79v10m172-10v10"/>
-          <g stroke="var(--line)" strokeWidth="1.5">
-            <path d="M78 84a32 32 0 0 1 64 0z"/>
-            <path d="M87 76h46m-40-7h34m-28-7h22"/>
-            <circle className="onboard-point" data-step={choice ? 2 : 1} cx="36.46" cy="30.26" r="5"
-              stroke={reply ? 'var(--accent)' : 'var(--field-line)'} fill={reply ? 'var(--accent)' : 'var(--bg)'}/>
-          </g>
-        </svg>
+        <Mark size={48}/>
         <div><p className="onboard-step">{uiText(en.welcome_to_orbit)} <span aria-hidden="true">·</span> {uiText(en.step_of, choice ? 2 : 1, 2)}</p>
           <h1 id="onboard-heading" tabIndex={-1} ref={title}>{choice ? uiText(choice.title) : uiText(en.how_do_you_want_to_connect)}</h1>
           <p>{reply ? uiText(en.you_re_connected_start_chatting_to_edit_the_example)
