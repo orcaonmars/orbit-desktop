@@ -1,6 +1,6 @@
 # Orbit Desktop · Observatory
 
-A graphite desk with a single sea-green signal. The active thread gets a short
+A graphite desk with one amber signal. The active thread gets a short
 neutral line. An empty desk shows the model's name.
 In Fleet, the same arc belongs to the work. No wallpaper, neon wash,
 stock dashboards or ornamental animation.
@@ -21,6 +21,23 @@ The guardrails and tokens come first when they differ from a later section. Code
 10. Every view designs empty, loading (nothing under 1 s, then the orbit dot; elapsed time after 3 s), error (what happened + a fix button, input kept) and long-run (step list + elapsed time, never a fake percent) states.
 11. Copy: verb + object buttons, never "OK". Sentence case. No time-of-day greeting, no "Still up?", no "we" voice, no exclamation marks, no em dashes, no "seamless", "powerful", "unleash". One noun per concept: model (what you chat with), provider (who hosts it), assistant (saved persona). Strings over 120 characters need a Details disclosure. Whole interpolated strings, never glued fragments. Curly apostrophes.
 12. Every visual PR shows before/after screenshots, dark and light. Text >= 4.5:1, control borders >= 3:1, checked by test.
+
+### Parts that Orbit's agents share
+
+These hold wherever an agent works: chat, Fleet and Drive. Code that differs moves to them step by step.
+
+13. **Disclosures and fields.** One chevron for every disclosure and one rule for every field. A place sets a width or a height, never its own border, corner or fill.
+14. **Approvals.** One card everywhere: who asks, a question as the title, the exact object, the reason, then numbered choices. Never red or green on the card. An approval waits for the person and never settles itself. A standing permission shows its exact scope, can be removed and runs out. Nothing that can't be undone gets one.
+15. **Modes are enforced.** Plan has no tools that write. What a mode or a permission allows is decided in the main process, not by a sentence to the model.
+16. **Plans.** Numbered steps with their files. A plan never starts on a timer, and risky steps still ask.
+17. **While it works.** One line over the message box says the step, the time and how to stop. One looping animation per window. Stop keeps the work done so far and offers Continue. The message box stays open, and what is sent waits in a visible queue.
+18. **Going back.** A rewind names what each choice changes before it is made, and says that changes made by commands aren't undone.
+19. **Steps and changes.** Reading steps fold into one line. Long output shows its start and its end. In a diff only the sign has color, on a quiet tint.
+20. **Meters.** Neutral until a limit is close, then the warning color with a word. Never shaped like a spinner. A missing count stays missing.
+21. **Notifications.** Only Needs you, Done and Failed, and only for what isn't on screen. A click opens that exact item. No approving from a notification.
+22. **Fleet.** Needs you, Ready to review, Working, Finished, in that order. A row moves only when its state changes.
+23. **Drive.** A still frame and a pill say that Orbit is using the PC. It asks for each app and before anything that leaves the PC, and pauses when the person takes the mouse.
+24. **Keys.** Every shortcut is shown where its action is. Esc closes the topmost thing first, stops the run last and never clears typed text.
 
 ## Shared tokens
 
