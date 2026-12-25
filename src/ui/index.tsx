@@ -79,6 +79,7 @@ import { setTheme } from './theme-switch';
 import { fontVariables, selectedModel } from '../preferences';
 import { uploadReview } from '../upload-sharing';
 import { keepDialogFocus, moveFocus, nextIndex } from './keyboard';
+import { exploredRuns, exploredText, readDetailed, saveDetailed } from './explored';
 import { keepRestoredFocus, rememberOpener, takeRestoredFocus } from './focus-return';
 import { useVoiceInput, VoiceDraft, VoiceNotice, VoiceToolbar, voiceEnabled } from './voice-input';
 import './theme.css';
@@ -91,10 +92,10 @@ const replyCost = (message: Message, last: boolean) => (message.usage || message
 
 const PlanCard = lazy(() => import('./plan-card'));
 const VisualBlock = lazy(() => import('./visual-block'));
-function ToolOutput({ step, text, send }: { step?: ToolStep; text: string; send?: (text: string) => void }) {
+function ToolOutput({ step, text, open, send }: { step?: ToolStep; text: string; open?: boolean; send?: (text: string) => void }) {
   if (step?.name === 'render_visualization' && step.params.html) return <div className="step-visual"><Suspense fallback={null}><VisualBlock
     html={String(step.params.html)} title={String(step.params.title)} libraries={String(step.params.libraries).split(' ').filter(isVisualLibrary)} send={send}/></Suspense></div>;
-  return <details className="tool-output"><summary>{answered(step) ? <Receipt step={step!}/> : <><StepStatus state={step?.status}/> {step ? stepTitle(step) : uiText(en.tool_result)}</>}</summary><pre>{text}</pre></details>;
+  return <details className="tool-output" open={open}><summary>{answered(step) ? <Receipt step={step!}/> : <><StepStatus state={step?.status}/> {step ? stepTitle(step) : uiText(en.tool_result)}</>}</summary><pre>{text}</pre></details>;
 }
 
 // These are only opened after a user chooses a project or checks the update notes.
@@ -175,6 +176,8 @@ function App() {
   const [modelOpen, setModelOpen] = useState(false);
   const [modelQuery, setModelQuery] = useState('');
   const [status, setStatus] = useState('');
+  const [detailed, setDetailed] = useState(readDetailed);
+  const toggleDetails = () => { saveDetailed(!detailed); setDetailed(!detailed); };
   const [refusal, setRefusal] = useState<{ id: string; message: Message; refused: RewindRefusal }>();
   const [pendingAction, setPending] = useState<string>();
   const [watch, setWatch] = useState<StreamEvent['watch']>();
@@ -295,6 +298,8 @@ function App() {
   const historyCount = history?.id === active ? history?.count ?? 60 : 60;
   const historyStart = thread?.mode === 'chat' ? Math.max(0, visibleMessages.length - historyCount) : 0;
   const paintedMessages = historyStart ? visibleMessages.slice(historyStart) : visibleMessages;
+  const stepsByCall = useMemo(() => new Map<string | undefined, ToolStep>((thread?.steps ?? []).flatMap(step => step.callId ? [[step.callId, step] as const] : [])), [thread?.steps]);
+  const explored = detailed ? undefined : exploredRuns(paintedMessages, id => stepsByCall.get(id));
   const lastReply = [...visibleMessages].reverse().find(message => message.role === 'assistant')?.id;
   // Search can reveal older message pages asynchronously. Retain the target until
   // React has actually rendered it instead of guessing that two animation frames suffice.
@@ -1527,6 +1532,7 @@ function App() {
     regions: () => cycleRegions(false),
     sidebar: () => void toggleSidebar(),
     canvas: inChat && (canvas || currentCanvas) && toggleCanvas,
+    details: inChat && Boolean(thread?.steps?.length) && toggleDetails,
     close: (finding > 0 || canvas || panelOpen || view !== 'thread') && closeView,
     mode: inChat && !voice.recording && openModeMenu,
     'plan-act': inChat && canCycle && (() => void changeMode(mode === 'plan' ? 'act' : 'plan')),
@@ -1572,6 +1578,7 @@ function App() {
     ...listed('close', 'close', uiText(en.keys_close_view)),
     ...listed('rename', 'edit', uiText(en.rename_chat), uiText(en.words_rename)),
     ...listed('fork', 'fleet', uiText(en.fork_chat), uiText(en.words_fork)),
+    ...listed('details', 'task', uiText(detailed ? en.details_hide : en.details_show), uiText(en.words_details)),
     ...listed('export', 'share', uiText(en.l10n_export_markdown), uiText(en.words_export)),
     ...listed('delete', 'close', uiText(en.keys_delete_chat), uiText(en.words_delete)),
   ];
@@ -1826,6 +1833,9 @@ function App() {
                     event.currentTarget.closest('details')!.open = false; void changeChatFlags(item, 'pin', !item.pinned);
                   }}>{item.pinned ? uiText(en.unpin) : uiText(en.pin)}</button>
                   <button aria-keyshortcuts={ariaKeys('rename')} onClick={event => { event.currentTarget.closest('details')!.open = false; openRename(item); }}>{uiText(en.rename)}<kbd aria-hidden="true">{keysOf('rename')}</kbd></button>
+                  {item.id === active && view === 'thread' && !!item.steps?.length && <button type="button" aria-keyshortcuts={ariaKeys('details')} onClick={event => {
+                    event.currentTarget.closest('details')!.open = false; toggleDetails();
+                  }}>{uiText(detailed ? en.details_hide : en.details_show)}<kbd aria-hidden="true">{keysOf('details')}</kbd></button>}
                   <button type="button" aria-expanded={moveChat === item.id} onClick={() => setMoveChat(moveChat === item.id ? undefined : item.id)}>{uiText(en.move_to_project)}<Icon name="right" size={14}/></button>
                   {moveChat === item.id && <div className="move-project-list scroll">
                     <button type="button" onClick={event => { event.currentTarget.closest('details')!.open = false;
@@ -1986,7 +1996,11 @@ function App() {
                 ? <Suspense key={message.id} fallback={null}><Pictures message={message} tree={activeTree} open={setViewImage} again={retryMessage}
                     busy={Boolean(pending)} move={changeBranch}/></Suspense>
                 : message.role === 'tool'
-                ? <ToolOutput key={message.id} step={thread?.steps?.find(step => step.callId === message.toolId)} text={message.text}
+                ? explored?.has(message.id) ? explored.get(message.id)!.length > 0 && <details key={message.id} className="tool-output explored">
+                  <summary><Icon name="search" size={16}/> {exploredText(explored.get(message.id)!.map(item => stepsByCall.get(item.toolId)!))}</summary>
+                  {explored.get(message.id)!.map(item => <ToolOutput key={item.id} step={stepsByCall.get(item.toolId)} text={item.text}/>)}
+                </details>
+                : <ToolOutput key={message.id} step={stepsByCall.get(message.toolId)} text={message.text} open={detailed}
                   send={pending || approval || destination?.webSearch ? undefined : fixDrawing}/>
                 : message.role === 'user' ? <div key={message.id} className="user-row" role="article" aria-label={uiText(en.you)} data-message-id={message.id} tabIndex={-1}>
                   {message.attachments?.length ? <SentAttachments files={message.attachments} firstPhoto={message.firstPhoto} open={file => void showUpload(file)}/> : null}

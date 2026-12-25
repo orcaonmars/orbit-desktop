@@ -511,6 +511,9 @@ details.thought-line { display:block; }
 .feedback input { width:100%; }
 .tool-output { border-left:2px solid var(--line); padding:var(--space-1) var(--space-2); margin:0 0 var(--space-2) var(--space-12); color:var(--muted); font-size:var(--type-label); }
 .tool-output summary { cursor:pointer; }
+.explored { font-size:var(--type-note); line-height:18px; }
+.explored > summary > svg { vertical-align:-3px; }
+.explored > .tool-output { margin:var(--space-1) 0 0; }
 .tool-output pre { white-space:pre-wrap; max-height:230px; overflow:auto; }
 .attached { display:flex; flex-wrap:wrap; gap:var(--space-2); margin-bottom:var(--space-1); }
 .attached button { display:flex; align-items:center; gap:var(--space-1); border:1px solid var(--line); border-radius:var(--radius-small); font-size:var(--type-label); padding:var(--space-1) var(--space-2); }

@@ -39,7 +39,7 @@ it('handles only a plain Up arrow and lists the exact shortcuts sheet keys', () 
   expect(shortcut(key('Enter'))).toBeUndefined();
   expect(shortcut(key('Enter', { ctrlKey: true }))).toBeUndefined();
   expect(shortcutRows.map(([name]) => name)).toEqual([
-    'Ctrl+N', 'Ctrl+Shift+N', 'Ctrl+Shift+T', 'Ctrl+Tab', 'Ctrl+K', 'Ctrl+Shift+P', 'Ctrl+F', 'Ctrl+Shift+F', 'Ctrl+L', 'F6', 'Ctrl+B', 'Ctrl+.', 'Ctrl+W', 'Ctrl+Shift+M', 'Shift+Tab', 'Ctrl+U',
+    'Ctrl+N', 'Ctrl+Shift+N', 'Ctrl+Shift+T', 'Ctrl+Tab', 'Ctrl+K', 'Ctrl+Shift+P', 'Ctrl+F', 'Ctrl+Shift+F', 'Ctrl+L', 'F6', 'Ctrl+B', 'Ctrl+.', 'Ctrl+O', 'Ctrl+W', 'Ctrl+Shift+M', 'Shift+Tab', 'Ctrl+U',
     'Ctrl+Shift+Space', 'Enter', 'Ctrl+Enter', 'Up arrow', 'Ctrl+Shift+C', 'Ctrl+Shift+;', 'F2', 'Del', 'Ctrl+Shift+B', 'Ctrl+Shift+E', 'Ctrl+,', 'Ctrl+/', 'Esc',
   ]);
 });
@@ -78,5 +78,5 @@ it('gives every shortcut a hint at its control or in the palette', () => {
     expect(screen, action).toContain("listed('" + action + "'");
   }
   for (const action of ['new-chat', 'palette', 'sidebar', 'temporary', 'canvas', 'voice', 'rename', 'delete', 'attach', 'fork']) expect(screen, action).toContain("aria-keyshortcuts={ariaKeys('" + action + "')}");
-  for (const action of ['rename', 'delete', 'attach', 'fork', 'export']) expect(screen, action).toContain("<kbd aria-hidden=\"true\">{keysOf('" + action + "')}</kbd>");
+  for (const action of ['rename', 'delete', 'attach', 'fork', 'export', 'details']) expect(screen, action).toContain("<kbd aria-hidden=\"true\">{keysOf('" + action + "')}</kbd>");
 });
