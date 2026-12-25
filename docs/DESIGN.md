@@ -104,7 +104,7 @@ The project page keeps its own fonts in [site/fonts](site/fonts).
 
 ## Screens
 
-- **Empty chat.** The model's name as the title, over the message box and as wide as it. One thing stands out: the drop row for screenshots and files. An assistant's own prompts and the phone link are plain rows. No greeting, no recent chats (the sidebar has them), no illustration.
+- **Empty chat.** The mark, then the model's name as the title, over the message box and as wide as it. One thing stands out: the drop row for screenshots and files. An assistant's own prompts and the phone link are plain rows. No greeting, no recent chats (the sidebar has them), no illustration.
 - **Setup.** Local models first, then a key, then ChatGPT sign-in. A server found on this PC is named on the choice itself, so nothing moves. Check the key before asking for a model. Never pick a hosted model for the person. The example says that it is one.
 - **Answers can be wrong.** Said on the first page of setup and in Settings, About Orbit. Never under the message box.
 - **Settings.** A section list on the left, flat sections on the right split by a rule. Sub-options are plain rows in a list, not boxes inside boxes. One primary button per section, at most. One line of help per setting and one **Advanced** disclosure per section, at most. Safety switches and warnings about money, keys, commands or data leaving the PC never go in Advanced; an advanced option keeps its own warning beside it.

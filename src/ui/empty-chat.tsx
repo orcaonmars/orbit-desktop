@@ -1,7 +1,7 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { maxDraftPhotos, maxDraftUploads, type Persona } from '../shared';
-import { Icon, iconName } from './visuals';
+import { Icon, Mark, iconName } from './visuals';
 
 export function EmptyTask({ hasWorkspace, openFolder }: { hasWorkspace: boolean; openFolder: () => void }) {
   return <div className="welcome task-welcome">
@@ -28,6 +28,7 @@ export function EmptyChat({ model, persona, projectName, setPrompt, attach, phon
 }) {
   const starters = persona?.starters ?? [];
   return <div className="welcome empty-chat">
+    <Mark size={32}/>
     <h1>{model ? <bdi>{model}</bdi> : uiText(en.choose_a_model)}</h1>
     {projectName && <p><strong>{projectName}</strong><br/>{uiText(en.chats_here_use_this_project_s_instructions_and_files)}</p>}
     {!projectName && <>
