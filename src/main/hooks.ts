@@ -72,7 +72,7 @@ export async function hookFile(scope: Workspace) {
   return { hooks, digest };
 }
 
-/** Starting the restricted token compiles a small launcher first. Its time does not count against the hook's own timeout. */
+/** Starting the sandbox compiles a small launcher first. Its time does not count against the hook's own timeout. */
 export const sandboxStartAllowance = 15_000;
 
 /** On Windows a hook runs like an approved command: it can write only in the task folder and Orbit's sandbox temp. */

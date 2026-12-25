@@ -64,6 +64,13 @@ public static class OrbitSandbox {
   [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] static extern int GetNamedSecurityInfo(string name, int type, uint info, IntPtr owner, IntPtr group, IntPtr dacl, IntPtr sacl, out IntPtr descriptor);
   [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] static extern int SetNamedSecurityInfo(string name, int type, uint info, IntPtr owner, IntPtr group, IntPtr dacl, IntPtr sacl);
   [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool CreateProcessAsUser(IntPtr token, string application, StringBuilder command, IntPtr processAttributes, IntPtr threadAttributes, bool inherit, uint flags, IntPtr environment, string directory, ref StartupInfo startup, out ProcessInfo info);
+  [StructLayout(LayoutKind.Sequential)] struct SecurityAttributes { public int length; public IntPtr descriptor; public bool inherit; }
+  [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr CreateWindowStation(string name, uint flags, uint access, ref SecurityAttributes attributes);
+  [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr CreateDesktop(string name, IntPtr device, IntPtr mode, uint flags, uint access, ref SecurityAttributes attributes);
+  [DllImport("user32.dll", SetLastError = true)] static extern IntPtr GetProcessWindowStation();
+  [DllImport("user32.dll", SetLastError = true)] static extern bool SetProcessWindowStation(IntPtr station);
+  [DllImport("user32.dll")] static extern bool CloseWindowStation(IntPtr station);
+  [DllImport("user32.dll")] static extern bool CloseDesktop(IntPtr desktop);
   [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
   [DllImport("kernel32.dll")] static extern IntPtr GetStdHandle(int which);
   [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
@@ -87,23 +94,45 @@ public static class OrbitSandbox {
     return job;
   }
 
-  // SE_FILE_OBJECT and LABEL_SECURITY_INFORMATION. A protected label doesn't take the label of the folder above.
-  const int File = 1; const uint LabelInfo = 0x10, ProtectedLabel = 0x40000000;
+  // SE_FILE_OBJECT and LABEL_SECURITY_INFORMATION. Windows uses the first label, and one set here comes before an inherited one.
+  const int File = 1; const uint LabelInfo = 0x10;
 
   /** Gives a file or folder this mandatory label ACE, unless it has it already. Windows passes it on to what is inside. */
-  public static bool Label(string path, string ace, bool protect) {
+  public static bool Label(string path, string ace) {
     IntPtr descriptor, wanted, sacl; bool present, defaulted; string now; int length;
     int error = GetNamedSecurityInfo(path, File, LabelInfo, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, out descriptor);
     if (error != 0) throw new Win32Exception(error);
     bool read = ConvertSecurityDescriptorToStringSecurityDescriptor(descriptor, 1, LabelInfo, out now, out length);
     LocalFree(descriptor);
-    if (read && now != null && now.Contains(ace) && (!protect || now.StartsWith("S:P"))) return false;
+    if (read && now != null && now.Contains(ace)) return false;
     if (!ConvertStringSecurityDescriptorToSecurityDescriptor("S:" + ace, 1, out wanted, IntPtr.Zero)) throw Failed("Label");
     GetSecurityDescriptorSacl(wanted, out present, out sacl, out defaulted);
-    error = SetNamedSecurityInfo(path, File, LabelInfo | (protect ? ProtectedLabel : 0), IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, sacl);
+    error = SetNamedSecurityInfo(path, File, LabelInfo, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, sacl);
     LocalFree(wanted);
     if (error != 0) throw new Win32Exception(error);
     return true;
+  }
+
+  // A window station and desktop of the command's own, which a low program may use. The user's own desktop may not let it,
+  // and then Windows can't start it. Windows the command opens stay out of sight there, and it can't reach the user's.
+  static string OwnDesktop(out IntPtr station, out IntPtr desktop) {
+    IntPtr descriptor;
+    string sddl = "D:(A;;GA;;;SY)(A;;GA;;;" + System.Security.Principal.WindowsIdentity.GetCurrent().User.Value + ")S:(ML;;NW;;;LW)";
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptor(sddl, 1, out descriptor, IntPtr.Zero)) throw Failed("Desktop");
+    var attributes = new SecurityAttributes { length = Marshal.SizeOf(typeof(SecurityAttributes)), descriptor = descriptor };
+    string name = "OrbitSandbox-" + Guid.NewGuid().ToString("N");
+    // WINSTA_ALL_ACCESS
+    station = CreateWindowStation(name, 0, 0x37F, ref attributes);
+    if (station == IntPtr.Zero) { var error = Failed("Window station"); LocalFree(descriptor); throw error; }
+    IntPtr own = GetProcessWindowStation();
+    if (!SetProcessWindowStation(station)) { var error = Failed("Window station"); CloseWindowStation(station); LocalFree(descriptor); throw error; }
+    // GENERIC_ALL
+    desktop = CreateDesktop("Default", IntPtr.Zero, IntPtr.Zero, 0, 0x10000000, ref attributes);
+    var failed = desktop == IntPtr.Zero ? Failed("Desktop") : null;
+    SetProcessWindowStation(own);
+    LocalFree(descriptor);
+    if (failed != null) { CloseWindowStation(station); throw failed; }
+    return name + "\\Default";
   }
 
   public static int Run(string application, string commandLine, string directory, bool offline) {
@@ -119,8 +148,10 @@ public static class OrbitSandbox {
     // TokenIntegrityLevel with SE_GROUP_INTEGRITY. What the process makes is labeled low too, so its own programs can use it.
     var label = new SidAndAttributes { Sid = level, Attributes = 0x20 };
     if (!SetTokenInformation(low, 25, ref label, Marshal.SizeOf(label) + GetLengthSid(level))) throw Failed("Low integrity");
+    IntPtr station, desktop;
     var startup = new StartupInfo();
     startup.cb = Marshal.SizeOf(startup);
+    startup.desktop = OwnDesktop(out station, out desktop);
     startup.flags = 0x100 | 0x1; // STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW
     startup.stdin = GetStdHandle(-10); startup.stdout = GetStdHandle(-11); startup.stderr = GetStdHandle(-12);
     ProcessInfo info;
@@ -132,6 +163,7 @@ public static class OrbitSandbox {
     WaitForSingleObject(info.process, 0xFFFFFFFF);
     uint code; GetExitCodeProcess(info.process, out code);
     CloseHandle(info.thread); CloseHandle(info.process); CloseHandle(low); CloseHandle(token);
+    CloseDesktop(desktop); CloseWindowStation(station);
     // The limit stays on programs the command left running.
     if (offline) CloseHandle(job);
     return (int)code;
@@ -232,8 +264,8 @@ const grantScript = [
   'try {',
   'Add-Type -TypeDefinition $env:ORBIT_SANDBOX_SOURCE',
   // Low, passed on to files and folders, and nothing of a higher level may be written by a low program.
-  "foreach ($folder in ($env:ORBIT_GRANT -split \"`n\" | Where-Object { $_ })) { [void][OrbitSandbox]::Label($folder, '(ML;OICI;NW;;;LW)', $false) }",
-  // Back to the normal level, with nothing taken from the task folder above, so a low program can't change, move or delete them.
+  "foreach ($folder in ($env:ORBIT_GRANT -split \"`n\" | Where-Object { $_ })) { [void][OrbitSandbox]::Label($folder, '(ML;OICI;NW;;;LW)') }",
+  // Back to the normal level, ahead of the low label they get from the task folder, so a low program can't change, move or delete them.
   // Windows also lets a program delete through the right to delete from the folder above. So nobody gets that right
   // here. Anyone who may delete a file itself, as its owner may, still can.
   "$everyone = New-Object Security.Principal.SecurityIdentifier 'S-1-1-0'",
@@ -241,7 +273,7 @@ const grantScript = [
   "foreach ($place in ($env:ORBIT_LOCK -split \"`n\" | Where-Object { $_ })) {",
   "  $folder = Test-Path -LiteralPath $place -PathType Container",
   "  $level = if ($folder) { '(ML;OICI;NW;;;ME)' } else { '(ML;;NW;;;ME)' }",
-  '  if ([OrbitSandbox]::Label($place, $level, $true)) {',
+  '  if ([OrbitSandbox]::Label($place, $level)) {',
   '    $acl = Get-Acl -LiteralPath $place',
   "    if ($folder) { $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($everyone, $children, 'ContainerInherit', 'None', 'Deny'))); Set-Acl -LiteralPath $place -AclObject $acl }",
   '    $above = Split-Path -LiteralPath $place',
