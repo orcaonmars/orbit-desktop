@@ -59,6 +59,12 @@ describe('command row', () => {
     expect(full).toContain('Show less');
   });
 
+  it('says a command ran only once it did', () => {
+    const line = (status: ToolStep['status']) => renderToStaticMarkup(<CommandRow step={step({ status })} text=""/>);
+    for (const status of ['approved', 'failed'] as const) expect(line(status)).toContain('Ran <code');
+    for (const status of ['pending', 'running', 'rejected', 'blocked', 'interrupted'] as const) expect(line(status)).toContain('Run <code');
+  });
+
   it('keeps the receipt of a command that someone allowed', () => {
     expect(renderToStaticMarkup(<CommandRow step={step({ decision: 'once' })} text="Command completed. Exit code 0."/>)).toContain('class="receipt yes"');
   });

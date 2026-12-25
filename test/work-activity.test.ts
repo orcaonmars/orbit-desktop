@@ -33,4 +33,14 @@ describe('owner-visible Work progress', () => {
     expect(title('delegate', { agent: 'reviewer', task: 'look' })).toBe('Ask reviewer');
     expect(title('mcp__docs__find', { server: 'docs', tool: 'find' })).toBe('docs · find');
   });
+  it('never says a step happened when it is waiting, was declined or was cut short', () => {
+    const named = (status: ToolStep['status']) => ([
+      ['run_command', { command: 'npm ci' }], ['write_file', { path: 'a.ts' }], ['edit_file', { path: 'a.ts' }], ['browse_page', { url: 'https://example.com/' }],
+      ['browser_action', { action: 'click', label: '[3] button "Pay"' }], ['drive_app', { goal: 'Open Downloads', preview: 'no' }],
+    ] as [ToolStep['name'], ToolStep['params']][]).map(([name, params]) => stepTitle({ name, params, status }));
+    const asked = ['Run npm ci', 'Write a.ts', 'Edit a.ts', 'Open example.com', 'Click “Pay”', 'Use the app behind Orbit: “Open Downloads”'];
+    for (const status of ['pending', 'running', 'rejected', 'blocked', 'interrupted'] as const) expect(named(status), status).toEqual(asked);
+    expect(named('approved')).toEqual(['Ran npm ci', 'Wrote a.ts', 'Edited a.ts', 'Opened example.com', 'Clicked “Pay”', 'Drove the app behind Orbit: “Open Downloads”']);
+    expect(named('failed'), 'a failed command did run').toEqual(['Ran npm ci', ...asked.slice(1)]);
+  });
 });
