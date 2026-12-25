@@ -23,6 +23,10 @@ public static class OrbitSandbox {
   [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool ConvertStringSidToSid(string sid, out IntPtr result);
   [DllImport("advapi32.dll", SetLastError = true)] static extern int GetLengthSid(IntPtr sid);
   [DllImport("advapi32.dll", SetLastError = true)] static extern bool SetTokenInformation(IntPtr token, int kind, ref SidAndAttributes info, int length);
+  [DllImport("advapi32.dll", SetLastError = true)] static extern bool SetTokenInformation(IntPtr token, int kind, ref IntPtr info, int length);
+  [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetTokenInformation(IntPtr token, int kind, IntPtr info, int length, out int needed);
+  [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetSecurityDescriptorDacl(IntPtr descriptor, out bool present, out IntPtr dacl, out bool defaulted);
+  [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool ConvertSidToStringSid(IntPtr sid, out string text);
   [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool ConvertStringSecurityDescriptorToSecurityDescriptor(string sddl, int revision, out IntPtr descriptor, IntPtr size);
   [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool ConvertSecurityDescriptorToStringSecurityDescriptor(IntPtr descriptor, int revision, uint info, out string sddl, out int length);
   [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetSecurityDescriptorSacl(IntPtr descriptor, out bool present, out IntPtr sacl, out bool defaulted);
@@ -49,6 +53,19 @@ public static class OrbitSandbox {
   [DllImport("kernel32.dll", SetLastError = true)] static extern uint ResumeThread(IntPtr thread);
 
   static Exception Failed(string step) { return new Exception(step + ": " + new Win32Exception().Message); }
+
+  // The logon SID guards the window station and desktop.
+  static IntPtr LogonSid(IntPtr token) {
+    int needed; GetTokenInformation(token, 2, IntPtr.Zero, 0, out needed);
+    IntPtr buffer = Marshal.AllocHGlobal(needed);
+    if (!GetTokenInformation(token, 2, buffer, needed, out needed)) throw Failed("Token groups");
+    int count = Marshal.ReadInt32(buffer), size = Marshal.SizeOf(typeof(SidAndAttributes));
+    for (int i = 0; i < count; i++) {
+      var group = (SidAndAttributes)Marshal.PtrToStructure(new IntPtr(buffer.ToInt64() + IntPtr.Size + i * size), typeof(SidAndAttributes));
+      if ((group.Attributes & 0xC0000000) == 0xC0000000) return group.Sid;
+    }
+    return IntPtr.Zero;
+  }
 
   // JobObjectNetRateControlInformation. A limit of 0 would mean none, so 1 byte a second is the least there is.
   static IntPtr OfflineJob() {
@@ -114,6 +131,18 @@ public static class OrbitSandbox {
     // TokenIntegrityLevel with SE_GROUP_INTEGRITY. What the process makes is labeled low too, so its own programs can use it.
     var label = new SidAndAttributes { Sid = level, Attributes = 0x20 };
     if (lowLevel && !SetTokenInformation(low, 25, ref label, Marshal.SizeOf(label) + GetLengthSid(level))) throw Failed("Low integrity");
+    // When Orbit runs elevated, what a process makes belongs to Administrators, which only denies here. Then Windows
+    // can't give the command a console. So the user owns it, and the user, the session and the system may use it.
+    var user = System.Security.Principal.WindowsIdentity.GetCurrent().User;
+    byte[] userSid = new byte[user.BinaryLength]; user.GetBinaryForm(userSid, 0);
+    IntPtr owner = Marshal.AllocHGlobal(userSid.Length); Marshal.Copy(userSid, 0, owner, userSid.Length);
+    if (!SetTokenInformation(low, 4, ref owner, IntPtr.Size)) throw Failed("Owner");
+    string session = null; IntPtr logon = LogonSid(token);
+    if (logon != IntPtr.Zero) ConvertSidToStringSid(logon, out session);
+    IntPtr descriptor, dacl; bool present, defaulted;
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptor("D:(A;;GA;;;SY)(A;;GA;;;" + user.Value + ")" + (session != null ? "(A;;GA;;;" + session + ")" : ""), 1, out descriptor, IntPtr.Zero)) throw Failed("Default access");
+    GetSecurityDescriptorDacl(descriptor, out present, out dacl, out defaulted);
+    if (!SetTokenInformation(low, 6, ref dacl, IntPtr.Size)) throw Failed("Default access");
     IntPtr station = IntPtr.Zero, desktop = IntPtr.Zero;
     var startup = new StartupInfo();
     startup.cb = Marshal.SizeOf(startup);
@@ -141,11 +170,11 @@ describe.runIf(process.platform === 'win32')('probe', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'probe-'));
     const variants: string[] = [];
     const sys = process.env.SystemRoot + '\\System32\\';
-    const programs: [string, string][] = [[sys + 'cmd.exe', 'cmd /c exit 3'], [sys + 'whoami.exe', 'whoami /groups'], [process.execPath, 'node -e "console.log(require(\'child_process\').execFileSync(process.execPath,[\'-e\',\'console.log(42)\']).toString())"']];
-    for (const [low, desk, flags] of [[true, false, '0x08000000'], [true, true, '0x08000000'], [true, false, '0x00000008'], [true, true, '0x00000008'], [true, false, '0x00000010'], [false, false, '0x08000000']] as const)
-      for (const [app, line] of programs) variants.push("try { $c = [OrbitSandbox]::Run2('" + app + "', '" + line.replace(/'/g, "''") + "', '" + dir + "', $" + low + ", $" + desk + ", " + flags + ", $false); 'RESULT low=" + low + " desk=" + desk + " flags=" + flags + " " + path.basename(app) + " code=' + $c } catch { 'RESULT low=" + low + " desk=" + desk + " flags=" + flags + " " + path.basename(app) + " error ' + $_.Exception.Message }");
+    const programs: [string, string][] = [[sys + 'cmd.exe', 'cmd /c exit 3'], [sys + 'whoami.exe', 'whoami'], [process.execPath, 'node -v']];
+    for (const [low, desk, flags] of [[true, false, '0x08000000'], [true, true, '0x08000000'], [false, false, '0x08000000']] as const)
+      for (const [app, line] of programs) variants.push("try { $c = [OrbitSandbox]::Run2('" + app + "', '" + line + "', '" + dir + "', $" + low + ", $" + desk + ", " + flags + ", $false); 'RESULT low=" + low + " desk=" + desk + " " + path.basename(app) + " code=' + $c } catch { 'RESULT low=" + low + " desk=" + desk + " " + path.basename(app) + " error ' + $_.Exception.Message }");
     const script = path.join(dir, 'p.ps1');
-    writeFileSync(script, ['Add-Type -TypeDefinition $env:SRC', "'session ' + [Diagnostics.Process]::GetCurrentProcess().SessionId", "'station ' + ((whoami /groups | Select-String 'Mandatory') -join ' ')", ...variants].join('\n'));
+    writeFileSync(script, ['Add-Type -TypeDefinition $env:SRC', ...variants].join('\n'));
     const result = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script], { env: { ...process.env, SRC: source }, encoding: 'utf8', timeout: 100_000 });
     console.log('PROBE\n' + result.stdout + '\n' + result.stderr);
   }, 120_000);
