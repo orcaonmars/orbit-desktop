@@ -56,6 +56,7 @@ it('reads text with line bounds and ignores secrets, build folders and gitignore
   await writeFile(path.join(root, 'read.txt'), 'line 1\nOrbit example\nline 3');
   expect(await scope.lines('read.txt', 2, 2)).toBe('2: Orbit example');
   expect((await scope.list('.', 200, true)).map(entry => entry.path)).toEqual(['.gitignore', 'read.txt']);
+  expect(await scope.list('.', 1, true)).toHaveLength(1);
   expect(await scope.search('orbit')).toBe('read.txt:2: Orbit example');
   await expect(scope.text('.env')).rejects.toThrow('secret');
 });
