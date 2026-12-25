@@ -20,7 +20,6 @@ import { photoLinks } from './photo-links';
 import { copyWith } from './copy-status';
 import { BranchArrows, CopyMessage, RetryMenu, RewindMenu } from './message-actions';
 import { rewindBlocked, rewindCheckpoints, rewoundMessages, type RewindScope } from '../rewind';
-import { localVoice, speakable } from './speech';
 import { siblingsOf, treeOf } from '../tree';
 import type { ContinuitySettings, CreateChatOptions, Message, Project, ProjectColor, Reply } from '../shared';
 import { defaultContinuity, maxDraftUploads, maxQueued, searchConfirmation, searchInputIssue, stillClosing, type SendOptions } from '../shared';
@@ -203,6 +202,7 @@ function App() {
   const [comparing, setComparing] = useState<string>();
   const [keeping, setKeeping] = useState(false);
   const [reading, setReading] = useState<string>();
+  const readRequest = useRef(0);
   const [memoryDraft, setMemoryDraft] = useState<string>();
   const [openProjectId, setOpenProjectId] = useState<string>();
   const [projectDialog, setProjectDialog] = useState<'new' | 'delete'>();
@@ -895,7 +895,7 @@ function App() {
     setPreview(undefined); setFeedback(undefined); setRiskConfirm(undefined); setDiffOpen(false); setViewImage(undefined); setCanvas(undefined);
     setEditingMessage(undefined);
     setSearchTarget(undefined);
-    if (reading) { window.speechSynthesis.cancel(); setReading(undefined); }
+    if (reading) { readRequest.current++; window.speechSynthesis.cancel(); setReading(undefined); }
   }
   function navigate(next: typeof view) {
     setNarrowSidebar(false);
@@ -1060,10 +1060,17 @@ function App() {
     } catch { setStatus(uiText(en.review_copy_19)); }
     finally { setKeeping(false); }
   }
-  function startReading(message: Message) {
+  async function startReading(message: Message) {
     const synthesis = window.speechSynthesis;
+    const request = ++readRequest.current;
     synthesis.cancel();
     if (reading === message.id) { setReading(undefined); return; }
+    setReading(message.id);
+    // Reading aloud needs the Markdown parser with its tables, so it loads on first use.
+    const speech = await import('./speech').catch(() => undefined);
+    if (request !== readRequest.current) return;
+    if (!speech) { setReading(undefined); return; }
+    const { localVoice, speakable } = speech;
     const text = speakable(message.text);
     const voice = localVoice(synthesis.getVoices(), navigator.language);
     if (!voice || !text) { setReading(undefined); if (!voice) setStatus(uiText(en.review_copy_20)); return; }
@@ -1073,10 +1080,9 @@ function App() {
     const done = () => setReading(current => current === message.id ? undefined : current);
     utterance.onend = done;
     utterance.onerror = done;
-    setReading(message.id);
     synthesis.speak(utterance);
   }
-  useEffect(() => () => window.speechSynthesis.cancel(), []);
+  useEffect(() => () => { readRequest.current++; window.speechSynthesis.cancel(); }, []);
   async function remember() {
     if (!memoryDraft?.trim()) return;
     const result = await window.orbit.remember(memoryDraft);
@@ -1765,7 +1771,7 @@ function App() {
                         {message.text && <>
                           <CopyMessage text={message.text} label={uiText(en.copy_reply)}/>
                           <button type="button" className="icon-plain" aria-label={reading === message.id ? uiText(en.stop_reading) : uiText(en.read_aloud)}
-                            title={reading === message.id ? uiText(en.stop_reading) : uiText(en.read_aloud)} onClick={() => startReading(message)}>
+                            title={reading === message.id ? uiText(en.stop_reading) : uiText(en.read_aloud)} onClick={() => void startReading(message)}>
                             <Icon name={reading === message.id ? 'stop' : 'speak'} size={17}/>
                           </button>
                         </>}

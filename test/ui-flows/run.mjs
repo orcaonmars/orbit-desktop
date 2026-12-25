@@ -419,6 +419,31 @@ async function picture(client,page){
   await visible(page.getByRole('dialog',{name:'Picture.png',exact:true}));
 }
 
+/** The code that reads aloud loads on the first click, and a second click stops it. */
+async function readAloud(client,page){
+  await page.evaluate(()=>{
+    window.spoken=[];
+    const synthesis={speaking:false,getVoices:()=>[{name:'Museum guide',lang:'en-US',localService:true}],speak:item=>window.spoken.push(item.text),cancel:()=>window.spoken.push('cancel')};
+    Object.defineProperty(window,'speechSynthesis',{configurable:true,value:synthesis});
+    window.SpeechSynthesisUtterance=class { constructor(text){this.text=text;} };
+  });
+  await page.getByRole('button',{name:'Observatory reading log',exact:true}).click();
+  const reply=page.locator('[data-message-id="observation-1000"]');
+  await visible(reply);
+  await reply.hover();
+  await button(reply,'Read aloud').click();
+  await visible(button(reply,'Stop reading'));
+  await page.waitForFunction(()=>window.spoken.some(text=>text!=='cancel'));
+  await button(reply,'Stop reading').click();
+  await visible(button(reply,'Read aloud'));
+  assert.deepEqual(await page.evaluate(()=>window.spoken),['cancel','Observation 1000: The notes are in the north gallery.\nThe map is next to the telescope.','cancel']);
+  // Stopped before the code has loaded or right after: nothing is read later.
+  await page.evaluate(()=>{ window.spoken=[]; });
+  await button(reply,'Read aloud').dblclick();
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(()=>window.spoken.at(-1)),'cancel');
+}
+
 await run('diagrams',diagrams);
 await run('diagrams',visuals);
 console.log('Diagrams and math passed in both themes, offline.');
@@ -440,6 +465,7 @@ for(let pass=1;pass<=3;pass++){
   await run('queue-returned',queueReturned);
   await run('backup-import',backupImport);
   await run('long-chat',longChat.verifyLongChat);
+  await run('long-chat',readAloud);
   await run('picture',picture);
   console.log('Desktop UI flows passed: '+pass+'/3');
 }
