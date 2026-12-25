@@ -139,6 +139,7 @@ export const screens = {
   'approval of an edit': { route: 'plan-act', open: page => visible(page.locator('.approval-actions button.secondary')) },
   'approval of a command': { route: 'command', open: page => visible(page.locator('.approval-actions button.secondary')) },
   'approval with a project answer': { route: 'command', scene: 'allowed', open: page => visible(page.locator('.approval-actions button').nth(2)) },
+  'task in a read-only folder': { route: 'task-empty', scene: 'read-only', open: page => visible(button(page, 'Read-only')) },
   'offer of auto-edit': { route: 'command', scene: 'edit-offer', open: page => visible(page.locator('.edit-offer')) },
   'approval, second confirmation': { route: 'command', open: async page => {
     await page.locator('.approval-actions button.primary').click(); await visible(page.locator('.risk-confirm'));

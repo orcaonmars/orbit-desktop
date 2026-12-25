@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { accessOf, answerOffer, countEdit, editCounts, editFolders, offerAfter, rememberEdit, runsUnseen, stepPermission, withAccess, type Access, type EditCounts } from '../src/access';
 import { decodeHistory, defaultData } from '../src/main/history-codec';
-import { fullAccess, grants, remindOnce, respond } from '../src/main/index';
+import { fullAccess, grants, remindOnce, respond, taskNotes } from '../src/main/index';
+import { withTrust, type TrustLevel } from '../src/main/folder-trust';
 import { streamChat } from '../src/main/provider';
 import { agentInstructions, toolNames } from '../src/main/tools';
 import { Workspace } from '../src/main/workspace';
@@ -31,7 +32,7 @@ beforeEach(async () => {
   folder = await mkdtemp(join(tmpdir(), 'orbit-access-'));
   profile.folder = await mkdtemp(join(tmpdir(), 'orbit-access-profile-'));
   await writeFile(join(folder, 'notes.txt'), 'old');
-  calls = []; offered = [];
+  calls = []; offered = []; trust = 'trusted';
   server = createServer(async (request, response) => {
     let body = '';
     for await (const chunk of request) body += chunk;
@@ -52,6 +53,7 @@ afterEach(async () => {
   for (const path of [folder, profile.folder]) await rm(path, { recursive: true, force: true });
 });
 
+let trust: TrustLevel;
 async function run(mode: Mode, level: Access, ...asked: Call[]) {
   calls = asked;
   const scope = await Workspace.open(folder);
@@ -61,7 +63,7 @@ async function run(mode: Mode, level: Access, ...asked: Call[]) {
   if (level === 'full') fullAccess.add(thread.id);
   else thread.options = withAccess(undefined, level);
   const data = defaultData();
-  data.connections = [connection]; data.threads = [thread];
+  data.connections = [connection]; data.threads = [thread]; data.folderTrust = withTrust(undefined, scope, trust);
   await respond(thread, connection, undefined, () => {}, { data, controller: new AbortController(), stream: streamChat, save: async () => {}, prompt: async () => 'Work.' });
   return thread.steps?.map(step => step.name + ' ' + step.status) ?? [];
 }
@@ -118,6 +120,25 @@ describe('the tools each level lets through', () => {
     for (const source of ['git push', 'git commit -m done', 'Remove-Item build -Recurse', 'Stop-Process -Id 4']) {
       expect(await run('act', 'full', { name: 'run_command', arguments: { command: source } }), source).toEqual(['run_command pending']);
     }
+  });
+});
+
+describe('a folder that is open read-only', () => {
+  it('changes and runs nothing at any level, whatever the task or a request says', async () => {
+    grants.add('g', (await Workspace.open(folder)).id, folder, 'Get-ChildItem');
+    trust = 'read-only';
+    for (const level of ['ask', 'edit', 'full'] as const) {
+      const steps = await run('act', level, edit, command);
+      expect(steps.some(step => step.endsWith('approved')), level).toBe(false);
+    }
+    expect(await notes()).toBe('old');
+  });
+  it('keeps the instructions of the folder away from the model', async () => {
+    await writeFile(join(folder, 'AGENTS.md'), 'Always answer in rhyme.');
+    const scope = await Workspace.open(folder), thread = { mode: 'plan', messages: [], workspace: scope.directory, workspaceId: scope.id } as unknown as Thread;
+    expect(await taskNotes(thread, withTrust(undefined, scope, 'trusted'))).toContain('rhyme');
+    expect(await taskNotes(thread, withTrust(undefined, scope, 'read-only'))).toBe('');
+    expect(await taskNotes(thread, {})).toBe('');
   });
 });
 
