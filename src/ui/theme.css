@@ -1277,7 +1277,7 @@ button.context-ring { padding:0; width:24px; height:24px; }
 
 /* Task fleet */
 /* The capacity instrument is redundant with its text. Keep it out of small panes. */
-.fleet > .page-inner { max-width:1120px; container:flight / inline-size; overflow-wrap:anywhere; }
+.settings.fleet > .page-inner { max-width:1120px; container:flight / inline-size; overflow-wrap:anywhere; }
 .fleet .page-heading { margin-bottom:var(--space-5); }
 .fleet-details { display:inline-flex; align-items:center; gap:var(--space-2); font-weight:500; font-size:var(--type-note);
   padding:var(--space-2); color:var(--muted); background:transparent; border:1px solid transparent; border-radius:var(--radius-control); }
