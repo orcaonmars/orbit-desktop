@@ -1810,7 +1810,6 @@ label.fleet-choice { display: flex; gap: var(--space-2); align-items: flex-start
   .welcome { padding:var(--space-2) 0 var(--space-4); }
   .welcome h1 { font-size:var(--type-heading); letter-spacing:-.02em; }
   .empty-chat { margin-bottom:var(--space-3); }
-  .empty-chat > .mark { display:none; }
   .empty-chat h1 { font-size:var(--type-title); letter-spacing:-.01em; margin-bottom:var(--space-3); }
   .drop-zone span span { display:none; }
   .welcome p { margin:var(--space-1) 0 var(--space-3); font-size:var(--type-reading); }
@@ -1827,6 +1826,7 @@ label.fleet-choice { display: flex; gap: var(--space-2); align-items: flex-start
 @media (max-height:470px) {
   .welcome h1 { font-size:var(--type-number); letter-spacing:-.015em; }
   .empty-list { margin-top:var(--space-3); }
+  .empty-chat > .mark { display:none; }
 }
 @media (max-width:450px) {
   .task-controls label { max-width:100%; }
