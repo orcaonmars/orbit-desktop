@@ -229,6 +229,11 @@ module.exports = ({ app, state, phone, replace, send }) => {
       Object.assign(message, { thinking: undefined }, replies[name]);
       chat.nodes[message.id] = { ...chat.nodes[message.id], ...message };
     }
+    if (name.startsWith('goal')) {
+      const task = state.threads.find(item => item.steps?.some(step => step.status === 'pending'));
+      task.goal = { text: 'Add the tide times to the field guide and check every link in it', ms: 725_000 };
+      if (name === 'goal-held') { task.steps = task.steps.filter(step => step.status !== 'pending'); add(task, task.messages.at(-1).id, { id: 'held', role: 'assistant', text: 'The first two pages are done.', status: 'cancelled' }); }
+    }
     if (name === 'budget') markBudgetReached(state.threads[0].messages.at(-1), state.threads[0], state.connections[0]);
     for (const key of Object.keys(phone)) delete phone[key];
     Object.assign(phone, { available: true, enabled: true, listening: true, hosts: ['127.0.0.1'], port: 19881, folders: [], devices: [] });

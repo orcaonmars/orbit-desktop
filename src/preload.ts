@@ -223,6 +223,7 @@ const orbit: Orbit = {
   fleetAnswer: (id, answer, revision) => ipcRenderer.invoke('orbit:fleetAnswer', id, answer, revision),
   fleetSteer: (id, guidance) => ipcRenderer.invoke('orbit:fleetSteer', id, guidance),
   continuity: value => ipcRenderer.invoke('orbit:continuity', value),
+  setGoal: (id, text) => ipcRenderer.invoke('orbit:setGoal', id, text),
   startAct: (id, planRevision, choice) => ipcRenderer.invoke('orbit:startAct', id, planRevision, choice),
   restore: (id, step) => ipcRenderer.invoke('orbit:restore', id, step),
   rewind: (id, message, scope) => ipcRenderer.invoke('orbit:rewind', id, message, scope),

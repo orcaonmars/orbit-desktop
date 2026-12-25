@@ -362,6 +362,7 @@ export interface Thread extends Partial<ChatTree> {
   /** Notes that stand in for older messages once the task outgrows the model's context. */
   summary?: TaskSummary;
   plan?: string;
+  goal?: import('./goal').TaskGoal;
   finished?: boolean;
   /** Work done so far in a turn that waits for approval. */
   workedMs?: number;
@@ -467,6 +468,8 @@ export interface StreamEvent {
   photoProgress?: PhotoBatchProgress;
   watch?: { restarts: number; resumed?: boolean; retryAt?: number; resend?: boolean };
   step?: RunStep;
+  /** What changed about the task itself while it runs. The messages come when the run ends. */
+  task?: Pick<Thread, 'mode' | 'title' | 'plan' | 'todos' | 'goal'>;
 }
 /** The step a run is at, for the line above the message box. */
 export interface RunStep {
@@ -699,6 +702,8 @@ export interface Orbit {
   fleetSteer(id: string, guidance: string): Promise<Reply<void>>;
   continuity(value: ContinuitySettings): Promise<Reply<void>>;
   /** `access` is what the owner chose on the plan for this task, and `text` the plan as they changed it. */
+  /** Rewords the goal of a task, or drops it. Works while the task runs. */
+  setGoal(id: string, text: string | null): Promise<Reply<import('./goal').TaskGoal | undefined>>;
   startAct(id: string, planRevision?: string, choice?: { access?: 'ask' | 'edit'; text?: string }): Promise<Reply<Thread>>;
   restore(id: string, step: string): Promise<Reply<Thread>>;
   rewind(id: string, message: string, scope: import('./rewind').RewindScope): Promise<Reply<{ thread: Thread; text?: string }>>;

@@ -2607,3 +2607,7 @@ export const retrying_in = "Retrying in {0} s (attempt {1} of {2})";
 export const retrying_spoken = "Retrying, attempt {0} of {1}";
 export const retrying_cause = "{0}. The model stopped responding.";
 export const no_response_for = "No response for {0} s. Still waiting.";
+export const goal_waiting = "Waiting";
+export const goal_edit = "Edit the goal";
+export const goal_clear = "Clear the goal";
+export const goal_continue = "Continue with the goal.";

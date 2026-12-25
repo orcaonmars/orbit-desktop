@@ -25,6 +25,7 @@ import { checkConversation, checkKeyboard, checkNarrowApproval, largeChat, measu
 import { restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } from './follow-ups';
 import { restartNote, retryDelayMs } from '../continuity-status';
 import { countWork, runStep } from './run-step';
+import { goalLength, goalReached } from '../goal';
 import { continuationFor, continuationLimit, continuityOptions, instructionFor, lastGoal, stallRetries, stalledNudge, stripStatus, StallWatch, pauseFor } from './continuity';
 import { answerLink } from '../answer-links';
 import { openCrashMail, openMicrophoneSettings, openWebPage } from './open-external';
@@ -352,6 +353,11 @@ function emitCommand(threadId: string, delta: string) {
 }
 function stepChanged(thread: Thread, step: ToolStep, ended?: number) {
   window?.webContents.send('orbit:stream', { threadId: thread.id, messageId: step.id, step: runStep(thread.steps ?? [], step, ended) } satisfies StreamEvent);
+}
+/** The checklist, mode and goal move on in the window while the reply is still on its way. */
+function tellTask(thread: Thread) {
+  const { mode, title, plan, todos, goal } = thread;
+  window?.webContents.send('orbit:stream', { threadId: thread.id, messageId: '', task: { mode, title, plan, todos, goal } } satisfies StreamEvent);
 }
 function taskChanged(thread: Thread) {
   try { phoneHost?.changed(thread); } catch { /* A phone update never stops the task. */ }
@@ -816,7 +822,7 @@ async function promptFor(thread: Thread) {
   return systemPrompt({
     persona: persona?.instructions, personal: state.personal, memory: state.memory, useMemory: state.useMemory,
     temporary: thread.temporary, instructions: project?.instructions, files,
-    thread: thread.mode === 'chat' ? ownPrompt : [ownPrompt, agentInstructions(thread.mode, await taskNotes(thread), milestone, thread.todos, thread.plan !== undefined)].filter(Boolean).join('\n\n'),
+    thread: thread.mode === 'chat' ? ownPrompt : [ownPrompt, agentInstructions(thread.mode, await taskNotes(thread), milestone, thread.todos, thread.plan !== undefined, thread.goal?.text)].filter(Boolean).join('\n\n'),
   });
 }
 
@@ -845,6 +851,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
     worked?: number } = {}) {
   const started = Date.now();
   let counted: Message | undefined;
+  const goalBefore = thread.goal?.ms ?? 0;
   connection = selectedModel(thread, connection);
   let fallbackUsed = false;
   if (streams.has(thread.id)) throw new Error('A response is already in progress.');
@@ -1167,6 +1174,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
         if (step.name === 'update_todos') {
           try {
             thread.todos = parseTodos(String(step.params.list));
+            tellTask(thread);
             const progress = todoProgress(thread.todos);
             step.status = 'approved';
             appendToolResult(thread, step, 'Checklist saved. ' + progress.done + ' of ' + progress.total + ' done.');
@@ -1174,6 +1182,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
             step.status = 'failed';
             appendToolResult(thread, step, error instanceof Error ? error.message : 'The checklist could not be read.');
           }
+          if (turn === 7) assistant.pausedAtLimit = true;
           if (turn === 7) appendTurn(thread, { id: randomUUID(), role: 'assistant', status: 'done', text: 'I paused after updating the checklist. Send a message to continue.' });
           continue;
         }
@@ -1313,6 +1322,8 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
         clearInterval(stallTimer);
         signal.removeEventListener('abort', abortAttempt);
         if (!branch?.comparison) counted = countWork(thread, worked + Date.now() - started, counted);
+        if (thread.goal && !branch?.comparison) thread.goal = { ...thread.goal, ms: goalBefore + Date.now() - started };
+        if (goalReached(thread)) delete thread.goal;
         emit({ threadId: thread.id, messageId: assistant.id, done: true });
         await runtime.save();
       }
@@ -1403,6 +1414,7 @@ async function decideTool(thread: Thread, step: ToolStep, approved: boolean, fee
   try {
     await completeTool(thread, step, approved, feedback, budget, pageReceipt);
   } finally { budget.dispose(); }
+  if (thread.goal) thread.goal = { ...thread.goal, ms: thread.goal.ms + Date.now() - now };
   if (budget.elapsed()) {
     pauseForBudget(thread, connection && selectedModel(thread, connection));
     await persist();
@@ -1432,6 +1444,7 @@ async function startAct(thread: Thread, revision?: string, choice: PlanChoice = 
   if (choice.access === 'ask') fullAccess.delete(thread.id);
   appendTurn(thread, { id: randomUUID(), role: 'user', status: 'done', text: applyPlan(thread, plan.text, choice) });
   tellAllowed();
+  tellTask(thread);
   return respond(thread, connection);
 }
 
@@ -1949,6 +1962,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     thread.mode = mode;
     // Only Start accepts a plan.
     delete thread.plan;
+    delete thread.goal;
     await persist();
     taskChanged(thread);
     return thread;
@@ -2554,6 +2568,14 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     state.browsePages = value;
     if (!value) { closeAllPages(); fleet?.revokePages(); }
     await persist();
+  });
+  channel('setGoal', async (id, text) => {
+    const thread = findThread(id);
+    if (!thread.goal) throw new Error('This task has no goal.');
+    if (text === null) delete thread.goal;
+    else thread.goal = { ...thread.goal, text: expectText(text, goalLength) };
+    await persist();
+    return thread.goal;
   });
   channel('startAct', (id, revision, choice) => startAct(findThread(id), revision === undefined ? undefined : expectText(revision, 128), planChoice(choice)));
   channel('restore', async (id, stepId) => {
