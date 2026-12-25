@@ -28,7 +28,8 @@ export async function plans(client, page) {
   await page.keyboard.type('Only for spring');
   assert.equal(await note.inputValue(), 'Step 2: Only for spring');
   await open('Second visit');
-  assert.equal(await note.inputValue(), '');
+  // Both chats show a card, so wait for this one's own note.
+  await page.waitForFunction(() => document.querySelector('.plan-card .approval-note')?.value === '');
 
   // An edited plan must still have a step. It runs as edited, asking before edits.
   await card.getByRole('button', { name: 'Edit plan' }).click();
