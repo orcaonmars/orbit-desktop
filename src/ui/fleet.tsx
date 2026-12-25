@@ -1,6 +1,7 @@
 import * as en from './locales/en';
 import { dateLocale, message as uiText } from './locale';
 import { rich, Note } from './text';
+import { SpendMeter } from './spend-meter';
 import { compact, localAgentNote, localFleetNote } from './fleet-notes';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ProviderKind } from '../shared';
@@ -706,6 +707,7 @@ export function Fleet({ close, openSettings, browsePages }: { close: () => void;
               <b>{uiText(state.label)}</b>
               <span id={`fleet-budget-${task.id}`}>{task.health in healthLabels ? `${uiText(healthLabels[task.health as keyof typeof healthLabels])} · ` : ''}{turnCount(task)}{task.budgetMs ? ` · ${formatBudget(task)}` : ''}{spendLine(task)} · {task.model}</span>
             </small>
+            {!task.agent && task.spendCapMicros !== undefined && <SpendMeter spent={(task.spentMicros ?? 0) + (task.lostMicros ?? 0)} cap={task.spendCapMicros}/>}
             {restarted && <small>{uiText(en.flow_copy_29)}</small>}
           </div>
           <span className="fleet-row-actions">

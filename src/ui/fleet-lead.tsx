@@ -16,6 +16,7 @@ import { localFleetNote } from './fleet-notes';
 import { keepDialogFocus } from './keyboard';
 import { actors, checkStates, costKinds, decisions, effortNames, outcomes, phases, phaseText, presetNames, roles, spent, taskStates, usd } from './lead-labels';
 import { runRecord, servedNames } from './lead-record';
+import { SpendMeter } from './spend-meter';
 
 const checkResults = {
   running: en.fleet_lead_checks_running, passed: en.fleet_lead_checks_passed, failed: en.fleet_lead_checks_failed, stopped: en.fleet_lead_checks_stopped,
@@ -71,10 +72,10 @@ function TaskModel({ run, task, act, busy }: { run: LeadRunView; task: LeadRunVi
   const active = run.phase === 'plan-review' || run.phase === 'running' || run.phase === 'interrupted';
   const assign = (model: number | null) => void act(() => window.orbit.fleetLeadAssign(run.revision, task.number, model));
   return <>
-    <span className="fleet-lead-model">{uiText(roles[task.role])} · {active && open && !task.race && run.models.length > 1
+    <span className="fleet-lead-model"><span className="fleet-lead-role">{uiText(roles[task.role])}</span>{active && open && !task.race && run.models.length > 1
       ? <select aria-label={uiText(en.fleet_lead_task_model, task.number)} disabled={busy} value={task.switching ?? task.model} onChange={event => assign(Number(event.target.value))}>
-        {run.models.map((item, index) => <option key={index} value={index}>{presets[item.provider].label + ' · ' + modelName(item)}</option>)}
-      </select> : <bdi>{modelName(use)}</bdi>} · {!cost ? uiText(en.fleet_lead_cost_unknown) : !cost[1] ? uiText(en.fleet_lead_cost_free) : uiText(en.fleet_lead_cost_range, usd(cost[0]), usd(cost[1]))}</span>
+        {run.models.map((item, index) => <option key={index} value={index}>{modelName(item) + ' (' + presets[item.provider].label + ')'}</option>)}
+      </select> : <bdi>{modelName(use)}</bdi>}<span className="fleet-lead-cost">{!cost ? uiText(en.fleet_lead_cost_unknown) : !cost[1] ? uiText(en.fleet_lead_cost_free) : uiText(en.fleet_lead_cost_range, usd(cost[0]), usd(cost[1]))}</span></span>
     {task.race !== undefined && <span className="fleet-note">{uiText(en.fleet_lead_race_of, task.race)}</span>}
     {task.why && !task.race && <span className="fleet-note"><bdi>{plain(task.why)}</bdi></span>}
     {task.switching !== undefined && <span className="fleet-note"><span role="status">{uiText(en.fleet_lead_switching, modelName(run.models[task.switching]))}</span></span>}
@@ -746,6 +747,7 @@ function Projects({ set, run, act, busy }: { set: LeadSetView; run: LeadRunView;
   return <section className="fleet-lead-checks" aria-labelledby={id}>
     <h3 id={id}>{uiText(en.fleet_lead_projects)}</h3>
     <p className="fleet-note">{uiText(en.fleet_lead_projects_each)}{paid && ' ' + uiText(en.fleet_lead_projects_spent, spent(set.spentMicros), usd(set.capMicros))}</p>
+    {paid && <SpendMeter spent={set.spentMicros} cap={set.capMicros}/>}
     <ol className="fleet-lead-projects">{set.projects.map(project => <li key={project.number} aria-current={project.current}>
       <strong><bdi>{folderName(project.folder)}</bdi></strong>
       <span className="fleet-folder-path">{project.folder}</span>
@@ -884,6 +886,7 @@ export function LeadPanel({ status, keys, stale, refresh }: { status?: LeadStatu
         {run.problem && <p className="error">{run.problem}</p>}
         <p className="fleet-note">{presets[run.provider].label} · {modelName(run)}{!leadPaid(run) ? ' · ' + uiText(en.fleet_lead_free)
           : ' · ' + uiText(run.unknownMicros ? en.fleet_lead_counted_of_cap : en.fleet_spent_of_cap, spent(run.spentMicros), usd(run.capMicros), spent(run.unknownMicros ?? 0)) + (leadCostOpen(run) ? ' · ' + uiText(en.fleet_lead_cost_open) : '')} · {uiText(en.fleet_lead_limits, run.parallel, run.turns, run.minutes)}</p>
+        {leadPaid(run) && <SpendMeter spent={run.spentMicros} cap={run.capMicros}/>}
         <p className="fleet-note">{uiText(en.fleet_lead_from)} <code>{run.commit.slice(0, 12)}</code></p>
       </div>
       {status?.set && <Projects set={status.set} run={run} act={act} busy={blocked}/>}
