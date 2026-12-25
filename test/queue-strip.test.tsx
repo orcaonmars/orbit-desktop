@@ -22,3 +22,11 @@ it('marks the one that could not be sent, and offers no Send now while a step wa
 it('shows nothing when nothing waits', () => {
   expect(show({})).not.toContain('<section');
 });
+it('says what the phone did in the same strip, within the same height', () => {
+  const html = renderToStaticMarkup(<QueueStrip queue={{ queued: ['One', 'Two', 'Three', 'Four'], queuedByPhone: ['Two'] }} phone="approved" edit={noop} remove={noop}/>);
+  expect(html).toContain('Your phone approved a step');
+  expect(html.match(/<li>/g)).toHaveLength(2);
+  expect(html).toContain('2 more');
+  expect(html.match(/aria-label="From your phone"/g)).toHaveLength(1);
+  expect(renderToStaticMarkup(<QueueStrip queue={{}} phone="plan" edit={noop} remove={noop}/>)).toContain('Your phone accepted the plan');
+});

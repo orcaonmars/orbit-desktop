@@ -116,7 +116,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
 
   replace('allowed', () => ({ offers: scene === 'edit-offer' ? ['fixture'] : [], grants: scene === 'allowed' || scene === 'edit-offer'
     ? ['npm run lint', 'npm test'].slice(0, scene === 'allowed' ? 1 : 2).map(command => ({ id: command, folderId: 'fixture', folder: 'D:\\Projects\\guide', command, granted: 1, used: 1 })) : [] }));
-  replace('initial', () => { if (scene === 'load-error') throw new Error('Orbit could not read its saved chats.'); return state; });
+  replace('initial', () => { if (scene === 'load-error') throw new Error('Orbit could not read its saved chats.'); if (scene === 'phone-work') setTimeout(() => send('phoneAction', 'fixture-chat', 'approved'), 500); return state; });
   replace('fleetSnapshot', fleet);
   replace('reduceMotion', value => { state.reduceMotion = value; });
   replace('fleetAccess', request => {
@@ -233,6 +233,11 @@ module.exports = ({ app, state, phone, replace, send }) => {
       const task = state.threads.find(item => item.steps?.some(step => step.status === 'pending'));
       task.steps = task.steps.filter(step => step.status !== 'pending');
       add(task, task.messages.at(-1).id, { id: 'stopped-task', role: 'assistant', text: '', status: 'cancelled' });
+    }
+    if (name === 'phone-work') {
+      const chat = state.threads.find(item => item.id === 'fixture-chat');
+      add(chat, chat.messages.at(-1).id, { id: 'phone-asked', role: 'user', text: 'Now the same for last week.', status: 'done' });
+      Object.assign(chat, { queued: ['Check the links as well.', 'Is there a cafe?'], queuedByPhone: ['Check the links as well.'] });
     }
     if (name === 'held') Object.assign(state.threads.find(item => item.id === 'fixture-chat'), { queued: ['And how long does it take?', 'Is there a cafe?'], queueHeld: 'And how long does it take?' });
     if (name.startsWith('goal')) {

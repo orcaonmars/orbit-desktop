@@ -117,6 +117,8 @@ function recoverThread(value: unknown, connections: AppData['connections']): Thr
   if (thread.queued !== undefined && !(Array.isArray(thread.queued) && thread.queued.length > 0 && thread.queued.length <= maxQueued
     && thread.queued.every(item => typeof item === 'string' && item.trim() !== '' && item.length <= 64_000))) delete thread.queued;
   if (thread.queueHeld !== undefined && !thread.queued?.includes(thread.queueHeld)) delete thread.queueHeld;
+  if (thread.queuedByPhone !== undefined && !(Array.isArray(thread.queuedByPhone) && thread.queuedByPhone.length > 0
+    && thread.queuedByPhone.every(item => thread.queued?.includes(item)))) delete thread.queuedByPhone;
   if (thread.heldFollowUp !== undefined && !(typeof thread.heldFollowUp === 'string' && thread.heldFollowUp.trim())) delete thread.heldFollowUp;
   let tree = treeOf(thread);
   thread.messages = activePath(tree);

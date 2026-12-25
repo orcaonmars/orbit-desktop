@@ -25,7 +25,7 @@ import { copyWith } from './copy-status';
 import { BranchArrows, CopyMessage, RetryMenu, RewindMenu } from './message-actions';
 import { rewindBlocked, rewindCheckpoints, rewoundMessages, type RewindScope } from '../rewind';
 import { siblingsOf, treeOf } from '../tree';
-import type { ContinuitySettings, CreateChatOptions, Message, Project, ProjectColor, Queue, QueueChange, Reply } from '../shared';
+import type { ContinuitySettings, CreateChatOptions, Message, Project, ProjectColor, PhoneAction, Queue, QueueChange, Reply } from '../shared';
 import { defaultContinuity, maxDraftUploads, maxQueued, searchConfirmation, searchInputIssue, stillClosing, type SendOptions } from '../shared';
 import { SearchAnswer } from './search-answer';
 import { followUps } from '../follow-up';
@@ -247,6 +247,8 @@ function App() {
   const [paletteOpen, setPaletteOpen] = useState<boolean | { resume: string }>(false);
   const [controlsOpen, setControlsOpen] = useState(false);
   /** A waiting message that goes out at once, also after a reply that was stopped. */
+  /** The task a paired phone set to work, and how. */
+  const [phoneRun, setPhoneRun] = useState<{ id: string; action: PhoneAction }>();
   const [sendNow, setSendNow] = useState<{ id: string; value: string }>();
   const queueRetries = useRef(0);
   const starting = useRef(false);
@@ -430,7 +432,8 @@ function App() {
   const applyPreset = (text: string) => { setDraft(text); compose.current?.focus(); };
   const approval = thread?.steps?.find(step => step.status === 'pending');
   // The message box stays open while a reply is on its way or a step waits for approval. What is sent then waits its turn.
-  const busyHere = Boolean(thread && (visiblePending || approval));
+  const phoneHere = phoneRun && phoneRun.id === thread?.id ? phoneRun.action : undefined;
+  const busyHere = Boolean(thread && (visiblePending || approval || phoneHere));
   queueNeeded.current ||= busyHere || Boolean(thread?.queued);
   const review = useHunkReview(approval);
   const previewChanges = review?.preview ?? approval?.changes;
@@ -572,10 +575,11 @@ function App() {
     });
     // Work a paired phone starts or approves shows up here as well.
     const phoneThread = window.orbit.onThread(chat => record(chat));
+    const phoneAction = window.orbit.onPhoneAction((id, action) => setPhoneRun(now => action ? { id, action } : now?.id === id ? undefined : now));
     const phoneState = () => void window.orbit.phoneStatus().then(result => { if (result.ok) setPhoneHealth(phoneDot(result.value)); });
     phoneState();
     const phoneChange = window.orbit.onPhone(phoneState);
-    return () => { quickChat(); unsubscribe(); unsubscribeCommand(); phoneThread(); phoneChange(); if (stream.current.frame) cancelAnimationFrame(stream.current.frame); };
+    return () => { quickChat(); unsubscribe(); unsubscribeCommand(); phoneThread(); phoneAction(); phoneChange(); if (stream.current.frame) cancelAnimationFrame(stream.current.frame); };
   }, []);
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -670,19 +674,19 @@ function App() {
     else setStatus(result.error);
   }
   useEffect(() => {
-    if (pending || !thread || approval || view !== 'thread' || keeping || voice.recording || uploadDraft.reading) return;
+    if (pending || phoneRun?.id === thread?.id || !thread || approval || view !== 'thread' || keeping || voice.recording || uploadDraft.reading) return;
     const next = thread.queued?.[0];
     const last = thread.messages.at(-1);
     if (!next || !connection) return;
     const now = sendNow?.id === thread.id && sendNow.value === next;
     if (!now && (next === thread.queueHeld || last?.status !== 'done' || last.role !== 'assistant')) return;
     if (now) setSendNow(undefined);
-    keepQueue(thread.id, { queued: thread.queued!.slice(1), queueHeld: undefined });
+    keepQueue(thread.id, { queued: thread.queued!.slice(1), queuedByPhone: thread.queuedByPhone?.filter(item => item !== next) });
     void submit(next, now ? 'now' : true);
-  }, [pending, thread, connection, approval, sendNow, view, keeping, voice.recording, uploadDraft.reading]);
+  }, [pending, thread, connection, approval, sendNow, phoneRun, view, keeping, voice.recording, uploadDraft.reading]);
 
   function keepQueue(id: string, queue: Queue) {
-    setData(previous => ({ ...previous, threads: previous.threads.map(item => item.id === id ? { ...item, queued: queue.queued, queueHeld: queue.queueHeld } : item) }));
+    setData(previous => ({ ...previous, threads: previous.threads.map(item => item.id === id ? { ...item, queued: queue.queued, queueHeld: queue.queueHeld, queuedByPhone: queue.queuedByPhone } : item) }));
   }
   /** Orbit keeps the queue with the chat; the window shows what it says waits there. */
   async function changeQueue(id: string, change: QueueChange, value: string) {
@@ -1634,6 +1638,7 @@ function App() {
         else if (view !== 'thread') setView('thread');
         else if (finding) closeFind();
         else if (pending && pending === active) void window.orbit.stop(pending);
+        else if (phoneRun && phoneRun.id === active) void window.orbit.stop(phoneRun.id);
         else if (canvas) setCanvas(undefined);
         else if (diffOpen || files || preview) { setDiffOpen(false); setFiles(undefined); setPreview(undefined); }
         else return;
@@ -2148,7 +2153,7 @@ function App() {
                 return result.ok;
               })}/></Suspense>}
             {lineNeeded.current && <Suspense fallback={null}><WorkingLine run={visiblePending && comparing !== thread?.id ? stream.current : undefined} stop={() => void window.orbit.stop(pending!)}/></Suspense>}
-            {thread && queueNeeded.current && <Suspense fallback={null}><QueueStrip key={thread.id} queue={thread} edit={takeBack} remove={text => void changeQueue(thread.id, 'remove', text)}
+            {thread && queueNeeded.current && <Suspense fallback={null}><QueueStrip key={thread.id} queue={thread} phone={phoneHere} edit={takeBack} remove={text => void changeQueue(thread.id, 'remove', text)}
               sendNow={approval ? undefined : text => void changeQueue(thread.id, 'now', text)}/></Suspense>}
             <form className="composer" onSubmit={event => { event.preventDefault(); if (busyHere) queueDraft(false); else void submit(); }}>
               {token && <ComposerMenu label={token.kind === 'command' ? uiText(en.commands) : uiText(en.files_and_folders)} options={menuOptions} selected={menuSelected}
@@ -2202,9 +2207,9 @@ function App() {
                   <ContextRing used={thread?.usedTokens} limit={connection?.contextTokens}
                     onSummarize={thread && !pending && !approval ? () => void summarizeOlder() : undefined}/>
                   {voiceEnabled(voice.count) && <button type="button" className="icon-plain" aria-label={uiText(en.voice_typing)}
-                    title={uiText(en.voice_typing)} aria-keyshortcuts={ariaKeys('voice')} disabled={Boolean(pending || approval)}
+                    title={uiText(en.voice_typing)} aria-keyshortcuts={ariaKeys('voice')} disabled={Boolean(pending || approval || phoneHere)}
                     onClick={() => { setAddOpen(false); setPromptMenu(false); void voice.toggle(); }}><Icon name="microphone" size={18}/></button>}
-                  {visiblePending || recovering ? <button type="button" className="send-button" aria-label={uiText(en.stop)} title={uiText(en.stop)} aria-keyshortcuts={ariaKeys('escape')} onClick={() => void window.orbit.stop(recovering ? thread!.id : pending!)}><Icon name="stop" size={17}/></button> : <button className="send-button" aria-label={uiText(en.send_message)} title={uiText(en.send_message)} disabled={(!draft.trim() && !uploadDraft.files.length) || needsConsent || uploadDraft.reading || Boolean(pending || keeping) || (mode !== 'chat' && !thread?.workspace)}><Icon name="send"/></button>}
+                  {visiblePending || recovering || phoneHere ? <button type="button" className="send-button" aria-label={uiText(en.stop)} title={uiText(en.stop)} aria-keyshortcuts={ariaKeys('escape')} onClick={() => void window.orbit.stop(visiblePending ? pending! : thread!.id)}><Icon name="stop" size={17}/></button> : <button className="send-button" aria-label={uiText(en.send_message)} title={uiText(en.send_message)} disabled={(!draft.trim() && !uploadDraft.files.length) || needsConsent || uploadDraft.reading || Boolean(pending || keeping) || (mode !== 'chat' && !thread?.workspace)}><Icon name="send"/></button>}
                 </div>
               </div>}
             </form><div className="composer-caption">{destination?.webSearch ? uiText(en.setup_copy_0, destination.name) : data.vimKeys && vim.mode === 'normal' ? uiText(en.normal_mode_press_i_to_type) : busyHere ? uiText(en.queue_hint, keysOf('send-now')) : hosted && connection ? uiText(en.setup_copy_1, connection.name, connection.name) : null}</div>

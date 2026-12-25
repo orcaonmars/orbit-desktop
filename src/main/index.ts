@@ -22,7 +22,7 @@ import { draftSlot } from '../draft-cache';
 import { createShellWindow } from './window-material';
 import { contextMenu, messageMenu, messageMenuRequest, pictureInAddress } from './context-menu';
 import { checkConversation, checkKeyboard, checkNarrowApproval, largeChat, measureLargeChat, namedButtons, waitFor } from './polish-fixture';
-import { changeQueue, nextFollowUp, restoreFollowUps, returnFollowUp, sentByHand, takeFollowUp } from './follow-ups';
+import { changeQueue, nextFollowUp, PhoneQueue, queueFromPhone, restoreFollowUps, returnFollowUp, sentByHand, takeFollowUp } from './follow-ups';
 import { restartNote, retryDelayMs } from '../continuity-status';
 import { countWork, runStep } from './run-step';
 import { goalLength, goalReached } from '../goal';
@@ -142,7 +142,7 @@ import { isPackaged } from './packaged';
 import { Profiles } from './profiles';
 import { loadBridgeConfig, loadIdentity, qrPath, saveBridgeConfig } from './bridge/store';
 import { homedir, hostname } from 'node:os';
-import { accentNames, mainProfile, presets, requiresProviderKey, readingFontNames, projectColors, themeNames, zoomLevels, type Project, type ProjectColor, type Queue, type QueueChange, type Accent, type ReadingFont, type AppData, type ChatTree, type Connection, type Message, type ProviderKind, type Reply, type Theme, type Thread, type ToolName, type ToolStep, type Zoom } from '../shared';
+import { accentNames, mainProfile, presets, requiresProviderKey, readingFontNames, projectColors, themeNames, zoomLevels, type Project, type ProjectColor, type PhoneAction, type Queue, type QueueChange, type Accent, type ReadingFont, type AppData, type ChatTree, type Connection, type Message, type ProviderKind, type Reply, type Theme, type Thread, type ToolName, type ToolStep, type Zoom } from '../shared';
 
 const milestone = 5;
 
@@ -325,7 +325,7 @@ const chatSync = new ChatSync({
 });
 let phoneHost: PhoneHost | undefined;
 /** Tasks whose current work the phone started, so the desktop window is told when they change. */
-const phoneDriven = new Set<string>();
+const phoneDriven = new Map<string, PhoneAction>();
 /** Tasks with Full access. Only this window sets it, it is never saved, and work the phone started still asks. */
 export const fullAccess = new Set<string>();
 const hasFullAccess = (thread: Thread) => fullAccess.has(thread.id) && !phoneDriven.has(thread.id);
@@ -355,7 +355,7 @@ function stepChanged(thread: Thread, step: ToolStep, ended?: number) {
   window?.webContents.send('orbit:stream', { threadId: thread.id, messageId: step.id, step: runStep(thread.steps ?? [], step, ended) } satisfies StreamEvent);
 }
 const queueChanges: QueueChange[] = ['add', 'add-now', 'now', 'remove', 'hold'];
-const queueOf = ({ queued, queueHeld }: Thread): Queue => ({ queued, queueHeld });
+const queueOf = ({ queued, queueHeld, queuedByPhone }: Thread): Queue => ({ queued, queueHeld, queuedByPhone });
 /** The checklist, mode and goal move on in the window while the reply is still on its way. */
 function tellTask(thread: Thread) {
   const { mode, title, plan, todos, goal } = thread;
@@ -1477,15 +1477,21 @@ async function startAct(thread: Thread, revision?: string, choice: PlanChoice = 
 }
 
 /** Runs work the phone asked for, keeping the desktop window in step with it. */
-async function fromPhone<T>(thread: Thread, work: () => Promise<T>) {
-  phoneDriven.add(thread.id);
+async function fromPhone<T>(thread: Thread, action: PhoneAction, work: () => Promise<T>) {
+  phoneDriven.set(thread.id, action);
+  window?.webContents.send('orbit:phoneAction', thread.id, action);
   window?.webContents.send('orbit:thread', thread);
   try { return await work(); }
   finally {
     phoneDriven.delete(thread.id);
     window?.webContents.send('orbit:thread', thread);
+    window?.webContents.send('orbit:phoneAction', thread.id);
   }
 }
+
+const phoneQueue = new PhoneQueue({ threads: () => state.threads, busy: thread => replyBusy(thread) || commands.has(thread.id),
+  held: thread => { publishThread(thread); void persist().catch(() => undefined); },
+  send: (thread, text) => fromPhone(thread, 'message', () => sendMessage(thread, text, { fromQueue: true })) });
 
 const phoneLogEvents: Record<string, DiagnosticEvent> = {
   listening: 'phone-listening', paired: 'phone-paired', connected: 'phone-connected', refused: 'phone-refused',
@@ -1522,9 +1528,15 @@ async function startBridge() {
       await persist();
       return thread;
     },
-    send: (thread, text) => fromPhone(thread, () => sendMessage(thread, text)),
-    act: (thread, revision) => fromPhone(thread, () => startAct(thread, revision)),
-    decide: (thread, step, approved, note, confirmRisk) => fromPhone(thread, () => decideTool(thread, step, approved, note, confirmRisk)),
+    send: (thread, text) => fromPhone(thread, 'message', () => sendMessage(thread, text)),
+    async queue(thread, text) {
+      queueFromPhone(thread, text);
+      phoneQueue.watch();
+      publishThread(thread);
+      await persist();
+    },
+    act: (thread, revision) => fromPhone(thread, 'plan', () => startAct(thread, revision)),
+    decide: (thread, step, approved, note, confirmRisk) => fromPhone(thread, approved ? 'approved' : 'rejected', () => decideTool(thread, step, approved, note, confirmRisk)),
     stop: thread => stopTask(thread.id),
     publish: (task, event) => bridge?.publish(task, event),
     chats: chatSync,
@@ -1811,6 +1823,8 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     if (!fixtureMode && window?.isFocused()) return openMicrophoneSettings();
   });
   channel('initial', async () => {
+    // A window that opens or reloads during such work has to hear of it again.
+    for (const [id, action] of phoneDriven) window?.webContents.send('orbit:phoneAction', id, action);
     const message = historyNotice(openedHistory?.problem, openedHistory?.sessionOnly);
     return { ...state, quickAskNotice: quickNotice, chatDrafts: drafts.chatDrafts, updatable: await updatable,
       whatsNew: { show: whatsNewPending, available: !openedHistory?.sessionOnly }, historyNotice: message
@@ -4016,6 +4030,7 @@ async function ready() {
   if (!fixtureMode) {
     drafts.restore(await storage.readDrafts());
     await restoreFollowUps(state.threads, drafts, persist, () => storage.draftsReadOnly).catch(() => undefined);
+    phoneQueue.watch();
   }
   session.defaultSession.setSpellCheckerEnabled(Boolean(state.spellcheck));
   await applyWhatsNewDecision().catch(() => undefined);

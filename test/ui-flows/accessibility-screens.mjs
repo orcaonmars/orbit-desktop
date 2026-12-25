@@ -92,6 +92,7 @@ export const screens = {
     await visible(page.locator('.queue-more'));
   } },
   'a message that was not sent': { route: 'chat', scene: 'held', open: page => visible(page.locator('.queue-held')) },
+  'work from a phone': { route: 'chat', scene: 'phone-work', open: async page => { await visible(page.locator('.queue-strip p')); await visible(page.locator('.queue-phone')); } },
   'failed reply': { route: 'chat', scene: 'error', open: page => visible(page.locator('.reply-error')) },
   'stopped reply': { route: 'chat', scene: 'stopped', open: page => visible(page.getByText('Visit around low')) },
   'a task stopped inside a step': { route: 'plan-act', scene: 'stopped-task', open: page => visible(page.locator('.reply-stopped').getByRole('button', { name: 'Continue' })) },

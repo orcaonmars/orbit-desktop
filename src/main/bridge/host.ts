@@ -50,6 +50,8 @@ export interface HostDeps {
   create(folder: BridgeFolder): Promise<Thread>;
   /** Adds the owner's message and runs the agent until it stops for a review. */
   send(thread: Thread, text: string): Promise<unknown>;
+  /** Keeps the message for the task's next step. Throws a plain message when no more can wait. */
+  queue?(thread: Thread, text: string): Promise<unknown>;
   /** Accepts the numbered plan and runs Act until the first review. A revision refuses a newer plan than the phone showed. */
   act(thread: Thread, revision?: string): Promise<unknown>;
   /** Runs the desktop's own approval gate for one pending step, then lets the agent continue. */
@@ -157,6 +159,7 @@ export function snapshot(thread: Thread, busy: boolean): TaskSnapshot {
     messages: thread.messages.filter(message => !message.displayOnly || message.role === 'assistant').slice(-60).map(messageView),
     steps: (thread.steps ?? []).slice(-40).map(stepView),
     ...(thread.todos?.length ? { todos: thread.todos.map(todo => ({ text: todo.text, state: todo.state })) } : {}),
+    ...(thread.queued?.length ? { queued: thread.queued.map(text => phoneText(text).slice(0, 500)) } : {}),
     ...planFields(thread, busy),
   };
 }
@@ -242,6 +245,13 @@ export class PhoneHost implements DeskHost {
 
   async send(id: string, text: string) {
     const thread = this.visible(id);
+    if (this.deps.queue && (this.deps.busy(thread) || thread.steps?.some(step => step.status === 'pending' || step.status === 'running'))) {
+      try { await this.deps.queue(thread, text); } catch (error) {
+        throw new ProtocolError('busy', error instanceof Error ? error.message : 'Orbit is still working on this task.');
+      }
+      this.changed(thread);
+      return;
+    }
     this.ready(thread);
     this.run(thread, () => this.deps.send(thread, text));
   }

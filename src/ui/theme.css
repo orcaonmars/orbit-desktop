@@ -325,6 +325,8 @@ p,h1,h2,h3 { margin:0; }
   border-radius:var(--radius-control); background:var(--surface); font-size:var(--type-note); }
 .queue-strip ul { list-style:none; margin:0; padding:0; }
 .queue-strip li { display:flex; align-items:center; gap:var(--space-1); min-width:0; height:27px; }
+.queue-strip p { display:flex; align-items:center; gap:var(--space-2); height:27px; margin:0; color:var(--muted); }
+.queue-phone { display:flex; flex:none; margin-right:var(--space-1); color:var(--muted); }
 .queue-text { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .queue-held { flex:none; color:var(--negative); }
 .queue-strip .icon-plain { width:26px; height:24px; }
