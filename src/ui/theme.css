@@ -524,6 +524,9 @@ details.thought-line { display:block; }
 .tool-output pre { white-space:pre-wrap; max-height:230px; overflow:auto; }
 .command-line { display:flex; align-items:baseline; justify-content:space-between; gap:var(--space-3); font-size:var(--type-note); line-height:18px; }
 .command-name { min-width:0; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
+.step-note { margin:var(--space-1) 0 0; color:var(--muted); font-size:var(--type-label); }
+.step-note.warning { color:var(--warning); }
+.step-stuck { display:flex; flex-wrap:wrap; gap:var(--space-2); margin:var(--space-2) 0; }
 .command-end { flex:none; }
 .command-end .negative { color:var(--negative); }
 .command-row pre { margin:var(--space-1) 0 0; padding:var(--space-2); border-radius:var(--radius-small); background:var(--code); color:var(--text); font:400 var(--type-label)/18px var(--code-font); overflow-wrap:anywhere; max-height:none; }

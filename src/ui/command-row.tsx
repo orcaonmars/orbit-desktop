@@ -3,6 +3,7 @@ import type { ToolStep } from '../shared';
 import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { answered, Receipt } from './receipt';
+import { noteText, type StepNote } from './step-errors';
 import { rich } from './text';
 import { StepStatus } from './utility-panels';
 import { stepTitle } from './work-activity';
@@ -31,15 +32,22 @@ export function commandEnd({ exitCode, commandState, ms }: Pick<ToolStep, 'exitC
   return { how, time };
 }
 
-export function CommandRow({ step, text, open = false }: { step: ToolStep; text: string; open?: boolean }) {
+/** What an error means for the work: corrected since, back again, or going around in circles. */
+export function StepNoteLine({ note }: { note?: StepNote }) {
+  const words = noteText(note);
+  return words ? <p className={'step-note' + (!note!.corrected && note!.times > 2 ? ' warning' : '')}>{words}</p> : null;
+}
+
+export function CommandRow({ step, text, open = false, note }: { step: ToolStep; text: string; open?: boolean; note?: StepNote }) {
   const [all, setAll] = useState(open);
   const output = commandOutput(text), { head, hidden, tail } = outputPreview(output, step.typed), { how, time } = commandEnd(step);
   const command = String(step.params.command ?? '').replace(/\s+/g, ' ').trim();
   return <div className="tool-output command-row">
     <div className="command-line">
-      <span className="command-name">{answered(step) ? <Receipt step={step}/> : <><StepStatus state={exitedBadly(step) ? 'failed' : step.status}/> {command ? rich(en.activity_ran_command, <code title={command}>{command}</code>) : stepTitle(step)}</>}</span>
-      {(how || time) && <span className="command-end">{how && <span className="negative">{how}</span>}{how && time && ' · '}{time}</span>}
+      <span className="command-name">{answered(step) ? <Receipt step={step}/> : <><StepStatus state={exitedBadly(step) ? 'failed' : step.status} quiet={note?.corrected}/> {command ? rich(en.activity_ran_command, <code title={command}>{command}</code>) : stepTitle(step)}</>}</span>
+      {(how || time) && <span className="command-end">{how && <span className={note?.corrected ? undefined : 'negative'}>{how}</span>}{how && time && ' · '}{time}</span>}
     </div>
+    <StepNoteLine note={note}/>
     {output && <pre className={all ? 'scroll' : undefined} tabIndex={all ? 0 : undefined}>{all || !hidden ? output : <>{head.join('\n')}{'\n'}
       <span className="command-hidden">{uiText(en.command_more_lines, hidden)}</span>{'\n'}{tail.join('\n')}</>}</pre>}
     {hidden > 0 && <button type="button" className="fleet-toggle" aria-expanded={all} onClick={() => setAll(!all)}>{uiText(all ? en.queue_less : en.command_show_all)}</button>}
