@@ -196,3 +196,7 @@ export function mentionedPaths(text: string) {
   }
   return found;
 }
+
+export const pastedName = 'Pasted text';
+/** Text this long becomes a chip that opens, so the message box stays readable. */
+export const longPaste = (text: string) => text.length > 1000 || text.trimEnd().split('\n').length > 20;

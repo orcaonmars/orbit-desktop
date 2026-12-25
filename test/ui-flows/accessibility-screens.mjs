@@ -145,6 +145,16 @@ export const screens = {
   } },
 
   'model picker': { route: 'empty', open: async page => { await page.locator('.model-chip').click(); await visible(page.getByRole('radio', { name: 'local-coder' }).first()); } },
+  'pasted text in the message box': { route: 'plan-act', open: async page => {
+    const paste = text => page.locator('#message-box').evaluate((box, text) => {
+      box.focus();
+      const clipboardData = new DataTransfer(); clipboardData.setData('text/plain', text);
+      box.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    }, text);
+    await paste('Reef survey notes. '.repeat(53).slice(0, 1003));
+    await visible(page.locator('.upload-chip:enabled').getByText('1,003 chars'));
+    await page.locator('#message-box').fill(Array.from({ length: 9 }, (_, line) => 'Line ' + (line + 1)).join('\n'));
+  } },
   'commands menu': { route: 'plan-act', open: async page => { await page.locator('#message-box').fill('/'); await visible(page.locator('.composer-option').first()); } },
   'files menu': { route: 'checkpoint', open: async page => { await page.locator('#message-box').fill('@'); await visible(page.locator('.composer-option').first()); } },
   'add menu': { route: 'empty', open: page => button(page, 'Add to message').click() },

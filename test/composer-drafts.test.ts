@@ -18,11 +18,11 @@ afterEach(() => { vi.useRealTimers(); });
 it('coalesces typing across windows without merging destinations, and flushes on close', async () => {
   const { drafts, write, saved } = setup();
   drafts.setChat('thread:a', 'first');
-  vi.advanceTimersByTime(300);
+  vi.advanceTimersByTime(250);
   drafts.setChat('thread:a', ' second\n');
   drafts.setChat('project:a', 'project');
   drafts.setQuick('quick');
-  vi.advanceTimersByTime(300);
+  vi.advanceTimersByTime(250);
   expect(write).not.toHaveBeenCalled();
   vi.advanceTimersByTime(50);
   expect(write).toHaveBeenCalledOnce();

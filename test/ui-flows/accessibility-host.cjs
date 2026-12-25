@@ -120,6 +120,8 @@ module.exports = ({ app, state, phone, replace, send }) => {
   replace('allowed', () => ({ offers: scene === 'edit-offer' ? ['fixture'] : [], grants: scene === 'allowed' || scene === 'edit-offer'
     ? ['npm run lint', 'npm test'].slice(0, scene === 'allowed' ? 1 : 2).map(command => ({ id: command, folderId: 'fixture', folder: 'D:\\Projects\\guide', command, granted: 1, used: 1 })) : [] }));
   replace('initial', () => { if (scene === 'load-error') throw new Error('Orbit could not read its saved chats.'); if (scene === 'phone-work') setTimeout(() => send('phoneAction', 'fixture-chat', 'approved'), 500); return state; });
+  replace('addFile', (name, bytes) => ({ id: 'f'.repeat(32), kind: 'text', name, size: bytes.length, mime: 'text/plain', chars: bytes.length }));
+  replace('removeUpload', () => undefined);
   replace('localContext', () => scene === 'small-context' ? 8192 : undefined);
   replace('fleetSnapshot', fleet);
   replace('reduceMotion', value => { state.reduceMotion = value; });

@@ -4,6 +4,7 @@ import { lazy, Suspense, useRef, useState } from 'react';
 import { fileExtension, imageExtensions, maxDraftPhotos, maxDraftUploads, uploadSizeMB, uploadTooLarge, unreadableFile,
   type Attachment, type Reply } from '../shared';
 import { Icon, Mark, OrbitIndicator } from './visuals';
+import { pastedName } from '../composer';
 import type { uploadReview } from '../upload-sharing';
 import { attachRejectionMessage, pickedFileMessage } from '../friendly-error';
 
@@ -200,6 +201,7 @@ export function AttachmentList({ rows, remove, removeMany, retry, open, sent = f
     {chips.map(({ key, name, file, error, source, stage }) => {
       const kind = fileType(name, file);
       const summary = file?.pages ? (file.pages === 1 ? uiText(en.l10n_0_1_page, kind) : uiText(en.l10n_0_1_pages, kind, file.pages))
+        : file && name === pastedName && file.chars !== undefined ? uiText(en.chars, file.chars.toLocaleString('en-US'))
         : file ? kind + ' · ' + sizeLabel(file.size) : '';
       const detail = file?.kind === 'pdf' && file.truncated && file.pages
         ? uiText(en.l10n_only_the_first_0_pages_of_1_were_added, file.pages, name) : summary;

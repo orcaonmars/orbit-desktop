@@ -2679,3 +2679,4 @@ export const context_cut = "This chat is longer than the {0} tokens the server l
 export const reply_took = "Took {0}";
 export const copy_text = "Copy text";
 export const not_copied = "Not copied";
+export const chars = "{0} chars";

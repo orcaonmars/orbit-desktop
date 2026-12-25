@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { getDocumentProxy } from 'unpdf';
 import { decodeText, limitText } from './attachment-text';
+import { pastedName } from '../composer';
 import { fileErrorMessage } from '../friendly-error';
 import { docxText, EmptyDocx, hasDocxDocument } from './docx';
 import { zipLocalSignature } from './zip';
@@ -78,7 +79,7 @@ export function inputKind(name: string, bytes: Buffer, image: boolean): Attachme
       } catch { /* A broken archive named .docx is reported as damaged below. */ }
       throw new Error(fileExtension(name) === 'docx' ? damagedFile(name) : unreadableFile(name));
     }
-    if (name === 'Pasted text' || textTypes.has(fileExtension(name))) return 'text';
+    if (name === pastedName || textTypes.has(fileExtension(name))) return 'text';
   }
   throw new Error(unreadableFile(name));
 }

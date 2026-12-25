@@ -1597,6 +1597,7 @@ const catalog = {
   "Took {0}": "用时 {0}",
   "Copy text": "复制文字",
   "Not copied": "未复制",
+  "{0} chars": "{0} 个字符",
   "Still working": "仍在处理",
   "Paused after several steps. Send a message to continue.": "已执行多个步骤，现已暂停。发送消息可继续。",
   "The model reached its output limit, so this reply ends early. Send a message to continue.": "模型已达到输出上限，回复提前结束。发送消息可继续。",
