@@ -41,6 +41,8 @@ export interface HostDeps {
   chats?: ChatBridge;
   name(): string;
   version(): string;
+  /** True while someone types or moves the mouse on this PC. */
+  inUse?(): boolean;
   threads(): Thread[];
   /** True while a reply streams, a message is being prepared, or a command runs. */
   busy(thread: Thread): boolean;
@@ -206,6 +208,7 @@ export class PhoneHost implements DeskHost {
 
   name() { return this.deps.name(); }
   version() { return this.deps.version(); }
+  inUse() { return this.deps.inUse?.() ?? false; }
   get chats() { return this.deps.chats; }
 
   /** Only tasks inside a shared folder are visible here. Chats have their own requests and their own choice. */
