@@ -174,8 +174,9 @@ describe('settings groups', () => {
 describe('model menu', () => {
   it('reports which model is chosen', () => {
     const menu = source('model-menu.tsx');
-    expect(menu).toContain('role="radiogroup" aria-label={item.name + \' models\'}');
+    // A star sits beside each model, so the rows are a plain group. A radio group may hold only radio buttons.
+    expect(menu).toContain('role="group" aria-label={uiText(en.models_of, item.name)}');
     expect(menu).toContain('role="radio"');
-    expect(menu).toContain('aria-checked={selected?.id === item.id && name === (model ?? selected.model)}');
+    expect(menu).toContain('aria-checked={chosen}');
   });
 });
