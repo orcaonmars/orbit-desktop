@@ -160,6 +160,7 @@ const orbit: Orbit = {
     ipcRenderer.on('orbit:ollamaProgress', handler);
     return () => ipcRenderer.removeListener('orbit:ollamaProgress', handler);
   },
+  localContext: (connection, model) => ipcRenderer.invoke('orbit:localContext', connection, model),
   probeLocal: kind => ipcRenderer.invoke('orbit:probeLocal', kind),
   cloudModel: model => ipcRenderer.invoke('orbit:cloudModel', model),
   testConnection: (connection, key) => ipcRenderer.invoke('orbit:testConnection', connection, key),

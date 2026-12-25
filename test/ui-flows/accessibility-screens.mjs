@@ -136,6 +136,7 @@ export const screens = {
   'plan ready': { route: 'plan', open: page => visible(page.locator('.plan-card .approval-actions')) },
   'task with to-dos and summary': { route: 'agent-task', open: async page => { await visible(page.locator('.summary-notice')); await unfold(page); } },
   'chat that is nearly full': { route: 'chat', scene: 'nearly-full', open: page => visible(page.getByText('This chat is nearly full')) },
+  'chat longer than the loaded context': { route: 'chat', scene: 'small-context', open: async page => { await visible(page.getByText('tokens the server loaded')); await page.locator('.model-chip').click(); await visible(page.getByText('Loaded with 8.2k tokens of context')); } },
   'messages before a summary': { route: 'agent-task', open: async page => { await button(page, 'Show originals').click(); await visible(button(page, 'Hide originals')); } },
   'delegated step': { route: 'delegate', open: async page => { await visible(page.locator('.work-activity').first()); await unfold(page); } },
   'file preview': { route: 'file-preview', open: page => visible(page.locator('.side-panel')) },

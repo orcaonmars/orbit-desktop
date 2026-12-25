@@ -4,7 +4,7 @@ import { rich } from './text';
 import { afterRelayEdit } from '../relay';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { currentPlan, defaultAccent, planRevision, uploadAccept, type Attachment, type Accent, type PhoneHealth, type AppData, type Connection, type Mode, type StreamEvent, type Thread, type ToolStep } from '../shared';
+import { isLocalProvider, currentPlan, defaultAccent, planRevision, uploadAccept, type Attachment, type Accent, type PhoneHealth, type AppData, type Connection, type Mode, type StreamEvent, type Thread, type ToolStep } from '../shared';
 import { accessOf, type Access } from '../access';
 import { acceptedPlan, planGoal, readPlan } from '../plan';
 import { EditOffer, GrantChips, useAllowed } from './grants';
@@ -59,6 +59,7 @@ function ReplyWatch({ message, settings, retryAt, resend, provider }: { message:
     : watch.label === 'Watching' ? en.flow_copy_15 : watch.label === 'Off' ? en.off : en.flow_copy_19;
   return <small className={'watch-status ' + watch.tone} data-watch={watch.label}><b role="status">{uiText(label)}</b><span>{watch.detail === error ? translatedIssue(watch.detail, message.provider ?? provider) : translatedWatch(watch.detail)}</span></small>;
 }
+import { nextRequest } from './short-count';
 import { summarizedView, summaryEnd } from './summary-view';
 import { ContextFull, contextNearlyFull, contextPercent, ContextRing, StepStatus } from './utility-panels';
 import { WorkActivity, stepTitle } from './work-activity';
@@ -307,6 +308,18 @@ function App() {
   useEffect(() => {
     setComparison(current => current?.threadId === active && view === 'thread' ? current : undefined);
   }, [active, view]);
+  // A local server loads a model with its own size, often far below what the model could take, and drops the rest without a word.
+  const localKind = view === 'thread' && isLocalProvider(connection?.kind), usedModel = thread?.mode === 'plan' && thread.options?.plan || thread?.model || connection?.model;
+  const [loadedModel, setLoadedModel] = useState<{ key: string; size?: number }>(), loadedKey = connection?.id + '\n' + usedModel;
+  useEffect(() => {
+    if (!localKind || pending || !connection || !usedModel) return;
+    let current = true;
+    void window.orbit.localContext(connection.id, usedModel).then(result => { if (current) setLoadedModel({ key: loadedKey, size: result.ok ? result.value : undefined }); }).catch(() => undefined);
+    return () => { current = false; };
+  }, [localKind, loadedKey, pending]);
+  const loadedContext = localKind && loadedModel?.key === loadedKey ? loadedModel.size : undefined;
+  const contextLimit = loadedContext && connection?.contextTokens ? Math.min(loadedContext, connection.contextTokens) : loadedContext ?? connection?.contextTokens;
+  const cutOff = Boolean(loadedContext && thread?.messages.length && nextRequest(thread.usedTokens, thread.messages, draft) > loadedContext);
   const visibleMessages = branchPreview && branchPreview.threadId === thread?.id
     ? thread.messages.slice(0, branchPreview.index) : thread?.messages ?? [];
   const historyCount = history?.id === active ? history?.count ?? 60 : 60;
@@ -1916,7 +1929,7 @@ function App() {
             </>}
             {view === 'thread' && <ModelMenu connections={data.connections} selected={connection} model={mode === 'plan' && thread?.options?.plan || thread?.model}
               open={modelOpen} toggle={() => { setModelQuery(''); setModelOpen(value => !value); }} choose={(id, name) => void choose(id, name)} query={modelQuery}
-              settings={() => { setView('settings'); setModelOpen(false); }}/>}
+              settings={() => { setView('settings'); setModelOpen(false); }} loaded={loadedContext}/>}
           </div>
           <UpdateAction busy={Boolean(pending || approval || voice.recording || uploadDraft.reading)}
             hasDrafts={() => Boolean((thread?.temporary && draft) || attachments.length || uploadDraft.files.length || canvasDrafts.current.size)}
@@ -2192,8 +2205,8 @@ function App() {
             {thread?.workspaceId && mode === 'act' && !approval && !visiblePending && allowed.offers.includes(thread.workspaceId) && accessOf(thread.options, fullAccess.has(thread.id)) === 'ask'
               && <EditOffer accept={() => void changeAccess(thread.id, 'edit')}
                 dismiss={() => void window.orbit.dismissEditOffer(thread.id).then(result => { if (!result.ok) setStatus(result.error); }).catch(() => undefined)}/>}
-            {thread && !pending && !approval && (contextPercent(thread.usedTokens, connection?.contextTokens) ?? 0) >= contextNearlyFull
-              && <ContextFull summarize={() => void summarizeOlder()} apart={thread.temporary ? undefined : () => void summarizeOlder(true)}/>}
+            {thread && !pending && !approval && (cutOff || (contextPercent(thread.usedTokens, contextLimit) ?? 0) >= contextNearlyFull)
+              && <ContextFull loaded={cutOff ? loadedContext : undefined} summarize={() => void summarizeOlder()} apart={thread.temporary ? undefined : () => void summarizeOlder(true)}/>}
             {status && <ErrorNote error={status}/>}
             {refusal && refusal.id === thread?.id && !visiblePending && <Suspense fallback={null}><RewindRefused refusal={refusal.refused}
               branch={thread.temporary ? undefined : () => void branchFrom(refusal.message)} dismiss={() => { setRefusal(undefined); focusComposer(); }}/></Suspense>}
@@ -2257,7 +2270,7 @@ function App() {
                     setAccess={next => { if (next === 'full') setConfirmFull(thread!.id); else void changeAccess(thread!.id, next); }}/>
                 </div>
                 <div className="composer-right">
-                  <ContextRing used={thread?.usedTokens} limit={connection?.contextTokens}
+                  <ContextRing used={thread?.usedTokens} limit={contextLimit}
                     onSummarize={thread && !pending && !approval ? () => void summarizeOlder() : undefined}/>
                   {voiceEnabled(voice.count) && <button type="button" className="icon-plain" aria-label={uiText(en.voice_typing)}
                     title={uiText(en.voice_typing)} aria-keyshortcuts={ariaKeys('voice')} disabled={Boolean(pending || approval || phoneHere)}

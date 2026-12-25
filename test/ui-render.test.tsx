@@ -182,6 +182,7 @@ describe('utility panels', () => {
     const full = renderToStaticMarkup(<ContextFull summarize={nothing} apart={nothing}/>);
     for (const text of ['This chat is nearly full', 'Summarize and continue', 'New chat with summary']) expect(full).toContain(text);
     expect(renderToStaticMarkup(<ContextFull summarize={nothing}/>)).not.toContain('New chat');
+    expect(renderToStaticMarkup(<ContextFull loaded={4096} summarize={nothing}/>)).toContain('longer than the 4.1k tokens the server loaded');
   });
 
   it.each([['approved', 'step-dot positive'], ['failed', 'step-dot negative'], ['interrupted', 'step-dot negative'],

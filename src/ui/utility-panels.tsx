@@ -28,8 +28,11 @@ export function ContextRing({ used, limit, onSummarize }: { used?: number; limit
 }
 
 /** Above the message box when little room is left. Orbit does nothing by itself here. */
-export function ContextFull({ summarize, apart }: { summarize: () => void; apart?: () => void }) {
-  return <div className="edit-offer" role="status"><p>{uiText(en.context_full)}</p><div>
+export function ContextFull({ loaded, summarize, apart }: {
+  /** Set when a local server loaded less than the next message needs, so it would drop the start of the chat. */
+  loaded?: number; summarize: () => void; apart?: () => void;
+}) {
+  return <div className="edit-offer" role="status"><p>{loaded ? uiText(en.context_cut, shortCount(loaded)) : uiText(en.context_full)}</p><div>
     <button type="button" className="secondary" onClick={summarize}>{uiText(en.context_full_summarize)}</button>
     {apart && <button type="button" className="secondary" onClick={apart}>{uiText(en.context_full_apart)}</button>}
   </div></div>;

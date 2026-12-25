@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Connection } from '../shared';
 import { keepRestoredFocus } from './focus-return';
 import { moveFocus } from './keyboard';
+import { shortCount } from './short-count';
 import { Icon, OrbitIndicator } from './visuals';
 
 interface Props {
@@ -14,13 +15,15 @@ interface Props {
   toggle: () => void;
   choose: (id: string, model: string) => void;
   settings: () => void;
+  /** What a local server loaded the selected model with. */
+  loaded?: number;
   /** Text to search for when the menu opens, as typed after /model. */
   query?: string;
 }
 
 type Models = { status: 'loading' | 'error' } | { status: 'ready'; names: string[] };
 
-export function ModelMenu({ connections, selected, model, open, toggle, choose, settings, query }: Props) {
+export function ModelMenu({ connections, selected, model, open, toggle, choose, settings, loaded, query }: Props) {
   const chip = useRef<HTMLButtonElement>(null);
   return <div className="model-menu" onKeyDown={event => {
     if (!open) return;
@@ -37,11 +40,11 @@ export function ModelMenu({ connections, selected, model, open, toggle, choose, 
     <button ref={chip} type="button" className="model-chip" aria-haspopup="true" aria-expanded={open} onClick={toggle}>
       <span>{model ?? selected?.model ?? uiText(en.choose_a_model)}</span><Icon name="down" size={16}/>
     </button>
-    {open && <ModelGroups connections={connections} selected={selected} model={model} choose={choose} settings={settings} query={query}/>}
+    {open && <ModelGroups connections={connections} selected={selected} model={model} choose={choose} settings={settings} loaded={loaded} query={query}/>}
   </div>;
 }
 
-function ModelGroups({ connections, selected, model, choose, settings, query: initialQuery = '' }: Omit<Props, 'open' | 'toggle'>) {
+function ModelGroups({ connections, selected, model, choose, settings, loaded, query: initialQuery = '' }: Omit<Props, 'open' | 'toggle'>) {
   const [available, setAvailable] = useState<Record<string, Models>>({});
   const [query, setQuery] = useState(initialQuery);
   const requests = useRef(new Map<string, symbol>());
@@ -87,8 +90,8 @@ function ModelGroups({ connections, selected, model, choose, settings, query: in
           {!filter && group?.status === 'ready' && !rows.length && <p className="model-empty">{uiText(en.no_models_here_yet_check_this_connection_in_settings)}</p>}
           {rows.length > 0 && <div role="radiogroup" aria-label={item.name + ' models'}>{rows.map(name => <button type="button" role="radio" key={name}
             aria-checked={selected?.id === item.id && name === (model ?? selected.model)} onClick={() => choose(item.id, name)}>
-            <span>{name}{selected?.id === item.id && name === (model ?? selected.model) && item.contextTokens
-              ? <small className="model-context-hint">{uiText(en.context, item.contextTokens.toLocaleString())}</small> : null}</span>
+            <span>{name}{selected?.id === item.id && name === (model ?? selected.model) && (loaded || item.contextTokens)
+              ? <small className="model-context-hint">{loaded ? uiText(en.context_loaded, shortCount(loaded)) : uiText(en.context, item.contextTokens!.toLocaleString())}</small> : null}</span>
             {selected?.id === item.id && name === (model ?? selected.model) && <Icon name="check" size={16}/>}
           </button>)}</div>}
         </section>;

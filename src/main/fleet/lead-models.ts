@@ -157,8 +157,8 @@ const size = (value: unknown) => typeof value === 'number' && value > 0 ? value 
 interface OllamaModel { capabilities?: unknown; model_info?: Record<string, unknown> }
 interface LmModel { key?: string; variants?: string[]; max_context_length?: unknown; capabilities?: { trained_for_tool_use?: unknown }; loaded_instances?: { id?: string; config?: { context_length?: unknown } }[] }
 
-/** What Ollama or LM Studio says about its own model. The request stays on this PC. */
-async function localFacts({ provider, model }: LeadModel, fetcher: typeof fetch): Promise<LeadFacts> {
+/** What Ollama or LM Studio says about its own model. Without an address the request stays on this PC. */
+export async function localFacts({ provider, model }: LeadModel, fetcher: typeof fetch, origin = provider === 'ollama' ? 'http://127.0.0.1:11434' : 'http://127.0.0.1:1234'): Promise<LeadFacts> {
   const read = async <T>(url: string, body?: object) => {
     const response = await fetcher(url, { ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(3000), redirect: 'error' });
     if (!response.ok) throw new Error('No model details.');
@@ -167,13 +167,13 @@ async function localFacts({ provider, model }: LeadModel, fetcher: typeof fetch)
   const facts = (tools: boolean | undefined, context: unknown, loaded: unknown): LeadFacts => ({ ...(tools === undefined ? {} : { tools }),
     ...(size(context) ? { context: size(context) } : {}), ...(size(loaded) ? { loaded: size(loaded) } : {}) });
   if (provider === 'ollama') {
-    const [about, running] = await Promise.all([read<OllamaModel>('http://127.0.0.1:11434/api/show', { model }),
-      read<{ models?: { name?: string; context_length?: unknown }[] }>('http://127.0.0.1:11434/api/ps').catch(() => undefined)]);
+    const [about, running] = await Promise.all([read<OllamaModel>(origin + '/api/show', { model }),
+      read<{ models?: { name?: string; context_length?: unknown }[] }>(origin + '/api/ps').catch(() => undefined)]);
     const names = [model, model + ':latest'];
     return { ...facts(Array.isArray(about.capabilities) ? about.capabilities.includes('tools') : undefined, about.model_info?.[about.model_info['general.architecture'] + '.context_length'],
       running?.models?.find(item => names.includes(item.name!))?.context_length), ...(passedOn(about) ? { remote: true as const } : {}) };
   }
-  const { models } = await read<{ models: LmModel[] }>('http://127.0.0.1:1234/api/v1/models');
+  const { models } = await read<{ models: LmModel[] }>(origin + '/api/v1/models');
   const about = models.find(item => item.key === model || item.variants?.includes(model) || item.loaded_instances?.some(copy => copy.id === model));
   const copies = about?.loaded_instances ?? [];
   // LM Studio lets any model try tools, so a model that wasn't trained for them is unknown here, not refused.

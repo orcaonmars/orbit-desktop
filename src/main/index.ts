@@ -31,7 +31,7 @@ import { answerLink } from '../answer-links';
 import { openCrashMail, openMicrophoneSettings, openWebPage } from './open-external';
 import { trustedSender } from './trusted-sender';
 import { isCloudModel } from '../cloud-model';
-import { defaultContinuity, diagramLimit, keyPages, maxDraftPhotos, recommendedOllamaModel, stillClosing } from '../shared';
+import { isLocalProvider, defaultContinuity, diagramLimit, keyPages, maxDraftPhotos, recommendedOllamaModel, stillClosing } from '../shared';
 import { ollamaDownloadUrl } from '../ollama-download';
 import { parseStatus, type TurnSummary } from './fleet/monitor';
 import { LeadDrafts } from './fleet/lead-drafts';
@@ -105,6 +105,7 @@ import { committedSince, gitChanges, gitCommit, gitDiff, gitHead, gitBranchRevie
 import { DesktopDiagnostics, type DiagnosticEvent } from './diagnostics';
 import { CrashReports, crashIssueAddress, crashMailAddress, takeDumps } from './crash-report';
 import { askAboutUpdates, installedBuild, installedUpdater, updateChoice } from './updates';
+import { localFacts, type LeadFacts } from './fleet/lead-models';
 import { cancelOllamaPull, ollamaStatus, pullOllama } from './ollama-setup';
 import { codexLogin, codexStatus, stopCli } from './codex-provider';
 import { checkOpenRouterKey, HttpStatusError, listModels, mayBeBilled, onThisPc, probeLocalModels, providerBinding, providerUrl, sendSetupTest, streamChat } from './provider';
@@ -768,6 +769,15 @@ function trimmedTurns(messages: Message[]) {
     : turn)];
 }
 
+/** How much context a local server loaded a model with, by connection and model, as the server last said. */
+const loadedContexts = new Map<string, number>();
+const loadedKey = ({ id, model }: Connection) => id + '\n' + model;
+/** What fits before the model or its server drops something: the smaller of what is set and what is loaded. */
+function contextLimit(connection: Connection) {
+  const sizes = [connection.contextTokens, loadedContexts.get(loadedKey(connection))].filter(size => size !== undefined);
+  return sizes.length ? Math.min(...sizes) : undefined;
+}
+
 /** The task, by its first message, whose automatic summary failed. */
 const failedSummaries = new WeakMap<Thread, string>();
 
@@ -785,7 +795,7 @@ async function compactThread(thread: Thread, connection: Connection, key: string
 }
 
 async function writeSummary(turns: readonly Message[], previous: TaskSummary | undefined, connection: Connection, key: string | undefined, signal: AbortSignal) {
-  const limit = connection.contextTokens ? Math.min(120_000, Math.max(8_000, connection.contextTokens * 2)) : 120_000;
+  const size = contextLimit(connection), limit = size ? Math.min(120_000, Math.max(8_000, size * 2)) : 120_000;
   const transcript = transcriptForSummary(turns, previous, limit);
   let text = '';
   const result = await streamChat(connection, key, [{ id: '', role: 'user', status: 'done', text: transcript }], signal,
@@ -934,11 +944,11 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
     const allowed = [...toolNames(thread.mode, milestone), ...extraTools.map(tool => tool.name)];
     for (let turn = 0; turn < 8 && !budget.elapsed() && !signal.aborted; turn++) {
       const comparison = branch?.comparison;
-      if (!branch && thread.mode !== 'chat' && connection.contextTokens) {
+      if (!branch && thread.mode !== 'chat' && contextLimit(connection)) {
         const estimate = estimateContext(await runtime.prompt(thread), contextTurns(thread.messages, activeSummary(thread.messages, thread.summary)));
         if (budget.elapsed() || signal.aborted) break;
         const task = currentTurn(thread.messages);
-        if ((!task || failedSummaries.get(thread) !== task) && shouldCompact(Math.max(estimate, thread.usedTokens ?? 0), connection.contextTokens)) {
+        if ((!task || failedSummaries.get(thread) !== task) && shouldCompact(Math.max(estimate, thread.usedTokens ?? 0), contextLimit(connection))) {
           // A failed summary never stops the task; older tool output is still shortened as before.
           // Don't ask again at each step or approval of the same task: the service may have counted the first request.
           try { await compactThread(thread, connection, key, signal); } catch { if (signal.aborted) break; if (task) failedSummaries.set(thread, task); }
@@ -2233,6 +2243,15 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     if (kind !== 'lmstudio' && kind !== 'ollama') throw new Error('Choose LM Studio or Ollama.');
     if (fixtureMode) return kind === 'lmstudio' ? ['gemma-orbit', 'local-coder'] : fixtureLocalModels;
     return probeLocalModels(kind);
+  });
+  // Asked when a chat with a local model opens or ends a reply. It goes only to the server that answers the chat.
+  channel('localContext', async (id, value) => {
+    const saved = state.connections.find(item => item.id === id);
+    if (!saved || !isLocalProvider(saved.kind)) return undefined;
+    const connection = { ...saved, model: expectText(value, 256) }, key = loadedKey(connection);
+    const { loaded, remote } = fixtureMode ? {} as LeadFacts : await localFacts({ provider: saved.kind, model: connection.model }, fetch, new URL(providerUrl(saved.kind, saved.url)).origin).catch(() => ({}) as LeadFacts);
+    if (!loaded || remote) loadedContexts.delete(key); else loadedContexts.set(key, loaded);
+    return loadedContexts.get(key);
   });
   channel('cloudModel', model => {
     const name = expectText(model, 256);

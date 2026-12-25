@@ -1592,6 +1592,8 @@ const catalog = {
   "Show originals": "显示原文",
   "Hide originals": "隐藏原文",
   "Read the summary": "查看摘要",
+  "Loaded with {0} tokens of context": "已加载 {0} 个词元的上下文",
+  "This chat is longer than the {0} tokens the server loaded. It would leave out the start.": "这个对话超出了服务器已加载的 {0} 个词元，开头部分会被丢弃。",
   "Still working": "仍在处理",
   "Paused after several steps. Send a message to continue.": "已执行多个步骤，现已暂停。发送消息可继续。",
   "The model reached its output limit, so this reply ends early. Send a message to continue.": "模型已达到输出上限，回复提前结束。发送消息可继续。",
