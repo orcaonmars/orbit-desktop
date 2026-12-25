@@ -6,7 +6,6 @@
 .picture-dialog h2 { font:600 var(--type-title)/1.2 var(--ui-font); }
 .picture-dialog label { display:block; margin-bottom:var(--space-3); font-size:var(--type-label); color:var(--muted); }
 .picture-dialog :is(textarea,select) { display:block; width:100%; margin-top:var(--space-1); color:var(--text); font-size:var(--type-ui); }
-.picture-dialog select { min-height:36px; padding:var(--space-1) var(--space-2); border:1px solid var(--line); border-radius:var(--radius-control); background:var(--bg); }
 .picture-choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); column-gap:var(--space-3); }
 .made-picture { display:block; max-width:100%; padding:0; border-radius:var(--radius-control); cursor:zoom-in; }
 .made-picture img { display:block; max-width:100%; width:auto; height:auto; max-height:min(420px,60vh); border-radius:inherit; }

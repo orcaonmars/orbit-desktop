@@ -61,3 +61,16 @@ it('draws the mark of a disclosure in one place', () => {
       .map(match => file + ': ' + match[2]!.trim().slice(0, 80)));
   expect(arrows).toEqual([]);
 });
+
+it('gives a field its look in one place', () => {
+  expect(problems(`input:where(:not([type=checkbox])),select,textarea { border:1px solid var(--field-line); }
+.a input { width:100%; min-height:40px; }
+.b input { border:1px solid var(--line); }
+.c :is(textarea,select) { background:var(--bg); }
+.d input[type=checkbox] { border-radius:var(--radius-tiny); }
+.e textarea { border:0; background:none; }
+.f-input-row { border:1px solid var(--line); }`)).toEqual([
+    '3 field look outside the one input rule: border: 1px solid var(--line)',
+    '4 field look outside the one input rule: background: var(--bg)',
+  ]);
+});

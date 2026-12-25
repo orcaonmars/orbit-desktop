@@ -8,6 +8,8 @@ export function cssProblems(text) {
     const tokens = selector.startsWith(':root');
     // One rule in theme.css draws the chevron of every disclosure. A place may only move it.
     const disclosure = /\bsummary\b/.test(selector) && !/^(?::where\(details[^]*\)|details) > summary(?:::[\w-]+)?$/.test(selector);
+    // A checkbox, a slider and a color or file field draw themselves. A field inside a larger box may only drop its own box.
+    const field = /(?:^|[\s>+~,(])(?:input|select|textarea)\b/.test(selector) && !/^input:where\(|^select:not\(\[multiple\]\)$|^\.composer textarea,|type=["']?(?:checkbox|radio|range|color|file)|::(?!placeholder)/.test(selector);
     for (const rule of block[2].matchAll(/([\w-]+)\s*:\s*([^;]+)/g)) {
       const [, name, value] = rule;
       const line = css.slice(0, block.index + block[1].length + 1 + rule.index).split('\n').length;
@@ -17,6 +19,7 @@ export function cssProblems(text) {
       if (!(tokens && name.startsWith('--')) && /#[\da-f]{3,8}\b|\b(?:rgb|hsl)a?\(|\b(?:white|black)\b/i.test(value) && !/url\(/.test(value)) add('color outside :root');
       if (/^transition(?:-property)?$/.test(name) && /(?:^|[\s,])all\b/.test(value)) add('transition: all');
       if (disclosure && (name === 'list-style' || /summary::(?:before|marker|-webkit-details-marker)/.test(selector) && !/^margin|^order$/.test(name))) add('disclosure mark outside the one rule');
+      if (field && /^(?:border|background)/.test(name) && !/^(?:0|none|transparent)$/.test(value.trim())) add('field look outside the one input rule');
       if (name === 'z-index' && !/^(?:[0-3]|auto|calc\(var\(--z-.*|var\(--z-.*)$/.test(value.trim())) add('layer outside the --z scale');
     }
   }

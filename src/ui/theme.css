@@ -230,7 +230,7 @@ input:where(:not([type=checkbox],[type=radio],[type=range],[type=color],[type=fi
   background-color:var(--inset); color:var(--text); font:400 var(--type-ui)/1.4 var(--ui-font); }
 textarea { padding:var(--space-2) var(--space-3); resize:vertical; }
 /* Fields that are part of a larger box draw no box of their own. */
-.composer textarea,.quick-compose textarea,.model-search input,.palette-search input { min-height:0; border:0; background:none; font:inherit; }
+.composer textarea,.quick-compose textarea,.model-search input,.palette-search input { min-height:0; border:0; border-radius:var(--radius-small); background:none; font:inherit; }
 input::placeholder,textarea::placeholder { color:var(--faint); opacity:1; }
 button { border:0; background:transparent; cursor:pointer; }
 button:disabled { cursor:default; }
@@ -298,7 +298,7 @@ p,h1,h2,h3 { margin:0; }
 .composer:focus-within { border-color:var(--accent); }
 .composer textarea { display:block; width:100%; resize:none; padding:var(--space-1);
   min-height:44px; max-height:40vh; field-sizing:content; }
-.composer textarea:focus-visible { outline-offset:0; border-radius:var(--radius-small); }
+.composer textarea:focus-visible { outline-offset:0; }
 .composer-actions,.composer-right { display:flex; justify-content:space-between; gap:var(--space-2); align-items:center; }
 .segment { display:inline-flex; gap:var(--space-1); padding:var(--space-1); border:1px solid var(--line); background:var(--bg); border-radius:var(--radius-control); }
 .segment button { color:var(--muted); padding:var(--space-1) var(--space-2); border-radius:var(--radius-small); font-weight:500; }
@@ -1054,12 +1054,11 @@ label.upload-review { cursor:pointer; }
 .canvas-editor-wrap { display:flex; flex:1; min-height:0; flex-direction:column; padding:var(--space-3); gap:var(--space-2); }
 .canvas-editor-wrap p { color:var(--muted); font-size:var(--type-label); }
 .canvas-editor-wrap textarea { flex:1; min-height:120px; resize:none;
-  padding:var(--space-4); background:var(--code); font:var(--type-note)/1.55 var(--code-font);
+  padding:var(--space-4); font:var(--type-note)/1.55 var(--code-font);
   tab-size:2; white-space:pre; overflow:auto; }
 .canvas-editor-wrap textarea:focus-visible { outline-offset:0; }
 @media (forced-colors:active) {
   .canvas-save-edit { border:1px solid Highlight; color:Highlight; background:Canvas; }
-  .canvas-editor-wrap textarea { border:1px solid ButtonText; }
 }
 @media(max-width:760px) {
   .main.has-canvas { --canvas-width:min(100vw,max(380px,var(--canvas-sized,46vw))); }
@@ -1150,7 +1149,7 @@ label.upload-review { cursor:pointer; }
   border:1px solid var(--line); border-radius:var(--radius-card); color:var(--text); background:var(--surface); }
 .quick-compose { flex:none; display:grid; grid-template-columns:minmax(0,122px) minmax(64px,1fr) auto;
   align-items:center; gap:var(--space-3); min-height:70px; flex:none; padding:var(--space-4); }
-.quick-compose textarea { resize:none; line-height:1.5; padding:var(--space-1); max-height:calc(9em + 10px); field-sizing:content; border-radius:var(--radius-small); }
+.quick-compose textarea { resize:none; line-height:1.5; padding:var(--space-1); max-height:calc(9em + 10px); field-sizing:content; }
 .quick-model { padding:var(--space-2) var(--space-2); background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius-control);
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--type-note); color:var(--muted); }
 .quick-body { padding:var(--space-4); }
