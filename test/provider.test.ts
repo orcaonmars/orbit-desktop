@@ -47,6 +47,16 @@ it.each([
     expect(result.tokens).toBe(enabled ? 101 : undefined);
   } finally { send.mockRestore(); }
 });
+it('leaves out a reply that was stopped before its first word', async () => {
+  const send = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('data: {"choices":[{"delta":{"content":"24"}}]}\n\ndata: [DONE]\n\n',
+    { headers: { 'content-type': 'text/event-stream' } }));
+  try {
+    await streamChat({ id: 'local', kind: 'lmstudio', name: 'Test', url: '', model: 'local' }, undefined, [{ id: 'a', role: 'user', text: 'One' },
+      { id: 'b', role: 'assistant', text: '', status: 'cancelled' }, { id: 'c', role: 'user', text: 'Two' }, { id: 'd', role: 'assistant', text: 'Tw', status: 'cancelled' },
+      { id: 'e', role: 'user', text: 'Go on' }], AbortSignal.timeout(1000), () => {});
+    expect(JSON.parse(String(send.mock.calls[0][1]?.body)).messages.map((turn: { content: string }) => turn.content)).toEqual(['One', 'Two', 'Tw', 'Go on']);
+  } finally { send.mockRestore(); }
+});
 it('uses fixed presets and rejects credentials, file URLs and query arguments', () => {
   expect(providerUrl('google', 'https://unused.invalid')).toBe('https://generativelanguage.googleapis.com/v1beta/openai');
   for (const value of ['file:///tmp', 'https://user:pw@localhost', 'https://localhost/?q=1']) {

@@ -564,6 +564,12 @@ function appendToolResult(thread: Thread, step: ToolStep, result: string) {
     text: step.callId ? step.output : 'Orbit tool result (' + step.name + '):\n' + step.output, toolId: step.callId });
 }
 
+/** A task stopped inside a step has no reply to mark, so it gets an empty one that says so and offers Continue. */
+function noteStopped(thread: Thread) {
+  if (thread.mode === 'chat' || thread.finished || thread.messages.at(-1)?.role !== 'tool') return;
+  appendTurn(thread, { id: randomUUID(), role: 'assistant', text: '', status: 'cancelled' });
+}
+
 function browserReview(thread: Thread, step: ToolStep) {
   const page = openedPage(thread.id);
   const selected = state.connections.find(item => item.id === thread.connectionId);
@@ -1345,6 +1351,10 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
         await runtime.save();
       }
     }
+    if (controller.signal.aborted && controller.signal.reason !== closingReply && !budget.elapsed() && !branch) {
+      noteStopped(thread);
+      await runtime.save();
+    }
     const last = thread.messages.at(-1);
     if (budget.elapsed() && !branch?.comparison && !last?.budgetReached && !thread.finished &&
         (last?.role !== 'assistant' || last.status === 'streaming' || pendingNudge) &&
@@ -1440,6 +1450,7 @@ async function decideTool(thread: Thread, step: ToolStep, approved: boolean, fee
   if (connection && step.name !== 'restore' && step.commandState !== 'stopped' && !thread.finished) {
     return respond(thread, connection, undefined, emitStream, undefined, { remainingDeadline: limit, worked: worked + Date.now() - now });
   }
+  if (step.name !== 'restore' && step.commandState === 'stopped') { noteStopped(thread); await persist(); }
   return thread;
 }
 

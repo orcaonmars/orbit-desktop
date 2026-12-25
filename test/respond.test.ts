@@ -398,6 +398,17 @@ it('hands a waiting message to a running task before its next step', async () =>
   expect(thread.messages.filter(message => message.role === 'user').map(message => message.text)).toEqual(['Hello', 'Only the summary, please.', 'Then stop.']);
 });
 
+it('says that a task stopped between two steps, and never sends an empty reply to the model', async () => {
+  const thread: Thread = { id: 'test', title: 'Test', updated: 0, mode: 'act', connectionId: 'demo', messages: [{ id: 'm', role: 'user', text: 'Hello' }] };
+  const data = { ...defaultData(), connections: [connection], threads: [thread] };
+  const controller = new AbortController();
+  await respond(thread, connection, undefined, () => {}, { data, controller, prompt: async () => '',
+    stream: async () => ({ content: '', calls: [{ id: 'c', name: 'update_todos', arguments: '{"list":"- [ ] Read"}' }], tokens: 1 }),
+    save: async () => { if (thread.messages.at(-1)?.role === 'tool') controller.abort(); } });
+  expect(thread.messages.at(-1)).toMatchObject({ role: 'assistant', text: '', status: 'cancelled' });
+  expect(thread.messages.at(-2)?.role).toBe('tool');
+});
+
 it('leaves a message that failed to send waiting while a task runs', async () => {
   let turns = 0;
   const { result, thread } = begin((async () => ++turns === 1

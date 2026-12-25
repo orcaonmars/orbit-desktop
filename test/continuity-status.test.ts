@@ -40,8 +40,8 @@ describe('chat reply status', () => {
     });
   });
 
-  it('reports a stopped reply as Paused', () => {
-    expect(replyWatch({ ...base, status: 'cancelled' })?.label).toBe('Stopped early');
+  it('leaves a stopped reply to its own line', () => {
+    expect(replyWatch({ ...base, status: 'cancelled' })).toBeUndefined();
   });
 
   it('summarises a finished run that needed continuations or restarts', () => {

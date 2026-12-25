@@ -96,7 +96,7 @@ const schedule = { id: 'weekly', title: 'Weekly tide summary', repeat: 'weekly',
 
 const replies = {
   error: { status: 'error', text: '', error: 'The provider rejected the API key. Check the key in Settings, then try again.' },
-  stopped: { status: 'cancelled', text: 'Visit around low' },
+  stopped: { status: 'cancelled', text: 'Visit around low', budgetSource: 'fixture' },
   worked: { workedMs: 125_000 },
 };
 
@@ -228,6 +228,11 @@ module.exports = ({ app, state, phone, replace, send }) => {
       const chat = state.threads.find(item => item.id === 'fixture-chat'), message = chat.messages.at(-1);
       Object.assign(message, { thinking: undefined }, replies[name]);
       chat.nodes[message.id] = { ...chat.nodes[message.id], ...message };
+    }
+    if (name === 'stopped-task') {
+      const task = state.threads.find(item => item.steps?.some(step => step.status === 'pending'));
+      task.steps = task.steps.filter(step => step.status !== 'pending');
+      add(task, task.messages.at(-1).id, { id: 'stopped-task', role: 'assistant', text: '', status: 'cancelled' });
     }
     if (name === 'held') Object.assign(state.threads.find(item => item.id === 'fixture-chat'), { queued: ['And how long does it take?', 'Is there a cafe?'], queueHeld: 'And how long does it take?' });
     if (name.startsWith('goal')) {

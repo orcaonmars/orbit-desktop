@@ -56,7 +56,7 @@ function ReplyWatch({ message, settings, retryAt, resend, provider }: { message:
     retryInSeconds: retryAt ? Math.max(1, Math.ceil((retryAt - now) / 1000)) : message.retryInSeconds, stallSeconds: settings.stallSeconds });
   if (!watch) return null;
   const label = watch.label === 'Needs you' ? en.flow_copy_17 : watch.label === 'Restarted' ? en.flow_copy_16
-    : watch.label === 'Watching' ? en.flow_copy_15 : watch.label === 'Stopped early' ? en.stopped_early : watch.label === 'Off' ? en.off : en.flow_copy_19;
+    : watch.label === 'Watching' ? en.flow_copy_15 : watch.label === 'Off' ? en.off : en.flow_copy_19;
   return <small className={'watch-status ' + watch.tone} data-watch={watch.label}><b role="status">{uiText(label)}</b><span>{watch.detail === error ? translatedIssue(watch.detail, message.provider ?? provider) : translatedWatch(watch.detail)}</span></small>;
 }
 import { ContextRing, StepStatus } from './utility-panels';
@@ -1100,6 +1100,16 @@ function App() {
     if (result.ok) record(result.value); else setStatus(result.error);
     setPending(undefined); setOutgoing('');
   }
+  /** A chat picks up a stopped reply where its text ends. A task goes on in a new turn, and its goal row has its own button. */
+  function canContinue(message: Message) {
+    return Boolean(message.budgetSource || mode === 'chat' && !message.text && !message.photoBatch || mode !== 'chat' && !(mode === 'act' && thread?.goal));
+  }
+  function continueStopped(message: Message) {
+    if (!thread) return;
+    if (message.budgetSource) void streamBranch(message, () => window.orbit.resumeBudget(thread.id), '', message.text);
+    else if (mode === 'chat') retryMessage(message);
+    else void submit(uiText(en.stopped_continue), false, undefined, true);
+  }
   function retryMessage(message: Message, style?: 'shorter' | 'longer', model?: string) {
     if (!thread) return;
     if (thread.mode !== 'chat') {
@@ -2028,8 +2038,9 @@ function App() {
                         {message.error && friendlyError(message.error).message.includes(connectionSettings) &&
                           <button className="secondary" onClick={openConnectionSettings}>{uiText(en.open_settings)}</button>}
                       </div>}
-                      {message.status === 'cancelled' && message.budgetSource && thread?.messages.at(-1)?.id === message.id && !pending && <div className="reply-error">
-                        <button className="secondary" onClick={() => void streamBranch(message, () => window.orbit.resumeBudget(thread.id), '', message.text)}>{uiText(en.fleet_lead_continue)}</button>
+                      {message.status === 'cancelled' && <div className="reply-stopped"><span role="status" data-watch="Stopped">{uiText(en.stopped)}</span>
+                        {thread?.messages.at(-1)?.id === message.id && !busyHere && !pending && canContinue(message) &&
+                          <button className="secondary" onClick={() => continueStopped(message)}>{uiText(en.fleet_lead_continue)}</button>}
                       </div>}
                       {message.workedMs && <Suspense fallback={null}><WorkedFor ms={message.workedMs}/></Suspense>}
                       {replyCost(message, message.id === lastReply)}

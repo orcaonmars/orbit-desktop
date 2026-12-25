@@ -94,6 +94,7 @@ export const screens = {
   'a message that was not sent': { route: 'chat', scene: 'held', open: page => visible(page.locator('.queue-held')) },
   'failed reply': { route: 'chat', scene: 'error', open: page => visible(page.locator('.reply-error')) },
   'stopped reply': { route: 'chat', scene: 'stopped', open: page => visible(page.getByText('Visit around low')) },
+  'a task stopped inside a step': { route: 'plan-act', scene: 'stopped-task', open: page => visible(page.locator('.reply-stopped').getByRole('button', { name: 'Continue' })) },
   'reply paused by its time budget': { route: 'chat', scene: 'budget', open: page => visible(page.locator('.watch-status')) },
   'failed send': { route: 'chat', scene: 'send-error', open: async page => { await ask(page); await visible(page.getByRole('alert')); } },
   'usage': { route: 'chat-usage', open: async page => {
