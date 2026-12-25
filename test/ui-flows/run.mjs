@@ -116,6 +116,9 @@ async function setupAndChat(client,page){
   await visible(page.getByText(answer,{exact:true}));
   await page.locator('.share-menu summary').click(); await button(page,'Copy share code').click();
   await visible(page.getByText('Copied',{exact:true}).first());
+  // The menu says it in its own row, then closes.
+  await visible(page.locator('.share-menu .flyout').getByRole('button',{name:'Copied'})); assert.equal(await page.locator('.toast').count(),0);
+  await page.locator('.share-menu .flyout').waitFor({state:'hidden'});
   const {clipboard,calls}=await stats(client);
   assert.deepEqual(calls.filter(x=>['testConnection','saveConnection','send','copyChatCode'].includes(x)),['testConnection','saveConnection','send','copyChatCode']);
   const prefix='orbit-chat:v1:'; assert.ok(clipboard.startsWith(prefix));

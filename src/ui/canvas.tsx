@@ -3,16 +3,16 @@ import { message as uiText } from './locale';
 import { Note } from './text';
 import { keyHint } from './shortcuts';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Icon, RenderMessage } from './visuals';
+import { CopyButton, Icon, RenderMessage } from './visuals';
 import { usePanelEntry } from './use-message-entry';
 import { ErrorNote } from './error-note';
 import { isDrawing, type CanvasItem } from './canvas-content';
 import { SaveAs } from './document-reply';
 import { Drawing, PreviewProblem, Source } from './drawing';
 
-export function Canvas({ versions, selected, change, close, copy, save, make, resize, storeWidth, savedSource, saveEdit, unsavedSource, saveDraft }: {
+export function Canvas({ versions, selected, change, close, save, make, resize, storeWidth, savedSource, saveEdit, unsavedSource, saveDraft }: {
   versions: CanvasItem[]; selected: number; change: (index: number) => void; close: () => void;
-  copy: (text: string) => void; save: (text: string, document: boolean) => void;
+  save: (text: string, document: boolean) => void;
   make?: (text: string, format: 'pdf' | 'docx', title?: string) => void;
   resize: (width: number) => void; storeWidth: () => void;
   savedSource?: string; saveEdit: (source: string) => Promise<boolean>;
@@ -118,7 +118,7 @@ export function Canvas({ versions, selected, change, close, copy, save, make, re
             {saving ? uiText(en.saving) : uiText(en.save_changes)}
           </button>
         </> : <>
-          <button className="text-action" type="button" onClick={() => copy(source)}>{uiText(en.copy)}</button>
+          <CopyButton label={uiText(en.copy)} read={() => source}/>
           {item.kind === 'document' && make ? <details className="message-menu" onClick={event => {
             if ((event.target as Element).closest('.flyout button')) event.currentTarget.open = false;
           }}>

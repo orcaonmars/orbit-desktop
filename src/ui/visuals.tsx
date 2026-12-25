@@ -92,23 +92,30 @@ export function OrbitIndicator({ writing = false, size = 22, quiet, first }: { w
   </span>;
 }
 
-export function CopyButton({ read, label, name }: { read: () => string; label: string; name?: string }) {
-  const [copied, setCopied] = useState(false);
+/** Copies, then says on the button itself for a moment how it went. */
+export function useCopied(write: () => Promise<{ ok: boolean }>, after?: () => void) {
+  const [state, setState] = useState<{ ok: boolean }>();
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(timer.current), []);
   async function copy() {
-    if (!(await window.orbit.copy(read())).ok) return;
-    setCopied(true);
+    const { ok } = await write().catch(() => ({ ok: false }));
+    setState({ ok });
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied(false), 1500);
+    timer.current = setTimeout(() => { setState(undefined); if (ok) after?.(); }, 1500);
   }
+  const copied = state && uiText(state.ok ? en.copied : en.not_copied);
+  return { copied, icon: state?.ok ? 'check' : state ? 'close' : 'copy', copy } as const;
+}
+
+export function CopyButton({ read, label, name }: { read: () => string; label: string; name?: string }) {
+  const { copied, icon, copy } = useCopied(() => window.orbit.copy(read()));
   // The accessible name says what is copied and stays put; the hidden status announces "Copied".
   return <>
     <button className="text-action" aria-label={name ?? label} type="button" onClick={() => void copy()}>
-      {copied ? <Icon name="check" size={16}/> : <Icon name="copy" size={16}/>}
-      <span aria-hidden="true">{copied ? uiText(en.copied) : label}</span>
+      <Icon name={icon} size={16}/>
+      <span aria-hidden="true">{copied ?? label}</span>
     </button>
-    <span className="visually-hidden" role="status" aria-live="polite">{copied ? uiText(en.copied) : ''}</span>
+    <span className="visually-hidden" role="status" aria-live="polite">{copied}</span>
   </>;
 }
 

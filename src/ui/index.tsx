@@ -22,7 +22,7 @@ import { DraftCache, draftSlot } from '../draft-cache';
 import { AttachmentList, DropOverlay, markDroppedFolders, SentAttachments, UploadReview, useUploads } from './uploads';
 import { photoLinks } from './photo-links';
 import { copyWith } from './copy-status';
-import { BranchArrows, CopyMessage, RetryMenu, RewindMenu } from './message-actions';
+import { BranchArrows, CopyChoice, CopyMessage, RetryMenu, RewindMenu } from './message-actions';
 import { rewindBlocked, rewindEffects, type RewindRefusal, type RewindScope } from '../rewind';
 import { siblingsOf, treeOf } from '../tree';
 import type { ContinuitySettings, CreateChatOptions, Message, Project, ProjectColor, PhoneAction, Queue, QueueChange, Reply } from '../shared';
@@ -91,6 +91,9 @@ import './menus-and-dialogs.css';
 import { ErrorBoundary } from './error-boundary';
 
 /** A tool result inside the transcript, named for the file, search or command it came from. */
+/** A reply without its Markdown marks. */
+const copyPlain = async (text: string) => window.orbit.copy((await import('./plain-text')).plainText(text));
+
 /** Loaded only for a reply that has something to report. */
 const replyCost = (message: Message, connections: readonly Connection[]) => (message.usage || message.usedTokens !== undefined)
   && <Suspense fallback={null}><ReplyCost message={message} local={isLocalProvider(connections.find(item => item.name === message.provider)?.kind)}/></Suspense>;
@@ -1288,7 +1291,8 @@ function App() {
     setToast({ text: uiText(en.toast_canvas_saved) });
     return true;
   }
-  async function copyCanvas(text: string) {
+  /** For a shortcut, which has no button to show it on. */
+  async function copyByKey(text: string) {
     if (await copyWith(window.orbit.copy, text) === 'done') setToast({ text: uiText(en.copied) });
     else setStatus(copyFailedMessage);
   }
@@ -1447,7 +1451,7 @@ function App() {
     });
     if (!result.ok || !result.value) return;
     if (result.value === 'markdown') await window.orbit.copy(message.text);
-    else if (result.value === 'text') await window.orbit.copy(message.role === 'user' ? message.text : (await import('./plain-text')).plainText(message.text));
+    else if (result.value === 'text') await (message.role === 'user' ? window.orbit.copy(message.text) : copyPlain(message.text));
     else if (result.value === 'rewind') { if (rewinder) { rewinder.open = true; rewinder.querySelector<HTMLElement>('button:not(:disabled)')?.focus(); } }
     else await runCommand('fork', '');
   }
@@ -1501,14 +1505,14 @@ function App() {
       .catch(() => ({ ok: false as const, error: uiText(en.l10n_orbit_couldn_t_prepare_this_file_try_again) }));
     if (result.ok) setSaveProposal(result.value); else setStatus(result.error);
   }
-  async function shareThread(item: Thread, kind: 'markdown' | 'file' | 'pdf' | 'docx' | 'json' | 'code') {
-    if (kind !== 'markdown' && kind !== 'code') {
-      const result = await window.orbit.proposeChatExport(item.id, kind === 'file' ? 'markdown' : kind);
-      if (result.ok) setSaveProposal(result.value); else setStatus(translatedChatExportIssue(result));
-      return;
-    }
+  async function copyShared(item: Thread, kind: 'markdown' | 'code') {
     const result = kind === 'markdown' ? await window.orbit.copy(chatMarkdown(item)) : await window.orbit.copyChatCode(item.id);
-    if (result.ok) setToast({ text: uiText(en.copied) }); else setStatus(result.error);
+    if (!result.ok) setStatus(result.error);
+    return result;
+  }
+  async function shareThread(item: Thread, kind: 'file' | 'pdf' | 'docx' | 'json') {
+    const result = await window.orbit.proposeChatExport(item.id, kind === 'file' ? 'markdown' : kind);
+    if (result.ok) setSaveProposal(result.value); else setStatus(translatedChatExportIssue(result));
   }
   function openChatMatch(match: ChatMatch) {
     changeThread(match.id);
@@ -1543,7 +1547,7 @@ function App() {
     const replies = [...visibleMessages].reverse().filter(message => message.role === 'assistant' && message.text);
     const text = !code ? replies[0]?.text
       : replies.filter(message => !(message.inherited && message.displayOnly)).map(message => codeCanvases(message.text).at(-1)?.source).find(Boolean);
-    if (text) void copyCanvas(text);
+    if (text) void copyByKey(text);
   };
   const inChat = view === 'thread', hasReply = inChat && visibleMessages.some(message => message.role === 'assistant' && message.text);
   const canSpeak = inChat && (voice.recording || (!pending && !approval && voiceEnabled(voice.count)));
@@ -1950,9 +1954,11 @@ function App() {
                 {mode === 'chat' && <button type="button" aria-keyshortcuts={ariaKeys('fork')} disabled={Boolean(pending)} onClick={event => {
                   event.currentTarget.closest('details')!.open = false; void runCommand('fork', '');
                 }}>{uiText(en.fork_chat)}<kbd aria-hidden="true">{keysOf('fork')}</kbd></button>}
-                {(['markdown', 'file', 'pdf', 'docx', 'json', 'code'] as const).map(kind => <button type="button" key={kind} aria-keyshortcuts={kind === 'file' ? ariaKeys('export') : undefined} onClick={event => {
+                <CopyChoice label={uiText(en.copy_as_markdown)} write={() => copyShared(thread, 'markdown')}/>
+                {(['file', 'pdf', 'docx', 'json'] as const).map(kind => <button type="button" key={kind} aria-keyshortcuts={kind === 'file' ? ariaKeys('export') : undefined} onClick={event => {
                 event.currentTarget.closest('details')!.open = false; void shareThread(thread, kind);
-              }}>{kind === 'markdown' ? uiText(en.copy_as_markdown) : kind === 'file' ? <>{uiText(en.export_as_markdown_file)}<kbd aria-hidden="true">{keysOf('export')}</kbd></> : kind === 'json' ? uiText(en.export_as_json) : kind !== 'code' ? uiText(en.save_as, kind === 'pdf' ? 'PDF' : 'Word') : uiText(en.copy_share_code)}</button>)}</div>
+              }}>{kind === 'file' ? <>{uiText(en.export_as_markdown_file)}<kbd aria-hidden="true">{keysOf('export')}</kbd></> : kind === 'json' ? uiText(en.export_as_json) : uiText(en.save_as, kind === 'pdf' ? 'PDF' : 'Word')}</button>)}
+                <CopyChoice label={uiText(en.copy_share_code)} write={() => copyShared(thread, 'code')}/></div>
             </details>}
           </div>}
         </header>
@@ -2129,10 +2135,8 @@ function App() {
                         {message.text && <details className="message-menu">
                           <summary className="icon-plain" aria-label={uiText(en.more_reply_actions)} title={uiText(en.more_reply_actions)}><Icon name="more" size={17}/></summary>
                           <div className="flyout">
-                            <button type="button" onClick={event => {
-                              event.currentTarget.closest('details')!.open = false;
-                              void window.orbit.copy(message.text);
-                            }}>{uiText(en.copy_as_markdown)}</button>
+                            <CopyChoice label={uiText(en.copy_text)} write={() => copyPlain(message.text)}/>
+                            <CopyChoice label={uiText(en.copy_as_markdown)} write={() => window.orbit.copy(message.text)}/>
                             {replyCanvas(message.text) && <button type="button" onClick={event => {
                               event.currentTarget.closest('details')!.open = false;
                               const item = replyCanvas(message.text);
@@ -2284,7 +2288,7 @@ function App() {
           {(files || preview) && <aside className="side-panel" ref={previewEntry} aria-label={uiText(en.workspace_file_preview)}><div className="panel-heading"><h2>{preview?.title ?? uiText(en.workspace_files)}</h2><button className="icon-plain" aria-label={uiText(en.close_preview)} title={uiText(en.close_preview)} onClick={() => { setFiles(undefined); setPreview(undefined); }}><Icon name="close" size={16}/></button></div>{preview ? <>{preview.rich ? <div className="markdown side-review scroll"><RenderMessage text={preview.text}/></div> : <pre className="scroll">{preview.text}</pre>}{files && <div className="approval-actions"><button className="secondary" onClick={() => setPreview(undefined)}>{uiText(en.back_to_files)}</button><button className="primary" disabled={attachments.length >= 4 || attachments.includes(preview.title)} onClick={() => { setAttachments(current => [...current, preview.title]); setPreview(undefined); setFiles(undefined); }}>{uiText(en.attach)}</button></div>}</> : <div className="panel-files scroll">{files?.filter(item => item.kind === 'file').map(item => <button key={item.path} onClick={() => void showFile(item.path)}><Icon name="file" size={16}/>{item.path}</button>)}{!files?.some(item => item.kind === 'file') && <p className="muted">{uiText(en.no_files_to_preview)}</p>}</div>}</aside>}
           {canvas && versions.length > 0 && <Suspense fallback={null}><Canvas key={canvas.key} versions={versions} selected={canvasIndex}
             change={index => setCanvas(versions[index])} close={() => setCanvas(undefined)}
-            copy={text => void copyCanvas(text)} save={(text, document) => void saveCode(text, document)} make={makeDocument}
+            save={(text, document) => void saveCode(text, document)} make={makeDocument}
             savedSource={thread?.artifactEdits?.[canvas.key]} saveEdit={saveCanvasEdit}
             unsavedSource={thread ? canvasDrafts.current.get(thread.id + ':' + canvas.key) : undefined}
             saveDraft={source => {
