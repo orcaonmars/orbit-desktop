@@ -243,9 +243,11 @@ module.exports = ({ app, state, phone, replace, send }) => {
     }
     if (name === 'long-task') {
       const task = state.threads.find(item => item.steps?.some(step => step.status === 'pending')), log = Array.from({ length: 51 }, (_, line) => 'ok ' + (line + 1) + ' guide page ' + (line + 1)).join('\n');
+      const pages = Array.from({ length: 30 }, (_, line) => 'Page ' + (line + 1) + ' lists the birds seen from path ' + (line + 1) + '.\n').join('');
       const work = [['read_file', { path: 'field-guide.md' }, '# Field guide'], ['read_file', { path: 'tides.md' }, '# Tides'], ['list_files', { path: 'photos' }, 'heron.jpg'], ['search_files', { pattern: 'low tide' }, 'tides.md:4'],
         ['run_command', { command: 'npm test' }, 'Command completed. Exit code 1.\n' + log, { exitCode: 1, commandState: 'completed', shell: true, ms: 4200 }], ['run_command', { command: 'npm run lint' }, 'Command completed. Exit code 0.\n(No output)', { exitCode: 0, commandState: 'completed', shell: true, ms: 640 }],
-        ['edit_file', { path: 'tides.md' }, 'Updated tides.md.', { checkpoint: true, changes: [{ path: 'tides.md', before: '# Tides\n\nLow at 6:10.\n', after: '# Tides\n\nLow at 6:40.\nHigh at 12:55.\n' }] }]];
+        ['edit_file', { path: 'tides.md' }, 'Updated tides.md.', { checkpoint: true, changes: [{ path: 'tides.md', before: '# Tides\n\nLow at 6:10.\n', after: '# Tides\n\nLow at 6:40.\nHigh at 12:55.\n' }] }],
+        ['edit_file', { path: 'field-guide.md' }, 'Updated field-guide.md.', { checkpoint: true, changes: [{ path: 'field-guide.md', before: pages, after: pages.replace('Page 3 ', 'Page 3, corrected ').replace('Page 24 lists', 'Page 24 now lists') }] }]];
       task.steps = [];
       for (const [index, [tool, params, output, more]] of work.entries()) {
         task.steps.push({ id: 'work-' + index, callId: 'call-' + index, name: tool, params, status: 'approved', output, turn: 'task-user', ...more });

@@ -111,6 +111,17 @@ for (const [theme, palette] of [['Night', night], ['Paper', { ...night, ...paper
   });
 }
 
+for (const [theme, palette] of [['Night', night], ['Paper', paper]] as const) {
+  it('keeps changed lines readable on their tints in ' + theme, () => {
+    for (const tint of ['diff-add', 'diff-remove']) for (const name of ['text', 'muted']) {
+      expect(contrast(palette[name], palette[tint]), name + ' on ' + tint).toBeGreaterThanOrEqual(4.5);
+    }
+    // The sign repeats what the tint says, so it only has to be as clear as an icon.
+    expect(contrast(palette.positive, palette['diff-add'])).toBeGreaterThanOrEqual(3);
+    expect(contrast(palette.negative, palette['diff-remove'])).toBeGreaterThanOrEqual(3);
+  });
+}
+
 it('styles buttons in one place', () => {
   const rules = css.replace(/\/\*[^]*?\*\//g, '').split('}').map(rule => rule.split('{')).filter(parts => parts.length === 2);
   // Outside the shared rules, a button may get room around it but no look of its own.

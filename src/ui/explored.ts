@@ -7,21 +7,26 @@ const looks = new Set<string>(['read_file', 'list_files', 'search_files']);
 const silent = (message: Message) => message.role === 'assistant' && !message.text && !message.thinking && !message.picture && !message.search
   && (message.status === undefined || message.status === 'done');
 
+export interface StepRun { kind: 'looked' | 'edited'; messages: Message[]; steps: ToolStep[] }
+
 /**
- * Steps in a row that only looked at the project, by the first message of each run. The later ones are there with
- * no steps of their own, since the first draws them all. A step on its own keeps its own row.
+ * Steps in a row that only looked at the project or only edited files, by the first message of each run. The later
+ * ones are there with nothing of their own, since the first draws them all. One look on its own keeps its own row.
  */
-export function exploredRuns(messages: readonly Message[], stepOf: (id: string | undefined) => ToolStep | undefined): Map<string, Message[]> {
-  const found = new Map<string, Message[]>();
-  let run: Message[] = [];
-  const end = () => {
-    if (run.length > 1) for (const [index, message] of run.entries()) found.set(message.id, index ? [] : run);
-    run = [];
+export function stepRuns(messages: readonly Message[], stepOf: (id: string | undefined) => ToolStep | undefined): Map<string, StepRun> {
+  const found = new Map<string, StepRun>();
+  let run: StepRun = { kind: 'looked', messages: [], steps: [] };
+  const end = (kind: StepRun['kind'] = 'looked') => {
+    if (run.messages.length > (run.kind === 'edited' ? 0 : 1)) for (const [index, message] of run.messages.entries()) found.set(message.id, index ? { ...run, messages: [], steps: [] } : run);
+    run = { kind, messages: [], steps: [] };
   };
   for (const message of messages) {
     const step = message.role === 'tool' ? stepOf(message.toolId) : undefined;
-    if (step?.status === 'approved' && looks.has(step.name)) run.push(message);
-    else if (!silent(message)) end();
+    const kind = step?.status !== 'approved' ? undefined : looks.has(step.name) ? 'looked' : (step.name === 'edit_file' || step.name === 'write_file') && step.changes?.length ? 'edited' : undefined;
+    if (step && kind) {
+      if (kind !== run.kind) end(kind);
+      run.messages.push(message); run.steps.push(step);
+    } else if (!silent(message)) end();
   }
   end();
   return found;

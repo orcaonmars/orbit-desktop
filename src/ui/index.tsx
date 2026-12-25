@@ -80,7 +80,8 @@ import { fontVariables, selectedModel } from '../preferences';
 import { uploadReview } from '../upload-sharing';
 import { keepDialogFocus, moveFocus, nextIndex } from './keyboard';
 import { CommandRow } from './command-row';
-import { exploredRuns, exploredText, readDetailed, saveDetailed } from './explored';
+import { EditedRow } from './edited-row';
+import { exploredText, stepRuns, type StepRun, readDetailed, saveDetailed } from './explored';
 import { keepRestoredFocus, rememberOpener, takeRestoredFocus } from './focus-return';
 import { useVoiceInput, VoiceDraft, VoiceNotice, VoiceToolbar, voiceEnabled } from './voice-input';
 import './theme.css';
@@ -98,6 +99,15 @@ function ToolOutput({ step, text, open, send }: { step?: ToolStep; text: string;
     html={String(step.params.html)} title={String(step.params.title)} libraries={String(step.params.libraries).split(' ').filter(isVisualLibrary)} send={send}/></Suspense></div>;
   if (step?.name === 'run_command') return <CommandRow key={String(open)} step={step} text={text} open={open}/>;
   return <details className="tool-output" open={open}><summary>{answered(step) ? <Receipt step={step!}/> : <><StepStatus state={step?.status}/> {step ? stepTitle(step) : uiText(en.tool_result)}</>}</summary><pre tabIndex={0} role="region" aria-label={uiText(en.tool_result)}>{text}</pre></details>;
+}
+
+function StepRunRow({ run: { kind, messages, steps }, open }: { run: StepRun; open: boolean }) {
+  if (!messages.length) return null;
+  if (kind === 'edited') return <EditedRow steps={steps} open={open}/>;
+  return <details className="tool-output explored">
+    <summary><Icon name="search" size={16}/> {exploredText(steps)}</summary>
+    {messages.map((message, index) => <ToolOutput key={message.id} step={steps[index]} text={message.text}/>)}
+  </details>;
 }
 
 // These are only opened after a user chooses a project or checks the update notes.
@@ -302,7 +312,7 @@ function App() {
   const paintedMessages = historyStart ? visibleMessages.slice(historyStart) : visibleMessages;
   // A step without a call id, such as a command the owner typed, is found by the words of its result.
   const stepsByCall = useMemo(() => new Map<string | undefined, ToolStep>((thread?.steps ?? []).flatMap(step => step.callId ? [[step.callId, step] as const] : step.output ? [['Orbit tool result (' + step.name + '):\n' + step.output, step] as const] : [])), [thread?.steps]);
-  const explored = detailed ? undefined : exploredRuns(paintedMessages, id => stepsByCall.get(id));
+  const runs = useMemo(() => stepRuns(paintedMessages, id => stepsByCall.get(id)), [paintedMessages, stepsByCall]);
   const lastReply = [...visibleMessages].reverse().find(message => message.role === 'assistant')?.id;
   // Search can reveal older message pages asynchronously. Retain the target until
   // React has actually rendered it instead of guessing that two animation frames suffice.
@@ -1999,10 +2009,7 @@ function App() {
                 ? <Suspense key={message.id} fallback={null}><Pictures message={message} tree={activeTree} open={setViewImage} again={retryMessage}
                     busy={Boolean(pending)} move={changeBranch}/></Suspense>
                 : message.role === 'tool'
-                ? explored?.has(message.id) ? explored.get(message.id)!.length > 0 && <details key={message.id} className="tool-output explored">
-                  <summary><Icon name="search" size={16}/> {exploredText(explored.get(message.id)!.map(item => stepsByCall.get(item.toolId)!))}</summary>
-                  {explored.get(message.id)!.map(item => <ToolOutput key={item.id} step={stepsByCall.get(item.toolId)} text={item.text}/>)}
-                </details>
+                ? runs.has(message.id) && (runs.get(message.id)!.kind === 'edited' || !detailed) ? <StepRunRow key={message.id + detailed} run={runs.get(message.id)!} open={detailed}/>
                 : <ToolOutput key={message.id} step={stepsByCall.get(message.toolId ?? message.text)} text={message.text} open={detailed}
                   send={pending || approval || destination?.webSearch ? undefined : fixDrawing}/>
                 : message.role === 'user' ? <div key={message.id} className="user-row" role="article" aria-label={uiText(en.you)} data-message-id={message.id} tabIndex={-1}>
