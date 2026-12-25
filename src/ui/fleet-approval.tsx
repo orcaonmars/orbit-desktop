@@ -47,7 +47,7 @@ export function FleetApprovalCard({ task, busy, decide }: { task: FleetTask; bus
       <ul>{approval.flags.map(flag => <li key={flag}>{uiText(flagText[flag])}</li>)}</ul>
     </div> : null}
     {approval.kind === 'agent' && <p className="fleet-note">{uiText(en.fleet_agent_after_yes)}</p>}
-    <ApprovalActions feedback={note} setFeedback={setNote} confirming={false} setConfirming={() => {}} requiresConfirmation={false} scoped escape busy={busy}
+    <ApprovalActions feedback={note} setFeedback={setNote} confirming={false} setConfirming={() => {}} requiresConfirmation={false} scoped escape busy={busy} yesKeys="1 A"
       approvalLabel={uiText(yes)} rejectLabel={uiText(no)} noteLabel={task.readPage ? null : uiText(en.approval_worker_note)}
       decide={approved => decide(approved, approved ? undefined : note?.trim() || undefined)}/>
   </div>;

@@ -22,7 +22,10 @@ import { AccessPanel } from './fleet-access';
 import { FleetApprovalCard } from './fleet-approval';
 import { ProjectEnvironment, TaskEnvironment } from './fleet-environment';
 import { ServerForm } from './fleet-server';
-import { board, boardGroups, filesChanged, needKind, readOpened, steadyLine, withOpened, workerColor, type BoardGroup, type Lines, type NeedKind, type Places } from './fleet-board';
+import { needKind, type NeedKind } from '../fleet-needs';
+import { board, boardGroups, filesChanged, readOpened, steadyLine, withOpened, workerColor, type BoardGroup, type Lines, type Places } from './fleet-board';
+import { fleetAction, removeMs } from './fleet-shortcuts';
+import { keyHint, onMac } from './shortcuts';
 import { AgentEditor, AgentOptions, AgentStatus, AgentTerms, useAgents } from './fleet-agents';
 
 const fleetPollMs = 1500;
@@ -474,11 +477,60 @@ export function Fleet({ close, openSettings, browsePages, focusTask }: { close: 
     ended.current ??= { before: new Set(taskRows.filter(task => task.status === 'done').map(task => task.id)), since: new Set() };
     for (const task of taskRows) if (task.status === 'done' && !ended.current.before.has(task.id)) ended.current.since.add(task.id);
   }
-  function toggle(task: FleetTask) {
+  function toggle(task: FleetTask, peek = false) {
     if (open === task.id) { setOpen(undefined); return; }
     setOpen(task.id);
-    if (task.status === 'done' && !opened.includes(task.id)) setOpened(withOpened(opened, task.id));
+    // A look with Space leaves the task up for review.
+    if (!peek && task.status === 'done' && !opened.includes(task.id)) setOpened(withOpened(opened, task.id));
   }
+  const stopKeys = onMac() ? 'Meta+X' : 'Control+X';
+  const stopping = useRef<{ id: string; at: number }>();
+  useEffect(() => {
+    if (section !== 'tasks') return;
+    const press = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null, page = document.querySelector('.fleet');
+      if (document.querySelector('[aria-modal="true"], details[open] > .flyout') || target?.closest?.('input, textarea, select, [contenteditable]')) return;
+      if (target && target !== document.body && !page?.contains(target)) return;
+      const action = fleetAction(event, onMac());
+      if (!action) return;
+      const row = target?.closest?.('.fleet-task'), rows = [...document.querySelectorAll<HTMLElement>('.fleet-open')];
+      const at = rows.findIndex(item => row?.contains(item)), task = tasks[at];
+      if (action === 'next' || action === 'previous') {
+        const next = rows[at < 0 ? 0 : at + (action === 'next' ? 1 : -1)];
+        if (next) { event.preventDefault(); next.focus(); next.closest('.fleet-task')!.scrollIntoView({ block: 'nearest' }); }
+        return;
+      }
+      if (!row || !task) return;
+      if (action === 'peek') {
+        // Space presses any other button in the row as usual.
+        if (target !== rows[at]) return;
+        event.preventDefault();
+        toggle(task, true);
+      } else if (action === 'approve') {
+        // The button itself decides, so a key can't answer a card that has only just appeared.
+        if (!task.approval) return;
+        event.preventDefault();
+        row.querySelector<HTMLButtonElement>('.approval-actions .primary')?.click();
+      } else if (action === 'review') {
+        event.preventDefault();
+        const prompt = fleetPromptTarget(task);
+        if (prompt) document.getElementById(prompt)?.focus(); else if (open !== task.id) toggle(task);
+      } else {
+        // With words selected these keys belong to them.
+        const again = stopping.current?.id === task.id && Date.now() - stopping.current.at < removeMs;
+        if (busy && !again || getSelection()?.toString()) return;
+        event.preventDefault();
+        stopping.current = again ? undefined : { id: task.id, at: Date.now() };
+        if (again) {
+          (rows[at + 1] ?? rows[at - 1])?.focus();
+          void run(() => window.orbit.fleetControl(task.id, 'remove'), () => setConfirmation(uiText(en.board_removed, task.title)));
+        } else if (task.status === 'done' || task.status === 'stopped') setConfirmation(uiText(en.board_remove_again, keyHint('Ctrl+X'), task.title));
+        else void run(() => window.orbit.fleetControl(task.id, 'stop'), () => setConfirmation(uiText(en.board_stopped_again, task.title, keyHint('Ctrl+X'))));
+      }
+    };
+    window.addEventListener('keydown', press);
+    return () => window.removeEventListener('keydown', press);
+  });
   const historyWarning = snapshot?.historyWarning;
   const schedules = snapshot?.schedules ?? [];
   const totals = snapshot?.totals;
@@ -706,6 +758,7 @@ export function Fleet({ close, openSettings, browsePages, focusTask }: { close: 
     {section === 'tasks' && <section className="fleet-tasks" aria-label={uiText(en.tasks)}>
       <div className="fleet-list-label">
         <h2>{uiText(en.tasks)}</h2>
+        {tasks.length > 1 && <span className="fleet-hint" aria-hidden="true"><kbd>J</kbd> <kbd>K</kbd> {uiText(en.board_move)}</span>}
         <button type="button" className="fleet-details" aria-controls="fleet-totals" aria-expanded={details}
           onClick={() => setDetails(!details)}>{uiText(en.details)}<Icon name="down" size={15}/></button>
       </div>
@@ -761,12 +814,12 @@ export function Fleet({ close, openSettings, browsePages, focusTask }: { close: 
             {!task.agent && task.spendCapMicros !== undefined && <SpendMeter spent={(task.spentMicros ?? 0) + (task.lostMicros ?? 0)} cap={task.spendCapMicros}/>}
           </div>
           <span className="fleet-row-actions">
-            {group === 'ready' && !shown && <button type="button" className="primary" aria-label={uiText(en.plugin_review, task.title)} onClick={() => toggle(task)}>{uiText(en.review)}</button>}
+            {group === 'ready' && !shown && <button type="button" className="primary" aria-keyshortcuts="R" onClick={() => toggle(task)}><span>{uiText(en.review)}</span><span className="visually-hidden">{' ' + task.title}</span><kbd aria-hidden="true">R</kbd></button>}
             {(!task.group || task.status === 'paused') && !task.question && !task.approval && task.turns.length < fleetLimits.maxTurns && (task.status === 'paused' || task.status === 'needs-attention' || task.status === 'stopped') && <button className="secondary" aria-label={uiText(en.flow_copy_25, task.title)} disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'resume'))}>{uiText(en.resume)}</button>}
             <TaskMenu name={task.title}>
               {(task.status === 'queued' || task.status === 'waiting-key' || task.status === 'running' && !task.healthNote) && <button type="button" aria-label={uiText(en.flow_copy_24, task.title)} disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'pause'))}>{uiText(en.pause)}</button>}
-              {task.status !== 'done' && task.status !== 'stopped' && <button type="button" aria-label={uiText(en.flow_copy_26, task.title)} disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'stop'))}>{uiText(en.stop)}</button>}
-              <button type="button" aria-label={uiText(en.flow_copy_27, task.title)} disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'remove'))}>{uiText(en.remove)}</button>
+              {task.status !== 'done' && task.status !== 'stopped' && <button type="button" aria-keyshortcuts={stopKeys} disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'stop'))}><span>{uiText(en.stop)}</span><span className="visually-hidden">{' ' + task.title}</span><kbd aria-hidden="true">{keyHint('Ctrl+X')}</kbd></button>}
+              <button type="button" disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'remove'))}><span>{uiText(en.remove)}</span><span className="visually-hidden">{' ' + task.title}</span><kbd aria-hidden="true">{uiText(en.board_twice, keyHint('Ctrl+X'))}</kbd></button>
             </TaskMenu>
           </span>
         </header>

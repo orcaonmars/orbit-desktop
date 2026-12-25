@@ -143,6 +143,8 @@ const chinese = new Map<string, string>([
   // Recovery and save warnings
   ['Reload', '重新加载'],
   ['Close', '关闭'],
+  ['1 needs you', '1 个任务需要你'],
+  ['{0} need you', '{0} 个任务需要你'],
   ['Wait', '等待'],
   ['OK', '确定'],
   ['Keep working', '继续工作'],

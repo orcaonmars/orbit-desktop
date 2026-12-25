@@ -1,3 +1,4 @@
+import { needKind } from '../../fleet-needs';
 import { dirname, relative, sep } from 'node:path';
 import { browseTool, browserActionTool, toolDefinitions } from '../tools';
 import { randomUUID } from 'node:crypto';
@@ -239,6 +240,9 @@ export class FleetService {
     await this.#writes.catch(() => undefined);
     await this.#updatePool().catch(this.#onError);
   }
+
+  /** How many tasks wait for an answer. */
+  get waiting() { return this.#fleet.all.filter(needKind).length; }
 
   snapshot(): FleetSnapshot {
     const snapshot = this.#fleet.snapshot();
