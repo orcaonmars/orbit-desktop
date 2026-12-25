@@ -170,7 +170,7 @@ describe('current manual Fleet plan progress', () => {
     const progressed = render({ snapshot: snapshot({ goalRun, tasks: [finished, awaiting] }) });
     expect(progressed).toContain('<p role="status">Plan · 1 of 3 tasks finished</p>');
     expect(progressed).toContain('Review this copy edit');
-    expect(progressed).toContain('>Approve</button>');
+    expect(progressed).toContain('<span>Edit once</span>');
     expect(progressed).not.toContain('Combine into a goal branch');
   });
 
@@ -201,7 +201,7 @@ describe('current manual Fleet plan progress', () => {
     expect(html).toContain('<p role="status">Plan progress unavailable.</p>');
     expect(html).not.toMatch(/Plan · \d+ of \d+ tasks finished/);
     expect(html).toContain('Review this copy edit');
-    expect(html).toContain('>Approve</button>');
+    expect(html).toContain('<span>Edit once</span>');
   });
 
   it.each([
@@ -215,7 +215,7 @@ describe('current manual Fleet plan progress', () => {
     expect(html).not.toMatch(/Plan · \d+ of \d+ tasks finished/);
     expect(html).toContain(detail);
     expect(html).toContain('Review this copy edit');
-    expect(html).toContain('>Approve</button>');
+    expect(html).toContain('<span>Edit once</span>');
   });
 
   it('renders the same verified and unavailable statuses in Simplified Chinese', async () => {
@@ -258,7 +258,7 @@ describe('current manual Fleet plan reviews', () => {
     expect(reviews).toContain('Go to task 1');
     expect(reviews).toContain('Go to task 2');
     expect(reviews.indexOf('Go to task 1')).toBeLessThan(reviews.indexOf('Go to task 2'));
-    expect(reviews).not.toMatch(/Go to task 3|Which sample\?|Sample only|>Approve</);
+    expect(reviews).not.toMatch(/Go to task 3|Which sample\?|Sample only|<kbd/);
     expect(html).toContain('Approval for Task old-review');
   });
 
@@ -437,7 +437,7 @@ describe('fleet tasks', () => {
     expect(article(html, 'Task waiting')).toContain('<b>Waiting for a key</b>');
     expect(article(html, 'Task stop')).toContain('<b>Stopped</b>');
     expect(article(html, 'Task question')).toContain('Which day?');
-    expect(article(html, 'Task review')).toContain('>Decline</button>');
+    expect(article(html, 'Task review')).toContain('<span>Don’t allow</span>');
   });
 
   it('names distinct queue, start and stop states for screen readers as well as sighted readers', () => {
@@ -560,14 +560,14 @@ describe('fleet tasks', () => {
     expect(next).toContain('<button class="primary" disabled="">Send answer</button>');
   });
 
-  it('shows a change waiting for approval with approve and decline', () => {
+  it('shows a change waiting for approval with a yes and a no', () => {
     const html = render({ snapshot: snapshot({ tasks: [task('a', 'needs-attention', { workspace: 'C:\\work\\site', approval: {
       id: 'ap1', kind: 'run_command', summary: 'Run a command', detail: 'npm test', params: {}, requestedAt: 1,
     } })] }) });
     const row = article(html, 'Task a');
-    expect(row).toContain('<strong>Run a command</strong><pre>npm test</pre>');
-    expect(row).toContain('>Approve</button>');
-    expect(row).toContain('>Decline</button>');
+    expect(row).toContain('<pre class="scroll">npm test</pre>');
+    expect(row).toContain('<span>Run once</span>');
+    expect(row).toContain('<span>Don’t run</span>');
     expect(row).toContain('Changes wait for your approval.');
     const auto = article(render({ snapshot: snapshot({ tasks: [task('a', 'running', { workspace: 'C:\\work\\site', autonomy: 'auto' })] }) }), 'Task a');
     expect(auto).toContain('Changes apply automatically.');
@@ -696,7 +696,7 @@ describe('a task for an agent program', () => {
       agent: { id: 'gemini', name: 'Gemini CLI', ownBill: true, latest: '<b>Reading</b>', changed: { count: 1, paths: ['a<i>.md'], link: 'out' }, notes: [{ at: 1, title: '<img>', answer: 'refused', reason: 'Blocked.' }] },
       approval: { id: 'p', kind: 'agent', summary: 'Gemini CLI wants to run a command', detail: 'npm test', params: {}, requestedAt: 1 } });
     const html = render({ snapshot: snapshot({ tasks: [one] }) });
-    for (const part of ['Billed by the agent’s own account. The spending cap doesn’t cover it.', 'without asking', '&lt;b&gt;Reading&lt;/b&gt;', 'a&lt;i&gt;.md', 'Refused by Orbit: <bdi>&lt;img&gt;</bdi> · Blocked.', 'It acts by itself after you approve', 'leads out of this task']) expect(html).toContain(part);
+    for (const part of ['Billed by the agent’s own account. The spending cap doesn’t cover it.', 'without asking', '&lt;b&gt;Reading&lt;/b&gt;', 'a&lt;i&gt;.md', 'Refused by Orbit: <bdi>&lt;img&gt;</bdi> · Blocked.', 'It acts by itself after your yes', 'leads out of this task']) expect(html).toContain(part);
     for (const part of ['Changes wait for your approval', 'Keep as branch', 'US$0.00 of']) expect(html).not.toContain(part);
   });
 });

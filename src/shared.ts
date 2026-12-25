@@ -730,7 +730,7 @@ export interface Orbit {
   /** Saves a schedule that starts the task again and again while Orbit is open. */
   fleetCreateSchedule(input: Parameters<Orbit['fleetCreateTask']>[0] & { repeat: ScheduleRepeat; time: string; day?: number }): Promise<Reply<FleetSchedule>>;
   fleetScheduleControl(id: string, action: 'enable' | 'disable' | 'run' | 'remove'): Promise<Reply<void>>;
-  fleetDecide(id: string, approvalId: string, approved: boolean): Promise<Reply<void>>;
+  fleetDecide(id: string, approvalId: string, approved: boolean, note?: string): Promise<Reply<void>>;
   fleetCheckGoal(plan: import('./fleet-plan').FleetPlan, model: string): Promise<Reply<FleetGoalCheckResult>>;
   fleetForgetGoal(): Promise<Reply<void>>;
   fleetLeadDraft(action: 'enable' | 'disable' | 'save' | 'open' | 'remove', displayRevision?: string):

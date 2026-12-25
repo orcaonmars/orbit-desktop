@@ -22,7 +22,7 @@ export function approvalKey(event: Press, where: { typing: boolean; draft: boole
 }
 
 /** The numbered answers to a request. A risky one takes a second yes. */
-export function ApprovalActions({ feedback, setFeedback, confirming, setConfirming, requiresConfirmation, decide, approvalLabel, rejectLabel, noSelection, risks, command, standing, draft = false, escape = false }: {
+export function ApprovalActions({ feedback, setFeedback, confirming, setConfirming, requiresConfirmation, decide, approvalLabel, rejectLabel, noSelection, risks, command, standing, draft = false, escape = false, scoped = false, busy = false, noteLabel = uiText(en.approval_note) }: {
   feedback?: string; setFeedback: (value?: string) => void; confirming: boolean;
   setConfirming: (value: boolean) => void; requiresConfirmation: boolean;
   decide: (approved: boolean, confirmRisk?: boolean) => void;
@@ -35,6 +35,10 @@ export function ApprovalActions({ feedback, setFeedback, confirming, setConfirmi
   draft?: boolean;
   /** Nothing else is open that Escape would close first. */
   escape?: boolean;
+  /** One of several cards: it takes no focus by itself, and keys count only inside it. */
+  scoped?: boolean; busy?: boolean;
+  /** What the note asks for. Without one there is no note. */
+  noteLabel?: string | null;
 }) {
   const id = useId();
   const group = useRef<HTMLDivElement>(null);
@@ -48,7 +52,7 @@ export function ApprovalActions({ feedback, setFeedback, confirming, setConfirmi
     since.current = performance.now();
     const active = document.activeElement;
     // Take the focus only from an empty message box, the chat just opened or nothing, never from something in use.
-    if (!draft && (!active || active === document.body || active.id === 'message-box' || active.matches('.chat-history-title'))) approve.current?.focus({ preventScroll: true });
+    if (!scoped && !draft && (!active || active === document.body || active.id === 'message-box' || active.matches('.chat-history-title'))) approve.current?.focus({ preventScroll: true });
   }, []);
   useEffect(() => {
     if (!returnFocus.current || checkingRisk) return;
@@ -59,6 +63,7 @@ export function ApprovalActions({ feedback, setFeedback, confirming, setConfirmi
     const press = (event: KeyboardEvent) => {
       if (document.querySelector('[aria-modal="true"], details[open] > .flyout')) return;
       const target = event.target as HTMLElement | null;
+      if (busy || scoped && !group.current?.closest('.approval')?.contains(target)) return;
       // Escape is a no also from the empty message box. A number typed there is a message.
       const typing = Boolean(target?.closest?.('input, textarea, select, [contenteditable]')) && !(event.key === 'Escape' && target?.id === 'message-box');
       const answer = approvalKey(event, { typing, draft, confirming: checkingRisk, escape, age: performance.now() - since.current, standing: Boolean(standing) });
@@ -82,19 +87,19 @@ export function ApprovalActions({ feedback, setFeedback, confirming, setConfirmi
       // The ends hold, so holding a key can't come round to the other answer.
       rows[rows.indexOf(event.target as HTMLButtonElement) + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
     }}>
-      <button type="button" className="primary" ref={approve} disabled={checkingRisk || noSelection} aria-keyshortcuts="1"
+      <button type="button" className="primary" ref={approve} disabled={checkingRisk || noSelection || busy} aria-keyshortcuts="1"
         onClick={event => { if (settled(event)) yes(); }}><span>{approvalLabel ?? uiText(en.approval_allow_once)}</span><kbd aria-hidden="true">1</kbd></button>
       {standing && !requiresConfirmation && <button type="button" className="secondary" aria-keyshortcuts="2"
         onClick={event => { if (settled(event)) standing.allow(); }}><span>{standing.label}</span><kbd aria-hidden="true">2</kbd></button>}
-      <button type="button" className="secondary" disabled={checkingRisk} aria-keyshortcuts={escape ? '3 Escape' : '3'}
+      <button type="button" className="secondary" disabled={checkingRisk || busy} aria-keyshortcuts={escape ? '3 Escape' : '3'}
         onClick={event => { if (settled(event)) decide(false); }}><span>{rejectLabel ?? uiText(en.approval_dont_allow)}</span><kbd aria-hidden="true">3</kbd></button>
-      <textarea id={id + '-note'} className="approval-note" aria-label={uiText(en.approval_note)} placeholder={uiText(en.approval_note)}
+      {noteLabel !== null && <textarea id={id + '-note'} className="approval-note" aria-label={noteLabel} placeholder={noteLabel}
         rows={1} maxLength={2000} value={feedback ?? ''} disabled={checkingRisk} onChange={event => setFeedback(event.target.value || undefined)}
         onKeyDown={event => {
-          if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || !feedback?.trim()) return;
+          if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || busy || !feedback?.trim()) return;
           event.preventDefault();
           decide(false);
-        }}/>
+        }}/>}
     </div>
     {draft && <p className="approval-hint" role="status">{uiText(en.approval_clear_message)}</p>}
     {checkingRisk && <div className="risk-confirm" role="alertdialog" aria-label={uiText(en.confirm_risky_command)}

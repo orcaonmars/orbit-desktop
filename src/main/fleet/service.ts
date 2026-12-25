@@ -905,14 +905,18 @@ export class FleetService {
     this.#pages.clear();
   }
 
-  /** Answers the change or command waiting on a task. Approved steps run in the background. */
-  approve(id: unknown, approvalId: unknown, approved: unknown) {
+  /** Answers the change or command waiting on a task. Approved steps run in the background. A note goes along with a no. */
+  approve(id: unknown, approvalId: unknown, approved: unknown, note = '') {
     if (typeof id !== 'string') throw new Error('That task is no longer in the fleet.');
     this.#checkOpen(id);
     const approval = this.#fleet.approvalOf(id);
     if (!approval || approval.id !== approvalId) throw new Error('Nothing is waiting for approval on that task.');
     // The agent does it by itself, so Orbit runs nothing here.
-    if (approval.kind === 'agent') return this.#fleet.answerAgent(id, approval.id, approved === true);
+    if (approval.kind === 'agent') {
+      // Agents take only a yes or a no. The note reaches them as guidance once they finish the turn they are in.
+      if (approved !== true && note.trim()) this.#fleet.steer(id, note);
+      return this.#fleet.answerAgent(id, approval.id, approved === true);
+    }
     const task = this.#fleet.require(id);
     const url = task.readPage;
     if (url) {
@@ -932,7 +936,7 @@ export class FleetService {
       return;
     }
     if (approved !== true) {
-      this.#fleet.continueWith(id, 'The owner declined this step. Choose another approach, or finish.');
+      this.#fleet.continueWith(id, note.trim() ? 'The owner declined this step and wrote: ' + note.trim() : 'The owner declined this step. Choose another approach, or finish.');
       return;
     }
     const snapshot = { ...task, approval };

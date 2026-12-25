@@ -2745,12 +2745,12 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('fleetRemoveKey', id => requireFleet().removeKey(id));
   channel('fleetCheckServer', (host, path) => { onPc(); return requireFleet().checkServer(host, path); });
   channel('fleetCreateTask', input => requireFleet().createTask((input ?? {}) as Parameters<FleetService['createTask']>[0]));
-  channel('fleetDecide', (id, approvalId, approved) => {
+  channel('fleetDecide', (id, approvalId, approved, note) => {
     const owner = requireFleet();
     if (approved === true && owner.hasPlanReview(id) && !window?.isFocused()) throw new Error('Review this change on the PC first.');
     if (approved === true && owner.hasPageReview(id) && !window?.isFocused()) throw new Error('Review this page on the PC first.');
     if (approved === true && owner.hasAgentRequest(id) && !window?.isFocused()) throw new Error('Review this request on the PC first.');
-    return owner.approve(id, approvalId, approved);
+    return owner.approve(id, approvalId, approved, note === undefined ? '' : expectText(note, 2000, true));
   });
   channel('fleetCheckGoal', (plan, model) => {
     if (!window?.isFocused()) throw new Error('Check this plan on the PC.');
