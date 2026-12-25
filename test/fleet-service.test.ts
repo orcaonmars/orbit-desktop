@@ -104,6 +104,7 @@ it('rotates on Retry-After, receives a native question and returns the answer on
     forget: async id => { keys.delete(id); },
   } });
   const requests: RequestInit[] = [];
+  let clock: { mockRestore(): void } | undefined;
   vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
     requests.push(init);
     if (requests.length === 1) return new Response(null, { status: 429, headers: { 'Retry-After': '60' } });
@@ -125,11 +126,15 @@ it('rotates on Retry-After, receives a native question and returns the answer on
     expect(JSON.parse(String(requests[1].body)).tools).toContainEqual(expect.objectContaining({
       function: expect.objectContaining({ name: 'ask_user' }),
     }));
+    // The owner took a while to answer, so the end of this run is worth a call.
+    const now = Date.now;
+    clock = vi.spyOn(Date, 'now').mockImplementation(() => now() + 25_000);
     service.answer(task.id, 'guide.md', service.snapshot().tasks[0].questionRevision);
     await vi.waitFor(() => expect(service.snapshot().tasks[0].status).toBe('done'), { timeout: 5000 });
     expect(String(requests[2].body).match(/guide\.md/g)).toHaveLength(1);
-    expect(finished.mock.calls.map(([notice]) => notice)).toEqual([{ kind: 'done', title: task.title, files: 0 }]);
+    expect(finished.mock.calls.map(([notice]) => notice)).toEqual([{ kind: 'done', target: { task: task.id }, title: task.title, body: 'Reviewed.' }]);
   } finally {
+    clock?.mockRestore();
     await service.dispose();
     vi.unstubAllGlobals();
     await rm(directory, { recursive: true, force: true, maxRetries: 3 });
