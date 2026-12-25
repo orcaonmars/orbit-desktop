@@ -2956,6 +2956,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('fleetCreateSchedule', input => requireFleet().createSchedule((input ?? {}) as Parameters<FleetService['createSchedule']>[0]));
   channel('fleetScheduleControl', (id, action) => requireFleet().controlSchedule(id, action));
   channel('fleetFinishCopy', (id, mode) => requireFleet().finishCopy(id, mode));
+  channel('fleetRestoreCopy', id => requireFleet().restoreCopy(id));
   channel('fleetConcurrency', value => requireFleet().setConcurrency(value));
   channel('mcpStatus', () => fixtureMode ? { servers: [{ name: 'Field guide', command: 'guide', tools: ['lookup', 'tides'] },
     { name: 'Team docs', command: 'https://docs.example.com/mcp', transport: 'http', signIn: 'needed', error: 'Team docs needs you to sign in. Choose Sign in in Settings, then approve Orbit in your browser.' }], problems: [] } : requireMcp().status());

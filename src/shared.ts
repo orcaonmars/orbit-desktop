@@ -761,6 +761,7 @@ export interface Orbit {
   /** Connects once with the owner's own ssh and gives the folder's real path there. */
   fleetCheckServer(host: string, path: string): Promise<Reply<import('./fleet-types').FleetServer>>;
   /** Ends a fleet task's separate copy: keep its work on the branch, or discard both. */
+  fleetRestoreCopy(id: string): Promise<Reply<void>>;
   fleetFinishCopy(id: string, mode: 'keep' | 'discard'): Promise<Reply<{ branch: string; committed: boolean }>>;
   /** Saves a schedule that starts the task again and again while Orbit is open. */
   fleetCreateSchedule(input: Parameters<Orbit['fleetCreateTask']>[0] & { repeat: ScheduleRepeat; time: string; day?: number }): Promise<Reply<FleetSchedule>>;

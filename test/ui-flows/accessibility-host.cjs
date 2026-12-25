@@ -89,6 +89,8 @@ const agentTask = { ...tasks[0], id: 'fx-agent', title: 'Tidy the tide notes', p
 const preparedTasks = [
   { ...agentTask, id: 'fx-prepared', title: 'Serve the field guide', agent: undefined, approval: undefined, provider: 'openai', model: 'gpt-5-mini', status: 'running', environment: { setup: 'done', services: [{ command: 'npm.cmd run dev', state: 'running' }, { command: 'npm.cmd run worker', state: 'ended', exitCode: 1, output: 'Cannot find module queue' }] } },
   { ...agentTask, id: 'fx-unprepared', title: 'Check the guide links', agent: undefined, approval: undefined, provider: 'openai', model: 'gpt-5-mini', error: 'The setup command “npm.cmd ci” failed. Nothing was sent to a model. Fix it, then choose Resume.', environment: { setup: 'failed', output: 'npm error code E404' } },
+  { ...agentTask, id: 'fx-away', title: 'Sort the photo captions', agent: undefined, approval: undefined, provider: 'openai', model: 'gpt-5-mini', status: 'done', health: 'finished', workspace: undefined, worktree: undefined,
+    healthNote: 'Work kept on branch orbit/sort-the-photo-captions-4f21aa. Its copy was put away to make room for newer ones.', keptCopy: { root: 'D:\\Orbit\\old', branch: 'orbit/sort-the-photo-captions-4f21aa', source: 'D:\\Projects\\guide', inner: '' } }
 ];
 const schedule = { id: 'weekly', title: 'Weekly tide summary', repeat: 'weekly', time: '09:00', day: 1, enabled: true, createdAt: now - 9e8, nextRun: now + 9e7,
   task: { goal: 'Summarize the tide notes.', provider: 'openai', model: 'gpt-5-mini', maxTurns: 10, spendCapUsd: 1 },

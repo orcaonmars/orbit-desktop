@@ -335,6 +335,8 @@ Open **Add guidance** on a task that is still working, write a short note such a
 
 When a folder task's folder is inside a Git repository, tick **Work in a separate copy**. Fleet makes a Git worktree on a new `orbit/` branch from the folder's last commit, so tasks running side by side never edit the same files. Uncommitted changes in your folder are not included. When the task is not running, **Keep as branch** commits what is left and removes the copy; **Discard copy** removes the copy and its branch. Removing the task keeps its work on the branch.
 
+Fleet keeps the 15 newest copies. When there are more, it puts away the oldest finished ones: what is left is committed to the task's branch, then the folder is removed. A copy stays if its task isn't finished, if one of its files is open, or if it holds a file that Git ignores and a build doesn't make again, such as `.env`. **Restore copy** on the task brings the folder back from its branch, also after **Keep as branch**.
+
 Each running task gets a port of its own in `PORT`, so two tasks can start the same project's server at once. A separate copy installs its own packages, and downloads for npm, pnpm, Yarn, pip, uv, NuGet, Gradle, Go and Cargo go to a temporary folder that Orbit removes with the copy. The first install in a new copy therefore takes longer. `ORBIT_DATA` holds the path of a folder for the task's databases and other files, which goes with the copy too.
 
 **Setup, variables and services for this project** appears in **New task** once a folder is chosen and the task works in a separate copy. Orbit saves these settings on this PC for that folder. It never reads them from the project's files.

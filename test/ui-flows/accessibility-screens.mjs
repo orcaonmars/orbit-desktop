@@ -205,6 +205,7 @@ export const screens = {
     await fleet(page, 'create'); await button(page, 'Choose folder').click(); await page.getByLabel('Work in a separate copy').check(); await unfold(page);
     await page.getByLabel('Variables, one NAME=value per line').fill('no value'); await button(page, 'Save for this project').click(); await visible(page.getByText('Write each variable once, as NAME=value.'));
   } },
+  'fleet, a copy put away': { route: 'fleet', scene: 'fleet-prepared', open: async page => { await fleet(page, 'tasks'); const row = button(page, 'Restore the copy of Sort the photo captions'); await visible(row); await row.scrollIntoViewIfNeeded(); } },
   'fleet, prepared copies': { route: 'fleet', scene: 'fleet-prepared', open: async page => { await fleet(page, 'tasks'); await visible(page.getByText('Ended with code 1')); await unfold(page); } },
   'fleet, server folder': { route: 'fleet', scene: 'fleet', open: async page => {
     await fleet(page, 'create'); await button(page, 'Use a folder on a server').click();

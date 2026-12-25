@@ -306,6 +306,7 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
     ...(typeof task.workspace === 'string' && task.workspace ? { workspace: text(task.workspace, 1024) } : {}),
     ...(typeof task.workspace === 'string' && task.workspace && worktreeOf(task.worktree) ? { worktree: worktreeOf(task.worktree) } : {}),
     ...(task.workspace && worktreeOf(task.worktree) && task.environment?.setup === 'done' ? { environment: { setup: 'done' as const } } : {}),
+    ...(!task.workspace && status === 'done' && keptCopyOf(task.keptCopy)),
     ...endedSourceOf(task, status),
     autonomy: !uncertain && task.autonomy === 'auto' && typeof task.workspaceId === 'string' && /^\d+:\d+$/.test(task.workspaceId) ? 'auto' : 'review',
     ...(task.browse === 'ask' || task.browse === 'allow' ? { browse: uncertain ? 'ask' as const : task.browse } : {}),
@@ -361,6 +362,12 @@ function worktreeOf(value: unknown): FleetWorktree | undefined {
   if (typeof root !== 'string' || !root || root.length > 1024 || typeof source !== 'string' || !source || source.length > 1024) return undefined;
   if (typeof branch !== 'string' || !/^orbit\/[a-z0-9-]{1,60}$/.test(branch)) return undefined;
   return { root, branch, source };
+}
+
+function keptCopyOf(value: unknown): Pick<FleetTask, 'keptCopy'> | undefined {
+  const worktree = worktreeOf(value), inner = (value as { inner?: unknown } | undefined)?.inner;
+  if (!worktree || typeof inner !== 'string' || inner.length > 1024 || inner.split('/').some(part => part === '..' || part === '.') || /[\\:\0]/.test(inner)) return undefined;
+  return { keptCopy: { ...worktree, inner } };
 }
 
 const runResults: FleetScheduleRun['result'][] = ['started', 'skipped', 'failed'];

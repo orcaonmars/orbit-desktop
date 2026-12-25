@@ -257,6 +257,7 @@ const orbit: Orbit = {
   fleetControl: (id, action) => ipcRenderer.invoke('orbit:fleetControl', id, action),
   fleetCreateSchedule: input => ipcRenderer.invoke('orbit:fleetCreateSchedule', input),
   fleetScheduleControl: (id, action) => ipcRenderer.invoke('orbit:fleetScheduleControl', id, action),
+  fleetRestoreCopy: id => ipcRenderer.invoke('orbit:fleetRestoreCopy', id),
   fleetFinishCopy: (id, mode) => ipcRenderer.invoke('orbit:fleetFinishCopy', id, mode),
   fleetDecide: (id, approvalId, approved, note) => ipcRenderer.invoke('orbit:fleetDecide', id, approvalId, approved, note),
   fleetCheckGoal: (plan, model) => ipcRenderer.invoke('orbit:fleetCheckGoal', plan, model),
