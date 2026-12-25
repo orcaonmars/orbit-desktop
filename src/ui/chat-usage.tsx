@@ -68,7 +68,7 @@ function telemetry(message: Message, usage: ReplyUsage) {
   if (message.role !== 'assistant' || message.notice || message.toolCalls?.length || message.status !== 'done') return;
   const spent = usage.costUnknown ? money(usage) : [usage.estimatedUsd !== undefined && '$' + short(usage.estimatedUsd),
     usage.credits !== undefined && uiText(en.label_0_credits, short(usage.credits))].filter(Boolean).join(' · ');
-  const facts = [usage.total !== undefined && uiText(en.label_0_tokens, quantity(usage.total)), spent, time(message.replyMs)].filter(Boolean);
+  const facts = [usage.total !== undefined && uiText(en.label_0_tokens, quantity(usage.total)), spent, !message.workedMs && time(message.replyMs)].filter(Boolean);
   return facts.join(' · ') || undefined;
 }
 

@@ -1,4 +1,4 @@
-import { WaitingLine, WaitingMark } from '../src/ui/waiting';
+import { WorkingLine } from '../src/ui/working-line';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -79,7 +79,7 @@ describe('reasoning disclosure', () => {
   });
 
   it('shows no toggle and one live region while still thinking', () => {
-    const html = renderToStaticMarkup(<><WaitingMark run={{}} writing/><WaitingLine run={{}} shown/></>);
+    const html = renderToStaticMarkup(<WorkingLine run={{}}/>);
     expect(html).not.toContain('<button');
     expect(html.match(/role="status"/g)).toHaveLength(1);
   });

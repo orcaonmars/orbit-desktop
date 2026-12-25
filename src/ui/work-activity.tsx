@@ -14,7 +14,7 @@ export function activitySummary(steps: readonly ToolStep[]) {
   return { total: steps.length, completed, awaiting, running, problems };
 }
 
-const short = (value: unknown, max = 60) => { const text = String(value ?? '').replace(/\s+/g, ' ').trim(); return text.length > max ? text.slice(0, max - 1) + '…' : text; };
+export const short = (value: unknown, max = 60) => { const text = String(value ?? '').replace(/\s+/g, ' ').trim(); return text.length > max ? text.slice(0, max - 1) + '…' : text; };
 
 /** The site of a web address, for step titles and approval cards. */
 export function siteName(value: unknown) {
@@ -22,7 +22,7 @@ export function siteName(value: unknown) {
 }
 
 /** The words inside a control line such as [3] button "Search", for titles. */
-function controlName(line: unknown) {
+export function controlName(line: unknown) {
   const match = /"([^"]*)"/.exec(String(line ?? ''));
   return match ? '“' + short(match[1], 40) + '”' : uiText(en.activity_unnamed_control);
 }

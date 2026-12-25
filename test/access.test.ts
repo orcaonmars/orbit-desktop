@@ -78,6 +78,21 @@ describe('the tools each level lets through', () => {
     expect(steps.some(step => /approved|pending/.test(step))).toBe(false);
     expect(await notes()).toBe('old');
   });
+  it('goes on counting the work of a turn after an approval', async () => {
+    const scope = await Workspace.open(folder);
+    const connection: Connection = { id: 'local', kind: 'custom', name: 'Local', model: 'local', url: 'http://127.0.0.1:' + (server.address() as AddressInfo).port + '/v1' };
+    const thread: Thread = { id: randomUUID(), title: 'Task', updated: 0, mode: 'act', connectionId: 'local', workspace: scope.directory, workspaceId: scope.id,
+      messages: [{ id: 'q', role: 'user', text: 'Go', status: 'done' }] };
+    const data = { ...defaultData(), connections: [connection], threads: [thread] };
+    const go = () => respond(thread, connection, undefined, () => {}, { data, controller: new AbortController(), stream: streamChat, save: async () => {}, prompt: async () => 'Work.' }, { worked: 60_000 });
+    calls = [command];
+    await go();
+    expect(thread.workedMs).toBeGreaterThanOrEqual(60_000);
+    thread.steps![0].status = 'approved';
+    await go();
+    expect(thread.workedMs).toBeUndefined();
+    expect(thread.messages.at(-1)!.workedMs).toBeGreaterThanOrEqual(60_000);
+  });
   it('asks before every edit and command in Ask first', async () => {
     expect(await run('act', 'ask', edit)).toEqual(['edit_file pending']);
     expect(await run('act', 'ask', write)).toEqual(['write_file pending']);

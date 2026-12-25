@@ -1,8 +1,7 @@
-import { useSyncExternalStore } from 'react';
 import { subscribeLocale, localeVersion } from './locale';
 import * as en from './locales/en';
 import { message as uiText } from './locale';
-import { lazy, memo, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { lazy, memo, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Options } from 'react-markdown';
 import { answerLink } from '../answer-links';
 import { drawingKind } from '../drawing-kind';
@@ -71,14 +70,24 @@ export function Mark({ size = 22, orbiting = false }: { size?: number; orbiting?
   </svg></span>;
 }
 
-/** Runs round the edge of Stop. A tilted orbit would cross the icon inside it. */
-export const StopRing = () => <svg className="stop-ring" aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none">
-  <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth=".7"/>
-  <g><circle cx="17" cy="3.34" r="1.25" fill="currentColor"/></g>
-</svg>;
+/** Every mark that could turn. Only the first one does, so a window never has two moving at once. */
+const turning: object[] = [];
+const turns = new Set<() => void>();
+// Nothing turns behind another window or in the tray.
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.documentElement.toggleAttribute('data-unseen', document.hidden));
+const onTurn = (tell: () => void) => { turns.add(tell); return () => { turns.delete(tell); }; };
 
-export function OrbitIndicator({ writing = false, size = 22, quiet }: { writing?: boolean; size?: number; quiet?: boolean }) {
-  return <span className="orbit-indicator" role={quiet ? 'img' : 'status'} aria-label={writing ? uiText(en.orbit_is_writing) : uiText(en.thinking)}>
+export function OrbitIndicator({ writing = false, size = 22, quiet, first }: { writing?: boolean; size?: number; quiet?: boolean;
+  /** Turns even when another mark was here before it. */
+  first?: boolean }) {
+  const [self] = useState(() => ({}));
+  useLayoutEffect(() => {
+    if (first) turning.unshift(self); else turning.push(self);
+    turns.forEach(tell => tell());
+    return () => { turning.splice(turning.indexOf(self), 1); turns.forEach(tell => tell()); };
+  }, []);
+  const rests = useSyncExternalStore(onTurn, () => turning.length > 0 && turning[0] !== self, () => false);
+  return <span className={'orbit-indicator' + (rests ? ' rests' : '')} role={quiet ? 'img' : 'status'} aria-label={writing ? uiText(en.orbit_is_writing) : uiText(en.thinking)}>
     <Mark size={size} orbiting/><span className="orbit-fallback" aria-hidden="true">{writing ? uiText(en.writing) : uiText(en.thinking)}</span>
   </span>;
 }

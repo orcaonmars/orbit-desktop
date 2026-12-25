@@ -97,6 +97,7 @@ const schedule = { id: 'weekly', title: 'Weekly tide summary', repeat: 'weekly',
 const replies = {
   error: { status: 'error', text: '', error: 'The provider rejected the API key. Check the key in Settings, then try again.' },
   stopped: { status: 'cancelled', text: 'Visit around low' },
+  worked: { workedMs: 125_000 },
 };
 
 module.exports = ({ app, state, phone, replace, send }) => {
@@ -185,6 +186,12 @@ module.exports = ({ app, state, phone, replace, send }) => {
   replace('send', async (id, text) => {
     const chat = thread(id), messageId = 'streamed';
     if (scene === 'send-error') throw new Error('Orbit could not save the reply.');
+    if (scene === 'step') {
+      const step = { name: 'run_command', params: { command: 'npm test -- --reporter dot' }, count: 1 };
+      send('stream', { threadId: id, messageId, step });
+      await new Promise(done => { release = done; });
+      send('stream', { threadId: id, messageId, step: { ...step, ended: Date.now() } });
+    }
     await new Promise(done => {
       release = done;
       setTimeout(() => send('stream', { threadId: id, messageId, delta: 'Visit around **low tide**. Bring a notebook and ' }), 60);

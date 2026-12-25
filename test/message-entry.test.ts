@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { restingPath } from '../src/ui/motion';
 import { enteringMessages, finishedReply, unpaintedEntries } from '../src/ui/use-message-entry';
 
 const before = { user: 'question', reply: 'answer' };
@@ -36,20 +35,6 @@ describe('chat entrances', () => {
     expect(finishedReply(stream, { ...done, thread: 'b' })).toBe(false);
     expect(finishedReply({ ...stream, thread: 'b' }, done)).toBe(false);
     expect(finishedReply(send, stream)).toBe(false);
-  });
-
-  it('takes the dot from where it is to the right end, forwards and slowing down', () => {
-    const points = (turn: number) => restingPath(turn).map(value => value.match(/-?[\d.]+/g)!.map(Number));
-    expect(points(0)[0]).toEqual([9.6, 0]);
-    expect(points(.25)[0]).toEqual([0, 4]);
-    for (const turn of [0, .25, .5, .99]) {
-      const path = points(turn);
-      expect(path.at(-1)![0]).toBeCloseTo(9.6);
-      expect(path.at(-1)![1]).toBeCloseTo(0);
-      const first = Math.hypot(path[1][0] - path[0][0], path[1][1] - path[0][1]);
-      const last = Math.hypot(path.at(-1)![0] - path.at(-2)![0], path.at(-1)![1] - path.at(-2)![1]);
-      expect(last).toBeLessThanOrEqual(first);
-    }
   });
 
   it('allows no saved movement on failure, prior history or navigation', () => {

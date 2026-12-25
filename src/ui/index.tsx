@@ -9,7 +9,7 @@ import { accessOf, type Access } from '../access';
 import { acceptedPlan, planGoal, readPlan } from '../plan';
 import { EditOffer, GrantChips, useAllowed } from './grants';
 import { FullAccessDialog, ModeChips } from './mode-chips';
-import { Icon, Mark, RenderMessage, SettingsRow, StopRing, ThoughtLine, type IconName } from './visuals';
+import { Icon, Mark, RenderMessage, SettingsRow, ThoughtLine, type IconName } from './visuals';
 import { chatGroupLabel, groupChats } from './groups';
 import { ModelMenu } from './model-menu';
 import { EmptyChat, EmptyTask, modelTitle } from './empty-chat';
@@ -61,6 +61,7 @@ function ReplyWatch({ message, settings, retryAt, resend, provider }: { message:
 }
 import { ContextRing, StepStatus } from './utility-panels';
 import { WorkActivity, stepTitle } from './work-activity';
+import type { Run } from './working-line';
 import { isVisualLibrary } from '../visual';
 import { canvasVersions, codeCanvases, latestCanvas, replyCanvas, type CanvasItem } from './canvas-content';
 import { ChangePreview } from './diff';
@@ -120,8 +121,8 @@ const Canvas = lazy(() => import('./canvas').then(({ Canvas }) => ({ default: Ca
 const FindBar = lazy(() => import('./find-bar'));
 const ShortcutsSheet = lazy(() => import('./shortcuts-sheet'));
 const Onboarding = lazy(() => import('./onboarding').then(({ Onboarding }) => ({ default: Onboarding })));
-const WaitingMark = lazy(() => import('./waiting').then(({ WaitingMark }) => ({ default: WaitingMark })));
-const WaitingLine = lazy(() => import('./waiting').then(({ WaitingLine }) => ({ default: WaitingLine })));
+const WorkingLine = lazy(() => import('./working-line').then(({ WorkingLine }) => ({ default: WorkingLine })));
+const WorkedFor = lazy(() => import('./working-line').then(({ WorkedFor }) => ({ default: WorkedFor })));
 const ImageViewer = lazy(() => import('./image-viewer').then(({ ImageViewer }) => ({ default: ImageViewer })));
 const Palette = lazy(() => import('./palette').then(({ Palette }) => ({ default: Palette })));
 const TaskControls = lazy(() => import('./task-controls').then(({ TaskControls }) => ({ default: TaskControls })));
@@ -256,7 +257,8 @@ function App() {
   const fileInput = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
   const log = useRef<HTMLDivElement>(null);
-  const stream = useRef({ frame: 0, text: '', thinking: '', threadId: '' });
+  const stream = useRef<{ frame: number; text: string; thinking: string; threadId: string } & Run>({ frame: 0, text: '', thinking: '', threadId: '' });
+  const lineNeeded = useRef(false);
   const thread = data.threads.find(item => item.id === active);
   useLayoutEffect(() => {
     activeThreadRef.current = active;
@@ -418,6 +420,7 @@ function App() {
   }, []);
   useEffect(() => { if (view !== 'thread') setCanvas(undefined); }, [view]);
   const visiblePending = Boolean(pendingAction && pendingAction === active);
+  lineNeeded.current ||= visiblePending;
   const mode = thread?.mode ?? 'chat';
   const photoDraft = !visiblePending && mode === 'chat' && uploadDraft.rows.length > 0
     && uploadDraft.rows.every(row => row.file?.kind === 'image' && !row.error);
@@ -540,6 +543,8 @@ function App() {
       if (event.watch) setWatch(event.watch);
       if (event.photoProgress || event.done) setPhotoProgress(event.photoProgress);
       if (event.waiting !== undefined || event.done) setWaitingForModel(event.waiting === true);
+      if (event.step) stream.current.step = event.step;
+      if (event.delta) stream.current.wrote = Date.now();
       stream.current.text += event.delta ?? '';
       stream.current.thinking += event.thinking ?? '';
       if (!stream.current.frame) stream.current.frame = requestAnimationFrame(() => {
@@ -1276,6 +1281,7 @@ function App() {
     setStreamThinking('');
     setCommandOutput('');
     setRunningCommand(approved && step.name === 'run_command');
+    stream.current.before = thread.workedMs;
     setStreamText(''); setPending(thread.id); setStatus('');
     const result = await Promise.resolve(approved ? review?.selection?.(thread.id) : undefined)
       .then(selection => standing ? window.orbit.allowInProject(thread.id, step.id, feedback) : window.orbit.decideTool(thread.id, step.id, approved, feedback, confirmRisk, selection, pageReceipt))
@@ -1981,6 +1987,7 @@ function App() {
                       {message.status === 'cancelled' && message.budgetSource && thread?.messages.at(-1)?.id === message.id && !pending && <div className="reply-error">
                         <button className="secondary" onClick={() => void streamBranch(message, () => window.orbit.resumeBudget(thread.id), '', message.text)}>{uiText(en.fleet_lead_continue)}</button>
                       </div>}
+                      {message.workedMs && <Suspense fallback={null}><WorkedFor ms={message.workedMs}/></Suspense>}
                       {replyCost(message, message.id === lastReply)}
                       <div className="message-actions">
                         {activeTree && <BranchArrows siblings={siblingsOf(activeTree, message.id)} id={message.id}
@@ -2037,11 +2044,10 @@ function App() {
               </div>}{runningCommand && <section className="approval" aria-labelledby="command-output-title"><div className="section-label"><StepStatus state="running"/><div><h2 id="command-output-title">{uiText(en.command_output)}</h2><p className="path-text">{unseenCommand || approval?.params.command}</p></div></div>{commandOutput ? <pre className="command-console scroll">{commandOutput}</pre> : <p className="muted" role="status">{uiText(en.waiting_for_command_output)}</p>}</section>}
               {!runningCommand || streamText ? <div className="assistant-row" role="article" aria-busy="true"
                 aria-label={thread?.model ?? connection?.model ?? uiText(en.orbit)}>
-                <span className="assistant-marker"><Suspense fallback={null}><WaitingMark run={stream.current} writing={Boolean(streamText)}/></Suspense></span>
+                <span className="assistant-marker">{streamText && <Mark/>}</span>
                 <div className="answer">
                   {watch && <ReplyWatch message={{ status: 'streaming', ...watch }} settings={data.continuity ?? defaultContinuity} retryAt={watch.retryAt} resend={watch.resend}/>}
                   {photoProgress && <Suspense fallback={null}><PhotoBatches progress={photoProgress}/></Suspense>}
-                  <Suspense fallback={null}><WaitingLine run={stream.current} shown={!photoProgress && !streamText && !watch?.retryAt}/></Suspense>
                   {waitingForModel && <p className="muted">{uiText(en.still_waiting_for_the_model)}</p>}
                   {destination?.webSearch
                     ? streamText ? <div ref={replyEntry} className="web-answer-text">{streamText}</div> : <p role="status">{uiText(en.waiting_for_search_results)}</p>
@@ -2085,6 +2091,7 @@ function App() {
                 setQueue(items => items.filter(entry => entry !== item));
                 if (thread) returnText(thread, item.value, true); focusComposer();
               }}>{uiText(en.edit)}</button></div>)}</div>
+            {lineNeeded.current && <Suspense fallback={null}><WorkingLine run={visiblePending && comparing !== thread?.id ? stream.current : undefined}/></Suspense>}
             <form className="composer" onSubmit={event => { event.preventDefault(); void submit(); }}>
               {token && <ComposerMenu label={token.kind === 'command' ? uiText(en.commands) : uiText(en.files_and_folders)} options={menuOptions} selected={menuSelected}
                 empty={token.kind === 'command' ? uiText(en.composer_no_commands, token.query) : mentionFiles ? uiText(en.composer_no_matching_files) : uiText(en.composer_reading_folder)}
@@ -2139,7 +2146,7 @@ function App() {
                   {voiceEnabled(voice.count) && <button type="button" className="icon-plain" aria-label={uiText(en.voice_typing)}
                     title={uiText(en.voice_typing)} aria-keyshortcuts={ariaKeys('voice')} disabled={Boolean(pending || approval)}
                     onClick={() => { setAddOpen(false); setPromptMenu(false); void voice.toggle(); }}><Icon name="microphone" size={18}/></button>}
-                  {visiblePending || recovering ? <button type="button" className="send-button" aria-label={uiText(en.stop)} title={uiText(en.stop)} aria-keyshortcuts={ariaKeys('escape')} onClick={() => void window.orbit.stop(recovering ? thread!.id : pending!)}><StopRing/><Icon name="stop" size={17}/></button> : <button className="send-button" aria-label={uiText(en.send_message)} title={uiText(en.send_message)} disabled={(!draft.trim() && !uploadDraft.files.length) || needsConsent || uploadDraft.reading || Boolean(pending || keeping) || Boolean(approval) || (mode !== 'chat' && !thread?.workspace)}><Icon name="send"/></button>}
+                  {visiblePending || recovering ? <button type="button" className="send-button" aria-label={uiText(en.stop)} title={uiText(en.stop)} aria-keyshortcuts={ariaKeys('escape')} onClick={() => void window.orbit.stop(recovering ? thread!.id : pending!)}><Icon name="stop" size={17}/></button> : <button className="send-button" aria-label={uiText(en.send_message)} title={uiText(en.send_message)} disabled={(!draft.trim() && !uploadDraft.files.length) || needsConsent || uploadDraft.reading || Boolean(pending || keeping) || Boolean(approval) || (mode !== 'chat' && !thread?.workspace)}><Icon name="send"/></button>}
                 </div>
               </div>}
             </form><div className="composer-caption">{destination?.webSearch ? uiText(en.setup_copy_0, destination.name) : data.vimKeys && vim.mode === 'normal' ? uiText(en.normal_mode_press_i_to_type) : visiblePending ? uiText(en.press_tab_to_queue_a_follow_up) : hosted && connection ? uiText(en.setup_copy_1, connection.name, connection.name) : null}</div>

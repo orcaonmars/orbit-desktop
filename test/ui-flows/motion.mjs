@@ -28,7 +28,9 @@ async function reply(client, page) {
   await button(page, 'Send message').click();
   await visible(page.locator('.assistant-row[aria-busy="true"] .markdown strong'));
   assert.ok(await page.locator('.assistant-row[aria-busy="true"] .word').count() > 3, 'Each new word has its own fade');
+  await visible(page.locator('.working-line'));
   await client.evaluate(({ app }) => app.flowProbe.finishReply());
+  await page.locator('.working-line').waitFor({ state: 'detached' });
   await visible(page.locator('.last-reply').getByText('tide table'));
   assert.equal(await page.locator('.word').count(), 0, 'A finished reply is plain text again');
   await wait(page, 900);
