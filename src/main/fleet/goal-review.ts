@@ -18,9 +18,11 @@ export function projectGit(folder: string, linked = false, extra: Record<string,
   const names = Object.keys(process.env);
   const read = (key: string) => process.env[key] ?? process.env[names.find(name => name.toUpperCase() === key.toUpperCase()) ?? key];
   // Git for Windows translates /dev/null itself; Node's native device path is not Git's sentinel.
+  // GIT_NO_LAZY_FETCH is what --no-lazy-fetch sets. Git before 2.44, as macOS and many Linux systems have, refuses that
+  // option but ignores the variable, and protocol.allow=never already keeps it from fetching anything.
   const env = { PATH: read('PATH'), SystemRoot: read('SystemRoot'), TEMP: read('TEMP'), TMP: read('TMP'),
-    GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_ALLOW_PROTOCOL: '', LC_ALL: 'C', ...extra };
-  const flags = ['--no-lazy-fetch', '--no-replace-objects', '-C', folder,
+    GIT_TERMINAL_PROMPT: '0', GIT_NO_LAZY_FETCH: '1', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_ALLOW_PROTOCOL: '', LC_ALL: 'C', ...extra };
+  const flags = ['--no-replace-objects', '-C', folder,
     ...(linked ? [] : ['--git-dir=' + join(folder, '.git')]), '--work-tree=' + folder,
     '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'protocol.allow=never',
     '-c', 'submodule.recurse=false', '-c', 'core.sparseCheckout=false',
