@@ -95,7 +95,7 @@ it('keeps the pictures light, at one size and without notes about who made them'
     return { width: data.readUInt32BE(16), height: data.readUInt32BE(20), kinds: [...new Set(kinds)] };
   };
   const folder = 'docs/screenshots/showcase/', names = readdirSync(folder);
-  expect(names.sort()).toEqual(['chat', 'fleet-review', 'fleet', 'goal-plan', 'light', 'receipts', 'settings', 'snip', 'usage'].map(name => name + '.png').sort());
+  expect(names.sort()).toEqual(['chat', 'fleet-review', 'fleet-tasks', 'fleet', 'goal-plan', 'light', 'receipts', 'settings', 'snip', 'usage'].map(name => name + '.png').sort());
   const files = [...names.map(name => folder + name), 'docs/screenshots/dark/setup.png', 'docs/brand/social-preview.png', 'docs/brand/photo-fares.png', 'docs/media/fleet-run.png'];
   for (const file of files) {
     const { width, height, kinds } = png(file);
