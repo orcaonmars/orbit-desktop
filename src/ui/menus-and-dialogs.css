@@ -34,7 +34,7 @@
 }
 .overlay > .modal:not(.task-controls) { width:min(452px,100%); }
 .overlay > .modal:not(.task-controls,.palette) { padding:var(--space-5); }
-.overlay > .modal h2 { font-size:var(--type-title); font-family:var(--ui-font); }
+.overlay > .modal h2 { font-size:var(--type-title); letter-spacing:-.01em; font-family:var(--ui-font); }
 .overlay > .modal h2 + p { font-size:var(--type-ui); line-height:1.5; }
 .overlay > .modal .form-actions { flex-wrap:wrap; }
 .task-model-options { border:1px solid var(--rule); background:var(--inset); border-radius:var(--radius-control); padding:var(--space-3); }

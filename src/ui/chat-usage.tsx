@@ -63,13 +63,13 @@ function time(ms?: number) {
   return tenths < 600 ? uiText(en.s, (tenths / 10).toFixed(1)) : uiText(en.fleet_lead_race_minutes, Math.floor(seconds / 60), seconds % 60);
 }
 
-/** "Gemini 2.5 Flash · 7,200 tokens · $0.004 · 3.1 s" for the newest reply. What isn't known is left out, except a cost that was expected. */
+/** "7,200 tokens · $0.004 · 3.1 s" for the newest reply, whose model is named beside it. What isn't known is left out, except a cost that was expected. */
 function telemetry(message: Message, usage: ReplyUsage) {
   if (message.role !== 'assistant' || message.notice || message.toolCalls?.length || message.status !== 'done') return;
   const spent = usage.costUnknown ? money(usage) : [usage.estimatedUsd !== undefined && '$' + short(usage.estimatedUsd),
     usage.credits !== undefined && uiText(en.label_0_credits, short(usage.credits))].filter(Boolean).join(' · ');
   const facts = [usage.total !== undefined && uiText(en.label_0_tokens, quantity(usage.total)), spent, time(message.replyMs)].filter(Boolean);
-  return facts.length ? [message.model, ...facts].filter(Boolean).join(' · ') : undefined;
+  return facts.join(' · ') || undefined;
 }
 
 /** One quiet line under a reply. Hover or keyboard focus opens the rest, and Escape closes it. */

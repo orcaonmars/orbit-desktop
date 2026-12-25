@@ -15,7 +15,7 @@
 .screen-error h1 {
   max-width: 32rem;
   margin: 0;
-  font-size: var(--type-title);
+  font-size: var(--type-title); letter-spacing:-.01em;
   font-weight: 600;
 }
 

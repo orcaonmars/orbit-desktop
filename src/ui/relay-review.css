@@ -6,7 +6,7 @@
 .relay-dialog[open] { display:flex; flex-direction:column; gap:var(--space-3); }
 .relay-details { min-height:0; overflow:auto; padding-inline-end:var(--space-1); }
 .relay-dialog::backdrop { background:var(--scrim); }
-.relay-dialog h2 { font:600 var(--type-heading)/1.15 var(--ui-font); }
+.relay-dialog h2 { font:600 var(--type-heading)/1.15 var(--ui-font); letter-spacing:-.02em; }
 .relay-dialog p, .relay-dialog .relay-exact { margin:0 0 var(--space-3); }
 .relay-dialog .relay-exact {
   padding:var(--space-3); border-radius:var(--radius-control); background:var(--inset);
@@ -17,7 +17,7 @@
 .relay-dialog .form-actions { display:flex; flex:none; gap:var(--space-2); flex-wrap:wrap; }
 @media (max-height:420px) {
   .relay-dialog.modal { padding:var(--space-3); }
-  .relay-dialog h2 { font-size:var(--type-title); }
+  .relay-dialog h2 { font-size:var(--type-title); letter-spacing:-.01em; }
 }
 @media (prefers-reduced-motion:no-preference) {
   .relay-dialog[open] { animation:reveal-dialog var(--motion-enter) var(--easing); }

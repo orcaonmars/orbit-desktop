@@ -64,7 +64,7 @@ for (const [theme, extra] of [
       const palette = { ...night, ...extra, ...colors(selector) };
       // Red buttons and the Full autonomy badge write in the background color.
       expect(contrast(palette.bg, palette.negative), name + ' text on a red fill').toBeGreaterThanOrEqual(4.5);
-      for (const fg of ['text', 'muted', 'faint', 'accent']) {
+      for (const fg of ['text', 'text-reading', 'muted', 'faint', 'accent']) {
         const backgrounds = fg === 'accent' ? ['bg', 'surface', 'surface-2', 'raised', 'code'] : ['bg', 'sidebar', 'surface', 'surface-2', 'raised', 'bubble', 'code'];
         for (const bg of backgrounds) {
           expect(contrast(palette[fg], palette[bg]), name + ' ' + fg + ' on ' + bg).toBeGreaterThanOrEqual(4.5);
