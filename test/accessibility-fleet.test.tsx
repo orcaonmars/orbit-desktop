@@ -97,9 +97,9 @@ describe('fleet task list', () => {
 
 describe('fleet prompts', () => {
   it('names the approval prompt and lets it take focus', () => {
-    const waiting = task('a', 'needs-attention', { approval: { id: 'p1', summary: 'Run a command', detail: 'npm test' } as FleetTask['approval'] });
+    const waiting = task('a', 'needs-attention', { approval: { id: 'p1', summary: 'Run a command', kind: 'run_command', detail: 'npm test', params: {} } as FleetTask['approval'] });
     const html = renderFleet({ snapshot: snapshot({ tasks: [waiting] }) });
-    expect(html).toContain('<div class="fleet-approval" role="group" id="fleet-approval-a" tabindex="-1" aria-label="Approval for Task a">');
+    expect(html).toContain('<div class="fleet-approval approval" role="group" id="fleet-approval-a" tabindex="-1" aria-label="Approval for Task a">');
     expect(fleetPromptTarget(waiting)).toBe('fleet-approval-a');
     expect(fleetTaskStatus(waiting)).toBe('Waiting for your approval');
   });

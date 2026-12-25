@@ -204,6 +204,21 @@ describe('in Fleet', () => {
     expect(service.access({ kind: 'agent', name: 'Gemini CLI', workspace: root }).starts).toHaveLength(2);
   });
 
+  it.runIf(process.platform === 'win32')('gives a worker the owner’s note with a no', async () => {
+    command = 'npm.cmd run missing';
+    const { id } = await create();
+    await vi.waitFor(() => expect(task(id).approval?.kind).toBe('run_command'), { timeout: 45_000, interval: 100 });
+    const sent: string[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      sent.push(String(init.body));
+      const call = { name: 'finish', arguments: JSON.stringify({ summary: 'Ready.' }) };
+      return new Response('data: ' + JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, id: 'last', function: call }] } }] }) + '\n\ndata: [DONE]\n\n', { headers: { 'Content-Type': 'text/event-stream' } });
+    });
+    service.approve(id, task(id).approval!.id, false, ' Read the notes instead. ');
+    await vi.waitFor(() => expect(sent.length).toBeGreaterThan(0), { timeout: 45_000, interval: 100 });
+    expect(sent[0]).toContain('The owner declined this step and wrote: Read the notes instead.');
+  }, 90_000);
+
   it.runIf(process.platform === 'win32')('sends nothing to a model when the setup fails', async () => {
     await service.saveEnvironment(root, environment({ setup: ['node missing-file.js'] }), yes);
     const { id } = await create();

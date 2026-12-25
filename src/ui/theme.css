@@ -444,7 +444,7 @@ details.thought-line { display:block; }
 .review-step { display:flex; align-items:center; gap:var(--space-2); margin-bottom:var(--space-2); color:var(--text); font-size:var(--type-label); font-weight:600; }
 .review-step::before { content:''; width:var(--space-1); height:var(--space-1); border-radius:50%; background:currentColor; flex:none; }
 .approval-asker { margin:0; font-size:var(--type-label); line-height:16px; color:var(--muted); }
-.review-card > h2 { margin:0 0 var(--space-3); font-size:var(--type-reading); line-height:22px; font-weight:600; letter-spacing:-.005em; }
+.review-card > h2, .approval-question { margin:0 0 var(--space-3); font-size:var(--type-reading); line-height:22px; font-weight:600; letter-spacing:-.005em; }
 .approval-object { background:var(--code); border:1px solid var(--line); border-radius:var(--radius-control); padding:var(--space-2) var(--space-3); margin-bottom:var(--space-2); }
 .approval-object pre { max-height:210px; margin:0; font:13px/20px var(--code-font); white-space:pre-wrap; overflow-wrap:anywhere; }
 .approval-object p { margin:var(--space-1) 0 0; font-size:var(--type-label); color:var(--muted); overflow-wrap:anywhere; }
@@ -1386,13 +1386,12 @@ button.context-ring { padding:0; width:24px; height:24px; }
 .fleet-task.live .fleet-turn-arc { color:var(--accent); }
 .fleet-task.review .fleet-turn-arc { color:var(--warning); }
 .fleet-task.failed .fleet-turn-arc { color:var(--negative); }
-.fleet-task-list .fleet-approval { border:none; border-radius:0; margin:0; padding:var(--space-2) 0; }
-.fleet-task-list .fleet-approval pre { overflow-wrap:anywhere; }
-.fleet-task-list .fleet-approval textarea { margin-bottom:0; }
+.fleet-task-list form.fleet-approval { border:none; border-radius:0; margin:0; padding:var(--space-2) 0; }
+.fleet-approval.approval { display:block; padding:var(--space-4); border-color:var(--rule); border-radius:var(--radius-card); }
+.fleet-approval.approval :is(.approval-note, .fleet-warning) { margin-block:var(--space-2) 0; }
+.fleet-task-list form.fleet-approval textarea { margin-bottom:0; }
 @container flight (min-width:680px) {
   .fleet-task-list .fleet-task > :not(header) { margin-inline-start:calc(var(--fleet-ring) + var(--space-4)); }
-  .fleet-task-list .fleet-approval { grid-template-columns:minmax(0,1fr) auto; align-items:end; column-gap:var(--space-4); }
-  .fleet-task-list .fleet-approval .fleet-row-actions { grid-column:2; grid-row:1 / 3; }
 }
 .fleet-task.done .fleet-turn-arc { color:var(--positive); }
 .fleet-task-tools { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2) var(--space-5);
@@ -1417,7 +1416,6 @@ button.context-ring { padding:0; width:24px; height:24px; }
   .fleet-task-list .fleet-task-title { column-gap:var(--space-2); }
   .fleet-task-list .fleet-turn-arc { width:36px; align-self:start; }
   .fleet-task-list .fleet-row-actions { justify-content:flex-start; }
-  .fleet-task-list .fleet-approval { grid-template-columns:minmax(0,1fr); }
   .fleet-summary { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .fleet-summary .fleet-stat { padding:var(--space-2) var(--space-1); }
   .fleet-summary .fleet-stat strong { font-size:var(--type-title); letter-spacing:-.01em; }
@@ -1574,7 +1572,6 @@ label.fleet-choice { display: flex; gap: var(--space-2); align-items: flex-start
 .fleet-warning p { margin: 0; }
 .fleet-approval-flags ul { margin: 0; padding-left: var(--space-4); }
 .fleet-approval { display: grid; gap: var(--space-2); border: 1px solid var(--warning-line); border-radius: var(--radius-control); padding: var(--space-3); margin: var(--space-2) 0; }
-.fleet-approval pre { max-height: 220px; overflow: auto; white-space: pre-wrap; margin: 0; font-size: var(--type-note); }
 /* Focused controls and review surfaces. */
 .task-controls { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space-3); max-height:calc(100vh - 56px); width:min(500px,100%); overflow:auto; padding:0 var(--space-6); scroll-padding:calc(var(--space-12) + var(--space-6)) 0; }
 .task-controls header,.task-controls footer { position:sticky; background:var(--surface); z-index:1; padding:var(--space-4) 0; }

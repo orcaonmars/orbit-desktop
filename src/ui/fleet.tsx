@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import type { ProviderKind } from '../shared';
 import { isLocalProvider, presets } from '../shared';
 export { formatBudget } from '../fleet-types';
-import { dayNames, formatBudget, describeRepeat, fleetLimits, type FleetAgentChoice, type FleetApprovalFlag, type FleetServer, type FleetGoalStatus, type FleetHealth, type FleetSchedule, type FleetSnapshot, type FleetTask, type ScheduleRepeat } from '../fleet-types';
+import { dayNames, formatBudget, describeRepeat, fleetLimits, type FleetAgentChoice, type FleetServer, type FleetGoalStatus, type FleetHealth, type FleetSchedule, type FleetSnapshot, type FleetTask, type ScheduleRepeat } from '../fleet-types';
 import { planLimits } from '../fleet-plan';
 import { Icon } from './visuals';
 import { moveFocus } from './keyboard';
@@ -18,14 +18,10 @@ import { AutonomyBadge, LeadPanel } from './fleet-lead';
 import { ErrorNote } from './error-note';
 import { showSection } from './settings-focus';
 import { AccessPanel } from './fleet-access';
+import { FleetApprovalCard } from './fleet-approval';
 import { ProjectEnvironment, TaskEnvironment } from './fleet-environment';
 import { ServerForm } from './fleet-server';
 import { AgentEditor, AgentOptions, AgentStatus, AgentTerms, useAgents } from './fleet-agents';
-
-const approvalFlagText = {
-  network: en.fleet_flag_network, automation: en.fleet_flag_automation, package: en.fleet_flag_package,
-  build: en.fleet_flag_build, script: en.fleet_flag_script, server: en.fleet_flag_server,
-} as const satisfies Record<FleetApprovalFlag, string>;
 
 const fleetPollMs = 1500;
 const planHandoffFreshMs = 3 * fleetPollMs;
@@ -750,20 +746,8 @@ export function Fleet({ close, openSettings, browsePages }: { close: () => void;
             onChange={event => setAnswers({ ...answers, [draft]: event.target.value })}/></label>
           <button className="primary" disabled={busy || !revision || !answers[draft]?.trim()}>{uiText(en.send_answer)}</button>
         </form>}
-        {task.approval && <div className="fleet-approval" role="group" id={`fleet-approval-${task.id}`} tabIndex={-1}
-          aria-label={uiText(en.fleet_approval_for, task.title)}>
-          <strong>{task.approval.summary}</strong>
-          {task.approval.flags?.length ? <div className="fleet-warning fleet-approval-flags" role="note">
-            <p>{uiText(en.fleet_approval_flags)}</p>
-            <ul>{task.approval.flags.map(flag => <li key={flag}>{uiText(approvalFlagText[flag])}</li>)}</ul>
-          </div> : null}
-          <pre>{task.approval.detail}</pre>
-          {task.approval.kind === 'agent' && <p className="fleet-note">{uiText(en.fleet_agent_after_yes)}</p>}
-          <span className="fleet-row-actions">
-            <button className="primary" disabled={busy} onClick={() => void run(() => window.orbit.fleetDecide(task.id, task.approval!.id, true))}>{task.readPage ? uiText(en.read_and_share_once) : uiText(en.approve)}</button>
-            <button className="secondary" disabled={busy} onClick={() => void run(() => window.orbit.fleetDecide(task.id, task.approval!.id, false))}>{task.readPage ? uiText(en.decline_and_stop) : uiText(en.decline)}</button>
-          </span>
-        </div>}
+        {task.approval && <FleetApprovalCard key={task.approval.id} task={task} busy={busy}
+          decide={(approved, note) => void run(() => window.orbit.fleetDecide(task.id, task.approval!.id, approved, note))}/>}
         {task.healthNote && <p className="fleet-note">{localFleetNote(task.healthNote)}</p>}
         {task.error && <ErrorNote error={task.agent ? localAgentNote(task.error, task.agent.name) : task.error}/>}
         {task.checkpoint && <p className="fleet-checkpoint"><strong>{uiText(en.checkpoint)}</strong> {excerpt(task.checkpoint, 260)}</p>}

@@ -104,7 +104,7 @@ module.exports = async ({ win, run, click, until, profile, showcase = async () =
 
   const end = Date.now() + 90_000;
   let approved = 0;
-  const remainingReviews = "[...document.querySelectorAll('.fleet-approval button:enabled')].filter(button => button.textContent.trim() === 'Approve').length";
+  const remainingReviews = "document.querySelectorAll('.fleet-approval .primary:enabled').length";
   const progress = "document.querySelector('.fleet-plan > p[role=status]')?.textContent";
   while (!(await run(has('Combine into a goal branch')))) {
     assert.ok(Date.now() < end, 'The plan or its progress did not finish. Approved ' + approved + ' changes.');
@@ -128,7 +128,9 @@ module.exports = async ({ win, run, click, until, profile, showcase = async () =
       } else {
         assert.equal(await run(queueButtons), 1, 'Only the remaining review is in the queue');
       }
-      if (await press('Approve')) approved++;
+      // The card ignores a press without a pointer in its first half second.
+      await new Promise(resolve => setTimeout(resolve, 600));
+      if (await run("(() => { const yes = document.querySelector('.fleet-approval .primary:enabled'); yes?.click(); return Boolean(yes); })()")) approved++;
     }
     await new Promise(resolve => setTimeout(resolve, 300));
   }

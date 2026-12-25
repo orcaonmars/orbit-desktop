@@ -46,6 +46,18 @@ describe('permission requests', () => {
     expect(task().approval).toBeUndefined();
   });
 
+  it('passes a note with a no on to the agent', async () => {
+    const { id } = await start('command');
+    await waits();
+    const first = task().approval!.id;
+    fleet.approve(id, first, false, 'Use the other script.');
+    // The stand-in asks the same again in its next turn, which is a new request.
+    await until(() => expect(task().approval && task().approval!.id !== first).toBe(true));
+    expect(await logged('outcome')).toEqual([{ outcome: 'selected', optionId: 'no' }]);
+    expect((await logged('prompt'))[1]).toContain('Use the other script.');
+    expect(task().steered).toEqual(['Use the other script.']);
+  });
+
   it('refuses never-run commands, other places, secret files, hidden text and unknown requests without asking', async () => {
     await start('refused', { autonomy: 'auto', confirmedWorkspace: root });
     await ended('done');
