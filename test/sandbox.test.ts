@@ -226,7 +226,7 @@ describe.runIf(process.platform === 'win32')('sandboxed commands', () => {
       new AbortController().signal, () => undefined, 60_000, 65_536, await prepareSandbox(path.join(base, 'data'), work));
     expect(result.output).toContain('piped out');
     expect(result.output).toContain('forked ipc');
-    expect(result.output).toMatch(/# pass 1/);
+    expect(result.output).toMatch(/pass 1\b/);
     expect(result.output).toContain('tested 0');
     expect(result.output).toContain('level low');
     expect(result.output).not.toContain('EPERM');
