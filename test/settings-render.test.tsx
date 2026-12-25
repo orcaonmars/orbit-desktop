@@ -65,7 +65,7 @@ describe('settings sections', () => {
   it('keeps safety switches and warnings out of Advanced', () => {
     const open = render(defaultData()).replace(/<details[\s\S]*?<\/details>/g, '');
     for (const text of ['Only these apps', 'Never these apps', 'Always refused: terminals, password managers', 'Let tasks use Drive', 'risky steps with F8',
-      'Enable Drive until I leave Settings', 'Orbit asks before commands you haven’t allowed', 'can change only the project and a sandbox folder', 'You confirm every click',
+      'Enable Drive until I leave Settings', 'Orbit asks before commands you haven’t allowed', 'change only the project and its sandbox', 'You confirm every click',
       'Nothing can allow these', 'This is a safety net, not a sandbox', 'Let the lead work without asking me', 'may charge again']) {
       expect(open).toContain(text);
     }
