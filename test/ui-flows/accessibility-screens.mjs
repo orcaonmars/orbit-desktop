@@ -65,6 +65,15 @@ const look = (page, here, later = 0) => page.evaluate(([here, later]) => {
   document.hasFocus = () => here;
   dispatchEvent(new Event(here ? 'focus' : 'blur'));
 }, [here, later]);
+/** The row may be drawn again just after it appears, which closes it. */
+const driveRow = async page => {
+  const row = page.locator('.drive-row');
+  for (let tries = 0; tries < 20 && !await row.locator('ol').isVisible(); tries++) {
+    await row.evaluate(element => { element.open = true; });
+    await page.waitForTimeout(100);
+  }
+  await visible(row.locator('ol'));
+};
 /** The view of steps is remembered, so an earlier screen may have left every detail open. */
 const shortSteps = async page => { await visible(page.getByText('One page still fails')); if (await page.evaluate(() => localStorage.getItem('orbit-step-details') === 'shown')) await page.keyboard.press('Control+o'); await visible(page.locator('.explored:not(.edited)')); };
 export const screens = {
@@ -210,9 +219,9 @@ export const screens = {
   'what’s new': { route: 'settings', open: async page => { await settings(page); await page.locator('.whats-new-reopen').click(); await visible(page.locator('.whats-new')); } },
   'task controls': { route: 'delegate', open: async page => { await button(page, 'Task controls').click(); await visible(page.locator('.task-controls select').first()); await unfold(page); } },
 
-  'what Drive did': { route: 'command', scene: 'drive-log', open: async page => { await page.locator('.drive-row > summary').click(); await visible(page.locator('.drive-row ol')); } },
+  'what Drive did': { route: 'command', scene: 'drive-log', open: driveRow },
   'what Drive did, one step': { route: 'command', scene: 'drive-log', open: async page => {
-    await page.locator('.drive-row > summary').click();
+    await driveRow(page);
     await button(page, 'Look at each step').click();
     await page.keyboard.press('ArrowRight');
     await visible(page.getByText('Step 2 of 5'));
