@@ -237,7 +237,7 @@ export async function runShellCommand(
   const root = process.env.SystemRoot ?? 'C:\\Windows';
   const executable = path.win32.resolve(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   const encoded = Buffer.from(wrapper(command, sandbox?.offline), 'utf16le').toString('base64');
-  // In the sandbox, a normal PowerShell starts the command's PowerShell under the write-restricted token.
+  // In the sandbox, a normal PowerShell starts the command's PowerShell at low integrity.
   const launch = sandbox ? Buffer.from(launcherScript(sandbox.sid, sandbox.offline), 'utf16le').toString('base64') : encoded;
   const env = sandbox ? sandboxEnvironment(commandEnvironment(), sandbox, encoded) : commandEnvironment();
   return new Promise((done, fail) => {
