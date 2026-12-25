@@ -38,7 +38,10 @@ it('opens external addresses only through these helpers, and links in answers on
   const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter(name => /\.tsx?$/.test(name));
   expect(files.filter(name => /\bopenExternal\b/.test(text(name)))).toEqual([join('main', 'open-external.ts')]);
   const main = text(join('main', 'index.ts'));
-  const link = main.slice(main.indexOf("channel('openLink'"), main.indexOf("channel('openKeyPage'"));
+  // The page and the right-click menu both open a link through the one function that asks.
+  expect(main).toContain("channel('openLink', askToOpen, 'either');");
+  expect(main).toContain('openLink: address => void askToOpen(address),');
+  const link = main.slice(main.indexOf('async function askToOpen('), main.indexOf('async function savePictureAt('));
   expect(link).toContain('const address = answerLink(value);');
   expect(link).toMatch(/dialog\.showMessageBox\([\s\S]*defaultId: 0, cancelId: 0[\s\S]*if \(result\.response === 1\) await openWebPage\(address\);/);
   expect(link.match(/openWebPage/g)).toHaveLength(1);
