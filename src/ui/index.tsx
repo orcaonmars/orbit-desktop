@@ -92,7 +92,8 @@ import { ErrorBoundary } from './error-boundary';
 
 /** A tool result inside the transcript, named for the file, search or command it came from. */
 /** Loaded only for a reply that has something to report. */
-const replyCost = (message: Message, last: boolean) => (message.usage || message.usedTokens !== undefined || last && message.replyMs) && <Suspense fallback={null}><ReplyCost message={message} last={last}/></Suspense>;
+const replyCost = (message: Message, connections: readonly Connection[]) => (message.usage || message.usedTokens !== undefined)
+  && <Suspense fallback={null}><ReplyCost message={message} local={isLocalProvider(connections.find(item => item.name === message.provider)?.kind)}/></Suspense>;
 
 const PlanCard = lazy(() => import('./plan-card'));
 const VisualBlock = lazy(() => import('./visual-block'));
@@ -2024,7 +2025,7 @@ function App() {
                 : message.search && message.role === 'assistant'
                 ? <div key={message.id} className="assistant-row" role="article" aria-label={uiText(en.web_search)} data-message-id={message.id} tabIndex={-1}>
                     <span className="assistant-marker"><Icon name="search"/></span>
-                    <div className="answer"><SearchAnswer text={message.text} report={message.search}/>{replyCost(message, message.id === lastReply)}</div>
+                    <div className="answer"><SearchAnswer text={message.text} report={message.search}/>{replyCost(message, data.connections)}</div>
                   </div>
                 : message.picture
                 ? <Suspense key={message.id} fallback={null}><Pictures message={message} tree={activeTree} open={setViewImage} again={retryMessage}
@@ -2110,7 +2111,7 @@ function App() {
                           <button className="secondary" onClick={() => continueStopped(message)}>{uiText(en.fleet_lead_continue)}</button>}
                       </div>}
                       {message.workedMs && <Suspense fallback={null}><WorkedFor ms={message.workedMs}/></Suspense>}
-                      {replyCost(message, message.id === lastReply)}
+                      {replyCost(message, data.connections)}
                       <div className="message-actions">
                         {activeTree && <BranchArrows siblings={siblingsOf(activeTree, message.id)} id={message.id}
                           onMove={offset => void changeBranch(message, offset)} disabled={Boolean(pending)}/>}
