@@ -10,6 +10,7 @@ import type { ChatBridge } from './chats';
 import type { SharedFleetStart } from './protocol';
 import { actOnLead, leadPhoneReview, leadPhoneView, reviewOff, type LeadBridge, type LeadPhoneReview, type LeadPhoneView } from './fleet-lead';
 import type { FleetFolderGrant } from '../fleet/service';
+import { networkRisk } from '../shell';
 
 /** The parts of the app the phone host needs. index.ts supplies them; tests supply fakes. */
 /** A separate shared-folder start takes a live PC grant, never a path from the phone. */
@@ -117,6 +118,8 @@ function visibleReview(view: StepView) {
 export function stepView(step: ToolStep): StepView {
   const command = step.name === 'run_command' ? String(step.params.command ?? '') : undefined;
   const paths = step.changes?.map(change => change.path) ?? (step.params.path !== undefined ? [String(step.params.path)] : []);
+  // Every phone that can approve shows the risks, so the network goes there too.
+  const risks = [...(step.risks ?? []), ...(step.shell && step.network ? [networkRisk] : [])];
   let diff: string | undefined;
   let truncated = false;
   if (step.changes?.length) {
@@ -132,7 +135,7 @@ export function stepView(step: ToolStep): StepView {
     id: step.id, kind: step.name, status: step.status,
     title: step.name.startsWith('mcp__') ? 'Review ' + step.params.server + ' on the desktop' : command ?? (step.name === 'ask_user' ? String(step.params.question ?? '') : step.name === 'finish' ? String(step.params.summary ?? '') : paths.join(', ')).slice(0, 500),
     ...(command !== undefined ? { command } : {}),
-    ...(step.risks?.length ? { risks: step.risks } : {}),
+    ...(risks.length ? { risks } : {}),
     ...(diff !== undefined ? { diff: truncated ? phoneText(diff).slice(0, diffLimit) : diff, ...(truncated ? { diffTruncated: true } : {}) } : {}),
     ...(step.output !== undefined ? { output: phoneText(step.output).slice(-8000) } : {}),
     ...(step.exitCode !== undefined ? { exitCode: step.exitCode } : {}),

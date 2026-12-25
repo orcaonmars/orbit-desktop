@@ -125,8 +125,8 @@ import { applyChanges, currentMatches, prepareRestore, previewWrite } from './jo
 import { reviewCommand, runApprovedCommand } from './command';
 import { reviewTool, setNeverRun } from './danger';
 import { editNeverRun } from '../never-run';
-import { outputForModel, reviewTaskCommand, runShellCommand } from './shell';
-import { prepareSandbox } from './sandbox';
+import { offlineHint, outputForModel, reviewTaskCommand, runShellCommand, usesNetwork } from './shell';
+import { openAdapter, prepareSandbox } from './sandbox';
 import { customCommands, discoverRules, projectNotes } from './commands';
 import { personalSkillProblem } from './skills';
 import { installPlugin, listPlugins, pluginContent, removePlugin, reviewPlugin, setPluginEnabled } from './plugins';
@@ -737,7 +737,10 @@ async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeo
     if ((review.risks ?? []).some(risk => !step.risks?.includes(risk))) throw new Error('This command changed after review.');
     const controller = commands.get(thread.id);
     if (!controller) throw new Error('A command approval is required.');
-    const sandbox = await prepareSandbox(app.getPath('userData'), scope.directory, scope.id);
+    const open = step.network ? undefined : await openAdapter();
+    // A VPN can connect while the card waits. The answer was for a command without the network.
+    if (open) throw new Error('Orbit can’t turn the network off while “' + open + '” is connected. Send the command again so the owner can decide.');
+    const sandbox = { ...await prepareSandbox(app.getPath('userData'), scope.directory, scope.id), offline: !step.network };
     const began = performance.now();
     const result = await runShellCommand(scope.directory, source, controller.signal, delta => emitCommand(thread.id, delta), undefined, undefined, sandbox);
     step.ms = Math.round(performance.now() - began);
@@ -745,7 +748,7 @@ async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeo
     if (result.exitCode !== undefined) step.exitCode = result.exitCode;
     const exit = result.exitCode === undefined ? '' : ' Exit code ' + result.exitCode + '.';
     const capped = result.truncated ? '\n[Output capped at 64 KiB]' : '';
-    return 'Command ' + result.state + '.' + exit + '\n' + (outputForModel(result.output) || '(No output)') + capped;
+    return 'Command ' + result.state + '.' + exit + '\n' + (outputForModel(result.output) || '(No output)') + capped + (sandbox.offline && result.state !== 'completed' ? '\n' + offlineHint : '');
   }
   if (step.name === 'run_command') {
     const review = reviewCommand(String(step.params.command));
@@ -1385,7 +1388,11 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
               if (shell.blocked) throw new Error(shell.blocked);
               step.shell = true;
               step.risks = shell.risks;
-              if (grantScope(step.params.command, step.risks)) step.standing = true;
+              step.network = hasFullAccess(thread) || step.params.network === 'yes' || usesNetwork(String(step.params.command));
+              if (!step.network) step.openAdapter = await openAdapter();
+              // Full access keeps the network on. Otherwise only a command that asks for it gets it, and its card says so.
+              if (step.openAdapter) step.network = true;
+              if (!step.network && grantScope(step.params.command, step.risks)) step.standing = true;
             } else await (await taskWorkspace(thread)).resolve(review.command.path);
           } catch (error) {
             step.status = 'blocked';
@@ -1393,7 +1400,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           }
           // Only Full access and a command the owner allowed for this project run unseen. A saved permission never does.
           const command = String(step.params.command);
-          const granted = () => !phoneDriven.has(thread.id) && grantScope(command, step.risks) !== undefined && grants.use(thread.workspaceId, command);
+          const granted = () => !step.network && !phoneDriven.has(thread.id) && grantScope(command, step.risks) !== undefined && grants.use(thread.workspaceId, command);
           if (step.status === 'blocked' || !(policy === 'allow' ? runsUnseen(command, step.risks) : granted())) break;
           window?.webContents.send('orbit:command', { threadId: thread.id, delta: '', command: step.params.command });
           try { await completeTool(thread, step, true, '', budget, undefined, runtime.save, runtime.data.folderTrust); }
@@ -2689,7 +2696,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     if (replyBusy(thread) || thread.steps?.some(step => step.status === 'pending' || step.status === 'running'))
       throw new Error('Finish the current step first.');
     (thread.steps ??= []).push({ id: randomUUID(), name: 'run_command', status: 'pending',
-      params: { command }, shell: true, typed: true, risks: review.risks, turn: currentTurn(thread.messages) });
+      params: { command }, shell: true, network: true, typed: true, risks: review.risks, turn: currentTurn(thread.messages) });
     await persist();
     return thread;
   });

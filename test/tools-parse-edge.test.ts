@@ -38,6 +38,14 @@ describe('tool names by mode and level', () => {
 });
 
 describe('validateTool edges', () => {
+  it('keeps a request for the network only when it is a plain yes', () => {
+    const run = (network?: unknown) => validateTool('run_command', { command: 'npm ci', ...(network === undefined ? {} : { network }) }, ['run_command']).params;
+    expect(run(true)).toEqual({ command: 'npm ci', network: 'yes' });
+    expect(run(false)).toEqual({ command: 'npm ci' });
+    expect(run()).toEqual({ command: 'npm ci' });
+    expect(() => run('yes')).toThrow('network');
+  });
+
   it('refuses unknown names with a shortened name in the message', () => {
     expect(() => validateTool('x'.repeat(200), {}, reads)).toThrow('Unknown or unavailable tool ' + 'x'.repeat(80) + '.');
     expect(() => validateTool(42, {}, reads)).toThrow('Unknown or unavailable tool.');

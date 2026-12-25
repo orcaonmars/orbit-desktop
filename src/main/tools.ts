@@ -11,7 +11,7 @@ export interface ExtraTool {
   parameters: Record<string, unknown>;
 }
 
-type Field = { type: 'string' | 'number'; maximum?: number; maxLength?: number; optional?: true };
+type Field = { type: 'string' | 'number' | 'boolean'; maximum?: number; maxLength?: number; optional?: true };
 type Definition = { description: string; fields: Record<string, Field> };
 const path = { type: 'string', maxLength: 4096 } as const;
 const definitions: Record<ToolName, Definition> = {
@@ -22,7 +22,7 @@ const definitions: Record<ToolName, Definition> = {
   search_files: { description: 'Find matching lines in discoverable workspace text files. The path can be a folder or one file.', fields: { pattern: { type: 'string', maxLength: 180 }, path: { ...path, optional: true } } },
   write_file: { description: 'Propose the complete new text for a workspace file.', fields: { path, text: { type: 'string', maxLength: 200_000 } } },
   edit_file: { description: 'Propose replacing one exact occurrence of text in a workspace file.', fields: { path, find: { type: 'string', maxLength: 100_000 }, replace: { type: 'string', maxLength: 100_000 } } },
-  run_command: { description: 'Propose one single-line Windows PowerShell command to run in the workspace folder, such as a build, test or git command. The owner reviews it before it runs. It cannot use administrator rights.', fields: { command: { type: 'string', maxLength: 800 } } },
+  run_command: { description: 'Propose one single-line Windows PowerShell command to run in the workspace folder, such as a build, test or git command. The owner reviews it before it runs. It cannot use administrator rights. The network may be off: set network to true when the command downloads, uploads or contacts another machine.', fields: { command: { type: 'string', maxLength: 800 }, network: { type: 'boolean', optional: true } } },
   update_todos: { description: 'Replace your task checklist. Send every item each time, one per line: "- [ ] step" waiting, "- [~] step" in progress, "- [x] step" done. Keep one item in progress. It needs no approval and changes no files.', fields: { list: { type: 'string', maxLength: 8000 } } },
   ask_user: { description: 'Ask the owner for clarification.', fields: { question: { type: 'string', maxLength: 2000 } } },
   finish: { description: 'Summarize the completed task and return control to the owner.', fields: { summary: { type: 'string', maxLength: 8000 } } },
@@ -205,6 +205,8 @@ export function validateTool(name: unknown, argumentsValue: unknown, allowed: re
     if (spec.optional && (!Object.hasOwn(args, key) || (key === 'path' && value === ''))) continue;
     if (spec.type === 'string' && typeof value === 'string' && value.length <= spec.maxLength!) params[key] = value;
     else if (spec.type === 'number' && typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value <= spec.maximum!) params[key] = value;
+    // A flag is kept only when it is set, so leaving it out and false are the same request.
+    else if (spec.type === 'boolean' && typeof value === 'boolean') { if (value) params[key] = 'yes'; }
     else throw new Error('Invalid tool argument ' + key + '.');
   }
   return { name: name as ToolName, params };

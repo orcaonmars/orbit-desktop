@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
 import { commandDangers, glob, reasonsFor, stopText } from './danger';
-import { launcherScript, sandboxEnvironment, type CommandSandbox } from './sandbox';
+import { launcherScript, noProxy, sandboxEnvironment, type CommandSandbox } from './sandbox';
 import { isSecret } from './workspace';
 
 export type ShellReview = { blocked: string; risks?: never } | { blocked?: never; risks: string[] };
@@ -26,6 +26,7 @@ const riskRules: Rule[] = [
   { test: /set-executionpolicy|-executionpolicy\s+(?:bypass|unrestricted)/i, reason: 'Changes the PowerShell execution policy' },
   { test: /\b(?:new|remove|set|add|disable|enable)-local(?:user|group|groupmember)\b|\bnet\s+(?:user|localgroup)\b/i, reason: 'Changes Windows user accounts' },
   { test: /(?:iwr|irm|invoke-webrequest|invoke-restmethod|curl|wget|downloadstring)\b[^\n]*\|\s*(?:iex|invoke-expression|sh|bash|powershell|pwsh|cmd)\b|\b(?:iex|invoke-expression)\b[^\n]*(?:downloadstring|iwr|irm|invoke-webrequest|invoke-restmethod)/i, reason: 'Runs code downloaded from the internet' },
+  { test: /\bshell\.application\b|\bshellwindows\b|\bshellexecute\b/i, reason: 'Can start programs outside the sandbox' },
   { test: /\b(?:stop-process|taskkill|kill)\b/i, reason: 'Stops other programs' },
   { test: /0\.0\.0\.0|--host(?:=|\s+)(?:0\.0\.0\.0|::)/i, reason: 'Opens a port other devices can reach' },
   { test: /(?:^|[^\d])1234(?:[^\d]|$)/, reason: 'Touches port 1234, which LM Studio uses' },
@@ -159,12 +160,17 @@ export function outputForModel(output: string, limit = 16_000) {
 
 export interface ShellResult { state: 'completed' | 'stopped' | 'timed-out' | 'failed'; output: string; truncated: boolean; exitCode?: number }
 
-function wrapper(command: string) {
+/** What the model hears when a command fails with the network off. It may be why, and only a new request can change it. */
+export const offlineHint = 'The network was off for this command. If it needs the network, send it again with network set to true, so the owner can decide.';
+
+function wrapper(command: string, offline = false) {
   return [
     // Encoded commands otherwise send progress records, including module startup, to stderr as CLIXML.
     "$ProgressPreference = 'SilentlyContinue'",
     '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)',
     '$OutputEncoding = [Text.UTF8Encoding]::new($false)',
+    // Windows PowerShell reads the proxy of the Windows account, which would answer on this PC.
+    ...(offline ? ["[Net.WebRequest]::DefaultWebProxy = New-Object Net.WebProxy '" + noProxy + "', $true"] : []),
     '$global:LASTEXITCODE = 0',
     '& { ' + command + ' } 2>&1 | Out-String -Stream -Width 200',
     '$failed = -not $?',
@@ -193,9 +199,9 @@ export async function runShellCommand(
   if (signal.aborted) return { state: 'stopped', output: '', truncated: false };
   const root = process.env.SystemRoot ?? 'C:\\Windows';
   const executable = path.win32.resolve(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  const encoded = Buffer.from(wrapper(command), 'utf16le').toString('base64');
+  const encoded = Buffer.from(wrapper(command, sandbox?.offline), 'utf16le').toString('base64');
   // In the sandbox, a normal PowerShell starts the command's PowerShell under the write-restricted token.
-  const launch = sandbox ? Buffer.from(launcherScript(sandbox.sid), 'utf16le').toString('base64') : encoded;
+  const launch = sandbox ? Buffer.from(launcherScript(sandbox.sid, sandbox.offline), 'utf16le').toString('base64') : encoded;
   const env = sandbox ? sandboxEnvironment(commandEnvironment(), sandbox, encoded) : commandEnvironment();
   return new Promise((done, fail) => {
     const child = spawn(executable, ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', launch], {

@@ -24,6 +24,9 @@ vi.mock('electron', () => ({
   protocol: { registerSchemesAsPrivileged() {} },
 }));
 
+// Windows can take over five seconds to list its adapters on a cold start, longer than a test may run. sandbox.test.ts covers the check.
+vi.mock('../src/main/sandbox', async original => ({ ...await original<typeof import('../src/main/sandbox')>(), openAdapter: async () => undefined }));
+
 type Call = { name: string; arguments: Record<string, string> };
 let server: ReturnType<typeof createServer>, folder: string, calls: Call[], offered: string[][];
 const packet = (value: object) => 'data: ' + JSON.stringify(value) + '\n\n';

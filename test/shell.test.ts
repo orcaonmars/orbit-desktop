@@ -45,6 +45,7 @@ it('labels each kind of risky command the spec names', () => {
   expect(risks('netsh interface set interface x disable')).toContain('Changes network or firewall settings');
   expect(risks('Set-ExecutionPolicy Unrestricted')).toContain('Changes the PowerShell execution policy');
   expect(risks('net user guest /active:yes')).toContain('Changes Windows user accounts');
+  expect(risks('(New-Object -ComObject Shell.Application).Open("notes")')).toContain('Can start programs outside the sandbox');
 });
 
 it('never runs the kinds no approval covers', () => {

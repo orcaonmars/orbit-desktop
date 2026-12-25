@@ -163,6 +163,13 @@ describe('task views', () => {
     expect(view.diffTruncated).toBe(true);
   });
 
+  it('tells the phone when a command gets the network', () => {
+    const command = (more: object) => stepView({ id: 's', name: 'run_command', params: { command: 'npm ci' }, status: 'pending', shell: true, ...more });
+    expect(command({ network: true }).risks).toEqual(['Uses the network']);
+    expect(command({ network: true, risks: ['Stops other programs'] }).risks).toEqual(['Stops other programs', 'Uses the network']);
+    expect(command({ network: false }).risks).toBeUndefined();
+  });
+
   it('filters sensitive content before taking the output tail', () => {
     const view = stepView({ id: 's', name: 'run_command', params: {}, status: 'approved',
       output: 'Authorization: Bearer ' + 'q'.repeat(40) + ' ' + 'z'.repeat(7980) });
