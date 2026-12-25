@@ -421,6 +421,7 @@ function App() {
   const approval = thread?.steps?.find(step => step.status === 'pending');
   const review = useHunkReview(approval);
   const previewChanges = review?.preview ?? approval?.changes;
+  const [cardShown, setCardShown] = useState<string>();
   useLayoutEffect(() => {
     if (!approval || visiblePending || view !== 'thread' || opening || searchTarget || showJumpToLatest) return;
     const review = log.current?.querySelector<HTMLElement>('[aria-label="Review decision"]')?.closest('.approval');
@@ -428,7 +429,7 @@ function App() {
     if (review && log.current) review.scrollIntoView({
       block: review.clientHeight > log.current.clientHeight ? 'start' : 'nearest', behavior: 'instant',
     });
-  }, [active, approval?.id, visiblePending, view, opening]);
+  }, [active, approval?.id, visiblePending, view, opening, cardShown]);
   const voice = useVoiceInput(!opening && !setup && !loadError && view === 'thread', active ?? '', draft, setDraft,
     () => requestAnimationFrame(() => {
       const input = compose.current;
@@ -1854,7 +1855,10 @@ function App() {
             const hasMessages = Boolean(visibleMessages.length || visiblePending);
             // Read the follow state after its own scroll listener has run, so one jump such as Home still shows the button.
             requestAnimationFrame(() => {
-              setShowJumpToLatest(!following.current && shouldShowJumpToLatest(element, hasMessages));
+              // The newest thing is a card already in view, and the button would cover its answers.
+              const card = element.querySelector('.review-card');
+              setShowJumpToLatest(!following.current && shouldShowJumpToLatest(element, hasMessages)
+                && !(card && card.getBoundingClientRect().top < element.getBoundingClientRect().bottom));
               if (element.scrollTop < 32) showOlder();
             });
           }}>
@@ -2042,7 +2046,7 @@ function App() {
                   <BrowserPreviewCard key={approval.id} thread={thread.id} step={approval} feedback={feedback} setFeedback={setFeedback} draft={Boolean(draft.trim())} escape={!layered && !finding && !editingMessage}
                     decide={(yes, receipt) => void decideTool(approval, yes, false, receipt)}/>
                 </Suspense> : <Suspense fallback={<p className="muted" role="status">{uiText(en.opening_review_controls)}</p>}>
-                  <ApprovalCard key={approval.id} step={approval} folder={thread?.workspace} messages={visibleMessages} review={review} changes={previewChanges}
+                  <ApprovalCard key={approval.id} shown={setCardShown} step={approval} folder={thread?.workspace} messages={visibleMessages} review={review} changes={previewChanges}
                     diffOpen={diffOpen} toggleDiff={() => { setFiles(undefined); setPreview(undefined); setCanvas(undefined); setDiffOpen(!diffOpen); }}
                     feedback={feedback} setFeedback={setFeedback} draft={Boolean(draft.trim())} escape={!layered && !finding && !editingMessage}
                     confirming={riskConfirm?.threadId === thread?.id && riskConfirm?.stepId === approval.id}
