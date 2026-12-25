@@ -2,7 +2,7 @@ import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { rich } from './text';
 import { useEffect, useState } from 'react';
-import DriveRow from './drive-row';
+import DriveRow, { DriveWarning } from './drive-row';
 import type { DriveAction, DriveAppNote, DriveApps, DriveDraft, DriveGrant, DriveLauncherOptions, DriveRequest, DriveSetup, DriveTiming } from '../drive-types';
 import type { Connection } from '../shared';
 import { Advanced } from './advanced';
@@ -78,7 +78,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
   const [turn, setTurn] = useState(0);
   const [notice, setNotice] = useState('');
   const [timing, setTiming] = useState<DriveTiming>();
-  const [actions, setActions] = useState<DriveAction[]>([]);
+  const [{ actions, instructed }, setActions] = useState<{ actions: DriveAction[]; instructed: boolean }>({ actions: [], instructed: false });
   const [mode, setMode] = useState<DriveRequest['mode']>('dry');
   const [vision, setVision] = useState(false);
   const [speakGuide, setSpeakGuide] = useState(false);
@@ -108,7 +108,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
   async function start() {
     setBusy(true);
     setTiming(undefined);
-    setActions([]);
+    setActions({ actions: [], instructed: false });
     setNotice(uiText(en.drive_active_status));
     try {
       setSpeakGuide(false);
@@ -172,7 +172,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
       </div>
     </>}
     {notice && <p className="muted" role="status">{notice}</p>}
-    {actions.length > 0 && <DriveRow actions={actions}/>}
+    {actions.length > 0 ? <DriveRow actions={actions} instructed={instructed}/> : instructed && <DriveWarning/>}
     <Advanced section={uiText(en.drive_for_windows)}>
       {timing && <DriveTimingPanel timing={timing}/>}
       <DriveDemoPanel/>

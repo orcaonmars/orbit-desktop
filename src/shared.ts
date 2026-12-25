@@ -102,6 +102,8 @@ export interface ToolStep {
   typed?: true;
   /** What Drive did in this step, in order. */
   actions?: import('./drive-types').DriveAction[];
+  /** The window Drive used held text that spoke to the model. */
+  instructed?: true;
   /** A person answered this one. Steps that ran by a setting have none. */
   decision?: 'once' | 'project' | 'no';
   /** The owner may allow this exact command for the project. Orbit checks again when they do. */
@@ -552,7 +554,7 @@ export interface Orbit {
   /** Where each action happened, for a task's step or for the last session from Settings. Empty once Orbit has closed. */
   driveSteps(step?: string): Promise<Reply<(import('./drive-types').DriveShot | null)[]>>;
   /** What the last session from Settings did. */
-  driveActions(): Promise<Reply<import('./drive-types').DriveAction[]>>;
+  driveActions(): Promise<Reply<{ actions: import('./drive-types').DriveAction[]; instructed: boolean }>>;
   drivePresented(id: number): Promise<Reply<void>>;
   /** `changed` resumes too, and tells the model that the owner changed something in the window. */
   driveControl(action: 'pause' | 'resume' | 'changed' | 'reject', controlId: number): Promise<Reply<void>>;

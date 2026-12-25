@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { execFile, spawn } from 'node:child_process';
 import { driveKinds, isEditor, type DriveApps, type DriveKind } from '../../drive-types';
 import { appAllowed, neverDriven } from './apps';
+import { instructs } from './consequence';
 import { onFloor, review, reviewSemantic } from './gate';
 import { guideTargets, type GuideMark } from './guide';
 import { driveLimits, privateText, type Action } from './planner';
@@ -31,6 +32,8 @@ export interface Reading {
   exe: string;
   controls: Control[];
   frame?: Buffer;
+  /** A name in this window spoke to the model. Its control is hidden. */
+  instructs?: true;
   /** Set when the frame is a picture of the window itself. */
   view?: PictureView;
 }
@@ -76,6 +79,7 @@ export class ScreenReader {
         || (neverDriven as readonly string[]).includes(file.toLowerCase().replace(/\.exe$/, ''))
         || !Array.isArray(items) || !items.length || items.length > driveLimits.controls
         || typeof png !== 'string' || png.length > most.characters) throw invalid();
+    let spoken = false as boolean;
     const controls = items.map((item, index): Control => {
       if (!item || typeof item !== 'object') throw invalid();
       const { kind, label, x, y, width, height, focused } = item;
@@ -92,10 +96,16 @@ export class ScreenReader {
         if (!text && label.trim()) control.hidden = true;
       } else if (text) control.label = text;
       else { control.label = kind; control.hidden = true; }
+      if (instructs(label)) {
+        spoken = true;
+        control.label = kind;
+        control.hidden = true;
+      }
       if (!control.hidden && onFloor(kind, label)) control.guarded = true;
       return control;
     });
-    if (!vision && png === '') return { app: name, exe: file, controls };
+    const found = { app: name, exe: file, controls, ...(spoken && { instructs: true as const }) };
+    if (!vision && png === '') return found;
     if (!/^[A-Za-z0-9+/]+={0,2}$/.test(png)) throw invalid();
     const image = Buffer.from(png, 'base64');
     if (image.length < 24 || image.toString('hex', 0, 8) !== '89504e470d0a1a0a'
@@ -104,13 +114,13 @@ export class ScreenReader {
       if (!view || typeof view !== 'object' || Object.keys(view).length !== 4) throw invalid();
       const { x, y, width, height } = view as Record<string, unknown>;
       if (!whole(x, -65536) || !whole(y, -65536) || !whole(width, 1) || !whole(height, 1)) throw invalid();
-      return { app: name, exe: file, controls, frame: image,
+      return { ...found, frame: image,
         view: { x, y, width, height, pictureWidth: image.readUInt32BE(16), pictureHeight: image.readUInt32BE(20) } };
     }
     const hash = createHash('sha256').update(image).digest('hex');
     const frame = vision && hash !== this.previous ? image : undefined;
     if (vision) this.previous = hash;
-    return { app: name, exe: file, controls, frame };
+    return { ...found, frame };
   }
 }
 

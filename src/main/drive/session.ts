@@ -9,6 +9,7 @@ import { review, reviewSemantic } from './gate';
 import { guideTargets, planGuide } from './guide';
 import { fastAction } from './fast';
 import { checkGoal, driveLimits, plan, planSteps, type Action, type KeyReader, type Step } from './planner';
+import { consequence } from './consequence';
 import { DriveLog, type DriveRecord } from './log';
 import { DriveTimer } from './timing';
 
@@ -163,11 +164,14 @@ export class DriveSession {
     let resume: (() => void) | undefined;
     let acknowledged = false;
     let changed = false;
+    let instructed = false;
+    let question = '';
     const center = (target: Control) => ({ x: target.x + Math.floor(target.width / 2), y: target.y + Math.floor(target.height / 2) });
     const show = (state: DriveView['state'], next = '', message = '', target?: Control | Control[], marks?: string[]) => {
       const avoid = Array.isArray(target) ? target.map(center) : target ? center(target) : undefined;
       try { this.watch({ state, app, proposalId, controlId: interactive ? controlId : undefined, preview: mode === 'dry' || mode === 'guide', guide: mode === 'guide', next, marks, steps: done.slice(-4), message,
         ...(live && { budget: { step: Math.min(done.length + 1, driveLimits.steps), steps: driveLimits.steps, minutes: Math.max(1, Math.ceil((ends - Date.now()) / 60_000)) } }),
+        ...(instructed && { instructed }), ...(state === 'confirm' && { question }),
         ...(state === 'countdown' && { seconds: driveLimits.countdown }) }, avoid); } catch { /* display only */ }
     };
     const end = (state: DriveView['state'], message: string) => {
@@ -277,6 +281,7 @@ export class DriveSession {
           const picture = reading.view && reading.frame;
           app = reading.app;
           exe = reading.exe;
+          if (reading.instructs) { instructed = true; log.instructed = true; }
           proposalId = interactive ? ++this.serial : undefined;
           show('planning');
           check();
@@ -343,6 +348,7 @@ export class DriveSession {
             const pointer = action.op === 'click' || action.op === 'scroll'
               ? reading.controls.find(item => item.id === action.id) : undefined;
             if (action.op === 'done') return end('finished', 'Finished in ' + app + ' after ' + completed.length + (completed.length === 1 ? ' step' : ' steps') + steps());
+            question = consequence(action, reading);
             show(step.level === 'key' ? 'confirm' : step.level === 'count' ? 'countdown' : 'running', label, '', pointer);
             check();
             if (proposalId === undefined) throw new Error();

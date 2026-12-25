@@ -13,3 +13,4 @@
 .drive-viewer .muted { margin:0; }
 .drive-row .negative { color:var(--negative); }
 .drive-row .positive { color:var(--positive); }
+.drive-warning { display:flex; align-items:center; gap:var(--space-2); margin:0 0 var(--space-2); color:var(--warning); font-size:var(--type-note); }

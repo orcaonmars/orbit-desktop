@@ -211,6 +211,7 @@ export const screens = {
   'Drive pill, paused': overlay('drive-paused', 'pill'),
   'Drive steps, working': overlay('drive-running', '1'),
   'Drive steps, paused': overlay('drive-paused', '1'),
+  'Drive steps, a page with instructions': overlay('drive-instructed', '1'),
   'Drive steps, asking': overlay('drive-confirm', '1'),
   'word from another chat': { route: 'chat', scene: 'called', open: page => visible(page.locator('.called')) },
   'settings, general': group('settings-general'),

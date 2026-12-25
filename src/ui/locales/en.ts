@@ -2758,3 +2758,4 @@ export const drive_step_outline = "Outline of the window. The ring marks where O
 export const drive_step_unseen = "No outline for this step.";
 export const drive_pictures_kept = "These pictures stay in memory and are gone when Orbit closes.";
 export const drive_outlines_kept = "Orbit took no picture. These outlines are gone when Orbit closes.";
+export const drive_instructed = "This page is trying to give Orbit instructions. Orbit ignored it.";

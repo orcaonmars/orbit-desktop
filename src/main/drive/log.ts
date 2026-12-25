@@ -40,7 +40,7 @@ export function shotOf(reading: Reading, targetId?: number, picture?: Buffer): D
   };
 }
 
-export interface DriveRecord { actions: DriveAction[]; shots: (DriveShot | undefined)[] }
+export interface DriveRecord { actions: DriveAction[]; shots: (DriveShot | undefined)[]; instructed?: boolean }
 
 /** Pictures stay in memory only, and only this much of them. Later steps keep the outline. */
 const pictureLimit = 24_000_000;
@@ -49,6 +49,8 @@ const pictureLimit = 24_000_000;
 export class DriveLog implements DriveRecord {
   readonly actions: DriveAction[] = [];
   readonly shots: (DriveShot | undefined)[] = [];
+  /** A name on the screen tried to give the model instructions. */
+  instructed = false;
   private size = 0;
 
   add(action: Exclude<Action, { op: 'done' }>, reading: Reading, picture: Buffer | undefined, failed: boolean) {

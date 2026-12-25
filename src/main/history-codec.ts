@@ -125,6 +125,7 @@ function recoverThread(value: unknown, connections: AppData['connections']): Thr
   let tree = treeOf(thread);
   thread.messages = activePath(tree);
   for (const step of thread.steps ?? []) {
+    if (step.instructed !== undefined && step.instructed !== true) delete step.instructed;
     if (step.actions !== undefined) {
       const actions = savedActions(step.actions);
       if (actions) step.actions = actions; else delete step.actions;
