@@ -80,7 +80,7 @@ import { fontVariables, selectedModel } from '../preferences';
 import { uploadReview } from '../upload-sharing';
 import { keepDialogFocus, moveFocus, nextIndex } from './keyboard';
 import { CommandRow } from './command-row';
-import { EditedRow, WorkPill } from './edited-row';
+import { EditedRow, WorkDone } from './edited-row';
 import { exploredText, stepRuns, type StepRun, readDetailed, saveDetailed } from './explored';
 import { keepRestoredFocus, rememberOpener, takeRestoredFocus } from './focus-return';
 import { useVoiceInput, VoiceDraft, VoiceNotice, VoiceToolbar, voiceEnabled } from './voice-input';
@@ -2160,7 +2160,7 @@ function App() {
               </div> : null}</>}
               {!visiblePending && !approval && <Suspense fallback={null}><ChatUsage messages={visibleMessages}/></Suspense>}
               {thread?.steps?.filter(step => step.status === 'blocked').map(step => <section key={step.id} className="approval blocked"><div className="section-label"><StepStatus state="blocked"/><div><h2>{step.name === 'run_command' ? uiText(en.command_blocked) : uiText(en.tool_blocked)}</h2><p>{translatedIssue(step.output ?? '')}</p></div></div>{step.params.command && <pre className="command-console">{step.params.command}</pre>}</section>)}
-              {thread && !visiblePending && !approval && <WorkPill thread={thread} open={openWork}/>}
+              {thread && !visiblePending && !approval && <WorkDone thread={thread} open={openWork}/>}
               {planText !== undefined && planId && thread && <Suspense fallback={<p className="muted" role="status">{uiText(en.opening_review_controls)}</p>}>
                 <PlanCard key={planId} id={planId} goal={planGoal(thread, planText)} plan={planText} apart={Boolean(planAround)} escape={!layered && !finding && !editingMessage} busy={Boolean(pending)} shown={setCardShown}
                   run={(access, text) => void startAct({ access, ...(text === undefined ? {} : { text }) })}

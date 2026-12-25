@@ -241,7 +241,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
       const step = state.threads.flatMap(item => item.steps ?? []).find(item => item.status === 'pending');
       Object.assign(step, { status: 'approved', checkpoint: true, turn: 'task-user', output: 'Edited field-guide.md' });
     }
-    if (name === 'long-task') {
+    if (name.startsWith('long-task')) {
       const task = state.threads.find(item => item.steps?.some(step => step.status === 'pending')), log = Array.from({ length: 51 }, (_, line) => 'ok ' + (line + 1) + ' guide page ' + (line + 1)).join('\n');
       const pages = Array.from({ length: 30 }, (_, line) => 'Page ' + (line + 1) + ' lists the birds seen from path ' + (line + 1) + '.\n').join('');
       const work = [['read_file', { path: 'field-guide.md' }, '# Field guide'], ['read_file', { path: 'tides.md' }, '# Tides'], ['list_files', { path: 'photos' }, 'heron.jpg'], ['search_files', { pattern: 'low tide' }, 'tides.md:4'],
@@ -253,7 +253,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
         task.steps.push({ id: 'work-' + index, callId: 'call-' + index, name: tool, params, status: 'approved', output, turn: 'task-user', ...more });
         add(task, task.messages.at(-1).id, { id: 'result-' + index, role: 'tool', toolId: 'call-' + index, text: output });
       }
-      add(task, task.messages.at(-1).id, { id: 'work-done', role: 'assistant', text: 'I corrected the tide times. One page still fails its check.', status: 'done' });
+      add(task, task.messages.at(-1).id, { id: 'work-done', role: 'assistant', text: 'I corrected the tide times. One page still fails its check.', status: name === 'long-task' ? 'done' : 'cancelled' });
     }
     if (name === 'phone-work') {
       const chat = state.threads.find(item => item.id === 'fixture-chat');

@@ -27,10 +27,18 @@ function EditedFile({ change }: { change: WorkspaceChange }) {
 
 const filesText = (count: number) => count === 1 ? uiText(en.explored_file) : uiText(en.explored_files, count);
 
-/** What the latest message changed, under its reply. It opens the review, which never has to be answered. */
-export function WorkPill({ thread, open }: { thread: Thread; open: () => void }) {
+/**
+ * What the latest message changed, under its reply. It opens the review, which never has to be answered. A task that
+ * ended by itself says Done. One that was stopped or failed shows only the files, since its reply says how it ended.
+ */
+export function WorkDone({ thread, open }: { thread: Thread; open: () => void }) {
   const turn = currentTurn(thread.messages);
   const changes = useMemo(() => mergeChanges(workSteps(thread.steps ?? [], 'turn', turn)), [thread.steps, turn]);
   if (!changes.length) return null;
+  const last = thread.messages.at(-1);
+  if (last?.role === 'assistant' && last.status === 'done') return <section className="work-done" aria-label={uiText(en.work_done)}>
+    <span className="positive"><Icon name="check" size={16}/></span><strong>{uiText(en.flow_copy_19)}</strong><LineCounts changes={changes}/>
+    <button type="button" className="secondary" onClick={open}>{changes.length === 1 ? uiText(en.work_review_file) : uiText(en.work_review_files, changes.length)}</button>
+  </section>;
   return <button type="button" className="secondary work-pill" title={uiText(en.review_changes)} onClick={open}><Icon name="edit" size={16}/>{filesText(changes.length)}<LineCounts changes={changes}/></button>;
 }
