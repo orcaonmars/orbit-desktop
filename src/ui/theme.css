@@ -119,8 +119,8 @@
   --easing: cubic-bezier(.22,.75,.24,1);
   /* Only for transforms, never for opacity or color. */
   --ease-spring: var(--easing);
-  --diff-add-bg: color-mix(in srgb, var(--positive) 14%, var(--bg));
-  --diff-remove-bg: color-mix(in srgb, var(--negative) 14%, var(--bg));
+  --diff-add: #213A2B;
+  --diff-remove: #4A221D;
   font: var(--type-ui)/1.4 var(--ui-font);
   color: var(--text);
   background: var(--bg);
@@ -173,6 +173,8 @@
   --positive: #2F6B3A;
   --warning: #A34A00;
   --negative: #B3261E;
+  --diff-add: #DAFBE1;
+  --diff-remove: #FFEBE9;
   --scrim: rgba(21,24,27,0.38);
   --code-string: #44702A;
   --code-number: #A8401F;
@@ -213,6 +215,8 @@
     --positive: #2F6B3A;
     --warning: #A34A00;
     --negative: #B3261E;
+    --diff-add: #DAFBE1;
+    --diff-remove: #FFEBE9;
     --scrim: rgba(21,24,27,0.38);
     --code-string: #44702A;
     --code-number: #A8401F;
@@ -512,6 +516,9 @@ details.thought-line { display:block; }
 .tool-output { border-left:2px solid var(--line); padding:var(--space-1) var(--space-2); margin:0 0 var(--space-2) var(--space-12); color:var(--muted); font-size:var(--type-label); }
 .tool-output summary { cursor:pointer; }
 .explored { font-size:var(--type-note); line-height:18px; }
+.edited .positive { color:var(--positive); }
+.edited > summary svg { vertical-align:-3px; }
+.edited .diff-list { padding-top:var(--space-1); }
 .explored > summary > svg { vertical-align:-3px; }
 .explored > .tool-output { margin:var(--space-1) 0 0; }
 .tool-output pre { white-space:pre-wrap; max-height:230px; overflow:auto; }
@@ -555,17 +562,20 @@ details.thought-line { display:block; }
 .diff-columns { display:grid; grid-template-columns:1fr 1fr; }
 .diff-columns > div { min-width:0; }.diff-columns > div + div { border-left:1px solid var(--line); }
 .diff-columns p { font-size:var(--type-label); color:var(--muted); padding:var(--space-1) var(--space-2); border-bottom:1px solid var(--line); }
-.diff-file .diff-code,.side-panel .diff-file .diff-code { padding:0; margin:0; font-size:var(--type-label); line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; max-height:185px; }
-.diff-row { display:grid; gap:var(--space-1); padding:var(--space-half) var(--space-2); }
-.diff-one-number { grid-template-columns:2.75em 1em minmax(0,1fr); }
-.diff-two-numbers { grid-template-columns:2.75em 2.75em 1em minmax(0,1fr); }
-.diff-line-number { text-align:right; font-variant-numeric:tabular-nums; user-select:none; }
+.diff-file .diff-code,.side-panel .diff-file .diff-code { padding:0; margin:0; font:400 var(--type-label)/18px var(--code-font); color:var(--text); white-space:pre-wrap; overflow-wrap:anywhere; max-height:min(420px,50vh); }
+.diff-row { display:grid; gap:var(--space-1); padding-inline-end:var(--space-2); }
+.diff-one-number { grid-template-columns:40px 1em minmax(0,1fr); }
+.diff-two-numbers { grid-template-columns:40px 40px 1em minmax(0,1fr); }
+.diff-line-number { color:var(--muted); text-align:right; font-variant-numeric:tabular-nums; user-select:none; }
 .diff-sign { text-align:center; user-select:none; }
 .diff-empty { display:block; padding:var(--space-2) var(--space-2); color:var(--muted); }
 .diff-inline { display:none; }
 .diff-panel .diff-inline { display:block; }.diff-panel .diff-columns { display:none; }
-.diff-row.added { background:var(--diff-add-bg); color:var(--positive); }
-.diff-row.removed { background:var(--diff-remove-bg); color:var(--negative); }
+.diff-row.added { background:var(--diff-add); }.diff-row.added .diff-sign,.diff-counts .positive { color:var(--positive); }
+.diff-row.removed { background:var(--diff-remove); }.diff-row.removed .diff-sign,.diff-counts .negative { color:var(--negative); }
+.diff-gap { display:block; width:100%; min-height:24px; border:0; border-radius:0; padding:0 var(--space-2); background:var(--surface-2); color:var(--muted); font:inherit; text-align:center; cursor:pointer; }
+.diff-gap:hover { color:var(--text); }
+.diff-counts { margin-inline-start:var(--space-1); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .diff-button { min-height:26px; margin-top:var(--space-2); }
 @media(max-width:920px) { .diff-inline {display:block;} .diff-columns {display:none;} }
 @media(min-width:1100px) { .has-panel .approval .diff-inline {display:block;} .has-panel .approval .diff-columns {display:none;} }
@@ -910,7 +920,7 @@ button, summary { transition: background-color var(--motion-tap) var(--easing), 
     --bg:Canvas; --sidebar:Canvas; --surface:Canvas; --raised:Canvas; --surface-2:ButtonFace;
     --line:ButtonText; --text:CanvasText; --muted:CanvasText; --faint:CanvasText;
     --accent:LinkText; --negative:CanvasText; --positive:CanvasText; --warning:CanvasText;
-    --diff-add-bg:Canvas; --diff-remove-bg:Canvas;
+    --diff-add:Canvas; --diff-remove:Canvas;
 
   }
   .primary,.send-button,.mode-on,.segment button.selected {

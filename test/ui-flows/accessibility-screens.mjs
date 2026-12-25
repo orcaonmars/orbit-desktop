@@ -50,6 +50,8 @@ const group = id => ({ route: 'settings', open: async page => {
   await page.locator('#' + id).evaluate(element => element.closest('section').scrollIntoView({ block: 'start', behavior: 'instant' }));
 } });
 
+/** The view of steps is remembered, so an earlier screen may have left every detail open. */
+const shortSteps = async page => { await visible(page.getByText('One page still fails')); if (await page.evaluate(() => localStorage.getItem('orbit-step-details') === 'shown')) await page.keyboard.press('Control+o'); await visible(page.locator('.explored:not(.edited)')); };
 export const screens = {
   'first setup': { route: 'setup-lm', scene: 'first-run', open: page => visible(page.locator('[data-route="local"]')) },
   'first setup, service': { route: 'setup-lm', scene: 'first-run', open: page => setup(page, 'key') },
@@ -110,8 +112,9 @@ export const screens = {
   'diagram': { route: 'canvas-diagram', open: async page => { await visible(page.locator('.katex-display')); await button(page, 'Canvas').first().click(); await visible(page.getByText('Drawn offline in a sandbox.', { exact: false })); await page.locator('.canvas-preview [role=status]').waitFor({ state: 'hidden' }); } },
   'going back to a message': { route: 'plan-act', scene: 'rewind', open: async page => { await page.locator('.rewind-menu summary').first().click(); await visible(page.locator('.rewind-menu .flyout')); } },
   'files in a newer commit': { route: 'plan-act', scene: 'rewind', open: async page => { await page.locator('.rewind-menu summary').first().click(); await button(page, 'Undo file changes only').click(); await visible(page.locator('.edit-offer')); } },
-  'steps of a task': { route: 'plan-act', scene: 'long-task', open: page => visible(page.getByText('One page still fails')) },
-  'steps of a task, in detail': { route: 'plan-act', scene: 'long-task', open: async page => { await visible(page.locator('.explored')); await page.keyboard.press('Control+o'); await page.locator('.explored').waitFor({ state: 'detached' }); } },
+  'steps of a task': { route: 'plan-act', scene: 'long-task', open: shortSteps },
+  'edited files of a task': { route: 'plan-act', scene: 'long-task', open: async page => { await shortSteps(page); const row = page.locator('.edited'); await row.locator('> summary').click(); for (const file of await row.locator('details > summary').all()) await file.click(); await visible(row.locator('.diff-gap:visible').first()); } },
+  'steps of a task, in detail': { route: 'plan-act', scene: 'long-task', open: async page => { await shortSteps(page); await page.keyboard.press('Control+o'); await page.locator('.explored:not(.edited)').waitFor({ state: 'detached' }); } },
   'message being edited': { route: 'chat', open: async page => { await button(page, 'Edit').first().click(); await visible(page.locator('.edit-message')); } },
 
   'approval of an edit': { route: 'plan-act', open: page => visible(page.locator('.approval-actions button.secondary')) },
