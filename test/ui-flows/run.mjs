@@ -504,7 +504,7 @@ async function rightClicks(client,page){
   assert.deepEqual(await on(page.locator('#message-box')),['Cut','Copy','Paste','Select all']);
   assert.deepEqual(await on(answered.getByText('Fern guide')),['Copy link','Open link']);
   assert.deepEqual(await on(asked.locator('img')),['Copy image','Save image']);
-  assert.deepEqual(await on(asked.locator('.user-bubble'),'Copy text'),['Copy text','Copy as Markdown','-','Rewind to here','Fork chat']);
+  assert.deepEqual(await on(asked.locator('.user-bubble'),'Copy text'),['Copy text','Copy as Markdown','-','Rewind','Fork chat']);
   assert.equal((await stats(client)).clipboard,'What grows in **shade**?','A question is copied as it was typed');
   assert.deepEqual(await on(answered.locator('p'),'Copy text'),['Copy text','Copy as Markdown','-','Fork chat']);
   await page.waitForTimeout(300);
@@ -515,7 +515,7 @@ async function rightClicks(client,page){
   await answered.locator('p').selectText();
   assert.deepEqual(await on(answered.locator('p')),['Copy'],'Selected words can be copied on their own');
   await page.evaluate(()=>getSelection().removeAllRanges());
-  await on(asked.locator('.user-bubble'),'Rewind to here');
+  await on(asked.locator('.user-bubble'),'Rewind');
   await visible(asked.locator('.rewind-menu .flyout'));
   await page.keyboard.press('Escape');
   await on(answered.locator('p'),'Fork chat');

@@ -55,8 +55,8 @@ it('offers rewind and fork only where the message has them', () => {
   expect(labels(messageMenu(messageMenuRequest(undefined), choose))).toEqual(['Copy text', 'Copy as Markdown']);
   expect(messageMenuRequest({ rewind: 1, fork: true })).toEqual({ rewind: false, fork: true });
   const items = messageMenu({ rewind: true, fork: true }, choose);
-  expect(labels(items)).toEqual(['Copy text', 'Copy as Markdown', '-', 'Rewind to here', 'Fork chat']);
-  press(items, 'Rewind to here');
+  expect(labels(items)).toEqual(['Copy text', 'Copy as Markdown', '-', 'Rewind', 'Fork chat']);
+  press(items, 'Rewind');
   expect(choose).toHaveBeenCalledExactlyOnceWith('rewind');
 });
 

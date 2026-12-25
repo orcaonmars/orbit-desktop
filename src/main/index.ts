@@ -83,7 +83,7 @@ import { isVisualLibrary, visualLimit } from '../visual';
 import { attachmentFixtures, captureRoute, captureScreens, reviewScreens, fixtureData, fixtureFetch, prepareCapture, verifyComparison, type FixtureScreen } from './fixtures';
 import { addComparedReply, comparisonParent, keepComparedReply } from '../comparison';
 import { activePath, addChild, allTurns, fromLinear, switchSibling, treeOf } from '../tree';
-import { currentTurn, isRewindScope, rewindBlocked, rewindChat, rewindCheckpoints } from '../rewind';
+import { branchBefore, currentTurn, isRewindScope, rewindBlocked, rewindChat, rewindCheckpoints } from '../rewind';
 import { PhotoReviews } from './photo-batches';
 import { AttachmentStore, attachmentImageUrl, cleanTemporaryUploads, uploadImageDimensions } from './attachments';
 import { checkUploadBudget, confirmUploads, mentionedPhotos, photoReply, uploadsForReply } from './attachment-turns';
@@ -2638,6 +2638,15 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     steps.push({ id: randomUUID(), name: 'restore', params: {}, status: 'pending', changes, turn: currentTurn(thread.messages) });
     await persist();
     return thread;
+  });
+  channel('branchFrom', async (id, messageId) => {
+    const thread = findThread(id);
+    if (replyBusy(thread)) throw new Error('Finish the current reply before changing this chat.');
+    applyTree(thread, treeOf(thread));
+    const branch = branchBefore(thread, chatMessage(thread, messageId, 'user').id, randomUUID(), Date.now());
+    state.threads.unshift(branch.thread);
+    await persist();
+    return branch;
   });
   channel('rewind', async (id, messageId, value) => {
     const thread = findThread(id);

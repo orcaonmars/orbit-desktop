@@ -349,7 +349,6 @@ const catalog = {
   "The total includes pauses. Timings stay in memory. Window content and requests aren’t recorded here.": "总用时包括暂停时间。计时信息仅保存在内存中，不记录窗口内容或请求。",
   "Concise": "简洁",
   "Safe steps run by themselves, risky ones wait for F8. Move the mouse to pause, or press Esc twice to stop.": "安全的步骤会自动执行，有风险的步骤要按 F8。移动鼠标即可暂停，连续按两次 Esc 可停止。",
-  "Confirm rewind": "确认回退",
   "Confirm risky command": "确认高风险命令",
   "Confirmed copy edits": "已确认的副本更改",
   "Conflicts to resolve": "待解决的冲突",
@@ -919,8 +918,6 @@ const catalog = {
   "Review this branch": "审核此分支",
   "Revoke": "撤销",
   "Rewind": "回退",
-  "Rewind chat, files or both": "回退对话、文件或两者",
-  "Rewind to here": "回退到此处",
   "Risky": "高风险",
   "Run a workspace inspection": "运行工作区检查",
   "Run demo": "运行演示",
@@ -1349,9 +1346,6 @@ const catalog = {
   "Toggle theme": "切换主题",
   "Focus composer": "定位到输入框",
   "Apply {0} of {1}": "批准 {0}/{1} 项",
-  "Chat only": "仅对话",
-  "Files only": "仅文件",
-  "Chat and files": "对话和文件",
   "Context {0}% used": "上下文已用 {0}%",
   "About {0} of {1} tokens used ({2}%). Orbit summarizes older work at 80%. Select to summarize now.": "已用约 {0}/{1} 个词元（{2}%）。达到 80% 时，Orbit 会整理较早的内容。点击立即整理。",
   "About {0} of {1} tokens used ({2}%). Older messages may be left out.": "已用约 {0}/{1} 个词元（{2}%）。较早的消息可能不再发给模型。",
@@ -1531,6 +1525,17 @@ const catalog = {
   "Your phone accepted the plan": "你的手机已接受计划",
   "Your phone approved a step": "你的手机已批准一个步骤",
   "Your phone rejected a step": "你的手机已拒绝一个步骤",
+  "Rewind chat and files": "回退对话和文件",
+  "Rewind chat only": "仅回退对话",
+  "Undo file changes only": "仅撤销文件更改",
+  "Branch from here": "从这里另开分支",
+  "Removes this message": "移除这条消息",
+  "Removes {0} messages": "移除 {0} 条消息",
+  "Restores 1 file": "恢复 1 个文件",
+  "Restores {0} files": "恢复 {0} 个文件",
+  "{0}. {1}": "{0}。{1}",
+  "This chat stays as it is": "当前对话保持不变",
+  "Changes made by commands aren’t undone.": "命令所做的更改不会撤销。",
   "Still working": "仍在处理",
   "Paused after several steps. Send a message to continue.": "已执行多个步骤，现已暂停。发送消息可继续。",
   "The model reached its output limit, so this reply ends early. Send a message to continue.": "模型已达到输出上限，回复提前结束。发送消息可继续。",
@@ -1956,11 +1961,6 @@ const catalog = {
   "Up arrow": "上方向键",
   "Wait for the reply to finish, or stop it, before rewinding.": "请等待回复完成或先停止回复，再回退。",
   "Finish the pending review before rewinding.": "请先完成待处理的审核，再回退。",
-  "Remove this message. Its text goes back in the composer.": "移除这条消息，其文本会放回输入框。",
-  "Remove this message and the 1 message after it. Its text goes back in the composer.": "移除这条消息及其后的 1 条消息，这条消息的文本会放回输入框。",
-  "Remove this message and the {0} messages after it. Its text goes back in the composer.": "移除这条消息及其后的 {0} 条消息，这条消息的文本会放回输入框。",
-  "Review a restore of 1 file checkpoint made after this message, newest first.": "查看并恢复这条消息之后创建的 1 个文件检查点（按从新到旧排列）。",
-  "Review a restore of {0} file checkpoints made after this message, newest first.": "查看并恢复这条消息之后创建的 {0} 个文件检查点（按从新到旧排列）。",
   "Paused by the owner.": "已由你暂停。",
   "Stopped by the owner. Saved progress is kept.": "已由你停止，已保存的进度会保留。",
   "Orbit closed while this task was running. Resume to continue.": "此任务运行时 Orbit 已关闭。选择继续即可接着运行。",
@@ -2815,13 +2815,8 @@ export function localizeUploadNote(
 }
 
 /** Rewind sentences come from ../rewind. Only those exact sentences are translated; anything else stays verbatim. */
-export function localizeRewind(original: string, render: (english: string, args: readonly unknown[]) => string): string {
+export function localizeRewind(original: string): string {
   const fixed = ([en.l10n_wait_for_the_reply_to_finish_or_stop_it_before_r, en.l10n_finish_the_pending_review_before_rewinding] as const).find(english => english === original);
   if (fixed) return catalog[fixed];
-  const match = /^(Remove this message(?: and the (\d+) messages? after it)?\. Its text goes back in the composer\.)? ?(Review a restore of (\d+) file checkpoints? made after this message, newest first\.)?$/.exec(original);
-  if (!match || (!match[1] && !match[3])) return original;
-  const chat = !match[1] ? '' : !match[2] ? catalog[en.l10n_remove_this_message_its_text_goes_back_in_the_co]
-    : match[2] === '1' ? catalog[en.l10n_remove_this_message_and_the_1_message_after_it_i] : render(catalog[en.l10n_remove_this_message_and_the_0_messages_after_it], [match[2]]);
-  const files = !match[3] ? '' : match[4] === '1' ? catalog[en.l10n_review_a_restore_of_1_file_checkpoint_made_after] : render(catalog[en.l10n_review_a_restore_of_0_file_checkpoints_made_afte], [match[4]]);
-  return chat + files;
+  return original;
 }

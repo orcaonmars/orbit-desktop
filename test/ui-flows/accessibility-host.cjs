@@ -234,6 +234,10 @@ module.exports = ({ app, state, phone, replace, send }) => {
       task.steps = task.steps.filter(step => step.status !== 'pending');
       add(task, task.messages.at(-1).id, { id: 'stopped-task', role: 'assistant', text: '', status: 'cancelled' });
     }
+    if (name === 'rewind') {
+      const step = state.threads.flatMap(item => item.steps ?? []).find(item => item.status === 'pending');
+      Object.assign(step, { status: 'approved', checkpoint: true, turn: 'task-user', output: 'Edited field-guide.md' });
+    }
     if (name === 'phone-work') {
       const chat = state.threads.find(item => item.id === 'fixture-chat');
       add(chat, chat.messages.at(-1).id, { id: 'phone-asked', role: 'user', text: 'Now the same for last week.', status: 'done' });

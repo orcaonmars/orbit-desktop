@@ -23,7 +23,7 @@ import { AttachmentList, DropOverlay, markDroppedFolders, SentAttachments, Uploa
 import { photoLinks } from './photo-links';
 import { copyWith } from './copy-status';
 import { BranchArrows, CopyMessage, RetryMenu, RewindMenu } from './message-actions';
-import { rewindBlocked, rewindCheckpoints, rewoundMessages, type RewindScope } from '../rewind';
+import { rewindBlocked, rewindEffects, type RewindScope } from '../rewind';
 import { siblingsOf, treeOf } from '../tree';
 import type { ContinuitySettings, CreateChatOptions, Message, Project, ProjectColor, PhoneAction, Queue, QueueChange, Reply } from '../shared';
 import { defaultContinuity, maxDraftUploads, maxQueued, searchConfirmation, searchInputIssue, stillClosing, type SendOptions } from '../shared';
@@ -1373,6 +1373,16 @@ function App() {
     const text = result.value.text;
     if (text) { setDraft(current => current.trim() ? text + '\n' + current : text); focusComposer(); }
   }
+  /** The same words, another way: a copy of the chat up to here, with this message back in the box. */
+  async function branchFrom(message: Message) {
+    if (!thread || pending) return;
+    const result = await window.orbit.branchFrom(thread.id, message.id);
+    if (!result.ok) { setStatus(result.error); return; }
+    record(result.value.thread, true);
+    changeThread(result.value.thread.id);
+    setDraft(result.value.text);
+    focusComposer();
+  }
   const recentChats = useRef<string[]>([]), chatCycle = useRef<{ list: string[]; at: number }>();
   const unsentEdits = useRef(new Map<string, string>());
   useEffect(() => {
@@ -1393,7 +1403,7 @@ function App() {
     if (!result.ok || !result.value) return;
     if (result.value === 'markdown') await window.orbit.copy(message.text);
     else if (result.value === 'text') await window.orbit.copy(message.role === 'user' ? message.text : (await import('./plain-text')).plainText(message.text));
-    else if (result.value === 'rewind') { if (rewinder) { rewinder.open = true; rewinder.querySelector('button')?.focus(); } }
+    else if (result.value === 'rewind') { if (rewinder) { rewinder.open = true; rewinder.querySelector<HTMLElement>('button:not(:disabled)')?.focus(); } }
     else await runCommand('fork', '');
   }
   async function restore(stepId: string) {
@@ -1994,9 +2004,9 @@ function App() {
                       <CopyMessage text={message.text} label={uiText(en.copy_message)}/>
                       {mode === 'chat' && !message.displayOnly && <button type="button" className="icon-plain" aria-label={uiText(en.edit)} title={uiText(en.edit)}
                         disabled={Boolean(pending)} onClick={() => edit(message)}><Icon name="edit" size={17}/></button>}
-                      {activeTree && thread && <RewindMenu checkpoints={rewindCheckpoints(activeTree, thread.steps ?? [], message.id).length}
-                        messages={rewoundMessages(activeTree, message.id).filter(turn => turn.role !== 'tool' && !turn.displayOnly).length}
-                        blocked={rewindBlocked({ streaming: Boolean(pending), steps: thread.steps })} rewind={scope => void rewind(message, scope)}/>}
+                      {activeTree && thread && <RewindMenu effects={rewindEffects(activeTree, thread.steps ?? [], message.id)}
+                        blocked={rewindBlocked({ streaming: Boolean(pending || phoneHere), steps: thread.steps })} rewind={scope => void rewind(message, scope)}
+                        branch={thread.temporary ? undefined : () => void branchFrom(message)}/>}
                     </div>
                   </>}
                 </div>
@@ -2288,4 +2298,5 @@ void startLocale().catch(() => {}).then(() => {
   renderOrbit();
   // Not needed for the first picture, so it loads after it.
   void import('./tooltip').then(({ startTooltips }) => startTooltips()).catch(() => {});
+  void import('./menu-side').then(({ startMenuSides }) => startMenuSides()).catch(() => {});
 });
