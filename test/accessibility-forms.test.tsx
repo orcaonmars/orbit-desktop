@@ -105,7 +105,7 @@ describe('form validation', () => {
   });
 
   it('only sends a refused connection to the API key field when the screen has one', () => {
-    const refused = 'Ollama turned down the API key. Check it in Settings > Model connection.';
+    const refused = 'Ollama turned down the API key. Check it in Settings > Models.';
     for (const kind of ['ollama', 'lmstudio'] as const) {
       const problem = setupError(refused, kind);
       expect(problem.field).toBe('model');

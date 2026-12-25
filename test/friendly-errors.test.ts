@@ -4,22 +4,22 @@ import { connectionSettings, friendlyError, networkErrorMessage, statusMessage }
 const banned = /\u2014|!/;
 
 it.each([
-  [401, 'OpenAI turned down the API key. Check it in Settings > Model connection.'],
-  [403, 'OpenAI turned down the API key. Check it in Settings > Model connection.'],
-  [404, "Couldn’t find the model server at that address. Check the address and model in Settings > Model connection."],
+  [401, 'OpenAI turned down the API key. Check it in Settings > Models.'],
+  [403, 'OpenAI turned down the API key. Check it in Settings > Models.'],
+  [404, "Couldn’t find the model server at that address. Check the address and model in Settings > Models."],
   [408, 'OpenAI took too long to respond. Try again in a moment.'],
   [429, "OpenAI says you’ve hit a limit. Wait a minute, then try again."],
   [500, 'OpenAI is unavailable right now. Try again later.'],
   [503, 'OpenAI is unavailable right now. Try again later.'],
   [504, 'OpenAI took too long to respond. Try again in a moment.'],
-  [400, 'OpenAI rejected the request. Check the model in Settings > Model connection.'],
+  [400, 'OpenAI rejected the request. Check the model in Settings > Models.'],
 ])('explains HTTP %i calmly', (status, message) => {
   expect(statusMessage(status, 'OpenAI')).toBe(message);
   expect(message).not.toMatch(banned);
 });
 
 it('names the real Settings section', () => {
-  expect(connectionSettings).toBe('Settings > Model connection');
+  expect(connectionSettings).toBe('Settings > Models');
 });
 
 it('explains a local server that is not running and keeps the raw text as detail', () => {
@@ -36,7 +36,7 @@ it('explains timeouts, lost networks and bare fetch failures', () => {
   expect(friendlyError(new DOMException('The operation was aborted due to timeout', 'TimeoutError')).message)
     .toBe('The model server took too long to respond. Try again in a moment.');
   expect(friendlyError('getaddrinfo ENOTFOUND api.example.com', 'OpenAI').message)
-    .toBe("Orbit couldn’t find OpenAI. Check your connection and the address in Settings > Model connection.");
+    .toBe("Orbit couldn’t find OpenAI. Check your connection and the address in Settings > Models.");
   expect(friendlyError('Failed to fetch', 'OpenAI').message).toBe("Orbit couldn’t reach OpenAI. Check your connection and try again.");
 });
 
@@ -44,7 +44,7 @@ it('maps status codes carried on an error or in raw text', () => {
   expect(friendlyError(Object.assign(new Error('Request failed with status 429'), { status: 429 }), 'Gemini').message)
     .toBe("Gemini says you’ve hit a limit. Wait a minute, then try again.");
   expect(friendlyError('HTTP 401 Unauthorized').message)
-    .toBe('The model server turned down the API key. Check it in Settings > Model connection.');
+    .toBe('The model server turned down the API key. Check it in Settings > Models.');
   expect(friendlyError(403).message).toContain('turned down the API key');
 });
 
@@ -53,7 +53,7 @@ it('keeps messages Orbit already wrote for people', () => {
     'OpenAI took too long to respond. Try again in a moment.', 'Choose a model before running the test.']) {
     expect(friendlyError(message)).toEqual({ message });
   }
-  const written = Object.assign(new Error("Mock turned down the API key. Check it in Settings > Model connection."), { status: 401 });
+  const written = Object.assign(new Error("Mock turned down the API key. Check it in Settings > Models."), { status: 401 });
   expect(friendlyError(written).message).toBe(written.message);
 });
 

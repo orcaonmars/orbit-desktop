@@ -302,7 +302,7 @@ it('keeps English rewind wording and translates fleet notes, shortcuts and nativ
   expect(englishMenu).toContain('Restores 2 files');
   expect(englishMenu).toContain('Changes made by commands aren’t undone.');
   expect(englishMenu).toContain('title="Finish the pending review before rewinding."');
-  expect(localFleetNote('No response for 42 seconds. Retrying with the checkpoint.')).toBe('No response for 42 seconds. Retrying with the checkpoint.');
+  expect(localFleetNote('No reply for 42 seconds. Retrying with the checkpoint.')).toBe('No reply for 42 seconds. Retrying with the checkpoint.');
   expect(localFleetNote(outsideLink('src/far'))).toBe(outsideLink('src/far'));
 
   vi.stubGlobal('localStorage', { setItem: noop });
@@ -312,7 +312,7 @@ it('keeps English rewind wording and translates fleet notes, shortcuts and nativ
   expect(chineseMenu).not.toContain('Restores');
   expect(chineseMenu).not.toContain('commands');
   expect(chineseMenu).toContain('请先完成待处理的审核，再回退。');
-  expect(localFleetNote('No response for 42 seconds. Retrying with the checkpoint.')).toBe('42 秒内没有响应，正在从检查点重试。');
+  expect(localFleetNote('No reply for 42 seconds. Retrying with the checkpoint.')).toBe('42 秒内没有回复，正在从检查点重试。');
   expect(localFleetNote('All keys are resting. The next one is free in 7 seconds.')).toContain('7 秒后');
   expect(localFleetNote(outsideLink('src/far'))).toBe('Orbit 遇到一个指向此任务副本之外的链接，已停止处理：src/far');
   expect(localFleetNote('A provider sentence Orbit did not write.')).toBe('A provider sentence Orbit did not write.');

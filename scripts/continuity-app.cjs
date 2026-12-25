@@ -208,9 +208,9 @@ async function check(win) {
       ['2', 'Inferred: Metro', 'Not visible', '2.10', 'EUR']);
     await run("document.querySelector('.screenshot-review-head button').focus()");
     await click('.screenshot-review-head button');
-    await until(`!!document.querySelector('[aria-label="Approve file export"] .primary')`, 'export approval');
-    assert.equal(await run(`document.querySelector('[aria-label="Approve file export"] .path-text').textContent`), target);
-    await click('[aria-label="Approve file export"] .primary');
+    await until(`!!document.querySelector('[aria-label="Save this file?"] .primary')`, 'export approval');
+    assert.equal(await run(`document.querySelector('[aria-label="Save this file?"] .path-text').textContent`), target);
+    await click('[aria-label="Save this file?"] .primary');
     await wait(() => readFile(target, 'utf8').then(() => true, () => false), 'saved CSV');
     assert.equal(await readFile(target, 'utf8'), '\ufeff"Photo","Merchant","Date","Total","Currency"\r\n'
       + '"1","Corner Books","2026-12-01","12.40","EUR"\r\n"2","Inferred: Metro","Not visible","2.10","EUR"\r\n'

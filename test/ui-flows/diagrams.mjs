@@ -162,7 +162,7 @@ export async function diagrams(client, page) {
 async function documents(client, page) {
   const files = async () => (await stats(client)).files;
   const last = async count => { for (let i = 0; (await files()).length < count; i++) { assert.ok(i < 40, 'The request must arrive'); await page.waitForTimeout(100); } return (await files()).slice(-1)[0]; };
-  const approve = async () => { await button(page, 'Approve').click(); await visible(page.getByText('Saved', { exact: true })); };
+  const approve = async () => { await page.getByRole('dialog', { name: 'Save this file?' }).getByRole('button', { name: 'Save', exact: true }).click(); await visible(page.getByText('Saved', { exact: true })); };
   await page.locator('.sidebar').getByText('A worksheet', { exact: true }).click();
   const card = page.locator('.document-card');
   await visible(card.getByText('Tide pool worksheet', { exact: true }));

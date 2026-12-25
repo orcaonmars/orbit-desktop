@@ -26,7 +26,7 @@ it('starts off and displays only saved, distinct, named text choices, with no ke
   expect(savedHtml).toContain('Remove choice 3');
   const one = renderToStaticMarkup(<RelaySettings connections={[choices[0], { ...choices[1], url: choices[0].url }]}
     disabled={false} commit={commit} saved={saved}/>);
-  expect(one).toContain('Save two text connections');
+  expect(one).toContain('Save two text models');
   expect(one).not.toContain('Turn on relay');
   expect(commit).not.toHaveBeenCalled();
 });

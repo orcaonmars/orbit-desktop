@@ -14,10 +14,10 @@ const source = (file: string) => readFileSync(join(process.cwd(), file), 'utf8')
 
 describe('Settings test connection', () => {
   const cases: [string, string, unknown, RegExp][] = [
-    ['bad key', 'OpenAI', 'OpenAI turned down the API key. Check it in Settings > Model connection.', /OpenAI turned down the API key\. Check the API key field/],
+    ['bad key', 'OpenAI', 'OpenAI turned down the API key. Check it in Settings > Models.', /OpenAI turned down the API key\. Check the API key field/],
     ['bad key by status', 'OpenRouter', { status: 401, message: '' }, /OpenRouter turned down the API key/],
     ['missing key', 'Anthropic', 'Enter your Anthropic API key.', /^Enter your Anthropic API key in the API key field/],
-    ['wrong address', 'My server', "Couldn’t find the model server at that address. Check the address and model in Settings > Model connection.", /My server didn’t answer at that address\. Check the Base URL field/],
+    ['wrong address', 'My server', "Couldn’t find the model server at that address. Check the address and model in Settings > Models.", /My server didn’t answer at that address\. Check the Base URL field/],
     ['not a model list', 'My server', 'The server did not return an OpenAI-compatible model list.', /Check the Base URL field/],
     ['model missing', 'Ollama', 'model "qwen9" not found, try pulling it first', /Ollama doesn’t have the model qwen9\. Check the Model field/],
     ['local server down', 'LM Studio', "Can't reach LM Studio. Make sure it’s running, then try again.", /LM Studio isn’t running, or nothing answered at the Base URL\. Start LM Studio/],
@@ -36,7 +36,7 @@ describe('Settings test connection', () => {
   });
 
   it('does not point a keyless connection at an API key field', () => {
-    for (const error of [{ status: 401, message: '' }, { status: 403, message: '' }, 'Ollama turned down the API key. Check it in Settings > Model connection.']) {
+    for (const error of [{ status: 401, message: '' }, { status: 403, message: '' }, 'Ollama turned down the API key. Check it in Settings > Models.']) {
       const message = connectionTestMessage(error, 'Ollama', 'llama3.2', false);
       expect(message).toBe('Ollama refused access. Check that Ollama is running on this PC and has the model llama3.2, then test again.');
       expect(message).not.toMatch(/API key/);

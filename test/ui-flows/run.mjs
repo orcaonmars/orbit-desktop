@@ -105,7 +105,7 @@ assertBackupErrorHandoff(await readFile(resolve('src/main/index.ts'),'utf8'),
 async function setupAndChat(client,page){
   await page.locator('[data-route="pc"]').click();
   await page.locator('[data-provider]').selectOption('lmstudio');
-  await button(page,'Test connection').click();
+  await button(page,'Test model').click();
   await visible(page.getByText('The in-process model is ready.',{exact:true}));
   await button(page,'Start chatting').click();
   const box=page.locator('#message-box');
@@ -146,7 +146,7 @@ async function setupThenPhone(client,page){
   await page.locator('[data-route="pc"]').click();
   await page.locator('[data-provider]').selectOption('lmstudio');
   assert.equal(await button(page,'Pair your phone').count(),0,'Pairing is offered only after the model answers');
-  await button(page,'Test connection').click();
+  await button(page,'Test model').click();
   await button(page,'Pair your phone').click();
   await visible(page.getByRole('heading',{name:'Phone',exact:true}));
   await visible(page.getByText('No phones are paired.',{exact:true}));

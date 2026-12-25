@@ -30,7 +30,7 @@ export function settingFor(message: string): string[] | undefined {
   if (/\bmcp\.json\b|Choose (?:Check|Sign in) in Settings|Check this server in Settings/.test(message)) return ['settings-mcp'];
   if (/\bScreen and voice control\b|\bDrive\b.*\bSettings\b/.test(message)) return ['drive-title'];
   if (/\bweb pages\b.*\bSettings\b/i.test(message)) return ['browse-pages', 'settings-approvals'];
-  if (!/Settings > Model connection|\b(?:connection|model|ChatGPT)\b.*\bSettings\b|\bsign in from Settings\b/i.test(message)) return undefined;
+  if (!/Settings > Models|\b(?:connection|model|ChatGPT)\b.*\bSettings\b|\bsign in from Settings\b/i.test(message)) return undefined;
   const field = /\bkey\b/i.test(message) ? 'connection-key' : /\baddress\b/.test(message) ? 'connection-url' : /\bmodel in\b/.test(message) ? 'connection-model' : '';
   return [...field ? [field] : [], 'settings-connection'];
 }

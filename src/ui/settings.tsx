@@ -82,7 +82,7 @@ function draftConnection(kind: Connection['kind'] = 'lmstudio'): Connection {
 
 /** Heading ids of the settings sections, in page order, with their names in the section list. */
 export const settingsSections = [
-  ['settings-general', en.general], ['settings-connection', en.model_connection],
+  ['settings-general', en.general], ['settings-connection', en.models],
   ['settings-keys', en.fleet_keys], ['settings-mcp', en.mcp_servers], ['drive-title', en.drive_for_windows],
   ['settings-approvals', en.workspace_approvals], ['settings-continuity', en.keep_work_going], ['settings-appearance', en.appearance],
   ['settings-profile', en.personal], ['settings-memory', en.memory], ['settings-profiles', en.profiles], ['settings-archive', en.archived_chats],
@@ -262,7 +262,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
         {voiceMissing && <p className="muted">{uiText(voiceHint)}</p>}
       </section>
       <section className="setting-card" role="group" aria-labelledby="settings-connection">
-        <div className="section-label"><div><h2 id="settings-connection">{uiText(en.model_connection)}</h2><p>{uiText(en.connect_to_a_model_you_already_use)}</p></div></div>
+        <div className="section-label"><div><h2 id="settings-connection">{uiText(en.models)}</h2><p>{uiText(en.connect_to_a_model_you_already_use)}</p></div></div>
         <form id="connection-form" onSubmit={event => void save(event).catch(connectionFailed)} onChange={() => setNotice('')}>
           <div className="form-grid" role="group" aria-label={uiText(en.connection_details)} aria-busy={busy}>
             <label>{uiText(en.provider)}<select disabled={busy} value={edit.kind} onChange={event => { setEdit(draftConnection(event.target.value as Connection['kind'])); setKey(''); setSignedIn(false); setModels([]); setNotice(''); }}>
@@ -292,7 +292,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
           {(notice || busy) && <p id="connection-notice" className={failed ? 'error' : 'muted'} role={failed ? 'alert' : 'status'}>{busy ? uiText(en.working_with_the_model_connection) : notice}</p>}
           <div className="form-actions"><button type="button" disabled={busy || disabled} onClick={() => void connect().catch(connectionFailed)} className="secondary"><Icon name="bolt" size={16}/>{uiText(en.test_connection)}</button><button className="primary" disabled={busy || disabled}>{uiText(en.save_connection)}</button></div>
         </form>
-        <Advanced section={uiText(en.model_connection)} status={relayRoute(data.relay, data.connections) && uiText(en.relay_is_on)}>
+        <Advanced section={uiText(en.models)} status={relayRoute(data.relay, data.connections) && uiText(en.relay_is_on)}>
           <div className="form-grid" role="group" aria-label={uiText(en.connection_details)} onChange={() => setNotice('')}>
             <label>{uiText(en.context_length_tokens)}<input form="connection-form" type="number" min={1} max={1000000000} step={1} value={edit.contextTokens ?? ''}
               aria-describedby="connection-advanced-note" onChange={event => setEdit({ ...edit, contextTokens: event.target.value ? Number(event.target.value) : undefined })}/></label>

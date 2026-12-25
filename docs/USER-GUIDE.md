@@ -129,7 +129,7 @@ Open **Library**, then **Plugins**, and choose **Add a plugin folder**. Orbit sh
 
 #### Web pages
 
-Turn on **Let tasks open public web pages** in Settings, under File and command approvals. In Act, Orbit can read public pages in a private browser. Each task has its own temporary session. It starts without your sign-ins or cookies. Close the last tab, press Stop or turn off browsing to discard the session. Fleet also closes a task’s tabs when you pause or remove it, or when the task finishes. Idle browsers close after ten minutes.
+Turn on **Let tasks open public web pages** in Settings, under Files and commands. In Act, Orbit can read public pages in a private browser. Each task has its own temporary session. It starts without your sign-ins or cookies. Close the last tab, press Stop or turn off browsing to discard the session. Fleet also closes a task’s tabs when you pause or remove it, or when the task finishes. Idle browsers close after ten minutes.
 
 Orbit asks before opening a page unless you allow page opens in Task controls. The page stays open, with numbered controls for models that use text. A click, entry or menu choice still needs its own review. Scrolling, waiting, going back, switching tabs and closing don't ask. Password entry, file uploads and private addresses are off limits.
 

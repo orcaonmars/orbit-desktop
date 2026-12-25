@@ -3,7 +3,7 @@ import type { CodexStatus, ToolCall } from '../shared';
 import { installedCli, runCli, stopped, type InstalledCli } from './installed-cli';
 
 const unavailable = 'Install the Codex CLI and restart Orbit, then sign in from Settings.';
-const signIn = 'Sign in with ChatGPT in Settings before using this connection.';
+const signIn = 'Sign in with ChatGPT in Settings before using this model.';
 const failed = 'The Codex CLI could not finish this reply. Check your sign-in, model and plan limits.';
 const unreadable = 'The Codex CLI sent an unreadable reply. Update the CLI and try again.';
 

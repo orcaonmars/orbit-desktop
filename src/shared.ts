@@ -141,8 +141,8 @@ export function webSearchProblem(kind: ProviderKind, model: string): string | un
     ? undefined : 'Choose a supported search model such as gpt-5-search-api.';
   // Anthropic and Gemini search through their own APIs. See native-search.ts.
   if (kind === 'anthropic' || kind === 'google') return undefined;
-  if (kind === 'codex') return 'Web search is not available with the CLI connection.';
-  if (requiresProviderKey(kind)) return 'Web search is not available with this connection.';
+  if (kind === 'codex') return 'Web search is not available through the CLI.';
+  if (requiresProviderKey(kind)) return 'Web search is not available with this model.';
   return 'Local and custom servers do not search the web.';
 }
 

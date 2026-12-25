@@ -55,7 +55,7 @@ describe('reachErrorMessage keeps the cause of a failed request', () => {
   });
 });
 
-describe('the provider passes the cause through to Test connection', () => {
+describe('the provider passes the cause through to Test model', () => {
   const run = async (error: unknown, provider = 'My server') => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(error)));
     let thrown: unknown;
@@ -88,7 +88,7 @@ describe('the provider passes the cause through to Test connection', () => {
 
   it('keeps the general line when the error gives no reason', async () => {
     const { raw } = await run(new TypeError('fetch failed'));
-    expect(raw).toBe('Could not reach the configured model server. Check its address and connection.');
+    expect(raw).toBe('Could not reach the configured model server. Check its address and your network.');
   });
 
   it('names the provider for each cause when the test reply is sent', async () => {

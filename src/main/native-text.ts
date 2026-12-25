@@ -14,7 +14,7 @@ export function setNativeLanguage(value: unknown): void {
 export const nativeLanguage = () => language;
 
 const keep = '请保持 Orbit 打开，下次有更改时会再次保存。';
-const chinese = new Map<string, string>([
+export const chinese = new Map<string, string>([
   // Drive tray
   ['Orbit Drive · {0}', 'Orbit Drive · {0}'],
   ['Drive · {0}', 'Drive · {0}'],
@@ -170,7 +170,6 @@ const chinese = new Map<string, string>([
   ['1 needs you', '1 个任务需要你'],
   ['{0} need you', '{0} 个任务需要你'],
   ['Wait', '等待'],
-  ['OK', '确定'],
   ['Keep working', '继续工作'],
   ['Orbit couldn’t open saved drafts. Copy any new drafts before closing Orbit, then try again.', 'Orbit 无法打开已保存的草稿。请先复制新草稿，再关闭 Orbit 并重试。'],
   [mainProblemMessage, 'Orbit 出现了问题。如果界面显示异常，请重新加载窗口。已保存的聊天不受影响。'],

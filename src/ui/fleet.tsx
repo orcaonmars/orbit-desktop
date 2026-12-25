@@ -80,7 +80,7 @@ export function formatRunTime(at: number, now: number): string {
 const runLabels = { started: en.l10n_started, skipped: en.l10n_skipped, failed: en.l10n_could_not_start } as const satisfies Record<FleetSchedule['runs'][number]['result'], string>;
 
 const groupNames = { needs: en.flow_copy_17, ready: en.board_ready, working: en.fleet_lead_task_running, finished: en.finished } as const satisfies Record<BoardGroup, string>;
-const needNames = { approval: en.board_approval, question: en.board_question, cap: en.board_cap, time: en.board_time, look: en.flow_copy_17 } as const satisfies Record<NeedKind, string>;
+const needNames = { approval: en.access_title, question: en.board_question, cap: en.board_cap, time: en.board_time, look: en.flow_copy_17 } as const satisfies Record<NeedKind, string>;
 
 /** "3m", "2h" or "4d". Empty for less than a minute. */
 export function shortAge(ms: number): string {
@@ -162,7 +162,7 @@ function taskState(task: FleetTask) {
 }
 
 const BUDGET_STATUS = [en.flow_copy_17, en.failed, en.fleet_lead_task_running, en.flow_copy_19, en.queued, en.flow_copy_12, en.stopped, en.paused,
-  en.waiting_for_your_approval, en.flow_copy_22] as const;
+  en.flow_copy_17, en.flow_copy_22] as const;
 const localStatus = (text: string) => {
   const item = BUDGET_STATUS.find(value => value === text);
   return item ? uiText(item) : text;
@@ -170,7 +170,7 @@ const localStatus = (text: string) => {
 
 /** What a screen reader hears about a task: its status, or the prompt that waits for an answer. */
 export function fleetTaskStatus(task: FleetTask): string {
-  if (task.approval) return 'Waiting for your approval';
+  if (task.approval) return 'Needs you';
   if (task.question) return 'Has a question for you';
   return taskState(task).label;
 }
@@ -238,7 +238,7 @@ function PlanReviews({ plan, tasks, stale }: { plan: FleetGoalStatus; tasks: rea
       !reviews.length ? <p className="fleet-note">{uiText(en.fleet_plan_no_pending_reviews)}</p> :
       <ul className="todo-list" aria-label={label}>
         {reviews.map(review => <li className="todo-item" key={review.number}>
-          <span>{uiText(en.task_724742, review.number)} · {uiText(review.approval ? en.waiting_for_your_approval : en.flow_copy_22)}</span>
+          <span>{uiText(en.task_724742, review.number)} · {uiText(review.approval ? en.flow_copy_17 : en.flow_copy_22)}</span>
           <button type="button" className="secondary" onClick={() => document.getElementById(review.target)?.focus()}>
             {uiText(en.fleet_go_to_plan_task, review.number)}
           </button>

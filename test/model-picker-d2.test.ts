@@ -16,9 +16,9 @@ describe('model-picker D2 UX', () => {
       toggle: () => {}, choose: () => {}, settings: () => {},
     }));
     expect(html).toContain('Search available models');
-    expect(html).toContain('Current connection');
+    expect(html).toContain('Current');
     expect(html).toContain('Local model');
-    expect(html).toContain('Manage connections');
+    expect(html).toContain('Manage models');
     expect(html).toContain('Loading models…');
     expect(html).not.toContain('No available model matches');
     expect(html).not.toContain('No models here yet.');
@@ -28,7 +28,7 @@ describe('model-picker D2 UX', () => {
       connections: [], open: true,
       toggle: () => {}, choose: () => {}, settings: () => {},
     }));
-    expect(html).toContain('No model connections yet');
-    expect(html).toContain('Manage connections');
+    expect(html).toContain('No models yet');
+    expect(html).toContain('Manage models');
   });
 });

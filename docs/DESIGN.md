@@ -115,7 +115,8 @@ The project page keeps its own fonts in [site/fonts](site/fonts).
 
 Plain, specific and short, as a careful person would write it. Say what happens, then stop.
 
-- Name the thing: "Save connection", not "Submit". "3 files changed", not "Changes detected".
+- Name the thing: "Save model", not "Submit". "3 files changed", not "Changes detected".
+- One word for each thing. You chat with a **model**, hosted by a **provider**. It writes **replies**. A saved character is an **assistant**. A Fleet unit is a **task**, run by a **worker**. Orbit **needs you** when it asks; finished changes are **ready to review**. Steps are **allowed** or not run; only a lead's plan and its result are approved. **Stop** keeps the work. A connection is the network, nothing else. `test/copy-rules.test.tsx` holds this.
 - Lead with the outcome, then the reason: "Nothing was sent. The model is offline."
 - No filler ("seamless", "unlock", "powerful", "let's get started"), no exclamation marks, no emoji.
 - Starters and examples are concrete: real tasks with real nouns, ideally ones only Orbit does well.

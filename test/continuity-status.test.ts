@@ -61,7 +61,7 @@ describe('retry timing', () => {
   });
 
   it('tells the owner when a restarted reply will be retried', () => {
-    const view = replyWatch({ ...base, status: 'error', error: 'No response for 90 seconds. Orbit is asking the model to continue.', restarts: 1, retryInSeconds: 30 });
+    const view = replyWatch({ ...base, status: 'error', error: 'No reply for 90 seconds. Orbit is asking the model to continue.', restarts: 1, retryInSeconds: 30 });
     expect(view?.label).toBe('Restarted');
     expect(view?.detail).toContain('Retrying in 30 s.');
   });

@@ -82,10 +82,10 @@ export const screens = {
   'first setup, plan': { route: 'setup-lm', scene: 'first-run', open: page => setup(page, 'plan') },
   'first setup, Ollama': { route: 'setup-lm', scene: 'first-run', open: page => setup(page, 'local') },
   'first setup, connected': { route: 'setup-lm', open: async page => {
-    await setup(page, 'pc', 'lmstudio'); await button(page, 'Test connection').click(); await visible(button(page, 'Start chatting'));
+    await setup(page, 'pc', 'lmstudio'); await button(page, 'Test model').click(); await visible(button(page, 'Start chatting'));
   } },
   'first setup, failed test': { route: 'setup-lm', scene: 'setup-error', open: async page => {
-    await setup(page, 'pc', 'lmstudio'); await button(page, 'Test connection').click(); await visible(page.locator('#onboard-error'));
+    await setup(page, 'pc', 'lmstudio'); await button(page, 'Test model').click(); await visible(page.locator('#onboard-error'));
   } },
 
   'empty chat': { route: 'empty', open: page => visible(page.locator('#message-box')) },
@@ -104,7 +104,7 @@ export const screens = {
   'a model that stays quiet': { route: 'chat', scene: 'quiet', open: async page => {
     await ask(page); await visible(page.locator('.working-line'));
     await page.evaluate(() => { const now = Date.now; Date.now = () => now() + 21_000; });
-    await visible(page.getByText('No response for 20 s. Still waiting.'));
+    await visible(page.getByText('No reply for 20 s. Still waiting.'));
   } },
   'the last retry': { route: 'chat', scene: 'retry', open: async page => { await ask(page); await visible(page.locator('.working-line').getByText('attempt 3 of 3')); } },
   'the end of a longer turn': { route: 'chat', scene: 'worked', open: page => visible(page.getByText('Worked for 2m 5s')) },

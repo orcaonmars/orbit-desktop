@@ -17,7 +17,7 @@ type Run = {
   retry: () => boolean; pause: (on: boolean) => void; waiting: (on: boolean) => void;
   text: (text: string) => void; thinking: (text: string) => void; usage: (usage: ReplyUsage) => void; uncounted: () => void;
 };
-const changed = () => new Error('This chat or connection changed. Send your message again when ready.');
+const changed = () => new Error('This chat or model changed. Send your message again when ready.');
 
 export function preview(offer: RelayOffer, carry: RelayCarry, content: RelayContent, continuing: boolean): RelayPreview {
   const { system, messages, carried, full, summarized } = content;
@@ -70,7 +70,7 @@ export function chatRelay(data: AppData, thread: Thread, selected: Connection, a
     let reason = access.waits.reason(target);
     let retried = false;
     let switched = false;
-    let failure: unknown = new Error('Your first connection is still resting. Try again later.');
+    let failure: unknown = new Error('Your first model is still resting. Try again later.');
     try {
       for (;;) {
         const content = verify();
@@ -83,7 +83,7 @@ export function chatRelay(data: AppData, thread: Thread, selected: Connection, a
           try { approved = await access.review(preview(offer, carry, content, Boolean(before)), signal); }
           finally { run.pause(false); }
           verify();
-          if (approved !== true) throw new Error('Sharing cancelled. Nothing was sent to the next connection.');
+          if (approved !== true) throw new Error('Sharing cancelled. Nothing was sent to the next model.');
           if (assistant.text !== before || !turn.accept(offer, data.relay, data.connections)) throw changed();
           target = offer.to;
           switched = true;

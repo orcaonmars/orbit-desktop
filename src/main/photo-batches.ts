@@ -8,7 +8,7 @@ import { HttpStatusError, mayBeBilled, photoCompletion } from './provider';
 import type { NoteTransfer } from './relay-notes';
 import { photoModel, strictPhotoNotes } from '../photo-models';
 
-const expired = 'The photos, question or connection changed. Review the batches again.';
+const expired = 'The photos, question or model changed. Review the batches again.';
 const readTokens = 8192;
 const answerTokens = 16384;
 const maxQuestionBytes = 4096;
@@ -187,7 +187,7 @@ async function dispatch(approved: ReturnType<typeof plan>, { signal, reader, che
     active.throwIfAborted();
     return { complete: true as const, text: answer.content, usage: totalUsage([...usage, answer.usage]) };
   } catch (error) {
-    const reason = signal.aborted ? 'Stopped.' : revision.aborted ? 'The connection changed.'
+    const reason = signal.aborted ? 'Stopped.' : revision.aborted ? 'The model changed.'
       : error instanceof BatchProblem ? error.message : error instanceof HttpStatusError
         ? cantReadImages(error.message) ? error.message : 'The provider returned HTTP ' + error.status + '.'
       : 'Orbit could not confirm the last reply.';

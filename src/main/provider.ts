@@ -158,7 +158,7 @@ async function requestAt(url: string, key: string | undefined, signal: AbortSign
       throw new Error('Nothing is listening at ' + new URL(url).origin + '. Is your model server running?');
     }
     throw new Error(reachErrorMessage(error, new URL(url).host)
-      ?? 'Could not reach the configured model server. Check its address and connection.');
+      ?? 'Could not reach the configured model server. Check its address and your network.');
   }
   if (signal.aborted) {
     void response.body?.cancel().catch(() => undefined);
@@ -457,7 +457,7 @@ export async function streamChat(connection: Connection, key: string | undefined
   const content = await attachmentContent(visible, uploads);
   checkSignal(signal, connection.name);
   if (connection.kind === 'codex' && content.some(Array.isArray)) {
-    throw new Error('This connection accepts text and documents, not images. Choose another connection for images.');
+    throw new Error('This model accepts text and documents, not images. Choose another model for images.');
   }
   const turns: ChatBody['messages'] = visible.map((message, index) => ({
     role: message.role === 'tool' && !message.toolId ? 'user' : message.role,
@@ -497,7 +497,7 @@ export async function streamChat(connection: Connection, key: string | undefined
   const cache = wait?.cache === true && relay ? relayCache(connection) : undefined;
   try {
     if (wait?.cache !== undefined && (!cache || !visible.length || visible.some(turn => turn.role !== 'user' && turn.role !== 'assistant')))
-      throw new Error('Review this connection again before requesting a cache.');
+      throw new Error('Review this model again before requesting a cache.');
     if (connection.kind === 'codex') {
       const plan = await streamCodex(connection.model, turns, signal, progress(onDelta), system, tools);
       wait?.served?.(undefined);

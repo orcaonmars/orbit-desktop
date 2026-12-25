@@ -393,7 +393,7 @@ export class DriveSession {
       if (error instanceof RefusedWindow) return end('stopped', 'Drive is not allowed in ' + error.message + '. Change the app lists in Settings > Screen and voice control.');
       const before = done.length ? ' Done before that' + steps() : '';
       return end('stopped', (signal.aborted ? 'Paused or stopped. Start again to continue.'
-        : 'Drive stopped. Check the window behind Orbit and the model connection.') + before);
+        : 'Drive stopped. Check the window behind Orbit and the model.') + before);
     } finally {
       if (source === 'settings') this.timing = timer.summary(done.length);
       this.handleControl = undefined;

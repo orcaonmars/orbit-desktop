@@ -606,7 +606,7 @@ export class Fleet {
             note({ title: approval.detail.split('\n')[0].slice(0, 200), answer: yes ? 'approved' : 'declined' });
             finish(yes);
           } });
-          Object.assign(task, { approval, status: 'needs-attention', health: 'healthy', healthNote: 'Waiting for your approval.' });
+          Object.assign(task, { approval, status: 'needs-attention', health: 'healthy', healthNote: 'Needs you.' });
           this.#save(task);
           this.#notify();
         }),
@@ -771,7 +771,7 @@ export class Fleet {
       task.approval = outcome.approval;
       task.status = 'needs-attention';
       task.health = 'healthy';
-      task.healthNote = task.readPage ? 'Waiting for page review on the PC.' : 'Waiting for your approval.';
+      task.healthNote = task.readPage ? 'Waiting for page review on the PC.' : 'Needs you.';
       task.error = undefined;
       task.pendingNudge = '';
       return;
@@ -869,7 +869,7 @@ export class Fleet {
     const controller = new AbortController();
     this.#controllers.set(id, controller);
     task.health = 'healthy';
-    task.healthNote = 'Running the approved step.';
+    task.healthNote = 'Running the step you allowed.';
     const flight = this.#beforeEffect(task, controller).then(() => {
       controller.signal.throwIfAborted();
       return execute(controller.signal);
@@ -1039,7 +1039,7 @@ export class Fleet {
       task.retryAt = at + delay;
       task.status = 'queued';
       task.health = 'stalled';
-      task.healthNote = `No response for ${Math.round(this.#stallMs / 1000)} seconds. Retrying in ${Math.round(delay / 1000)} s with the checkpoint.`;
+      task.healthNote = `No reply for ${Math.round(this.#stallMs / 1000)} seconds. Retrying in ${Math.round(delay / 1000)} s with the checkpoint.`;
       task.pendingNudge = nudges.stalled;
       return;
     }

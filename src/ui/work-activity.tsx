@@ -71,7 +71,7 @@ export function stepTitle(step: Pick<ToolStep, 'name' | 'params'>): string {
 }
 
 const stepLabels = {
-  pending: en.waiting_for_your_approval, running: en.running, approved: en.activity_completed,
+  pending: en.flow_copy_17, running: en.running, approved: en.activity_completed,
   rejected: en.activity_rejected, failed: en.failed, interrupted: en.activity_interrupted, blocked: en.activity_blocked,
 } as const satisfies Record<ToolStep['status'], string>;
 
@@ -84,7 +84,7 @@ export function WorkActivity({ steps }: { steps: readonly ToolStep[] }) {
         <span className="work-activity-count">{uiText(en.completed, summary.completed, summary.total)}</span>
         {summary.awaiting > 0 && <span className="work-activity-alert">{uiText(en.awaiting_approval, summary.awaiting)}</span>}
         {summary.running > 0 && <span className="work-activity-alert running">{uiText(en.running_84978d, summary.running)}</span>}
-        {summary.problems > 0 && <span className="work-activity-alert">{uiText(en.needs_attention, summary.problems)}</span>}
+        {summary.problems > 0 && <span className="work-activity-alert">{uiText(en.activity_unfinished, summary.problems)}</span>}
       </summary>
       {steps.length ? <ol className="work-step-list">
         {steps.map((step, index) => <li key={step.id} className="work-step">
