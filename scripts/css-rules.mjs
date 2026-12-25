@@ -1,3 +1,6 @@
+/** Links, the focus ring, the logo and progress. The one primary button uses --accent-fill, and so do ticked boxes. */
+const accent = /\.(?:text-link|key-page|photo-reference|mark|todo-meter|todo-item|fleet-turn-arc)\b|:focus/;
+
 /** Sizes, colors and layers come from the tokens in :root, so a new rule can't drift from the rest. */
 export function cssProblems(text) {
   const found = [];
@@ -20,6 +23,7 @@ export function cssProblems(text) {
       if (/^transition(?:-property)?$/.test(name) && /(?:^|[\s,])all\b/.test(value)) add('transition: all');
       if (disclosure && (name === 'list-style' || /summary::(?:before|marker|-webkit-details-marker)/.test(selector) && !/^margin|^order$/.test(name))) add('disclosure mark outside the one rule');
       if (field && /^(?:border|background)/.test(name) && !/^(?:0|none|transparent)$/.test(value.trim())) add('field look outside the one input rule');
+      if (/^(?:color|background(?:-color)?|border(?:-|$)[\w-]*|fill)$/.test(name) && /var\(--accent\)/.test(value) && !accent.test(selector)) add('accent on something other than a link, focus or progress');
       if (name === 'z-index' && !/^(?:[0-3]|auto|calc\(var\(--z-.*|var\(--z-.*)$/.test(value.trim())) add('layer outside the --z scale');
     }
   }

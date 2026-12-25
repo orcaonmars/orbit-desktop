@@ -113,7 +113,7 @@ export function Canvas({ versions, selected, change, close, copy, save, make, re
       <div className="canvas-actions">
         {editing ? <>
           <button className="text-action" type="button" disabled={saving} onClick={discard}>{uiText(en.discard)}</button>
-          <button className="text-action canvas-save-edit" type="button" disabled={saving || !dirty} onClick={() => void commit()}>
+          <button className="primary" type="button" disabled={saving || !dirty} onClick={() => void commit()}>
             {saving ? uiText(en.saving) : uiText(en.save_changes)}
           </button>
         </> : <>
