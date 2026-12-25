@@ -25,7 +25,7 @@ import { copyWith } from './copy-status';
 import { BranchArrows, CopyMessage, RetryMenu, RewindMenu } from './message-actions';
 import { rewindBlocked, rewindCheckpoints, rewoundMessages, type RewindScope } from '../rewind';
 import { siblingsOf, treeOf } from '../tree';
-import type { ContinuitySettings, CreateChatOptions, Message, Project, ProjectColor, Reply } from '../shared';
+import type { ContinuitySettings, CreateChatOptions, Message, Project, ProjectColor, Queue, QueueChange, Reply } from '../shared';
 import { defaultContinuity, maxDraftUploads, maxQueued, searchConfirmation, searchInputIssue, stillClosing, type SendOptions } from '../shared';
 import { SearchAnswer } from './search-answer';
 import { followUps } from '../follow-up';
@@ -74,7 +74,7 @@ import { activeBuiltIns, composerToken, initPrompt, matchCommands, parseSlash, r
 import { commandScope, commandsInScope, routeSlash, type CommandList } from '../command-routing';
 import { phoneDot } from './phone-health';
 import type { PaletteAction } from './palette';
-import { ariaKeys, keysOf, shortcut, type Shortcut } from './shortcuts';
+import { ariaKeys, keysOf, onMac, shortcut, type Shortcut } from './shortcuts';
 import { setTheme } from './theme-switch';
 import { fontVariables, selectedModel } from '../preferences';
 import { uploadReview } from '../upload-sharing';
@@ -122,6 +122,7 @@ const FindBar = lazy(() => import('./find-bar'));
 const ShortcutsSheet = lazy(() => import('./shortcuts-sheet'));
 const Onboarding = lazy(() => import('./onboarding').then(({ Onboarding }) => ({ default: Onboarding })));
 const WorkingLine = lazy(() => import('./working-line').then(({ WorkingLine }) => ({ default: WorkingLine })));
+const QueueStrip = lazy(() => import('./queue-strip'));
 const GoalRow = lazy(() => import('./goal-row'));
 const WorkedFor = lazy(() => import('./working-line').then(({ WorkedFor }) => ({ default: WorkedFor })));
 const ImageViewer = lazy(() => import('./image-viewer').then(({ ImageViewer }) => ({ default: ImageViewer })));
@@ -245,7 +246,8 @@ function App() {
   const [mentionFiles, setMentionFiles] = useState<{ threadId: string; items: { path: string; kind: string }[] }>();
   const [paletteOpen, setPaletteOpen] = useState<boolean | { resume: string }>(false);
   const [controlsOpen, setControlsOpen] = useState(false);
-  const [queue, setQueue] = useState<{ id: string; value: string }[]>([]);
+  /** A waiting message that goes out at once, also after a reply that was stopped. */
+  const [sendNow, setSendNow] = useState<{ id: string; value: string }>();
   const queueRetries = useRef(0);
   const starting = useRef(false);
   // Held from the first press until the new chat is on screen as pending, or could not be created.
@@ -259,7 +261,7 @@ function App() {
   const dragDepth = useRef(0);
   const log = useRef<HTMLDivElement>(null);
   const stream = useRef<{ frame: number; text: string; thinking: string; threadId: string } & Run>({ frame: 0, text: '', thinking: '', threadId: '' });
-  const lineNeeded = useRef(false);
+  const lineNeeded = useRef(false), queueNeeded = useRef(false);
   const thread = data.threads.find(item => item.id === active);
   useLayoutEffect(() => {
     activeThreadRef.current = active;
@@ -427,6 +429,9 @@ function App() {
     && uploadDraft.rows.every(row => row.file?.kind === 'image' && !row.error);
   const applyPreset = (text: string) => { setDraft(text); compose.current?.focus(); };
   const approval = thread?.steps?.find(step => step.status === 'pending');
+  // The message box stays open while a reply is on its way or a step waits for approval. What is sent then waits its turn.
+  const busyHere = Boolean(thread && (visiblePending || approval));
+  queueNeeded.current ||= busyHere || Boolean(thread?.queued);
   const review = useHunkReview(approval);
   const previewChanges = review?.preview ?? approval?.changes;
   const [cardShown, setCardShown] = useState<string>();
@@ -500,8 +505,6 @@ function App() {
       drafts.current = new DraftCache((slot, text) => {
         void window.orbit.chatDraft(slot, text).catch(() => undefined);
       }, chatDrafts);
-      // Follow-ups queued before Orbit closed wait in their chats again and send after the reply finishes.
-      setQueue(result.value.threads.flatMap(item => (item.queued ?? []).map(value => ({ id: item.id, value }))));
       const resumed = result.value.threads.find(item => item.resume) ?? result.value.threads.find(item => item.queued?.length);
       if (resumed) setActive(resumed.id);
       setDraft(drafts.current.read(draftSlot(resumed?.id)));
@@ -546,6 +549,12 @@ function App() {
       if (event.photoProgress || event.done) setPhotoProgress(event.photoProgress);
       if (event.waiting !== undefined || event.done) setWaitingForModel(event.waiting === true);
       if (event.task) { const changed = event.task; setData(previous => ({ ...previous, threads: previous.threads.map(item => item.id === event.threadId ? { ...item, ...changed } : item) })); return; }
+      if (event.delivered) {
+        // A waiting message is part of the chat now, so what came before it is no longer on its way.
+        stream.current.text = ''; stream.current.thinking = '';
+        setOutgoing(''); setOutgoingFiles([]); setStreamText(''); setStreamThinking(''); setSendNow(undefined);
+        return;
+      }
       if (event.step) stream.current.step = event.step;
       if (event.delta) stream.current.wrote = Date.now();
       stream.current.text += event.delta ?? '';
@@ -588,7 +597,6 @@ function App() {
   useEffect(() => {
     if (!activeTemporary || (view === 'thread' && activeTemporary.id === active)) return;
     const id = activeTemporary.id;
-    setQueue(items => items.filter(item => item.id !== id));
     void window.orbit.closeTemporary(id);
     uploadDraft.clear(true);
     setData(previous => ({ ...previous, threads: previous.threads.filter(item => item.id !== id) }));
@@ -663,24 +671,57 @@ function App() {
   }
   useEffect(() => {
     if (pending || !thread || approval || view !== 'thread' || keeping || voice.recording || uploadDraft.reading) return;
-    const next = queue.find(item => item.id === thread.id);
+    const next = thread.queued?.[0];
     const last = thread.messages.at(-1);
-    if (!next || !connection || last?.status !== 'done' || last.role !== 'assistant') return;
-    setQueue(items => items.filter(item => item !== next));
-    void submit(next.value, true);
-  }, [pending, thread, connection, approval, queue, view, keeping, voice.recording, uploadDraft.reading]);
+    if (!next || !connection) return;
+    const now = sendNow?.id === thread.id && sendNow.value === next;
+    if (!now && (next === thread.queueHeld || last?.status !== 'done' || last.role !== 'assistant')) return;
+    if (now) setSendNow(undefined);
+    keepQueue(thread.id, { queued: thread.queued!.slice(1), queueHeld: undefined });
+    void submit(next, now ? 'now' : true);
+  }, [pending, thread, connection, approval, sendNow, view, keeping, voice.recording, uploadDraft.reading]);
+
+  function keepQueue(id: string, queue: Queue) {
+    setData(previous => ({ ...previous, threads: previous.threads.map(item => item.id === id ? { ...item, queued: queue.queued, queueHeld: queue.queueHeld } : item) }));
+  }
+  /** Orbit keeps the queue with the chat; the window shows what it says waits there. */
+  async function changeQueue(id: string, change: QueueChange, value: string) {
+    const result = await window.orbit.changeQueue(id, change, value).catch(() => undefined);
+    if (!result?.ok) { if (result) setStatus(result.error); return false; }
+    keepQueue(id, result.value);
+    // Otherwise a step took it a moment ago: it is in the chat already, so there is nothing left to send.
+    if (change.endsWith('now') && result.value.queued?.[0] === value) setSendNow({ id, value });
+    return true;
+  }
+  /** What is typed during a reply waits its turn, or goes out at once and stops the reply. */
+  function queueDraft(now: boolean) {
+    const value = draft.trim();
+    if (!thread) return;
+    if (!value) { if (now && !approval && thread.queued) void changeQueue(thread.id, 'now', thread.queued[0]!); return; }
+    if (/^[!/]/.test(value)) { setStatus(uiText(en.review_copy_5)); return; }
+    if (destination?.webSearch) { setStatus(uiText(en.review_copy_6)); return; }
+    if (attachments.length || uploadDraft.files.length) { setStatus(uiText(en.review_copy_7)); return; }
+    if ((thread.queued?.length ?? 0) >= maxQueued) { setStatus(uiText(en.review_copy_8, maxQueued)); return; }
+    setStatus('');
+    setDraft('');
+    void changeQueue(thread.id, now && !approval ? 'add-now' : 'add', value).then(kept => { if (!kept) setDraft(current => [value, current].filter(Boolean).join('\n')); });
+  }
+  function takeBack(value: string) {
+    if (thread) returnText(thread, value, true);
+    focusComposer();
+  }
 
   /** Put a text that was not sent back in its chat's message box. A queued one also leaves the saved queue, so reopening never sends it. */
   function returnText(target: Thread, value: string, queued: boolean) {
     const slot = draftSlot(target.id, target.projectId);
     const open = activeThreadRef.current === target.id;
     const text = [value, drafts.current.read(slot)].filter(Boolean).join('\n').slice(0, 64000);
-    if (queued) void window.orbit.returnQueued(target.id, value, text).catch(() => undefined);
+    if (queued) void window.orbit.returnQueued(target.id, value, text).then(result => { if (result.ok) keepQueue(target.id, result.value); }).catch(() => undefined);
     if (open) setDraft(current => [value, current].filter(Boolean).join('\n'));
     else if (!target.temporary) drafts.current.save(slot, text);
   }
 
-  async function submit(supplied?: string, queued = false, photoReview?: SendOptions['photoReview'], keepDraft = false) {
+  async function submit(supplied?: string, queued: boolean | 'now' = false, photoReview?: SendOptions['photoReview'], keepDraft = false) {
     const text = supplied ?? draft;
     let value = text.trim();
     const uploads = queued || keepDraft ? [] : uploadDraft.files;
@@ -731,13 +772,16 @@ function App() {
       ...(photoReview ? { photoReview } : uploads.length ? { uploadConfirmation } : {}), ...(queued ? { fromQueue: true } : {}) });
     if (result.ok) { if (queued) queueRetries.current = 0; record(result.value); if (!queued && !keepDraft) { setAttachments([]); uploadDraft.clear(false); } }
     else if (queued && result.error === stillClosing && queueRetries.current < 3) {
-      // Any other error can come after the model has answered. Only this one means nothing was sent. Put the follow-up back at the front and try again shortly.
+      // Any other error can come after the model has answered. Only this one means nothing was sent. It still waits in front, so try again shortly.
       queueRetries.current++;
-      setTimeout(() => setQueue(items => [{ id: target.id, value }, ...items]), 1000);
+      setTimeout(() => {
+        if (queued === 'now') setSendNow({ id: target.id, value });
+        setData(previous => ({ ...previous, threads: previous.threads.map(item => item.id === target.id ? { ...item, queued: [value, ...item.queued ?? []] } : item) }));
+      }, 1000);
     } else {
-      if (queued) queueRetries.current = 0;
       if (activeThreadRef.current === target.id) setStatus(result.error);
-      returnText(target, value, queued);
+      if (queued) { queueRetries.current = 0; void changeQueue(target.id, 'hold', value); }
+      else returnText(target, value, false);
     }
     if (stream.current.frame) cancelAnimationFrame(stream.current.frame);
     stream.current = { frame: 0, text: '', thinking: '', threadId: '' };
@@ -786,17 +830,14 @@ function App() {
       void changeMode(mode === 'plan' ? 'act' : 'plan');
       return;
     }
-    if (event.key === 'Tab' && !event.shiftKey && !event.altKey && !event.ctrlKey && visiblePending && thread && draft.trim() && !token && !event.nativeEvent.isComposing) {
+    if (event.key === 'Enter' && (onMac() ? event.metaKey : event.ctrlKey) && !event.shiftKey && !event.altKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
-      if (draft.trim().startsWith('/') || draft.trim().startsWith('!')) { setStatus(uiText(en.review_copy_5)); return; }
-      if (destination?.webSearch) { setStatus(uiText(en.review_copy_6)); return; }
-      if (attachments.length || uploadDraft.files.length) { setStatus(uiText(en.review_copy_7)); return; }
-      setStatus('');
-      const waiting = queue.filter(item => item.id === thread.id).map(item => item.value);
-      if (waiting.length >= maxQueued) { setStatus(uiText(en.review_copy_8, maxQueued)); return; }
-      setQueue(items => [...items, { id: thread.id, value: draft.trim() }]);
-      void window.orbit.setQueued(thread.id, [...waiting, draft.trim()]);
-      setDraft('');
+      if (busyHere || !draft.trim() && !uploadDraft.files.length) queueDraft(true); else void submit();
+      return;
+    }
+    if (shortcut(event.nativeEvent) === 'edit-last' && !draft && thread?.queued) {
+      event.preventDefault();
+      takeBack(thread.queued.at(-1)!);
       return;
     }
     if (shortcut(event.nativeEvent) === 'edit-last' && !draft && !pending && mode === 'chat') {
@@ -824,7 +865,7 @@ function App() {
       }
       if (result.handled) { event.preventDefault(); return; }
     }
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void submit(); }
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (busyHere) queueDraft(false); else void submit(); }
   }
   function placeCursor(position: number) {
     setCursor(position);
@@ -2088,11 +2129,6 @@ function App() {
                 dismiss={() => void window.orbit.dismissEditOffer(thread.id).then(result => { if (!result.ok) setStatus(result.error); }).catch(() => undefined)}/>}
             {status && <ErrorNote error={status}/>}
             {voice.error && <VoiceNotice error={voice.error}/>}
-            <div className="queued-list scroll" aria-live="polite">{queue.filter(item => item.id === active).map((item, index) => <div className="queued-note" key={index}>
-              <span>{uiText(en.queued_4cec69, item.value)}</span><button className="secondary" onClick={() => {
-                setQueue(items => items.filter(entry => entry !== item));
-                if (thread) returnText(thread, item.value, true); focusComposer();
-              }}>{uiText(en.edit)}</button></div>)}</div>
             {thread?.goal && mode === 'act' && planText === undefined && <Suspense fallback={null}><GoalRow key={thread.id} thread={thread} goal={thread.goal} run={visiblePending ? stream.current : undefined}
               stop={() => void window.orbit.stop(thread.id)} resume={() => void submit(uiText(en.goal_continue), false, undefined, true)}
               change={text => window.orbit.setGoal(thread.id, text).then(result => {
@@ -2101,7 +2137,9 @@ function App() {
                 return result.ok;
               })}/></Suspense>}
             {lineNeeded.current && <Suspense fallback={null}><WorkingLine run={visiblePending && comparing !== thread?.id ? stream.current : undefined} stop={() => void window.orbit.stop(pending!)}/></Suspense>}
-            <form className="composer" onSubmit={event => { event.preventDefault(); void submit(); }}>
+            {thread && queueNeeded.current && <Suspense fallback={null}><QueueStrip key={thread.id} queue={thread} edit={takeBack} remove={text => void changeQueue(thread.id, 'remove', text)}
+              sendNow={approval ? undefined : text => void changeQueue(thread.id, 'now', text)}/></Suspense>}
+            <form className="composer" onSubmit={event => { event.preventDefault(); if (busyHere) queueDraft(false); else void submit(); }}>
               {token && <ComposerMenu label={token.kind === 'command' ? uiText(en.commands) : uiText(en.files_and_folders)} options={menuOptions} selected={menuSelected}
                 empty={token.kind === 'command' ? uiText(en.composer_no_commands, token.query) : mentionFiles ? uiText(en.composer_no_matching_files) : uiText(en.composer_reading_folder)}
                 problem={token.kind === 'command' ? skillProblem : undefined} choose={chooseMenu} hover={setMenuIndex}/>}
@@ -2155,10 +2193,10 @@ function App() {
                   {voiceEnabled(voice.count) && <button type="button" className="icon-plain" aria-label={uiText(en.voice_typing)}
                     title={uiText(en.voice_typing)} aria-keyshortcuts={ariaKeys('voice')} disabled={Boolean(pending || approval)}
                     onClick={() => { setAddOpen(false); setPromptMenu(false); void voice.toggle(); }}><Icon name="microphone" size={18}/></button>}
-                  {visiblePending || recovering ? <button type="button" className="send-button" aria-label={uiText(en.stop)} title={uiText(en.stop)} aria-keyshortcuts={ariaKeys('escape')} onClick={() => void window.orbit.stop(recovering ? thread!.id : pending!)}><Icon name="stop" size={17}/></button> : <button className="send-button" aria-label={uiText(en.send_message)} title={uiText(en.send_message)} disabled={(!draft.trim() && !uploadDraft.files.length) || needsConsent || uploadDraft.reading || Boolean(pending || keeping) || Boolean(approval) || (mode !== 'chat' && !thread?.workspace)}><Icon name="send"/></button>}
+                  {visiblePending || recovering ? <button type="button" className="send-button" aria-label={uiText(en.stop)} title={uiText(en.stop)} aria-keyshortcuts={ariaKeys('escape')} onClick={() => void window.orbit.stop(recovering ? thread!.id : pending!)}><Icon name="stop" size={17}/></button> : <button className="send-button" aria-label={uiText(en.send_message)} title={uiText(en.send_message)} disabled={(!draft.trim() && !uploadDraft.files.length) || needsConsent || uploadDraft.reading || Boolean(pending || keeping) || (mode !== 'chat' && !thread?.workspace)}><Icon name="send"/></button>}
                 </div>
               </div>}
-            </form><div className="composer-caption">{destination?.webSearch ? uiText(en.setup_copy_0, destination.name) : data.vimKeys && vim.mode === 'normal' ? uiText(en.normal_mode_press_i_to_type) : visiblePending ? uiText(en.press_tab_to_queue_a_follow_up) : hosted && connection ? uiText(en.setup_copy_1, connection.name, connection.name) : null}</div>
+            </form><div className="composer-caption">{destination?.webSearch ? uiText(en.setup_copy_0, destination.name) : data.vimKeys && vim.mode === 'normal' ? uiText(en.normal_mode_press_i_to_type) : busyHere ? uiText(en.queue_hint, keysOf('send-now')) : hosted && connection ? uiText(en.setup_copy_1, connection.name, connection.name) : null}</div>
           </div></div>
           {(files || preview) && <aside className="side-panel" ref={previewEntry} aria-label={uiText(en.workspace_file_preview)}><div className="panel-heading"><h2>{preview?.title ?? uiText(en.workspace_files)}</h2><button className="icon-plain" aria-label={uiText(en.close_preview)} title={uiText(en.close_preview)} onClick={() => { setFiles(undefined); setPreview(undefined); }}><Icon name="close" size={16}/></button></div>{preview ? <>{preview.rich ? <div className="markdown side-review scroll"><RenderMessage text={preview.text}/></div> : <pre className="scroll">{preview.text}</pre>}{files && <div className="approval-actions"><button className="secondary" onClick={() => setPreview(undefined)}>{uiText(en.back_to_files)}</button><button className="primary" disabled={attachments.length >= 4 || attachments.includes(preview.title)} onClick={() => { setAttachments(current => [...current, preview.title]); setPreview(undefined); setFiles(undefined); }}>{uiText(en.attach)}</button></div>}</> : <div className="panel-files scroll">{files?.filter(item => item.kind === 'file').map(item => <button key={item.path} onClick={() => void showFile(item.path)}><Icon name="file" size={16}/>{item.path}</button>)}{!files?.some(item => item.kind === 'file') && <p className="muted">{uiText(en.no_files_to_preview)}</p>}</div>}</aside>}
           {canvas && versions.length > 0 && <Suspense fallback={null}><Canvas key={canvas.key} versions={versions} selected={canvasIndex}

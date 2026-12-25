@@ -36,9 +36,11 @@ it('handles only a plain Up arrow and lists the exact shortcuts sheet keys', () 
   expect(shortcut(key('F6'))).toBe('regions');
   expect(shortcut(key('F6', { shiftKey: true }))).toBe('regions');
   expect(shortcut(key('Tab'))).toBeUndefined();
+  expect(shortcut(key('Enter'))).toBeUndefined();
+  expect(shortcut(key('Enter', { ctrlKey: true }))).toBeUndefined();
   expect(shortcutRows.map(([name]) => name)).toEqual([
     'Ctrl+N', 'Ctrl+Shift+N', 'Ctrl+Shift+T', 'Ctrl+Tab', 'Ctrl+K', 'Ctrl+Shift+P', 'Ctrl+F', 'Ctrl+Shift+F', 'Ctrl+L', 'F6', 'Ctrl+B', 'Ctrl+.', 'Ctrl+W', 'Ctrl+Shift+M', 'Shift+Tab', 'Ctrl+U',
-    'Ctrl+Shift+Space', 'Tab', 'Up arrow', 'Ctrl+Shift+C', 'Ctrl+Shift+;', 'F2', 'Del', 'Ctrl+Shift+B', 'Ctrl+Shift+E', 'Ctrl+,', 'Ctrl+/', 'Esc',
+    'Ctrl+Shift+Space', 'Enter', 'Ctrl+Enter', 'Up arrow', 'Ctrl+Shift+C', 'Ctrl+Shift+;', 'F2', 'Del', 'Ctrl+Shift+B', 'Ctrl+Shift+E', 'Ctrl+,', 'Ctrl+/', 'Esc',
   ]);
 });
 
@@ -63,7 +65,7 @@ it.each([['win32', false], ['darwin', true]] as const)('shows every shortcut on 
     const sheet = renderToStaticMarkup(createElement(ShortcutsSheet, { close() {} }));
     for (const action of Object.keys(shortcuts) as Shortcut[]) {
       expect(sheet).toContain('<kbd>' + keysOf(action) + '</kbd>');
-      expect(ariaKeys(action)).toMatch(/^(?:(?:Control|Meta|Shift)\+)*(?:[A-Z]|F\d|Tab|Space|Escape|Delete|Backspace|ArrowUp|[.,;/])(?: \S+)?$/);
+      expect(ariaKeys(action)).toMatch(/^(?:(?:Control|Meta|Shift)\+)*(?:[A-Z]|F\d|Tab|Enter|Space|Escape|Delete|Backspace|ArrowUp|[.,;/])(?: \S+)?$/);
       if (mac && action !== 'recent') expect(keysOf(action) + ariaKeys(action), action).not.toMatch(/Ctrl|Control/);
     }
   } finally { vi.unstubAllGlobals(); }
@@ -71,8 +73,8 @@ it.each([['win32', false], ['darwin', true]] as const)('shows every shortcut on 
 it('gives every shortcut a hint at its control or in the palette', () => {
   const screen = readFileSync('src/ui/index.tsx', 'utf8');
   for (const action of Object.keys(shortcuts)) {
-    // These have no control of their own: the sheet lists them, and the message box says what Tab and Esc do.
-    if (['palette', 'regions', 'queue', 'escape'].includes(action)) continue;
+    // These have no control of their own: the sheet lists them, and the message box says what Enter and Esc do.
+    if (['palette', 'regions', 'queue', 'send-now', 'escape'].includes(action)) continue;
     expect(screen, action).toContain("listed('" + action + "'");
   }
   for (const action of ['new-chat', 'palette', 'sidebar', 'temporary', 'canvas', 'voice', 'rename', 'delete', 'attach', 'fork']) expect(screen, action).toContain("aria-keyshortcuts={ariaKeys('" + action + "')}");

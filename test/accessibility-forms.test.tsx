@@ -156,12 +156,12 @@ describe('shortcuts sheet', () => {
 
   it('lists a row for every shortcut the app handles', () => {
     const listed = new Set(shortcutRows.map(([keys]) => press(keys)).filter((id): id is Shortcut => Boolean(id)));
-    // Tab queues a message and Shift+Tab changes the mode only in the message box, which decides that itself.
-    expect([...listed].sort()).toEqual(Object.keys(shortcuts).filter(action => !['queue', 'plan-act'].includes(action)).sort());
+    // Enter queues a message and Shift+Tab changes the mode only in the message box, which decides that itself.
+    expect([...listed].sort()).toEqual(Object.keys(shortcuts).filter(action => !['queue', 'send-now', 'plan-act'].includes(action)).sort());
   });
 
   it('only lists keys that do something', () => {
-    const composerKeys = ['Tab', 'Shift+Tab'];
+    const composerKeys = ['Enter', 'Ctrl+Enter', 'Shift+Tab'];
     for (const [keys, label] of shortcutRows) {
       if (composerKeys.includes(keys)) continue;
       expect(press(keys), keys + ' ' + label).toBeDefined();

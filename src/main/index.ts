@@ -22,7 +22,7 @@ import { draftSlot } from '../draft-cache';
 import { createShellWindow } from './window-material';
 import { contextMenu, messageMenu, messageMenuRequest, pictureInAddress } from './context-menu';
 import { checkConversation, checkKeyboard, checkNarrowApproval, largeChat, measureLargeChat, namedButtons, waitFor } from './polish-fixture';
-import { restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } from './follow-ups';
+import { changeQueue, nextFollowUp, restoreFollowUps, returnFollowUp, sentByHand, takeFollowUp } from './follow-ups';
 import { restartNote, retryDelayMs } from '../continuity-status';
 import { countWork, runStep } from './run-step';
 import { goalLength, goalReached } from '../goal';
@@ -31,7 +31,7 @@ import { answerLink } from '../answer-links';
 import { openCrashMail, openMicrophoneSettings, openWebPage } from './open-external';
 import { trustedSender } from './trusted-sender';
 import { isCloudModel } from '../cloud-model';
-import { defaultContinuity, diagramLimit, keyPages, maxDraftPhotos, maxQueued, recommendedOllamaModel, stillClosing } from '../shared';
+import { defaultContinuity, diagramLimit, keyPages, maxDraftPhotos, recommendedOllamaModel, stillClosing } from '../shared';
 import { ollamaDownloadUrl } from '../ollama-download';
 import { parseStatus, type TurnSummary } from './fleet/monitor';
 import { LeadDrafts } from './fleet/lead-drafts';
@@ -142,7 +142,7 @@ import { isPackaged } from './packaged';
 import { Profiles } from './profiles';
 import { loadBridgeConfig, loadIdentity, qrPath, saveBridgeConfig } from './bridge/store';
 import { homedir, hostname } from 'node:os';
-import { accentNames, mainProfile, presets, requiresProviderKey, readingFontNames, projectColors, themeNames, zoomLevels, type Project, type ProjectColor, type Accent, type ReadingFont, type AppData, type ChatTree, type Connection, type Message, type ProviderKind, type Reply, type Theme, type Thread, type ToolName, type ToolStep, type Zoom } from '../shared';
+import { accentNames, mainProfile, presets, requiresProviderKey, readingFontNames, projectColors, themeNames, zoomLevels, type Project, type ProjectColor, type Queue, type QueueChange, type Accent, type ReadingFont, type AppData, type ChatTree, type Connection, type Message, type ProviderKind, type Reply, type Theme, type Thread, type ToolName, type ToolStep, type Zoom } from '../shared';
 
 const milestone = 5;
 
@@ -354,6 +354,8 @@ function emitCommand(threadId: string, delta: string) {
 function stepChanged(thread: Thread, step: ToolStep, ended?: number) {
   window?.webContents.send('orbit:stream', { threadId: thread.id, messageId: step.id, step: runStep(thread.steps ?? [], step, ended) } satisfies StreamEvent);
 }
+const queueChanges: QueueChange[] = ['add', 'add-now', 'now', 'remove', 'hold'];
+const queueOf = ({ queued, queueHeld }: Thread): Queue => ({ queued, queueHeld });
 /** The checklist, mode and goal move on in the window while the reply is still on its way. */
 function tellTask(thread: Thread) {
   const { mode, title, plan, todos, goal } = thread;
@@ -920,6 +922,21 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
         }
       }
       if (budget.elapsed() || signal.aborted) break;
+      const next = branch || retryNode ? undefined : nextFollowUp(thread);
+      if (next !== undefined && !isScreenQuestion(next)) {
+        const additions = await taskWorkspace(thread).then(scope => mentionedText(scope, next)).catch(() => []);
+        // It may have been taken back while its files were read.
+        if (!signal.aborted && nextFollowUp(thread) === next) {
+          takeFollowUp(thread, next);
+          appendTurn(thread, { id: randomUUID(), role: 'user', text: [next, ...additions].join('\n\n'), status: 'done' });
+          thread.updated = Date.now();
+          thread.finished = false;
+          // New words from the owner start the count of steps again, as a message sent by hand does.
+          turn = 0; continuations = 0; runReplies.length = 0; pendingNudge = undefined;
+          publishThread(thread);
+          emit({ threadId: thread.id, messageId: '', delivered: true });
+        }
+      }
       const answer: Message = { id: comparison?.candidateId ?? randomUUID(), role: 'assistant',
         text: '', status: 'streaming', model: connection.model, provider: connection.name, continuation: pendingNudge && continuations ? continuations : undefined };
       const assistant = retryNode ?? (comparison
@@ -2523,15 +2540,19 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     }
     await persist();
   });
-  channel('setQueued', async (id, values) => {
+  channel('changeQueue', async (id, change, value) => {
     const thread = findThread(id);
-    if (!Array.isArray(values) || values.length > maxQueued) throw new Error('Queue up to ' + maxQueued + ' follow-ups.');
-    const list = values.map(item => expectText(item, 64_000, true));
-    setQueue(thread, list);
+    if (!queueChanges.includes(change as QueueChange)) throw new Error('Invalid input.');
+    // Both in one go, so no step can take the text between the two.
+    if (changeQueue(thread, change as QueueChange, expectText(value, 64_000)) && streams.has(thread.id)) stopTask(thread.id);
     await persist();
+    return queueOf(thread);
   });
-  channel('returnQueued', (id, value, draft) => returnFollowUp(findThread(id), expectText(value, 64_000), expectText(draft, 64_000, true),
-    drafts, persist, () => storage.draftsReadOnly));
+  channel('returnQueued', async (id, value, draft) => {
+    const thread = findThread(id);
+    await returnFollowUp(thread, expectText(value, 64_000), expectText(draft, 64_000, true), drafts, persist, () => storage.draftsReadOnly);
+    return queueOf(thread);
+  });
   channel('vimKeys', async value => {
     if (typeof value !== 'boolean') throw new Error('Choose on or off.');
     state.vimKeys = value;
@@ -3228,6 +3249,29 @@ async function sendPhotos(thread: Thread, question: string, connection: Connecti
   }
 }
 
+/** Files and folders written as @path are attached for the model, within a shared size budget. */
+async function mentionedText(scope: Workspace, text: string, attached: readonly string[] = []) {
+  const additions: string[] = [];
+  let budget = 96_000;
+  for (const name of mentionedPaths(text).filter(item => !attached.includes(item))) {
+    try {
+      const target = await scope.resolve(name);
+      const folder = Boolean(target.stat?.isDirectory());
+      const body = folder
+        ? (await scope.list(name, 200)).map(entry => entry.path + (entry.kind === 'folder' ? '/' : '')).join('\n') || '(Empty folder)'
+        : await scope.text(name, Math.min(24_000, budget));
+      if (body.length > budget) break;
+      budget -= body.length;
+      additions.push((folder ? 'Mentioned folder ' : 'Mentioned file ') + JSON.stringify(target.local || '.') + ':\n' + body);
+    } catch (error) {
+      if (/[./\\]/.test(name)) additions.push('Mentioned path ' + JSON.stringify(name) + ' could not be read: '
+        + (error instanceof Error && !('code' in error) ? error.message : 'it does not exist in this folder.'));
+    }
+    if (budget < 500) break;
+  }
+  return additions;
+}
+
 async function sendMessage(thread: Thread, input: unknown, value?: unknown, source: 'desktop' | 'phone' = 'phone') {
   const text = expectText(input, 64_000, true).trim();
   if (replyBusy(thread)
@@ -3260,24 +3304,7 @@ async function sendMessage(thread: Thread, input: unknown, value?: unknown, sour
       const name = expectText(entry, 4096);
       additions.push('Attachment ' + JSON.stringify(name) + ':\n' + await scope!.text(name, 24_000));
     }
-    // Files and folders written as @path are attached for the model, within a shared size budget.
-    let budget = 96_000;
-    for (const name of scope ? mentionedPaths(text).filter(item => !files.includes(item)) : []) {
-      try {
-        const target = await scope!.resolve(name);
-        const folder = Boolean(target.stat?.isDirectory());
-        const body = folder
-          ? (await scope!.list(name, 200)).map(entry => entry.path + (entry.kind === 'folder' ? '/' : '')).join('\n') || '(Empty folder)'
-          : await scope!.text(name, Math.min(24_000, budget));
-        if (body.length > budget) break;
-        budget -= body.length;
-        additions.push((folder ? 'Mentioned folder ' : 'Mentioned file ') + JSON.stringify(target.local || '.') + ':\n' + body);
-      } catch (error) {
-        if (/[./\\]/.test(name)) additions.push('Mentioned path ' + JSON.stringify(name) + ' could not be read: '
-          + (error instanceof Error && !('code' in error) ? error.message : 'it does not exist in this folder.'));
-      }
-      if (budget < 500) break;
-    }
+    if (scope) additions.push(...await mentionedText(scope, text, files));
     const attachments = uploads.drafts(options?.uploads, Boolean(thread.temporary));
     if (!text && !attachments.length) throw new Error('Write a message or add a file.');
     const message: Message = { id: randomUUID(), role: 'user', text: [text, ...additions].filter(Boolean).join('\n\n'),

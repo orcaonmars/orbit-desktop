@@ -82,8 +82,16 @@ export const screens = {
   'the end of a longer turn': { route: 'chat', scene: 'worked', open: page => visible(page.getByText('Worked for 2m 5s')) },
   'queued follow-up': { route: 'chat', open: async page => {
     await ask(page); await visible(page.locator('.assistant-row[aria-busy="true"] .markdown strong'));
-    await page.locator('#message-box').fill('And how long does it take?'); await page.keyboard.press('Tab'); await visible(page.locator('.queued-note'));
+    await page.locator('#message-box').fill('And how long does it take?'); await page.keyboard.press('Enter'); await visible(page.locator('.queue-text'));
   } },
+  'a longer queue': { route: 'chat', open: async page => {
+    await ask(page); await visible(page.locator('.assistant-row[aria-busy="true"] .markdown strong'));
+    for (const text of ['And how long does it take?', 'Which room should I see first when I only have an hour for the whole museum?', 'Is there a cafe?', 'When does it close?', 'Can I bring a bag?']) {
+      await page.locator('#message-box').fill(text); await page.keyboard.press('Enter'); await page.waitForFunction(() => document.querySelector('#message-box').value === '');
+    }
+    await visible(page.locator('.queue-more'));
+  } },
+  'a message that was not sent': { route: 'chat', scene: 'held', open: page => visible(page.locator('.queue-held')) },
   'failed reply': { route: 'chat', scene: 'error', open: page => visible(page.locator('.reply-error')) },
   'stopped reply': { route: 'chat', scene: 'stopped', open: page => visible(page.getByText('Visit around low')) },
   'reply paused by its time budget': { route: 'chat', scene: 'budget', open: page => visible(page.locator('.watch-status')) },

@@ -426,9 +426,9 @@ async function check(win) {
     await status('Watching');
     await run(`document.querySelector('textarea[aria-label="Message Orbit"]').focus()`);
     await contents.insertText('Scenario follow');
-    contents.sendInputEvent({ type: 'keyDown', keyCode: 'Tab' });
-    contents.sendInputEvent({ type: 'keyUp', keyCode: 'Tab' });
-    await until("document.body.innerText.includes('Queued · Scenario follow')", 'the queued note');
+    contents.sendInputEvent({ type: 'keyDown', keyCode: 'Return' });
+    contents.sendInputEvent({ type: 'keyUp', keyCode: 'Return' });
+    await until("document.querySelector('.queue-text')?.textContent === 'Scenario follow'", 'the queued note');
     await wait(async () => (await saved()).threads.some(thread => thread.resume && thread.queued?.[0] === 'Scenario follow'
       && thread.messages.at(-1)?.text === 'A clear night'), 'saved queue and checkpoint');
     return app.exit(0);

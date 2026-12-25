@@ -6,7 +6,7 @@ if (process.argv.includes('--flow=pictures')) { const fixed = Date.parse(require
 const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
 const { resolve, relative, extname, isAbsolute } = require('node:path');
-const { closeSession, contextMenu, messageMenu, CanvasPreviews, visualPage, diagramPage, diagramSample, drawingScript, fixtureData, encodeChatCode, decodeChatBackup, mergeChats, ComposerDrafts, decodeHistory, restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } = require('../../.cache/ui-flows/codec.cjs');
+const { closeSession, contextMenu, messageMenu, CanvasPreviews, visualPage, diagramPage, diagramSample, drawingScript, fixtureData, encodeChatCode, decodeChatBackup, mergeChats, ComposerDrafts, decodeHistory, restoreFollowUps, returnFollowUp, sentByHand, changeQueue, takeFollowUp } = require('../../.cache/ui-flows/codec.cjs');
 const { longChat } = require('./long-chat.cjs');
 const { diagramChats } = require('./diagram-chats.cjs');
 const { listen, visualChats } = require('./visual-chats.cjs');
@@ -50,14 +50,15 @@ if (flow === 'backup-import') {
   ];
 }
 if (flow === 'diagrams') Object.assign(state,fixtureData('dark','canvas-diagram'),{firstRun:false,whatsNew:{available:false,show:false}},{threads:[...visualChats, ...diagramChats(diagramSample)]});
-const paidFlow = ['double-send','create-fails','queue-save-failure','queue-returned'].includes(flow);
+const paidFlow = ['double-send','create-fails','queue-save-failure','queue-returned','queue'].includes(flow);
+let stopReply;
 if (paidFlow) {
   state.firstRun = false;
   state.activeConnection = 'museum';
   state.connections = [{id:'museum',name:'Museum local',kind:'lmstudio',model:'Museum fixture',url:'http://127.0.0.1:1234/v1'}];
 }
-if (flow === 'queue-save-failure' || flow === 'queue-returned') state.threads = [{id:'tour',title:'Museum tour',updated:1,mode:'chat',connectionId:'museum',model:'Museum fixture',steps:[],
-  queued:['Which room has the sundial?'],
+if (['queue-save-failure','queue-returned','queue'].includes(flow)) state.threads = [{id:'tour',title:'Museum tour',updated:1,mode:'chat',connectionId:'museum',model:'Museum fixture',steps:[],
+  ...(flow === 'queue' ? {} : { queued:['Which room has the sundial?'] }),
   messages:[{id:'q',role:'user',text:'Where is the map?'},{id:'a',role:'assistant',text:'The map is by the entrance.',status:'done'}]}];
 let releaseCreate;
 const createGate = new Promise(resolve => { releaseCreate = resolve; });
@@ -85,7 +86,7 @@ const handle = (name, fn) => register(name, (...args) => ({ok:true,value:fn(...a
 const disk = {history:'',drafts:'{"chats":[],"quick":""}'};
 let drafts;
 const save = async () => { disk.history = JSON.stringify(state); };
-if (flow === 'queue-returned') {
+if (flow === 'queue-returned' || flow === 'queue') {
   register('initial',async ()=>{
     if (disk.history) Object.assign(state,decodeHistory(disk.history).data);
     drafts = new ComposerDrafts(state,async text=>{disk.drafts=text;},error=>{throw error;});
@@ -196,14 +197,24 @@ if (paidFlow) {
     // A missing connection or folder, or a file that is too large, stops a follow-up before it leaves the queue.
     if (flow === 'queue-returned' && options.fromQueue) return {ok:false,error:'Choose a workspace folder first.'};
     if (options.fromQueue) takeFollowUp(thread,text); else sentByHand(thread,text);
+    if (flow === 'queue') {
+      stats.texts = [...stats.texts ?? [], text];
+      // A long reply runs until it is stopped; every other one comes at once.
+      const cancelled = text === 'Tell me about the hall.' && await new Promise(resolve => { stopReply = () => resolve(true); });
+      thread.messages.push({id:'question-'+stats.texts.length,role:'user',text},{id:'answer-'+stats.texts.length,role:'assistant',text:cancelled ? 'The hall has' : 'Answer to: '+text,status:cancelled ? 'cancelled' : 'done'});
+      await save();
+      return {ok:true,value:thread};
+    }
     thread.messages=[{id:'question-'+id,role:'user',text},{id:'answer-'+id,role:'assistant',text:'The sundial is in room 7.',status:'done'}];
     await save();
     return {ok:true,value:thread};
   });
-  register('setQueued',async (id,values)=>{setQueue(state.threads.find(t=>t.id===id),values); await save(); return {ok:true};});
+  register('stop',async ()=>{stopReply?.(); return {ok:true};});
+  register('changeQueue',async (id,change,value)=>{const thread=state.threads.find(t=>t.id===id); if (changeQueue(thread,change,value)) stopReply?.(); await save(); return {ok:true,value:{queued:thread.queued,queueHeld:thread.queueHeld}};});
   register('returnQueued',async (id,value,draft)=>{
-    if (flow === 'queue-returned') await returnFollowUp(state.threads.find(t=>t.id===id),value,draft,drafts,save,()=>false);
-    return {ok:true};
+    if (flow !== 'queue-save-failure') await returnFollowUp(state.threads.find(t=>t.id===id),value,draft,drafts,save,()=>false);
+    const {queued,queueHeld}=state.threads.find(t=>t.id===id);
+    return {ok:true,value:{queued,queueHeld}};
   });
 } else {
 handle('create',mode=>{if (flow === 'modes') { const made={id:'made-'+state.threads.length,title:'New '+mode,updated:Date.now(),mode,messages:[],steps:[]}; state.threads.unshift(made); return made; } assert.equal(mode,'chat'); const thread={id:'tour',title:'Museum tour',updated:1,mode,messages:[],steps:[],connectionId:'museum',model:'Museum fixture'}; state.threads=[thread]; return thread;});
