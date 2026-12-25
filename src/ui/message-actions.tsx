@@ -111,8 +111,8 @@ export function RewindMenu({ effects: { messages, files }, blocked, rewind, bran
     // Put focus back on the rewind button so keyboard users are not left at the top of the page.
     opener.current?.focus();
   }
-  const row = (key: string, label: string, effect: string, run: () => void, off = false) => <button type="button" key={key} aria-label={label} aria-describedby={id + key}
-    disabled={Boolean(blocked) || off} onClick={() => { close(); run(); }}><span className="rewind-choice">{label}<small id={id + key}>{effect}</small></span></button>;
+  const row = (key: string, label: string, effect: string, run: () => void, off = false) => <button type="button" key={key} aria-describedby={id + key}
+    disabled={Boolean(blocked) || off} onClick={() => { close(); run(); }}><span className="rewind-choice">{label}<small id={id + key} aria-hidden="true">{effect}</small></span></button>;
   const none = uiText(en.no_files_were_changed_after_this_message);
   return <details ref={menu} className="message-menu rewind-menu">
     <summary ref={opener} className="icon-plain" aria-label={uiText(en.rewind)} title={blocked ? translatedRewind(blocked) : uiText(en.rewind)}

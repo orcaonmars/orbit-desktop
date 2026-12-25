@@ -1541,7 +1541,7 @@ const catalog = {
   "A file was changed after Orbit’s last edit, so its older text was not put back.": "有文件在 Orbit 上次编辑之后被改动过，因此没有恢复旧内容。",
   "Nothing was changed.": "没有任何改动。",
   "Restore copy": "恢复副本",
-  "Restore the copy of {0}": "恢复“{0}”的副本",
+  "Restore copy of {0}": "恢复“{0}”的副本",
   "Explored {0}": "查看了 {0}",
   "1 file": "1 个文件",
   "{0} files": "{0} 个文件",
