@@ -330,11 +330,16 @@ export interface ReplyJournal {
 
 /** At most this many follow-ups wait in one chat. */
 export const maxQueued = 10;
+/** 'add-now' and 'now' go out at once: a new text, or one that waits already. */
+export type QueueChange = 'add' | 'add-now' | 'now' | 'remove' | 'hold';
+export type Queue = Pick<Thread, 'queued' | 'queueHeld'>;
 
 export interface Thread extends Partial<ChatTree> {
   resume?: ReplyJournal;
   /** Text follow-ups queued during a reply, oldest first. Saved so they survive a close or crash. */
   queued?: string[];
+  /** The one of them that could not be sent. It and what follows wait until the owner sends or removes it. */
+  queueHeld?: string;
   /** A follow-up that was not sent, kept here until the message box has saved it. Never sent on its own. */
   heldFollowUp?: string;
   options?: import('./preferences').Options;
@@ -470,6 +475,8 @@ export interface StreamEvent {
   step?: RunStep;
   /** What changed about the task itself while it runs. The messages come when the run ends. */
   task?: Pick<Thread, 'mode' | 'title' | 'plan' | 'todos' | 'goal'>;
+  /** A waiting follow-up joined the chat between two steps. The chat itself was sent just before. */
+  delivered?: boolean;
 }
 /** The step a run is at, for the line above the message box. */
 export interface RunStep {
@@ -682,10 +689,10 @@ export interface Orbit {
   reduceMotion(value: boolean): Promise<Reply<void>>;
   checkUpdates(value: boolean): Promise<Reply<void>>;
   vimKeys(value: boolean): Promise<Reply<void>>;
-  /** Save the follow-ups waiting in a chat, oldest first. */
-  setQueued(threadId: string, values: string[]): Promise<Reply<void>>;
+  /** Change the follow-ups waiting in a chat. Returns what waits now. */
+  changeQueue(threadId: string, change: QueueChange, value: string): Promise<Reply<Queue>>;
   /** Take one follow-up out of the saved queue and keep it as this chat's draft. */
-  returnQueued(threadId: string, value: string, draft: string): Promise<Reply<void>>;
+  returnQueued(threadId: string, value: string, draft: string): Promise<Reply<Queue>>;
   controls(id: string): Promise<Reply<import('./preferences').ProjectControls>>;
   preferences(id: string, value: import('./preferences').Options): Promise<Reply<Thread>>;
   /** Changes the never-run list. Removing a default needs the typed word. */

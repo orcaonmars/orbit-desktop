@@ -380,3 +380,30 @@ it.each([false, true])('saves only the numbered image groups the answering model
     expect(answer.photoSources?.groups).toEqual([{ turn: user.id, first: 1, ids: [file.id], receipt: user.uploadReceipt }]);
   }
 });
+
+it('hands a waiting message to a running task before its next step', async () => {
+  const seen: string[][] = [];
+  const call = (list: string) => ({ content: '', calls: [{ id: 'c' + seen.length, name: 'update_todos', arguments: JSON.stringify({ list }) }], tokens: 1 });
+  const { result, thread } = begin((async (_connection, _key, messages) => {
+    seen.push(messages.map(message => message.role + ': ' + message.text));
+    if (seen.length === 1) { thread.queued = ['Only the summary, please.', 'Then stop.']; return call('- [ ] Read'); }
+    if (seen.length === 2) return call('- [x] Read');
+    return { content: 'Done.\nSTATUS: DONE', calls: [], tokens: 1 };
+  }) as typeof streamChat, undefined, 30, true, 'act');
+  await result;
+  expect(seen[0].at(-1)).toBe('user: Hello');
+  expect(seen[1].at(-1)).toBe('user: Only the summary, please.');
+  expect(seen[2].at(-1)).toBe('user: Then stop.');
+  expect(thread.queued).toBeUndefined();
+  expect(thread.messages.filter(message => message.role === 'user').map(message => message.text)).toEqual(['Hello', 'Only the summary, please.', 'Then stop.']);
+});
+
+it('leaves a message that failed to send waiting while a task runs', async () => {
+  let turns = 0;
+  const { result, thread } = begin((async () => ++turns === 1
+    ? { content: '', calls: [{ id: 'c', name: 'update_todos', arguments: '{"list":"- [ ] Read"}' }], tokens: 1 } : { content: 'Done.\nSTATUS: DONE', calls: [], tokens: 1 }) as typeof streamChat, undefined, 30, true, 'act');
+  Object.assign(thread, { queued: ['Not this'], queueHeld: 'Not this' });
+  await result;
+  expect(thread.queued).toEqual(['Not this']);
+  expect(turns).toBe(2);
+});

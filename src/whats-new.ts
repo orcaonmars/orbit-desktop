@@ -34,6 +34,6 @@ export const whatsNewItems = [
   ['Plan and review', 'Choose a planning model, review proposed edits and restore a checkpoint when you need to.'],
   ['Task fleet', 'Run several tasks with separate turn limits. Pause one without interrupting the rest.'],
   ['Phone access', 'Pair Android to follow a plan and review changes away from your desk.'],
-  ['More ways to chat', 'Press Tab to queue a follow-up, fork a conversation or export it as Markdown.'],
+  ['More ways to chat', 'Press Enter during a reply to queue a follow-up, fork a conversation or export it as Markdown.'],
   ['Tool permissions', 'Decide what can run, what needs review and what stays blocked.'],
 ] as const;

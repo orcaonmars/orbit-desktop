@@ -282,12 +282,18 @@ async function createFails(client,page){
 async function queueReturned(client,page){
   const question='Which room has the sundial?', box=page.locator('#message-box');
   const reopen=async ()=>{ await page.reload(); await button(page,'Museum tour').first().click(); await visible(box); await page.waitForTimeout(1500); };
-  // Refused before anything was sent: the text waits in the message box, also after reopening.
-  await page.waitForFunction(text=>document.querySelector('#message-box')?.value===text,question);
+  // Refused before anything was sent: it stays in the queue and waits for the owner, also after reopening.
+  const row=page.locator('.queue-strip li');
+  await visible(row.getByText('Not sent'));
   await visible(page.getByText('Choose a workspace folder first.'));
   await reopen();
-  assert.equal(await box.inputValue(),question,'Reopening must keep the text');
+  await visible(row.getByText('Not sent'));
   assert.equal(await sent(client),1,'Reopening must not send a follow-up that came back');
+  await row.getByRole('button',{name:'Edit'}).click();
+  await page.waitForFunction(text=>document.querySelector('#message-box')?.value===text,question);
+  assert.equal(await row.count(),0);
+  await reopen();
+  assert.equal(await box.inputValue(),question,'Reopening must keep the text');
   await box.press('Enter');
   await visible(page.getByText('The sundial is in room 7.',{exact:true}));
   await reopen();
@@ -295,10 +301,41 @@ async function queueReturned(client,page){
   assert.equal(await sent(client),2,'Sent by hand once, so never again on its own');
 }
 async function queueSaveFailure(client,page){
-  // The queued follow-up is sent on its own. Its question comes back to the composer when Orbit gives up on it.
-  await page.waitForFunction(()=>document.querySelector('#message-box')?.value==='Which room has the sundial?');
+  // The queued follow-up is sent on its own. It goes back to the queue when Orbit gives up on it.
+  await visible(page.locator('.queue-strip li').getByText('Not sent'));
   await visible(page.getByText('Orbit could not save the reply.'));
+  await page.waitForTimeout(1500);
   assert.equal(await sent(client),1,'A follow-up that was already sent must never be sent again on its own');
+}
+async function queueStrip(client,page){
+  const box=page.locator('#message-box'), rows=page.locator('.queue-text');
+  const texts=async ()=>(await stats(client)).texts;
+  const waiting=async list=>{ await page.waitForFunction(n=>document.querySelectorAll('.queue-text').length===n,list.length); assert.deepEqual(await rows.allInnerTexts(),list); };
+  // The empty chat has a message box too, so wait for the saved chat before typing.
+  await button(page,'Museum tour').first().click(); await visible(page.getByText('The map is by the entrance.',{exact:true})); await visible(box);
+  await box.fill('Tell me about the hall.'); await box.press('Enter'); await visible(button(page,'Stop'));
+  for (const text of ['One','Two','Three','Four']) { await box.fill(text); await box.press('Enter'); await page.waitForFunction(()=>document.querySelector('#message-box').value===''); }
+  await waiting(['One','Two','Three']);
+  assert.ok((await page.locator('.queue-strip').boundingBox()).height<=112);
+  await button(page,'1 more').click(); await waiting(['One','Two','Three','Four']);
+  assert.ok((await page.locator('.queue-strip').boundingBox()).height<=112);
+  // The Up arrow takes the last one back, and the row's own buttons work on that row.
+  await box.press('ArrowUp'); await page.waitForFunction(()=>document.querySelector('#message-box').value==='Four');
+  await waiting(['One','Two','Three']);
+  await page.locator('.queue-strip li').nth(1).getByRole('button',{name:'Remove'}).click(); await waiting(['One','Three']);
+  assert.deepEqual(await texts(),['Tell me about the hall.']);
+  // Send now stops the reply, goes first, and the rest follows on its own.
+  await box.press('Control+Enter');
+  await visible(page.getByText('Answer to: Three',{exact:true}));
+  assert.deepEqual(await texts(),['Tell me about the hall.','Four','One','Three']);
+  assert.equal(await page.locator('.queue-strip').count(),0);
+  // Stop leaves what waits alone until the owner sends it.
+  await box.fill('Tell me about the hall.'); await box.press('Enter'); await visible(button(page,'Stop'));
+  await box.fill('Later'); await box.press('Enter'); await waiting(['Later']);
+  await button(page,'Stop').click(); await button(page,'Send message').waitFor(); await page.waitForTimeout(500);
+  await waiting(['Later']);
+  await page.locator('.queue-strip').getByRole('button',{name:'Send now'}).click();
+  await visible(page.getByText('Answer to: Later',{exact:true}));
 }
 const snapshot = client => client.evaluate(({app}) => app.flowProbe.threadSnapshot());
 async function backupImport(client, page) {
@@ -505,6 +542,7 @@ for(let pass=1;pass<=3;pass++){
   await run('create-fails',createFails);
   await run('queue-save-failure',queueSaveFailure);
   await run('queue-returned',queueReturned);
+  await run('queue',queueStrip);
   await run('backup-import',backupImport);
   await run('long-chat',longChat.verifyLongChat);
   await run('long-chat',readAloud);

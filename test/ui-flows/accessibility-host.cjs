@@ -1,6 +1,6 @@
 // Sample data for the accessibility check. The flow host loads this for --flow=accessibility only.
 // It answers the same private channels as the other flows, with one scene at a time.
-const { activePath, addChild, fixtureData, fleetFixture, markBudgetReached, pluginFixtures } = require('../../.cache/ui-flows/codec.cjs');
+const { activePath, addChild, changeQueue, fixtureData, fleetFixture, markBudgetReached, pluginFixtures } = require('../../.cache/ui-flows/codec.cjs');
 
 const now = Date.now();
 const commit = letter => letter.repeat(40);
@@ -155,7 +155,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
   replace('accent', accent => { state.accent = accent; });
   replace('sidebarCollapsed', value => { state.sidebarCollapsed = value; });
   replace('stop', () => release?.());
-  replace('setQueued', (id, values) => { thread(id).queued = values; });
+  replace('changeQueue', (id, change, value) => { const chat = thread(id); changeQueue(chat, change, value); return { queued: chat.queued, queueHeld: chat.queueHeld }; });
   replace('dismissWhatsNew', () => undefined);
   replace('dismissSetup', () => undefined);
   replace('proposeSave', () => ({ id: 'save-1', path: 'D:\\Exports\\total.py' }));
@@ -229,6 +229,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
       Object.assign(message, { thinking: undefined }, replies[name]);
       chat.nodes[message.id] = { ...chat.nodes[message.id], ...message };
     }
+    if (name === 'held') Object.assign(state.threads.find(item => item.id === 'fixture-chat'), { queued: ['And how long does it take?', 'Is there a cafe?'], queueHeld: 'And how long does it take?' });
     if (name.startsWith('goal')) {
       const task = state.threads.find(item => item.steps?.some(step => step.status === 'pending'));
       task.goal = { text: 'Add the tide times to the field guide and check every link in it', ms: 725_000 };

@@ -108,8 +108,8 @@ export async function checkConversation(contents: WebContents) {
   }
   await enter('Review the outline.');
   await waitFor(contents, "!!document.querySelector('.composer [aria-label=Stop]')");
-  await enter('Check the references.', 'Tab');
-  await waitFor(contents, "!!document.querySelector('.queued-note')");
+  await enter('Check the references.');
+  await waitFor(contents, "!!document.querySelector('.queue-text')");
   await waitFor(contents, "document.querySelector('.last-reply .markdown')?.textContent.includes('References checked.')");
   await enter('/side Which chapter?');
   await waitFor(contents, "document.querySelector('.side-panel')?.textContent.includes('The first chapter.')");

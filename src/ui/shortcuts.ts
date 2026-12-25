@@ -19,7 +19,8 @@ export const shortcuts = {
   'plan-act': { keys: ['Shift+Tab'], label: en.mode_cycle_keys },
   attach: { keys: ['Ctrl+U'], label: en.add_photos_and_files },
   voice: { keys: ['Ctrl+Shift+Space'], label: en.voice_typing },
-  queue: { keys: ['Tab'], label: en.l10n_queue_a_follow_up_during_a_reply },
+  queue: { keys: ['Enter'], label: en.l10n_queue_a_follow_up_during_a_reply },
+  'send-now': { keys: ['Ctrl+Enter'], label: en.queue_send_now_keys },
   'edit-last': { keys: ['Up arrow'], label: en.l10n_edit_last_message },
   'copy-code': { keys: ['Ctrl+Shift+C'], label: en.l10n_copy_last_code_block },
   'copy-reply': { keys: ['Ctrl+Shift+;'], label: en.l10n_copy_last_reply },
@@ -58,10 +59,11 @@ type Key = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'altKey' | 'metaKey' | 'shift
 const names: Record<string, string> = { ' ': 'Space', ':': ';', escape: 'Esc', delete: 'Del', arrowup: 'Up arrow' };
 const byKeys = new Map((Object.keys(shortcuts) as Shortcut[]).flatMap(action => shortcuts[action].keys.map(keys => [keys.toLowerCase(), action] as const)));
 
-/** What the pressed keys mean. Only the message box itself decides about Tab, which moves focus everywhere else. */
+/** What the pressed keys mean. Only the message box itself decides about Enter and Tab, which press and move everywhere else. */
 export function shortcut(event: Key, mac = onMac()): Shortcut | undefined {
   if (event.isComposing || event.altKey) return undefined;
   const key = event.key.toLowerCase(), command = mac ? event.metaKey : event.ctrlKey;
+  if (key === 'enter') return undefined;
   if (key === 'tab') return event.ctrlKey && !event.metaKey ? 'recent' : undefined;
   if (mac ? event.ctrlKey : event.metaKey) return undefined;
   if (key === 'f6') return command ? undefined : 'regions';
