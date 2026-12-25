@@ -289,6 +289,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
       const chat = state.threads.find(item => item.id === 'fixture-chat');
       Object.assign(chat, { connectionId: 'fixture-cloud', model: 'gpt-5-mini', options: { effort: { [JSON.stringify(['fixture-cloud', 'gpt-5-mini'])]: 'low' } } });
     }
+    state.showThinking = name === 'thinking';
     if (name === 'small-context') state.threads.find(item => item.id === 'fixture-chat').usedTokens = 8300;
     if (name === 'nearly-full') { state.connections.find(item => item.id === 'fixture-lm').contextTokens = 200_000; state.threads.find(item => item.id === 'fixture-chat').usedTokens = 184_300; }
     if (name === 'budget') markBudgetReached(state.threads[0].messages.at(-1), state.threads[0], state.connections[0]);

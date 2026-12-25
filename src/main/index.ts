@@ -2631,6 +2631,11 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     state.hideFollowUps = value;
     await persist();
   });
+  channel('showThinking', async value => {
+    if (typeof value !== 'boolean') throw new Error('Choose on or off.');
+    state.showThinking = value;
+    await persist();
+  });
   channel('reduceMotion', async value => {
     if (typeof value !== 'boolean') throw new Error('Choose on or off.');
     state.reduceMotion = value;

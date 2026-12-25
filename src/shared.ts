@@ -23,7 +23,7 @@ export const accentNames: Record<Accent, string> = { signal: 'Signal', sun: 'Sun
 /** What a new install starts with, and what shows until a choice is known. The base colors in theme.css match it. */
 export const defaultAccent: Accent = 'signal';
 export const readingFontNames: Record<ReadingFont, string> = { sans: 'Sans', serif: 'Serif' };
-export const zoomLevels = [1, 1.25, 1.5, 2] as const;
+export const zoomLevels = [.85, 1, 1.15, 1.25, 1.5, 2] as const;
 export type Zoom = (typeof zoomLevels)[number];
 export type Mode = 'chat' | 'plan' | 'act';
 export const hostedProviders = ['openai', 'anthropic', 'google', 'openrouter', 'mistral', 'groq', 'deepseek', 'xai'] as const;
@@ -439,6 +439,8 @@ export interface AppData {
   vimKeys?: boolean;
   /** Turn off the two suggested follow-up questions under a finished chat reply. */
   hideFollowUps?: boolean;
+  /** Show what a model thought before its reply, instead of one closed line. */
+  showThinking?: boolean;
   /** Keep Orbit still even when the computer allows motion. The computer's own setting always counts too. */
   reduceMotion?: boolean;
   /** Let an installed Windows copy ask GitHub for newer releases. Missing until the owner answers; nothing is checked before a yes. */
@@ -699,6 +701,7 @@ export interface Orbit {
   removePlugin(name: string): Promise<Reply<PluginInfo[]>>;
   spellcheck(value: boolean): Promise<Reply<void>>;
   hideFollowUps(value: boolean): Promise<Reply<void>>;
+  showThinking(value: boolean): Promise<Reply<void>>;
   reduceMotion(value: boolean): Promise<Reply<void>>;
   checkUpdates(value: boolean): Promise<Reply<void>>;
   vimKeys(value: boolean): Promise<Reply<void>>;

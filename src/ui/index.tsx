@@ -2112,7 +2112,7 @@ function App() {
                         {rich(en.relay_from_to, <bdi>{receipt.from}</bdi>, <bdi>{receipt.to}</bdi>)} · <bdi>{receipt.model}</bdi> · <bdi>{receipt.host}</bdi><br/>{uiText(message.photoBatch ? en.relay_tokens_notes : en.relay_tokens_history, receipt.carried.toLocaleString(), receipt.full.toLocaleString())}
                         {receipt.cache && ' ' + uiText(en.l10n_five_minute_cache_requested)}
                       </p>)}
-                      <ThoughtLine text={message.thinking} milliseconds={message.thinkingMs}/>
+                      <ThoughtLine key={String(data.showThinking)} text={message.thinking} milliseconds={message.thinkingMs} shown={data.showThinking}/>
                       {message.text && (() => {
                         const around = message.id === planId ? planAround : undefined;
                         const body = <div className="markdown"><RenderMessage text={around ? [around.intro, around.outro].filter(Boolean).join('\n\n') : message.text} save={saveReplyCode} canvas={showReplyCanvas} make={makeDocument}

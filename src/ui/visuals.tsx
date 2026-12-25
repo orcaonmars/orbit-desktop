@@ -232,8 +232,8 @@ const thoughtToggle = {
   border: 0, background: 'none', color: 'inherit', font: 'inherit', cursor: 'pointer', textAlign: 'start',
 } as const;
 
-export function ThoughtLine({ text, milliseconds }: { text?: string; milliseconds?: number }) {
-  const [open, setOpen] = useState(false);
+export function ThoughtLine({ text, milliseconds, shown = false }: { text?: string; milliseconds?: number; shown?: boolean }) {
+  const [open, setOpen] = useState(shown);
   const panel = useId();
   if (!text) return null;
   const seconds = Math.round((milliseconds ?? 0) / 1000);

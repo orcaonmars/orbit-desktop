@@ -363,7 +363,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
         </div></div>
         <div className="appearance-row"><strong>{uiText(en.text_size)}</strong><div className="segment" role="group" aria-label={uiText(en.text_size)}>
           {zoomLevels.map(value => <button key={value} onClick={() => void zoom(value).catch(preferenceFailed)} aria-pressed={(data.zoom ?? 1) === value}
-            className={(data.zoom ?? 1) === value ? 'selected' : ''}>{value * 100}%</button>)}
+            className={(data.zoom ?? 1) === value ? 'selected' : ''}>{Math.round(value * 100)}%</button>)}
         </div></div>
         <div className="settings-toggle">
           <label className="checkbox"><input type="checkbox" checked={calm || Boolean(data.reduceMotion)} disabled={calm} aria-describedby="reduce-motion-note" onChange={event => {
@@ -378,6 +378,13 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
             void window.orbit.hideFollowUps(hide).then(result => result.ok ? update({ ...data, hideFollowUps: hide }) : setPreferenceError(result.error)).catch(preferenceFailed);
           }}/>{uiText(en.suggest_follow_up_questions)}</label>
           <p className="muted font-note">{uiText(en.two_short_questions_under_a_finished_chat_reply_orbit)}</p>
+        </div>
+        <div className="settings-toggle">
+          <label className="checkbox"><input type="checkbox" checked={Boolean(data.showThinking)} onChange={event => {
+            const showThinking = event.target.checked;
+            void window.orbit.showThinking(showThinking).then(result => result.ok ? update(current => ({ ...current, showThinking })) : setPreferenceError(result.error)).catch(preferenceFailed);
+          }}/>{uiText(en.show_thinking)}</label>
+          <p className="muted font-note">{uiText(en.show_thinking_note)}</p>
         </div>
         <Advanced section={uiText(en.appearance)}>
           <FontPicker id="font-interface-font" label={uiText(en.interface_font)} value={fonts.ui} choices={interfaceFonts} save={name => setFonts({ ...fonts, ui: name })}/>
