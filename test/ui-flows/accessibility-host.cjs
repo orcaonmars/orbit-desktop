@@ -186,6 +186,8 @@ module.exports = ({ app, state, phone, replace, send }) => {
   replace('send', async (id, text) => {
     const chat = thread(id), messageId = 'streamed';
     if (scene === 'send-error') throw new Error('Orbit could not save the reply.');
+    if (scene === 'retry') send('stream', { threadId: id, messageId, watch: { restarts: 2, retryAt: Date.now() + 9e4 } });
+    if (scene === 'quiet' || scene === 'retry') await new Promise(done => { release = done; });
     if (scene === 'step') {
       const step = { name: 'run_command', params: { command: 'npm test -- --reporter dot' }, count: 1 };
       send('stream', { threadId: id, messageId, step });
