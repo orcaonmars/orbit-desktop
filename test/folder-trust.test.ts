@@ -19,6 +19,8 @@ it('reads only well-formed answers', () => {
   expect(folderTrusts({ '1:20': { ...good, extra: 1 }, fixture: good, '1:21': { ...good, level: 'full' }, '1:22': { level: 'trusted' }, '1:23': null }))
     .toEqual({ '1:20': good });
   for (const bad of [undefined, null, [], 'x']) expect(folderTrusts(bad)).toEqual({});
+  const long = 'D:\\' + 'x'.repeat(4093);
+  expect(Object.keys(folderTrusts({ '1:30': { folder: long, level: 'trusted' }, '1:31': { folder: long + 'x', level: 'trusted' }, '1:32': { folder: '', level: 'trusted' } }))).toEqual(['1:30']);
   const many = folderTrusts(Object.fromEntries(Array.from({ length: 600 }, (_, index) => ['1:' + index, good])));
   expect(Object.keys(many)).toHaveLength(512);
   expect(many['1:599']).toEqual(good);
