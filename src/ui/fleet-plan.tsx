@@ -193,7 +193,7 @@ export function FleetPlanEditor({ active, slots, started = () => {}, checkedPlan
       const reply = await window.orbit.fleetDraftGoal(draftGoal, plan.folder, name);
       if (!isCurrent()) return;
       if (!reply.ok) throw Error(reply.error);
-      const next = redraft ? { ...reply.value, parallel: plan.parallel, turns: plan.turns, minutes: plan.minutes } : reply.value;
+      const next = redraft ? { ...reply.value, parallel: Math.min(plan.parallel, reply.value.tasks.length), turns: plan.turns, minutes: plan.minutes } : reply.value;
       const currentSlots = committedSlots.current;
       if (redraft && (currentSlots === undefined || next.goal !== draftGoal.trim() || next.folder !== plan.folder ||
           planProblem(next, currentSlots))) {
@@ -277,7 +277,7 @@ export function FleetPlanEditor({ active, slots, started = () => {}, checkedPlan
             if (plan.tasks.some(row => row.after.includes(index + 1))) {
               setNotice(uiText(en.l10n_other_tasks_wait_for_task_0_uncheck_those_depend, index + 1)); return;
             }
-            change({ tasks: plan.tasks.filter((_, i) => index !== i).map(row => ({
+            change({ parallel: Math.min(plan.parallel, plan.tasks.length - 1), tasks: plan.tasks.filter((_, i) => index !== i).map(row => ({
               ...row, after: row.after.map(n => n > index + 1 ? n - 1 : n),
             })) });
           }}>{uiText(en.remove)}</button>}
