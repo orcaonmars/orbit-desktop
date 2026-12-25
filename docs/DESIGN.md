@@ -58,8 +58,8 @@ Type scale (size/line, weight): caption 12/16 400; label 13/18 500; UI 14/20 des
  headline 24/30 600 (-0.015em); display 32/38 desktop, 34/40 Android, 600 (-0.02em), first run only; code 13/20.
  Weights 400/500/600 only. Tabular figures for numbers (CSS font-variant-numeric: tabular-nums; Compose fontFeatureSettings "tnum").
 Space: 2, 4, 8, 12, 16, 20, 24, 32, 48. No new uses of 6.
-Radius: small 6 (inline code, tags, kbd); control 10 (buttons, inputs, rows, notices, snackbar); card 16 (cards, menus, popovers, tiles);
- panel 20 (dialogs, composer, sheet tops, side panels); pill (chips, segment tracks); circle (avatars, Send). Child radius <= parent.
+Radius: small 6 (inline code, tags, kbd); control 8, on Android 10 (buttons, inputs, rows, notices, snackbar); card 12, on Android 16 (cards, menus, popovers, tiles);
+ panel 16, on Android 20 (dialogs, composer, sheet tops, side panels); pill (chips, segment tracks); circle (avatars, Send). Child radius <= parent.
 Icons: the apps' own sets only, 24 grid, 1.75 stroke; sizes 16, 20, 24.
 Elevation: lighter surface + 1px line hairline. Shadows only on desktop menus, popovers, dialogs:
  0 1px 0 rgba(0,0,0,.12), 0 2px 3px rgba(0,0,0,.12), 0 6px 12px rgba(0,0,0,.08).
