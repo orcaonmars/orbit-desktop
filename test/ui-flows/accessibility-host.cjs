@@ -244,7 +244,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
     if (name === 'long-task') {
       const task = state.threads.find(item => item.steps?.some(step => step.status === 'pending')), log = Array.from({ length: 51 }, (_, line) => 'ok ' + (line + 1) + ' guide page ' + (line + 1)).join('\n');
       const work = [['read_file', { path: 'field-guide.md' }, '# Field guide'], ['read_file', { path: 'tides.md' }, '# Tides'], ['list_files', { path: 'photos' }, 'heron.jpg'], ['search_files', { pattern: 'low tide' }, 'tides.md:4'],
-        ['run_command', { command: 'npm test' }, 'Command completed. Exit code 1.\n' + log, { exitCode: 1, commandState: 'completed', shell: true, ms: 4200 }],
+        ['run_command', { command: 'npm test' }, 'Command completed. Exit code 1.\n' + log, { exitCode: 1, commandState: 'completed', shell: true, ms: 4200 }], ['run_command', { command: 'npm run lint' }, 'Command completed. Exit code 0.\n(No output)', { exitCode: 0, commandState: 'completed', shell: true, ms: 640 }],
         ['edit_file', { path: 'tides.md' }, 'Updated tides.md.', { checkpoint: true, changes: [{ path: 'tides.md', before: '# Tides\n\nLow at 6:10.\n', after: '# Tides\n\nLow at 6:40.\nHigh at 12:55.\n' }] }]];
       task.steps = [];
       for (const [index, [tool, params, output, more]] of work.entries()) {

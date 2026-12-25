@@ -515,6 +515,13 @@ details.thought-line { display:block; }
 .explored > summary > svg { vertical-align:-3px; }
 .explored > .tool-output { margin:var(--space-1) 0 0; }
 .tool-output pre { white-space:pre-wrap; max-height:230px; overflow:auto; }
+.command-line { display:flex; align-items:baseline; justify-content:space-between; gap:var(--space-3); font-size:var(--type-note); line-height:18px; }
+.command-name { min-width:0; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
+.command-end { flex:none; }
+.command-end .negative { color:var(--negative); }
+.command-row pre { margin:var(--space-1) 0 0; padding:var(--space-2); border-radius:var(--radius-small); background:var(--code); color:var(--text); font:400 var(--type-label)/18px var(--code-font); overflow-wrap:anywhere; max-height:none; }
+.command-row pre.scroll { max-height:min(420px,50vh); }
+.command-hidden { color:var(--muted); font-family:var(--ui-font); }
 .attached { display:flex; flex-wrap:wrap; gap:var(--space-2); margin-bottom:var(--space-1); }
 .attached button { display:flex; align-items:center; gap:var(--space-1); border:1px solid var(--line); border-radius:var(--radius-small); font-size:var(--type-label); padding:var(--space-1) var(--space-2); }
 .side-panel { position:absolute; top:var(--caption-height); right:0; bottom:0; width:min(375px,100%); background:var(--surface); z-index:calc(var(--z-bar) - 1); padding:var(--space-4); border:1px solid var(--line); display:flex; flex-direction:column; }
