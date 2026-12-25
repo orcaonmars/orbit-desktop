@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { lstat, mkdir, rm } from 'node:fs/promises';
+import { lstat, mkdir, realpath, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
@@ -393,9 +393,38 @@ export async function openAdapter(names = connected(), limited = limitedAdapters
 /** Holds one temporary folder for each task folder. */
 export const sandboxTemp = (dataFolder: string) => path.join(dataFolder, 'sandbox', 'temp');
 
+/** Folders whose own files and settings a command must never be able to change, from the environment. */
+export interface SystemPlaces { home?: string; appData?: string; localAppData?: string; programData?: string; systemRoot?: string; programFiles: string[] }
+
+export async function systemPlaces(env = process.env): Promise<SystemPlaces> {
+  const real = async (value: string | undefined) => value && path.win32.isAbsolute(value) ? realpath(value).catch(() => value) : undefined;
+  const [home, appData, localAppData, programData, systemRoot, ...programFiles] = await Promise.all([env.USERPROFILE, env.APPDATA, env.LOCALAPPDATA, env.ProgramData,
+    env.SystemRoot, env.ProgramFiles, env['ProgramFiles(x86)'], env.ProgramW6432].map(real));
+  return { home, appData, localAppData, programData, systemRoot, programFiles: programFiles.filter((place): place is string => Boolean(place)) };
+}
+
+/**
+ * Why commands can't be let loose in this folder, or nothing. Orbit labels the folder and everything in it for the sandbox,
+ * so a whole drive, the user's folder, a folder above one of those, Windows, the programs' folders or the Start menu
+ * would open them to every program at that level.
+ */
+export function sandboxFolderProblem(directory: string, places: SystemPlaces): string | undefined {
+  const plain = (value: string) => path.win32.normalize(value).replace(/[\\/]+$/, '').toLowerCase();
+  const folder = plain(directory);
+  const inside = (outer: string, inner: string) => inner === outer || inner.startsWith(outer + '\\');
+  const holds = [places.home, places.appData, places.localAppData, places.programData, places.systemRoot, ...places.programFiles].filter((place): place is string => Boolean(place)).map(plain);
+  const closed = [places.systemRoot, ...places.programFiles, places.appData && path.win32.join(places.appData, 'Microsoft')].filter((place): place is string => Boolean(place)).map(plain);
+  const root = plain(path.win32.parse(path.win32.normalize(directory)).root);
+  if (folder === root || holds.some(place => inside(folder, place)) || closed.some(place => inside(place, folder))) {
+    return 'Orbit runs commands only in a project’s own folder, not in a whole drive, your user folder or a Windows folder. Open the project’s folder instead.';
+  }
+}
+
 /** Makes Orbit's sandbox temp folder and lets sandboxed commands write there and in the task folder, except in `.git` and `.orbit`. */
 export async function prepareSandbox(dataFolder: string, directory: string, expectedId?: string): Promise<CommandSandbox> {
   const workspace = await Workspace.open(directory, expectedId);
+  const problem = sandboxFolderProblem(workspace.directory, await systemPlaces());
+  if (problem) throw new Error(problem);
   const sid = workspaceSid(workspace.id);
   // Windows may expose the app data root by its short name. Resolve that
   // trusted root once, then require a direct path for every scratch component.

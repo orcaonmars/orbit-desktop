@@ -4,7 +4,7 @@ import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { launcherScript, launcherSource, openAdapter, prepareSandbox, programLauncherScript, programSandboxEnvironment, sandboxEnvironment, windowsCommandLine, workspaceSid } from '../src/main/sandbox';
+import { launcherScript, launcherSource, openAdapter, sandboxFolderProblem, prepareSandbox, programLauncherScript, programSandboxEnvironment, sandboxEnvironment, windowsCommandLine, workspaceSid } from '../src/main/sandbox';
 import { hookFile, runHooks } from '../src/main/hooks';
 import { Workspace } from '../src/main/workspace';
 import { runShellCommand } from '../src/main/shell';
@@ -62,6 +62,19 @@ describe('sandbox launcher', () => {
     // When the check itself fails, nothing is known to be held back.
     expect(await openAdapter(['Ethernet'], async () => [])).toBe('Ethernet');
     expect(await openAdapter(['Ethernet'], limited)).toBeUndefined();
+  });
+
+  it('refuses a whole drive, the user folder, a folder above it and Windows folders, and allows a project anywhere else', () => {
+    const places = { home: 'C:\\Users\\Ada', appData: 'C:\\Users\\Ada\\AppData\\Roaming', localAppData: 'C:\\Users\\Ada\\AppData\\Local', programData: 'C:\\ProgramData',
+      systemRoot: 'C:\\Windows', programFiles: ['C:\\Program Files', 'C:\\Program Files (x86)'] };
+    for (const refused of ['C:\\', 'D:\\', 'C:\\Users', 'c:\\users\\ada\\', 'C:\\Users\\Ada\\AppData', 'C:\\Windows\\Temp', 'C:\\Program Files\\Tool',
+      'C:\\Users\\Ada\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup', 'C:\\ProgramData']) {
+      expect(sandboxFolderProblem(refused, places), refused).toMatch(/project’s own folder/);
+    }
+    for (const allowed of ['C:\\Users\\Ada\\code\\harbor', 'D:\\Projects\\guide', 'C:\\Users\\Ada\\AppData\\Roaming\\Orbit\\copies\\one', 'C:\\Users\\Adam\\code',
+      'C:\\Windows2\\x', 'C:\\Users\\Ada\\AppData\\Local\\Temp\\work']) {
+      expect(sandboxFolderProblem(allowed, places), allowed).toBeUndefined();
+    }
   });
 
   it.each([
