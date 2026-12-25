@@ -385,6 +385,8 @@ describe('the owner’s own list', () => {
 
   it('refuses patterns that can’t work', () => {
     for (const value of ['', '*', '* *', 'a', 'x'.repeat(201), 'a\nb', 5, null]) expect(() => cleanPattern(value), String(value)).toThrow();
+    expect(() => cleanPattern(5)).toThrow('Write the pattern on one line.');
+    expect(cleanPattern('x'.repeat(200))).toHaveLength(200);
     expect(() => editNeverRun(editNeverRun(empty, 'add', 'npm publish'), 'add', 'NPM publish')).toThrow(/already/);
     expect(() => editNeverRun({ ...empty, patterns: Array.from({ length: 100 }, (_, index) => 'cmd ' + index) }, 'add', 'one more')).toThrow(/100/);
     // Signs that mean something in other pattern languages are plain text here.
@@ -400,6 +402,8 @@ describe('the owner’s own list', () => {
     expect(matchesPattern('a*b*c', 'a x b x c')).toBe(true);
     expect(matchesPattern('a*b*c', 'a x c x b')).toBe(false);
     expect(matchesPattern('git push*main', 'git push origin maintain main')).toBe(true);
+    // A failed end moves on by one letter, so a match that overlaps the miss is still found.
+    expect(matchesPattern('x*aa', 'x aaa')).toBe(true);
   });
 
   it('keeps the defaults when the saved list is damaged', () => {
