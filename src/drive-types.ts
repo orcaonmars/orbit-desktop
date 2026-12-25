@@ -17,6 +17,9 @@ export interface DriveApps {
   never: string[];
 }
 
+/** An app the owner let Drive use for two hours. */
+export interface DriveGrant { app: string; exe: string; until: number }
+
 export type DriveSetup = {
   desktop: 'unchecked' | 'ready' | 'unavailable' | 'unsupported';
   model: 'ready' | 'missing-model' | 'missing-key' | 'invalid-destination';

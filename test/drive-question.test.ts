@@ -12,7 +12,7 @@ const raw = { app: 'Calculator', exe: 'CalculatorApp.exe', items: [item, { ...it
 afterEach(() => vi.restoreAllMocks());
 
 function fixture() {
-  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), again: vi.fn(), execute: vi.fn(), point: vi.fn(),
+  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), identify: vi.fn(), again: vi.fn(), execute: vi.fn(), point: vi.fn(),
     read: vi.fn().mockImplementation(async () => new ScreenReader().decode(raw, true)) };
   const controller = new AbortController();
   const readKey = vi.fn();

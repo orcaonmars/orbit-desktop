@@ -55,7 +55,7 @@ it('words the companion from the view and shows only allowed step text while the
 });
 
 it('tells the companion each stage of a run without screen text', async () => {
-  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), again: vi.fn(), point: vi.fn(), execute: vi.fn(), read: vi.fn().mockResolvedValue(explorer) };
+  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), identify: vi.fn(), again: vi.fn(), point: vi.fn(), execute: vi.fn(), read: vi.fn().mockResolvedValue(explorer) };
   const next = vi.fn(async (_c: unknown, _k: unknown, _g: unknown, _r: unknown, completed: readonly Action[], _s: unknown,
     progress: (text: string) => void) => { progress('click'); progress('click 1'); return completed.length ? { op: 'done' } : { op: 'click', id: 1 }; });
   const views: DriveView[] = [];
@@ -86,7 +86,7 @@ it('keeps pause and resume in different places, and shows the last three complet
 function pauseFixture(presented?: (id: number, signal: AbortSignal) => Promise<void>) {
   const views: DriveView[] = [];
   let notify!: (reason?: 'pause') => void;
-  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), again: vi.fn(), point: vi.fn(), execute: vi.fn(),
+  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), identify: vi.fn(), again: vi.fn(), point: vi.fn(), execute: vi.fn(),
     read: vi.fn().mockResolvedValue(explorer) };
   const next = vi.fn();
   const session = new DriveSession((_enabled, _signal, interrupt) => {
@@ -174,7 +174,7 @@ it.each(['stream', 'confirm', 'pause'] as const)('Reject during %s cancels the s
 
 it('runs planned scrolls and waits, still offers Reject, and ignores a previous step’s rejection', async () => {
   const views: DriveView[] = [];
-  const port = { close: vi.fn(), point: vi.fn(), pause: vi.fn(), resume: vi.fn(), again: vi.fn(), execute: vi.fn(),
+  const port = { close: vi.fn(), point: vi.fn(), pause: vi.fn(), resume: vi.fn(), identify: vi.fn(), again: vi.fn(), execute: vi.fn(),
     read: vi.fn().mockResolvedValue(explorer) };
   const next = vi.fn().mockResolvedValueOnce({ op: 'scroll', id: 5, ticks: -2 })
     .mockResolvedValueOnce({ op: 'wait', ms: 200 }).mockResolvedValueOnce({ op: 'done' });

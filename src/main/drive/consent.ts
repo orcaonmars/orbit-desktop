@@ -1,0 +1,53 @@
+import type { DriveGrant, DriveRequest } from '../../drive-types';
+import { nativeText } from '../native-text';
+import { driveLimits } from './planner';
+
+/** How long "Allow for 2 hours" lasts. */
+export const grantMs = 2 * 60 * 60_000;
+const most = 20;
+const name = /^[\p{L}\p{N} _.()&+-]{1,60}$/u;
+
+type App = { app: string; exe: string };
+const program = (exe: string) => exe.toLowerCase();
+
+/** Grants that still count. One that ends later than two hours from now was made under another clock, so it no longer counts. */
+export function liveGrants(value: unknown, now = Date.now()): DriveGrant[] {
+  if (!Array.isArray(value)) return [];
+  const list: DriveGrant[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue;
+    const { app, exe, until } = item as Record<string, unknown>;
+    if (typeof app !== 'string' || !name.test(app) || typeof exe !== 'string' || !name.test(exe) || !/\.exe$/i.test(exe)) continue;
+    if (typeof until !== 'number' || !Number.isFinite(until) || until <= now || until > now + grantMs) continue;
+    if (!list.some(other => program(other.exe) === program(exe))) list.push({ app, exe, until });
+  }
+  return list.slice(-most);
+}
+
+export function withoutGrant(list: unknown, exe: string, now = Date.now()) {
+  return liveGrants(list, now).filter(item => program(item.exe) !== program(exe));
+}
+
+export function withGrant(list: unknown, { app, exe }: App, now = Date.now()) {
+  return liveGrants([...withoutGrant(list, exe, now), { app, exe, until: now + grantMs }], now);
+}
+
+/** Matched by program file. The name an app shows is only for the owner to read. */
+export function granted(list: unknown, { exe }: App, now = Date.now()) {
+  return liveGrants(list, now).some(item => program(item.exe) === program(exe));
+}
+
+/** What the owner agrees to, in at most six lines. Written from Orbit's own rules, never by a model. */
+export function consentPlan({ mode, goal, vision }: DriveRequest, app: string, recipient: string): string[] {
+  const live = mode === 'drive' || mode === 'ask';
+  return [
+    nativeText('In {0}: “{1}”', app, goal),
+    mode === 'semantic' ? nativeText('Reads the names of its controls on this PC. No model is used.')
+      : nativeText(vision ? 'Sends the names of its controls and a picture of the window to {0}.' : 'Sends the names of its controls to {0}.', recipient),
+    ...(live ? [nativeText('Takes up to {0} steps in {1} minutes.', String(driveLimits.steps), String(driveLimits.minutes))] : []),
+    nativeText(mode === 'dry' ? 'Shows one step. Clicks and types nothing.'
+      : mode === 'guide' ? 'Marks up to three controls. You do the clicking.'
+        : mode === 'drive' ? 'Sending, paying and deleting always wait for F8.' : 'Every step waits for F8.'),
+    nativeText('Move the mouse to pause. Press Esc twice to stop.'),
+  ];
+}

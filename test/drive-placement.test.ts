@@ -62,7 +62,7 @@ it('places the companion clear of every Guide mark', async () => {
 });
 
 it('uses the physical center only for overlay placement and executes by control number', async () => {
-  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), again: vi.fn(), point: vi.fn(), execute: vi.fn(),
+  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), identify: vi.fn(), again: vi.fn(), point: vi.fn(), execute: vi.fn(),
     read: vi.fn().mockResolvedValue({ app: 'Calculator', exe: 'CalculatorApp.exe', controls: [
       { id: 1, kind: 'button', label: 'Plus', x: -1523, y: -251, width: 81, height: 41, focused: false },
     ] }) };

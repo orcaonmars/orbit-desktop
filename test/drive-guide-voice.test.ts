@@ -7,7 +7,7 @@ const request = { mode: 'guide', goal: 'Click plus', vision: false, speakGuide: 
 it('opts into native narration only in read-only Guide and keeps silent directions if no voice is installed', async () => {
   const port = { read: vi.fn().mockResolvedValue({ app: 'Calculator', exe: 'calculator.exe', controls: [
     { kind: 'button', label: 'Plus', id: 1, x: 10, y: 10, width: 32, height: 32, focused: false },
-  ] }), close: vi.fn(), point: vi.fn().mockResolvedValue(false), execute: vi.fn(), pause: vi.fn(), resume: vi.fn(), again: vi.fn() };
+  ] }), close: vi.fn(), point: vi.fn().mockResolvedValue(false), execute: vi.fn(), pause: vi.fn(), resume: vi.fn(), identify: vi.fn(), again: vi.fn() };
   const open = vi.fn(() => port);
   const plan = vi.fn();
   const spoken = vi.fn();

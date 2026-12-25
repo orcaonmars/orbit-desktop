@@ -9,6 +9,7 @@ import type { HistoryProblem } from '../history-notice';
 import { quickDefault, quickOptions } from '../quick-ask';
 import { continuityOptions } from './continuity';
 import { driveApps } from './drive/apps';
+import { liveGrants } from './drive/consent';
 import { launcherOptions } from './drive/launcher';
 import { savedAppNotes } from './drive/notes';
 import { savedDrafts } from './drive/drafts';
@@ -219,6 +220,7 @@ export function decodeHistory(raw: string): DecodedHistory {
   if (Object.hasOwn(parsed, 'continuity') && !continuity) problem.settingsReset = true;
   data.continuity = continuity ?? defaultContinuity;
   if (Object.hasOwn(parsed, 'driveApps')) data.driveApps = driveApps(parsed.driveApps);
+  if (Object.hasOwn(parsed, 'driveGrants')) data.driveGrants = liveGrants(parsed.driveGrants);
   if (Object.hasOwn(parsed, 'driveLauncher')) data.driveLauncher = launcherOptions(parsed.driveLauncher);
   if (Object.hasOwn(parsed, 'driveAppNotes')) data.driveAppNotes = savedAppNotes(parsed.driveAppNotes);
   if (Object.hasOwn(parsed, 'driveDrafts')) data.driveDrafts = savedDrafts(parsed.driveDrafts);

@@ -25,6 +25,7 @@ const orbit: Orbit = {
     return () => ipcRenderer.removeListener('orbit:driveView', handler);
   },
   driveApps: apps => ipcRenderer.invoke('orbit:driveApps', apps),
+  driveAllowed: remove => ipcRenderer.invoke('orbit:driveAllowed', remove),
   driveDemo: example => ipcRenderer.invoke('orbit:driveDemo', example),
   driveTasks: value => ipcRenderer.invoke('orbit:driveTasks', value),
   driveLauncher: options => ipcRenderer.invoke('orbit:driveLauncher', options),

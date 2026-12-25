@@ -435,6 +435,8 @@ export interface AppData {
   browsePages?: boolean;
   /** Apps Drive may use from Settings and from tasks. Shells, sign-in prompts and password managers are always refused. */
   driveApps?: import('./drive-types').DriveApps;
+  /** Apps Drive may use without asking until the time given. */
+  driveGrants?: import('./drive-types').DriveGrant[];
   driveLauncher?: import('./drive-types').DriveLauncherOptions;
   driveAppNotes?: import('./drive-types').DriveAppNote[];
   driveDrafts?: import('./drive-types').DriveDraft[];
@@ -550,6 +552,8 @@ export interface Orbit {
   driveCompanionHover(over: boolean): Promise<Reply<void>>;
   onDriveView(listener: (view: DriveView, look: { theme: string; accent?: string; reduceMotion?: boolean }) => void): () => void;
   driveApps(apps: import('./drive-types').DriveApps): Promise<Reply<import('./drive-types').DriveApps>>;
+  /** Apps allowed for two hours. A program file removes that one first. */
+  driveAllowed(remove?: string): Promise<Reply<import('./drive-types').DriveGrant[]>>;
   driveTasks(value: boolean): Promise<Reply<void>>;
   driveLauncher(options: import('./drive-types').DriveLauncherOptions): Promise<Reply<{
     options: import('./drive-types').DriveLauncherOptions; notice: string;

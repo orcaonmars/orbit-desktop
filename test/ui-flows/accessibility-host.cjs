@@ -150,6 +150,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
   replace('phoneCancelPair', () => { delete phone.offer; delete phone.qr; return phone; });
   replace('phoneRevoke', id => { phone.devices = phone.devices.filter(device => device.id !== id); return phone; });
   replace('driveApps', apps => apps);
+  replace('driveAllowed', remove => scene === 'allowed' && !remove ? [{ app: 'Excel', exe: 'EXCEL.EXE', until: now + 5_400_000 }, { app: 'File Explorer', exe: 'explorer.exe', until: now + 1_800_000 }] : []);
   replace('profiles', () => ({ current: 'main', profiles: [{ id: 'main', name: '' }, { id: '0123456789abcdef', name: 'Museum work' }] }));
   replace('plugins', () => pluginFixtures.list);
   replace('reviewPlugin', () => pluginFixtures.review);

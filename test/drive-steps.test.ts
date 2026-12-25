@@ -81,7 +81,7 @@ it('refuses a reply that calls a tool', async () => {
 });
 
 function live(batches: Action[][], again: (Reading | undefined)[] = []) {
-  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), point: vi.fn(), execute: vi.fn(), again: vi.fn(), read: vi.fn().mockResolvedValue(reading) };
+  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), point: vi.fn(), execute: vi.fn(), identify: vi.fn(), again: vi.fn(), read: vi.fn().mockResolvedValue(reading) };
   for (const value of again) port.again.mockResolvedValueOnce(value);
   const signals: AbortSignal[] = [];
   const next = vi.fn((...options: unknown[]) => {

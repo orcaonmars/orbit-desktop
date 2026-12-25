@@ -28,7 +28,7 @@ it('records only elapsed phases, including an interrupted phase, with a determin
 it('exposes only numbers for a locally completed session and does not replace them with task timings', async () => {
   const port = { read: vi.fn().mockResolvedValue({ app: 'Calculator', exe: 'calculator.exe', controls: [
     { id: 1, label: 'Plus', kind: 'button', focused: false, x: 0, y: 0, width: 12, height: 12 },
-  ] }), pause: vi.fn(), resume: vi.fn(), again: vi.fn(), point: vi.fn(), close: vi.fn(),
+  ] }), pause: vi.fn(), resume: vi.fn(), identify: vi.fn(), again: vi.fn(), point: vi.fn(), close: vi.fn(),
   execute: vi.fn().mockResolvedValue({ reviewMs: 402, actionMs: 24 }) };
   const drive = new DriveSession(() => port, vi.fn().mockResolvedValue({ op: 'done' }));
   const model = { kind: 'ollama' as const, id: 'demo', name: 'Demo', model: 'fixture', url: '' };

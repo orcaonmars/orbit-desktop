@@ -2,7 +2,7 @@ import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { rich } from './text';
 import { useEffect, useState } from 'react';
-import type { DriveAppNote, DriveApps, DriveDraft, DriveLauncherOptions, DriveRequest, DriveSetup, DriveTiming } from '../drive-types';
+import type { DriveAppNote, DriveApps, DriveDraft, DriveGrant, DriveLauncherOptions, DriveRequest, DriveSetup, DriveTiming } from '../drive-types';
 import type { Connection } from '../shared';
 import { Advanced } from './advanced';
 import { TalkButton } from './drive-voice';
@@ -39,6 +39,34 @@ export function DriveAppLists({ apps, onSaved }: { apps?: DriveApps; onSaved: (a
   </div>;
 }
 
+/** Apps the owner allowed for two hours. `turn` changes after each session, which may have added one. */
+export function DriveAllowedApps({ turn }: { turn: number }) {
+  const [grants, setGrants] = useState<DriveGrant[]>([]);
+  const [notice, setNotice] = useState('');
+  useEffect(() => {
+    let active = true;
+    const load = () => void window.orbit.driveAllowed().then(result => { if (active && result.ok) setGrants(result.value); });
+    load();
+    const timer = window.setInterval(load, 60_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [turn]);
+  async function remove(item: DriveGrant) {
+    const result = await window.orbit.driveAllowed(item.exe);
+    if (result.ok) setGrants(result.value);
+    setNotice(result.ok ? uiText(en.drive_asks_again, item.app) : result.error);
+  }
+  return <div className="drive-allowed">
+    <h3 id="drive-allowed">{uiText(en.allowed_apps)}</h3>
+    {grants.length ? <ul aria-labelledby="drive-allowed">
+      {grants.map(item => <li key={item.exe}><span>{item.app}</span>
+        <span className="muted">{uiText(en.allowed_until, new Date(item.until).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))}</span>
+        <button type="button" className="secondary" aria-label={uiText(en.flow_copy_27, item.app)} onClick={() => void remove(item)}>{uiText(en.remove)}</button>
+      </li>)}
+    </ul> : <p className="muted">{uiText(en.drive_asks_before_each_app)}</p>}
+    {notice && <p className="muted" role="status">{notice}</p>}
+  </div>;
+}
+
 export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes, onNotes, drafts, onDrafts, launcherOptions, onLauncher }: { connection?: Connection; apps?: DriveApps;
   onApps: (apps: DriveApps) => void; tasks?: boolean; onTasks?: (value: boolean) => void;
   notes?: DriveAppNote[]; onNotes?: (notes: DriveAppNote[]) => void;
@@ -46,6 +74,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
   launcherOptions?: DriveLauncherOptions; onLauncher?: (value: DriveLauncherOptions) => void }) {
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [turn, setTurn] = useState(0);
   const [notice, setNotice] = useState('');
   const [timing, setTiming] = useState<DriveTiming>();
   const [mode, setMode] = useState<DriveRequest['mode']>('dry');
@@ -87,7 +116,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
         const elapsed = await window.orbit.driveTiming();
         if (elapsed.ok) setTiming(elapsed.value);
       }
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setTurn(value => value + 1); }
   }
 
   return <section className="setting-card" aria-labelledby="drive-title">
@@ -95,6 +124,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
       <div><h2 id="drive-title" tabIndex={-1}>{uiText(en.drive_for_windows)}</h2><p>{uiText(en.plan_a_step_or_control_the_app_directly_behind)}</p></div>
     </div>
     <DriveAppLists apps={apps} onSaved={onApps}/>
+    <DriveAllowedApps turn={turn}/>
     <label className="checkbox"><input type="checkbox" checked={Boolean(tasks)} aria-describedby="drive-tasks-note" onChange={event => {
       const value = event.target.checked;
       void window.orbit.driveTasks(value).then(result => result.ok ? onTasks?.(value) : setNotice(result.error));

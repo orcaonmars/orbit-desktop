@@ -9,7 +9,7 @@ const local = { kind: 'ollama' as const, id: 'test', name: 'Test', model: 'fixtu
 const tab = { id: 1, label: 'Downloads', kind: 'tab', focused: false, x: 0, y: 0, width: 40, height: 20 };
 
 function session(actions: Action[]) {
-  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), again: vi.fn(), point: vi.fn(), execute: vi.fn(),
+  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), identify: vi.fn(), again: vi.fn(), point: vi.fn(), execute: vi.fn(),
     read: vi.fn().mockResolvedValue({ app: 'File Explorer', exe: 'explorer.exe', controls: [tab] }) };
   const next = vi.fn();
   for (const action of actions) next.mockResolvedValueOnce(action);

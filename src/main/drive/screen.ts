@@ -204,6 +204,19 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
   }
   return {
     close,
+    /** Names the app in the foreground. No control is read. */
+    async identify() {
+      current = settled = undefined;
+      try {
+        const found = reader.identify(await request('identify', 10_000), apps());
+        if (closed || paused || signal.aborted) throw invalid();
+        return found;
+      } catch (error) {
+        if (!paused) close();
+        if (error instanceof RefusedWindow) throw error;
+        throw invalid();
+      }
+    },
     pause() {
       if (preview || closed || paused || signal.aborted) throw invalid();
       current = undefined;
