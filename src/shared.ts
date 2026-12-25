@@ -94,6 +94,8 @@ export interface ToolStep {
   /** Plain-English reasons the command is risky. Risky commands need a second confirmation. */
   risks?: string[];
   exitCode?: number;
+  /** A person answered this one. Steps that ran by a setting have none. */
+  decision?: 'once' | 'no';
 }
 
 export interface Connection {

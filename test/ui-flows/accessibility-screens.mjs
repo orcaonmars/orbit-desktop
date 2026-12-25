@@ -92,12 +92,12 @@ export const screens = {
   'diagram': { route: 'canvas-diagram', open: async page => { await visible(page.locator('.katex-display')); await button(page, 'Canvas').first().click(); await visible(page.getByText('Drawn offline in a sandbox.', { exact: false })); await page.locator('.canvas-preview [role=status]').waitFor({ state: 'hidden' }); } },
   'message being edited': { route: 'chat', open: async page => { await button(page, 'Edit').first().click(); await visible(page.locator('.edit-message')); } },
 
-  'approval of an edit': { route: 'plan-act', open: page => visible(button(page, 'Reject')) },
-  'approval of a command': { route: 'command', open: page => visible(button(page, 'Reject')) },
+  'approval of an edit': { route: 'plan-act', open: page => visible(page.locator('.approval-actions button.secondary')) },
+  'approval of a command': { route: 'command', open: page => visible(page.locator('.approval-actions button.secondary')) },
   'approval, second confirmation': { route: 'command', open: async page => {
     await page.locator('.approval-actions button.primary').click(); await visible(page.locator('.risk-confirm'));
   } },
-  'approval of an outside tool': { route: 'external', open: page => visible(button(page, 'Reject')) },
+  'approval of an outside tool': { route: 'external', open: page => visible(page.locator('.approval-actions button.secondary')) },
   'blocked command': { route: 'blocked-command', open: page => visible(page.locator('.approval.blocked')) },
   'change review': { route: 'diff', open: page => visible(page.locator('.diff-panel')) },
   'plan ready': { route: 'plan', open: page => visible(page.locator('.plan-start')) },

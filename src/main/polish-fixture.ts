@@ -167,7 +167,7 @@ export async function checkNarrowApproval(contents: WebContents) {
     };
     return {
       forced: matchMedia('(forced-colors: active)').matches,
-      noOverflow: document.documentElement.scrollWidth <= innerWidth && controls.length === 3 && controls.every(fits),
+      noOverflow: document.documentElement.scrollWidth <= innerWidth && controls.length === 2 && controls.every(fits),
       focus: document.activeElement === controls[0] && getComputedStyle(controls[0]).outlineStyle === 'solid',
       border: getComputedStyle(review.closest('.approval')).borderTopStyle !== 'none',
     };

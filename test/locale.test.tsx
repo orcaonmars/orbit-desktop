@@ -183,7 +183,7 @@ it('localizes the local model check and keeps screenshot sharing disabled until 
     step={{ id: 'preview', name: 'browser_action', params: { action: 'screenshot', site: 'test.example' }, status: 'pending' }}
     setFeedback={noop} decide={noop}/>);
   expect(browser).toContain('test.example');
-  expect(browser).toMatch(/<button[^>]*disabled=""[^>]*>仅分享一次<\/button>/);
+  expect(browser).toMatch(/<button[^>]*disabled=""[^>]*><span>仅分享一次</);
   expect(browser).not.toContain('<img');
 });
 
@@ -326,8 +326,8 @@ it('keeps English rewind wording and translates fleet notes, shortcuts and nativ
   expect(sheet).not.toContain('Queue a follow-up');
   const actions = renderToStaticMarkup(<ApprovalActions feedback="" setFeedback={noop} confirming={false} setConfirming={noop}
     requiresConfirmation={false} decide={noop}/>);
-  expect(actions).toContain('批准');
-  expect(actions).not.toMatch(/>(Approve|Reject|Feedback)</);
+  expect(actions).toContain('允许一次');
+  expect(actions).not.toMatch(/>(Allow once|Don’t allow)</);
 });
 
 it('translates the three fixed phone notices without altering other diagnostic text', async () => {

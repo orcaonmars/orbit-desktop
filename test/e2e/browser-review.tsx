@@ -26,7 +26,7 @@ async function review(expired: Picture, current: Picture) {
     step={{ id: 'review', name: 'browser_action', params: { action: 'screenshot', site: 'rentals.sunline.example' }, status: 'pending' }}
     setFeedback={() => {}} decide={(approved, receipt) => decisions.push({ approved, receipt })}/>);
   await until(() => Boolean(button('Preview on this PC')));
-  const share = () => button('Share once')!;
+  const share = () => document.querySelector<HTMLButtonElement>('.approval-actions .primary')!;
   if (!share().disabled || document.images.length) throw new Error('The review needs an explicit preview.');
   button('Preview on this PC')!.click();
   await until(() => Boolean(document.querySelector('[role="alert"]')?.textContent?.includes('expired')));
@@ -36,6 +36,9 @@ async function review(expired: Picture, current: Picture) {
   if (!document.body.innerText.includes(current.host) || !document.body.innerText.includes(current.model)) {
     throw new Error('The review omitted the recipient.');
   }
+  if (share().querySelector('span')?.textContent !== 'Share once') throw new Error('The answer changed its name.');
+  // The card ignores a press without a pointer in its first half second.
+  await new Promise(done => setTimeout(done, 600));
   share().click();
   root.unmount();
   return decisions;

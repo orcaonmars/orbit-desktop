@@ -11,6 +11,7 @@ import { motion } from './motion.mjs';
 import { shortcuts } from './shortcuts.mjs';
 import { tooltips } from './tooltips.mjs';
 import { modes } from './modes.mjs';
+import { approvals } from './approvals.mjs';
 
 // This is a source precondition, not a native-dialog test. If main starts handling
 // the decode error differently, the fixture must not silently keep the #262 guard current.
@@ -510,6 +511,7 @@ for(let pass=1;pass<=3;pass++){
   await run('shortcuts',shortcuts);
   await run('shortcuts',tooltips);
   await run('modes',modes);
+  await run('approvals',approvals);
   await run('picture',picture);
   console.log('Desktop UI flows passed: '+pass+'/3');
 }

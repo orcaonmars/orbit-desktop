@@ -58,12 +58,13 @@ function ReplyWatch({ message, settings, retryAt, resend, provider }: { message:
   return <small className={'watch-status ' + watch.tone} data-watch={watch.label}><b role="status">{uiText(label)}</b><span>{watch.detail === error ? translatedIssue(watch.detail, message.provider ?? provider) : translatedWatch(watch.detail)}</span></small>;
 }
 import { ContextRing, StepStatus } from './utility-panels';
-import { WorkActivity, siteName, stepTitle } from './work-activity';
+import { WorkActivity, stepTitle } from './work-activity';
 import { isVisualLibrary } from '../visual';
 import { canvasVersions, codeCanvases, latestCanvas, replyCanvas, type CanvasItem } from './canvas-content';
 import { ChangePreview } from './diff';
 import { useHunkReview } from './hunk-review';
-import { RiskList, SummaryNotice, TodoPanel } from './agent-panels';
+import { answered, Receipt } from './receipt';
+import { SummaryNotice, TodoPanel } from './agent-panels';
 import { ComposerMenu, commandOptions, composerMenuId, helpText, optionId, pathOptions } from './composer-menu';
 import type { VimState } from './vim';
 import { activeBuiltIns, composerToken, initPrompt, matchCommands, parseSlash, rankPaths } from '../composer';
@@ -89,7 +90,7 @@ const VisualBlock = lazy(() => import('./visual-block'));
 function ToolOutput({ step, text, send }: { step?: ToolStep; text: string; send?: (text: string) => void }) {
   if (step?.name === 'render_visualization' && step.params.html) return <div className="step-visual"><Suspense fallback={null}><VisualBlock
     html={String(step.params.html)} title={String(step.params.title)} libraries={String(step.params.libraries).split(' ').filter(isVisualLibrary)} send={send}/></Suspense></div>;
-  return <details className="tool-output"><summary><StepStatus state={step?.status}/> {step ? stepTitle(step) : uiText(en.tool_result)}</summary><pre>{text}</pre></details>;
+  return <details className="tool-output"><summary>{answered(step) ? <Receipt step={step!}/> : <><StepStatus state={step?.status}/> {step ? stepTitle(step) : uiText(en.tool_result)}</>}</summary><pre>{text}</pre></details>;
 }
 
 // These are only opened after a user chooses a project or checks the update notes.
@@ -123,7 +124,7 @@ const Palette = lazy(() => import('./palette').then(({ Palette }) => ({ default:
 const TaskControls = lazy(() => import('./task-controls').then(({ TaskControls }) => ({ default: TaskControls })));
 const Fleet = lazy(() => import('./fleet').then(({ Fleet }) => ({ default: Fleet })));
 const BrowserPreviewCard = lazy(() => import('./browser-preview'));
-const ApprovalActions = lazy(() => import('./approval-actions').then(({ ApprovalActions }) => ({ default: ApprovalActions })));
+const ApprovalCard = lazy(() => import('./approval-card'));
 
 const route = new URLSearchParams(location.search);
 const blankData: AppData = { theme: 'dark', accent: route.get('accent') as Accent ?? undefined, firstRun: false, connections: [], threads: [], prompts: [], personas: [] };
@@ -420,6 +421,7 @@ function App() {
   const approval = thread?.steps?.find(step => step.status === 'pending');
   const review = useHunkReview(approval);
   const previewChanges = review?.preview ?? approval?.changes;
+  const [cardShown, setCardShown] = useState<string>();
   useLayoutEffect(() => {
     if (!approval || visiblePending || view !== 'thread' || opening || searchTarget || showJumpToLatest) return;
     const review = log.current?.querySelector<HTMLElement>('[aria-label="Review decision"]')?.closest('.approval');
@@ -427,7 +429,7 @@ function App() {
     if (review && log.current) review.scrollIntoView({
       block: review.clientHeight > log.current.clientHeight ? 'start' : 'nearest', behavior: 'instant',
     });
-  }, [active, approval?.id, visiblePending, view, opening]);
+  }, [active, approval?.id, visiblePending, view, opening, cardShown]);
   const voice = useVoiceInput(!opening && !setup && !loadError && view === 'thread', active ?? '', draft, setDraft,
     () => requestAnimationFrame(() => {
       const input = compose.current;
@@ -1853,7 +1855,10 @@ function App() {
             const hasMessages = Boolean(visibleMessages.length || visiblePending);
             // Read the follow state after its own scroll listener has run, so one jump such as Home still shows the button.
             requestAnimationFrame(() => {
-              setShowJumpToLatest(!following.current && shouldShowJumpToLatest(element, hasMessages));
+              // The newest thing is a card already in view, and the button would cover its answers.
+              const card = element.querySelector('.review-card');
+              setShowJumpToLatest(!following.current && shouldShowJumpToLatest(element, hasMessages)
+                && !(card && card.getBoundingClientRect().top < element.getBoundingClientRect().bottom));
               if (element.scrollTop < 32) showOlder();
             });
           }}>
@@ -2038,20 +2043,16 @@ function App() {
               {planReady && <section className="approval plan-start" aria-labelledby="review-plan-title"><div><p className="review-step" role="status">{uiText(en.plan_ready)}</p><h2 id="review-plan-title">{uiText(en.ready_to_start)}</h2><p className="muted">{uiText(en.act_follows_the_permissions_in_task_controls)}</p></div><button className="primary" onClick={() => void startAct()}>{uiText(en.start)}</button></section>}
               {approval && !visiblePending && (thread && approval.name === 'browser_action' && approval.params.action === 'screenshot'
                 ? <Suspense fallback={<p role="status">{uiText(en.opening_preview_controls)}</p>}>
-                  <BrowserPreviewCard key={approval.id} thread={thread.id} step={approval} feedback={feedback} setFeedback={setFeedback}
+                  <BrowserPreviewCard key={approval.id} thread={thread.id} step={approval} feedback={feedback} setFeedback={setFeedback} draft={Boolean(draft.trim())} escape={!layered && !finding && !editingMessage}
                     decide={(yes, receipt) => void decideTool(approval, yes, false, receipt)}/>
-                </Suspense> : <section className="approval review-card" aria-labelledby="review-operation-title">
-                <p className="review-step" role="status">{uiText(en.waiting_for_your_approval)}</p>
-                <div className="section-label"><div><h2 id="review-operation-title">{approval.changes ? (approval.name === 'restore' ? uiText(en.restore_workspace_files) : approval.name === 'edit_file' ? uiText(en.edit_a_workspace_file) : uiText(en.write_a_workspace_file)) : approval.name === 'delegate' ? uiText(en.activity_asked_agent, approval.params.agent) : approval.name === 'browse_page' ? uiText(en.open_a_web_page) : approval.name === 'browser_action' ? (approval.params.action === 'type' ? uiText(en.type_on_a_web_page) : approval.params.action === 'select' ? uiText(en.choose_on_a_web_page) : uiText(en.click_on_a_web_page)) : approval.name === 'drive_app' ? (approval.params.preview !== 'no' ? uiText(en.preview_a_step_with_drive) : uiText(en.control_an_app_with_drive)) : approval.name.startsWith('mcp__') ? uiText(en.call_an_external_tool) : approval.name === 'run_command' ? (approval.shell ? uiText(en.run_a_powershell_command) : uiText(en.run_a_workspace_inspection)) : approval.name === 'read_file' ? uiText(en.read_a_workspace_file) : approval.name === 'search_files' ? uiText(en.search_the_workspace) : uiText(en.list_workspace_files)}</h2><p>{approval.changes ? uiText(en.review_the_proposed_changes_before_approving) : approval.name === 'delegate' ? approval.params.provider + ' · ' + approval.params.model : approval.name === 'browse_page' ? uiText(en.approval_private_page, siteName(approval.params.url)) : approval.name === 'browser_action' ? uiText(en.approval_site_submission, String(approval.params.site ?? uiText(en.approval_open_page))) : approval.name === 'drive_app' ? uiText(en.the_window_directly_behind_orbit_orbit_minimizes_while_drive) : approval.name.startsWith('mcp__') ? approval.params.server + ' · ' + approval.params.tool : approval.name === 'run_command' ? (thread?.workspace ?? '') + (approval.shell ? ' · ' + uiText(en.approval_runs_in_sandbox) : '') : uiText(en.read_only)}</p></div></div>
-                {previewChanges ? <>{review?.choices}{previewChanges.length ? <ChangePreview changes={previewChanges}/> : <p role="status">{uiText(en.choose_at_least_one_change_or_reject_the_proposal)}</p>}<button className="secondary diff-button" onClick={() => { setFiles(undefined); setPreview(undefined); setCanvas(undefined); setDiffOpen(!diffOpen); }}>{diffOpen ? uiText(en.close_review_panel) : uiText(en.open_review_panel)}</button></> : approval.name === 'delegate' ? <pre className="command-console">{approval.params.task}</pre> : approval.name === 'browse_page' ? <p className="path-text">{approval.params.url}</p> : approval.name === 'browser_action' ? <><p className="path-text">{approval.params.label}</p>{(approval.params.action === 'type' || approval.params.action === 'select') && <pre className="command-console">{approval.params.text}</pre>}{approval.params.submit === 'yes' && <p className="muted">{uiText(en.then_presses_enter)}</p>}</> : approval.name === 'drive_app' ? <><pre className="command-console">{approval.params.goal}</pre><p className="muted">{approval.params.preview !== 'no' ? uiText(en.plans_one_step_without_touching_the_app) : uiText(en.safe_steps_run_risky_steps_wait_for_f8)}</p></> : approval.name.startsWith('mcp__') ? <><pre className="command-console">{approval.params.arguments}</pre><RiskList risks={approval.risks}/></> : approval.name === 'run_command' ? <><pre className="command-console">{approval.params.command}</pre><RiskList risks={approval.risks}/></> : <p className="path-text">{approval.params.path ?? '.'}</p>}{approval.params.pattern && <p className="muted">{approval.params.pattern}</p>}
-                <Suspense fallback={<p className="muted" role="status">{uiText(en.opening_review_controls)}</p>}>
-                  <ApprovalActions key={approval.id} feedback={feedback} setFeedback={setFeedback}
-                    approvalLabel={review?.label} noSelection={previewChanges?.length === 0}
+                </Suspense> : <Suspense fallback={<p className="muted" role="status">{uiText(en.opening_review_controls)}</p>}>
+                  <ApprovalCard key={approval.id} shown={setCardShown} step={approval} folder={thread?.workspace} messages={visibleMessages} review={review} changes={previewChanges}
+                    diffOpen={diffOpen} toggleDiff={() => { setFiles(undefined); setPreview(undefined); setCanvas(undefined); setDiffOpen(!diffOpen); }}
+                    feedback={feedback} setFeedback={setFeedback} draft={Boolean(draft.trim())} escape={!layered && !finding && !editingMessage}
                     confirming={riskConfirm?.threadId === thread?.id && riskConfirm?.stepId === approval.id}
                     setConfirming={show => setRiskConfirm(show && thread ? { threadId: thread.id, stepId: approval.id } : undefined)}
-                    requiresConfirmation={Boolean(approval.risks?.length)} risks={approval.risks} command={approval.params.command ?? approval.params.arguments}
                     decide={(approved, confirmRisk) => void decideTool(approval, approved, confirmRisk)}/>
-                </Suspense></section>)}
+                </Suspense>)}
             </div>}
           </div>
           <div className="composer-zone"><div className="composer-wrap">
