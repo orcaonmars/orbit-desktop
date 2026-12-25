@@ -217,6 +217,7 @@ const orbit: Orbit = {
   rewind: (id, message, scope) => ipcRenderer.invoke('orbit:rewind', id, message, scope),
   rename: (id, title) => ipcRenderer.invoke('orbit:rename', id, title),
   remove: id => ipcRenderer.invoke('orbit:remove', id),
+  removeOnClose: id => ipcRenderer.invoke('orbit:removeOnClose', id),
   savePrompt: prompt => ipcRenderer.invoke('orbit:savePrompt', prompt),
   importCode: (type, code) => ipcRenderer.invoke('orbit:importCode', type, code),
   copyShareCode: (type, name) => ipcRenderer.invoke('orbit:copyShareCode', type, name),

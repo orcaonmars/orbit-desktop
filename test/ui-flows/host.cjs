@@ -21,12 +21,13 @@ if (flow === 'long-chat') {
   state.firstRun = false;
   state.threads = [longChat()];
 }
-if (flow === 'context-menu') {
+if (flow === 'context-menu' || flow === 'shortcuts') {
   state.firstRun = false;
   state.threads = [{id:'garden',title:'Garden plan',updated:1,mode:'chat',steps:[],messages:[
     {id:'asked',role:'user',status:'done',text:'What grows in **shade**?',attachments:[{id:'c'.repeat(32),kind:'image',name:'Garden.png',size:90,mime:'image/png',width:1,height:1}]},
     {id:'answered',role:'assistant',status:'done',text:'Plant **ferns** first.\n\n- [Fern guide](https://example.com/ferns)'}]}];
 }
+if (flow === 'shortcuts') state.threads.push(...['Museum notes','Boat trip'].map(title=>({id:title,title,updated:1,mode:'chat',steps:[],messages:[{id:title+'-asked',role:'user',status:'done',text:'Where to?'}]})));
 if (flow === 'summary-locale') {
   const text='The museum visit starts in the courtyard.';
   state.firstRun=false;
@@ -115,6 +116,11 @@ if (flow === 'backup-import') register('importBackup',async ()=>{
 });
 handle('interfaceLanguage',locale=>{assert.ok(['en','zh-CN'].includes(locale));stats.languages.push(locale);});
 handle('updateReady',()=>false);
+handle('removeOnClose',()=>undefined);
+if (flow === 'shortcuts') {
+  handle('rename',(id,title)=>Object.assign(state.threads.find(thread=>thread.id===id),{title}));
+  handle('remove',id=>{state.threads=state.threads.filter(thread=>thread.id!==id);});
+}
 handle('phoneStatus',()=>phone);
 handle('ollamaStatus',()=>({state:'running',models:['Museum fixture']}));
 handle('probeLocal',()=>['Museum fixture']);

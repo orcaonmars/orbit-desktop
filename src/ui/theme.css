@@ -561,10 +561,20 @@ kbd { display:inline-block; font:var(--type-label)/1.2 var(--code-font); padding
 .palette { padding:0; }
 .palette-search { display:flex; align-items:center; gap:var(--space-3); padding:var(--space-2) var(--space-3); color:var(--muted); border-bottom:1px solid var(--line); }
 .palette-search input { flex:1; padding:var(--space-2) 0; }
-.palette-list { max-height:340px; padding:var(--space-2); }
 .palette-list button { display:flex; align-items:center; gap:var(--space-3); width:100%; border-radius:var(--radius-small); padding:var(--space-2); text-align:left; color:var(--text); }
 .palette-list button.current { background:var(--surface-2); color:var(--text); }
 .palette-list button span { flex:1; }.palette-list p {padding:var(--space-3);}
+.palette-second { margin:0; padding:var(--space-2) var(--space-4); border-top:1px solid var(--line); color:var(--muted); font-size:var(--type-label); }
+.find-bar { flex:none; display:flex; align-items:center; gap:var(--space-1); width:min(560px,calc(100% - 2 * var(--space-4))); margin:var(--space-2) auto; padding:var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  color:var(--muted); background:var(--raised); border:1px solid var(--line); border-radius:var(--radius-control); }
+#find-words { flex:1; min-width:0; min-height:0; padding:var(--space-1) var(--space-2); border:0; background:none; }
+:root #find-words:focus-visible { box-shadow:none; }
+#find-words::-webkit-search-cancel-button { display:none; }
+:root .find-bar:has(#find-words:focus-visible) { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+.find-count { flex:none; font-size:var(--type-label); font-variant-numeric:tabular-nums; }
+.find-up svg { rotate:180deg; }
+::highlight(find) { background-color:color-mix(in srgb, var(--accent) 30%, transparent); }
+::highlight(find-current) { background-color:var(--accent-fill); color:var(--on-accent); }
 .startup-state { flex:1; display:grid; justify-items:center; align-content:center; gap:var(--space-3); padding:var(--space-5); color:var(--muted); }
 .onboarding { position:relative; flex:1; min-height:0; overflow-x:hidden; display:flex; flex-direction:column; }
 .onboard-content { width:min(100%,976px); margin:auto; display:grid; align-items:start; padding:var(--space-8);
@@ -768,6 +778,7 @@ button, summary { transition: background-color var(--motion-tap) var(--easing), 
   text-align:left; border-radius:var(--radius-control); overflow-wrap:anywhere; }
 .flyout button:hover:not(:disabled) { background:var(--surface-2); }
 .flyout button:disabled { color:var(--faint); }
+.flyout button > kbd { margin-inline-start:auto; border:0; }
 .flyout .danger-text { color:var(--negative); }
 .model-groups { inset-inline:0 auto; margin-top:var(--space-1); width:min(320px,calc(100vw - 48px)); }
 .model-results { max-height:min(55vh, 480px); }
@@ -1026,6 +1037,7 @@ label.upload-review { cursor:pointer; }
 
 .main.has-canvas { --canvas-width:min(75vw,max(380px,var(--canvas-sized,46vw))); }
 .has-canvas > :is(.thread,.scope-bar,.temporary-banner,.composer-zone) { margin-right:var(--canvas-width); }
+.has-canvas > .find-bar { width:min(560px,calc(100% - var(--canvas-width) - 2 * var(--space-4))); margin-inline:var(--space-4) auto; }
 .has-canvas .messages { width:min(768px,calc(100% - 32px)); }
 .has-canvas .assistant-marker { position:static; margin-bottom:var(--space-1); flex-direction:row; }
 .canvas-panel { display:flex; flex-direction:column; min-width:0; position:absolute; width:var(--canvas-width);
@@ -1072,6 +1084,7 @@ label.upload-review { cursor:pointer; }
 @media(max-width:760px) {
   .main.has-canvas { --canvas-width:min(100vw,max(380px,var(--canvas-sized,46vw))); }
   .has-canvas > :is(.thread,.scope-bar,.temporary-banner,.composer-zone) { margin-right:0; }
+  .has-canvas > .find-bar { width:min(560px,calc(100% - 2 * var(--space-4))); }
 }
 
 .context-ring { display:grid; place-items:center; min-width:24px; min-height:24px; border-radius:50%; }
@@ -1111,7 +1124,7 @@ label.upload-review { cursor:pointer; }
 .shortcuts-sheet dl { margin:0; }
 .shortcuts-sheet dl > div { display:flex; align-items:center; gap:var(--space-2); justify-content:space-between;
   min-height:33px; padding:var(--space-1) 0; border-bottom:1px solid var(--line); }
-.shortcuts-sheet dd { margin:0; }
+.shortcuts-sheet dd { display:flex; gap:var(--space-1); margin:0; }
 .shortcuts-sheet kbd { font-size:var(--type-label); }
 .overlay { padding:var(--space-8) var(--space-4) var(--space-5); max-height:100vh; overflow:auto; }
 .image-viewer { padding:var(--space-6); }

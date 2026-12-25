@@ -8,6 +8,7 @@ import { diagrams } from './diagrams.mjs';
 import { visuals } from './visuals.mjs';
 import { firstRun } from './first-run.mjs';
 import { motion } from './motion.mjs';
+import { shortcuts } from './shortcuts.mjs';
 
 // This is a source precondition, not a native-dialog test. If main starts handling
 // the decode error differently, the fixture must not silently keep the #262 guard current.
@@ -504,6 +505,7 @@ for(let pass=1;pass<=3;pass++){
   await run('long-chat',longChat.verifyLongChat);
   await run('long-chat',readAloud);
   await run('context-menu',rightClicks);
+  await run('shortcuts',shortcuts);
   await run('picture',picture);
   console.log('Desktop UI flows passed: '+pass+'/3');
 }

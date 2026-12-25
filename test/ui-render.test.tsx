@@ -5,10 +5,12 @@ import type { Connection, Thread } from '../src/shared';
 import { ChangePreview } from '../src/ui/diff';
 import { BranchArrows, CopyMessage, RetryMenu } from '../src/ui/message-actions';
 import ShortcutsSheet from '../src/ui/shortcuts-sheet';
-import { shortcutRows } from '../src/ui/shortcuts';
+import { shortcuts } from '../src/ui/shortcuts';
 import { TaskControls } from '../src/ui/task-controls';
 import { ContextRing, contextLabel, contextPercent, StepStatus } from '../src/ui/utility-panels';
 import { Icon, iconName, Mark, OrbitIndicator, RenderMessage, ThoughtLine } from '../src/ui/visuals';
+
+const shortcutRows = Object.values(shortcuts).flatMap(({ keys, label }) => keys.map(name => [name, label] as const));
 
 const count = (html: string, needle: string) => html.split(needle).length - 1;
 const nothing = () => {};
@@ -59,7 +61,7 @@ describe('ShortcutsSheet', () => {
     const html = renderToStaticMarkup(<ShortcutsSheet close={nothing}/>);
     expect(html).toContain('aria-label="Keyboard shortcuts"');
     expect(count(html, '<kbd>')).toBe(shortcutRows.length);
-    for (const [keys, label] of shortcutRows) expect(html).toContain('<dt>' + label + '</dt><dd><kbd>' + keys + '</kbd></dd>');
+    for (const { keys, label } of Object.values(shortcuts)) expect(html).toContain('<dt>' + label + '</dt><dd>' + keys.map(name => '<kbd>' + name + '</kbd>').join('') + '</dd>');
   });
 });
 

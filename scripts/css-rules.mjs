@@ -1,7 +1,7 @@
 const tracking = { heading: '-.02em', number: '-.015em', title: '-.01em' };
 
 /** Links, the focus ring, the logo and progress. The one primary button uses --accent-fill, and so do ticked boxes. */
-const accent = /\.(?:text-link|key-page|photo-reference|mark|todo-meter|todo-item|fleet-turn-arc)\b|:focus|^::selection$/;
+const accent = /\.(?:text-link|key-page|photo-reference|mark|todo-meter|todo-item|fleet-turn-arc)\b|:focus|^::selection$|^::highlight\(/;
 
 /** Sizes, colors and layers come from the tokens in :root, so a new rule can't drift from the rest. */
 export function cssProblems(text) {

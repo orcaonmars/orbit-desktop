@@ -120,7 +120,7 @@ export async function checkConversation(contents: WebContents) {
   await waitFor(contents, "document.querySelector('.side-panel')?.textContent.includes('Outline reviewed.')");
   if (await run(transcript + ".includes('Outline reviewed.')")) throw new Error('A recap entered the transcript.');
   await run("document.querySelector('.side-panel button').click()");
-  await run("window.dispatchEvent(new KeyboardEvent('keydown', { key:'F', ctrlKey:true, shiftKey:true, cancelable:true }))");
+  await run("window.dispatchEvent(new KeyboardEvent('keydown', { key:'B', ctrlKey:true, shiftKey:true, cancelable:true }))");
   await waitFor(contents, "document.querySelector('.sidebar')?.textContent.includes('Fork of')");
   await waitFor(contents, transcript + ".includes('References checked.')");
 }

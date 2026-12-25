@@ -371,6 +371,25 @@ function findThread(id: unknown): Thread {
   return thread;
 }
 
+async function removeChat(id: unknown) {
+  const thread = findThread(id);
+  if (replyBusy(thread) || thread.steps?.some(step => ['pending', 'running'].includes(step.status))) throw new Error('Resolve the pending activity before deleting this chat.');
+  if (leavingChat === thread.id) leavingChat = undefined;
+  state.threads = state.threads.filter(item => item !== thread);
+  // Pin cleanup to this save, not to a second deletion that may still be pending.
+  const retired = unreferencedUploads(thread, state);
+  await persist();
+  drafts.discard(draftSlot(thread.id));
+  await uploads.removeChat(retired);
+}
+
+/** The deleted chat that Undo can still bring back. Undo ends with the window, so the chat goes then. */
+let leavingChat: string | undefined, leavingRemoval: Promise<void> | undefined;
+function finishRemoval() {
+  if (leavingChat) leavingRemoval = removeChat(leavingChat).catch(() => undefined);
+  return leavingRemoval;
+}
+
 function validateConnection(value: unknown): Connection {
   if (!value || typeof value !== 'object') throw new Error('Choose a provider.');
   const input = value as Partial<Connection>;
@@ -2487,16 +2506,8 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     await persist();
     return thread;
   });
-  channel('remove', async id => {
-    const thread = findThread(id);
-    if (replyBusy(thread) || thread.steps?.some(step => ['pending', 'running'].includes(step.status))) throw new Error('Resolve the pending activity before deleting this chat.');
-    state.threads = state.threads.filter(item => item !== thread);
-    // Pin cleanup to this save, not to a second deletion that may still be pending.
-    const retired = unreferencedUploads(thread, state);
-    await persist();
-    drafts.discard(draftSlot(thread.id));
-    await uploads.removeChat(retired);
-  });
+  channel('remove', id => removeChat(id));
+  channel('removeOnClose', id => { leavingChat = id === undefined ? undefined : findThread(id).id; });
   channel('savePrompt', async input => {
     const prompt = validatePrompt(input);
     state.prompts = [prompt, ...state.prompts.filter(previous => previous.text !== prompt.text)].slice(0, 20);
@@ -3293,6 +3304,8 @@ function makeWindow() {
   });
   result.on('close', () => { dictation.close(); dictationSession = undefined; });
   result.on('close', disableDrive);
+  result.once('closed', () => void finishRemoval());
+  result.webContents.on('did-start-loading', () => void finishRemoval());
   result.webContents.on('did-start-loading', disableDrive);
   result.webContents.on('did-start-loading', () => historyReview.cancel());
   result.webContents.on('render-process-gone', () => historyReview.cancel());
@@ -3799,7 +3812,8 @@ async function applyWhatsNewDecision(closed = false) {
 }
 
 async function ready() {
-  Menu.setApplicationMenu(null);
+  // macOS gives Cmd+C, Cmd+V and Cmd+Q to an app only through its menu.
+  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null);
   app.setAppUserModelId('io.orcaonmars.orbit.desktop');
   serveAssets();
   await closeSession(app, session.defaultSession);
@@ -4050,7 +4064,7 @@ if (headless) {
     for (const stream of streams.values()) stream.abort(closingReply);
     // A snip that was never sent is not part of any chat, so its image must not stay behind.
     snipping?.abort();
-    void Promise.allSettled([dropSnip(), drafts?.flush(), openedHistory && persist(), ...uploadJobs, temporaryClosing, fleet?.dispose() ?? Promise.resolve()]).then(() => uploads.close())
+    void Promise.allSettled([dropSnip(), Promise.resolve(finishRemoval()).then(() => drafts?.flush()), openedHistory && persist(), ...uploadJobs, temporaryClosing, fleet?.dispose() ?? Promise.resolve()]).then(() => uploads.close())
       .catch(() => undefined).finally(() => { readyToQuit = true; app.quit(); });
   });
   void app.whenReady().then(ready).catch(error => {

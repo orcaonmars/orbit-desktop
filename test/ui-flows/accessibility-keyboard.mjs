@@ -82,7 +82,6 @@ async function dialogsKeepAndReturnFocus(client, page, show) {
     ['search', 'sidebar', page.locator('.sidebar-top button').nth(2)],
     ['new project', 'sidebar', button(page, 'New project')],
     ['rename', 'sidebar', actions, 'Rename'],
-    ['delete', 'sidebar', actions, 'Delete'],
     ['remember this', 'chat with code and a table', more, 'Remember this'],
     ['save a file', 'chat with code and a table', page.locator('.code-block').getByRole('button', { name: /^Save/ }).first()],
     ['task controls', 'chat with code and a table', button(page, 'Task controls')],

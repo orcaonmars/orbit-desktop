@@ -170,7 +170,7 @@ describe('ComposerMenu', () => {
 
 describe('Palette', () => {
   const actions = [
-    { label: 'New chat', icon: 'plus' as const, keys: 'Ctrl+N', run: noop },
+    { label: 'New chat', icon: 'plus' as const, shortcut: 'new-chat' as const, run: noop },
     { label: 'Settings', icon: 'gear' as const, run: noop },
   ];
 
