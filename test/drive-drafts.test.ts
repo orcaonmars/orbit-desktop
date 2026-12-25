@@ -29,7 +29,7 @@ it('recognizes more exact phrases without adding automatic consent', () => {
 
 it('takes the new shortcut through the same gate as a planned step', async () => {
   const port = { read: vi.fn().mockResolvedValue(reading), execute: vi.fn(),
-    close: vi.fn(), point: vi.fn(), pause: vi.fn(), resume: vi.fn(), identify: vi.fn(), again: vi.fn() };
+    close: vi.fn(), point: vi.fn(), pause: vi.fn(), resume: vi.fn(), listening: vi.fn(), identify: vi.fn(), again: vi.fn() };
   const drive = new DriveSession(() => port, async (_connection, _key, request, view, completed) =>
     fastAction(request, view, completed) ?? { op: 'done' });
   drive.enable(true);

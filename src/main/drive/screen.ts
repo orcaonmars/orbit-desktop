@@ -57,6 +57,8 @@ function appName(value: unknown) {
 }
 
 export class RefusedWindow extends Error {}
+/** Windows can't listen for "stop", so the session didn't start. */
+export class DeafSession extends Error {}
 
 export class ScreenReader {
   private previous?: string;
@@ -142,10 +144,10 @@ export function openStartApp(name: string, signal: AbortSignal) {
 
 // One short-lived child per explicit session. No filesystem or chat history is involved.
 export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (reason?: 'pause') => void = () => {},
-  app = 'any', dry: boolean | 'guide' | 'semantic' | 'guide-voice' = true, apps: () => DriveApps = () => ({ only: [], never: [] })) {
+  app = 'any', dry: boolean | 'guide' | 'semantic' | 'guide-voice' = true, apps: () => DriveApps = () => ({ only: [], never: [] }), listen = false) {
   if (!enabled || signal.aborted || process.platform !== 'win32' || (app !== 'any' && !appName(app))) throw invalid();
   const preview = dry === true || dry === 'guide' || dry === 'guide-voice';
-  const child = spawn(helperPath('OrbitDrive.exe'), ['--session', app, typeof dry === 'string' ? dry : dry ? 'preview' : 'input'], {
+  const child = spawn(helperPath('OrbitDrive.exe'), ['--session', app, typeof dry === 'string' ? dry : dry ? 'preview' : 'input', ...(listen && !preview ? ['listen'] : [])], {
     windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], env: helperEnvironment(),
   });
   const reader = new ScreenReader();
@@ -166,10 +168,14 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
     current = settled = undefined;
     clearTimeout(pauseTimeout);
     child.kill();
+    hear(false);
     pending?.reject(invalid());
     pending = undefined;
     buffer = '';
   }
+  // Nothing is read before Windows says that it hears.
+  let hear: (heard: boolean) => void = () => {};
+  const listening = listen && !preview ? new Promise<boolean>(resolve => { hear = resolve; }) : Promise.resolve(true);
   signal.addEventListener('abort', close, { once: true });
   function lost() {
     if (!closed) {
@@ -187,6 +193,11 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
       try {
         const reply = JSON.parse(buffer.slice(0, end));
         buffer = buffer.slice(end + 1);
+        if (typeof reply?.listening === 'boolean') {
+          if (!listen || Object.keys(reply).length !== 1) return lost();
+          hear(reply.listening);
+          continue;
+        }
         if (reply?.paused === true) {
           if (preview || paused || Object.keys(reply).length !== 1) return lost();
           clearTimeout(pauseTimeout);
@@ -215,6 +226,8 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
   }
   return {
     close,
+    /** Whether "stop" can be said aloud. True at once if nobody asked for that. */
+    listening: () => listening,
     /** Names the app in the foreground. No control is read. */
     async identify() {
       current = settled = undefined;

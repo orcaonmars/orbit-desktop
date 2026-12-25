@@ -122,6 +122,7 @@ internal static partial class Drive {
         {"Dry-run", "仅预演"},
         {"Pointer-free", "不移动指针"},
         {"Move to pause   /   Esc twice to stop", "移动鼠标可暂停   /   连按两次 Esc 可停止"},
+        {"Move to pause   /   Esc twice or say stop", "移动鼠标可暂停   /   连按两次 Esc 或说“停止”"},
         {"Paused", "已暂停"},
         {"Press F8 to approve once", "按 F8 批准一次"},
         {"Runs in {0} s", "{0} 秒后执行"},
@@ -572,7 +573,8 @@ internal static partial class Drive {
                 OpenApp(args[1]);
                 return;
             }
-            Require(args.Length == 3 && args[0] == "--session" && Console.IsInputRedirected
+            bool listen = args.Length == 4 && args[3] == "listen" && (args[2] == "input" || args[2] == "semantic");
+            Require((args.Length == 3 || listen) && args[0] == "--session" && Console.IsInputRedirected
                 && (args[2] == "preview" || args[2] == "guide" || args[2] == "input" || args[2] == "semantic" || args[2] == "guide-voice"));
             requestedApp = args[1];
             guideVoice = args[2] == "guide-voice";
@@ -585,7 +587,7 @@ internal static partial class Drive {
             indicator = new Indicator();
             indicator.Status.Text = "Orbit Drive   /   " + T("Screen on") + "   /   " + (requestedApp == "any" ? T("App behind Orbit") : requestedApp)
                 + (guideOnly ? "   /   " + T("Guide") : preview ? "   /   " + T("Dry-run") : semanticOnly ? "   /   " + T("Pointer-free") : "")
-                + "\n" + T("Move to pause   /   Esc twice to stop");
+                + "\n" + T(listen ? "Move to pause   /   Esc twice or say stop" : "Move to pause   /   Esc twice to stop");
             var watch = new System.Windows.Forms.Timer { Interval = 150 };
             watch.Tick += delegate {
                 if (paused) return;
@@ -601,6 +603,11 @@ internal static partial class Drive {
                 if (!IsWindowVisible(indicatorHandle)) { indicator.Close(); return; }
                 indicator.Refresh();
                 Listen();
+                if (listen) {
+                    bool heard = ListenForStop();
+                    Emit(new { listening = heard });
+                    if (!heard) { indicator.Close(); return; }
+                }
                 watch.Start();
                 new Thread(Work) { IsBackground = true }.Start();
                 new Thread(Receive) { IsBackground = true }.Start();

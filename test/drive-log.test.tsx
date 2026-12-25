@@ -74,7 +74,7 @@ it('drops a damaged list and keeps the chat', () => {
 });
 
 function run(execute: (session: DriveSession) => Promise<unknown>) {
-  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), identify: vi.fn(), again: vi.fn(), point: vi.fn(), execute: vi.fn(() => execute(session)), read: vi.fn().mockResolvedValue(reading) };
+  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), listening: vi.fn(), identify: vi.fn(), again: vi.fn(), point: vi.fn(), execute: vi.fn(() => execute(session)), read: vi.fn().mockResolvedValue(reading) };
   const next = vi.fn().mockResolvedValueOnce({ op: 'click', id: 1 }).mockResolvedValue({ op: 'done' });
   const session: DriveSession = new DriveSession(() => port as never, next);
   return { session, done: session.runForTask({ mode: 'drive', goal: 'Sort it', vision: false }, local, vi.fn(), vi.fn()) };

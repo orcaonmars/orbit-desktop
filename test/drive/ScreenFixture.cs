@@ -59,6 +59,16 @@ internal static partial class Drive {
             Check(T("Not a caption") == "Not a caption");
         } finally { chinese = before; }
     }
+    static void VerifyStopWord() {
+        Check(StopWords("en-GB")[0] == "stop" && StopWords("zh-CN").Length == 2 && StopWords("fr-FR") == null);
+        // Needs an installed Windows speech language, which a runner may not have. No microphone is opened.
+        using (var engine = StopEngine()) {
+            if (engine == null) { Console.WriteLine("No English or Chinese speech language: spoken stop was not checked."); return; }
+            var words = StopWords(engine.RecognizerInfo.Culture.Name);
+            foreach (var word in words) Check(engine.EmulateRecognize(word) != null);
+            Check(engine.EmulateRecognize(words[0] == "stop" ? "open the file" : "打开文件") == null);
+        }
+    }
     static void VerifyFrame() {
         // The middle is not part of the window at all, so a click there reaches the app.
         using (var edge = ControlFrame.Edge(new Size(1920, 1080), 3)) {
@@ -154,6 +164,7 @@ internal static partial class Drive {
     internal static void TestScreen() {
         VerifyCaptions();
         VerifyFrame();
+        VerifyStopWord();
         VerifyPicture();
         VerifyGate();
         Check(System.Runtime.InteropServices.Marshal.SizeOf(typeof(WaveHeader)) == 48);

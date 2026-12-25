@@ -253,7 +253,7 @@ describe('in a Drive session', () => {
     let now = reading;
     const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), point: vi.fn(),
       read: vi.fn(async () => now = reading),
-      identify: vi.fn(), again: vi.fn(async () => {
+      listening: vi.fn(), identify: vi.fn(), again: vi.fn(async () => {
         const last = executed.at(-1)![0];
         return now = { ...now, frame: undefined, controls: now.controls.map(item => ({ ...item, focused: 'id' in last && last.id === item.id })) };
       }),

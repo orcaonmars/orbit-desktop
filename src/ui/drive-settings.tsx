@@ -82,6 +82,8 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
   const [mode, setMode] = useState<DriveRequest['mode']>('dry');
   const [vision, setVision] = useState(false);
   const [speakGuide, setSpeakGuide] = useState(false);
+  const [listen, setListen] = useState(false);
+  const acts = mode === 'ask' || mode === 'drive' || mode === 'semantic';
   const [noteConsent, setNoteConsent] = useState('');
   const notesScope = JSON.stringify([connection?.id, connection?.kind, connection?.model, connection?.url, notes]);
   const useNotes = noteConsent === notesScope;
@@ -98,6 +100,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
     setEnabled(result.ok && value);
     setNotice(result.ok ? '' : result.error);
     setMode('dry');
+    setListen(false);
     if (!value) setGoal('');
     setVision(false);
     setSpeakGuide(false);
@@ -113,7 +116,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
     try {
       setSpeakGuide(false);
       setNoteConsent('');
-      const result = await window.orbit.driveRun({ mode, goal: goal.trim(), vision: mode === 'semantic' ? false : vision, ...(mode !== 'semantic' && useNotes && { useNotes: true }), ...(mode === 'guide' && speakGuide && { speakGuide: true }) });
+      const result = await window.orbit.driveRun({ mode, goal: goal.trim(), vision: mode === 'semantic' ? false : vision, ...(mode !== 'semantic' && useNotes && { useNotes: true }), ...(acts && listen && { listen: true }), ...(mode === 'guide' && speakGuide && { speakGuide: true }) });
       setNotice(result.ok ? result.value : result.error);
       if (result.ok) {
         const did = await window.orbit.driveActions();
@@ -160,6 +163,11 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
       </>}
       {mode === 'guide' && <label className="checkbox"><input type="checkbox" checked={speakGuide} disabled={busy}
         onChange={event => setSpeakGuide(event.target.checked)}/>{uiText(en.read_the_guide_marks_aloud_on_this_pc)}</label>}
+      {acts && <>
+        <label className="checkbox"><input type="checkbox" checked={listen} disabled={busy} aria-describedby="drive-listen-note"
+          onChange={event => setListen(event.target.checked)}/>{uiText(en.drive_listen)}</label>
+        <p id="drive-listen-note" className="muted">{uiText(en.drive_listen_note)}</p>
+      </>}
       <p className="muted">{mode === 'dry' ? uiText(en.preview_one_step_without_sending_input)
         : mode === 'guide' ? uiText(en.mark_up_to_three_controls_in_order_you_do)
         : mode === 'semantic' ? uiText(en.name_a_visible_navigation_button_or_tab_such_as)

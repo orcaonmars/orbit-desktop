@@ -41,6 +41,7 @@ const chinese = new Map<string, string>([
   ['Marks up to three controls. You do the clicking.', '最多标记三个控件，由你来点击。'],
   ['Sending, paying and deleting always wait for F8.', '发送、付款和删除始终等待你按 F8。'],
   ['Every step waits for F8.', '每一步都等待你按 F8。'],
+  ['Windows listens for “stop” on this PC until it ends.', '结束前，Windows 会在这台电脑上听取“停止”。'],
   ['Move the mouse to pause. Press Esc twice to stop.', '移动鼠标可暂停，连按两次 Esc 可停止。'],
   // Pictures in saved documents
   ['Diagram', '图表'],

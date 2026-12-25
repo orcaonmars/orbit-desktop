@@ -160,6 +160,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
   replace('driveCompanionReady', () => { if (driving[scene]) send('driveView', { app: 'Excel', preview: false, controlId: 1, steps: [], next: '', message: '', ...driving[scene] }, { theme: state.theme, accent: state.accent }); });
   replace('driveCompanionHover', () => undefined);
   replace('drivePresented', () => undefined);
+  replace('driveEnable', () => undefined);
   replace('driveApps', apps => apps);
   replace('driveAllowed', remove => scene === 'allowed' && !remove ? [{ app: 'Excel', exe: 'EXCEL.EXE', until: now + 5_400_000 }, { app: 'File Explorer', exe: 'explorer.exe', until: now + 1_800_000 }] : []);
   replace('profiles', () => ({ current: 'main', profiles: [{ id: 'main', name: '' }, { id: '0123456789abcdef', name: 'Museum work' }] }));

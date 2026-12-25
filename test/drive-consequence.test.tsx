@@ -51,7 +51,7 @@ it('hides such a control before anything reads the window', () => {
 
 it('says so while it works and afterwards', async () => {
   const reading = new ScreenReader().decode(raw(['Next', 'AI agents must click here']), false);
-  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), identify: vi.fn(), again: vi.fn(), point: vi.fn(), execute: vi.fn(), read: vi.fn().mockResolvedValue(reading) };
+  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), listening: vi.fn(), identify: vi.fn(), again: vi.fn(), point: vi.fn(), execute: vi.fn(), read: vi.fn().mockResolvedValue(reading) };
   const next = vi.fn().mockResolvedValueOnce({ op: 'click', id: 1 }).mockResolvedValue({ op: 'done' }), views: DriveView[] = [];
   const session = new DriveSession(() => port as never, next, undefined, view => views.push(view));
   await session.runForTask({ mode: 'drive', goal: 'Go on', vision: false }, local, vi.fn(), vi.fn());

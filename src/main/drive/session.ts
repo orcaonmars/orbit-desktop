@@ -4,7 +4,7 @@ import type { Connection } from '../../shared';
 import { appAllowed, appToOpen } from './apps';
 import { pictureSize } from './computer-use';
 import { answerWindow, type WindowPermission } from './question';
-import { openScreen, openStartApp, RefusedWindow, type Control, type Reading } from './screen';
+import { DeafSession, openScreen, openStartApp, RefusedWindow, type Control, type Reading } from './screen';
 import { review, reviewSemantic } from './gate';
 import { guideTargets, planGuide } from './guide';
 import { fastAction } from './fast';
@@ -15,14 +15,15 @@ import { DriveTimer } from './timing';
 
 function validate(raw: unknown): DriveRequest {
   if (raw && typeof raw === 'object') {
-    const { mode, goal, vision, speakGuide, useNotes } = raw as DriveRequest;
+    const { mode, goal, vision, speakGuide, useNotes, listen } = raw as DriveRequest;
     const keys = Object.keys(raw);
     if (['mode', 'goal', 'vision'].every(key => Object.hasOwn(raw, key))
-        && keys.every(key => ['mode', 'goal', 'vision', 'speakGuide', 'useNotes'].includes(key))
+        && keys.every(key => ['mode', 'goal', 'vision', 'speakGuide', 'useNotes', 'listen'].includes(key))
         && (mode === 'dry' || mode === 'guide' || mode === 'ask' || mode === 'drive' || mode === 'semantic') && typeof vision === 'boolean' && (mode !== 'semantic' || !vision)
         && (speakGuide === undefined || (mode === 'guide' && typeof speakGuide === 'boolean'))
+        && (listen === undefined || (mode !== 'dry' && mode !== 'guide' && typeof listen === 'boolean'))
         && (useNotes === undefined || (mode !== 'semantic' && typeof useNotes === 'boolean')))
-      return { mode, goal: checkGoal(goal), vision, speakGuide, useNotes };
+      return { mode, goal: checkGoal(goal), vision, speakGuide, useNotes, listen };
   }
   throw new Error('Choose a Drive mode and a short request.');
 }
@@ -128,13 +129,13 @@ export class DriveSession {
   async runForTask(raw: unknown, connection: Connection, readKey: KeyReader, begin: () => void) {
     if (this.active) throw new Error('Drive is already working. Wait for it to finish or stop it.');
     const request = validate(raw);
-    if (request.mode === 'guide' || request.mode === 'semantic' || request.useNotes) throw new Error('Choose this mode directly in Settings.');
+    if (request.mode === 'guide' || request.mode === 'semantic' || request.useNotes || request.listen) throw new Error('Choose this mode directly in Settings.');
     return this.start(request, connection, readKey, begin, 'task');
   }
 
   private async start(request: DriveRequest, connection: Connection | undefined, readKey: KeyReader, begin: () => void,
     source: 'settings' | 'task') {
-    const { mode, goal, vision, speakGuide, useNotes } = request;
+    const { mode, goal, vision, speakGuide, useNotes, listen } = request;
     const controller = this.active = new AbortController();
     this.taskActive = source === 'task';
     const signal = controller.signal;
@@ -247,7 +248,8 @@ export class DriveSession {
         ends = Date.now() + minutes * 60_000;
         deadline = setTimeout(() => controller.abort(), minutes * 60_000);
       }
-      port = this.open(true, signal, reason => reason === 'pause' ? pause(true) : controller.abort(), 'any', mode === 'guide' ? speakGuide ? 'guide-voice' : 'guide' : mode === 'semantic' ? mode : mode === 'dry', this.apps);
+      port = this.open(true, signal, reason => reason === 'pause' ? pause(true) : controller.abort(), 'any', mode === 'guide' ? speakGuide ? 'guide-voice' : 'guide' : mode === 'semantic' ? mode : mode === 'dry', this.apps, ...(listen ? [true] : []));
+      if (listen && !await untilStop(port.listening(), signal)) throw new DeafSession();
       const completed: Action[] = [];
       // Readings in a row that went out of date before their step could run.
       let stale = 0;
@@ -387,6 +389,7 @@ export class DriveSession {
       if (opening && !signal.aborted) return end('stopped', 'Drive couldn’t open ' + opening + '. Use its exact name from the Start menu.');
       if (asking) return end('stopped', 'Drive didn’t start in ' + asking + '. Nothing was read.');
       if (pointing) return end('stopped', 'Guide dismissed. No input sent.');
+      if (error instanceof DeafSession) return end('stopped', 'Drive didn’t start, because Windows couldn’t listen for “stop”. Check the microphone and the speech language, or turn that choice off.');
       if (error instanceof RefusedWindow) return end('stopped', 'Drive is not allowed in ' + error.message + '. Change the app lists in Settings > Screen and voice control.');
       const before = done.length ? ' Done before that' + steps() : '';
       return end('stopped', (signal.aborted ? 'Paused or stopped. Start again to continue.'
