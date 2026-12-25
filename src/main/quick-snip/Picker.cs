@@ -135,7 +135,6 @@ internal static partial class Drive {
     [DllImport("user32")] static extern bool GetClientRect(IntPtr handle, out Edges bounds);
     [DllImport("user32")] static extern bool ClientToScreen(IntPtr handle, ref Point point);
     [DllImport("user32")] static extern bool GetWindowRect(IntPtr handle, out Edges bounds);
-    [DllImport("user32")] static extern uint GetDpiForWindow(IntPtr handle);
     [DllImport("dwmapi")] static extern int DwmFlush();
 
     static Rectangle ClientArea() {

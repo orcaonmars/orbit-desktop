@@ -59,6 +59,21 @@ internal static partial class Drive {
             Check(T("Not a caption") == "Not a caption");
         } finally { chinese = before; }
     }
+    static void VerifyFrame() {
+        // The middle is not part of the window at all, so a click there reaches the app.
+        using (var edge = ControlFrame.Edge(new Size(1920, 1080), 3)) {
+            Check(edge.IsVisible(0, 0) && edge.IsVisible(2, 500) && edge.IsVisible(1919, 1079) && edge.IsVisible(960, 1077));
+            Check(!edge.IsVisible(3, 3) && !edge.IsVisible(960, 540) && !edge.IsVisible(1916, 1076));
+        }
+        Check(ControlFrame.Accent("5FD0BF").ToArgb() == Color.FromArgb(255, 0x5F, 0xD0, 0xBF).ToArgb());
+        foreach (var bad in new [] { null, "", "red", "5FD0BF0", "GGGGGG" })
+            Check(ControlFrame.Accent(bad).ToArgb() == Color.FromArgb(255, 0xFF, 0xC5, 0x3D).ToArgb());
+        // Without a window to use there is nothing to frame.
+        preview = true;
+        ShowFrame();
+        Check(controlFrame == null);
+        preview = false;
+    }
     static T Fixture<T>(string name) {
         using (var stream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
         using (var reader = new StreamReader(stream, System.Text.Encoding.UTF8)) return Json.Deserialize<T>(reader.ReadToEnd());
@@ -138,6 +153,7 @@ internal static partial class Drive {
     }
     internal static void TestScreen() {
         VerifyCaptions();
+        VerifyFrame();
         VerifyPicture();
         VerifyGate();
         Check(System.Runtime.InteropServices.Marshal.SizeOf(typeof(WaveHeader)) == 48);

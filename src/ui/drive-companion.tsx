@@ -6,7 +6,7 @@ import { defaultAccent } from '../shared';
 import { Icon, Mark } from './visuals';
 import './drive-companion.css';
 
-export default function DriveCompanion() {
+export default function DriveCompanion({ pill = false }: { pill?: boolean }) {
   const [view, setView] = useState<DriveView>();
   const [look, setLook] = useState<{ theme: string; accent?: string; reduceMotion?: boolean }>({ theme: 'dark' });
   useEffect(() => window.orbit.onDriveView((next, nextLook) => { setView(next); setLook(nextLook); }), []);
@@ -17,13 +17,31 @@ export default function DriveCompanion() {
     document.documentElement.dataset.motion = look.reduceMotion ? 'reduced' : '';
   }, [look]);
   useEffect(() => {
-    if (!view || (view.state !== 'confirm' && view.state !== 'countdown' && view.state !== 'running')) return;
+    if (pill || !view || (view.state !== 'confirm' && view.state !== 'countdown' && view.state !== 'running')) return;
     const id = view.proposalId;
     if (id === undefined) return;
     const frame = requestAnimationFrame(() => void window.orbit.drivePresented(id));
     return () => cancelAnimationFrame(frame);
-  }, [view]);
-  return view ? <DrivePanel view={view}/> : null;
+  }, [view, pill]);
+  return !view ? null : pill ? <DrivePill view={view}/> : <DrivePanel view={view}/>;
+}
+
+/** Stop never moves. Pause turns off in place, because Resume there would catch a click meant for Pause. */
+export function DrivePill({ view }: { view: DriveView }) {
+  const id = view.controlId;
+  if (id === undefined) return null;
+  const paused = view.state === 'paused';
+  const buttons = { onPointerEnter: () => void window.orbit.driveCompanionHover(true, true),
+    onPointerLeave: () => void window.orbit.driveCompanionHover(false, true) };
+  return <section className={'drive-pill' + (paused ? ' paused' : '')} aria-label={uiText(en.drive)}>
+    <Mark size={18}/>
+    <strong>{uiText(paused ? en.paused : en.drive_using_your_pc)}</strong>
+    <button type="button" {...buttons} aria-disabled={paused}
+      onClick={() => { if (!paused) void window.orbit.driveControl('pause', id); }}>{uiText(en.pause)}</button>
+    <button type="button" {...buttons} onClick={() => void window.orbit.driveStop()}>
+      <Icon name="stop" size={14}/>{uiText(en.stop)}<span className="visually-hidden">{', '}{uiText(en.drive_stop_keys)}</span>
+      <kbd aria-hidden="true">Esc Esc</kbd></button>
+  </section>;
 }
 
 /** Whole seconds left. The Windows helper keeps the real time, so this only informs. */
@@ -48,10 +66,8 @@ export function DrivePanel({ view }: { view: DriveView }) {
       <Mark size={18} orbiting={text.working}/>
       <strong>{text.title}</strong>
       {view.preview && <span className="drive-companion-badge">{uiText(en.preview)}</span>}
-      {text.working && !view.preview && id !== undefined &&
-        <button type="button" className="drive-companion-stop hold" {...buttons} aria-disabled={paused}
-          onClick={() => { if (!paused) void window.orbit.driveControl('pause', id); }}>{paused ? uiText(en.paused) : uiText(en.pause)}</button>}
-      {text.working && <button type="button" className="drive-companion-stop" aria-label={uiText(en.stop_drive)} {...buttons}
+      {/* A session that can send input has Pause and Stop in the pill. */}
+      {text.working && (view.preview || id === undefined) && <button type="button" className="drive-companion-stop" aria-label={uiText(en.stop_drive)} {...buttons}
         onClick={() => void window.orbit.driveStop()}><Icon name="stop" size={14}/>{uiText(en.stop)}</button>}
     </header>
     <div className="drive-companion-line">
@@ -67,13 +83,16 @@ export function DrivePanel({ view }: { view: DriveView }) {
     {view.steps.length > 0 && text.working && <ol className="drive-companion-steps" aria-label={uiText(en.steps_completed)}>
       {view.steps.slice(-3).map((step, index) => <li key={index + step}>{step}</li>)}
     </ol>}
-    {text.hint && <footer>
-      <p className="drive-companion-hint">{text.hint}</p>
+    {(text.hint || paused) && <footer>
+      {text.hint && <p className="drive-companion-hint">{text.hint}</p>}
       {proposal !== undefined && <button type="button" {...buttons} className="drive-companion-stop reject"
         aria-label={uiText(en.reject_this_step_and_stop_drive)} onClick={() => void window.orbit.driveControl('reject', proposal)}>{uiText(en.reject)}</button>}
-      {/* Mouse movement pauses immediately. Never put Resume under the old Pause button. */}
-      {paused && id !== undefined && <button type="button" {...buttons} className="drive-companion-stop resume"
-        onClick={() => void window.orbit.driveControl('resume', id)}>{uiText(en.resume)}</button>}
+      {/* Mouse movement pauses at once, so these stay far from Pause and Stop in the pill. */}
+      {paused && id !== undefined && <>
+        <button type="button" {...buttons} className="drive-companion-stop resume"
+          onClick={() => void window.orbit.driveControl('resume', id)}>{uiText(en.drive_resume_same)}</button>
+        <button type="button" {...buttons} className="drive-companion-stop resume"
+          onClick={() => void window.orbit.driveControl('changed', id)}>{uiText(en.drive_resume_changed)}</button></>}
     </footer>}
   </section>;
 }

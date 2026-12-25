@@ -44,6 +44,14 @@ const ask = async page => {
   await button(page, 'Send message').click();
 };
 /** One Settings group at the top of the window, with everything in it unfolded. */
+/** Drive's own small windows, at the size they have over other apps. */
+const overlay = (scene, view) => ({ route: 'empty', scene, open: async page => {
+  const zoom = page.viewportSize().width / await page.evaluate(() => innerWidth);
+  const [width, height, name] = view === 'pill' ? [400, 36, '.drive-pill'] : [340, 210, '.drive-companion'];
+  await page.setViewportSize({ width: width * zoom, height: height * zoom });
+  await page.goto('orbit://app/index.html?drive-companion=' + view);
+  await visible(page.locator(name));
+} });
 const group = id => ({ route: 'settings', open: async page => {
   await settings(page);
   await unfold(page);
@@ -192,6 +200,11 @@ export const screens = {
   'what’s new': { route: 'settings', open: async page => { await settings(page); await page.locator('.whats-new-reopen').click(); await visible(page.locator('.whats-new')); } },
   'task controls': { route: 'delegate', open: async page => { await button(page, 'Task controls').click(); await visible(page.locator('.task-controls select').first()); await unfold(page); } },
 
+  'Drive pill, working': overlay('drive-running', 'pill'),
+  'Drive pill, paused': overlay('drive-paused', 'pill'),
+  'Drive steps, working': overlay('drive-running', '1'),
+  'Drive steps, paused': overlay('drive-paused', '1'),
+  'Drive steps, asking': overlay('drive-confirm', '1'),
   'word from another chat': { route: 'chat', scene: 'called', open: page => visible(page.locator('.called')) },
   'settings, general': group('settings-general'),
   'settings, connection': group('settings-connection'),

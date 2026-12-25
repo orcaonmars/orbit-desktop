@@ -36,6 +36,9 @@ function untilStop<T>(pending: Promise<T>, signal: AbortSignal) {
   });
 }
 
+/** Told to the model after the owner took over and says that something changed. */
+export const takeoverNote = 'The owner changed something in this window after the completed steps. Check what is still true before going on.';
+
 /** What a planner may answer with: one step, or steps as they arrive. */
 type Planned = Promise<Step> | AsyncIterable<Step>;
 type Planner = (...options: [...Required<Parameters<typeof plan>>, batch: boolean]) => Planned;
@@ -150,6 +153,7 @@ export class DriveSession {
     let waiting: Promise<void> | undefined;
     let resume: (() => void) | undefined;
     let acknowledged = false;
+    let changed = false;
     const center = (target: Control) => ({ x: target.x + Math.floor(target.width / 2), y: target.y + Math.floor(target.height / 2) });
     const show = (state: DriveView['state'], next = '', message = '', target?: Control | Control[], marks?: string[]) => {
       const avoid = Array.isArray(target) ? target.map(center) : target ? center(target) : undefined;
@@ -193,8 +197,9 @@ export class DriveSession {
       }
       if (id !== controlId) return;
       if (action === 'pause' && !waiting) pause(false);
-      else if (action === 'resume' && waiting && acknowledged && resume) {
+      else if ((action === 'resume' || action === 'changed') && waiting && acknowledged && resume) {
         controlId = ++this.serial;
+        if (action === 'changed') changed = true;
         resume();
         resume = undefined;
       }
@@ -264,7 +269,7 @@ export class DriveSession {
           proposalId = interactive ? ++this.serial : undefined;
           show('planning');
           check();
-          const notes = useNotes && source === 'settings' ? this.appNotes(reading.exe) : [];
+          const notes = [...(useNotes && source === 'settings' ? this.appNotes(reading.exe) : []), ...(changed ? [takeoverNote] : [])];
           if (mode === 'guide') {
             if (!connection) throw new Error();
             // Guide makes a separate, read-only proposal. It never obtains an input action.

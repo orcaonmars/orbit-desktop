@@ -17,7 +17,7 @@ const orbit: Orbit = {
   driveTiming: () => ipcRenderer.invoke('orbit:driveTiming'),
   drivePresented: id => ipcRenderer.invoke('orbit:drivePresented', id),
   driveControl: (action, id) => ipcRenderer.invoke('orbit:driveControl', action, id),
-  driveCompanionHover: over => ipcRenderer.invoke('orbit:driveCompanionHover', over),
+  driveCompanionHover: (over, pill) => ipcRenderer.invoke('orbit:driveCompanionHover', over, pill),
   onDriveView(listener) {
     const handler = (_event: unknown, view: DriveView, look: { theme: string; accent?: string; reduceMotion?: boolean }) => listener(view, look);
     ipcRenderer.on('orbit:driveView', handler);

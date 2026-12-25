@@ -2734,3 +2734,7 @@ export const allowed_apps = "Allowed apps";
 export const allowed_until = "Until {0}";
 export const drive_asks_before_each_app = "None. Orbit asks before it uses an app.";
 export const drive_asks_again = "Orbit asks again before it uses {0}.";
+export const drive_using_your_pc = "Orbit is using your PC";
+export const drive_stop_keys = "or press Esc twice";
+export const drive_resume_same = "No, resume";
+export const drive_resume_changed = "Yes, resume";

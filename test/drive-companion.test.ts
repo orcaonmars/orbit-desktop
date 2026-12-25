@@ -1,12 +1,12 @@
 import { expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { DrivePanel } from '../src/ui/drive-companion';
+import { DrivePanel, DrivePill } from '../src/ui/drive-companion';
 import { companionText, type DriveView } from '../src/drive-types';
 import { fastAction } from '../src/main/drive/fast';
 import { plan, type Action } from '../src/main/drive/planner';
 import type { Reading } from '../src/main/drive/screen';
-import { DriveSession, streamedStep } from '../src/main/drive/session';
+import { DriveSession, streamedStep, takeoverNote } from '../src/main/drive/session';
 
 const local = { kind: 'ollama' as const, id: 'test', name: 'Test', model: 'fixture', url: '' };
 const control = (id: number, kind: string, label: string, extra = {}) =>
@@ -74,12 +74,17 @@ it('keeps pause and resume in different places, and shows the last three complet
   const view: DriveView = { state: 'planning', app: 'Calculator', preview: false, controlId: 4,
     next: '', steps: ['Oldest', 'Second', 'Third', 'Latest'], message: '' };
   const panel = (changes: Partial<DriveView>) => renderToStaticMarkup(createElement(DrivePanel, { view: { ...view, ...changes } }));
-  expect(panel({})).toContain('>Pause<');
+  const pill = (state: DriveView['state']) => renderToStaticMarkup(createElement(DrivePill, { view: { ...view, state } }));
+  expect(pill('planning')).toMatch(/Orbit is using your PC.*>Pause<.*Stop.*Esc Esc/);
+  // Every button keeps its place, and a click meant for Pause or Stop can't resume.
+  expect(pill('paused')).toMatch(/Paused.*aria-disabled="true">Pause<.*Stop.*Esc Esc/);
+  expect(pill('paused')).not.toMatch(/resume/i);
+  expect(panel({})).not.toMatch(/>Pause<|Stop Drive/);
   const paused = panel({ state: 'paused' });
-  expect(paused).toMatch(/Paused<.*Stop.*<footer>.*>Resume</);
+  expect(paused).toMatch(/Did you change anything\?.*<footer>.*>No, resume<.*>Yes, resume</);
   expect(paused).toMatch(/Second.*Third.*Latest/);
   expect(paused).not.toContain('Oldest');
-  expect(panel({ preview: true })).not.toContain('>Pause<');
+  expect(panel({ preview: true })).toContain('Stop Drive');
   expect(panel({ state: 'finished' })).not.toContain('<button');
 });
 
@@ -125,6 +130,19 @@ it('cancels an unfinished plan on manual pause and never treats resume as approv
   expect(port.read).toHaveBeenCalledTimes(3);
   expect(port.execute).toHaveBeenCalledExactlyOnceWith({ op: 'click', id: 1 }, true);
   expect(views.at(-1)?.steps).toEqual(['Back · click 1']);
+});
+
+it.each([['resume', []], ['changed', [takeoverNote]]] as const)('after a takeover, "%s" reads again and tells the model only what the owner said', async (answer, notes) => {
+  const { session, run, next, port, views, movement, id } = pauseFixture();
+  next.mockImplementationOnce(async () => { movement(); return { op: 'click', id: 4 }; })
+    .mockResolvedValueOnce({ op: 'click', id: 1 }).mockResolvedValueOnce({ op: 'done' });
+  const pending = run();
+  await vi.waitFor(() => expect(views.at(-1)?.state).toBe('paused'));
+  session.control(answer, id());
+  expect(await pending).toContain('Finished');
+  expect(next.mock.calls.map(call => call[7])).toEqual([[], notes, notes]);
+  expect(port.read).toHaveBeenCalledTimes(3);
+  expect(port.execute).toHaveBeenCalledExactlyOnceWith({ op: 'click', id: 1 }, true);
 });
 
 it('mouse takeover cancels an active review and Stop ends the paused session without replaying it', async () => {

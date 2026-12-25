@@ -4,7 +4,7 @@ import { DriveCompanion } from '../src/main/drive/companion';
 import { DriveSession } from '../src/main/drive/session';
 
 const fake = vi.hoisted(() => ({
-  dip: vi.fn(), hover: vi.fn(), send: vi.fn(), place: vi.fn(), active: false,
+  destroy: vi.fn(), dip: vi.fn(), hover: vi.fn(), send: vi.fn(), place: vi.fn(), active: false,
   area: { x: 0, y: 0, width: 1600, height: 900 },
 }));
 vi.mock('electron', () => ({
@@ -21,7 +21,7 @@ vi.mock('electron', () => ({
     hide = () => { fake.active = false; };
     loadURL = async () => {};
     on = vi.fn();
-    destroy = vi.fn();
+    destroy = fake.destroy;
     webContents = { send: fake.send, on: vi.fn(), setWindowOpenHandler: vi.fn() };
   },
 }));
@@ -46,6 +46,25 @@ it.each([1.25, 1.5, 2])('only moves the companion away from the intended target 
   companion.update({ ...view, state: 'finished' });
   companion.hover(true);
   expect(fake.hover).toHaveBeenLastCalledWith(true, { forward: true });
+  companion.close();
+});
+
+it('shows the pill at the top centre only while input is possible, and moves it off the target', async () => {
+  const companion = new DriveCompanion('app://test', () => ({ theme: 'dark' }));
+  fake.dip.mockImplementation(point => point);
+  const view: DriveView = { state: 'reading', preview: false, app: 'Calculator', steps: [], next: '', message: '', controlId: 1 };
+  const pill = () => fake.place.mock.calls.map(([bounds]) => bounds).filter(bounds => bounds.height === 36).at(-1);
+  companion.update({ ...view, preview: true });
+  expect(pill()).toBeUndefined();
+  companion.update(view);
+  expect(pill()).toEqual({ x: 600, y: 12, width: 400, height: 36 });
+  companion.update({ ...view, state: 'running' }, { x: 700, y: 30 });
+  expect(pill()).toEqual({ x: 600, y: 852, width: 400, height: 36 });
+  companion.update({ ...view, state: 'paused' });
+  expect(pill()?.y).toBe(12);
+  fake.destroy.mockClear();
+  companion.update({ ...view, state: 'finished' });
+  expect(fake.destroy).toHaveBeenCalledOnce();
   companion.close();
 });
 

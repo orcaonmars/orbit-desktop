@@ -4,6 +4,14 @@ import type { DriveOverlayPoints, DriveView } from '../../drive-types';
 
 const width = 340;
 const height = 210;
+/** The pill at the top centre. Its size never changes, so no button moves under the pointer. */
+const pill = { width: 400, height: 36, top: 12 };
+
+// Only the overlay uses DIPs. Never round-trip an input target through Electron.
+const dips = (avoid: DriveOverlayPoints) => (Array.isArray(avoid) ? avoid : [avoid]).map(point => screen.screenToDipPoint(point));
+const covers = (bounds: Electron.Rectangle, point: Electron.Point) =>
+  point.x >= bounds.x - 12 && point.x < bounds.x + bounds.width + 12 &&
+  point.y >= bounds.y - 12 && point.y < bounds.y + bounds.height + 12;
 
 /**
  * A small always-on-top Orbit window that shows what Drive is doing. It never takes focus, is left out of
@@ -12,6 +20,7 @@ const height = 210;
  */
 export class DriveCompanion {
   private window?: BrowserWindow;
+  private pill?: BrowserWindow;
   private loading?: Promise<void>;
   private latest?: DriveView;
   private hideTimer?: ReturnType<typeof setTimeout>;
@@ -20,18 +29,17 @@ export class DriveCompanion {
   constructor(private readonly origin: string, private readonly look: () => { theme: string; accent?: string; reduceMotion?: boolean }) {}
 
   controlled(contents: Electron.WebContents) {
-    return this.window?.webContents === contents;
+    return this.window?.webContents === contents || this.pill?.webContents === contents;
   }
 
-  private create() {
+  private overlay(size: { width: number; height: number }) {
     const window = new BrowserWindow({
-      width, height, frame: false, show: false, transparent: true, resizable: false, movable: false,
+      width: size.width, height: size.height, frame: false, show: false, transparent: true, resizable: false, movable: false,
       alwaysOnTop: true, skipTaskbar: true, focusable: false, hasShadow: false, minimizable: false, maximizable: false,
       webPreferences: { preload: join(__dirname, '..', 'preload', 'index.cjs'),
         sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true,
         spellcheck: false, navigateOnDragDrop: false, devTools: false },
     });
-    this.window = window;
     window.setAlwaysOnTop(true, 'screen-saver');
     window.setContentProtection(true);
     window.setIgnoreMouseEvents(true, { forward: true });
@@ -40,9 +48,39 @@ export class DriveCompanion {
     window.webContents.on('will-frame-navigate', event => event.preventDefault());
     window.webContents.on('will-redirect', event => event.preventDefault());
     window.webContents.on('will-attach-webview', event => event.preventDefault());
+    return window;
+  }
+
+  private create() {
+    const window = this.window = this.overlay({ width, height });
     window.on('closed', () => { this.window = undefined; this.loading = undefined; });
     this.loading = window.loadURL(this.origin + '/?drive-companion=1');
     return window;
+  }
+
+  /** "Orbit is using your PC", with Pause and Stop, while a session can send input. */
+  private updatePill(view: DriveView, points: Electron.Point[]) {
+    if (view.preview || view.controlId === undefined || view.state === 'finished' || view.state === 'stopped') {
+      this.pill?.destroy();
+      this.pill = undefined;
+      return;
+    }
+    const area = screen.getPrimaryDisplay().workArea;
+    const bounds = { x: Math.round(area.x + (area.width - pill.width) / 2), y: area.y + pill.top, width: pill.width, height: pill.height };
+    // Out of the way of the control Orbit is about to use.
+    if (points.some(point => covers(bounds, point))) bounds.y = area.y + area.height - pill.height - pill.top;
+    if (!this.pill || this.pill.isDestroyed()) {
+      const window = this.pill = this.overlay(pill);
+      window.setBounds(bounds);
+      void window.loadURL(this.origin + '/?drive-companion=pill').then(() => {
+        if (window.isDestroyed() || this.pill !== window) return;
+        window.showInactive();
+        if (this.latest) window.webContents.send('orbit:driveView', this.latest, this.look());
+      }).catch(() => undefined);
+      return;
+    }
+    if (this.pill.getBounds().y !== bounds.y) { this.hover(false, true); this.pill.setBounds(bounds); }
+    this.pill.webContents.send('orbit:driveView', view, this.look());
   }
 
   private place(window: BrowserWindow, avoid?: DriveOverlayPoints) {
@@ -51,11 +89,7 @@ export class DriveCompanion {
     const top = area.y + 16, bottom = area.y + area.height - height - 16;
     const current = window.isVisible() ? window.getBounds() : { x: right, y: bottom, width, height };
     if (avoid) {
-      // Only the overlay uses DIPs. Never round-trip an input target through Electron.
-      const points = (Array.isArray(avoid) ? avoid : [avoid]).map(point => screen.screenToDipPoint(point));
-      const covers = (bounds: Electron.Rectangle, point: Electron.Point) =>
-        point.x >= bounds.x - 12 && point.x < bounds.x + bounds.width + 12 &&
-        point.y >= bounds.y - 12 && point.y < bounds.y + bounds.height + 12;
+      const points = dips(avoid);
       const hit = points.find(point => covers(current, point));
       if (hit) {
         this.hover(false);
@@ -75,6 +109,7 @@ export class DriveCompanion {
   update(view: DriveView, avoid?: DriveOverlayPoints) {
     this.latest = view;
     clearTimeout(this.hideTimer);
+    this.updatePill(view, avoid ? dips(avoid) : []);
     const window = this.window && !this.window.isDestroyed() ? this.window : this.create();
     if ((avoid || !window.isVisible()) && !this.place(window, avoid)) return;
     void this.loading?.then(() => {
@@ -110,19 +145,21 @@ export class DriveCompanion {
 
   /** Replay after the lazy renderer has subscribed, even if the first view arrived during loading. */
   ready() {
-    if (this.latest && this.window && !this.window.isDestroyed())
-      this.window.webContents.send('orbit:driveView', this.latest, this.look());
+    if (!this.latest) return;
+    for (const window of [this.window, this.pill])
+      if (window && !window.isDestroyed()) window.webContents.send('orbit:driveView', this.latest, this.look());
   }
 
   /** Clicks reach the window only while the pointer is over its buttons. */
-  hover(over: boolean) {
+  hover(over: boolean, pill = false) {
     const ended = this.latest?.state === 'finished' || this.latest?.state === 'stopped';
-    this.window?.setIgnoreMouseEvents(ended || !over, { forward: true });
+    (pill ? this.pill : this.window)?.setIgnoreMouseEvents(ended || !over, { forward: true });
   }
 
   close() {
     clearTimeout(this.hideTimer);
     this.window?.destroy();
-    this.window = undefined;
+    this.pill?.destroy();
+    this.window = this.pill = undefined;
   }
 }

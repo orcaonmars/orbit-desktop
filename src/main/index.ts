@@ -53,6 +53,7 @@ import { Dictation } from './dictation';
 import { DriveSession } from './drive/session';
 import { isScreenQuestion, questionAllowed, screenMessages } from './drive/question';
 import { DriveCompanion } from './drive/companion';
+import { setFrameAccent } from './drive/frame';
 import { DriveLauncher, launcherOptions } from './drive/launcher';
 import { driveApps } from './drive/apps';
 import type { DriveRequest } from '../drive-types';
@@ -273,6 +274,7 @@ let quickActive: string | undefined;
 let quickLast: string | undefined;
 const dictation = new Dictation();
 const companion = new DriveCompanion(origin, () => ({ theme: state.theme, accent: state.accent, reduceMotion: state.reduceMotion }));
+setFrameAccent(() => state.accent);
 const driveLauncher = new DriveLauncher((key, action) => globalShortcut.register(key, action), key => globalShortcut.unregister(key),
   async (open, stop) => {
     const icon = await app.getFileIcon(process.execPath, { size: 'small' });
@@ -1813,7 +1815,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('drivePresented', id => companion.acknowledge(id), 'companion');
   channel('driveCompanionReady', () => companion.ready(), 'companion');
   channel('driveControl', (action, id) => drive.control(action, id), 'companion');
-  channel('driveCompanionHover', over => companion.hover(over === true), 'companion');
+  channel('driveCompanionHover', (over, pill) => companion.hover(over === true, pill === true), 'companion');
   channel('driveTasks', async value => {
     if (typeof value !== 'boolean') throw new Error('Choose on or off.');
     if (value && process.platform !== 'win32') throw new Error('Drive needs Windows.');
