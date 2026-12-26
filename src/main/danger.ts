@@ -86,6 +86,8 @@ const list = (text: string) => new Set(text.split(' '));
 const plain = (text: string): Word => ({ text, quoted: false });
 /** Words joined for a second program to read again. */
 const joined = (words: readonly Word[]) => words.map(({ text }) => /\s/.test(text) && !text.includes('"') ? '"' + text + '"' : text).join(' ');
+/** A command that a program hands to a shell. One word is the whole command line, as with `git submodule foreach 'git push -f'`. */
+const commandLine = (words: readonly Word[]) => words.length === 1 ? words[0].text : joined(words);
 
 const shims = /^(npm|npx|pnpm|pnpx|yarn|bun|bunx|rimraf|prisma|knex|sequelize|typeorm|supabase|wrangler|docker|kubectl|flyway|liquibase|rails|rake)\.(?:cmd|bat)$/;
 /** The program a word starts, without its folder or Windows ending. */
@@ -355,8 +357,9 @@ function walkOf(stage: Stage | undefined, context: Context): Walk | undefined {
     return context.line.walks.get(variable(words[0])) ?? (source.parts.length ? walkOf(source.parts.at(-1), context) : undefined);
   }
   const args = words.slice(1);
+  if (name === 'fd') return fdWalk(args, context);
   const { dialect } = context;
-  const search = name === 'find' || name === 'fd';
+  const search = name === 'find';
   const start = name === 'find' ? args.findIndex((arg, index) => /^[-(!]/.test(arg) && !/^-[HLP]$/.test(arg) && index >= 0) : -1;
   const folders = (start < 0 ? args : args.slice(0, start)).filter((item, index, all) => !/^-/.test(item) && !(dialect !== 'sh' && /^\/[a-z](?::|$)/i.test(item))
     && !/^-(?:filter|include|exclude|depth|name|type|e|E|t|maxdepth|mindepth|attributes|erroraction|ea)$/i.test(all[index - 1] ?? ''));
@@ -370,6 +373,27 @@ function walkOf(stage: Stage | undefined, context: Context): Walk | undefined {
   // Leaving `.git` out is not the same as asking for it.
   walk.git ||= args.some((arg, index) => /(?:^|[\\/])\.git$/i.test(arg) && !/^(?:-exclude|-prune)$/i.test(args[index - 1] ?? '') && !/^(?:!|-not)$/.test(args[index - 2] ?? ''));
   return walk;
+}
+
+const fdValues = /^(?:-e|--extension|-t|--type|-E|--exclude|-d|--max-depth|--min-depth|--exact-depth|-S|--size|--changed-within|--changed-before|-o|--owner|-j|--threads|--base-directory|--path-separator|-c|--color|--search-path|--format|--and|--ignore-file|--max-results)$/;
+/** What `fd` lists. Its first word is a pattern and the rest are folders. It goes into folders, and sees hidden names only when told to. */
+function fdWalk(args: readonly string[], context: Context): Walk {
+  const cut = args.findIndex(arg => /^(?:-x|-X|--exec|--exec-batch)$/.test(arg));
+  const own = cut < 0 ? args : args.slice(0, cut);
+  const [pattern = '', ...folders] = own.filter((arg, index) => !arg.startsWith('-') && !fdValues.test(own[index - 1] ?? ''));
+  folders.push(...own.flatMap((arg, index) => arg === '--search-path' ? [own[index + 1] ?? '.'] : /^--search-path=/.test(arg) ? [arg.slice(14)] : []));
+  if (!folders.length) folders.push('.');
+  const hidden = own.some(arg => /^(?:--hidden|--unrestricted|-[a-zA-Z]*[Hu][a-zA-Z]*)$/.test(arg));
+  const globbed = own.some(arg => /^(?:-g|--glob)$/.test(arg));
+  const kept = own.some((arg, index) => /^(?:-E|--exclude)$/.test(own[index - 1] ?? '') && glob(arg.toLowerCase(), '.git'))
+    || own.some(arg => /^--exclude=/.test(arg) && glob(arg.slice(10).toLowerCase(), '.git'));
+  const filtered = own.some(arg => /^(?:-e|--extension|-S|--size|--changed-within|--changed-before|-o|--owner|--and)$/.test(arg));
+  // A pattern that matches every name takes the folder, `.git` and all. Another one takes `.git` wherever it matches it.
+  const every = /^(?:|\.|\^|\.\*|\*)$/.test(pattern);
+  let git = false;
+  try { git = globbed ? glob(pattern.toLowerCase(), '.git') : new RegExp(pattern, 'i').test('.git'); } catch { git = true; }
+  const reaches = hidden && !kept && !filtered;
+  return { ...walkIn(folders, context, true, every && !filtered, reaches && every), git: reaches && !every && git };
 }
 
 /** The name of the variable a word is, or nothing. */
@@ -396,13 +420,17 @@ function loopWalk(loop: Stage, context: Context): Walk | undefined {
   const names = cmd ? inside?.words.map(word => word.text) ?? [] : words.slice(at + 1);
   if (!cmd && names.some(item => item.startsWith(unknown))) return names.map(item => context.line.walks.get(variable(item))).find(Boolean) ?? walkOf(loop.parts.at(-1), context);
   const all = names.filter(item => anything.test(lastPart(item)));
+  // `.*` or `.g*` spells out the dot, so it picks `.git` too.
+  const dots = cmd ? [] : names.filter(item => dotted(lastPart(item).toLowerCase(), ['.git']));
+  if (dots.length) return { ...walkIn([...all, ...dots.map(item => item.slice(0, -lastPart(item).length) || '.')], context, false, true), git: true };
   return all.length ? walkIn(all, context, false, true) : undefined;
 }
 
 /** Deleting the files another command lists. `recursive` says whether the delete itself goes into folders. */
 function deletesListed(walk: Walk, context: Context, recursive: boolean, force: boolean) {
   const wide = recursive || walk.deep;
-  if (wide && (walk.git || walk.holds && (force || walk.deep))) context.found.add('gitfolder');
+  // PowerShell needs -Force to remove a hidden item it was handed, unless it goes into the folders itself. Other shells need nothing.
+  if (wide && (walk.git || walk.holds && (force || walk.deep || context.dialect !== 'ps'))) context.found.add('gitfolder');
   if (!wide && !walk.whole) return;
   if (walk.out) context.found.add('outside');
   if (walk.unknown) context.found.add('unclear');
@@ -523,7 +551,7 @@ function git(words: readonly Word[], context: Context) {
     // A saved setting can turn a later plain command into a forced push, or into anything else.
     if (args.some((arg, at) => /^(?:alias\.|remote\..*\.(?:push|mirror)$)/i.test(arg) && args[at + 1] !== undefined)) context.found.add('hidden');
   } else if (verb === 'checkout' || verb === 'switch') context.switched = true;
-  else if (verb === 'submodule' && args[0] === 'foreach') runText(joined(rest.slice(args[1] === '--recursive' ? 2 : 1)), 'sh', context);
+  else if (verb === 'submodule' && args[0] === 'foreach') runText(commandLine(rest.slice(args[1] === '--recursive' ? 2 : 1)), 'sh', context);
   else if (verb === 'bisect' && args[0] === 'run') launch(rest.slice(1), context);
   else if (verb === 'rebase') {
     args.forEach((arg, at) => {
@@ -724,17 +752,32 @@ function follow(words: readonly Word[], context: Context, stage: Stage): void {
     return again(rest.slice(index));
   }
 
-  if (/^(?:nohup|setsid|command|builtin|exec|doas|winpty|cross-env|busybox|call|unbuffer|caffeinate|stdbuf)$/.test(name)) {
+  if (/^(?:nohup|setsid|command|builtin|exec|doas|winpty|cross-env|busybox|call|unbuffer|caffeinate|stdbuf|unshare|firejail)$/.test(name)) {
     if (name === 'command' && /^-v$/i.test(args[0] ?? '')) return;
     let next = afterOptions(rest, none);
     while (/^\w+=/.test(next[0]?.text ?? '')) next = next.slice(1);
     return again(next);
   }
   if (/^g?sudo$/.test(name)) return again(afterOptions(rest, list('-u --user -g --group -h --host -p --prompt -C -T -r -t')));
+  // These run the command after their own options, or the text after `-c`.
+  const given = args.findIndex(arg => /^(?:-c|--command)$/.test(arg)), inline = given >= 0 ? args[given + 1] : /^--command=(.*)$/s.exec(args.find(arg => arg.startsWith('--command=')) ?? '')?.[1];
+  if (/^(?:su|script|runuser|flock)$/.test(name) && inline !== undefined) return runText(inline, 'sh', context);
+  if (/^[sl]trace$/.test(name)) return again(afterOptions(rest, list('-o -e -p -s -u -E -a -b -I -P -S -X -O')));
+  if (name === 'xvfb-run') return again(afterOptions(rest, list('-n --server-num -s --server-args -f --auth-file -e --error-file -w --wait -p --xauth-protocol')));
+  if (name === 'runuser') return again(afterOptions(rest, list('-u --user -g --group -G --supp-group -s --shell -w --whitelist-environment')));
+  // `flock FILE COMMAND`: the first word after its options is the lock.
+  if (name === 'flock') return again(afterOptions(rest, list('-w --timeout -E --conflict-exit-code')).slice(1));
+  // Inside another root, paths name other files, but a push is still a push.
+  if (name === 'chroot') return launch(afterOptions(rest, list('--userspec --groups')).slice(1), { ...context, root: undefined, base: undefined }, stage);
   if (name === 'source' || name === '.' && dialect !== 'cmd') { if (args.some(has)) unreadable(context); return; }
   if (name === 'env') {
-    const split = args.findIndex(arg => /^(?:-S|--split-string)$/.test(arg));
-    if (split >= 0) return runText(joined(rest.slice(split + 1)), 'sh', context);
+    const split = args.findIndex(arg => /^(?:-S|--split-string(?:=|$))/.test(arg));
+    if (split >= 0) {
+      // Its text, in the next word or the same one (`-S'git push -f'`), is split into words. The words after it are added as they are.
+      const attached = /^(?:-S|--split-string=)(.+)$/s.exec(args[split])?.[1];
+      const line = attached ?? rest[split + 1]?.text ?? '';
+      return runText([line, joined(rest.slice(split + (attached === undefined ? 2 : 1)))].join(' ').trim(), 'sh', context);
+    }
     let next = afterOptions(rest, list('-u --unset -C --chdir'));
     while (/^\w+=/.test(next[0]?.text ?? '')) next = next.slice(1);
     return again(next);
@@ -776,7 +819,7 @@ function follow(words: readonly Word[], context: Context, stage: Stage): void {
     if (index < 0) return standardInput(stage, 'cmd', context);
     const tail = /\/[ckr](.*)$/is.exec(args[index])![1];
     const inner = [...(tail ? [plain(tail)] : []), ...rest.slice(index + 1)];
-    return runText(inner.length === 1 ? inner[0].text : joined(inner), 'cmd', context);
+    return runText(commandLine(inner), 'cmd', context);
   }
   if (name === 'powershell' || name === 'pwsh') return powershell(name, args, stage, context);
   if (shells.has(name)) {
@@ -816,9 +859,12 @@ function follow(words: readonly Word[], context: Context, stage: Stage): void {
     args.forEach((arg, at) => {
       if (!/^(?:-exec|-execdir|-ok|-okdir|-x|-X|--exec|--exec-batch)$/.test(arg)) return;
       const end = args.findIndex((item, index) => index > at && /^(?:;|\+)$/.test(item));
-      const places = name === 'find' ? args.slice(0, args.findIndex(item => /^[-(!]/.test(item))) : [];
+      const inner = rest.slice(at + 1, end < 0 ? undefined : end);
+      // Each name fd finds stands in for `{}` and its variants, as with xargs.
+      if (name === 'fd') return launch(inner.map(word => /^\{\/?\/?\.?\}$/.test(word.text) ? plain('{}') : word), context, { words: [], call: false, methods: [], files: [], parts: [], from: stage });
+      const places = args.slice(0, args.findIndex(item => /^[-(!]/.test(item)));
       // `{}` is something below the folders searched.
-      launch(rest.slice(at + 1, end < 0 ? undefined : end).flatMap(word => word.text.includes('{}') ? (places.length ? places : ['.']).map(item => plain(item.replace(/\/+$/, '') + '/{}')) : [word]), context);
+      launch(inner.flatMap(word => word.text.includes('{}') ? (places.length ? places : ['.']).map(item => plain(item.replace(/\/+$/, '') + '/{}')) : [word]), context);
     });
     return name === 'find' ? deletes(name, rest, stage, context) : undefined;
   }
@@ -1023,7 +1069,8 @@ export function programDangers(command: string, args: readonly string[], directo
   return collect((found, line) => launch([command, ...args].map(plain), { found, line, root: directory, base: known ? directory : undefined, dialect: 'sh', depth: 0 }));
 }
 
-const commandKey = /^(?:commands?|cmd|commandline|script|shell|exec|program|executable|run)$/;
+const commandKey = /^(?:commands?|cmd|cmdline|commandline|script|shell|exec|program|executable|run)$/;
+const codeKey = /^(?:code|source|snippet|program)$/;
 const sqlKey = /^(?:sql|query|queries|statements?)$/;
 const nameParts = (name: string) => name.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase().split(/[^a-z0-9]+/);
 const label = (key: string) => key.toLowerCase().replace(/[^a-z]/g, '');
@@ -1035,7 +1082,9 @@ const label = (key: string) => key.toLowerCase().replace(/[^a-z]/g, '');
  */
 export function toolDangers(tool: string, input: unknown, directory?: string): Danger[] {
   const names = nameParts(tool);
-  const runs = names.some(part => /^(?:run|exec|execute|shell|bash|sh|terminal|powershell|pwsh|cmd|command|console|spawn|ssh)$/.test(part));
+  // `interact_with_process` and `tmux_send_keys` type into a shell that is already running.
+  const runs = names.some(part => /^(?:run|exec|execute|shell|bash|sh|terminal|powershell|pwsh|cmd|command|console|spawn|ssh|process|tmux|pty|tty)$/.test(part));
+  const evaluates = runs || names.some(part => /^(?:python|py|python3|node|nodejs|javascript|js|typescript|ts|deno|bun|ruby|php|perl|repl|interpreter|eval|evaluate|jupyter|notebook|kernel)$/.test(part));
   const queries = names.some(part => /^(?:sql|query|queries|db|database|postgres|postgresql|mysql|sqlite|mariadb|execute)$/.test(part));
   return collect(found => {
     const text = (value: string, key: string) => {
@@ -1044,6 +1093,10 @@ export function toolDangers(tool: string, input: unknown, directory?: string): D
         for (const dialect of ['ps', 'cmd', 'sh'] as const) {
           for (const danger of commandDangers(value, directory, dialect, false)) if (isCommand || danger !== 'hidden') found.add(danger);
         }
+      }
+      // Code for an interpreter: what it starts, deletes or sends to a database.
+      if (codeKey.test(key) && evaluates) {
+        for (const danger of programDangers('python', ['-c', value], directory, false)) if (danger !== 'hidden') found.add(danger);
       }
       if (sqlKey.test(key) || queries || isCommand) {
         const sql = sqlText(value);

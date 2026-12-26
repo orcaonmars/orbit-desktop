@@ -132,6 +132,81 @@ describe('request parsing edges', () => {
   });
 });
 
+describe('what a phone can send', () => {
+  const capped = (spendCapUsd: unknown) => ({ id: 3, type: 'fleet.startCappedText', goal: 'Fix tests', model: 'm', spendCapUsd });
+  it('takes a spending cap only as a number from US$0.01 to US$1000', () => {
+    for (const cap of [0.01, 5, 1000]) expect(request(capped(cap))).toMatchObject({ spendCapUsd: cap });
+    for (const cap of ['5', '1000', null, true, 0, 0.009, 1000.01, -1, [5], { usd: 5 }]) expect(refused(capped(cap)), JSON.stringify(cap)).toBe('bad-request');
+    const shared = { id: 4, type: 'fleet.startShared', folder: 'f1', folderName: 'Project', goal: 'g', model: 'm' };
+    expect(request({ ...shared, spendCapUsd: 2 })).toMatchObject({ spendCapUsd: 2 });
+    for (const cap of ['2', 0, 5000]) expect(refused({ ...shared, spendCapUsd: cap })).toBe('bad-request');
+    expect(refused({ id: 5, type: 'fleet.start', goal: 'g', model: 'm', spendCapUsd: 5 })).toBe('bad-request');
+  });
+
+  it('refuses text that is not UTF-8, and JSON that is not one object', () => {
+    const title = (bytes: number[]) => Buffer.concat([Buffer.from('{"id":1,"type":"chats.put","chat":"g","title":"Garden'), Buffer.from(bytes), Buffer.from('","messages":[]}')]);
+    expect(parseRequest(title([0xc3, 0xa9]))).toMatchObject({ title: 'Gardené' });
+    expect(() => parseRequest(title([0xff]))).toThrow(ProtocolError);
+    for (const raw of [Buffer.from([0x7b, 0xff, 0x7d]), Buffer.from('[1]'), Buffer.from('null'), Buffer.from('"hello"'), Buffer.from('{"id":1')]) {
+      expect(() => parseRequest(raw)).toThrow(ProtocolError);
+    }
+  });
+
+  it('refuses a chat with a broken message, a repeated id or one named __proto__', () => {
+    const put = (messages: unknown) => ({ id: 6, type: 'chats.put', chat: 'garden', title: 'Garden', messages });
+    const one = { id: 'u1', role: 'user', text: 'Hi' };
+    expect(request(put([one]))).toMatchObject({ messages: [one] });
+    for (const messages of [[null], [[one]], ['text'], [one, one], [{ ...one, id: '__proto__' }], [{ ...one, role: 'system' }], [{ ...one, stopped: false }], 'messages']) {
+      expect(refused(put(messages)), JSON.stringify(messages)).toBe('bad-request');
+    }
+  });
+
+  it('raises a cap only by a whole amount from 1 to 1,000,000,000 millionths', () => {
+    const raise = (fields: object) => ({ id: 8, type: 'fleet.lead.act', run: 'r1', action: 'raise', task: 2, addMicros: 5, ...fields });
+    expect(request(raise({}))).toMatchObject({ task: 2, raise: { addMicros: 5 } });
+    expect(request(raise({ addMicros: 1_000_000_000, runCapMicros: 1_000_000_000 }))).toMatchObject({ raise: { addMicros: 1_000_000_000, runCapMicros: 1_000_000_000 } });
+    for (const fields of [{ addMicros: 0 }, { addMicros: 1_000_000_001 }, { addMicros: 1.5 }, { addMicros: '5' }, { runCapMicros: 0 }, { runCapMicros: 1_000_000_001 },
+      { task: 0 }, { task: 13 }, { note: 'more' }, { picks: true }, { model: 1 }, { revision: 'r' }]) expect(refused(raise(fields)), JSON.stringify(fields)).toBe('bad-request');
+    // Other actions take no amounts.
+    expect(refused({ id: 9, type: 'fleet.lead.act', run: 'r1', action: 'stop', addMicros: 5 })).toBe('bad-request');
+    expect(refused({ id: 9, type: 'fleet.lead.act', run: 'r1', action: 'stop', picks: true })).toBe('bad-request');
+    expect(request({ id: 9, type: 'fleet.lead.act', run: 'r1', action: 'approve', revision: 'v1', picks: true })).toMatchObject({ picks: true });
+  });
+
+  it('sends back a file line from 1 to 1,000,000', () => {
+    const back = (line: unknown) => ({ id: 10, type: 'fleet.lead.act', run: 'r1', action: 'send-back', file: 'src/a.ts', line, note: 'Fix this' });
+    for (const line of [1, 1_000_000]) expect(request(back(line))).toMatchObject({ line });
+    for (const line of [0, 1_000_001, 2.5]) expect(refused(back(line)), String(line)).toBe('bad-request');
+  });
+
+  it('answers an approval only with true or false, and a risk only when it is confirmed in words', () => {
+    for (const type of ['fleet.decide', 'step.decide']) {
+      const ask = (fields: object) => ({ id: 11, type, task: 't1', ...(type === 'fleet.decide' ? { approval: 'a1' } : { step: 's1' }), approve: true, ...fields });
+      expect(request(ask({}))).toMatchObject({ type, approve: true });
+      expect(request(ask({}))).not.toHaveProperty('confirmRisk');
+      expect(request(ask({ approve: false, confirmRisk: true }))).toMatchObject({ approve: false, confirmRisk: true });
+      for (const fields of [{ approve: 'true' }, { approve: 1 }, { approve: null }, { confirmRisk: 'yes' }, { confirmRisk: 1 }, { confirmRisk: null }]) {
+        expect(refused(ask(fields)), type + ' ' + JSON.stringify(fields)).toBe('bad-request');
+      }
+    }
+    expect(refused({ id: 12, type: 'fleet.decide', task: 't1', approval: 'a1', approve: true, always: true })).toBe('bad-request');
+  });
+
+  it('starts work in a shared folder with a turn limit and time budget in range', () => {
+    const shared = (fields: object) => ({ id: 13, type: 'fleet.startShared', folder: 'f1', folderName: 'Project', goal: 'g', model: 'm', ...fields });
+    expect(request(shared({ maxTurns: 1, budgetHours: 0.25 }))).toMatchObject({ maxTurns: 1, budgetHours: 0.25 });
+    for (const fields of [{ maxTurns: 0 }, { maxTurns: 1.5 }, { maxTurns: '3' }, { maxTurns: 1e6 }, { budgetHours: 0 }, { budgetHours: '1' }, { budgetHours: 1e6 }, { readPage: 'https://example.com' }]) {
+      expect(refused(shared(fields)), JSON.stringify(fields)).toBe('bad-request');
+    }
+  });
+
+  it('sends back only tasks 1 to 12', () => {
+    const back = (task: unknown) => ({ id: 7, type: 'fleet.lead.act', run: 'r1', action: 'send-back', task, note: 'Again' });
+    for (const task of [1, 12]) expect(request(back(task))).toMatchObject({ task });
+    for (const task of [0, 13, 1.5, '1']) expect(refused(back(task)), String(task)).toBe('bad-request');
+  });
+});
+
 describe('pairing code edges', () => {
   const offer = { name: '桌面 PC', key: Buffer.alloc(32, 9), pairing: 'p1', code: '123456', hosts: ['192.168.0.2', 'fe80::1'], port: 18813, expires: 99 };
 
@@ -148,6 +223,11 @@ describe('pairing code edges', () => {
     const body = (value: unknown) => qrPrefix + Buffer.from(JSON.stringify(value)).toString('base64url');
     expect(() => decodeQr(body({ v: 2, k: '', i: '', c: '', h: [], p: 1 }))).toThrow(/damaged/);
     expect(() => decodeQr(body({ v: 1, k: '', i: '', c: '', h: 'host', p: 1 }))).toThrow(/damaged/);
+    const good = { v: 1, k: 'a', i: 'p', c: '1', h: [], p: 1 };
+    expect(decodeQr(body(good))).toMatchObject({ pairing: 'p', code: '1', port: 1 });
+    for (const [field, value] of [['k', 5], ['i', null], ['c', 123456], ['p', '18813'], ['h', undefined]] as const) {
+      expect(() => decodeQr(body({ ...good, [field]: value })), field).toThrow(/damaged/);
+    }
   });
 
   it('binds the proof to the pairing id and the order of the keys', () => {

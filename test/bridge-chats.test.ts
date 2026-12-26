@@ -203,6 +203,17 @@ describe('taking a version from the phone', () => {
     expect(() => pc.sync.get('long')).toThrow('too long');
     expect(pc.sync.choices()[1]).toMatchObject({ synced: true, tooLong: true });
   });
+
+  it('marks only a synced chat as too long, and syncs one right at the limits', async () => {
+    const pc = desk([chat('long', [turn('u1', 'user', 'x'.repeat(chatSyncLimits.text + 1))]), chat('edge', [turn('u1', 'user', 'x'.repeat(chatSyncLimits.text))])]);
+    expect(pc.sync.choices()[0]).not.toHaveProperty('tooLong');
+    await pc.sync.choose('edge', true);
+    expect(pc.sync.get('edge').messages[0].text).toHaveLength(chatSyncLimits.text);
+    const many = Array.from({ length: chatSyncLimits.messages }, (_, index) => turn('m' + index, index % 2 ? 'assistant' : 'user', 'ok'));
+    const full = desk([chat('full', many), chat('over', [...many, turn('m-last', 'user', 'one more')])]);
+    await full.sync.choose('full', true);
+    await expect(full.sync.choose('over', true)).rejects.toThrow('too long');
+  });
 });
 
 describe('requests', () => {
