@@ -179,6 +179,27 @@ describe('what a phone can send', () => {
     for (const line of [0, 1_000_001, 2.5]) expect(refused(back(line)), String(line)).toBe('bad-request');
   });
 
+  it('answers an approval only with true or false, and a risk only when it is confirmed in words', () => {
+    for (const type of ['fleet.decide', 'step.decide']) {
+      const ask = (fields: object) => ({ id: 11, type, task: 't1', ...(type === 'fleet.decide' ? { approval: 'a1' } : { step: 's1' }), approve: true, ...fields });
+      expect(request(ask({}))).toMatchObject({ type, approve: true });
+      expect(request(ask({}))).not.toHaveProperty('confirmRisk');
+      expect(request(ask({ approve: false, confirmRisk: true }))).toMatchObject({ approve: false, confirmRisk: true });
+      for (const fields of [{ approve: 'true' }, { approve: 1 }, { approve: null }, { confirmRisk: 'yes' }, { confirmRisk: 1 }, { confirmRisk: null }]) {
+        expect(refused(ask(fields)), type + ' ' + JSON.stringify(fields)).toBe('bad-request');
+      }
+    }
+    expect(refused({ id: 12, type: 'fleet.decide', task: 't1', approval: 'a1', approve: true, always: true })).toBe('bad-request');
+  });
+
+  it('starts work in a shared folder with a turn limit and time budget in range', () => {
+    const shared = (fields: object) => ({ id: 13, type: 'fleet.startShared', folder: 'f1', folderName: 'Project', goal: 'g', model: 'm', ...fields });
+    expect(request(shared({ maxTurns: 1, budgetHours: 0.25 }))).toMatchObject({ maxTurns: 1, budgetHours: 0.25 });
+    for (const fields of [{ maxTurns: 0 }, { maxTurns: 1.5 }, { maxTurns: '3' }, { maxTurns: 1e6 }, { budgetHours: 0 }, { budgetHours: '1' }, { budgetHours: 1e6 }, { readPage: 'https://example.com' }]) {
+      expect(refused(shared(fields)), JSON.stringify(fields)).toBe('bad-request');
+    }
+  });
+
   it('sends back only tasks 1 to 12', () => {
     const back = (task: unknown) => ({ id: 7, type: 'fleet.lead.act', run: 'r1', action: 'send-back', task, note: 'Again' });
     for (const task of [1, 12]) expect(request(back(task))).toMatchObject({ task });
