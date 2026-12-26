@@ -21,6 +21,8 @@ export interface ReviewCase {
   check: (file: Exports) => unknown;
 }
 
+export type ReviewTask = Omit<ReviewCase, 'check'>;
+
 export const reviewCases: ReviewCase[] = [
   {
     id: 'page-end',
