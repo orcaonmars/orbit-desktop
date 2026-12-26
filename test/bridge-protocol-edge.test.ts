@@ -132,6 +132,42 @@ describe('request parsing edges', () => {
   });
 });
 
+describe('what a phone can send', () => {
+  const capped = (spendCapUsd: unknown) => ({ id: 3, type: 'fleet.startCappedText', goal: 'Fix tests', model: 'm', spendCapUsd });
+  it('takes a spending cap only as a number from US$0.01 to US$1000', () => {
+    for (const cap of [0.01, 5, 1000]) expect(request(capped(cap))).toMatchObject({ spendCapUsd: cap });
+    for (const cap of ['5', '1000', null, true, 0, 0.009, 1000.01, -1, [5], { usd: 5 }]) expect(refused(capped(cap)), JSON.stringify(cap)).toBe('bad-request');
+    const shared = { id: 4, type: 'fleet.startShared', folder: 'f1', folderName: 'Project', goal: 'g', model: 'm' };
+    expect(request({ ...shared, spendCapUsd: 2 })).toMatchObject({ spendCapUsd: 2 });
+    for (const cap of ['2', 0, 5000]) expect(refused({ ...shared, spendCapUsd: cap })).toBe('bad-request');
+    expect(refused({ id: 5, type: 'fleet.start', goal: 'g', model: 'm', spendCapUsd: 5 })).toBe('bad-request');
+  });
+
+  it('refuses text that is not UTF-8, and JSON that is not one object', () => {
+    const title = (bytes: number[]) => Buffer.concat([Buffer.from('{"id":1,"type":"chats.put","chat":"g","title":"Garden'), Buffer.from(bytes), Buffer.from('","messages":[]}')]);
+    expect(parseRequest(title([0xc3, 0xa9]))).toMatchObject({ title: 'Gardené' });
+    expect(() => parseRequest(title([0xff]))).toThrow(ProtocolError);
+    for (const raw of [Buffer.from([0x7b, 0xff, 0x7d]), Buffer.from('[1]'), Buffer.from('null'), Buffer.from('"hello"'), Buffer.from('{"id":1')]) {
+      expect(() => parseRequest(raw)).toThrow(ProtocolError);
+    }
+  });
+
+  it('refuses a chat with a broken message, a repeated id or one named __proto__', () => {
+    const put = (messages: unknown) => ({ id: 6, type: 'chats.put', chat: 'garden', title: 'Garden', messages });
+    const one = { id: 'u1', role: 'user', text: 'Hi' };
+    expect(request(put([one]))).toMatchObject({ messages: [one] });
+    for (const messages of [[null], [[one]], ['text'], [one, one], [{ ...one, id: '__proto__' }], [{ ...one, role: 'system' }], [{ ...one, stopped: false }], 'messages']) {
+      expect(refused(put(messages)), JSON.stringify(messages)).toBe('bad-request');
+    }
+  });
+
+  it('sends back only tasks 1 to 12', () => {
+    const back = (task: unknown) => ({ id: 7, type: 'fleet.lead.act', run: 'r1', action: 'send-back', task, note: 'Again' });
+    for (const task of [1, 12]) expect(request(back(task))).toMatchObject({ task });
+    for (const task of [0, 13, 1.5, '1']) expect(refused(back(task)), String(task)).toBe('bad-request');
+  });
+});
+
 describe('pairing code edges', () => {
   const offer = { name: '桌面 PC', key: Buffer.alloc(32, 9), pairing: 'p1', code: '123456', hosts: ['192.168.0.2', 'fe80::1'], port: 18813, expires: 99 };
 
