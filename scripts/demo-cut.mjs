@@ -21,6 +21,8 @@ export function captions({ width, height, shots }, language) {
 }
 /** Cuts the top off, fits the picture above the band and draws the captions. */
 export function filter({ width, height }, top) {
+  // The crop filter can round an odd offset down for 4:2:0 video. Keep that last status bar pixel out.
+  top += top % 2;
   const space = height - band;
   return `crop=iw:ih-${top}:0:${top},scale=${width}:${space}:force_original_aspect_ratio=decrease:force_divisible_by=2,`
     + `pad=${width}:${height}:(ow-iw)/2:(${space}-ih)/2:color=0x0b0c0e,setsar=1,fps=30,ass=captions.ass`;
@@ -30,6 +32,7 @@ function main([name, language, recording, result, ...rest]) {
   const cut = Object.hasOwn(cuts, name ?? '') && cuts[name], top = rest.length ? Number(rest[1]) : 0;
   if (!cut || !Object.hasOwn(fonts, language ?? '') || !result || rest.length && (rest.length !== 2 || rest[0] !== '--top') || !Number.isInteger(top) || top < 0)
     throw new Error('Use: node scripts/demo-cut.mjs <' + Object.keys(cuts).join('|') + '> <' + Object.keys(fonts).join('|') + '> <recording> <result.mp4> [--top <pixels>]');
+  if (name === 'android' && !top) throw new Error('Measure the phone status bar and use --top with its height in pixels.');
   if (existsSync(result)) throw new Error(result + ' already exists. Choose another name.');
   const run = (program, args, options) => {
     const { status, stdout, error } = spawnSync(program, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], ...options });

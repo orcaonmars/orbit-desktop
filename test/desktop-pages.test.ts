@@ -88,6 +88,18 @@ it('describes the built-in connections and the actual local download', () => {
   expect(text('docs/FAQ.md')).toContain('PAIRING.md');
 });
 
+it('links the phone settings and keeps the verification commands in the fact sheet current', () => {
+  const faq = text('docs/FAQ.md');
+  for (const path of ['Never auto sleeping apps', 'Orbit > Battery > Unrestricted', 'Permissions > Background autostart', 'Orbit > No restrictions']) {
+    expect(faq).toContain(path);
+  }
+  const facts = text('docs/launch/FACTS.md');
+  for (const command of ['Get-FileHash <file>', 'sha256sum <file>', 'gh attestation verify <file> -R orcaonmars/orbit-desktop']) {
+    expect(facts).toContain(command);
+    expect(text('.github/release-notes-template.md')).toContain(command);
+  }
+});
+
 it('keeps the pictures light, at one size and without notes about who made them', () => {
   const png = (file: string) => {
     const data = readFileSync(file), kinds: string[] = [];

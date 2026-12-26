@@ -1,7 +1,5 @@
 # Facts and links
 
-Numbers and links only, for looking things up. Measured on December 23, 2026. Update them from a green run on `main` before a release.
-
 | | Orbit Desktop | Orbit for Android |
 | --- | --- | --- |
 | Version | 0.3.0 | 1.2.0 |
@@ -9,31 +7,27 @@ Numbers and links only, for looking things up. Measured on December 23, 2026. Up
 | Platforms | Windows x64, Linux x64 (`.deb`) | Android 8.0 and later |
 | Languages | English, Simplified Chinese | English, Simplified Chinese |
 | Orbit account | none | none |
-| Unit and integration tests passed | [5,277](https://github.com/orcaonmars/orbit-desktop/actions/runs/51431404539) (32 skipped) | [4,421](https://github.com/orcaonmars/Orbit/actions/runs/51436071864) (2 skipped) |
-| Accessibility check | 96 screens, 0 problems | none |
+| Test date (UTC) | [2026-12-26](https://github.com/orcaonmars/orbit-desktop/actions/runs/51869944117) | [2026-12-25](https://github.com/orcaonmars/Orbit/actions/runs/51810021208) |
+| Unit and integration tests passed | 6,379 | 4,941 |
+| Skipped | 33 | 2 |
+| Accessibility check (2026-12-23) | 96 screens, 0 problems | none |
 
-## File sizes
+## Test builds
 
-From test builds. 1 MB is 1,000,000 bytes.
+| File | Size (1 MB = 1,000,000 bytes) | Date |
+| --- | --- | --- |
+| Android 1.2.0, unsigned APK | [7,290,868 bytes](https://github.com/orcaonmars/Orbit/actions/runs/51810021208/job/160172615203) | 2026-12-25 |
+| `Orbit-Setup-0.3.0-x64.exe` | 150.0 MB | 2026-12-23 |
+| `Orbit-Portable-0.3.0-x64.zip` | 149.9 MB | 2026-12-23 |
+| `orbit-desktop_0.3.0_amd64.deb` | 101.3 MB | 2026-12-23 |
 
-| File | Size |
-| --- | --- |
-| `Orbit-Android-1.2.0.apk` | 5.2 MB |
-| `Orbit-Setup-0.3.0-x64.exe` | 150.0 MB |
-| `Orbit-Portable-0.3.0-x64.zip` | 149.9 MB |
-| `orbit-desktop_0.3.0_amd64.deb` | 101.3 MB |
+## Providers
 
-## Model services
-
-- **With a key, both apps:** OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI
-- **On your own PC, both apps:** LM Studio, Ollama
-- **Your own server, both apps:** OpenAI-compatible
-- **Your own server, Android:** Anthropic-compatible, self-hosted relay
-- **Plan sign-in, desktop:** ChatGPT, through the official CLI
-
-## Agent programs a Fleet task can start, desktop
-
-Each one is installed and signed in by you: Claude Code, Gemini CLI, OpenCode, Copilot CLI, and any other program that speaks the [Agent Client Protocol](https://agentclientprotocol.com).
+- [Desktop](../PROVIDERS.md) · [Android](https://github.com/orcaonmars/Orbit/blob/main/docs/PROVIDERS.md) · 8 hosted providers · OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI
+- Local · LM Studio, Ollama
+- Custom · OpenAI-compatible
+- Android · Anthropic-compatible, self-hosted relay
+- Desktop · [Plan sign-in](../PROVIDERS.md#other-connections) · [Fleet workers](../USER-GUIDE.md#running-tasks) · [Agent Client Protocol](https://agentclientprotocol.com)
 
 ## Verify a download
 
