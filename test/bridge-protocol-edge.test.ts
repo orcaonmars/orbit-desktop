@@ -161,6 +161,24 @@ describe('what a phone can send', () => {
     }
   });
 
+  it('raises a cap only by a whole amount from 1 to 1,000,000,000 millionths', () => {
+    const raise = (fields: object) => ({ id: 8, type: 'fleet.lead.act', run: 'r1', action: 'raise', task: 2, addMicros: 5, ...fields });
+    expect(request(raise({}))).toMatchObject({ task: 2, raise: { addMicros: 5 } });
+    expect(request(raise({ addMicros: 1_000_000_000, runCapMicros: 1_000_000_000 }))).toMatchObject({ raise: { addMicros: 1_000_000_000, runCapMicros: 1_000_000_000 } });
+    for (const fields of [{ addMicros: 0 }, { addMicros: 1_000_000_001 }, { addMicros: 1.5 }, { addMicros: '5' }, { runCapMicros: 0 }, { runCapMicros: 1_000_000_001 },
+      { task: 0 }, { task: 13 }, { note: 'more' }, { picks: true }, { model: 1 }, { revision: 'r' }]) expect(refused(raise(fields)), JSON.stringify(fields)).toBe('bad-request');
+    // Other actions take no amounts.
+    expect(refused({ id: 9, type: 'fleet.lead.act', run: 'r1', action: 'stop', addMicros: 5 })).toBe('bad-request');
+    expect(refused({ id: 9, type: 'fleet.lead.act', run: 'r1', action: 'stop', picks: true })).toBe('bad-request');
+    expect(request({ id: 9, type: 'fleet.lead.act', run: 'r1', action: 'approve', revision: 'v1', picks: true })).toMatchObject({ picks: true });
+  });
+
+  it('sends back a file line from 1 to 1,000,000', () => {
+    const back = (line: unknown) => ({ id: 10, type: 'fleet.lead.act', run: 'r1', action: 'send-back', file: 'src/a.ts', line, note: 'Fix this' });
+    for (const line of [1, 1_000_000]) expect(request(back(line))).toMatchObject({ line });
+    for (const line of [0, 1_000_001, 2.5]) expect(refused(back(line)), String(line)).toBe('bad-request');
+  });
+
   it('sends back only tasks 1 to 12', () => {
     const back = (task: unknown) => ({ id: 7, type: 'fleet.lead.act', run: 'r1', action: 'send-back', task, note: 'Again' });
     for (const task of [1, 12]) expect(request(back(task))).toMatchObject({ task });
