@@ -53,7 +53,14 @@ describe('the three-language review set', () => {
     const page = await readFile('docs/REVIEW-LANGUAGES.md', 'utf8');
     expect(page).toContain('Case set ' + caseSet(languageCases) + '.');
     expect(caseSet(languageCases)).not.toBe(caseSet());
-    expect(page).toContain(output.split('\n').slice(2, 4).join('\n'));
+    const header = output.split('\n').slice(2, 4);
+    const newline = page.includes('\r\n') ? '\r\n' : '\n';
+    expect(page).toContain(header.join(newline));
     expect(withTable(page, 'sample')).toContain('<!-- results -->\nsample\n<!-- /results -->');
+    for (const eol of ['\n', '\r\n']) {
+      const checkout = page.replace(/\r?\n/g, eol);
+      expect(checkout).toContain(header.join(eol));
+      expect(withTable(checkout, output)).toContain('<!-- results -->\n' + output + '\n<!-- /results -->');
+    }
   }, 30_000);
 });
