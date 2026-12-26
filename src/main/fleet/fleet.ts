@@ -570,6 +570,12 @@ export class Fleet {
       this.#save(task);
       this.#notify();
     };
+    const accepted = (notes: string[]) => {
+      const waiting = task.guidance?.slice(notes.length);
+      if (waiting?.length) task.guidance = waiting; else delete task.guidance;
+      task.steered = [...(task.steered ?? []), ...notes].slice(-steerLimits.kept);
+      this.#save(task);
+    };
     const turn = (status: FleetTurn['status'], text = '') => {
       task.turns = [...task.turns, { index: task.turns.length + 1, at: this.#clock(), keyLabel: name, nudge, status, text: text.slice(-20_000), tokens: 0 }].slice(-200);
     };
@@ -582,10 +588,27 @@ export class Fleet {
         guidance: () => {
           const { guidance } = task;
           if (!guidance?.length) return;
-          delete task.guidance;
-          task.steered = [...(task.steered ?? []), ...guidance].slice(-steerLimits.kept);
-          this.#save(task);
+          accepted(guidance);
           return guidanceNote(guidance);
+        },
+        onGuidance: send => {
+          let sending: Promise<void> | undefined;
+          const offer = () => {
+            const notes = task.guidance;
+            if (sending || !notes?.length || !current() || signal.aborted) return;
+            // steer() appends to a new array. Notes added during the request stay queued until its answer.
+            sending = send(guidanceNote(notes)).then(received => {
+              if (!received || !current() || signal.aborted) return;
+              accepted(notes);
+              sending = undefined;
+              this.#notify();
+            });
+            // The runner reports a lost connection. Join the request before it can take any remaining notes.
+            sending.catch(() => {});
+          };
+          const unsubscribe = this.subscribe(offer);
+          offer();
+          return async () => { unsubscribe(); await sending; };
         },
         ask: (approval, blocked, gone) => new Promise(done => {
           const over = AbortSignal.any([signal, gone]);
@@ -895,8 +918,7 @@ export class Fleet {
   }
 
   /**
-   * Add the owner's guidance to a task that is still working. It reaches the model with the next
-   * turn, and stays in the task's instructions after that. A running turn is not interrupted.
+   * An agent that can take guidance now gets it during its turn. Otherwise it waits for the next turn.
    */
   steer(id: string, value: string) {
     const task = this.require(id);

@@ -340,7 +340,7 @@ Windows encrypts stored keys. On Linux, GNOME Keyring or KWallet [protects them]
 
 ### Guide a running task
 
-Open **Add guidance** on a task that is still working, write a short note such as "Keep the public API as it is", and choose **Send guidance**. The step in progress is not interrupted. The task reads your note at its next step and keeps following it after that; later guidance wins over earlier guidance. Notes that have not reached the task yet are listed under **Waiting for the next step**. To answer a question the task asked, use the answer box instead.
+Open **Add guidance** on a task that is still working, write a short note such as "Keep the public API as it is", and choose **Send guidance**. The step in progress is not interrupted. An App Server that supports live guidance can take your note during the current turn. Otherwise the task reads it on the next turn. Later guidance takes precedence. Notes that have not reached the task yet are listed under **Waiting for the next step**. To answer a question the task asked, use the answer box instead.
 
 ### Separate copies
 
@@ -374,7 +374,7 @@ A Fleet task can run Claude Code, Codex, Gemini CLI, OpenCode or Copilot CLI ins
 
 **Claude Code (your install)** runs your own `claude` program, version 2.1.207 or later, with the sign-in you made in it. Rules you set in its own settings still apply, so commands you allowed there run without asking. Settings in the project are left out. **Claude Code (your API key)** needs the `@agentclientprotocol/claude-agent-acp` adapter and an Anthropic key in **Keys**, which pays.
 
-**Codex (your install)** runs your own `codex` program through its App Server, with the sign-in you made in it. It asks before each command and each file change, on the PC or a paired phone, unless your own Codex rules allow a command. The project's Codex settings and rules are left out, and so are web search, Codex apps and plugins. Tool servers you set up in Codex still start, but Orbit declines their questions. Whether commands run in a sandbox depends on how Codex is set up. If your version can't ask Orbit first, the task says so. Update Codex, or choose **ChatGPT · Codex CLI** as the provider, which runs `codex exec` with Orbit's own tools and reviews.
+**Codex (your install)** runs your own `codex` program through its App Server, with the sign-in you made in it. It asks before each command and each file change, on the PC or a paired phone, unless your own Codex rules allow a command. The project's Codex settings and rules are left out, and so are web search, Codex apps and plugins. Tool servers you set up in Codex still start, but Orbit declines their questions. Whether commands run in a sandbox depends on how Codex is set up. If the program reports that it has no App Server, a new task uses the same installation through `codex exec` with Orbit’s tools and reviews. A crash or a failed permission check never switches a running task to another mode. Review the copy before you choose **Resume**.
 
 The agent is a separate program that runs as you. It works in a separate copy, but Orbit can't keep it there, and it can act without asking. Read **What this run can touch** before you start. When it asks, you see what it says it will do. Orbit refuses blocked commands, files outside the copy and secret files. **Make changes automatically** lets it edit ordinary files in the copy when it asks.
 
