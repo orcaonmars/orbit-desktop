@@ -223,6 +223,11 @@ describe('pairing code edges', () => {
     const body = (value: unknown) => qrPrefix + Buffer.from(JSON.stringify(value)).toString('base64url');
     expect(() => decodeQr(body({ v: 2, k: '', i: '', c: '', h: [], p: 1 }))).toThrow(/damaged/);
     expect(() => decodeQr(body({ v: 1, k: '', i: '', c: '', h: 'host', p: 1 }))).toThrow(/damaged/);
+    const good = { v: 1, k: 'a', i: 'p', c: '1', h: [], p: 1 };
+    expect(decodeQr(body(good))).toMatchObject({ pairing: 'p', code: '1', port: 1 });
+    for (const [field, value] of [['k', 5], ['i', null], ['c', 123456], ['p', '18813'], ['h', undefined]] as const) {
+      expect(() => decodeQr(body({ ...good, [field]: value })), field).toThrow(/damaged/);
+    }
   });
 
   it('binds the proof to the pairing id and the order of the keys', () => {
