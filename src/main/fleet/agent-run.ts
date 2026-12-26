@@ -14,6 +14,8 @@ export interface AgentHooks {
   latest(text: string): void;
   /** Guidance the owner added since the last message, if any. */
   guidance(): string | undefined;
+  /** Offer pending notes to a running turn. Only an acknowledged batch leaves the queue. Unsubscribe before the next turn. */
+  onGuidance(send: (text: string) => Promise<boolean>): () => Promise<void>;
 }
 /** The answer to one request. Without `review` it is a no, and `reason` is there when Orbit's own rules said it. */
 export interface GateAnswer { review?: AgentReview; reason?: string }

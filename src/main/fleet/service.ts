@@ -38,7 +38,7 @@ import { agentChanges, headOf, runAgent } from './agent-run';
 import { FleetNotices, type Notice } from '../notices';
 import type { NoticeTarget } from '../../shared';
 import { runClaude } from './claude';
-import { runCodex } from './codex';
+import { execOnly, runCodex } from './codex';
 import { createSchedule, dueAction, maxSchedules, nextRun, readRepeat, recordRun, type ScheduleInput } from './schedules';
 
 /** Providers that take a pasted API key. Local servers need no key, so they are not pooled. */
@@ -583,9 +583,10 @@ export class FleetService {
     if (typeof input.goal !== 'string') throw new Error('Describe the goal before starting the task.');
     const readPage = pageProposal(input);
     if (readPage && !this.#pageReader()) throw new Error('Turn on web pages in Settings first.');
-    const agent = input.agent === undefined ? undefined : await this.#chosenAgent(input);
-    const provider = agent ? 'agent' as const : taskProvider(input.provider);
-    const model = agent ? agent.name : input.model;
+    const worker = input.agent === undefined ? undefined : await this.#chosenAgent(input);
+    const agent = worker === 'exec' ? undefined : worker;
+    const provider = worker === 'exec' ? 'codex' as const : agent ? 'agent' as const : taskProvider(input.provider);
+    const model = worker === 'exec' ? 'default' : agent ? agent.name : input.model;
     if (typeof model !== 'string' || !model.trim() || model.length > 256) throw new Error('Enter the model name for this task.');
     spendCapFromUsd(input.spendCapUsd === '' || input.spendCapUsd === null ? undefined : input.spendCapUsd);
     const server = input.server === undefined ? undefined : await this.#server(input);
@@ -650,7 +651,8 @@ export class FleetService {
     if (input.browse !== undefined || input.readPage !== undefined) throw new Error('Orbit’s web pages aren’t available to an agent.');
     const capped = spendCapFromUsd(input.spendCapUsd === '' || input.spendCapUsd === null ? undefined : input.spendCapUsd) !== undefined;
     if (capped && input.agentBill !== true) throw new Error('The spending cap can’t cover this agent. Confirm that its own account pays, or remove the cap.');
-    await agentCommand(choice.id, this.#agents);
+    const command = await agentCommand(choice.id, this.#agents);
+    if (choice.id === codexId && await execOnly(command)) return 'exec' as const;
     if (choice.key && !this.#pool.hasUsableKey('anthropic')) throw new Error(needsKey);
     return { id: choice.id, name: choice.name, ...(choice.key ? { key: true as const } : {}), ...(input.agentBill === true ? { ownBill: true as const } : {}) };
   }

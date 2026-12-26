@@ -1,7 +1,7 @@
 import { relative, win32 } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { codexSignIn } from '../codex-provider';
-import { runCli } from '../installed-cli';
+import { installedCli, runCli } from '../installed-cli';
 import { acpLimits, AgentError, AgentReplyError, isObject, RpcConnection, type AgentCommand } from './acp';
 import { firstMessage, permissionGate, untilStopped, type AgentEnd, type runAgent } from './agent-run';
 import { fileNow, oneLine, pathIn } from './agent-request';
@@ -131,8 +131,23 @@ function problemOf(name: string, turn: Json): string | undefined {
   return `${name} reported an error. Start codex in a terminal to check it, then choose Resume.`;
 }
 
+const cliOf = (command: AgentCommand) => ({ executable: command.executable, prefix: command.args.slice(0, -codexArgs.length) });
+
+/** Only an explicit missing subcommand can change a new task to the existing exec provider. Never retry a started agent. */
+export async function execOnly(command: AgentCommand) {
+  const cli = cliOf(command);
+  let error = '';
+  const code = await runCli(cli, ['app-server', '--help'], AbortSignal.timeout(10_000), {
+    stderr: chunk => { error = (error + chunk).slice(-4096); },
+  }).catch(() => null);
+  if (code !== 2 || !/unrecogni[sz]ed subcommand ['\x60"]app-server['\x60"]/i.test(error)) return false;
+  // A different shim on PATH could lead the provider to a different account.
+  const provider = await installedCli('codex');
+  return provider?.executable === cli.executable && provider.prefix.length === cli.prefix.length && provider.prefix.every((word, i) => word === cli.prefix[i]);
+}
+
 async function check(command: AgentCommand, name: string, signal: AbortSignal) {
-  const cli = { executable: command.executable, prefix: command.args.slice(0, command.args.length - codexArgs.length) };
+  const cli = cliOf(command);
   const active = AbortSignal.any([signal, AbortSignal.timeout(checkMs)]);
   let list = '';
   try {
@@ -154,7 +169,7 @@ async function check(command: AgentCommand, name: string, signal: AbortSignal) {
  */
 export const runCodex: typeof runAgent = async ({ task, command, signal, alive, hooks, version }): Promise<AgentEnd> => {
   const { name } = task.agent!, directory = task.workspace!;
-  let thread: string | undefined, working = false, said = '', live = '';
+  let thread: string | undefined, working = false, canSteer = true, said = '', live = '';
   const items = new Map<string, Json>(), ended = new Map<unknown, Json>();
   let completed: ((turn: Json) => void) | undefined, failed: ((error: Error) => void) | undefined;
   signal.throwIfAborted();
@@ -205,20 +220,46 @@ export const runCodex: typeof runAgent = async ({ task, command, signal, alive, 
     ended.clear();
     let id: unknown;
     const end = new Promise<Json>((done, fail) => {
-      completed = turn => { if (turn.id === id) done(turn); };
+      completed = turn => {
+        if (typeof id !== 'string' || turn.id !== id) return;
+        working = false; // No more approvals while a final guidance acknowledgment is in flight.
+        done(turn);
+      };
       failed = fail;
     });
     end.catch(() => {});
     const started = await server.request('turn/start', { threadId: thread, input: [{ type: 'text', text: message, text_elements: [] }], approvalPolicy: 'untrusted', approvalsReviewer: 'user',
       sandboxPolicy: { type: 'workspaceWrite', writableRoots: [], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false } }, signal, acpLimits.startMs);
     id = isObject(started) && isObject(started.turn) ? started.turn.id : undefined;
-    if (typeof id !== 'string') throw new AgentError(`${name} did not start its work.`);
+    if (typeof id !== 'string' || !id) throw new AgentError(`${name} did not start its work.`);
     // It can end before the answer about its start is read.
     if (ended.has(id)) return ended.get(id)!;
-    return await untilStopped(end, signal, async () => {
-      server.request('turn/interrupt', { threadId: thread, turnId: id }).catch(() => {});
-      await Promise.race([end.catch(() => {}), wait(acpLimits.graceMs)]);
-    }) as Json;
+    const detach = hooks.onGuidance(async text => {
+      if (!canSteer || ended.has(id)) return false;
+      try {
+        const reply = await server.request('turn/steer', {
+          threadId: thread, expectedTurnId: id, input: [{ type: 'text', text, text_elements: [] }],
+        }, signal, acpLimits.startMs);
+        if (!isObject(reply) || reply.turnId !== id) throw new AgentError(name + ' did not confirm guidance for this turn. Its copy is kept.');
+        return true;
+      } catch (error) {
+        if (signal.aborted) return false;
+        if (error instanceof AgentReplyError) {
+          // An older server, or a turn that just ended. Send these notes with the next message.
+          if (error.code === -32601) canSteer = false;
+          return false;
+        }
+        // An unknown outcome must not trigger a second request on its own.
+        failed?.(error as Error);
+        throw error;
+      }
+    });
+    try {
+      return await untilStopped(end, signal, async () => {
+        server.request('turn/interrupt', { threadId: thread, turnId: id }).catch(() => {});
+        await Promise.race([end.catch(() => {}), wait(acpLimits.graceMs)]);
+      }) as Json;
+    } finally { await detach(); }
   };
   try {
     await server.request('initialize', { clientInfo: { name: 'orbit-desktop', title: 'Orbit Desktop', version }, capabilities: { experimentalApi: false, requestAttestation: false } }, signal, acpLimits.startMs);
