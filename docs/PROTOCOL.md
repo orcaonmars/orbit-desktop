@@ -215,7 +215,13 @@ at the end of its message. Thinking, tool calls and results, instructions, proje
 still running stay on their device. Tasks and temporary chats can't be chosen.
 
 - A message keeps its `id` on both sides. The text of a known message may change, its role may not.
-- When the phone's conversation continues differently, the PC shows the phone's version and keeps its own behind the version arrows.
+- If a phone sends a new path against the current revision, the PC shows it and keeps its previous path behind the version arrows.
+- If both sides changed, the phone compares the new PC view with the last shared title and digest. A rename on one side and a
+  message edit on the other can travel together. A new tail that extends the other side's messages needs no copy.
+- If adopting the PC path would displace phone edits, or the titles changed in different ways, the phone keeps the PC version
+  in the chosen chat and saves the phone version as a separate chat labeled **Sync conflict · Phone copy**. Both saves must
+  succeed together. The copy has a fresh id and stays on the phone until explicitly chosen. Its label clears on rename.
+  The label and the phone's local spending records never travel in `chats.put`. A retry uses the fresh PC revision.
 - `hidden: true` means the PC replaced something that looks like a key with `[hidden]`. If you have that message, keep your own text.
   Sending the hidden form back changes nothing on the PC.
 - `busy` means a reply is running in that chat on the PC. Try again after the next event.
