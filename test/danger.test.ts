@@ -21,7 +21,9 @@ import chinese from '../src/ui/locales/zh-CN';
 const root = 'C:\\work\\demo';
 const encoded = (text: string) => Buffer.from(text, 'utf16le').toString('base64');
 
-const dangerous: Record<Exclude<Danger, 'custom'>, string[]> = {
+// These resets need the linked worktree fixtures below. The other commands use the same project folder.
+const { sharedReset, ...dangerous }: Record<Exclude<Danger, 'custom'>, string[]> = {
+  sharedReset: ['git reset --hard', 'git reset HEAD~1 --hard', 'git -C . reset --har'],
   shutdown: [
     'init 0', 'init 6', 'telinit 0',
     'shutdown /r /t 0', 'SHUTDOWN.EXE -s', 'C:\\Windows\\System32\\shutdown.exe /s', '& "C:\\Windows\\System32\\shutdown.exe" /s', "& 'shutdown' /s",
@@ -486,6 +488,41 @@ describe('project folders', () => {
     expect(commandDangers('git clean -fdx', copy)).toEqual(['reset']);
     expect(commandDangers('git -C ../main-copy reset --hard', copy)).toEqual(['wipe']);
     expect(mainCopy(path.join(base, 'main-copy'))).toBe(true);
+  });
+
+  it.each([
+    ['main', ''],
+    ['release', '[branch "release"]\n\tremote = origin\n\tmerge = refs/heads/release\n'],
+    ['published', ''],
+  ])('blocks a hard reset on the shared branch %s in a linked worktree', (branch, config) => {
+    const name = 'linked-' + branch;
+    const common = repo('source-' + branch, 'ref: refs/heads/local\n', remote + config, {
+      ...originMain, 'refs/remotes/origin/published': '0\n',
+      'worktrees/w/HEAD': 'ref: refs/heads/' + branch + '\n', 'worktrees/w/commondir': '../..\n',
+    });
+    write(name + '/.git', 'gitdir: ' + path.join(common, '.git', 'worktrees', 'w') + '\n');
+    const copy = path.join(base, name);
+    expect(mainCopy(copy)).toBe(false);
+    expect(sharedBranch(copy)).toBe(true);
+    const message = 'Blocked. Orbit never runs this, even with approval: ' + dangerReasons.reset + '.';
+    for (const command of sharedReset) {
+      expect(reviewTaskCommand(command, copy), command).toEqual({ blocked: message });
+      expect(reviewShellCommand(command, copy, 'sh'), command).toEqual({ blocked: message });
+    }
+    expect(reviewTool('run', { command: 'git', args: ['reset', '--hard'] }, 'allow', copy))
+      .toMatchObject({ permission: 'deny', stopped: message });
+    expect(reviewTaskCommand('git reset --soft HEAD~1', copy).blocked).toBeUndefined();
+    expect(reviewTaskCommand('git clean -fdx', copy).blocked).toBeUndefined();
+    expect(stopText(programDangers('git', ['reset', '--hard'], copy))).toBe(message);
+    expect(reviewTaskCommand('git clean -fdx; git reset --hard', copy)).toEqual({ blocked: message });
+
+    // The command can start on a private branch and change it before the reset.
+    write('source-' + branch + '/.git/worktrees/w/HEAD', 'ref: refs/heads/private\n');
+    expect(sharedBranch(copy)).toBe(false);
+    expect(reviewTaskCommand('git reset --hard', copy).blocked).toBeUndefined();
+    for (const verb of ['switch', 'checkout']) {
+      expect(reviewTaskCommand('git ' + verb + ' ' + branch + '; git reset --hard', copy)).toEqual({ blocked: message });
+    }
   });
 
   it('looks behind a Git alias', () => {

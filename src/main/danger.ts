@@ -5,8 +5,10 @@ import { defaultStops, matchesPattern, normalCommand, type NeverRun } from '../n
 import { gitAlias, mainCopy, sharedBranch } from './danger-git';
 import { readStages, unknown, type Dialect, type Stage, type Word } from './danger-parse';
 
+const branchRisk = 'Throws away work on a branch others may use';
+
 /**
- * The one list of dangerous commands. Those in `defaultStops` never run: no approval, mode, saved permission, hook or
+ * The one list of dangerous commands. Those in `hard` never run by default: no approval, mode, saved permission, hook or
  * lead model can start them. The others always need a person's fresh yes. It reads the command line and can't see what
  * a script or program does once it runs, so it is a safety net, not a sandbox.
  */
@@ -26,7 +28,8 @@ export const dangerReasons = {
   custom: 'Matches your own never-run list',
   container: 'Deletes containers, images or their data',
   cluster: 'Deletes resources from a Kubernetes cluster',
-  reset: 'Throws away work on a branch others may use',
+  reset: branchRisk,
+  sharedReset: branchRisk,
   database: 'Deletes database tables or their data',
   gitmove: 'Moves the project’s Git history away',
   unclear: 'Deletes a folder Orbit can’t identify',
@@ -73,10 +76,12 @@ interface Context {
   root?: string;
   /** The folder a relative path starts from, or nothing once a command moved somewhere that can't be read. */
   base?: string;
+  /** An external program starts in its own directory. The project cannot prove its branch is private. */
+  unknownStart?: boolean;
   dialect: Dialect;
   depth: number;
   /** An earlier command on the same line may have switched branch. */
-  switched?: boolean;
+  switched?: 'private' | 'shared';
   /** What the variable of the loop around this command stands for. */
   item?: Walk;
 }
@@ -538,7 +543,8 @@ function git(words: readonly Word[], context: Context) {
   } else if (verb === 'reset') {
     if (args.some(arg => arg.length > 3 && '--hard'.startsWith(arg.toLowerCase()))) {
       if (redirected || folder !== undefined && mainCopy(folder)) context.found.add('wipe');
-      else if (context.switched || folder === undefined || sharedBranch(folder)) context.found.add('reset');
+      else if (context.switched === 'shared' || (folder === undefined ? context.unknownStart : sharedBranch(folder))) context.found.add('sharedReset');
+      else if (context.switched || folder === undefined) context.found.add('reset');
     } else if (args.some(arg => arg.startsWith(unknown))) context.found.add('hidden');
   } else if (verb === 'clean') {
     const looks = args.some(arg => /^-[a-z]*[ni]|^--(?:dry-run|interactive)$/i.test(arg));
@@ -550,8 +556,11 @@ function git(words: readonly Word[], context: Context) {
   } else if (verb === 'config') {
     // A saved setting can turn a later plain command into a forced push, or into anything else.
     if (args.some((arg, at) => /^(?:alias\.|remote\..*\.(?:push|mirror)$)/i.test(arg) && args[at + 1] !== undefined)) context.found.add('hidden');
-  } else if (verb === 'checkout' || verb === 'switch') context.switched = true;
-  else if (verb === 'submodule' && args[0] === 'foreach') runText(commandLine(rest.slice(args[1] === '--recursive' ? 2 : 1)), 'sh', context);
+  } else if (verb === 'checkout' || verb === 'switch') {
+    // A switch may fail, so keep any earlier shared target in view until the whole line has been checked.
+    if (args.length !== 1 || folder === undefined || sharedBranch(folder, args[0])) context.switched = 'shared';
+    else context.switched ??= 'private';
+  } else if (verb === 'submodule' && args[0] === 'foreach') runText(commandLine(rest.slice(args[1] === '--recursive' ? 2 : 1)), 'sh', context);
   else if (verb === 'bisect' && args[0] === 'run') launch(rest.slice(1), context);
   else if (verb === 'rebase') {
     args.forEach((arg, at) => {
@@ -1046,6 +1055,8 @@ function collect(work: (found: Set<Danger>, line: Line) => void): Danger[] {
   if (line.opaque && line.decode) found.add('encoded');
   if (line.machineKeys && line.deletesUnknown) found.add('registry');
   if (rules.patterns.some(pattern => line.parts.some(part => matchesPattern(pattern, part)))) found.add('custom');
+  // A hard stop already explains the branch risk, even if another step also needs review.
+  if (found.has('sharedReset')) found.delete('reset');
   return order.filter(danger => found.has(danger));
 }
 
@@ -1057,7 +1068,7 @@ export function commandDangers(source: string, directory: string | undefined, di
   if (source.length > textLimit) return ['hidden'];
   return collect((found, line) => {
     addPart(line, source);
-    const context: Context = { found, line, root: directory, base: known ? directory : undefined, dialect, depth: 0 };
+    const context: Context = { found, line, root: directory, base: known ? directory : undefined, unknownStart: !known, dialect, depth: 0 };
     scan(source, context);
     // PowerShell doesn't escape a quote with a backslash, but people and models write it, so read the line that way too.
     if (dialect === 'ps' && source.includes('\\"')) quietly(context, inner => scan(source, { ...inner, base: context.root && known ? context.root : undefined, dialect: 'sh' }));
@@ -1066,7 +1077,7 @@ export function commandDangers(source: string, directory: string | undefined, di
 
 /** The same check for a program started with separate arguments and no shell, such as a hook. */
 export function programDangers(command: string, args: readonly string[], directory: string | undefined, known = directory !== undefined): Danger[] {
-  return collect((found, line) => launch([command, ...args].map(plain), { found, line, root: directory, base: known ? directory : undefined, dialect: 'sh', depth: 0 }));
+  return collect((found, line) => launch([command, ...args].map(plain), { found, line, root: directory, base: known ? directory : undefined, unknownStart: !known, dialect: 'sh', depth: 0 }));
 }
 
 const commandKey = /^(?:commands?|cmd|cmdline|commandline|script|shell|exec|program|executable|run)$/;
@@ -1131,7 +1142,7 @@ const reasons = new Set<string>(Object.values(dangerReasons));
 /** Whether a reason shown with a command is one no mode or saved permission can answer. */
 export const needsPerson = (reason: string) => reasons.has(reason);
 
-const hard = new Set<Danger>([...defaultStops, 'custom']);
+const hard = new Set<Danger>([...defaultStops, 'custom', 'sharedReset']);
 /** The sentence for a command no approval can start, or nothing when a person may decide. A default the owner removed asks every time. */
 export function stopText(dangers: readonly Danger[]): string | undefined {
   const stops = dangers.filter(danger => hard.has(danger) && !rules.off.some(item => item === danger));
