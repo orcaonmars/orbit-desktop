@@ -6,6 +6,52 @@ import { FleetService } from '../src/main/fleet/service';
 
 vi.mock('electron', () => ({ safeStorage: {} }));
 
+it.each(['reads', 'declined edit'])('returns signed Fleet calls with matching results and no saved signatures for %s', async scenario => {
+  const directory = await mkdtemp(join(tmpdir(), 'orbit-fleet-signed-'));
+  const service = new FleetService({ directory, userData: directory, secrets: { read: vi.fn(), store: vi.fn(), forget: vi.fn() } });
+  const requests: { messages: { role: string; content: string; tool_call_id?: string; tool_calls?: unknown[] }[] }[] = [];
+  const calls = [1, 2, 3].map(number => ({
+    id: 'call-' + number, type: 'function', function: scenario === 'declined edit' && number === 2
+      ? { name: 'write_file', arguments: JSON.stringify({ path: '2.txt', text: 'Replacement' }) }
+      : { name: 'read_file', arguments: JSON.stringify({ path: number + '.txt' }) },
+    extra_content: { google: { thought_signature: 'private-seal-' + number } },
+  }));
+  vi.stubGlobal('fetch', async (_url: unknown, init: RequestInit) => {
+    const next = calls[requests.length];
+    requests.push(JSON.parse(String(init.body)));
+    const delta = next ? { tool_calls: [next] } : { content: 'Read all three.\nSTATUS: DONE' };
+    const packet = { choices: [{ delta, finish_reason: next ? 'tool_calls' : 'stop' }] };
+    return new Response('data: ' + JSON.stringify(packet) + '\n\ndata: [DONE]\n\n', { headers: { 'Content-Type': 'text/event-stream' } });
+  });
+  try {
+    for (const number of [1, 2, 3]) await writeFile(join(directory, number + '.txt'), 'Note ' + number);
+    await service.start();
+    const { id } = await service.createTask({ provider: 'lmstudio', workspace: directory, goal: 'Read the three notes', model: 'local' });
+    if (scenario === 'declined edit') {
+      await vi.waitFor(() => expect(service.snapshot().tasks[0].approval?.kind).toBe('write_file'), { timeout: 6000 });
+      expect(requests).toHaveLength(2);
+      service.approve(id, service.snapshot().tasks[0].approval!.id, false);
+    }
+    await vi.waitFor(() => expect(service.snapshot().tasks[0]?.status).toBe('done'), { timeout: 9000 });
+    expect(requests).toHaveLength(4);
+    for (const [index, { messages }] of requests.entries()) {
+      expect(messages.flatMap(m => m.tool_calls ?? [])).toEqual(calls.slice(0, index));
+      const answers = messages.filter(m => m.role === 'tool');
+      expect(answers.map(m => m.tool_call_id)).toEqual(calls.slice(0, index).map(c => c.id));
+      answers.forEach((answer, i) => expect(answer.content).toContain(
+        scenario === 'declined edit' && i === 1 ? 'The owner declined' : 'Note ' + (i + 1)));
+    }
+    expect(JSON.stringify(service.snapshot())).not.toContain('private-seal');
+    expect(await readFile(join(directory, '2.txt'), 'utf8')).toBe('Note 2');
+    await service.dispose();
+    expect(await readFile(join(directory, 'fleet', 'tasks', id + '.json'), 'utf8')).not.toContain('private-seal');
+  } finally {
+    await service.dispose();
+    vi.unstubAllGlobals();
+    await rm(directory, { recursive: true, force: true, maxRetries: 3 });
+  }
+}, 15000);
+
 it('carries only a count for skipped history into the native Fleet snapshot', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'orbit-fleet-history-'));
   const secrets = { read: vi.fn(), store: vi.fn(), forget: vi.fn() };

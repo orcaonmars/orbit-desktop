@@ -7,7 +7,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { isKeylessProvider, isLocalProvider, keyedConnections, presets, type Connection, type Message, type ProviderKind, type ReplyUsage } from '../../shared';
 import type { FleetAccess, FleetAccessRequest } from '../../fleet-access';
 import { agentKept, budgetFromHours, environmentLimits, fleetLimits, spendCapFromUsd, type FleetAgentChoice, type FleetEnvironment, type FleetHistoryWarning, type FleetSavedKey, type FleetSchedule, type FleetSnapshot, type FleetTask } from '../../fleet-types';
-import { probeLocalModels, streamChat, providerBinding, providerUrl } from '../provider';
+import { probeLocalModels, signedFor, streamChat, providerBinding, providerUrl } from '../provider';
 import { maskKey } from '../storage';
 import { Fleet, observe, type CreateTaskInput, type TurnRequest, type TurnResult } from './fleet';
 import { classifyStatus, KeyPool, fingerprintOf, parseKeyLines, type Lease, type PoolRecord } from './keys';
@@ -826,7 +826,18 @@ export class FleetService {
     if (!task.readPage) await checkCloud(kind, task.model);
     const { connection, secret } = await this.#connect(kind, task.model, key, task.effort);
     request.signal.throwIfAborted();
-    const messages: Message[] = request.history.map((item, index) => ({ id: `turn-${index}`, role: item.role, text: item.text }));
+    const messages: Message[] = [];
+    for (const [index, item] of request.history.entries()) {
+      const signed = request.history[index - 1]?.signed;
+      let text = item.text;
+      if (item.role === 'user' && signed?.reply && text.endsWith(signed.reply.nudge) && signedFor(connection, signed.call)) {
+        // Leave guidance and the next instruction in the user turn. Only the result belongs to the call.
+        messages[messages.length - 1].toolCalls = [signed.call];
+        messages.push({ id: 'tool-' + index, role: 'tool', toolId: signed.call.id, text: signed.reply.output });
+        text = text.slice(0, -signed.reply.nudge.length) + signed.reply.instruction;
+      }
+      messages.push({ id: `turn-${index}`, role: item.role, text });
+    }
     if (task.readPage) {
       request.signal.throwIfAborted();
       const text = this.#pages.get(task.id);
@@ -869,7 +880,9 @@ export class FleetService {
     if (task.readPage) return { text: result.content || '', tokens: result.tokens ?? 0, ...costField(costMicros) };
     const step = await runStep({ task, text, calls: result.calls, userData: this.#userData, signal: request.signal, browser,
       beforeEffect: request.beforeEffect });
-    return { ...step, text: step.text ?? text, tokens: result.tokens ?? 0, ...costField(costMicros) };
+    const call = result.calls[0];
+    const signed = call && (step.approval || step.toolResult !== undefined) && signedFor(connection, call);
+    return { ...step, ...(signed ? { signedCall: call } : {}), text: step.text ?? text, tokens: result.tokens ?? 0, ...costField(costMicros) };
   }
 
   async #connect(kind: ProviderKind, model: string, key?: Lease['key'], effort?: Connection['effort']) {

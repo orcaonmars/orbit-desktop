@@ -42,11 +42,15 @@ function callOrigin(connection: Connection, call: ToolCall) {
   return JSON.stringify([connection.id, providerBinding(connection), connection.model, call.id, call.name]);
 }
 
-function chatCall(connection: Connection, call: GatewayCall) {
+export function signedFor(connection: Connection, call: GatewayCall) {
   const stored = call[gateway];
+  return !!stored && connection.kind !== 'codex' && stored.origin === callOrigin(connection, call);
+}
+
+function chatCall(connection: Connection, call: GatewayCall) {
   return {
     id: call.id, type: 'function', function: { name: call.name, arguments: call.arguments },
-    ...(stored && connection.kind !== 'codex' && stored.origin === callOrigin(connection, call) ? stored.fields : {}),
+    ...(signedFor(connection, call) ? call[gateway]?.fields : {}),
   };
 }
 

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { isKeylessProvider, presets, type KeylessProviderKind } from '../../shared';
+import { isKeylessProvider, presets, type KeylessProviderKind, type ToolCall } from '../../shared';
 import { agentKept, budgetFromHours, budgetUsedNote, fleetLimits, spendCapFromUsd, spendCapNote, spendCapReached, spendLeft, spendUnpricedNote, steerLimits, type FleetApproval, type FleetAutonomy, type FleetBrowse, type FleetKey, type FleetSnapshot, type FleetTask, type FleetTotals, type FleetTurn, type FleetWorktree } from '../../fleet-types';
 import { classifyStatus, type KeyOutcome, type KeyPool, type Lease } from './keys';
 import { assess, extractCheckpoint, interruptionNote, interruptionNudge, markStep, nudgeFor, nudges, parseStatus, stepWindow, stuckSteps, type StepMark } from './monitor';
@@ -10,12 +10,25 @@ import { SpendCapError } from './reply-limit';
 import { refused } from './spend';
 import type { AgentHooks } from './agent-run';
 
+// Keep the live gateway exchange off the persisted turn and UI snapshots.
+type SignedStep = { call: ToolCall; reply?: { output: string; nudge: string; instruction: string } };
+const signedSteps = new WeakMap<FleetTurn, SignedStep>();
+
+function resultNudge(task: FleetTask, label: string, result: string, instruction: string) {
+  const output = result.slice(0, 8000);
+  const nudge = label + '\n' + output + '\n\n' + instruction;
+  const turn = task.turns.at(-1);
+  const step = turn && signedSteps.get(turn);
+  if (step && !step.reply) step.reply = { output, nudge, instruction };
+  return nudge;
+}
+
 export interface TurnRequest {
   task: FleetTask;
   /** Local servers and the signed-in CLI do not take a key from the pool. */
   key?: FleetKey;
   system: string;
-  history: { role: 'user' | 'assistant'; text: string }[];
+  history: { role: 'user' | 'assistant'; text: string; signed?: SignedStep }[];
   signal: AbortSignal;
   /** Call when any output arrives, so the monitor knows the request is alive. */
   onProgress: () => void;
@@ -32,6 +45,7 @@ export interface TurnRequest {
 export interface TurnResult extends TurnOutcome {
   text: string;
   tokens: number;
+  signedCall?: ToolCall;
   /** Estimated cost of this turn in millionths of a dollar. Absent when the reply's usage can't be priced. */
   costMicros?: number;
   /** An agent ended without finishing. */
@@ -813,7 +827,7 @@ export class Fleet {
     }
     if (outcome.toolResult !== undefined) {
       if (outcome.pageResult) task.reviewAfterPage = true;
-      task.pendingNudge = 'Result of your last tool call:\n' + outcome.toolResult.slice(0, 8000) + '\n\n' + this.#watchStep(task, outcome.step);
+      task.pendingNudge = resultNudge(task, 'Result of your last tool call:', outcome.toolResult, this.#watchStep(task, outcome.step));
     }
   }
 
@@ -966,7 +980,7 @@ export class Fleet {
     task.health = 'healthy';
     task.healthNote = '';
     task.error = undefined;
-    task.pendingNudge = 'Result of your last step:\n' + result.slice(0, 8000) + '\n\n' + this.#watchStep(task, step);
+    task.pendingNudge = resultNudge(task, 'Result of your last step:', result, this.#watchStep(task, step));
     this.#save(task);
     this.#notify();
   }
@@ -983,6 +997,7 @@ export class Fleet {
       text: text.slice(0, 20_000),
       tokens: Math.max(0, Math.floor(tokens) || 0),
     };
+    if (result.signedCall) signedSteps.set(turn, { call: result.signedCall });
     task.turns.push(turn);
     task.turns = task.turns.slice(-200);
     task.consecutiveErrors = 0;
@@ -1159,11 +1174,12 @@ function guidanceNote(guidance: string[]) {
   return 'The owner added guidance while you worked. Follow it from now on:\n' + guidance.map(item => '- ' + item).join('\n');
 }
 
-function history(task: FleetTask, nudge: string): { role: 'user' | 'assistant'; text: string }[] {
-  const messages: { role: 'user' | 'assistant'; text: string }[] = [];
+function history(task: FleetTask, nudge: string): TurnRequest['history'] {
+  const messages: TurnRequest['history'] = [];
   for (const turn of task.turns.filter(item => item.status === 'done').slice(-8)) {
     messages.push({ role: 'user', text: turn.nudge || nudges.next });
-    messages.push({ role: 'assistant', text: turn.text.slice(0, 4000) });
+    const signed = signedSteps.get(turn);
+    messages.push({ role: 'assistant', text: turn.text.slice(0, 4000), ...(signed?.reply ? { signed } : {}) });
   }
   messages.push({ role: 'user', text: nudge });
   return messages;
