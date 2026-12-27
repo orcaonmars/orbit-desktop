@@ -37,6 +37,81 @@ function connection(kind: ProviderKind, extra: Partial<Connection> = {}): Connec
 }
 const user = (text: string, extra: Partial<Message> = {}): Message => ({ id: 'u' + text.length, role: 'user', text, ...extra });
 
+describe('signed gateway tool calls', () => {
+  const tool = (id: string, index = 0) => ({ id, index, function: { name: 'notes_find', arguments: '{}' } });
+  const fragment = (...calls: object[]) => ({ choices: [{ delta: { tool_calls: calls } }] });
+  const stream = (...frames: object[]) => eventStream(frames.map(frame => 'data: ' + JSON.stringify(frame) + '\n\n').join('') +
+    'data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}\n\ndata: [DONE]\n\n');
+  const extra = { google: { thought_signature: 'a-01/+=' } };
+
+  it.each(kinds)('replays three tool rounds on %s without crossing indexes or exposing metadata', async kind => {
+    const model = connection(kind);
+    const history = [user('Check the notes')];
+    const send = () => streamChat(model, fakeKey(), history, new AbortController().signal, () => {});
+    const replies = [
+      stream(fragment({ ...tool('b', 1), thought_signature: 'b/+==' }, tool('a')),
+        fragment({ index: 0, extra_content: { google: { ...extra.google, other: 'omit' } } })),
+      stream(fragment({ ...tool('c'), thoughtSignature: 'c-sealed' })),
+      stream(fragment(tool('d'))),
+      eventStream(okReply),
+    ];
+    const bodies: { messages: { tool_calls?: Record<string, unknown>[]; tool_call_id?: string }[] }[] = [];
+    vi.stubGlobal('fetch', async (_url: unknown, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return replies.shift()!;
+    });
+    for (let round = 0; round < 3; round++) {
+      const { calls } = await send();
+      expect(JSON.stringify(calls)).not.toContain('a-01/+=');
+      history.push({ id: 'turn' + round, role: 'assistant', text: '', toolCalls: calls.map(call => ({ ...call })) });
+      for (const call of calls) history.push({ id: 'answer-' + call.id, role: 'tool', text: 'found', toolId: call.id });
+    }
+    expect((await send()).content).toBe('ok');
+    expect(bodies).toHaveLength(4);
+    for (const [index, { messages }] of bodies.slice(1).entries()) {
+      const ids = ['a', 'b', 'c', 'd'].slice(0, index + 2);
+      const calls = messages.flatMap(message => message.tool_calls ?? []);
+      expect(calls.map(call => call.id)).toEqual(ids);
+      expect(messages.flatMap(message => message.tool_call_id ?? [])).toEqual(ids);
+      expect(calls[0].extra_content).toEqual(extra);
+      expect(calls[1].thought_signature).toBe('b/+==');
+      expect(calls[1]).not.toHaveProperty('extra_content');
+      if (index >= 1) expect(calls[2].thoughtSignature).toBe('c-sealed');
+      if (index === 2) expect(Object.keys(calls[3]).sort()).toEqual(['function', 'id', 'type']);
+    }
+  });
+
+  it('sends private gateway fields only to the original connection, model and endpoint', async () => {
+    const model = connection('custom');
+    const fields = { thought_signature: 'private-seal' };
+    vi.stubGlobal('fetch', async () => stream(fragment({ ...tool('r'), provider_specific_fields: { ...fields, other: 'omit' } })));
+    const { calls } = await streamChat(model, fakeKey(), [user('Read')], new AbortController().signal, () => {});
+    const requests = capture();
+    for (const next of [model, { ...model, id: 'other' }, { ...model, model: 'other' }, { ...model, url: 'https://other.example.test' }]) {
+      await streamChat(next, fakeKey(), [{ id: 'a', role: 'assistant', text: '', toolCalls: calls },
+        { id: 'b', role: 'tool', text: 'found', toolId: 'r' }], new AbortController().signal, () => {});
+    }
+    expect(requests[0].body).toHaveProperty('messages.0.tool_calls.0.provider_specific_fields', fields);
+    expect(JSON.stringify(requests.slice(1))).not.toContain('private-seal');
+  });
+
+  it('keeps complete calls without stream indexes distinct and discards unrelated metadata', async () => {
+    const model = connection('custom');
+    const fn = { name: 'notes_find', arguments: '{}' };
+    const calls = [{ id: 'first', function: fn, extra_content: extra }, { id: 'second', function: fn,
+      extra_content: { google: { thought_signature: 9 } }, thought_signature: null }];
+    vi.stubGlobal('fetch', async () => stream({ choices: [{ message: { tool_calls: calls } }] }));
+    const reply = await streamChat(model, fakeKey(), [user('Read')], new AbortController().signal, () => {});
+    const requests = capture();
+    await streamChat(model, fakeKey(), [{ id: 'a', role: 'assistant', text: '', toolCalls: reply.calls },
+      ...reply.calls.map(call => ({ id: call.id, role: 'tool' as const, text: 'found', toolId: call.id }))],
+    new AbortController().signal, () => {});
+    expect(requests[0].body).toHaveProperty('messages.0.tool_calls', [
+      { id: 'first', type: 'function', function: fn, extra_content: extra }, { id: 'second', type: 'function', function: fn },
+    ]);
+  });
+});
+
 describe('request building per provider kind', () => {
   for (const kind of kinds) {
     it(kind + ' posts to its fixed chat/completions endpoint with a bearer header', async () => {
