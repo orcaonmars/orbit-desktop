@@ -1,9 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { FleetBrowse, FleetTask } from '../src/fleet-types';
 import type { PageControl, PageRead } from '../src/main/browse';
 import { executeApproval, fleetRules, fleetToolNames, runStep, type FleetBrowser } from '../src/main/fleet/steps';
 import { sanitizeTask } from '../src/main/fleet/store';
+import { Fleet } from '../src/main/fleet/fleet';
+import { KeyPool } from '../src/main/fleet/keys';
 
 function taskFor(browse?: FleetBrowse): FleetTask {
   return { id: randomUUID(), title: 'Quotes', goal: 'Get a quote from each location', provider: 'openai', model: 'm', autonomy: 'review',
@@ -36,6 +41,70 @@ const step = (task: FleetTask, name: string, args: Record<string, unknown>, brow
   runStep({ task, text: '', calls: call(name, args), userData: '', signal: new AbortController().signal, browser });
 
 describe('fleet tasks on web pages', () => {
+  it.each(['allow', 'ask'] as const)('reviews the next tool after a page enters model history with %s', async browse => {
+    const { browser, calls } = fakeBrowser();
+    const hours = await readFile('test/fixtures/public-hours.html', 'utf8');
+    const open = browser.open;
+    browser.open = async (...args) => ({ ...await open(...args), text: hours });
+    const fleet = new Fleet({ pool: new KeyPool(), runTurn: async ({ task, history, signal }) => {
+      const followUp = history.some(message => message.text.includes('use the notes tool'));
+      const request = followUp ? call('browser_action', { action: 'scroll_down' }) : call('browse_page', { url: 'https://rentals.example/' });
+      const result = await runStep({ task, calls: request, text: '', userData: '', signal, browser });
+      return { text: 'Checking hours', tokens: 5, ...result };
+    } });
+    const task = fleet.create({ goal: 'Check weekend hours', model: 'local', provider: 'ollama', browse });
+    fleet.tick();
+    await fleet.drain();
+    if (browse === 'ask') {
+      const first = task.approval!;
+      expect(first.kind).toBe('browse_page');
+      fleet.runApprovedStep(task.id, signal => executeApproval(task, first, '', signal, browser));
+      await fleet.drain();
+    }
+    fleet.tick();
+    await fleet.drain();
+    expect(calls).toHaveLength(1);
+    expect(task.approval?.kind).toBe('browser_action');
+    expect(task.approval?.summary).toContain('Scroll down');
+    const restored = sanitizeTask(JSON.parse(JSON.stringify(task)))!;
+    expect(restored.reviewAfterPage).toBe(true);
+    expect(sanitizeTask({ ...restored, reviewAfterPage: undefined })?.reviewAfterPage).toBe(true);
+    expect(sanitizeTask({ ...restored, turns: [], pendingNudge: '' })?.reviewAfterPage).toBe(true);
+    expect(fleetRules(restored, true).join('\n')).not.toContain('use finish');
+    expect(fleetToolNames(restored, true)).toEqual(['browse_page', 'browser_action']);
+    expect((await step(restored, 'browse_page', { url: 'https://library.example/' }, browser)).approval?.kind).toBe('browse_page');
+    expect(calls).toHaveLength(1);
+    const stale = { ...restored.approval!, params: { action: 'scroll_down', site: 'different.example' } };
+    await expect(executeApproval(restored, stale, '', new AbortController().signal, browser)).rejects.toThrow('new review');
+    await executeApproval(restored, restored.approval!, '', new AbortController().signal, browser);
+    expect(calls).toHaveLength(2);
+    expect(calls.at(-1)).toContain('scroll_down');
+  });
+
+  it('keeps workspace reads and automatic edits behind review after a page, even with the browser off', async () => {
+    const workspace = await mkdtemp(join(tmpdir(), 'orbit-library-'));
+    try {
+      const file = join(workspace, 'hours.txt');
+      await writeFile(file, 'Nine');
+      const task: FleetTask = { ...taskFor('allow'), workspace, autonomy: 'auto', reviewAfterPage: true };
+      for (const [name, params] of [['list_files', {}], ['read_file', { path: 'hours.txt' }], ['search_files', { pattern: 'Nine' }]] as const) {
+        const proposal = await step(task, name, params);
+        expect(proposal.toolResult).toBeUndefined();
+        expect(proposal.approval?.kind).toBe(name);
+        const saved = sanitizeTask({ ...task, status: 'needs-attention', approval: proposal.approval })!;
+        const changed = { ...saved.approval!, params: { ...saved.approval!.params, path: 'other.txt' } };
+        await expect(executeApproval(saved, changed, '', new AbortController().signal)).rejects.toThrow('new review');
+        const result = await executeApproval(saved, saved.approval!, '', new AbortController().signal);
+        expect(result).toContain(name === 'list_files' ? 'hours.txt' : 'Nine');
+      }
+      const edit = await step(task, 'write_file', { path: 'hours.txt', text: 'Ten' });
+      expect(edit.approval?.kind).toBe('write_file');
+      expect(await readFile(file, 'utf8')).toBe('Nine');
+    } finally {
+      await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+    }
+  });
+
   it('offers the browser only to tasks the owner let open pages, while pages are on', () => {
     expect(fleetToolNames({}, false)).toEqual([]);
     expect(fleetToolNames({}, true)).toEqual(['ask_user', 'finish', 'browse_page', 'browser_action']);

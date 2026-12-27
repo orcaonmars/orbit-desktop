@@ -131,6 +131,8 @@ export function turnLimitOf(task: Pick<FleetTask, 'maxTurns' | 'turnGrant'>): nu
 
 /** What one turn produced beyond its text: a tool result to show the model, or a step that needs the owner. */
 export interface TurnOutcome {
+  /** A browser result is going into the next request. */
+  pageResult?: true;
   /** Output of a tool the model used this turn, sent back with the next turn. */
   toolResult?: string;
   /** The step behind that result, for spotting repeats. */
@@ -810,6 +812,7 @@ export class Fleet {
       return;
     }
     if (outcome.toolResult !== undefined) {
+      if (outcome.pageResult) task.reviewAfterPage = true;
       task.pendingNudge = 'Result of your last tool call:\n' + outcome.toolResult.slice(0, 8000) + '\n\n' + this.#watchStep(task, outcome.step);
     }
   }
@@ -899,6 +902,7 @@ export class Fleet {
     }).then(result => {
       controller.signal.throwIfAborted();
       delete task.effectInFlight;
+      if (!task.readPage && (approval.kind === 'browse_page' || approval.kind === 'browser_action')) task.reviewAfterPage = true;
       this.continueWith(id, result, task.readPage ? undefined : markStep(approval.kind, approval.params, result));
     }).catch(() => {
       // A failed operation might already have changed the folder or page.

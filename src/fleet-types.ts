@@ -79,7 +79,7 @@ export interface AgentAsk { name: string; kind: string; command?: string; paths:
 export interface FleetApproval {
   id: string;
   /** `agent` is a request from a running agent, which waits for the answer and then acts by itself. */
-  kind: 'write_file' | 'edit_file' | 'run_command' | 'browse_page' | 'browser_action' | 'agent';
+  kind: 'list_files' | 'read_file' | 'search_files' | 'write_file' | 'edit_file' | 'run_command' | 'browse_page' | 'browser_action' | 'agent';
   ask?: AgentAsk;
   summary: string;
   digest?: string;
@@ -180,6 +180,8 @@ export interface FleetTask {
   autonomy: FleetAutonomy;
   /** Whether the task may open public web pages, and whether opening, clicking and typing ask first. Absent means no web pages. */
   browse?: FleetBrowse;
+  /** The task has received untrusted browser output. Later tools each need review. */
+  reviewAfterPage?: true;
   /** A single proposed page. Never a stored permission to open it. */
   readPage?: string;
   question?: string;
