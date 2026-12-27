@@ -17,7 +17,9 @@ npm run build
 npm start
 ```
 
-The first launch fetches the pinned Electron runtime. Run `npm run screenshots` to capture screens with synthetic data. Run `npm run dist` to build an unsigned per-user installer and portable EXE into `release/`. Packaging uses Windows .NET Framework tools. The EXEs include the Electron runtime.
+The first launch fetches the pinned Electron runtime. Run `npm run screenshots` to capture screens with synthetic data. Run `npm run dist` to build an unsigned per-user installer and portable EXE in `release-<version>/`. Packaging uses Windows .NET Framework tools. The EXEs include the Electron runtime.
+
+The build uses 7-Zip in Program Files when available to keep the installer under 150 MB. Otherwise it uses Windows ZIP compression, which produces a larger download.
 
 Run `pwsh -NoProfile -File scripts/verify-dist.ps1` to verify signatures and hashes, then exercise install, launch, uninstall, and portable-cache reuse in a disposable fixture under `.cache`. The installed edition exposes **Uninstall Orbit** in the Start menu and **Orbit Desktop** in Windows Installed apps. Uninstall keeps chats and settings by default. The portable edition caches its app bundle by version and package hash under `%LOCALAPPDATA%\Orbit\portable`.
 

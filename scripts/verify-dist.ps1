@@ -428,6 +428,11 @@ try {
     [IO.File]::WriteAllText($marker, 'wrong package marker')
     Invoke-Package $portable $fixtureArg 1
     'Portable cache creation, reuse and marker rejection passed. Neither package opened a listening endpoint.'
+    $setupBytes = (Get-Item -LiteralPath $setup).Length
+    "The installer is $setupBytes bytes."
+    if ($HostedInstall -and $setupBytes -ge 150000000) {
+        throw 'The Windows installer reached 150 MB. Check the payload and the 7-Zip installation on the build machine.'
+    }
 } finally {
     $target = [IO.Path]::GetFullPath($fixture)
     if ([IO.Path]::GetDirectoryName($target) -eq $cacheRoot -and
