@@ -196,6 +196,8 @@ sync turned on gets the chosen chats.
 
 ### Models for a lead run
 
+The lead keeps a small or closely connected goal as one task, and says why in the decision log. It splits a goal only into parts that can be done and checked on their own.
+
 In the **Lead** tab, open **Worker models** to list up to six models the workers may use. The lead gives each task one of them, with a role, a reason and a rough cost, before anything starts. Pick **Cheapest that works**, **Balanced** or **Best results** to guide it, and set a price ceiling to refuse models above it. Orbit offers the same choices the next time you open that project.
 
 - Change any task's model on the plan, or write what you want, such as “use the cheaper model for the tests”, and ask for a new plan.
