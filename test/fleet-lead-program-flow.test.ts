@@ -93,7 +93,10 @@ afterEach(async () => {
   await rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
-it('carries a program result through task review, enabled checks and the isolated candidate', async () => {
+it.each(['lf', 'crlf'])('carries a program result through task review, enabled checks and the isolated candidate (%s checkout)', async eol => {
+  // Make each checkout format deterministic, independently of the host's Git settings.
+  await writeFile(join(root, '.gitattributes'), '*.md text eol=' + eol + '\n');
+  git('add', '.gitattributes'); git('commit', '--quiet', '-m', 'Choose fixture line endings');
   const head = git('rev-parse', 'main');
   // Enable checks through the same first successful run the owner needs. Model-only work needs no program consent.
   localModel();
@@ -125,7 +128,8 @@ it('carries a program result through task review, enabled checks and the isolate
   expect(wire.find(item => item.event === 'prompt')?.prompt).toContain('Done when:\n- ' + point);
   const review = reviews.find(text => text.includes(output));
   expect(review).toContain(point);
-  expect(checkedFiles).toContain(output + '\n');
+  expect(checkedFiles).toContain(output + (eol === 'crlf' ? '\r\n' : '\n'));
+  expect(checkedFiles.map(contents => contents.replace(/\r\n/g, '\n'))).toContain(output + '\n');
   expect(checked).toHaveBeenCalledWith(expect.any(String), 'check-receipt');
   expect(snap().tasks.map(task => task.state)).toEqual(['done', 'done']);
   expect(git('show', snap().branch + ':src/receipt.md')).toBe(output);
