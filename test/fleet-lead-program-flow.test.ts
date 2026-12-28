@@ -84,6 +84,8 @@ beforeEach(async () => {
     await writeFile(join(root, dir, 'start.md'), dir + '\n');
   }
   git('add', '.'); git('commit', '--quiet', '-m', 'Start');
+  // Fleet captures the fetcher for its metadata catalog at construction time. Keep that offline too.
+  vi.stubGlobal('fetch', async () => Response.json({ models: [] }));
   service = open(confirmSpend);
   await service.start(); service.lead.picked(root);
 });
