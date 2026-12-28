@@ -85,7 +85,7 @@ describe('ten workers under one lead run with a cap of one cent', () => {
     await service.addKeys(keys('mistral', 12));
     service.setConcurrency(12);
     const names = ['Add the column', 'Cover the column', 'Explain the column', 'Export the column', 'Import the column'];
-    const plan = JSON.stringify({ tasks: folders.map((folder, index) => ({ name: names[index], folder, after: [], model: 1, race: [2] })) });
+    const plan = JSON.stringify({ tasks: folders.map((folder, index) => ({ name: names[index], folder, after: [], model: 1, race: [2], done: [names[index] + ' is done'] })) });
     const provider = billingProvider(seed, { rate, together: 10, text: body => body.includes('You lead a small team') ? plan : body.includes('You review one worker') ? '{"accept":true,"reason":"Fine."}' : 'Read the notes and planned the edit.\nSTATUS: CONTINUE' });
     // The plan itself is answered, so that every order gets as far as the workers.
     let planned = false;

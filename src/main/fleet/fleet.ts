@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { isKeylessProvider, presets, type KeylessProviderKind, type ToolCall } from '../../shared';
 import { agentKept, budgetFromHours, budgetUsedNote, fleetLimits, spendCapFromUsd, spendCapNote, spendCapReached, spendLeft, spendUnpricedNote, steerLimits, type FleetApproval, type FleetAutonomy, type FleetBrowse, type FleetKey, type FleetSnapshot, type FleetTask, type FleetTotals, type FleetTurn, type FleetWorktree } from '../../fleet-types';
 import { classifyStatus, type KeyOutcome, type KeyPool, type Lease } from './keys';
-import { assess, extractCheckpoint, interruptionNote, interruptionNudge, markStep, nudgeFor, nudges, parseStatus, stepWindow, stuckSteps, type StepMark } from './monitor';
+import { assess, extractCheckpoint, idleNote, idleSteps, interruptionNote, interruptionNudge, markStep, nudgeFor, nudges, parseStatus, stepWindow, stuckSteps, type StepMark } from './monitor';
 import { retryDelayMs } from '../../continuity-status';
 import { pageReview } from '../page-scope';
 import { friendlyError } from '../../friendly-error';
@@ -839,17 +839,19 @@ export class Fleet {
     seen.marks = [...seen.marks, step].slice(-stepWindow);
     // A task that has moved on since its warning starts fresh.
     if (seen.warned && ++seen.warned > stepWindow) seen.warned = 0;
-    const note = stuckSteps(seen.marks);
+    // A lead worker that may change files is also stopped for only looking around. Scouts only read, so they never are.
+    const note = stuckSteps(seen.marks) ?? (task.group?.lead && !task.group.readOnly ? idleSteps(seen.marks) : undefined);
     if (!note || task.status !== 'queued') return nudges.goOn;
+    const nudge = note === idleNote ? nudges.idle : nudges.stuck;
     task.health = 'looping';
     task.healthNote = note;
     if (seen.warned) {
       task.status = 'needs-attention';
       task.error = note + ' It did so again after a warning. Add guidance or change the goal, then choose Resume.';
-      return nudges.stuck;
+      return nudge;
     }
     Object.assign(seen, { marks: [], warned: 1 });
-    return note + ' ' + nudges.stuck;
+    return note + ' ' + nudge;
   }
 
   /** The change or command waiting for the owner, if any. */
