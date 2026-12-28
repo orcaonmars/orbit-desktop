@@ -46,6 +46,12 @@ it('ships an offline project page with relative assets and working section links
   }
 });
 
+it.each(['docs/index.html', 'docs/index.zh-CN.html'])('keeps releases primary and test builds separate in %s', file => {
+  const page = text(file);
+  expect(page).toContain('class="primary" href="' + repo + '/releases/latest"');
+  expect(page).toContain('href="' + repo + '/actions/workflows/windows-package.yml?query=branch%3Amain"');
+});
+
 it('shows real screens, one primary action and no decoration', () => {
   expect(elements.some(node => node.tagName === 'video' || node.tagName === 'audio')).toBe(false);
   const shots = elements.filter(node => node.tagName === 'img' && attrs(node).get('src')!.startsWith('screenshots/'));
