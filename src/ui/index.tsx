@@ -59,7 +59,12 @@ function ReplyWatch({ message, settings, retryAt, resend, provider }: { message:
   if (!watch) return null;
   const label = watch.label === 'Needs you' ? en.flow_copy_17 : watch.label === 'Restarted' ? en.flow_copy_16
     : watch.label === 'Watching' ? en.flow_copy_15 : watch.label === 'Off' ? en.off : en.flow_copy_19;
-  return <small className={'watch-status ' + watch.tone} data-watch={watch.label}><b role="status">{uiText(label)}</b><span>{watch.detail === error ? translatedIssue(watch.detail, message.provider ?? provider) : translatedWatch(watch.detail)}</span></small>;
+  // Include the recovery step when the reply stops. Leave a changing retry countdown out of the live region.
+  const needsAction = watch.tone === 'attention';
+  return <small className={'watch-status ' + watch.tone} data-watch={watch.label} role={needsAction ? 'status' : undefined}>
+    <b role={needsAction ? undefined : 'status'}>{uiText(label)}</b>{' '}
+    <span>{watch.detail === error ? translatedIssue(watch.detail, message.provider ?? provider) : translatedWatch(watch.detail)}</span>
+  </small>;
 }
 import { nextRequest } from './short-count';
 import { summarizedView, summaryEnd } from './summary-view';
