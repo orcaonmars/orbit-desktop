@@ -219,3 +219,15 @@ describe('Fleet lead cost ledger', () => {
     expect(remainingLeadBudget(final.budget, 'b')).toEqual({ jobMicros: 0, taskMicros: max - 1 });
   });
 });
+
+describe('a receipt that uses the whole quote', () => {
+  it('settles exactly at the quote, and only a cent past it is an over-quote', () => {
+    const reserved = reserveLeadCost(fresh(), 'a', 'worker', 40);
+    expect(reserved.status).toBe('reserved');
+    const exact = settleLeadCost(reserved.budget, 'worker', 40);
+    expect(exact.status).toBe('settled');
+    expect(exact.budget.incident).toBeUndefined();
+    expect(remainingLeadBudget(exact.budget, 'a')).toEqual({ jobMicros: 60, taskMicros: 20 });
+    expect(settleLeadCost(reserved.budget, 'worker', 41)).toMatchObject({ status: 'paused', reason: 'over-quote' });
+  });
+});
