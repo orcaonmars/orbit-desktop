@@ -2506,6 +2506,7 @@ const catalog = {
   "Pick one or two more models. Each does the task in its own copy, and you keep one. All of them count toward the cap.": "再选一到两个模型。每个模型都在自己的副本中完成此任务，你保留其中一个。所有版本都计入上限。",
   "A race can have up to {0} models.": "一次竞速最多可有 {0} 个模型。",
   "Race for task {0}": "任务 {0} 的竞速",
+  "Done when: {0}": "完成标准：{0}",
   "Choose a version for task {0}": "为任务 {0} 选择一个版本",
   "Every model has finished. Compare the changes, then keep one version. The others are left out.": "所有模型都已完成。比较更改，然后保留一个版本。其他版本将不会包含。",
   "US${0} · {1} · files changed: {2}": "US${0} · {1} · 更改的文件：{2}",

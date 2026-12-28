@@ -16,7 +16,7 @@ import { aboutProject, readPart, sameProject } from '../src/main/fleet/lead-set'
 let directory: string, data: string, api: string, app: string;
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const open: { engine: LeadEngine; fleet: Fleet }[] = [];
-const plan = '{"tasks":[{"name":"Add the total","folder":"src","after":[]},{"name":"Describe the total","folder":"docs","after":[]}]}';
+const plan = '{"tasks":[{"name":"Add the total","folder":"src","after":[],"done":["The total is added"]},{"name":"Describe the total","folder":"docs","after":[],"done":["The docs name the total"]}]}';
 const accept = '{"accept":true,"reason":"Matches the task."}';
 
 async function project(name: string) {
