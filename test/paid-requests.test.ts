@@ -17,7 +17,8 @@ import { defaultContinuity, presets, type Connection, type ContinuitySettings, t
 
 vi.mock('electron', () => ({
   crashReporter: { start() {} },
-  app: { getPath: () => join(import.meta.dirname, 'no-such-profile'), isPackaged: true, commandLine: { appendSwitch() {}, removeSwitch() {}, getSwitchValue: () => '' },
+  // Orbit's own error handler closes the app. Here Vitest reports the error instead of the worker dying without it.
+  app: { exit() {}, getPath: () => join(import.meta.dirname, 'no-such-profile'), isPackaged: true, commandLine: { appendSwitch() {}, removeSwitch() {}, getSwitchValue: () => '' },
     enableSandbox() {}, requestSingleInstanceLock: () => true, on() {}, whenReady: () => new Promise(() => {}) },
   protocol: { registerSchemesAsPrivileged() {} },
 }));
