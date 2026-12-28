@@ -268,6 +268,8 @@ export class LeadEngine {
   #applying = false;
   /** The owner's build and test commands by project folder, newest last. */
   #checks: Record<string, string[]> = {};
+  /** The exact lists the owner allowed to run by themselves, before each result joins. A list counts only while it matches the saved one. */
+  #auto: Record<string, string[]> = {};
   readonly #scores = new LeadScores();
   #checkStop?: AbortController;
   #checking?: Promise<void>;
@@ -382,6 +384,7 @@ export class LeadEngine {
       const value = JSON.parse(await readFile(this.#path, 'utf8'));
       saved = parseSaved(value);
       if (saved) this.#scores.load(value.scores);
+      if (saved) this.#auto = readSavedChecks(value.auto);
     } catch { /* No saved run, or a damaged one. */ }
     if (!saved) return;
     this.#full = saved.full;
@@ -1364,8 +1367,54 @@ export class LeadEngine {
     const saved = { ...this.#checks };
     delete saved[folder];
     this.#checks = Object.fromEntries([...Object.entries(saved), ...(commands.length ? [[folder, commands] as const] : [])].slice(-leadLimits.picks));
+    // The owner allowed one exact list to run by itself. Another list needs that yes again.
+    if (this.#auto[folder] && !sameList(this.#auto[folder], commands)) delete this.#auto[folder];
     if (!commands.length) this.#log(run, 'owner', 'checks-off');
     return commands;
+  }
+
+  /** The commands that run by themselves before each result of this run joins, if the owner allowed this exact list. */
+  #autoFor(run: LeadRun) {
+    const { folder } = run.pin, list = this.#auto[folder];
+    return list && this.#options.checks && sameList(list, this.#checks[folder] ?? []) ? list : undefined;
+  }
+
+  /**
+   * Let the project's saved checks run by themselves on each result before it joins, in this run and later ones.
+   * They run code the workers wrote, so only the owner turns this on, on this PC, for the exact list that is saved now.
+   */
+  async autoCheck(on: unknown) {
+    const run = this.#run;
+    if (!run) throw new Error('Start a run first.');
+    if (typeof on !== 'boolean') throw new Error('Choose on or off.');
+    const { folder } = run.pin, commands = this.#checks[folder];
+    if (on) {
+      if (!commands?.length) throw new Error('Run checks on a finished result once first, so Orbit knows the commands.');
+      if (!this.#options.checks) throw new Error('Orbit can’t run checks here.');
+      this.#auto = Object.fromEntries([...Object.entries(this.#auto).filter(([key]) => key !== folder), [folder, [...commands]] as [string, string[]]].slice(-leadLimits.picks));
+      this.#log(run, 'owner', 'checks-started', undefined, clean('Before each result joins: ' + commands.join(', ')));
+    } else if (this.#auto[folder]) {
+      delete this.#auto[folder];
+      this.#log(run, 'owner', 'checks-off', undefined, 'Before each result joins.');
+    }
+    await this.#saved();
+  }
+
+  /**
+   * Run the allowed checks on what the candidate would become with this result: false when they pass, the failed step when not, and `undefined` when the run ended meanwhile.
+   * A check that couldn't run at all is a problem on this PC, not a failed result, so it throws.
+   */
+  async #gate(run: LeadRun, task: LeadTask, number: number, commands: string[], commit: string, list: Change[]) {
+    const { folder } = run.pin;
+    const check = task.check = newCheck(commands, this.#now(), 'Task ' + number, commit, await treeOf(folder, commit), await checkFiles(folder, commit, commands, list.map(change => change.path)));
+    // Saved before a checkout exists, so a copy left by a crash is found and removed.
+    await this.#save();
+    await this.#runCheck(run, check, this.#options.checks!, this.#controller.signal);
+    task.check = undefined;
+    if (check.state === 'stopped') return;
+    const failed = check.steps.find(step => step.state === 'failed' || step.state === 'timed-out');
+    if (check.state !== 'passed' && !failed) throw new Error(check.problem ?? 'The checks could not run.');
+    return failed ? { command: failed.command, output: (failed.output ?? '').slice(-600) } : false;
   }
 
   async #startChecks(run: LeadRun, prepare: () => Promise<SavedCheck[]>) {
@@ -2139,6 +2188,7 @@ export class LeadEngine {
   /** Put one accepted result on top of the others. */
   async #join(run: LeadRun, task: LeadTask, number: number, list: Change[], own: string, verdict?: { reason: string }) {
     const { folder } = run.pin, base = task.base!, title = 'Task ' + number + ': ' + task.name;
+    let refused: { command: string; output: string } | undefined;
     await this.#combine(run, async () => {
       const tip = run.tip ?? run.pin.commit;
       const shared = await clashes(folder, base, tip, list);
@@ -2156,6 +2206,13 @@ export class LeadEngine {
       // A kept version gets a new commit, named after the plan's task instead of its place in the race.
       const commit = tip === base && !task.race ? own : await stackCommit(folder, tip, list, title);
       if (!this.#live(run)) return;
+      // Versions in a race were compared as they are, so only a plan's own task is checked here.
+      const commands = task.race ? undefined : this.#autoFor(run);
+      if (commands) {
+        const result = await this.#gate(run, task, number, commands, commit, list);
+        if (result === undefined || !this.#live(run)) return;
+        if (result) { refused = result; return; }
+      }
       // The owner or lead chose a race version by comparing it, so its own review reason stays with it.
       const outcome = verdict || task.race ? 'accepted' as const : 'unreviewed' as const;
       const reason = verdict?.reason ?? (task.race ? task.attempts?.at(-1)?.reason : undefined);
@@ -2171,6 +2228,13 @@ export class LeadEngine {
       if (!task.race) this.#log(run, 'lead', verdict ? 'result-accepted' : 'result-unreviewed', number, verdict?.reason);
       await this.#dropCopy(run, task);
     });
+    if (!refused || !this.#live(run)) return;
+    // A failed check is handled like a reviewer's no: the next worker sees the command and the end of its output.
+    const reason = 'The check “' + refused.command.slice(0, 120) + '” failed with this result.';
+    this.#record(task, 'rejected', reason);
+    const findings = [clean(reason + (refused.output ? ' End of its output: ' + refused.output : ''), 900)];
+    if ((task.fixes ?? 0) < leadLimits.fixes) return this.#repair(run, task, number, { reason, findings });
+    this.#fail(run, task, number, reason);
   }
 
   /** Results join the candidate one at a time. */
@@ -2367,7 +2431,7 @@ export class LeadEngine {
     const run = this.#run;
     const away = run ? [run.lead, ...run.models].filter(({ provider, model }) => provider === 'ollama' && runsElsewhere(provider, model)).map(item => item.model) : [];
     if (away.length) run!.passedOn = [...new Set([...run!.passedOn ?? [], ...away])];
-    const text = JSON.stringify({ version, full: this.#full, picks: this.#picks, checks: this.#checks, scores: this.#scores.list(), run: this.#run, ...(this.#set ? { set: this.#set, parked: this.#parked } : {}) });
+    const text = JSON.stringify({ version, full: this.#full, picks: this.#picks, checks: this.#checks, auto: this.#auto, scores: this.#scores.list(), run: this.#run, ...(this.#set ? { set: this.#set, parked: this.#parked } : {}) });
     const next = this.#writes.then(async () => {
       await mkdir(this.#options.directory, { recursive: true });
       const temp = this.#path + '.' + randomUUID() + '.tmp';
@@ -2407,7 +2471,8 @@ export class LeadEngine {
         ...(task.note ? { note: task.note } : {}), ...(task.paths ? { paths: [...task.paths] } : {}), ...(task.attempts ? { attempts: structuredClone(task.attempts) } : {}), ...(task.state === 'running' && task.taskId ? { taskId: task.taskId } : {}) })),
       ...(run.phase === 'plan-review' && run.revision ? { revision: run.revision } : {}),
       ...(run.approval ? { approval: { ...run.approval } } : {}), ...(run.branch ? { branch: run.branch } : {}), ...(run.tip ? { candidate: run.tip } : {}), ...(run.problem ? { problem: run.problem } : {}),
-      ...(run.phase === 'ready' || run.tasks.some(task => task.state === 'entered') ? { checks: { commands: [...this.#checks[run.pin.folder] ?? run.suggested ?? []], saved: run.pin.folder in this.#checks } } : {}),
+      ...(run.phase === 'ready' || run.tasks.some(task => task.state === 'entered') ? { checks: { commands: [...this.#checks[run.pin.folder] ?? run.suggested ?? []], saved: run.pin.folder in this.#checks, ...(this.#autoFor(run) ? { auto: true as const } : {}) } } : {}),
+      ...(this.#autoFor(run) ? { autoChecks: [...this.#autoFor(run)!] } : {}),
       ...(run.check ? { check: checkView(run.check) } : {}), ...this.#whole(run),
       ...(run.issue ? { issue: { ...run.issue } } : {}), ...(run.about ? { about: [...run.about] } : {}), ...(run.pull ? { pull: { ...run.pull } } : {}),
       ...(run.undone ? { undone: run.undone } : run.phase === 'applied' && run.applied ? { canUndo: true as const } : {}),
@@ -2431,6 +2496,7 @@ const whole = (value: unknown): value is number => typeof value === 'number' && 
 const optional = (value: unknown, check: (value: unknown) => boolean) => value === undefined || check(value);
 const text = (value: unknown) => typeof value === 'string' && value.length <= 4096;
 
+const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((item, index) => item === b[index]);
 const commandList = (value: unknown): value is string[] => Array.isArray(value) && value.length <= leadLimits.checks && value.every(item => typeof item === 'string' && item.length > 0 && item.length <= 800);
 
 function readSavedChecks(value: unknown): Record<string, string[]> {

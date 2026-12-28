@@ -282,6 +282,9 @@ function Checks({ run, act, busy, started }: { run: LeadRunView; act: Act; busy:
   return <CheckForm title={en.fleet_lead_checks} help={en.fleet_lead_checks_help} checks={run.checks} running={check?.state === 'running'} again={Boolean(check)} act={act} busy={busy}
     start={list => { started(); void act(() => window.orbit.fleetLeadCheck(list)); }}>
     {check && <><CheckReport check={check}/><p className="fleet-note">{uiText(en.fleet_lead_checks_from, check.branch)} <code>{check.commit.slice(0, 12)}</code></p></>}
+    {run.checks?.saved && <div className="fleet-form"><label className="fleet-wide"><input type="checkbox" checked={Boolean(run.checks.auto)} disabled={busy || check?.state === 'running'}
+      onChange={event => { const on = event.target.checked; void act(() => window.orbit.fleetLeadAutoCheck(on)); }}/> {uiText(en.fleet_lead_auto_check)}</label>
+      <Note className="fleet-note">{uiText(en.fleet_lead_auto_check_help)}</Note></div>}
   </CheckForm>;
 }
 
@@ -889,6 +892,7 @@ export function LeadPanel({ status, keys, stale, refresh }: { status?: LeadStatu
           : ' · ' + uiText(run.unknownMicros ? en.fleet_lead_counted_of_cap : en.fleet_spent_of_cap, spent(run.spentMicros), usd(run.capMicros), spent(run.unknownMicros ?? 0)) + (leadCostOpen(run) ? ' · ' + uiText(en.fleet_lead_cost_open) : '')} · {uiText(en.fleet_lead_limits, run.parallel, run.turns, run.minutes)}</p>
         {leadPaid(run) && <SpendMeter spent={run.spentMicros} cap={run.capMicros}/>}
         <p className="fleet-note">{uiText(en.fleet_lead_from)} <code>{run.commit.slice(0, 12)}</code></p>
+        {run.autoChecks && <p className="fleet-note"><bdi>{uiText(en.fleet_lead_auto_on, run.autoChecks.map(plain).join(', '))}</bdi></p>}
       </div>
       {status?.set && <Projects set={status.set} run={run} act={act} busy={blocked}/>}
       {run.tasks.length > 0 && <Tasks run={run} act={act} busy={blocked}/>}

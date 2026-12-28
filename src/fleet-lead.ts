@@ -186,7 +186,10 @@ export interface LeadRunView {
   branch?: string;
   candidate?: string;
   /** Commands to test the combined result with. `saved` means the owner chose them, so applying needs them to pass. */
-  checks?: { commands: string[]; saved: boolean };
+  /** `auto`: the owner allowed these commands to run by themselves before each result joins. */
+  checks?: { commands: string[]; saved: boolean; auto?: true };
+  /** The commands that run by themselves on each result before it joins, when the owner allowed them for this project. */
+  autoChecks?: string[];
   check?: LeadCheckView;
   /** Absent when only one task changed files, because its own review already saw everything. */
   whole?: LeadWholeReview;
