@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { FleetTask } from '../src/fleet-types';
 import { runAgent } from '../src/main/fleet/agent-run';
 import { reviewRequest } from '../src/main/fleet/agent-request';
-import { installedWorker, invalidReport, leadPrograms, programCopy, runLeadProgram } from '../src/main/fleet/lead-program-run';
+import { installedWorker, invalidReport, leadPrograms, programBrief, programCopy, runLeadProgram } from '../src/main/fleet/lead-program-run';
 
 vi.mock('electron', () => ({ safeStorage: {} }));
 let data: string;
@@ -59,4 +59,10 @@ it('uses the installed adapter and its catalog payer, never the payer or command
   expect(installedWorker([own, acp], { id: acp.id, name: acp.name })?.key).toBe(true);
   expect(installedWorker([own, acp], own)).toBeUndefined();
   expect(leadPrograms([own, { ...acp, found: false }])).toEqual([own]);
+});
+
+it('invalidates an outstanding spending prompt when the task is steered', () => {
+  const original = programBrief('spec', { steered: ['one'], guidance: ['two'] });
+  expect(programBrief('spec', { steered: ['one'], guidance: ['two', 'three'] })).not.toBe(original);
+  expect(programBrief('spec', { steered: ['one', 'two'], guidance: [] })).not.toBe(original);
 });

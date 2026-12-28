@@ -21,6 +21,10 @@ export function installedWorker(catalog: FleetAgentChoice[], planned: NonNullabl
   return leadPrograms(catalog).find(choice => choice.id === planned.id && choice.name === planned.name);
 }
 
+/** Pin owner guidance present at launch, including notes added while the spending prompt is open. */
+export const programBrief = (spec: string, task: Pick<FleetTask, 'steered' | 'guidance'>) =>
+  JSON.stringify([spec, task.steered ?? [], task.guidance ?? []]);
+
 /** Only the detached copy prepared from the approved base, not another checkout with the same content. */
 export async function programCopy(task: FleetTask, data: string) {
   const g = task.group;

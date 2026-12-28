@@ -36,7 +36,7 @@ import { copiesFolder, copiesKept, createWorktree, finishWorktree, putAwayWorktr
 import { agentCommand, agentLimits, claudeId, codexId, listAgents, readAgent, type SavedAgent } from './agents';
 import { agentChanges, headOf, runAgent, type AgentHooks } from './agent-run';
 import { requestLeadProgramConsent, type ConfirmLeadProgramSpend, type LeadProgramOperation } from './lead-program-consent';
-import { installedWorker, leadPrograms, programCopy, runLeadProgram, spendNotApproved } from './lead-program-run';
+import { installedWorker, leadPrograms, programBrief, programCopy, runLeadProgram, spendNotApproved } from './lead-program-run';
 import type { AgentCommand } from './acp';
 import { FleetNotices, type Notice } from '../notices';
 import type { NoticeTarget } from '../../shared';
@@ -685,7 +685,7 @@ export class FleetService {
       await openFolder(task);
       const { executable, args } = await agentCommand(choice.id, this.#agents);
       const op = this.lead.programOperation(task);
-      if (op && !signal.aborted) return { ...op, program: { id: choice.id, name: choice.name, executable, args, key: choice.key } };
+      if (op && !signal.aborted) return { ...op, taskSpec: programBrief(op.taskSpec, task), program: { id: choice.id, name: choice.name, executable, args, key: choice.key } };
     };
     let approved: LeadProgramOperation | undefined;
     if (!await requestLeadProgramConsent(async () => (approved = await current()), this.#confirmLeadProgramSpend) || !approved) return stopped();
