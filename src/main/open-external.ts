@@ -1,4 +1,5 @@
 import { shell } from 'electron';
+import { crashMailAddress } from './crash-report';
 
 /** An address Orbit may hand to the default browser: http or https, with no user name or password in it. */
 export function webAddress(value: unknown): string | undefined {
@@ -16,10 +17,9 @@ export async function openWebPage(value: unknown): Promise<void> {
   await shell.openExternal(address);
 }
 
-/** Opens a draft in the mail app. The owner still has to send it. */
-export async function openCrashMail(address: string): Promise<void> {
-  if (!address.startsWith('mailto:orcaonmars@gmail.com?')) throw new Error('Only a report to Orbit can be mailed.');
-  await shell.openExternal(address);
+/** Accept report text only. Orbit sets the recipient and subject, and the owner reviews the draft. */
+export async function openCrashMail(report: string): Promise<void> {
+  await shell.openExternal(crashMailAddress(report));
 }
 
 /** An address that is not a web page. It takes no argument, so no page, model or phone can choose it. */

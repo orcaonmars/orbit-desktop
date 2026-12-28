@@ -1,9 +1,26 @@
 import { goalLength } from '../goal';
 import { withAccess } from '../access';
 import { acceptPlan, planGoal, planLength, planTodos } from '../plan';
+import type { Permission } from '../preferences';
 import { currentPlan, numberedPlan, type Mode, type Thread, type ToolStep } from '../shared';
+import { isMcpToolName } from './mcp/names';
 
 const planTools = new Set<string>(['list_files', 'read_file', 'search_files', 'update_todos', 'delegate', 'use_skill', 'render_visualization']);
+
+const reviewable = new Set(['list_files', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command',
+  'browse_page', 'browser_action', 'delegate', 'drive_app']);
+
+/** A page can influence later replies, even after the tab closes or the history is summarized. */
+export function pageGuard(thread: Pick<Thread, 'steps'>) {
+  const review = thread.steps?.some(step => step.status === 'approved' &&
+    (step.name === 'browse_page' || step.name === 'browser_action')) ?? false;
+  return {
+    review,
+    offers: (name: string) => !review || reviewable.has(name) || isMcpToolName(name),
+    permission: (value: Permission): Permission => review && value === 'allow' ? 'ask' : value,
+    mayRun: (decision: ToolStep['decision']) => !review || decision === 'once',
+  };
+}
 
 /** Apply the mode boundary again at dispatch. A stored approval cannot turn Plan into Act. */
 export function taskToolInMode(mode: Mode, tool: ToolStep['name']) {

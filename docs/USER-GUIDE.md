@@ -17,7 +17,9 @@ npm run build
 npm start
 ```
 
-The first launch fetches the pinned Electron runtime. Run `npm run screenshots` to capture screens with synthetic data. Run `npm run dist` to build an unsigned per-user installer and portable EXE into `release/`. Packaging uses Windows .NET Framework tools. The EXEs include the Electron runtime.
+The first launch fetches the pinned Electron runtime. Run `npm run screenshots` to capture screens with synthetic data. Run `npm run dist` to build an unsigned per-user installer and portable EXE in `release-<version>/`. Packaging uses Windows .NET Framework tools. The EXEs include the Electron runtime.
+
+The build uses 7-Zip in Program Files when available to keep the installer under 150 MB. Otherwise it uses Windows ZIP compression, which produces a larger download.
 
 Run `pwsh -NoProfile -File scripts/verify-dist.ps1` to verify signatures and hashes, then exercise install, launch, uninstall, and portable-cache reuse in a disposable fixture under `.cache`. The installed edition exposes **Uninstall Orbit** in the Start menu and **Orbit Desktop** in Windows Installed apps. Uninstall keeps chats and settings by default. The portable edition caches its app bundle by version and package hash under `%LOCALAPPDATA%\Orbit\portable`.
 
@@ -74,6 +76,7 @@ Orbit never runs some commands, whatever you, a paired phone, a hook or Full aut
 - deleting folders outside the project, or emptying them one file at a time, and deleting the project's `.git` folder
 - `git push --force`, `--force-with-lease` or `+branch`
 - `git reset --hard` and `git clean -fdx` in the main copy of a project
+- `git reset --hard` in a separate copy on a branch others may use, after switching to such a branch, or in an external tool with an unknown working folder
 - deleting registry keys under `HKLM`
 - running a download, such as `curl … | sh` or `iwr … | iex`
 - PowerShell `-EncodedCommand`
@@ -81,7 +84,7 @@ Orbit never runs some commands, whatever you, a paired phone, a hook or Full aut
 
 Orbit checks every part of a line, including chained and nested commands. Change the list under **Settings → Commands Orbit never runs**. Add a pattern such as `npm publish` or `* --prod`; it matches from the start of a command, and `*` stands for any text. To remove a default, type `REMOVE`. Orbit then asks every time instead.
 
-Other commands need your yes for that exact command, whatever your permissions say: deleting containers, images or volumes, `kubectl delete`, `DROP` and `TRUNCATE` in a database client, a migration reset, `git reset --hard` in a separate copy whose branch others may use, moving or renaming `.git`, a delete that goes through a folder Orbit can't identify, and anything Orbit can't read. The question says what the command would do and shows it again, with **Cancel** selected. Where nobody can answer, Orbit refuses and says why. That covers Task fleet, scheduled tasks, the command line, hooks, a run's checks and the programs that start tool servers. A task can then continue another way.
+Other commands need your yes for that exact command, whatever your permissions say: deleting containers, images or volumes, `kubectl delete`, `DROP` and `TRUNCATE` in a database client, a migration reset, `git clean -fdx` in a separate copy, moving or renaming `.git`, a delete that goes through a folder Orbit can't identify, and anything Orbit can't read. The question says what the command would do and shows it again, with **Cancel** selected. Where nobody can answer, Orbit refuses and says why. That covers Task fleet, scheduled tasks, the command line, hooks, a run's checks and the programs that start tool servers. A task can then continue another way.
 
 This is a safety net, not a sandbox. Orbit reads the command line. It can't see what a script, a build step or a program does once it runs, or what an external tool does with its input. An empty label doesn't mean a command is safe.
 
@@ -340,7 +343,7 @@ Windows encrypts stored keys. On Linux, GNOME Keyring or KWallet [protects them]
 
 ### Guide a running task
 
-Open **Add guidance** on a task that is still working, write a short note such as "Keep the public API as it is", and choose **Send guidance**. The step in progress is not interrupted. The task reads your note at its next step and keeps following it after that; later guidance wins over earlier guidance. Notes that have not reached the task yet are listed under **Waiting for the next step**. To answer a question the task asked, use the answer box instead.
+Open **Add guidance** on a task that is still working, write a short note such as "Keep the public API as it is", and choose **Send guidance**. The step in progress is not interrupted. An App Server that supports live guidance can take your note during the current turn. Otherwise the task reads it on the next turn. Later guidance takes precedence. Notes that have not reached the task yet are listed under **Waiting for the next step**. To answer a question the task asked, use the answer box instead.
 
 ### Separate copies
 
@@ -374,7 +377,7 @@ A Fleet task can run Claude Code, Codex, Gemini CLI, OpenCode or Copilot CLI ins
 
 **Claude Code (your install)** runs your own `claude` program, version 2.1.207 or later, with the sign-in you made in it. Rules you set in its own settings still apply, so commands you allowed there run without asking. Settings in the project are left out. **Claude Code (your API key)** needs the `@agentclientprotocol/claude-agent-acp` adapter and an Anthropic key in **Keys**, which pays.
 
-**Codex (your install)** runs your own `codex` program through its App Server, with the sign-in you made in it. It asks before each command and each file change, on the PC or a paired phone, unless your own Codex rules allow a command. The project's Codex settings and rules are left out, and so are web search, Codex apps and plugins. Tool servers you set up in Codex still start, but Orbit declines their questions. Whether commands run in a sandbox depends on how Codex is set up. If your version can't ask Orbit first, the task says so. Update Codex, or choose **ChatGPT · Codex CLI** as the provider, which runs `codex exec` with Orbit's own tools and reviews.
+**Codex (your install)** runs your own `codex` program through its App Server, with the sign-in you made in it. It asks before each command and each file change, on the PC or a paired phone, unless your own Codex rules allow a command. The project's Codex settings and rules are left out, and so are web search, Codex apps and plugins. Tool servers you set up in Codex still start, but Orbit declines their questions. Whether commands run in a sandbox depends on how Codex is set up. If the program reports that it has no App Server, a new task uses the same installation through `codex exec` with Orbit’s tools and reviews. A crash or a failed permission check never switches a running task to another mode. Review the copy before you choose **Resume**.
 
 The agent is a separate program that runs as you. It works in a separate copy, but Orbit can't keep it there, and it can act without asking. Read **What this run can touch** before you start. When it asks, you see what it says it will do. Orbit refuses blocked commands, files outside the copy and secret files. **Make changes automatically** lets it edit ordinary files in the copy when it asks.
 

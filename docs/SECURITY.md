@@ -46,7 +46,8 @@ Know the limits of this:
 
 Some commands never run, whoever approves them and in every mode: shutting down, disk, service and
 firewall changes, deletes outside the project or of `.git`, forced pushes, throwing away work in the
-main copy of a repository, deleting machine-wide registry keys, running a download, encoded commands
+main copy of a repository, hard resets on shared branches in linked worktrees, deleting machine-wide
+registry keys, running a download, encoded commands
 and reading saved keys or browser data. Others, such as deleting containers, dropping tables or moving `.git`, always
 need a person's yes for that exact command. Unattended work is refused.
 

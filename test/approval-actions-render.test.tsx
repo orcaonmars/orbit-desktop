@@ -77,6 +77,19 @@ describe('the keys', () => {
 });
 
 describe('the card', () => {
+  it('names each page navigation and shows what the model wants to wait for', () => {
+    const questions = { scroll_down: 'Scroll down?', scroll_up: 'Scroll up?', back: 'Go back a page?',
+      close: 'Close this tab?', switch_tab: 'Switch to tab 2?', wait: 'Wait for the page?' };
+    for (const [action, question] of Object.entries(questions)) {
+      const item = step('browser_action', { action, site: 'library.example', tab: 2, text: 'Hours' });
+      expect(approvalQuestion(item)).toBe(question);
+      const html = renderToStaticMarkup(<ApprovalCard step={item} messages={[]} diffOpen={false} toggleDiff={vi.fn()}
+        allowInProject={vi.fn()} setFeedback={vi.fn()} confirming={false} setConfirming={vi.fn()} decide={vi.fn()}/>);
+      expect(html).toContain('library.example');
+      expect(html).not.toContain('Click on');
+      if (action === 'wait') expect(html).toContain('Hours');
+    }
+  });
   it('asks a question that names the action', () => {
     expect(approvalQuestion(step('run_command', { command: 'npm test' }))).toBe('Run this command?');
     expect(approvalQuestion(step('edit_file', {}, { changes: [change('a')] }))).toBe('Edit 1 file?');

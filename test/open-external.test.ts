@@ -4,7 +4,8 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 const openExternal = vi.hoisted(() => vi.fn(async (_address: string) => undefined));
 vi.mock('electron', () => ({ shell: { openExternal } }));
-import { openMicrophoneSettings, openWebPage, webAddress } from '../src/main/open-external';
+import { openCrashMail, openMicrophoneSettings, openWebPage, webAddress } from '../src/main/open-external';
+import { maxAddress } from '../src/main/crash-report';
 import { ollamaDownloadUrl } from '../src/ollama-download';
 import { keyPages } from '../src/shared';
 
@@ -30,6 +31,27 @@ it('keeps the microphone settings page as one fixed address that no caller can c
   await (openMicrophoneSettings as (value?: string) => Promise<void>)('ms-settings:other');
   expect(openExternal.mock.calls).toEqual([['ms-settings:privacy-microphone']]);
   expect(openMicrophoneSettings).toHaveLength(0);
+});
+
+it('puts the entire report inside the draft body with one fixed subject and recipient', async () => {
+  const report = 'mailto:orcaonmars@gmail.com?subject=Notes&cc=other@example.com#part\nline 2';
+  await openCrashMail(report);
+  expect(openExternal).toHaveBeenCalledOnce();
+  const draft = new URL(openExternal.mock.calls[0][0]);
+  expect(draft.protocol).toBe('mailto:');
+  expect(draft.pathname).toBe('orcaonmars@gmail.com');
+  expect([...draft.searchParams.keys()]).toEqual(['subject', 'body']);
+  expect(draft.searchParams.get('subject')).toBe('Orbit Desktop closed or stopped unexpectedly');
+  expect(draft.searchParams.get('body')).toBe('What were you doing?\n\n\nReport\n' + report);
+  expect(draft.hash).toBe('');
+});
+
+it('keeps an unusually long first line within the Windows address limit', async () => {
+  await openCrashMail('界'.repeat(maxAddress));
+  expect(openExternal).toHaveBeenCalledOnce();
+  const [draft] = openExternal.mock.calls[0];
+  expect(draft.length).toBeLessThanOrEqual(maxAddress);
+  expect(new URL(draft).searchParams.get('body')).toContain('(cut short)');
 });
 
 it('opens external addresses only through these helpers, and links in answers only after the owner confirms', () => {

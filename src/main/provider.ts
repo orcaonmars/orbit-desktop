@@ -17,14 +17,51 @@ import { noteOllama, passedOn, runsElsewhere } from './ollama-cloud';
 import { photoModel, strictPhotoNotes } from '../photo-models';
 
 type ToolDefinition = { type: 'function'; function: { name: string; description: string; parameters: object } };
+type Signatures = { thought_signature?: string; thoughtSignature?: string };
+type GatewayFields = Signatures & { extra_content?: { google?: Signatures }; provider_specific_fields?: Signatures };
+type CallDelta = GatewayFields & { index?: number; id?: string; function?: { name?: string; arguments?: string } };
+// A symbol follows a call through object spreads but stays out of saved chats, exports and IPC.
+const gateway = Symbol('tool signatures');
+type GatewayCall = ToolCall & { [gateway]?: { fields: GatewayFields; origin?: string } };
+
+function keepSignatures(call: GatewayCall, item: CallDelta) {
+  const fields = call[gateway]?.fields ?? {};
+  function collect(from: Signatures | undefined, target: () => Signatures) {
+    for (const key of ['thought_signature', 'thoughtSignature'] as const) {
+      const value = from?.[key];
+      if (typeof value === 'string') target()[key] = value;
+    }
+  }
+  collect(item, () => fields);
+  collect(item.extra_content?.google, () => (fields.extra_content ??= {}).google ??= {});
+  collect(item.provider_specific_fields, () => fields.provider_specific_fields ??= {});
+  if (Object.keys(fields).length) call[gateway] = { fields };
+}
+
+function callOrigin(connection: Connection, call: ToolCall) {
+  return JSON.stringify([connection.id, providerBinding(connection), connection.model, call.id, call.name]);
+}
+
+export function signedFor(connection: Connection, call: GatewayCall) {
+  const stored = call[gateway];
+  return !!stored && connection.kind !== 'codex' && stored.origin === callOrigin(connection, call);
+}
+
+function chatCall(connection: Connection, call: GatewayCall) {
+  return {
+    id: call.id, type: 'function', function: { name: call.name, arguments: call.arguments },
+    ...(signedFor(connection, call) ? call[gateway]?.fields : {}),
+  };
+}
+
 type Packet = { choices?: { finish_reason?: unknown; delta?: {
   role?: unknown;
   content?: string | null;
   reasoning_content?: unknown;
   reasoning?: unknown;
-  tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[];
+  tool_calls?: CallDelta[];
   annotations?: unknown;
-}; message?: { annotations?: unknown } }[]; usage?: { total_tokens?: number }; model?: unknown; error?: unknown };
+}; message?: { annotations?: unknown; tool_calls?: CallDelta[] } }[]; usage?: { total_tokens?: number }; model?: unknown; error?: unknown };
 
 export function providerUrl(kind: ProviderKind, input: string): string {
   const parsed = new URL(kind === 'custom' ? input : presets[kind].url);
@@ -260,7 +297,7 @@ export async function consumeStream(body: ReadableStream<Uint8Array>, onDelta: (
   signal?: AbortSignal, relay = false) {
   const reader = responseReader(body, signal);
   const decoder = new TextDecoder('utf-8', { fatal: relay });
-  const calls = new Map<number, ToolCall>();
+  const calls = new Map<number, GatewayCall>();
   let buffer = '';
   let content = '';
   let thinking = '';
@@ -328,13 +365,14 @@ export async function consumeStream(body: ReadableStream<Uint8Array>, onDelta: (
     const reasoning = typeof delta?.reasoning_content === 'string' ? delta.reasoning_content
       : typeof delta?.reasoning === 'string' ? delta.reasoning : '';
     emit(split.push(typeof delta?.content === 'string' ? delta.content : '', reasoning));
-    for (const item of delta?.tool_calls ?? []) {
-      const index = item.index ?? 0;
+    for (const [position, item] of (delta?.tool_calls ?? choice?.message?.tool_calls ?? []).entries()) {
+      const index = item.index ?? position;
       if (!Number.isSafeInteger(index) || index < 0 || index > 15) throw new Error('The server returned too many tool calls.');
       const call = calls.get(index) ?? { id: '', name: '', arguments: '' };
       call.id += item.id ?? '';
       call.name += item.function?.name ?? '';
       call.arguments += item.function?.arguments ?? '';
+      keepSignatures(call, item);
       if (call.arguments.length > 262_144) throw new Error('Tool arguments exceeded the size limit.');
       calls.set(index, call);
     }
@@ -463,9 +501,7 @@ export async function streamChat(connection: Connection, key: string | undefined
     role: message.role === 'tool' && !message.toolId ? 'user' : message.role,
     content: content[index],
     ...(message.toolId ? { tool_call_id: message.toolId } : {}),
-    ...(message.toolCalls?.length ? { tool_calls: message.toolCalls.map(call => ({
-      id: call.id, type: 'function', function: { name: call.name, arguments: call.arguments },
-    })) } : {}),
+    ...(message.toolCalls?.length ? { tool_calls: message.toolCalls.map(call => chatCall(connection, call)) } : {}),
   }));
   let waiting = false;
   let hadOutput = false;
@@ -542,6 +578,10 @@ export async function streamChat(connection: Connection, key: string | undefined
       checkSignal(signal, connection.name);
       wait?.served?.(meter.served);
       wait?.usage?.(meter.snapshot(connection));
+      for (const call of result.calls as GatewayCall[]) {
+        const stored = call[gateway];
+        if (stored) stored.origin = callOrigin(connection, call);
+      }
       return connection.webSearch ? { ...result, calls: [] as ToolCall[] } : result;
     } catch (error) {
       checkSignal(signal, connection.name);

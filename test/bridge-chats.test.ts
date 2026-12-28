@@ -105,6 +105,26 @@ describe('taking a version from the phone', () => {
     expect(pc.saves).toBe(1);
   });
 
+  it('rejects a stale correction to the same message id and exposes the current title and words for recovery', async () => {
+    const pc = desk([chat('garden', talk(), { phoneSync: true })]);
+    const base = pc.sync.get('garden').revision;
+    const balcony = [known[0], { ...known[1], text: 'In June.' }];
+    const { revision } = await put(pc, balcony, 'Balcony');
+    const late = await pc.sync.put({
+      chat: 'garden', base, title: 'Terrace', messages: [known[0], { ...known[1], text: 'In April.' }],
+    });
+    expect(late).toEqual({ conflict: true, revision });
+    expect(pc.sync.get('garden')).toMatchObject({ title: 'Balcony', messages: balcony, revision });
+    expect(pc.saves).toBe(1);
+    expect(pc.shown).toEqual(['garden']);
+
+    const next = [...balcony, { id: 'u2', role: 'user' as const, text: 'And peas?' }];
+    const retry = await pc.sync.put({ chat: 'garden', base: revision, title: 'Balcony', messages: next });
+    expect(retry.conflict).toBeUndefined();
+    expect(pc.sync.get('garden')).toMatchObject({ messages: next });
+    expect(pc.sync.list().map(chat => chat.id)).toEqual(['garden']);
+  });
+
   it('builds two phones on one version in turn, never on top of each other', async () => {
     const pc = desk([chat('garden', talk(), { phoneSync: true })]);
     const base = pc.sync.get('garden').revision;
@@ -202,6 +222,17 @@ describe('taking a version from the phone', () => {
     expect(pc.sync.list().map(item => item.id)).toEqual(['garden']);
     expect(() => pc.sync.get('long')).toThrow('too long');
     expect(pc.sync.choices()[1]).toMatchObject({ synced: true, tooLong: true });
+  });
+
+  it('marks only a synced chat as too long, and syncs one right at the limits', async () => {
+    const pc = desk([chat('long', [turn('u1', 'user', 'x'.repeat(chatSyncLimits.text + 1))]), chat('edge', [turn('u1', 'user', 'x'.repeat(chatSyncLimits.text))])]);
+    expect(pc.sync.choices()[0]).not.toHaveProperty('tooLong');
+    await pc.sync.choose('edge', true);
+    expect(pc.sync.get('edge').messages[0].text).toHaveLength(chatSyncLimits.text);
+    const many = Array.from({ length: chatSyncLimits.messages }, (_, index) => turn('m' + index, index % 2 ? 'assistant' : 'user', 'ok'));
+    const full = desk([chat('full', many), chat('over', [...many, turn('m-last', 'user', 'one more')])]);
+    await full.sync.choose('full', true);
+    await expect(full.sync.choose('over', true)).rejects.toThrow('too long');
   });
 });
 

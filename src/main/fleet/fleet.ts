@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { isKeylessProvider, presets, type KeylessProviderKind } from '../../shared';
+import { isKeylessProvider, presets, type KeylessProviderKind, type ToolCall } from '../../shared';
 import { agentKept, budgetFromHours, budgetUsedNote, fleetLimits, spendCapFromUsd, spendCapNote, spendCapReached, spendLeft, spendUnpricedNote, steerLimits, type FleetApproval, type FleetAutonomy, type FleetBrowse, type FleetKey, type FleetSnapshot, type FleetTask, type FleetTotals, type FleetTurn, type FleetWorktree } from '../../fleet-types';
 import { classifyStatus, type KeyOutcome, type KeyPool, type Lease } from './keys';
 import { assess, extractCheckpoint, interruptionNote, interruptionNudge, markStep, nudgeFor, nudges, parseStatus, stepWindow, stuckSteps, type StepMark } from './monitor';
@@ -10,12 +10,25 @@ import { SpendCapError } from './reply-limit';
 import { refused } from './spend';
 import type { AgentHooks } from './agent-run';
 
+// Keep the live gateway exchange off the persisted turn and UI snapshots.
+type SignedStep = { call: ToolCall; reply?: { output: string; nudge: string; instruction: string } };
+const signedSteps = new WeakMap<FleetTurn, SignedStep>();
+
+function resultNudge(task: FleetTask, label: string, result: string, instruction: string) {
+  const output = result.slice(0, 8000);
+  const nudge = label + '\n' + output + '\n\n' + instruction;
+  const turn = task.turns.at(-1);
+  const step = turn && signedSteps.get(turn);
+  if (step && !step.reply) step.reply = { output, nudge, instruction };
+  return nudge;
+}
+
 export interface TurnRequest {
   task: FleetTask;
   /** Local servers and the signed-in CLI do not take a key from the pool. */
   key?: FleetKey;
   system: string;
-  history: { role: 'user' | 'assistant'; text: string }[];
+  history: { role: 'user' | 'assistant'; text: string; signed?: SignedStep }[];
   signal: AbortSignal;
   /** Call when any output arrives, so the monitor knows the request is alive. */
   onProgress: () => void;
@@ -32,6 +45,7 @@ export interface TurnRequest {
 export interface TurnResult extends TurnOutcome {
   text: string;
   tokens: number;
+  signedCall?: ToolCall;
   /** Estimated cost of this turn in millionths of a dollar. Absent when the reply's usage can't be priced. */
   costMicros?: number;
   /** An agent ended without finishing. */
@@ -131,6 +145,8 @@ export function turnLimitOf(task: Pick<FleetTask, 'maxTurns' | 'turnGrant'>): nu
 
 /** What one turn produced beyond its text: a tool result to show the model, or a step that needs the owner. */
 export interface TurnOutcome {
+  /** A browser result is going into the next request. */
+  pageResult?: true;
   /** Output of a tool the model used this turn, sent back with the next turn. */
   toolResult?: string;
   /** The step behind that result, for spotting repeats. */
@@ -570,6 +586,12 @@ export class Fleet {
       this.#save(task);
       this.#notify();
     };
+    const accepted = (notes: string[]) => {
+      const waiting = task.guidance?.slice(notes.length);
+      if (waiting?.length) task.guidance = waiting; else delete task.guidance;
+      task.steered = [...(task.steered ?? []), ...notes].slice(-steerLimits.kept);
+      this.#save(task);
+    };
     const turn = (status: FleetTurn['status'], text = '') => {
       task.turns = [...task.turns, { index: task.turns.length + 1, at: this.#clock(), keyLabel: name, nudge, status, text: text.slice(-20_000), tokens: 0 }].slice(-200);
     };
@@ -582,10 +604,27 @@ export class Fleet {
         guidance: () => {
           const { guidance } = task;
           if (!guidance?.length) return;
-          delete task.guidance;
-          task.steered = [...(task.steered ?? []), ...guidance].slice(-steerLimits.kept);
-          this.#save(task);
+          accepted(guidance);
           return guidanceNote(guidance);
+        },
+        onGuidance: send => {
+          let sending: Promise<void> | undefined;
+          const offer = () => {
+            const notes = task.guidance;
+            if (sending || !notes?.length || !current() || signal.aborted) return;
+            // steer() appends to a new array. Notes added during the request stay queued until its answer.
+            sending = send(guidanceNote(notes)).then(received => {
+              if (!received || !current() || signal.aborted) return;
+              accepted(notes);
+              sending = undefined;
+              this.#notify();
+            });
+            // The runner reports a lost connection. Join the request before it can take any remaining notes.
+            sending.catch(() => {});
+          };
+          const unsubscribe = this.subscribe(offer);
+          offer();
+          return async () => { unsubscribe(); await sending; };
         },
         ask: (approval, blocked, gone) => new Promise(done => {
           const over = AbortSignal.any([signal, gone]);
@@ -787,7 +826,8 @@ export class Fleet {
       return;
     }
     if (outcome.toolResult !== undefined) {
-      task.pendingNudge = 'Result of your last tool call:\n' + outcome.toolResult.slice(0, 8000) + '\n\n' + this.#watchStep(task, outcome.step);
+      if (outcome.pageResult) task.reviewAfterPage = true;
+      task.pendingNudge = resultNudge(task, 'Result of your last tool call:', outcome.toolResult, this.#watchStep(task, outcome.step));
     }
   }
 
@@ -876,6 +916,7 @@ export class Fleet {
     }).then(result => {
       controller.signal.throwIfAborted();
       delete task.effectInFlight;
+      if (!task.readPage && (approval.kind === 'browse_page' || approval.kind === 'browser_action')) task.reviewAfterPage = true;
       this.continueWith(id, result, task.readPage ? undefined : markStep(approval.kind, approval.params, result));
     }).catch(() => {
       // A failed operation might already have changed the folder or page.
@@ -895,8 +936,7 @@ export class Fleet {
   }
 
   /**
-   * Add the owner's guidance to a task that is still working. It reaches the model with the next
-   * turn, and stays in the task's instructions after that. A running turn is not interrupted.
+   * An agent that can take guidance now gets it during its turn. Otherwise it waits for the next turn.
    */
   steer(id: string, value: string) {
     const task = this.require(id);
@@ -940,7 +980,7 @@ export class Fleet {
     task.health = 'healthy';
     task.healthNote = '';
     task.error = undefined;
-    task.pendingNudge = 'Result of your last step:\n' + result.slice(0, 8000) + '\n\n' + this.#watchStep(task, step);
+    task.pendingNudge = resultNudge(task, 'Result of your last step:', result, this.#watchStep(task, step));
     this.#save(task);
     this.#notify();
   }
@@ -957,6 +997,7 @@ export class Fleet {
       text: text.slice(0, 20_000),
       tokens: Math.max(0, Math.floor(tokens) || 0),
     };
+    if (result.signedCall) signedSteps.set(turn, { call: result.signedCall });
     task.turns.push(turn);
     task.turns = task.turns.slice(-200);
     task.consecutiveErrors = 0;
@@ -1133,11 +1174,12 @@ function guidanceNote(guidance: string[]) {
   return 'The owner added guidance while you worked. Follow it from now on:\n' + guidance.map(item => '- ' + item).join('\n');
 }
 
-function history(task: FleetTask, nudge: string): { role: 'user' | 'assistant'; text: string }[] {
-  const messages: { role: 'user' | 'assistant'; text: string }[] = [];
+function history(task: FleetTask, nudge: string): TurnRequest['history'] {
+  const messages: TurnRequest['history'] = [];
   for (const turn of task.turns.filter(item => item.status === 'done').slice(-8)) {
     messages.push({ role: 'user', text: turn.nudge || nudges.next });
-    messages.push({ role: 'assistant', text: turn.text.slice(0, 4000) });
+    const signed = signedSteps.get(turn);
+    messages.push({ role: 'assistant', text: turn.text.slice(0, 4000), ...(signed?.reply ? { signed } : {}) });
   }
   messages.push({ role: 'user', text: nudge });
   return messages;
