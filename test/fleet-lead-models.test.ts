@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import type { FleetTask } from '../src/fleet-types';
-import { leadModelName, leadFacts, leadModelProblem, localReady, modelRules, modelFamily, readSavedPicks, reviewerFor, strongerModel } from '../src/main/fleet/lead-models';
+import { leadModelName, leadFacts, localFacts, leadModelProblem, localReady, modelRules, modelFamily, readSavedPicks, reviewerFor, strongerModel } from '../src/main/fleet/lead-models';
 import { fleetToolNames } from '../src/main/fleet/steps';
 
 vi.mock('electron', () => ({ safeStorage: {} }));
@@ -69,6 +69,10 @@ it('asks Ollama and LM Studio about their own models', async () => {
   expect(await facts(studio('old/chat'))).toEqual({ context: 65_536, loaded: 40_000 });
   expect(await facts(studio('missing'))).toEqual({});
   expect(seen.every(item => item.startsWith('http://127.0.0.1:'))).toBe(true);
+  // A chat asks the address its own connection uses.
+  seen.length = 0;
+  expect(await localFacts(ollama, (async (url: string) => { seen.push(url); return Response.json(url.endsWith('/api/ps') ? { models: [{ name: 'qwen3', context_length: 8192 }] } : {}); }) as unknown as typeof fetch, 'http://localhost:9000')).toMatchObject({ loaded: 8192 });
+  expect(seen).toEqual(['http://localhost:9000/api/show', 'http://localhost:9000/api/ps']);
   expect(await leadFacts(async () => { throw new Error('not running'); })(ollama)).toEqual({});
 });
 

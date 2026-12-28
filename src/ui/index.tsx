@@ -1,27 +1,31 @@
 import * as en from './locales/en';
 import { localizedUploadReview, message as uiText, startLocale, subscribeLocale, translatedChatExportIssue, translatedIssue, translatedWatch } from './locale';
+import { rich } from './text';
 import { afterRelayEdit } from '../relay';
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { currentPlan, defaultAccent, planRevision, uploadAccept, type Attachment, type Accent, type PhoneHealth, type AppData, type Connection, type StreamEvent, type Thread, type ToolStep } from '../shared';
-import { Icon, Mark, OrbitIndicator, RenderMessage, ThoughtLine } from './visuals';
+import { isLocalProvider, currentPlan, defaultAccent, planRevision, uploadAccept, type Attachment, type Accent, type PhoneHealth, type AppData, type Connection, type Mode, type StreamEvent, type Thread, type ToolStep } from '../shared';
+import { accessOf, type Access } from '../access';
+import { acceptedPlan, planGoal, readPlan } from '../plan';
+import { EditOffer, GrantChips, ReadOnlyChip, useAllowed } from './grants';
+import { FullAccessDialog, ModeChips } from './mode-chips';
+import { Icon, Mark, RenderMessage, SettingsRow, ThoughtLine, type IconName } from './visuals';
 import { chatGroupLabel, groupChats } from './groups';
 import { ModelMenu } from './model-menu';
-import { EmptyChat, EmptyTask } from './empty-chat';
+import { EmptyChat, EmptyTask, modelTitle } from './empty-chat';
 import { useChatFollow } from './use-chat-follow';
-import { messageEntries, useMessageEntry, usePanelEntry } from './use-message-entry';
+import { messageEntries, motions, useMessageEntry, usePanelEntry } from './use-message-entry';
 import { shouldShowJumpToLatest } from './chat-scroll';
 import { clampSidebarWidth, SIDEBAR_DEFAULT } from './sidebar-width';
 import { UpdateAction } from './update-action';
 import { DraftCache, draftSlot } from '../draft-cache';
-import { AttachmentList, DropOverlay, ImageViewer, markDroppedFolders, SentAttachments, UploadReview, useUploads } from './uploads';
+import { AttachmentList, DropOverlay, markDroppedFolders, SentAttachments, UploadReview, useUploads } from './uploads';
 import { photoLinks } from './photo-links';
 import { copyWith } from './copy-status';
-import { BranchArrows, CopyMessage, RetryMenu, RewindMenu } from './message-actions';
-import { rewindBlocked, rewindCheckpoints, rewoundMessages, type RewindScope } from '../rewind';
-import { localVoice, speakable } from './speech';
+import { BranchArrows, CopyChoice, CopyMessage, RetryMenu, RewindMenu } from './message-actions';
+import { rewindBlocked, rewindEffects, type RewindRefusal, type RewindScope } from '../rewind';
 import { siblingsOf, treeOf } from '../tree';
-import type { ContinuitySettings, CreateChatOptions, Message, Project, ProjectColor, Reply } from '../shared';
+import type { ContinuitySettings, CreateChatOptions, Message, NoticeTarget, OwnerNotice, Project, ProjectColor, PhoneAction, Queue, QueueChange, Reply } from '../shared';
 import { defaultContinuity, maxDraftUploads, maxQueued, searchConfirmation, searchInputIssue, stillClosing, type SendOptions } from '../shared';
 import { SearchAnswer } from './search-answer';
 import { followUps } from '../follow-up';
@@ -31,9 +35,11 @@ import { chatTimes } from './chat-times';
 import { replyWatch } from '../continuity-status';
 import { chatMarkdown } from '../chat-export';
 import type { ChatMatch } from './chat-search';
-import { ErrorNote } from './error-note';
-import { connectionSettings, copyFailedMessage, friendlyError } from '../friendly-error';
+import { ErrorNote, SettingLink } from './error-note';
+import { cantReadImages, copyFailedMessage, friendlyError } from '../friendly-error';
+import { questionWithImages } from '../unread-images';
 
+const placeOf = (target: NoticeTarget) => 'task' in target ? target.task : target.thread;
 /** A plain status line for one reply: Watching, Restarted, Needs you, Paused or Done. */
 function ReplyWatch({ message, settings, retryAt, resend, provider }: { message: Partial<Message>; settings: ContinuitySettings; retryAt?: number; resend?: boolean; provider?: string }) {
   const [now, setNow] = useState(Date.now);
@@ -51,26 +57,41 @@ function ReplyWatch({ message, settings, retryAt, resend, provider }: { message:
     resumed: message.resumed, budgetReached: message.budgetReached, outputLimit: message.outputLimit,
     retryInSeconds: retryAt ? Math.max(1, Math.ceil((retryAt - now) / 1000)) : message.retryInSeconds, stallSeconds: settings.stallSeconds });
   if (!watch) return null;
-  const label = watch.label === 'Needs you' ? en.flow_copy_17 : watch.label === 'Restarted' ? en.flow_copy_16
-    : watch.label === 'Watching' ? en.flow_copy_15 : watch.label === 'Paused' ? en.paused : watch.label === 'Off' ? en.off : en.flow_copy_19;
-  return <small className={'watch-status ' + watch.tone} data-watch={watch.label}><b role="status">{uiText(label)}</b><span>{watch.detail === error ? translatedIssue(watch.detail, message.provider ?? provider) : translatedWatch(watch.detail)}</span></small>;
+  // Include the recovery step when the reply stops. Leave a changing retry countdown out of the live region.
+  const needsAction = watch.tone === 'attention';
+  return <small className={'watch-status ' + watch.tone} data-watch={watch.label} role={needsAction ? 'status' : undefined}>
+    <b role={needsAction ? undefined : 'status'}>{uiText(watch.label)}</b>{' '}
+    <span>{watch.detail === error ? translatedIssue(watch.detail, message.provider ?? provider) : translatedWatch(watch.detail)}</span>
+  </small>;
 }
-import { ContextRing, StepStatus } from './utility-panels';
-import { WorkActivity, siteName, stepTitle } from './work-activity';
+import { nextRequest } from './short-count';
+import { summarizedView, summaryEnd } from './summary-view';
+import { ContextFull, contextNearlyFull, contextPercent, ContextRing, StepStatus } from './utility-panels';
+import { WorkActivity, stepTitle } from './work-activity';
+import type { Run } from './working-line';
+import { isVisualLibrary } from '../visual';
 import { canvasVersions, codeCanvases, latestCanvas, replyCanvas, type CanvasItem } from './canvas-content';
 import { ChangePreview } from './diff';
 import { useHunkReview } from './hunk-review';
-import { RiskList, SummaryNotice, TodoPanel } from './agent-panels';
+import { answered, Receipt } from './receipt';
+import { SummaryNotice, TodoPanel } from './agent-panels';
 import { ComposerMenu, commandOptions, composerMenuId, helpText, optionId, pathOptions } from './composer-menu';
-import { vimKey, vimStart, type VimState } from './vim';
-import { activeBuiltIns, composerToken, initPrompt, matchCommands, parseSlash, rankPaths } from '../composer';
+import type { VimState } from './vim';
+import { activeBuiltIns, composerToken, initPrompt, longPaste, matchCommands, parseSlash, pastedName, rankPaths } from '../composer';
 import { commandScope, commandsInScope, routeSlash, type CommandList } from '../command-routing';
 import { phoneDot } from './phone-health';
 import type { PaletteAction } from './palette';
-import { shortcut } from './shortcuts';
-import { fontVariables, selectedModel } from '../preferences';
+import { ariaKeys, keysOf, onMac, shortcut, type Shortcut } from './shortcuts';
+import { setTheme } from './theme-switch';
+import { fontVariables, modelKey, selectedModel, type Effort } from '../preferences';
+import { rememberModel } from './model-choices';
 import { uploadReview } from '../upload-sharing';
 import { keepDialogFocus, moveFocus, nextIndex } from './keyboard';
+import { CommandRow, StepNoteLine } from './command-row';
+import { useAway } from './away';
+import { EditedRow, WorkDone } from './edited-row';
+import { exploredText, stepRuns, type StepRun, readDetailed, saveDetailed } from './explored';
+import { noteText, stepNotes, type StepNote } from './step-errors';
 import { keepRestoredFocus, rememberOpener, takeRestoredFocus } from './focus-return';
 import { useVoiceInput, VoiceDraft, VoiceNotice, VoiceToolbar, voiceEnabled } from './voice-input';
 import './theme.css';
@@ -78,11 +99,34 @@ import './menus-and-dialogs.css';
 import { ErrorBoundary } from './error-boundary';
 
 /** A tool result inside the transcript, named for the file, search or command it came from. */
-/** Loaded only for a reply that has something to report. */
-const replyCost = (message: Message) => (message.usage || message.usedTokens !== undefined) && <Suspense fallback={null}><ReplyCost message={message}/></Suspense>;
+/** A reply without its Markdown marks. */
+const copyPlain = async (text: string) => window.orbit.copy((await import('./plain-text')).plainText(text));
 
-function ToolOutput({ step, text }: { step?: ToolStep; text: string }) {
-  return <details className="tool-output"><summary><StepStatus state={step?.status}/> {step ? stepTitle(step) : uiText(en.tool_result)}</summary><pre>{text}</pre></details>;
+/** Loaded only for a reply that has something to report. */
+const replyCost = (message: Message, connections: readonly Connection[]) => (message.usage || message.usedTokens !== undefined)
+  && <Suspense fallback={null}><ReplyCost message={message} local={isLocalProvider(connections.find(item => item.name === message.provider)?.kind)}/></Suspense>;
+
+const ChatRecap = lazy(() => import('./recap'));
+const PlanCard = lazy(() => import('./plan-card'));
+const DriveRow = lazy(() => import('./drive-row'));
+const VisualBlock = lazy(() => import('./visual-block'));
+function ToolOutput({ step, text, open, send, note }: { step?: ToolStep; text: string; open?: boolean; send?: (text: string) => void; note?: StepNote }) {
+  if (step?.name === 'render_visualization' && step.params.html) return <div className="step-visual"><Suspense fallback={null}><VisualBlock
+    html={String(step.params.html)} title={String(step.params.title)} libraries={String(step.params.libraries).split(' ').filter(isVisualLibrary)} send={send}/></Suspense></div>;
+  if (step?.actions || step?.instructed) return <Suspense fallback={null}><DriveRow key={String(open)} actions={step.actions ?? []} output={step.output} step={step.id} open={open} instructed={step.instructed}/></Suspense>;
+  if (step?.name === 'run_command') return <CommandRow key={String(open)} step={step} text={text} open={open} note={note}/>;
+  const summary = <summary>{answered(step) ? <Receipt step={step!}/> : <><StepStatus state={step?.status} quiet={note?.corrected}/> {step ? stepTitle(step) : uiText(en.tool_result)}</>}</summary>;
+  return noteText(note) ? <div className="tool-output"><details open={open}>{summary}<pre tabIndex={0} role="region" aria-label={uiText(en.tool_result)}>{text}</pre></details><StepNoteLine note={note}/></div>
+    : <details className="tool-output" open={open}>{summary}<pre tabIndex={0} role="region" aria-label={uiText(en.tool_result)}>{text}</pre></details>;
+}
+
+function StepRunRow({ run: { kind, messages, steps }, open }: { run: StepRun; open: boolean }) {
+  if (!messages.length) return null;
+  if (kind === 'edited') return <EditedRow steps={steps} open={open}/>;
+  return <details className="tool-output explored">
+    <summary><Icon name="search" size={16}/> {exploredText(steps)}</summary>
+    {messages.map((message, index) => <ToolOutput key={message.id} step={steps[index]} text={message.text}/>)}
+  </details>;
 }
 
 // These are only opened after a user chooses a project or checks the update notes.
@@ -92,6 +136,7 @@ const WhatsNew = lazy(() => import('./whats-new').then(({ WhatsNew }) => ({ defa
 const QuickPanel = lazy(() => import('./quick-panel'));
 const DriveCompanion = lazy(() => import('./drive-companion'));
 const ComparisonView = lazy(() => import('./comparison-view').then(({ ComparisonView }) => ({ default: ComparisonView })));
+const ChangeReview = lazy(() => import('./change-review'));
 const ChangesPanel = lazy(() => import('./changes-panel').then(({ ChangesPanel }) => ({ default: ChangesPanel })));
 // Keep the first window small; these pages only load when they are opened.
 const Library = lazy(() => import('./library').then(({ Library }) => ({ default: Library })));
@@ -106,13 +151,20 @@ const ScreenshotReview = lazy(() => import('./screenshot-review').then(({ Screen
 const RelayDialog = lazy(() => import('./relay-review'));
 const Pictures = lazy(() => import('./pictures'));
 const Canvas = lazy(() => import('./canvas').then(({ Canvas }) => ({ default: Canvas })));
+const FindBar = lazy(() => import('./find-bar'));
 const ShortcutsSheet = lazy(() => import('./shortcuts-sheet'));
 const Onboarding = lazy(() => import('./onboarding').then(({ Onboarding }) => ({ default: Onboarding })));
+const WorkingLine = lazy(() => import('./working-line').then(({ WorkingLine }) => ({ default: WorkingLine })));
+const QueueStrip = lazy(() => import('./queue-strip'));
+const GoalRow = lazy(() => import('./goal-row'));
+const RewindRefused = lazy(() => import('./rewind-refused'));
+const WorkedFor = lazy(() => import('./working-line').then(({ WorkedFor }) => ({ default: WorkedFor })));
+const ImageViewer = lazy(() => import('./image-viewer').then(({ ImageViewer }) => ({ default: ImageViewer })));
 const Palette = lazy(() => import('./palette').then(({ Palette }) => ({ default: Palette })));
 const TaskControls = lazy(() => import('./task-controls').then(({ TaskControls }) => ({ default: TaskControls })));
 const Fleet = lazy(() => import('./fleet').then(({ Fleet }) => ({ default: Fleet })));
 const BrowserPreviewCard = lazy(() => import('./browser-preview'));
-const ApprovalActions = lazy(() => import('./approval-actions').then(({ ApprovalActions }) => ({ default: ApprovalActions })));
+const ApprovalCard = lazy(() => import('./approval-card'));
 
 const route = new URLSearchParams(location.search);
 const blankData: AppData = { theme: 'dark', accent: route.get('accent') as Accent ?? undefined, firstRun: false, connections: [], threads: [], prompts: [], personas: [] };
@@ -129,13 +181,12 @@ function App() {
   const [opening, setOpening] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const [history, setHistory] = useState<{ id: string; count: number }>();
+  const [history, setHistory] = useState<{ id: string; count: number; originals?: boolean }>();
   const [searchTarget, setSearchTarget] = useState<{ threadId: string; messageId: string }>();
   const pendingSearchFocus = useRef<{ threadId: string; messageId: string }>();
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   const historyAnchor = useRef<{ top: number; height: number }>();
   const [driveFocus, setDriveFocus] = useState(false);
-  const [connectionFocus, setConnectionFocus] = useState(false);
   useEffect(() => window.orbit.onDriveSettings(() => {
     setNarrowSidebar(false);
     setView('settings');
@@ -148,7 +199,7 @@ function App() {
   const liveSidebarWidth = useRef<number>();
   const [narrow, setNarrow] = useState(() => matchMedia('(max-width: 900px)').matches);
   const [active, setActive] = useState<string>();
-  const [view, setView] = useState<'thread' | 'settings' | 'library' | 'phone' | 'fleet'>(fixture === 'keys' || fixture === 'new-task' || fixture === 'mcp' ? 'fleet' : fixture?.startsWith('continuity') || fixture === 'settings-appearance' ? 'settings' : fixture === 'settings' || fixture === 'library' || fixture === 'phone' || fixture === 'fleet' ? fixture : fixture === 'personas' || fixture === 'backups' || fixture === 'plugins' ? 'library' : 'thread');
+  const [view, setView] = useState<'thread' | 'settings' | 'library' | 'phone' | 'fleet'>(fixture === 'new-task' ? 'fleet' : fixture === 'keys' || fixture === 'mcp' || fixture?.startsWith('continuity') || fixture === 'settings-appearance' ? 'settings' : fixture === 'settings' || fixture === 'library' || fixture === 'phone' || fixture === 'fleet' ? fixture : fixture === 'personas' || fixture === 'backups' || fixture === 'plugins' ? 'library' : 'thread');
   const [draft, setDraft] = useState('');
   const drafts = useRef(new DraftCache());
   const activeThreadRef = useRef<string>();
@@ -156,6 +207,9 @@ function App() {
   const [modelOpen, setModelOpen] = useState(false);
   const [modelQuery, setModelQuery] = useState('');
   const [status, setStatus] = useState('');
+  const [detailed, setDetailed] = useState(readDetailed);
+  const toggleDetails = () => { saveDetailed(!detailed); setDetailed(!detailed); };
+  const [refusal, setRefusal] = useState<{ id: string; message: Message; refused: RewindRefusal }>();
   const [pendingAction, setPending] = useState<string>();
   const [watch, setWatch] = useState<StreamEvent['watch']>();
   const [photoProgress, setPhotoProgress] = useState<StreamEvent['photoProgress']>();
@@ -185,8 +239,8 @@ function App() {
   const [uploadConfirmation, confirmUpload] = useState<string>();
   const [feedback, setFeedback] = useState<string>();
   const [riskConfirm, setRiskConfirm] = useState<{ threadId: string; stepId: string }>();
-  const [diffOpen, setDiffOpen] = useState(false);
-  const [taskDialog, setTaskDialog] = useState<'rename' | 'delete'>();
+  const [diffOpen, setDiffOpen] = useState<false | 'approval' | 'work'>(false);
+  const [taskDialog, setTaskDialog] = useState<'rename'>();
   const [titleDraft, setTitleDraft] = useState('');
   const [managedId, setManagedId] = useState<string>();
   const [editingMessage, setEditingMessage] = useState<{ id: string; text: string }>();
@@ -195,6 +249,7 @@ function App() {
   const [comparing, setComparing] = useState<string>();
   const [keeping, setKeeping] = useState(false);
   const [reading, setReading] = useState<string>();
+  const readRequest = useRef(0);
   const [memoryDraft, setMemoryDraft] = useState<string>();
   const [openProjectId, setOpenProjectId] = useState<string>();
   const [projectDialog, setProjectDialog] = useState<'new' | 'delete'>();
@@ -203,7 +258,9 @@ function App() {
   const [moveChat, setMoveChat] = useState<string>();
   const [chatMenu, setChatMenu] = useState<HTMLDetailsElement>();
   const [chatMenuId, setChatMenuId] = useState<string>();
-  const [toast, setToast] = useState<{ text: string; action?: () => void }>();
+  const [toast, setToast] = useState<{ text: string; action?: () => void; ms?: number }>();
+  const leaving = useRef<{ thread: Thread; timer: ReturnType<typeof setTimeout> }>();
+  const [finding, setFinding] = useState(0);
   const [canvas, setCanvas] = useState<CanvasItem>();
   const canvasDrafts = useRef(new Map<string, string>()); // session-only until Save; never persisted by autosave
   const [canvasWidth, setCanvasWidth] = useState<number>();
@@ -211,6 +268,10 @@ function App() {
   const [compact, setCompact] = useState(() => matchMedia('(max-width: 1099px)').matches);
   const [commandOutput, setCommandOutput] = useState('');
   const [runningCommand, setRunningCommand] = useState(false);
+  const [unseenCommand, setUnseenCommand] = useState('');
+  const allowed = useAllowed();
+  const [fullAccess, setFullAccess] = useState<ReadonlySet<string>>(new Set());
+  const [confirmFull, setConfirmFull] = useState<string>();
   const [promptMenu, setPromptMenu] = useState(false);
   const [cursor, setCursor] = useState(0);
   const [menuIndex, setMenuIndex] = useState(0);
@@ -221,18 +282,24 @@ function App() {
   const [mentionFiles, setMentionFiles] = useState<{ threadId: string; items: { path: string; kind: string }[] }>();
   const [paletteOpen, setPaletteOpen] = useState<boolean | { resume: string }>(false);
   const [controlsOpen, setControlsOpen] = useState(false);
-  const [queue, setQueue] = useState<{ id: string; value: string }[]>([]);
+  /** A waiting message that goes out at once, also after a reply that was stopped. */
+  /** The task a paired phone set to work, and how. */
+  const [phoneRun, setPhoneRun] = useState<{ id: string; action: PhoneAction }>();
+  const [sendNow, setSendNow] = useState<{ id: string; value: string }>();
   const queueRetries = useRef(0);
   const starting = useRef(false);
   // Held from the first press until the new chat is on screen as pending, or could not be created.
   useLayoutEffect(() => { if (pendingAction) starting.current = false; }, [pendingAction]);
-  const [vim, setVim] = useState<VimState>(vimStart);
+  const [vim, setVim] = useState<VimState>({ mode: 'insert' });
+  const vimKey = useRef<typeof import('./vim').vimKey>();
+  useEffect(() => { if (data.vimKeys) void import('./vim').then(loaded => { vimKey.current = loaded.vimKey; }); }, [data.vimKeys]);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const compose = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
   const log = useRef<HTMLDivElement>(null);
-  const stream = useRef({ frame: 0, text: '', thinking: '', threadId: '' });
+  const stream = useRef<{ frame: number; text: string; thinking: string; threadId: string } & Run>({ frame: 0, text: '', thinking: '', threadId: '' });
+  const lineNeeded = useRef(false), queueNeeded = useRef(false);
   const thread = data.threads.find(item => item.id === active);
   useLayoutEffect(() => {
     activeThreadRef.current = active;
@@ -257,11 +324,31 @@ function App() {
   useEffect(() => {
     setComparison(current => current?.threadId === active && view === 'thread' ? current : undefined);
   }, [active, view]);
+  // A local server loads a model with its own size, often far below what the model could take, and drops the rest without a word.
+  const localKind = view === 'thread' && isLocalProvider(connection?.kind), usedModel = thread?.mode === 'plan' && thread.options?.plan || thread?.model || connection?.model;
+  const [loadedModel, setLoadedModel] = useState<{ key: string; size?: number }>(), loadedKey = connection?.id + '\n' + usedModel;
+  useEffect(() => {
+    if (!localKind || pending || !connection || !usedModel) return;
+    let current = true;
+    void window.orbit.localContext(connection.id, usedModel).then(result => { if (current) setLoadedModel({ key: loadedKey, size: result.ok ? result.value : undefined }); }).catch(() => undefined);
+    return () => { current = false; };
+  }, [localKind, loadedKey, pending]);
+  const loadedContext = localKind && loadedModel?.key === loadedKey ? loadedModel.size : undefined;
+  const contextLimit = loadedContext && connection?.contextTokens ? Math.min(loadedContext, connection.contextTokens) : loadedContext ?? connection?.contextTokens;
+  const cutOff = Boolean(loadedContext && thread?.messages.length && nextRequest(thread.usedTokens, thread.messages, draft) > loadedContext);
   const visibleMessages = branchPreview && branchPreview.threadId === thread?.id
     ? thread.messages.slice(0, branchPreview.index) : thread?.messages ?? [];
   const historyCount = history?.id === active ? history?.count ?? 60 : 60;
-  const historyStart = thread?.mode === 'chat' ? Math.max(0, visibleMessages.length - historyCount) : 0;
-  const paintedMessages = historyStart ? visibleMessages.slice(historyStart) : visibleMessages;
+  const summarizedTo = summaryEnd(visibleMessages, thread?.summary), originals = Boolean(history?.id === active && history?.originals);
+  const shownMessages = useMemo(() => summarizedView(visibleMessages, thread?.summary, originals), [visibleMessages, thread?.summary, originals]);
+  const historyStart = thread?.mode === 'chat' ? Math.max(0, shownMessages.length - historyCount) : 0;
+  const paintedMessages = historyStart ? shownMessages.slice(historyStart) : shownMessages;
+  // A step without a call id, such as a command the owner typed, is found by the words of its result.
+  const stepsByCall = useMemo(() => new Map<string | undefined, ToolStep>((thread?.steps ?? []).flatMap(step => step.callId ? [[step.callId, step] as const] : step.output ? [['Orbit tool result (' + step.name + '):\n' + step.output, step] as const] : [])), [thread?.steps]);
+  const runs = useMemo(() => stepRuns(paintedMessages, id => stepsByCall.get(id)), [paintedMessages, stepsByCall]);
+  const notes = useMemo(() => stepNotes(visibleMessages, id => stepsByCall.get(id)), [visibleMessages, stepsByCall]);
+  const lastTool = [...visibleMessages].reverse().find(message => message.role === 'tool' || message.role === 'user')?.id;
+  const stuckAt = lastTool && !notes.get(lastTool)?.corrected && notes.get(lastTool)?.times! > 2 ? lastTool : undefined;
   const lastReply = [...visibleMessages].reverse().find(message => message.role === 'assistant')?.id;
   // Search can reveal older message pages asynchronously. Retain the target until
   // React has actually rendered it instead of guessing that two animation frames suffice.
@@ -332,6 +419,10 @@ function App() {
     };
   }, [chatMenu, sidebarHidden]);
   const saveReplyCode = useCallback((text: string) => void saveCode(text), []);
+  const makeDocument = useCallback((...values: Parameters<typeof saveDocument>) => void saveDocument(...values), []);
+  const sendFix = useRef<(text: string) => void>();
+  sendFix.current = text => void submit(text, false, undefined, true);
+  const fixDrawing = useCallback((text: string) => sendFix.current?.(text), []);
   const showReplyCanvas = useCallback((item: CanvasItem) => openCanvas(item), []);
   const { sentEntry, replyEntry, beginMessageEntry } = useMessageEntry(log, {
     thread: view === 'thread' ? active : undefined, pending: pendingAction,
@@ -359,7 +450,7 @@ function App() {
     if (!active || !element || !historyStart || historyAnchor.current || following.current) return;
     following.current = false;
     historyAnchor.current = { top: element.scrollTop, height: element.scrollHeight };
-    setHistory({ id: active, count: historyCount + 60 });
+    setHistory({ id: active, count: historyCount + 60, originals });
   }
   useLayoutEffect(() => {
     if (historyAnchor.current && log.current) {
@@ -390,22 +481,34 @@ function App() {
   }, []);
   useEffect(() => { if (view !== 'thread') setCanvas(undefined); }, [view]);
   const visiblePending = Boolean(pendingAction && pendingAction === active);
+  useEffect(() => { if (visiblePending) setRefusal(undefined); }, [visiblePending]);
+  lineNeeded.current ||= visiblePending;
   const mode = thread?.mode ?? 'chat';
-  const modeName = mode === 'chat' ? uiText(en.chat) : mode === 'plan' ? uiText(en.plan) : uiText(en.act);
   const photoDraft = !visiblePending && mode === 'chat' && uploadDraft.rows.length > 0
     && uploadDraft.rows.every(row => row.file?.kind === 'image' && !row.error);
   const applyPreset = (text: string) => { setDraft(text); compose.current?.focus(); };
   const approval = thread?.steps?.find(step => step.status === 'pending');
+  const lastAsked = visibleMessages.filter(message => message.role === 'user').at(-1)?.id;
+  const cameBack = useAway(view === 'thread' ? active : undefined, visiblePending && lastAsked ? { asked: lastAsked, steps: thread?.steps?.length ?? 0 } : undefined);
+  // The message box stays open while a reply is on its way or a step waits for approval. What is sent then waits its turn.
+  const phoneHere = phoneRun && phoneRun.id === thread?.id ? phoneRun.action : undefined;
+  const busyHere = Boolean(thread && (visiblePending || approval || phoneHere));
+  queueNeeded.current ||= busyHere || Boolean(thread?.queued);
   const review = useHunkReview(approval);
   const previewChanges = review?.preview ?? approval?.changes;
+  const [cardShown, setCardShown] = useState<string>();
+  const planText = visiblePending || !thread ? undefined : currentPlan(thread), planReady = planText !== undefined;
+  const planId = planReady ? planRevision(thread!) : undefined;
+  // A plan written in one reply shows its steps in the card only, so nobody reads them twice. The reply keeps the rest.
+  const planAround = useMemo(() => planReady && thread!.messages.find(message => message.id === planId)?.text === planText ? readPlan(planText) : undefined, [planId, planText]);
   useLayoutEffect(() => {
-    if (!approval || visiblePending || view !== 'thread' || opening || searchTarget || showJumpToLatest) return;
+    if (!approval && !planReady || visiblePending || view !== 'thread' || opening || searchTarget || showJumpToLatest) return;
     const review = log.current?.querySelector<HTMLElement>('[aria-label="Review decision"]')?.closest('.approval');
     // Reveal the proposal without focusing or activating any decision. Long reviews start at the top.
     if (review && log.current) review.scrollIntoView({
       block: review.clientHeight > log.current.clientHeight ? 'start' : 'nearest', behavior: 'instant',
     });
-  }, [active, approval?.id, visiblePending, view, opening]);
+  }, [active, approval?.id, planId, visiblePending, view, opening, cardShown]);
   const voice = useVoiceInput(!opening && !setup && !loadError && view === 'thread', active ?? '', draft, setDraft,
     () => requestAnimationFrame(() => {
       const input = compose.current;
@@ -452,7 +555,6 @@ function App() {
   const panelOpen = Boolean(files || preview || diffOpen);
   // The question at start is a native dialog, so its answer reaches Settings from the main process.
   useEffect(() => window.orbit.onCheckUpdates(value => setData(previous => ({ ...previous, checkUpdates: value }))), []);
-  const planReady = !visiblePending && thread && currentPlan(thread) !== undefined;
 
   useEffect(() => {
     let alive = true;
@@ -465,8 +567,6 @@ function App() {
       drafts.current = new DraftCache((slot, text) => {
         void window.orbit.chatDraft(slot, text).catch(() => undefined);
       }, chatDrafts);
-      // Follow-ups queued before Orbit closed wait in their chats again and send after the reply finishes.
-      setQueue(result.value.threads.flatMap(item => (item.queued ?? []).map(value => ({ id: item.id, value }))));
       const resumed = result.value.threads.find(item => item.resume) ?? result.value.threads.find(item => item.queued?.length);
       if (resumed) setActive(resumed.id);
       setDraft(drafts.current.read(draftSlot(resumed?.id)));
@@ -491,7 +591,7 @@ function App() {
       if (fixture === 'chat-usage') setActive('fixture-spend');
       if (fixture === 'file-preview') setActive('fixture-plan');
       if (fixture === 'act' || fixture === 'diff' || fixture === 'a11y-review') setActive('fixture-act');
-      if (fixture === 'diff') setDiffOpen(true);
+      if (fixture === 'diff') setDiffOpen('approval');
       if (fixture === 'command' || fixture === 'blocked-command') setActive('fixture-' + fixture);
       if (fixture === 'file-preview') setPreview({ title: 'docs/onboarding.md', text: '1: # Onboarding\n2: \n3: Choose a model source.\n4: Connect and test.\n5: Start a chat.' });
     }).catch(() => {
@@ -506,9 +606,19 @@ function App() {
     });
     const unsubscribe = window.orbit.onStream((event: StreamEvent) => {
       if (stream.current.threadId !== event.threadId) return;
-      if (event.watch) setWatch(event.watch);
+      if (event.watch) { stream.current.watch = event.watch; setWatch(event.watch); }
+      if (event.waiting === undefined) stream.current.heard = Date.now();
       if (event.photoProgress || event.done) setPhotoProgress(event.photoProgress);
       if (event.waiting !== undefined || event.done) setWaitingForModel(event.waiting === true);
+      if (event.task) { const changed = event.task; setData(previous => ({ ...previous, threads: previous.threads.map(item => item.id === event.threadId ? { ...item, ...changed } : item) })); return; }
+      if (event.delivered) {
+        // A waiting message is part of the chat now, so what came before it is no longer on its way.
+        stream.current.text = ''; stream.current.thinking = '';
+        setOutgoing(''); setOutgoingFiles([]); setStreamText(''); setStreamThinking(''); setSendNow(undefined);
+        return;
+      }
+      if (event.step) stream.current.step = event.step;
+      if (event.delta) stream.current.wrote = Date.now();
       stream.current.text += event.delta ?? '';
       stream.current.thinking += event.thinking ?? '';
       if (!stream.current.frame) stream.current.frame = requestAnimationFrame(() => {
@@ -518,35 +628,55 @@ function App() {
       });
     });
     const unsubscribeCommand = window.orbit.onCommand(event => {
-      if (stream.current.threadId === event.threadId) setCommandOutput(output => output + event.delta);
+      if (stream.current.threadId !== event.threadId) return;
+      if (event.command === undefined) setCommandOutput(output => output + event.delta);
+      else { setUnseenCommand(event.command); setRunningCommand(Boolean(event.command)); setCommandOutput(''); }
     });
     // Work a paired phone starts or approves shows up here as well.
     const phoneThread = window.orbit.onThread(chat => record(chat));
+    const phoneAction = window.orbit.onPhoneAction((id, action) => setPhoneRun(now => action ? { id, action } : now?.id === id ? undefined : now));
     const phoneState = () => void window.orbit.phoneStatus().then(result => { if (result.ok) setPhoneHealth(phoneDot(result.value)); });
     phoneState();
     const phoneChange = window.orbit.onPhone(phoneState);
-    return () => { quickChat(); unsubscribe(); unsubscribeCommand(); phoneThread(); phoneChange(); if (stream.current.frame) cancelAnimationFrame(stream.current.frame); };
+    return () => { quickChat(); unsubscribe(); unsubscribeCommand(); phoneThread(); phoneAction(); phoneChange(); if (stream.current.frame) cancelAnimationFrame(stream.current.frame); };
   }, []);
   useLayoutEffect(() => {
     const root = document.documentElement;
-    root.dataset.theme = data.theme;
+    setTheme(data.theme);
     root.dataset.accent = data.accent ?? defaultAccent;
     root.dataset.readingFont = data.readingFont ?? 'sans';
+    root.dataset.motion = data.reduceMotion ? 'reduced' : '';
     for (const [name, value] of Object.entries(fontVariables(data.fonts))) {
       if (value) root.style.setProperty(name, value); else root.style.removeProperty(name);
     }
-  }, [data.theme, data.accent, data.readingFont, data.fonts]);
+  }, [data.theme, data.accent, data.readingFont, data.reduceMotion, data.fonts]);
 
   useEffect(() => {
     if (!toast) return;
-    const timeout = setTimeout(() => setToast(undefined), 3000);
+    const timeout = setTimeout(() => setToast(undefined), toast.ms ?? 3000);
     return () => clearTimeout(timeout);
   }, [toast]);
+  const [called, setCalled] = useState<OwnerNotice>();
+  const [fleetTask, setFleetTask] = useState<{ id: string }>();
+  useEffect(() => {
+    if (!called) return;
+    const timeout = setTimeout(() => setCalled(undefined), 30_000);
+    return () => clearTimeout(timeout);
+  }, [called]);
+  // Orbit only calls about chats and tasks that are not on screen.
+  useEffect(() => { void window.orbit.viewing(view === 'fleet' ? 'fleet' : view === 'thread' && active || '').catch(() => {}); }, [view, active]);
+  useEffect(() => window.orbit.onNotice((target, notice) => setCalled(now => notice ?? (now && placeOf(now.target) === placeOf(target) ? undefined : now))), []);
+  const openNotice = useRef<(target: NoticeTarget) => void>(() => {});
+  openNotice.current = target => {
+    setCalled(undefined);
+    if ('task' in target) { setFleetTask({ id: target.task }); show('fleet'); }
+    else if (data.threads.some(item => item.id === target.thread)) openChat(target.thread);
+  };
+  useEffect(() => window.orbit.onOpenNotice(target => openNotice.current(target)), []);
   const activeTemporary = data.threads.find(item => item.temporary);
   useEffect(() => {
     if (!activeTemporary || (view === 'thread' && activeTemporary.id === active)) return;
     const id = activeTemporary.id;
-    setQueue(items => items.filter(item => item.id !== id));
     void window.orbit.closeTemporary(id);
     uploadDraft.clear(true);
     setData(previous => ({ ...previous, threads: previous.threads.filter(item => item.id !== id) }));
@@ -558,6 +688,27 @@ function App() {
     }
   }, [activeTemporary, active, view]);
 
+  /** Plan and Act share a task. Chat is a conversation of its own, so going to or from it needs a new one, and says so. */
+  async function changeMode(next: Mode) {
+    if (next === mode || pending) return;
+    if (thread && mode !== 'chat' && next !== 'chat') {
+      const result = await window.orbit.setMode(thread.id, next);
+      if (result.ok) { record(result.value); setStatus(''); } else setStatus(result.error);
+      return;
+    }
+    const used = Boolean(thread?.messages.length), text = draft;
+    const created = await newThread(next === 'chat' ? 'chat' : 'plan', !used);
+    if (!created) return;
+    if (used) setToast({ text: uiText(en.mode_new_chat, uiText(next === 'chat' ? en.chat : en.plan)) });
+    else if (text) setDraft(text);
+  }
+  async function changeAccess(id: string, level: Access) {
+    const result = await window.orbit.setAccess(id, level);
+    if (!result.ok) { setStatus(result.error); return; }
+    // A run may be under way, so only the settings are taken over.
+    setData(previous => ({ ...previous, threads: previous.threads.map(item => item.id === id ? { ...item, options: result.value.options } : item) }));
+    setFullAccess(current => { const next = new Set(current); if (level === 'full') next.add(id); else next.delete(id); return next; });
+  }
   function switchDraft(nextThreadId?: string, nextProjectId?: string, discardCurrent = false) {
     const current = draftSlot(active, openProjectId);
     if (discardCurrent || thread?.temporary) drafts.current.discard(current);
@@ -588,39 +739,74 @@ function App() {
     requestAnimationFrame(() => compose.current?.focus());
     return result.value;
   }
-  async function summarizeOlder() {
+  /** Older messages become a summary, here or at the start of a new chat. */
+  async function summarizeOlder(apart = false) {
     if (!thread || pending) return;
     const target = thread.id;
     setOutgoing(''); setOutgoingFiles([]); setStreamText(''); setPending(target);
     setStatus(uiText(en.review_copy_0));
-    const result = await window.orbit.compact(target);
+    const result = await window.orbit.compact(target, apart);
     setPending(undefined);
-    if (result.ok) { record(result.value); setStatus(uiText(en.review_copy_1)); }
+    if (result.ok && apart) { record(result.value, true); changeThread(result.value.id); focusComposer(); }
+    else if (result.ok) { record(result.value); setStatus(''); }
     else setStatus(result.error);
   }
   useEffect(() => {
-    if (pending || !thread || approval || view !== 'thread' || keeping || voice.recording || uploadDraft.reading) return;
-    const next = queue.find(item => item.id === thread.id);
+    if (pending || phoneRun?.id === thread?.id || !thread || approval || view !== 'thread' || keeping || voice.recording || uploadDraft.reading) return;
+    const next = thread.queued?.[0];
     const last = thread.messages.at(-1);
-    if (!next || !connection || last?.status !== 'done' || last.role !== 'assistant') return;
-    setQueue(items => items.filter(item => item !== next));
-    void submit(next.value, true);
-  }, [pending, thread, connection, approval, queue, view, keeping, voice.recording, uploadDraft.reading]);
+    if (!next || !connection) return;
+    const now = sendNow?.id === thread.id && sendNow.value === next;
+    if (!now && (next === thread.queueHeld || last?.status !== 'done' || last.role !== 'assistant')) return;
+    if (now) setSendNow(undefined);
+    keepQueue(thread.id, { queued: thread.queued!.slice(1), queuedByPhone: thread.queuedByPhone?.filter(item => item !== next) });
+    void submit(next, now ? 'now' : true);
+  }, [pending, thread, connection, approval, sendNow, phoneRun, view, keeping, voice.recording, uploadDraft.reading]);
+
+  function keepQueue(id: string, queue: Queue) {
+    setData(previous => ({ ...previous, threads: previous.threads.map(item => item.id === id ? { ...item, queued: queue.queued, queueHeld: queue.queueHeld, queuedByPhone: queue.queuedByPhone } : item) }));
+  }
+  /** Orbit keeps the queue with the chat; the window shows what it says waits there. */
+  async function changeQueue(id: string, change: QueueChange, value: string) {
+    const result = await window.orbit.changeQueue(id, change, value).catch(() => undefined);
+    if (!result?.ok) { if (result) setStatus(result.error); return false; }
+    keepQueue(id, result.value);
+    // Otherwise a step took it a moment ago: it is in the chat already, so there is nothing left to send.
+    if (change.endsWith('now') && result.value.queued?.[0] === value) setSendNow({ id, value });
+    return true;
+  }
+  /** What is typed during a reply waits its turn, or goes out at once and stops the reply. */
+  function queueDraft(now: boolean) {
+    const value = draft.trim();
+    if (!thread) return;
+    if (!value) { if (now && !approval && thread.queued) void changeQueue(thread.id, 'now', thread.queued[0]!); return; }
+    if (/^[!/]/.test(value)) { setStatus(uiText(en.review_copy_5)); return; }
+    if (destination?.webSearch) { setStatus(uiText(en.review_copy_6)); return; }
+    if (attachments.length || uploadDraft.files.length) { setStatus(uiText(en.review_copy_7)); return; }
+    if ((thread.queued?.length ?? 0) >= maxQueued) { setStatus(uiText(en.review_copy_8, maxQueued)); return; }
+    setStatus('');
+    setDraft('');
+    void changeQueue(thread.id, now && !approval ? 'add-now' : 'add', value).then(kept => { if (!kept) setDraft(current => [value, current].filter(Boolean).join('\n')); });
+  }
+  function takeBack(value: string) {
+    if (thread) returnText(thread, value, true);
+    focusComposer();
+  }
 
   /** Put a text that was not sent back in its chat's message box. A queued one also leaves the saved queue, so reopening never sends it. */
   function returnText(target: Thread, value: string, queued: boolean) {
     const slot = draftSlot(target.id, target.projectId);
     const open = activeThreadRef.current === target.id;
     const text = [value, drafts.current.read(slot)].filter(Boolean).join('\n').slice(0, 64000);
-    if (queued) void window.orbit.returnQueued(target.id, value, text).catch(() => undefined);
+    if (queued) void window.orbit.returnQueued(target.id, value, text).then(result => { if (result.ok) keepQueue(target.id, result.value); }).catch(() => undefined);
     if (open) setDraft(current => [value, current].filter(Boolean).join('\n'));
     else if (!target.temporary) drafts.current.save(slot, text);
   }
 
-  async function submit(supplied?: string, queued = false, photoReview?: SendOptions['photoReview']) {
+  async function submit(supplied?: string, queued: boolean | 'now' = false, photoReview?: SendOptions['photoReview'], keepDraft = false) {
     const text = supplied ?? draft;
     let value = text.trim();
-    const uploads = queued ? [] : uploadDraft.files;
+    const uploads = queued || keepDraft ? [] : uploadDraft.files;
     if ((!value && !uploads.length) || pending || approval || uploadDraft.reading || keeping || voice.recording) return;
     if (photoReview && (queued || mode !== 'chat' || !value || /^[!/]/.test(value) || destination?.webSearch)) return;
     if (!queued && !photoReview && needsConsent) { setStatus(uiText(en.review_copy_2)); return; }
@@ -659,22 +845,25 @@ function App() {
     stream.current.text = '';
     stream.current.thinking = '';
     setStreamThinking('');
-    if (!queued) { drafts.current.discard(draftSlot(target.id, target.projectId)); setDraft(''); }
+    if (!queued && !keepDraft) { motions?.liftText(compose.current); drafts.current.discard(draftSlot(target.id, target.projectId)); setDraft(''); }
     beginMessageEntry(target);
     setOutgoing(value); setOutgoingFiles(uploads); setStreamText(''); setStatus(''); setPending(target.id);
-    const result = await window.orbit.send(target.id, value, { workspaceFiles: queued ? [] : attachments, uploads: uploads.map(file => file.id),
+    const result = await window.orbit.send(target.id, value, { workspaceFiles: queued || keepDraft ? [] : attachments, uploads: uploads.map(file => file.id),
       ...(!queued && !slash && supplied === undefined && data.relay ? { reviewRelay: true } : {}),
       ...(!queued && destination?.webSearch ? { searchConfirmation: searchConfirmation(destination, text.trim()) } : {}),
       ...(photoReview ? { photoReview } : uploads.length ? { uploadConfirmation } : {}), ...(queued ? { fromQueue: true } : {}) });
-    if (result.ok) { if (queued) queueRetries.current = 0; record(result.value); if (!queued) { setAttachments([]); uploadDraft.clear(false); } }
+    if (result.ok) { if (queued) queueRetries.current = 0; record(result.value); if (!queued && !keepDraft) { setAttachments([]); uploadDraft.clear(false); } }
     else if (queued && result.error === stillClosing && queueRetries.current < 3) {
-      // Any other error can come after the model has answered. Only this one means nothing was sent. Put the follow-up back at the front and try again shortly.
+      // Any other error can come after the model has answered. Only this one means nothing was sent. It still waits in front, so try again shortly.
       queueRetries.current++;
-      setTimeout(() => setQueue(items => [{ id: target.id, value }, ...items]), 1000);
+      setTimeout(() => {
+        if (queued === 'now') setSendNow({ id: target.id, value });
+        setData(previous => ({ ...previous, threads: previous.threads.map(item => item.id === target.id ? { ...item, queued: [value, ...item.queued ?? []] } : item) }));
+      }, 1000);
     } else {
-      if (queued) queueRetries.current = 0;
       if (activeThreadRef.current === target.id) setStatus(result.error);
-      returnText(target, value, queued);
+      if (queued) { queueRetries.current = 0; void changeQueue(target.id, 'hold', value); }
+      else returnText(target, value, false);
     }
     if (stream.current.frame) cancelAnimationFrame(stream.current.frame);
     stream.current = { frame: 0, text: '', thinking: '', threadId: '' };
@@ -684,6 +873,7 @@ function App() {
   async function choose(id: string, model: string) {
     const chat = thread?.mode === 'chat' ? thread : undefined;
     const result = await window.orbit.setModel(id, model, chat?.id);
+    if (result.ok) rememberModel(id, model);
     if (result.ok && chat) record({ ...chat, connectionId: id, model });
     else if (result.ok) setData(previous => ({ ...previous, activeConnection: id,
       relay: afterRelayEdit(previous.relay, id, model),
@@ -691,6 +881,14 @@ function App() {
     }));
     else setStatus(result.error);
     setModelOpen(false);
+  }
+  const shownModel = mode === 'plan' && thread?.options?.plan || thread?.model || connection?.model;
+  async function setEffort(level?: Effort) {
+    const chat = thread ?? await newThread('chat');
+    if (!chat || !connection || !shownModel) return;
+    const { [modelKey(connection.id, shownModel)]: _was, ...effort } = chat.options?.effort ?? {};
+    const result = await window.orbit.preferences(chat.id, { ...chat.options, effort: level ? { ...effort, [modelKey(connection.id, shownModel)]: level } : effort });
+    if (result.ok) record(result.value); else setStatus(result.error);
   }
   async function toggleSidebar() {
     if (narrow) { setNarrowSidebar(previous => !previous); return; }
@@ -716,22 +914,26 @@ function App() {
     requestAnimationFrame(() => (next ? document.getElementById('orbit-main') : compose.current)?.focus());
   }
   function composerKey(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === 'Tab' && !event.shiftKey && !event.altKey && !event.ctrlKey && visiblePending && thread && draft.trim() && !token && !event.nativeEvent.isComposing) {
+    // Only a task with a folder has both. Anywhere else Shift+Tab moves focus back as usual.
+    if (event.key === 'Tab' && event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && !event.nativeEvent.isComposing
+      && mode !== 'chat' && thread?.workspace && !pending && !approval) {
       event.preventDefault();
-      if (draft.trim().startsWith('/') || draft.trim().startsWith('!')) { setStatus(uiText(en.review_copy_5)); return; }
-      if (destination?.webSearch) { setStatus(uiText(en.review_copy_6)); return; }
-      if (attachments.length || uploadDraft.files.length) { setStatus(uiText(en.review_copy_7)); return; }
-      setStatus('');
-      const waiting = queue.filter(item => item.id === thread.id).map(item => item.value);
-      if (waiting.length >= maxQueued) { setStatus(uiText(en.review_copy_8, maxQueued)); return; }
-      setQueue(items => [...items, { id: thread.id, value: draft.trim() }]);
-      void window.orbit.setQueued(thread.id, [...waiting, draft.trim()]);
-      setDraft('');
+      void changeMode(mode === 'plan' ? 'act' : 'plan');
+      return;
+    }
+    if (event.key === 'Enter' && (onMac() ? event.metaKey : event.ctrlKey) && !event.shiftKey && !event.altKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      if (busyHere || !draft.trim() && !uploadDraft.files.length) queueDraft(true); else void submit();
+      return;
+    }
+    if (shortcut(event.nativeEvent) === 'edit-last' && !draft && thread?.queued) {
+      event.preventDefault();
+      takeBack(thread.queued.at(-1)!);
       return;
     }
     if (shortcut(event.nativeEvent) === 'edit-last' && !draft && !pending && mode === 'chat') {
       const last = [...visibleMessages].reverse().find(message => message.role === 'user');
-      if (last && !last.displayOnly) { event.preventDefault(); setEditingMessage({ id: last.id, text: last.text }); }
+      if (last && !last.displayOnly) { event.preventDefault(); edit(last); }
       return;
     }
     if (token && !event.nativeEvent.isComposing) {
@@ -744,8 +946,8 @@ function App() {
       }
       if (event.key === 'Escape') { event.preventDefault(); setMenuClosed(token.kind + ':' + token.start + ':' + draft.slice(0, token.start)); return; }
     }
-    if (data.vimKeys && !event.nativeEvent.isComposing && !(event.key === 'Enter' && event.shiftKey)) {
-      const result = vimKey(vim, event.key, { text: draft, cursor: event.currentTarget.selectionStart },
+    if (data.vimKeys && vimKey.current && !event.nativeEvent.isComposing && !(event.key === 'Enter' && event.shiftKey)) {
+      const result = vimKey.current(vim, event.key, { text: draft, cursor: event.currentTarget.selectionStart },
         event.ctrlKey || event.altKey || event.metaKey);
       if (result.state.mode !== vim.mode || result.state.pending !== vim.pending) setVim(result.state);
       if (result.edit) {
@@ -754,7 +956,7 @@ function App() {
       }
       if (result.handled) { event.preventDefault(); return; }
     }
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void submit(); }
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (busyHere) queueDraft(false); else void submit(); }
   }
   function placeCursor(position: number) {
     setCursor(position);
@@ -800,7 +1002,7 @@ function App() {
       return true;
     }
     if (name === 'clear') { await newThread('chat'); return true; }
-    if (name === 'act') { if (planReady) await startAct(); else setStatus(uiText(en.review_copy_11)); return true; }
+    if (name === 'act') { if (planReady) await startAct(); else if (inTask && thread?.workspace) await changeMode('act'); else setStatus(uiText(en.mode_act_needs_folder)); return true; }
     if (name === 'controls') { if (thread || await newThread('chat')) setControlsOpen(true); return true; }
     if (name === 'status') {
       setStatus([mode === 'plan' && thread?.options?.plan || thread?.model || connection?.model || 'No model',
@@ -840,7 +1042,7 @@ function App() {
       return true;
     }
     if (name === 'new') { await newThread(mode === 'chat' ? 'chat' : 'plan', false, { projectId: project?.id }); return true; }
-    if (name === 'plan') { await newThread('plan'); return true; }
+    if (name === 'plan') { if (inTask) await changeMode('plan'); else await newThread('plan'); return true; }
     if (name === 'model') { setModelQuery(args.trim().slice(0, 100)); setModelOpen(true); return true; }
     if (name === 'review') { if (inTask) await reviewChanges(args); else setStatus(uiText(en.review_copy_15)); return true; }
     if (name === 'files') { if (inTask) await showFiles(); else setStatus(uiText(en.review_copy_16)); return true; }
@@ -880,12 +1082,17 @@ function App() {
     setPreview(undefined); setFeedback(undefined); setRiskConfirm(undefined); setDiffOpen(false); setViewImage(undefined); setCanvas(undefined);
     setEditingMessage(undefined);
     setSearchTarget(undefined);
-    if (reading) { window.speechSynthesis.cancel(); setReading(undefined); }
+    if (reading) { readRequest.current++; window.speechSynthesis.cancel(); setReading(undefined); }
   }
   function navigate(next: typeof view) {
     setNarrowSidebar(false);
     setView(next);
   }
+  // From a click on the page itself. Shortcuts and commands call the plain functions and stay instant.
+  const shift = (change: () => void) => motions ? motions.switchView(change) : change();
+  const show = (next: typeof view) => shift(() => navigate(next));
+  const openChat = (id: string) => shift(() => changeThread(id));
+  const closePage = () => show('thread');
   function toggleTemporary() {
     if (thread?.temporary) {
       for (const key of canvasDrafts.current.keys()) if (key.startsWith(thread.id + ':')) canvasDrafts.current.delete(key);
@@ -984,6 +1191,16 @@ function App() {
     if (result.ok) record(result.value); else setStatus(result.error);
     setPending(undefined); setOutgoing('');
   }
+  /** A chat picks up a stopped reply where its text ends. A task goes on in a new turn, and its goal row has its own button. */
+  function canContinue(message: Message) {
+    return Boolean(message.budgetSource || mode === 'chat' && !message.text && !message.photoBatch || mode !== 'chat' && !(mode === 'act' && thread?.goal));
+  }
+  function continueStopped(message: Message) {
+    if (!thread) return;
+    if (message.budgetSource) void streamBranch(message, () => window.orbit.resumeBudget(thread.id), '', message.text);
+    else if (mode === 'chat') retryMessage(message);
+    else void submit(uiText(en.stopped_continue), false, undefined, true);
+  }
   function retryMessage(message: Message, style?: 'shorter' | 'longer', model?: string) {
     if (!thread) return;
     if (thread.mode !== 'chat') {
@@ -996,6 +1213,11 @@ function App() {
       return;
     }
     void streamBranch(message, () => window.orbit.retryMessage(thread.id, message.id, style, model));
+  }
+  const withImages = (reply: Message) => thread?.mode === 'chat' ? questionWithImages(thread.messages, reply) : undefined;
+  function sendWithoutImages(reply: Message) {
+    const asked = withImages(reply);
+    if (asked) void streamBranch(asked, () => window.orbit.editMessage(thread!.id, asked.id, asked.text, true), asked.text);
   }
   async function startComparison(message: Message, model: string) {
     if (!thread || thread.mode !== 'chat' || pending || approval || openComparison) return;
@@ -1040,10 +1262,17 @@ function App() {
     } catch { setStatus(uiText(en.review_copy_19)); }
     finally { setKeeping(false); }
   }
-  function startReading(message: Message) {
+  async function startReading(message: Message) {
     const synthesis = window.speechSynthesis;
+    const request = ++readRequest.current;
     synthesis.cancel();
     if (reading === message.id) { setReading(undefined); return; }
+    setReading(message.id);
+    // Reading aloud needs the Markdown parser with its tables, so it loads on first use.
+    const speech = await import('./speech').catch(() => undefined);
+    if (request !== readRequest.current) return;
+    if (!speech) { setReading(undefined); return; }
+    const { localVoice, speakable } = speech;
     const text = speakable(message.text);
     const voice = localVoice(synthesis.getVoices(), navigator.language);
     if (!voice || !text) { setReading(undefined); if (!voice) setStatus(uiText(en.review_copy_20)); return; }
@@ -1053,10 +1282,9 @@ function App() {
     const done = () => setReading(current => current === message.id ? undefined : current);
     utterance.onend = done;
     utterance.onerror = done;
-    setReading(message.id);
     synthesis.speak(utterance);
   }
-  useEffect(() => () => window.speechSynthesis.cancel(), []);
+  useEffect(() => () => { readRequest.current++; window.speechSynthesis.cancel(); }, []);
   async function remember() {
     if (!memoryDraft?.trim()) return;
     const result = await window.orbit.remember(memoryDraft);
@@ -1111,7 +1339,8 @@ function App() {
     setToast({ text: uiText(en.toast_canvas_saved) });
     return true;
   }
-  async function copyCanvas(text: string) {
+  /** For a shortcut, which has no button to show it on. */
+  async function copyByKey(text: string) {
     if (await copyWith(window.orbit.copy, text) === 'done') setToast({ text: uiText(en.copied) });
     else setStatus(copyFailedMessage);
   }
@@ -1158,9 +1387,9 @@ function App() {
         void addUploads(files);
       } else if (document.activeElement === compose.current) {
         const text = event.clipboardData?.getData('text/plain') ?? '';
-        if (text.length > 1500) {
+        if (longPaste(text)) {
           event.preventDefault();
-          void addUploads([new File([text], 'Pasted text', { type: 'text/plain' })]);
+          void addUploads([new File([text], pastedName, { type: 'text/plain' })]);
         }
       }
     };
@@ -1194,7 +1423,7 @@ function App() {
     const result = await window.orbit.preview(thread.id, path);
     if (result.ok) setPreview({ title: path, text: result.value }); else setStatus(result.error);
   }
-  async function decideTool(step: ToolStep, approved: boolean, confirmRisk = false, pageReceipt?: string) {
+  async function decideTool(step: ToolStep, approved: boolean, confirmRisk = false, pageReceipt?: string, standing = false) {
     if (!thread || pending) return;
     setRiskConfirm(undefined);
     stream.current.threadId = thread.id;
@@ -1203,9 +1432,10 @@ function App() {
     setStreamThinking('');
     setCommandOutput('');
     setRunningCommand(approved && step.name === 'run_command');
+    stream.current.before = thread.workedMs;
     setStreamText(''); setPending(thread.id); setStatus('');
     const result = await Promise.resolve(approved ? review?.selection?.(thread.id) : undefined)
-      .then(selection => window.orbit.decideTool(thread.id, step.id, approved, feedback, confirmRisk, selection, pageReceipt))
+      .then(selection => standing ? window.orbit.allowInProject(thread.id, step.id, feedback) : window.orbit.decideTool(thread.id, step.id, approved, feedback, confirmRisk, selection, pageReceipt))
       .catch(() => ({ ok: false as const, error: uiText(en.l10n_orbit_could_not_confirm_the_decision_check_the_t) }));
     if (result.ok) record(result.value); else setStatus(result.error);
     if (stream.current.frame) cancelAnimationFrame(stream.current.frame);
@@ -1213,14 +1443,14 @@ function App() {
     setStreamThinking('');
     setPending(undefined); setFeedback(undefined); setStreamText(''); setDiffOpen(false); setRunningCommand(false);
   }
-  async function startAct() {
+  async function startAct(choice?: { access: 'ask' | 'edit'; text?: string }) {
     if (!thread || pending) return;
     stream.current.threadId = thread.id;
     stream.current.text = '';
     stream.current.thinking = '';
     setStreamThinking('');
     setStreamText(''); setPending(thread.id);
-    const result = await window.orbit.startAct(thread.id, planRevision(thread));
+    const result = await window.orbit.startAct(thread.id, planRevision(thread), choice);
     if (result.ok) record(result.value); else setStatus(result.error);
     if (stream.current.frame) cancelAnimationFrame(stream.current.frame);
     stream.current = { frame: 0, text: '', thinking: '', threadId: '' };
@@ -1232,30 +1462,90 @@ function App() {
     const result = await window.orbit.rewind(thread.id, message.id, scope)
       .catch(() => ({ ok: false as const, error: uiText(en.l10n_orbit_couldn_t_rewind_this_chat_nothing_was_chan) }));
     if (!result.ok) { setStatus(result.error); return; }
+    const { refused } = result.value;
+    setRefusal(refused && { id: thread.id, message, refused });
+    if (refused) return;
     record(result.value.thread);
     const text = result.value.text;
     if (text) { setDraft(current => current.trim() ? text + '\n' + current : text); focusComposer(); }
   }
+  /** The same words, another way: a copy of the chat up to here, with this message back in the box. */
+  async function branchFrom(message: Message) {
+    if (!thread || pending) return;
+    setRefusal(undefined);
+    const result = await window.orbit.branchFrom(thread.id, message.id);
+    if (!result.ok) { setStatus(result.error); return; }
+    record(result.value.thread, true);
+    changeThread(result.value.thread.id);
+    setDraft(result.value.text);
+    focusComposer();
+  }
+  const recentChats = useRef<string[]>([]), chatCycle = useRef<{ list: string[]; at: number }>();
+  const unsentEdits = useRef(new Map<string, string>());
+  useEffect(() => {
+    if (active && !chatCycle.current) recentChats.current = [active, ...recentChats.current.filter(id => id !== active)].slice(0, 20);
+    setFinding(0);
+  }, [active]);
+  async function openMessageMenu(event: ReactMouseEvent<HTMLElement>) {
+    const target = event.target as Element, row = target.closest<HTMLElement>('[data-message-id]');
+    const message = visibleMessages.find(item => item.id === row?.dataset.messageId);
+    // Selected words, links, pictures and fields have a menu of their own.
+    if (!row || !message?.text || !thread || window.getSelection()?.toString().trim()
+      || target.closest('a,img,svg,iframe,input,textarea,button,summary')) return;
+    event.preventDefault();
+    const rewinder = row.querySelector<HTMLDetailsElement>('.rewind-menu');
+    const result = await window.orbit.messageMenu({
+      rewind: Boolean(rewinder && !rewinder.querySelector('summary[aria-disabled=true]')), fork: mode === 'chat' && !pending && !thread.temporary,
+    });
+    if (!result.ok || !result.value) return;
+    if (result.value === 'markdown') await window.orbit.copy(message.text);
+    else if (result.value === 'text') await (message.role === 'user' ? window.orbit.copy(message.text) : copyPlain(message.text));
+    else if (result.value === 'rewind') { if (rewinder) { rewinder.open = true; rewinder.querySelector<HTMLElement>('button:not(:disabled)')?.focus(); } }
+    else await runCommand('fork', '');
+  }
+  function openWork() { setFiles(undefined); setPreview(undefined); setCanvas(undefined); setDiffOpen('work'); }
   async function restore(stepId: string) {
     if (!thread) return;
     const result = await window.orbit.restore(thread.id, stepId);
     if (result.ok) record(result.value); else setStatus(result.error);
   }
-  async function manageTask() {
+  async function renameChat() {
     if (!managed) return;
-    if (taskDialog === 'rename') {
-      const result = await window.orbit.rename(managed.id, titleDraft);
-      if (!result.ok) { setStatus(result.error); return; }
-      record(result.value);
-    } else {
-      const result = await window.orbit.remove(managed.id);
-      if (!result.ok) { setStatus(result.error); return; }
-      setData(previous => ({ ...previous, threads: previous.threads.filter(item => item.id !== managed.id) }));
-      drafts.current.discard(draftSlot(managed.id));
-      // Another chat may have opened while the removal was saving. Only leave the chat that was removed.
-      if (activeThreadRef.current === managed.id) { switchDraft(); setActive(undefined); setOpenProjectId(undefined); }
-    }
+    const result = await window.orbit.rename(managed.id, titleDraft);
+    if (!result.ok) { setStatus(result.error); return; }
+    record(result.value);
     setTaskDialog(undefined);
+  }
+  /** The chat leaves the list at once. It is deleted when the time for Undo is over. */
+  function deleteChat(item: Thread) {
+    if (pending === item.id || item.steps?.some(step => step.status === 'pending' || step.status === 'running')) { setStatus(uiText(en.l10n_chat_busy_delete)); return; }
+    void finishDelete();
+    setData(previous => ({ ...previous, threads: previous.threads.filter(other => other.id !== item.id) }));
+    if (activeThreadRef.current === item.id) { switchDraft(); setActive(undefined); setOpenProjectId(undefined); uploadDraft.clear(true); }
+    leaving.current = { thread: item, timer: setTimeout(() => void finishDelete(), 8000) };
+    // Orbit deletes it itself when it closes before then.
+    void window.orbit.removeOnClose(item.id);
+    setToast({ text: uiText(en.toast_chat_deleted), ms: 8000, action: () => {
+      if (leaving.current?.thread.id !== item.id) return;
+      clearTimeout(leaving.current.timer);
+      leaving.current = undefined;
+      void window.orbit.removeOnClose();
+      setData(previous => ({ ...previous, threads: [...previous.threads.filter(other => other.id !== item.id), item] }));
+    } });
+  }
+  async function finishDelete() {
+    const gone = leaving.current;
+    if (!gone) return;
+    leaving.current = undefined;
+    clearTimeout(gone.timer);
+    const result = await window.orbit.remove(gone.thread.id);
+    if (result.ok) {
+      drafts.current.discard(draftSlot(gone.thread.id));
+      setData(previous => ({ ...previous, threads: previous.threads.filter(item => item.id !== gone.thread.id) }));
+    } else {
+      setData(previous => ({ ...previous, threads: [...previous.threads.filter(item => item.id !== gone.thread.id), gone.thread] }));
+      setStatus(result.error);
+    }
   }
   async function saveScreenshots(answerId: string) {
     if (!thread) return;
@@ -1263,14 +1553,14 @@ function App() {
       .catch(() => ({ ok: false as const, error: uiText(en.l10n_orbit_couldn_t_prepare_this_file_try_again) }));
     if (result.ok) setSaveProposal(result.value); else setStatus(result.error);
   }
-  async function shareThread(item: Thread, kind: 'markdown' | 'file' | 'json' | 'code') {
-    if (kind === 'file' || kind === 'json') {
-      const result = await window.orbit.proposeChatExport(item.id, kind === 'json' ? 'json' : 'markdown');
-      if (result.ok) setSaveProposal(result.value); else setStatus(translatedChatExportIssue(result));
-      return;
-    }
+  async function copyShared(item: Thread, kind: 'markdown' | 'code') {
     const result = kind === 'markdown' ? await window.orbit.copy(chatMarkdown(item)) : await window.orbit.copyChatCode(item.id);
-    if (result.ok) setToast({ text: uiText(en.copied) }); else setStatus(result.error);
+    if (!result.ok) setStatus(result.error);
+    return result;
+  }
+  async function shareThread(item: Thread, kind: 'file' | 'pdf' | 'docx' | 'json') {
+    const result = await window.orbit.proposeChatExport(item.id, kind === 'file' ? 'markdown' : kind);
+    if (result.ok) setSaveProposal(result.value); else setStatus(translatedChatExportIssue(result));
   }
   function openChatMatch(match: ChatMatch) {
     changeThread(match.id);
@@ -1278,7 +1568,7 @@ function App() {
     const chat = data.threads.find(item => item.id === match.id);
     const index = chat?.messages.findIndex(message => message.id === match.messageId) ?? -1;
     if (chat && index >= 0) {
-      setHistory({ id: match.id, count: Math.max(60, chat.messages.length - index + 20) });
+      setHistory({ id: match.id, count: Math.max(60, chat.messages.length - index + 20), originals: index <= summaryEnd(chat.messages, chat.summary) });
       pendingSearchFocus.current = { threadId: match.id, messageId: match.messageId };
       setSearchTarget({ threadId: match.id, messageId: match.messageId });
     }
@@ -1294,21 +1584,125 @@ function App() {
     else setStatus(result.error);
   }
   function focusComposer() { navigate('thread'); requestAnimationFrame(() => compose.current?.focus()); }
-  function openChatDialog(kind: 'rename' | 'delete', item: Thread) {
+  function openRename(item: Thread) {
     setManagedId(item.id);
     setTitleDraft(item.title);
-    setTaskDialog(kind);
+    setTaskDialog('rename');
   }
-  const actions: PaletteAction[] = [
-    { label: uiText(en.new_chat), icon: 'plus', keys: 'Ctrl+N', run: () => void newThread('chat') },
-    { label: uiText(en.new_task), icon: 'task', keys: 'Ctrl+Shift+N', run: () => void newThread('plan') },
-    { label: uiText(en.review_copy_25), icon: 'folder', run: () => void openFolderTask() },
-    { label: uiText(en.review_copy_26), icon: 'bolt', run: () => { setView('thread'); setModelOpen(true); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.model-menu .flyout button')?.focus()); } },
-    { label: uiText(en.settings), icon: 'gear', keys: 'Ctrl+,', run: () => setView('settings') },
-    { label: uiText(en.keyboard_shortcuts), icon: 'keyboard', keys: 'Ctrl+/', run: () => setShortcutsOpen(true) },
-    { label: uiText(en.review_copy_29), icon: 'sun', run: () => void switchTheme() },
-    { label: uiText(en.review_copy_30), icon: 'chat', keys: 'Ctrl+L', run: focusComposer },
+  /** What each shortcut does now. One that can do nothing here is left out, also from the palette. */
+  const lastQuestion = mode === 'chat' && !pending ? [...visibleMessages].reverse().find(message => message.role === 'user') : undefined;
+  const copyLast = (code: boolean) => {
+    const replies = [...visibleMessages].reverse().filter(message => message.role === 'assistant' && message.text);
+    const text = !code ? replies[0]?.text
+      : replies.filter(message => !(message.inherited && message.displayOnly)).map(message => codeCanvases(message.text).at(-1)?.source).find(Boolean);
+    if (text) void copyByKey(text);
+  };
+  const inChat = view === 'thread', hasReply = inChat && visibleMessages.some(message => message.role === 'assistant' && message.text);
+  const canSpeak = inChat && (voice.recording || (!pending && !approval && voiceEnabled(voice.count)));
+  const canCycle = mode !== 'chat' && Boolean(thread?.workspace) && !pending && !approval;
+  const openModeMenu = () => {
+    const menu = document.querySelector<HTMLDetailsElement>('.mode-menu:has(.mode-chip)');
+    if (!menu) return;
+    menu.open = !menu.open;
+    (menu.open ? menu.querySelector<HTMLElement>('[aria-pressed=true]') : compose.current)?.focus();
+  };
+  const does: Partial<Record<Shortcut, (() => void) | false | undefined>> = {
+    'new-chat': () => void newThread('chat'),
+    'new-task': () => void newThread('plan'),
+    temporary: toggleTemporary,
+    recent: () => cycleChats(),
+    palette: () => setPaletteOpen(true),
+    find: inChat && visibleMessages.length > 0 && !openComparison && (() => setFinding(value => value + 1)),
+    'search-chats': () => setPaletteOpen({ resume: '' }),
+    focus: focusComposer,
+    regions: () => cycleRegions(false),
+    sidebar: () => void toggleSidebar(),
+    canvas: inChat && (canvas || currentCanvas) && toggleCanvas,
+    details: inChat && Boolean(thread?.steps?.length) && toggleDetails,
+    close: (finding > 0 || canvas || panelOpen || view !== 'thread') && closeView,
+    mode: inChat && !voice.recording && openModeMenu,
+    'plan-act': inChat && canCycle && (() => void changeMode(mode === 'plan' ? 'act' : 'plan')),
+    attach: !pending && pickFiles,
+    voice: canSpeak && (() => { setAddOpen(false); setPromptMenu(false); void voice.toggle(); }),
+    'edit-last': inChat && lastQuestion && !lastQuestion.displayOnly && (() => edit(lastQuestion)),
+    'copy-code': hasReply && (() => copyLast(true)),
+    'copy-reply': hasReply && (() => copyLast(false)),
+    rename: thread && !thread.temporary && (() => openRename(thread)),
+    delete: thread && (() => deleteChat(thread)),
+    fork: inChat && thread && mode === 'chat' && !thread.temporary && !pending && (() => void runCommand('fork', '')),
+    export: inChat && thread && !pending && (() => void runCommand('export', '')),
+    settings: () => navigate('settings'),
+    shortcuts: () => setShortcutsOpen(true),
+  };
+  const listed = (shortcut: Shortcut, icon: IconName, label: string, words?: string, second?: PaletteAction['second']): PaletteAction[] => {
+    const run = does[shortcut];
+    return run ? [{ shortcut, icon, label, words, run, second }] : [];
+  };
+  const actions = (): PaletteAction[] => [
+    ...listed('new-chat', 'plus', uiText(en.new_chat), uiText(en.words_new_chat), { label: uiText(en.temporary_chat), run: toggleTemporary }),
+    ...listed('new-task', 'task', uiText(en.new_task), uiText(en.words_new_task), { label: uiText(en.open_folder), run: () => void openFolderTask() }),
+    { label: uiText(en.open_folder), icon: 'folder', words: uiText(en.words_folder), run: () => void openFolderTask() },
+    { label: uiText(en.task_fleet), icon: 'fleet', words: uiText(en.words_fleet), run: () => navigate('fleet') },
+    { label: uiText(en.review_copy_26), icon: 'bolt', words: uiText(en.words_model), run: () => { setView('thread'); setModelOpen(true); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.model-menu .flyout button')?.focus()); } },
+    ...listed('settings', 'gear', uiText(en.settings), uiText(en.words_settings)),
+    ...listed('shortcuts', 'keyboard', uiText(en.keyboard_shortcuts), uiText(en.words_shortcuts)),
+    { label: uiText(en.review_copy_29), icon: 'sun', words: uiText(en.words_theme), run: () => void switchTheme() },
+    ...listed('focus', 'chat', uiText(en.review_copy_30)),
+    ...listed('find', 'search', uiText(en.find_in_chat), uiText(en.words_find)),
+    ...listed('search-chats', 'search', uiText(en.keys_search_chats)),
+    ...listed('temporary', 'temporary', uiText(en.temporary_chat), uiText(en.words_temporary)),
+    ...listed('recent', 'chat', uiText(en.keys_recent_chats)),
+    ...listed('mode', 'task', uiText(en.mode_menu_keys), uiText(en.words_mode)),
+    ...listed('plan-act', 'bolt', uiText(en.mode_cycle_keys), uiText(en.words_mode)),
+    ...listed('attach', 'file', uiText(en.add_photos_and_files), uiText(en.words_attach)),
+    ...listed('voice', 'microphone', uiText(en.voice_typing), uiText(en.words_voice)),
+    ...listed('edit-last', 'edit', uiText(en.l10n_edit_last_message)),
+    ...listed('copy-reply', 'copy', uiText(en.l10n_copy_last_reply)),
+    ...listed('copy-code', 'code', uiText(en.l10n_copy_last_code_block)),
+    ...listed('canvas', 'canvas', uiText(en.canvas), uiText(en.words_canvas)),
+    ...listed('sidebar', 'sidebar', uiText(en.l10n_toggle_sidebar), uiText(en.words_sidebar)),
+    ...listed('close', 'close', uiText(en.keys_close_view)),
+    ...listed('rename', 'edit', uiText(en.rename_chat), uiText(en.words_rename)),
+    ...listed('fork', 'fleet', uiText(en.fork_chat), uiText(en.words_fork)),
+    ...listed('details', 'task', uiText(detailed ? en.details_hide : en.details_show), uiText(en.words_details)),
+    ...inChat && thread?.steps?.some(step => step.checkpoint) ? [{ label: uiText(en.review_changes), icon: 'edit' as const, words: uiText(en.words_work), run: openWork }] : [],
+    ...listed('export', 'share', uiText(en.l10n_export_markdown), uiText(en.words_export)),
+    ...listed('delete', 'close', uiText(en.keys_delete_chat), uiText(en.words_delete)),
   ];
+  function closeFind() {
+    setFinding(0);
+    requestAnimationFrame(() => compose.current?.focus());
+  }
+  /** The view in front goes first: a search, the canvas, a panel, then a page. */
+  function closeView() {
+    if (view !== 'thread') setView('thread');
+    else if (finding) closeFind();
+    else if (canvas) setCanvas(undefined);
+    else { setDiffOpen(false); setFiles(undefined); setPreview(undefined); }
+  }
+  function edit(message: Message) { setEditingMessage({ id: message.id, text: unsentEdits.current.get(message.id) ?? message.text }); }
+  function stopEditing(keep: boolean) {
+    if (editingMessage && keep) unsentEdits.current.set(editingMessage.id, editingMessage.text);
+    else if (editingMessage) unsentEdits.current.delete(editingMessage.id);
+    setEditingMessage(undefined);
+  }
+  /** Goes one chat further back each time, until Ctrl is let go. */
+  function cycleChats() {
+    const open = new Set(data.threads.filter(item => !item.archived).map(item => item.id));
+    const list = (chatCycle.current?.list ?? recentChats.current).filter(id => open.has(id));
+    if (!list.length) return;
+    const at = chatCycle.current ? (chatCycle.current.at + 1) % list.length : list[0] === active && view === 'thread' ? 1 % list.length : 0;
+    chatCycle.current = { list, at };
+    if (list[at] !== active) changeThread(list[at]); else setView('thread');
+  }
+  function cycleRegions(back: boolean) {
+    const regions = [['.sidebar', '.sidebar [aria-current=page], .sidebar .new-chat'], ['.thread, #orbit-main > :not(.composer-zone)', '.messages > :last-child[data-message-id], .messages [data-message-id]:last-of-type'], ['.composer-zone', '#message-box']]
+      .map(([region, target]) => ({ region, target: document.querySelector<HTMLElement>(target) ?? (region.startsWith('.thread') ? document.getElementById('orbit-main') : null) }))
+      .filter(item => item.target?.getClientRects().length);
+    if (!regions.length) return;
+    const now = regions.findIndex(item => document.activeElement?.closest(item.region));
+    regions[now < 0 ? 0 : (now + (back ? -1 : 1) + regions.length) % regions.length].target!.focus();
+  }
   useEffect(() => {
     const handle = (event: globalThis.KeyboardEvent) => {
       if (setup || opening || loadError) return;
@@ -1326,58 +1720,73 @@ function App() {
       }
       const action = shortcut(event);
       if (action === 'escape' && event.defaultPrevented) return;
+      const menu = document.querySelector<HTMLDetailsElement>(':is(.message-menu,.mode-menu,.share-menu,.profile-menu)[open]');
+      // Menus close first, then dialogs and pages. Only then does Esc stop the reply. Typed text always stays.
       if (action === 'escape') {
-        if (controlsOpen) setControlsOpen(false);
+        if (!modal && chatMenu?.open) {
+          chatMenu.open = false;
+          chatMenu.querySelector('summary')?.focus();
+        }
+        else if (!modal && (promptMenu || modelOpen || addOpen)) { setPromptMenu(false); setModelOpen(false); setAddOpen(false); }
+        else if (!modal && menu) {
+          menu.open = false;
+          requestAnimationFrame(() => compose.current?.focus());
+        }
+        else if (controlsOpen) setControlsOpen(false);
         else if (whatsNew) closeWhatsNew();
+        else if (confirmFull) setConfirmFull(undefined);
         else if (shortcutsOpen) setShortcutsOpen(false);
         else if (paletteOpen) setPaletteOpen(false);
         else if (saveProposal) void decideSave(false);
         else if (taskDialog) setTaskDialog(undefined);
         else if (projectDialog) setProjectDialog(undefined);
         else if (memoryDraft !== undefined) setMemoryDraft(undefined);
-        else if (editingMessage) setEditingMessage(undefined);
+        else if (editingMessage) stopEditing(true);
         else if (viewImage) setViewImage(undefined);
-        else if (chatMenu?.open) {
-          chatMenu.open = false;
-          chatMenu.querySelector('summary')?.focus();
-        }
         else if (narrow && narrowSidebar) setNarrowSidebar(false);
         else if (voice.recording) voice.stop(true);
         else if (openComparison) closeComparison();
-        else if (pending && document.activeElement === compose.current) void window.orbit.stop(pending);
-        else if (canvas) setCanvas(undefined);
         else if (view !== 'thread') setView('thread');
+        else if (finding) closeFind();
+        else if (canvas) setCanvas(undefined);
         else if (diffOpen || files || preview) { setDiffOpen(false); setFiles(undefined); setPreview(undefined); }
-        else if (promptMenu || modelOpen || addOpen) { setPromptMenu(false); setModelOpen(false); setAddOpen(false); }
+        else if (pending && pending === active) void window.orbit.stop(pending);
+        else if (phoneRun && phoneRun.id === active) void window.orbit.stop(phoneRun.id);
+        else return;
+      } else if (action === 'palette' && paletteOpen) setPaletteOpen(false);
+      else if (!action || action === 'edit-last' || modal) return;
+      else if (action === 'rename' || action === 'delete') {
+        // On a chat in the list these mean that chat. Delete means nothing anywhere else, so it can't be pressed by accident.
+        const row = (event.target as Element | null)?.closest?.('.chat-history-row');
+        const chat = row ? data.threads.find(item => item.id === row.getAttribute('data-chat')) : action === 'rename' ? thread : undefined;
+        if (!chat) return;
+        if (action === 'rename') openRename(chat);
         else {
-          const menu = document.querySelector<HTMLDetailsElement>(':is(.thread-actions,.message-menu,.mode-menu,.share-menu)[open]');
-          if (!menu) return;
-          menu.open = false;
-          requestAnimationFrame(() => compose.current?.focus());
+          const next = (row!.nextElementSibling ?? row!.previousElementSibling)?.querySelector<HTMLElement>('.chat-history-title') ?? document.querySelector<HTMLElement>('.sidebar .new-chat');
+          deleteChat(chat);
+          next?.focus();
         }
-      } else if (!modal && action === 'voice' && view === 'thread' && (voice.recording || (!pending && !approval && voiceEnabled(voice.count)))) {
-        if (!event.repeat) { setAddOpen(false); setPromptMenu(false); void voice.toggle(); }
-      } else if (!modal && action === 'palette') setPaletteOpen(true);
-      else if (!modal && view === 'thread' && (action === 'fork' || action === 'export')) void runCommand(action, '');
-      else if (!modal && action === 'new-chat') void newThread('chat');
-      else if (!modal && action === 'new-task') void newThread('plan');
-      else if (!modal && action === 'focus') focusComposer();
-      else if (!modal && action === 'sidebar') void toggleSidebar();
-      else if (!modal && action === 'attach') pickFiles();
-      else if (!modal && action === 'temporary') toggleTemporary();
-      else if (!modal && action === 'canvas') toggleCanvas();
-      else if (!modal && action === 'settings') navigate('settings');
-      else if (!modal && action === 'shortcuts') setShortcutsOpen(true);
-      else if (!modal && (action === 'copy-reply' || action === 'copy-code')) {
-        const replies = [...visibleMessages].reverse().filter(message => message.role === 'assistant' && message.text);
-        const text = action === 'copy-reply' ? replies[0]?.text
-          : replies.filter(message => !(message.inherited && message.displayOnly)).map(message => codeCanvases(message.text).at(-1)?.source).find(Boolean);
-        if (text) void copyCanvas(text);
-      } else return;
+      }
+      else if (action === 'regions') cycleRegions(event.shiftKey);
+      else if (action === 'voice' && event.repeat) { /* Held down: it has started already. */ }
+      else {
+        const run = does[action];
+        // Ctrl+W never closes the window, also when there is no view to close.
+        if (!run && action !== 'close' && action !== 'find') return;
+        if (run) run();
+      }
       event.preventDefault();
     };
+    // Leaving the window hides the moment Ctrl is let go.
+    const release = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key !== 'Control' || !chatCycle.current) return;
+      chatCycle.current = undefined;
+      if (active) recentChats.current = [active, ...recentChats.current.filter(id => id !== active)];
+    };
     window.addEventListener('keydown', handle);
-    return () => window.removeEventListener('keydown', handle);
+    window.addEventListener('keyup', release);
+    window.addEventListener('blur', release);
+    return () => { window.removeEventListener('keydown', handle); window.removeEventListener('keyup', release); window.removeEventListener('blur', release); };
   });
   const layered = Boolean(view !== 'thread' || controlsOpen || whatsNew || shortcutsOpen || paletteOpen || saveProposal || taskDialog || projectDialog
     || memoryDraft !== undefined || viewImage || canvas || panelOpen || modelOpen || promptMenu || addOpen);
@@ -1424,17 +1833,17 @@ function App() {
     if (result.ok) setSaveProposal(result.value);
     else setStatus(result.error);
   }
+  async function saveDocument(text: string, format: 'pdf' | 'docx' | 'pptx' | 'xlsx', title?: string) {
+    const result = await window.orbit.proposeDocument(text, format, title);
+    if (result.ok) setSaveProposal(result.value); else setStatus(result.error);
+  }
   async function decideSave(approved: boolean) {
     if (!saveProposal) return;
-    const result = await window.orbit.decideSave(saveProposal.id, approved);
+    // Closed first: a PDF or Word file may still be on its way, and a second click must not ask for it again.
     setSaveProposal(undefined);
+    const result = await window.orbit.decideSave(saveProposal.id, approved);
     if (!result.ok) setStatus(result.error);
     else if (approved) setToast({ text: uiText(en.flow_copy_0) });
-  }
-  /** A key, address or model problem is fixed in Settings. Open it at the connection, not at the top. */
-  function openConnectionSettings() {
-    setView('settings');
-    setConnectionFocus(true);
   }
   const groups = groupChats(data.threads, new Date());
   const hosted = connection && !['127.0.0.1', 'localhost'].includes(new URL(connection.url).hostname);
@@ -1466,13 +1875,13 @@ function App() {
         aria-modal={sidebarModal || undefined} aria-label={sidebarModal ? uiText(en.navigation) : undefined}
         style={{ '--sidebar-sized': (sidebarWidth ?? data.sidebarWidth ?? SIDEBAR_DEFAULT) + 'px' } as CSSProperties}>
         <div className="sidebar-brand"><div className="title-brand"><Mark size={26}/><strong>{uiText(en.orbit)}</strong></div>
-          <button className="icon-plain" aria-label={uiText(en.collapse_sidebar)} title={uiText(en.collapse_sidebar_ctrl_b)} onClick={() => void toggleSidebar()}><Icon name="sidebar" size={18}/></button>
+          <button className="icon-plain" aria-label={uiText(en.collapse_sidebar)} title={uiText(en.collapse_sidebar)} aria-keyshortcuts={ariaKeys('sidebar')} onClick={() => void toggleSidebar()}><Icon name="sidebar" size={18}/></button>
         </div>
         <div className="sidebar-top">
-          <button className="sidebar-row new-chat" onClick={() => void newThread('chat')}><Icon name="plus" size={18}/><span>{uiText(en.new_chat)}</span><kbd>{uiText(en.ctrl_n)}</kbd></button>
-          <button className={'sidebar-row' + (view === 'fleet' ? ' active' : '')} aria-current={view === 'fleet' ? 'page' : undefined} onClick={() => navigate('fleet')}><Icon name="fleet" size={18}/><span>{uiText(en.task_fleet)}</span></button>
-          <button className="sidebar-row" onClick={() => setPaletteOpen(true)}><Icon name="search" size={18}/><span>{uiText(en.search)}</span><kbd>{uiText(en.ctrl_k)}</kbd></button>
-          <button className={'sidebar-row' + (view === 'library' ? ' active' : '')} aria-current={view === 'library' ? 'page' : undefined} onClick={() => navigate('library')}><Icon name="book" size={18}/><span>{uiText(en.library)}</span></button>
+          <button className="sidebar-row new-chat" aria-keyshortcuts={ariaKeys('new-chat')} onClick={() => void newThread('chat')}><Icon name="plus" size={18}/><span>{uiText(en.new_chat)}</span><kbd aria-hidden="true">{keysOf('new-chat')}</kbd></button>
+          <button className={'sidebar-row' + (view === 'fleet' ? ' active' : '')} aria-current={view === 'fleet' ? 'page' : undefined} onClick={() => show('fleet')}><Icon name="fleet" size={18}/><span>{uiText(en.task_fleet)}</span></button>
+          <button className="sidebar-row" aria-keyshortcuts={ariaKeys('palette')} onClick={() => setPaletteOpen(true)}><Icon name="search" size={18}/><span>{uiText(en.search)}</span><kbd aria-hidden="true">{keysOf('palette')}</kbd></button>
+          <button className={'sidebar-row' + (view === 'library' ? ' active' : '')} aria-current={view === 'library' ? 'page' : undefined} onClick={() => show('library')}><Icon name="book" size={18}/><span>{uiText(en.library)}</span></button>
         </div>
         <nav className="history scroll" aria-label={uiText(en.chats)}>
           <section><div className="projects-label"><h2>{uiText(en.projects)}</h2>
@@ -1486,8 +1895,13 @@ function App() {
           </section>
           {!groups.length && <p className="muted sidebar-empty">{uiText(en.no_chats_yet_choose_new_chat_to_start_one)}</p>}
           {groups.map(group => <section key={group.label}>
-            <h2>{chatGroupLabel(group.label)}</h2>{group.chats.map(item => <div key={item.id} className={'chat-history-row' + (item.id === active && view === 'thread' ? ' active' : '')}>
-              <button className="chat-history-title" title={item.title} aria-current={item.id === active && view === 'thread' ? 'page' : undefined} onClick={() => changeThread(item.id)}>{item.title}</button>
+            <h2>{chatGroupLabel(group.label)}</h2>{group.chats.map(item => <div key={item.id} data-chat={item.id} className={'chat-history-row' + (item.id === active && view === 'thread' ? ' active' : '')}
+              onContextMenu={event => {
+                const menu = event.currentTarget.querySelector('details')!;
+                if (menu.contains(event.target as Node)) return;
+                event.preventDefault(); menu.open = true;
+              }}>
+              <button className="chat-history-title" title={item.title} aria-current={item.id === active && view === 'thread' ? 'page' : undefined} onClick={() => openChat(item.id)}>{item.title}</button>
               <details className="thread-actions" name="chat-actions" onToggle={event => {
                 const target = event.currentTarget;
                 setChatMenu(previous => target.open ? target : previous === target ? undefined : previous);
@@ -1500,7 +1914,10 @@ function App() {
                   <button type="button" onClick={event => {
                     event.currentTarget.closest('details')!.open = false; void changeChatFlags(item, 'pin', !item.pinned);
                   }}>{item.pinned ? uiText(en.unpin) : uiText(en.pin)}</button>
-                  <button onClick={event => { event.currentTarget.closest('details')!.open = false; openChatDialog('rename', item); }}>{uiText(en.rename)}</button>
+                  <button aria-keyshortcuts={ariaKeys('rename')} onClick={event => { event.currentTarget.closest('details')!.open = false; openRename(item); }}>{uiText(en.rename)}<kbd aria-hidden="true">{keysOf('rename')}</kbd></button>
+                  {item.id === active && view === 'thread' && !!item.steps?.length && <button type="button" aria-keyshortcuts={ariaKeys('details')} onClick={event => {
+                    event.currentTarget.closest('details')!.open = false; toggleDetails();
+                  }}>{uiText(detailed ? en.details_hide : en.details_show)}<kbd aria-hidden="true">{keysOf('details')}</kbd></button>}
                   <button type="button" aria-expanded={moveChat === item.id} onClick={() => setMoveChat(moveChat === item.id ? undefined : item.id)}>{uiText(en.move_to_project)}<Icon name="right" size={14}/></button>
                   {moveChat === item.id && <div className="move-project-list scroll">
                     <button type="button" onClick={event => { event.currentTarget.closest('details')!.open = false;
@@ -1513,16 +1930,15 @@ function App() {
                   </div>}
                   <button onClick={event => { event.currentTarget.closest('details')!.open = false; void shareThread(item, 'file'); }}>{uiText(en.msg_export)}</button>
                   <button onClick={event => { event.currentTarget.closest('details')!.open = false; void changeChatFlags(item, 'archive', true); }}>{uiText(en.archive)}</button>
-                  <button className="danger-text" onClick={event => { event.currentTarget.closest('details')!.open = false; openChatDialog('delete', item); }}>{uiText(en.msg_delete)}</button>
+                  <button className="danger-text" aria-keyshortcuts={ariaKeys('delete')} onClick={event => { event.currentTarget.closest('details')!.open = false; deleteChat(item); }}>{uiText(en.msg_delete)}<kbd aria-hidden="true">{keysOf('delete')}</kbd></button>
                 </div>}
               </details>
             </div>)}
           </section>)}
         </nav>
         <div className="sidebar-foot">
-          <button className={'sidebar-row' + (view === 'phone' ? ' active' : '')} aria-current={view === 'phone' ? 'page' : undefined} onClick={() => navigate('phone')}><Icon name="phone" size={18}/><span>{uiText(en.phone)}</span><i className={phoneHealth?.status === 'paired' ? 'phone-dot paired' : 'phone-dot'}/></button>
-          <div className="profile-row"><Suspense fallback={<span/>}><ProfileMenu name={data.personal?.name || uiText(en.orbit)} manage={() => navigate('settings')}/></Suspense>
-            <button className="icon-plain" aria-label={uiText(en.settings)} title={uiText(en.settings)} onClick={() => navigate('settings')}><Icon name="gear" size={18}/></button>
+          <button className={'sidebar-row' + (view === 'phone' ? ' active' : '')} aria-current={view === 'phone' ? 'page' : undefined} onClick={() => show('phone')}><Icon name="phone" size={18}/><span>{uiText(en.phone)}</span><i className={phoneHealth?.status === 'paired' ? 'phone-dot paired' : 'phone-dot'}/></button>
+          <div className="profile-row"><Suspense fallback={<SettingsRow open={() => show('settings')}/>}><ProfileMenu name={data.personal?.name} manage={() => show('settings')}/></Suspense>
           </div>
         </div>
         {!narrow && <div className="sidebar-resizer" role="separator" aria-label={uiText(en.resize_navigation)}
@@ -1556,12 +1972,13 @@ function App() {
         <header className="thread-bar">
           <div className="thread-bar-controls">
             {sidebarHidden && <>
-              <button id="thread-sidebar-toggle" ref={sidebarToggle} className="icon-plain" aria-label={uiText(en.show_sidebar)} title={uiText(en.show_sidebar_ctrl_b)} onClick={() => void toggleSidebar()}><Icon name="sidebar" size={18}/></button>
-              <button className="icon-plain" aria-label={uiText(en.new_chat)} title={uiText(en.new_chat_ctrl_n)} onClick={() => void newThread('chat')}><Icon name="plus" size={18}/></button>
+              <button id="thread-sidebar-toggle" ref={sidebarToggle} className="icon-plain" aria-label={uiText(en.show_sidebar)} title={uiText(en.show_sidebar)} aria-keyshortcuts={ariaKeys('sidebar')} onClick={() => void toggleSidebar()}><Icon name="sidebar" size={18}/></button>
+              <button className="icon-plain" aria-label={uiText(en.new_chat)} title={uiText(en.new_chat)} aria-keyshortcuts={ariaKeys('new-chat')} onClick={() => void newThread('chat')}><Icon name="plus" size={18}/></button>
             </>}
             {view === 'thread' && <ModelMenu connections={data.connections} selected={connection} model={mode === 'plan' && thread?.options?.plan || thread?.model}
               open={modelOpen} toggle={() => { setModelQuery(''); setModelOpen(value => !value); }} choose={(id, name) => void choose(id, name)} query={modelQuery}
-              settings={() => { setView('settings'); setModelOpen(false); }}/>}
+              settings={() => { setView('settings'); setModelOpen(false); }} loaded={loadedContext}
+              effort={connection && shownModel ? thread?.options?.effort?.[modelKey(connection.id, shownModel)] : undefined} setEffort={level => void setEffort(level)}/>}
           </div>
           <UpdateAction busy={Boolean(pending || approval || voice.recording || uploadDraft.reading)}
             hasDrafts={() => Boolean((thread?.temporary && draft) || attachments.length || uploadDraft.files.length || canvasDrafts.current.size)}
@@ -1570,37 +1987,38 @@ function App() {
             <button type="button" className="icon-plain" disabled={Boolean(pending || approval)}
               aria-label={uiText(en.task_controls)} title={uiText(en.models_and_permissions)} onClick={() => void runCommand('controls', '')}><Icon name="controls" size={18}/></button>
             <button type="button" className={'icon-plain' + (thread?.temporary ? ' active' : '')}
-              aria-label={uiText(en.temporary_chat)} title={uiText(en.temporary_chat_ctrl_shift_t)}
+              aria-label={uiText(en.temporary_chat)} title={uiText(en.temporary_chat)} aria-keyshortcuts={ariaKeys('temporary')}
               aria-pressed={Boolean(thread?.temporary)} onClick={toggleTemporary}><Icon name="temporary" size={18}/></button>
             {(canvas || currentCanvas) && <button type="button" className={'icon-plain' + (canvas ? ' active' : '')}
-              aria-label={uiText(en.canvas)} aria-pressed={Boolean(canvas)} title={uiText(en.canvas_ctrl)}
+              aria-label={uiText(en.canvas)} aria-pressed={Boolean(canvas)} title={uiText(en.canvas)} aria-keyshortcuts={ariaKeys('canvas')}
               onClick={toggleCanvas}><Icon name="canvas" size={18}/></button>}
             {thread && !thread.temporary && <details className="share-menu">
               <summary className="icon-plain" aria-label={uiText(en.share)} title={uiText(en.share)}><Icon name="share" size={18}/></summary>
               <div className="flyout">
-                {mode === 'chat' && <button type="button" disabled={Boolean(pending)} onClick={event => {
+                {mode === 'chat' && <button type="button" aria-keyshortcuts={ariaKeys('fork')} disabled={Boolean(pending)} onClick={event => {
                   event.currentTarget.closest('details')!.open = false; void runCommand('fork', '');
-                }}>{uiText(en.fork_chat)}</button>}
-                {(['markdown', 'file', 'json', 'code'] as const).map(kind => <button type="button" key={kind} onClick={event => {
+                }}>{uiText(en.fork_chat)}<kbd aria-hidden="true">{keysOf('fork')}</kbd></button>}
+                <CopyChoice label={uiText(en.copy_as_markdown)} write={() => copyShared(thread, 'markdown')}/>
+                {(['file', 'pdf', 'docx', 'json'] as const).map(kind => <button type="button" key={kind} aria-keyshortcuts={kind === 'file' ? ariaKeys('export') : undefined} onClick={event => {
                 event.currentTarget.closest('details')!.open = false; void shareThread(thread, kind);
-              }}>{kind === 'markdown' ? uiText(en.copy_as_markdown) : kind === 'file' ? uiText(en.export_as_markdown_file) : kind === 'json' ? uiText(en.export_as_json) : uiText(en.copy_share_code)}</button>)}</div>
+              }}>{kind === 'file' ? <>{uiText(en.export_as_markdown_file)}<kbd aria-hidden="true">{keysOf('export')}</kbd></> : kind === 'json' ? uiText(en.export_as_json) : uiText(en.save_as, kind === 'pdf' ? 'PDF' : 'Word')}</button>)}
+                <CopyChoice label={uiText(en.copy_share_code)} write={() => copyShared(thread, 'code')}/></div>
             </details>}
           </div>}
         </header>
         {view === 'settings' ? <Suspense fallback={<section className="settings"><div className="page-inner" role="status">{uiText(en.loading_settings)}</div></section>}>
             <Settings data={data} focusDrive={driveFocus} onDriveFocus={() => setDriveFocus(false)}
-              focusConnection={connectionFocus} onConnectionFocus={() => setConnectionFocus(false)} voiceMissing={voice.count === 0}
+              voiceMissing={voice.count === 0}
               update={next => setData(current => typeof next === 'function' ? next(current)
                 : { ...next, threads: current.threads, relay: current.relay })}
-              close={() => setView('thread')} runSetup={() => setSetup(true)}
+              close={closePage} runSetup={() => setSetup(true)}
             openWhatsNew={whatsNewAvailable ? () => setWhatsNew('settings') : undefined}
-          unarchive={item => changeChatFlags(item, 'archive', false)} deleteChat={item => openChatDialog('delete', item)}/></Suspense> :
-          view === 'library' ? <Suspense fallback={<p className="startup-state" role="status">{uiText(en.opening_library)}</p>}><Library data={data} update={setData} openChat={changeThread} initial={fixture === 'personas' ? 'persona' : fixture === 'backups' ? 'backups' : fixture === 'plugins' ? 'plugins' : 'prompts'} reviewPlugin={fixture === 'plugins'} close={() => setView('thread')} usePrompt={value => { setDraft(value); setView('thread'); requestAnimationFrame(() => compose.current?.focus()); }}/></Suspense> :
-          view === 'phone' ? <Suspense fallback={<p className="startup-state" role="status">{uiText(en.opening_phone)}</p>}><Phone close={() => setView('thread')} onHealth={setPhoneHealth}/></Suspense> :
-          view === 'fleet' ? <Suspense fallback={<section className="settings"><div className="page-inner" role="status">{uiText(en.loading_fleet)}</div></section>}><Fleet policy={data.externalPolicy} browsePages={Boolean(data.browsePages)} change={(key, permission) => setData(old => ({ ...old,
-            externalPolicy: { ...old.externalPolicy, [key]: permission } }))} close={() => setView('thread')}/></Suspense> : <>
+          unarchive={item => changeChatFlags(item, 'archive', false)} deleteChat={item => deleteChat(item)}/></Suspense> :
+          view === 'library' ? <Suspense fallback={<p className="startup-state" role="status">{uiText(en.opening_library)}</p>}><Library data={data} update={setData} openChat={openChat} initial={fixture === 'personas' ? 'persona' : fixture === 'backups' ? 'backups' : fixture === 'plugins' ? 'plugins' : 'prompts'} reviewPlugin={fixture === 'plugins'} close={closePage} usePrompt={value => { setDraft(value); setView('thread'); requestAnimationFrame(() => compose.current?.focus()); }}/></Suspense> :
+          view === 'phone' ? <Suspense fallback={<p className="startup-state" role="status">{uiText(en.opening_phone)}</p>}><Phone close={closePage} onHealth={setPhoneHealth}/></Suspense> :
+          view === 'fleet' ? <Suspense fallback={<section className="settings fleet"><div className="page-inner" role="status">{uiText(en.loading_fleet)}</div></section>}><Fleet focusTask={fleetTask} browsePages={Boolean(data.browsePages)} openSettings={() => show('settings')} close={closePage}/></Suspense> : <>
           {thread?.temporary && <div className="temporary-banner"><span><Icon name="temporary" size={16}/>{uiText(en.temporary_chat_it_won_t_be_saved)}</span></div>}
-          {thread?.workspace && <div className="scope-bar"><Icon name="folder" size={16}/><span title={thread.workspace}>{thread.workspace}</span><button className="secondary" onClick={() => void showFiles()}>{uiText(en.browse_files)}</button>{thread.instructions && <button className="secondary" onClick={() => { setFiles(undefined); setPreview({ title: uiText(en.l10n_notes_for_orbit), text: thread.instructions! }); }}>{uiText(en.notes)}</button>}</div>}
+          {thread?.workspace && <div className="scope-bar"><Icon name="folder" size={16}/><span title={thread.workspace}>{thread.workspace}</span><ReadOnlyChip allowed={allowed} thread={thread.id} folder={thread.workspaceId} failed={setStatus}/><GrantChips allowed={allowed} folder={thread.workspaceId} failed={setStatus}/><button className="secondary" onClick={() => void showFiles()}>{uiText(en.browse_files)}</button>{thread.instructions && <button className="secondary" onClick={() => { setFiles(undefined); setPreview({ title: uiText(en.l10n_notes_for_orbit), text: thread.instructions! }); }}>{uiText(en.notes)}</button>}</div>}
           {!historyDismissed && data.historyNotice && <div className="history-notice voice-notice" role="status">
             <p className="error">{data.historyNotice.message}</p>
             <div className="history-notice-actions">
@@ -1610,37 +2028,41 @@ function App() {
                 onClick={() => setHistoryDismissed(true)}><Icon name="close" size={18}/></button>
             </div>
           </div>}
-          {thread && thread.mode !== 'chat' && <TodoPanel todos={thread.todos}/>}
+          {finding > 0 && <Suspense fallback={null}><FindBar key={active} messages={visibleMessages} focus={finding} close={closeFind}
+            reveal={id => { const index = visibleMessages.findIndex(message => message.id === id); if (active && index >= 0 && !paintedMessages.some(message => message.id === id)) setHistory({ id: active, count: visibleMessages.length - index + 20, originals: originals || index <= summarizedTo }); }}/></Suspense>}
+          {thread && thread.mode !== 'chat' && <TodoPanel todos={thread.todos} planned={thread.plan !== undefined}/>}
           {thread && thread.mode !== 'chat' && !!thread.steps?.length && <WorkActivity steps={thread.steps}/>}
           {thread && thread.mode !== 'chat' && thread.workspace && <Suspense fallback={null}><ChangesPanel onReview={() => void reviewChanges()} threadId={thread.id} busy={Boolean(visiblePending)}
             refresh={(thread.steps ?? []).map(step => step.status).join() + (visiblePending ? ' working' : '')}/></Suspense>}
-          <div className="thread scroll" ref={log} onScroll={event => {
+          {/* An empty task has nothing to focus, and in a small window its text scrolls. */}
+          <div className="thread scroll" ref={log} tabIndex={inTask && !thread?.messages.length && !visiblePending ? 0 : undefined} onScroll={event => {
             const element = event.currentTarget;
             const hasMessages = Boolean(visibleMessages.length || visiblePending);
             // Read the follow state after its own scroll listener has run, so one jump such as Home still shows the button.
             requestAnimationFrame(() => {
-              setShowJumpToLatest(!following.current && shouldShowJumpToLatest(element, hasMessages));
+              // The newest thing is a card already in view, and the button would cover its answers.
+              const card = element.querySelector('.review-card');
+              setShowJumpToLatest(!following.current && shouldShowJumpToLatest(element, hasMessages)
+                && !(card && card.getBoundingClientRect().top < element.getBoundingClientRect().bottom));
               if (element.scrollTop < 32) showOlder();
             });
           }}>
             {project && !thread && !visiblePending ? <Suspense fallback={null}><ProjectPage key={project.id} project={project} update={updateProject}
               chats={data.threads.filter(item => item.projectId === project.id && !item.archived)}
-              openChat={changeThread} openFile={file => void showUpload(file)} deleteProject={() => setProjectDialog('delete')}/></Suspense>
+              openChat={openChat} openFile={file => void showUpload(file)} deleteProject={() => setProjectDialog('delete')}/></Suspense>
             : !thread?.messages.length && !visiblePending ? mode === 'chat' ? <EmptyChat key={active ?? 'new'}
               persona={data.personas.find(persona => persona.name === (thread?.persona ?? data.activePersona))}
-              name={thread?.temporary ? undefined : data.personal?.name} projectName={project?.name}
+              model={modelTitle(thread?.model ?? connection?.model, connection)} projectName={project?.name}
               attach={pickFiles} setPrompt={text => { setDraft(text); compose.current?.focus(); }}
-              recent={data.threads.filter(item => item.id !== active && !item.archived && !item.temporary && item.messages.length)
-                .sort((a, b) => b.updated - a.updated).slice(0, 3)}
-              openChat={id => changeThread(id)} phonePaired={phoneHealth?.status === 'paired'} openPhone={() => navigate('phone')}/>
+              phonePaired={phoneHealth?.status === 'paired'} openPhone={() => show('phone')}/>
             : <EmptyTask hasWorkspace={inTask} openFolder={() => void chooseWorkspace()}/>
             : <div className="messages" role="log" aria-label={uiText(en.messages)} aria-relevant="additions"
-              aria-busy={Boolean(visiblePending)} key={active}
+              aria-busy={Boolean(visiblePending)} key={active} onContextMenu={openMessageMenu}
               data-photo-result={!visiblePending && visibleMessages.at(-1)?.photoBatch ? '' : undefined}>
               <h1 className="visually-hidden">{thread?.title || uiText(en.chat)}</h1>
               {historyStart > 0 && <button type="button" className="secondary earlier-messages" onClick={showOlder}>{uiText(en.show_earlier_messages)}</button>}
               {paintedMessages.map(message => message.notice === 'summary'
-                ? <SummaryNotice key={message.id} text={message.text} replaced={thread?.summary?.text === message.text ? thread.summary.replaced : undefined}/>
+                ? <SummaryNotice key={message.id} text={message.text} originals={summarizedTo >= 0 && !visibleMessages[summarizedTo]!.notice ? { shown: originals, toggle: () => active && setHistory({ id: active, count: originals ? 60 : Math.max(historyCount, 120), originals: !originals }) } : undefined}/>
                 : message.inherited && message.displayOnly
                 ? <div key={message.id} className={message.role === 'user' ? 'user-row' : 'assistant-row'}
                     role="article" aria-label={message.role === 'user' ? uiText(en.you_imported) : uiText(en.imported_reply)} data-message-id={message.id} tabIndex={-1}>
@@ -1654,13 +2076,18 @@ function App() {
                 : message.search && message.role === 'assistant'
                 ? <div key={message.id} className="assistant-row" role="article" aria-label={uiText(en.web_search)} data-message-id={message.id} tabIndex={-1}>
                     <span className="assistant-marker"><Icon name="search"/></span>
-                    <div className="answer"><SearchAnswer text={message.text} report={message.search}/>{replyCost(message)}</div>
+                    <div className="answer"><SearchAnswer text={message.text} report={message.search}/>{replyCost(message, data.connections)}</div>
                   </div>
                 : message.picture
                 ? <Suspense key={message.id} fallback={null}><Pictures message={message} tree={activeTree} open={setViewImage} again={retryMessage}
                     busy={Boolean(pending)} move={changeBranch}/></Suspense>
                 : message.role === 'tool'
-                ? <ToolOutput key={message.id} step={thread?.steps?.find(step => step.callId === message.toolId)} text={message.text}/>
+                ? runs.has(message.id) && (runs.get(message.id)!.kind === 'edited' || !detailed) ? <StepRunRow key={message.id + detailed} run={runs.get(message.id)!} open={detailed}/>
+                : <Fragment key={message.id}><ToolOutput step={stepsByCall.get(message.toolId ?? message.text)} text={message.text} open={detailed} note={notes.get(message.id)}
+                  send={pending || approval || destination?.webSearch ? undefined : fixDrawing}/>
+                  {stuckAt === message.id && <div className="step-stuck">
+                    {pending === thread?.id && <button type="button" className="secondary" onClick={() => void window.orbit.stop(pending!)}>{uiText(en.stop)}</button>}
+                    <button type="button" className="secondary" onClick={focusComposer}>{uiText(en.step_steer)}</button></div>}</Fragment>
                 : message.role === 'user' ? <div key={message.id} className="user-row" role="article" aria-label={uiText(en.you)} data-message-id={message.id} tabIndex={-1}>
                   {message.attachments?.length ? <SentAttachments files={message.attachments} firstPhoto={message.firstPhoto} open={file => void showUpload(file)}/> : null}
                   {editingMessage?.id === message.id && thread ? <form className="edit-message" onSubmit={event => {
@@ -1670,19 +2097,23 @@ function App() {
                   }}>
                     <textarea autoFocus aria-label={uiText(en.edit_message)} maxLength={64000} value={editingMessage.text}
                       onChange={event => setEditingMessage({ id: message.id, text: event.target.value })}/>
-                    <div><button type="button" className="secondary" onClick={() => setEditingMessage(undefined)}>{uiText(en.cancel)}</button>
+                    <div><button type="button" className="secondary" onClick={() => stopEditing(false)}>{uiText(en.cancel)}</button>
                       <button className="primary" disabled={(!editingMessage.text.trim() && !message.attachments?.length) || Boolean(pending)}>{uiText(en.send)}</button></div>
                   </form> : <>
-                    {message.text && <div className="user-bubble">{message.text}</div>}
+                    {message.text && (() => {
+                      const plan = mode === 'chat' ? undefined : acceptedPlan(message.text);
+                      return plan ? <details className="user-bubble plan-accepted"><summary>{uiText(plan.edited ? en.plan_accepted_edited : en.plan_accepted)}</summary><div className="markdown"><RenderMessage text={plan.text}/></div></details>
+                        : <div className="user-bubble">{message.text}</div>;
+                    })()}
                     <div className="message-actions">
                       {activeTree && <BranchArrows siblings={siblingsOf(activeTree, message.id)} id={message.id}
                         onMove={offset => void changeBranch(message, offset)} disabled={Boolean(pending)}/>}
                       <CopyMessage text={message.text} label={uiText(en.copy_message)}/>
                       {mode === 'chat' && !message.displayOnly && <button type="button" className="icon-plain" aria-label={uiText(en.edit)} title={uiText(en.edit)}
-                        disabled={Boolean(pending)} onClick={() => setEditingMessage({ id: message.id, text: message.text })}><Icon name="edit" size={17}/></button>}
-                      {activeTree && thread && <RewindMenu checkpoints={rewindCheckpoints(activeTree, thread.steps ?? [], message.id).length}
-                        messages={rewoundMessages(activeTree, message.id).filter(turn => turn.role !== 'tool' && !turn.displayOnly).length}
-                        blocked={rewindBlocked({ streaming: Boolean(pending), steps: thread.steps })} rewind={scope => void rewind(message, scope)}/>}
+                        disabled={Boolean(pending)} onClick={() => edit(message)}><Icon name="edit" size={17}/></button>}
+                      {activeTree && thread && <RewindMenu effects={rewindEffects(activeTree, thread.steps ?? [], message.id)}
+                        blocked={rewindBlocked({ streaming: Boolean(pending || phoneHere), steps: thread.steps })} rewind={scope => void rewind(message, scope)}
+                        branch={thread.temporary ? undefined : () => void branchFrom(message)}/>}
                     </div>
                   </>}
                 </div>
@@ -1706,12 +2137,14 @@ function App() {
                       <ReplyWatch message={message} provider={connection?.name} settings={data.continuity ?? defaultContinuity}
                         retryAt={thread?.resume?.messageId === message.id ? thread.resume.retryAt : undefined}/>
                       {message.relay?.map((receipt, index) => <p className="muted relay-receipt" key={index}>
-                        <bdi>{receipt.from}</bdi>{uiText(en.to)}<bdi>{receipt.to}</bdi> · <bdi>{receipt.model}</bdi> · <bdi>{receipt.host}</bdi><br/>{uiText(en.estimated_tokens)}{receipt.carried.toLocaleString()}{uiText(en.approved)}{receipt.full.toLocaleString()}{uiText(en.msg_for)}{message.photoBatch ? uiText(en.all_notes) : uiText(en.full_history)}.
-                        {receipt.cache && uiText(en.l10n_five_minute_cache_requested)}
+                        {rich(en.relay_from_to, <bdi>{receipt.from}</bdi>, <bdi>{receipt.to}</bdi>)} · <bdi>{receipt.model}</bdi> · <bdi>{receipt.host}</bdi><br/>{uiText(message.photoBatch ? en.relay_tokens_notes : en.relay_tokens_history, receipt.carried.toLocaleString(), receipt.full.toLocaleString())}
+                        {receipt.cache && ' ' + uiText(en.l10n_five_minute_cache_requested)}
                       </p>)}
-                      <ThoughtLine text={message.thinking} milliseconds={message.thinkingMs}/>
+                      <ThoughtLine key={String(data.showThinking)} text={message.thinking} milliseconds={message.thinkingMs} shown={data.showThinking}/>
                       {message.text && (() => {
-                        const body = <div className="markdown"><RenderMessage text={message.text} save={saveReplyCode} canvas={showReplyCanvas}
+                        const around = message.id === planId ? planAround : undefined;
+                        const body = <div className="markdown"><RenderMessage text={around ? [around.intro, around.outro].filter(Boolean).join('\n\n') : message.text} save={saveReplyCode} canvas={showReplyCanvas} make={makeDocument}
+                          fix={pending || approval || destination?.webSearch ? undefined : fixDrawing}
                           photos={photosByAnswer?.get(message.id)} openPhoto={setViewImage}/></div>;
                         // A reply that became a reviewed table below would only repeat it as rows of | signs.
                         const index = visibleMessages.indexOf(message);
@@ -1724,17 +2157,25 @@ function App() {
                               onClick={() => void streamBranch(message, () => window.orbit.resumeBudget(thread.id), '', message.text)}>{uiText(en.resume)}</button>
                           : <button className="secondary" disabled={Boolean(pending || approval)}
                               onClick={() => retryMessage(message)}>{uiText(en.try_again)}</button>}
-                        {message.error && friendlyError(message.error).message.includes(connectionSettings) &&
-                          <button className="secondary" onClick={openConnectionSettings}>{uiText(en.open_settings)}</button>}
+                        {message.error && <SettingLink error={message.error} open={() => setView('settings')}/>}
+                        {message.error && cantReadImages(message.error) && <>
+                          <button type="button" className="secondary" disabled={Boolean(pending || approval)} onClick={() => { setModelQuery(''); setModelOpen(true); }}>{uiText(en.review_copy_26)}</button>
+                          {withImages(message) && <button type="button" className="secondary" disabled={Boolean(pending || approval)} onClick={() => sendWithoutImages(message)}>{uiText(en.images_remove)}</button>}
+                        </>}
                       </div>}
-                      {replyCost(message)}
+                      {message.status === 'cancelled' && <div className="reply-stopped"><span role="status" data-watch="Stopped">{uiText(en.stopped)}</span>
+                        {thread?.messages.at(-1)?.id === message.id && !busyHere && !pending && canContinue(message) &&
+                          <button className="secondary" onClick={() => continueStopped(message)}>{uiText(en.fleet_lead_continue)}</button>}
+                      </div>}
+                      {message.workedMs && <Suspense fallback={null}><WorkedFor ms={message.workedMs}/></Suspense>}
+                      {replyCost(message, data.connections)}
                       <div className="message-actions">
                         {activeTree && <BranchArrows siblings={siblingsOf(activeTree, message.id)} id={message.id}
                           onMove={offset => void changeBranch(message, offset)} disabled={Boolean(pending)}/>}
                         {message.text && <>
                           <CopyMessage text={message.text} label={uiText(en.copy_reply)}/>
                           <button type="button" className="icon-plain" aria-label={reading === message.id ? uiText(en.stop_reading) : uiText(en.read_aloud)}
-                            title={reading === message.id ? uiText(en.stop_reading) : uiText(en.read_aloud)} onClick={() => startReading(message)}>
+                            title={reading === message.id ? uiText(en.stop_reading) : uiText(en.read_aloud)} onClick={() => void startReading(message)}>
                             <Icon name={reading === message.id ? 'stop' : 'speak'} size={17}/>
                           </button>
                         </>}
@@ -1745,15 +2186,17 @@ function App() {
                         {message.text && <details className="message-menu">
                           <summary className="icon-plain" aria-label={uiText(en.more_reply_actions)} title={uiText(en.more_reply_actions)}><Icon name="more" size={17}/></summary>
                           <div className="flyout">
-                            <button type="button" onClick={event => {
-                              event.currentTarget.closest('details')!.open = false;
-                              void window.orbit.copy(message.text);
-                            }}>{uiText(en.copy_as_markdown)}</button>
+                            <CopyChoice label={uiText(en.copy_text)} write={() => copyPlain(message.text)}/>
+                            <CopyChoice label={uiText(en.copy_as_markdown)} write={() => window.orbit.copy(message.text)}/>
                             {replyCanvas(message.text) && <button type="button" onClick={event => {
                               event.currentTarget.closest('details')!.open = false;
                               const item = replyCanvas(message.text);
                               if (item) openCanvas(item);
                             }}>{uiText(en.open_in_canvas)}</button>}
+                            {(['pdf', 'docx'] as const).map(format => <button type="button" key={format} onClick={event => {
+                              event.currentTarget.closest('details')!.open = false;
+                              makeDocument(message.text, format);
+                            }}>{uiText(en.save_as, format === 'pdf' ? 'PDF' : 'Word')}</button>)}
                             <button type="button" onClick={event => {
                               event.currentTarget.closest('details')!.open = false;
                               setMemoryDraft((window.getSelection()?.toString() || message.text).slice(0, 300));
@@ -1776,15 +2219,13 @@ function App() {
               {visiblePending && comparing !== thread?.id && <>{(outgoing || outgoingFiles.length > 0) && <div ref={sentEntry} className="user-row" role="article" aria-label={uiText(en.you)}>
                 <SentAttachments files={outgoingFiles} open={file => void showUpload(file)}/>
                 {outgoing && <div className="user-bubble">{outgoing}</div>}
-              </div>}{runningCommand && <section className="approval" aria-labelledby="command-output-title"><div className="section-label"><StepStatus state="running"/><div><h2 id="command-output-title">{uiText(en.command_output)}</h2><p className="path-text">{approval?.params.command}</p></div></div>{commandOutput ? <pre className="command-console scroll">{commandOutput}</pre> : <p className="muted" role="status">{uiText(en.waiting_for_command_output)}</p>}</section>}
+              </div>}{runningCommand && <section className="approval" aria-labelledby="command-output-title"><div className="section-label"><StepStatus state="running"/><div><h2 id="command-output-title">{uiText(en.command_output)}</h2><p className="path-text">{unseenCommand || approval?.params.command}</p></div></div>{commandOutput ? <pre className="command-console scroll">{commandOutput}</pre> : <p className="muted" role="status">{uiText(en.waiting_for_command_output)}</p>}</section>}
               {!runningCommand || streamText ? <div className="assistant-row" role="article" aria-busy="true"
                 aria-label={thread?.model ?? connection?.model ?? uiText(en.orbit)}>
-                <span className="assistant-marker"><OrbitIndicator writing={Boolean(streamText)}/></span>
+                <span className="assistant-marker">{streamText && <Mark/>}</span>
                 <div className="answer">
-                  {watch && <ReplyWatch message={{ status: 'streaming', ...watch }} settings={data.continuity ?? defaultContinuity} retryAt={watch.retryAt} resend={watch.resend}/>}
-                  {photoProgress ? <Suspense fallback={null}><PhotoBatches progress={photoProgress}/></Suspense>
-                    : !streamText && !watch?.retryAt && <ThoughtLine running/>}
-                  {waitingForModel && <p className="muted" role="status">{uiText(en.still_waiting_for_the_model)}</p>}
+                  {watch && !watch.retryAt && <ReplyWatch message={{ status: 'streaming', ...watch }} settings={data.continuity ?? defaultContinuity} resend={watch.resend}/>}
+                  {photoProgress && <Suspense fallback={null}><PhotoBatches progress={photoProgress}/></Suspense>}
                   {destination?.webSearch
                     ? streamText ? <div ref={replyEntry} className="web-answer-text">{streamText}</div> : <p role="status">{uiText(en.waiting_for_search_results)}</p>
                     : streamText && <><ThoughtLine text={streamThinking}/><div ref={replyEntry} className="markdown"><RenderMessage text={streamText} streaming/></div></>}
@@ -1793,37 +2234,51 @@ function App() {
               </div> : null}</>}
               {!visiblePending && !approval && <Suspense fallback={null}><ChatUsage messages={visibleMessages}/></Suspense>}
               {thread?.steps?.filter(step => step.status === 'blocked').map(step => <section key={step.id} className="approval blocked"><div className="section-label"><StepStatus state="blocked"/><div><h2>{step.name === 'run_command' ? uiText(en.command_blocked) : uiText(en.tool_blocked)}</h2><p>{translatedIssue(step.output ?? '')}</p></div></div>{step.params.command && <pre className="command-console">{step.params.command}</pre>}</section>)}
-              {thread?.steps?.filter(step => step.checkpoint).map(step => <details key={step.id} className="tool-output"><summary>{step.output}</summary><button className="secondary" disabled={Boolean(approval) || visiblePending} onClick={() => void restore(step.id)}>{uiText(en.restore_to_before_this_step)}</button></details>)}
-              {planReady && <section className="approval plan-start" aria-labelledby="review-plan-title"><div><p className="review-step" role="status">{uiText(en.plan_ready)}</p><h2 id="review-plan-title">{uiText(en.ready_to_start)}</h2><p className="muted">{uiText(en.act_follows_the_permissions_in_task_controls)}</p></div><button className="primary" onClick={() => void startAct()}>{uiText(en.start)}</button></section>}
+              {cameBack && thread && <Suspense fallback={null}><ChatRecap key={cameBack.at} thread={thread} back={cameBack} running={visiblePending} asked={lastAsked}/></Suspense>}
+              {thread && !visiblePending && !approval && <WorkDone thread={thread} open={openWork}/>}
+              {planText !== undefined && planId && thread && <Suspense fallback={<p className="muted" role="status">{uiText(en.opening_review_controls)}</p>}>
+                <PlanCard key={planId} id={planId} goal={planGoal(thread, planText)} plan={planText} apart={Boolean(planAround)} escape={!layered && !finding && !editingMessage} busy={Boolean(pending)} shown={setCardShown}
+                  run={(access, text) => void startAct({ access, ...(text === undefined ? {} : { text }) })}
+                  talk={message => { if (message) void submit(message, false, undefined, true); else focusComposer(); }}/>
+              </Suspense>}
               {approval && !visiblePending && (thread && approval.name === 'browser_action' && approval.params.action === 'screenshot'
                 ? <Suspense fallback={<p role="status">{uiText(en.opening_preview_controls)}</p>}>
-                  <BrowserPreviewCard key={approval.id} thread={thread.id} step={approval} feedback={feedback} setFeedback={setFeedback}
+                  <BrowserPreviewCard key={approval.id} thread={thread.id} step={approval} feedback={feedback} setFeedback={setFeedback} draft={Boolean(draft.trim())} escape={!layered && !finding && !editingMessage}
                     decide={(yes, receipt) => void decideTool(approval, yes, false, receipt)}/>
-                </Suspense> : <section className="approval review-card" aria-labelledby="review-operation-title">
-                <p className="review-step" role="status">{uiText(en.waiting_for_your_approval)}</p>
-                <div className="section-label"><div><h2 id="review-operation-title">{approval.changes ? (approval.name === 'restore' ? uiText(en.restore_workspace_files) : approval.name === 'edit_file' ? uiText(en.edit_a_workspace_file) : uiText(en.write_a_workspace_file)) : approval.name === 'delegate' ? uiText(en.activity_asked_agent, approval.params.agent) : approval.name === 'browse_page' ? uiText(en.open_a_web_page) : approval.name === 'browser_action' ? (approval.params.action === 'type' ? uiText(en.type_on_a_web_page) : approval.params.action === 'select' ? uiText(en.choose_on_a_web_page) : uiText(en.click_on_a_web_page)) : approval.name === 'drive_app' ? (approval.params.preview !== 'no' ? uiText(en.preview_a_step_with_drive) : uiText(en.control_an_app_with_drive)) : approval.name.startsWith('mcp__') ? uiText(en.call_an_external_tool) : approval.name === 'run_command' ? (approval.shell ? uiText(en.run_a_powershell_command) : uiText(en.run_a_workspace_inspection)) : approval.name === 'read_file' ? uiText(en.read_a_workspace_file) : approval.name === 'search_files' ? uiText(en.search_the_workspace) : uiText(en.list_workspace_files)}</h2><p>{approval.changes ? uiText(en.review_the_proposed_changes_before_approving) : approval.name === 'delegate' ? approval.params.provider + ' · ' + approval.params.model : approval.name === 'browse_page' ? uiText(en.approval_private_page, siteName(approval.params.url)) : approval.name === 'browser_action' ? uiText(en.approval_site_submission, String(approval.params.site ?? uiText(en.approval_open_page))) : approval.name === 'drive_app' ? uiText(en.the_window_directly_behind_orbit_orbit_minimizes_while_drive) : approval.name.startsWith('mcp__') ? approval.params.server + ' · ' + approval.params.tool : approval.name === 'run_command' ? (thread?.workspace ?? '') + (approval.shell ? uiText(en.approval_runs_in_sandbox) : '') : uiText(en.read_only)}</p></div></div>
-                {previewChanges ? <>{review?.choices}{previewChanges.length ? <ChangePreview changes={previewChanges}/> : <p role="status">{uiText(en.choose_at_least_one_change_or_reject_the_proposal)}</p>}<button className="secondary diff-button" onClick={() => { setFiles(undefined); setPreview(undefined); setCanvas(undefined); setDiffOpen(!diffOpen); }}>{diffOpen ? uiText(en.close_review_panel) : uiText(en.open_review_panel)}</button></> : approval.name === 'delegate' ? <pre className="command-console">{approval.params.task}</pre> : approval.name === 'browse_page' ? <p className="path-text">{approval.params.url}</p> : approval.name === 'browser_action' ? <><p className="path-text">{approval.params.label}</p>{(approval.params.action === 'type' || approval.params.action === 'select') && <pre className="command-console">{approval.params.text}</pre>}{approval.params.submit === 'yes' && <p className="muted">{uiText(en.then_presses_enter)}</p>}</> : approval.name === 'drive_app' ? <><pre className="command-console">{approval.params.goal}</pre><p className="muted">{approval.params.preview !== 'no' ? uiText(en.plans_one_step_without_touching_the_app) : uiText(en.confirm_each_click_or_keystroke_with_f8_on_the)}</p></> : approval.name.startsWith('mcp__') ? <><pre className="command-console">{approval.params.arguments}</pre><RiskList risks={approval.risks}/></> : approval.name === 'run_command' ? <><pre className="command-console">{approval.params.command}</pre><RiskList risks={approval.risks}/></> : <p className="path-text">{approval.params.path ?? '.'}</p>}{approval.params.pattern && <p className="muted">{approval.params.pattern}</p>}
-                <Suspense fallback={<p className="muted" role="status">{uiText(en.opening_review_controls)}</p>}>
-                  <ApprovalActions key={approval.id} feedback={feedback} setFeedback={setFeedback}
-                    approvalLabel={review?.label} noSelection={previewChanges?.length === 0}
+                </Suspense> : <Suspense fallback={<p className="muted" role="status">{uiText(en.opening_review_controls)}</p>}>
+                  <ApprovalCard key={approval.id} shown={setCardShown} step={approval} folder={thread?.workspace} messages={visibleMessages} review={review} changes={previewChanges}
+                    diffOpen={diffOpen === 'approval'} toggleDiff={() => { setFiles(undefined); setPreview(undefined); setCanvas(undefined); setDiffOpen(diffOpen === 'approval' ? false : 'approval'); }}
+                    feedback={feedback} setFeedback={setFeedback} draft={Boolean(draft.trim())} escape={!layered && !finding && !editingMessage}
                     confirming={riskConfirm?.threadId === thread?.id && riskConfirm?.stepId === approval.id}
                     setConfirming={show => setRiskConfirm(show && thread ? { threadId: thread.id, stepId: approval.id } : undefined)}
-                    requiresConfirmation={Boolean(approval.risks?.length)} risks={approval.risks} command={approval.params.command ?? approval.params.arguments}
+                    allowInProject={() => void decideTool(approval, true, false, undefined, true)}
                     decide={(approved, confirmRisk) => void decideTool(approval, approved, confirmRisk)}/>
-                </Suspense></section>)}
+                </Suspense>)}
             </div>}
           </div>
           <div className="composer-zone"><div className="composer-wrap">
             {showJumpToLatest && <button type="button" className="jump-latest" aria-label={uiText(en.jump_to_latest_message)}
               title={uiText(en.jump_to_latest_message)} onClick={jumpToLatest}><Icon name="down" size={16}/>{uiText(en.latest)}</button>}
-            {status && <ErrorNote error={status}/>}
+            {thread?.workspaceId && mode === 'act' && !approval && !visiblePending && allowed.offers.includes(thread.workspaceId) && accessOf(thread.options, fullAccess.has(thread.id)) === 'ask'
+              && <EditOffer accept={() => void changeAccess(thread.id, 'edit')}
+                dismiss={() => void window.orbit.dismissEditOffer(thread.id).then(result => { if (!result.ok) setStatus(result.error); }).catch(() => undefined)}/>}
+            {thread && !pending && !approval && (cutOff || (contextPercent(thread.usedTokens, contextLimit) ?? 0) >= contextNearlyFull)
+              && <ContextFull loaded={cutOff ? loadedContext : undefined} summarize={() => void summarizeOlder()} apart={thread.temporary ? undefined : () => void summarizeOlder(true)}/>}
+            {status && <><ErrorNote error={status}/><SettingLink error={status} open={() => setView('settings')}/></>}
+            {refusal && refusal.id === thread?.id && !visiblePending && <Suspense fallback={null}><RewindRefused refusal={refusal.refused}
+              branch={thread.temporary ? undefined : () => void branchFrom(refusal.message)} dismiss={() => { setRefusal(undefined); focusComposer(); }}/></Suspense>}
             {voice.error && <VoiceNotice error={voice.error}/>}
-            <div className="queued-list scroll" aria-live="polite">{queue.filter(item => item.id === active).map((item, index) => <div className="queued-note" key={index}>
-              <span>{uiText(en.queued_4cec69, item.value)}</span><button className="secondary" onClick={() => {
-                setQueue(items => items.filter(entry => entry !== item));
-                if (thread) returnText(thread, item.value, true); focusComposer();
-              }}>{uiText(en.edit)}</button></div>)}</div>
-            <form className="composer" onSubmit={event => { event.preventDefault(); void submit(); }}>
+            {thread?.goal && mode === 'act' && planText === undefined && <Suspense fallback={null}><GoalRow key={thread.id} thread={thread} goal={thread.goal} run={visiblePending ? stream.current : undefined}
+              stop={() => void window.orbit.stop(thread.id)} resume={() => void submit(uiText(en.goal_continue), false, undefined, true)}
+              change={text => window.orbit.setGoal(thread.id, text).then(result => {
+                if (result.ok) setData(previous => ({ ...previous, threads: previous.threads.map(item => item.id === thread.id ? { ...item, goal: result.value } : item) }));
+                else setStatus(result.error);
+                return result.ok;
+              })}/></Suspense>}
+            {lineNeeded.current && <Suspense fallback={null}><WorkingLine run={visiblePending && comparing !== thread?.id ? stream.current : undefined} stop={() => void window.orbit.stop(pending!)}/></Suspense>}
+            {thread && queueNeeded.current && <Suspense fallback={null}><QueueStrip key={thread.id} queue={thread} phone={phoneHere} edit={takeBack} remove={text => void changeQueue(thread.id, 'remove', text)}
+              sendNow={approval ? undefined : text => void changeQueue(thread.id, 'now', text)}/></Suspense>}
+            <form className="composer" onSubmit={event => { event.preventDefault(); if (busyHere) queueDraft(false); else void submit(); }}>
               {token && <ComposerMenu label={token.kind === 'command' ? uiText(en.commands) : uiText(en.files_and_folders)} options={menuOptions} selected={menuSelected}
                 empty={token.kind === 'command' ? uiText(en.composer_no_commands, token.query) : mentionFiles ? uiText(en.composer_no_matching_files) : uiText(en.composer_reading_folder)}
                 problem={token.kind === 'command' ? skillProblem : undefined} choose={chooseMenu} hover={setMenuIndex}/>}
@@ -1859,7 +2314,7 @@ function App() {
                     <button type="button" className="add-button icon-plain" aria-label={uiText(en.add_to_message)} title={uiText(en.add_to_message)}
                       aria-expanded={addOpen} onClick={() => setAddOpen(value => !value)}><Icon name="plus" size={18}/></button>
                     {addOpen && <div className="flyout">
-                      <button type="button" onClick={pickFiles}>{uiText(en.add_photos_and_files)}</button>
+                      <button type="button" aria-keyshortcuts={ariaKeys('attach')} onClick={pickFiles}>{uiText(en.add_photos_and_files)}<kbd aria-hidden="true">{keysOf('attach')}</kbd></button>
                       {mode !== 'chat' && <button type="button" disabled={!thread?.workspace} onClick={() => {
                         setAddOpen(false); void showFiles();
                       }}>{uiText(en.add_from_workspace)}</button>}
@@ -1867,42 +2322,25 @@ function App() {
                       <button type="button" onClick={() => { setAddOpen(false); setView('library'); }}>{uiText(en.use_a_prompt)}</button>
                     </div>}
                   </div>
-                  <details className="mode-menu" onKeyDown={event => {
-                    if (!event.currentTarget.open) return;
-                    if (event.key === 'Escape') {
-                      event.preventDefault(); event.stopPropagation(); event.currentTarget.open = false;
-                      event.currentTarget.querySelector('summary')?.focus();
-                      return;
-                    }
-                    moveFocus(event);
-                  }}>
-                    <summary className={mode !== 'chat' ? 'active' : ''} aria-label={uiText(en.mode) + ': ' + modeName}>{modeName}<Icon name="down" size={14}/></summary>
-                    <div className="flyout">
-                      {(['chat', 'plan', 'act'] as const).map(next => <button type="button" key={next}
-                        disabled={next !== mode && next === 'act' && !planReady} onClick={event => {
-                          const menu = event.currentTarget.closest('details');
-                          if (menu) menu.open = false;
-                          if (next === mode) return;
-                          if (next === 'act') void startAct(); else void newThread(next);
-                        }}>{next === 'chat' ? uiText(en.chat) : next === 'plan' ? uiText(en.plan) : uiText(en.act)}{next === mode && <Icon name="check" size={16}/>}</button>)}
-                    </div>
-                  </details>
+                  <ModeChips mode={mode} folder={Boolean(thread?.workspace)} access={accessOf(thread?.options, Boolean(thread && fullAccess.has(thread.id)))}
+                    busy={Boolean(pending || approval)} setMode={next => void changeMode(next)}
+                    setAccess={next => { if (next === 'full') setConfirmFull(thread!.id); else void changeAccess(thread!.id, next); }}/>
                 </div>
                 <div className="composer-right">
-                  <ContextRing used={thread?.usedTokens} limit={connection?.contextTokens}
+                  <ContextRing used={thread?.usedTokens} limit={contextLimit}
                     onSummarize={thread && !pending && !approval ? () => void summarizeOlder() : undefined}/>
                   {voiceEnabled(voice.count) && <button type="button" className="icon-plain" aria-label={uiText(en.voice_typing)}
-                    title={uiText(en.voice_typing_ctrl_shift_space)} disabled={Boolean(pending || approval)}
+                    title={uiText(en.voice_typing)} aria-keyshortcuts={ariaKeys('voice')} disabled={Boolean(pending || approval || phoneHere)}
                     onClick={() => { setAddOpen(false); setPromptMenu(false); void voice.toggle(); }}><Icon name="microphone" size={18}/></button>}
-                  {visiblePending || recovering ? <button type="button" className="send-button" aria-label={uiText(en.stop)} title={uiText(en.stop)} onClick={() => void window.orbit.stop(recovering ? thread!.id : pending!)}><span className="stop-orbit"><Mark size={34} orbiting/></span><Icon name="stop" size={17}/></button> : <button className="send-button" aria-label={uiText(en.send_message)} title={uiText(en.send_message)} disabled={(!draft.trim() && !uploadDraft.files.length) || needsConsent || uploadDraft.reading || Boolean(pending || keeping) || Boolean(approval) || (mode !== 'chat' && !thread?.workspace)}><Icon name="send"/></button>}
+                  {visiblePending || recovering || phoneHere ? <button type="button" className="send-button" aria-label={uiText(en.stop)} title={uiText(en.stop)} aria-keyshortcuts={ariaKeys('escape')} onClick={() => void window.orbit.stop(visiblePending ? pending! : thread!.id)}><Icon name="stop" size={17}/></button> : <button className="send-button" aria-label={uiText(en.send_message)} title={uiText(en.send_message)} disabled={(!draft.trim() && !uploadDraft.files.length) || needsConsent || uploadDraft.reading || Boolean(pending || keeping) || (mode !== 'chat' && !thread?.workspace)}><Icon name="send"/></button>}
                 </div>
               </div>}
-            </form><div className="composer-caption">{destination?.webSearch ? uiText(en.setup_copy_0, destination.name) : data.vimKeys && vim.mode === 'normal' ? uiText(en.normal_mode_press_i_to_type) : visiblePending ? uiText(en.press_tab_to_queue_a_follow_up) : hosted && connection ? uiText(en.setup_copy_1, connection.name, connection.name) : uiText(en.answers_can_be_wrong_double_check_anything_important)}</div>
+            </form><div className="composer-caption">{destination?.webSearch ? uiText(en.setup_copy_0, destination.name) : data.vimKeys && vim.mode === 'normal' ? uiText(en.normal_mode_press_i_to_type) : busyHere ? uiText(en.queue_hint, keysOf('send-now')) : hosted && connection ? uiText(en.setup_copy_1, connection.name, connection.name) : null}</div>
           </div></div>
           {(files || preview) && <aside className="side-panel" ref={previewEntry} aria-label={uiText(en.workspace_file_preview)}><div className="panel-heading"><h2>{preview?.title ?? uiText(en.workspace_files)}</h2><button className="icon-plain" aria-label={uiText(en.close_preview)} title={uiText(en.close_preview)} onClick={() => { setFiles(undefined); setPreview(undefined); }}><Icon name="close" size={16}/></button></div>{preview ? <>{preview.rich ? <div className="markdown side-review scroll"><RenderMessage text={preview.text}/></div> : <pre className="scroll">{preview.text}</pre>}{files && <div className="approval-actions"><button className="secondary" onClick={() => setPreview(undefined)}>{uiText(en.back_to_files)}</button><button className="primary" disabled={attachments.length >= 4 || attachments.includes(preview.title)} onClick={() => { setAttachments(current => [...current, preview.title]); setPreview(undefined); setFiles(undefined); }}>{uiText(en.attach)}</button></div>}</> : <div className="panel-files scroll">{files?.filter(item => item.kind === 'file').map(item => <button key={item.path} onClick={() => void showFile(item.path)}><Icon name="file" size={16}/>{item.path}</button>)}{!files?.some(item => item.kind === 'file') && <p className="muted">{uiText(en.no_files_to_preview)}</p>}</div>}</aside>}
           {canvas && versions.length > 0 && <Suspense fallback={null}><Canvas key={canvas.key} versions={versions} selected={canvasIndex}
             change={index => setCanvas(versions[index])} close={() => setCanvas(undefined)}
-            copy={text => void copyCanvas(text)} save={(text, document) => void saveCode(text, document)}
+            save={(text, document) => void saveCode(text, document)} make={makeDocument}
             savedSource={thread?.artifactEdits?.[canvas.key]} saveEdit={saveCanvasEdit}
             unsavedSource={thread ? canvasDrafts.current.get(thread.id + ':' + canvas.key) : undefined}
             saveDraft={source => {
@@ -1912,7 +2350,9 @@ function App() {
               else canvasDrafts.current.set(key, source);
             }}
             resize={resizeCanvas} storeWidth={rememberCanvasWidth}/></Suspense>}
-          {diffOpen && previewChanges && <aside className="side-panel diff-panel" ref={reviewEntry} aria-label={uiText(en.change_review)}><div className="panel-heading"><h2>{uiText(en.review_changes)}</h2><button className="icon-plain" aria-label={uiText(en.close_review_panel)} title={uiText(en.close_review_panel)} onClick={() => setDiffOpen(false)}><Icon name="close" size={16}/></button></div><div className="scroll">{previewChanges.length ? <ChangePreview changes={previewChanges}/> : <p role="status">{uiText(en.no_changes_selected)}</p>}</div></aside>}
+          {diffOpen === 'work' && thread && <aside className="side-panel diff-panel" ref={reviewEntry} aria-label={uiText(en.change_review)}><div className="panel-heading"><h2>{uiText(en.review_changes)}</h2><button className="icon-plain" aria-label={uiText(en.close_review_panel)} title={uiText(en.close_review_panel)} onClick={() => setDiffOpen(false)}><Icon name="close" size={16}/></button></div><Suspense fallback={null}><ChangeReview key={thread.id} thread={thread}
+            busy={Boolean(pending || approval || phoneHere)} undone={record} restore={step => { setDiffOpen(false); void restore(step); }} send={text => void submit(text, false, undefined, true)}/></Suspense></aside>}
+          {diffOpen === 'approval' && previewChanges && <aside className="side-panel diff-panel" ref={reviewEntry} aria-label={uiText(en.change_review)}><div className="panel-heading"><h2>{uiText(en.review_changes)}</h2><button className="icon-plain" aria-label={uiText(en.close_review_panel)} title={uiText(en.close_review_panel)} onClick={() => setDiffOpen(false)}><Icon name="close" size={16}/></button></div><div className="scroll">{previewChanges.length ? <ChangePreview changes={previewChanges}/> : <p role="status">{uiText(en.no_changes_selected)}</p>}</div></aside>}
         </>}
       </main>
     </div>
@@ -1925,8 +2365,8 @@ function App() {
     </Suspense>}
     {whatsNew && <Suspense fallback={null}><WhatsNew carriedSettings={upgradedCleanly} close={closeWhatsNew}/></Suspense>}
     {dropping && <DropOverlay/>}
-    {viewImage && !saveProposal && <ImageViewer file={viewImage} close={() => setViewImage(undefined)} save={() => void saveImage()}/>}
-    {saveProposal && <div className="overlay" onKeyDown={keepDialogFocus}><section className="modal" role="dialog" aria-modal="true" aria-label={uiText(en.approve_file_export)}><h2>{uiText(en.save_this_file)}</h2><p className="path-text">{saveProposal.path}</p><div className="form-actions"><button type="button" className="secondary" onClick={() => void decideSave(false)}>{uiText(en.cancel)}</button><button type="button" className="primary" onClick={() => void decideSave(true)}>{uiText(en.approve)}</button></div></section></div>}
+    {viewImage && !saveProposal && <Suspense fallback={null}><ImageViewer file={viewImage} close={() => setViewImage(undefined)} save={() => void saveImage()}/></Suspense>}
+    {saveProposal && <div className="overlay" onKeyDown={keepDialogFocus}><section className="modal" role="dialog" aria-modal="true" aria-label={uiText(en.save_this_file)}><h2>{uiText(en.save_this_file)}</h2><p className="path-text">{saveProposal.path}</p><div className="form-actions"><button type="button" className="secondary" onClick={() => void decideSave(false)}>{uiText(en.cancel)}</button><button type="button" className="primary" onClick={() => void decideSave(true)}>{uiText(en.save)}</button></div></section></div>}
     {memoryDraft !== undefined && <div className="overlay" onKeyDown={keepDialogFocus}><form className="modal" role="dialog" aria-modal="true" aria-label={uiText(en.remember_this)}
       onSubmit={event => { event.preventDefault(); void remember(); }}>
       <h2>{uiText(en.remember_this)}</h2>
@@ -1937,7 +2377,10 @@ function App() {
       <div className="form-actions"><button type="button" className="secondary" onClick={() => setMemoryDraft(undefined)}>{uiText(en.cancel)}</button>
         <button className="primary" disabled={!memoryDraft.trim()}>{uiText(en.save)}</button></div>
     </form></div>}
-    {taskDialog && <div className="overlay" onKeyDown={keepDialogFocus}><form className="modal" role="dialog" aria-modal="true" aria-label={taskDialog === 'rename' ? uiText(en.rename_chat) : uiText(en.delete_chat)} onSubmit={event => { event.preventDefault(); void manageTask(); }}><h2>{taskDialog === 'rename' ? uiText(en.rename_chat) : uiText(en.delete_chat)}</h2>{taskDialog === 'rename' ? <label className="feedback">{uiText(en.title)}<input value={titleDraft} maxLength={100} onChange={event => setTitleDraft(event.target.value)}/></label> : <p className="muted">{uiText(en.this_deletes_and_its_files_you_can_t_undo, managed?.title)}</p>}<div className="form-actions"><button type="button" className="secondary" onClick={() => setTaskDialog(undefined)}>{uiText(en.cancel)}</button><button className={'primary' + (taskDialog === 'delete' ? ' destructive' : '')} disabled={taskDialog === 'rename' && !titleDraft.trim()}>{taskDialog === 'rename' ? uiText(en.rename) : uiText(en.msg_delete)}</button></div></form></div>}
+    {taskDialog && <div className="overlay" onKeyDown={keepDialogFocus}><form className="modal" role="dialog" aria-modal="true" aria-label={uiText(en.rename_chat)} onSubmit={event => { event.preventDefault(); void renameChat(); }}>
+      <h2>{uiText(en.rename_chat)}</h2><label className="feedback">{uiText(en.title)}<input value={titleDraft} maxLength={100} onChange={event => setTitleDraft(event.target.value)}/></label>
+      <div className="form-actions"><button type="button" className="secondary" onClick={() => setTaskDialog(undefined)}>{uiText(en.cancel)}</button><button className="primary" disabled={!titleDraft.trim()}>{uiText(en.rename)}</button></div>
+    </form></div>}
     {projectDialog && <div className="overlay" onKeyDown={keepDialogFocus}><form className="modal" role="dialog" aria-modal="true"
       aria-label={projectDialog === 'new' ? uiText(en.new_project) : uiText(en.delete_project_493a27)} onSubmit={event => { event.preventDefault(); void manageProject(); }}>
       <h2>{projectDialog === 'new' ? uiText(en.new_project) : uiText(en.delete_project_493a27)}</h2>
@@ -1948,12 +2391,16 @@ function App() {
           disabled={projectDialog === 'new' && !newProjectName.trim()}>{projectDialog === 'new' ? uiText(en.create) : uiText(en.msg_delete)}</button>
       </div>
     </form></div>}
-    {paletteOpen && <Suspense fallback={<div className="overlay"><p className="modal muted" role="status">{uiText(en.opening_search)}</p></div>}>
-      <Palette actions={actions} resume={typeof paletteOpen === 'object' ? paletteOpen.resume : undefined} chats={data.threads} openChat={openChatMatch} close={() => setPaletteOpen(false)}/>
+    {paletteOpen && <Suspense fallback={<div className="overlay instant"><p className="modal muted" role="status">{uiText(en.opening_search)}</p></div>}>
+      <Palette actions={actions()} renameChat={id => { const chat = data.threads.find(item => item.id === id); if (chat) openRename(chat); }} resume={typeof paletteOpen === 'object' ? paletteOpen.resume : undefined} chats={data.threads} openChat={openChatMatch} close={() => setPaletteOpen(false)}/>
     </Suspense>}
     {controlsOpen && thread && <Suspense fallback={null}><TaskControls key={thread.id} thread={thread} reads={!!data.approveReads} connection={connection}
       save={record} close={() => setControlsOpen(false)}/></Suspense>}
+    {confirmFull && <FullAccessDialog cancel={() => setConfirmFull(undefined)} allow={() => { setConfirmFull(undefined); void changeAccess(confirmFull, 'full'); }}/>}
     {shortcutsOpen && <Suspense fallback={null}><ShortcutsSheet close={() => setShortcutsOpen(false)}/></Suspense>}
+    {called && !toast && <div className="toast called" role="status"><span><b>{called.title}</b> {called.body}</span>
+      <button type="button" onClick={() => openNotice.current(called.target)}>{uiText(en.profile_open)}</button>
+      <button type="button" className="called-close" aria-label={uiText(en.dismiss)} title={uiText(en.dismiss)} onClick={() => setCalled(undefined)}><Icon name="close" size={16}/></button></div>}
     {toast && <div className="toast" role="status">{toast.text}
       {toast.action && <button type="button" onClick={() => { toast.action?.(); setToast(undefined); }}>{uiText(en.undo)}</button>}</div>}
   </div>;
@@ -1962,9 +2409,12 @@ function App() {
 const root = createRoot(document.getElementById('root')!);
 const renderOrbit = () => root.render(<ErrorBoundary>{route.has('quick-ask')
   ? <Suspense fallback={null}><QuickPanel/></Suspense>
-  : route.has('drive-companion') ? <Suspense fallback={null}><DriveCompanion/></Suspense> : <App/>}</ErrorBoundary>);
+  : route.has('drive-companion') ? <Suspense fallback={null}><DriveCompanion pill={route.get('drive-companion') === 'pill'}/></Suspense> : <App/>}</ErrorBoundary>);
 
 void startLocale().catch(() => {}).then(() => {
   subscribeLocale(renderOrbit);
   renderOrbit();
+  // Not needed for the first picture, so it loads after it.
+  void import('./tooltip').then(({ startTooltips }) => startTooltips()).catch(() => {});
+  void import('./menu-side').then(({ startMenuSides }) => startMenuSides()).catch(() => {});
 });

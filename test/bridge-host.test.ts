@@ -10,6 +10,7 @@ import { DeskClient } from '../src/main/bridge/client';
 import { PhoneHost, stepView, summary } from '../src/main/bridge/host';
 import { generateKeyPair } from '../src/main/bridge/noise';
 import { decodeQr } from '../src/main/bridge/protocol';
+import { queueFromPhone } from '../src/main/follow-ups';
 import type { Thread, ToolStep } from '../src/shared';
 
 let root: string | undefined;
@@ -108,6 +109,33 @@ describe('phone decision scope', () => {
   });
 });
 
+describe('messages while a task works', () => {
+  it('queues them, and refuses with a reason when no more can wait', async () => {
+    const thread: Thread = { id: 't', title: 'T', mode: 'act', updated: 1, messages: [], workspace: '/w/site' };
+    let busy = true, sent = 0;
+    const host = new PhoneHost({
+      threads: () => [thread], busy: () => busy, allows: () => true,
+      name: () => 'Desktop', version: () => '1', create: async () => thread,
+      send: async () => { sent++; }, act: async () => undefined, stop: () => undefined, publish: () => undefined, decide: async () => undefined,
+      queue: async (item, text) => { queueFromPhone(item, text); },
+    });
+    await host.send('t', 'Check the links too.');
+    expect(host.snapshot('t').queued).toEqual(['Check the links too.']);
+    for (let i = 1; i < 10; i++) await host.send('t', 'More ' + i);
+    await expect(host.send('t', 'One too many')).rejects.toThrow('Up to 10 messages can wait.');
+    expect(sent).toBe(0);
+    // A step that waits for approval counts as work as well.
+    busy = false;
+    delete thread.queued;
+    thread.steps = [{ id: 's', name: 'run_command', params: { command: 'ls' }, status: 'pending' }];
+    await host.send('t', 'Then stop.');
+    expect(thread.queued).toEqual(['Then stop.']);
+    thread.steps = [];
+    await host.send('t', 'Now.');
+    expect(sent).toBe(1);
+  });
+});
+
 describe('task views', () => {
   it('reports waiting while a review is pending and marks new files in the diff', () => {
     const thread: Thread = { id: 't', title: 'T', mode: 'plan', updated: 1, messages: [], workspace: '/w/site',
@@ -133,6 +161,13 @@ describe('task views', () => {
     const view = stepView({ id: 's', name: 'edit_file', params: {}, status: 'pending',
       changes: [{ path: 'list.txt', before: 'old\n'.repeat(6000), after: 'new\n'.repeat(6000) }] });
     expect(view.diffTruncated).toBe(true);
+  });
+
+  it('tells the phone when a command gets the network', () => {
+    const command = (more: object) => stepView({ id: 's', name: 'run_command', params: { command: 'npm ci' }, status: 'pending', shell: true, ...more });
+    expect(command({ network: true }).risks).toEqual(['Uses the network']);
+    expect(command({ network: true, risks: ['Stops other programs'] }).risks).toEqual(['Stops other programs', 'Uses the network']);
+    expect(command({ network: false }).risks).toBeUndefined();
   });
 
   it('filters sensitive content before taking the output tail', () => {

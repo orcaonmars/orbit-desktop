@@ -1,43 +1,49 @@
+import { readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
-// The Orbit app icon: an ivory orbit ring that reads as a speech bubble with a folded gold tail,
-// and a flat amber dot in the opening. Geometry is in a 72-unit view box from (18, 18) to (90, 90),
-// shared with the Android app's adaptive launcher icon.
+// The Orbit app icon: a flat tile with the mark from docs/brand/source, one tilted ellipse with a gap around one dot.
+// The tile is 72 units wide, from (18, 18) to (90, 90), the middle of the 108 units that the Android icon has.
 
-const sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
-/** At and below this size the icon drops the tail fold and uses a heavier ring for legibility. */
-const smallSize = 32;
+/** Windows asks for these at 100% to 400% in the taskbar, title bar, Start and file lists. */
+export const icoSizes = [16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256];
 
-const tile = 'M35 18H73A17 17 0 0 1 90 35V73A17 17 0 0 1 73 90H35A17 17 0 0 1 18 73V35A17 17 0 0 1 35 18Z';
-const tail = 'M33.35 67.62Q34.1 68.75 33.83 70.45L32.58 76.68Q32.28 78.04 33.63 77.66L40.15 75.8Q41.52 75.42 42.76 76.05L43.5 72.2L37 66.25Z';
-const fold = 'M32.74 77.56Q32.97 77.85 33.63 77.66L40.15 75.8Q41.52 75.42 42.76 76.05L43.5 72.2L39 71.8Z';
-const ring = 'M54 33.5A20.5 20.5 0 1 0 74.5 54';
-const sun = radius => `M68.5 ${39.5 - radius}A${radius} ${radius} 0 0 1 68.5 ${39.5 + radius}A${radius} ${radius} 0 0 1 68.5 ${39.5 - radius}Z`;
+/** The tile with 16-unit corners (22% of its side), drawn `inset` units inside its edge. */
+export function plate(inset = 0) {
+  const a = 18 + inset, b = 90 - inset, r = 16 - inset, c = a + r, d = b - r;
+  return `M${c} ${a}H${d}A${r} ${r} 0 0 1 ${b} ${c}V${d}A${r} ${r} 0 0 1 ${d} ${b}H${c}A${r} ${r} 0 0 1 ${a} ${d}V${c}A${r} ${r} 0 0 1 ${c} ${a}Z`;
+}
 
-const field = { kind: 'radial', from: '412B22', to: '120E13', cx: 81, cy: 18, r: 51 };
-const tailPaint = { kind: 'linear', from: 'FFEABF', to: 'FFB95E', x1: 0, y1: 68, x2: 0, y2: 79 };
-const foldPaint = { kind: 'linear', from: 'B6622C', to: 'FFC581', x1: 41, y1: 72, x2: 36, y2: 77 };
-const ringPaint = { kind: 'linear', from: 'FFF7E6', to: 'FFD392', x1: 0, y1: 45, x2: 0, y2: 79 };
-/** One flat color, the same as Android's `orbit_mark_dot`. */
-const sunPaint = { kind: 'linear', from: 'FFAC30', to: 'FFAC30', x1: 64.5, y1: 34.5, x2: 70.5, y2: 44.5 };
+/** Night's background, text and accent (src/ui/theme.css), the same as the Android launcher icon. scripts/verify-dist.ps1 reads this line. */
+export const iconColors = { tile: '111315', mark: 'ECEEF0', dot: 'FFC53D' };
 
-/** Drawing layers, back to front. A layer with a stroke width is an open round-capped line. */
-export const orbitLayers = {
-  large: [
-    { d: tile, paint: field }, { d: tail, paint: tailPaint }, { d: fold, paint: foldPaint },
-    { d: ring, paint: ringPaint, stroke: 8.5 }, { d: sun(5.85), paint: sunPaint },
-  ],
-  small: [
-    { d: tile, paint: field }, { d: tail, paint: ringPaint },
-    { d: ring, paint: ringPaint, stroke: 9 }, { d: sun(5.5), paint: sunPaint },
-  ],
-};
+/** The edge of a small tile. */
+export const iconEdge = '2A2D31';
+
+/** One drawing from docs/brand/source as layers, back to front. A layer with a stroke width is an open round-capped line. */
+function master(name) {
+  const svg = readFileSync(new URL('../docs/brand/source/' + name + '.svg', import.meta.url), 'utf8');
+  const width = Number(svg.match(/viewBox="0 0 (\d+) \1"/)[1]);
+  const [, d, stroke] = svg.match(/<path d="([^"]+)" stroke="#ECEEF0" stroke-width="([\d.]+)"/);
+  const [cx, cy, r] = svg.match(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/).slice(1).map(Number);
+  // micro.svg is drawn on 16 pixels that fill the tile.
+  const scale = width === 16 ? 72 / 16 : 1, shift = width === 16 ? 18 : 0;
+  return [
+    { d: plate(), color: iconColors.tile },
+    { d, color: iconColors.mark, stroke: Number(stroke), scale, shift },
+    { d: `M${cx - r} ${cy}A${r} ${r} 0 0 1 ${cx + r} ${cy}A${r} ${r} 0 0 1 ${cx - r} ${cy}Z`, color: iconColors.dot, scale, shift },
+  ];
+}
+
+export const orbitLayers = { micro: master('micro'), app: master('app'), hero: master('hero') };
+
+/** Which drawing an icon of this many pixels uses. */
+export const drawingFor = size => size < 24 ? 'micro' : size < 128 ? 'app' : 'hero';
 
 function rgb(hex) {
   return [0, 2, 4].map(start => parseInt(hex.slice(start, start + 2), 16));
 }
 
-/** Flatten an absolute M/L/H/V/Q/A/Z path into polylines. Arcs must be circular and unrotated. */
+/** Flatten an absolute M/L/H/V/Q/A/Z path into polylines. */
 export function flatten(d) {
   const tokens = d.match(/[MLHVQAZ]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/gi);
   const lines = [];
@@ -62,21 +68,25 @@ export function flatten(d) {
         to(u * u * sx + 2 * u * t * cx + t * t * ex, u * u * sy + 2 * u * t * cy + t * t * ey);
       }
     } else if (command === 'A') {
-      const r = number(); number(); number();
-      const large = number(), sweep = number(), ex = number(), ey = number();
-      // The SVG endpoint-to-centre conversion, simplified for a circle with no rotation.
-      const mx = (x - ex) / 2, my = (y - ey) / 2;
-      const radius = Math.max(r, Math.hypot(mx, my));
-      const factor = (large === sweep ? -1 : 1) * Math.sqrt(Math.max(0, radius * radius / (mx * mx + my * my) - 1));
-      const cx = (x + ex) / 2 + factor * my, cy = (y + ey) / 2 - factor * mx;
-      const start = Math.atan2(y - cy, x - cx);
-      let span = Math.atan2(ey - cy, ex - cx) - start;
+      let rx = number(), ry = number();
+      const tilt = number() * Math.PI / 180, large = number(), sweep = number(), ex = number(), ey = number();
+      // The SVG endpoint-to-centre conversion, in the ellipse's own axes.
+      const cos = Math.cos(tilt), sin = Math.sin(tilt);
+      const mx = (cos * (x - ex) + sin * (y - ey)) / 2, my = (cos * (y - ey) - sin * (x - ex)) / 2;
+      const grow = Math.sqrt(Math.max(1, (mx / rx) ** 2 + (my / ry) ** 2));
+      rx *= grow; ry *= grow;
+      const u = mx / rx, v = my / ry;
+      const factor = (large === sweep ? -1 : 1) * Math.sqrt(Math.max(0, 1 / (u * u + v * v) - 1));
+      const cu = factor * v, cv = -factor * u;
+      const cx = (x + ex) / 2 + cos * rx * cu - sin * ry * cv, cy = (y + ey) / 2 + sin * rx * cu + cos * ry * cv;
+      const start = Math.atan2(v - cv, u - cu);
+      let span = Math.atan2(-v - cv, -u - cu) - start;
       if (sweep && span < 0) span += 2 * Math.PI;
       if (!sweep && span > 0) span -= 2 * Math.PI;
-      const steps = Math.max(8, Math.ceil(Math.abs(span) / (Math.PI / 48)));
+      const steps = Math.max(8, Math.ceil(Math.abs(span) / (Math.PI / 96)));
       for (let step = 1; step < steps; step++) {
-        const angle = start + span * step / steps;
-        to(cx + radius * Math.cos(angle), cy + radius * Math.sin(angle));
+        const angle = start + span * step / steps, ax = rx * Math.cos(angle), ay = ry * Math.sin(angle);
+        to(cx + cos * ax - sin * ay, cy + sin * ax + cos * ay);
       }
       to(ex, ey);
     } else if (command === 'Z') {
@@ -99,24 +109,15 @@ function segments(lines) {
 
 
 function shape(layer) {
-  const edges = segments(flatten(layer.d));
-  const pad = (layer.stroke ?? 0) / 2 + 2;
+  const { scale = 1, shift = 0 } = layer;
+  const edges = segments(flatten(layer.d)).map(edge => edge.map(value => value * scale + shift));
+  const half = (layer.stroke ?? 0) * scale / 2;
+  const pad = half + 2;
   const xs = edges.flatMap(edge => [edge[0], edge[2]]), ys = edges.flatMap(edge => [edge[1], edge[3]]);
   const box = [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad];
   const vectors = edges.map(([ax, ay, bx, by]) => [ax, ay, bx - ax, by - ay, (bx - ax) ** 2 + (by - ay) ** 2 || 1]);
-  const paint = layer.paint;
-  const from = rgb(paint.from), to = rgb(paint.to);
   return {
-    color(px, py) {
-      let t;
-      if (paint.kind === 'radial') t = Math.hypot(px - paint.cx, py - paint.cy) / paint.r;
-      else {
-        const dx = paint.x2 - paint.x1, dy = paint.y2 - paint.y1;
-        t = ((px - paint.x1) * dx + (py - paint.y1) * dy) / (dx * dx + dy * dy);
-      }
-      t = Math.max(0, Math.min(1, t));
-      return from.map((channel, i) => channel + (to[i] - channel) * t);
-    },
+    color: rgb(layer.color),
     /** Coverage of a pixel centred at (px, py) whose side is `unit` view-box units. */
     coverage(px, py, unit) {
       if (px < box[0] || py < box[1] || px > box[2] || py > box[3]) return 0;
@@ -128,7 +129,7 @@ function shape(layer) {
         if (squared < nearest) nearest = squared;
       }
       const distance = Math.sqrt(nearest);
-      if (layer.stroke) return Math.max(0, Math.min(1, .5 + (layer.stroke / 2 - distance) / unit));
+      if (layer.stroke) return Math.max(0, Math.min(1, .5 + (half - distance) / unit));
       let winding = 0;
       for (const [ax, ay, bx, by] of edges) {
         const side = (bx - ax) * (py - ay) - (px - ax) * (by - ay);
@@ -140,15 +141,20 @@ function shape(layer) {
   };
 }
 
-const shapes = { large: orbitLayers.large.map(shape), small: orbitLayers.small.map(shape) };
+const shapes = Object.fromEntries(Object.entries(orbitLayers).map(([name, layers]) => [name, layers.map(shape)]));
 
-/** Straight-alpha RGBA pixels for one icon size. */
-export function iconPixels(size) {
-  const layers = size <= smallSize ? shapes.small : shapes.large;
-  // Larger sizes leave a margin around the tile, like other Windows app icons on the taskbar.
-  const tileSize = size <= 24 ? size : size * 7 / 8;
+/**
+ * Straight-alpha RGBA pixels for one icon size. Larger sizes leave a margin round the tile, like other Windows app icons
+ * on the taskbar, and small ones get an edge that shows on a dark taskbar. With `square`, the tile color fills the whole
+ * picture, which then shows that many units across.
+ */
+export function iconPixels(size, { square = 0, margin = !square && size > 24 } = {}) {
+  const tileSize = square ? size * 72 / square : margin ? size * 7 / 8 : size;
   const offset = (size - tileSize) / 2;
   const unit = 72 / tileSize;
+  const [tile, ...mark] = shapes[drawingFor(size)];
+  const edge = size <= 32 ? [shape({ d: plate(unit / 2), color: iconEdge, stroke: unit })] : [];
+  const layers = square ? [{ color: tile.color, coverage: () => 1 }, ...mark] : [tile, ...edge, ...mark];
   const pixels = Buffer.alloc(size * size * 4);
   for (let row = 0; row < size; row++) {
     for (let column = 0; column < size; column++) {
@@ -157,7 +163,7 @@ export function iconPixels(size) {
       for (const layer of layers) {
         const alpha = layer.coverage(px, py, unit);
         if (!alpha) continue;
-        const [lr, lg, lb] = layer.color(px, py);
+        const [lr, lg, lb] = layer.color;
         r = lr * alpha + r * (1 - alpha);
         g = lg * alpha + g * (1 - alpha);
         b = lb * alpha + b * (1 - alpha);
@@ -193,8 +199,8 @@ function chunk(name, body) {
   return Buffer.concat([header, body, checksum]);
 }
 
-export function iconPng(size) {
-  const pixels = iconPixels(size);
+export function iconPng(size, options) {
+  const pixels = iconPixels(size, options);
   const stride = 1 + size * 4;
   const rows = Buffer.alloc(size * stride);
   for (let row = 0; row < size; row++) pixels.copy(rows, row * stride + 1, row * size * 4, (row + 1) * size * 4);
@@ -229,11 +235,12 @@ export function orbitIcns() {
   return Buffer.concat([header, body]);
 }
 
-export function orbitIcon() {
+/** An ICO file with one image per size. */
+export function orbitIcon(sizes = icoSizes, options) {
   const directory = Buffer.alloc(6 + 16 * sizes.length);
   directory.writeUInt16LE(1, 2);
   directory.writeUInt16LE(sizes.length, 4);
-  const images = sizes.map(iconPng);
+  const images = sizes.map(size => iconPng(size, options));
   let position = directory.length;
   for (const [index, image] of images.entries()) {
     const size = sizes[index];

@@ -83,10 +83,10 @@ it('uses plain, single-line labels in screen data and review prompts', () => {
   expect(cleanLabel('  One\n Two ')).toBe('One Two');
 });
 
-it('tells the helper which language its overlay captions use, and nothing else', () => {
+it('tells the helper the language of its captions and the color of its frame, and nothing else', () => {
   try {
-    expect(helperEnvironment()).toEqual({ SystemRoot: process.env.SystemRoot, ORBIT_LANGUAGE: 'en' });
+    expect(helperEnvironment()).toEqual({ SystemRoot: process.env.SystemRoot, ORBIT_LANGUAGE: 'en', ORBIT_ACCENT: 'FFC53D' });
     setNativeLanguage('zh-CN');
-    expect(helperEnvironment()).toEqual({ SystemRoot: process.env.SystemRoot, ORBIT_LANGUAGE: 'zh-CN' });
+    expect(helperEnvironment()).toEqual({ SystemRoot: process.env.SystemRoot, ORBIT_LANGUAGE: 'zh-CN', ORBIT_ACCENT: 'FFC53D' });
   } finally { setNativeLanguage('en'); }
 });

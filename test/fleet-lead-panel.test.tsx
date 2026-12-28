@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
-import { leadDecisions, leadOutcomes, leadPhases, type LeadClosing, type LeadRunView } from '../src/fleet-lead';
+import { leadDecisions, leadOutcomes, leadPhases, type LeadClosing, type LeadRunView, type LeadSetView } from '../src/fleet-lead';
 import { runRecord } from '../src/ui/lead-record';
 import { AutonomyBadge, ClosingQuestion, FullAutonomySetting, LaterFiles, LeadPanel } from '../src/ui/fleet-lead';
 import { chooseLanguage } from '../src/ui/locale';
@@ -72,8 +72,8 @@ it('lists files that later commits changed too under their own label, in both la
 it('names each paid request that Orbit may send twice, right before Continue', () => {
   const unfinished = [{ kind: 'review' as const, provider: 'openai' as const, model: 'gpt-5-mini', task: 2 }];
   const html = render(run({ phase: 'interrupted', unfinished }));
-  expect(html).toMatch(/you may be billed a second time\..*Reviews · Task 2 · OpenAI · <bdi>.*Continue<\/button>/s);
-  expect(render(run({ phase: 'interrupted' }))).not.toContain('billed a second time');
+  expect(html).toMatch(/bill them a second time\..*Reviews · Task 2 · OpenAI · <bdi>.*Continue<\/button>/s);
+  expect(render(run({ phase: 'interrupted' }))).not.toContain('bill them a second time');
   const plan = render(run({ phase: 'stopped', unfinished: [{ kind: 'plan', provider: 'openai', model: 'gpt-5-mini' }] }));
   expect(plan).toContain('a new run sends another one');
   expect(plan).toContain('Planning · OpenAI');
@@ -82,11 +82,11 @@ it('names each paid request that Orbit may send twice, right before Continue', (
 it('names a paid worker that was between replies, with what it already cost, right before Continue', () => {
   const use = { kind: 'work' as const, provider: 'openai' as const, model: 'gpt-5-mini', idle: true as const };
   const html = render(run({ phase: 'interrupted', unfinished: [{ ...use, task: 1, paid: { micros: 5_000 } }, { ...use, task: 2, paid: { micros: 0, unknown: true } }] }));
-  expect(html).toMatch(/already paid for when Orbit closed.*that costs more\..*Task 1 .*US\$0\.0050 already spent.*Task 2 .*Already spent: unknown.*Continue<\/button>/s);
-  expect(html).toContain('goes on from the files that are left, or starts the task again if it can’t');
-  expect(html).not.toContain('billed a second time');
+  expect(html).toMatch(/already paid for when Orbit closed.*Continuing costs more.*Task 1 .*US\$0\.0050 already spent.*Task 2 .*Already spent: unknown.*Continue<\/button>/s);
+  expect(html).toContain('another worker goes on, or starts again');
+  expect(html).not.toContain('bill them a second time');
   const both = render(run({ phase: 'interrupted', unfinished: [{ ...use, idle: undefined, task: 1, paid: { micros: 5_000, unknown: true } }, { ...use, task: 2, paid: { micros: 20_000 } }] }));
-  expect(both).toMatch(/billed a second time\..*US\$0\.0050 already spent · Part of the cost is unknown.*that costs more\..*US\$0\.02 already spent/s);
+  expect(both).toMatch(/bill them a second time\..*US\$0\.0050 already spent · Part of the cost is unknown.*Continuing costs more.*US\$0\.02 already spent/s);
 });
 
 it('disables decisions while the view is stale but always leaves Stop available', () => {
@@ -169,7 +169,7 @@ it('shows what the review of all changes together found, or that nobody did one'
 it('shows the checks as a clear report and offers Stop only while they run', async () => {
   const ready = (patch: Partial<LeadRunView>) => render(run({ phase: 'ready', branch: 'orbit/lead-1', checks: { commands: ['npm.cmd ci', 'npm.cmd run test'], saved: true }, ...patch }));
   let html = ready({});
-  for (const text of ['Test the combined result', 'npm.cmd run test</textarea>', 'Run checks', 'Turn off checks', 'code the workers wrote']) expect(html).toContain(text);
+  for (const text of ['Test the combined result', 'npm.cmd run test</textarea>', 'Run checks', 'Turn off checks', 'the workers’ code']) expect(html).toContain(text);
   const check: NonNullable<LeadRunView['check']> = { state: 'failed', at: 1, branch: 'main', commit: 'c'.repeat(40),
     steps: [{ command: 'npm.cmd ci', state: 'passed', ms: 1500 }, { command: 'npm.cmd run test', state: 'failed', ms: 300, exitCode: 1, output: '<b>1 failed</b>' }] };
   html = ready({ check });
@@ -285,7 +285,7 @@ it('lists what clearing a run deletes and what stays', () => {
   expect(other).toContain('no branch with accepted work');
   const commit = 'c'.repeat(40);
   const race = show({ run: 'run', copies: [{ task: 1, name: 'Reader', state: 'skipped', commit, model: 'gpt-5-mini', files: ['src/new.md'] }] });
-  for (const text of ['finished race versions', 'gpt-5-mini', 'git branch kept-cccccccccccc ' + commit, 'src/new.md', 'Clear anyway']) expect(race).toContain(text);
+  for (const text of ['race versions aren’t in the result', 'gpt-5-mini', 'git branch kept-cccccccccccc ' + commit, 'src/new.md', 'Clear anyway']) expect(race).toContain(text);
   expect(race).not.toMatch(/workers’ copies|Delete copies/);
 });
 
@@ -309,4 +309,52 @@ it('shows why a chosen version could not join, and offers the choice again even 
   expect(paused).toContain('This run is paused.');
   expect(paused).toContain('Orbit couldn’t add the chosen version.');
   expect(paused).not.toContain('Orbit closed during this run');
+});
+
+it('offers a pull request only for finished work, and says where published work is', async () => {
+  const done = { phase: 'ready' as const, revision: undefined, branch: 'orbit/lead-12345678', candidate: 'b'.repeat(40) };
+  const pull = { repo: 'museum/receipts', head: 'museum/receipts', branch: 'orbit/lead-12345678', commit: 'b'.repeat(40), url: 'https://github.com/museum/receipts/pull/7' };
+  expect(render(run(done))).toMatch(/Orbit shows everything that would be pushed first\..*Prepare a pull request…/s);
+  for (const phase of leadPhases.filter(item => item !== 'ready')) expect(render(run({ phase }))).not.toContain('Prepare a pull request');
+  const there = render(run({ ...done, pull, issue: { repo: 'museum/receipts', number: 12, title: 'Totals are wrong' } }));
+  expect(there).toMatch(/From issue <bdi>museum\/receipts#12<\/bdi>.*On GitHub in museum\/receipts:.*Open pull request #7/s);
+  expect(there).not.toMatch(/Prepare a pull request|Update the pull request/);
+  expect(render(run({ ...done, pull: { ...pull, commit: 'c'.repeat(40) } }))).toMatch(/The finished work changed since then\..*Update the pull request…/s);
+  // The push worked and the pull request didn't.
+  expect(render(run({ ...done, pull: { ...pull, url: undefined } }))).toMatch(/but its pull request isn’t open yet:.*Prepare a pull request…/s);
+  // The link stays when the run is over.
+  expect(render(run({ phase: 'applied', revision: undefined, pull }))).toContain('Open pull request #7');
+  await language('zh-CN');
+  expect(render(run(done))).toContain('准备拉取请求…');
+});
+
+it('lists every project of a goal, and offers only what can be done now', async () => {
+  const set: LeadSetView = { goal: 'Add a receipt column', capMicros: 3_000_000, spentMicros: 500_000, projects: [
+    { number: 1, folder: 'C:\\Projects\\Receipts', phase: 'ready', branch: 'orbit/lead-1', spentMicros: 300_000, current: true },
+    { number: 2, folder: 'C:\\Projects\\Labels', phase: 'failed', problem: 'No plan.', spentMicros: 200_000 },
+    { number: 3, folder: 'C:\\Projects\\Kiosk', part: 'Show <b>it</b>' }] };
+  const show = (patch: Partial<LeadRunView>) => renderToStaticMarkup(<LeadPanel status={{ full: false, run: run(patch), set }} keys={[]} stale={false} refresh={async () => {}}/>);
+  const html = show({ phase: 'ready', branch: 'orbit/lead-1' });
+  for (const text of ['Projects for this goal', 'US$0.50 of US$3.00 used across all projects.', 'Applying works for each project on its own', 'Start this project again', 'aria-label="Draft a plan: Kiosk"', 'Show &lt;b&gt;it&lt;/b&gt;', 'Clear all projects and plan another']) expect(html).toContain(text);
+  expect(html.match(/>Show this run</g)).toHaveLength(1);
+  expect(html).toContain('aria-current="true"><strong><bdi>Receipts');
+  // While one project works, the others wait.
+  const working = show({ phase: 'running' });
+  expect(working).not.toContain('Start this project');
+  expect(working).toMatch(/disabled="" aria-label="Show this run: Labels"/);
+  expect(render(run({ phase: 'ready' }))).not.toContain('Projects for this goal');
+  await language('zh-CN');
+  expect(show({ phase: 'ready' })).toContain('此目标的项目');
+});
+
+it('shows what the models hear about the other projects before the plan is approved', () => {
+  const html = render(run({ about: ['This run changes only project 2, kiosk.', 'Project 1, <api>: not finished'] }));
+  expect(html).toMatch(/The models are also told:.*project 2, kiosk\..*&lt;api&gt;: not finished.*Approve and start/s);
+  expect(render(run())).not.toContain('The models are also told');
+});
+
+it('names the project of each copy and every branch that stays', () => {
+  const closing: LeadClosing = { run: 'run', branch: 'orbit/lead-1', others: [{ folder: 'C:\\Kiosk', branch: 'orbit/lead-2' }], copies: [{ folder: 'C:\\Kiosk', task: 1, name: 'Add it', state: 'failed', root: 'D:\\copy', files: ['src/a.md'] }] };
+  const html = renderToStaticMarkup(<ClosingQuestion closing={closing} busy={false} cancel={() => {}} confirm={() => {}}/>);
+  expect(html).toMatch(/C:\\Kiosk<\/div>.*Add it.*D:\\copy.*orbit\/lead-1.*other projects stay too.*orbit\/lead-2/s);
 });

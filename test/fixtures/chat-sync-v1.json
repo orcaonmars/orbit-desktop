@@ -1,0 +1,167 @@
+{
+  "thread": [
+    {
+      "id": "u1",
+      "role": "user",
+      "text": "When do I plant beans? 🌱",
+      "status": "done",
+      "attachments": [
+        {
+          "id": "f",
+          "kind": "image",
+          "name": "bed.png",
+          "size": 3,
+          "mime": "image/png"
+        }
+      ]
+    },
+    {
+      "id": "a1",
+      "role": "assistant",
+      "text": "After the last frost.\n\nWarm soil helps.",
+      "status": "done",
+      "model": "gemma3"
+    },
+    {
+      "id": "u2",
+      "role": "user",
+      "text": "password: hunter22",
+      "status": "done"
+    },
+    {
+      "id": "a2",
+      "role": "assistant",
+      "text": "I won't",
+      "status": "cancelled",
+      "model": "gemma3"
+    }
+  ],
+  "list": [
+    {
+      "id": "3f1c9b1e-6a53-4a8b-9d0e-5b1f7c2a9e10",
+      "title": "Garden plan",
+      "updated": 100,
+      "revision": "fee5d7ab64497588933d7a4783a65fc4",
+      "count": 4
+    }
+  ],
+  "chat": {
+    "id": "3f1c9b1e-6a53-4a8b-9d0e-5b1f7c2a9e10",
+    "title": "Garden plan",
+    "updated": 100,
+    "revision": "fee5d7ab64497588933d7a4783a65fc4",
+    "messages": [
+      {
+        "id": "u1",
+        "role": "user",
+        "text": "When do I plant beans? 🌱\n\n[file: bed.png]"
+      },
+      {
+        "id": "a1",
+        "role": "assistant",
+        "text": "After the last frost.\n\nWarm soil helps.",
+        "model": "gemma3"
+      },
+      {
+        "id": "u2",
+        "role": "user",
+        "text": "password: [hidden]",
+        "hidden": true
+      },
+      {
+        "id": "a2",
+        "role": "assistant",
+        "text": "I won't",
+        "stopped": true,
+        "model": "gemma3"
+      }
+    ]
+  },
+  "put": {
+    "chat": "3f1c9b1e-6a53-4a8b-9d0e-5b1f7c2a9e10",
+    "base": "fee5d7ab64497588933d7a4783a65fc4",
+    "title": "Garden plan, May",
+    "messages": [
+      {
+        "id": "u1",
+        "role": "user",
+        "text": "When do I plant beans? 🌱\n\n[file: bed.png]"
+      },
+      {
+        "id": "a1",
+        "role": "assistant",
+        "text": "After the last frost.\n\nWarm soil helps.",
+        "model": "gemma3"
+      },
+      {
+        "id": "u2",
+        "role": "user",
+        "text": "password: [hidden]"
+      },
+      {
+        "id": "a2",
+        "role": "assistant",
+        "text": "I won't",
+        "stopped": true,
+        "model": "gemma3"
+      },
+      {
+        "id": "p-3",
+        "role": "user",
+        "text": "那豌豆呢？"
+      },
+      {
+        "id": "p-4",
+        "role": "assistant",
+        "text": "Two weeks earlier.",
+        "model": "claude-sonnet"
+      }
+    ]
+  },
+  "saved": {
+    "revision": "387b2d4dc581b8177445c88c477d3fbd"
+  },
+  "after": {
+    "id": "3f1c9b1e-6a53-4a8b-9d0e-5b1f7c2a9e10",
+    "title": "Garden plan, May",
+    "updated": 500,
+    "revision": "387b2d4dc581b8177445c88c477d3fbd",
+    "messages": [
+      {
+        "id": "u1",
+        "role": "user",
+        "text": "When do I plant beans? 🌱\n\n[file: bed.png]"
+      },
+      {
+        "id": "a1",
+        "role": "assistant",
+        "text": "After the last frost.\n\nWarm soil helps.",
+        "model": "gemma3"
+      },
+      {
+        "id": "u2",
+        "role": "user",
+        "text": "password: [hidden]",
+        "hidden": true
+      },
+      {
+        "id": "a2",
+        "role": "assistant",
+        "text": "I won't",
+        "stopped": true,
+        "model": "gemma3"
+      },
+      {
+        "id": "p-3",
+        "role": "user",
+        "text": "那豌豆呢？"
+      },
+      {
+        "id": "p-4",
+        "role": "assistant",
+        "text": "Two weeks earlier.",
+        "model": "claude-sonnet"
+      }
+    ]
+  }
+}

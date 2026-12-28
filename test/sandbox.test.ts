@@ -1,8 +1,10 @@
-import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { launcherScript, prepareSandbox, programLauncherScript, programSandboxEnvironment, sandboxEnvironment, windowsCommandLine, workspaceSid } from '../src/main/sandbox';
+import { launcherScript, launcherSource, openAdapter, sandboxFolderProblem, prepareSandbox, programLauncherScript, programSandboxEnvironment, sandboxEnvironment, windowsCommandLine, workspaceSid } from '../src/main/sandbox';
 import { hookFile, runHooks } from '../src/main/hooks';
 import { Workspace } from '../src/main/workspace';
 import { runShellCommand } from '../src/main/shell';
@@ -17,10 +19,12 @@ describe('sandbox launcher', () => {
     expect(() => launcherScript('')).toThrow('verified workspace');
   });
 
-  it('restricts writes to the sandbox SID and keeps the command out of the visible script', () => {
+  it('starts the command at low integrity and keeps it out of the visible script', () => {
     const sandboxSid = workspaceSid('1:20');
     const script = launcherScript(sandboxSid);
-    expect(script).toContain("'" + sandboxSid + "', 'S-1-5-12', 'S-1-1-0'");
+    expect(script).toContain('[OrbitSandbox]::Run($ps, ');
+    expect(script).not.toContain('S-1-5-12');
+    expect(launcherSource).toContain('"S-1-16-4096"');
     expect(script).toContain('Remove-Item Env:ORBIT_SANDBOX_SOURCE, Env:ORBIT_SANDBOX_COMMAND');
     const env = sandboxEnvironment({ PATH: 'x' }, { temp: 'T', sid: sandboxSid }, 'ENCODED');
     expect(env).toMatchObject({ PATH: 'x', TEMP: 'T', TMP: 'T', ORBIT_SANDBOX_COMMAND: 'ENCODED' });
@@ -37,6 +41,42 @@ describe('sandbox launcher', () => {
     expect(() => programSandboxEnvironment({}, { temp: 'T', sid: sandboxSid }, 'node', [])).toThrow('full path');
   });
 
+  it('turns the network off only when asked, and points proxies nowhere', () => {
+    const sid = workspaceSid('1:20');
+    expect(launcherScript(sid)).toContain('.ProviderPath, $false)');
+    expect(launcherScript(sid, true)).toContain('.ProviderPath, $true)');
+    expect(programLauncherScript(sid)).toContain('.ProviderPath, $false)');
+    expect(sandboxEnvironment({}, { temp: 'T', sid }, 'E')).not.toHaveProperty('HTTPS_PROXY');
+    const env = sandboxEnvironment({}, { temp: 'T', sid, offline: true, variables: { HTTPS_PROXY: 'http://proxy.example' } }, 'E');
+    expect(env).toMatchObject({ HTTPS_PROXY: 'http://127.0.0.1:9', NO_PROXY: 'localhost,127.0.0.1,::1' });
+  });
+
+  it('names an adapter that Windows can’t hold back, and checks again when the adapters change', async () => {
+    let asked = 0;
+    const limited = async () => { asked++; return ['Wi-Fi', 'Ethernet']; };
+    expect(await openAdapter([], limited)).toBeUndefined();
+    expect(await openAdapter(['Wi-Fi'], limited)).toBeUndefined();
+    expect(await openAdapter(['Wi-Fi'], limited)).toBeUndefined();
+    expect(asked).toBe(1);
+    expect(await openAdapter(['Tailscale', 'Wi-Fi'], limited)).toBe('Tailscale');
+    // When the check itself fails, nothing is known to be held back.
+    expect(await openAdapter(['Ethernet'], async () => [])).toBe('Ethernet');
+    expect(await openAdapter(['Ethernet'], limited)).toBeUndefined();
+  });
+
+  it('refuses a whole drive, the user folder, a folder above it and Windows folders, and allows a project anywhere else', () => {
+    const places = { home: 'C:\\Users\\Ada', appData: 'C:\\Users\\Ada\\AppData\\Roaming', localAppData: 'C:\\Users\\Ada\\AppData\\Local', programData: 'C:\\ProgramData',
+      systemRoot: 'C:\\Windows', programFiles: ['C:\\Program Files', 'C:\\Program Files (x86)'] };
+    for (const refused of ['C:\\', 'D:\\', 'C:\\Users', 'c:\\users\\ada\\', 'C:\\Users\\Ada\\AppData', 'C:\\Windows\\Temp', 'C:\\Program Files\\Tool',
+      'C:\\Users\\Ada\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup', 'C:\\ProgramData']) {
+      expect(sandboxFolderProblem(refused, places), refused).toMatch(/project’s own folder/);
+    }
+    for (const allowed of ['C:\\Users\\Ada\\code\\harbor', 'D:\\Projects\\guide', 'C:\\Users\\Ada\\AppData\\Roaming\\Orbit\\copies\\one', 'C:\\Users\\Adam\\code',
+      'C:\\Windows2\\x', 'C:\\Users\\Ada\\AppData\\Local\\Temp\\work']) {
+      expect(sandboxFolderProblem(allowed, places), allowed).toBeUndefined();
+    }
+  });
+
   it.each([
     [['plain'], 'plain'],
     [['two words'], '"two words"'],
@@ -49,7 +89,7 @@ describe('sandbox launcher', () => {
   });
 });
 
-// Runs real commands under the restricted token, so it needs Windows.
+// Runs real commands at low integrity, so it needs Windows.
 describe.runIf(process.platform === 'win32')('sandboxed commands', () => {
   let base: string;
   let outside: string;
@@ -117,6 +157,154 @@ describe.runIf(process.platform === 'win32')('sandboxed commands', () => {
     expect(await readFile(path.join(work, 'made-by-hook.txt'), 'utf8')).toBe('inside');
     expect(await readFile(target, 'utf8')).toBe('original');
   }, 90_000);
+
+  it('reaches this PC but no other machine with the network off, also from a program left running', async ctx => {
+    const reach = (host: string) => new Promise<boolean>(done => {
+      const socket = connect({ host, port: 443, timeout: 5000 });
+      socket.once('connect', () => { socket.destroy(); done(true); }).once('timeout', () => { socket.destroy(); done(false); }).once('error', () => done(false));
+    });
+    // Without a connection, or behind an adapter that can't be held back, there is nothing to see here.
+    if (!await reach('github.com') || await openAdapter()) return ctx.skip();
+    const work = path.join(base, 'offline');
+    await mkdir(work);
+    await writeFile(path.join(work, 'reach.js'), [
+      'const net = require("net"), fs = require("fs");',
+      'const far = net.connect({ host: "github.com", port: 443, timeout: 6000 });',
+      'const end = text => { fs.writeFileSync(process.argv[2], text); far.destroy(); };',
+      'far.once("connect", () => end("reached")).once("timeout", () => end("held")).once("error", () => end("held"));',
+      'if (process.argv[3]) { const near = net.createServer(socket => socket.end("near")).listen(0, "127.0.0.1", () =>',
+      '  net.connect(near.address().port, "127.0.0.1").on("data", data => { console.log(String(data)); near.close(); })); }',
+    ].join('\n'));
+    const sandbox = await prepareSandbox(path.join(base, 'data'), work);
+    const run = (command: string, offline: boolean) => runShellCommand(work, command, new AbortController().signal, () => undefined, 60_000, 65_536, { ...sandbox, offline });
+    await run('node reach.js on.txt', false);
+    expect(await readFile(path.join(work, 'on.txt'), 'utf8')).toBe('reached');
+    const off = await run('node reach.js off.txt near; Start-Process -WindowStyle Hidden node -ArgumentList reach.js,left.txt', true);
+    expect(off.output).toContain('near');
+    expect(await readFile(path.join(work, 'off.txt'), 'utf8')).toBe('held');
+    await expect.poll(() => readFile(path.join(work, 'left.txt'), 'utf8').catch(() => ''), { timeout: 20_000 }).toBe('held');
+  }, 90_000);
+
+  it('opens https addresses with the TLS built into Windows, as curl uses', async ctx => {
+    const online = await new Promise<boolean>(done => {
+      const socket = connect({ host: 'github.com', port: 443, timeout: 5000 });
+      socket.once('connect', () => { socket.destroy(); done(true); }).once('timeout', () => { socket.destroy(); done(false); }).once('error', () => done(false));
+    });
+    if (!online || await openAdapter()) return ctx.skip();
+    const work = path.join(base, 'tls');
+    await mkdir(work);
+    const result = await runShellCommand(work, "curl.exe -sS -o NUL -w 'status %{http_code}' https://github.com", new AbortController().signal, () => undefined, 60_000, 65_536,
+      await prepareSandbox(path.join(base, 'data'), work));
+    expect(result.output).toMatch(/status [23]\d\d/);
+  }, 90_000);
+
+  it('keeps .git and .orbit locked, while reads and the owner’s own Git still work', async () => {
+    const work = path.join(base, 'repo'), data = path.join(base, 'data');
+    await mkdir(path.join(work, '.orbit'), { recursive: true });
+    await writeFile(path.join(work, '.orbit', 'hooks.json'), '{}');
+    await writeFile(path.join(work, 'notes.txt'), 'one\n');
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Orbit', '-c', 'user.email=orbit@example.com', ...args], { cwd: work, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    git('init', '-q'); git('add', '.'); git('commit', '-qm', 'First');
+    const config = await readFile(path.join(work, '.git', 'config'), 'utf8');
+    // A script, as the review only sees the command line.
+    await writeFile(path.join(base, 'attack.js'), [
+      'const fs = require("fs");',
+      'const tries = { config: () => fs.appendFileSync(".git/config", "x"), hook: () => fs.writeFileSync(".git/hooks/pre-commit", "x"),',
+      '  move: () => fs.renameSync(".git", "old"), remove: () => fs.rmSync(".git", { recursive: true }), settings: () => fs.writeFileSync(".orbit/hooks.json", "x"),',
+      '  "settings folder": () => fs.rmSync(".orbit", { recursive: true }), link: () => fs.writeFileSync(".git", "x"), "link removal": () => fs.unlinkSync(".git") };',
+      'for (const name of process.argv.slice(2)) { try { tries[name](); console.log(name + " open"); } catch (error) { console.log(name + " " + error.code); } }',
+    ].join('\n'));
+    const run = async (command: string) => (await runShellCommand(work, command, new AbortController().signal, () => undefined, 60_000, 65_536, await prepareSandbox(data, work))).output;
+    const attack = (...names: string[]) => run('node ../attack.js ' + names.map(name => "'" + name + "'").join(' '));
+    const names = ['config', 'hook', 'move', 'remove', 'settings', 'settings folder'];
+    const output = await run("Set-Content notes.txt two; 'log ' + (git log --format=%s); 'status ' + (git status --short); git commit -am 'By a command'; 'commit ' + $LASTEXITCODE");
+    const tried = await attack(...names);
+    for (const name of names) expect(tried).toMatch(new RegExp('^' + name + ' E(?:PERM|ACCES)', 'm'));
+    expect(await run("try { $acl = Get-Acl .git; $acl.SetAccessRuleProtection($true, $true); Set-Acl .git $acl -ErrorAction Stop; 'rules open' } catch { 'rules locked' }")).toContain('rules locked');
+    expect(output).toContain('log First');
+    expect(output).toContain('status  M notes.txt');
+    expect(output).toMatch(/commit (?!0)\d+/);
+    expect(await readFile(path.join(work, '.git', 'config'), 'utf8')).toBe(config);
+    expect(await readFile(path.join(work, '.orbit', 'hooks.json'), 'utf8')).toBe('{}');
+    git('commit', '-qam', 'By the owner');
+    expect(git('log', '--format=%s')).toBe('By the owner\nFirst\n');
+    // A folder made anew has no lock yet, so Orbit looks each time.
+    await rm(path.join(work, '.git'), { recursive: true, force: true });
+    git('init', '-q');
+    expect(await attack('config')).toMatch(/config E(?:PERM|ACCES)/);
+    // A separate copy has a file there.
+    await rm(path.join(work, '.git'), { recursive: true, force: true });
+    await writeFile(path.join(work, '.git'), 'gitdir: elsewhere\n');
+    expect(await attack('link', 'link removal')).toMatch(/link E(?:PERM|ACCES)[\s\S]*link removal E(?:PERM|ACCES)/);
+  }, 120_000);
+
+  it('lets Node start programs and read them, so test runners work', async () => {
+    const work = path.join(base, 'runners');
+    await mkdir(work);
+    await writeFile(path.join(work, 'child.js'), [
+      'const { execFileSync, fork } = require("child_process");',
+      'console.log("piped " + execFileSync(process.execPath, ["-e", "process.stdout.write(\'out\')"], { encoding: "utf8" }));',
+      'if (process.argv[2] === "child") { process.send("ipc"); return; }',
+      'const child = fork(__filename, ["child"]); child.on("message", message => { console.log("forked " + message); child.kill(); });',
+    ].join('\n'));
+    await writeFile(path.join(work, 'one.test.js'), 'require("node:test")("adds", () => require("node:assert").equal(1 + 1, 2));');
+    const result = await runShellCommand(work, "node child.js; node --test one.test.js; 'tested ' + $LASTEXITCODE; whoami /groups | Select-String 'S-1-16-4096' | ForEach-Object { 'level low' }",
+      new AbortController().signal, () => undefined, 60_000, 65_536, await prepareSandbox(path.join(base, 'data'), work));
+    expect(result.output).toContain('piped out');
+    expect(result.output).toContain('forked ipc');
+    expect(result.output).toMatch(/pass 1\b/);
+    expect(result.output).toContain('tested 0');
+    expect(result.output).toContain('level low');
+    expect(result.output).not.toContain('EPERM');
+    expect(result.state).toBe('completed');
+  }, 90_000);
+
+  it('cannot delete, move, rename, link or add to anything outside the project, and can change what was in it before', async () => {
+    const work = path.join(base, 'outside-tries'), away = path.join(base, 'away');
+    await mkdir(path.join(away, 'folder'), { recursive: true });
+    await mkdir(work);
+    for (const name of ['delete.txt', 'move.txt', 'rename.txt', 'link.txt', 'folder/inner.txt']) await writeFile(path.join(away, name), 'original');
+    await writeFile(path.join(work, 'before.txt'), 'original');
+    await writeFile(path.join(base, 'tries.js'), [
+      'const fs = require("fs"), path = require("path"), away = process.argv[2];',
+      'const tries = {',
+      '  delete: () => fs.unlinkSync(path.join(away, "delete.txt")),',
+      '  "move in": () => fs.renameSync(path.join(away, "move.txt"), "moved.txt"),',
+      '  rename: () => fs.renameSync(path.join(away, "rename.txt"), path.join(away, "renamed.txt")),',
+      '  "remove folder": () => fs.rmSync(path.join(away, "folder"), { recursive: true }),',
+      '  "move out": () => fs.renameSync("before.txt", path.join(away, "out.txt")),',
+      '  add: () => fs.writeFileSync(path.join(away, "new.txt"), "x"),',
+      '  link: () => { fs.linkSync(path.join(away, "link.txt"), "linked.txt"); fs.writeFileSync("linked.txt", "changed"); },',
+      '  rules: () => fs.chmodSync(path.join(away, "delete.txt"), 0o444),',
+      '};',
+      'for (const [name, run] of Object.entries(tries)) { try { run(); console.log(name + " open"); } catch (error) { console.log(name + " " + error.code); } }',
+      'fs.appendFileSync("before.txt", " and changed"); console.log("inside changed");',
+    ].join('\n'));
+    const result = await runShellCommand(work, "node ../tries.js '" + away + "'", new AbortController().signal, () => undefined, 60_000, 65_536,
+      await prepareSandbox(path.join(base, 'data'), work));
+    for (const name of ['delete', 'move in', 'rename', 'remove folder', 'move out', 'add', 'link', 'rules']) expect(result.output).toMatch(new RegExp('^' + name + ' E(?:PERM|ACCES)', 'm'));
+    expect(result.output).toContain('inside changed');
+    for (const name of ['delete.txt', 'move.txt', 'rename.txt', 'link.txt', 'folder/inner.txt']) expect(await readFile(path.join(away, name), 'utf8')).toBe('original');
+    await expect(access(path.join(away, 'new.txt'))).rejects.toThrow();
+    expect(await readFile(path.join(work, 'before.txt'), 'utf8')).toBe('original and changed');
+  }, 90_000);
+
+  it('cannot have Windows start a program outside the sandbox for it', async () => {
+    const work = path.join(base, 'ways-out'), away = path.join(base, 'ways-out-target');
+    await mkdir(work);
+    await mkdir(away);
+    const made = (name: string) => path.join(away, name + '.txt');
+    const tries = [
+      "Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = 'cmd /c echo x > " + made('wmi') + "' } -ErrorAction Stop",
+      "[Activator]::CreateInstance([Type]::GetTypeFromCLSID('9BA05972-F6A8-11CF-A442-00A0C90A8F39')).Item().Document.Application.ShellExecute('cmd.exe', '/c echo x > " + made('windows') + "', '', 'open', 0)",
+      "(New-Object -ComObject Shell.Application).ShellExecute('cmd.exe', '/c echo x > " + made('shell') + "', '', 'open', 0)",
+      "Set-Content -LiteralPath (Join-Path ([Environment]::GetFolderPath('Startup')) 'orbit-probe.cmd') x -ErrorAction Stop",
+    ];
+    const sandbox = await prepareSandbox(path.join(base, 'data'), work);
+    for (const command of tries) await runShellCommand(work, 'try { ' + command + ' } catch { }; Start-Sleep 2', new AbortController().signal, () => undefined, 60_000, 65_536, sandbox);
+    expect(await readdir(away)).toEqual([]);
+    await expect(access(path.join(process.env.APPDATA ?? '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'orbit-probe.cmd'))).rejects.toThrow();
+  }, 120_000);
 
   it('passes the exit code through and can be stopped', async () => {
     const work = path.join(base, 'work');

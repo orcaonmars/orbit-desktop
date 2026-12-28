@@ -4,7 +4,7 @@ import { uploadReview } from '../src/upload-sharing';
 import { defaultData } from '../src/main/history-codec';
 import { HttpStatusError, type streamChat } from '../src/main/provider';
 import { respond } from '../src/main/index';
-import { budgetConnection, closingReply, continuationPrompt, continueReply, recovery } from '../src/main/reply-journal';
+import { bookmark, canResume, budgetConnection, closingReply, continuationPrompt, continueReply, recovery } from '../src/main/reply-journal';
 import { decodeHistory } from '../src/main/history-codec';
 import { continuationLimit, stalledNudge } from '../src/main/continuity';
 import { SaveError } from '../src/main/storage';
@@ -12,7 +12,8 @@ import { currentPlan, type Thread, type Connection, type Attachment, type Messag
 
 vi.mock('electron', () => ({
   crashReporter: { start() {} },
-  app: { getPath: () => 'no-such-profile', isPackaged: true, commandLine: { appendSwitch() {}, removeSwitch() {}, getSwitchValue: () => '' },
+  // Orbit's own error handler closes the app. Here Vitest reports the error instead of the worker dying without it.
+  app: { exit() {}, getPath: () => 'no-such-profile', isPackaged: true, commandLine: { appendSwitch() {}, removeSwitch() {}, getSwitchValue: () => '' },
     enableSandbox() {}, requestSingleInstanceLock: () => true, on() {}, whenReady: () => new Promise(() => {}) },
   protocol: { registerSchemesAsPrivileged() {} },
 }));
@@ -236,6 +237,33 @@ it('a budget can expire in the retry delay without starting another request', as
   expect(stream).toHaveBeenCalledTimes(1);
 });
 
+it('Continue finishes a stopped reply in place, also with auto-continue off, and only with its own model', async () => {
+  const data = defaultData();
+  data.connections = [{ ...connection }];
+  data.continuity = { autoContinue: false, stallSeconds: 30 };
+  const thread: Thread = { id: 'stop', title: 'Stop', updated: 0, mode: 'chat', connectionId: connection.id, messages: [{ id: 'm', role: 'user', text: 'Hello' }] };
+  data.threads = [thread];
+  const controller = new AbortController();
+  const base = { data, save: async () => {}, prompt: async () => '' };
+  await respond(thread, connection, undefined, () => {}, { ...base, controller, stream: async (_model, _key, _turns, _signal, delta) => {
+    delta('Low tide'); controller.abort(); throw new Error('stopped');
+  } });
+  const stopped = thread.messages.at(-1)!;
+  expect(stopped).toMatchObject({ status: 'cancelled', text: 'Low tide' });
+  expect(canResume(stopped)).toBe(true);
+  const saved = budgetConnection(data, thread)!;
+  expect(saved).toMatchObject(connection);
+  await respond(thread, saved, undefined, () => {}, { ...base, controller: new AbortController(), stream: async (_model, _key, _turns, _signal, delta) => {
+    delta(' is at six.'); return { content: ' is at six.', calls: [], tokens: 3 };
+  } }, { resume: bookmark(thread, saved, stopped, 0, 0), asked: true });
+  expect(thread.messages).toHaveLength(2);
+  expect(thread.messages.at(-1)).toMatchObject({ id: stopped.id, status: 'done', text: 'Low tide is at six.' });
+  expect(canResume(thread.messages.at(-1))).toBe(false);
+  // A changed address must never receive the partial reply.
+  Object.assign(stopped, { status: 'cancelled', budgetSource: '0'.repeat(64) });
+  expect(budgetConnection(data, thread)).toBeUndefined();
+});
+
 it('a stop while waiting revokes the restart journal', async () => {
   vi.useFakeTimers();
   const stream = vi.fn(silent);
@@ -352,4 +380,42 @@ it.each([false, true])('saves only the numbered image groups the answering model
   } else {
     expect(answer.photoSources?.groups).toEqual([{ turn: user.id, first: 1, ids: [file.id], receipt: user.uploadReceipt }]);
   }
+});
+
+it('hands a waiting message to a running task before its next step', async () => {
+  const seen: string[][] = [];
+  const call = (list: string) => ({ content: '', calls: [{ id: 'c' + seen.length, name: 'update_todos', arguments: JSON.stringify({ list }) }], tokens: 1 });
+  const { result, thread } = begin((async (_connection, _key, messages) => {
+    seen.push(messages.map(message => message.role + ': ' + message.text));
+    if (seen.length === 1) { thread.queued = ['Only the summary, please.', 'Then stop.']; return call('- [ ] Read'); }
+    if (seen.length === 2) return call('- [x] Read');
+    return { content: 'Done.\nSTATUS: DONE', calls: [], tokens: 1 };
+  }) as typeof streamChat, undefined, 30, true, 'act');
+  await result;
+  expect(seen[0].at(-1)).toBe('user: Hello');
+  expect(seen[1].at(-1)).toBe('user: Only the summary, please.');
+  expect(seen[2].at(-1)).toBe('user: Then stop.');
+  expect(thread.queued).toBeUndefined();
+  expect(thread.messages.filter(message => message.role === 'user').map(message => message.text)).toEqual(['Hello', 'Only the summary, please.', 'Then stop.']);
+});
+
+it('says that a task stopped between two steps, and never sends an empty reply to the model', async () => {
+  const thread: Thread = { id: 'test', title: 'Test', updated: 0, mode: 'act', connectionId: 'demo', messages: [{ id: 'm', role: 'user', text: 'Hello' }] };
+  const data = { ...defaultData(), connections: [connection], threads: [thread] };
+  const controller = new AbortController();
+  await respond(thread, connection, undefined, () => {}, { data, controller, prompt: async () => '',
+    stream: async () => ({ content: '', calls: [{ id: 'c', name: 'update_todos', arguments: '{"list":"- [ ] Read"}' }], tokens: 1 }),
+    save: async () => { if (thread.messages.at(-1)?.role === 'tool') controller.abort(); } });
+  expect(thread.messages.at(-1)).toMatchObject({ role: 'assistant', text: '', status: 'cancelled' });
+  expect(thread.messages.at(-2)?.role).toBe('tool');
+});
+
+it('leaves a message that failed to send waiting while a task runs', async () => {
+  let turns = 0;
+  const { result, thread } = begin((async () => ++turns === 1
+    ? { content: '', calls: [{ id: 'c', name: 'update_todos', arguments: '{"list":"- [ ] Read"}' }], tokens: 1 } : { content: 'Done.\nSTATUS: DONE', calls: [], tokens: 1 }) as typeof streamChat, undefined, 30, true, 'act');
+  Object.assign(thread, { queued: ['Not this'], queueHeld: 'Not this' });
+  await result;
+  expect(thread.queued).toEqual(['Not this']);
+  expect(turns).toBe(2);
 });

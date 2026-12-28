@@ -123,7 +123,7 @@ describe('MCP over HTTP: event streams', () => {
     const filler = ': ' + 'x'.repeat(300_000) + '\n';
     const { made } = client([sse([filler, filler, filler, filler])]);
     await made.start();
-    await failsWith(made.listTools(), "Edge sent too much data at once. Check the server's settings, then try again.");
+    await failsWith(made.listTools(), "Edge sent too much data at once. Check the server’s settings, then try again.");
   });
 
   it('declines a server request with a string id sent inside the stream', async () => {
@@ -197,7 +197,7 @@ describe('MCP over HTTP: JSON bodies and errors', () => {
     const { made } = client([() => { throw new TypeError('fetch failed'); }]);
     await made.start();
     const failure = made.listTools();
-    await failsWith(failure, "Orbit couldn't reach Edge. Check your connection and its URL in mcp.json.");
+    await failsWith(failure, "Orbit couldn’t reach Edge. Check your connection and its URL in mcp.json.");
     await expect(failure).rejects.not.toThrow(/fetch failed/);
   });
 });

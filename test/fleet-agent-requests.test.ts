@@ -46,6 +46,18 @@ describe('permission requests', () => {
     expect(task().approval).toBeUndefined();
   });
 
+  it('passes a note with a no on to the agent', async () => {
+    const { id } = await start('command');
+    await waits();
+    const first = task().approval!.id;
+    fleet.approve(id, first, false, 'Use the other script.');
+    // The stand-in asks the same again in its next turn, which is a new request.
+    await until(() => expect(task().approval && task().approval!.id !== first).toBe(true));
+    expect(await logged('outcome')).toEqual([{ outcome: 'selected', optionId: 'no' }]);
+    expect((await logged('prompt'))[1]).toContain('Use the other script.');
+    expect(task().steered).toEqual(['Use the other script.']);
+  });
+
   it('refuses never-run commands, other places, secret files, hidden text and unknown requests without asking', async () => {
     await start('refused', { autonomy: 'auto', confirmedWorkspace: root });
     await ended('done');
@@ -183,10 +195,10 @@ describe('choosing an agent', () => {
     await writeFile(join(bin, name), '#!/bin/sh\ntouch "' + ran + '"\n');
     await chmod(join(bin, name), 0o755);
     vi.stubEnv('PATH', bin + delimiter + process.env.PATH);
-    expect(await fleet.agents()).toMatchObject([{ id: 'claude-code', name: 'Claude Code (your install)' }, { id: 'claude-acp', key: true }, { id: 'gemini', name: 'Gemini CLI', command: 'gemini --acp', found: true }, { id: 'opencode', command: 'opencode acp' }, { id: 'copilot', command: 'copilot --acp --stdio' }]);
+    expect(await fleet.agents()).toMatchObject([{ id: 'claude-code', name: 'Claude Code (your install)' }, { id: 'claude-acp', key: true }, { id: 'codex-app', name: 'Codex (your install)' }, { id: 'gemini', name: 'Gemini CLI', command: 'gemini --acp', found: true }, { id: 'opencode', command: 'opencode acp' }, { id: 'copilot', command: 'copilot --acp --stdio' }]);
     expect(existsSync(ran)).toBe(false);
     const seen = vi.fn(async () => false);
-    expect(await fleet.addAgent({ name: 'Mine', command: 'gemini --other "two words"' }, seen)).toHaveLength(5);
+    expect(await fleet.addAgent({ name: 'Mine', command: 'gemini --other "two words"' }, seen)).toHaveLength(6);
     expect(seen).toHaveBeenCalledWith(expect.objectContaining({ program: 'gemini', args: ['--other', 'two words'] }));
     for (const input of [{ name: '', command: 'gemini' }, { name: 'Mine', command: 'no-such-program-here' }, { name: 'Mine', command: 'gemini "open' }, { name: 'Mine', command: './gemini' }, { name: 'Mine', command: 'gemini\nother' }]) {
       await expect(fleet.addAgent(input, async () => true)).rejects.toThrow();
@@ -194,7 +206,7 @@ describe('choosing an agent', () => {
     const [own] = (await fleet.addAgent({ name: 'Mine', command: 'gemini --other' }, async () => true)).slice(-1);
     await restart();
     expect((await fleet.agents()).at(-1)).toEqual({ ...own, own: true });
-    expect(await fleet.removeAgent(own.id)).toHaveLength(5);
+    expect(await fleet.removeAgent(own.id)).toHaveLength(6);
   });
 
   it('splits a command line and reads npm’s own start files without a shell', () => {

@@ -9,7 +9,8 @@ import { BranchArrows } from '../src/ui/message-actions';
 import { ModelMenu } from '../src/ui/model-menu';
 import { Onboarding } from '../src/ui/onboarding';
 import { Palette } from '../src/ui/palette';
-import { AttachmentList, ImageViewer } from '../src/ui/uploads';
+import { ImageViewer } from '../src/ui/image-viewer';
+import { AttachmentList } from '../src/ui/uploads';
 import { WhatsNew } from '../src/ui/whats-new';
 
 const noop = () => {};
@@ -113,19 +114,21 @@ describe('keyboard access', () => {
 describe('focus rings', () => {
   const css = readFileSync(resolve('src/ui/theme.css'), 'utf8');
 
-  it('draws a visible outline for every focusable kind of element', () => {
-    for (const selector of ['button:focus-visible', 'input:focus-visible', 'textarea:focus-visible', 'select:focus-visible',
-      'a:focus-visible', '[role="menuitem"]:focus-visible', '[tabindex]:focus-visible']) {
-      expect(css).toContain(selector);
-    }
-    expect(css).toMatch(/:focus-visible[^{]*\{[^}]*outline:\s*2px solid/);
+  it('draws the same visible ring on everything that takes focus', () => {
+    const ring = 'box-shadow:0 0 0 1px var(--bg), 0 0 0 3px var(--accent);';
+    expect(css).toContain('\n:root :focus-visible { outline:none; ' + ring + ' }');
+    // One rule draws the ring. The other one keeps it on a decision that was focused without the keyboard.
+    expect(css.split(ring)).toHaveLength(3);
+    expect(css).toContain('\n.approval-actions button:focus { ' + ring);
+    // A surface that clips its own edge draws the ring inside. The other line marks a setting a button led to, without focus.
+    expect(css.match(/^.*outline:2px solid var\(--accent\).*$/gm)).toEqual([expect.stringContaining('outline-offset:-2px'), expect.stringMatching(/^\[data-flash\]/)]);
   });
 
-  it('never removes the outline', () => {
-    expect(css).not.toMatch(/outline:\s*(?:none|0)\s*[;}]/);
+  it('removes the outline only where the ring replaces it', () => {
+    expect(css.match(/^.*outline:\s*(?:none|0)\s*[;}].*$/gm)).toEqual([expect.stringMatching(/^:root :focus-visible \{ outline:none; box-shadow:/)]);
   });
 
   it('keeps a focus outline in high contrast mode', () => {
-    expect(css).toMatch(/@media \(forced-colors: active\)[\s\S]*:focus-visible[^{]*\{[^}]*outline:3px solid Highlight/);
+    expect(css).toMatch(/@media ?\(forced-colors: ?active\) \{(?:(?!@media)[\s\S])*\n  :root :focus-visible[^{]*\{[^}]*outline:3px solid Highlight/);
   });
 });

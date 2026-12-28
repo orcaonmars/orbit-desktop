@@ -23,7 +23,8 @@ function readNode(node: SpeechNode): string {
 }
 
 export function speakable(text: string) {
-  return readNode(parser.parse(text)).replace(/\n{3,}/g, '\n\n').trim();
+  // A deck or a workbook is JSON, which makes no sense aloud.
+  return readNode(parser.parse(text.replace(/<(slides|sheets)[\s>][^]*?(?:<\/\1\s*>|$)/gi, '\n\n'))).replace(/\n{3,}/g, '\n\n').trim();
 }
 
 export function localVoice(voices: readonly SpeechSynthesisVoice[], language: string) {

@@ -52,7 +52,8 @@ export function permissionFor(options: Options | undefined, tool: string, reads 
     return policy[tool];
   }
   // Delegated work sends task context to a provider, so it asks unless the owner allows it.
-  return tool === 'use_skill' || (reads && ['list_files','read_file','search_files'].includes(tool)) ? 'allow' : 'ask';
+  // A visual only shows something in the chat, in a page that can't reach anything.
+  return tool === 'use_skill' || tool === 'render_visualization' || (reads && ['list_files','read_file','search_files'].includes(tool)) ? 'allow' : 'ask';
 }
 
 export function forkChat(thread: Thread, id: string, now: number): Thread {
@@ -60,6 +61,7 @@ export function forkChat(thread: Thread, id: string, now: number): Thread {
   const copy = structuredClone(thread);
   delete copy.resume;
   delete copy.queued;
+  delete copy.phoneSync;
   // A file can remain visible without carrying the original chat's sharing decision.
   for (const message of [...copy.messages, ...Object.values(copy.nodes ?? {})]) {
     delete message.uploadReceipt;
@@ -74,8 +76,8 @@ export interface FontPrefs { ui?: string; code?: string; codeSize?: number }
 export const interfaceFonts = ['Segoe UI', 'Segoe UI Variable', 'Calibri', 'Georgia', 'Verdana', 'Tahoma'] as const;
 export const codeFonts = ['Cascadia Code', 'Cascadia Mono', 'Consolas', 'Courier New', 'Lucida Console'] as const;
 export const codeSizes = [12, 13, 14, 15, 16] as const;
-export const defaultUiStack = '"Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif';
-export const defaultCodeStack = '"Cascadia Code", "Cascadia Mono", Consolas, monospace';
+export const defaultUiStack = '"Schibsted Grotesk", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif';
+export const defaultCodeStack = '"Commit Mono", "Cascadia Code", "Cascadia Mono", Consolas, monospace';
 export const fontNameLimit = 64;
 
 /** A font family name Orbit will quote into CSS: letters, digits, single spaces and hyphens, at most 64 characters. */

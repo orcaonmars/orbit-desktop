@@ -17,7 +17,8 @@ import { defaultContinuity, presets, type Connection, type ContinuitySettings, t
 
 vi.mock('electron', () => ({
   crashReporter: { start() {} },
-  app: { getPath: () => join(import.meta.dirname, 'no-such-profile'), isPackaged: true, commandLine: { appendSwitch() {}, removeSwitch() {}, getSwitchValue: () => '' },
+  // Orbit's own error handler closes the app. Here Vitest reports the error instead of the worker dying without it.
+  app: { exit() {}, getPath: () => join(import.meta.dirname, 'no-such-profile'), isPackaged: true, commandLine: { appendSwitch() {}, removeSwitch() {}, getSwitchValue: () => '' },
     enableSandbox() {}, requestSingleInstanceLock: () => true, on() {}, whenReady: () => new Promise(() => {}) },
   protocol: { registerSchemesAsPrivileged() {} },
 }));
@@ -126,7 +127,7 @@ it('sends the chosen fallback model once, only after a refusal', async () => {
   expect(requests).toHaveLength(2);
 });
 
-// Keep work going.
+// Resume interrupted replies.
 it.each(['', 'Half an answer'])('does not resend a hosted reply that goes silent, unless the owner asked (%j)', async text => {
   handlers = [silentAfter(text)];
   const { thread, result } = begin(hosted, quick);
@@ -297,7 +298,7 @@ it.each(['not a url', 'http://192.168.1.5/v1', 'https://example.test/v1?key=1'])
 });
 
 it.each([['chat', true, hosted, true], ['chat', false, hosted, true], ['plan', true, hosted, true], ['plan', true, local, false]] as const)(
-  'after a crash in %s with Keep work going %s, only a hosted reply has an unknown cost', async (mode, autoContinue, connection, unknown) => {
+  'after a crash in %s with Resume interrupted replies %s, only a hosted reply has an unknown cost', async (mode, autoContinue, connection, unknown) => {
     handlers = [silentAfter('Half')];
     const { thread, data, controller, result } = begin(connection, { autoContinue, stallSeconds: 90 }, { mode });
     await vi.waitFor(() => expect(thread.messages.at(-1)?.text).toBe('Half'));

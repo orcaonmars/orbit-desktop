@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { enteringMessages, unpaintedEntries } from '../src/ui/use-message-entry';
+import { enteringMessages, finishedReply, unpaintedEntries } from '../src/ui/use-message-entry';
 
 const before = { user: 'question', reply: 'answer' };
 const idle = { thread: 'a', sending: false, streaming: false, ...before };
@@ -24,6 +24,17 @@ describe('chat entrances', () => {
     expect(unpaintedEntries({ ...receipt, reply: false }, done)).toEqual(['new-question']);
     expect(unpaintedEntries({ ...receipt, user: false, reply: false }, done)).toEqual([]);
     expect(unpaintedEntries(receipt, stream)).toEqual([]);
+  });
+
+  it('settles only a new reply that ended in the open chat', () => {
+    expect(finishedReply(stream, done)).toBe(true);
+    expect(finishedReply(send, done)).toBe(true);
+    expect(finishedReply(stream, idle)).toBe(false);
+    expect(finishedReply(stream, { ...idle, user: 'new-question', reply: undefined })).toBe(false);
+    expect(finishedReply(idle, done)).toBe(false);
+    expect(finishedReply(stream, { ...done, thread: 'b' })).toBe(false);
+    expect(finishedReply({ ...stream, thread: 'b' }, done)).toBe(false);
+    expect(finishedReply(send, stream)).toBe(false);
   });
 
   it('allows no saved movement on failure, prior history or navigation', () => {

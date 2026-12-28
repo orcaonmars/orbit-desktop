@@ -45,9 +45,17 @@ module.exports = () => {
       await click('.chat-history-row.active summary');
       await until("!!document.querySelector('.thread-actions[open] .danger-text')", 'delete action');
       await click('.thread-actions[open] .danger-text');
-      await until("!!document.querySelector('.modal .destructive')", 'delete confirmation');
-      await click('.modal .destructive');
       await until(`!document.querySelector('${meadow}')`, 'deleted chat');
+      await until("!!document.querySelector('.toast button')", 'undo');
+      await click('.toast button');
+      await until(`!!document.querySelector('${meadow}')`, 'chat back after undo');
+      await select(meadow);
+      assert.equal(await run(box + '.value'), removed);
+      // Deleted again. The app closes before the time for Undo is over, and the chat must still be gone after the restart.
+      await click('.chat-history-row.active summary');
+      await until("!!document.querySelector('.thread-actions[open] .danger-text')", 'delete action again');
+      await click('.thread-actions[open] .danger-text');
+      await until(`!document.querySelector('${meadow}')`, 'chat deleted again');
       await select(orchard);
       assert.equal(await run(box + '.value'), sent);
       await click('button[aria-label="Send message"]');

@@ -1,0 +1,12 @@
+{"slides": [
+  {"title": "Tide pools of the north shore", "subtitle": "What four seasons of visits showed", "notes": "Welcome everyone and say how the visits were planned."},
+  {"title": "What we wanted to know", "bullets": ["Which pools stay **cool** through the summer", "How many species each pool holds", {"text": "Whether visitors change the pools", "bullets": ["Trampling near the path", "Moved stones"]}, "What to measure next year"]},
+  {"title": "Where and when", "subtitle": "Two sites, twelve visits each", "columns": [{"heading": "North site", "bullets": ["Six pools, open to waves", "Visited on the first Monday"]}, {"heading": "South site", "bullets": ["Five pools behind the wall", "Visited on the third Monday"]}]},
+  {"title": "Results"},
+  {"title": "The upper pools warm up first", "chart": {"type": "line", "labels": ["Mar", "Apr", "May", "Jun", "Jul", "Aug"], "series": [{"name": "Upper pools", "values": [9.1, 11.4, 14.8, 18.2, 21.5, 21.1]}, {"name": "Lower pools", "values": [8.8, 10.1, 12.2, 14.6, 16.3, 16.9]}]}, "bullets": ["More than 21 °C in July", "The lower pools stayed under 17 °C"]},
+  {"title": "Species in each pool", "chart": {"type": "column", "labels": ["A", "B", "C", "D"], "series": [{"name": "Species", "values": [14, 22, 9, 17]}]}},
+  {"title": "What lives there", "chart": {"type": "pie", "labels": ["Snails", "Crabs", "Anemones", "Fish"], "series": [{"name": "Share", "values": [48, 21, 19, 12]}]}},
+  {"title": "Readings at noon", "table": {"header": ["Pool", "Water", "Depth", "Note"], "rows": [["A", "14.2 °C", "30 cm", "Shaded until ten"], ["B", "13.1 °C", "55 cm", "The deepest pool"], ["C", "17.8 °C", "12 cm", "Dry at low tide in August"], ["D", "15.0 °C", "41 cm", ""]]}},
+  {"title": "中文小结", "bullets": ["上层水池在七月超过二十一度", "下层水池全年保持凉爽", "明年继续测量盐度"]},
+  {"title": "", "quote": {"text": "The pool behind the wall never once went dry.", "by": "Field notes, 12 August"}}
+]}

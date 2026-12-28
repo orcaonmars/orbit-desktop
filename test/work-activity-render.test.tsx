@@ -16,9 +16,9 @@ describe('WorkActivity summary line', () => {
     expect(activitySummary(steps)).toEqual({ total: 8, completed: 2, awaiting: 1, running: 1, problems: 4 });
     const html = renderToStaticMarkup(<WorkActivity steps={steps}/>);
     expect(html).toContain('<span class="work-activity-count">2/8 completed</span>');
-    expect(html).toContain('<span class="work-activity-alert">1 awaiting approval</span>');
+    expect(html).toContain('<span class="work-activity-alert">1 waiting for you</span>');
     expect(html).toContain('<span class="work-activity-alert running">1 running</span>');
-    expect(html).toContain('<span class="work-activity-alert">4 needs attention</span>');
+    expect(html).toContain('<span class="work-activity-alert">4 didn’t finish</span>');
     expect(count(html, 'class="work-step"')).toBe(8);
   });
 
@@ -39,7 +39,7 @@ describe('WorkActivity summary line', () => {
 describe('WorkActivity steps', () => {
   it('labels each state in words and numbers the steps', () => {
     const states: [ToolStep['status'], string][] = [
-      ['pending', 'Waiting for your approval'], ['running', 'Running'], ['approved', 'Completed'], ['rejected', 'Rejected'],
+      ['pending', 'Needs you'], ['running', 'Running'], ['approved', 'Completed'], ['rejected', 'Rejected'],
       ['failed', 'Failed'], ['interrupted', 'Interrupted'], ['blocked', 'Blocked'],
     ];
     const html = renderToStaticMarkup(<WorkActivity steps={states.map(([status], index) => step(String(index), status))}/>);
@@ -75,7 +75,7 @@ describe('WorkActivity steps', () => {
     expect(html).toContain('Command: <code>npm test</code>');
     expect(html).toContain('File: <code>notes.md</code>');
     expect(html).toContain('<pre class="scroll">line one</pre>');
-    expect(count(html, 'Review the exact action below before granting approval.')).toBe(1);
+    expect(count(html, 'Review the exact action below before you allow it.')).toBe(1);
   });
 
   it('previews file changes inside the step', () => {

@@ -34,6 +34,7 @@ module.exports = async ({ win, run, click, until, profile, showcase = async () =
   const goalBranches = () => git('branch', '--format=%(refname:short)', '--list', 'orbit/goal-*').trim().split(/\r?\n/).filter(Boolean);
   const requests = { models: 0, drafts: 0, turns: 0 };
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
+  dialog.showMessageBox = async (...given) => { const { message, buttons } = given.at(-1); assert.equal(message, 'Trust this folder?'); return { response: buttons.indexOf('Trust and continue') }; };
   // The fixture controls the result of the real PC focus check without bypassing it.
   let focused = true;
   win.isFocused = () => focused;
@@ -104,7 +105,7 @@ module.exports = async ({ win, run, click, until, profile, showcase = async () =
 
   const end = Date.now() + 90_000;
   let approved = 0;
-  const remainingReviews = "[...document.querySelectorAll('.fleet-approval button:enabled')].filter(button => button.textContent.trim() === 'Approve').length";
+  const remainingReviews = "document.querySelectorAll('.fleet-approval .primary:enabled').length";
   const progress = "document.querySelector('.fleet-plan > p[role=status]')?.textContent";
   while (!(await run(has('Combine into a goal branch')))) {
     assert.ok(Date.now() < end, 'The plan or its progress did not finish. Approved ' + approved + ' changes.');
@@ -119,7 +120,7 @@ module.exports = async ({ win, run, click, until, profile, showcase = async () =
         assert.equal(await run("document.querySelector('details[data-plan-reviews]').open"), true);
         assert.equal(await run(queueButtons), 2);
         const beforeFocus = requests.turns;
-        const target = await run("document.querySelector('.fleet-approval[aria-label=\"Approval for Write the view notes\"]')?.id");
+        const target = await run("document.querySelector('.fleet-approval[aria-label=\"Permission for Write the view notes\"]')?.id");
         assert.match(target ?? '', /^fleet-approval-/);
         await click(queue + ' button');
         assert.equal(await run("document.activeElement.id"), target, 'Jumping focuses the first plan task’s review');
@@ -128,7 +129,9 @@ module.exports = async ({ win, run, click, until, profile, showcase = async () =
       } else {
         assert.equal(await run(queueButtons), 1, 'Only the remaining review is in the queue');
       }
-      if (await press('Approve')) approved++;
+      // The card ignores a press without a pointer in its first half second.
+      await new Promise(resolve => setTimeout(resolve, 600));
+      if (await run("(() => { const yes = document.querySelector('.fleet-approval .primary:enabled'); yes?.click(); return Boolean(yes); })()")) approved++;
     }
     await new Promise(resolve => setTimeout(resolve, 300));
   }

@@ -1,16 +1,16 @@
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runCli } from '../installed-cli';
 import { AgentError, agentEnvironment, AgentProgram, isObject, type AgentCommand, type ProgramOwner } from './acp';
 import { firstMessage, permissionGate, untilStopped, type AgentEnd, type runAgent } from './agent-run';
-import { oneLine, pathIn } from './agent-request';
+import { fileNow, oneLine, pathIn } from './agent-request';
 import { claudeArgs } from './agents';
 import { promptServer, startPromptServer } from './prompt-server';
 
 /** The first version that takes Orbit's answers and waits for its server before it starts. */
 const oldest = [2, 1, 207];
-const fileLimit = 1_000_000, textLimit = 20_000, checkMs = 60_000;
+const textLimit = 20_000, checkMs = 60_000;
 const options = [{ optionId: 'allow', kind: 'allow_once' }, { optionId: 'deny', kind: 'reject_once' }];
 type Json = Record<string, unknown>;
 
@@ -20,15 +20,6 @@ export function recentEnough(version: string) {
   if (!found) return false;
   const index = oldest.findIndex((part, place) => found[place] !== part);
   return index === -1 || found[index] > oldest[index];
-}
-
-/** What the file holds now. The program sends only the new text, so the owner sees both. */
-async function current(directory: string, path: string) {
-  const file = join(directory, path);
-  const found = await stat(file).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return undefined; throw new Error('The file can’t be read.'); });
-  if (!found) return null;
-  if (!found.isFile() || found.size > fileLimit) throw new Error('It is too long to review in full.');
-  return readFile(file, 'utf8');
 }
 
 /** Turns a tool of the program into the request that Orbit's rules know. Undefined can't be read. */
@@ -42,7 +33,7 @@ export async function claudeCall(directory: string, request: Json): Promise<Json
     const [before, after] = name === 'Write' ? [undefined, input.content] : [input.old_string, input.new_string];
     if (typeof after !== 'string' || (name === 'Edit' && typeof before !== 'string')) return;
     const path = await pathIn(directory, input.file_path);
-    const old = name === 'Write' ? await current(directory, path) : before;
+    const old = name === 'Write' ? await fileNow(directory, path) : before;
     return { title: name === 'Write' ? 'Write ' + path : (input.replace_all === true ? 'Edit every match in ' : 'Edit ') + path, kind: 'edit', rawInput: input,
       content: [{ type: 'diff', path: input.file_path, oldText: old, newText: after }] };
   }

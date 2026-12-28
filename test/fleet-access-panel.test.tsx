@@ -35,27 +35,27 @@ it('shows each worker of a lead run, who bills each model and what nobody knows'
   expect(row(shown, 'Network access')).toMatch(/^ No\. .*Build and test commands that you start later can use the network\./);
   expect(row(shown, 'Credentials it can see')).toMatch(/^ None given to it\. .*Build and test commands .* sign-in files/);
   const cap = row(shown, 'Spending cap');
-  for (const part of ['US$2.00 for the whole run', 'near US$0.50', 'sets aside the most it can cost', 'the price of Ollama · reader before a reply, so its last reply can go past the cap', 'the price of OpenRouter · router before', 'may not learn the cost of Ollama · reader']) expect(cap).toContain(part);
+  for (const part of ['US$2.00 for the whole run', 'near US$0.50', 'sets aside the most each reply can cost', 'the price of Ollama · reader before a reply, so its last reply can go past the cap', 'the price of OpenRouter · router before', 'may not learn the cost of Ollama · reader']) expect(cap).toContain(part);
   const models = row(shown, 'Models, and who bills them');
   for (const part of ['OpenAI · gpt-5-mini (Lead). OpenAI bills your API key.', 'devstral (Worker 1).', 'whichever of your 3 API keys', 'local-7b (Worker 2). No bill.', 'reader (No worker in this plan). Unknown.']) {
     expect(models.replace(/ (?=[.(])/g, ' ').replace(/\s+/g, ' ').replaceAll(' .', '.')).toContain(part);
   }
 });
 
-it('says plainly that approved commands read other files, use the network and reach sign-ins', () => {
+it('says plainly that commands you allow read other files, use the network and reach sign-ins', () => {
   const shown = html(task);
-  expect(row(shown, 'Files it can read')).toMatch(/^ Any file your account can read, through commands you approve\./);
-  expect(row(shown, 'Network access')).toMatch(/^ Yes, through commands you approve\. Orbit doesn’t limit/);
+  expect(row(shown, 'Files it can read')).toMatch(/^ Any file your account can read, through commands you allow\./);
+  expect(row(shown, 'Network access')).toMatch(/^ Yes, through commands you allow\. Orbit doesn’t limit/);
   expect(row(shown, 'Credentials it can see')).toMatch(/^ None given to it, but commands can reach yours\./);
   expect(row(shown, 'Folders it can write to')).toContain('places Windows opens to everyone');
   expect(row(shown, 'Spending cap')).toMatch(/^ None\. Nothing stops the spending/);
   expect(shown).toContain('Your ChatGPT plan, through the official Codex CLI. No API key.');
-  // The same task where commands can't start.
+  // The same task where commands can’t start.
   const elsewhere = html({ ...task, commands: 'unavailable' });
   expect(row(elsewhere, 'Network access')).toMatch(/^ No\. .*commands can’t start on this system/);
   expect(row(elsewhere, 'Files it can read')).toMatch(/^ Only files in the folders above/);
   // Web pages don't hide the commands.
-  expect(row(html({ ...task, web: 'open' }), 'Network access')).toMatch(/^ Yes, public web pages without asking\..*through commands you approve/);
+  expect(row(html({ ...task, web: 'open' }), 'Network access')).toMatch(/^ Yes, public web pages without asking\..*through commands you allow/);
 });
 
 it('says that a reply can pass the cap only for a model that has no price beforehand', () => {

@@ -16,7 +16,7 @@ export interface CheckRunner { run(command: string, signal: AbortSignal): Promis
  * PowerShell carries on after its own errors, and a mistyped program name would still end as a success.
  * Text a program writes to its error output is not a failure. Its exit code decides.
  */
-const strict = (command: string) => ['$Error.Clear(); try { & {', command,
+export const strict = (command: string) => ['$Error.Clear(); try { & {', command,
   // Windows PowerShell wraps each line of a program's error output in its own error report. Keep the line.
   "} 2>&1 | ForEach-Object { if ($_ -is [Management.Automation.ErrorRecord] -and $_.FullyQualifiedErrorId -like 'NativeCommand*') { $_.Exception.Message } else { $_ } } } catch { $_; $global:LASTEXITCODE = 1 }",
   "if (-not $global:LASTEXITCODE -and @($Error | Where-Object { $_.FullyQualifiedErrorId -notlike 'NativeCommand*' }).Count) { $global:LASTEXITCODE = 1 }"].join('\n');

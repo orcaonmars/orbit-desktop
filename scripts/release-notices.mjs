@@ -9,6 +9,8 @@ export function noticeRoot(name) {
     if (name === 'sax') return dirname(createRequire(updater.resolve('builder-util-runtime')).resolve('sax/package.json'));
     return dirname(updater.resolve('js-yaml/package.json'));
   }
+  // The app has docx's own copy. The one at the top is an older version that only build tools use.
+  if (name === 'nanoid') return join('node_modules', 'docx', 'node_modules', name);
   return join('node_modules', name);
 }
 
@@ -31,6 +33,9 @@ export async function copyReleaseNotices(app, version) {
       await cp(join('node_modules', 'electron-updater', 'LICENSE'), join(destination, 'LICENSE'));
     } else if (!licenses.length && name === 'qrcode-generator') {
       await cp(join('third-party', 'licenses', 'qrcode-generator.txt'), join(destination, 'LICENSE'));
+    } else if (name === '@fontsource/commit-mono') {
+      // The package leaves out the copyright line, so this is the font's own license file.
+      await cp(join('third-party', 'licenses', 'commit-mono.txt'), join(destination, 'LICENSE'));
     } else {
       if (!licenses.length) throw new Error('No license file was found for ' + name + '.');
       for (const license of licenses) await cp(join(root, license.name), join(destination, license.name));

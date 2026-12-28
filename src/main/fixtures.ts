@@ -180,7 +180,7 @@ export function fixtureData(theme: Theme, screen: FixtureScreen | 'a11y-review',
     '| Item | Result |\n| --- | ---: |\n| Total | 12 |',
     'The mean is $12 / 3 = 4$. For the continuous case:',
     '$$\n' + String.raw`\int_0^1 x\,dx = \frac{1}{2}` + '\n$$',
-  ].join('\n\n'), { thinking: 'Check the arithmetic, then give a short Python example.', thinkingMs: 12_100, usedTokens: 7200 });
+  ].join('\n\n'), { thinking: 'Check the arithmetic, then give a short Python example.', thinkingMs: 12_100, replyMs: 18_400, usedTokens: 7200 });
   const tree = addChild(fromLinear([prompt, initialReply]), prompt.id, readingReply);
   const chats = [
     thread('fixture-chat', 'Observation totals', now - 6 * 60_000, [], { ...tree, messages: activePath(tree), pinned: true, usedTokens: 7200 }),
@@ -215,7 +215,10 @@ export function fixtureData(theme: Theme, screen: FixtureScreen | 'a11y-review',
     reply('compare-original', 'Visit around low tide, when more of the shore is exposed. Start by photographing each location, then collect a labelled sample.\n\nBring jars, gloves and a field notebook. Record the time and tide height for each sample.'),
   ]));
   if (['external', 'delegate', 'checkpoint', 'plan', 'controls'].includes(screen)) {
-    const text = screen === 'plan' ? '1. Read the field guide.\n2. Check the tide windows.\n3. Update the packing list.'
+    const text = screen === 'plan' ? ['## Prepare the North Cove visit', 'The guide covers the tides but not what to bring.',
+      ['1. Read `field-guide.md` and note what it says about North Cove.', '2. Add the tide windows to `field-guide.md`.',
+        '3. Update the packing list in `lists/packing.md` with labels and a spare pencil. (after 1)', '4. Run the guide tests. (after 2 and 3)'].join('\n'),
+      'Nothing outside the guide changes.'].join('\n\n')
       : screen === 'external' ? 'I can check the tide windows for North Cove before we set a time.'
       : screen === 'checkpoint' ? 'I added waterproof labels and a spare pencil to the packing list.'
       : 'The reviewer found two missing items in the packing list.';
@@ -231,7 +234,7 @@ export function fixtureData(theme: Theme, screen: FixtureScreen | 'a11y-review',
     reply('agent-step', 'The section is written. I will run the tests and clear the old build output first.'),
   ], { mode: 'act', workspace: 'C:/Orbit/Sample workspace', workspaceId: 'fixture', usedTokens: 6200,
     summary: { text: summaryText, upTo: 'agent-user', created: now - 60_000, replaced: 14 },
-    todos: [{ text: 'Read the field guide', state: 'done' }, { text: 'Write the tide check section', state: 'done' },
+    plan: '1. Read the field guide.', todos: [{ text: 'Read the field guide', state: 'done' }, { text: 'Write the tide check section', state: 'done' },
       { text: 'Run the guide tests', state: 'active' }, { text: 'Report what changed', state: 'pending' }],
     steps: [{ id: 'run-fixture', name: 'run_command', status: 'pending', shell: true,
       params: { command: 'Remove-Item -Recurse build; npm test' },
@@ -245,7 +248,7 @@ export function fixtureData(theme: Theme, screen: FixtureScreen | 'a11y-review',
         { model: 'gpt-5-mini', provider: 'OpenAI', usage: { input: 1840, output: 420, total: 2260, estimatedUsd: 0.00130 } }),
       question('spend-3', 'Make it a packing list for the group.'),
       reply('spend-4', '- Tide table and a watch\n- Reef shoes and gloves\n- Sample jars, labels and a pencil\n- Water and a first aid kit',
-        { model: 'gemini-3-flash', provider: 'Google Gemini', usage: { input: 2410, output: 160, cached: 1800, total: 2570, estimatedUsd: 0.00041, savedUsd: 0.00020 } }),
+        { model: 'gemini-3-flash', provider: 'Google Gemini', usage: { input: 2410, output: 160, cached: 1800, total: 2570, estimatedUsd: 0.00041, savedUsd: 0.00020 }, replyMs: 3100 }),
     ], { pinned: true, created: now - 3 * 3_600_000 }));
   }
   if (screen === 'task-empty') chats.unshift(thread('fixture-empty', 'New task', now, [], { mode: 'plan' }));
@@ -306,7 +309,7 @@ async function prepareRenderer(screen: FixtureScreen, files: Pick<FixtureFiles, 
   if (screen.startsWith('setup-')) {
     await find('.provider-choice');
     if (screen !== 'setup-lm') {
-      (await find(screen === 'setup-hosted' ? '[data-route="key"]' : '[data-route="local"]')).click();
+      (await find(screen === 'setup-hosted' ? '[data-route="key"]' : '[data-route="pc"]')).click();
       const provider = await find<HTMLSelectElement>('select[data-provider]');
       if (screen === 'setup-test' || screen === 'setup-ready') {
         provider.value = 'lmstudio';
@@ -320,7 +323,7 @@ async function prepareRenderer(screen: FixtureScreen, files: Pick<FixtureFiles, 
     await find('.whats-new');
   } else if (screen.startsWith('settings-') && screen !== 'settings-appearance') {
     await find('.appearance');
-    const section = ['Model connection', 'Personal', 'Memory', 'Archived chats', 'Drive for Windows'][
+    const section = ['Models', 'Personal', 'Memory', 'Archived chats', 'Screen and voice control'][
       ['settings-connection', 'settings-personal', 'settings-memory', 'settings-archived', 'settings-drive'].indexOf(screen)];
     const heading = Array.from(document.querySelectorAll('.setting-card h2')).find(h => h.textContent === section);
     if (!heading) throw new Error('No such section: ' + screen);
@@ -341,7 +344,8 @@ async function prepareRenderer(screen: FixtureScreen, files: Pick<FixtureFiles, 
   } else if (screen === 'phone') {
     (await find('.phone-pairing')).scrollIntoView({ block: 'center' });
   } else if (screen === 'keys' || screen === 'mcp' || screen === 'new-task') {
-    (await find('[data-fleet="' + (screen === 'new-task' ? 'create' : screen) + '"]')).click();
+    const target = await find(screen === 'new-task' ? '.fleet-heading-actions .primary' : '#settings-' + screen);
+    if (screen === 'new-task') target.click(); else target.scrollIntoView();
     await find(screen === 'keys' ? '.fleet-keys' : screen === 'mcp' ? '.fleet-mcp .tool-rule' : '.fleet-form textarea');
   } else if (screen === 'plugins') {
     await find('.plugin-card');
@@ -440,7 +444,7 @@ async function prepareRenderer(screen: FixtureScreen, files: Pick<FixtureFiles, 
       header.scrollIntoView({ block: 'start' });
     }
   }
-  if (screen === 'plan') await find('.plan-start');
+  if (screen === 'plan') await find('.plan-card .approval-actions');
   if (screen === 'plan-act' || screen === 'external') {
     const review = await find('[aria-label="Review decision"]');
     if (review.closest('form') || Array.from(review.querySelectorAll('button')).some(button => button.type !== 'button')) {
@@ -511,7 +515,7 @@ async function prepareRenderer(screen: FixtureScreen, files: Pick<FixtureFiles, 
     (await find('[aria-label="Edit message"]')).scrollIntoView({ block: 'center' });
   }
   if (screen === 'share') (await find('summary[aria-label="Share"]')).click();
-  if (screen === 'mode-menu') (await find('.mode-menu summary')).click();
+  if (screen === 'mode-menu') (await find('.mode-chip')).click();
   if (screen === 'add-menu') (await find('button[aria-label="Add to message"]')).click();
   if (screen === 'budget-paused' || screen === 'resumed') await find('.watch-status');
   if (screen === 'shortcuts') {
@@ -538,8 +542,8 @@ async function prepareRenderer(screen: FixtureScreen, files: Pick<FixtureFiles, 
     const bounds = menu.getBoundingClientRect();
     const items = [...menu.querySelectorAll('button')];
     if (!items.length || bounds.left < 0 || bounds.top < 0 || bounds.right > innerWidth ||
-        bounds.bottom > innerHeight || items.some(item => item.scrollWidth > item.clientWidth + 1 || item.offsetHeight > 42)) {
-      throw new Error('Composer menu items must fit on screen in one line.');
+        bounds.bottom > innerHeight || items.some(item => item.scrollWidth > item.clientWidth + 1 || item.offsetHeight > (screen === 'mode-menu' ? 72 : 42))) {
+      throw new Error('Composer menu items must fit on screen.');
     }
   }
   if (screen.startsWith('continuity')) {
@@ -606,7 +610,7 @@ export async function verifyComparison(contents: WebContents, files: FixtureFile
 
   await contents.executeJavaScript("document.querySelector('.composer textarea').focus()");
   await contents.insertText('Follow up on the plan.');
-  await waitFor("!!document.querySelector('.send-button[title=\"Send message\"]:not(:disabled)')");
-  await contents.executeJavaScript("document.querySelector('.send-button[title=\"Send message\"]').click()");
+  await waitFor("!!document.querySelector('.send-button[aria-label=\"Send message\"]:not(:disabled)')");
+  await contents.executeJavaScript("document.querySelector('.send-button[aria-label=\"Send message\"]').click()");
   await waitFor("!document.querySelector('.comparison') && document.querySelector('.last-reply .markdown')?.textContent.includes('Follow the original plan')");
 }

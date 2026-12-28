@@ -1,9 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import { subscribeLocale, localeVersion } from './locale';
+import { Note } from './text';
 import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { memo, useEffect, useId, useState } from 'react';
 import type { Message, ReplyUsage } from '../shared';
+import { shortCount } from './short-count';
 
 const valid = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
 const tokens = (n?: number) => valid(n) && Number.isSafeInteger(n) && n <= 1_000_000_000 ? n : undefined;
@@ -48,11 +50,28 @@ function ownCost(message: Message): ReplyUsage | undefined {
   if (message.role !== 'assistant' || message.notice || message.toolCalls?.length || !unfinished && (status !== 'done' || !message.text && !message.thinking && !message.picture)) return;
   const usage = counts(message);
   // A stopped or failed reply has no receipt. Its tokens alone would read as if it were free.
-  return (unfinished ? money(usage) : line(usage)) ? usage : undefined;
+  return (unfinished ? money(usage) : footer(usage)) ? usage : undefined;
+}
+
+/** Cents, or up to four decimals below one cent. */
+const dollars = (n: number) => n > 0 && n < .0001 ? '<$0.0001' : '$' + n.toLocaleString('en-US', n < .01 ? { maximumFractionDigits: 4 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function time(ms?: number) {
+  if (!valid(ms) || ms > 86_400_000) return;
+  // Rounded first, so 59.96 seconds is a minute and not "60.0 s".
+  const tenths = Math.round(ms / 100), seconds = Math.round(tenths / 10);
+  return tenths < 600 ? uiText(en.s, (tenths / 10).toFixed(1)) : uiText(en.fleet_lead_race_minutes, Math.floor(seconds / 60), seconds % 60);
+}
+
+/** "$0.004 · 7.2k tokens". What isn't known is left out, except a cost that was expected. */
+function footer(usage: ReplyUsage) {
+  return [usage.costUnknown ? money(usage) : usage.estimatedUsd !== undefined && dollars(usage.estimatedUsd),
+    !usage.costUnknown && usage.credits !== undefined && uiText(en.label_0_credits, amount(usage.credits)),
+    usage.total !== undefined && uiText(en.label_0_tokens, shortCount(usage.total))].filter(Boolean).join(' · ');
 }
 
 /** One quiet line under a reply. Hover or keyboard focus opens the rest, and Escape closes it. */
-export const ReplyCost = memo(function ReplyCost({ message }: { message: Message }) {
+export const ReplyCost = memo(function ReplyCost({ message, local }: { message: Message; /** A model on this PC costs nothing, so there is nothing to say. */ local?: boolean }) {
   useSyncExternalStore(subscribeLocale, localeVersion, localeVersion);
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -62,15 +81,16 @@ export const ReplyCost = memo(function ReplyCost({ message }: { message: Message
     document.addEventListener('keydown', close, true);
     return () => document.removeEventListener('keydown', close, true);
   }, [open]);
-  const usage = ownCost(message);
-  if (!usage) return null;
-  const short = line(usage), full = label(usage);
+  const usage = local ? undefined : ownCost(message), shown = usage && footer(usage);
+  if (!shown) return null;
+  const full = label(usage), took = message.status === 'done' && !message.workedMs ? time(message.replyMs) : undefined;
   // The empty title keeps the reply's own tooltip, its model name, from covering this one.
   return <div className="reply-cost" title="">
     <span onMouseEnter={() => setOpen(true)} onMouseLeave={event => { if (!event.currentTarget.contains(document.activeElement)) setOpen(false); }}>
-      <button type="button" aria-describedby={id} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onClick={() => setOpen(true)}>{short}</button>
+      <button type="button" aria-describedby={id} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onClick={() => setOpen(true)}>{shown}</button>
       <span className="reply-cost-details" role="tooltip" id={id} hidden={!open}>
-        {full !== short && <span>{full}</span>}
+        {full !== shown && <span>{full}</span>}
+        {took && <span>{uiText(en.reply_took, took)}</span>}
         <span className="muted">{uiText(usage.costUnknown ? en.reply_cost_unknown : usage.credits !== undefined ? en.reply_cost_credits
           : usage.estimatedUsd !== undefined ? en.reply_cost_estimate : en.reply_cost_missing)}</span>
       </span>
@@ -117,7 +137,7 @@ export const ChatUsage = memo(function ChatUsage({ messages }: { messages: reado
     <p>{label(totals)}</p>
     {completed > 0 && <p>{uiText(en.current_branch_completed_replies_only_token_totals_for_of, counted, completed, priced, completed)}</p>}
     {unfinished > 0 && <p>{uiText(en.usage_unfinished)}</p>}
-    <p>{uiText(en.credits_come_from_the_provider_dollar_estimates_use_standard)}</p>
+    <Note className="">{uiText(en.credits_come_from_the_provider_dollar_estimates_use_standard)}</Note>
     <ol reversed start={completed} tabIndex={0} aria-label={uiText(en.usage)}>{rows.map(({ model, provider, usage }, index) =>
       <li key={completed - index}><strong>{model}</strong>{provider && <small>{provider} ·</small>}<span>{label(usage)}</span></li>)}</ol>
     {completed > rows.length && <p>{uiText(en.showing_the_latest_30_replies_totals_include_all_reports)}</p>}

@@ -25,6 +25,8 @@ export interface FleetKey {
 }
 
 export type FleetTaskStatus = 'queued' | 'waiting-key' | 'running' | 'paused' | 'needs-attention' | 'done' | 'stopped';
+/** How many edited files a task remembers. */
+export const editedKept = 1000;
 /** Limits on the owner's guidance for a running task. */
 export const steerLimits = { length: 2000, pending: 5, kept: 10 } as const;
 
@@ -77,7 +79,7 @@ export interface AgentAsk { name: string; kind: string; command?: string; paths:
 export interface FleetApproval {
   id: string;
   /** `agent` is a request from a running agent, which waits for the answer and then acts by itself. */
-  kind: 'write_file' | 'edit_file' | 'run_command' | 'browse_page' | 'browser_action' | 'agent';
+  kind: 'list_files' | 'read_file' | 'search_files' | 'write_file' | 'edit_file' | 'run_command' | 'browse_page' | 'browser_action' | 'agent';
   ask?: AgentAsk;
   summary: string;
   digest?: string;
@@ -89,8 +91,18 @@ export interface FleetApproval {
   flags?: FleetApprovalFlag[];
 }
 
-export type FleetApprovalFlag = 'network' | 'automation' | 'package' | 'build' | 'script';
-export const fleetApprovalFlags: readonly FleetApprovalFlag[] = ['network', 'automation', 'package', 'build', 'script'];
+export type FleetApprovalFlag = 'network' | 'automation' | 'package' | 'build' | 'script' | 'server';
+export const fleetApprovalFlags: readonly FleetApprovalFlag[] = ['network', 'automation', 'package', 'build', 'script', 'server'];
+
+/** A project folder that Orbit reaches through the owner's own ssh. */
+export interface FleetServer {
+  /** The name or address the owner uses with ssh. */
+  host: string;
+  /** The folder's real path there. */
+  path: string;
+  /** The folder's number on the server's disk, to notice another folder in its place. */
+  id: string;
+}
 
 /** A task's own checkout: a git worktree on its own branch, made from the owner's folder. */
 export interface FleetWorktree {
@@ -100,6 +112,22 @@ export interface FleetWorktree {
   /** The owner's folder the copy was made from. */
   source: string;
 }
+
+/** What the owner saved for a project. It applies to separate copies only. */
+export interface FleetEnvironment {
+  /** Run once in each new copy, one after another. */
+  setup: string[];
+  /** Values can hold {port}, {port+1} to {port+9}, {data} and {task}, which differ for each task. */
+  variables: Record<string, string>;
+  /** Run while the task works. */
+  services: string[];
+}
+export const environmentLimits = { setup: 8, services: 4, variables: 30, value: 1000, projects: 50, output: 4000, setupMs: 20 * 60_000, serviceMs: 1000 } as const;
+export interface FleetTaskService { command: string; state: 'running' | 'ended'; exitCode?: number; output?: string }
+/** How a task's copy was prepared. Only a finished setup is saved. */
+export interface FleetTaskEnvironment { setup?: 'running' | 'done' | 'failed';
+  /** The end of the failed command's output. It stays on this PC. */
+  output?: string; services?: FleetTaskService[] }
 
 /** Metadata only: approved text stays on the PC and is not sent with Fleet polling. */
 export type FleetGoalEdit = { id: string; taskId: string; path: string; created: boolean; preview: boolean };
@@ -140,13 +168,20 @@ export interface FleetTask {
   /** Folder the task may read and change. Absent for text-only tasks. */
   workspace?: string;
   workspaceId?: string;
+  /** Set when the task works in a folder on a server instead. It then has no workspace, and only the PC shows it. */
+  server?: FleetServer;
   /** Set when the task works in a separate copy instead of the owner's folder. */
   worktree?: FleetWorktree;
+  environment?: FleetTaskEnvironment;
+  /** A separate copy that was removed after its work was kept on its branch. `inner` is the task's folder inside it. */
+  keptCopy?: FleetWorktree & { inner: string };
   /** The owner's folder that an ended separate copy came from, so the task stays as private as that folder. Empty when unknown. */
   endedSource?: string;
   autonomy: FleetAutonomy;
   /** Whether the task may open public web pages, and whether opening, clicking and typing ask first. Absent means no web pages. */
   browse?: FleetBrowse;
+  /** The task has received untrusted browser output. Later tools each need review. */
+  reviewAfterPage?: true;
   /** A single proposed page. Never a stored permission to open it. */
   readPage?: string;
   question?: string;
@@ -189,6 +224,8 @@ export interface FleetTask {
   guidance?: string[];
   /** Guidance the model has already received. Kept in the instructions for every later turn. */
   steered?: string[];
+  /** The files this task wrote or edited. What its commands changed is not known, so it is not here. */
+  edited?: string[];
   error?: string;
   createdAt: number;
   updatedAt: number;

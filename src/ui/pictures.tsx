@@ -91,6 +91,7 @@ export function PictureReply({ message, tree, busy, open, again, move }: ReplyPr
     <div className="answer">
     {file && !missing && <button type="button" className="made-picture" onClick={() => open(file)}>
       <img src={imageUrl(file)} alt={uiText(en.picture_made)} width={file.width} height={file.height} onError={() => setMissing(true)}/></button>}
+    {file && !missing && <p className="muted">{uiText(en.picture_illustration)}</p>}
     {missing && <p className="muted">{uiText(en.this_photo_is_no_longer_available_on_this_pc)}</p>}
     {message.status === 'streaming' && <p role="status">{uiText(en.picture_making)}</p>}
     {issue && <p className={message.status === 'error' ? 'error' : 'muted'}>{issue}</p>}

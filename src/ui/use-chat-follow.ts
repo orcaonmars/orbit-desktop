@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
+import { reduced as asked } from './use-message-entry';
 
 /** Follow changes in the rendered height, never the network token rate. */
 export function useChatFollow(log: RefObject<HTMLDivElement | null>, thread: string | undefined, view: string, hasContent: boolean) {
@@ -20,7 +21,7 @@ export function useChatFollow(log: RefObject<HTMLDivElement | null>, thread: str
     let from = 0;
     let start = 0;
     function tick(now: number) {
-      const t = reduced.matches ? 1 : Math.min(1, Math.max(0, now - start) / duration);
+      const t = reduced.matches || asked() ? 1 : Math.min(1, Math.max(0, now - start) / duration);
       pane!.scrollTop = from + (target - from) * (1 - (1 - t) ** 3);
       frame = t < 1 ? requestAnimationFrame(tick) : 0;
     }
@@ -38,8 +39,44 @@ export function useChatFollow(log: RefObject<HTMLDivElement | null>, thread: str
       anchored = answer;
       return !!answer;
     }
+    // A request longer than the window is read from its question down, not from its answers up.
+    let opened: Element | null = null;
+    function longCard() {
+      const card = messages!.querySelector('.review-card');
+      if (!card || card === opened || card.clientHeight <= pane!.clientHeight) return false;
+      opened = card;
+      cancelAnimationFrame(frame);
+      frame = 0;
+      pane!.scrollTop += card.getBoundingClientRect().top - pane!.getBoundingClientRect().top - 4;
+      previous = pane!.scrollTop;
+      following.current = false;
+      return true;
+    }
+    // Opening a step is reading, not a reply that grew, so its row stays under the pointer.
+    let held: { row: Element; top: number; until: number } | undefined;
+    function press(event: Event) {
+      const row = event.target instanceof Element ? event.target.closest('summary, [aria-expanded]') : null;
+      // A menu floats over the chat and doesn't change its height.
+      if (row && !row.closest('.message-menu')) held = { row, top: row.getBoundingClientRect().top, until: performance.now() + 400 };
+    }
+    function hold() {
+      if (!held || performance.now() > held.until || !held.row.isConnected) { held = undefined; return false; }
+      cancelAnimationFrame(frame);
+      frame = 0;
+      pane!.scrollTop += held.row.getBoundingClientRect().top - held.top;
+      previous = pane!.scrollTop;
+      following.current = pane!.scrollHeight - pane!.clientHeight - previous < 60;
+      // Nothing scrolled, but the button that jumps to the latest message may be needed now.
+      pane!.dispatchEvent(new Event('scroll'));
+      return true;
+    }
     function resize() {
-      if (!following.current || photoResult()) return;
+      // When a line goes away the browser moves the end of the chat up. Take that as the new place at once:
+      // if the reply grows before the scroll event arrives, it would look like the reader stepping up.
+      if (hold()) return;
+      const top = pane!.scrollTop;
+      if (top < previous && pane!.scrollHeight - pane!.clientHeight - top < 2) previous = top;
+      if (!following.current || photoResult() || longCard()) return;
       glide();
     }
     function glide() {
@@ -49,7 +86,7 @@ export function useChatFollow(log: RefObject<HTMLDivElement | null>, thread: str
       from = pane!.scrollTop;
       cancelAnimationFrame(frame);
       start = performance.now();
-      if (target - from > 1 && !reduced.matches) frame = requestAnimationFrame(tick);
+      if (target - from > 1 && !reduced.matches && !asked()) frame = requestAnimationFrame(tick);
       else { pane!.scrollTop = target; frame = 0; }
     }
     // A reader can jump into older replies while the local formatter is loading.
@@ -67,7 +104,9 @@ export function useChatFollow(log: RefObject<HTMLDivElement | null>, thread: str
     function scroll() {
       const wasFollowing = following.current;
       const top = pane!.scrollTop;
-      if (pane!.scrollHeight - pane!.clientHeight - top < 2) following.current = true;
+      const below = pane!.scrollHeight - pane!.clientHeight - top;
+      // Coming back near the end follows again. Any step up stops it, however small.
+      if (below < 2 || top >= previous && below < 60) following.current = true;
       else if (top < previous) {
         following.current = false;
         cancelAnimationFrame(frame);
@@ -91,9 +130,10 @@ export function useChatFollow(log: RefObject<HTMLDivElement | null>, thread: str
     }
     // Establish the correct position before the first paint, including returning from settings.
     following.current = true;
-    if (!photoResult()) pane.scrollTop = pane.scrollHeight;
+    if (!photoResult() && !longCard()) pane.scrollTop = pane.scrollHeight;
     previous = pane.scrollTop;
     pane.addEventListener('scroll', scroll);
+    messages.addEventListener('click', press, true);
     // Jump to latest uses the same glide as following, so a reply that grows or older
     // history that loads mid-jump retargets it instead of cancelling a native smooth scroll.
     jump.current = () => { following.current = true; glide(); };
@@ -105,6 +145,7 @@ export function useChatFollow(log: RefObject<HTMLDivElement | null>, thread: str
       cancelAnimationFrame(frame);
       observer.disconnect();
       pane.removeEventListener('scroll', scroll);
+      messages.removeEventListener('click', press, true);
       formatted.disconnect();
     };
   }, [log, thread, view, hasContent]);

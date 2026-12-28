@@ -108,8 +108,8 @@ export async function checkConversation(contents: WebContents) {
   }
   await enter('Review the outline.');
   await waitFor(contents, "!!document.querySelector('.composer [aria-label=Stop]')");
-  await enter('Check the references.', 'Tab');
-  await waitFor(contents, "!!document.querySelector('.queued-note')");
+  await enter('Check the references.');
+  await waitFor(contents, "!!document.querySelector('.queue-text')");
   await waitFor(contents, "document.querySelector('.last-reply .markdown')?.textContent.includes('References checked.')");
   await enter('/side Which chapter?');
   await waitFor(contents, "document.querySelector('.side-panel')?.textContent.includes('The first chapter.')");
@@ -120,7 +120,7 @@ export async function checkConversation(contents: WebContents) {
   await waitFor(contents, "document.querySelector('.side-panel')?.textContent.includes('Outline reviewed.')");
   if (await run(transcript + ".includes('Outline reviewed.')")) throw new Error('A recap entered the transcript.');
   await run("document.querySelector('.side-panel button').click()");
-  await run("window.dispatchEvent(new KeyboardEvent('keydown', { key:'F', ctrlKey:true, shiftKey:true, cancelable:true }))");
+  await run("window.dispatchEvent(new KeyboardEvent('keydown', { key:'B', ctrlKey:true, shiftKey:true, cancelable:true }))");
   await waitFor(contents, "document.querySelector('.sidebar')?.textContent.includes('Fork of')");
   await waitFor(contents, transcript + ".includes('References checked.')");
 }
@@ -167,7 +167,7 @@ export async function checkNarrowApproval(contents: WebContents) {
     };
     return {
       forced: matchMedia('(forced-colors: active)').matches,
-      noOverflow: document.documentElement.scrollWidth <= innerWidth && controls.length === 3 && controls.every(fits),
+      noOverflow: document.documentElement.scrollWidth <= innerWidth && controls.length === 2 && controls.every(fits),
       focus: document.activeElement === controls[0] && getComputedStyle(controls[0]).outlineStyle === 'solid',
       border: getComputedStyle(review.closest('.approval')).borderTopStyle !== 'none',
     };

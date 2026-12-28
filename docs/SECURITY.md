@@ -10,14 +10,44 @@ files. Local model setup uses the loopback interface.
 ## Tasks and input
 
 Built-in file operations check the selected folder and file identity. Plugins add reviewed Markdown
-instructions, not executable code. Chat and Fleet ask before running commands or entering input in
-a browser. Check the exact command before approving it: Windows restricts writes to the task folder,
-its temporary area and locations Windows permits for everyone. Approved commands can read files
-and use the network.
+instructions, not executable code. Tasks and Fleet ask before running commands or entering input in
+a browser. The one exception in a task is **Full access**, which you turn on for that task in its
+permission menu: it then edits files and runs commands without asking until Orbit closes. Orbit never
+saves it, a paired phone can't turn it on, and work started from the phone still asks. Risky commands,
+`git push` and files that steer Orbit or other tools ask every time. You can also allow
+one exact command for a project. It then runs there without asking until it has not run for 2 hours, 24
+hours have passed, you remove it, or Orbit closes. Orbit offers this only for a short command it does not
+recognize as deleting or overwriting files, changing Git or using the network, and never on the phone. A script that a
+command starts is not checked line by line. Check the exact command before approving it: commands run at
+Windows' low integrity level, so they and every program they start can change, move or delete only the task folder and
+its temporary area. Commands that run can read files.
+
+**Ask first** and **Auto-edit** keep the network off for commands. Windows holds the command and every program
+it starts to one byte a second, so no connection to another machine opens. Programs on this PC can still talk to
+each other, so a local test server works. A command that looks like it needs the network, or that the model says
+needs it, has **Network on** on its card, and it gets the network for that one run when you allow it. Such a command
+is never offered for the whole project. **Full access** keeps the network on, and so do Fleet and trusted hooks.
+
+The project's `.git` and `.orbit` are locked for commands at every permission level: they can be read, but not
+changed, moved or deleted, and no approval lifts that. The same goes for trusted hooks and for Fleet workers. You commit
+from the Changes panel or in your own terminal. A repository that a command creates is locked from the next command on,
+and one nested deeper in the project isn't locked.
+
+Know the limits of this:
+
+- Commands from different projects share one level, so a command in one project can change another project
+  that Orbit has run commands in, and the few folders Windows keeps for low programs.
+- Looking up a site's name goes through Windows, so the name itself can still leave the PC.
+- A program already running on this PC, such as a local proxy, can pass traffic on. Orbit points common tools away from
+  the proxy, but a script can look for it.
+- Some VPN adapters go around the limit. While one is connected, the card says **Network on** and names it.
+- A script written to get out can ask another program on this PC to start something for it, outside the sandbox. Orbit
+  asks about the usual ways it sees in a command line, but it doesn't read scripts.
 
 Some commands never run, whoever approves them and in every mode: shutting down, disk, service and
 firewall changes, deletes outside the project or of `.git`, forced pushes, throwing away work in the
-main copy of a repository, deleting machine-wide registry keys, running a download, encoded commands
+main copy of a repository, hard resets on shared branches in linked worktrees, deleting machine-wide
+registry keys, running a download, encoded commands
 and reading saved keys or browser data. Others, such as deleting containers, dropping tables or moving `.git`, always
 need a person's yes for that exact command. Unattended work is refused.
 
@@ -41,6 +71,26 @@ that spells out a common key file, a path outside the folder or a variable of yo
 program opens: one you approve can read `.env` in the project, and can ask Windows to open what Windows protects
 for your account, Orbit's saved keys included. Check scripts before you approve them, and keep keys out of project folders.
 
+## Setup commands and services
+
+The setup commands and services you save for a project start in each new separate copy without asking, also for schedules and
+tasks from a paired phone. Orbit shows them in a prompt on the PC when you save them, and never takes them from the project's files.
+They run in the command sandbox, but a script they name is the project's own code, so it can read what your account can and use the
+network. Orbit refuses variables whose names look like keys or passwords. If Orbit crashes, a service can keep running.
+
+## Fleet tasks on a server
+
+A task can work in a folder on a server through the `ssh` program on your PC. Orbit starts it only when you choose **Connect** or a task
+with that folder runs. `ssh` signs in with your own settings. Orbit never asks for, reads, saves or passes on a key, a passphrase or a
+password, and it doesn't read your SSH settings. It turns off questions, port forwarding and agent forwarding for its connections. A server
+your PC doesn't know is refused unless your own SSH settings accept it. What `ssh` says about a failed connection can name keys and
+accounts, so Orbit replaces it with its own words and doesn't save it.
+
+There is no sandbox on the server: a command you approve can do what your account there can. Each command and each change therefore waits for
+you on the PC, also in a task that was saved as automatic. The rules for blocked commands, secret files and paths outside the folder are the
+same as on the PC. They check the text of a command, not what a program does while it runs. Commands get the server's `PATH` and a few
+harmless variables, not the rest of its environment. Orbit saves the server's name and the folder with the task, and doesn't show these tasks on phones.
+
 ## Agent programs in Fleet
 
 Fleet can start an agent program that you installed, such as Gemini CLI, when you choose it for a task. It is a separate
@@ -59,10 +109,25 @@ and whether it is signed in by exit code only. It starts in the mode that asks f
 Settings from the project are left out, but permission rules and hooks in your own settings still count, so what you allowed there
 runs without a question. For the time of the run, it asks through a server on 127.0.0.1 that needs a random token.
 
+**Codex (your install)** is the `codex` program on your PC, unmodified and signed in by you. Orbit talks to its App Server over standard
+input and output and never asks it for the account or a token. It starts in the mode that asks a person first, and Orbit ends it if it reports
+another one, such as an automatic reviewer. For the run, the copy counts as an untrusted project, so rules in the project can't allow a
+command. Terminals are off, because a program that was allowed once could be sent more commands there without a question. Orbit doesn't start
+a version that can't turn them off. Rules and tool servers in your own Codex settings still count.
+
+## GitHub from the Fleet lead
+
+Orbit lists issues and opens pull requests through your own `gh` program, and pushes with your own Git sign-in. It doesn't read either one.
+It contacts GitHub only after you choose an issue list or a pull request. Before a push, it shows the repository, who can read it and
+every file, and asks in a prompt on the PC. It then pushes exactly that commit to its own branch, never with force. Issue text can
+come from anyone. Orbit leaves out comments and invisible characters that GitHub doesn't show, but models follow the goal, so read it first.
+
 ## Drive
 
-Drive previews tasks by default. For live tasks, check the active program and press F8 on the PC to
-confirm each input. Moving the mouse pauses input. Use Stop to end the task.
+Drive previews tasks by default. In a live task, steps that change nothing run, and changes that can be undone count down first.
+Anything that may pay, send, delete, submit, sign in, share, allow, install or close, and any name Orbit doesn't know, waits for F8 on the PC.
+That can't be switched off, and the Windows helper checks it a second time. A picture of the window goes to the model only if you
+choose it for that run. Password fields are blacked out; other text in the window is not. Moving the mouse pauses input. Use Stop to end the task.
 
 ## The app itself
 
@@ -80,15 +145,25 @@ and where in the code it happened. It leaves out the error message, because that
 is sent unless you choose GitHub or email and then send it there yourself. Memory dumps are never uploaded, and Orbit
 deletes them at the next start.
 
-Canvas shows HTML and SVG from answers in a sandbox with no network and no access to Orbit. Mermaid diagrams are drawn
-there too, under a tighter policy: one script, known by its hash, and no pictures or fonts. Diagram text can't change
-Mermaid's security settings. Links, click actions, HTML labels and pictures are left out. Text over 50,000 characters isn't
-drawn, and a drawing that takes over 10 seconds is stopped. The text stays readable either way.
+Canvas shows HTML and SVG from answers in a sandbox with no network and no access to Orbit. Diagrams and charts, in Canvas
+and in replies, are each drawn in such a sandbox under a tighter policy: one script, known by its hash, no `eval`, and no
+pictures or fonts. Diagram text can't change Mermaid's security settings, and a chart can only use data written in it.
+Links, click actions, HTML labels and pictures are left out, and DOMPurify cleans each drawing before it is shown. Text
+over 50,000 characters isn't drawn, and a drawing that takes over 10 seconds is stopped. The text stays readable either way.
+The sandbox tells Orbit only whether it worked, the height, and the place and reason of a mistake, shown as plain text.
+
+An interactive visual runs a model's own script, in a sandbox without a network, storage, `eval`, or access to Orbit or the chat. It can use only Chart.js, three.js and KaTeX, from the app. It can offer a message of up to 500 characters, which you see in full and send yourself.
+
+A page's rules don't cover WebRTC, so Orbit also closes the network of its own windows. They load only Orbit's files.
+
+PDF, Word, PowerPoint and Excel files are made in a hidden window with its own session, no network and no access to Orbit. It runs only scripts from the app, each known by its hash, leaves out HTML and picture addresses from the text, and closes when the file is ready or after 90 seconds. Spreadsheet formulas can use only functions on a fixed list. None of them can open a web address, another file or a program.
 
 ## Phone access
 
 Pair only after checking the PC fingerprint. One-time codes expire after five minutes. The connection
 is authenticated and encrypted. You choose which task folders to share and can revoke a phone at
 any time. Applying a finished Fleet run from the phone is a separate setting, off by default.
+So is chat sync. With it on, paired phones that also turned it on can read and add to the chats you ticked, and to no others.
+Only words travel: no files, keys, instructions or tool results. Text that looks like a key is hidden first.
 Phone approvals need a complete command or file preview. Risky commands, and every command of an agent program, need a second
 confirmation. Browser input, Drive and external tools require desktop review.

@@ -1,6 +1,6 @@
 # Get started
 
-1. Follow the [Windows download steps](FAQ.md). Until a release is published, use the latest successful main Windows package artifact, not a random mirror.
+1. [Download the latest release](https://github.com/orcaonmars/orbit-desktop/releases/latest) and follow the [install guide](../INSTALL-WINDOWS.md).
 2. [Choose a provider](PROVIDERS.md). Use its own API key, or connect a downloaded local model. Never paste credentials into a chat.
 3. Send a short non-sensitive question. For images, choose a vision model and try a small batch before sending hundreds.
 4. For tasks, review the plan and requested edits. [Pair a phone](PAIRING.md) to watch and steer existing work. Setup offers this once your model answers, and **Phone** in the sidebar opens it at any time.
@@ -23,7 +23,7 @@ A Fleet lead splits one goal between several workers. This practice run uses a m
    ```
 
    If Git asks who you are, run the two commands it shows, then the last line again.
-3. In Orbit, open **Task fleet → Fleet lead**. Choose the `orbit-practice` folder, pick **LM Studio** or **Ollama**, and enter the model's name as that program lists it.
+3. In Orbit, open **Task fleet → Lead**. Choose the `orbit-practice` folder, pick **LM Studio** or **Ollama**, and enter the model's name as that program lists it.
 4. Paste this goal and choose **Draft a plan**:
 
    > Add three useful items to the packing list, and one line about putting the fire out to the campfire guide.

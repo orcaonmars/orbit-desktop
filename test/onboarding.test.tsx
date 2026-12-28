@@ -3,27 +3,72 @@ import { expect, it } from 'vitest';
 import { presets, requiresProviderKey, type ProviderKind } from '../src/shared';
 import * as en from '../src/ui/locales/en';
 import { decodeHistory } from '../src/main/history-codec';
-import { firstModel, Onboarding, setupChoices, setupProblem } from '../src/ui/onboarding';
+import { normalizeBaseUrl, versionedBaseUrl } from '../src/base-url';
+import { findLocalServers, firstModel, Onboarding, setupChoices, setupProblem } from '../src/ui/onboarding';
 
-it('starts with exactly three routes and a skip button, not a wall of providers or credential fields', () => {
+it('starts with exactly four ways to start and a skip button, not a wall of providers or credential fields', () => {
   const screen = renderToStaticMarkup(<Onboarding connections={[]} onFinish={() => {}} onSkip={() => {}}/>);
-  expect(screen.match(/data-route=/g)).toHaveLength(3);
-  for (const title of ['Use a free model on this PC', 'Use an API key', 'Sign in with ChatGPT', 'Skip setup']) expect(screen).toContain(title);
+  expect(screen.match(/data-route=/g)).toHaveLength(4);
+  for (const title of ['How do you want to start?', 'Free model', 'Use my API key', 'Model on my PC', 'Sign in with ChatGPT', 'Skip setup']) expect(screen).toContain(title);
+  expect(screen).toContain('Answers can be wrong. Double-check anything important.');
   expect(screen).toContain('Step 1 of 2');
-  expect(screen).toContain('class="onboard-track" aria-hidden="true"');
+  expect(screen).toMatch(/<header class="onboard-heading"><span class="mark"><svg aria-hidden="true" width="48"/);
   expect(screen).toContain('class="provider-choices" role="group" aria-labelledby="onboard-heading"');
-  expect(screen.match(/<button /g)).toHaveLength(4);
-  expect(screen.match(/class="section-icon"/g)).toHaveLength(3);
+  expect(screen.match(/<button /g)).toHaveLength(5);
+  expect(screen.match(/class="section-icon"/g)).toHaveLength(4);
   expect(screen).not.toContain('<input');
 });
 
-it('puts the free model on this PC first, says what it needs, then a key, then the ChatGPT plan', () => {
+it('puts the free model on this PC first, says what it needs, then a key, a model that is already here, and the ChatGPT plan', () => {
   const screen = renderToStaticMarkup(<Onboarding connections={[]} onFinish={() => {}} onSkip={() => {}}/>);
-  expect([...screen.matchAll(/data-route="(\w+)"/g)].map(match => match[1])).toEqual(['local', 'key', 'plan']);
-  expect(setupChoices[0].providers).toEqual(['ollama', 'lmstudio']);
-  expect(screen).toContain('No account or API key.');
+  expect([...screen.matchAll(/data-route="(\w+)"/g)].map(match => match[1])).toEqual(['local', 'key', 'pc', 'plan']);
+  expect(setupChoices[0].providers).toEqual(['ollama']);
+  expect(setupChoices[2].providers).toEqual(['lmstudio', 'ollama']);
+  expect(screen).toContain('no account or API key.');
   // The size in the hint is the one on the download button.
   expect(setupChoices[0].hint).toContain(en.get_2_gb.split('· ')[1]);
+});
+
+it('says that local models are free and stay here, and offers a labelled example', () => {
+  const screen = renderToStaticMarkup(<Onboarding connections={[]} onFinish={() => {}} onSkip={() => {}}/>);
+  expect(screen).toContain('Local models are free and stay on this PC.');
+  expect(screen).toContain('See an example');
+  expect(screen).toContain('Example. No model used.');
+});
+
+it('finds the local servers that have a model for this PC', async () => {
+  const probe = (answers: Record<string, string[] | undefined>) => findLocalServers(async kind => {
+    const models = answers[kind];
+    if (!models) throw new Error('Nothing is listening');
+    return { ok: true, value: models };
+  });
+  expect(await probe({ ollama: ['a:1b', 'b:120b-cloud'], lmstudio: ['c', 'd'] })).toEqual([{ kind: 'ollama', count: 1 }, { kind: 'lmstudio', count: 2 }]);
+  expect(await probe({ ollama: ['b:120b-cloud'], lmstudio: ['c'] })).toEqual([{ kind: 'lmstudio', count: 1 }]);
+  expect(await probe({ ollama: [], lmstudio: undefined })).toEqual([]);
+  expect(await findLocalServers(async () => ({ ok: false, error: 'No' }))).toEqual([]);
+});
+
+it.each([
+  ['localhost:8000', 'http://localhost:8000'],
+  [' 127.0.0.1:11434/api/ ', 'http://127.0.0.1:11434'],
+  ['http://localhost:11434/api/chat', 'http://localhost:11434'],
+  ['[::1]:8000/v1/', 'http://[::1]:8000/v1'],
+  ['models.example.com/v1/chat/completions', 'https://models.example.com/v1'],
+  ['https://models.example.com/api/', 'https://models.example.com/api'],
+  ['https://models.example.com/v1/models', 'https://models.example.com/v1'],
+  ['ftp://models.example.com', 'ftp://models.example.com'],
+  ['https://models.example.com/v1?key=x', 'https://models.example.com/v1?key=x'],
+  ['not an address', 'not an address'],
+  ['  ', ''],
+])('reads the address %j as %j', (typed, meant) => {
+  expect(normalizeBaseUrl(typed)).toBe(meant);
+  expect(normalizeBaseUrl(meant)).toBe(meant);
+});
+
+it('suggests /v1 only for an address that names no version', () => {
+  expect(versionedBaseUrl('localhost:8000')).toBe('http://localhost:8000/v1');
+  expect(versionedBaseUrl('https://models.example.com/api')).toBe('https://models.example.com/api/v1');
+  for (const done of ['http://localhost:8000/v1', 'https://models.example.com/v1beta/openai', 'nonsense here', '']) expect(versionedBaseUrl(done)).toBeUndefined();
 });
 
 it('never picks a model on Ollama’s servers for the person', () => {
@@ -32,9 +77,9 @@ it('never picks a model on Ollama’s servers for the person', () => {
   expect(firstModel('lmstudio', ['gemma', 'other'])).toBe('gemma');
 });
 
-it('keeps every provider reachable exactly once without asking a local or signed-in account for a key', () => {
+it('keeps every provider reachable without asking a local or signed-in account for a key', () => {
   const routes = setupChoices.map(route => [...route.providers]).flat();
-  expect(routes.sort()).toEqual(Object.keys(presets).sort());
+  expect([...new Set(routes)].sort()).toEqual(Object.keys(presets).sort());
   for (const kind of Object.keys(presets) as ProviderKind[]) {
     expect(requiresProviderKey(kind)).toBe(!['codex', 'custom', 'lmstudio', 'ollama'].includes(kind));
     const connection = { kind, id: '', name: presets[kind].label, url: presets[kind].url || 'http://localhost:9000/v1', model: 'default' };

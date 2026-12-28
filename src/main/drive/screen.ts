@@ -1,13 +1,16 @@
 import { helperPath } from '../helper-path';
 import { createHash } from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { driveKinds, isEditor, type DriveApps, type DriveKind } from '../../drive-types';
 import { appAllowed, neverDriven } from './apps';
-import { review, reviewSemantic } from './gate';
+import { instructs } from './consequence';
+import { onFloor, review, reviewSemantic } from './gate';
 import { guideTargets, type GuideMark } from './guide';
 import { driveLimits, privateText, type Action } from './planner';
+import type { PictureSize, PictureView } from './pointing';
 import { decodeNativeTiming } from './timing';
 import { nativeLanguage } from '../native-text';
+import { frameColor } from './frame';
 
 export interface Control {
   id: number;
@@ -20,6 +23,8 @@ export interface Control {
   height: number;
   /** Kept so IDs match the helper's list, but never shown to the model or used as a target. */
   hidden?: true;
+  /** The full name Windows gave is on the safety floor, even if the shorter one shown here is not. Never sent to a model. */
+  guarded?: true;
 }
 
 export interface Reading {
@@ -27,6 +32,10 @@ export interface Reading {
   exe: string;
   controls: Control[];
   frame?: Buffer;
+  /** A name in this window spoke to the model. Its control is hidden. */
+  instructs?: true;
+  /** Set when the frame is a picture of the window itself. */
+  view?: PictureView;
 }
 
 const invalid = () => new Error('Drive could not verify the foreground window.');
@@ -39,11 +48,17 @@ export function cleanLabel(raw: string) {
   return text.length > 60 ? text.slice(0, 59).trimEnd() + '…' : text;
 }
 
+/** The most a picture may be. The masked overview is far smaller than a picture of the window. */
+const overview = { characters: 512_000, edge: 800 }, pictured = { characters: 4_000_000, edge: 1920 };
+const whole = (value: unknown, least: number): value is number => Number.isSafeInteger(value) && value as number >= least && value as number <= 65536;
+
 function appName(value: unknown) {
   return typeof value === 'string' && /^[\p{L}\p{N} _.()&+-]{1,60}$/u.test(value) ? value : undefined;
 }
 
 export class RefusedWindow extends Error {}
+/** Windows can't listen for "stop", so the session didn't start. */
+export class DeafSession extends Error {}
 
 export class ScreenReader {
   private previous?: string;
@@ -57,14 +72,16 @@ export class ScreenReader {
     return { app, exe };
   }
 
-  decode(raw: unknown, vision: boolean): Reading {
+  decode(raw: unknown, vision: boolean | PictureSize): Reading {
     if (!raw || typeof raw !== 'object') throw invalid();
-    const { app, exe, items, png } = raw as Record<string, unknown>;
+    const { app, exe, items, png, view } = raw as Record<string, unknown>;
+    const real = typeof vision === 'object', most = real ? pictured : overview;
     const name = appName(app), file = appName(exe);
-    if (Object.keys(raw).length !== 4 || !name || !file || !/\.exe$/i.test(file)
+    if (Object.keys(raw).length !== (real ? 5 : 4) || !name || !file || !/\.exe$/i.test(file)
         || (neverDriven as readonly string[]).includes(file.toLowerCase().replace(/\.exe$/, ''))
         || !Array.isArray(items) || !items.length || items.length > driveLimits.controls
-        || typeof png !== 'string' || png.length > 512_000) throw invalid();
+        || typeof png !== 'string' || png.length > most.characters) throw invalid();
+    let spoken = false as boolean;
     const controls = items.map((item, index): Control => {
       if (!item || typeof item !== 'object') throw invalid();
       const { kind, label, x, y, width, height, focused } = item;
@@ -81,31 +98,56 @@ export class ScreenReader {
         if (!text && label.trim()) control.hidden = true;
       } else if (text) control.label = text;
       else { control.label = kind; control.hidden = true; }
+      if (instructs(label)) {
+        spoken = true;
+        control.label = kind;
+        control.hidden = true;
+      }
+      if (!control.hidden && onFloor(kind, label)) control.guarded = true;
       return control;
     });
-    if (!vision && png === '') return { app: name, exe: file, controls };
+    const found = { app: name, exe: file, controls, ...(spoken && { instructs: true as const }) };
+    if (!vision && png === '') return found;
     if (!/^[A-Za-z0-9+/]+={0,2}$/.test(png)) throw invalid();
     const image = Buffer.from(png, 'base64');
     if (image.length < 24 || image.toString('hex', 0, 8) !== '89504e470d0a1a0a'
-        || [16, 20].some(i => !image.readUInt32BE(i) || image.readUInt32BE(i) > 800)) throw invalid();
+        || [16, 20].some(i => !image.readUInt32BE(i) || image.readUInt32BE(i) > most.edge)) throw invalid();
+    if (real) {
+      if (!view || typeof view !== 'object' || Object.keys(view).length !== 4) throw invalid();
+      const { x, y, width, height } = view as Record<string, unknown>;
+      if (!whole(x, -65536) || !whole(y, -65536) || !whole(width, 1) || !whole(height, 1)) throw invalid();
+      return { ...found, frame: image,
+        view: { x, y, width, height, pictureWidth: image.readUInt32BE(16), pictureHeight: image.readUInt32BE(20) } };
+    }
     const hash = createHash('sha256').update(image).digest('hex');
     const frame = vision && hash !== this.previous ? image : undefined;
     if (vision) this.previous = hash;
-    return { app: name, exe: file, controls, frame };
+    return { ...found, frame };
   }
 }
 
-/** The helper gets only what it needs: the Windows folder and the language for its on-screen captions. */
+/** The helper gets only what it needs: the Windows folder, the language for its on-screen captions and the color of its frame. */
 export function helperEnvironment(): NodeJS.ProcessEnv {
-  return { SystemRoot: process.env.SystemRoot, ORBIT_LANGUAGE: nativeLanguage() };
+  return { SystemRoot: process.env.SystemRoot, ORBIT_LANGUAGE: nativeLanguage(), ORBIT_ACCENT: frameColor() };
+}
+
+/** Opens one program from the Start menu by its exact name. The helper refuses anything that isn't a single, allowed program. */
+export function openStartApp(name: string, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    execFile(helperPath('OrbitDrive.exe'), ['--open-app', name], { windowsHide: true, encoding: 'utf8', maxBuffer: 1024, timeout: 15_000,
+      signal, env: helperEnvironment() }, (error, output) => {
+      if (error || output.trim() !== '{"opened":true}') reject(invalid());
+      else resolve();
+    });
+  });
 }
 
 // One short-lived child per explicit session. No filesystem or chat history is involved.
 export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (reason?: 'pause') => void = () => {},
-  app = 'any', dry: boolean | 'guide' | 'semantic' | 'guide-voice' = true, apps: () => DriveApps = () => ({ only: [], never: [] })) {
+  app = 'any', dry: boolean | 'guide' | 'semantic' | 'guide-voice' = true, apps: () => DriveApps = () => ({ only: [], never: [] }), listen = false) {
   if (!enabled || signal.aborted || process.platform !== 'win32' || (app !== 'any' && !appName(app))) throw invalid();
   const preview = dry === true || dry === 'guide' || dry === 'guide-voice';
-  const child = spawn(helperPath('OrbitDrive.exe'), ['--session', app, typeof dry === 'string' ? dry : dry ? 'preview' : 'input'], {
+  const child = spawn(helperPath('OrbitDrive.exe'), ['--session', app, typeof dry === 'string' ? dry : dry ? 'preview' : 'input', ...(listen && !preview ? ['listen'] : [])], {
     windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], env: helperEnvironment(),
   });
   const reader = new ScreenReader();
@@ -116,18 +158,24 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
   let paused = false;
   let pauseTimeout: NodeJS.Timeout | undefined;
   let current: Reading | undefined;
+  // The reading behind the step that just ran, until something else is asked of the helper.
+  let settled: Reading | undefined;
   function close() {
     if (closed) return;
     closed = true;
     clearTimeout(timeout);
     signal.removeEventListener('abort', close);
-    current = undefined;
+    current = settled = undefined;
     clearTimeout(pauseTimeout);
     child.kill();
+    hear(false);
     pending?.reject(invalid());
     pending = undefined;
     buffer = '';
   }
+  // Nothing is read before Windows says that it hears.
+  let hear: (heard: boolean) => void = () => {};
+  const listening = listen && !preview ? new Promise<boolean>(resolve => { hear = resolve; }) : Promise.resolve(true);
   signal.addEventListener('abort', close, { once: true });
   function lost() {
     if (!closed) {
@@ -139,18 +187,23 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
   child.stdin.on('error', lost);
   child.stdout.on('error', lost).setEncoding('utf8').on('data', (chunk: string) => {
     buffer += chunk;
-    if (buffer.length > 600_000) return lost();
+    if (buffer.length > 5_500_000) return lost();
     while (!closed && buffer.includes('\n')) {
       const end = buffer.indexOf('\n');
       try {
         const reply = JSON.parse(buffer.slice(0, end));
         buffer = buffer.slice(end + 1);
+        if (typeof reply?.listening === 'boolean') {
+          if (!listen || Object.keys(reply).length !== 1) return lost();
+          hear(reply.listening);
+          continue;
+        }
         if (reply?.paused === true) {
           if (preview || paused || Object.keys(reply).length !== 1) return lost();
           clearTimeout(pauseTimeout);
           clearTimeout(timeout);
           paused = true;
-          current = undefined;
+          current = settled = undefined;
           pending?.reject(invalid());
           pending = undefined;
           interrupt('pause');
@@ -173,6 +226,21 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
   }
   return {
     close,
+    /** Whether "stop" can be said aloud. True at once if nobody asked for that. */
+    listening: () => listening,
+    /** Names the app in the foreground. No control is read. */
+    async identify() {
+      current = settled = undefined;
+      try {
+        const found = reader.identify(await request('identify', 10_000), apps());
+        if (closed || paused || signal.aborted) throw invalid();
+        return found;
+      } catch (error) {
+        if (!paused) close();
+        if (error instanceof RefusedWindow) throw error;
+        throw invalid();
+      }
+    },
     pause() {
       if (preview || closed || paused || signal.aborted) throw invalid();
       current = undefined;
@@ -185,14 +253,16 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
       if (closed || JSON.stringify(reply) !== '{"resumed":true}') { close(); throw invalid(); }
       paused = false;
     },
-    async read(vision: boolean) {
-      current = undefined;
+    /** `true` reads the masked overview. A size reads a picture of the window itself, with private parts blacked out. */
+    async read(vision: boolean | PictureSize) {
+      current = settled = undefined;
       if (dry === 'semantic' && vision) throw invalid();
       try {
         const identity = reader.identify(await request('identify', 10_000), apps());
         if (closed || paused || signal.aborted) throw invalid();
         // Large windows such as web pages can take a few seconds to read twice.
-        const raw = await request(vision ? 'read-image' : 'read', 20_000);
+        const raw = await request(typeof vision === 'object' ? 'read-window ' + vision.edge + ' ' + vision.kilopixels
+          : vision ? 'read-image' : 'read', 20_000);
         if (closed || paused) throw invalid();
         current = reader.decode(raw, vision);
         if (identity.app !== current.app || identity.exe !== current.exe || !appAllowed(current, apps())) throw invalid();
@@ -217,14 +287,34 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
       close();
       throw invalid();
     },
+    /** The same reading again if the window still has the same controls after a step, or undefined if it changed. */
+    async again() {
+      const last = settled;
+      settled = undefined;
+      if (preview || dry === 'semantic' || !last || !appAllowed(last, apps())) throw invalid();
+      const reply = await request('again', 20_000);
+      try {
+        if (closed || paused || signal.aborted || !reply || typeof reply !== 'object' || Object.keys(reply).length !== 2) throw invalid();
+        const { same, focus } = reply as { same: unknown; focus: unknown };
+        if (typeof same !== 'boolean' || !Number.isSafeInteger(focus) || (focus as number) < 0 || (focus as number) > last.controls.length) throw invalid();
+        if (!same) return undefined;
+        current = { ...last, frame: undefined, controls: last.controls.map(item => ({ ...item, focused: item.id === focus })) };
+        return current;
+      } catch { close(); throw invalid(); }
+    },
+    /** Runs one step, or answers `changed` without input when the window no longer matches the reading. */
     async execute(action: Action, askEach: boolean) {
       if (preview || !current || !appAllowed(current, apps()) || action.op === 'done') throw invalid();
       const step = dry === 'semantic' ? reviewSemantic(current, action) : review(current, action, askEach);
-      current = undefined;
-      const result = await request((step.ask ? 'ask ' : 'auto ') + step.line, 35_000);
+      const acted = current;
+      current = settled = undefined;
+      const result = await request({ run: 'auto ', count: 'count ', key: 'ask ' }[step.level] + step.line, 35_000);
       try {
         if (closed || paused || signal.aborted) throw invalid();
-        return decodeNativeTiming(result);
+        if (JSON.stringify(result) === '{"changed":true}') return 'changed' as const;
+        const timing = decodeNativeTiming(result);
+        settled = acted;
+        return timing;
       } catch { close(); throw invalid(); }
     },
   };

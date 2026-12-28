@@ -5,7 +5,15 @@ import ts from 'typescript';
 import { button, run, stats, visible } from './launch.mjs';
 import longChat from './long-chat.cjs';
 import { diagrams } from './diagrams.mjs';
+import { visuals } from './visuals.mjs';
 import { firstRun } from './first-run.mjs';
+import { motion } from './motion.mjs';
+import { shortcuts } from './shortcuts.mjs';
+import { tooltips } from './tooltips.mjs';
+import { modes } from './modes.mjs';
+import { approvals } from './approvals.mjs';
+import { plans } from './plans.mjs';
+import { changes } from './changes.mjs';
 
 // This is a source precondition, not a native-dialog test. If main starts handling
 // the decode error differently, the fixture must not silently keep the #262 guard current.
@@ -95,9 +103,9 @@ assertBackupErrorHandoff(await readFile(resolve('src/main/index.ts'),'utf8'),
   await readFile(resolve('src/main/library-file-import-problem.ts'),'utf8'));
 
 async function setupAndChat(client,page){
-  await page.locator('[data-route="local"]').click();
+  await page.locator('[data-route="pc"]').click();
   await page.locator('[data-provider]').selectOption('lmstudio');
-  await button(page,'Test connection').click();
+  await button(page,'Test model').click();
   await visible(page.getByText('The in-process model is ready.',{exact:true}));
   await button(page,'Start chatting').click();
   const box=page.locator('#message-box');
@@ -108,6 +116,9 @@ async function setupAndChat(client,page){
   await visible(page.getByText(answer,{exact:true}));
   await page.locator('.share-menu summary').click(); await button(page,'Copy share code').click();
   await visible(page.getByText('Copied',{exact:true}).first());
+  // The menu says it in its own row, then closes.
+  await visible(page.locator('.share-menu .flyout').getByRole('button',{name:'Copied'})); assert.equal(await page.locator('.toast').count(),0);
+  await page.locator('.share-menu .flyout').waitFor({state:'hidden'});
   const {clipboard,calls}=await stats(client);
   assert.deepEqual(calls.filter(x=>['testConnection','saveConnection','send','copyChatCode'].includes(x)),['testConnection','saveConnection','send','copyChatCode']);
   const prefix='orbit-chat:v1:'; assert.ok(clipboard.startsWith(prefix));
@@ -132,10 +143,10 @@ async function setupAndChat(client,page){
   await languages(client,page);
 }
 async function setupThenPhone(client,page){
-  await page.locator('[data-route="local"]').click();
+  await page.locator('[data-route="pc"]').click();
   await page.locator('[data-provider]').selectOption('lmstudio');
   assert.equal(await button(page,'Pair your phone').count(),0,'Pairing is offered only after the model answers');
-  await button(page,'Test connection').click();
+  await button(page,'Test model').click();
   await button(page,'Pair your phone').click();
   await visible(page.getByRole('heading',{name:'Phone',exact:true}));
   await visible(page.getByText('No phones are paired.',{exact:true}));
@@ -160,13 +171,13 @@ async function languages(client,page){
   assert.deepEqual((await stats(client)).languages.slice(-2),['zh-CN','en']);
 }
 async function summaryLocale(client,page){
-  await page.getByRole('button',{name:/^Museum notes /}).click();
-  const summary=page.locator('.summary-notice summary');
-  assert.equal(await summary.innerText(),'Earlier work summarized, 1 message');
+  await page.locator('.chat-history-title[title="Museum notes"]').click();
+  const summary=page.locator('.summary-notice summary'),title=page.locator('.summary-title');
+  assert.equal(await title.innerText(),'Earlier messages summarized');
   await button(page,'Settings').click();
   await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('zh-CN');
   await button(page,'关闭设置').click();
-  assert.equal(await summary.innerText(),'此前的工作已整理为摘要，共 1 条消息');
+  assert.equal(await title.innerText(),'较早的消息已整理为摘要');
   await summary.click();
   await visible(page.getByText('The museum visit starts in the courtyard.',{exact:true}));
   assert.equal((await stats(client)).calls.includes('send'),false);
@@ -275,12 +286,18 @@ async function createFails(client,page){
 async function queueReturned(client,page){
   const question='Which room has the sundial?', box=page.locator('#message-box');
   const reopen=async ()=>{ await page.reload(); await button(page,'Museum tour').first().click(); await visible(box); await page.waitForTimeout(1500); };
-  // Refused before anything was sent: the text waits in the message box, also after reopening.
-  await page.waitForFunction(text=>document.querySelector('#message-box')?.value===text,question);
+  // Refused before anything was sent: it stays in the queue and waits for the owner, also after reopening.
+  const row=page.locator('.queue-strip li');
+  await visible(row.getByText('Not sent'));
   await visible(page.getByText('Choose a workspace folder first.'));
   await reopen();
-  assert.equal(await box.inputValue(),question,'Reopening must keep the text');
+  await visible(row.getByText('Not sent'));
   assert.equal(await sent(client),1,'Reopening must not send a follow-up that came back');
+  await row.getByRole('button',{name:'Edit'}).click();
+  await page.waitForFunction(text=>document.querySelector('#message-box')?.value===text,question);
+  assert.equal(await row.count(),0);
+  await reopen();
+  assert.equal(await box.inputValue(),question,'Reopening must keep the text');
   await box.press('Enter');
   await visible(page.getByText('The sundial is in room 7.',{exact:true}));
   await reopen();
@@ -288,10 +305,41 @@ async function queueReturned(client,page){
   assert.equal(await sent(client),2,'Sent by hand once, so never again on its own');
 }
 async function queueSaveFailure(client,page){
-  // The queued follow-up is sent on its own. Its question comes back to the composer when Orbit gives up on it.
-  await page.waitForFunction(()=>document.querySelector('#message-box')?.value==='Which room has the sundial?');
+  // The queued follow-up is sent on its own. It goes back to the queue when Orbit gives up on it.
+  await visible(page.locator('.queue-strip li').getByText('Not sent'));
   await visible(page.getByText('Orbit could not save the reply.'));
+  await page.waitForTimeout(1500);
   assert.equal(await sent(client),1,'A follow-up that was already sent must never be sent again on its own');
+}
+async function queueStrip(client,page){
+  const box=page.locator('#message-box'), rows=page.locator('.queue-text');
+  const texts=async ()=>(await stats(client)).texts;
+  const waiting=async list=>{ await page.waitForFunction(n=>document.querySelectorAll('.queue-text').length===n,list.length); assert.deepEqual(await rows.allInnerTexts(),list); };
+  // The empty chat has a message box too, so wait for the saved chat before typing.
+  await button(page,'Museum tour').first().click(); await visible(page.getByText('The map is by the entrance.',{exact:true})); await visible(box);
+  await box.fill('Tell me about the hall.'); await box.press('Enter'); await visible(button(page,'Stop'));
+  for (const text of ['One','Two','Three','Four']) { await box.fill(text); await box.press('Enter'); await page.waitForFunction(()=>document.querySelector('#message-box').value===''); }
+  await waiting(['One','Two','Three']);
+  assert.ok((await page.locator('.queue-strip').boundingBox()).height<=112);
+  await button(page,'1 more').click(); await waiting(['One','Two','Three','Four']);
+  assert.ok((await page.locator('.queue-strip').boundingBox()).height<=112);
+  // The Up arrow takes the last one back, and the row's own buttons work on that row.
+  await box.press('ArrowUp'); await page.waitForFunction(()=>document.querySelector('#message-box').value==='Four');
+  await waiting(['One','Two','Three']);
+  await page.locator('.queue-strip li').nth(1).getByRole('button',{name:'Remove'}).click(); await waiting(['One','Three']);
+  assert.deepEqual(await texts(),['Tell me about the hall.']);
+  // Send now stops the reply, goes first, and the rest follows on its own.
+  await box.press('Control+Enter');
+  await visible(page.getByText('Answer to: Three',{exact:true}));
+  assert.deepEqual(await texts(),['Tell me about the hall.','Four','One','Three']);
+  assert.equal(await page.locator('.queue-strip').count(),0);
+  // Stop leaves what waits alone until the owner sends it.
+  await box.fill('Tell me about the hall.'); await box.press('Enter'); await visible(button(page,'Stop'));
+  await box.fill('Later'); await box.press('Enter'); await waiting(['Later']);
+  await button(page,'Stop').click(); await button(page,'Send message').waitFor(); await page.waitForTimeout(500);
+  await waiting(['Later']);
+  await page.locator('.queue-strip').getByRole('button',{name:'Send now'}).click();
+  await visible(page.getByText('Answer to: Later',{exact:true}));
 }
 const snapshot = client => client.evaluate(({app}) => app.flowProbe.threadSnapshot());
 async function backupImport(client, page) {
@@ -397,7 +445,7 @@ async function picture(client,page){
   await dialog.getByLabel('Shape').selectOption('wide');
   await dialog.getByLabel('Detail').selectOption('medium');
   await button(dialog,'Make picture').dblclick();
-  await visible(page.getByText('The service refused to make this picture.',{exact:false}));
+  await visible(page.getByText('The provider refused to make this picture.',{exact:false}));
   assert.equal((await sent()).length,1,'A double click must send one request');
   await shot('picture-refused');
 
@@ -408,6 +456,7 @@ async function picture(client,page){
   assert.equal(await dialog.getByLabel('Shape').inputValue(),'wide');
   await button(dialog,'Make picture').click();
   await visible(page.getByAltText('Picture made from your description'));
+  await visible(page.getByText('Illustration made by AI', { exact: true }));
   const [one,two]=await sent();
   assert.deepEqual(two,{...one,replaces:'picture-1'});
   assert.equal(one.nanoUsd,33975000);
@@ -416,8 +465,73 @@ async function picture(client,page){
   await visible(page.getByRole('dialog',{name:'Picture.png',exact:true}));
 }
 
+/** The code that reads aloud loads on the first click, and a second click stops it. */
+async function readAloud(client,page){
+  await page.evaluate(()=>{
+    window.spoken=[];
+    const synthesis={speaking:false,getVoices:()=>[{name:'Museum guide',lang:'en-US',localService:true}],speak:item=>window.spoken.push(item.text),cancel:()=>window.spoken.push('cancel')};
+    Object.defineProperty(window,'speechSynthesis',{configurable:true,value:synthesis});
+    window.SpeechSynthesisUtterance=class { constructor(text){this.text=text;} };
+  });
+  await page.getByRole('button',{name:'Observatory reading log',exact:true}).click();
+  const reply=page.locator('[data-message-id="observation-1000"]');
+  await visible(reply);
+  await reply.hover();
+  await button(reply,'Read aloud').click();
+  await visible(button(reply,'Stop reading'));
+  await page.waitForFunction(()=>window.spoken.some(text=>text!=='cancel'));
+  await button(reply,'Stop reading').click();
+  await visible(button(reply,'Read aloud'));
+  assert.deepEqual(await page.evaluate(()=>window.spoken),['cancel','Observation 1000: The notes are in the north gallery.\nThe map is next to the telescope.','cancel']);
+  // Stopped before the code has loaded or right after: nothing is read later.
+  await page.evaluate(()=>{ window.spoken=[]; });
+  await button(reply,'Read aloud').dblclick();
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(()=>window.spoken.at(-1)),'cancel');
+}
+
+/** Each place has its own right-click menu: a field, a link, a picture, a chat and a message. */
+async function rightClicks(client,page){
+  const on=async (target,choose)=>{
+    await client.evaluate(({app},label)=>app.flowProbe.choose(label),choose);
+    await target.click({button:'right'});
+    for (let tries=0;tries<100;tries++) { const {menu}=await stats(client); if (menu) return menu; await page.waitForTimeout(20); }
+    throw new Error('No menu opened');
+  };
+  const row=page.locator('.chat-history-row').first();
+  await button(page,'Garden plan').click({button:'right'});
+  await visible(row.getByRole('button',{name:'Rename',exact:true}));
+  for (const name of ['Pin','Archive','Delete']) await visible(row.getByRole('button',{name,exact:true}));
+  await page.keyboard.press('Escape');
+  await button(page,'Garden plan').click();
+  const asked=page.locator('[data-message-id=asked]'), answered=page.locator('[data-message-id=answered]');
+  await visible(answered.getByText('ferns',{exact:true}));
+  assert.deepEqual(await on(page.locator('#message-box')),['Cut','Copy','Paste','Select all']);
+  assert.deepEqual(await on(answered.getByText('Fern guide')),['Copy link','Open link']);
+  assert.deepEqual(await on(asked.locator('img')),['Copy image','Save image']);
+  assert.deepEqual(await on(asked.locator('.user-bubble'),'Copy text'),['Copy text','Copy as Markdown','-','Rewind','Fork chat']);
+  assert.equal((await stats(client)).clipboard,'What grows in **shade**?','A question is copied as it was typed');
+  assert.deepEqual(await on(answered.locator('p'),'Copy text'),['Copy text','Copy as Markdown','-','Fork chat']);
+  await page.waitForTimeout(300);
+  assert.equal((await stats(client)).clipboard,'Plant ferns first.\n\n- Fern guide');
+  await on(answered.locator('p'),'Copy as Markdown');
+  await page.waitForTimeout(100);
+  assert.match((await stats(client)).clipboard,/\*\*ferns\*\*/);
+  await answered.locator('p').selectText();
+  assert.deepEqual(await on(answered.locator('p')),['Copy'],'Selected words can be copied on their own');
+  await page.evaluate(()=>getSelection().removeAllRanges());
+  await on(asked.locator('.user-bubble'),'Rewind');
+  await visible(asked.locator('.rewind-menu .flyout'));
+  await page.keyboard.press('Escape');
+  await on(answered.locator('p'),'Fork chat');
+  await visible(page.locator('.chat-history-row.active').getByText('Garden plan copy',{exact:true}));
+}
+
 await run('diagrams',diagrams);
+await run('diagrams',visuals);
 console.log('Diagrams and math passed in both themes, offline.');
+await run('accessibility',motion);
+console.log('Motion passed: it plays, never holds up a click, and stops when asked.');
 // Fresh processes, storage and provider state on every pass. A failed pass is never retried.
 for(let pass=1;pass<=3;pass++){
   await run('app',setupAndChat);
@@ -432,8 +546,17 @@ for(let pass=1;pass<=3;pass++){
   await run('create-fails',createFails);
   await run('queue-save-failure',queueSaveFailure);
   await run('queue-returned',queueReturned);
+  await run('queue',queueStrip);
   await run('backup-import',backupImport);
   await run('long-chat',longChat.verifyLongChat);
+  await run('long-chat',readAloud);
+  await run('context-menu',rightClicks);
+  await run('shortcuts',shortcuts);
+  await run('shortcuts',tooltips);
+  await run('modes',modes);
+  await run('approvals',approvals);
+  await run('plans',plans);
+  await run('changes',changes);
   await run('picture',picture);
   console.log('Desktop UI flows passed: '+pass+'/3');
 }

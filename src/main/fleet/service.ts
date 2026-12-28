@@ -1,10 +1,13 @@
+import { needKind } from '../../fleet-needs';
+import { dirname, relative, sep } from 'node:path';
 import { browseTool, browserActionTool, toolDefinitions } from '../tools';
 import { randomUUID } from 'node:crypto';
+import { mkdir, realpath } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 import { isKeylessProvider, isLocalProvider, keyedConnections, presets, type Connection, type Message, type ProviderKind, type ReplyUsage } from '../../shared';
 import type { FleetAccess, FleetAccessRequest } from '../../fleet-access';
-import { agentKept, budgetFromHours, fleetLimits, spendCapFromUsd, type FleetAgentChoice, type FleetHistoryWarning, type FleetSavedKey, type FleetSchedule, type FleetSnapshot, type FleetTask } from '../../fleet-types';
-import { probeLocalModels, streamChat, providerBinding, providerUrl } from '../provider';
+import { agentKept, budgetFromHours, environmentLimits, fleetLimits, spendCapFromUsd, type FleetAgentChoice, type FleetEnvironment, type FleetHistoryWarning, type FleetSavedKey, type FleetSchedule, type FleetSnapshot, type FleetTask } from '../../fleet-types';
+import { probeLocalModels, signedFor, streamChat, providerBinding, providerUrl } from '../provider';
 import { maskKey } from '../storage';
 import { Fleet, observe, type CreateTaskInput, type TurnRequest, type TurnResult } from './fleet';
 import { classifyStatus, KeyPool, fingerprintOf, parseKeyLines, type Lease, type PoolRecord } from './keys';
@@ -12,13 +15,15 @@ import type { LeadModel } from '../../fleet-lead';
 import { sandboxedChecks } from './lead-check';
 import { LeadEngine, type LeadAskError, type LeadHold, type LeadMessage, type LeadReply } from './lead-engine';
 import { FleetStore } from './store';
+import { ServerFolder } from './ssh';
+import { emptyEnvironment, Environments, readEnvironment, taskVariables } from './environment';
 import { WorkerPorts } from './runtime';
-import { autonomyOf, executeApproval, openFolder, fleetRules, fleetToolNames, runStep, runtimeRules, type FleetBrowser } from './steps';
+import { autonomyOf, executeApproval, noteEdit, openFolder, serverCommandTool, fleetRules, fleetToolNames, runStep, runtimeRules, type FleetBrowser } from './steps';
 import { browseNote } from '../browse';
 import { FleetBrowsers } from './browser-lifetime';
 import { matchesPageReview, pageProposal } from '../page-scope';
 import type { PageReader } from '../read-page';
-import { clearSandbox } from '../sandbox';
+import { clearSandbox, prepareSandbox, sandboxData } from '../sandbox';
 import { Workspace } from '../workspace';
 import { limitReply, replyPrice, type ChatBody } from './reply-limit';
 import { costField, refused, turnCostMicros } from './spend';
@@ -27,10 +32,13 @@ import { GoalReview } from './goal-review';
 import { fleetAccess } from './run-access';
 import { draftGoalPlan } from './goal-planner';
 import { availableForGoal, GoalRun } from './goal-run';
-import { createWorktree, finishWorktree } from './worktree';
-import { agentCommand, agentLimits, claudeId, listAgents, readAgent, type SavedAgent } from './agents';
+import { copiesFolder, copiesKept, createWorktree, finishWorktree, putAwayWorktree, restoreWorktree } from './worktree';
+import { agentCommand, agentLimits, claudeId, codexId, listAgents, readAgent, type SavedAgent } from './agents';
 import { agentChanges, headOf, runAgent } from './agent-run';
+import { FleetNotices, type Notice } from '../notices';
+import type { NoticeTarget } from '../../shared';
 import { runClaude } from './claude';
+import { execOnly, runCodex } from './codex';
 import { createSchedule, dueAction, maxSchedules, nextRun, readRepeat, recordRun, type ScheduleInput } from './schedules';
 
 /** Providers that take a pasted API key. Local servers need no key, so they are not pooled. */
@@ -49,7 +57,10 @@ export interface FleetServiceOptions {
   userData: string;
   secrets: SecretStore;
   onChange?: () => void;
-  onFinished?: () => void;
+  /** A task is done, or waits for the owner. */
+  onNotice?: (notice: Notice) => void;
+  /** The thing a task waited for was answered, here or on the phone. */
+  onAnswered?: (target: NoticeTarget) => void;
   onError?: (error: unknown) => void;
   /** Orbit's version, which an agent is told when it starts. */
   version?: string;
@@ -96,7 +107,9 @@ function isPooled(value: unknown): value is PooledProvider {
  * Connects the key pool, the fleet and saved storage to the app. The renderer talks to it
  * through IPC; the secrets go through encrypted storage, and the fleet's files hold metadata only.
  */
-const needsKey = 'This agent needs an Anthropic key. Add one in Keys, then try again.';
+/** The task's folder inside its copy, with forward slashes. */
+const innerOf = async (task: FleetTask) => relative(await realpath(task.worktree!.root), await realpath(task.workspace!)).split(sep).join('/');
+const needsKey = 'This agent needs an Anthropic key. Add one in Settings, under Fleet keys, then try again.';
 export class FleetService {
   readonly #store: FleetStore;
   readonly #userData: string;
@@ -122,9 +135,14 @@ export class FleetService {
   #checking?: Promise<void>;
   readonly #starting = new Map<string, Promise<void>>();
   readonly #closing = new Set<string>();
+  #tidying: Promise<void> = Promise.resolve();
+  #disposed = false;
   readonly #ports = new WorkerPorts();
   readonly #version: string;
   #agents: SavedAgent[] = [];
+  #projects: Record<string, FleetEnvironment> = {};
+  readonly #environments: Environments;
+  readonly #notices: FleetNotices;
   readonly #now: () => number;
 
   constructor(options: FleetServiceOptions) {
@@ -139,20 +157,34 @@ export class FleetService {
     this.#onChange = () => observe(options.onChange, this.#onError);
     this.#now = options.now ?? Date.now;
     this.#version = options.version ?? '0';
+    this.#environments = new Environments({
+      project: task => this.#projects[task.worktree?.source ?? ''],
+      sandbox: async task => ({ ...await prepareSandbox(this.#userData, task.workspace!, task.workspaceId), copy: true, port: await this.#port(task.id), variables: await this.#variables(task) }),
+      changed: task => this.#fleet.touched(task),
+    });
     this.#fleet = new Fleet({
+      prepare: (task, signal, alive) => this.#environments.ready(task, signal, alive),
       pool: this.#pool,
       runTurn: request => this.#runTurn(request),
       persist: task => this.#enqueue(() => this.#store.saveTask(task).then(() => this.#updatePool())).then(() => undefined),
       forget: id => this.#enqueue(() => this.#store.deleteTask(id)).then(() => undefined),
       onError: this.#onError,
-      onFinished: options.onFinished,
+      onFinished: task => { this.#notices.done(task); void this.putAwayCopies(); },
     });
+    this.#notices = new FleetNotices(id => this.#fleet.task(id), notice => observe(() => options.onNotice?.(notice), this.#onError),
+      target => observe(() => options.onAnswered?.(target), this.#onError));
     this.goalReview = new GoalReview(() => availableForGoal(this.#fleet), () => probeLocalModels('lmstudio'), this.#now);
     this.#goalRun = new GoalRun(this.#fleet, this.#userData, id => this.#store.markGoal(id), this.#onChange);
     this.lead = new LeadEngine({ fleet: this.#fleet, directory: this.#userData, changed: this.#onChange, onError: this.#onError, now: this.#now, checks: sandboxedChecks(this.#userData, () => this.#port('lead-check')),
       approve: (id, approvalId) => this.approve(id, approvalId, true),
       ask: (...request) => this.#askLead(...request), elsewhere: use => checkCloud(use.provider, use.model) });
     this.#fleet.subscribe(() => {
+      this.#notices.observe(this.#fleet.all);
+      for (const id of this.#environments.active) {
+        const task = this.#fleet.task(id);
+        // A task that only waits for an answer goes on with the same services.
+        if (!task || ['stopped', 'paused', 'done'].includes(task.status) || task.status === 'needs-attention' && !task.approval && !task.question) void this.#environments.stop(task ?? { id });
+      }
       this.#browsers.releaseEnded(id => this.#fleet.task(id));
       for (const id of this.#pages.keys()) {
         const task = this.#fleet.task(id);
@@ -173,14 +205,17 @@ export class FleetService {
     if (interrupted) this.#goalRun.interrupted(interrupted);
     const history = await this.#store.loadTaskHistory();
     this.#historyWarning = history.warning;
+    this.#notices.load(history.tasks);
     this.#fleet.load(history.tasks);
     this.#schedules = await this.#store.loadSchedules();
     this.#agents = await this.#store.loadAgents();
-    for (const name of ['pool.json', 'schedules.json', 'agents.json'] as const) {
+    this.#projects = await this.#store.loadEnvironments();
+    for (const name of ['pool.json', 'schedules.json', 'agents.json', 'environments.json'] as const) {
       try { this.#store.checkReadable(name); } catch (error) { this.#onError(error); }
     }
     await this.#recoverRuns();
     this.#fleet.start(1000);
+    void this.putAwayCopies();
     await this.lead.load().catch(this.#onError);
     await this.checkSchedules();
     this.#scheduleTimer = setInterval(() => { void this.checkSchedules(); }, 15_000);
@@ -189,18 +224,25 @@ export class FleetService {
   /** Stop scheduling, pause anything running, and wait until the files are written. */
   async dispose() {
     clearInterval(this.#scheduleTimer);
+    this.#disposed = true;
+    await this.#tidying;
     this.goalReview.picked();
     await this.#goalRun.dispose();
     await this.lead.dispose();
     await this.#checking?.catch(() => undefined);
     await Promise.allSettled(this.#starting.values());
     this.#fleet.dispose();
+    this.#notices.close();
     this.#browsers.closeAll();
     this.#pages.clear();
     await this.#fleet.drain().catch(() => undefined);
+    await this.#environments.stopAll(id => this.#fleet.task(id));
     await this.#writes.catch(() => undefined);
     await this.#updatePool().catch(this.#onError);
   }
+
+  /** How many tasks wait for an answer. */
+  get waiting() { return this.#fleet.all.filter(needKind).length; }
 
   snapshot(): FleetSnapshot {
     const snapshot = this.#fleet.snapshot();
@@ -217,8 +259,11 @@ export class FleetService {
   /** What a run could touch if it started now. It opens no file and sends nothing. */
   access(request: FleetAccessRequest): FleetAccess {
     const { full, run } = this.lead.status();
-    return fleetAccess(request, { userData: this.#userData, platform: process.platform, keys: this.#pool.list(),
+    const facts = fleetAccess(request, { userData: this.#userData, platform: process.platform, keys: this.#pool.list(),
       browser: Boolean(this.#browser()), reader: Boolean(this.#pageReader()), full, run });
+    const project = facts.place === 'copy' && 'workspace' in request && request.workspace ? this.#projects[request.workspace] : undefined;
+    const starts = project ? [...project.setup, ...project.services] : [];
+    return { ...facts, ...(starts.length ? { starts } : {}) };
   }
 
   /** Agents the owner can choose. This looks for their programs and starts none of them. */
@@ -236,6 +281,36 @@ export class FleetService {
   async removeAgent(id: unknown) {
     await this.#saveAgents(this.#agents.filter(agent => agent.id !== id));
     return this.agents();
+  }
+
+  async environment(folder: unknown): Promise<FleetEnvironment> {
+    const { directory } = await this.#project(folder);
+    return structuredClone(this.#projects[directory] ?? { setup: [], variables: {}, services: [] });
+  }
+
+  #project(folder: unknown) {
+    if (typeof folder !== 'string' || !folder.trim()) throw new Error('Choose the project folder again.');
+    return Workspace.open(folder.trim());
+  }
+
+  /** `confirm` shows the owner every command that will start by itself. Nothing is read from the project's own files. */
+  async saveEnvironment(folder: unknown, value: unknown, confirm: (environment: FleetEnvironment) => Promise<boolean>): Promise<FleetEnvironment | undefined> {
+    this.#store.checkReadable('environments.json');
+    const { directory } = await this.#project(folder), environment = readEnvironment(value, directory);
+    if ((environment.setup.length || environment.services.length) && !await confirm(environment)) return;
+    const { [directory]: _old, ...others } = this.#projects;
+    // Last in the list is the most recent, so the oldest project is the one forgotten.
+    const projects = Object.fromEntries([...Object.entries(others), ...(emptyEnvironment(environment) ? [] : [[directory, environment] as const])].slice(-environmentLimits.projects));
+    await this.#store.saveEnvironments(projects);
+    this.#projects = projects;
+    return structuredClone(environment);
+  }
+
+  /** The project's variables with this task's own port and folder. */
+  async #variables(task: FleetTask) {
+    const project = this.#projects[task.worktree?.source ?? ''];
+    if (!project || !task.workspaceId) return {};
+    return taskVariables(project, task.id, { port: await this.#port(task.id), data: sandboxData(this.#userData, task.workspaceId) });
   }
 
   async #saveAgents(agents: SavedAgent[]) {
@@ -269,6 +344,7 @@ export class FleetService {
     const readPage = pageProposal(input);
     if (readPage && !this.#pageReader()) throw new Error('Turn on web pages in Settings first.');
     if (typeof input.goal !== 'string' || !input.goal.trim()) throw new Error('Describe the goal before saving the schedule.');
+    if ('server' in input && input.server !== undefined) throw new Error('A task on a server can’t repeat. Choose Run once now.');
     if (input.goal.length > fleetLimits.maxGoalLength) throw new Error(`The goal is longer than ${fleetLimits.maxGoalLength} characters.`);
     const provider = taskProvider(input.provider);
     if (typeof input.model !== 'string' || !input.model.trim() || input.model.length > 256) throw new Error('Enter the model name for this task.');
@@ -499,7 +575,7 @@ export class FleetService {
 
   async createTask(input: { title?: unknown; goal?: unknown; provider?: unknown; model?: unknown; maxTurns?: unknown;
     workspace?: unknown; autonomy?: unknown; confirmedWorkspace?: unknown; budgetHours?: unknown; spendCapUsd?: unknown; separate?: unknown; browse?: unknown; readPage?: unknown;
-    agent?: unknown; agentBill?: unknown }): Promise<FleetTask> {
+    server?: unknown; agent?: unknown; agentBill?: unknown }): Promise<FleetTask> {
     return this.#createTask(input, randomUUID());
   }
 
@@ -507,11 +583,13 @@ export class FleetService {
     if (typeof input.goal !== 'string') throw new Error('Describe the goal before starting the task.');
     const readPage = pageProposal(input);
     if (readPage && !this.#pageReader()) throw new Error('Turn on web pages in Settings first.');
-    const agent = input.agent === undefined ? undefined : await this.#chosenAgent(input);
-    const provider = agent ? 'agent' as const : taskProvider(input.provider);
-    const model = agent ? agent.name : input.model;
+    const worker = input.agent === undefined ? undefined : await this.#chosenAgent(input);
+    const agent = worker === 'exec' ? undefined : worker;
+    const provider = worker === 'exec' ? 'codex' as const : agent ? 'agent' as const : taskProvider(input.provider);
+    const model = worker === 'exec' ? 'default' : agent ? agent.name : input.model;
     if (typeof model !== 'string' || !model.trim() || model.length > 256) throw new Error('Enter the model name for this task.');
     spendCapFromUsd(input.spendCapUsd === '' || input.spendCapUsd === null ? undefined : input.spendCapUsd);
+    const server = input.server === undefined ? undefined : await this.#server(input);
     let workspace: Workspace | undefined;
     if (typeof input.workspace === 'string' && input.workspace.trim()) {
       workspace = await Workspace.open(input.workspace.trim());
@@ -539,6 +617,7 @@ export class FleetService {
       ...(readPage ? { readPage } : {}),
       ...(input.browse === 'ask' || input.browse === 'allow' ? { browse: input.browse } : {}),
       ...(workspace ? { workspace: workspace.directory, workspaceId: workspace.id } : {}),
+      ...(server ? { server } : {}),
       ...(copy ? { worktree: copy.worktree } : {}),
       ...(typeof input.title === 'string' ? { title: input.title } : {}),
       ...(typeof input.maxTurns === 'number' ? { maxTurns: input.maxTurns } : {}),
@@ -553,6 +632,17 @@ export class FleetService {
     }
   }
 
+  /** Connects with the owner's own ssh and finds the folder. Nothing is saved or changed there. */
+  checkServer(host: unknown, path: unknown) { return ServerFolder.open(host, path); }
+
+  /** Only a new task on this PC can name a server: schedules, phones and the lead can't. */
+  #server(input: Parameters<FleetService['createTask']>[0]) {
+    if (input.workspace !== undefined || input.separate !== undefined || input.agent !== undefined || input.readPage !== undefined) throw new Error('A task works in a folder on this PC or on a server, not both.');
+    if (!input.goal || typeof input.goal !== 'string' || !input.goal.trim()) throw new Error('Describe the goal before starting the task.');
+    const { host, path } = (input.server ?? {}) as { host?: unknown; path?: unknown };
+    return ServerFolder.open(host, path);
+  }
+
   /** Only the owner's own choice on this PC gets here: schedules, phones and the lead can't name an agent. */
   async #chosenAgent(input: Parameters<FleetService['createTask']>[0]) {
     const choice = (await this.agents()).find(item => item.id === input.agent);
@@ -561,7 +651,8 @@ export class FleetService {
     if (input.browse !== undefined || input.readPage !== undefined) throw new Error('Orbit’s web pages aren’t available to an agent.');
     const capped = spendCapFromUsd(input.spendCapUsd === '' || input.spendCapUsd === null ? undefined : input.spendCapUsd) !== undefined;
     if (capped && input.agentBill !== true) throw new Error('The spending cap can’t cover this agent. Confirm that its own account pays, or remove the cap.');
-    await agentCommand(choice.id, this.#agents);
+    const command = await agentCommand(choice.id, this.#agents);
+    if (choice.id === codexId && await execOnly(command)) return 'exec' as const;
     if (choice.key && !this.#pool.hasUsableKey('anthropic')) throw new Error(needsKey);
     return { id: choice.id, name: choice.name, ...(choice.key ? { key: true as const } : {}), ...(input.agentBill === true ? { ownBill: true as const } : {}) };
   }
@@ -583,10 +674,12 @@ export class FleetService {
     // The copy has to be the same folder on disk, and not a link to another one.
     const workspace = await openFolder(task);
     const command = await agentCommand(task.agent.id, this.#agents), start = await headOf(root);
-    if (task.agent.key) command.env = { ANTHROPIC_API_KEY: await this.#agentKey() };
+    const port = await this.#port(task.id), data = sandboxData(this.#userData, workspace.id);
+    await mkdir(data, { recursive: true });
+    command.env = { ...await this.#variables(task), ...(port ? { PORT: String(port) } : {}), ORBIT_DATA: data, ...(task.agent.key ? { ANTHROPIC_API_KEY: await this.#agentKey() } : {}) };
     delete task.agent.changed;
     try {
-      const { text, problem } = await (task.agent.id === claudeId ? runClaude : runAgent)({ task: { ...task, workspace: workspace.directory }, command, signal, alive: onProgress, hooks, version: this.#version });
+      const { text, problem } = await (task.agent.id === claudeId ? runClaude : task.agent.id === codexId ? runCodex : runAgent)({ task: { ...task, workspace: workspace.directory }, command, signal, alive: onProgress, hooks, version: this.#version });
       return { text, tokens: 0, ...(problem ? { problem } : {}) };
     } finally {
       // Also after a crash or Stop. A copy that Git can't read is left for the owner.
@@ -607,13 +700,43 @@ export class FleetService {
     if (task.status === 'running' || task.status === 'queued' || task.status === 'waiting-key' || task.approval?.kind === 'agent') throw new Error('Pause or stop the task first.');
     const copy = task.worktree;
     return this.#closeTask(id, async () => {
-      const result = await finishWorktree(copy, task.title, mode);
+      await this.#environments.stop(task);
+      const inner = mode === 'keep' ? await innerOf(task).catch(() => undefined) : undefined, result = await finishWorktree(copy, task.title, mode);
       this.#clearCopy(task);
       this.#fleet.closeWorktree(id, mode === 'keep'
         ? `Work kept on branch ${result.branch}${result.committed ? ', with the last changes committed' : ''}. The separate copy was removed.`
-        : 'The separate copy and its branch were discarded.');
+        : 'The separate copy and its branch were discarded.', inner === undefined ? undefined : { ...copy, inner });
       return result;
     });
+  }
+
+  /** Brings back a copy whose work was kept on its branch. */
+  async restoreCopy(id: unknown) {
+    if (typeof id !== 'string') throw new Error('That task is no longer in the fleet.');
+    const { keptCopy } = this.#fleet.require(id);
+    if (!keptCopy) throw new Error('This task has no copy to restore.');
+    // A saved place outside the copies folder is never made or removed.
+    if (relative(copiesFolder(this.#userData), dirname(keptCopy.root))) throw new Error('This copy was not made on this PC.');
+    await this.#closeTask(id, async () => {
+      this.#fleet.reopenWorktree(id, await Workspace.open(await restoreWorktree(keptCopy, keptCopy.inner)));
+    });
+  }
+
+  /** Keeps the newest copies. An older one goes only when its task is finished and Git holds all of its work. */
+  putAwayCopies(): Promise<void> {
+    return this.#tidying = this.#tidying.then(async () => {
+      const copies = this.#fleet.all.filter(task => task.worktree).sort((a, b) => b.updatedAt - a.updatedAt);
+      for (const task of copies.slice(copiesKept).reverse()) {
+        const copy = task.worktree;
+        if (this.#disposed || !copy || task.status !== 'done' || this.#closing.has(task.id)) continue;
+        await this.#closeTask(task.id, async () => {
+          await this.#environments.stop(task);
+          const inner = await innerOf(task), { branch } = await putAwayWorktree(copy, task.title);
+          this.#clearCopy(task);
+          this.#fleet.closeWorktree(task.id, `Work kept on branch ${branch}. Its copy was put away to make room for newer ones.`, { ...copy, inner });
+        }).catch(() => undefined); // It stays as it is, and the next finished task tries again.
+      }
+    }).catch(this.#onError);
   }
 
   #checkOpen(id: string) {
@@ -663,6 +786,7 @@ export class FleetService {
     if (task.status === 'running' || task.status === 'queued' || task.status === 'waiting-key' || task.approval?.kind === 'agent') this.#fleet.stop(id);
     return this.#closeTask(id, async () => {
       if (task.worktree) {
+        await this.#environments.stop(task);
         await finishWorktree(task.worktree, task.title, 'keep');
         this.#clearCopy(task);
       }
@@ -702,7 +826,18 @@ export class FleetService {
     if (!task.readPage) await checkCloud(kind, task.model);
     const { connection, secret } = await this.#connect(kind, task.model, key, task.effort);
     request.signal.throwIfAborted();
-    const messages: Message[] = request.history.map((item, index) => ({ id: `turn-${index}`, role: item.role, text: item.text }));
+    const messages: Message[] = [];
+    for (const [index, item] of request.history.entries()) {
+      const signed = request.history[index - 1]?.signed;
+      let text = item.text;
+      if (item.role === 'user' && signed?.reply && text.endsWith(signed.reply.nudge) && signedFor(connection, signed.call)) {
+        // Leave guidance and the next instruction in the user turn. Only the result belongs to the call.
+        messages[messages.length - 1].toolCalls = [signed.call];
+        messages.push({ id: 'tool-' + index, role: 'tool', toolId: signed.call.id, text: signed.reply.output });
+        text = text.slice(0, -signed.reply.nudge.length) + signed.reply.instruction;
+      }
+      messages.push({ id: `turn-${index}`, role: item.role, text });
+    }
     if (task.readPage) {
       request.signal.throwIfAborted();
       const text = this.#pages.get(task.id);
@@ -718,9 +853,10 @@ export class FleetService {
     const browser = this.#browsers.forTask(task);
     const allowed = fleetToolNames(task, Boolean(browser));
     const native = allowed.length > 0 && connection.toolProtocol === 'native';
-    const tools = native ? toolDefinitions('act', 5, browser ? [browseTool, browserActionTool] : []).filter(tool => allowed.some(name => name === tool.function.name)) : undefined;
+    const tools = native ? toolDefinitions('act', 5, browser ? [browseTool, browserActionTool] : []).filter(tool => allowed.some(name => name === tool.function.name))
+      .map(tool => task.server && tool.function.name === 'run_command' ? { ...tool, function: { ...tool.function, description: serverCommandTool } } : tool) : undefined;
     const rules = native ? ['Call one tool per turn. Wait for the result before continuing.'] : fleetRules(task, Boolean(browser));
-    const system = [request.system, ...rules, ...runtimeRules(task), ...(browser ? [browseNote] : [])].join('\n\n');
+    const system = [request.system, ...rules, ...runtimeRules(task, Object.keys((task.worktree && this.#projects[task.worktree.source]?.variables) ?? {})), ...(browser ? [browseNote] : [])].join('\n\n');
     let usage: ReplyUsage | undefined;
     const own = lead ? this.lead.model(task.id) : undefined, rate = own?.rate;
     // Without a cap there is nothing to hold money from, and without a price nothing to hold.
@@ -744,7 +880,9 @@ export class FleetService {
     if (task.readPage) return { text: result.content || '', tokens: result.tokens ?? 0, ...costField(costMicros) };
     const step = await runStep({ task, text, calls: result.calls, userData: this.#userData, signal: request.signal, browser,
       beforeEffect: request.beforeEffect });
-    return { ...step, text: step.text ?? text, tokens: result.tokens ?? 0, ...costField(costMicros) };
+    const call = result.calls[0];
+    const signed = call && (step.approval || step.toolResult !== undefined) && signedFor(connection, call);
+    return { ...step, ...(signed ? { signedCall: call } : {}), text: step.text ?? text, tokens: result.tokens ?? 0, ...costField(costMicros) };
   }
 
   async #connect(kind: ProviderKind, model: string, key?: Lease['key'], effort?: Connection['effort']) {
@@ -768,7 +906,7 @@ export class FleetService {
     const signal = AbortSignal.any([stop, AbortSignal.timeout(leadRequestMs)]);
     let lease: Lease | undefined, sent = false;
     while (!isLocalProvider(kind) && !(lease = this.#pool.lease(kind))) {
-      if (!this.#pool.hasUsableKey(kind)) throw askError(new Error(`No enabled key for ${presets[kind].label}. Add a key for this provider in Keys.`), 0);
+      if (!this.#pool.hasUsableKey(kind)) throw askError(new Error(`No enabled key for ${presets[kind].label}. Add one for this provider in Settings, under Fleet keys.`), 0);
       await wait(500, undefined, { signal }).catch(error => { throw askError(error, 0); });
     }
     let usage: ReplyUsage | undefined, served: string | undefined;
@@ -827,14 +965,18 @@ export class FleetService {
     this.#pages.clear();
   }
 
-  /** Answers the change or command waiting on a task. Approved steps run in the background. */
-  approve(id: unknown, approvalId: unknown, approved: unknown) {
+  /** Answers the change or command waiting on a task. Approved steps run in the background. A note goes along with a no. */
+  approve(id: unknown, approvalId: unknown, approved: unknown, note = '') {
     if (typeof id !== 'string') throw new Error('That task is no longer in the fleet.');
     this.#checkOpen(id);
     const approval = this.#fleet.approvalOf(id);
     if (!approval || approval.id !== approvalId) throw new Error('Nothing is waiting for approval on that task.');
     // The agent does it by itself, so Orbit runs nothing here.
-    if (approval.kind === 'agent') return this.#fleet.answerAgent(id, approval.id, approved === true);
+    if (approval.kind === 'agent') {
+      // Agents take only a yes or a no. The note reaches them as guidance once they finish the turn they are in.
+      if (approved !== true && note.trim()) this.#fleet.steer(id, note);
+      return this.#fleet.answerAgent(id, approval.id, approved === true);
+    }
     const task = this.#fleet.require(id);
     const url = task.readPage;
     if (url) {
@@ -854,14 +996,21 @@ export class FleetService {
       return;
     }
     if (approved !== true) {
-      this.#fleet.continueWith(id, 'The owner declined this step. Choose another approach, or finish.');
+      this.#fleet.continueWith(id, note.trim() ? 'The owner declined this step and wrote: ' + note.trim() : 'The owner declined this step. Choose another approach, or finish.');
       return;
     }
     const snapshot = { ...task, approval };
     // Bind before the checkpoint write. A later Settings change invalidates this exact browser instance.
     const browser = approval.kind === 'browse_page' || approval.kind === 'browser_action' ? this.#browsers.forTask(task) : undefined;
-    this.#fleet.runApprovedStep(id, signal => executeApproval(snapshot, approval, this.#userData, signal, browser,
-      task.group && !task.group.lead ? change => this.#goalRun.edits.record(task, change) : undefined, () => this.#port(id)));
+    this.#fleet.runApprovedStep(id, async signal => {
+      // After a restart of Orbit, the services aren't running yet when the owner approves the step that waited.
+      if (approval.kind === 'run_command') try { await this.#environments.ready(task, signal, () => {}); } catch (error) {
+        signal.throwIfAborted();
+        return 'The command did not run. ' + (error instanceof Error ? error.message : '');
+      }
+      return executeApproval(snapshot, approval, this.#userData, signal, browser,
+        change => { noteEdit(task, change); if (task.group && !task.group.lead) this.#goalRun.edits.record(task, change); }, () => this.#port(id), () => this.#variables(task));
+    });
   }
 
   /** A task keeps its port until it ends. The lead's checks run one at a time, so they share one. */

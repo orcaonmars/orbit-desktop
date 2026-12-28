@@ -4,11 +4,14 @@ import { describe, expect, it } from 'vitest';
 import type { Connection, Thread } from '../src/shared';
 import { ChangePreview } from '../src/ui/diff';
 import { BranchArrows, CopyMessage, RetryMenu } from '../src/ui/message-actions';
+import { fleetKeys } from '../src/ui/fleet-shortcuts';
 import ShortcutsSheet from '../src/ui/shortcuts-sheet';
-import { shortcutRows } from '../src/ui/shortcuts';
+import { shortcuts } from '../src/ui/shortcuts';
 import { TaskControls } from '../src/ui/task-controls';
-import { ContextRing, contextLabel, contextPercent, StepStatus } from '../src/ui/utility-panels';
+import { ContextFull, ContextRing, contextPercent, StepStatus } from '../src/ui/utility-panels';
 import { Icon, iconName, Mark, OrbitIndicator, RenderMessage, ThoughtLine } from '../src/ui/visuals';
+
+const shortcutRows = Object.values(shortcuts).flatMap(({ keys, label }) => keys.map(name => [name, label] as const));
 
 const count = (html: string, needle: string) => html.split(needle).length - 1;
 const nothing = () => {};
@@ -58,8 +61,8 @@ describe('ShortcutsSheet', () => {
   it('lists every shortcut once with its keys', () => {
     const html = renderToStaticMarkup(<ShortcutsSheet close={nothing}/>);
     expect(html).toContain('aria-label="Keyboard shortcuts"');
-    expect(count(html, '<kbd>')).toBe(shortcutRows.length);
-    for (const [keys, label] of shortcutRows) expect(html).toContain('<dt>' + label + '</dt><dd><kbd>' + keys + '</kbd></dd>');
+    expect(count(html, '<kbd>')).toBe(shortcutRows.length + Object.keys(fleetKeys).length);
+    for (const { keys, label } of [...Object.values(shortcuts), ...Object.values(fleetKeys)]) expect(html).toContain('<dt>' + label + '</dt><dd>' + keys.map(name => '<kbd>' + name + '</kbd>').join('') + '</dd>');
   });
 });
 
@@ -122,14 +125,14 @@ describe('TaskControls', () => {
     const html = renderToStaticMarkup(<TaskControls thread={thread('plan', { options })} connection={local}
       close={nothing} save={nothing} reads/>);
     expect(html).toContain('<h2>Task controls</h2>');
-    for (const label of ['List files', 'Read files', 'Search files', 'Edit files', 'Write files', 'Run read-only inspections', 'Ask a sub-agent', 'Read a skill', 'Open web pages', 'Click and type on web pages']) {
+    for (const label of ['List files', 'Read files', 'Search files', 'Edit files', 'Write files', 'Run read-only inspections', 'Ask a sub-agent', 'Read a skill', 'Show an interactive visual', 'Open web pages', 'Click and type on web pages']) {
       expect(html).toContain(label);
     }
     expect(count(html, '<option value="deny" selected="">')).toBe(1);
-    // Reads and reading a skill are allowed automatically. A sub-agent sends task context to a provider, so it asks.
-    expect(count(html, '<option value="allow" selected="">')).toBe(4);
+    // Reads, reading a skill and showing a visual are allowed automatically. A sub-agent sends task context to a provider, so it asks.
+    expect(count(html, '<option value="allow" selected="">')).toBe(5);
     expect(html).toMatch(/Ask a sub-agent<select><option value="ask" selected="">/);
-    // Reading a skill changes nothing, so it offers Allow and Deny only.
+    // Reading a skill or showing a visual changes nothing, so they offer Allow and Deny only.
     expect(count(html, '<option value="ask"')).toBe(9);
     // Opening a web page asks each time until the owner allows it.
     expect(html).toMatch(/Open web pages<select><option value="ask" selected="">/);
@@ -147,26 +150,40 @@ describe('TaskControls', () => {
 });
 
 describe('utility panels', () => {
-  it.each([[undefined, 100], [50, 100], [10, 0], [Number.NaN, 100], [10, Infinity]])('hides the meter for %s of %s', (used, limit) => {
+  it.each([[undefined, 100], [0, 100], [10, 0], [Number.NaN, 100], [10, Infinity]])('hides the meter for %s of %s', (used, limit) => {
     expect(contextPercent(used, limit)).toBeUndefined();
     expect(renderToStaticMarkup(<ContextRing used={used} limit={limit}/>)).toBe('');
   });
 
-  it('starts at 51 percent and never passes 100', () => {
-    expect(contextPercent(50.1, 100)).toBe(51);
+  it('shows nothing under half and never passes 100', () => {
+    expect(renderToStaticMarkup(<ContextRing used={49} limit={100} onSummarize={nothing}/>)).toBe('');
     expect(contextPercent(250, 100)).toBe(100);
   });
 
-  it('turns the meter into a summarize button when it can summarize', () => {
-    const button = renderToStaticMarkup(<ContextRing used={90_000} limit={100_000} onSummarize={nothing}/>);
+  it('is a still gray ring with its number, then a warning, then nearly full', () => {
+    const at = (used: number) => renderToStaticMarkup(<ContextRing used={used} limit={200_000}/>);
+    expect(at(124_000)).toContain('title="124k of 200k tokens"');
+    expect(at(124_000)).toContain('aria-label="Context 62% used"');
+    expect(at(124_000)).toContain('stroke="var(--field-line)"');
+    expect(at(124_000)).toContain('stroke-dasharray="62 100"');
+    expect(at(124_000)).toContain('62%');
+    expect(at(158_000)).toContain('class="context-ring"');
+    expect(at(160_000)).toContain('class="context-ring warning"');
+    expect(at(180_000)).toContain('class="context-ring negative"');
+    expect(at(180_000)).not.toContain('accent');
+  });
+
+  it('is a button when it can summarize', () => {
+    const button = renderToStaticMarkup(<ContextRing used={45_200} limit={90_000} onSummarize={nothing}/>);
     expect(button).toContain('<button');
-    expect(button).toContain('About 90,000 of 100,000 tokens used (90%). Orbit summarizes older work at 80%.');
-    expect(button).toContain('stroke="var(--warning)"');
-    const plain = renderToStaticMarkup(<ContextRing used={60_000} limit={100_000}/>);
-    expect(plain).toContain('role="img"');
-    expect(plain).toContain('Older messages may be left out.');
-    expect(plain).toContain('stroke-dasharray="60 100"');
-    expect(contextLabel(1234.6, 5000, 60, false)).toBe('About 1,235 of 5,000 tokens used (60%). Older messages may be left out.');
+    expect(button).toContain('title="45.2k of 90k tokens. Select to summarize older messages."');
+  });
+
+  it('offers a summary here or in a new chat when little room is left', () => {
+    const full = renderToStaticMarkup(<ContextFull summarize={nothing} apart={nothing}/>);
+    for (const text of ['This chat is nearly full', 'Summarize and continue', 'New chat with summary']) expect(full).toContain(text);
+    expect(renderToStaticMarkup(<ContextFull summarize={nothing}/>)).not.toContain('New chat');
+    expect(renderToStaticMarkup(<ContextFull loaded={4096} summarize={nothing}/>)).toContain('longer than the 4.1k tokens the server loaded');
   });
 
   it.each([['approved', 'step-dot positive'], ['failed', 'step-dot negative'], ['interrupted', 'step-dot negative'],
@@ -190,12 +207,13 @@ describe('visuals', () => {
   it('animates the mark only while orbiting and names the indicator state', () => {
     expect(renderToStaticMarkup(<Mark/>)).not.toContain('orbit-dot');
     expect(renderToStaticMarkup(<Mark orbiting/>)).toContain('class="orbit-dot"');
+    // One hairline ellipse and one dot, tilted together.
+    expect(renderToStaticMarkup(<Mark orbiting/>)).toMatch(/<g transform="rotate\(-30 12 12\)"><ellipse [^>]*><\/ellipse><g class="orbit-across">/);
     expect(renderToStaticMarkup(<OrbitIndicator writing/>)).toContain('aria-label="Orbit is writing"');
   });
 
   it('describes how long the model thought', () => {
     expect(renderToStaticMarkup(<ThoughtLine/>)).toBe('');
-    expect(renderToStaticMarkup(<ThoughtLine running/>)).toContain('Thinking');
     expect(renderToStaticMarkup(<ThoughtLine text="hmm" milliseconds={1999}/>)).toContain('Thought for a moment');
     expect(renderToStaticMarkup(<ThoughtLine text="hmm" milliseconds={12_400}/>)).toContain('Thought for 12 seconds');
   });

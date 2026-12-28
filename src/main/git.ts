@@ -24,7 +24,7 @@ export function gitIn(directory: string): Run {
     }, (error, stdout, stderr) => {
       if (!error) return resolve(stdout);
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return reject(new Error('Install Git to see and commit changes here.'));
-      reject(Object.assign(new Error(gitMessage(String(stderr || error.message))), { git: true }));
+      reject(Object.assign(new Error(gitMessage(String(stderr || error.message)), { cause: String(stderr) }), { git: true }));
     });
   });
 }
@@ -95,6 +95,36 @@ export async function gitChanges(directory: string, git = gitIn(directory)): Pro
   ]);
   const files = parseStatus(status, repo.prefix);
   return { repository: true, branch: branch || undefined, files: files.slice(0, maxFiles), ...(files.length > maxFiles ? { truncated: true } : {}) };
+}
+
+const commitId = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
+
+/** The commit a folder is at, or undefined outside a repository, before its first commit and without Git. */
+export async function gitHead(directory: string, git = gitIn(directory)): Promise<string | undefined> {
+  const head = await git(['rev-parse', '--verify', '--quiet', 'HEAD']).then(value => value.trim(), () => '');
+  return commitId.test(head) ? head : undefined;
+}
+
+/**
+ * The files whose committed text is not what it was at the commit noted for each. A commit that is gone, as after
+ * the history was rewritten, can't show that its files are the same, so those count too.
+ */
+export async function committedSince(directory: string, noted: ReadonlyMap<string, string>, git = gitIn(directory)): Promise<string[]> {
+  const head = noted.size ? await gitHead(directory, git) : undefined;
+  if (!head) return [];
+  const byCommit = new Map<string, string[]>();
+  for (const [file, commit] of noted) if (commit !== head) byCommit.set(commit, [...byCommit.get(commit) ?? [], file]);
+  const found: string[] = [];
+  for (const [commit, files] of byCommit) {
+    // In parts, because a Windows command line has a length limit.
+    for (let at = 0; at < files.length; at += 50) {
+      const part = files.slice(at, at + 50);
+      if (!commitId.test(commit)) { found.push(...part); continue; }
+      const names = await git(['--literal-pathspecs', 'diff', '--name-only', '--no-renames', '--no-ext-diff', '--relative', '-z', commit, head, '--', ...part]).catch(() => part.join('\0'));
+      found.push(...names.split('\0').filter(Boolean));
+    }
+  }
+  return found;
 }
 
 function text(bytes: Buffer, label: string) {

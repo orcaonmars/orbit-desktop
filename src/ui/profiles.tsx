@@ -3,27 +3,14 @@ import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { useEffect, useRef, useState } from 'react';
 import { mainProfile, profileLimits, type Profile, type ProfileList, type Reply } from '../shared';
-import { Icon } from './visuals';
+import { ariaKeys } from './shortcuts';
+import { Icon, SettingsRow } from './visuals';
 import { ErrorNote } from './error-note';
+import { showSection } from './settings-focus';
 
 /** What src/main/profiles.ts can refuse, so it reads in the chosen language. */
 export const profileProblems: readonly string[] = [en.profile_problem_name, en.profile_problem_taken, en.profile_problem_gone, en.profile_problem_open, en.profile_problem_count];
 const nameOf = (profile: Profile) => profile.id === mainProfile ? uiText(en.profile_main) : profile.name;
-
-let wanted = false;
-function focusSection() {
-  const title = document.getElementById('settings-profiles');
-  title?.scrollIntoView(); title?.focus({ preventScroll: true });
-  return Boolean(title);
-}
-/** Settings loads on demand. When it isn't open yet, it moves focus here itself once it is. */
-function showSection() { wanted = !focusSection(); }
-/** For Settings as it opens: true when it was opened for this section, which then has focus. */
-export function openedForProfiles() {
-  const mine = wanted;
-  wanted = false;
-  return mine && focusSection();
-}
 
 function useProfiles() {
   const [list, setList] = useState<ProfileList>();
@@ -45,27 +32,30 @@ function useProfiles() {
 }
 
 /** The name at the bottom of the sidebar. One tap opens the list, a second one switches. */
-export function ProfileMenu({ name, manage }: { name: string; manage: () => void }) {
+export function ProfileMenu({ name, manage }: { name?: string; manage: () => void }) {
   const { list, error, busy, run, load } = useProfiles();
   const menu = useRef<HTMLDetailsElement>(null);
   const current = list?.profiles.find(profile => profile.id === list.current);
-  const shown = current && current.id !== mainProfile ? name + ' · ' + current.name : name;
+  // Without a name or a second profile there is nobody to show, so the row is the way to Settings.
+  if (!name && (list?.profiles.length ?? 0) < 2) return <SettingsRow open={manage}/>;
+  const shown = [name, (!name || current?.id !== mainProfile) && current && nameOf(current)].filter(Boolean).join(' · ');
   const close = () => { if (menu.current) menu.current.open = false; };
-  return <details className="profile-menu" ref={menu} onToggle={event => { if (event.currentTarget.open) void load(); }}
+  return <><details className="profile-menu" ref={menu} onToggle={event => { if (event.currentTarget.open) void load(); }}
     onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close(); }}
     onKeyDown={event => {
       if (event.key !== 'Escape' || !menu.current?.open) return;
       event.stopPropagation(); close(); menu.current.querySelector('summary')?.focus();
     }}>
-    <summary title={uiText(en.profile_switch, [shown])}><span className="profile-letter" aria-hidden="true">{name[0].toUpperCase()}</span><span>{shown}</span></summary>
+    <summary title={uiText(en.profile_switch, [shown])}><span className="profile-letter" aria-hidden="true">{shown[0]?.toUpperCase()}</span><span>{shown}</span></summary>
     <div className="flyout" role="group" aria-label={uiText(en.profiles)}>
       {list?.profiles.map(profile => <button key={profile.id} type="button" disabled={busy} aria-current={profile.id === list.current || undefined}
         onClick={() => { if (profile.id === list.current) close(); else void run(() => window.orbit.openProfile(profile.id)); }}>
         <span>{nameOf(profile)}</span>{profile.id === list.current && <Icon name="check" size={16}/>}</button>)}
       {error && <ErrorNote error={error}/>}
-      <button type="button" className="manage-models" onClick={() => { close(); manage(); showSection(); }}><span>{uiText(en.profile_manage)}</span></button>
+      <button type="button" className="manage-models" onClick={() => { close(); manage(); showSection('settings-profiles'); }}><span>{uiText(en.profile_manage)}</span></button>
     </div>
-  </details>;
+  </details>
+  <button className="icon-plain" aria-label={uiText(en.settings)} title={uiText(en.settings)} aria-keyshortcuts={ariaKeys('settings')} onClick={manage}><Icon name="gear" size={18}/></button></>;
 }
 
 export function ProfileSettings() {
@@ -73,7 +63,7 @@ export function ProfileSettings() {
   const [name, setName] = useState('');
   const [edit, setEdit] = useState<Profile>();
   return <section className="setting-card" role="group" aria-labelledby="settings-profiles">
-    <div className="section-label"><span className="section-icon"><Icon name="profile"/></span><div><h2 id="settings-profiles" tabIndex={-1}>{uiText(en.profiles)}</h2>
+    <div className="section-label"><div><h2 id="settings-profiles" tabIndex={-1}>{uiText(en.profiles)}</h2>
       <p>{uiText(en.profiles_note)}</p></div></div>
     <ul className="profile-list">{list?.profiles.map(profile => {
       const label = nameOf(profile), open = profile.id === list.current;

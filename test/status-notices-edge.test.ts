@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fleetWatch, replyWatch, restartNote, retryBaseMs, retryCapMs, retryDelayMs } from '../src/continuity-status';
+import { replyWatch, restartNote, retryBaseMs, retryCapMs, retryDelayMs } from '../src/continuity-status';
 import { historyNotice } from '../src/history-notice';
 import { shouldShowWhatsNew, whatsNewDecision, whatsNewItems } from '../src/whats-new';
 
@@ -37,26 +37,17 @@ describe('continuity status edge cases', () => {
       .toBe('Finished after 3 automatic steps and 2 restarts.');
     expect(replyWatch({ enabled: true, status: 'done', restarts: 1, stallSeconds: 30 })?.detail).toBe('Finished after 1 restart.');
     expect(replyWatch({ enabled: true, status: 'done', pausedAtLimit: true, continuation: 4, stallSeconds: 30 })?.label).toBe('Needs you');
-    expect(replyWatch({ enabled: true, status: 'cancelled', restarts: 1, stallSeconds: 30 })?.label).toBe('Paused');
-  });
-
-  it('maps every fleet status', () => {
-    const statuses = ['queued', 'waiting-key', 'running', 'paused', 'needs-attention', 'done', 'stopped'] as const;
-    const labels = statuses.map(status => fleetWatch(status).label);
-    expect(labels).toEqual(['Watching', 'Watching', 'Watching', 'Paused', 'Needs you', 'Done', 'Paused']);
-    expect(fleetWatch('running', 1).label).toBe('Restarted');
-    expect(fleetWatch('waiting-key').detail).toMatch(/free key/);
-    expect(fleetWatch('needs-attention').tone).toBe('attention');
+    expect(replyWatch({ enabled: true, status: 'cancelled', restarts: 1, stallSeconds: 30 })).toBeUndefined();
   });
 });
 
 describe('history notice edge cases', () => {
   it('prefers the session-only warning over everything else', () => {
-    expect(historyNotice({ unreadable: true, skippedChats: 3, settingsReset: true }, true)).toMatch(/won't be saved/);
+    expect(historyNotice({ unreadable: true, skippedChats: 3, settingsReset: true }, true)).toMatch(/won’t be saved/);
   });
 
   it('words skipped chats in singular and plural with and without reset settings', () => {
-    expect(historyNotice({ skippedChats: 1, settingsReset: false })).toBe("1 saved chat couldn't be read and was left out. A copy is kept on this PC.");
+    expect(historyNotice({ skippedChats: 1, settingsReset: false })).toBe("1 saved chat couldn’t be read and was left out. A copy is kept on this PC.");
     expect(historyNotice({ skippedChats: 2, settingsReset: true })).toMatch(/^2 saved chats .* were left out, and some settings were reset\./);
   });
 

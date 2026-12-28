@@ -8,10 +8,16 @@ import { Icon, RenderMessage } from './visuals';
 /** Reasons come from Orbit's own list. The catalog translates those it knows and leaves the rest as they are. */
 const riskText = (risk: string) => uiText(risk as Parameters<typeof uiText>[0]);
 
+/** What makes a risk matter most, in three words. Orbit's reasons are fixed texts, so their wording decides. */
+export function riskEffect(risks: readonly string[]) {
+  if (risks.some(risk => /^(?:Deletes|Throws away|Force-pushes|Moves the project)/.test(risk))) return en.risk_gone;
+  return risks.some(risk => /^(?:Publishes|Uses the network|Sends)/.test(risk)) ? en.risk_leaves : en.risky;
+}
+
 export function RiskList({ risks }: { risks?: readonly string[] }) {
   if (!risks?.length) return null;
   return <div className="risk-box" role="note" aria-label={uiText(en.why_this_command_is_risky)}>
-    <p className="risk-heading"><span className="risk-label">{uiText(en.risky)}</span>{uiText(en.orbit_asks_twice_before_it_runs_this_command)}</p>
+    <p className="risk-heading"><Icon name="warning" size={16}/><strong>{uiText(riskEffect(risks))}</strong> {uiText(en.orbit_asks_twice_before_it_runs_this_command)}</p>
     <ul>{risks.map(risk => <li key={risk}>{riskText(risk)}</li>)}</ul>
   </div>;
 }
@@ -20,8 +26,8 @@ const stateLabel = { pending: en.l10n_not_started, active: en.l10n_in_progress, 
 
 const roomy = () => typeof matchMedia !== 'function' || !matchMedia('(max-height: 620px)').matches;
 
-/** The checklist folds away once every item is done, so a finished task gives the room back to the reply. */
-export function TodoPanel({ todos }: { todos?: readonly Todo[] }) {
+/** Where the work is: the plan the owner accepted, or the agent's own checklist. It folds away once every item is done, so a finished task gives the room back to the reply. */
+export function TodoPanel({ todos, planned = false }: { todos?: readonly Todo[]; planned?: boolean }) {
   const complete = Boolean(todos?.length) && todos!.every(todo => todo.state === 'done');
   const [expanded, setExpanded] = useState(() => !complete && roomy());
   const completeNow = useRef(complete);
@@ -35,15 +41,16 @@ export function TodoPanel({ todos }: { todos?: readonly Todo[] }) {
   }, []);
   if (!todos?.length) return null;
   const progress = todoProgress(todos);
+  const now = todos.findIndex(todo => todo.state === 'active') + 1 || progress.done;
   const percent = Math.round((progress.done / progress.total) * 100);
-  return <section className="todo-panel" aria-label={uiText(en.task_checklist)}>
+  return <section className="todo-panel" aria-label={uiText(planned ? en.plan : en.task_checklist)}>
     <details open={expanded} onToggle={event => setExpanded(event.currentTarget.open)}>
       <summary>
-        <Icon name="down" size={15}/>
-        <span className="todo-heading">{uiText(en.checklist)}</span>
-        <span className="todo-count">{uiText(en.of_done, progress.done, progress.total)}</span>
+        <span className="todo-heading">{uiText(planned ? en.plan : en.checklist)}</span>
+        <span className="todo-count">· {uiText(en.flow_copy_28, now, progress.total)}</span>
         {progress.active && <span className="todo-current" title={progress.active}>{progress.active}</span>}
-        <span className="todo-meter" role="progressbar" aria-label={uiText(en.checklist_progress)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+        <span className="todo-meter" role="progressbar" aria-label={uiText(en.checklist_progress)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}
+          aria-valuetext={uiText(en.of_done, progress.done, progress.total)}>
           <span style={{ width: percent + '%' }}/>
         </span>
       </summary>
@@ -58,14 +65,16 @@ export function TodoPanel({ todos }: { todos?: readonly Todo[] }) {
   </section>;
 }
 
-export function SummaryNotice({ text, replaced }: { text: string; replaced?: number }) {
-  return <details className="summary-notice">
-    <summary>
-      <span className="summary-rule" aria-hidden="true"/>
-      <span className="summary-title">{replaced === 1 ? uiText(en.earlier_work_summarized_one) : replaced ? uiText(en.earlier_work_summarized_count, replaced) : uiText(en.earlier_work_summarized)}</span>
-      <span className="summary-rule" aria-hidden="true"/>
-    </summary>
-    <p className="muted">{uiText(en.orbit_now_sends_these_notes_to_the_model_in)}</p>
-    <div className="summary-text markdown"><RenderMessage text={text}/></div>
-  </details>;
+/** Where a summary takes over from the messages before it. `originals` is left out when there is nothing before it to show. */
+export function SummaryNotice({ text, originals }: { text: string; originals?: { shown: boolean; toggle: () => void } }) {
+  return <section className="summary-notice" aria-label={uiText(en.context_summarized)}>
+    <div className="summary-line">
+      <span className="summary-title">{uiText(en.context_summarized)}</span>
+      {originals && <button type="button" className="fleet-toggle" aria-expanded={originals.shown} onClick={originals.toggle}>{uiText(originals.shown ? en.context_hide_originals : en.context_show_originals)}</button>}
+    </div>
+    <details><summary>{uiText(en.context_read_summary)}</summary>
+      <p className="muted">{uiText(en.orbit_now_sends_these_notes_to_the_model_in)}</p>
+      <div className="summary-text markdown"><RenderMessage text={text}/></div>
+    </details>
+  </section>;
 }

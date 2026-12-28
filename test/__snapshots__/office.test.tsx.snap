@@ -1,0 +1,118 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a deck > is read whole 1`] = `
+"## 1. Tide pools of the north shore
+
+What four seasons of visits showed
+
+*Welcome everyone and say how the visits were planned.*
+
+## 2. What we wanted to know
+
+- Which pools stay **cool** through the summer
+- How many species each pool holds
+- Whether visitors change the pools
+  - Trampling near the path
+  - Moved stones
+- What to measure next year
+
+## 3. Where and when
+
+Two sites, twelve visits each
+
+**North site**
+
+- Six pools, open to waves
+- Visited on the first Monday
+
+**South site**
+
+- Five pools behind the wall
+- Visited on the third Monday
+
+## 4. Results
+
+## 5. The upper pools warm up first
+
+|  | Upper pools | Lower pools |
+| --- | --- | --- |
+| Mar | 9.1 | 8.8 |
+| Apr | 11.4 | 10.1 |
+| May | 14.8 | 12.2 |
+| Jun | 18.2 | 14.6 |
+| Jul | 21.5 | 16.3 |
+| Aug | 21.1 | 16.9 |
+
+- More than 21 °C in July
+- The lower pools stayed under 17 °C
+
+## 6. Species in each pool
+
+|  | Species |
+| --- | --- |
+| A | 14 |
+| B | 22 |
+| C | 9 |
+| D | 17 |
+
+## 7. What lives there
+
+|  | Share |
+| --- | --- |
+| Snails | 48 |
+| Crabs | 21 |
+| Anemones | 19 |
+| Fish | 12 |
+
+## 8. Readings at noon
+
+| Pool | Water | Depth | Note |
+| --- | --- | --- | --- |
+| A | 14.2 °C | 30 cm | Shaded until ten |
+| B | 13.1 °C | 55 cm | The deepest pool |
+| C | 17.8 °C | 12 cm | Dry at low tide in August |
+| D | 15.0 °C | 41 cm |  |
+
+## 9. 中文小结
+
+- 上层水池在七月超过二十一度
+- 下层水池全年保持凉爽
+- 明年继续测量盐度
+
+## 10. …
+
+> The pool behind the wall never once went dry.
+>
+> Field notes, 12 August"
+`;
+
+exports[`a workbook > is read whole 1`] = `
+"## Costs
+
+| Item | Visits | Price | Cost |
+| --- | --- | --- | --- |
+| Ferry | 24 | 11.5 | \`=B2*C2\` |
+| Bus | 24 | 2.75 | \`=B3*C3\` |
+| Thermometer | 2 | 34 | \`=B4*C4\` |
+| Buckets | 6 | 4.2 | \`=B5*C5\` |
+| Total |  |  | \`=SUM(D2:D5)\` |
+
+## Readings
+
+| Date | Pool | Water °C | Warm? |
+| --- | --- | --- | --- |
+| 2026-03-02 | A | 9.1 | \`=IF(C2>Limits!$B$2,"yes","no")\` |
+| 2026-06-01 | A | 18.2 | \`=IF(C3>Limits!$B$2,"yes","no")\` |
+| 2026-07-06 | B | 16.3 | \`=IF(C4>Limits!$B$2,"yes","no")\` |
+| 2026-08-03 | C | 21.1 | \`=IF(C5>Limits!$B$2,"yes","no")\` |
+
+## Limits
+
+| What | Value |
+| --- | --- |
+| Warm from | 18 |
+| Average water | \`=AVERAGE(Readings!C2:C5)\` |
+| Warm days | \`=COUNTIF(Readings!D:D,"yes")\` |
+| Cost of the ferry | \`=XLOOKUP("Ferry",Costs!A2:A5,Costs!D2:D5)\` |
+| All costs | \`=Costs!D6\` |"
+`;

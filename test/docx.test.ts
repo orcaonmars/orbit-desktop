@@ -47,7 +47,7 @@ it('accepts a maximum-length ZIP comment and checks a standard CRC-32 vector', (
 
 it('requires the exact document entry', () => {
   const bytes = fixtureZip({ 'word/Document.xml': xml });
-  expect(() => inputKind('empty.docx', bytes, false)).toThrow("can't read empty.docx");
+  expect(() => inputKind('empty.docx', bytes, false)).toThrow("can’t read empty.docx");
   expect(() => docxText(bytes)).toThrow('ZIP archive');
 });
 
@@ -122,7 +122,7 @@ it('stores and removes Word files through the message and project attachment flo
       'locked.docx is password-protected. Save a copy without a password and try again.');
     await expect(store.add('blank.docx', fixtureDocx(paragraph('   ')), false)).rejects.toThrow(
       'blank.docx has no text Orbit can read.');
-    await expect(store.add('broken.docx', fixtureDocx('<w:t>'), false)).rejects.toThrow("can't read broken.docx");
+    await expect(store.add('broken.docx', fixtureDocx('<w:t>'), false)).rejects.toThrow("can’t read broken.docx");
     await store.removeChat([file, project]);
     expect(await readdir(join(root, 'attachments'))).toEqual([]);
   } finally {

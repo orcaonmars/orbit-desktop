@@ -73,9 +73,20 @@ export function markBudgetReached(message: Message, thread: Thread, connection?:
   }
 }
 
+/** Continue finishes a stopped reply in place, and only with the model and address that began it. */
+export function markStopped(message: Message, thread: Thread, connection: Connection) {
+  if (thread.mode !== 'chat' || !message.text || message.photoBatch) return;
+  message.model = connection.model;
+  message.budgetSource = budgetSource(thread, connection, message);
+}
+
+/** The reply a click may carry on with: paused at its time budget, or stopped in a chat. */
+export const canResume = (message?: Message) => message?.role === 'assistant' &&
+  Boolean(message.budgetReached ? message.status === 'error' : message.status === 'cancelled' && message.text && message.budgetSource);
+
 export function budgetConnection(data: AppData, thread: Thread) {
   const last = thread.messages.at(-1);
-  if (!last?.budgetReached || !last.budgetSource || !last.model || last.status !== 'error' || last.role !== 'assistant') return;
+  if (!canResume(last) || !last?.budgetSource || !last.model) return;
   const matches = data.connections.filter(item => item.id === thread.connectionId);
   if (matches.length !== 1) return;
   const connection = { ...matches[0], model: last.model };

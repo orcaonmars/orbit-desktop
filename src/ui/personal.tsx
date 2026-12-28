@@ -28,7 +28,7 @@ export function Personal({ data, update }: SettingsProps) {
     finally { setBusy(false); }
   }
   return <section className="setting-card" role="group" aria-labelledby="settings-profile"><div className="section-label">
-    <span className="section-icon"><Icon name="profile"/></span><h2 id="settings-profile">{uiText(en.personal)}</h2></div>
+    <h2 id="settings-profile">{uiText(en.personal)}</h2></div>
     <form className="personal-form" onSubmit={event => { event.preventDefault(); void save(); }}>
       <label>{uiText(en.name)}<input value={fields.name} maxLength={80} onChange={event => setFields({ ...fields, name: event.target.value })}/></label>
       <label>{uiText(en.what_should_orbit_know_about_you)}<textarea value={fields.about} maxLength={1500} rows={3}
@@ -60,7 +60,7 @@ export function Memory({ data, update }: SettingsProps) {
     if (result.ok) update({ ...data, memory: data.memory?.filter(memory => memory.id !== item.id) }); else setError(result.error);
   }
   return <section className="setting-card" role="group" aria-labelledby="settings-memory"><div className="section-label">
-    <span className="section-icon"><Icon name="book"/></span><div><h2 id="settings-memory">{uiText(en.memory)}</h2>
+    <div><h2 id="settings-memory">{uiText(en.memory)}</h2>
     <p>{uiText(en.orbit_uses_these_in_every_chat_only_you_add)}</p></div></div>
     <label className="checkbox"><input type="checkbox" role="switch" checked={Boolean(data.useMemory)}
       disabled={busy} onChange={event => {
@@ -90,7 +90,7 @@ export function ArchivedChats({ chats, unarchive, remove }: {
     finally { setBusy(false); }
   }
   return <section className="setting-card" role="group" aria-labelledby="settings-archive"><div className="section-label">
-    <span className="section-icon"><Icon name="archive"/></span><h2 id="settings-archive">{uiText(en.archived_chats)}</h2></div>
+    <h2 id="settings-archive">{uiText(en.archived_chats)}</h2></div>
     {busy && <p className="muted" role="status">{uiText(en.restoring_chat)}</p>}
     {error && <ErrorNote error={error}/>}
     {chats.map(chat => <div className="archived-chat" key={chat.id}><span>{chat.title}</span>

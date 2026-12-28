@@ -83,7 +83,7 @@ describe('steering a running fleet task', () => {
     for (let index = 0; index < steerLimits.pending; index++) env.fleet.steer(env.id, 'Note ' + index);
     expect(() => env.fleet.steer(env.id, 'One more')).toThrow(/already sent/);
     env.fleet.require(env.id).question = 'Which report format?';
-    expect(() => env.fleet.steer(env.id, 'x')).toThrow(/Answer the task's question/);
+    expect(() => env.fleet.steer(env.id, 'x')).toThrow(/Answer the task’s question/);
     env.fleet.stop(env.id);
     env.fleet.require(env.id).question = undefined;
     expect(() => env.fleet.steer(env.id, 'x')).toThrow(/has ended/);

@@ -21,7 +21,7 @@ export interface AccessContext {
   run?: LeadRunView;
 }
 
-type Worker = Pick<FleetTask, 'workspace' | 'group' | 'autonomy'>;
+type Worker = Pick<FleetTask, 'workspace' | 'server' | 'group' | 'autonomy'>;
 const writes = (task: Worker, browsing = false) => fleetToolNames(task, browsing).includes('write_file');
 /** The worker that the plan or the lead creates for one part. Fleet refuses any other settings for it. */
 const member = (lead: boolean, scope = '', readOnly = false): Worker => ({ workspace: scope || '.', autonomy: lead ? 'auto' : 'review',
@@ -95,15 +95,16 @@ export function fleetAccess(request: FleetAccessRequest, { userData, platform, k
   // Commands start through Windows PowerShell. Nothing else can run them.
   const commands: AccessCommands = platform === 'win32' ? { temp: sandboxTemp(userData) } : 'unavailable';
   if (request.kind === 'task') {
-    const task: Worker = { workspace: request.workspace, autonomy: request.autonomy === 'auto' ? 'auto' : 'review' };
+    const { server } = request, where = server && String(server.host) + ':' + String(server.path);
+    const task: Worker = { workspace: request.workspace, ...(server ? { server: { host: '', path: '', id: '' } } : {}), autonomy: request.autonomy === 'auto' ? 'auto' : 'review' };
     const browsing = browser && Boolean(request.browse) && request.readPage === undefined;
     const tools = fleetToolNames(task, browsing), copy = Boolean(task.workspace && request.separate);
     const models = modelsFor(request.provider, request.model, keys);
     const cap = capFor(() => spendCapFromUsd(request.spendCapUsd), models);
     return {
-      place: !writes(task, browsing) ? 'none' : copy ? 'copy' : 'folder',
-      ...(writes(task, browsing) ? { path: copy ? copiesFolder(userData) : task.workspace, edits: editsWithoutAsking(task) ? 'sensitive' as const : 'ask' as const } : {}),
-      commands: tools.includes('run_command') ? commands : 'none', checks: 'none',
+      place: !writes(task, browsing) ? 'none' : where ? 'server' : copy ? 'copy' : 'folder',
+      ...(writes(task, browsing) ? { path: where ?? (copy ? copiesFolder(userData) : task.workspace), edits: editsWithoutAsking(task) ? 'sensitive' as const : 'ask' as const } : {}),
+      commands: !tools.includes('run_command') ? 'none' : where ? 'server' : commands, checks: 'none',
       web: request.readPage !== undefined ? reader ? 'page' : 'off' : tools.includes('browse_page') ? request.browse === 'allow' ? 'open' : 'ask' : 'off',
       ...(cap ? { cap } : {}), models,
     };

@@ -68,9 +68,10 @@ const act = (input: object) => phone.request('fleet.lead.act', { run: 'run-1', .
 
 it('shows the plan without the path, worker notes or task ids, and approves exactly that plan', async () => {
   expect(await hello()).toMatchObject({ fleetLead: true });
+  run = { ...run!, about: ['Project 2, private-app: not started yet'] };
   const view = (await get())!;
   expect(view).toMatchObject({ run: 'run-1', folder: 'Receipts', revision: 'plan-1', capUsd: 2, spentUsd: 0.01, tasks: [{ number: 1, name: 'Add the column', scope: 'src' }] });
-  for (const hidden of [data, JSON.stringify(folder).slice(1, -1), 'private note', 'task-9', 'src/a.md']) expect(JSON.stringify(view)).not.toContain(hidden);
+  for (const hidden of [data, JSON.stringify(folder).slice(1, -1), 'private note', 'task-9', 'src/a.md', 'private-app']) expect(JSON.stringify(view)).not.toContain(hidden);
   await act({ action: 'approve', revision: 'plan-1' });
   expect(calls).toEqual([['approve', 'plan-1']]);
 });

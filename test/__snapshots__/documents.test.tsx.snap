@@ -1,0 +1,4640 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a Word document > holds the whole sample 1`] = `
+"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document mc:Ignorable="w14 w15 wp14" xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" xmlns:wpi="http://schemas.microsoft.com/office/word/2010/wordprocessingInk" xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:cx="http://schemas.microsoft.com/office/drawing/2014/chartex" xmlns:cx1="http://schemas.microsoft.com/office/drawing/2015/9/8/chartex" xmlns:cx2="http://schemas.microsoft.com/office/drawing/2015/10/21/chartex" xmlns:cx3="http://schemas.microsoft.com/office/drawing/2016/5/9/chartex" xmlns:cx4="http://schemas.microsoft.com/office/drawing/2016/5/10/chartex" xmlns:cx5="http://schemas.microsoft.com/office/drawing/2016/5/11/chartex" xmlns:cx6="http://schemas.microsoft.com/office/drawing/2016/5/12/chartex" xmlns:cx7="http://schemas.microsoft.com/office/drawing/2016/5/13/chartex" xmlns:cx8="http://schemas.microsoft.com/office/drawing/2016/5/14/chartex" xmlns:aink="http://schemas.microsoft.com/office/drawing/2016/ink" xmlns:am3d="http://schemas.microsoft.com/office/drawing/2017/model3d" xmlns:w16cex="http://schemas.microsoft.com/office/word/2018/wordml/cex" xmlns:w16cid="http://schemas.microsoft.com/office/word/2016/wordml/cid" xmlns:w16="http://schemas.microsoft.com/office/word/2018/wordml" xmlns:w16sdtdh="http://schemas.microsoft.com/office/word/2020/wordml/sdtdatahash" xmlns:w16se="http://schemas.microsoft.com/office/word/2015/wordml/symex">
+<w:body>
+<w:p>
+<w:pPr>
+<w:pStyle w:val="Heading1"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Tide pools</w:t>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:pStyle w:val="Heading2"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">What was measured</w:t>
+</w:r>
+</w:p>
+<w:p>
+<w:r>
+<w:t xml:space="preserve">Four pools were visited over ten days. The </w:t>
+</w:r>
+<w:r>
+<w:rPr>
+<w:b/>
+<w:bCs/>
+</w:rPr>
+<w:t xml:space="preserve">water</w:t>
+</w:r>
+<w:r>
+<w:t xml:space="preserve"> was read at </w:t>
+</w:r>
+<w:r>
+<w:rPr>
+<w:i/>
+<w:iCs/>
+</w:rPr>
+<w:t xml:space="preserve">noon</w:t>
+</w:r>
+<w:r>
+<w:t xml:space="preserve">, with </w:t>
+</w:r>
+<w:r>
+<w:rPr>
+<w:rStyle w:val="CodeWords"/>
+</w:rPr>
+<w:t xml:space="preserve">pool.read()</w:t>
+</w:r>
+<w:r>
+<w:t xml:space="preserve"> and a </w:t>
+</w:r>
+<w:hyperlink w:history="1" r:id="">
+<w:r>
+<w:rPr>
+<w:rStyle w:val="Hyperlink"/>
+</w:rPr>
+<w:t xml:space="preserve">public guide</w:t>
+</w:r>
+</w:hyperlink>
+<w:r>
+<w:t xml:space="preserve">. Older numbers were </w:t>
+</w:r>
+<w:r>
+<w:rPr>
+<w:strike/>
+</w:rPr>
+<w:t xml:space="preserve">guessed</w:t>
+</w:r>
+<w:r>
+<w:t xml:space="preserve"> left out.</w:t>
+</w:r>
+<w:r>
+<w:rPr>
+<w:rStyle w:val="FootnoteReference"/>
+</w:rPr>
+<w:footnoteReference w:id="1"/>
+</w:r>
+<w:r>
+<w:t xml:space="preserve"> The mean is </w:t>
+</w:r>
+<m:oMath>
+<m:acc>
+<m:accPr>
+<m:chr m:val="̅"/>
+</m:accPr>
+<m:e>
+<m:r>
+<m:t>x</m:t>
+</m:r>
+</m:e>
+</m:acc>
+<m:r>
+<m:t>=</m:t>
+</m:r>
+<m:f>
+<m:num>
+<m:r>
+<m:t>1</m:t>
+</m:r>
+</m:num>
+<m:den>
+<m:r>
+<m:t>n</m:t>
+</m:r>
+</m:den>
+</m:f>
+<m:nary>
+<m:naryPr>
+<m:chr m:val="∑"/>
+<m:limLoc m:val="undOvr"/>
+</m:naryPr>
+<m:sub>
+<m:r>
+<m:t>i=1</m:t>
+</m:r>
+</m:sub>
+<m:sup>
+<m:r>
+<m:t>n</m:t>
+</m:r>
+</m:sup>
+<m:e>
+<m:sSub>
+<m:sSubPr/>
+<m:e>
+<m:r>
+<m:t>x</m:t>
+</m:r>
+</m:e>
+<m:sub>
+<m:r>
+<m:t>i</m:t>
+</m:r>
+</m:sub>
+</m:sSub>
+</m:e>
+</m:nary>
+</m:oMath>
+<w:r>
+<w:t xml:space="preserve"> for each pool.</w:t>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:jc w:val="center"/>
+</w:pPr>
+<m:oMathPara>
+<m:oMath>
+<m:nary>
+<m:naryPr>
+<m:chr m:val="∫"/>
+<m:limLoc m:val="subSup"/>
+</m:naryPr>
+<m:sub>
+<m:r>
+<m:t>0</m:t>
+</m:r>
+</m:sub>
+<m:sup>
+<m:r>
+<m:t>1</m:t>
+</m:r>
+</m:sup>
+<m:e>
+<m:sSup>
+<m:sSupPr/>
+<m:e>
+<m:r>
+<m:t>x</m:t>
+</m:r>
+</m:e>
+<m:sup>
+<m:r>
+<m:t>2</m:t>
+</m:r>
+</m:sup>
+</m:sSup>
+<m:r>
+<m:t xml:space="preserve"> dx</m:t>
+</m:r>
+</m:e>
+</m:nary>
+<m:r>
+<m:t>=</m:t>
+</m:r>
+<m:f>
+<m:num>
+<m:r>
+<m:t>1</m:t>
+</m:r>
+</m:num>
+<m:den>
+<m:r>
+<m:t>3</m:t>
+</m:r>
+</m:den>
+</m:f>
+<m:r>
+<m:t xml:space="preserve">  </m:t>
+</m:r>
+<m:d>
+<m:dPr>
+<m:begChr m:val="("/>
+<m:endChr m:val=")"/>
+</m:dPr>
+<m:e>
+<m:m>
+<m:mPr>
+<m:baseJc m:val="center"/>
+<m:plcHide m:val="1"/>
+<m:mcs>
+<m:mc>
+<m:mcPr>
+<m:count m:val="2"/>
+<m:mcJc m:val="center"/>
+</m:mcPr>
+</m:mc>
+</m:mcs>
+</m:mPr>
+<m:mr>
+<m:e>
+<m:r>
+<m:t>a</m:t>
+</m:r>
+</m:e>
+<m:e>
+<m:r>
+<m:t>b</m:t>
+</m:r>
+</m:e>
+</m:mr>
+<m:mr>
+<m:e>
+<m:r>
+<m:t>c</m:t>
+</m:r>
+</m:e>
+<m:e>
+<m:r>
+<m:t>d</m:t>
+</m:r>
+</m:e>
+</m:mr>
+</m:m>
+</m:e>
+</m:d>
+</m:oMath>
+</m:oMathPara>
+</w:p>
+<w:p>
+<w:r>
+<w:t xml:space="preserve">A formula that Word has no equation for: </w:t>
+</w:r>
+<w:r>
+<w:drawing>
+<wp:inline distT="0" distB="0" distL="0" distR="0">
+<wp:extent cx="5715000" cy="1905000"/>
+<wp:effectExtent t="0" r="0" b="0" l="0"/>
+<wp:docPr id="" name="Formula" descr="Formula: \\utilde{abc} + \\cancel{x}" title="Formula"/>
+<wp:cNvGraphicFramePr>
+<a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/>
+</wp:cNvGraphicFramePr>
+<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
+<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+<pic:nvPicPr>
+<pic:cNvPr id="0" name="" descr=""/>
+<pic:cNvPicPr>
+<a:picLocks noChangeAspect="1" noChangeArrowheads="1"/>
+</pic:cNvPicPr>
+</pic:nvPicPr>
+<pic:blipFill>
+<a:blip r:embed="" cstate="none"/>
+<a:srcRect/>
+<a:stretch>
+<a:fillRect/>
+</a:stretch>
+</pic:blipFill>
+<pic:spPr bwMode="auto">
+<a:xfrm>
+<a:off x="0" y="0"/>
+<a:ext cx="5715000" cy="1905000"/>
+</a:xfrm>
+<a:prstGeom prst="rect">
+<a:avLst/>
+</a:prstGeom>
+</pic:spPr>
+</pic:pic>
+</a:graphicData>
+</a:graphic>
+</wp:inline>
+</w:drawing>
+</w:r>
+<w:r>
+<w:t xml:space="preserve">.</w:t>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:pStyle w:val="Heading3"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">中文说明</w:t>
+</w:r>
+</w:p>
+<w:p>
+<w:r>
+<w:t xml:space="preserve">潮池的水温在正午测量。数据保存在本机，不会上传。公式 </w:t>
+</w:r>
+<m:oMath>
+<m:r>
+<m:t>E=m</m:t>
+</m:r>
+<m:sSup>
+<m:sSupPr/>
+<m:e>
+<m:r>
+<m:t>c</m:t>
+</m:r>
+</m:e>
+<m:sup>
+<m:r>
+<m:t>2</m:t>
+</m:r>
+</m:sup>
+</m:sSup>
+</m:oMath>
+<w:r>
+<w:t xml:space="preserve"> 也能显示。</w:t>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:pStyle w:val="Heading2"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Steps</w:t>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:pStyle w:val="ListParagraph"/>
+<w:numPr>
+<w:ilvl w:val="0"/>
+<w:numId w:val="2"/>
+</w:numPr>
+<w:spacing w:after="40"/>
+<w:ind w:left="480" w:hanging="360"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pack the jars.</w:t>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:pStyle w:val="ListParagraph"/>
+<w:numPr>
+<w:ilvl w:val="0"/>
+<w:numId w:val="3"/>
+</w:numPr>
+<w:spacing w:after="40"/>
+<w:ind w:left="960" w:hanging="360"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Two for each pool</w:t>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:pStyle w:val="ListParagraph"/>
+<w:numPr>
+<w:ilvl w:val="0"/>
+<w:numId w:val="3"/>
+</w:numPr>
+<w:spacing w:after="40"/>
+<w:ind w:left="960" w:hanging="360"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">One spare</w:t>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:pStyle w:val="ListParagraph"/>
+<w:numPr>
+<w:ilvl w:val="0"/>
+<w:numId w:val="4"/>
+</w:numPr>
+<w:spacing w:after="40"/>
+<w:ind w:left="1440" w:hanging="360"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Label it</w:t>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:pStyle w:val="ListParagraph"/>
+<w:numPr>
+<w:ilvl w:val="0"/>
+<w:numId w:val="2"/>
+</w:numPr>
+<w:ind w:left="480" w:hanging="360"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Read the water.</w:t>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:ind w:left="480"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Wait a minute before writing it down.</w:t>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:pStyle w:val="ListParagraph"/>
+<w:numPr>
+<w:ilvl w:val="0"/>
+<w:numId w:val="2"/>
+</w:numPr>
+<w:spacing w:after="40"/>
+<w:ind w:left="480" w:hanging="360"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Write it down.</w:t>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:spacing w:after="40"/>
+<w:ind w:left="480" w:hanging="360"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">☑</w:t>
+<w:tab/>
+</w:r>
+<w:r>
+<w:t xml:space="preserve">Pool A</w:t>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:spacing w:after="40"/>
+<w:ind w:left="480" w:hanging="360"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">☐</w:t>
+<w:tab/>
+</w:r>
+<w:r>
+<w:t xml:space="preserve">Pool B</w:t>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:pBdr>
+<w:left w:val="single" w:color="C9CDD2" w:sz="12" w:space="10"/>
+</w:pBdr>
+<w:ind w:left="240"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Never turn your back on the sea.</w:t>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:pStyle w:val="ListParagraph"/>
+<w:numPr>
+<w:ilvl w:val="0"/>
+<w:numId w:val="5"/>
+</w:numPr>
+<w:pBdr>
+<w:left w:val="single" w:color="C9CDD2" w:sz="12" w:space="10"/>
+</w:pBdr>
+<w:spacing w:after="40"/>
+<w:ind w:left="720" w:hanging="360"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Watch the tide table</w:t>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:pStyle w:val="CodeBlock"/>
+<w:shd w:fill="F1F3F4" w:color="auto" w:val="clear"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">def mean(values):</w:t>
+</w:r>
+<w:r>
+<w:br/>
+<w:t xml:space="preserve">    # 平均值</w:t>
+</w:r>
+<w:r>
+<w:br/>
+<w:t xml:space="preserve">    return sum(values) / len(values)</w:t>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:pStyle w:val="Heading2"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">How it went</w:t>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:drawing>
+<wp:inline distT="0" distB="0" distL="0" distR="0">
+<wp:extent cx="5715000" cy="1905000"/>
+<wp:effectExtent t="0" r="0" b="0" l="0"/>
+<wp:docPr id="" name="Diagram" descr="Diagram: flowchart LR&#10;  A[Photo] --&gt; B{Readable?}&#10;  B --&gt;|Yes| C[Table]&#10;  B --&gt;|No| D[Ask again]" title="Diagram"/>
+<wp:cNvGraphicFramePr>
+<a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/>
+</wp:cNvGraphicFramePr>
+<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
+<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+<pic:nvPicPr>
+<pic:cNvPr id="0" name="" descr=""/>
+<pic:cNvPicPr>
+<a:picLocks noChangeAspect="1" noChangeArrowheads="1"/>
+</pic:cNvPicPr>
+</pic:nvPicPr>
+<pic:blipFill>
+<a:blip r:embed="" cstate="none"/>
+<a:srcRect/>
+<a:stretch>
+<a:fillRect/>
+</a:stretch>
+</pic:blipFill>
+<pic:spPr bwMode="auto">
+<a:xfrm>
+<a:off x="0" y="0"/>
+<a:ext cx="5715000" cy="1905000"/>
+</a:xfrm>
+<a:prstGeom prst="rect">
+<a:avLst/>
+</a:prstGeom>
+</pic:spPr>
+</pic:pic>
+</a:graphicData>
+</a:graphic>
+</wp:inline>
+</w:drawing>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:drawing>
+<wp:inline distT="0" distB="0" distL="0" distR="0">
+<wp:extent cx="5715000" cy="1905000"/>
+<wp:effectExtent t="0" r="0" b="0" l="0"/>
+<wp:docPr id="" name="Diagram" descr="Diagram: sequenceDiagram&#10;  Phone-&gt;&gt;PC: 配对&#10;  PC--&gt;&gt;Phone: Code matches" title="Diagram"/>
+<wp:cNvGraphicFramePr>
+<a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/>
+</wp:cNvGraphicFramePr>
+<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
+<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+<pic:nvPicPr>
+<pic:cNvPr id="0" name="" descr=""/>
+<pic:cNvPicPr>
+<a:picLocks noChangeAspect="1" noChangeArrowheads="1"/>
+</pic:cNvPicPr>
+</pic:nvPicPr>
+<pic:blipFill>
+<a:blip r:embed="" cstate="none"/>
+<a:srcRect/>
+<a:stretch>
+<a:fillRect/>
+</a:stretch>
+</pic:blipFill>
+<pic:spPr bwMode="auto">
+<a:xfrm>
+<a:off x="0" y="0"/>
+<a:ext cx="5715000" cy="1905000"/>
+</a:xfrm>
+<a:prstGeom prst="rect">
+<a:avLst/>
+</a:prstGeom>
+</pic:spPr>
+</pic:pic>
+</a:graphicData>
+</a:graphic>
+</wp:inline>
+</w:drawing>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:drawing>
+<wp:inline distT="0" distB="0" distL="0" distR="0">
+<wp:extent cx="5715000" cy="1905000"/>
+<wp:effectExtent t="0" r="0" b="0" l="0"/>
+<wp:docPr id="" name="Chart" descr="Chart: {&quot;mark&quot;:&quot;bar&quot;,&quot;data&quot;:{&quot;values&quot;:[{&quot;day&quot;:&quot;Mon&quot;,&quot;visitors&quot;:28},{&quot;day&quot;:&quot;Tue&quot;,&quot;visitors&quot;:55},{&quot;day&quot;:&quot;Wed&quot;,&quot;visitors&quot;:43}]},&quot;encoding&quot;:{&quot;x&quot;:{&quot;field&quot;:&quot;day&quot;,&quot;type&quot;:&quot;nominal&quot;,&quot;title&quot;:&quot;Day&quot;},&quot;y&quot;:{&quot;field&quot;:&quot;visitors&quot;,&quot;type&quot;:&quot;quantitative&quot;,&quot;title&quot;:&quot;Visitors&quot;}}}" title="Chart"/>
+<wp:cNvGraphicFramePr>
+<a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/>
+</wp:cNvGraphicFramePr>
+<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
+<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+<pic:nvPicPr>
+<pic:cNvPr id="0" name="" descr=""/>
+<pic:cNvPicPr>
+<a:picLocks noChangeAspect="1" noChangeArrowheads="1"/>
+</pic:cNvPicPr>
+</pic:nvPicPr>
+<pic:blipFill>
+<a:blip r:embed="" cstate="none"/>
+<a:srcRect/>
+<a:stretch>
+<a:fillRect/>
+</a:stretch>
+</pic:blipFill>
+<pic:spPr bwMode="auto">
+<a:xfrm>
+<a:off x="0" y="0"/>
+<a:ext cx="5715000" cy="1905000"/>
+</a:xfrm>
+<a:prstGeom prst="rect">
+<a:avLst/>
+</a:prstGeom>
+</pic:spPr>
+</pic:pic>
+</a:graphicData>
+</a:graphic>
+</wp:inline>
+</w:drawing>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:pStyle w:val="CodeBlock"/>
+<w:shd w:fill="F1F3F4" w:color="auto" w:val="clear"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">flowchart LR</w:t>
+</w:r>
+<w:r>
+<w:br/>
+<w:t xml:space="preserve">  A[This one is broken --&gt; B</w:t>
+</w:r>
+</w:p>
+<w:p>
+<w:pPr>
+<w:pStyle w:val="Heading2"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Every reading</w:t>
+</w:r>
+</w:p>
+<w:tbl>
+<w:tblPr>
+<w:tblW w:type="dxa" w:w="9023"/>
+<w:tblBorders>
+<w:top w:val="single" w:color="C9CDD2" w:sz="4"/>
+<w:left w:val="single" w:color="C9CDD2" w:sz="4"/>
+<w:bottom w:val="single" w:color="C9CDD2" w:sz="4"/>
+<w:right w:val="single" w:color="C9CDD2" w:sz="4"/>
+<w:insideH w:val="single" w:color="C9CDD2" w:sz="4"/>
+<w:insideV w:val="single" w:color="C9CDD2" w:sz="4"/>
+</w:tblBorders>
+<w:tblLayout w:type="autofit"/>
+</w:tblPr>
+<w:tblGrid>
+<w:gridCol w:w="1230"/>
+<w:gridCol w:w="1230"/>
+<w:gridCol w:w="1435"/>
+<w:gridCol w:w="5128"/>
+</w:tblGrid>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+<w:tblHeader/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:shd w:fill="F1F3F4" w:color="auto" w:val="clear"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:rPr>
+<w:b/>
+<w:bCs/>
+</w:rPr>
+<w:t xml:space="preserve">No.</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:shd w:fill="F1F3F4" w:color="auto" w:val="clear"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:rPr>
+<w:b/>
+<w:bCs/>
+</w:rPr>
+<w:t xml:space="preserve">Pool</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:shd w:fill="F1F3F4" w:color="auto" w:val="clear"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:rPr>
+<w:b/>
+<w:bCs/>
+</w:rPr>
+<w:t xml:space="preserve">Water</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:shd w:fill="F1F3F4" w:color="auto" w:val="clear"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:rPr>
+<w:b/>
+<w:bCs/>
+</w:rPr>
+<w:t xml:space="preserve">Sky</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">1</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool B</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">8.3 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">2</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">8.7 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">3</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool D</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">9.1 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Cloudy, with a</w:t>
+</w:r>
+<w:r>
+<w:br/>
+</w:r>
+<w:r>
+<w:t xml:space="preserve">second line</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">4</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool A</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">9.4 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">5</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool B</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">9.8 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">6</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">10.1 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Cloudy, with a</w:t>
+</w:r>
+<w:r>
+<w:br/>
+</w:r>
+<w:r>
+<w:t xml:space="preserve">second line</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">7</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool D</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">10.4 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">8</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool A</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">10.8 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">9</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool B</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">11.2 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Cloudy, with a</w:t>
+</w:r>
+<w:r>
+<w:br/>
+</w:r>
+<w:r>
+<w:t xml:space="preserve">second line</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">10</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">11.5 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">11</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool D</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">11.8 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">12</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool A</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">12.2 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Cloudy, with a</w:t>
+</w:r>
+<w:r>
+<w:br/>
+</w:r>
+<w:r>
+<w:t xml:space="preserve">second line</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">13</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool B</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">12.6 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">14</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">12.9 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">15</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool D</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">13.2 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Cloudy, with a</w:t>
+</w:r>
+<w:r>
+<w:br/>
+</w:r>
+<w:r>
+<w:t xml:space="preserve">second line</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">16</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool A</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">13.6 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">17</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool B</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">13.9 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">18</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">14.3 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Cloudy, with a</w:t>
+</w:r>
+<w:r>
+<w:br/>
+</w:r>
+<w:r>
+<w:t xml:space="preserve">second line</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">19</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool D</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">14.6 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">20</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool A</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">15.0 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">21</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool B</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">15.3 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Cloudy, with a</w:t>
+</w:r>
+<w:r>
+<w:br/>
+</w:r>
+<w:r>
+<w:t xml:space="preserve">second line</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">22</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">15.7 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">23</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool D</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">16.0 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">24</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool A</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">16.4 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Cloudy, with a</w:t>
+</w:r>
+<w:r>
+<w:br/>
+</w:r>
+<w:r>
+<w:t xml:space="preserve">second line</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">25</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool B</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">16.8 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">26</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">17.1 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">27</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool D</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">17.4 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Cloudy, with a</w:t>
+</w:r>
+<w:r>
+<w:br/>
+</w:r>
+<w:r>
+<w:t xml:space="preserve">second line</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">28</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool A</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">17.8 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">29</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool B</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">18.1 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">30</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">18.5 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Cloudy, with a</w:t>
+</w:r>
+<w:r>
+<w:br/>
+</w:r>
+<w:r>
+<w:t xml:space="preserve">second line</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">31</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool D</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">18.9 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">32</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool A</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">19.2 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">33</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool B</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">19.5 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Cloudy, with a</w:t>
+</w:r>
+<w:r>
+<w:br/>
+</w:r>
+<w:r>
+<w:t xml:space="preserve">second line</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">34</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">19.9 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">35</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool D</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">20.2 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">36</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool A</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">20.6 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Cloudy, with a</w:t>
+</w:r>
+<w:r>
+<w:br/>
+</w:r>
+<w:r>
+<w:t xml:space="preserve">second line</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">37</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool B</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">20.9 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">38</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">21.3 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">39</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool D</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">21.6 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Cloudy, with a</w:t>
+</w:r>
+<w:r>
+<w:br/>
+</w:r>
+<w:r>
+<w:t xml:space="preserve">second line</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:trPr>
+<w:cantSplit/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="right"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">40</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1230"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Pool A</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="1435"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="center"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">22.0 °C</w:t>
+</w:r>
+</w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="5128"/>
+<w:tcMar>
+<w:top w:type="dxa" w:w="60"/>
+<w:left w:type="dxa" w:w="110"/>
+<w:bottom w:type="dxa" w:w="60"/>
+<w:right w:type="dxa" w:w="110"/>
+</w:tcMar>
+</w:tcPr>
+<w:p>
+<w:pPr>
+<w:spacing w:after="0"/>
+<w:jc w:val="left"/>
+</w:pPr>
+<w:r>
+<w:t xml:space="preserve">Clear</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+</w:tbl>
+<w:p>
+<w:pPr>
+<w:spacing w:after="80"/>
+</w:pPr>
+</w:p>
+<w:p>
+<w:pPr>
+<w:pBdr>
+<w:bottom w:val="single" w:color="C9CDD2" w:sz="6" w:space="1"/>
+</w:pBdr>
+</w:pPr>
+</w:p>
+<w:p>
+<w:r>
+<w:t xml:space="preserve">A pool at low tide</w:t>
+</w:r>
+</w:p>
+<w:sectPr>
+<w:footerReference w:type="default" r:id=""/>
+<w:pgSz w:w="11906" w:h="16838" w:orient="portrait"/>
+<w:pgMar w:top="1300" w:right="1440" w:bottom="1300" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/>
+<w:pgNumType/>
+<w:docGrid w:linePitch="360"/>
+</w:sectPr>
+</w:body>
+</w:document>"
+`;
+
+exports[`a printed document > holds the whole sample 1`] = `
+"<h1>Tide pools</h1>
+<h2>What was measured</h2>
+<p>Four pools were visited over ten days. The <strong>water</strong> was read at <em>noon</em>, with <code>pool.read()</code> and a <a href="https://example.com/guide">public guide</a>.
+Older numbers were <del>guessed</del> left out.<sup><a href="#user-content-fn-1" id="user-content-fnref-1" data-footnote-ref aria-describedby="footnote-label">1</a></sup> The mean is <span class="formula" role="img" aria-label="\\bar{x} = \\frac{1}{n}\\sum_{i=1}^{n} x_i"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5678em;"></span><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.5678em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">x</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.2222em;"><span class="mord">ˉ</span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.1901em;vertical-align:-0.345em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8451em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">n</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.394em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">1</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.345em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8043em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.2029em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">n</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2997em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span> for each pool.</p>
+<div class="formula" role="img" aria-label="\\int_0^1 x^2\\,dx = \\frac{1}{3} \\qquad \\begin{pmatrix} a &#x26; b \\\\ c &#x26; d \\end{pmatrix}"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:2.476em;vertical-align:-0.9119em;"></span><span class="mop"><span class="mop op-symbol large-op" style="margin-right:0.4445em;position:relative;top:-0.0011em;">∫</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.564em;"><span style="top:-1.7881em;margin-left:-0.4445em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span><span style="top:-3.8129em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.9119em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8641em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">d</span><span class="mord mathnormal">x</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.4em;vertical-align:-0.95em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">3</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size3">(</span></span><span class="mord"><span class="mtable"><span class="col-align-c"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.45em;"><span style="top:-3.61em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">a</span></span></span><span style="top:-2.41em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">c</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.95em;"><span></span></span></span></span></span><span class="arraycolsep" style="width:0.5em;"></span><span class="arraycolsep" style="width:0.5em;"></span><span class="col-align-c"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.45em;"><span style="top:-3.61em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">b</span></span></span><span style="top:-2.41em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">d</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.95em;"><span></span></span></span></span></span></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size3">)</span></span></span></span></span></span></span></div>
+<p>A formula that Word has no equation for: <span class="formula" role="img" aria-label="\\utilde{abc} + \\cancel{x}"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.1004em;vertical-align:-0.406em;"></span><span class="mord accentunder"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span class="svg-align" style="top:-2.594em;"><span class="pstrut" style="height:3em;"></span><span style="height:0.286em;"><svg xmlns="http://www.w3.org/2000/svg" width="100%" height="0.286em" viewBox="0 0 1033 286" preserveAspectRatio="none"><path d="M344 55.266c-142 0-300.638 81.316-311.5 86.418
+-8.01 3.762-22.5 10.91-23.5 5.562L1 120c-1-2-1-3-1-4 0-5 3-9 8-10l18.4-9C160.9
+ 31.9 283 0 358 0c148 0 188 122 331 122s314-97 326-97c4 0 8 2 10 7l7 21.114
+c1 2.14 1 3.21 1 4.28 0 5.347-3 9.626-7 10.696l-22.3 12.622C852.6 158.372 751
+ 181.476 676 181.476c-149 0-189-126.21-332-126.21z"/></svg></span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">ab</span><span class="mord mathnormal">c</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.406em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6306em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">x</span></span></span><span class="svg-align" style="top:-2.8em;"><span class="pstrut" style="height:3em;"></span><span style="height:0.8306em;"><svg xmlns="http://www.w3.org/2000/svg" width="100%" height="0.8306em"><line x1="0" y1="100%" x2="100%" y2="0" stroke-width="0.046em"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2em;"><span></span></span></span></span></span></span></span></span></span>.</p>
+<h3>中文说明</h3>
+<p>潮池的水温在正午测量。数据保存在本机，不会上传。公式 <span class="formula" role="img" aria-label="E = mc^2"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0576em;">E</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord mathnormal">m</span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span></span> 也能显示。</p>
+<h2>Steps</h2>
+<ol>
+<li>
+<p>Pack the jars.</p>
+<ul>
+<li>Two for each pool</li>
+<li>One spare
+<ol>
+<li>Label it</li>
+</ol>
+</li>
+</ul>
+</li>
+<li>
+<p>Read the water.</p>
+<p>Wait a minute before writing it down.</p>
+</li>
+<li>
+<p>Write it down.</p>
+</li>
+</ol>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" checked disabled> Pool A</li>
+<li class="task-list-item"><input type="checkbox" disabled> Pool B</li>
+</ul>
+<blockquote>
+<p>Never turn your back on the sea.</p>
+<ul>
+<li>Watch the tide table</li>
+</ul>
+</blockquote>
+<pre><code class="language-python">def mean(values):
+    # 平均值
+    return sum(values) / len(values)
+</code></pre>
+<h2>How it went</h2>
+<figure data-drawing="diagram"><pre><code class="language-mermaid">flowchart LR
+  A[Photo] --> B{Readable?}
+  B -->|Yes| C[Table]
+  B -->|No| D[Ask again]
+</code></pre></figure>
+<figure data-drawing="diagram"><pre><code class="language-mermaid">sequenceDiagram
+  Phone->>PC: 配对
+  PC-->>Phone: Code matches
+</code></pre></figure>
+<figure data-drawing="chart"><pre><code class="language-chart">{"mark":"bar","data":{"values":[{"day":"Mon","visitors":28},{"day":"Tue","visitors":55},{"day":"Wed","visitors":43}]},"encoding":{"x":{"field":"day","type":"nominal","title":"Day"},"y":{"field":"visitors","type":"quantitative","title":"Visitors"}}}
+</code></pre></figure>
+<figure data-drawing="diagram"><pre><code class="language-mermaid">flowchart LR
+  A[This one is broken --> B
+</code></pre></figure>
+<h2>Every reading</h2>
+<table>
+<thead>
+<tr>
+<th align="right">No.</th>
+<th>Pool</th>
+<th align="center">Water</th>
+<th>Sky</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="right">1</td>
+<td>Pool B</td>
+<td align="center">8.3 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">2</td>
+<td>Pool C</td>
+<td align="center">8.7 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">3</td>
+<td>Pool D</td>
+<td align="center">9.1 °C</td>
+<td>Cloudy, with a<br>
+second line</td>
+</tr>
+<tr>
+<td align="right">4</td>
+<td>Pool A</td>
+<td align="center">9.4 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">5</td>
+<td>Pool B</td>
+<td align="center">9.8 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">6</td>
+<td>Pool C</td>
+<td align="center">10.1 °C</td>
+<td>Cloudy, with a<br>
+second line</td>
+</tr>
+<tr>
+<td align="right">7</td>
+<td>Pool D</td>
+<td align="center">10.4 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">8</td>
+<td>Pool A</td>
+<td align="center">10.8 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">9</td>
+<td>Pool B</td>
+<td align="center">11.2 °C</td>
+<td>Cloudy, with a<br>
+second line</td>
+</tr>
+<tr>
+<td align="right">10</td>
+<td>Pool C</td>
+<td align="center">11.5 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">11</td>
+<td>Pool D</td>
+<td align="center">11.8 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">12</td>
+<td>Pool A</td>
+<td align="center">12.2 °C</td>
+<td>Cloudy, with a<br>
+second line</td>
+</tr>
+<tr>
+<td align="right">13</td>
+<td>Pool B</td>
+<td align="center">12.6 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">14</td>
+<td>Pool C</td>
+<td align="center">12.9 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">15</td>
+<td>Pool D</td>
+<td align="center">13.2 °C</td>
+<td>Cloudy, with a<br>
+second line</td>
+</tr>
+<tr>
+<td align="right">16</td>
+<td>Pool A</td>
+<td align="center">13.6 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">17</td>
+<td>Pool B</td>
+<td align="center">13.9 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">18</td>
+<td>Pool C</td>
+<td align="center">14.3 °C</td>
+<td>Cloudy, with a<br>
+second line</td>
+</tr>
+<tr>
+<td align="right">19</td>
+<td>Pool D</td>
+<td align="center">14.6 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">20</td>
+<td>Pool A</td>
+<td align="center">15.0 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">21</td>
+<td>Pool B</td>
+<td align="center">15.3 °C</td>
+<td>Cloudy, with a<br>
+second line</td>
+</tr>
+<tr>
+<td align="right">22</td>
+<td>Pool C</td>
+<td align="center">15.7 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">23</td>
+<td>Pool D</td>
+<td align="center">16.0 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">24</td>
+<td>Pool A</td>
+<td align="center">16.4 °C</td>
+<td>Cloudy, with a<br>
+second line</td>
+</tr>
+<tr>
+<td align="right">25</td>
+<td>Pool B</td>
+<td align="center">16.8 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">26</td>
+<td>Pool C</td>
+<td align="center">17.1 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">27</td>
+<td>Pool D</td>
+<td align="center">17.4 °C</td>
+<td>Cloudy, with a<br>
+second line</td>
+</tr>
+<tr>
+<td align="right">28</td>
+<td>Pool A</td>
+<td align="center">17.8 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">29</td>
+<td>Pool B</td>
+<td align="center">18.1 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">30</td>
+<td>Pool C</td>
+<td align="center">18.5 °C</td>
+<td>Cloudy, with a<br>
+second line</td>
+</tr>
+<tr>
+<td align="right">31</td>
+<td>Pool D</td>
+<td align="center">18.9 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">32</td>
+<td>Pool A</td>
+<td align="center">19.2 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">33</td>
+<td>Pool B</td>
+<td align="center">19.5 °C</td>
+<td>Cloudy, with a<br>
+second line</td>
+</tr>
+<tr>
+<td align="right">34</td>
+<td>Pool C</td>
+<td align="center">19.9 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">35</td>
+<td>Pool D</td>
+<td align="center">20.2 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">36</td>
+<td>Pool A</td>
+<td align="center">20.6 °C</td>
+<td>Cloudy, with a<br>
+second line</td>
+</tr>
+<tr>
+<td align="right">37</td>
+<td>Pool B</td>
+<td align="center">20.9 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">38</td>
+<td>Pool C</td>
+<td align="center">21.3 °C</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td align="right">39</td>
+<td>Pool D</td>
+<td align="center">21.6 °C</td>
+<td>Cloudy, with a<br>
+second line</td>
+</tr>
+<tr>
+<td align="right">40</td>
+<td>Pool A</td>
+<td align="center">22.0 °C</td>
+<td>Clear</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<p>A pool at low tide</p>
+<section data-footnotes class="footnotes"><h2 class="sr-only" id="footnote-label">Footnotes</h2>
+<ol>
+<li id="user-content-fn-1">
+<p>They were never <strong>written</strong> down. <a href="#user-content-fnref-1" data-footnote-backref="" aria-label="Back to reference 1" class="data-footnote-backref">↩</a></p>
+</li>
+</ol>
+</section>"
+`;

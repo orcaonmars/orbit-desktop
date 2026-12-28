@@ -1,0 +1,86 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Text;
+using System.Text.RegularExpressions;
+
+// The same decision as gate.ts, from the same word list. The helper checks every step itself and takes the stricter answer,
+// so a mistake on the other side of the pipe can't lower what a step needs.
+internal static partial class Drive {
+    internal const int Run = 0, Count = 1, Key = 2;
+    sealed class FloorEntry { public string Whole, Part, Anywhere; }
+    static readonly Dictionary<string, string[]> Words = LoadWords();
+    static readonly Regex Risky = new Regex(@"\b(?:send|pay|buy|purchase|order|checkout|check out|delete|remove|erase|format|discard|clear|reset|sign|log ?in|log ?out|submit|post|publish|share|accept|agree|allow|grant|approve|confirm|install|uninstall|transfer|close|quit|exit|save|overwrite|replace|move|rename|upload|download|run|open|empty|restore|undo|redo|reply)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    static readonly HashSet<string> Moves = new HashSet<string>(Words["moves"]), Arithmetic = new HashSet<string>(Words["arithmetic"]),
+        Plain = new HashSet<string>(Words["plain"]), Numbered = new HashSet<string>(Words["numbered"]), PlainNames = new HashSet<string>(Words["plainNames"]);
+    static readonly List<FloorEntry> Floor = LoadFloor();
+
+    static Dictionary<string, string[]> LoadWords() {
+        using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("gate-words.json"))
+        using (var reader = new StreamReader(stream, Encoding.UTF8))
+            return new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string, string[]>>(reader.ReadToEnd());
+    }
+    static List<FloorEntry> LoadFloor() {
+        var result = new List<FloorEntry>();
+        foreach (string entry in Words["floor"]) {
+            string text = Tokens(Bare(entry));
+            if (!Regex.IsMatch(text, "[a-zÀ-ɏͰ-ԯḀ-῿]")) result.Add(new FloorEntry { Anywhere = text.Replace(" ", "") });
+            else if (entry.StartsWith("=", StringComparison.Ordinal)) result.Add(new FloorEntry { Whole = text });
+            else result.Add(new FloorEntry { Part = " " + text + (entry.EndsWith("*", StringComparison.Ordinal) ? "" : " ") });
+        }
+        return result;
+    }
+    static string Bare(string text) { return Regex.Replace(text.Normalize(NormalizationForm.FormKD), @"[\p{M}\p{Cf}]", ""); }
+    static string Tokens(string text) { return Regex.Replace(text.ToLowerInvariant(), @"[^\p{L}\p{N}]+", " ").Trim(); }
+    static string[] Readings(string label) {
+        string text = Bare(label);
+        return new [] {
+            Tokens(text),
+            Tokens(Regex.Replace(Regex.Replace(text, @"(\p{Ll})(?=\p{Lu})", "$1 "), @"(\p{Lu})(?=\p{Lu}\p{Ll})", "$1 ")),
+            Tokens(Regex.Replace(text, @"(\p{L})[^\p{L}\p{N}\s]+(?=\p{L})", "$1")),
+            Regex.Replace(Tokens(text), @"(?<!\S)\p{L}(?: \p{L}){2,}(?!\S)", delegate(Match run) { return run.Value.Replace(" ", ""); })
+        };
+    }
+    internal static bool OnFloor(Target t) {
+        if (Regex.IsMatch(t.label, @"\p{Sc}")) return true;
+        var names = Readings(t.label);
+        foreach (string name in names)
+            foreach (var entry in Floor)
+                if (entry.Whole != null ? name == entry.Whole
+                    : entry.Part != null ? (" " + name + " ").Contains(entry.Part) : name.Replace(" ", "").Contains(entry.Anywhere)) return true;
+        if (Editor(t)) return false;
+        if (t.label.Length > 60 || !Regex.IsMatch(names[0], @"\p{L}")) return true;
+        foreach (string word in names[0].Split(' '))
+            if (Regex.IsMatch(word, @"\p{L}\p{N}+\p{L}")
+                || (Regex.IsMatch(word, "[a-zÀ-ɏ]") && Regex.IsMatch(word, "[Ͱ-ԯ]"))
+                || Regex.IsMatch(word, "^[авекморстухіјѕһԁ]+$")) return true;
+        return false;
+    }
+    static bool IsPlain(string label) {
+        if (Regex.IsMatch(label, "[^\\p{L}\\p{M}\\p{N}\\p{Cf}\\s&+,.()/:'’…-]")) return false;
+        if (PlainNames.Contains(Regex.Replace(label.Trim(), "(?:…|\\.{3})$", ""))) return true;
+        var parts = Tokens(Bare(label)).Split(' ');
+        for (int i = 0; i < parts.Length; i++)
+            if (!Plain.Contains(parts[i]) && !(i > 0 && Regex.IsMatch(parts[i], "^[0-9]{1,3}$") && Numbered.Contains(parts[i - 1]))) return false;
+        return true;
+    }
+    static bool AutoClick(Target t) {
+        if (app == "Calculator" && t.kind == "button" && Arithmetic.Contains(t.label)) return true;
+        if (t.kind == "button" && Moves.Contains(t.label.ToLowerInvariant())) return true;
+        if (Risky.IsMatch(t.label) || OnFloor(t)) return false;
+        return t.kind == "tab" || t.kind == "tree item";
+    }
+    /// What this step needs: nothing, a countdown, or F8.
+    internal static int Level(string op, Target t, string arg = "") {
+        if (op == "scroll") return Run;
+        if (op == "press") return !Editor(t) || !t.focused || arg == "Enter" || !Navigation.ContainsKey(arg) ? Key : arg == "Tab" ? Count : Run;
+        if (op == "type") return OnFloor(t) ? Key : Count;
+        if (op != "click") return Key;
+        if (AutoClick(t)) return Run;
+        if (t.kind == "document" || OnFloor(t)) return Key;
+        if (t.kind == "button" || t.kind == "menu item" || t.kind == "link") return IsPlain(t.label) ? Count : Key;
+        return Count;
+    }
+    internal static bool Automatic(string op, Target t, string arg = "") { return Level(op, t, arg) == Run; }
+}

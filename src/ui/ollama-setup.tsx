@@ -80,8 +80,8 @@ export function OllamaSetup({ onModels, disabled, children }: {
       <button type="button" className="secondary" onClick={() => void window.orbit.ollamaCancel()}>{uiText(en.cancel_download)}</button>
     </> : <>
       {(!error || status) && <p className="muted" role="status">{uiText(labels[status?.state ?? 'checking'])}
-        {status?.state === 'running' && !status.models.length && uiText(en.ollama_no_models)}
-        {canPull && uiText(en.ollama_recommended)}</p>}
+        {status?.state === 'running' && !status.models.length && ' ' + uiText(en.ollama_no_models)}
+        {canPull && ' ' + uiText(en.ollama_recommended)}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {(status?.state === 'missing' || canPull) && <div className="form-actions">
         {status?.state === 'missing' && <button type="button" className="primary" disabled={disabled}

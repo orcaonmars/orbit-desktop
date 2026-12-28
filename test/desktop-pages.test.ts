@@ -42,12 +42,10 @@ it('ships an offline project page with relative assets and working section links
   }
   expect(links.has(repo + '/releases/latest')).toBe(true);
   expect(links.has(repo + '/blob/main/docs/CODE-SIGNING-POLICY.md')).toBe(true);
-  expect([...links].some(link => link.startsWith(repo + '/actions/workflows/windows-package.yml'))).toBe(true);
-  for (const name of ['geist_variable.ttf', 'OFL-Geist.txt']) {
-    expect(readFileSync('docs/site/fonts/' + name).equals(readFileSync('public/fonts/' + name))).toBe(true);
-  }
+  // Downloads come from releases, never from test builds.
+  expect([...links].filter(link => link.includes('/actions/'))).toEqual([]);
   // One typeface, like the app.
-  expect(readdirSync('docs/site/fonts').sort()).toEqual(['OFL-Geist.txt', 'geist_variable.ttf']);
+  expect(readdirSync('docs/site/fonts').sort()).toEqual(['OFL-SchibstedGrotesk.txt', 'schibsted_grotesk_variable.ttf']);
 });
 
 it('shows real screens, one primary action and no decoration', () => {
@@ -57,6 +55,17 @@ it('shows real screens, one primary action and no decoration', () => {
   for (const shot of shots) expect(attrs(shot).get('alt')).toBeTruthy();
   expect(elements.filter(node => (attrs(node).get('class') ?? '').split(' ').includes('primary'))).toHaveLength(1);
   expect(text('docs/site/desktop.css')).not.toMatch(/gradient|box-shadow|text-shadow|blur\(/);
+});
+
+it('uses the colors of the app in the dark theme', () => {
+  const night = text('src/ui/theme.css').split('\n:root {')[1].split('\n}')[0], page = text('docs/site/desktop.css');
+  const token = (css: string, name: string) => new RegExp('--' + name + ':\\s*(#[0-9a-f]{6})', 'i').exec(css)?.[1].toLowerCase();
+  for (const name of ['bg', 'text', 'muted', 'line', 'field-line', 'accent', 'on-accent']) {
+    expect(token(page, name), name).toMatch(/^#/);
+    expect(token(page, name), name).toBe(token(night, name));
+  }
+  expect(readdirSync('docs/site').sort()).toEqual(['apple-touch-icon.png', 'desktop.css', 'favicon.ico', 'fonts',
+    'icon-192.png', 'icon-512.png', 'icon-mask.png', 'icon.svg', 'manifest.webmanifest', 'mark.svg']);
 });
 
 it('links the code signing policy, and the policy names what Orbit does by itself', () => {
@@ -77,4 +86,38 @@ it('describes the built-in connections and the actual local download', () => {
   expect(text('docs/OLLAMA.md')).toContain(recommendedOllamaModel);
   expect(text('docs/PAIRING.md')).toContain('Allow fleet access');
   expect(text('docs/FAQ.md')).toContain('PAIRING.md');
+});
+
+it('links the phone settings and keeps the verification commands in the fact sheet current', () => {
+  const faq = text('docs/FAQ.md');
+  for (const path of ['Never auto sleeping apps', 'Orbit > Battery > Unrestricted', 'Permissions > Background autostart', 'Orbit > No restrictions']) {
+    expect(faq).toContain(path);
+  }
+  const facts = text('docs/launch/FACTS.md');
+  for (const command of ['Get-FileHash <file>', 'sha256sum <file>', 'gh attestation verify <file> -R orcaonmars/orbit-desktop']) {
+    expect(facts).toContain(command);
+    expect(text('.github/release-notes-template.md')).toContain(command);
+  }
+});
+
+it('keeps the pictures light, at one size and without notes about who made them', () => {
+  const png = (file: string) => {
+    const data = readFileSync(file), kinds: string[] = [];
+    for (let at = 8; at < data.length; at += 12 + data.readUInt32BE(at)) kinds.push(data.toString('latin1', at + 4, at + 8));
+    return { width: data.readUInt32BE(16), height: data.readUInt32BE(20), kinds: [...new Set(kinds)] };
+  };
+  const folder = 'docs/screenshots/showcase/', names = readdirSync(folder);
+  expect(names.sort()).toEqual(['chat', 'fleet-review', 'fleet-tasks', 'fleet', 'goal-plan', 'light', 'receipts', 'settings', 'snip', 'usage'].map(name => name + '.png').sort());
+  const files = [...names.map(name => folder + name), 'docs/screenshots/dark/setup.png', 'docs/brand/social-preview.png', 'docs/brand/photo-fares.png', 'docs/media/fleet-run.png'];
+  for (const file of files) {
+    const { width, height, kinds } = png(file);
+    expect(kinds.filter(kind => !['IHDR', 'sRGB', 'IDAT', 'IEND'].includes(kind)), file).toEqual([]);
+    if (file.startsWith(folder) && !file.endsWith('snip.png')) expect([width, height], file).toEqual([2560, 1600]);
+    expect(statSync(file).size, file).toBeLessThanOrEqual(file.endsWith('/fleet.png') ? 500_000 : 400_000);
+  }
+  expect(png('docs/brand/social-preview.png')).toMatchObject({ width: 1280, height: 640 });
+  expect(png('docs/media/fleet-run.png')).toMatchObject({ width: 1920, height: 1200 });
+  expect(statSync('docs/media/fleet-run.gif').size).toBeLessThanOrEqual(5_000_000);
+  expect(statSync('docs/media/fleet-run.mp4').size).toBeLessThanOrEqual(10_000_000);
+  expect(statSync('docs/brand/photo-fares.gif').size).toBeLessThanOrEqual(1_000_000);
 });

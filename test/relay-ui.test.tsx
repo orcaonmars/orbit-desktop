@@ -12,7 +12,7 @@ const saved: RelayRoute = { enabled: true, order: choices.map(c => relayTarget(c
 it('starts off and displays only saved, distinct, named text choices, with no key hints', () => {
   const commit = vi.fn();
   const inactive = renderToStaticMarkup(<RelaySettings connections={choices} disabled={false} commit={commit}/>);
-  expect(inactive).toContain('Provider relay · Off');
+  expect(inactive).toContain('Provider relay: off');
   expect(inactive).toContain('Carry into the next provider');
   expect(inactive).toContain('summary and last 4');
   expect(inactive).toContain('summary and last 10');
@@ -20,13 +20,13 @@ it('starts off and displays only saved, distinct, named text choices, with no ke
   expect(inactive).not.toContain('••••');
   expect(inactive).toContain('disabled="">Turn on relay');
   const savedHtml = renderToStaticMarkup(<RelaySettings connections={choices} disabled={false} commit={commit} saved={saved}/>);
-  expect(savedHtml).toContain('Provider relay · On');
+  expect(savedHtml).toContain('Provider relay: on');
   expect(savedHtml).toContain('https://second.example/v1');
   expect(savedHtml).toContain('Turn off');
   expect(savedHtml).toContain('Remove choice 3');
   const one = renderToStaticMarkup(<RelaySettings connections={[choices[0], { ...choices[1], url: choices[0].url }]}
     disabled={false} commit={commit} saved={saved}/>);
-  expect(one).toContain('Save two text connections');
+  expect(one).toContain('Save two text models');
   expect(one).not.toContain('Turn on relay');
   expect(commit).not.toHaveBeenCalled();
 });

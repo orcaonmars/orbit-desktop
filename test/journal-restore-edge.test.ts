@@ -151,9 +151,17 @@ it('accepts legacy checkpoints, but stops on a damaged, misplaced or unknown ver
   expect(await scope.text('draft.txt')).toBe('two');
 });
 
+it('goes back over hundreds of steps in one restore', async () => {
+  const { scope, directory, profile } = await setup();
+  await writeFile(path.join(directory, 'long.txt'), 'start');
+  const steps = Array.from({ length: 300 }, (_, index) => 'a1b2c3d4-e5f6-4a7b-8c9d-' + index.toString(16).padStart(12, '0'));
+  for (const [index, step] of steps.entries()) await applyChanges(scope, profile, task, step, [await previewWrite(scope, 'long.txt', 'edit ' + index)]);
+  expect(await prepareRestore(scope, profile, task, steps)).toEqual([{ path: 'long.txt', before: 'edit 299', after: 'start' }]);
+}, 60_000);
+
 it('bounds undo before reading receipts and rejects duplicate or ambiguous writes as one unit', async () => {
   const { scope, directory, profile } = await setup();
-  await expect(prepareRestore(scope, profile, task, Array(129).fill(first))).rejects.toThrow('more recent');
+  await expect(prepareRestore(scope, profile, task, Array(4097).fill(first))).rejects.toThrow('more recent');
   await expect(prepareRestore(scope, profile, task, [first, first])).rejects.toThrow('damaged');
   const file = await previewWrite(scope, 'new.txt', 'new');
   for (const other of [file, { ...file, path: './new.txt' }, { ...file, path: 'b.txt', after: '\ud800' }]) {

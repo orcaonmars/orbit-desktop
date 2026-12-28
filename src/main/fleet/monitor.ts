@@ -108,7 +108,7 @@ const driftRelevance = 0.12;
 export function assess(input: AssessmentInput): Assessment {
   if (input.running && input.now - input.lastActivity > input.stallMs) {
     const seconds = Math.round((input.now - input.lastActivity) / 1000);
-    return { health: 'stalled', note: `No response for ${seconds} seconds. Retrying with the checkpoint.` };
+    return { health: 'stalled', note: `No reply for ${seconds} seconds. Retrying with the checkpoint.` };
   }
   const last = input.turns.at(-1);
   if (last?.status === 'done' && parseStatus(last.text) === 'done') {

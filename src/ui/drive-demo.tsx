@@ -53,7 +53,7 @@ export function DriveDemoPanel() {
       <div><dt>{uiText(en.window)}</dt><dd>{localizedDemoLabel(trial.window)}</dd></div>
       <div><dt>{uiText(en.request)}</dt><dd>{localizedDemoLabel(trial.request)}</dd></div>
       <div><dt>{uiText(en.would_happen)}</dt><dd>{trial.proposed ? trial.asks
-        ? uiText(en.demo_live_requires_approval, localizedDemoLabel(trial.proposed))
+        ? uiText(en.demo_live_counts_down, localizedDemoLabel(trial.proposed))
         : uiText(en.demo_guide_points_only, localizedDemoLabel(trial.proposed))
         : uiText(en.drive_refuses_this_window_without_reading_its_controls)}</dd></div>
       <div><dt>{uiText(en.did_happen)}</dt><dd>{uiText(en.preview_only)}</dd></div>

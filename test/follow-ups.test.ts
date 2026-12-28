@@ -1,9 +1,9 @@
 import { expect, it, vi } from 'vitest';
 import { ComposerDrafts } from '../src/main/composer-drafts';
-import { restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } from '../src/main/follow-ups';
+import { changeQueue, nextFollowUp, PhoneQueue, queueFromPhone, restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } from '../src/main/follow-ups';
 import { decodeHistory, defaultData } from '../src/main/history-codec';
 import { draftSlot } from '../src/draft-cache';
-import type { Thread } from '../src/shared';
+import { maxQueued, type Thread } from '../src/shared';
 
 type Disk = { history: string; drafts: string };
 const slot = draftSlot('tour');
@@ -79,4 +79,66 @@ it('leaves a follow-up that was already sent alone, and keeps nothing of a tempo
   await returnFollowUp(temporary, 'First?', 'First?', app.drafts, save, app.readOnly);
   expect(temporary.queued).toBeUndefined();
   expect(temporary.heldFollowUp).toBeUndefined();
+});
+
+it('changes the queue one step at a time, and never sends a text twice', () => {
+  const thread = chat();
+  for (const text of ['One', ' Two ', 'Three']) expect(changeQueue(thread, 'add', text)).toBe(false);
+  expect(thread.queued).toEqual(['One', 'Two', 'Three']);
+  // Send now moves a row to the front. One that was delivered a moment ago doesn't come back, and nothing stops for it.
+  expect(changeQueue(thread, 'now', 'Three')).toBe(true);
+  expect(thread.queued).toEqual(['Three', 'One', 'Two']);
+  expect(changeQueue(thread, 'now', 'Gone')).toBe(false);
+  expect(changeQueue(thread, 'add-now', 'First')).toBe(true);
+  changeQueue(thread, 'remove', 'One');
+  expect(thread.queued).toEqual(['First', 'Three', 'Two']);
+  while (thread.queued!.length < maxQueued) changeQueue(thread, 'add', 'More ' + thread.queued!.length);
+  expect(() => changeQueue(thread, 'add', 'Too many')).toThrow('Up to 10 messages');
+});
+
+it('keeps a message that could not be sent in front, and only the owner lets it go', async () => {
+  const thread = chat({ queued: ['Next'] });
+  thread.messages.push({ id: 't', role: 'tool', text: 'Done', status: 'done' });
+  expect(nextFollowUp(thread)).toBe('Next');
+  changeQueue(thread, 'hold', 'Failed');
+  expect(thread).toMatchObject({ queued: ['Failed', 'Next'], queueHeld: 'Failed' });
+  expect(nextFollowUp(thread)).toBeUndefined();
+  // Also after a restart.
+  const after = (await open(disk(thread))).thread;
+  expect(after).toMatchObject({ queued: ['Failed', 'Next'], queueHeld: 'Failed' });
+  expect(changeQueue(after, 'now', 'Failed')).toBe(true);
+  expect(after.queueHeld).toBeUndefined();
+  changeQueue(thread, 'remove', 'Failed');
+  expect(thread.queueHeld).toBeUndefined();
+  expect(nextFollowUp(thread)).toBe('Next');
+  // Between steps only: a finished reply sends it in the window's own way.
+  thread.messages.pop();
+  expect(nextFollowUp(thread)).toBeUndefined();
+});
+
+it('sends what a phone queued once the task rests, but not after a stop', async () => {
+  const thread = chat();
+  queueFromPhone(thread, ' From the phone ');
+  expect(thread).toMatchObject({ queued: ['From the phone'], queuedByPhone: ['From the phone'] });
+  expect((await open(disk(thread))).thread.queuedByPhone).toEqual(['From the phone']);
+  let busy = true, held = 0;
+  const send = vi.fn(async (_thread: Thread, _text: string): Promise<void> => { throw new Error('Choose a workspace folder first.'); });
+  const queue = new PhoneQueue({ threads: () => [thread], busy: () => busy, send, held: () => { held++; } });
+  for (let i = 0; i < 5; i++) queue.check();
+  busy = false;
+  thread.messages.at(-1)!.status = 'cancelled';
+  for (let i = 0; i < 5; i++) queue.check();
+  expect(send).not.toHaveBeenCalled();
+  // The window gets two seconds to send it first.
+  thread.messages.at(-1)!.status = 'done';
+  queue.check(); queue.check();
+  expect(send).not.toHaveBeenCalled();
+  queue.check();
+  expect(send).toHaveBeenCalledWith(thread, 'From the phone');
+  await vi.waitFor(() => expect(held).toBe(1));
+  // It failed, so it is the owner's to send now.
+  for (let i = 0; i < 5; i++) queue.check();
+  expect(send).toHaveBeenCalledTimes(1);
+  changeQueue(thread, 'remove', 'From the phone');
+  expect(thread.queuedByPhone).toBeUndefined();
 });

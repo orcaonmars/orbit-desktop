@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
+import { rich } from './text';
 import type { ToolStep } from '../shared';
 import { StepStatus } from './utility-panels';
 import { ChangePreview } from './diff';
@@ -13,7 +14,7 @@ export function activitySummary(steps: readonly ToolStep[]) {
   return { total: steps.length, completed, awaiting, running, problems };
 }
 
-const short = (value: unknown, max = 60) => { const text = String(value ?? '').replace(/\s+/g, ' ').trim(); return text.length > max ? text.slice(0, max - 1) + '…' : text; };
+export const short = (value: unknown, max = 60) => { const text = String(value ?? '').replace(/\s+/g, ' ').trim(); return text.length > max ? text.slice(0, max - 1) + '…' : text; };
 
 /** The site of a web address, for step titles and approval cards. */
 export function siteName(value: unknown) {
@@ -21,17 +22,22 @@ export function siteName(value: unknown) {
 }
 
 /** The words inside a control line such as [3] button "Search", for titles. */
-function controlName(line: unknown) {
+export function controlName(line: unknown) {
   const match = /"([^"]*)"/.exec(String(line ?? ''));
   return match ? '“' + short(match[1], 40) + '”' : uiText(en.activity_unnamed_control);
 }
 
-export function browserStepTitle(params: Record<string, string | number>) {
+type Titled = Pick<ToolStep, 'name' | 'params'> & { status?: ToolStep['status'] };
+
+/** Whether a step did what it names. One that waits, was declined or was cut short is named as a request. */
+export const happened = ({ name, status }: Titled) => !status || status === 'approved' || status === 'failed' && name === 'run_command';
+
+export function browserStepTitle(params: Record<string, string | number>, done = true) {
   switch (params.action) {
     case 'screenshot': return uiText(en.activity_tab_screenshot, short(params.site));
-    case 'click': return uiText(en.activity_clicked, controlName(params.label));
-    case 'type': return uiText(en.activity_typed, controlName(params.label));
-    case 'select': return uiText(en.activity_selected, short(String(params.text ?? ''), 40), controlName(params.label));
+    case 'click': return uiText(done ? en.activity_clicked : en.activity_click, controlName(params.label));
+    case 'type': return uiText(done ? en.activity_typed : en.activity_type, controlName(params.label));
+    case 'select': return uiText(done ? en.activity_selected : en.activity_select, short(String(params.text ?? ''), 40), controlName(params.label));
     case 'wait': return params.text ? uiText(en.activity_waited_for, short(String(params.text), 40)) : uiText(en.activity_waited_for_page);
     case 'scroll_down': return uiText(en.activity_scrolled_down);
     case 'scroll_up': return uiText(en.activity_scrolled_up);
@@ -42,24 +48,25 @@ export function browserStepTitle(params: Record<string, string | number>) {
 }
 
 /** A plain name for a step, naming the file, search or command it touched. */
-export function stepTitle(step: Pick<ToolStep, 'name' | 'params'>): string {
-  const { name, params } = step;
+export function stepTitle(step: Titled): string {
+  const { name, params } = step, done = happened(step);
   const path = params.path ? short(params.path) : '';
   switch (name) {
     case 'delegate': return uiText(en.activity_asked_agent, String(params.agent));
     case 'use_skill': return uiText(en.activity_read_skill, String(params.name));
-    case 'browse_page': return uiText(params.new_tab === 'yes' ? en.activity_opened_new_tab : en.activity_opened_page, siteName(params.url));
-    case 'browser_action': return browserStepTitle(params);
-    case 'drive_app': return uiText(params.preview !== 'no' ? en.activity_drive_previewed : en.activity_drive_ran, short(String(params.goal ?? ''), 40));
+    case 'render_visualization': return params.title ? uiText(en.activity_showed_visual, short(String(params.title), 60)) : uiText(en.activity_visual_failed);
+    case 'browse_page': return uiText(!done ? en.activity_open_page : params.new_tab === 'yes' ? en.activity_opened_new_tab : en.activity_opened_page, siteName(params.url));
+    case 'browser_action': return browserStepTitle(params, done);
+    case 'drive_app': return uiText(!done ? en.activity_drive : params.preview !== 'no' ? en.activity_drive_previewed : en.activity_drive_ran, short(String(params.goal ?? ''), 40));
     case 'read_file': return path ? uiText(en.activity_read_path, path) : uiText(en.activity_read_file);
     case 'list_files': return path && path !== '.' ? uiText(en.activity_listed_path, path) : uiText(en.activity_listed_folder);
     case 'search_files': {
       const action = params.pattern ? uiText(en.activity_searched_for, short(params.pattern, 40)) : uiText(en.activity_searched_files);
       return path && path !== '.' ? uiText(en.activity_searched_path, action, path) : action;
     }
-    case 'write_file': return path ? uiText(en.activity_wrote_path, path) : uiText(en.activity_wrote_file);
-    case 'edit_file': return path ? uiText(en.activity_edited_path, path) : uiText(en.activity_edited_file);
-    case 'run_command': return params.command ? uiText(en.activity_ran_command, short(params.command)) : uiText(en.activity_ran_any_command);
+    case 'write_file': return path ? uiText(done ? en.activity_wrote_path : en.activity_write_path, path) : uiText(en.activity_wrote_file);
+    case 'edit_file': return path ? uiText(done ? en.activity_edited_path : en.activity_edit_path, path) : uiText(en.activity_edited_file);
+    case 'run_command': return params.command ? uiText(done ? en.activity_ran_command : en.activity_run_command, short(params.command)) : uiText(en.activity_ran_any_command);
     case 'update_todos': return uiText(en.activity_updated_checklist);
     case 'ask_user': return uiText(en.activity_asked_question);
     case 'finish': return uiText(en.activity_marked_done);
@@ -69,7 +76,7 @@ export function stepTitle(step: Pick<ToolStep, 'name' | 'params'>): string {
 }
 
 const stepLabels = {
-  pending: en.waiting_for_your_approval, running: en.running, approved: en.activity_completed,
+  pending: en.flow_copy_17, running: en.running, approved: en.activity_completed,
   rejected: en.activity_rejected, failed: en.failed, interrupted: en.activity_interrupted, blocked: en.activity_blocked,
 } as const satisfies Record<ToolStep['status'], string>;
 
@@ -82,7 +89,7 @@ export function WorkActivity({ steps }: { steps: readonly ToolStep[] }) {
         <span className="work-activity-count">{uiText(en.completed, summary.completed, summary.total)}</span>
         {summary.awaiting > 0 && <span className="work-activity-alert">{uiText(en.awaiting_approval, summary.awaiting)}</span>}
         {summary.running > 0 && <span className="work-activity-alert running">{uiText(en.running_84978d, summary.running)}</span>}
-        {summary.problems > 0 && <span className="work-activity-alert">{uiText(en.needs_attention, summary.problems)}</span>}
+        {summary.problems > 0 && <span className="work-activity-alert">{uiText(en.activity_unfinished, summary.problems)}</span>}
       </summary>
       {steps.length ? <ol className="work-step-list">
         {steps.map((step, index) => <li key={step.id} className="work-step">
@@ -95,8 +102,8 @@ export function WorkActivity({ steps }: { steps: readonly ToolStep[] }) {
             </summary>
             <div className="work-step-detail">
               {step.name === 'delegate' && <p>{step.params.task}</p>}
-              {step.params.path && <p>{uiText(en.file)}<code>{String(step.params.path)}</code></p>}
-              {step.params.command && <p>{uiText(en.command)}<code>{String(step.params.command)}</code></p>}
+              {step.params.path && <p>{rich(en.file, <code>{String(step.params.path)}</code>)}</p>}
+              {step.params.command && <p>{rich(en.command, <code>{String(step.params.command)}</code>)}</p>}
               {step.changes?.length ? <ChangePreview changes={step.changes}/> : null}
               {step.name === 'delegate' && step.status === 'failed' && step.output ? <SubagentFailure name={String(step.params.agent)} error={step.output}/>
                 : step.output && <pre className="scroll">{step.output}</pre>}

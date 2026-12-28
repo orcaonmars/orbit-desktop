@@ -10,8 +10,7 @@ import { defaultContinuity, stallChoices, type ContinuitySettings } from '../sha
 
 /** A reply that sends no text for this long is treated as stalled, unless the owner chose another limit. */
 export const stallMs = defaultContinuity.stallSeconds * 1000;
-/** How many times one user message may be retried after a stall before Orbit stops. */
-export const stallRetries = 2;
+export { stallRetries } from '../continuity-status';
 /** How many automatic continuations one user message may trigger, in addition to the normal turn limit. */
 export const continuationLimit = 6;
 

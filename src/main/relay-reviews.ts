@@ -35,9 +35,9 @@ export class RelayReviews {
   }
 
   async save(input: unknown, data: AppData, persist: () => Promise<void>) {
-    if (this.#edits) throw new Error('Wait for the connection to finish saving.');
+    if (this.#edits) throw new Error('Wait for the model to finish saving.');
     const route = input === null ? undefined : relayRoute(input, data.connections);
-    if (input !== null && !route) throw new Error('Check each connection and save your order again.');
+    if (input !== null && !route) throw new Error('Check each model and save your order again.');
     return this.edit(async () => {
       const previous = data.relay;
       data.relay = route;

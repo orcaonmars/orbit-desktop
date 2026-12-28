@@ -102,6 +102,17 @@ describe('pairing', () => {
     await expect(again.request('hello', { protocol: 1 })).resolves.toMatchObject({ desk: { name: 'TEST-PC' } });
   });
 
+  it('tells a paired phone that the PC is in use, and nothing more about it', async () => {
+    const current = await setup();
+    const { client } = await pairPhone(current);
+    expect(await client.request('ping')).toEqual({});
+    let inUse = true;
+    current.desk.deps.inUse = () => inUse;
+    expect(await client.request('ping')).toEqual({ inUse: true });
+    inUse = false;
+    expect(await client.request('ping')).toEqual({});
+  });
+
   it('forwards one page proposal over the paired link, but approval stays on the PC', async () => {
     const current = await setup({ fleetAccess: true });
     const fleet = new Fleet({ pool: new KeyPool(), runTurn: async () => { throw new Error('No turn before review'); } });

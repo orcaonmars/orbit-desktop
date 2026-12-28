@@ -2,10 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { keyedConnections, type ProviderKind } from '../../shared';
-import { agentKept, fleetApprovalFlags, fleetLimits, steerLimits, type FleetApproval, type FleetApprovalFlag, type FleetTaskAgent, type FleetHealth, type FleetHistoryWarning, type FleetTask, type FleetTaskStatus, type FleetTurn, type FleetWorktree, type FleetSchedule, type FleetScheduleRun, scheduleRepeats } from '../../fleet-types';
+import { agentKept, editedKept, fleetApprovalFlags, fleetLimits, steerLimits, type FleetApproval, type FleetApprovalFlag, type FleetEnvironment, type FleetTaskAgent, type FleetHealth, type FleetHistoryWarning, type FleetTask, type FleetTaskStatus, type FleetTurn, type FleetWorktree, type FleetSchedule, type FleetScheduleRun, scheduleRepeats } from '../../fleet-types';
 import { pageProposal, pageReview } from '../page-scope';
 import type { PoolRecord } from './keys';
+import { savedEnvironments } from './environment';
 import { agentLimits, savedAgent, type SavedAgent } from './agents';
+import { savedServer } from './ssh';
 import { interruptionNote, interruptionNudge } from './monitor';
 
 const taskStatuses: FleetTaskStatus[] = ['queued', 'waiting-key', 'running', 'paused', 'needs-attention', 'done', 'stopped'];
@@ -13,8 +15,11 @@ const healthValues: FleetHealth[] = ['healthy', 'stalled', 'drifting', 'looping'
 const providerValues: (ProviderKind | 'any')[] = ['any', 'codex', 'lmstudio', 'ollama', ...keyedConnections];
 const idPattern = /^[a-zA-Z0-9_-]{1,64}$/;
 
-type SharedFile = 'pool.json' | 'schedules.json' | 'agents.json';
-const sharedNames = { 'pool.json': 'keys', 'schedules.json': 'schedules', 'agents.json': 'agents' };
+/** What a task says while a step you allowed runs. Tasks saved by earlier versions hold the second text. */
+const runningNotes = ['Running the step you allowed.', 'Running the approved step.'];
+
+type SharedFile = 'pool.json' | 'schedules.json' | 'agents.json' | 'environments.json';
+const sharedNames = { 'pool.json': 'keys', 'schedules.json': 'schedules', 'agents.json': 'agents', 'environments.json': 'environments' };
 
 export interface PoolFile {
   concurrency: number;
@@ -134,6 +139,15 @@ export class FleetStore {
     await this.#atomic(this.#dir, 'agents.json', JSON.stringify(agents, null, 2));
   }
 
+  async loadEnvironments() {
+    return savedEnvironments(await this.#shared('environments.json', (item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object' && !Array.isArray(item)));
+  }
+
+  async saveEnvironments(environments: Record<string, FleetEnvironment>): Promise<void> {
+    this.checkReadable('environments.json');
+    await this.#atomic(this.#dir, 'environments.json', JSON.stringify(environments, null, 2));
+  }
+
   async #atomic(directory: string, name: string, contents: string) {
     await mkdir(directory, { recursive: true });
     const destination = join(directory, name);
@@ -205,7 +219,7 @@ function sanitizeApproval(value: unknown): FleetApproval | undefined {
   if (!value || typeof value !== 'object') return undefined;
   const approval = value as Partial<FleetApproval>;
   if (typeof approval.id !== 'string' || !idPattern.test(approval.id)) return undefined;
-  if (!['write_file', 'edit_file', 'run_command', 'browse_page', 'browser_action'].includes(approval.kind as string)) return undefined;
+  if (!['list_files', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'browse_page', 'browser_action'].includes(approval.kind as string)) return undefined;
   const params: Record<string, string | number> = {};
   if (approval.params && typeof approval.params === 'object') {
     for (const [key, item] of Object.entries(approval.params).slice(0, 8)) {
@@ -257,6 +271,9 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
   if (!value || typeof value !== 'object') return undefined;
   const task = value as Partial<FleetTask>;
   if ('group' in task) return undefined;
+  const server = task.server === undefined ? undefined : savedServer(task.server);
+  // Without its server, nothing else may stand in for the folder.
+  if (task.server !== undefined && (!server || task.workspace || task.provider === 'agent')) return undefined;
   if (typeof task.id !== 'string' || !idPattern.test(task.id)) return undefined;
   const status = taskStatuses.includes(task.status as FleetTaskStatus) ? task.status as FleetTaskStatus : 'paused';
   const agent = task.provider === 'agent' ? agentOf(task.agent) : undefined;
@@ -266,8 +283,12 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
   // Older records have no phase. Do not guess whether an automatic or approved step ran.
   // An agent can change files at any time, so one that was still running never continues by itself.
   const uncertain = task.effectInFlight === true || (task.provider === 'agent' && status === 'running') || (task.effectInFlight !== false && !task.approval && !task.question && status === 'running' &&
-    (task.healthNote === 'Running the approved step.' || task.autonomy === 'auto' || task.browse === 'allow'));
+    (runningNotes.includes(task.healthNote ?? '') || task.autonomy === 'auto' || task.browse === 'allow'));
   const canWait = !uncertain && status !== 'done' && status !== 'stopped';
+  // Tasks saved before the review flag still have the browser's introduction in the tool result.
+  const turns = Array.isArray(task.turns) ? task.turns.map(sanitizeTurn).filter((turn): turn is FleetTurn => Boolean(turn)).slice(-200) : [];
+  const pageResult = (value: unknown) => typeof value === 'string' && value.includes("Web page opened in Orbit's private browser.");
+  const reviewAfterPage = task.reviewAfterPage === true || pageResult(task.pendingNudge) || turns.some(turn => pageResult(turn.nudge));
   // No stored grant or body: rebuild the page review from the proposal. An uncertain read still waits for Resume.
   let readPage: string | undefined;
   try { readPage = pageProposal(task); } catch { return undefined; }
@@ -288,11 +309,15 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
     ...(agent ? { agent } : {}),
     model: text(task.model, 256),
     ...(typeof task.workspaceId === 'string' && /^\d+:\d+$/.test(task.workspaceId) ? { workspaceId: task.workspaceId } : {}),
+    ...(server ? { server } : {}),
     ...(typeof task.workspace === 'string' && task.workspace ? { workspace: text(task.workspace, 1024) } : {}),
     ...(typeof task.workspace === 'string' && task.workspace && worktreeOf(task.worktree) ? { worktree: worktreeOf(task.worktree) } : {}),
+    ...(task.workspace && worktreeOf(task.worktree) && task.environment?.setup === 'done' ? { environment: { setup: 'done' as const } } : {}),
+    ...(!task.workspace && status === 'done' && keptCopyOf(task.keptCopy)),
     ...endedSourceOf(task, status),
     autonomy: !uncertain && task.autonomy === 'auto' && typeof task.workspaceId === 'string' && /^\d+:\d+$/.test(task.workspaceId) ? 'auto' : 'review',
     ...(task.browse === 'ask' || task.browse === 'allow' ? { browse: uncertain ? 'ask' as const : task.browse } : {}),
+    ...(reviewAfterPage ? { reviewAfterPage: true as const } : {}),
     ...(readPage ? { readPage } : {}),
     ...(approval ? { approval } : {}),
     maxTurns: Math.min(Math.max(count(task.maxTurns) || 40, 1), 200),
@@ -303,13 +328,14 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
     health: healthValues.includes(task.health as FleetHealth) ? task.health as FleetHealth : 'healthy',
     healthNote: readPage && approval ? 'Waiting for page review on the PC.' : note ?? text(task.healthNote, 300),
     checkpoint: text(task.checkpoint, 4000),
-    turns: Array.isArray(task.turns) ? task.turns.map(sanitizeTurn).filter((turn): turn is FleetTurn => Boolean(turn)).slice(-200) : [],
+    turns,
     interventions: count(task.interventions),
     stalls: count(task.stalls),
     consecutiveErrors: count(task.consecutiveErrors),
     pendingNudge: uncertain ? interruptionNudge : text(task.pendingNudge, 8200),
     ...notes(task.guidance, steerLimits.pending, 'guidance'),
     ...notes(task.steered, steerLimits.kept, 'steered'),
+    ...(Array.isArray(task.edited) ? { edited: task.edited.filter((path): path is string => typeof path === 'string' && path.length <= 1024).slice(0, editedKept) } : {}),
     ...(question.trim() ? { question, questionRevision: typeof task.questionRevision === 'string' &&
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(task.questionRevision)
       ? task.questionRevision : randomUUID() } : {}),
@@ -344,6 +370,12 @@ function worktreeOf(value: unknown): FleetWorktree | undefined {
   if (typeof root !== 'string' || !root || root.length > 1024 || typeof source !== 'string' || !source || source.length > 1024) return undefined;
   if (typeof branch !== 'string' || !/^orbit\/[a-z0-9-]{1,60}$/.test(branch)) return undefined;
   return { root, branch, source };
+}
+
+function keptCopyOf(value: unknown): Pick<FleetTask, 'keptCopy'> | undefined {
+  const worktree = worktreeOf(value), inner = (value as { inner?: unknown } | undefined)?.inner;
+  if (!worktree || typeof inner !== 'string' || inner.length > 1024 || inner.split('/').some(part => part === '..' || part === '.') || /[\\:\0]/.test(inner)) return undefined;
+  return { keptCopy: { ...worktree, inner } };
 }
 
 const runResults: FleetScheduleRun['result'][] = ['started', 'skipped', 'failed'];

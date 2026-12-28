@@ -5,7 +5,7 @@ import { Worker } from 'node:worker_threads';
 import ignore, { type Ignore } from 'ignore';
 import { fileErrorMessage } from '../friendly-error';
 
-const skipped = new Set(['node_modules', '.git', 'build', 'dist', 'release', '.next', 'target']);
+export const skippedFolders: ReadonlySet<string> = new Set(['node_modules', '.git', 'build', 'dist', 'release', '.next', 'target']);
 const secret = /^(?:\.env.*|\.npmrc|\.netrc|\.pypirc|\.ssh|\.aws|\.gnupg|id_(?:rsa|ecdsa|ed25519|dsa).*|credentials.*|signing.*\.properties|local\.properties|\.git|auth\.json|\.credentials\.json|\.netrc\.json)$|\.(?:pem|key|jks|keystore|p12|pfx)$/i;
 const reserved = /^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/i;
 
@@ -37,6 +37,38 @@ export function relativeWorkspacePath(root: string, input: string, api = path): 
 
 const sameIdentity = (a: { dev: bigint; ino: bigint }, b: { dev: bigint; ino: bigint }) => a.dev === b.dev && a.ino === b.ino;
 const identity = (stat: { dev: bigint; ino: bigint }) => stat.dev + ':' + stat.ino;
+
+/** Checks the syntax before any file is read. Only the timed worker runs the match. */
+export function searchRule(pattern: string): RegExp {
+  if (typeof pattern !== 'string' || !pattern || pattern.length > 180) throw new Error('Enter a short regular expression.');
+  try { return new RegExp(pattern, 'i'); }
+  catch { throw new Error('Invalid regular expression.'); }
+}
+
+export function matchingLines(rule: RegExp, files: { path: string; text: string }[]): Promise<string> {
+  return new Promise<string>((done, fail) => {
+    const code = `const {parentPort,workerData} = require('node:worker_threads');
+      const {rule,files} = workerData;
+      const found = [];
+      for (const file of files) {
+        const lines = file.text.split(/\\r?\\n/);
+        for (let i=0;i<lines.length&&found.length<100;i++) {
+          const sample = lines[i].slice(0,4000);
+          if (rule.test(sample)) found.push(file.path + ':' + (i+1) + ': ' + sample.slice(0,500));
+        }
+        if(found.length>=100) break;
+      }
+      parentPort.postMessage(found.join('\\n'));`;
+    const worker = new Worker(code, { eval: true, workerData: { rule, files } });
+    const timer = setTimeout(() => { void worker.terminate(); fail(new Error('The search timed out. Make the expression narrower.')); }, 1500);
+    worker.once('message', (text: string) => {
+      clearTimeout(timer);
+      void worker.terminate();
+      done(text || 'No matching lines.');
+    });
+    worker.once('error', () => { clearTimeout(timer); fail(new Error('Orbit could not complete this search.')); });
+  });
+}
 
 export class Workspace {
   private constructor(readonly directory: string, readonly id: string) {}
@@ -138,7 +170,7 @@ export class Workspace {
       const entries = await opendir(folder.location);
       for await (const entry of entries) {
         if (paths.length >= max || ++examined > 10_000) break;
-        if (entry.isSymbolicLink() || isSecret(entry.name) || skipped.has(entry.name.toLowerCase())) continue;
+        if (entry.isSymbolicLink() || isSecret(entry.name) || skippedFolders.has(entry.name.toLowerCase())) continue;
         const child = path.join(local, entry.name);
         let hidden = false;
         for (const rule of active) {
@@ -160,11 +192,7 @@ export class Workspace {
   }
 
   async search(pattern: string, input = '.') {
-    if (typeof pattern !== 'string' || !pattern || pattern.length > 180) throw new Error('Enter a short regular expression.');
-    // Check syntax before any file reads or worker startup. Only the timed worker runs the match.
-    let rule: RegExp;
-    try { rule = new RegExp(pattern, 'i'); }
-    catch { throw new Error('Invalid regular expression.'); }
+    const rule = searchRule(pattern);
     const start = await this.resolve(input);
     // A file path searches that one file; a folder path searches what list_files would show.
     const candidates = start.stat?.isFile()
@@ -180,27 +208,6 @@ export class Workspace {
         files.push({ path: item.path, text });
       } catch { /* Unreadable, oversized and binary files are skipped. */ }
     }
-    return new Promise<string>((done, fail) => {
-      const code = `const {parentPort,workerData} = require('node:worker_threads');
-        const {rule,files} = workerData;
-        const found = [];
-        for (const file of files) {
-          const lines = file.text.split(/\\r?\\n/);
-          for (let i=0;i<lines.length&&found.length<100;i++) {
-            const sample = lines[i].slice(0,4000);
-            if (rule.test(sample)) found.push(file.path + ':' + (i+1) + ': ' + sample.slice(0,500));
-          }
-          if(found.length>=100) break;
-        }
-        parentPort.postMessage(found.join('\\n'));`;
-      const worker = new Worker(code, { eval: true, workerData: { rule, files } });
-      const timer = setTimeout(() => { void worker.terminate(); fail(new Error('The search timed out. Make the expression narrower.')); }, 1500);
-      worker.once('message', (text: string) => {
-        clearTimeout(timer);
-        void worker.terminate();
-        done(text || 'No matching lines.');
-      });
-      worker.once('error', () => { clearTimeout(timer); fail(new Error('Orbit could not complete this search.')); });
-    });
+    return matchingLines(rule, files);
   }
 }

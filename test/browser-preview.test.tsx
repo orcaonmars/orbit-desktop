@@ -8,7 +8,7 @@ it('starts with no image or enabled share button, and allows an immediate reject
     setFeedback={() => {}} decide={() => {}}/>);
   expect(html).toContain('charts.example');
   expect(html).toContain('Preview on this PC');
-  expect(html).toContain('>Reject</button>');
-  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Share once<\/button>/);
+  expect(html).toMatch(/<button[^>]*class="secondary" aria-keyshortcuts="3"><span>Don’t allow</);
+  expect(html).toMatch(/<button[^>]*disabled=""[^>]*><span>Share once</);
   expect(html).not.toContain('<img');
 });

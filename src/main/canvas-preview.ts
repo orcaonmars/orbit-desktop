@@ -31,6 +31,8 @@ export class CanvasPreviews {
       'Content-Security-Policy': page.csp,
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'no-store',
+      // A page could otherwise have names looked up, which its policy doesn't stop.
+      'X-DNS-Prefetch-Control': 'off',
     } });
   }
 

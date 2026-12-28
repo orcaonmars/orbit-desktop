@@ -1,13 +1,16 @@
 import * as en from './locales/en';
 import { interfaceLanguage, message as uiText, translatedLibraryFileImportIssue, translatedLibraryImportIssue } from './locale';
+import { Note } from './text';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type { AppData, PhoneHealth, PhoneStatus } from '../shared';
 import { Icon } from './visuals';
 import { HistoryPicker } from './history-picker';
 import { ErrorNote } from './error-note';
 import { moveFocus } from './keyboard';
+import { useTabFade } from './motion';
 import { itemName } from './personal';
 import { phoneDot } from './phone-health';
+import { PhoneChats } from './phone-chats';
 // Loaded on first use to keep the main bundle small.
 const Plugins = lazy(() => import('./plugins').then(module => ({ default: module.Plugins })));
 
@@ -16,6 +19,7 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
   initial?: 'prompts' | 'persona' | 'backups' | 'plugins'; reviewPlugin?: boolean;
 }) {
   const [tab, setTab] = useState(initial);
+  const panel = useTabFade(tab);
   const [code, setCode] = useState('');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -77,8 +81,9 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
     <div className="page-heading"><div><h1 id="library-title">{uiText(en.library)}</h1><p>{uiText(en.keep_the_prompts_personas_and_tools_you_use_again)}</p></div><button className="icon-plain" aria-label={uiText(en.close_library)} title={uiText(en.close_library)} onClick={close}><Icon name="close"/></button></div>
     <div className="segment library-tabs" role="group" aria-label={uiText(en.library_section)} onKeyDown={event => moveFocus(event, 'horizontal')}>{(['prompts', 'persona', 'plugins', 'backups'] as const).map(value => <button key={value} className={value === tab ? 'selected' : ''} disabled={blocked} aria-pressed={value === tab} onClick={() => { setTab(value); setCode(''); setCodeInvalid(false); note(''); }}>{value === 'persona' ? uiText(en.personas) : value === 'backups' ? uiText(en.chat_backups) : value === 'plugins' ? uiText(en.plugins) : uiText(en.saved_prompts)}</button>)}</div>
     {status && (error ? <ErrorNote id="library-error" error={status}/> : <p className="page-notice" role="status">{status}</p>)}
+    <div ref={panel}>
     {tab === 'prompts' && <>
-      <section className="setting-card"><div className="section-label"><span className="section-icon"><Icon name="book"/></span><div><h2>{uiText(en.saved_prompts)}</h2><p>{uiText(en.use_a_prompt_to_put_it_in_the_composer)}</p></div></div>
+      <section className="setting-card"><div className="section-label"><div><h2>{uiText(en.saved_prompts)}</h2><p>{uiText(en.use_a_prompt_to_put_it_in_the_composer)}</p></div></div>
         <div className="saved-list" aria-busy={saving}>{data.prompts.map(prompt => <button key={prompt.text} className="saved-item" aria-label={uiText(en.library_use_prompt, [prompt.title, prompt.text].filter(Boolean).join(' '))} onClick={() => usePrompt(prompt.text)}><span><strong>{prompt.title}</strong>{' '}<small>{prompt.text}</small></span><Icon name="send" size={16}/></button>)}
           {!data.prompts.length && <p className="muted library-empty">{uiText(en.no_saved_prompts_yet_write_one_and_choose_save)}</p>}</div>
         <form className="prompt-editor" onSubmit={event => {
@@ -97,7 +102,7 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
         </form>
       </section>
     </>}
-    {tab === 'persona' && <section className="setting-card"><div className="section-label"><span className="section-icon"><Icon name="bulb"/></span><div><h2>{uiText(en.personas)}</h2><p>{uiText(en.choose_the_instructions_to_use_for_new_chats)}</p></div></div><div className="saved-list">
+    {tab === 'persona' && <section className="setting-card"><div className="section-label"><div><h2>{uiText(en.personas)}</h2><p>{uiText(en.choose_the_instructions_to_use_for_new_chats)}</p></div></div><div className="saved-list">
       {data.personas.map(persona => <div className="persona-item" key={persona.name}><span><strong>{persona.name}</strong><small>{persona.tagline || uiText(en.imported_orbit_persona)}</small></span><button className="secondary" disabled={saving} aria-label={uiText(en.library_copy_persona, itemName(persona.name))} onClick={() => void copy('persona', persona.name)}>{uiText(en.copy_code)}</button><button className="primary" disabled={saving} aria-label={uiText(persona.name === data.activePersona ? en.library_persona_in_use : en.library_persona_use_new, itemName(persona.name))} aria-pressed={persona.name === data.activePersona} onClick={() => {
         void submit(uiText(en.library_persona_updating), async () => {
           const result = await window.orbit.persona(persona.name === data.activePersona ? undefined : persona.name);
@@ -119,9 +124,10 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
         <div className="form-actions align-end"><button className="primary" disabled={saving || !code.trim()} aria-describedby={code.trim() ? undefined : 'import-code-reason'}>{uiText(en.import_code)}</button></div>
         {!code.trim() && <p id="import-code-reason" className="visually-hidden">{uiText(en.paste_a_share_code_to_import_it)}</p>}
       </form>
-    </details> : <section className="setting-card"><div className="section-label"><span className="section-icon"><Icon name="file"/></span><div><h2>{uiText(en.import_android_chats)}</h2><p>{uiText(en.choose_an_orbit_chat_backup_json_file_existing_chats)}</p></div></div><button className="primary" disabled={backupPending} onClick={() => void importBackup()}>{uiText(en.choose_a_backup)}</button></section>}
+    </details> : <section className="setting-card"><div className="section-label"><div><h2>{uiText(en.import_android_chats)}</h2><p>{uiText(en.choose_an_orbit_chat_backup_json_file_existing_chats)}</p></div></div><button className="primary" disabled={backupPending} onClick={() => void importBackup()}>{uiText(en.choose_a_backup)}</button></section>}
     {tab === 'backups' && <HistoryPicker blocked={blocked} busy={setBackupPending} update={update} open={openChat}/>}
-    {tab === 'backups' && <details className="setting-card library-import"><summary>{uiText(en.import_a_session_file)}</summary><div className="section-label"><span className="section-icon"><Icon name="file"/></span><div><h2>{uiText(en.continue_a_claude_code_or_codex_session)}</h2><p>{uiText(en.choose_a_session_file_jsonl_claude_code_keeps_them)}</p></div></div><button className="secondary" disabled={backupPending} onClick={() => void importSession()}>{uiText(en.choose_a_session)}</button></details>}
+    {tab === 'backups' && <details className="setting-card library-import"><summary>{uiText(en.import_a_session_file)}</summary><div className="section-label"><div><h2>{uiText(en.continue_a_claude_code_or_codex_session)}</h2><Note className="">{uiText(en.choose_a_session_file_jsonl_claude_code_keeps_them)}</Note></div></div><button className="secondary" disabled={backupPending} onClick={() => void importSession()}>{uiText(en.choose_a_session)}</button></details>}
+    </div>
   </div></section>;
 }
 
@@ -198,7 +204,7 @@ export function Phone({ close, onHealth }: { close: () => void; onHealth?: (valu
     {!status ? (!refreshFailed && <p className="setting-card muted" role="status">{uiText(en.checking_phone_access)}</p>)
       : !status.available ? (!notice && <p className="setting-card muted">{uiText(en.phone_pairing_is_not_available_on_this_pc)}</p>) : <>
     <section className="setting-card phone-access">
-      <div className="section-label"><span className="section-icon"><Icon name="phone"/></span><div><h2>{uiText(en.phone_access)}</h2>
+      <div className="section-label"><div><h2>{uiText(en.phone_access)}</h2>
         <p role="status">{status.listening ? uiText(en.on_paired_phones_can_reach_this_pc) : uiText(en.off_nothing_on_this_pc_listens_for_phones)}</p></div></div>
       <label className="checkbox"><input type="checkbox" role="switch" checked={Boolean(status?.enabled)} disabled={busy || !status}
         onChange={event => void act(() => window.orbit.phoneSettings({ enabled: event.target.checked }))}/>{uiText(en.let_paired_phones_connect)}</label>
@@ -206,21 +212,21 @@ export function Phone({ close, onHealth }: { close: () => void; onHealth?: (valu
       {status.listening && <p className="muted">{uiText(en.listening_on_port, status.port)}</p>}
       <div className="settings-toggle"><label className="checkbox"><input type="checkbox" checked={Boolean(status?.fleetAccess)} disabled={busy || !status}
         onChange={event => void act(() => window.orbit.phoneSettings({ fleetAccess: event.target.checked }))}/>{uiText(en.allow_fleet_access)}</label>
-      <p className="muted font-note">{uiText(en.paired_phones_can_control_text_tasks_and_tasks_in)}</p></div>
+      <Note className="muted font-note">{uiText(en.paired_phones_can_control_text_tasks_and_tasks_in)}</Note></div>
       <div className="settings-toggle"><label className="checkbox"><input type="checkbox" checked={Boolean(status?.approveResults)} disabled={busy || !status || (!status.fleetAccess && !status.approveResults)}
         onChange={event => void act(() => window.orbit.phoneSettings({ approveResults: event.target.checked }))}/>{uiText(en.phone_approve_results)}</label>
-      <p className="muted font-note">{uiText(en.phone_approve_results_help)}</p></div>
+      <Note className="muted font-note">{uiText(en.phone_approve_results_help)}</Note></div>
       <div className="settings-toggle"><label className="checkbox"><input type="checkbox" checked={Boolean(status?.tailnet)} disabled={busy || !status}
         onChange={event => void act(() => window.orbit.phoneSettings({ tailnet: event.target.checked }))}/>{uiText(en.also_accept_phones_on_my_tailscale_network)}</label>
-      <p className="muted font-note">{uiText(en.off_by_default_with_it_on_phones_signed_in)}</p></div>
+      <Note className="muted font-note">{uiText(en.off_by_default_with_it_on_phones_signed_in)}</Note></div>
       </details>
     </section>
     <section className="setting-card">
-      <div className="section-label"><span className="section-icon"><Icon name="phone"/></span><div><h2>{uiText(en.pair_a_phone)}</h2><p>{uiText(en.open_orbit_desktop_from_your_profile_on_android_scan)}</p></div></div>
+      <div className="section-label"><div><h2>{uiText(en.pair_a_phone)}</h2><Note className="">{uiText(en.open_orbit_desktop_from_your_profile_on_android_scan)}</Note></div></div>
       {offer && status?.qr ? <div className="phone-pairing">
         <svg className="phone-qr" role="img" aria-label={uiText(en.pairing_code)} viewBox={'-4 -4 ' + (status.qr.size + 8) + ' ' + (status.qr.size + 8)} shapeRendering="crispEdges">
           <rect x="-4" y="-4" width={status.qr.size + 8} height={status.qr.size + 8} fill="#ffffff"/><path d={status.qr.path} fill="#000000"/></svg>
-        <div><p role="status">{uiText(en.expires_in)}{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</p>
+        <div><p role="status">{uiText(en.expires_in, Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'))}</p>
           <p>{uiText(en.pc_fingerprint)}<br/><strong className="mono">{offer.fingerprint}</strong></p>
           {!status.hosts?.length && <p className="error" role="alert">{uiText(en.this_pc_has_no_local_network_address_connect_to)}</p>}
           <div className="form-actions"><button className="secondary" onClick={() => void window.orbit.copy(offer.qr).then(result => {
@@ -234,19 +240,20 @@ export function Phone({ close, onHealth }: { close: () => void; onHealth?: (valu
       {!status?.listening && <p id="pair-reason" className="muted">{uiText(en.turn_on_let_paired_phones_connect_to_show_a)}</p>}
     </section>
     <section className="setting-card">
-      <div className="section-label"><span className="section-icon"><Icon name="phone"/></span><div><h2>{uiText(en.paired_phones)}</h2><p>{uiText(en.check_that_the_code_matches_the_one_your_phone)}</p></div></div>
+      <div className="section-label"><div><h2>{uiText(en.paired_phones)}</h2><p>{uiText(en.check_that_the_code_matches_the_one_your_phone)}</p></div></div>
       {status?.devices?.length ? <ul className="phone-list">{status.devices.map(device => <li key={device.id}><span><strong>{device.name}</strong>
         <span className="muted">{device.connected ? uiText(en.connected_now) : ago(device.lastSeen)} · {device.fingerprint}</span></span>
         <button className="secondary danger-text" disabled={busy} aria-label={uiText(en.phone_revoke_access, itemName(device.name))} onClick={() => void act(() => window.orbit.phoneRevoke(device.id))}>{uiText(en.revoke)}</button></li>)}</ul>
         : <p className="muted">{uiText(en.no_phones_are_paired)}</p>}
     </section>
     <section className="setting-card">
-      <div className="section-label"><span className="section-icon"><Icon name="folder"/></span><div><h2>{uiText(en.folders_your_phone_can_use)}</h2><p>{uiText(en.phone_coding_tasks_stay_in_shared_folders_task_controls)}</p></div></div>
+      <div className="section-label"><div><h2>{uiText(en.folders_your_phone_can_use)}</h2><p>{uiText(en.phone_coding_tasks_stay_in_shared_folders_task_controls)}</p></div></div>
       {status?.folders?.length ? <ul className="phone-list">{status.folders.map(folder => <li key={folder.id}><span><strong>{folder.name}</strong><span className="muted">{folder.path}</span></span>
         <button className="secondary" disabled={busy} aria-label={uiText(en.phone_remove_folder, itemName(folder.name))} onClick={() => void act(() => window.orbit.phoneRemoveFolder(folder.id))}>{uiText(en.remove)}</button></li>)}</ul>
         : <p className="muted">{uiText(en.no_folders_yet_choose_add_a_folder_to_let)}</p>}
       <button className="secondary phone-add-folder" disabled={busy || !status} onClick={() => void act(() => window.orbit.phoneAddFolder())}><Icon name="plus"/>{uiText(en.add_a_folder)}</button>
     </section>
+    <PhoneChats on={Boolean(status?.chatSync)} busy={busy || !status} change={chatSync => void act(() => window.orbit.phoneSettings({ chatSync }))}/>
     </>}
   </div></section>;
 }

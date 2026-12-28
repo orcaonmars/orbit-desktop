@@ -64,24 +64,39 @@ public static class OrbitPackageNative
 '@
 }
 
+# The tile, mark and dot colors that scripts/icon.mjs draws the icon with.
+function Get-IconColors {
+    $line = Select-String -LiteralPath (Join-Path $root 'scripts\icon.mjs') -Pattern '^export const iconColors' | Select-Object -First 1
+    $colors = @{}
+    foreach ($m in [regex]::Matches("$($line.Line)", "(\w+): '([0-9A-Fa-f]{6})'")) {
+        $colors[$m.Groups[1].Value] = [Drawing.ColorTranslator]::FromHtml('#' + $m.Groups[2].Value)
+    }
+    if ($colors.Count -ne 3) { throw 'Could not read the icon colors from scripts/icon.mjs' }
+    $colors
+}
+
 function Test-OrbitIcon([IntPtr]$Handle, [string]$Source) {
     if ($Handle -eq [IntPtr]::Zero) { throw "Missing icon for $Source" }
     $icon = [Drawing.Icon]::FromHandle($Handle)
     try {
         $bitmap = $icon.ToBitmap()
         try {
-            # The small icon has a gradient, so allow Windows to resample pixels.
-            $gold = $ivory = $dark = $false
+            # Windows may resample the icon, so a pixel close to each color is enough.
+            $wanted = Get-IconColors
+            $found = @{}
             for ($y = 0; $y -lt $bitmap.Height; $y++) {
                 for ($x = 0; $x -lt $bitmap.Width; $x++) {
                     $p = $bitmap.GetPixel($x, $y)
                     if ($p.A -lt 200) { continue }
-                    if ($p.R -gt 225 -and $p.G -gt 100 -and $p.G -lt 225 -and $p.B -lt 110) { $gold = $true }
-                    if ($p.R -gt 215 -and $p.G -gt 190 -and $p.B -gt 138) { $ivory = $true }
-                    if ($p.R -lt 90 -and $p.G -lt 70 -and $p.B -lt 65) { $dark = $true }
+                    foreach ($name in $wanted.Keys) {
+                        $c = $wanted[$name]
+                        if ([Math]::Abs($p.R - $c.R) -le 24 -and [Math]::Abs($p.G - $c.G) -le 24 -and
+                            [Math]::Abs($p.B - $c.B) -le 24) { $found[$name] = $true }
+                    }
                 }
             }
-            if (!$gold -or !$ivory -or !$dark) { throw "Orbit palette was missing from $Source" }
+            $missing = @($wanted.Keys | Where-Object { !$found[$_] } | Sort-Object)
+            if ($missing.Count) { throw "Orbit's icon colors ($($missing -join ', ')) were missing from $Source" }
         } finally { $bitmap.Dispose() }
     } finally { $icon.Dispose() }
 }
@@ -154,13 +169,58 @@ function Test-Hardening([string]$File, [switch]$Tamper) {
     if ($LASTEXITCODE -ne 0) { throw "The Electron hardening check failed for $File" }
 }
 
-function Test-App([string]$File, [string]$Arguments, [string]$Under, [bool]$CheckWindowIcon = $false) {
+function Measure-IdleApp([string]$Prefix) {
+    # Include the renderer, GPU and utility processes. Report private RAM separately
+    # because summing working sets can count the same shared DLL several times.
+    Start-Sleep -Seconds 10
+    for ($attempt = 0; $attempt -lt 3; $attempt++) {
+        $before = @(Get-AppProcesses $Prefix)
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        Start-Sleep -Seconds 15
+        $after = @(Get-AppProcesses $Prefix)
+        $seconds = $clock.Elapsed.TotalSeconds
+        # A utility process can exit while the app settles. Sample again if the group changed.
+        if (!$before.Count -or !$after.Count -or
+            !($after | Where-Object { $_.CommandLine -match '(?:^|\s)--type=renderer(?:\s|$)' }) -or
+            (Compare-Object $before $after -Property ProcessId, CreationDate)) { continue }
+        $ids = @($after.ProcessId)
+        $memory = @(Get-CimInstance Win32_PerfRawData_PerfProc_Process -Filter "Name LIKE 'Orbit%'" |
+            Where-Object { $_.IDProcess -in $ids })
+        if ($memory.Count -ne $ids.Count -or (Compare-Object $ids @($memory.IDProcess))) { continue }
+        $ticks = 0.0
+        foreach ($part in 'KernelModeTime', 'UserModeTime') {
+            $ticks += ($after | Measure-Object -Property $part -Sum).Sum - ($before | Measure-Object -Property $part -Sum).Sum
+        }
+        $cpu = 100 * $ticks / [TimeSpan]::TicksPerSecond / $seconds / [Environment]::ProcessorCount
+        $privateBytes = ($memory | Measure-Object WorkingSetPrivate -Sum).Sum
+        $totalBytes = ($after | Measure-Object WorkingSetSize -Sum).Sum
+        if ($cpu -lt 0 -or $cpu -gt 100 -or $privateBytes -le 0 -or $totalBytes -le 0) {
+            throw 'Invalid idle process counters.'
+        }
+        "Idle over $([math]::Round($seconds, 2)) s for $($ids.Count) processes. CPU $([math]::Round($cpu, 3))%, private working set $privateBytes bytes, summed working sets $totalBytes bytes."
+        return
+    }
+    throw 'Could not get a stable set of installed Orbit processes for the idle sample.'
+}
+
+function Test-App([string]$File, [string]$Arguments, [string]$Under, [bool]$CheckWindowIcon = $false, [switch]$MeasureStartup) {
     $style = if ($verifyIcons -and $CheckWindowIcon) { 'Normal' } else { 'Hidden' }
+    if ($MeasureStartup) { $startup = [Diagnostics.Stopwatch]::StartNew() }
     $launcher = Start-Process -FilePath $File -ArgumentList $Arguments -PassThru -WindowStyle $style
     $prefix = $Under + [IO.Path]::DirectorySeparatorChar
     $fixtureProcesses = @()
     try {
         $deadline = (Get-Date).AddSeconds(35)
+        if ($MeasureStartup) {
+            # Record the first visible window before the slower renderer and network checks.
+            do {
+                $launcher.Refresh()
+                if ($launcher.MainWindowHandle -ne [IntPtr]::Zero) { break }
+                Start-Sleep -Milliseconds 25
+            } until ($launcher.HasExited -or (Get-Date) -ge $deadline)
+            if ($launcher.HasExited -or $launcher.MainWindowHandle -eq [IntPtr]::Zero) { throw 'No visible app window.' }
+            "Installed window visible in $($startup.ElapsedMilliseconds) ms."
+        }
         do {
             if ($launcher.HasExited) { throw "Orbit exited before starting a renderer ($($launcher.ExitCode))." }
             $fixtureProcesses = @(Get-AppProcesses $prefix)
@@ -185,6 +245,7 @@ function Test-App([string]$File, [string]$Arguments, [string]$Under, [bool]$Chec
             Test-OrbitIcon ([OrbitPackageNative]::WindowIcon($window)) 'the installed Orbit window taskbar icon'
             'Windows loaded the new icon for the installed Orbit window.'
         }
+        if ($MeasureStartup) { Measure-IdleApp $prefix }
     } finally {
         # Close the visible app first. Renderer processes may have changed since
         # the first window check; never stop an unrelated or recycled process ID.
@@ -195,7 +256,8 @@ function Test-App([string]$File, [string]$Arguments, [string]$Under, [bool]$Chec
             try {
                 if ($child.HasExited -or $child.Path -ne $proc.ExecutablePath) { continue }
                 if (!$child.CloseMainWindow() -or !$child.WaitForExit(2500)) {
-                    if (!$child.HasExited) { $child.Kill() }
+                    # Windows refuses to end a process that is already ending. Only one that stays is a failure.
+                    if (!$child.HasExited) { try { $child.Kill() } catch [System.ComponentModel.Win32Exception] { } }
                     if (!$child.WaitForExit(4000)) { throw 'The isolated process did not exit.' }
                 }
             } catch [InvalidOperationException] {
@@ -290,7 +352,11 @@ function Test-HostedInstall {
             $config = Get-Content -LiteralPath (Join-Path $folder 'resources\app-update.yml')
             if ($config -notcontains 'provider: github' -or $config -notcontains 'owner: orcaonmars' -or
                 $config -notcontains 'repo: orbit-desktop') { throw 'Invalid update target.' }
-            Test-App $app ('"--user-data-dir=' + $profile + '"') $folder $true
+            Test-App $app ('"--user-data-dir=' + $profile + '"') $folder $true -MeasureStartup
+            # Reopen the installed app with the same profile. Exercise Chromium's device
+            # scale at launch without changing the runner's Windows display settings.
+            Test-App $app ('"--user-data-dir=' + $profile + '" --force-device-scale-factor=2') $folder $true
+            'The installed app reopened at 200% device scale with a renderer and a window icon.'
         } finally {
             Invoke-Package $uninstall '/S'
             $deadline = (Get-Date).AddSeconds(45)
@@ -412,6 +478,11 @@ try {
     [IO.File]::WriteAllText($marker, 'wrong package marker')
     Invoke-Package $portable $fixtureArg 1
     'Portable cache creation, reuse and marker rejection passed. Neither package opened a listening endpoint.'
+    $setupBytes = (Get-Item -LiteralPath $setup).Length
+    "The installer is $setupBytes bytes."
+    if ($HostedInstall -and $setupBytes -ge 150000000) {
+        throw 'The Windows installer reached 150 MB. Check the payload and the 7-Zip installation on the build machine.'
+    }
 } finally {
     $target = [IO.Path]::GetFullPath($fixture)
     if ([IO.Path]::GetDirectoryName($target) -eq $cacheRoot -and

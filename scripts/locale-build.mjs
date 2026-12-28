@@ -56,6 +56,9 @@ export function checkLocaleStartup() {
     visit(entry.fileName);
     if (visited.has(chinese.fileName) || !chunks.some(chunk => chunk.dynamicImports.includes(chinese.fileName)))
       throw Error('The Chinese catalog must be loaded on demand, never in the English startup graph.');
+    // Reading aloud is the only startup code that would need Markdown tables, and it loads on first use.
+    if ([...visited].some(name => Object.keys(byName.get(name).modules).some(id => /[/\\]remark-gfm[/\\]/.test(id))))
+      throw Error('The Markdown table parser must be loaded on demand.');
     const bytes = [...visited].reduce((sum, name) => sum + Buffer.byteLength(byName.get(name).code), 0);
     // Full English startup graph before adding language selection (main 854826e), plus 1 KB for clickable
     // answer links and their address check (#294), plus 0.5 KB for photo citations with an emphasised number (#329)

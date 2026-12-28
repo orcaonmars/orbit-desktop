@@ -129,7 +129,7 @@ describe('error and status announcements', () => {
     expect(menu).toContain('moveFocus(event)');
     const app = source('index.tsx');
     expect(app).toMatch(/setAddOpen\(false\);\s*event\.currentTarget\.querySelector<HTMLButtonElement>\('\.add-button'\)\?\.focus\(\)/);
-    expect(app).toMatch(/currentTarget\.querySelector\('summary'\)\?\.focus\(\)/);
+    expect(source('mode-chips.tsx')).toMatch(/currentTarget\.querySelector\('summary'\)\?\.focus\(\)/);
   });
 
   it('turns off animation for people who ask for reduced motion', () => {

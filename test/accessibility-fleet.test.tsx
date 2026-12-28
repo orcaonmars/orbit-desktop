@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultData } from '../src/main/history-codec';
-import type { FleetKey, FleetSnapshot, FleetTask } from '../src/fleet-types';
+import type { FleetSnapshot, FleetTask } from '../src/fleet-types';
 import type { ToolStep } from '../src/shared';
 import { Fleet, fleetAnnouncement, fleetPromptTarget, fleetTaskStatus } from '../src/ui/fleet';
 import { ChangePreview } from '../src/ui/diff';
@@ -33,7 +33,7 @@ function renderFleet(state: Record<string, unknown>) {
   seeds.values.clear();
   seeds.next = 0;
   for (const [name, value] of Object.entries(state)) seeds.values.set(stateOrder.indexOf(name), value);
-  try { return renderToStaticMarkup(<Fleet close={noop} change={noop}/>); }
+  try { return renderToStaticMarkup(<Fleet close={noop} openSettings={noop}/>); }
   finally { seeds.values.clear(); seeds.next = 0; }
 }
 
@@ -43,11 +43,6 @@ const task = (id: string, status: FleetTask['status'], extra: Partial<FleetTask>
   id, title: 'Task ' + id, goal: 'Do the thing', provider: 'any', model: 'model-x', autonomy: 'review', maxTurns: 40,
   status, health: 'healthy', healthNote: '', checkpoint: '', turns: [], interventions: 0, stalls: 0, consecutiveErrors: 0,
   pendingNudge: '', createdAt: 1, updatedAt: 1, lastActivity: 1, ...extra,
-});
-
-const key = (id: string, state: FleetKey['state']): FleetKey => ({
-  id, provider: 'openai', label: 'Key ' + id, mask: '…' + id, enabled: state !== 'disabled',
-  requests: 1, tokens: 10, rateLimits: 0, failures: 0, state,
 });
 
 const snapshot = (extra: Partial<FleetSnapshot> = {}): FleetSnapshot => ({
@@ -65,10 +60,10 @@ describe('fleet task list', () => {
 
   it('is a list with one item per task, named by its title and status', () => {
     const html = renderFleet({ snapshot: snapshot({ tasks: [task('a', 'running'), task('b', 'done')] }) });
-    expect(count(html, 'role="list" aria-label="Task list"')).toBe(1);
+    expect(count(html, 'role="list" aria-labelledby="fleet-group-')).toBe(2);
     expect(count(html, 'role="listitem"')).toBe(2);
     expect(html).toContain('aria-labelledby="fleet-task-a-title fleet-task-a-status"');
-    expect(html).toContain('<span role="heading" aria-level="3" id="fleet-task-a-title" tabindex="-1"><strong>Task a</strong></span>');
+    expect(html).toContain('<span role="heading" aria-level="4" id="fleet-task-a-title" tabindex="-1"><button type="button" class="fleet-open" aria-expanded="false"><strong>Task a</strong></button></span>');
     expect(html).toContain('<span class="visually-hidden" id="fleet-task-b-status">' + fleetTaskStatus(task('b', 'done')) + '</span>');
   });
 
@@ -85,14 +80,14 @@ describe('fleet task list', () => {
   it('names each task action with the task', () => {
     const html = renderFleet({ snapshot: snapshot({ tasks: [task('a', 'running'), task('b', 'paused')] }) });
     expect(html).toContain('aria-label="Pause Task a">Pause</button>');
-    expect(html).toContain('aria-label="Stop Task a">Stop</button>');
+    expect(html).toContain('aria-keyshortcuts="Control+X"><span>Stop</span><span class="visually-hidden"> Task a</span><kbd aria-hidden="true">Ctrl+X</kbd></button>');
     expect(html).toContain('aria-label="Resume Task b">Resume</button>');
-    expect(html).toContain('aria-label="Remove Task b">Remove</button>');
+    expect(html).toContain('<span>Remove</span><span class="visually-hidden"> Task b</span><kbd aria-hidden="true">Ctrl+X twice</kbd></button>');
   });
 
   it('lets a long open log be skipped to the next task', () => {
     const html = renderFleet({ snapshot: snapshot({ tasks: [task('a', 'running', { turns: [turn(1), turn(2)] }), task('b', 'queued')] }), open: 'a' });
-    expect(html).toContain('aria-controls="fleet-task-a-turns" aria-expanded="true"');
+    expect(html).toContain('aria-expanded="true" aria-controls="fleet-task-a-details"');
     expect(html).toContain('<ol class="fleet-turns" id="fleet-task-a-turns" aria-label="Turns for Task a">');
     expect(count(html, '>Skip to next task</button>')).toBe(1);
     expect(fleetSource).toContain("return next ? `fleet-task-${next.id}-title` : 'fleet-tasks-end';");
@@ -102,11 +97,11 @@ describe('fleet task list', () => {
 
 describe('fleet prompts', () => {
   it('names the approval prompt and lets it take focus', () => {
-    const waiting = task('a', 'needs-attention', { approval: { id: 'p1', summary: 'Run a command', detail: 'npm test' } as FleetTask['approval'] });
+    const waiting = task('a', 'needs-attention', { approval: { id: 'p1', summary: 'Run a command', kind: 'run_command', detail: 'npm test', params: {} } as FleetTask['approval'] });
     const html = renderFleet({ snapshot: snapshot({ tasks: [waiting] }) });
-    expect(html).toContain('<div class="fleet-approval" role="group" id="fleet-approval-a" tabindex="-1" aria-label="Approval for Task a">');
+    expect(html).toContain('<div class="fleet-approval approval" role="group" id="fleet-approval-a" tabindex="-1" aria-label="Permission for Task a">');
     expect(fleetPromptTarget(waiting)).toBe('fleet-approval-a');
-    expect(fleetTaskStatus(waiting)).toBe('Waiting for your approval');
+    expect(fleetTaskStatus(waiting)).toBe('Needs you');
   });
 
   it('sends focus to the answer box of a question', () => {
@@ -141,16 +136,6 @@ describe('fleet announcements', () => {
   });
 });
 
-describe('fleet keys', () => {
-  it('names the key in each row action', () => {
-    const html = renderFleet({ section: 'keys', snapshot: snapshot({ keys: [key('1', 'ready'), key('2', 'disabled')] }) });
-    expect(html).toContain('aria-label="Turn off Key 1"');
-    expect(html).toContain('aria-label="Remove Key 1"');
-    expect(html).toContain('aria-label="Turn on Key 2"');
-    expect(html).toContain('aria-label="Remove Key 2"');
-  });
-});
-
 describe('work activity steps', () => {
   it('uses native disclosures and says each step status in text', () => {
     const steps: ToolStep[] = [
@@ -182,15 +167,16 @@ describe('settings groups', () => {
       expect(html).toContain('<h2 id="' + id + '">');
     }
     expect(html).toContain('class="quick-settings" role="group" aria-label="Quick ask"');
-    expect(html).toContain('class="form-grid" role="group" aria-label="Connection details"');
+    expect(html).toContain('class="form-grid" role="group" aria-label="Model details"');
   });
 });
 
 describe('model menu', () => {
   it('reports which model is chosen', () => {
     const menu = source('model-menu.tsx');
-    expect(menu).toContain('role="radiogroup" aria-label={item.name + \' models\'}');
+    // A star sits beside each model, so the rows are a plain group. A radio group may hold only radio buttons.
+    expect(menu).toContain('role="group" aria-label={uiText(en.models_of, item.name)}');
     expect(menu).toContain('role="radio"');
-    expect(menu).toContain('aria-checked={selected?.id === item.id && name === (model ?? selected.model)}');
+    expect(menu).toContain('aria-checked={chosen}');
   });
 });

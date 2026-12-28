@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { McpClient, McpServerConfig } from '../src/main/mcp/client';
 import { McpRegistry } from '../src/main/mcp/registry';
 
@@ -109,8 +109,7 @@ describe('MCP registry edges', () => {
     const fake = fakeStarter({ hang: true });
     const registry = new McpRegistry(dir, fake.start);
     const pending = registry.check('files');
-    await new Promise(resolve => setTimeout(resolve, 20));
-    expect(fake.clients).toHaveLength(1);
+    await vi.waitFor(() => expect(fake.clients).toHaveLength(1));
     expect(fake.clients[0].closed).toBe(false);
     registry.dispose();
     expect(fake.clients[0].closed).toBe(true);

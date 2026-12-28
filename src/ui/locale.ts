@@ -13,7 +13,7 @@ export function matchLanguage(choice: LanguageChoice, systemLanguage: string | u
   return 'en';
 }
 
-type English = (typeof en)[keyof typeof en];
+export type English = (typeof en)[keyof typeof en];
 type ChineseModule = typeof import('./locales/zh-CN');
 const key = 'orbit.interface-language.v1';
 const listeners = new Set<() => void>();
@@ -119,7 +119,7 @@ export function translatedLibraryFileImportIssue({ error, errorKey }: LibraryFil
 
 /** Only the rewind sentences written by ../rewind are translated. */
 export function translatedRewind(original: string): string {
-  return language === 'zh-CN' ? chinese?.localizeRewind(original, interpolate) ?? original : original;
+  return language === 'zh-CN' ? chinese?.localizeRewind(original) ?? original : original;
 }
 
 export function translatedWatch(original: string): string {
