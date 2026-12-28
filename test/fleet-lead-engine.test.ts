@@ -181,7 +181,7 @@ it('asks once more for a plan without a finish line, then tells the worker and t
   await phase(env, 'ready');
   expect(goals.find(goal => goal.includes('Your part: Add the receipt column'))).toContain('Done when:\n- Add the receipt column is in the change');
   const review = env.asked.filter(isReview).find(messages => messages[1].content.includes('Task: Add the receipt column'))!;
-  expect(review[0].content).toContain('reject if any point is not met');
+  expect(review[0].content).toContain('Reject if any point is not met');
   expect(review[1].content).toContain('Done when:\n- Add the receipt column is in the change');
 }, 60_000);
 
