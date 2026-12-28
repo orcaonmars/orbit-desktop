@@ -45,7 +45,7 @@ let free: number | undefined;
 
 type Work = (request: TurnRequest) => Promise<Partial<TurnResult> | void>;
 type Ask = (messages: LeadMessage[], use: LeadModel) => LeadReply | Promise<LeadReply>;
-const plan = (...tasks: { name: string; folder: string; after?: number[]; role?: string; model?: number; why?: string }[]) => JSON.stringify({ tasks: tasks.map(task => ({ after: [], ...task })) });
+const plan = (...tasks: { name: string; folder: string; after?: number[]; role?: string; model?: number; why?: string; done?: string[] }[]) => JSON.stringify({ tasks: tasks.map(task => ({ after: [], ...(task.role === 'scout' ? {} : { done: [task.name + ' is in the change'] }), ...task })) });
 const apart = plan({ name: 'Add the receipt column', folder: 'src' }, { name: 'Cover the receipt column', folder: 'test' });
 const accept = '{"accept":true,"reason":"Matches the task."}';
 const isPlan = (messages: LeadMessage[]) => messages[0].content.startsWith('You lead a small team');
@@ -165,6 +165,40 @@ it('goes from a goal to a candidate branch and changes the owner’s branch only
   expect(git('worktree', 'list').split('\n')).toHaveLength(1);
   expect(git('for-each-ref', 'refs/orbit')).toBe('');
   expect(env.fleet.snapshot().tasks).toHaveLength(0);
+}, 60_000);
+
+it('lets the lead keep a small goal as one task, and says why', async () => {
+  const env = await boot(async request => write(request, 'new.md', 'column\n'), messages => ({ text: isPlan(messages)
+    ? JSON.stringify({ single: 'One small change in one file.', tasks: [{ name: 'Add the receipt column', folder: 'src', after: [], done: ['The column is added'] }] }) : accept }));
+  await env.engine.start(input());
+  await phase(env, 'plan-review');
+  expect(env.asked.filter(isPlan)[0][0].content).toContain('Use one task when the goal is small');
+  expect(env.run().tasks).toHaveLength(1);
+  expect(env.run().log.find(entry => entry.kind === 'plan-drafted')).toMatchObject({ detail: 'One task: One small change in one file.' });
+  await env.engine.approve(env.run().revision, 'owner');
+  await phase(env, 'ready');
+  expect(states(env)).toEqual(['done']);
+  expect(git('show', env.run().branch + ':src/new.md')).toBe('column');
+  // A single task's own review saw everything, so nothing is reviewed twice.
+  expect(env.wholes).toHaveLength(0);
+}, 60_000);
+
+it('asks once more for a plan without a finish line, then tells the worker and the reviewer what done means', async () => {
+  const goals: string[] = [];
+  let plans = 0;
+  const env = await boot(async request => { goals.push(request.task.goal); await write(request, 'new.md', request.task.title + '\n'); }, messages => ({ text: !isPlan(messages) ? accept
+    : ++plans === 1 ? plan({ name: 'Add the receipt column', folder: 'src', done: [] }, { name: 'Cover it', folder: 'test' }) : apart }));
+  await env.engine.start(input());
+  await phase(env, 'plan-review');
+  expect(plans).toBe(2);
+  expect(env.asked.filter(isPlan)[1][1].content).toContain('task 1 needs "done"');
+  expect(env.run().tasks.map((task: { done?: string[] }) => task.done)).toEqual([['Add the receipt column is in the change'], ['Cover the receipt column is in the change']]);
+  await env.engine.approve(env.run().revision, 'owner');
+  await phase(env, 'ready');
+  expect(goals.find(goal => goal.includes('Your part: Add the receipt column'))).toContain('Done when:\n- Add the receipt column is in the change');
+  const review = env.asked.filter(isReview).find(messages => messages[1].content.includes('Task: Add the receipt column'))!;
+  expect(review[0].content).toContain('Reject if any point is not met');
+  expect(review[1].content).toContain('Done when:\n- Add the receipt column is in the change');
 }, 60_000);
 
 it('checks the drive before a model is asked, before each copy and before a full checkout', async () => {
@@ -2339,6 +2373,54 @@ const bench = (answer: (command: string, directory: string, signal: AbortSignal)
 const finishedCheck = (env: Env) => until(() => env.run().check && env.run().check!.state !== 'running' && git('worktree', 'list').split('\n').length === 1);
 const twoFiles: Work = async request => write(request, 'new.md', request.task.title + '\n');
 const agree: Ask = messages => ({ text: isPlan(messages) ? apart : accept });
+
+it('runs the allowed checks on each result before it joins, and sends a failing one back to a worker', async () => {
+  const goals: string[] = [];
+  const { seen, open: checks } = bench(async (command, folder) => {
+    const text = await readFile(join(folder, 'src', 'new.md'), 'utf8').catch(() => '');
+    return command === 'run-tests' && text.includes('broken') ? 3 : 0;
+  });
+  const env = await boot(async request => {
+    goals.push(request.task.goal);
+    await write(request, 'new.md', 'fine\n');
+  }, agree, 'lmstudio', Date.now, checks);
+  await begin(env);
+  await phase(env, 'ready');
+  await expect(env.engine.autoCheck(true)).rejects.toThrow(/Run checks on a finished result once first/);
+  await env.engine.check(['run-build', 'run-tests']);
+  await finishedCheck(env);
+  await env.engine.autoCheck(true);
+  expect(env.run().checks).toMatchObject({ saved: true, auto: true });
+  expect(env.run().autoChecks).toEqual(['run-build', 'run-tests']);
+  expect(env.run().log.at(-1)).toMatchObject({ by: 'owner', kind: 'checks-started', detail: 'Before each result joins: run-build, run-tests' });
+  // The owner's yes is kept with the project, also after Orbit restarts.
+  await quit(env);
+  const later = await boot(async request => {
+    goals.push(request.task.goal);
+    await write(request, 'new.md', request.task.goal.includes('failed with this result') ? 'fixed\n' : request.task.title.startsWith('Add') ? 'broken\n' : 'fine\n');
+  }, agree, 'lmstudio', Date.now, checks);
+  expect(later.run().autoChecks).toEqual(['run-build', 'run-tests']);
+
+  // The next run checks each result as it would join, without being asked.
+  await later.engine.dismiss();
+  seen.length = 0;
+  await begin(later);
+  await phase(later, 'ready');
+  expect(states(later)).toEqual(['done', 'done']);
+  expect(later.run().log).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'checks-failed', detail: 'Task 1: run-tests' })]));
+  const fix = goals.find(goal => goal.includes('failed with this result'))!;
+  expect(fix).toContain('End of its output: run-tests said 3');
+  expect(git('show', later.run().branch + ':src/new.md')).toBe('fixed');
+  // Three joins checked: the broken result, its fix and the other task.
+  expect(seen.filter(command => command === 'run-tests')).toHaveLength(3);
+  expect(git('worktree', 'list').split('\n')).toHaveLength(1);
+
+  // Another list needs the owner's yes again.
+  await later.engine.check(['run-tests']);
+  await finishedCheck(later);
+  expect(later.run().checks?.auto).toBeUndefined();
+  expect(later.run().autoChecks).toBeUndefined();
+}, 90_000);
 
 it('tests the exact combined result and blocks applying it until the checks pass', async () => {
   let broken = true;

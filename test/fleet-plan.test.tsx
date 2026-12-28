@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
-import { planProblem, previewPlan, proposePlan } from '../src/fleet-plan';
+import { draftPlanProblem, planProblem, previewPlan, proposePlan } from '../src/fleet-plan';
 import { FleetPlanEditor } from '../src/ui/fleet-plan';
 
 const goal = 'Export the selected receipts as CSV';
@@ -84,6 +84,8 @@ it('runs three tasks at once unless asked otherwise, and eight at most', () => {
   expect(previewPlan(plan, 50).waves).toEqual([[1, 2, 3, 4, 5, 6, 7, 8]]);
   expect(planProblem({ ...plan, parallel: 9 }, 50)).toContain('Choose 1 to 8 tasks at once');
   expect(planProblem({ ...plan, tasks: [...tasks, { name: 'Part 9', scope: 'part-9', after: [] }] }, 50)).toBe('Plan 2 to 8 tasks.');
+  expect(planProblem({ ...plan, tasks: tasks.slice(0, 1), parallel: 1 }, 50)).toBe('Plan 2 to 8 tasks.');
+  expect(draftPlanProblem({ ...plan, tasks: tasks.slice(0, 1), parallel: 1 }, 50, true, 1)).toBeUndefined();
   // Each file has one worker: a second task in the same folder is refused, however many run.
   expect(planProblem({ ...plan, tasks: tasks.map((task, index) => index === 7 ? { ...task, scope: 'part-0/deep' } : task) }, 50)).toMatch(/overlap/);
 });
