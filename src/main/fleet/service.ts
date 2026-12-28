@@ -688,7 +688,7 @@ export class FleetService {
       if (op && !signal.aborted) return { ...op, taskSpec: programBrief(op.taskSpec, task), program: { id: choice.id, name: choice.name, executable, args, key: choice.key } };
     };
     let approved: LeadProgramOperation | undefined;
-    if (!await requestLeadProgramConsent(async () => (approved = await current()), this.#confirmLeadProgramSpend) || !approved) return stopped();
+    if (!await requestLeadProgramConsent(async () => (approved = await current()), this.#confirmLeadProgramSpend, signal) || !approved) return stopped();
     const { program } = approved;
     const data = sandboxData(this.#userData, task.workspaceId!);
     const port = await this.#port(task.id);
