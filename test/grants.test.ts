@@ -41,3 +41,26 @@ it('tells the window when a grant is given, removed or runs out', () => {
   vi.advanceTimersByTime(grantIdle);
   expect(changed).toHaveBeenCalledTimes(5);
 });
+it('keeps each exact command in each folder, and the 50 newest', () => {
+  const grants = new Grants(vi.fn());
+  grants.add('a', '1:2', 'C:/Harbor', 'npm test');
+  grants.add('b', '1:2', 'C:/Harbor', 'npm run lint');
+  grants.add('c', '3:4', 'C:/Quay', 'npm test');
+  expect(grants.list().map(item => item.id)).toEqual(['a', 'b', 'c']);
+  expect(grantScope('npm test -- --reporter=dot')).toBe('npm test -- --reporter=dot');
+  for (let count = 0; count < 52; count++) grants.add('n' + count, '5:6', 'C:/Pier', 'node step' + count + '.mjs');
+  const kept = grants.list().map(item => item.id);
+  expect(kept).toHaveLength(50);
+  expect(kept[0]).toBe('n2');
+  expect(kept.at(-1)).toBe('n51');
+});
+it('tells the window when the first of two grants runs out, not only the last', () => {
+  const changed = vi.fn(), grants = new Grants(changed);
+  grants.add('a', '1:2', 'C:/Harbor', 'npm test');
+  vi.advanceTimersByTime(grantIdle / 2);
+  grants.add('b', '1:2', 'C:/Harbor', 'npm run lint');
+  changed.mockClear();
+  vi.advanceTimersByTime(grantIdle / 2);
+  expect(changed).toHaveBeenCalledTimes(1);
+  expect(grants.list().map(item => item.id)).toEqual(['b']);
+});

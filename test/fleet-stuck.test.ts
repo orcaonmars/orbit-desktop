@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('electron', () => ({ safeStorage: {} }));
 import { Fleet, type TurnResult } from '../src/main/fleet/fleet';
 import { KeyPool } from '../src/main/fleet/keys';
-import { markStep, stuckSteps } from '../src/main/fleet/monitor';
+import { idleSteps, markStep, stuckSteps } from '../src/main/fleet/monitor';
 import { runStep } from '../src/main/fleet/steps';
 import { Workspace } from '../src/main/workspace';
 
@@ -39,6 +39,51 @@ describe('stuck steps', () => {
       [run('npm test', 'All passed', 'completed'), read('a'), run('npm test', 'All passed', 'completed')],
       [run('npm test', 'broken'), run('npm run lint', 'broken')],
     ]) expect(stuckSteps(steps)).toBeUndefined();
+  });
+});
+
+describe('a worker that only looks around', () => {
+  const write = (path: string) => markStep('edit_file', { path, find: 'a', replace: 'b' }, 'Edited ' + path);
+  const reads = (count: number) => Array.from({ length: count }, (_, index) => read('file ' + index));
+
+  it('counts eight steps in a row without a change, and any change starts the count again', () => {
+    expect(write('a').wrote).toBe(true);
+    expect(read('a').wrote).toBeUndefined();
+    expect(idleSteps(reads(7))).toBeUndefined();
+    expect(idleSteps(reads(8))).toBe('The last 8 steps changed no file.');
+    expect(idleSteps([...reads(8), write('a')])).toBeUndefined();
+    expect(idleSteps([...reads(4), write('a'), ...reads(7)])).toBeUndefined();
+  });
+
+  const start = (group?: object) => {
+    let turn = 0;
+    const fleet = new Fleet({ pool: new KeyPool(), runTurn: async () => ({ text: '', tokens: 1, toolResult: 'text ' + ++turn, step: read('file ' + turn) }) });
+    const task = fleet.create({ goal: 'Add the total', provider: 'lmstudio', model: 'm', maxTurns: 40 });
+    if (group) task.group = { id: 'run', number: 1, total: 1, scope: 'src', source: '/project', commit: 'a'.repeat(40), ...group } as never;
+    const step = async (count = 1) => { for (let index = 0; index < count; index++) { fleet.tick(); await fleet.drain(); } };
+    return { task, step };
+  };
+
+  it('warns a lead worker after eight steps, and stops it after eight more', async () => {
+    const { task, step } = start({ lead: true });
+    await step(7);
+    expect(task).toMatchObject({ status: 'queued', health: 'healthy' });
+    await step();
+    expect(task).toMatchObject({ status: 'queued', health: 'looping', healthNote: 'The last 8 steps changed no file.' });
+    expect(task.pendingNudge).toContain('Make the change your part needs now');
+    await step(7);
+    expect(task.status).toBe('queued');
+    await step();
+    expect(task).toMatchObject({ status: 'needs-attention' });
+    expect(task.error).toMatch(/changed no file.*after a warning/);
+  });
+
+  it('leaves scouts and the owner’s own tasks alone', async () => {
+    for (const group of [{ lead: true, readOnly: true }, undefined]) {
+      const { task, step } = start(group);
+      await step(20);
+      expect(task).toMatchObject({ status: 'queued', health: 'healthy' });
+    }
   });
 });
 

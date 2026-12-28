@@ -28,14 +28,15 @@ export function plannerPrompt(goal: string, folders: string[]) {
 }
 
 /** Strict reading of the model's reply. Anything unexpected is refused, never repaired into a different plan. */
-export function readPlannerReply(text: string, folders: string[]): PlanPart[] {
+/** `fewest` is 1 only for the Fleet lead, which may keep a goal as one task. */
+export function readPlannerReply(text: string, folders: string[], fewest = 2): PlanPart[] {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start < 0 || end <= start) throw unfit('no JSON plan in the reply.');
   let value: unknown;
   try { value = JSON.parse(text.slice(start, end + 1)); } catch { throw unfit('the JSON couldn’t be read.'); }
   const tasks = (value as { tasks?: unknown })?.tasks;
-  if (!Array.isArray(tasks) || tasks.length < 2 || tasks.length > planLimits.tasks) throw unfit('it needs 2 to 8 tasks.');
+  if (!Array.isArray(tasks) || tasks.length < fewest || tasks.length > planLimits.tasks) throw unfit('it needs ' + fewest + ' to ' + planLimits.tasks + ' tasks.');
   const known = new Set(folders);
   return tasks.map((task: unknown, index) => {
     const { name, folder, after = [] } = (task ?? {}) as { name?: unknown; folder?: unknown; after?: unknown };
