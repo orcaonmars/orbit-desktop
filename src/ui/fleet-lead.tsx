@@ -78,6 +78,7 @@ function TaskModel({ run, task, act, busy }: { run: LeadRunView; task: LeadRunVi
       </select> : <bdi>{modelName(use)}</bdi>}<span className="fleet-lead-cost">{!cost ? uiText(en.fleet_lead_cost_unknown) : !cost[1] ? uiText(en.fleet_lead_cost_free) : uiText(en.fleet_lead_cost_range, usd(cost[0]), usd(cost[1]))}</span></span>
     {task.race !== undefined && <span className="fleet-note">{uiText(en.fleet_lead_race_of, task.race)}</span>}
     {task.why && !task.race && <span className="fleet-note"><bdi>{plain(task.why)}</bdi></span>}
+    {task.done?.length ? <span className="fleet-note"><bdi>{uiText(en.fleet_lead_done, task.done.map(plain).join('; '))}</bdi></span> : null}
     {task.switching !== undefined && <span className="fleet-note"><span role="status">{uiText(en.fleet_lead_switching, modelName(run.models[task.switching]))}</span></span>}
     {active && task.capped && <div className="fleet-warning">
       <p>{task.capped.capMicros ? uiText(en.fleet_lead_capped, spent(task.capped.spentMicros), usd(task.capped.capMicros), spent(run.spentMicros), usd(run.capMicros))

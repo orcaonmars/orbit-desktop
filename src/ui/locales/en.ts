@@ -2068,6 +2068,7 @@ export const fleet_lead_race = "Race this task";
 export const fleet_lead_race_help = "Pick one or two more models. Each does the task in its own copy, and you keep one. All of them count toward the cap.";
 export const fleet_lead_race_full = "A race can have up to {0} models.";
 export const fleet_lead_race_of = "Race for task {0}";
+export const fleet_lead_done = "Done when: {0}";
 export const fleet_lead_race_choose = "Choose a version for task {0}";
 export const fleet_lead_race_choose_help = "Every model has finished. Compare the changes, then keep one version. The others are left out.";
 export const fleet_lead_race_entry = "US${0} · {1} · files changed: {2}";
