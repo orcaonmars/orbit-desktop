@@ -317,6 +317,8 @@ You can undo a run once. The run and its decision log then say so. To bring the 
 
 ### The review of all changes together
 
+The plan gives each task that changes files 1 to 3 points that say when it is done. The worker gets them with its task, and the reviewer sends back a result that misses one.
+
 Each worker's result is reviewed on its own. When two or more tasks changed files, the lead then sends one more request with all of the changes, to find parts that don't fit together. A model that did none of the work reviews it when the run allows one. The request stays inside the run's cap.
 
 - It is advice. Its answer appears above the final review, and you can still apply the result or send work back. If it found problems, the Windows prompt says so, and a paired phone can't approve the result.
@@ -332,6 +334,7 @@ When a run is ready, **Test the combined result** lists build and test commands.
 - The checks run in Orbit's command sandbox, where [some Node test tools can't run](TROUBLESHOOTING.md).
 - The copy starts without installed packages, so begin with an install command if your project needs one. Each command can take up to 20 minutes.
 - Checks run code the workers wrote. Orbit's command sandbox limits what that code can change, but not what it can read or send over the network. Only you can start them, on this PC, also in Full autonomy.
+- **Also run these before each result joins** is off until you turn it on, on this PC. Orbit then runs the saved list by itself on each task's result, combined with the work before it, and sends a result that fails back to a worker. It applies to this project's runs, also in Full autonomy, and changing the list turns it off. Runs take longer, because each command can take up to 20 minutes.
 - If the run changed tests, build or package files, or a script your commands name, Orbit lists them with the result and in the final review. Read those changes before you rely on a pass. Orbit goes by file names, so it can miss one.
 - A check that passes doesn't apply anything. You still review the changes and confirm in a Windows prompt.
 
