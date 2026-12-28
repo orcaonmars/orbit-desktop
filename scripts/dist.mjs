@@ -4,7 +4,8 @@ import { includeInPayload } from './payload-filter.mjs';
 import { packApp, setFuses } from './electron-hardening.mjs';
 import { spawnSync } from 'node:child_process';
 import { updateConfig, writeUpdateFeed } from './update-feed.mjs';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
 import { cp, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 
 function checked(executable, args, options = {}) {
@@ -57,11 +58,19 @@ try {
   checked(compiler, ['/nologo', '/platform:x64', '/out:' + brand, resolve('packaging/Brand.cs')]);
   checked(brand, [join(unpacked, 'Orbit.exe'), resolve('.cache/build/orbit.ico'), integrity]);
   await setFuses(join(unpacked, 'Orbit.exe'));
-  const zipScript = 'Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory($env:ORBIT_PACK_STAGE, $env:ORBIT_PACK_PAYLOAD, [System.IO.Compression.CompressionLevel]::Optimal, $false)';
-  const powershell = join(windows, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  checked(powershell, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(zipScript, 'utf16le').toString('base64')], {
-    env: { ...process.env, ORBIT_PACK_STAGE: unpacked, ORBIT_PACK_PAYLOAD: payload },
-  });
+  // Keep ordinary Deflate for both the .NET installer and Explorer. The stronger encoder
+  // on the Windows runner saves several MB without dropping runtime files.
+  const programs = process.env.ProgramFiles;
+  const sevenZip = programs && isAbsolute(programs) && join(programs, '7-Zip', '7z.exe');
+  if (sevenZip && existsSync(sevenZip)) {
+    checked(sevenZip, ['a', '-tzip', '-mm=Deflate', '-mx=9', '-mmt=3', '-mtc=off', '-bd', payload, '.\\*'], { cwd: unpacked });
+  } else {
+    const zipScript = 'Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory($env:ORBIT_PACK_STAGE, $env:ORBIT_PACK_PAYLOAD, [System.IO.Compression.CompressionLevel]::Optimal, $false)';
+    const powershell = join(windows, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    checked(powershell, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(zipScript, 'utf16le').toString('base64')], {
+      env: { ...process.env, ORBIT_PACK_STAGE: unpacked, ORBIT_PACK_PAYLOAD: payload },
+    });
+  }
 
   const versionSource = join(stage, 'Version.cs');
   await writeFile(versionSource, '[assembly: System.Reflection.AssemblyVersion("' + version + '.0")]\n');

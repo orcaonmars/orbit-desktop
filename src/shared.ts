@@ -759,7 +759,7 @@ export interface Orbit {
   makePicture(id: string, request: import('./pictures').PictureRequest): Promise<Reply<Thread>>;
   command(id: string, source: string): Promise<Reply<Thread>>;
   fleetAnswer(id: string, answer: string, revision: string): Promise<Reply<void>>;
-  /** Add guidance to a task that is still working. It reaches the model with the next turn. */
+  /** Send guidance to the active turn when supported, or queue it for the next turn. */
   fleetSteer(id: string, guidance: string): Promise<Reply<void>>;
   continuity(value: ContinuitySettings): Promise<Reply<void>>;
   /** `access` is what the owner chose on the plan for this task, and `text` the plan as they changed it. */

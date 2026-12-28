@@ -70,6 +70,14 @@ describe('permissionFor', () => {
     expect(permissionFor(options, 'constructor')).toBe('ask');
   });
 
+  it('allows only skills, visuals and reads without asking, and keeps the other defaults to asking', () => {
+    expect(permissionFor(undefined, 'use_skill')).toBe('allow');
+    expect(permissionFor(undefined, 'render_visualization')).toBe('allow');
+    for (const tool of ['write_file', 'run_command', 'browser_action', 'restore', 'unknown_tool', 'use_skill_x']) expect(permissionFor(undefined, tool, true)).toBe('ask');
+    expect(permissionFor({ policy: { write_file: 'allow' } }, 'write_file')).toBe('allow');
+    expect(permissionFor({ policy: { use_skill: 'deny' } }, 'use_skill')).toBe('deny');
+  });
+
   it('lets a saved policy override the defaults, including delegation', () => {
     expect(permissionFor({ policy: { delegate: 'deny' } }, 'delegate')).toBe('deny');
   });
@@ -80,6 +88,12 @@ describe('selectedModel', () => {
     expect(selectedModel({ ...chat, mode: 'plan', options: { plan: 'planner' } }, connection).model).toBe('planner');
     expect(selectedModel({ ...chat, mode: 'plan', options: {} }, connection).model).toBe('base-model');
     expect(selectedModel({ ...chat, options: { plan: 'planner' } }, connection).model).toBe('base-model');
+  });
+
+  it('turns web search on only when the chat saved exactly true', () => {
+    expect(selectedModel({ ...chat, options: { webSearch: true } }, connection).webSearch).toBe(true);
+    expect(selectedModel(chat, connection)).not.toHaveProperty('webSearch');
+    for (const webSearch of [true, 'true', 1, false]) expect(optionsFor({ webSearch }).webSearch).toBe(webSearch === true ? true : undefined);
   });
 
   it('reads the effort saved for this connection and model', () => {

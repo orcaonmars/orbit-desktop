@@ -9,7 +9,7 @@ import { applyChanges, previewWrite } from '../journal';
 import { needsPerson } from '../danger';
 import { reviewServerCommand, reviewSandboxCommand, runShellCommand, outputForModel, usesNetwork, type ShellReview } from '../shell';
 import { prepareSandbox } from '../sandbox';
-import { parseTool } from '../tools';
+import { parseTool, validateTool } from '../tools';
 import { requiresReview, Workspace } from '../workspace';
 import { criticalEditReason } from './edit-review-policy';
 import type { TurnOutcome } from './fleet';
@@ -19,14 +19,18 @@ import { ServerFolder, ServerRefused } from './ssh';
 /** Tools a fleet task may use. General shell commands always require separate review. */
 export const fleetTools: ToolName[] = ['list_files', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'ask_user', 'finish'];
 
-export const fleetToolRules = [
+const workspaceRules = [
   'You can read and change files in the owner\'s workspace folder. To use a tool, reply with exactly one orbit-tool block and nothing after it:',
   '```orbit-tool',
   '{"name": "read_file", "arguments": {"path": "src/index.ts"}}',
   '```',
   'Tools: list_files (path optional), read_file (path, start and end optional line numbers), search_files (pattern, path optional),',
   'edit_file (path, find, replace; find must match exactly once), write_file (path, text: the complete new file),',
-  'run_command (command: one short command such as a build, test or git status), ask_user (question), finish (summary).',
+  'run_command (command: one short command such as a build, test or git status).',
+];
+export const fleetToolRules = [
+  ...workspaceRules,
+  'You can also call ask_user (question) and finish (summary).',
   'Wait for each tool result before you continue. Changes may wait for the owner\'s approval first.',
   'When the goal is complete, use finish. Never ask for credentials.',
 ].join('\n');
@@ -46,12 +50,13 @@ export interface FleetBrowser {
 const browseNames: ToolName[] = ['ask_user', 'finish'];
 
 /** The tools a task may use: workspace tools with a folder, and the browser when the owner let it open web pages. */
-export function fleetToolNames(task: Pick<FleetTask, 'workspace' | 'server' | 'group'>, browsing: boolean): string[] {
+export function fleetToolNames(task: Pick<FleetTask, 'workspace' | 'server' | 'group' | 'reviewAfterPage'>, browsing: boolean): string[] {
   if (task.group?.readOnly) return task.workspace && !browsing ? ['list_files', 'read_file', 'search_files', 'ask_user', 'finish'] : [];
   if (task.group) return task.workspace && !browsing
     ? ['list_files', 'read_file', 'search_files', 'write_file', 'edit_file', 'ask_user', 'finish'] : [];
   const names: string[] = task.workspace || task.server ? [...fleetTools] : browsing ? [...browseNames] : [];
-  return browsing ? [...names, 'browse_page', 'browser_action'] : names;
+  const tools = browsing ? [...names, 'browse_page', 'browser_action'] : names;
+  return task.reviewAfterPage ? tools.filter(name => name !== 'ask_user' && name !== 'finish') : tools;
 }
 
 /** What `run_command` is for a task on a server. */
@@ -71,7 +76,12 @@ export function runtimeRules(task: Pick<FleetTask, 'workspace' | 'server' | 'wor
 }
 
 /** Tool rules for models that send tools as text. */
-export function fleetRules(task: Pick<FleetTask, 'workspace' | 'server'>, browsing: boolean): string[] {
+export function fleetRules(task: Pick<FleetTask, 'workspace' | 'server' | 'reviewAfterPage'>, browsing: boolean): string[] {
+  if (task.reviewAfterPage) return [
+    ...(task.workspace || task.server ? workspaceRules : []),
+    ...(browsing ? [fleetBrowseRules] : []),
+    'Every further tool needs separate approval. Use one orbit-tool block per turn. When done, answer in plain text and end with STATUS: DONE.',
+  ];
   if (task.workspace || task.server) return [fleetToolRules, ...(browsing ? [fleetBrowseRules] : [])];
   if (!browsing) return [];
   return [['To use a tool, reply with exactly one orbit-tool block and nothing after it:', '```orbit-tool',
@@ -164,18 +174,13 @@ async function takeStep(context: StepContext, taken: (call: { name: string; para
     }
     if ((call.name === 'browse_page' || call.name === 'browser_action') && browser) return await browseStep(task, browser, call.name, params, context.signal, context.beforeEffect);
     if (!task.workspace && !task.server) return { toolResult: 'That tool is not available to this task.' };
+    if (isRead(call.name)) {
+      if (task.reviewAfterPage) return { approval: { id: randomUUID(), kind: call.name,
+        ...readReview(call.name, params), params, requestedAt: Date.now() } };
+      return { toolResult: await readWorkspace(task, call.name, params, context.signal) };
+    }
     const workspace = task.server ? new ServerFolder(task.server, context.signal) : await openFolder(task);
     switch (call.name) {
-      case 'list_files': {
-        const items = await workspace.list(String(params.path ?? '.'), 200, true);
-        return { toolResult: items.map(item => (item.kind === 'folder' ? 'folder ' : 'file   ') + item.path).join('\n') || 'No discoverable files.' };
-      }
-      case 'read_file': {
-        const text = await workspace.lines(String(params.path), params.start as number | undefined, params.end as number | undefined);
-        return { toolResult: text || 'No lines in this range.' };
-      }
-      case 'search_files':
-        return { toolResult: await workspace.search(String(params.pattern), String(params.path ?? '.')) };
       case 'write_file':
       case 'edit_file': {
         const change = await preview(workspace, call.name, params);
@@ -184,7 +189,7 @@ async function takeStep(context: StepContext, taken: (call: { name: string; para
         // A plan task's workspace is one folder of the project, so judge the path from the project root.
         const projectPath = task.group ? task.group.scope + '/' + change.path : change.path;
         const critical = criticalEditReason(projectPath);
-        if (workspace instanceof Workspace && editsWithoutAsking(task) && !requiresReview(projectPath) && !critical) {
+        if (!task.reviewAfterPage && workspace instanceof Workspace && editsWithoutAsking(task) && !requiresReview(projectPath) && !critical) {
           await context.beforeEffect?.();
           context.signal.throwIfAborted();
           await apply(workspace, context.userData, task.id, [change]);
@@ -220,6 +225,33 @@ async function takeStep(context: StepContext, taken: (call: { name: string; para
   }
 }
 
+type ReadTool = 'list_files' | 'read_file' | 'search_files';
+function isRead(name: string): name is ReadTool {
+  return name === 'list_files' || name === 'read_file' || name === 'search_files';
+}
+
+function readReview(kind: ReadTool, params: FleetApproval['params']) {
+  const path = String(params.path ?? '.');
+  if (kind === 'list_files') return { summary: 'List files in a folder', detail: path };
+  if (kind === 'search_files') return { summary: 'Search files in a folder', detail: path + '\nSearch for ' + params.pattern };
+  const range = params.start || params.end ? '\nLines ' + (params.start ?? 1) + ' to ' + (params.end ?? 'the end') : '';
+  return { summary: 'Read a file', detail: path + range };
+}
+
+async function readWorkspace(task: FleetTask, kind: ReadTool, params: FleetApproval['params'], signal: AbortSignal) {
+  const workspace = task.server ? new ServerFolder(task.server, signal) : await openFolder(task);
+  signal.throwIfAborted();
+  if (kind === 'list_files') {
+    const items = await workspace.list(String(params.path ?? '.'), 200, true);
+    return items.map(item => (item.kind === 'folder' ? 'folder ' : 'file   ') + item.path).join('\n') || 'No discoverable files.';
+  }
+  if (kind === 'read_file') {
+    const text = await workspace.lines(String(params.path), params.start as number | undefined, params.end as number | undefined);
+    return text || 'No lines in this range.';
+  }
+  return workspace.search(String(params.pattern), String(params.path ?? '.'));
+}
+
 /** Carries out a step the owner approved. The result goes back to the model. */
 export async function executeApproval(task: FleetTask, approval: FleetApproval, userData: string, signal: AbortSignal,
   browser?: FleetBrowser, onChange?: (change: WorkspaceChange) => void, port?: () => Promise<number | undefined>, variables?: () => Promise<Record<string, string>>): Promise<string> {
@@ -227,6 +259,14 @@ export async function executeApproval(task: FleetTask, approval: FleetApproval, 
   if (approval.kind === 'browse_page' || approval.kind === 'browser_action') {
     if (!browser) throw new Error('Web pages are turned off for this task or in Settings.');
     return runBrowse(task, browser, approval.kind, approval.params, signal);
+  }
+  if (isRead(approval.kind)) {
+    const { params } = validateTool(approval.kind, approval.params, [approval.kind]);
+    const review = readReview(approval.kind, params);
+    if (!task.reviewAfterPage || (!task.workspace && !task.server) || review.summary !== approval.summary || review.detail !== approval.detail) {
+      throw new Error('This file request needs a new review.');
+    }
+    return readWorkspace(task, approval.kind, params, signal);
   }
   if (task.server) return serverStep(task.server, approval, signal, onChange);
   if (!task.workspace) throw new Error('This task has no workspace.');
@@ -280,14 +320,14 @@ async function serverStep(server: FleetServer, approval: FleetApproval, signal: 
 /** Opening pages may be automatic. Every interaction with a control waits for review. */
 async function browseStep(task: FleetTask, browser: FleetBrowser, name: 'browse_page' | 'browser_action', params: Record<string, string | number>,
   signal: AbortSignal, beforeEffect?: () => Promise<void>): Promise<StepOutcome> {
-  const ask = task.browse !== 'allow';
+  const ask = task.reviewAfterPage || task.browse !== 'allow';
   if (name === 'browse_page') {
     const checked = checkBrowseUrl(String(params.url));
     if ('error' in checked) return { toolResult: checked.error };
     const page = { url: checked.url, ...(params.new_tab === 'yes' ? { new_tab: 'yes' } : {}) };
     if (!ask) {
       await beforeEffect?.();
-      return { toolResult: await runBrowse(task, browser, name, page, signal) };
+      return { toolResult: await runBrowse(task, browser, name, page, signal), pageResult: true };
     }
     return { approval: { id: randomUUID(), kind: name, summary: 'Open a web page' + (page.new_tab ? ' in a new tab' : ''), detail: checked.url,
       params: page, requestedAt: Date.now() } };
@@ -305,7 +345,14 @@ async function browseStep(task: FleetTask, browser: FleetBrowser, name: 'browse_
     // The approval names the exact control, and the step only runs on that same control.
     step = { ...step, label: controlLine(control), key: controlKey(control, open.url(), action, String(params.text ?? ''), params.submit === 'yes') };
   }
-  if (quietBrowserActions.includes(action)) return { toolResult: await runBrowse(task, browser, name, step, signal) };
+  if (quietBrowserActions.includes(action)) {
+    if (!task.reviewAfterPage) return { toolResult: await runBrowse(task, browser, name, step, signal), pageResult: true };
+    const summary = action === 'switch_tab' ? 'Switch to tab ' + params.tab
+      : action === 'wait' ? 'Wait for the page' : action === 'back' ? 'Go back a page'
+      : action === 'close' ? 'Close this tab' : action === 'scroll_up' ? 'Scroll up' : 'Scroll down';
+    return { approval: { id: randomUUID(), kind: name, summary, requestedAt: Date.now(), params: step,
+      detail: String(step.site) + (action === 'wait' && params.text ? '\n' + params.text : '') } };
+  }
   const verb = action === 'type' ? 'Type on ' : action === 'select' ? 'Choose on ' : 'Click on ';
   return { approval: { id: randomUUID(), kind: name, summary: verb + step.site, requestedAt: Date.now(), params: step,
     detail: String(step.label) + (action === 'type' || action === 'select' ? '\n' + String(params.text ?? '') : '') + (params.submit === 'yes' ? '\nThen presses Enter.' : '') } };
@@ -324,6 +371,10 @@ async function runBrowse(task: FleetTask, browser: FleetBrowser, name: 'browse_p
       throw new Error('This page needs a new review.');
     }
   } else if (!quietBrowserActions.includes(action)) throw new Error('Unknown page action.');
+  else if (task.reviewAfterPage) {
+    const open = browser.page(owner);
+    if (!open || params.site !== siteOf(open.url())) throw new Error('This page needs a new review.');
+  }
   const page = await browser.act(owner, action, typeof params.element === 'number' ? params.element : undefined,
     String(params.text ?? ''), params.submit === 'yes', typeof params.key === 'string' ? params.key : undefined, signal,
     typeof params.tab === 'number' ? params.tab : undefined);

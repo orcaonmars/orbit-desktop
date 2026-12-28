@@ -32,15 +32,17 @@ export function mainCopy(directory: string): boolean {
 }
 
 /**
- * Whether other people or worktrees may rely on the branch checked out in `directory`: the default branch, one that
+ * Whether other people or worktrees may rely on the current or proposed branch: the default branch, one that
  * exists on a remote or follows one, or one checked out elsewhere. Reads Git's files and starts nothing. Yes when unsure.
  */
-export function sharedBranch(directory: string): boolean {
+export function sharedBranch(directory: string, target?: string): boolean {
+  // Only look up a simple branch name from a pending switch. Treat options and ambiguous revisions as shared.
+  if (target !== undefined && (!/^[a-z0-9_][a-z0-9_.\/-]*$/i.test(target) || target.includes('..'))) return true;
   const repo = repository(directory);
   if (!repo) return true;
-  const head = read(path.join(repo.own, 'HEAD'));
+  const head = target === undefined ? read(path.join(repo.own, 'HEAD')) : undefined;
   if (head && /^[0-9a-f]{40,64}\s*$/.test(head)) return false; // No branch is checked out, so none moves.
-  const branch = branchOf(head);
+  const branch = target ?? branchOf(head);
   if (!branch || /^(?:main|master|trunk)$/.test(branch) || branch.startsWith('.')) return true;
   const config = read(path.join(repo.common, 'config'));
   if (config === undefined) return true;

@@ -13,7 +13,7 @@ import { accessLevels, accessOf, answerOffer, countEdit, offerAfter, rememberEdi
 import { Grants, grantScope } from './grants';
 import { noTrust, trustOf, trustQuestion, withTrust, type Folder, type TrustLevel, type TrustMoment } from './folder-trust';
 import { hookFile, runHooks } from './hooks';
-import { actPlan, applyPlan, planChoice, type PlanChoice, stillCurrentPlan, taskHookTrust, taskToolInMode } from './task-policy';
+import { actPlan, applyPlan, pageGuard, planChoice, type PlanChoice, stillCurrentPlan, taskHookTrust, taskToolInMode } from './task-policy';
 import { app, crashReporter, Notification, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Tray, nativeImage, nativeTheme, powerMonitor, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
 import { QuickRegistration, quickConflict, quickDefault, quickOptions, quickThread, snipConflict, snipOptions, type SnipKey } from '../quick-ask';
 import { chooseRegion, pickFailed } from './quick-snip/picker';
@@ -111,7 +111,7 @@ import { parseHeadlessArgs, runHeadless } from './headless';
 import { settingsKeys } from './saved-keys';
 import { committedSince, gitChanges, gitCommit, gitDiff, gitHead, gitBranchReviewDiff, gitReviewDiff, branchReviewInstructions, reviewInstructions, reviewPrompt } from './git';
 import { DesktopDiagnostics, type DiagnosticEvent } from './diagnostics';
-import { CrashReports, crashIssueAddress, crashMailAddress, takeDumps } from './crash-report';
+import { CrashReports, crashIssueAddress, takeDumps } from './crash-report';
 import { askAboutUpdates, installedBuild, installedUpdater, updateChoice } from './updates';
 import { localFacts, type LeadFacts } from './fleet/lead-models';
 import { cancelOllamaPull, ollamaStatus, pullOllama } from './ollama-setup';
@@ -783,6 +783,8 @@ async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeo
 async function completeTool(thread: Thread, step: ToolStep, approved: boolean, feedback: string, run: ReturnType<typeof runBudget>, pageReceipt?: unknown,
   save: () => Promise<void> = persist, trusts = state.folderTrust) {
   if (step.status !== 'pending') throw new Error('This approval is no longer pending.');
+  const guard = pageGuard(thread);
+  if (approved && !guard.mayRun(step.decision)) throw new Error('Review this step and allow it once.');
   step.status = approved ? 'running' : 'rejected';
   if (!approved) {
     if (step.name === 'browser_action' && step.params.action === 'screenshot') openedPage(thread.id)?.preview.clear();
@@ -802,6 +804,12 @@ async function completeTool(thread: Thread, step: ToolStep, approved: boolean, f
     const trust = taskHookTrust(thread);
     if (trust && (await hookFile(await taskWorkspace(thread))).digest !== trust) {
       throw new Error('Project hooks changed. Review the hooks and request the step again.');
+    }
+    // A page must not be able to run a project hook while the step is still waiting for review.
+    if (trust && step.name !== 'restore' && guard.review) {
+      const scope = await taskWorkspace(thread);
+      await runHooks(scope, () => taskHookTrust(thread), 'PreToolUse', { tool: step.name, input: step.params },
+        commands.get(thread.id)?.signal ?? run.signal, () => hookSandbox(scope));
     }
     commands.get(thread.id)?.signal.throwIfAborted();
     run.throwIfAborted();
@@ -1107,9 +1115,11 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
         };
         checkDispatch();
         const instruction = comparison ? undefined : instructionFor(thread.mode);
+        const guard = pageGuard(thread);
         const externalNote = externalTools.length && !comparison ? externalToolNote(externalTools) : undefined;
         const system = [await runtime.prompt(thread), thread.options?.output && 'Use a ' + thread.options.output + ' writing style.', instruction, externalNote, subAgents.length && !comparison ? subAgentNote(subAgents, subAgentReads(thread, connection).length > 0) : undefined, skills.length && !comparison ? skillNote(skills) : undefined,
-          browsing && !comparison ? browseNote + (acceptsFrame(connection) ? ' Use browser_action screenshot only for needed visual details. The owner must preview and share it.' : '') : undefined]
+          browsing && !comparison ? browseNote + (acceptsFrame(connection) ? ' Use browser_action screenshot only for needed visual details. The owner must preview and share it.' : '') : undefined,
+          guard.review && 'After a page read, every tool needs a separate review. Answer directly in text when done.']
           .filter(Boolean).join('\n\n');
         const stopAt = comparison ? thread.messages.findIndex(message => message.id === comparison.originalId) : -1;
         const turns = trimmedTurns(contextTurns(thread.messages.slice(0, stopAt), activeSummary(thread.messages, thread.summary)));
@@ -1160,7 +1170,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           // Known by the time the reply ends, so its cost isn't left looking like nothing.
           void checkCloud(connection.kind, connection.model);
           return runtime.stream(connection, key, forRequest(), attempt.signal, text, system,
-            connection.toolProtocol === 'text' ? undefined : toolDefinitions(thread.mode, milestone, extraTools), thought,
+            connection.toolProtocol === 'text' ? undefined : toolDefinitions(thread.mode, milestone, extraTools).filter(tool => guard.offers(tool.function.name)), thought,
             uploads, { usage, uncounted, change });
         };
         const result = dispatch ? await dispatch({ assistant, system, signal: attempt.signal, stream: runtime.stream,
@@ -1203,13 +1213,13 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
         const latest = assistant.text;
         assistant.text = stripStatus(latest);
         runReplies.push({ text: assistant.text, status: 'done' });
-        const call = parseTool(assistant.text, result.calls, allowed);
+        const call = parseTool(assistant.text, result.calls, allowed.filter(guard.offers));
         if (!call) {
           const decision = continuationFor({ goal: lastGoal(thread.messages), replies: runReplies, latest, used: continuations,
             allowed: turn < 7 && !signal.aborted && enabled() });
           if (decision.action === 'stop') {
             const trust = taskHookTrust(thread);
-            if (trust && turn < 7 && enabled() && continuations < continuationLimit) {
+            if (!guard.review && trust && turn < 7 && enabled() && continuations < continuationLimit) {
               const hookScope = await taskWorkspace(thread);
               const next = await runHooks(hookScope, () => taskHookTrust(thread), 'Stop', { text: assistant.text }, signal, () => hookSandbox(hookScope));
               if (next) { continuations++; pendingNudge = next; continue; }
@@ -1239,13 +1249,13 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
         const external = mcpTool && reviewTool(mcpTool.tool, parseMcpArguments(step.params.arguments),
           permissionFor({ policy: runtime.data.externalPolicy }, externalKey(mcpTool.server, mcpTool.tool, mcpTool.config)), thread.workspace);
         if (external?.risks.length) step.risks = external.risks;
-        const policy = external ? external.permission : stepPermission(thread.options, step.name, Boolean(runtime.data.approveReads), hasFullAccess(thread));
+        const policy = guard.permission(external ? external.permission : stepPermission(thread.options, step.name, Boolean(runtime.data.approveReads), hasFullAccess(thread)));
         try {
           if (!taskToolInMode(thread.mode, step.name)) throw new Error('This tool is not available in the current mode.');
           if (external?.stopped) throw new Error(external.stopped);
           if (policy === 'deny') throw new Error('Blocked by your tool settings.');
           const trust = taskHookTrust(thread);
-          if (trust) {
+          if (trust && !guard.review) {
             const hookScope = await taskWorkspace(thread);
             await runHooks(hookScope, () => taskHookTrust(thread), 'PreToolUse', { tool: step.name, input: step.params }, signal, () => hookSandbox(hookScope));
           }
@@ -1362,8 +1372,8 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
             appendToolResult(thread, step, problem);
             continue;
           }
-          // Scrolling, going back and closing change nothing on the site, so they don't wait for approval.
-          if (!quietBrowserActions.includes(action)) break;
+          // Even navigation can be a request from the page.
+          if (guard.review || !quietBrowserActions.includes(action)) break;
           await completeTool(thread, step, true, '', budget, undefined, runtime.save, runtime.data.folderTrust);
           continue;
         }
@@ -1392,7 +1402,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
               if (!step.network) step.openAdapter = await openAdapter();
               // Full access keeps the network on. Otherwise only a command that asks for it gets it, and its card says so.
               if (step.openAdapter) step.network = true;
-              if (!step.network && grantScope(step.params.command, step.risks)) step.standing = true;
+              if (!guard.review && !step.network && grantScope(step.params.command, step.risks)) step.standing = true;
             } else await (await taskWorkspace(thread)).resolve(review.command.path);
           } catch (error) {
             step.status = 'blocked';
@@ -1401,7 +1411,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           // Only Full access and a command the owner allowed for this project run unseen. A saved permission never does.
           const command = String(step.params.command);
           const granted = () => !step.network && !phoneDriven.has(thread.id) && grantScope(command, step.risks) !== undefined && grants.use(thread.workspaceId, command);
-          if (step.status === 'blocked' || !(policy === 'allow' ? runsUnseen(command, step.risks) : granted())) break;
+          if (guard.review || step.status === 'blocked' || !(policy === 'allow' ? runsUnseen(command, step.risks) : granted())) break;
           window?.webContents.send('orbit:command', { threadId: thread.id, delta: '', command: step.params.command });
           try { await completeTool(thread, step, true, '', budget, undefined, runtime.save, runtime.data.folderTrust); }
           finally { window?.webContents.send('orbit:command', { threadId: thread.id, delta: '', command: '' }); }
@@ -1541,7 +1551,7 @@ async function decideTool(thread: Thread, step: ToolStep, approved: boolean, fee
   if (selection !== undefined) Object.assign(step, partialReview(thread, step, approved, selection));
   if (step.status === 'pending') {
     step.decision = decision;
-    if (approved && thread.workspaceId && thread.workspace && !phoneDriven.has(thread.id)) {
+    if (approved && thread.workspaceId && thread.workspace && !phoneDriven.has(thread.id) && !pageGuard(thread).review) {
       if (decision === 'project') grants.add(randomUUID(), thread.workspaceId, thread.workspace, String(step.params.command));
       if ((step.name === 'edit_file' || step.name === 'write_file') && accessOf(thread.options, false) === 'ask') {
         state.editCounts = countEdit(state.editCounts, thread.workspaceId);
@@ -4377,7 +4387,7 @@ async function offerCrashReport() {
     buttons: [nativeText('Don’t send'), nativeText('Report on GitHub'), nativeText('Send by email')], defaultId: 0, cancelId: 0, noLink: true,
   });
   if (response === 1) await openWebPage(crashIssueAddress(report));
-  else if (response === 2) await openCrashMail(crashMailAddress(report));
+  else if (response === 2) await openCrashMail(report);
   crashes?.clear();
 }
 

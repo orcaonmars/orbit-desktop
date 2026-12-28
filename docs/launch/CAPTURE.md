@@ -27,8 +27,9 @@ adb pull /sdcard/orbit.mp4 android-raw.mp4
 adb shell rm /sdcard/orbit.mp4
 ```
 
-Trim each part to the seconds in its table with any video editor. For the walkthrough, put the phone next to the PC and
-crop the phone's status bar there.
+Trim each part to its times in the table. For the walkthrough, crop the status bar from every phone clip
+**before** placing it beside the PC. Check the first and last frames of each transition.
+Use the finished 75-second layout as `walkthrough-raw.mp4`.
 
 ## Add the captions
 
@@ -37,6 +38,7 @@ crop the phone's status bar there.
 ```powershell
 node scripts/demo-cut.mjs desktop en desktop-raw.mp4 orbit-desktop-en.mp4
 node scripts/demo-cut.mjs android zh-CN android-raw.mp4 orbit-android-zh.mp4 --top 96
+node scripts/demo-cut.mjs walkthrough en walkthrough-raw.mp4 orbit-walkthrough-en.mp4
 ```
 
 The script removes the sound, checks the length and puts the captions below the picture, never over the app. Watch the whole result before you use it.

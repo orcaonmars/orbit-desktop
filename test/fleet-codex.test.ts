@@ -129,6 +129,59 @@ describe('a task for the owner’s own codex program', () => {
     expect(JSON.stringify(task())).not.toContain('secret text');
   });
 
+  it('falls back to the existing read-only provider only when the subcommand is missing', async () => {
+    await start('exec-only');
+    await ended('done');
+    expect(task()).toMatchObject({ provider: 'codex', model: 'default', autonomy: 'review' });
+    expect(task().worktree).toBeDefined();
+    expect(task().agent).toBeUndefined();
+    expect(await logged('exec')).toEqual([expect.arrayContaining(['--ignore-user-config', '--sandbox', 'read-only', 'features.shell_tool=false'])]);
+    expect(await logged('start')).toEqual([]);
+    await clear();
+    await start('broken-help');
+    await ended('done');
+    expect(await sent('turn/start')).toHaveLength(1);
+    expect(await logged('exec')).toHaveLength(1);
+  });
+
+  it('keeps unconfirmed guidance and the same copy for an explicit resume after a crash', async () => {
+    const { id } = await start('steer-crash');
+    await until(() => expect(task().agent!.latest).toBe('Working'));
+    const copy = task().worktree;
+    fleet.steer(id, 'Keep the headings.');
+    await ended('needs-attention');
+    expect(task()).toMatchObject({ guidance: ['Keep the headings.'], agent: { changed: { paths: ['partial.md'] } } });
+    expect(await logged('exec')).toEqual([]);
+    await install('codex', 'test/fixtures/codex-cli.mjs', 'plain', log);
+    fleet.control(id, 'resume');
+    await ended('done');
+    expect(task().worktree).toEqual(copy);
+    expect(task().steered).toEqual(['Keep the headings.']);
+    expect(JSON.stringify((await sent('turn/start'))[1])).toContain('Keep the headings.');
+  });
+
+  it('does not apply an answer for a different turn or silently repeat an uncertain request', async () => {
+    const { id } = await start('steer-wrong');
+    await until(() => expect(task().agent!.latest).toBe('Working'));
+    fleet.steer(id, 'Keep the headings.');
+    await ended('needs-attention');
+    expect(task().guidance).toEqual(['Keep the headings.']);
+    expect(task().error).toContain('did not confirm guidance');
+    expect(await sent('turn/start')).toHaveLength(1);
+    expect(await logged('exec')).toEqual([]);
+  });
+
+  it('interrupts the running turn while its guidance is still unconfirmed', async () => {
+    const { id } = await start('steer-hold');
+    await until(() => expect(task().agent!.latest).toBe('Working'));
+    fleet.steer(id, 'Check the links.');
+    await until(async () => expect(await sent('turn/steer')).toHaveLength(1));
+    fleet.control(id, 'stop');
+    await until(async () => expect(await sent('turn/interrupt')).toEqual([{ threadId: 'thread-1', turnId: 'turn-1' }]));
+    expect(task()).toMatchObject({ status: 'stopped', guidance: ['Check the links.'] });
+    expect(await sent('turn/start')).toHaveLength(1);
+  });
+
   it('reads a turn that ends at once, and passes guidance on in the same session', async () => {
     await start('quick');
     await ended('done');
@@ -139,6 +192,7 @@ describe('a task for the owner’s own codex program', () => {
     fleet.steer(id, 'Keep the headings.');
     await ended('done');
     expect(JSON.stringify((await sent('turn/start')).at(-1))).toContain('Keep the headings.');
+    expect(await sent('turn/steer')).toHaveLength(1);
     expect(await sent('thread/start')).toHaveLength(2);
     expect(task().turns.at(-1)!.text).toBe('First.\n\nSecond.');
   });
@@ -148,7 +202,7 @@ describe('from a paired phone', () => {
   let bridge: DeskBridge, phone: DeskClient;
   beforeEach(async () => {
     const host = new PhoneHost({ name: () => 'Desktop', version: () => '1', allows: path => bridge.allows(path),
-      fleet: { tasks: () => fleet.snapshot().tasks, control: (id, action) => fleet.control(id, action), decide: (id, approval, yes) => fleet.answerAgent(id, approval, yes) } } as HostDeps);
+      fleet: { tasks: () => fleet.snapshot().tasks, steer: (id, text) => fleet.steer(id, text), control: (id, action) => fleet.control(id, action), decide: (id, approval, yes) => fleet.answerAgent(id, approval, yes) } } as HostDeps);
     bridge = new DeskBridge({ identity: generateKeyPair(), host, bind: '127.0.0.1', addresses: () => ['192.168.1.20'],
       config: { ...defaultBridgeConfig(), enabled: true, fleetAccess: true, port: 0 }, save: async () => undefined });
     await bridge.start();
@@ -159,6 +213,28 @@ describe('from a paired phone', () => {
     await phone.request('hello', { protocol: 1 });
   });
   afterEach(async () => { phone.close(); await bridge.close(); });
+
+  it('steers a live turn from the phone and PC in order without approving a step or starting another turn', async () => {
+    const { id } = await start('steer-live');
+    await until(() => expect(task().agent!.latest).toBe('Working'));
+    await phone.request('fleet.steer', { task: id, text: 'Keep the headings.' });
+    await waits();
+    fleet.steer(id, 'Check the links.');
+    expect(task().guidance).toEqual(['Keep the headings.', 'Check the links.']);
+    expect(await sent('turn/steer')).toHaveLength(1);
+    expect(await answers()).toEqual([]);
+    fleet.approve(id, task().approval!.id, false);
+    await ended('done');
+    expect(await answers()).toEqual([{ decision: 'decline' }]);
+    expect(await sent('turn/steer')).toEqual(['Keep the headings.', 'Check the links.'].map(text => ({
+      threadId: 'thread-1', expectedTurnId: 'turn-1', input: [{ type: 'text', text: expect.stringContaining(text), text_elements: [] }],
+    })));
+    expect(JSON.stringify((await sent('turn/steer'))[1])).not.toContain('Keep the headings.');
+    expect(task().steered).toEqual(['Keep the headings.', 'Check the links.']);
+    expect(task().guidance).toBeUndefined();
+    expect(await sent('turn/start')).toHaveLength(1);
+    expect(task().turns.at(-1)!.text).toContain('Updated.');
+  });
 
   it('answers a command with a second yes, and turns an edit down', async () => {
     const { id } = await start('command');
