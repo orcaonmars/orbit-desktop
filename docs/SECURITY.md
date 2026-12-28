@@ -18,9 +18,9 @@ saves it, a paired phone can't turn it on, and work started from the phone still
 one exact command for a project. It then runs there without asking until it has not run for 2 hours, 24
 hours have passed, you remove it, or Orbit closes. Orbit offers this only for a short command it does not
 recognize as deleting or overwriting files, changing Git or using the network, and never on the phone. A script that a
-command starts is not checked line by line. Check the exact command before approving it: Windows
-restricts writes to the task folder, its temporary area and locations Windows permits for everyone.
-Commands that run can read files.
+command starts is not checked line by line. Check the exact command before approving it: commands run at
+Windows' low integrity level, so they and every program they start can change, move or delete only the task folder and
+its temporary area. Commands that run can read files.
 
 **Ask first** and **Auto-edit** keep the network off for commands. Windows holds the command and every program
 it starts to one byte a second, so no connection to another machine opens. Programs on this PC can still talk to
@@ -35,8 +35,8 @@ and one nested deeper in the project isn't locked.
 
 Know the limits of this:
 
-- Windows stops a command from writing outside those places, but not from deleting. A script can delete a file elsewhere
-  that you could delete, or move it into the project. Orbit refuses such deletes when it sees them in the command line.
+- Commands from different projects share one level, so a command in one project can change another project
+  that Orbit has run commands in, and the few folders Windows keeps for low programs.
 - Looking up a site's name goes through Windows, so the name itself can still leave the PC.
 - A program already running on this PC, such as a local proxy, can pass traffic on. Orbit points common tools away from
   the proxy, but a script can look for it.
