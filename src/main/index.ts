@@ -3127,6 +3127,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('fleetLeadKeep', task => { onPc(); return requireFleet().lead.keep(task, 'owner'); });
   channel('fleetLeadSendBack', (task, note, output) => { onPc(); return requireFleet().lead.sendBack(task, note, output, 'owner'); });
   channel('fleetLeadCheckStop', () => requireFleet().lead.stopCheck());
+  channel('fleetLeadAutoCheck', on => { onPc(); return requireFleet().lead.autoCheck(on); });
   channel('fleetLeadComment', (file, line, note) => { onPc(); return requireFleet().lead.comment(file, line ?? undefined, note, 'owner'); });
   // Both the click and the native prompt happen here. A phone has its own route, which the owner turns on in Phone settings.
   channel('fleetLeadApply', id => {

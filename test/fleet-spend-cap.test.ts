@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Fleet, type TurnRequest, type TurnResult } from '../src/main/fleet/fleet';
 import { KeyPool, fingerprintOf } from '../src/main/fleet/keys';
-import { refused, turnCostMicros } from '../src/main/fleet/spend';
+import { costField, refused, turnCostMicros } from '../src/main/fleet/spend';
+import { UnreachedError } from '../src/main/provider';
 import { sanitizeTask } from '../src/main/fleet/store';
 import { spendCapFromUsd, spendCapNote, spendUnpricedNote } from '../src/fleet-types';
 
@@ -140,6 +141,8 @@ describe('Fleet spending cap', () => {
 
   it('never takes a failure without a status for a refusal', () => {
     for (const error of [undefined, null, new Error('Lost.'), { status: '429' }]) expect(refused(error)).toBe(false);
+    // Orbit never reached the provider, so nothing was billed.
+    expect(refused(new UnreachedError('No connection.'))).toBe(true);
   });
 
   it.each([[502, 1], [503, undefined]])('counts a %i that may be billed as unknown, and carries on by itself either way', async (status, unknown) => {
@@ -205,6 +208,13 @@ describe('Fleet spending cap', () => {
     expect(turnCostMicros('mistral', undefined, rate)).toBeUndefined();
     expect(turnCostMicros('openai', { total: 10 })).toBeUndefined();
     expect(turnCostMicros('codex', { total: 10 })).toBeUndefined();
+    // A free reply is a known zero. A part of a millionth still counts as one, so a total is never too low.
+    expect(turnCostMicros('openrouter', { total: 10, credits: 0 })).toBe(0);
+    expect(turnCostMicros('openai', { total: 10, estimatedUsd: 0.0000001 })).toBe(1);
+    // A broken report is unknown, never free.
+    for (const estimatedUsd of [Number.NaN, Number.POSITIVE_INFINITY, -0.5]) expect(turnCostMicros('openai', { total: 10, estimatedUsd }), String(estimatedUsd)).toBeUndefined();
+    expect(costField(undefined)).toEqual({});
+    expect(costField(0)).toEqual({ costMicros: 0 });
   });
 
   it('reads a damaged saved cap as already spent, not as no cap', async () => {

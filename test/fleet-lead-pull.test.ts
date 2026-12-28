@@ -39,7 +39,7 @@ async function boot() {
   } });
   const engine = new LeadEngine({ fleet, directory: join(directory, 'data'), approve: () => {}, facts: async () => ({}), free: async () => undefined, changed: () => {}, now: () => Date.now() + late,
     ask: async (_use, messages) => ({ text: messages[0].content.startsWith('You lead a small team')
-      ? JSON.stringify({ tasks: ['src', 'docs'].map(folder => ({ name: 'Change ' + folder, folder, after: [] })) }) : '{"accept":true,"reason":"Fine."}' }) });
+      ? JSON.stringify({ tasks: ['src', 'docs'].map(folder => ({ name: 'Change ' + folder, folder, after: [], done: [folder + ' changed'] })) }) : '{"accept":true,"reason":"Fine."}' }) });
   await engine.load();
   fleet.start(5);
   engine.picked(root);

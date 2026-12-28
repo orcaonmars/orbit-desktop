@@ -21,8 +21,10 @@ it('uses Git’s own null path and only the four permitted Windows worker variab
   const [file, args, options] = run.mock.calls[0];
   expect(file).toBe('git');
   expect(args).toContain('core.hooksPath=/dev/null');
+  // Git before 2.44 refuses the option and so every project. The variable does the same and older Git ignores it.
+  expect(args).not.toContain('--no-lazy-fetch');
   expect(options.env).toEqual({
-    PATH: 'tools', SystemRoot: 'os', TEMP: 'temp', TMP: 'tmp',
+    PATH: 'tools', SystemRoot: 'os', TEMP: 'temp', TMP: 'tmp', GIT_NO_LAZY_FETCH: '1',
     GIT_CONFIG_GLOBAL: '/dev/null', GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1', GIT_ALLOW_PROTOCOL: '', LC_ALL: 'C',
   });
 });
