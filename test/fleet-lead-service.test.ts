@@ -30,7 +30,7 @@ function model(files: Record<string, string>, extra?: (body: Body) => Response |
     requests.push({ url, authorization: new Headers(init.headers).get('authorization'), key: new Headers(init.headers).get('x-api-key'), body });
     const text = JSON.stringify(body.messages);
     if (text.includes('You lead a small team')) {
-      return stream({ content: JSON.stringify({ tasks: [{ name: 'Add the receipt column', folder: 'src', after: [] }, { name: 'Cover the receipt column', folder: 'test', after: [] }] }) });
+      return stream({ content: JSON.stringify({ tasks: [{ name: 'Add the receipt column', folder: 'src', after: [], done: ['The column is added'] }, { name: 'Cover the receipt column', folder: 'test', after: [], done: ['A test covers the column'] }] }) });
     }
     if (text.includes('You review one worker')) return stream({ content: '{"accept":true,"reason":"Fits the task."}' });
     const special = extra?.(body);

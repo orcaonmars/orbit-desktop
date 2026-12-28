@@ -45,7 +45,7 @@ let free: number | undefined;
 
 type Work = (request: TurnRequest) => Promise<Partial<TurnResult> | void>;
 type Ask = (messages: LeadMessage[], use: LeadModel) => LeadReply | Promise<LeadReply>;
-const plan = (...tasks: { name: string; folder: string; after?: number[]; role?: string; model?: number; why?: string }[]) => JSON.stringify({ tasks: tasks.map(task => ({ after: [], ...task })) });
+const plan = (...tasks: { name: string; folder: string; after?: number[]; role?: string; model?: number; why?: string; done?: string[] }[]) => JSON.stringify({ tasks: tasks.map(task => ({ after: [], ...(task.role === 'scout' ? {} : { done: [task.name + ' is in the change'] }), ...task })) });
 const apart = plan({ name: 'Add the receipt column', folder: 'src' }, { name: 'Cover the receipt column', folder: 'test' });
 const accept = '{"accept":true,"reason":"Matches the task."}';
 const isPlan = (messages: LeadMessage[]) => messages[0].content.startsWith('You lead a small team');
@@ -165,6 +165,24 @@ it('goes from a goal to a candidate branch and changes the owner’s branch only
   expect(git('worktree', 'list').split('\n')).toHaveLength(1);
   expect(git('for-each-ref', 'refs/orbit')).toBe('');
   expect(env.fleet.snapshot().tasks).toHaveLength(0);
+}, 60_000);
+
+it('asks once more for a plan without a finish line, then tells the worker and the reviewer what done means', async () => {
+  const goals: string[] = [];
+  let plans = 0;
+  const env = await boot(async request => { goals.push(request.task.goal); await write(request, 'new.md', request.task.title + '\n'); }, messages => ({ text: !isPlan(messages) ? accept
+    : ++plans === 1 ? plan({ name: 'Add the receipt column', folder: 'src', done: [] }, { name: 'Cover it', folder: 'test' }) : apart }));
+  await env.engine.start(input());
+  await phase(env, 'plan-review');
+  expect(plans).toBe(2);
+  expect(env.asked.filter(isPlan)[1][1].content).toContain('task 1 needs "done"');
+  expect(env.run().tasks.map((task: { done?: string[] }) => task.done)).toEqual([['Add the receipt column is in the change'], ['Cover the receipt column is in the change']]);
+  await env.engine.approve(env.run().revision, 'owner');
+  await phase(env, 'ready');
+  expect(goals.find(goal => goal.includes('Your part: Add the receipt column'))).toContain('Done when:\n- Add the receipt column is in the change');
+  const review = env.asked.filter(isReview).find(messages => messages[1].content.includes('Task: Add the receipt column'))!;
+  expect(review[0].content).toContain('reject if any point is not met');
+  expect(review[1].content).toContain('Done when:\n- Add the receipt column is in the change');
 }, 60_000);
 
 it('checks the drive before a model is asked, before each copy and before a full checkout', async () => {
