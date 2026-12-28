@@ -2,6 +2,8 @@
 
 In a Fleet goal, one model checks what another model wrote. This benchmark measures how well a model does that job.
 
+Use the [TypeScript, Kotlin and Python set](REVIEW-LANGUAGES.md) for the 21-task comparison and offline rehearsal.
+
 ## Results
 
 <!-- results -->

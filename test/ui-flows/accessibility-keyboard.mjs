@@ -220,6 +220,7 @@ async function changesAreAnnouncedOnce(client, page, show) {
     ['a search without results', 'search', async () => { await page.keyboard.type('zzzz'); }, 'zzz'],
     ['a failed setup test', 'first setup, failed test', () => press(page, page.locator('[data-test]:enabled')), 'Could not reach LM Studio'],
     ['a finished reply', 'streaming reply', () => client.evaluate(({ app }) => app.flowProbe.finishReply())],
+    ['a failed reply', 'streaming reply', () => client.evaluate(({ app }) => app.flowProbe.failReply()), 'turned down the API key. Check it in Settings'],
     ['a finished Fleet task', 'fleet tasks', () => client.evaluate(({ app }) => app.flowProbe.finishTask()), 'Audit billing retries'],
   ]) {
     await show(screen);

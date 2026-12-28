@@ -10,6 +10,17 @@ import { siteName } from './work-activity';
 
 const count = (many: English, one: English, number: number) => number === 1 ? uiText(one) : uiText(many, number);
 
+function navigationQuestion(params: ToolStep['params']) {
+  switch (params.action) {
+    case 'scroll_down': return uiText(en.ask_scroll_down);
+    case 'scroll_up': return uiText(en.ask_scroll_up);
+    case 'back': return uiText(en.ask_go_back);
+    case 'switch_tab': return uiText(en.ask_switch_tab, params.tab);
+    case 'close': return uiText(en.ask_close_tab);
+    case 'wait': return uiText(en.ask_wait_page);
+  }
+}
+
 /** The request as a question a person can answer with yes or no. */
 export function approvalQuestion({ name, params, changes }: Pick<ToolStep, 'name' | 'params' | 'changes'>): string {
   if (changes) {
@@ -23,8 +34,8 @@ export function approvalQuestion({ name, params, changes }: Pick<ToolStep, 'name
     case 'run_command': return uiText(en.ask_run_command);
     case 'delegate': return uiText(en.ask_delegate, params.agent);
     case 'browse_page': return uiText(en.ask_open_site, siteName(params.url));
-    case 'browser_action': return params.action === 'screenshot' ? uiText(en.share_a_screenshot_of, site)
-      : uiText(params.action === 'type' ? en.ask_type_on : params.action === 'select' ? en.ask_choose_on : en.ask_click_on, site);
+    case 'browser_action': return navigationQuestion(params) ?? (params.action === 'screenshot' ? uiText(en.share_a_screenshot_of, site)
+      : uiText(params.action === 'type' ? en.ask_type_on : params.action === 'select' ? en.ask_choose_on : en.ask_click_on, site));
     case 'drive_app': return uiText(params.preview !== 'no' ? en.ask_drive_preview : en.ask_drive);
     case 'read_file': return uiText(en.ask_read_file);
     case 'search_files': return uiText(en.ask_search_files);
@@ -66,6 +77,7 @@ export default function ApprovalCard({ step, folder, messages, review, changes, 
       + (step.openAdapter ? '. ' + uiText(en.approval_network_open, step.openAdapter) : ''))
       : name === 'delegate' ? well(params.task, params.provider + ' · ' + params.model)
         : name === 'browse_page' ? well(params.url, uiText(en.approval_private_page, siteName(params.url)))
+          : name === 'browser_action' && navigationQuestion(params) ? well(params.site, params.action === 'wait' ? params.text : undefined)
           : name === 'browser_action' ? well(<>{params.label}{(params.action === 'type' || params.action === 'select') && '\n' + params.text}</>,
             <>{uiText(en.approval_site_submission, String(params.site ?? uiText(en.approval_open_page)))}{params.submit === 'yes' && ' ' + uiText(en.then_presses_enter)}</>)
             : name === 'drive_app' ? well(params.goal, <>{uiText(en.the_window_directly_behind_orbit_orbit_minimizes_while_drive)} {uiText(params.preview !== 'no' ? en.plans_one_step_without_touching_the_app : en.safe_steps_run_risky_steps_wait_for_f8)}</>)

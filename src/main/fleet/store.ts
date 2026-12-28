@@ -219,7 +219,7 @@ function sanitizeApproval(value: unknown): FleetApproval | undefined {
   if (!value || typeof value !== 'object') return undefined;
   const approval = value as Partial<FleetApproval>;
   if (typeof approval.id !== 'string' || !idPattern.test(approval.id)) return undefined;
-  if (!['write_file', 'edit_file', 'run_command', 'browse_page', 'browser_action'].includes(approval.kind as string)) return undefined;
+  if (!['list_files', 'read_file', 'search_files', 'write_file', 'edit_file', 'run_command', 'browse_page', 'browser_action'].includes(approval.kind as string)) return undefined;
   const params: Record<string, string | number> = {};
   if (approval.params && typeof approval.params === 'object') {
     for (const [key, item] of Object.entries(approval.params).slice(0, 8)) {
@@ -285,6 +285,10 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
   const uncertain = task.effectInFlight === true || (task.provider === 'agent' && status === 'running') || (task.effectInFlight !== false && !task.approval && !task.question && status === 'running' &&
     (runningNotes.includes(task.healthNote ?? '') || task.autonomy === 'auto' || task.browse === 'allow'));
   const canWait = !uncertain && status !== 'done' && status !== 'stopped';
+  // Tasks saved before the review flag still have the browser's introduction in the tool result.
+  const turns = Array.isArray(task.turns) ? task.turns.map(sanitizeTurn).filter((turn): turn is FleetTurn => Boolean(turn)).slice(-200) : [];
+  const pageResult = (value: unknown) => typeof value === 'string' && value.includes("Web page opened in Orbit's private browser.");
+  const reviewAfterPage = task.reviewAfterPage === true || pageResult(task.pendingNudge) || turns.some(turn => pageResult(turn.nudge));
   // No stored grant or body: rebuild the page review from the proposal. An uncertain read still waits for Resume.
   let readPage: string | undefined;
   try { readPage = pageProposal(task); } catch { return undefined; }
@@ -313,6 +317,7 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
     ...endedSourceOf(task, status),
     autonomy: !uncertain && task.autonomy === 'auto' && typeof task.workspaceId === 'string' && /^\d+:\d+$/.test(task.workspaceId) ? 'auto' : 'review',
     ...(task.browse === 'ask' || task.browse === 'allow' ? { browse: uncertain ? 'ask' as const : task.browse } : {}),
+    ...(reviewAfterPage ? { reviewAfterPage: true as const } : {}),
     ...(readPage ? { readPage } : {}),
     ...(approval ? { approval } : {}),
     maxTurns: Math.min(Math.max(count(task.maxTurns) || 40, 1), 200),
@@ -323,7 +328,7 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
     health: healthValues.includes(task.health as FleetHealth) ? task.health as FleetHealth : 'healthy',
     healthNote: readPage && approval ? 'Waiting for page review on the PC.' : note ?? text(task.healthNote, 300),
     checkpoint: text(task.checkpoint, 4000),
-    turns: Array.isArray(task.turns) ? task.turns.map(sanitizeTurn).filter((turn): turn is FleetTurn => Boolean(turn)).slice(-200) : [],
+    turns,
     interventions: count(task.interventions),
     stalls: count(task.stalls),
     consecutiveErrors: count(task.consecutiveErrors),

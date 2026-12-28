@@ -215,7 +215,13 @@ at the end of its message. Thinking, tool calls and results, instructions, proje
 still running stay on their device. Tasks and temporary chats can't be chosen.
 
 - A message keeps its `id` on both sides. The text of a known message may change, its role may not.
-- When the phone's conversation continues differently, the PC shows the phone's version and keeps its own behind the version arrows.
+- If a phone sends a new path against the current revision, the PC shows it and keeps its previous path behind the version arrows.
+- If both sides changed, the phone compares the new PC view with the last shared title and digest. A rename on one side and a
+  message edit on the other can travel together. A new tail that extends the other side's messages needs no copy.
+- If adopting the PC path would displace phone edits, or the titles changed in different ways, the phone keeps the PC version
+  in the chosen chat and saves the phone version as a separate chat labeled **Sync conflict · Phone copy**. Both saves must
+  succeed together. The copy has a fresh id and stays on the phone until explicitly chosen. Its label clears on rename.
+  The label and the phone's local spending records never travel in `chats.put`. A retry uses the fresh PC revision.
 - `hidden: true` means the PC replaced something that looks like a key with `[hidden]`. If you have that message, keep your own text.
   Sending the hidden form back changes nothing on the PC.
 - `busy` means a reply is running in that chat on the PC. Try again after the next event.
@@ -246,7 +252,7 @@ The phone can see and control the desktop task fleet through the same paired, en
 | `fleet.startCappedText` | `goal`, `model`, `provider?`, `title?` as above; required numeric `spendCapUsd` (US$0.01–1000) | A text-only task with the same Fleet access and start rate limit. No folder, page or additional permissions. Older PCs return `unsupported`. Never retry as `fleet.start`. |
 | `fleet.startShared` | `goal`, `model`, `provider?`, `title?` as above, `folder`, `folderName`, `maxTurns?`, `budgetHours?`, `spendCapUsd?` (US$0.01 to 1000) | A new task in the explicitly selected shared folder. See below. |
 | `fleet.control` | `task` (id), `action`: `pause`, `resume` or `stop` | `{}` |
-| `fleet.steer` | `task` (id), `text` (up to 2000 characters) | `{}`. The task reads the guidance on its next turn and keeps it in its instructions, as when it is added on the desktop. Refused with `denied` and a plain reason when the task has ended, is waiting for an answer, or already has five unread notes. Older desktops answer `unsupported`. |
+| `fleet.steer` | `task` (id), `text` (up to 2000 characters) | `{}`. The desktop queues the note. A worker that accepts live guidance gets it during the active turn. Otherwise it waits for the next turn. The reply confirms queuing, not delivery. Refused with `denied` and a plain reason when the task has ended, is waiting for an answer, or already has five unread notes. Older desktops answer `unsupported`. |
 | `fleet.decide` | `task` (id), `approval` (id), `approve` (true or false), `confirmRisk?` | `{}`. Answers one request of a running agent. See [below](#answering-a-fleet-agent). |
 | `fleet.answer` | `task` (id), `questionRevision` (id), `text` (up to 4000 characters) | `{}`. One explicit answer for the current question. A missing, stale or already used revision returns `denied`. |
 

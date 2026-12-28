@@ -41,6 +41,8 @@ jobs:
         run: npm run test:ui-flows
       - name: Check accessibility of every main screen in Electron
         run: npm run test:accessibility
+      - name: Check approvals, plans and errors with Windows UI Automation
+        run: node test/ui-flows/windows-reader.mjs
       - name: Test chat recovery in Electron
         run: npm run test:continuity
       - name: Test the browser in Electron

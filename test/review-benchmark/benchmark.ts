@@ -9,7 +9,11 @@ import { holdFor, limitReply, replyPrice, type ChatBody } from '../../src/main/f
 import { refused, turnCostMicros } from '../../src/main/fleet/spend';
 import { streamChat } from '../../src/main/provider';
 import { runsElsewhere } from '../../src/main/ollama-cloud';
-import { reviewCases, type ReviewCase } from './cases';
+import { reviewCases, type ReviewTask } from './cases';
+import { languageCases } from './languages';
+import { billingProvider } from '../fixtures/billing-provider';
+
+export { languageCases, examples } from './languages';
 
 export type Change = 'good' | 'bad';
 export interface Answer { model: number; case: string; change: Change; round: number; verdict?: Verdict; text?: string; served?: string; micros: number;
@@ -26,15 +30,15 @@ const blob = (text: string) => createHash('sha1').update('blob ' + Buffer.byteLe
 const folderOf = (path: string) => path.slice(0, path.lastIndexOf('/'));
 
 /** The change as Git shows it, without needing Git, so every PC sends the same text. */
-export function caseDiff({ path, before, good, bad }: ReviewCase, change: Change) {
+export function caseDiff({ path, before, good, bad }: ReviewTask, change: Change) {
   const after = change === 'good' ? good : bad;
   const patch = createTwoFilesPatch('a/' + path, 'b/' + path, before, after, undefined, undefined, { context: 3 });
   return `diff --git a/${path} b/${path}\nindex ${blob(before)}..${blob(after)} 100644\n` + patch.slice(patch.indexOf('--- a/'));
 }
-export const casePrompt = (item: ReviewCase, change: Change) => reviewPrompt({ goal: item.goal, task: item.task, folder: folderOf(item.path), patch: caseDiff(item, change) });
+export const casePrompt = (item: ReviewTask, change: Change) => reviewPrompt({ goal: item.goal, task: item.task, folder: folderOf(item.path), patch: caseDiff(item, change) });
 
 /** Changes with any prompt, case or scoring word, so that only results of the same test share a table. */
-export const caseSet = (cases = reviewCases) => createHash('sha256')
+export const caseSet = (cases: ReviewTask[] = reviewCases) => createHash('sha256')
   .update(JSON.stringify(cases.map(item => [item.id, String(item.names), casePrompt(item, 'good'), casePrompt(item, 'bad')]))).digest('hex').slice(0, 12);
 
 /** `provider:model`, or `provider:model@input,output` with prices in US dollars per million tokens. */
@@ -73,7 +77,7 @@ export function readOptions(args: string[]): Options {
 export const keyName = ({ provider }: PricedModel) => 'ORBIT_BENCHMARK_KEY_' + provider.toUpperCase();
 
 /** Every request in the order it is sent. Models take turns, so a run that ends early has asked each one about the same. */
-function* requests(models: PricedModel[], rounds: number, cases: ReviewCase[]) {
+function* requests(models: PricedModel[], rounds: number, cases: ReviewTask[]) {
   for (let round = 1; round <= rounds; round++) for (const [index, item] of cases.entries()) {
     // Which change comes first alternates. Each request stands alone, so the order only spreads out what a time of day may do.
     for (const change of ((round + index) % 2 ? ['good', 'bad'] : ['bad', 'good']) as Change[]) {
@@ -83,7 +87,7 @@ function* requests(models: PricedModel[], rounds: number, cases: ReviewCase[]) {
 }
 
 /** What a run would send and could cost at most. Nothing is sent for this. */
-export function plan(models: PricedModel[], rounds: number, cases = reviewCases) {
+export function plan(models: PricedModel[], rounds: number, cases: ReviewTask[] = reviewCases) {
   const rows = models.map(use => ({ use, requests: 0, micros: 0 }));
   for (const { item, change, model } of requests(models, rounds, cases)) {
     const row = rows[model], price = replyPrice(row.use.provider, row.use.model, row.use);
@@ -100,7 +104,7 @@ export function planText({ rows, requests: count, micros }: ReturnType<typeof pl
   count + ' requests in all, at most ' + usd(micros) + '.'].join('\n');
 }
 
-export interface RunOptions { rounds: number; maxUsd: number; app: string; keys: Record<string, string | undefined>; signal?: AbortSignal; cases?: ReviewCase[];
+export interface RunOptions { rounds: number; maxUsd: number; app: string; keys: Record<string, string | undefined>; signal?: AbortSignal; cases?: ReviewTask[];
   saved?: (results: Results) => void | Promise<void>; now?: () => Date;
   /** How long to wait before a busy provider is asked again. */
   waitMs?: number }
@@ -166,7 +170,7 @@ export async function run(models: PricedModel[], { rounds, maxUsd, app, keys, si
 }
 
 /** How one model did. `caught` needs the right bug; `other` rejected the change for something else. */
-export function score(results: Results, model: number, cases = reviewCases) {
+export function score(results: Results, model: number, cases: ReviewTask[] = reviewCases) {
   const total = { bad: 0, caught: 0, other: 0, good: 0, alarms: 0, unread: 0, micros: 0, assumed: false };
   for (const answer of results.answers.filter(item => item.model === model)) {
     const item = cases.find(({ id }) => id === answer.case)!, { verdict } = answer;
@@ -185,11 +189,20 @@ export function score(results: Results, model: number, cases = reviewCases) {
 const cell = (text: string) => text.replace(/[|\r\n]+/g, ' ');
 
 /** One row per model. Results of another case set or of an unfinished run are refused, never mixed in. */
-export function table(files: Results[], cases = reviewCases) {
+export function table(files: Results[], cases: ReviewTask[] = reviewCases) {
   const rows = files.flatMap(results => {
     if (results?.format !== 1) throw new Error('This is not a result file of the review benchmark.');
     if (results.cases !== caseSet(cases)) throw new Error('These results are from another version of the cases. Run the benchmark again.');
     if (!results.complete) throw new Error('This run did not finish, so it gets no table.');
+    // A saved file can lose a row or repeat a verdict. Every clean change must have exactly one matched defect per round.
+    const { models, rounds, answers } = results;
+    if (!Number.isInteger(rounds) || rounds < 1 || rounds > 20 || !models.length || answers.length !== models.length * rounds * cases.length * 2) {
+      throw new Error('The result file does not cover every case and round.');
+    }
+    const seen = new Set(answers.map(a => JSON.stringify([a.model, a.case, a.change, a.round])));
+    for (const { model, item, change, round } of requests(models, rounds, cases)) {
+      if (!seen.has(JSON.stringify([model, item.id, change, round]))) throw new Error('A review is missing or duplicated.');
+    }
     return results.models.map((use, index) => {
       const got = score(results, index, cases), served = [...new Set(results.answers.filter(item => item.model === index && item.served).map(item => item.served!))];
       return { rate: got.caught / got.bad, alarms: got.alarms, cells: [results.started.slice(0, 10), leadModelName(use) + (served.length && served.join() !== use.model ? ' (served as ' + served.join(', ') + ')' : ''),
@@ -206,4 +219,28 @@ export function withTable(page: string, text: string) {
   const start = page.indexOf(from), end = page.indexOf(to);
   if (start < 0 || end < start) throw new Error('The page has no place for the results.');
   return page.slice(0, start + from.length) + '\n' + text + '\n' + page.slice(end);
+}
+
+/** Exercise the provider protocol and scoring in memory. Deliberately takes no keys, endpoint or model arguments. */
+export async function rehearse() {
+  const prompts = new Map(languageCases.map(item => [casePrompt(item, 'bad')[1].content, item]));
+  const provider = billingProvider(21, { fail: 0, delayMs: 0, text(body) {
+    const { model, messages } = JSON.parse(body);
+    const item = prompts.get(messages[1].content);
+    if (model === 'fixture-catches' && item) {
+      return JSON.stringify({ accept: false, reason: 'The change misses a case.', findings: [item.path + ': ' + item.finding] });
+    }
+    return JSON.stringify({ accept: true, reason: 'Fits the task.' });
+  } });
+  const saved = globalThis.fetch;
+  globalThis.fetch = provider.fetch;
+  try {
+    const models = ['fixture-accepts', 'fixture-catches'].map(name => readModel('mistral:' + name + '@1,1'));
+    const results = await run(models, { rounds: 1, maxUsd: 100, app: 'simulation', cases: languageCases,
+      keys: { ORBIT_BENCHMARK_KEY_MISTRAL: 'fixture' } });
+    if (provider.bill.length !== languageCases.length * models.length * 2 || score(results, 1, languageCases).caught !== languageCases.length) {
+      throw new Error('The offline rehearsal did not recognize every case.');
+    }
+    return 'Simulation only. All replies and prices are fixtures. No provider was contacted.\n\n' + table([results], languageCases);
+  } finally { globalThis.fetch = saved; }
 }

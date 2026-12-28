@@ -1,5 +1,5 @@
 import { join, resolve } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { McpClient, parseMcpConfig, serverEnvironment } from '../src/main/mcp/client';
 
 const fixture = resolve('test/fixtures/mcp-echo-server.mjs');
@@ -68,6 +68,40 @@ describe('MCP stdio client', () => {
 });
 
 describe('MCP settings and environment', () => {
+  it('keeps each configured argument and environment value literal at the process boundary', async () => {
+    const command = 'C:\\Program Files\\Notes\\reader.exe';
+    const intercepted = new Error('Launch recorded');
+    const spawn = vi.fn((): never => { throw intercepted; });
+    const fragments = ['', 'two words', 'A & B', '"draft"', '100%', 'folder\\', 'a=b', '一行\n二行'];
+    for (const first of fragments) for (const second of fragments) {
+      const args = ['--title', first, second, '--format', 'text'];
+      const env = { NOTES_TITLE: first, NOTES_LABEL: second };
+      const { servers, problems } = parseMcpConfig(JSON.stringify({ servers: { notes: { command, args, env } } }));
+      expect(problems).toEqual([]);
+      const config = servers[0];
+      if (config.type === 'http') throw new Error('Expected a local server');
+      await expect(new McpClient(config, { spawn }).start()).rejects.toBe(intercepted);
+      expect(spawn).toHaveBeenCalledExactlyOnceWith(command, args, expect.objectContaining({
+        shell: false, env: expect.objectContaining(env), stdio: ['pipe', 'pipe', 'pipe'],
+      }));
+      spawn.mockClear();
+    }
+  });
+
+  it('rejects malformed arguments and environment entries without repeating their values', () => {
+    const marker = 'private-notes';
+    for (const fields of [
+      { args: marker }, { args: [marker, null] }, { args: [marker + '\0'] }, { args: Array(41).fill(marker) },
+      { args: [marker.repeat(100)] }, { env: [marker] }, { env: { 'BAD=KEY': marker } },
+      { env: { TITLE: marker + '\0' } }, { env: { TITLE: [marker] } }, { env: { TITLE: marker.repeat(700) } },
+    ]) {
+      const parsed = parseMcpConfig(JSON.stringify({ servers: { notes: { command: 'reader', ...fields } } }));
+      expect(parsed.servers).toEqual([]);
+      expect(parsed.problems).toHaveLength(1);
+      expect(parsed.problems[0]).not.toContain(marker);
+    }
+  });
+
   it('accepts a well-formed server list and explains what it drops', () => {
     const parsed = parseMcpConfig(JSON.stringify({
       servers: {
