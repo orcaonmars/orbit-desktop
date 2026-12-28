@@ -342,6 +342,33 @@ async function queueStrip(client,page){
   await visible(page.getByText('Answer to: Later',{exact:true}));
 }
 const snapshot = client => client.evaluate(({app}) => app.flowProbe.threadSnapshot());
+async function queueWrite(client,page){
+  const box=page.locator('#message-box');
+  const tour=button(page,'Museum tour').first();
+  await tour.click();
+  await visible(page.getByText('The map is by the entrance.',{exact:true}));
+  await box.fill('Tell me about the hall.'); await box.press('Enter'); await visible(button(page,'Stop'));
+  await box.fill('When does the tour start?'); await box.press('Enter');
+  await page.waitForFunction(()=>document.querySelector('#message-box').value==='');
+  await box.fill('And the price?');
+  await button(page,'Gallery notes').first().click();
+  await page.waitForFunction(()=>document.querySelector('#message-box').value==='');
+  await box.fill('Open on Sunday.');
+  await client.evaluate(({app})=>app.flowProbe.releaseCreate());
+  // Wait for the restored draft to reach the host, whichever chat it went to.
+  for(let i=0;i<100 && !(await stats(client)).draft?.text.startsWith('When does');i++) await page.waitForTimeout(20);
+  assert.deepEqual((await stats(client)).draft,{slot:'thread:tour',text:'When does the tour start?\nAnd the price?'});
+  assert.equal(await box.inputValue(),'Open on Sunday.');
+  assert.equal(await page.getByText('Orbit could not save the message.').count(),0);
+  await tour.click();
+  await page.waitForFunction(()=>document.querySelector('#message-box').value==='When does the tour start?\nAnd the price?');
+  // A second refusal with the original chat open should still explain the problem there.
+  await box.press('Enter');
+  await visible(page.getByText('Orbit could not save the message.'));
+  assert.equal(await box.inputValue(),'When does the tour start?\nAnd the price?');
+  await button(page,'Stop').click();
+}
+
 async function backupImport(client, page) {
   const draft = 'Unsent museum note: bring the notebook.';
   const composer = page.locator('#message-box');
@@ -547,6 +574,7 @@ for(let pass=1;pass<=3;pass++){
   await run('queue-save-failure',queueSaveFailure);
   await run('queue-returned',queueReturned);
   await run('queue',queueStrip);
+  await run('queue-write',queueWrite);
   await run('backup-import',backupImport);
   await run('long-chat',longChat.verifyLongChat);
   await run('long-chat',readAloud);

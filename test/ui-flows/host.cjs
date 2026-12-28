@@ -16,7 +16,8 @@ const fresh = () => ({firstRun:true, theme:'dark', connections:[], threads:[], p
 const state = fresh();
 const phone = {available:true,enabled:true,listening:true,hosts:['127.0.0.1'],port:19881,devices:[],folders:[]};
 const stats = {calls:[], clipboard:'', network:[], languages:[], phoneCode:'', quickQuestions:[], files:[]};
-const flow = process.argv.find(value => value.startsWith('--flow='))?.slice('--flow='.length);
+const requestedFlow = process.argv.find(value => value.startsWith('--flow='))?.slice('--flow='.length);
+const flow = requestedFlow === 'queue-write' ? 'queue' : requestedFlow;
 if (flow === 'long-chat') {
   state.firstRun = false;
   state.threads = [longChat()];
@@ -388,6 +389,17 @@ const sceneHost = {
   replace:(name,fn)=>{ ipcMain.removeHandler('orbit:'+name); register(name, async (...args)=>{ try { return {ok:true,value:await fn(...args)}; } catch(error) { return {ok:false,error:error.message}; } }); },
   send:(name,...values)=>window.webContents.send('orbit:'+name,...values),
 };
+if (requestedFlow === 'queue-write') {
+  state.threads.push({ ...state.threads[0], id:'gallery', title:'Gallery notes', messages:[] });
+  sceneHost.replace('changeQueue',async ()=>{
+    await createGate;
+    throw new Error('Orbit could not save the message.');
+  });
+  sceneHost.replace('chatDraft',(slot,text)=>{
+    drafts.setChat(slot,text);
+    stats.draft={slot,text};
+  });
+}
 if (scenes) require('./accessibility-host.cjs')(sceneHost);
 if (flow === 'pictures') require('./pictures-host.cjs').scenes(sceneHost);
 app.enableSandbox();
