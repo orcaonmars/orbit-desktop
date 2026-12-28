@@ -32,7 +32,8 @@ export async function run(mode,actions){
     const page=await client.firstWindow(); await page.setViewportSize({width:1280,height:840}); page.setDefaultTimeout(10000);
     const errors=[];
     page.on('pageerror',error=>errors.push(error.message));
-    try { await actions(client,page); } catch (error) { console.error(await page.locator("body").innerText(), errors); throw error; }
+    try { await actions(client,page); } catch (error) { // A page that is gone or busy must not hide what went wrong first.
+      console.error(error, await page.locator('body').innerText({timeout:3000}).catch(()=>'The page did not answer.'), errors); throw error; }
     assert.deepEqual(errors,[],'Uncaught renderer exceptions');
     assert.deepEqual((await stats(client)).network,[],'Renderer attempted a network request');
   } finally {
