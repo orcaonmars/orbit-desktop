@@ -2337,6 +2337,54 @@ const finishedCheck = (env: Env) => until(() => env.run().check && env.run().che
 const twoFiles: Work = async request => write(request, 'new.md', request.task.title + '\n');
 const agree: Ask = messages => ({ text: isPlan(messages) ? apart : accept });
 
+it('runs the allowed checks on each result before it joins, and sends a failing one back to a worker', async () => {
+  const goals: string[] = [];
+  const { seen, open: checks } = bench(async (command, folder) => {
+    const text = await readFile(join(folder, 'src', 'new.md'), 'utf8').catch(() => '');
+    return command === 'run-tests' && text.includes('broken') ? 3 : 0;
+  });
+  const env = await boot(async request => {
+    goals.push(request.task.goal);
+    await write(request, 'new.md', 'fine\n');
+  }, agree, 'lmstudio', Date.now, checks);
+  await begin(env);
+  await phase(env, 'ready');
+  await expect(env.engine.autoCheck(true)).rejects.toThrow(/Run checks on a finished result once first/);
+  await env.engine.check(['run-build', 'run-tests']);
+  await finishedCheck(env);
+  await env.engine.autoCheck(true);
+  expect(env.run().checks).toMatchObject({ saved: true, auto: true });
+  expect(env.run().autoChecks).toEqual(['run-build', 'run-tests']);
+  expect(env.run().log.at(-1)).toMatchObject({ by: 'owner', kind: 'checks-started', detail: 'Before each result joins: run-build, run-tests' });
+  // The owner's yes is kept with the project, also after Orbit restarts.
+  await quit(env);
+  const later = await boot(async request => {
+    goals.push(request.task.goal);
+    await write(request, 'new.md', request.task.goal.includes('failed with this result') ? 'fixed\n' : request.task.title.startsWith('Add') ? 'broken\n' : 'fine\n');
+  }, agree, 'lmstudio', Date.now, checks);
+  expect(later.run().autoChecks).toEqual(['run-build', 'run-tests']);
+
+  // The next run checks each result as it would join, without being asked.
+  await later.engine.dismiss();
+  seen.length = 0;
+  await begin(later);
+  await phase(later, 'ready');
+  expect(states(later)).toEqual(['done', 'done']);
+  expect(later.run().log).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'checks-failed', detail: 'Task 1: run-tests' })]));
+  const fix = goals.find(goal => goal.includes('failed with this result'))!;
+  expect(fix).toContain('End of its output: run-tests said 3');
+  expect(git('show', later.run().branch + ':src/new.md')).toBe('fixed');
+  // Three joins checked: the broken result, its fix and the other task.
+  expect(seen.filter(command => command === 'run-tests')).toHaveLength(3);
+  expect(git('worktree', 'list').split('\n')).toHaveLength(1);
+
+  // Another list needs the owner's yes again.
+  await later.engine.check(['run-tests']);
+  await finishedCheck(later);
+  expect(later.run().checks?.auto).toBeUndefined();
+  expect(later.run().autoChecks).toBeUndefined();
+}, 90_000);
+
 it('tests the exact combined result and blocks applying it until the checks pass', async () => {
   let broken = true;
   const folders: string[] = [];

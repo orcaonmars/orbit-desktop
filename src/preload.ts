@@ -305,6 +305,7 @@ const orbit: Orbit = {
   fleetLeadSendBack: (task, note, output) => ipcRenderer.invoke('orbit:fleetLeadSendBack', task, note, output),
   fleetLeadComment: (file, line, note) => ipcRenderer.invoke('orbit:fleetLeadComment', file, line, note),
   fleetLeadCheckStop: () => ipcRenderer.invoke('orbit:fleetLeadCheckStop'),
+  fleetLeadAutoCheck: on => ipcRenderer.invoke('orbit:fleetLeadAutoCheck', on),
   fleetLeadApply: id => ipcRenderer.invoke('orbit:fleetLeadApply', id),
   fleetLeadUndoReview: () => ipcRenderer.invoke('orbit:fleetLeadUndoReview'),
   fleetLeadUndo: id => ipcRenderer.invoke('orbit:fleetLeadUndo', id),
