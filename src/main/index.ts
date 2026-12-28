@@ -111,7 +111,7 @@ import { parseHeadlessArgs, runHeadless } from './headless';
 import { settingsKeys } from './saved-keys';
 import { committedSince, gitChanges, gitCommit, gitDiff, gitHead, gitBranchReviewDiff, gitReviewDiff, branchReviewInstructions, reviewInstructions, reviewPrompt } from './git';
 import { DesktopDiagnostics, type DiagnosticEvent } from './diagnostics';
-import { CrashReports, crashIssueAddress, crashMailAddress, takeDumps } from './crash-report';
+import { CrashReports, crashIssueAddress, takeDumps } from './crash-report';
 import { askAboutUpdates, installedBuild, installedUpdater, updateChoice } from './updates';
 import { localFacts, type LeadFacts } from './fleet/lead-models';
 import { cancelOllamaPull, ollamaStatus, pullOllama } from './ollama-setup';
@@ -4387,7 +4387,7 @@ async function offerCrashReport() {
     buttons: [nativeText('Don’t send'), nativeText('Report on GitHub'), nativeText('Send by email')], defaultId: 0, cancelId: 0, noLink: true,
   });
   if (response === 1) await openWebPage(crashIssueAddress(report));
-  else if (response === 2) await openCrashMail(crashMailAddress(report));
+  else if (response === 2) await openCrashMail(report);
   crashes?.clear();
 }
 
