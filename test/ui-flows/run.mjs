@@ -311,6 +311,18 @@ async function queueSaveFailure(client,page){
   await page.waitForTimeout(1500);
   assert.equal(await sent(client),1,'A follow-up that was already sent must never be sent again on its own');
 }
+async function queuePair(client,page){
+  // Keep the first hold in flight until the window has painted the error.
+  await visible(page.getByText('Orbit could not save the reply.'));
+  await client.evaluate(({app})=>app.flowProbe.releaseCreate());
+  const rows=page.locator('.queue-strip li');
+  await visible(rows.first().getByText('Not sent'));
+  assert.deepEqual(await rows.locator('.queue-text').allInnerTexts(),['Which room has the sundial?','When does the museum close?']);
+  assert.equal(await rows.getByRole('button',{name:'Send now'}).count(),1);
+  assert.equal(await sent(client),1,'The next follow-up must wait for a decision about the first');
+  const positions=await rows.locator('.queue-remove').evaluateAll(buttons=>buttons.map(button=>button.getBoundingClientRect().left));
+  assert.equal(positions[0],positions[1],'The row actions stay in the same column');
+}
 async function queueStrip(client,page){
   const box=page.locator('#message-box'), rows=page.locator('.queue-text');
   const texts=async ()=>(await stats(client)).texts;
@@ -545,6 +557,7 @@ for(let pass=1;pass<=3;pass++){
   await run('double-send',doubleSend);
   await run('create-fails',createFails);
   await run('queue-save-failure',queueSaveFailure);
+  await run('queue-pair',queuePair);
   await run('queue-returned',queueReturned);
   await run('queue',queueStrip);
   await run('backup-import',backupImport);

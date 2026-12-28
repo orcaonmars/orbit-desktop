@@ -19,6 +19,15 @@ it('marks the one that could not be sent, and offers no Send now while a step wa
   expect(html).not.toContain('Send now');
   expect(html).not.toContain('more');
 });
+it('offers Send now only on the unsent row until it is resolved', () => {
+  const html = show({ queued: ['Failed', 'Next'], queueHeld: 'Failed' });
+  const rows = html.split('</li>');
+  expect(rows[0]).toContain('Send now');
+  expect(rows[1]).toContain('Next');
+  expect(rows[1]).toContain('class="queue-send" disabled=""');
+  expect(rows[1]).toContain('Remove');
+  expect(rows[1]).toContain('Edit');
+});
 it('shows nothing when nothing waits', () => {
   expect(show({})).not.toContain('<section');
 });

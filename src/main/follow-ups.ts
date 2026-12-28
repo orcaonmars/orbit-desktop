@@ -35,12 +35,16 @@ export function changeQueue(thread: Thread, change: QueueChange, text: string): 
   if (change === 'remove') { takeFollowUp(thread, value); return false; }
   if (change === 'hold') {
     // It could not be sent. It goes back in front and waits for the owner, since trying again could send it twice.
-    if (!known) thread.queued = [value, ...waiting(thread)].slice(0, maxQueued);
+    setQueue(thread, [value, ...without(thread, value)]);
     thread.queueHeld = value;
     return false;
   }
+  if (change === 'now' && !known) return false;
+  // Only a decision about the held row can release it. A second failed send would replace its hold.
+  if (thread.queueHeld && (change === 'add-now' || change === 'now' && value !== thread.queueHeld)) {
+    throw new Error('Send, edit or remove the unsent message first.');
+  }
   if (change === 'now') {
-    if (!known) return false;
     delete thread.queueHeld;
     setQueue(thread, [value, ...without(thread, value)]);
     return true;
@@ -77,7 +81,7 @@ export class PhoneQueue {
     if (!waiting.length) { clearInterval(this.#timer); this.#timer = undefined; return; }
     for (const thread of waiting) {
       const next = thread.queued![0]!, last = thread.messages.at(-1);
-      const rests = next !== thread.queueHeld && last?.role === 'assistant' && last.status === 'done' && !this.deps.busy(thread)
+      const rests = !thread.queueHeld && last?.role === 'assistant' && last.status === 'done' && !this.deps.busy(thread)
         && !thread.steps?.some(step => step.status === 'pending' || step.status === 'running');
       const count = rests ? (this.#rested.get(thread.id) ?? 0) + 1 : 0;
       this.#rested.set(thread.id, count);
@@ -91,7 +95,7 @@ export class PhoneQueue {
 /** The follow-up a running task can take before its next step: after a finished step, and never one that failed to send. */
 export function nextFollowUp(thread: Thread) {
   const next = thread.queued?.[0];
-  return thread.messages.at(-1)?.role === 'tool' && next && next !== thread.queueHeld ? next : undefined;
+  return thread.messages.at(-1)?.role === 'tool' && !thread.queueHeld ? next : undefined;
 }
 
 /** The owner sent the text by hand, so it doesn't come back to the message box. */

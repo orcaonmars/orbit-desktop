@@ -336,6 +336,7 @@ p,h1,h2,h3 { margin:0; }
 .queue-held { flex:none; color:var(--negative); }
 .queue-strip .icon-plain { width:26px; height:24px; }
 .queue-send,.queue-more { flex:none; min-height:24px; padding:0 var(--space-2); border-radius:var(--radius-control); color:var(--muted); font-size:var(--type-note); }
+.queue-send:disabled { visibility:hidden; }
 .queue-more { padding:0; }
 :is(.queue-send,.queue-more):hover { color:var(--text); }
 .working-quiet { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); margin-bottom:var(--space-2);

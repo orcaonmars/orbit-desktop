@@ -40,7 +40,7 @@ export default function QueueStrip({ queue, phone, sendNow, edit, remove }: {
         {text === queue.queueHeld && <span className="queue-held">{uiText(en.queue_not_sent)}</span>}
         <button type="button" className="icon-plain" aria-label={uiText(en.edit)} title={uiText(en.edit)} aria-describedby={id + index} onClick={() => edit(text)}><Icon name="edit" size={14}/></button>
         <button type="button" className="icon-plain queue-remove" aria-label={uiText(en.remove)} title={uiText(en.remove)} aria-describedby={id + index} onClick={() => taken(text, index)}><Icon name="close" size={14}/></button>
-        {sendNow && <button type="button" className="queue-send" aria-describedby={id + index} onClick={() => sendNow(text)}>{uiText(en.queue_send_now)}</button>}
+        {sendNow && <button type="button" className="queue-send" disabled={!!queue.queueHeld && text !== queue.queueHeld} aria-describedby={id + index} onClick={() => sendNow(text)}>{uiText(en.queue_send_now)}</button>}
       </li>)}</ul>
       {items.length > most && <button type="button" className="queue-more" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? uiText(en.queue_less) : uiText(en.approval_more, items.length - most)}</button>}
