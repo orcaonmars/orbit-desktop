@@ -55,7 +55,7 @@ function localModel(program?: string) {
   return reviews;
 }
 
-function open(confirm: () => Promise<boolean>) {
+function open(confirm: (operation: unknown) => Promise<boolean>) {
   const opts = { directory: data, userData: data, secrets: { read: vi.fn(), store: vi.fn(), forget: vi.fn() }, confirmLeadProgramSpend: confirm };
   return new FleetService(opts);
 }
@@ -66,12 +66,12 @@ async function program(mode = 'valid') {
   return (await service.addAgent({ name: 'Fixture formatter', command: cmd }, async () => true)).at(-1)!.id;
 }
 async function transcript() {
-  return (await readFile(log, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(line => JSON.parse(line) as { event: string; prompt?: string; cwd?: string });
+  return (await readFile(log, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(line => JSON.parse(line) as { event: string; prompt?: string; cwd?: string; pid?: number });
 }
-const confirmSpend = vi.fn(async () => true);
+const confirmSpend = vi.fn(async (_operation: unknown) => true);
 beforeEach(async () => {
   confirmSpend.mockReset().mockResolvedValue(true);
-  checked.mockClear();
+  checked.mockReset().mockResolvedValue({ state: 'completed', output: 'passed', exitCode: 0 });
   base = await realpath(await mkdtemp(join(tmpdir(), 'orbit-program-flow-')));
   data = join(base, 'data'); root = join(base, 'project'); log = join(base, 'wire.jsonl');
   await mkdir(data); await mkdir(root);
@@ -114,8 +114,12 @@ it('carries a program result through task review, enabled checks and the isolate
   await start(); await phase('plan-review');
   expect(snap().tasks[0]).toMatchObject({ agent: { id, name: 'Fixture formatter' }, why: reason, done: [point] });
   expect(await transcript()).toEqual([]); expect(confirmSpend).not.toHaveBeenCalled();
-  await service.lead.approve(snap().revision, 'owner'); await phase('ready');
+  const revision = snap().revision;
+  await service.lead.approve(revision, 'owner'); await phase('ready');
   expect(confirmSpend).toHaveBeenCalledTimes(1);
+  expect(confirmSpend).toHaveBeenCalledWith(expect.objectContaining({ runId: snap().id, revision, base: head,
+    task: 1, attempt: 1, scope: 'src', taskSpec: expect.stringContaining(point), program: expect.objectContaining({ id, name: 'Fixture formatter' }) }));
+  expect(snap().costs?.filter(row => row.kind === 'work').map(row => row.count)).toEqual([1]); // only the model worker is metered
   const wire = await transcript();
   expect(wire.filter(item => item.event === 'spawn')).toHaveLength(1);
   expect(wire.find(item => item.event === 'prompt')?.prompt).toContain('Done when:\n- ' + point);
@@ -169,4 +173,33 @@ it('ignores an outstanding yes after stopping, and never replays it on restart',
   expect(snap().phase).toBe('stopped');
   expect(await transcript()).toEqual([]);
   expect(confirmSpend).toHaveBeenCalledOnce();
+});
+
+
+it('does not use an old spending answer after the owner changes the pending instructions', async () => {
+  let allow!: (value: boolean) => void;
+  confirmSpend.mockReturnValueOnce(new Promise<boolean>(done => { allow = done; }));
+  const id = await program(); localModel(id);
+  await start(); await phase('plan-review'); await service.lead.approve(snap().revision, 'owner');
+  try {
+    await until(() => expect(confirmSpend).toHaveBeenCalledOnce());
+    service.steer(snap().tasks[0].taskId!, 'Include a second receipt line.');
+    allow(true);
+    await until(() => expect(snap().tasks[0].state).toBe('failed'));
+    expect(await transcript()).toEqual([]);
+  } finally { allow(false); }
+});
+
+it('stops an active program that never returns a handoff without joining its work', async () => {
+  const head = git('rev-parse', 'main'), id = await program('stall');
+  localModel(id);
+  await start(); await phase('plan-review'); await service.lead.approve(snap().revision, 'owner');
+  await vi.waitFor(async () => expect((await transcript()).some(row => row.event === 'prompt')).toBe(true), { timeout: 30_000 });
+  const pid = (await transcript()).find(row => row.event === 'spawn')!.pid!;
+  expect(pid).toBeGreaterThan(0);
+  await service.lead.stop('owner'); await phase('stopped');
+  await until(() => expect(() => process.kill(pid, 0)).toThrow()); // existence probe only; the real runner reaps its child
+  expect(snap().tasks[0].state).not.toBe('done');
+  expect(git('rev-parse', 'main')).toBe(head);
+  expect(existsSync(join(root, 'src', 'receipt.md'))).toBe(false);
 });
