@@ -224,13 +224,13 @@ module.exports = ({ app, state, phone, replace, send }) => {
       await new Promise(done => { release = done; });
       send('stream', { threadId: id, messageId, step: { ...step, ended: Date.now() } });
     }
-    await new Promise(done => {
+    const failure = await new Promise(done => {
       release = done;
       setTimeout(() => send('stream', { threadId: id, messageId, delta: 'Visit around **low tide**. Bring a notebook and ' }), 60);
     });
     release = undefined;
     add(chat, chat.messages.at(-1)?.id ?? null, { id: 'asked', role: 'user', text, status: 'done' });
-    add(chat, 'asked', { id: messageId, role: 'assistant', text: 'Visit around **low tide**. Bring a notebook and a tide table.', status: 'done', model: 'Gemma 4' });
+    add(chat, 'asked', { id: messageId, role: 'assistant', text: 'Visit around **low tide**. Bring a notebook and a tide table.', status: 'done', model: 'Gemma 4', ...failure });
     return chat;
   });
   replace('create', mode => {
@@ -329,6 +329,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
       devices: [{ id: 'museum', name: 'Museum phone', fingerprint: '42F0 78C5', added: 1, connected: true }] });
   };
   app.flowProbe.finishReply = () => release?.();
+  app.flowProbe.failReply = () => release?.(replies.error);
   app.flowProbe.finishTask = () => { finished = true; };
   app.flowProbe.taskAnswers = () => answers;
 };

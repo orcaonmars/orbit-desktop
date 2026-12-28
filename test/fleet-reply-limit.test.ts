@@ -59,6 +59,10 @@ it('leaves out the oldest messages before the text gets long enough for another 
   expect(messages.at(-1)!.content).toBe('last');
   expect(Buffer.byteLength(JSON.stringify(messages))).toBeLessThan(200_000);
   expect(messages.length).toBeGreaterThan(8);
+  // A question and its answer go together, so the turns stay in order.
+  expect(messages.length % 2).toBe(0);
+  expect(messages.slice(1, -1).map(item => item.role)).toEqual(messages.slice(1, -1).map((_, index) => index % 2 ? 'assistant' : 'user'));
+  expect(messages[2].content.startsWith(messages[1].content[0])).toBe(true);
   expect(micros).toBeLessThanOrEqual(200_000 * mini.input + mini.most * mini.output);
   expect(() => limitReply('openai', { messages: [system, say('x'.repeat(250_000))] }, mini, 1e9)).toThrow(SpendCapError);
 });
@@ -69,4 +73,17 @@ it('keeps OpenRouter to servers that cost no more than the price it was worked o
   const { micros, fields } = limitReply('openrouter', { messages: [system, say('x')] }, price, 1e6);
   expect(fields).toEqual({ max_tokens: 4_000, provider: { max_price: { prompt: 1.0001, completion: 4.0001 } } });
   expect(micros).toBeGreaterThan(16_000);
+});
+
+it('rounds the most a request can cost up, and fits a reply of exactly 2,000 tokens', () => {
+  const price = { input: 0.3, output: 0.7, most: 16_384 };
+  const body = { messages: [system, say('xyz')] };
+  const tokens = Buffer.byteLength(JSON.stringify(body)) + 500;
+  const least = Math.ceil(tokens * 0.3 + 2_000 * 0.7);
+  expect(limitReply('openai', body, price, least)).toMatchObject({ micros: least, fields: { max_completion_tokens: 2_000 } });
+  expect(() => limitReply('openai', body, price, least - 1)).toThrow(SpendCapError);
+  // The lead holds for a request only when a useful reply fits.
+  const held = Math.ceil((tokens + 500) * 0.3 + 2_000 * 0.7);
+  expect(holdFor(price, body.messages, held, 100)).toBe(held);
+  expect(holdFor(price, body.messages, held - 1, 100)).toBeUndefined();
 });

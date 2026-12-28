@@ -6,6 +6,21 @@ import { createInterface } from 'node:readline';
 
 const [mode, log, ...args] = process.argv.slice(2);
 const record = value => appendFileSync(log, JSON.stringify(value) + '\n');
+if (args[0] === 'app-server' && args[1] === '--help') {
+  const error = mode === 'exec-only' ? "error: unrecognized subcommand 'app-server'" : mode === 'broken-help' ? 'unexpected failure' : '';
+  if (error) await new Promise(done => process.stderr.write(error + '\n', done));
+  process.exit(error ? 2 : 0);
+}
+if (args[0] === 'exec') {
+  record({ exec: args, cwd: process.cwd() });
+  if (mode !== 'exec-only') process.exit(7);
+  const input = [];
+  for await (const chunk of process.stdin) input.push(chunk);
+  if (!Buffer.concat(input).toString().includes('Tidy the notes')) process.exit(8);
+  console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'Read the notes.\nSTATUS: DONE' } }));
+  console.log(JSON.stringify({ type: 'turn.completed' }));
+  process.exit(0);
+}
 if (args.at(-1) === 'list') {
   const off = args.includes('unified_exec_tty');
   process.stdout.write('apps    stable  ' + !args.includes('apps') + '\n' + (mode === 'old' ? '' : 'unified_exec_tty    stable    ' + (mode === 'pinned' || !off) + '\n'));
@@ -78,6 +93,7 @@ async function work(text) {
     return;
   }
   if (mode === 'crash') { writeFileSync(file('half.md'), 'half\n'); helper(); setTimeout(() => process.exit(3), 100); return; }
+  if (mode.startsWith('steer-')) { say('Working'); return; }
   if (mode === 'hang') { helper(); say('Waiting'); return; }
   if (mode === 'limit') return finish('failed', 'usageLimitExceeded');
   if (mode === 'error') return finish('failed', { httpConnectionFailed: { httpStatusCode: 500 } });
@@ -99,6 +115,20 @@ createInterface({ input: process.stdin }).on('line', line => {
     if (mode === 'quick') { say('Quick.'); finish(); answer(); return; }
     answer();
     void work(params.input[0].text);
+  }
+  if (method === 'turn/steer') {
+    if (mode === 'steer-crash') { writeFileSync(file('partial.md'), 'saved'); process.exit(3); }
+    if (mode === 'steer-hold') return;
+    if (mode === 'steer-wrong') return reply({ turnId: 'another-turn' });
+    if (mode !== 'steer-live') return send({ id, error: { code: -32601, message: 'Method not found' } });
+    if (params.expectedTurnId !== turnId || params.threadId !== threadId) return send({ id, error: { code: -32602 } });
+    if (params.input[0].text.includes('Keep the headings.')) {
+      void command('npm test').then(() => reply({ turnId }));
+      return;
+    }
+    say('Updated.');
+    finish();
+    reply({ turnId });
   }
   if (method === 'turn/interrupt') { reply({}); finish('interrupted'); }
 });
