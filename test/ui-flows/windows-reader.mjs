@@ -8,9 +8,11 @@ import { screens } from './accessibility-screens.mjs';
 
 const execute = promisify(execFile);
 async function read(client, page, title, text, buttons) {
-  const handle = await client.evaluate(({ BrowserWindow }) => {
+  // On Windows Playwright starts Electron through a shell. Ask the browser process
+  // for its own PID alongside its handle, so the ownership check sees the same pair.
+  const { handle, owner } = await client.evaluate(({ BrowserWindow }) => {
     const buffer = BrowserWindow.getAllWindows()[0].getNativeWindowHandle();
-    return String(buffer.length === 8 ? buffer.readBigUInt64LE() : buffer.readUInt32LE());
+    return { handle: String(buffer.length === 8 ? buffer.readBigUInt64LE() : buffer.readUInt32LE()), owner: process.pid };
   });
   for (const scale of [1, 2]) {
     await client.evaluate(({ BrowserWindow }, factor) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(factor), scale);
@@ -19,7 +21,7 @@ async function read(client, page, title, text, buttons) {
     let missing;
     for (let attempt = 0; attempt < 4; attempt++) {
       const { stdout } = await execute('powershell.exe', ['-NoProfile', '-NonInteractive', '-File', 'test/ui-flows/reader-window.ps1',
-        '-WindowHandle', handle, '-FixtureProcess', String(client.process().pid)], { windowsHide: true, timeout: 15000 });
+        '-WindowHandle', handle, '-FixtureProcess', String(owner)], { windowsHide: true, timeout: 15000 });
       const nodes = JSON.parse(stdout);
       const names = nodes.map(node => node.name).join(' ').replace(/\s+/g, ' ');
       missing = [...text.filter(label => !names.includes(label)),
