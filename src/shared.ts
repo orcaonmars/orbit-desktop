@@ -846,6 +846,8 @@ export interface Orbit {
   fleetLeadReview(): Promise<Reply<import('./fleet-lead').LeadApplyReview | 'applied'>>;
   /** Run these commands on the exact result applying would produce, in a separate copy. An empty list turns checks off for this project. */
   fleetLeadCheck(commands: string[]): Promise<Reply<void>>;
+  /** Owner only, on this PC: run the project's saved checks by themselves before each result joins. */
+  fleetLeadAutoCheck(on: boolean): Promise<Reply<void>>;
   /** Have a worker change one task of a finished run. `output` adds the end of the failed check's output to the note. */
   fleetLeadSendBack(task: number, note: string, output: boolean): Promise<Reply<void>>;
   /** Send a changed file back to its task with a comment, on one line of the finished file or on the whole file. */
