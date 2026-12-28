@@ -391,6 +391,10 @@ place in that list, from 0), and optionally `why`, `estimateUsd` (a rough low an
 `raise`. Tasks that race for the same work share `race`, the number of the first one. A finished version
 is `entered` until the owner keeps one on the PC. Without `picks`, a plan that uses any model other than the lead's has `reviewOnPc: true`.
 
+A program task has `agent: {name}` and `why` instead of a model index or price. Its bill is separate and Orbit cannot measure or cap it.
+Runs with any such task omit the run spending totals. Current phones must review that plan on the PC (`reviewOnPc: true`, no `revision`).
+Each program launch also needs separate consent on the PC. Model-only plans keep the phone approval rules above.
+
 To change a model, send `action: "assign"` with `task` (its number) and `model` (its place in the list).
 While the plan waits, `revision` is required, and the plan gets a new one. A working task moves when its
 current reply ends. A task in the state `asking` failed twice and needs a stronger model that could pass its
