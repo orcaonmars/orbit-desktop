@@ -45,7 +45,7 @@ function counts({ usage: raw, usedTokens }: Message): ReplyUsage {
 /** What a reply says about its own cost. Steps of a task and replies with nothing on screen are left to the chat's total. */
 function ownCost(message: Message): ReplyUsage | undefined {
   const { status } = message, unfinished = status === 'error' || status === 'cancelled';
-  if (message.role !== 'assistant' || message.notice || message.toolCalls?.length || !unfinished && (status !== 'done' || !message.text && !message.thinking)) return;
+  if (message.role !== 'assistant' || message.notice || message.toolCalls?.length || !unfinished && (status !== 'done' || !message.text && !message.thinking && !message.picture)) return;
   const usage = counts(message);
   // A stopped or failed reply has no receipt. Its tokens alone would read as if it were free.
   return (unfinished ? money(usage) : line(usage)) ? usage : undefined;

@@ -21,6 +21,12 @@ The first launch fetches the pinned Electron runtime. Run `npm run screenshots` 
 
 Run `pwsh -NoProfile -File scripts/verify-dist.ps1` to verify signatures and hashes, then exercise install, launch, uninstall, and portable-cache reuse in a disposable fixture under `.cache`. The installed edition exposes **Uninstall Orbit** in the Start menu and **Orbit Desktop** in Windows Installed apps. Uninstall keeps chats and settings by default. The portable edition caches its app bundle by version and package hash under `%LOCALAPPDATA%\Orbit\portable`.
 
+## Keep work and private use apart
+
+A profile has its own keys, chats, settings, paired phones and Fleet work. Add one in **Settings → Profiles**. To switch, choose your name
+at the bottom of the sidebar, then a profile. Orbit restarts, and asks first if a reply or task is still running. Nothing is copied between
+profiles. The other profiles are in the `profiles` folder of Orbit's data folder. Deleting one moves it to the Recycle Bin.
+
 ## Pick up a draft
 
 Reopen a chat, project or Quick Ask to continue typing where you left off. Orbit saves unsent text locally in `orbit-drafts-v1.json` in your profile. It keeps up to 32 recent drafts, including the empty desk, plus a separate Quick Ask draft. Reopening Orbit sends nothing from these drafts.
@@ -68,6 +74,14 @@ The agent keeps a checklist above the task as it works. The ring next to the sen
 Type `/` to browse commands. `/clear` starts a new conversation and keeps the current one. `/model`, `/plan`, `/act`, `/status` and `/compact` control the task. Type part of a model name after `/model`, such as `/model mini`, to open the model menu already searched. Use `/controls` to choose a reply style, set reasoning effort for a supported model, or enter a planning or fallback model ID on the current provider. Orbit tries the fallback once on HTTP 429 if no output has arrived.
 
 Use `/fork` to copy a saved chat, `/export` to save Markdown, and `/recap` or `/side your question` to get an answer outside the transcript. During a reply, press Tab to queue a text follow-up, up to 10 per chat. Queued follow-ups are saved with the chat: if Orbit closes or crashes, the reply continues when it opens again and the follow-ups send after it. In Act, `!` followed by a command opens a review card.
+
+#### Make a picture
+
+In a chat, type `/picture` and a description, or choose **+ → Make a picture**. You need an OpenAI or Google Gemini connection with your own API key. Choose the image model, shape and detail, and Orbit shows about what the picture costs. Nothing is sent until you choose **Make picture**, and then only the description is. Orbit sends one request and never repeats it by itself. **Try again** shows the price first and keeps the earlier picture.
+
+The picture stays on this PC. Select it to see it larger or save a copy. Chat models get neither the picture nor its description. If a request is stopped or lost, the chat says that the service may still charge for it.
+
+#### Your own commands
 
 Save a custom command as a Markdown file in `.orbit/commands` in a project or in the `commands` folder in Orbit's data folder. The file name becomes the command. The optional first line `description: ...` sets the menu text. Use `$ARGUMENTS` where the words after the command go.
 

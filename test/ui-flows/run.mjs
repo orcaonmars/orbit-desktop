@@ -368,6 +368,54 @@ async function backupImport(client, page) {
     'A damaged backup file must explain how to choose a new file, not ask for a pasted code');
 }
 
+/** The price is on screen before anything is sent, and each yes sends one request. */
+async function picture(client,page){
+  const sent=async()=>(await stats(client)).pictures;
+  const shot=name=>process.env.ORBIT_CAPTURE_DIR && page.screenshot({path:process.env.ORBIT_CAPTURE_DIR+'/'+name+'.png'});
+  const composer=page.locator('#message-box');
+  await visible(composer);
+  await composer.fill('/picture A red kite over a green hill');
+  await composer.press('Enter');
+  const dialog=page.getByRole('dialog',{name:'Make a picture',exact:true});
+  await visible(dialog);
+  const price=dialog.getByRole('status');
+  await visible(price.getByText('charged by OpenAI to your API key',{exact:false}));
+  const first=await price.innerText();
+  await dialog.getByLabel('Shape').selectOption('wide');
+  await dialog.getByLabel('Detail').selectOption('medium');
+  assert.notEqual(await price.innerText(),first,'Another size must show another price');
+  await shot('picture-dialog');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'detached'});
+  assert.deepEqual(await sent(),[],'Looking at the price must not send anything');
+
+  await button(page,'Add to message').click();
+  await button(page,'Make a picture').click();
+  await visible(dialog);
+  assert.ok(await button(dialog,'Make picture').isDisabled(),'Nothing can be sent without a description');
+  await dialog.getByLabel('What should it show?').fill('A red kite');
+  await dialog.getByLabel('Shape').selectOption('wide');
+  await dialog.getByLabel('Detail').selectOption('medium');
+  await button(dialog,'Make picture').dblclick();
+  await visible(page.getByText('The service refused to make this picture.',{exact:false}));
+  assert.equal((await sent()).length,1,'A double click must send one request');
+  await shot('picture-refused');
+
+  await button(page,'Try again').click();
+  await visible(dialog);
+  assert.equal((await sent()).length,1,'Try again must show the price first');
+  assert.equal(await dialog.getByLabel('What should it show?').inputValue(),'A red kite');
+  assert.equal(await dialog.getByLabel('Shape').inputValue(),'wide');
+  await button(dialog,'Make picture').click();
+  await visible(page.getByAltText('Picture made from your description'));
+  const [one,two]=await sent();
+  assert.deepEqual(two,{...one,replaces:'picture-1'});
+  assert.equal(one.nanoUsd,33975000);
+  await shot('picture-made');
+  await page.getByAltText('Picture made from your description').click();
+  await visible(page.getByRole('dialog',{name:'Picture.png',exact:true}));
+}
+
 await run('diagrams',diagrams);
 console.log('Diagrams and math passed in both themes, offline.');
 // Fresh processes, storage and provider state on every pass. A failed pass is never retried.
@@ -386,5 +434,6 @@ for(let pass=1;pass<=3;pass++){
   await run('queue-returned',queueReturned);
   await run('backup-import',backupImport);
   await run('long-chat',longChat.verifyLongChat);
+  await run('picture',picture);
   console.log('Desktop UI flows passed: '+pass+'/3');
 }

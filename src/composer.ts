@@ -26,6 +26,7 @@ export const builtInCommands: readonly SlashCommand[] = [
   { name: 'recap', description: 'Summarize this conversation in a side panel', source: 'built-in' },
   { name: 'side', description: 'Ask a question without adding it to this chat', source: 'built-in' },
   { name: 'resume', description: 'Find a saved chat or task. Add words to search', source: 'built-in', yields: true },
+  { name: 'picture', description: 'Make a picture, with the price first', source: 'built-in', yields: true },
   { name: 'branch', description: 'Continue this path separately. Add a title if you like', source: 'built-in', yields: true },
   { name: 'undo', description: 'Review undoing the latest file change', source: 'built-in', task: true, yields: true },
   { name: 'instructions', description: 'Choose which project notes to use', source: 'built-in', task: true, yields: true },

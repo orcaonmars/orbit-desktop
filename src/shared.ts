@@ -263,6 +263,8 @@ export interface Message {
   uploadReceipt?: string;
   /** Isolated photo review. Never replay, compare, or reuse in conversation context. */
   photoBatch?: boolean;
+  /** An image model was asked for a picture. The words are in the message before, and the picture is the attachment. */
+  picture?: import('./pictures').PictureJob;
   /** One-based image number within this branch and approved destination. */
   firstPhoto?: number;
   /** Local only. The precise numbered image groups sent for this completed answer. */
@@ -445,6 +447,11 @@ export type ManualFleetRecordView =
   | { state: ManualFleetRunState | 'interrupted'; startedAt: number; updatedAt: number;
       events: readonly { at: number; number: number; status: ManualFleetWorkerState }[] };
 
+/** The profile Orbit starts with. Its name is empty, so each language can show its own. */
+export const mainProfile = 'main';
+export const profileLimits = { count: 10, name: 40 } as const;
+export interface Profile { id: string; name: string }
+export interface ProfileList { current: string; profiles: Profile[] }
 export type Reply<T> = { ok: true; value: T } | { ok: false; error: string };
 export type HistoryImportErrorKey = 'historyImport.windowUnavailable' | 'historyImport.previewExpired' | 'historyImport.savePending';
 export type HistoryImportFailure = { ok: false; error: string; errorKey?: HistoryImportErrorKey };
@@ -529,6 +536,12 @@ export interface Orbit {
     { ok: true; value: { id: string; path: string } | undefined } | ChatExportFailure
   >;
   copyDiagnostics(): Promise<Reply<void>>;
+  profiles(): Promise<Reply<ProfileList>>;
+  createProfile(name: string): Promise<Reply<Profile>>;
+  renameProfile(id: string, name: string): Promise<Reply<ProfileList>>;
+  /** Restarts Orbit in another profile. False when the owner chose to stay. */
+  openProfile(id: string): Promise<Reply<boolean>>;
+  deleteProfile(id: string): Promise<Reply<ProfileList>>;
   copyChatCode(id: string): Promise<Reply<void>>;
   previewCanvas(source: string): Promise<Reply<string>>;
   previewDiagram(source: string): Promise<Reply<string>>;
@@ -616,6 +629,8 @@ export interface Orbit {
   fork(id: string): Promise<Reply<Thread>>;
   branch(id: string, title: string): Promise<Reply<Thread>>;
   aside(id: string, question: string): Promise<Reply<string>>;
+  /** Sends one paid request, for exactly the price that was shown. */
+  makePicture(id: string, request: import('./pictures').PictureRequest): Promise<Reply<Thread>>;
   command(id: string, source: string): Promise<Reply<Thread>>;
   fleetAnswer(id: string, answer: string, revision: string): Promise<Reply<void>>;
   /** Add guidance to a task that is still working. It reaches the model with the next turn. */
