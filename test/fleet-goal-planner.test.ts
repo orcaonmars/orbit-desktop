@@ -55,6 +55,9 @@ it('refuses a plan it would have to guess at', () => {
   const ok = { name: 'Write it', folder: 'src', after: [] };
   expect(() => readPlannerReply('Sure! Here is a plan.', folders)).toThrow(/no JSON/);
   expect(() => readPlannerReply(reply([ok]), folders)).toThrow(/2 to 8/);
+  // Only the Fleet lead may keep a goal as one task.
+  expect(readPlannerReply(reply([ok]), folders, 1)).toEqual([{ name: 'Write it', scope: 'src', after: [] }]);
+  expect(() => readPlannerReply(reply([]), folders, 1)).toThrow(/1 to 8/);
   expect(() => readPlannerReply(reply([ok, { name: 'Elsewhere', folder: '../outside', after: [] }]), folders)).toThrow(/isn’t in the project/);
   expect(() => readPlannerReply(reply([{ ...ok, after: [2] }, { name: 'Later', folder: 'test', after: [] }]), folders)).toThrow(/earlier tasks/);
   expect(() => readPlannerReply(reply([ok, { name: '', folder: 'test', after: [] }]), folders)).toThrow(/no name/);

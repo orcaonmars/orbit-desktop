@@ -88,7 +88,7 @@ Other commands need your yes for that exact command, whatever your permissions s
 
 This is a safety net, not a sandbox. Orbit reads the command line. It can't see what a script, a build step or a program does once it runs, or what an external tool does with its input. An empty label doesn't mean a command is safe.
 
-Approved PowerShell commands, in Act and in Task fleet, run under a write-restricted Windows token, with a separate write scope for each folder. The command and every program it starts can still read files, but they can only write in the task folder and in Orbit's own sandbox temp folder (plus the few places Windows opens to everyone). They can't change your other files, the registry or other programs' folders, but Windows doesn't stop a script from deleting files you could delete yourself. The first sandboxed command in a folder adds one access rule for Orbit's sandbox to that folder, which can take a moment in a large project. Temp files and the npm and pip caches go to the sandbox folder; tools that write caches or settings elsewhere may fail. Node can't start other programs and read what they print there, so [Vitest, Jest and Vite don't run](TROUBLESHOOTING.md); Orbit says so when a command fails for this reason. `curl` can't open https addresses there, while Node, Python and Git can. It needs no administrator rights. Commands can read the project's `.git` and `.orbit` folders but never change them, so commit from the Changes panel or in your own terminal. In **Ask first** and **Auto-edit** the network is off for commands, except when the card says **Network on**; [what that covers](SECURITY.md#tasks-and-input) is in the security notes. If a command fails without the network, the model can ask for it again with the network, and you decide. In Fleet and with Full access the network is on. Trusted project hooks run under the same token; the built-in read-only inspections don't need it.
+Approved PowerShell commands, in Act and in Task fleet, run at Windows' low integrity level. The command and every program it starts can read files, but they can only change, move or delete what is in the task folder and in Orbit's own sandbox temp folder. They can't touch your other files, the registry or other programs. Programs in the sandbox start and read each other as usual, so test runners such as Vitest, Jest and `node --test` work. They get a desktop of their own, so a window a command opens stays out of sight and can't see or type into yours. The first sandboxed command in a folder labels it for the sandbox, which can take a moment in a large project. Temp files and the npm and pip caches go to the sandbox folder; tools that write caches or settings elsewhere may fail. It needs no administrator rights. Commands don't run in a whole drive, your user folder or a Windows folder, as that would open all of it to them; open the project's own folder. Commands can read the project's `.git` and `.orbit` folders but never change them, so commit from the Changes panel or in your own terminal. In **Ask first** and **Auto-edit** the network is off for commands, except when the card says **Network on**; [what that covers](SECURITY.md#tasks-and-input) is in the security notes. If a command fails without the network, the model can ask for it again with the network, and you decide. In Fleet and with Full access the network is on. Trusted project hooks run the same way; the built-in read-only inspections don't need it.
 
 If your model does not support native tool calls, choose **Text block fallback** in the connection settings.
 
@@ -147,7 +147,7 @@ Orbit reads personal `ORBIT.md` notes from its data folder, then enabled `ORBIT.
 
 ### Project hooks
 
-Open **Task controls** to inspect and trust the commands in `.orbit/hooks.json` for one task. Hooks run in the workspace under the same write-restricted token as approved commands: they can read files and use the network, but write only in the task folder, except its `.git` and `.orbit`, and in Orbit's sandbox temp folder. Review referenced scripts before trusting them. A hook can't run a command that Orbit [blocks or always asks about](#work-in-a-project). Editing the command configuration invalidates trust. A change to a script's contents alone does not.
+Open **Task controls** to inspect and trust the commands in `.orbit/hooks.json` for one task. Hooks run in the workspace at the same low level as approved commands: they can read files and use the network, but write only in the task folder, except its `.git` and `.orbit`, and in Orbit's sandbox temp folder. Review referenced scripts before trusting them. A hook can't run a command that Orbit [blocks or always asks about](#work-in-a-project). Editing the command configuration invalidates trust. A change to a script's contents alone does not.
 
 ```json
 {
@@ -195,6 +195,8 @@ sync turned on gets the chosen chats.
 ## Task fleet
 
 ### Models for a lead run
+
+The lead keeps a small or closely connected goal as one task, and says why in the decision log. It splits a goal only into parts that can be done and checked on their own.
 
 In the **Lead** tab, open **Worker models** to list up to six models the workers may use. The lead gives each task one of them, with a role, a reason and a rough cost, before anything starts. Pick **Cheapest that works**, **Balanced** or **Best results** to guide it, and set a price ceiling to refuse models above it. Orbit offers the same choices the next time you open that project.
 
@@ -315,6 +317,8 @@ You can undo a run once. The run and its decision log then say so. To bring the 
 
 ### The review of all changes together
 
+The plan gives each task that changes files 1 to 3 points that say when it is done. The worker gets them with its task, and the reviewer sends back a result that misses one.
+
 Each worker's result is reviewed on its own. When two or more tasks changed files, the lead then sends one more request with all of the changes, to find parts that don't fit together. A model that did none of the work reviews it when the run allows one. The request stays inside the run's cap.
 
 - It is advice. Its answer appears above the final review, and you can still apply the result or send work back. If it found problems, the Windows prompt says so, and a paired phone can't approve the result.
@@ -330,6 +334,7 @@ When a run is ready, **Test the combined result** lists build and test commands.
 - The checks run in Orbit's command sandbox, where [some Node test tools can't run](TROUBLESHOOTING.md).
 - The copy starts without installed packages, so begin with an install command if your project needs one. Each command can take up to 20 minutes.
 - Checks run code the workers wrote. Orbit's command sandbox limits what that code can change, but not what it can read or send over the network. Only you can start them, on this PC, also in Full autonomy.
+- **Also run these before each result joins** is off until you turn it on, on this PC. Orbit then runs the saved list by itself on each task's result, combined with the work before it, and sends a result that fails back to a worker. It applies to this project's runs, also in Full autonomy, and changing the list turns it off. Runs take longer, because each command can take up to 20 minutes.
 - If the run changed tests, build or package files, or a script your commands name, Orbit lists them with the result and in the final review. Read those changes before you rely on a pass. Orbit goes by file names, so it can miss one.
 - A check that passes doesn't apply anything. You still review the changes and confirm in a Windows prompt.
 
@@ -337,7 +342,7 @@ When a run is ready, **Test the combined result** lists build and test commands.
 
 Open **Task fleet** in the sidebar to run several long tasks at once. Add API keys for one or more providers (up to 50). Each running task takes one key, so rate limits on one key do not stop the others. A key that is rate limited rests for the time the provider gives, and Orbit moves the task to a free key.
 
-Orbit checks each running task. If it gets no response for two minutes, Orbit cancels the request and retries from the task's checkpoint. If the last replies repeat each other or stop mentioning the goal, Orbit sends a correction. After a few corrections in a row, it stops and asks you to look. It also warns a task that runs the same step three times with the same result, alternates between two steps, or gets the same failure from a command twice. If that happens again, the task stops and waits. In a lead run, that counts as a failed attempt. Tasks are saved after every turn; a task that was running when Orbit closed comes back paused, and you resume it when you are ready.
+Orbit checks each running task. If it gets no response for two minutes, Orbit cancels the request and retries from the task's checkpoint. If the last replies repeat each other or stop mentioning the goal, Orbit sends a correction. After a few corrections in a row, it stops and asks you to look. It also warns a task that runs the same step three times with the same result, alternates between two steps, or gets the same failure from a command twice. A lead worker that may change files is also warned after eight steps in a row that change no file. If that happens again, the task stops and waits. In a lead run, that counts as a failed attempt. Tasks are saved after every turn; a task that was running when Orbit closed comes back paused, and you resume it when you are ready.
 
 Windows encrypts stored keys. On Linux, GNOME Keyring or KWallet [protects them](NATIVE-PACKAGES.md#saved-keys-on-linux). Only a masked value appears in the key list. Choose a folder on the desktop for file tools, or leave it blank for a text task. Folder tasks can ask questions directly on the task card. Automatic mode can apply edits. Every command, including read-only inspections, requires a desktop decision, and Fleet rejects commands flagged as risky.
 

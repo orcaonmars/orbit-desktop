@@ -27,7 +27,7 @@ it('withholds only the exact successful create-only resolution receipt', () => {
   const folder = join('continuity-test-disposable', 'fleet-lead-proof-project');
   const id = '00000000-0000-0000-0000-000000000001';
   const commit = 'a'.repeat(40);
-  const args = ['--no-lazy-fetch', '--no-replace-objects', '-C', folder,
+  const args = ['--no-replace-objects', '-C', folder,
     '--git-dir=' + join(folder, '.git'), '--work-tree=' + folder,
     '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'protocol.allow=never',
     '-c', 'submodule.recurse=false', '-c', 'core.sparseCheckout=false', '-c', 'core.longpaths=true',

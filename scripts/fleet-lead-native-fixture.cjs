@@ -35,7 +35,7 @@ function ownerDigest(folder, job) {
 // Every other invocation, including a failed Git update, completes unchanged.
 function holdResolutionReceipt(execFile, folder, job, onPublished) {
   assert.match(job, jobId);
-  const fixed = ['--no-lazy-fetch', '--no-replace-objects', '-C', folder,
+  const fixed = ['--no-replace-objects', '-C', folder,
     '--git-dir=' + join(folder, '.git'), '--work-tree=' + folder,
     '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'protocol.allow=never',
     '-c', 'submodule.recurse=false', '-c', 'core.sparseCheckout=false', '-c', 'core.longpaths=true',
