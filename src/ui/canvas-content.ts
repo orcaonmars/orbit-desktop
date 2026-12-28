@@ -1,10 +1,12 @@
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
-import type { Message } from '../shared';
+import { drawingKind } from '../drawing-kind';
+import { visualFence } from '../visual';
+import type { DrawingKind, Message } from '../shared';
 
 export interface CanvasItem {
   key: string;
-  kind: 'code' | 'diagram' | 'document' | 'page';
+  kind: 'code' | DrawingKind | 'document' | 'page';
   source: string;
   language: string;
   fileName?: string;
@@ -18,8 +20,10 @@ function fileName(meta?: string | null) {
   return name && /^[^<>:"/\\|?*\p{Cc}]{1,120}$/u.test(name) ? name : undefined;
 }
 
+export const isDrawing = (kind: CanvasItem['kind']): kind is DrawingKind => kind === 'diagram' || kind === 'chart';
+
 export function codeCanvas(source: string, language: string, name?: string): CanvasItem {
-  const kind = /^(html|svg)$/i.test(language) ? 'page' : /^mermaid$/i.test(language) ? 'diagram' : 'code';
+  const kind = /^(html|svg)$/i.test(language) ? 'page' : drawingKind(language) ?? 'code';
   const key = name ? 'file:' + name.toLowerCase() : 'code:' + language + ':' + source.split('\n')[0].trim();
   return { key, kind, source, language, fileName: name };
 }
@@ -27,6 +31,8 @@ export function codeCanvas(source: string, language: string, name?: string): Can
 export function codeCanvases(markdown: string): CanvasItem[] {
   const result: CanvasItem[] = [];
   function visit(node: { type: string; children?: unknown[]; lang?: string | null; meta?: string | null; value?: string }) {
+    // A visual runs where it stands in the reply, with libraries that Canvas doesn't have.
+    if (node.type === 'code' && visualFence(node.lang ?? '', node.meta)) return;
     if (node.type === 'code' && typeof node.value === 'string') {
       result.push(codeCanvas(node.value, node.lang ?? 'text', fileName(node.meta)));
     } else {

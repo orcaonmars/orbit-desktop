@@ -110,6 +110,41 @@ it.runIf(process.platform === 'win32')('only sends an asked native action in the
   port.close();
 });
 
+it.runIf(process.platform === 'win32')('names the level to the helper and reuses a reading only after the helper checks it', async () => {
+  const { port, child } = await fixture();
+  child.stdin.read();
+  await expect(port.again()).rejects.toThrow();
+  const run = port.execute(click, false);
+  expect(child.stdin.read().toString()).toBe('auto click 1\n');
+  child.stdout.write('{"executed":true}\n');
+  await run;
+  const again = port.again();
+  expect(child.stdin.read().toString()).toBe('again\n');
+  child.stdout.write('{"same":true,"focus":1}\n');
+  expect((await again)?.controls[0].focused).toBe(true);
+  const changed = port.execute(click, false);
+  child.stdout.write('{"changed":true}\n');
+  expect(await changed).toBe('changed');
+  await expect(port.again()).rejects.toThrow();
+  await expect(port.execute(click, false)).rejects.toThrow();
+  port.close();
+});
+
+it.runIf(process.platform === 'win32')('drops the reading when the helper says the window changed, and refuses a malformed answer', async () => {
+  for (const reply of ['{"same":false,"focus":0}', '{"same":true,"focus":2}', '{"same":true}', '{"same":1,"focus":0}']) {
+    const { port, child } = await fixture();
+    const run = port.execute(click, false);
+    child.stdout.write('{"executed":true}\n');
+    await run;
+    const again = port.again();
+    child.stdout.write(reply + '\n');
+    if (reply.startsWith('{"same":false')) expect(await again).toBeUndefined();
+    else await expect(again).rejects.toThrow();
+    await expect(port.execute(click, false)).rejects.toThrow();
+    port.close();
+  }
+});
+
 it.runIf(process.platform === 'win32')('requires a pause acknowledgement and new observation after Resume', async () => {
   const pause = vi.fn();
   const { port, child } = await fixture(pause);

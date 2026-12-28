@@ -18,10 +18,10 @@ it('says when there is nothing to compare yet instead of showing an empty card',
   expect(compare({ model: 'model-b', reply: { id: '', role: 'assistant', text: '', status: 'cancelled' } })).toContain('Stopped');
 });
 
-it('shows a comparison failure in plain words with the raw text in the tooltip', () => {
+it('shows a comparison failure in plain words with the raw text behind Details', () => {
   const screen = compare({ model: 'model-b', error: 'connect ECONNREFUSED 127.0.0.1:1234' });
   expect(screen).toContain('Nothing answered at model-b. If it runs on this PC, start it, then try again.');
-  expect(screen).toContain('title="connect ECONNREFUSED 127.0.0.1:1234"');
+  expect(screen).toContain('<summary>Details</summary><div><code>connect ECONNREFUSED 127.0.0.1:1234</code></div></details>');
   expect(screen).not.toContain('No reply to compare yet.');
 });
 
@@ -38,5 +38,5 @@ it('explains an empty prompt and persona library', () => {
   const prompts = renderToStaticMarkup(<Library data={data} update={noop} close={noop} usePrompt={noop}/>);
   expect(prompts).toContain('No saved prompts yet. Write one and choose Save prompt, or import a prompt pack.');
   const personas = renderToStaticMarkup(<Library data={data} update={noop} close={noop} usePrompt={noop} initial="persona"/>);
-  expect(personas).toContain('No personas yet. Copy a persona code from Orbit on Android and import it below.');
+  expect(personas).toContain('No assistants yet. Copy an assistant code from Orbit on Android and import it below.');
 });

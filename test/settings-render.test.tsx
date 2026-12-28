@@ -39,7 +39,7 @@ describe('settings sections', () => {
   it('shows every section heading in order', () => {
     const html = render(defaultData());
     const headings = [...html.matchAll(/<h2(?: [^>]*)?>([^<]*)<\/h2>/g)].map(match => match[1]);
-    expect(headings).toEqual(['General', 'Model connection', 'Drive for Windows', 'Workspace approvals', 'Commands Orbit never runs', 'Full autonomy', 'Keep work going', 'Appearance', 'Personal', 'Memory', 'Profiles', 'Archived chats']);
+    expect(headings).toEqual(['General', 'Models', 'Fleet keys', 'MCP servers', 'Screen and voice control', 'Files and commands', 'Commands Orbit never runs', 'Full autonomy', 'Resume interrupted replies', 'Appearance', 'Personal', 'Memory', 'Profiles', 'Archived chats', 'About Orbit']);
   });
 
   it('offers update checks only in a copy that can update itself, and never turned on before an answer', () => {
@@ -54,18 +54,19 @@ describe('settings sections', () => {
       const saved = connection(kind);
       const html = render({ ...defaultData(), connections: [saved], activeConnection: saved.id });
       const sections = html.split('<section class="setting-card').slice(1);
-      expect(sections).toHaveLength(12);
-      for (const section of sections) expect(count(section, '<details')).toBeLessThanOrEqual(1);
-      expect(count(html, '<details')).toBe(3);
+      const notes = '<details class="more-text"'; // The rest of a long text, not a place for settings.
+      expect(sections).toHaveLength(15);
+      for (const section of sections) expect(count(section, '<details') - count(section, notes)).toBeLessThanOrEqual(1);
+      expect(count(html, '<details') - count(html, notes)).toBe(3);
       expect(count(html, '<summary>Advanced<')).toBe(3);
     }
   });
 
   it('keeps safety switches and warnings out of Advanced', () => {
     const open = render(defaultData()).replace(/<details[\s\S]*?<\/details>/g, '');
-    for (const text of ['Only these apps', 'Never these apps', 'Always refused: terminals, password managers', 'Let tasks use Drive', 'each step with F8',
-      'Enable Drive until I leave Settings', 'Commands always wait for approval', 'can still read files and use the network', 'You confirm every click',
-      'No approval can start these', 'This is a safety net, not a sandbox', 'Let the lead work without asking me', 'may charge again']) {
+    for (const text of ['Only these apps', 'Never these apps', 'Always refused: terminals, password managers', 'Let tasks use Drive', 'risky steps with F8',
+      'Enable Drive until I leave Settings', 'Orbit asks before commands you haven’t allowed', 'can read and delete other files', 'You confirm every click',
+      'Nothing can allow these', 'This is a safety net, not a sandbox', 'Let the lead work without asking me', 'may charge again']) {
       expect(open).toContain(text);
     }
     expect(render({ ...defaultData(), quickAsk: { enabled: true, key: quickKeys[0], snip: false } })).toContain('Nothing is sent until you do.');
@@ -84,8 +85,14 @@ describe('settings sections', () => {
   });
 
   it('only offers the what is new button when there is a way to open it', () => {
-    expect(render(defaultData(), false, noop)).toContain('>What&#x27;s new</button>');
+    expect(render(defaultData(), false, noop)).toContain('>What’s new</button>');
     expect(render(defaultData())).not.toContain('whats-new-reopen');
+  });
+
+  it('says that answers can be wrong once, in About Orbit', () => {
+    const html = render(defaultData());
+    expect(html.match(/Answers can be wrong/g)).toHaveLength(1);
+    expect(html.indexOf('Answers can be wrong')).toBeGreaterThan(html.indexOf('id="settings-about"'));
   });
 
   it('shows a quick ask problem as an alert tied to the shortcut picker', () => {
@@ -98,8 +105,8 @@ describe('settings sections', () => {
   it('starts with no connection notice and both connection buttons enabled', () => {
     const html = render(defaultData());
     expect(html).not.toContain('id="connection-notice"');
-    expect(html).toMatch(/<button type="button" class="secondary">.*Test connection<\/button>/);
-    expect(html).toContain('<button class="primary">Save connection</button>');
+    expect(html).toMatch(/<button type="button" class="secondary">.*Test model<\/button>/);
+    expect(html).toContain('<button class="primary">Save model</button>');
     expect(html).toContain('Run setup again');
   });
 });
@@ -108,7 +115,7 @@ describe('settings model connection', () => {
   it('keeps the main fields and text size outside advanced controls', () => {
     const html = render(defaultData());
     const advanced = (section: string) => html.indexOf('<summary>Advanced<span class="visually-hidden"> · ' + section + '</span>');
-    const connection = advanced('Model connection');
+    const connection = advanced('Models');
     expect(connection).toBeGreaterThan(html.indexOf('name="provider-pass"'));
     expect(connection).toBeLessThan(html.indexOf('Context length (tokens)'));
     expect(html.indexOf('aria-label="Text size"')).toBeLessThan(advanced('Appearance'));
@@ -127,7 +134,7 @@ describe('settings model connection', () => {
     expect(html).toContain('(optional)');
     expect(passwordInput(html)).toContain('aria-required="false"');
     expect(passwordInput(html)).toContain('placeholder="Enter an API key"');
-    expect(html).toContain('<input readonly="" placeholder="http://localhost:8000/v1" value="' + presets.lmstudio.url + '"/>');
+    expect(html).toContain('<input readonly="" placeholder="http://localhost:8000/v1" id="connection-url" value="' + presets.lmstudio.url + '"/>');
   });
 
   it('shows CLI sign-in without a key, server or tool protocol field', () => {
@@ -165,7 +172,7 @@ describe('settings model connection', () => {
   it('lets only a custom connection edit its address', () => {
     const custom = connection('custom', { url: 'http://localhost:8000/v1' });
     const html = render({ ...defaultData(), connections: [custom], activeConnection: custom.id });
-    expect(html).toContain('Base URL<input placeholder="http://localhost:8000/v1" value="http://localhost:8000/v1"/>');
+    expect(html).toContain('Base URL<input placeholder="http://localhost:8000/v1" id="connection-url" value="http://localhost:8000/v1"/>');
   });
 
   it('checks Ollama and offers an installed-model picker without an API key field', () => {
@@ -175,7 +182,7 @@ describe('settings model connection', () => {
     expect(html).toContain('Installed model<select disabled=""');
     expect(html).toContain('Refresh models');
     expect(html).not.toContain('name="provider-pass"');
-    expect(html).toMatch(/disabled="">Save connection/);
+    expect(html).toMatch(/disabled="">Save model/);
   });
 
   it('keeps Refresh models in the same group as the model it refreshes', () => {
@@ -214,10 +221,10 @@ describe('settings preferences', () => {
     expect(pressed(html, 'Text size')).toEqual(['150%']);
   });
 
-  it('falls back to the tide accent, sans font and 100 percent text', () => {
+  it('falls back to the signal accent, sans font and 100 percent text', () => {
     const data = { ...defaultData(), accent: undefined, readingFont: undefined, zoom: undefined };
     const html = render(data);
-    expect(pressed(html, 'Accent')).toEqual(['Tide']);
+    expect(pressed(html, 'Accent')).toEqual(['Signal']);
     expect(pressed(html, 'Reading font')).toEqual(['Sans']);
     expect(pressed(html, 'Text size')).toEqual(['100%']);
   });
@@ -234,22 +241,22 @@ describe('settings preferences', () => {
 
   it('turns the stall picker off with automatic continuing and shows the chosen wait', () => {
     const on = render({ ...defaultData(), continuity: { autoContinue: true, stallSeconds: 180 } });
-    expect(selectedOption(on, 'Restart a silent reply after <select')).toBe('3 minutes');
-    expect(on).not.toMatch(/Restart a silent reply after <select disabled=""/);
+    expect(selectedOption(on, 'Restart a silent reply after<select')).toBe('3 minutes');
+    expect(on).not.toMatch(/Restart a silent reply after<select disabled=""/);
     const off = render({ ...defaultData(), continuity: { autoContinue: false, stallSeconds: 30 } });
-    expect(off).toMatch(/Restart a silent reply after <select disabled=""/);
-    expect(selectedOption(off, 'Restart a silent reply after <select')).toBe('30 seconds');
+    expect(off).toMatch(/Restart a silent reply after<select disabled=""/);
+    expect(selectedOption(off, 'Restart a silent reply after<select')).toBe('30 seconds');
   });
 
   it('reflects the read-only approval switch', () => {
-    const tick = (html: string) => /<input type="checkbox"( checked="")?\/> Allow read-only tools/.exec(html)?.[1];
+    const tick = (html: string) => /<input type="checkbox"( checked="")?\/>Allow read-only tools/.exec(html)?.[1];
     expect(tick(render({ ...defaultData(), approveReads: true }))).toBe(' checked=""');
     expect(tick(render({ ...defaultData(), approveReads: false }))).toBeUndefined();
   });
 
   it('keeps spell-check off until it is turned on', () => {
-    const tick = (html: string) => /<input type="checkbox"( checked="")?\/> Check spelling as I type/.exec(html)?.[0];
-    expect(tick(render(defaultData()))).toBe('<input type="checkbox"/> Check spelling as I type');
+    const tick = (html: string) => /<input type="checkbox"( checked="")?\/>Check spelling as I type/.exec(html)?.[0];
+    expect(tick(render(defaultData()))).toBe('<input type="checkbox"/>Check spelling as I type');
     expect(tick(render({ ...defaultData(), spellcheck: true }))).toContain('checked=""');
   });
 });

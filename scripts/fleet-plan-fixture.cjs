@@ -96,6 +96,7 @@ module.exports = async ({ win, run, click, until }) => {
   const folder = 'D:\\Projects\\Example';
   let selectedFolder = folder;
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [selectedFolder] });
+  dialog.showMessageBox = async (...given) => { const { message, buttons } = given.at(-1); assert.equal(message, 'Trust this folder?'); return { response: buttons.indexOf('Trust and continue') }; };
   let copy;
   ipcMain.removeHandler('orbit:copy');
   ipcMain.handle('orbit:copy', (_, text) => { copy = text; return { ok: true }; });
@@ -232,7 +233,7 @@ module.exports = async ({ win, run, click, until }) => {
   };
   const assistant = "document.querySelector('details[data-plan-assistant]')";
   const unavailable = assistant + "?.textContent.includes('Verified plan details unavailable.')";
-  const verified = assistant + "?.textContent.includes('3 tasks, up to 2 at once.')";
+  const verified = assistant + "?.textContent.includes('3 tasks, up to 3 at once.')";
   assert.equal(await run(assistant + '.open'), false, 'The preview starts closed');
   const beforeAssist = modelLists;
   await click('details[data-plan-assistant] summary');
@@ -417,7 +418,7 @@ module.exports = async ({ win, run, click, until }) => {
   success(revised(latestGoal));
   await until("document.querySelector('.fleet-plan fieldset input')?.value === 'Check revised receipts'", 'latest redraft');
   assert.deepEqual(proposedGoals, ['Obsolete full goal', 'Full goal that cannot be drafted', capacityGoal, invalidGoal, latestGoal]);
-  assert.deepEqual((await outline()).slice(-3), original.slice(-3), 'A new outline preserves chosen limits');
+  assert.deepEqual((await outline()).slice(-3), ['2', ...original.slice(-2)], 'A new outline preserves chosen limits, with no more workers than tasks');
   await noStart();
   await pressPlan('Preview plan');
   await noStart();
@@ -560,7 +561,7 @@ module.exports = async ({ win, run, click, until }) => {
   const unmatched = async () => {
     await until("document.querySelector('[data-plan-handoff-unavailable]')?.textContent === " +
       JSON.stringify('This PC reported a successful start, but the matching run isn’t available here. Check Tasks.'), 'successful Start without a safe handoff');
-    assert.equal(await run("document.querySelector('[data-fleet=plan]').getAttribute('aria-pressed')"), 'true');
+    assert.equal(await run("document.querySelector('[data-fleet=plan]').getAttribute('aria-selected')"), 'true');
     assert.equal(await run('!!' + handoff), false);
     assert.equal(await run("!!document.querySelector('.fleet-plan-local [role=alert]')"), false);
     await noStart();
@@ -591,7 +592,7 @@ module.exports = async ({ win, run, click, until }) => {
   // A fabricated successful reply from the previous view must not navigate or create a handoff.
   obsolete({ ok: true, value: otherId });
   await run("window.orbit.fleetSnapshot().then(() => new Promise(done => requestAnimationFrame(() => done(true))))");
-  assert.equal(await run("document.querySelector('[data-fleet=schedules]').getAttribute('aria-pressed')"), 'true');
+  assert.equal(await run("document.querySelector('[data-fleet=schedules]').getAttribute('aria-selected')"), 'true');
   assert.equal(await run('!!' + handoff), false, 'leaving the plan invalidates an outstanding view reply');
   await click('[data-fleet=plan]');
   await until("!!document.querySelector('.fleet-plan-local')", 'current plan preview after changing tabs');
@@ -635,7 +636,7 @@ module.exports = async ({ win, run, click, until }) => {
   const ordinaryCheck = await checked(false);
   const ordinary = await clickStart();
   ordinary({ ok: true, value: otherId });
-  await until("document.querySelector('[data-fleet=tasks]').getAttribute('aria-pressed') === 'true'", 'unopened manual Start still navigates to Tasks');
+  await until("document.querySelector('[data-fleet=tasks]').getAttribute('aria-selected') === 'true'", 'unopened manual Start still navigates to Tasks');
   assert.equal(await run('!!' + handoff), false, 'the ordinary success has no assistant handoff');
   assert.deepEqual(startReceipts, [refusedCheck, malformedCheck, expiredCheck, obsoleteCheck, exactCheck, ordinaryCheck]);
   assert.equal(new Set(startReceipts).size, startReceipts.length, 'consumed receipts were never retried');

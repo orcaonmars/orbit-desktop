@@ -22,7 +22,7 @@ export interface PageRead { url: string; title: string; text: string; links: { t
 
 export const browserActions = ['click', 'type', 'select', 'screenshot', 'wait', 'scroll_down', 'scroll_up', 'back', 'switch_tab', 'close'] as const;
 export type BrowserAction = typeof browserActions[number];
-/** Actions that only move around the page Orbit already opened. They change nothing on the site, so they need no approval. */
+/** Actions that only move around the page Orbit already opened. */
 export const quietBrowserActions: readonly BrowserAction[] = ['wait', 'scroll_down', 'scroll_up', 'back', 'switch_tab', 'close'];
 /** Actions that name a control from the latest reading. */
 export const controlActions: readonly BrowserAction[] = ['click', 'type', 'select'];

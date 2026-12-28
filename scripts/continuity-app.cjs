@@ -132,7 +132,7 @@ async function check(win) {
   };
   if (providerRelay) return providerRelay({ win, run, contents, click, until, wait, saved });
   if (stage === 'setup-connect' || stage === 'setup-skip') {
-    await until("document.querySelectorAll('.provider-choice').length === 3", 'three routes');
+    await until("document.querySelectorAll('.provider-choice').length === 4", 'four ways to start');
     if (stage === 'setup-skip') {
       await click('.setup-later');
     } else {
@@ -208,9 +208,9 @@ async function check(win) {
       ['2', 'Inferred: Metro', 'Not visible', '2.10', 'EUR']);
     await run("document.querySelector('.screenshot-review-head button').focus()");
     await click('.screenshot-review-head button');
-    await until(`!!document.querySelector('[aria-label="Approve file export"] .primary')`, 'export approval');
-    assert.equal(await run(`document.querySelector('[aria-label="Approve file export"] .path-text').textContent`), target);
-    await click('[aria-label="Approve file export"] .primary');
+    await until(`!!document.querySelector('[aria-label="Save this file?"] .primary')`, 'export approval');
+    assert.equal(await run(`document.querySelector('[aria-label="Save this file?"] .path-text').textContent`), target);
+    await click('[aria-label="Save this file?"] .primary');
     await wait(() => readFile(target, 'utf8').then(() => true, () => false), 'saved CSV');
     assert.equal(await readFile(target, 'utf8'), '\ufeff"Photo","Merchant","Date","Total","Currency"\r\n'
       + '"1","Corner Books","2026-12-01","12.40","EUR"\r\n"2","Inferred: Metro","Not visible","2.10","EUR"\r\n'
@@ -260,7 +260,7 @@ async function check(win) {
           && node.getBoundingClientRect().top >= 0 && node.scrollHeight <= node.clientHeight + 1;
         return { caption: visible(caption), review: visible(review), send: visible(send), text: caption.textContent };
       })()`);
-      assert.match(layout.text, /Your messages and files go to Demo Connection/);
+      assert.match(layout.text, /Sent to Demo Connection\./);
       assert.deepEqual({ caption: layout.caption, review: layout.review, send: layout.send },
         { caption: true, review: true, send: true });
     };
@@ -310,7 +310,7 @@ async function check(win) {
         const style = selector => getComputedStyle(document.querySelector(selector));
         return { allowed: matchMedia('(forced-colors:none) and (prefers-reduced-transparency:no-preference)').matches,
           clear: style('html').backgroundColor === 'rgba(0, 0, 0, 0)',
-          covered: style('#orbit-main').backgroundImage.includes('52px'),
+          covered: style('#orbit-main').backgroundImage.includes('40px'),
           caption: style('.thread-bar').webkitAppRegion, button: style('.thread-bar button').webkitAppRegion };
       })()`);
       assert.equal(shell.clear, mica && shell.allowed);
@@ -338,7 +338,7 @@ async function check(win) {
     await until('document.querySelectorAll(' + JSON.stringify(choices) + ').length === 2', 'two changes');
     await click('.review-card details.tool-output > summary');
     await run('document.querySelectorAll(' + JSON.stringify(choices) + ')[1].click()');
-    await until("document.querySelector('.approval-actions .primary')?.textContent === 'Approve 1 of 2'", 'partial decision');
+    await until("document.querySelector('.approval-actions .primary span')?.textContent === 'Apply 1 of 2'", 'partial decision');
     await click('.diff-button');
     await until("document.querySelector('.diff-panel')?.textContent.includes('First')", 'selected preview');
     assert.equal(await run("document.querySelector('.diff-panel')?.textContent.includes('Last')"), false);
@@ -347,6 +347,8 @@ async function check(win) {
     await click(choices);
     await until("!!document.querySelector('.approval-actions .primary:enabled')", 'explicit approval');
     assert.equal(await readFile(source, 'utf8'), 'Updated\r\nKeep\r\nChanged\r\n');
+    // The card ignores a press without a pointer in its first half second.
+    await delay(600);
     await click('.approval-actions .primary');
     await wait(async () => (await saved()).threads[0].steps[1]?.checkpoint, 'first review receipt');
     assert.equal(await readFile(source, 'utf8'), 'First\r\nKeep\r\nChanged\r\n');
@@ -354,6 +356,7 @@ async function check(win) {
     await command('/undo');
     await until("!!document.querySelector('.approval-actions .primary:enabled')", 'restore review');
     assert.equal(await readFile(source, 'utf8'), 'First\r\nKeep\r\nChanged\r\n');
+    await delay(600);
     await click('.approval-actions .primary');
     await wait(async () => (await saved()).threads[0].steps[2]?.checkpoint, 'restore receipt');
     await until("!!document.querySelector('.send-button:not([aria-label=Stop])') && !document.querySelector('.approval-actions')", 'ready to branch');
@@ -403,12 +406,12 @@ async function check(win) {
     await send('stop');
     await status('Watching');
     await click('button[aria-label="Stop"]');
-    await status('Paused');
+    await status('Stopped');
   } else if (stage === 'off') {
     await send('off');
     await status('Off');
     await click('button[aria-label="Stop"]');
-    await status('Paused');
+    await status('Stopped');
   } else if (stage === 'budget') {
     await until(`!!document.querySelector('.chat-history-title[title="One minute"]')`, 'the budget chat');
     await click('.chat-history-title[title="One minute"]');
@@ -423,9 +426,9 @@ async function check(win) {
     await status('Watching');
     await run(`document.querySelector('textarea[aria-label="Message Orbit"]').focus()`);
     await contents.insertText('Scenario follow');
-    contents.sendInputEvent({ type: 'keyDown', keyCode: 'Tab' });
-    contents.sendInputEvent({ type: 'keyUp', keyCode: 'Tab' });
-    await until("document.body.innerText.includes('Queued · Scenario follow')", 'the queued note');
+    contents.sendInputEvent({ type: 'keyDown', keyCode: 'Return' });
+    contents.sendInputEvent({ type: 'keyUp', keyCode: 'Return' });
+    await until("document.querySelector('.queue-text')?.textContent === 'Scenario follow'", 'the queued note');
     await wait(async () => (await saved()).threads.some(thread => thread.resume && thread.queued?.[0] === 'Scenario follow'
       && thread.messages.at(-1)?.text === 'A clear night'), 'saved queue and checkpoint');
     return app.exit(0);

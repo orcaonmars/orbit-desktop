@@ -5,17 +5,25 @@ import type { DriveView } from './drive-types';
 import type { FleetGoalCheckResult, FleetSchedule, FleetSnapshot, FleetTask, ScheduleRepeat } from './fleet-types';
 import type { McpServerStatus, McpStatus } from './main/mcp/registry';
 import type { FontPrefs } from './preferences';
+import type { VisualLibrary } from './visual';
 export type Theme = 'system' | 'dark' | 'light' | 'midnight';
-export type Accent = 'sun' | 'tide' | 'nebula' | 'ember' | 'glacier';
+export type Accent = 'signal' | 'sun' | 'tide' | 'nebula' | 'ember' | 'glacier';
 export type ReadingFont = 'sans' | 'serif';
-/** The longest Mermaid text Canvas draws, in characters. */
+/** The longest diagram or chart Orbit draws, in characters. */
 export const diagramLimit = 50_000;
+/** The longest reason a drawing page may give, in characters. */
+export const problemLimit = 400;
+export type DrawingKind = 'diagram' | 'chart';
+/** Where a drawing's text went wrong. It comes from the sandbox, so it is only ever shown as text. */
+export interface DrawingProblem { message: string; line?: number; column?: number }
+/** What a drawing page tells Orbit. */
+export interface DrawingReport { orbitDiagram: 'ready' | 'invalid' | 'large'; height?: number; problem?: DrawingProblem }
 export const themeNames: Record<Theme, string> = { system: 'System', dark: 'Night', light: 'Paper', midnight: 'Midnight' };
-export const accentNames: Record<Accent, string> = { sun: 'Sun', tide: 'Tide', nebula: 'Nebula', ember: 'Ember', glacier: 'Glacier' };
+export const accentNames: Record<Accent, string> = { signal: 'Signal', sun: 'Sun', tide: 'Tide', nebula: 'Nebula', ember: 'Ember', glacier: 'Glacier' };
 /** What a new install starts with, and what shows until a choice is known. The base colors in theme.css match it. */
-export const defaultAccent: Accent = 'tide';
+export const defaultAccent: Accent = 'signal';
 export const readingFontNames: Record<ReadingFont, string> = { sans: 'Sans', serif: 'Serif' };
-export const zoomLevels = [1, 1.25, 1.5, 2] as const;
+export const zoomLevels = [.85, 1, 1.15, 1.25, 1.5, 2] as const;
 export type Zoom = (typeof zoomLevels)[number];
 export type Mode = 'chat' | 'plan' | 'act';
 export const hostedProviders = ['openai', 'anthropic', 'google', 'openrouter', 'mistral', 'groq', 'deepseek', 'xai'] as const;
@@ -68,7 +76,7 @@ export interface GitChanges { repository: boolean; branch?: string; files: GitCh
 export interface ToolStep {
   id: string;
   /** A built-in tool, a restore, or an MCP tool (mcp__server__tool). */
-  name: ToolName | 'restore' | 'delegate' | 'use_skill' | 'browse_page' | 'browser_action' | 'drive_app' | `mcp__${string}`;
+  name: ToolName | 'restore' | 'delegate' | 'use_skill' | 'browse_page' | 'browser_action' | 'drive_app' | 'render_visualization' | `mcp__${string}`;
   params: Record<string, string | number>;
   callId?: string;
   status: 'pending' | 'running' | 'approved' | 'rejected' | 'failed' | 'interrupted' | 'blocked';
@@ -76,6 +84,8 @@ export interface ToolStep {
   changes?: WorkspaceChange[];
   checkpoint?: boolean;
   selectedHunks?: { accepted: number; total: number };
+  /** The commit the folder was at when this step changed its files. A rewind never puts older files over a newer commit. */
+  head?: string;
   /** The user message whose reply produced this step. Rewind uses it to find later checkpoints. */
   turn?: string;
   /** An approval suspends the clock. Its answer spends the remaining time. */
@@ -83,9 +93,25 @@ export interface ToolStep {
   commandState?: 'completed' | 'stopped' | 'timed-out' | 'failed';
   /** A general PowerShell command (not one of the confined inspection verbs). */
   shell?: boolean;
+  /** The command can reach other machines. The card says so, and without it the network is off. */
+  network?: boolean;
+  /** The network is on only because Orbit can't turn it off while this adapter is connected. */
+  openAdapter?: string;
   /** Plain-English reasons the command is risky. Risky commands need a second confirmation. */
   risks?: string[];
   exitCode?: number;
+  /** How long a command ran. */
+  ms?: number;
+  /** The owner typed this command instead of the model. */
+  typed?: true;
+  /** What Drive did in this step, in order. */
+  actions?: import('./drive-types').DriveAction[];
+  /** The window Drive used held text that spoke to the model. */
+  instructed?: true;
+  /** A person answered this one. Steps that ran by a setting have none. */
+  decision?: 'once' | 'project' | 'no';
+  /** The owner may allow this exact command for the project. Orbit checks again when they do. */
+  standing?: boolean;
 }
 
 export interface Connection {
@@ -119,8 +145,8 @@ export function webSearchProblem(kind: ProviderKind, model: string): string | un
     ? undefined : 'Choose a supported search model such as gpt-5-search-api.';
   // Anthropic and Gemini search through their own APIs. See native-search.ts.
   if (kind === 'anthropic' || kind === 'google') return undefined;
-  if (kind === 'codex') return 'Web search is not available with the CLI connection.';
-  if (requiresProviderKey(kind)) return 'Web search is not available with this connection.';
+  if (kind === 'codex') return 'Web search is not available through the CLI.';
+  if (requiresProviderKey(kind)) return 'Web search is not available with this model.';
   return 'Local and custom servers do not search the web.';
 }
 
@@ -173,11 +199,11 @@ export function fileExtension(name: string) {
 }
 
 export function unreadableFile(name: string) {
-  return "Orbit can't read " + name + '. Try a PDF, Word, text or image file.';
+  return "Orbit can’t read " + name + '. Try a PDF, Word, text or image file.';
 }
 
 export function damagedFile(name: string) {
-  return "Orbit can't read " + name + '. The file may be damaged. Open it in the app that made it, save a new copy and add that.';
+  return "Orbit can’t read " + name + '. The file may be damaged. Open it in the app that made it, save a new copy and add that.';
 }
 
 export function uploadTooLarge(name: string, kind: Attachment['kind']) {
@@ -273,6 +299,10 @@ export interface Message {
   model?: string;
   thinking?: string;
   thinkingMs?: number;
+  /** From sending to the last word. Left out when a restart or an earlier part makes it unknown. */
+  replyMs?: number;
+  /** The work of the whole turn this reply ends, without the waits for approval. */
+  workedMs?: number;
   continuation?: number;
   /** Silent replies Orbit restarted for this reply. */
   restarts?: number;
@@ -314,11 +344,20 @@ export interface ReplyJournal {
 
 /** At most this many follow-ups wait in one chat. */
 export const maxQueued = 10;
+/** 'add-now' and 'now' go out at once: a new text, or one that waits already. */
+export type QueueChange = 'add' | 'add-now' | 'now' | 'remove' | 'hold';
+export type Queue = Pick<Thread, 'queued' | 'queueHeld' | 'queuedByPhone'>;
+/** What a paired phone just did in a task that now runs because of it. */
+export type PhoneAction = 'message' | 'plan' | 'approved' | 'rejected';
 
 export interface Thread extends Partial<ChatTree> {
   resume?: ReplyJournal;
   /** Text follow-ups queued during a reply, oldest first. Saved so they survive a close or crash. */
   queued?: string[];
+  /** The one of them that could not be sent. It and what follows wait until the owner sends or removes it. */
+  queueHeld?: string;
+  /** Those of them that came from a paired phone. */
+  queuedByPhone?: string[];
   /** A follow-up that was not sent, kept here until the message box has saved it. Never sent on its own. */
   heldFollowUp?: string;
   options?: import('./preferences').Options;
@@ -346,9 +385,14 @@ export interface Thread extends Partial<ChatTree> {
   /** Notes that stand in for older messages once the task outgrows the model's context. */
   summary?: TaskSummary;
   plan?: string;
+  goal?: import('./goal').TaskGoal;
   finished?: boolean;
+  /** Work done so far in a turn that waits for approval. */
+  workedMs?: number;
   usedTokens?: number;
   systemPrompt?: string;
+  /** The owner chose to sync this chat with paired phones. It has the same id there. */
+  phoneSync?: true;
 }
 export const projectColors = ['sun', 'tide', 'nebula', 'ember', 'glacier', 'stone'] as const;
 export type ProjectColor = (typeof projectColors)[number];
@@ -367,6 +411,13 @@ export interface Persona {
   greeting: string;
   starters: { title: string; hint: string; prompt: string; icon: string }[];
 }
+/** A chat or task, or a task in Fleet. */
+export type NoticeTarget = { thread: string } | { task: string };
+export interface OwnerNotice { target: NoticeTarget; title: string; body: string }
+export const noticeSounds = ['never', 'background', 'always'] as const;
+/** When a notification makes a sound. */
+export type NoticeSound = typeof noticeSounds[number];
+
 export interface AppData {
   relay?: import('./relay').RelayRoute;
   lastSeenVersion?: string;
@@ -392,6 +443,8 @@ export interface AppData {
   browsePages?: boolean;
   /** Apps Drive may use from Settings and from tasks. Shells, sign-in prompts and password managers are always refused. */
   driveApps?: import('./drive-types').DriveApps;
+  /** Apps Drive may use without asking until the time given. */
+  driveGrants?: import('./drive-types').DriveGrant[];
   driveLauncher?: import('./drive-types').DriveLauncherOptions;
   driveAppNotes?: import('./drive-types').DriveAppNote[];
   driveDrafts?: import('./drive-types').DriveDraft[];
@@ -403,12 +456,22 @@ export interface AppData {
   vimKeys?: boolean;
   /** Turn off the two suggested follow-up questions under a finished chat reply. */
   hideFollowUps?: boolean;
+  /** Show what a model thought before its reply, instead of one closed line. */
+  showThinking?: boolean;
+  noticeSound?: NoticeSound;
+  /** Keep Orbit still even when the computer allows motion. The computer's own setting always counts too. */
+  reduceMotion?: boolean;
   /** Let an installed Windows copy ask GitHub for newer releases. Missing until the owner answers; nothing is checked before a yes. */
   checkUpdates?: boolean;
   /** Sent to the window, never saved: this copy can update itself, so Settings offers the choice. */
   updatable?: boolean;
   continuity?: ContinuitySettings;
   externalPolicy?: import('./preferences').Options['policy'];
+  /** Folders where tasks edit files without asking. Full access is never saved. */
+  editFolders?: import('./access').EditFolders;
+  editCounts?: import('./access').EditCounts;
+  /** Folders the owner trusts or opened read-only. A folder that isn't here counts as read-only. */
+  folderTrust?: import('./main/folder-trust').FolderTrusts;
   /** The owner's changes to the commands Orbit never runs. */
   neverRun?: import('./never-run').NeverRun;
   memory?: MemoryItem[];
@@ -417,15 +480,20 @@ export interface AppData {
   projects?: Project[];
   canvasWidth?: number;
 }
+/** Commands that may run without a question right now, and the folders where Orbit offers Auto-edit. */
+export interface Allowed { grants: import('./main/grants').Grant[]; offers: string[];
+  /** Folders the owner trusts. Any other one is open read-only. */
+  trusted?: string[] }
 export interface InitialData extends AppData {
   chatDrafts?: [string, string][];
   whatsNew: { show: boolean; available: boolean };
 }
 export type PhoneHealth = { status: 'unreachable' | 'running' | 'paired'; version?: string };
 export interface PhoneDevice { id: string; name: string; added: number; lastSeen?: number; connected: boolean; fingerprint: string }
+export interface PhoneChat { id: string; title: string; updated: number; synced: boolean; tooLong?: true }
 export interface PhoneStatus {
   available: boolean; error?: string;
-  enabled?: boolean; listening?: boolean; port?: number; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; hosts?: string[];
+  enabled?: boolean; listening?: boolean; port?: number; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; chatSync?: boolean; hosts?: string[];
   folders?: { id: string; name: string; path: string }[]; devices?: PhoneDevice[];
   offer?: { qr: string; expires: number; fingerprint?: string }; qr?: { size: number; path: string };
 }
@@ -438,6 +506,20 @@ export interface StreamEvent {
   waiting?: boolean;
   photoProgress?: PhotoBatchProgress;
   watch?: { restarts: number; resumed?: boolean; retryAt?: number; resend?: boolean };
+  step?: RunStep;
+  /** What changed about the task itself while it runs. The messages come when the run ends. */
+  task?: Pick<Thread, 'mode' | 'title' | 'plan' | 'todos' | 'goal'>;
+  /** A waiting follow-up joined the chat between two steps. The chat itself was sent just before. */
+  delivered?: boolean;
+}
+/** The step a run is at, for the line above the message box. */
+export interface RunStep {
+  name: ToolStep['name'];
+  params: Record<string, string | number>;
+  /** How many files in a row it has read. */
+  count: number;
+  /** When it ended. Left out while it runs. */
+  ended?: number;
 }
 export type ManualFleetWorkerState = 'queued' | 'done' | 'stopped' | 'needs-attention';
 export type ManualFleetRunState = 'running' | 'complete' | 'stopped' | 'failed';
@@ -456,6 +538,7 @@ export type Reply<T> = { ok: true; value: T } | { ok: false; error: string };
 export type HistoryImportErrorKey = 'historyImport.windowUnavailable' | 'historyImport.previewExpired' | 'historyImport.savePending';
 export type HistoryImportFailure = { ok: false; error: string; errorKey?: HistoryImportErrorKey };
 type HistoryReply<T> = { ok: true; value: T } | HistoryImportFailure;
+export type ChatFileFormat = 'markdown' | 'json' | 'pdf' | 'docx';
 export type ChatExportErrorKey = 'chatExport.unsupportedFormat' | 'chatExport.temporaryChat';
 export type ChatExportFailure = { ok: false; error: string; errorKey?: ChatExportErrorKey };
 export type LibraryImportErrorKey = 'libraryImport.duplicatePersona' | 'libraryImport.personaCapacity';
@@ -465,6 +548,10 @@ export type LibraryFileImportErrorKey = 'libraryFileImport.sensitiveFile' | 'lib
   | 'libraryFileImport.sessionEmpty';
 export type LibraryFileImportFailure = { ok: false; error: string; errorKey?: LibraryFileImportErrorKey };
 type LibraryFileImportReply<T> = { ok: true; value: T } | LibraryFileImportFailure;
+/** What a right-click on a message can do besides copying it. */
+export interface MessageMenuRequest { rewind: boolean; fork: boolean }
+export type MessageMenuChoice = 'text' | 'markdown' | 'rewind' | 'fork';
+
 export interface Orbit {
   driveEnable(enabled: boolean): Promise<Reply<void>>;
   driveDemo(example: import('./drive-types').DriveDemoChoice): Promise<Reply<import('./drive-types').DriveDemo>>;
@@ -472,11 +559,20 @@ export interface Orbit {
   driveRun(request: import('./drive-types').DriveRequest): Promise<Reply<string>>;
   driveStop(): Promise<Reply<void>>;
   driveTiming(): Promise<Reply<import('./drive-types').DriveTiming | undefined>>;
+  /** Where each action happened, for a task's step or for the last session from Settings. Empty once Orbit has closed. */
+  driveSteps(step?: string): Promise<Reply<(import('./drive-types').DriveShot | null)[]>>;
+  /** What the last session from Settings did. */
+  driveActions(): Promise<Reply<{ actions: import('./drive-types').DriveAction[]; instructed: boolean }>>;
   drivePresented(id: number): Promise<Reply<void>>;
-  driveControl(action: 'pause' | 'resume' | 'reject', controlId: number): Promise<Reply<void>>;
-  driveCompanionHover(over: boolean): Promise<Reply<void>>;
-  onDriveView(listener: (view: DriveView, look: { theme: string; accent?: string }) => void): () => void;
+  /** `changed` resumes too, and tells the model that the owner changed something in the window. */
+  driveControl(action: 'pause' | 'resume' | 'changed' | 'reject', controlId: number): Promise<Reply<void>>;
+  driveCompanionHover(over: boolean, pill?: boolean): Promise<Reply<void>>;
+  onDriveView(listener: (view: DriveView, look: { theme: string; accent?: string; reduceMotion?: boolean }) => void): () => void;
   driveApps(apps: import('./drive-types').DriveApps): Promise<Reply<import('./drive-types').DriveApps>>;
+  /** Apps allowed for two hours. A program file removes that one first. */
+  /** Asks whether to trust the folder of this task. The answer is given in a system dialog. */
+  trustFolder(id: string): Promise<Reply<void>>;
+  driveAllowed(remove?: string): Promise<Reply<import('./drive-types').DriveGrant[]>>;
   driveTasks(value: boolean): Promise<Reply<void>>;
   driveLauncher(options: import('./drive-types').DriveLauncherOptions): Promise<Reply<{
     options: import('./drive-types').DriveLauncherOptions; notice: string;
@@ -524,6 +620,16 @@ export interface Orbit {
   setZoom(zoom: Zoom): Promise<Reply<void>>;
   create(mode: 'chat' | 'plan', options?: CreateChatOptions): Promise<Reply<Thread>>;
   closeTemporary(id: string): Promise<Reply<void>>;
+  /** Moves a task between Plan and Act. It starts nothing by itself. */
+  setMode(id: string, mode: 'plan' | 'act'): Promise<Reply<Thread>>;
+  setAccess(id: string, level: import('./access').Access): Promise<Reply<Thread>>;
+  allowed(): Promise<Reply<Allowed>>;
+  /** Approves the command under review and lets the same text run in this project for a while. */
+  allowInProject(thread: string, id: string, feedback?: string): Promise<Reply<Thread>>;
+  removeGrant(id: string): Promise<Reply<void>>;
+  /** Keeps Ask first in this task's folder, and doesn't offer Auto-edit there again. */
+  dismissEditOffer(thread: string): Promise<Reply<void>>;
+  onAllowed(listener: (allowed: Allowed) => void): () => void;
   updateChat(id: string, action: 'pin' | 'archive' | 'project', value: boolean | string | null): Promise<Reply<Thread>>;
   setPersonal(settings: PersonalSettings): Promise<Reply<PersonalSettings>>;
   setUseMemory(value: boolean): Promise<Reply<void>>;
@@ -532,7 +638,7 @@ export interface Orbit {
   deleteProject(id: string): Promise<Reply<AppData>>;
   addProjectFile(id: string, name: string, bytes: Uint8Array, image: boolean): Promise<Reply<Project>>;
   removeProjectFile(id: string, attachmentId: string): Promise<Reply<Project>>;
-  proposeChatExport(id: string, format?: 'markdown' | 'json'): Promise<
+  proposeChatExport(id: string, format?: ChatFileFormat): Promise<
     { ok: true; value: { id: string; path: string } | undefined } | ChatExportFailure
   >;
   copyDiagnostics(): Promise<Reply<void>>;
@@ -544,7 +650,9 @@ export interface Orbit {
   deleteProfile(id: string): Promise<Reply<ProfileList>>;
   copyChatCode(id: string): Promise<Reply<void>>;
   previewCanvas(source: string): Promise<Reply<string>>;
-  previewDiagram(source: string): Promise<Reply<string>>;
+  previewDiagram(source: string, kind?: DrawingKind): Promise<Reply<string>>;
+  /** A page for an interactive visual, with Orbit's own copies of the libraries it asks for. */
+  previewVisual(html: string, libraries: readonly VisualLibrary[]): Promise<Reply<string>>;
   releaseCanvas(id: string): Promise<Reply<void>>;
   setCanvasWidth(width: number): Promise<Reply<void>>;
   saveArtifactEdit(threadId: string, key: string, source: string): Promise<Reply<string>>;
@@ -562,9 +670,15 @@ export interface Orbit {
   ollamaDownload(): Promise<Reply<void>>;
   /** Asks in a native dialog that shows the real address, then opens an https link from an answer. */
   openLink(url: string): Promise<Reply<void>>;
+  /** Shows the native menu for a message. No value means that it was closed. */
+  messageMenu(request: MessageMenuRequest): Promise<Reply<MessageMenuChoice | undefined>>;
+  /** The system Orbit runs on, as Node names it. */
+  readonly platform?: string;
   /** Opens the provider's own API key page in the browser. */
   openKeyPage(kind: ProviderKind): Promise<Reply<void>>;
   onOllamaProgress(listener: (event: OllamaProgress) => void): () => void;
+  /** The context a local server loaded this model with, or nothing when it isn't loaded or doesn't say. */
+  localContext(connection: string, model: string): Promise<Reply<number | undefined>>;
   probeLocal(kind: LocalProviderKind): Promise<Reply<string[]>>;
   /** Whether Ollama passes this model's requests on to its own servers. */
   cloudModel(model: string): Promise<Reply<boolean>>;
@@ -585,7 +699,7 @@ export interface Orbit {
   gitCommit(threadId: string, message: string, paths: string[]): Promise<Reply<{ hash: string; subject: string }>>;
   /** A findings-first review of the task folder's uncommitted changes. */
   review(threadId: string, focus?: string): Promise<Reply<ChangeReview>>;
-  editMessage(threadId: string, messageId: string, text: string): Promise<Reply<Thread>>;
+  editMessage(threadId: string, messageId: string, text: string, withoutImages?: boolean): Promise<Reply<Thread>>;
   compareMessage(threadId: string, originalId: string, model: string): Promise<Reply<{ thread: Thread; candidateId?: string }>>;
   keepComparedReply(threadId: string, originalId: string, chosenId: string): Promise<Reply<Thread>>;
   retryMessage(threadId: string, messageId: string, style?: 'shorter' | 'longer', model?: string): Promise<Reply<Thread>>;
@@ -593,11 +707,14 @@ export interface Orbit {
   remember(text: string): Promise<Reply<MemoryItem>>;
   copy(text: string): Promise<Reply<void>>;
   proposeSave(text: string, format: 'code' | 'markdown' | 'run-record'): Promise<Reply<{ id: string; path: string } | undefined>>;
+  /** Starts making a PDF or Word file from Markdown and asks where to save it. A title is given only for a document that has its own. */
+  proposeDocument(text: string, format: 'pdf' | 'docx' | 'pptx' | 'xlsx', title?: string): Promise<Reply<{ id: string; path: string } | undefined>>;
   /** Rebuilds the reviewed screenshot table from the saved chat and asks where to save it. */
   proposeScreenshotSave(threadId: string, answerId: string): Promise<Reply<{ id: string; path: string } | undefined>>;
   decideSave(id: string, approved: boolean): Promise<Reply<void>>;
   chooseWorkspace(id: string): Promise<Reply<Thread>>;
-  compact(thread: string): Promise<Reply<Thread>>;
+  /** With `apart`, the summary starts a new chat and this one stays as it is. */
+  compact(thread: string, apart?: boolean): Promise<Reply<Thread>>;
   commands(thread?: string): Promise<Reply<import('./composer').SlashCommand[]>>;
   skillProblem(): Promise<Reply<{ message: string; detail?: string } | undefined>>;
   files(id: string, deep?: boolean): Promise<Reply<{ path: string; kind: 'file' | 'folder' }[]>>;
@@ -615,12 +732,21 @@ export interface Orbit {
   removePlugin(name: string): Promise<Reply<PluginInfo[]>>;
   spellcheck(value: boolean): Promise<Reply<void>>;
   hideFollowUps(value: boolean): Promise<Reply<void>>;
+  showThinking(value: boolean): Promise<Reply<void>>;
+  setNoticeSound(value: NoticeSound): Promise<Reply<void>>;
+  /** Tells Orbit what is on screen: a chat's id, "fleet", or nothing of either. Its notifications go away. */
+  viewing(place: string): Promise<Reply<void>>;
+  /** Words for something that happened elsewhere. Without a notice, the one for this place goes away. */
+  onNotice(listener: (target: NoticeTarget, notice?: OwnerNotice) => void): () => void;
+  /** The owner chose a notification. */
+  onOpenNotice(listener: (target: NoticeTarget) => void): () => void;
+  reduceMotion(value: boolean): Promise<Reply<void>>;
   checkUpdates(value: boolean): Promise<Reply<void>>;
   vimKeys(value: boolean): Promise<Reply<void>>;
-  /** Save the follow-ups waiting in a chat, oldest first. */
-  setQueued(threadId: string, values: string[]): Promise<Reply<void>>;
+  /** Change the follow-ups waiting in a chat. Returns what waits now. */
+  changeQueue(threadId: string, change: QueueChange, value: string): Promise<Reply<Queue>>;
   /** Take one follow-up out of the saved queue and keep it as this chat's draft. */
-  returnQueued(threadId: string, value: string, draft: string): Promise<Reply<void>>;
+  returnQueued(threadId: string, value: string, draft: string): Promise<Reply<Queue>>;
   controls(id: string): Promise<Reply<import('./preferences').ProjectControls>>;
   preferences(id: string, value: import('./preferences').Options): Promise<Reply<Thread>>;
   /** Changes the never-run list. Removing a default needs the typed word. */
@@ -633,14 +759,23 @@ export interface Orbit {
   makePicture(id: string, request: import('./pictures').PictureRequest): Promise<Reply<Thread>>;
   command(id: string, source: string): Promise<Reply<Thread>>;
   fleetAnswer(id: string, answer: string, revision: string): Promise<Reply<void>>;
-  /** Add guidance to a task that is still working. It reaches the model with the next turn. */
+  /** Send guidance to the active turn when supported, or queue it for the next turn. */
   fleetSteer(id: string, guidance: string): Promise<Reply<void>>;
   continuity(value: ContinuitySettings): Promise<Reply<void>>;
-  startAct(id: string, planRevision?: string): Promise<Reply<Thread>>;
+  /** `access` is what the owner chose on the plan for this task, and `text` the plan as they changed it. */
+  /** Rewords the goal of a task, or drops it. Works while the task runs. */
+  setGoal(id: string, text: string | null): Promise<Reply<import('./goal').TaskGoal | undefined>>;
+  startAct(id: string, planRevision?: string, choice?: { access?: 'ask' | 'edit'; text?: string }): Promise<Reply<Thread>>;
   restore(id: string, step: string): Promise<Reply<Thread>>;
-  rewind(id: string, message: string, scope: import('./rewind').RewindScope): Promise<Reply<{ thread: Thread; text?: string }>>;
+  /** Takes chosen changes back out of the files. It is saved as a step, so it can be undone like any other. */
+  undoWork(id: string, choice: import('./work-changes').UndoChoice): Promise<Reply<Thread>>;
+  /** Copies the chat as it was before a message and returns that message's text. The files stay as they are. */
+  branchFrom(id: string, message: string): Promise<Reply<{ thread: Thread; text: string }>>;
+  rewind(id: string, message: string, scope: import('./rewind').RewindScope): Promise<Reply<{ thread: Thread; text?: string; refused?: import('./rewind').RewindRefusal }>>;
   rename(id: string, title: string): Promise<Reply<Thread>>;
   remove(id: string): Promise<Reply<void>>;
+  /** Deletes this chat if Orbit closes before `remove` is called. Without an id nothing is waiting any more. */
+  removeOnClose(id?: string): Promise<Reply<void>>;
   savePrompt(prompt: Prompt): Promise<Reply<AppData>>;
   importCode(type: 'prompts' | 'persona', code: string): Promise<{ ok: true; value: AppData } | LibraryImportFailure>;
   copyShareCode(type: 'prompts' | 'persona', name?: string): Promise<Reply<void>>;
@@ -655,6 +790,10 @@ export interface Orbit {
   fleetSnapshot(): Promise<Reply<FleetSnapshot>>;
   /** The agent programs a task can use. Looks for them and starts none. */
   fleetAgents(): Promise<Reply<import('./fleet-types').FleetAgentChoice[]>>;
+  /** Setup, variables and services for the separate copies of this project. */
+  fleetEnvironment(folder: string): Promise<Reply<import('./fleet-types').FleetEnvironment>>;
+  /** Commands are asked about once more in a native prompt. No value means the owner cancelled. */
+  fleetSaveEnvironment(folder: string, value: import('./fleet-types').FleetEnvironment): Promise<Reply<import('./fleet-types').FleetEnvironment | undefined>>;
   fleetAddAgent(input: { name: string; command: string }): Promise<Reply<import('./fleet-types').FleetAgentChoice[]>>;
   fleetRemoveAgent(id: string): Promise<Reply<import('./fleet-types').FleetAgentChoice[]>>;
   /** What a run could touch if it started now. Starts nothing. */
@@ -666,13 +805,18 @@ export interface Orbit {
   fleetCreateTask(input: { title?: string; goal: string; provider: ProviderKind | 'any'; model: string; maxTurns?: number;
     workspace?: string; confirmedWorkspace?: string; autonomy?: 'review' | 'auto'; budgetHours?: number; spendCapUsd?: number; separate?: boolean; browse?: 'ask' | 'allow'; readPage?: string;
     /** An agent program in place of a model. `agentBill` says that the owner knows the cap doesn't cover it. */
-    agent?: string; agentBill?: boolean }): Promise<Reply<FleetTask>>;
+    agent?: string; agentBill?: boolean;
+    /** A project folder on a server, reached with the owner's own ssh. */
+    server?: { host: string; path: string } }): Promise<Reply<FleetTask>>;
+  /** Connects once with the owner's own ssh and gives the folder's real path there. */
+  fleetCheckServer(host: string, path: string): Promise<Reply<import('./fleet-types').FleetServer>>;
   /** Ends a fleet task's separate copy: keep its work on the branch, or discard both. */
+  fleetRestoreCopy(id: string): Promise<Reply<void>>;
   fleetFinishCopy(id: string, mode: 'keep' | 'discard'): Promise<Reply<{ branch: string; committed: boolean }>>;
   /** Saves a schedule that starts the task again and again while Orbit is open. */
   fleetCreateSchedule(input: Parameters<Orbit['fleetCreateTask']>[0] & { repeat: ScheduleRepeat; time: string; day?: number }): Promise<Reply<FleetSchedule>>;
   fleetScheduleControl(id: string, action: 'enable' | 'disable' | 'run' | 'remove'): Promise<Reply<void>>;
-  fleetDecide(id: string, approvalId: string, approved: boolean): Promise<Reply<void>>;
+  fleetDecide(id: string, approvalId: string, approved: boolean, note?: string): Promise<Reply<void>>;
   fleetCheckGoal(plan: import('./fleet-plan').FleetPlan, model: string): Promise<Reply<FleetGoalCheckResult>>;
   fleetForgetGoal(): Promise<Reply<void>>;
   fleetLeadDraft(action: 'enable' | 'disable' | 'save' | 'open' | 'remove', displayRevision?: string):
@@ -684,7 +828,7 @@ export interface Orbit {
   fleetDeleteManualRecord(): Promise<Reply<void>>;
   fleetStopGoal(id: string): Promise<Reply<void>>;
   fleetGoalEdit(id: string): Promise<Reply<WorkspaceChange>>;
-  /** Start a lead run. The folder must be the one last chosen with fleetPickWorkspace('lead'). */
+  /** Start a lead run. The folder must be the one last chosen with fleetPickWorkspace('lead'), and more projects with 'lead-more'. */
   fleetLeadStart(input: import('./fleet-lead').LeadStartInput): Promise<Reply<string>>;
   /** Dismiss takes the id of the run from fleetLeadClosing as `revision`. Continue takes 'may-bill-again' once the owner saw the unfinished paid requests. */
   fleetLeadAct(action: 'approve' | 'decline' | 'continue' | 'stop' | 'dismiss', revision?: string, note?: string): Promise<Reply<void>>;
@@ -692,8 +836,12 @@ export interface Orbit {
   fleetLeadAssign(revision: string | undefined, task: number, model: number | null): Promise<Reply<void>>;
   /** Let a capped task continue with the amounts that were shown. */
   fleetLeadRaise(task: number, raise: import('./fleet-lead').LeadRaise): Promise<Reply<void>>;
-  /** What clearing this run would delete and keep. Nothing is deleted yet. */
-  fleetLeadClosing(): Promise<Reply<import('./fleet-lead').LeadClosing>>;
+  /** Start one more project of a goal that spans several. */
+  fleetLeadNext(input: import('./fleet-lead').LeadNextInput): Promise<Reply<string>>;
+  /** Bring back the finished run of another project of the goal. */
+  fleetLeadShow(project: number): Promise<Reply<void>>;
+  /** What clearing this run would delete and keep, or the run of one project. Nothing is deleted yet. */
+  fleetLeadClosing(project?: number): Promise<Reply<import('./fleet-lead').LeadClosing>>;
   /** What applying the candidate would change. Nothing changes yet. */
   fleetLeadReview(): Promise<Reply<import('./fleet-lead').LeadApplyReview | 'applied'>>;
   /** Run these commands on the exact result applying would produce, in a separate copy. An empty list turns checks off for this project. */
@@ -717,10 +865,18 @@ export interface Orbit {
   fleetLeadUndoReview(): Promise<Reply<import('./fleet-lead').LeadUndoReview>>;
   /** Adds a commit that takes the applied work out again. Asks once more in a native prompt. False means the owner cancelled. */
   fleetLeadUndo(id: string): Promise<Reply<boolean>>;
+  /** Open GitHub issues of the folder last chosen for a lead run, through the owner's gh program. */
+  fleetLeadIssues(folder: string): Promise<Reply<{ repo: string; issues: import('./fleet-lead').LeadIssueRow[] }>>;
+  /** One issue as a goal to read and change. Nothing starts. */
+  fleetLeadIssue(folder: string, number: number): Promise<Reply<import('./fleet-lead').LeadIssue>>;
+  /** What a pull request for the finished work would publish. Nothing is pushed yet. */
+  fleetLeadPullReview(): Promise<Reply<import('./fleet-lead').LeadPullReview>>;
+  /** Pushes the reviewed branch and opens its pull request. Asks once more in a native prompt. False means the owner cancelled. */
+  fleetLeadPull(id: string, title: string, body: string): Promise<Reply<boolean>>;
   /** Clears how models did in earlier runs on this PC. */
   fleetLeadForgetScores(): Promise<Reply<void>>;
   fleetLeadFull(on: boolean, confirmed?: true): Promise<Reply<void>>;
-  fleetPickWorkspace(purpose?: 'plan' | 'lead'): Promise<Reply<string | undefined>>;
+  fleetPickWorkspace(purpose?: 'plan' | 'lead' | 'lead-more'): Promise<Reply<string | undefined>>;
   fleetControl(id: string, action: 'pause' | 'resume' | 'stop' | 'remove'): Promise<Reply<void>>;
   fleetConcurrency(value: number): Promise<Reply<void>>;
   mcpStatus(): Promise<Reply<McpStatus>>;
@@ -731,16 +887,22 @@ export interface Orbit {
   mcpSignOut(name: string): Promise<Reply<McpServerStatus>>;
   /** opened: the owner is on the Phone page, so Linux may ask to unlock the key store. */
   phoneStatus(opened?: boolean): Promise<Reply<PhoneStatus>>;
-  phoneSettings(change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; port?: number }): Promise<Reply<PhoneStatus>>;
+  phoneSettings(change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; chatSync?: boolean; port?: number }): Promise<Reply<PhoneStatus>>;
+  /** Saved chats, with the ones chosen to sync with paired phones marked. */
+  phoneChats(): Promise<Reply<PhoneChat[]>>;
+  phoneSyncChat(id: string, on: boolean): Promise<Reply<PhoneChat[]>>;
   phonePair(): Promise<Reply<PhoneStatus>>;
   phoneCancelPair(): Promise<Reply<PhoneStatus>>;
   phoneRevoke(id: string): Promise<Reply<PhoneStatus>>;
   phoneAddFolder(): Promise<Reply<PhoneStatus>>;
   phoneRemoveFolder(id: string): Promise<Reply<PhoneStatus>>;
+  /** A phone started or decided something in a task. Without an action, what came of it has ended. */
+  onPhoneAction(listener: (threadId: string, action?: PhoneAction) => void): () => void;
   onPhone(listener: () => void): () => void;
   onThread(listener: (thread: Thread) => void): () => void;
   onStream(listener: (event: StreamEvent) => void): () => void;
-  onCommand(listener: (event: { threadId: string; delta: string }) => void): () => void;
+  /** `command` names one that runs without a card, and is empty once it ended. */
+  onCommand(listener: (event: { threadId: string; delta: string; command?: string }) => void): () => void;
 }
 declare global { interface Window { orbit: Orbit } }
 

@@ -39,6 +39,7 @@ export const decisions = {
   'checks-started': en.fleet_lead_log_checks_started, 'checks-passed': en.fleet_lead_log_checks_passed, 'checks-failed': en.fleet_lead_log_checks_failed, 'checks-off': en.fleet_lead_log_checks_off,
   'race-set': en.fleet_lead_log_race_set, 'race-off': en.fleet_lead_log_race_off, 'race-entered': en.fleet_lead_log_race_entered, 'race-kept': en.fleet_lead_log_race_kept,
   'fix-started': en.fleet_lead_log_fix_started, 'sent-back': en.fleet_lead_log_sent_back, 'no-changes': en.fleet_lead_log_no_changes, undone: en.fleet_lead_log_undone,
+  'branch-pushed': en.fleet_lead_log_branch_pushed, 'pull-opened': en.fleet_lead_log_pull_opened, 'pull-updated': en.fleet_lead_log_pull_updated,
   'whole-accepted': en.fleet_lead_log_whole_accepted, 'whole-rejected': en.fleet_lead_log_whole_rejected, 'whole-unreviewed': en.fleet_lead_log_whole_unreviewed,
 } as const satisfies Record<LeadDecisionKind, string>;
 

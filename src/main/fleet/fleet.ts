@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { isKeylessProvider, presets, type KeylessProviderKind } from '../../shared';
+import { isKeylessProvider, presets, type KeylessProviderKind, type ToolCall } from '../../shared';
 import { agentKept, budgetFromHours, budgetUsedNote, fleetLimits, spendCapFromUsd, spendCapNote, spendCapReached, spendLeft, spendUnpricedNote, steerLimits, type FleetApproval, type FleetAutonomy, type FleetBrowse, type FleetKey, type FleetSnapshot, type FleetTask, type FleetTotals, type FleetTurn, type FleetWorktree } from '../../fleet-types';
 import { classifyStatus, type KeyOutcome, type KeyPool, type Lease } from './keys';
 import { assess, extractCheckpoint, interruptionNote, interruptionNudge, markStep, nudgeFor, nudges, parseStatus, stepWindow, stuckSteps, type StepMark } from './monitor';
@@ -10,12 +10,25 @@ import { SpendCapError } from './reply-limit';
 import { refused } from './spend';
 import type { AgentHooks } from './agent-run';
 
+// Keep the live gateway exchange off the persisted turn and UI snapshots.
+type SignedStep = { call: ToolCall; reply?: { output: string; nudge: string; instruction: string } };
+const signedSteps = new WeakMap<FleetTurn, SignedStep>();
+
+function resultNudge(task: FleetTask, label: string, result: string, instruction: string) {
+  const output = result.slice(0, 8000);
+  const nudge = label + '\n' + output + '\n\n' + instruction;
+  const turn = task.turns.at(-1);
+  const step = turn && signedSteps.get(turn);
+  if (step && !step.reply) step.reply = { output, nudge, instruction };
+  return nudge;
+}
+
 export interface TurnRequest {
   task: FleetTask;
   /** Local servers and the signed-in CLI do not take a key from the pool. */
   key?: FleetKey;
   system: string;
-  history: { role: 'user' | 'assistant'; text: string }[];
+  history: { role: 'user' | 'assistant'; text: string; signed?: SignedStep }[];
   signal: AbortSignal;
   /** Call when any output arrives, so the monitor knows the request is alive. */
   onProgress: () => void;
@@ -32,6 +45,7 @@ export interface TurnRequest {
 export interface TurnResult extends TurnOutcome {
   text: string;
   tokens: number;
+  signedCall?: ToolCall;
   /** Estimated cost of this turn in millionths of a dollar. Absent when the reply's usage can't be priced. */
   costMicros?: number;
   /** An agent ended without finishing. */
@@ -59,11 +73,13 @@ export interface LeadTurns { before(task: FleetTask): Promise<void>; after(task:
 export interface FleetOptions {
   pool: KeyPool;
   runTurn: TurnRunner;
+  /** Runs before each turn, and before anything is sent. A PrepareError stops the task until the owner resumes it. */
+  prepare?: (task: FleetTask, signal: AbortSignal, alive: () => void) => Promise<void>;
   /** Saves a task after every change that matters. Failures are reported through onError. */
   persist?: (task: FleetTask) => Promise<void>;
   forget?: (id: string) => Promise<void>;
   onError?: (error: unknown) => void;
-  onFinished?: () => void;
+  onFinished?: (task: FleetTask) => void;
   concurrency?: number;
   /** A request with no output for this long is cancelled and retried with the checkpoint. */
   stallMs?: number;
@@ -83,6 +99,10 @@ export function observe(callback: (() => void) | undefined, report: (error: unkn
 
 export class StallError extends Error {
   override name = 'StallError';
+}
+/** The task's own folder couldn't be made ready. No model was asked, so trying again by itself would change nothing. */
+export class PrepareError extends Error {
+  override name = 'PrepareError';
 }
 export class PauseError extends Error {
   override name = 'PauseError';
@@ -104,6 +124,7 @@ export interface CreateTaskInput {
   maxTurns?: number;
   workspace?: string;
   workspaceId?: string;
+  server?: FleetTask['server'];
   worktree?: FleetWorktree;
   autonomy?: FleetAutonomy;
   browse?: FleetBrowse;
@@ -124,6 +145,8 @@ export function turnLimitOf(task: Pick<FleetTask, 'maxTurns' | 'turnGrant'>): nu
 
 /** What one turn produced beyond its text: a tool result to show the model, or a step that needs the owner. */
 export interface TurnOutcome {
+  /** A browser result is going into the next request. */
+  pageResult?: true;
   /** Output of a tool the model used this turn, sent back with the next turn. */
   toolResult?: string;
   /** The step behind that result, for spotting repeats. */
@@ -144,9 +167,10 @@ const systemRules = 'You are carrying out one long task for the owner, one turn 
 export class Fleet {
   readonly #pool: KeyPool;
   readonly #runTurn: TurnRunner;
+  readonly #prepare: FleetOptions['prepare'];
   readonly #persist: (task: FleetTask) => Promise<void>;
   readonly #forget: (id: string) => Promise<void>;
-  readonly #onFinished?: () => void;
+  readonly #onFinished?: (task: FleetTask) => void;
   readonly #onError: (error: unknown) => void;
   readonly #stallMs: number;
   readonly #effectStallMs: number;
@@ -171,6 +195,7 @@ export class Fleet {
   constructor(options: FleetOptions) {
     this.#pool = options.pool;
     this.#runTurn = options.runTurn;
+    this.#prepare = options.prepare;
     this.#persist = options.persist ?? (async () => undefined);
     this.#forget = options.forget ?? (async () => undefined);
     this.#onFinished = options.onFinished;
@@ -222,6 +247,7 @@ export class Fleet {
       ...(input.effort ? { effort: input.effort } : {}),
       ...(input.agent ? { agent: input.agent } : {}),
       ...(input.workspace ? { workspace: input.workspace, workspaceId: input.workspaceId } : {}),
+      ...(input.server && !input.workspace ? { server: input.server } : {}),
       ...(input.workspace && input.worktree ? { worktree: input.worktree } : {}),
       autonomy: input.autonomy ?? 'review',
       ...(input.browse ? { browse: input.browse } : {}),
@@ -318,8 +344,19 @@ export class Fleet {
     this.#notify();
   }
 
+  /** A removed copy is back. The task stays finished; its folder can be looked at, run and kept or discarded again. */
+  reopenWorktree(id: string, workspace: { directory: string; id: string }) {
+    const task = this.require(id);
+    if (!task.keptCopy) throw new Error('This task has no copy to restore.');
+    const { inner: _inner, ...worktree } = task.keptCopy;
+    Object.assign(task, { worktree, workspace: workspace.directory, workspaceId: workspace.id, healthNote: 'The separate copy was restored from its branch.' });
+    delete task.keptCopy; delete task.endedSource; delete task.environment;
+    this.#save(task);
+    this.#notify();
+  }
+
   /** The owner ended the task's separate copy: it no longer has a folder to work in, so it is finished. */
-  closeWorktree(id: string, note: string) {
+  closeWorktree(id: string, note: string, kept?: FleetTask['keptCopy']) {
     const task = this.require(id);
     if (this.#flights.has(id) || task.status === 'running') throw new Error('Pause or stop the task first.');
     // The task's folder is gone, so it cannot continue: it ends here, with its work on the branch or discarded.
@@ -328,6 +365,7 @@ export class Fleet {
     task.question = undefined;
     task.questionRevision = undefined;
     task.endedSource = task.worktree?.source ?? task.workspace ?? '';
+    task.keptCopy = kept;
     task.worktree = undefined;
     task.workspace = undefined;
     task.workspaceId = undefined;
@@ -396,8 +434,8 @@ export class Fleet {
         task.status = 'needs-attention';
         task.health = 'healthy';
         task.error = task.provider === 'any'
-          ? 'No enabled key is available. Add a key in Keys.'
-          : `No enabled key for ${task.provider}. Add a key for this provider in Keys.`;
+          ? 'No enabled key is available. Add one in Settings, under Fleet keys.'
+          : `No enabled key for ${task.provider}. Add one for this provider in Settings, under Fleet keys.`;
         task.healthNote = '';
         this.#save(task);
         continue;
@@ -429,6 +467,9 @@ export class Fleet {
   async drain() {
     while (this.#flights.size) await Promise.all([...this.#flights.values()]);
   }
+
+  /** The live tasks, for reading only. */
+  get all(): readonly FleetTask[] { return [...this.#tasks.values()]; }
 
   snapshot(): FleetSnapshot {
     const now = this.#clock();
@@ -545,10 +586,17 @@ export class Fleet {
       this.#save(task);
       this.#notify();
     };
+    const accepted = (notes: string[]) => {
+      const waiting = task.guidance?.slice(notes.length);
+      if (waiting?.length) task.guidance = waiting; else delete task.guidance;
+      task.steered = [...(task.steered ?? []), ...notes].slice(-steerLimits.kept);
+      this.#save(task);
+    };
     const turn = (status: FleetTurn['status'], text = '') => {
       task.turns = [...task.turns, { index: task.turns.length + 1, at: this.#clock(), keyLabel: name, nudge, status, text: text.slice(-20_000), tokens: 0 }].slice(-200);
     };
     try {
+      if (this.#prepare) await this.#prepare(task, signal, alive);
       await this.#beforeEffect(task, controller);
       const result = await this.#runTurn({ task, system: '', history: [], signal, onProgress: alive, beforeEffect: async () => {}, agent: {
         note,
@@ -556,10 +604,27 @@ export class Fleet {
         guidance: () => {
           const { guidance } = task;
           if (!guidance?.length) return;
-          delete task.guidance;
-          task.steered = [...(task.steered ?? []), ...guidance].slice(-steerLimits.kept);
-          this.#save(task);
+          accepted(guidance);
           return guidanceNote(guidance);
+        },
+        onGuidance: send => {
+          let sending: Promise<void> | undefined;
+          const offer = () => {
+            const notes = task.guidance;
+            if (sending || !notes?.length || !current() || signal.aborted) return;
+            // steer() appends to a new array. Notes added during the request stay queued until its answer.
+            sending = send(guidanceNote(notes)).then(received => {
+              if (!received || !current() || signal.aborted) return;
+              accepted(notes);
+              sending = undefined;
+              this.#notify();
+            });
+            // The runner reports a lost connection. Join the request before it can take any remaining notes.
+            sending.catch(() => {});
+          };
+          const unsubscribe = this.subscribe(offer);
+          offer();
+          return async () => { unsubscribe(); await sending; };
         },
         ask: (approval, blocked, gone) => new Promise(done => {
           const over = AbortSignal.any([signal, gone]);
@@ -580,7 +645,7 @@ export class Fleet {
             note({ title: approval.detail.split('\n')[0].slice(0, 200), answer: yes ? 'approved' : 'declined' });
             finish(yes);
           } });
-          Object.assign(task, { approval, status: 'needs-attention', health: 'healthy', healthNote: 'Waiting for your approval.' });
+          Object.assign(task, { approval, status: 'needs-attention', health: 'healthy', healthNote: 'Needs you.' });
           this.#save(task);
           this.#notify();
         }),
@@ -591,7 +656,7 @@ export class Fleet {
       if (result.problem) Object.assign(task, { status: 'needs-attention', health: 'healthy', healthNote: '', error: result.problem });
       else {
         Object.assign(task, { status: 'done', health: 'finished', healthNote: 'The agent finished. Check its changes in the copy.', pendingNudge: '' });
-        observe(this.#onFinished, this.#onError);
+        observe(() => this.#onFinished?.(task), this.#onError);
       }
     } catch (error) {
       const { reason } = signal, stalled = reason instanceof StallError;
@@ -668,16 +733,17 @@ export class Fleet {
         this.#notify();
       }
     };
+    const alive = () => { if (!signal.aborted && this.#controllers.get(task.id) === controller && task.status === 'running') task.lastActivity = this.#clock(); };
     try {
+      if (this.#prepare) await this.#prepare(task, signal, alive);
+      signal.throwIfAborted();
       const send = () => { asked = true; return this.#runTurn({
         task,
         key: lease?.key,
         system: systemPrompt(task),
         history: history(task, sent),
         signal,
-        onProgress: () => {
-          if (!signal.aborted && this.#controllers.get(task.id) === controller && task.status === 'running') task.lastActivity = this.#clock();
-        },
+        onProgress: alive,
         beforeEffect: () => this.#beforeEffect(task, controller),
         onCost: charge,
         ...(money ? { money } : {}),
@@ -708,6 +774,11 @@ export class Fleet {
       // The step this turn asked for still waits for review; only the next turn is held back.
       if (task.status !== 'done' && task.status !== 'stopped' && !task.approval && task.question === undefined) this.#pauseForSpend(task);
     } catch (error) {
+      if (error instanceof PrepareError && !signal.aborted) {
+        this.#pool.settle(lease, { kind: 'released' });
+        Object.assign(task, { status: 'needs-attention', health: 'healthy', healthNote: '', error: error.message });
+        return;
+      }
       // A request that was refused or never sent has no bill. Anything else that broke off may still be billed, so what was held for it stays spent.
       const free = unsent || error instanceof SpendCapError || refused(error);
       if (!charged) settleHold(free);
@@ -739,7 +810,7 @@ export class Fleet {
       task.approval = outcome.approval;
       task.status = 'needs-attention';
       task.health = 'healthy';
-      task.healthNote = task.readPage ? 'Waiting for page review on the PC.' : 'Waiting for your approval.';
+      task.healthNote = task.readPage ? 'Waiting for page review on the PC.' : 'Needs you.';
       task.error = undefined;
       task.pendingNudge = '';
       return;
@@ -755,7 +826,8 @@ export class Fleet {
       return;
     }
     if (outcome.toolResult !== undefined) {
-      task.pendingNudge = 'Result of your last tool call:\n' + outcome.toolResult.slice(0, 8000) + '\n\n' + this.#watchStep(task, outcome.step);
+      if (outcome.pageResult) task.reviewAfterPage = true;
+      task.pendingNudge = resultNudge(task, 'Result of your last tool call:', outcome.toolResult, this.#watchStep(task, outcome.step));
     }
   }
 
@@ -837,13 +909,14 @@ export class Fleet {
     const controller = new AbortController();
     this.#controllers.set(id, controller);
     task.health = 'healthy';
-    task.healthNote = 'Running the approved step.';
+    task.healthNote = 'Running the step you allowed.';
     const flight = this.#beforeEffect(task, controller).then(() => {
       controller.signal.throwIfAborted();
       return execute(controller.signal);
     }).then(result => {
       controller.signal.throwIfAborted();
       delete task.effectInFlight;
+      if (!task.readPage && (approval.kind === 'browse_page' || approval.kind === 'browser_action')) task.reviewAfterPage = true;
       this.continueWith(id, result, task.readPage ? undefined : markStep(approval.kind, approval.params, result));
     }).catch(() => {
       // A failed operation might already have changed the folder or page.
@@ -863,15 +936,14 @@ export class Fleet {
   }
 
   /**
-   * Add the owner's guidance to a task that is still working. It reaches the model with the next
-   * turn, and stays in the task's instructions after that. A running turn is not interrupted.
+   * An agent that can take guidance now gets it during its turn. Otherwise it waits for the next turn.
    */
   steer(id: string, value: string) {
     const task = this.require(id);
     const text = value.trim().slice(0, steerLimits.length);
     if (!text) throw new Error('Enter the guidance to send.');
     if (task.status === 'done' || task.status === 'stopped') throw new Error('This task has ended. Start a new task instead.');
-    if (task.question) throw new Error('Answer the task\'s question instead.');
+    if (task.question) throw new Error('Answer the task’s question instead.');
     if ((task.guidance ?? []).length >= steerLimits.pending) throw new Error('Wait for the task to read the guidance you already sent.');
     task.guidance = [...(task.guidance ?? []), text];
     this.#save(task);
@@ -908,7 +980,7 @@ export class Fleet {
     task.health = 'healthy';
     task.healthNote = '';
     task.error = undefined;
-    task.pendingNudge = 'Result of your last step:\n' + result.slice(0, 8000) + '\n\n' + this.#watchStep(task, step);
+    task.pendingNudge = resultNudge(task, 'Result of your last step:', result, this.#watchStep(task, step));
     this.#save(task);
     this.#notify();
   }
@@ -925,6 +997,7 @@ export class Fleet {
       text: text.slice(0, 20_000),
       tokens: Math.max(0, Math.floor(tokens) || 0),
     };
+    if (result.signedCall) signedSteps.set(turn, { call: result.signedCall });
     task.turns.push(turn);
     task.turns = task.turns.slice(-200);
     task.consecutiveErrors = 0;
@@ -952,7 +1025,7 @@ export class Fleet {
       task.health = 'finished';
       task.healthNote = 'The goal is complete.';
       task.pendingNudge = '';
-      observe(this.#onFinished, this.#onError);
+      observe(() => this.#onFinished?.(task), this.#onError);
       return;
     }
     // Decide the next instruction before pausing. A tool result can still replace it in #applyOutcome.
@@ -1007,7 +1080,7 @@ export class Fleet {
       task.retryAt = at + delay;
       task.status = 'queued';
       task.health = 'stalled';
-      task.healthNote = `No response for ${Math.round(this.#stallMs / 1000)} seconds. Retrying in ${Math.round(delay / 1000)} s with the checkpoint.`;
+      task.healthNote = `No reply for ${Math.round(this.#stallMs / 1000)} seconds. Retrying in ${Math.round(delay / 1000)} s with the checkpoint.`;
       task.pendingNudge = nudges.stalled;
       return;
     }
@@ -1057,6 +1130,13 @@ export class Fleet {
     catch (error) { this.#onError(error); }
   }
 
+  /** Something about a task changed outside its turns. */
+  touched(task: FleetTask) {
+    if (this.#tasks.get(task.id) !== task) return;
+    this.#save(task);
+    this.#notify();
+  }
+
   #notify() {
     for (const listener of this.#listeners) observe(listener, this.#onError);
   }
@@ -1094,11 +1174,12 @@ function guidanceNote(guidance: string[]) {
   return 'The owner added guidance while you worked. Follow it from now on:\n' + guidance.map(item => '- ' + item).join('\n');
 }
 
-function history(task: FleetTask, nudge: string): { role: 'user' | 'assistant'; text: string }[] {
-  const messages: { role: 'user' | 'assistant'; text: string }[] = [];
+function history(task: FleetTask, nudge: string): TurnRequest['history'] {
+  const messages: TurnRequest['history'] = [];
   for (const turn of task.turns.filter(item => item.status === 'done').slice(-8)) {
     messages.push({ role: 'user', text: turn.nudge || nudges.next });
-    messages.push({ role: 'assistant', text: turn.text.slice(0, 4000) });
+    const signed = signedSteps.get(turn);
+    messages.push({ role: 'assistant', text: turn.text.slice(0, 4000), ...(signed?.reply ? { signed } : {}) });
   }
   messages.push({ role: 'user', text: nudge });
   return messages;

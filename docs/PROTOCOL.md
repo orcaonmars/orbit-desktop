@@ -70,12 +70,15 @@ Error codes: `bad-request`, `not-found`, `denied`, `busy`, `rate-limited`, `unsu
 | Type | Fields | Result |
 | --- | --- | --- |
 | `hello` | `protocol`, `app?` | PC name and version, the phone's id, shared folders |
-| `ping` | | `{}` |
+| `ping` | | `{ inUse?: true }` |
 | `folders.list` | | `[{ id, name, fleet?, browse? }]` |
 | `files.list` | `folder`, `folderName`, `directory?` | `{ ticket, expiresInMs: 60000 }` |
 | `files.preview` | `folder`, `folderName`, `file` | `{ ticket, expiresInMs: 60000 }` |
 | `files.poll` | `ticket` | Pending or a one-time result, below |
 | `files.cancel` | `ticket` | `{}` |
+| `chats.follow`, `chats.unfollow` | | The chats the owner chose, then an event when they change. See [Syncing chosen chats](#syncing-chosen-chats) |
+| `chats.get` | `chat` | One chosen chat |
+| `chats.put` | `chat`, `base?`, `title`, `messages` | The new revision, or a conflict |
 | `tasks.list` | | `[TaskSummary]`, newest first, only tasks in shared folders |
 | `task.start` | `folder`, `prompt` (at most 64,000 chars) | `{ task: TaskSummary, seq: 0 }`; starts in Plan mode and subscribes |
 | `task.get` | `task` | `{ task: TaskSnapshot, seq }`; subscribes |
@@ -87,6 +90,10 @@ Error codes: `bad-request`, `not-found`, `denied`, `busy`, `rate-limited`, `unsu
 | `task.stop` | `task` | `{}` |
 
 Ids are 1 to 128 characters from `A-Z a-z 0-9 _ -`. Unknown fields are ignored unless a request explicitly restricts them. A wrong type refuses the request.
+
+`inUse: true` means someone typed or moved the mouse on the PC in the last minute and it isn't locked. A phone that watches
+for alerts holds new ones back meanwhile, because the PC shows them too, and shows what still matters once the field is gone.
+The PC sends only this one fact, never what was typed or in which app. Older PCs, and Linux with Wayland, always leave it out.
 
 ### Reviewing shared files
 
@@ -154,7 +161,7 @@ StepView     { id, kind, status, title, command?, risks?, diff?, diffTruncated?,
 
 Pending reviews share a single decision on the desktop and phone. The first answer wins. Risky commands require a second confirmation with `confirmRisk: true`. A rejection can include a note. External tools require desktop review when set to Ask because the phone view omits their arguments. Explicit Allow and Deny rules run before a review is created.
 
-The phone only sees tasks whose folder is inside a folder on the allowlist, and can only start tasks there. Chats and temporary threads are never visible.
+The phone only sees tasks whose folder is inside a folder on the allowlist, and can only start tasks there. Temporary chats are never visible, and other chats only as described in [Syncing chosen chats](#syncing-chosen-chats).
 
 ## Security limits
 
@@ -179,6 +186,53 @@ Never forward port 18813 on a router. The PC refuses public addresses even if it
 
 The first time phone access is turned on, Windows asks whether Orbit may accept connections. Allow it on **Private networks** only.
 
+## Syncing chosen chats
+
+A PC that can sync chats adds `chatSync: true` to its `hello` reply. This signals support, not permission. Three choices have to
+come together before a word of a chat travels: the owner turns on **Sync the chats I choose** on the PC, turns sync on in the
+phone app, and chooses the chat on either device. Both switches are off by default. While the PC's is off, `chats.follow`,
+`chats.get` and `chats.put` return `denied`. A phone that isn't following gets no chat events.
+
+```ts
+ChatSummary { id, title, updated, revision, count }
+ChatView    { id, title, updated, revision, messages: ChatMessage[] }
+ChatMessage { id, role: 'user' | 'assistant', text, stopped?: true, model?, hidden?: true }
+```
+
+1. `chats.follow` returns `{ chats: ChatSummary[] }`. After that the PC sends the whole list again when a chosen chat changed:
+   `{ "type": "event", "event": "chats", "chats": [...] }`. These events have no `task` or `seq`. `off: true` instead of `chats` means
+   the owner turned sync off: stop, and ask again later.
+2. `revision` (32 lowercase hex characters) names the exact title and messages. Compare it with the last one you stored. When it
+   differs, call `chats.get`.
+3. To send a change, use `chats.put` with the whole conversation and the last `revision` you read as `base`. The reply is
+   `{ revision }`. If the PC changed in the meantime it saves nothing and replies `{ "conflict": true, "revision": "..." }`: read the
+   chat, combine the two on the phone, and send again only if the phone still has something new.
+4. A chat has one `id` on both devices. To share a phone chat, send `chats.put` without `base` and with that chat's own id. If the PC
+   already syncs it, that is a conflict; if the owner hasn't chosen it there, the PC answers `denied` and changes nothing.
+
+What travels is the finished conversation on screen: the owner's messages and the replies. A file is only named, as `[file: name]`
+at the end of its message. Thinking, tool calls and results, instructions, project files, comparisons, notes and a reply that is
+still running stay on their device. Tasks and temporary chats can't be chosen.
+
+- A message keeps its `id` on both sides. The text of a known message may change, its role may not.
+- If a phone sends a new path against the current revision, the PC shows it and keeps its previous path behind the version arrows.
+- If both sides changed, the phone compares the new PC view with the last shared title and digest. A rename on one side and a
+  message edit on the other can travel together. A new tail that extends the other side's messages needs no copy.
+- If adopting the PC path would displace phone edits, or the titles changed in different ways, the phone keeps the PC version
+  in the chosen chat and saves the phone version as a separate chat labeled **Sync conflict · Phone copy**. Both saves must
+  succeed together. The copy has a fresh id and stays on the phone until explicitly chosen. Its label clears on rename.
+  The label and the phone's local spending records never travel in `chats.put`. A retry uses the fresh PC revision.
+- `hidden: true` means the PC replaced something that looks like a key with `[hidden]`. If you have that message, keep your own text.
+  Sending the hidden form back changes nothing on the PC.
+- `busy` means a reply is running in that chat on the PC. Try again after the next event.
+- `not-found` for a chat with a `base` means the owner stopped syncing or deleted it. Keep the phone's copy and stop sending it.
+  Deleting a chat on one device never deletes it on the other.
+- Limits: 50 chats, 2,000 messages and 3,000,000 bytes of messages in a chat, 200,000 characters in a message, 100 in a title. The PC leaves a longer
+  chat out of the list.
+
+Every paired phone that turned sync on sees the same chosen chats. `test/fixtures/chat-sync-v1.json` holds one example that the
+tests of both apps read.
+
 ## Differences from the product spec
 
 The product spec suggested WebSocket on port 18812 and a maintained Noise library. Version 1 uses length-prefixed TCP frames instead, because WebSocket adds nothing on a direct link and the Android app then needs no HTTP library. It uses port 18813 so it can run next to the Python companion on 18812. Noise IK is implemented on Node's built-in X25519, AES-GCM and SHA-256 and is checked against the published cacophony test vector (`test/fixtures/noise-ik-vector.json`); the Android client is checked against the same vector.
@@ -198,7 +252,7 @@ The phone can see and control the desktop task fleet through the same paired, en
 | `fleet.startCappedText` | `goal`, `model`, `provider?`, `title?` as above; required numeric `spendCapUsd` (US$0.01–1000) | A text-only task with the same Fleet access and start rate limit. No folder, page or additional permissions. Older PCs return `unsupported`. Never retry as `fleet.start`. |
 | `fleet.startShared` | `goal`, `model`, `provider?`, `title?` as above, `folder`, `folderName`, `maxTurns?`, `budgetHours?`, `spendCapUsd?` (US$0.01 to 1000) | A new task in the explicitly selected shared folder. See below. |
 | `fleet.control` | `task` (id), `action`: `pause`, `resume` or `stop` | `{}` |
-| `fleet.steer` | `task` (id), `text` (up to 2000 characters) | `{}`. The task reads the guidance on its next turn and keeps it in its instructions, as when it is added on the desktop. Refused with `denied` and a plain reason when the task has ended, is waiting for an answer, or already has five unread notes. Older desktops answer `unsupported`. |
+| `fleet.steer` | `task` (id), `text` (up to 2000 characters) | `{}`. The desktop queues the note. A worker that accepts live guidance gets it during the active turn. Otherwise it waits for the next turn. The reply confirms queuing, not delivery. Refused with `denied` and a plain reason when the task has ended, is waiting for an answer, or already has five unread notes. Older desktops answer `unsupported`. |
 | `fleet.decide` | `task` (id), `approval` (id), `approve` (true or false), `confirmRisk?` | `{}`. Answers one request of a running agent. See [below](#answering-a-fleet-agent). |
 | `fleet.answer` | `task` (id), `questionRevision` (id), `text` (up to 4000 characters) | `{}`. One explicit answer for the current question. A missing, stale or already used revision returns `denied`. |
 
@@ -250,7 +304,7 @@ and page body, so put no private information in the title or goal.
 
 ### Tasks from a goal plan
 
-A task started by **Plan a goal** on the PC is listed only when its project folder is shared.
+A task started by **Plan** on the PC is listed only when its project folder is shared.
 Its view adds `plan`: `{ "id": "<plan id>", "number": 2, "total": 3 }`. The project path,
 task folder and commit stay on the PC. Group by `plan.id` and sort by `number`. The phone can
 pause, resume, guide and answer each task as usual. Stopping a running plan task stops the whole
@@ -372,6 +426,9 @@ To send work back, use `action: "send-back"` with a `note` (up to 500 characters
 `undone: true` means the owner took applied work out of their branch again, on the PC. `phase` stays `applied`, so apps
 that don't know the field keep working, and `log` ends with a decision of the kind `undone`. Say that the work was undone
 instead of applied. Older PCs never send it. A phone can't start or approve an undo: there is no request or action for it.
+
+`log` can hold `branch-pushed`, `pull-opened` and `pull-updated` when the owner published a finished run on GitHub from the PC.
+`detail` then has the repository or the address. A phone can't publish: there is no request or action for it.
 
 After a disconnect, read the run again. Never resend an action automatically. Local paths and worker notes
 stay on the PC, and so do changes while `canReview` is missing. A phone can't start a run, approve a

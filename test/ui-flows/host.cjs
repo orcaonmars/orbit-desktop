@@ -6,20 +6,32 @@ if (process.argv.includes('--flow=pictures')) { const fixed = Date.parse(require
 const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
 const { resolve, relative, extname, isAbsolute } = require('node:path');
-const { CanvasPreviews, diagramPage, diagramSample, diagramScript, fixtureData, encodeChatCode, decodeChatBackup, mergeChats, ComposerDrafts, decodeHistory, restoreFollowUps, returnFollowUp, sentByHand, setQueue, takeFollowUp } = require('../../.cache/ui-flows/codec.cjs');
+const { closeSession, contextMenu, messageMenu, CanvasPreviews, visualPage, diagramPage, diagramSample, drawingScript, fixtureData, encodeChatCode, decodeChatBackup, mergeChats, ComposerDrafts, decodeHistory, restoreFollowUps, returnFollowUp, sentByHand, changeQueue, takeFollowUp, currentTurn, undoneChanges } = require('../../.cache/ui-flows/codec.cjs');
 const { longChat } = require('./long-chat.cjs');
 const { diagramChats } = require('./diagram-chats.cjs');
+const { listen, visualChats } = require('./visual-chats.cjs');
 const demoPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AP/MAP8HZALLHq9xLwAAAABJRU5ErkJggg==', 'base64');
 const root = resolve(__dirname, '../../dist/ui');
 const fresh = () => ({firstRun:true, theme:'dark', connections:[], threads:[], prompts:[], personas:[], whatsNew:{available:false, show:false}});
 const state = fresh();
 const phone = {available:true,enabled:true,listening:true,hosts:['127.0.0.1'],port:19881,devices:[],folders:[]};
-const stats = {calls:[], clipboard:'', network:[], languages:[], phoneCode:'', quickQuestions:[]};
+const stats = {calls:[], clipboard:'', network:[], languages:[], phoneCode:'', quickQuestions:[], files:[]};
 const flow = process.argv.find(value => value.startsWith('--flow='))?.slice('--flow='.length);
 if (flow === 'long-chat') {
   state.firstRun = false;
   state.threads = [longChat()];
 }
+if (flow === 'context-menu' || flow === 'shortcuts' || flow === 'modes' || flow === 'approvals' || flow === 'plans' || flow === 'changes') {
+  state.firstRun = false;
+  state.threads = [{id:'garden',title:'Garden plan',updated:1,mode:'chat',steps:[],messages:[
+    {id:'asked',role:'user',status:'done',text:'What grows in **shade**?',attachments:[{id:'c'.repeat(32),kind:'image',name:'Garden.png',size:90,mime:'image/png',width:1,height:1}]},
+    {id:'answered',role:'assistant',status:'done',text:'Plant **ferns** first.\n\n- [Fern guide](https://example.com/ferns)'}]}];
+}
+if (flow === 'approvals') state.threads.push(...[['tests','Run the tests','npm test',[]],['lint','Check the style','npm run lint',[]],['build','Clear the build','Remove-Item build -Recurse',['Deletes folders and everything inside them']]].map(([id,title,command,risks])=>({
+  id,title,updated:2,mode:'act',workspace:'C:/Harbor',workspaceId:'1:2',steps:[{id:id+'-step',name:'run_command',shell:true,status:'pending',callId:id+'-call',params:{command},risks,standing:id==='lint'}],
+  messages:[{id:id+'-asked',role:'user',status:'done',text:'Go on'},{id:id+'-call-turn',role:'assistant',status:'done',text:'The next step.',toolCalls:[{id:id+'-call',name:'run_command',arguments:'{}'}]}]})));
+if (flow === 'modes') state.threads.push({id:'harbor',title:'Harbor survey',updated:2,mode:'plan',workspace:'C:/Harbor',workspaceId:'1:2',steps:[],messages:[]},{id:'boat',title:'Boat trip',updated:1,mode:'chat',steps:[],messages:[{id:'boat-asked',role:'user',status:'done',text:'Where to?'}]});
+if (flow === 'shortcuts') state.threads.push(...['Museum notes','Boat trip'].map(title=>({id:title,title,updated:1,mode:'chat',steps:[],messages:[{id:title+'-asked',role:'user',status:'done',text:'Where to?'}]})));
 if (flow === 'summary-locale') {
   const text='The museum visit starts in the courtyard.';
   state.firstRun=false;
@@ -37,15 +49,16 @@ if (flow === 'backup-import') {
       messages:[{id:'tickets-question',role:'user',text:'When is the next tour?'}]},
   ];
 }
-if (flow === 'diagrams') Object.assign(state,fixtureData('dark','canvas-diagram'),{firstRun:false,whatsNew:{available:false,show:false}},{threads:diagramChats(diagramSample)});
-const paidFlow = ['double-send','create-fails','queue-save-failure','queue-returned'].includes(flow);
+if (flow === 'diagrams') Object.assign(state,fixtureData('dark','canvas-diagram'),{firstRun:false,whatsNew:{available:false,show:false}},{threads:[...visualChats, ...diagramChats(diagramSample)]});
+const paidFlow = ['double-send','create-fails','queue-save-failure','queue-returned','queue'].includes(flow);
+let stopReply;
 if (paidFlow) {
   state.firstRun = false;
   state.activeConnection = 'museum';
   state.connections = [{id:'museum',name:'Museum local',kind:'lmstudio',model:'Museum fixture',url:'http://127.0.0.1:1234/v1'}];
 }
-if (flow === 'queue-save-failure' || flow === 'queue-returned') state.threads = [{id:'tour',title:'Museum tour',updated:1,mode:'chat',connectionId:'museum',model:'Museum fixture',steps:[],
-  queued:['Which room has the sundial?'],
+if (['queue-save-failure','queue-returned','queue'].includes(flow)) state.threads = [{id:'tour',title:'Museum tour',updated:1,mode:'chat',connectionId:'museum',model:'Museum fixture',steps:[],
+  ...(flow === 'queue' ? {} : { queued:['Which room has the sundial?'] }),
   messages:[{id:'q',role:'user',text:'Where is the map?'},{id:'a',role:'assistant',text:'The map is by the entrance.',status:'done'}]}];
 let releaseCreate;
 const createGate = new Promise(resolve => { releaseCreate = resolve; });
@@ -69,11 +82,12 @@ const register = (name, fn) => ipcMain.handle('orbit:' + name, (event,...args) =
   return fn(...args);
 });
 const handle = (name, fn) => register(name, (...args) => ({ok:true,value:fn(...args)}));
+handle('viewing', () => undefined);
 // The queue and drafts are the app's own code on an in-memory disk. Each opening after the first reads that disk again.
 const disk = {history:'',drafts:'{"chats":[],"quick":""}'};
 let drafts;
 const save = async () => { disk.history = JSON.stringify(state); };
-if (flow === 'queue-returned') {
+if (flow === 'queue-returned' || flow === 'queue') {
   register('initial',async ()=>{
     if (disk.history) Object.assign(state,decodeHistory(disk.history).data);
     drafts = new ComposerDrafts(state,async text=>{disk.drafts=text;},error=>{throw error;});
@@ -108,11 +122,83 @@ if (flow === 'backup-import') register('importBackup',async ()=>{
 });
 handle('interfaceLanguage',locale=>{assert.ok(['en','zh-CN'].includes(locale));stats.languages.push(locale);});
 handle('updateReady',()=>false);
+handle('removeOnClose',()=>undefined);
+handle('allowed',()=>({grants:[],offers:[]}));
+if (flow === 'approvals') {
+  stats.decided = [];
+  handle('gitChanges', () => ({ repository: false, files: [] }));
+  handle('decideTool', (id, stepId, yes, note, confirmed) => {
+    const thread = state.threads.find(item => item.id === id), step = thread.steps.find(item => item.id === stepId);
+    stats.decided.push([id, yes, confirmed, note ?? null]);
+    Object.assign(step, { status: yes ? 'approved' : 'rejected', decision: yes ? 'once' : 'no' });
+    thread.messages.push({ id: id + '-result', role: 'tool', status: 'done', toolId: step.callId, text: 'Result' });
+    return thread;
+  });
+  const allowed = { grants: [], offers: [] }, tell = () => window.webContents.send('orbit:allowed', allowed);
+  handle('allowInProject', (id, stepId) => {
+    const thread = state.threads.find(item => item.id === id), step = thread.steps.find(item => item.id === stepId);
+    stats.decided.push([id, 'project']);
+    Object.assign(step, { status: 'approved', decision: 'project' });
+    thread.messages.push({ id: id + '-result', role: 'tool', status: 'done', toolId: step.callId, text: 'Result' });
+    allowed.grants = [{ id: 'g', folderId: thread.workspaceId, folder: thread.workspace, command: step.params.command, granted: 1, used: 1 }];
+    allowed.offers = [thread.workspaceId];
+    tell();
+    return thread;
+  });
+  handle('removeGrant', id => { stats.decided.push(['removed', id]); allowed.grants = []; tell(); });
+  handle('dismissEditOffer', id => { stats.decided.push(['dismissed', id]); allowed.offers = []; tell(); });
+}
+if (flow === 'changes') {
+  stats.undone = [];
+  state.connections = [{ id: 'museum', name: 'Museum local', kind: 'lmstudio', model: 'Museum fixture', url: 'http://127.0.0.1:1234/v1' }];
+  state.activeConnection = 'museum';
+  const before = Array.from({ length: 20 }, (_, line) => 'Page ' + line + '\n').join('');
+  const step = (id, path, before, after) => ({ id, name: 'edit_file', params: { path }, callId: id, status: 'approved', checkpoint: true, output: 'Updated ' + path + '.', turn: 'ask', changes: [{ path, before, after }] });
+  state.threads.push({ id: 'tides', title: 'Tide pages', updated: 9, mode: 'act', workspace: 'C:\\Orbit\\guide', workspaceId: '1:2',
+    steps: [step('one', 'guide.md', before, before.replace('Page 2\n', 'Page two\n').replace('Page 15\n', 'Page fifteen\n')), step('two', 'new.md', null, 'Tides\n')],
+    messages: [{ id: 'ask', role: 'user', status: 'done', text: 'Correct the pages' }, ...['one', 'two'].map(id => ({ id: id + '-done', role: 'tool', toolId: id, status: 'done', text: 'Updated.' })), { id: 'end', role: 'assistant', status: 'done', text: 'Both pages are right.' }] });
+  handle('gitChanges', () => ({ repository: false, files: [] }));
+  handle('undoWork', (id, choice) => {
+    const thread = state.threads.find(item => item.id === id), turn = currentTurn(thread.messages);
+    stats.undone.push([id, choice]);
+    const changes = undoneChanges(thread.steps, turn, choice);
+    thread.steps = [...thread.steps, { id: 'undo-' + thread.steps.length, name: 'restore', params: {}, status: 'approved', checkpoint: true, output: 'Restored.', turn, changes }];
+    return thread;
+  });
+}
+if (flow === 'plans') {
+  stats.plans = [];
+  state.connections = [{ id: 'museum', name: 'Museum local', kind: 'lmstudio', model: 'Museum fixture', url: 'http://127.0.0.1:1234/v1' }];
+  state.activeConnection = 'museum';
+  const plan = 'The guide has no tides.\n\n1. Read `guide.md`.\n2. Add the tides. (after 1)\n\nNothing else changes.';
+  state.threads.push(...['First', 'Second'].map((name, index) => ({ id: 'plan-' + index, title: name + ' visit', updated: 5 - index, mode: 'plan', workspace: 'C:\\Orbit\\guide', workspaceId: '1:2', steps: [],
+    messages: [{ id: 'ask-' + index, role: 'user', status: 'done', text: name + ' visit' }, { id: 'reply-' + index, role: 'assistant', status: 'done', text: plan }] })));
+  handle('gitChanges', () => ({ repository: false, files: [] }));
+  handle('startAct', (id, revision, choice) => {
+    stats.plans.push([id, revision, choice]);
+    const thread = state.threads.find(item => item.id === id);
+    thread.messages.push({ id: id + '-go', role: 'user', status: 'done', text: (choice.text ? 'I changed the plan and accept it as follows.' : 'I accept the following plan.') + ' Propose the first step.\n\n' + (choice.text ?? plan) }, { id: id + '-end', role: 'assistant', status: 'done', text: 'Working on it.' });
+    return Object.assign(thread, { mode: 'act' });
+  });
+}
+if (flow === 'modes') {
+  const task = id => state.threads.find(thread => thread.id === id);
+  stats.chips = [];
+  handle('gitChanges', () => ({ repository: false, files: [] }));
+  handle('setMode', (id, mode) => { stats.chips.push(mode); return Object.assign(task(id), { mode }); });
+  handle('setAccess', (id, level) => { stats.chips.push(level); const policy = level === 'edit' ? { edit_file: 'allow', write_file: 'allow' } : {}; return level === 'full' ? task(id) : Object.assign(task(id), { options: { policy } }); });
+}
+if (flow === 'shortcuts') {
+  handle('rename',(id,title)=>Object.assign(state.threads.find(thread=>thread.id===id),{title}));
+  handle('remove',id=>{state.threads=state.threads.filter(thread=>thread.id!==id);});
+}
 handle('phoneStatus',()=>phone);
 handle('ollamaStatus',()=>({state:'running',models:['Museum fixture']}));
 handle('probeLocal',()=>['Museum fixture']);
+handle('localContext',()=>undefined);
 // Closing Settings resets the preview. This offline fixture never enables Drive.
 handle('driveEnable',enabled=>{assert.equal(enabled,false);});
+handle('driveAllowed',remove=>{assert.equal(remove,undefined);return [];});
 handle('testConnection',(connection,key)=>{ assert.equal(connection.model,'Museum fixture'); assert.ok(!key); return 'The in-process model is ready.'; });
 handle('saveConnection',(connection,key)=>{ assert.ok(!key); assert.ok(['lmstudio','ollama'].includes(connection.kind)); const next={...connection,id:'museum'}; state.connections=[next]; state.activeConnection=next.id; state.firstRun=false; return next; });
 if (paidFlow) {
@@ -132,18 +218,31 @@ if (paidFlow) {
     // A missing connection or folder, or a file that is too large, stops a follow-up before it leaves the queue.
     if (flow === 'queue-returned' && options.fromQueue) return {ok:false,error:'Choose a workspace folder first.'};
     if (options.fromQueue) takeFollowUp(thread,text); else sentByHand(thread,text);
+    if (flow === 'queue') {
+      stats.texts = [...stats.texts ?? [], text];
+      // A long reply runs until it is stopped; every other one comes at once.
+      const cancelled = text === 'Tell me about the hall.' && await new Promise(resolve => { stopReply = () => resolve(true); });
+      thread.messages.push({id:'question-'+stats.texts.length,role:'user',text},{id:'answer-'+stats.texts.length,role:'assistant',text:cancelled ? 'The hall has' : 'Answer to: '+text,status:cancelled ? 'cancelled' : 'done'});
+      await save();
+      return {ok:true,value:thread};
+    }
     thread.messages=[{id:'question-'+id,role:'user',text},{id:'answer-'+id,role:'assistant',text:'The sundial is in room 7.',status:'done'}];
     await save();
     return {ok:true,value:thread};
   });
-  register('setQueued',async (id,values)=>{setQueue(state.threads.find(t=>t.id===id),values); await save(); return {ok:true};});
+  register('stop',async ()=>{stopReply?.(); return {ok:true};});
+  register('changeQueue',async (id,change,value)=>{const thread=state.threads.find(t=>t.id===id); if (changeQueue(thread,change,value)) stopReply?.(); await save(); return {ok:true,value:{queued:thread.queued,queueHeld:thread.queueHeld}};});
   register('returnQueued',async (id,value,draft)=>{
-    if (flow === 'queue-returned') await returnFollowUp(state.threads.find(t=>t.id===id),value,draft,drafts,save,()=>false);
-    return {ok:true};
+    if (flow !== 'queue-save-failure') await returnFollowUp(state.threads.find(t=>t.id===id),value,draft,drafts,save,()=>false);
+    const {queued,queueHeld}=state.threads.find(t=>t.id===id);
+    return {ok:true,value:{queued,queueHeld}};
   });
 } else {
-handle('create',mode=>{assert.equal(mode,'chat'); const thread={id:'tour',title:'Museum tour',updated:1,mode,messages:[],steps:[],connectionId:'museum',model:'Museum fixture'}; state.threads=[thread]; return thread;});
-handle('send',(id,text,options)=>{const thread=state.threads.find(t=>t.id===id); assert.ok(thread); assert.deepEqual(options.uploads,[]); assert.equal(text,'Which room has the sundial?');
+handle('create',mode=>{if (flow === 'modes') { const made={id:'made-'+state.threads.length,title:'New '+mode,updated:Date.now(),mode,messages:[],steps:[]}; state.threads.unshift(made); return made; } assert.equal(mode,'chat'); const thread={id:'tour',title:'Museum tour',updated:1,mode,messages:[],steps:[],connectionId:'museum',model:'Museum fixture'}; state.threads=[thread]; return thread;});
+handle('send',(id,text,options)=>{const thread=state.threads.find(t=>t.id===id); assert.ok(thread); assert.deepEqual(options.uploads,[]);
+  if (text.startsWith('This diagram can’t be drawn.')) { thread.messages.push({id:'fix',role:'user',text},{id:'fixed',role:'assistant',status:'done',text:'```mermaid\nflowchart LR\n  A[Start] --> B\n```'}); return thread; }
+  if (flow === 'diagrams' || flow === 'plans' || flow === 'changes') { thread.messages.push({id:'more-'+thread.messages.length,role:'user',text},{id:'done-'+thread.messages.length,role:'assistant',status:'done',text:'Here is more.'}); return thread; }
+  assert.equal(text,'Which room has the sundial?');
   thread.messages.push({id:'question',role:'user',text},{id:'answer',role:'assistant',text:'The sundial is in room 7.',status:'complete'}); return thread;});
 }
 handle('profiles', ()=> ({current:'main',profiles:[{id:'main',name:''}]}));
@@ -180,16 +279,28 @@ register('quickSend', async input => {
   ]}};
 });
 handle('fleetSnapshot',()=>({now:1,concurrency:3,keys:[],tasks:[],totals:{keys:0,ready:0,cooling:0,requests:0,tokens:0,rateLimits:0,running:0,queued:0}}));
-handle('mcpStatus',()=>({servers:[],policies:{}}));
+handle('mcpStatus',()=>({servers:[],problems:[],policies:{}}));
 // The app's own preview store, page and policy, with the script from the build.
 const previews = new CanvasPreviews();
-register('previewDiagram',async source=>{
+register("previewDiagram",async (source,kind)=>{
   // Mermaid stops itself on large work, so a script that never ends stands in for one that doesn't.
-  const {body,csp}=diagramPage(source,source.includes('Never finishes') ? 'for(;;);' : await diagramScript(resolve(__dirname,'../../dist/diagram')));
+  const {body,csp}=diagramPage(source,source.includes('Never finishes') ? 'for(;;);' : await drawingScript(kind === "chart" ? "chart" : "diagram",resolve(__dirname,"../../dist")));
   return {ok:true,value:previews.add(body,csp)};
 });
+register("previewVisual",async (html,libraries)=>{
+  const {body,csp}=await visualPage(html,libraries,resolve(__dirname,"../../dist"));
+  return {ok:true,value:previews.add(body,csp)};
+});
+// The names a real save dialog would return. Making the files is tested by scripts/document-e2e.mjs.
+handle('proposeDocument',(text,format,title)=>{stats.files.push([text,format,title]);return {id:'file-'+stats.files.length,path:'D:\\MuseumDemo\\file.'+format};});
+handle('proposeChatExport',(id,format)=>{stats.files.push([id,format]);return {id:'file-'+stats.files.length,path:'D:\\MuseumDemo\\chat.'+format};});
+handle('decideSave',(id,approved)=>{stats.files.push([id,approved]);});
 handle('releaseCanvas',id=>previews.delete(id));
+handle('artifactEdit',(id,key,source)=>{const thread=state.threads.find(t=>t.id===id); thread.artifactEdits={...thread.artifactEdits,[key]:source}; return source;});
 handle('copy',text=>{stats.clipboard=text;});
+// A native menu can't be clicked from a test. The flow reads its items and says which one is chosen.
+handle('messageMenu',request=>{let chosen; const items=messageMenu(request,choice=>{chosen=choice;}); stats.menu=items.map(item=>item.label??'-'); items.find(item=>item.label===stats.choose)?.click(); return chosen;});
+handle('fork',id=>{const copy={...state.threads.find(t=>t.id===id),id:'copy',title:'Garden plan copy'}; state.threads.unshift(copy); return copy;});
 // Record a mistaken start even if the renderer catches the rejected call. Never launch a task.
 handle('fleetStartGoal',()=>{throw new Error('A preview tried to start a task');});
 handle('fleetPickWorkspace',kind=>{assert.equal(kind,'plan');return 'D:\\MuseumDemo';});
@@ -203,6 +314,7 @@ handle('quickDropSnip',()=>undefined);
 app.flowProbe = {
   releaseCreate:()=>releaseCreate(),
   stats:()=>structuredClone(stats),
+  choose:label=>{stats.choose=label;stats.menu=undefined;},
   takeNetwork:()=>stats.network.splice(0),
   threadSnapshot:()=>structuredClone(state.threads),
   async finishPick(choice) {
@@ -265,7 +377,7 @@ if (flow === 'picture') {
     const thread=state.threads.find(item=>item.id===id), number=stats.pictures.push(request);
     const {model,shape,detail,prompt}=request, picture={model,shape,detail};
     thread.messages=[{id:'asked',role:'user',status:'done',text:prompt,displayOnly:true},{id:'picture-'+number,role:'assistant',text:'',displayOnly:true,model,provider:'OpenAI',picture,
-      ...(number===1 ? {status:'error',error:'The service refused to make this picture. Describe it differently, then try again.'}
+      ...(number===1 ? {status:'error',error:'The provider refused to make this picture. Describe it differently, then try again.'}
         : {status:'done',usage:{input:10,output:1132,total:1142,estimatedUsd:.03401},attachments:[{id:'b'.repeat(32),kind:'image',name:'Picture.png',size:90000,mime:'image/png',width:1536,height:1024}]})}];
     return thread;
   });
@@ -274,7 +386,7 @@ const scenes = flow === 'accessibility' || flow === 'pictures';
 const sceneHost = {
   app, state, phone,
   replace:(name,fn)=>{ ipcMain.removeHandler('orbit:'+name); register(name, async (...args)=>{ try { return {ok:true,value:await fn(...args)}; } catch(error) { return {ok:false,error:error.message}; } }); },
-  send:(name,value)=>window.webContents.send('orbit:'+name,value),
+  send:(name,...values)=>window.webContents.send('orbit:'+name,...values),
 };
 if (scenes) require('./accessibility-host.cjs')(sceneHost);
 if (flow === 'pictures') require('./pictures-host.cjs').scenes(sceneHost);
@@ -286,6 +398,8 @@ app.commandLine.appendSwitch('disable-background-networking');
 protocol.registerSchemesAsPrivileged([{scheme:'orbit',privileges:{standard:true,secure:true,supportFetchAPI:true}},{scheme:'orbit-file',privileges:{standard:true,secure:true}},{scheme:'orbit-preview',privileges:{standard:true,secure:true}}]);
 app.whenReady().then(async()=>{
   const ses=session.fromPartition('ui-flow');
+  await closeSession(app, ses);
+  if (state.threads?.some(thread => thread.title === 'Ways out')) await listen(state.threads, stats);
   ses.setPermissionRequestHandler((_w,_p,answer)=>answer(false));
   ses.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*','ws://*/*','wss://*/*']}, (request,next)=>{stats.network.push(new URL(request.url).origin);next({cancel:true});});
   ses.protocol.handle('orbit',async request=>{const url=new URL(request.url); if(url.host!=='app')return new Response(null,{status:404});
@@ -294,12 +408,13 @@ app.whenReady().then(async()=>{
     const type={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'}[extname(file)]??'application/octet-stream';
     try{return new Response(await readFile(file),{headers:{'Content-Type':type}});}catch{return new Response(null,{status:404});}});
   ses.protocol.handle('orbit-preview',request=>previews.handle(request.url,request.method));
-  ses.protocol.handle('orbit-file',request=>flow === 'picture' ? new Response(kite,{headers:{'Content-Type':'image/svg+xml'}}) : flow === 'pictures' ? require('./pictures-host.cjs').photo(new URL(request.url).pathname) : new URL(request.url).pathname==='/sample.thumb.jpg'
+  ses.protocol.handle('orbit-file',request=>flow === 'picture' ? new Response(kite,{headers:{'Content-Type':'image/svg+xml'}}) : flow === 'pictures' ? require('./pictures-host.cjs').photo(new URL(request.url).pathname) : flow === 'context-menu' || new URL(request.url).pathname==='/sample.thumb.jpg'
     ? new Response(demoPng,{headers:{'Content-Type':'image/png'}})
     : new Response(null,{status:404}));
   window=new BrowserWindow({width:1280,height:840,show:true,webPreferences:{session:ses,contextIsolation:true,sandbox:true,nodeIntegration:false,preload:resolve(__dirname,'../../dist/preload/index.cjs')}});
   // Several accessibility windows share a screen. A covered window would otherwise draw one frame a second.
   if (scenes) window.webContents.setBackgroundThrottling(false);
+  window.webContents.on('context-menu',(_event,params)=>{stats.menu=contextMenu(params,true,{}).map(item=>item.label??'-');});
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   window.webContents.on('will-navigate',event=>event.preventDefault());
   window.webContents.on('will-frame-navigate',event=>{if(event.isMainFrame||!previews.has(event.url))event.preventDefault();});

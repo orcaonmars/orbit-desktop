@@ -1,10 +1,11 @@
-import { useSyncExternalStore } from 'react';
 import { subscribeLocale, localeVersion } from './locale';
 import * as en from './locales/en';
 import { message as uiText } from './locale';
-import { lazy, memo, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { lazy, memo, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Options } from 'react-markdown';
 import { answerLink } from '../answer-links';
+import { drawingKind } from '../drawing-kind';
+import { visualFence } from '../visual';
 import type { Attachment } from '../shared';
 import { linkPhotos, type PhotoLinks } from './photo-links';
 import { streamingBlocks } from './streaming';
@@ -20,14 +21,16 @@ const paths = {
   fleet: 'M8 9l4-3m4 1 1 6m-3 3-6-3M9 11a3 3 0 1 1-6 0 3 3 0 0 1 6 0M18 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M21 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
   controls: 'M3 7h4m5 0h9M3 17h9m5 0h4M12 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M17 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
   sidebar: 'M3 5h18v14H3zM9 5v14M6 9v6', left: 'm14 6-6 6 6 6', right: 'm10 6 6 6-6 6',
-  share: 'M13 3h8v8m0-8L10 14m8-1v8H3V6h8', canvas: 'M3 5h18v14H3zM14 5v14',
-  temporary: 'M10 3.2a9 9 0 0 1 4 0m2.4 1a9 9 0 0 1 2.9 2.9m1 2.4a9 9 0 0 1 0 4.9m-1 2.4a9 9 0 0 1-2.9 2.9m-2.4 1a9 9 0 0 1-4 0m-2.4-1a9 9 0 0 1-2.9-2.9m-1-2.4a9 9 0 0 1 0-4.9m1-2.4a9 9 0 0 1 2.9-2.9',
+  share: 'M12 15V3m-4 4 4-4 4 4M8 10H5v11h14V10h-3', canvas: 'M3 5h18v14H3zM14 5v14',
+  temporary: 'M4 4l16 16M9.6 5.5a9.7 9.7 0 0 1 2.4-.3c5 0 8 4 9 6.8a12.6 12.6 0 0 1-2.4 3.7M6.3 7.5A12.6 12.6 0 0 0 3 12c1 2.8 4 6.8 9 6.8a9.4 9.4 0 0 0 4.3-1M10 10a2.8 2.8 0 0 0 4 4',
   microphone: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6',
   speak: 'M3 9h4l5-4v14l-5-4H3zm12 0a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12',
   retry: 'M20 6v5h-5m4.5-1a7.5 7.5 0 1 0-1.2 6.4',
   edit: 'm4 16 12-12 4 4L8 20H4zm10-10 4 4',
   rewind: 'M4 6v5h5m-4.5-1a7.5 7.5 0 1 1 1.2 6.4',
   keyboard: 'M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10',
+  warning: 'M12 4 2.8 20h18.4zM12 10v4m0 3h.01',
+  star: 'm12 4 2.5 5.1 5.5.8-4 3.9 1 5.5-5-2.6-5 2.6 1-5.5-4-3.9 5.5-.8z',
   plus: 'M12 5v14M5 12h14', task: 'M7 6h13M7 12h13M7 18h13M3 6h.01M3 12h.01M3 18h.01',
   search: 'm20 20-4.4-4.4M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z', chat: 'M4 5h16v11H9l-5 4V5Z',
   gear: 'M10 3h4l1 3 2 1 3-.5 2 3.5-2 2v1.5l2 2-2 3.5-3-.5-2 1-1 2.5h-4l-1-2.5-2-1-3 .5-2-3.5 2-2V12l-2-2 2-3.5 3 .5 2-1zM15 12a3 3 0 1 0-6 0 3 3 0 0 0 6 0Z',
@@ -45,42 +48,75 @@ export function iconName(value: string): IconName {
 export function Icon({ name, size = 19 }: { name: IconName; size?: number }) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>;
 }
+
+/** The foot of the sidebar when it has no name to show. */
+export function SettingsRow({ open }: { open: () => void }) {
+  return <button type="button" className="sidebar-row" onClick={open}><Icon name="gear" size={18}/><span>{uiText(en.settings)}</span></button>;
+}
+
+/** The drawings in docs/brand/source: micro.svg below 24 px, app.svg from there. */
 export function Mark({ size = 22, orbiting = false }: { size?: number; orbiting?: boolean }) {
-  return <span className="mark"><svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none">
+  const small = size < 24;
+  return <span className="mark"><svg aria-hidden="true" width={size} height={size} viewBox={orbiting ? '0 0 24 24' : small ? '0 0 16 16' : '24 24 60 60'} fill="none">
     {orbiting ? <>
-      <circle cx="12" cy="12" r="8.25" stroke="currentColor" strokeWidth="1.75"/>
-      <g className="orbit-dot"><circle cx="16.125" cy="4.855" r="2.4" fill="currentColor"/></g>
+      <g transform="rotate(-30 12 12)">
+        <ellipse className="orbit-line" cx="12" cy="12" rx="9.6" ry="4"/>
+        <g className="orbit-across"><g className="orbit-dot"><circle cx="12" cy="12" r="2.4" fill="currentColor"/></g></g>
+      </g>
     </> : <>
-      <path d="M11.5 3.6a8.4 8.4 0 1 0 8.9 8.9" stroke="var(--text)" strokeWidth="4.6" strokeLinecap="round"/>
-      <path d="M3 16.5 1.6 22.4 8 21Z" fill="var(--text)"/>
-      <circle cx="18.2" cy="5.8" r="3.25" fill="currentColor"/>
+      <path d={small ? 'M5.57 6.57A6.5 2.9 -28 1 0 12.75 4.69' : 'M46.44 43.95A30 12.5 -30 1 0 73.39 35.6'}
+        stroke="var(--text)" strokeWidth={small ? 1.5 : 4.5} strokeLinecap="round"/>
+      {small ? <circle cx="9" cy="5" r="2" fill="currentColor"/> : <circle cx="59.32" cy="37.85" r="6" fill="currentColor"/>}
     </>}
   </svg></span>;
 }
 
-export function OrbitIndicator({ writing = false, size = 22 }: { writing?: boolean; size?: number }) {
-  return <span className="orbit-indicator" role="status" aria-label={writing ? uiText(en.orbit_is_writing) : uiText(en.thinking)}>
+/** Every mark that could turn. Only the first one does, so a window never has two moving at once. */
+const turning: object[] = [];
+const turns = new Set<() => void>();
+// Nothing turns behind another window or in the tray.
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.documentElement.toggleAttribute('data-unseen', document.hidden));
+const onTurn = (tell: () => void) => { turns.add(tell); return () => { turns.delete(tell); }; };
+
+export function OrbitIndicator({ writing = false, size = 22, quiet, first }: { writing?: boolean; size?: number; quiet?: boolean;
+  /** Turns even when another mark was here before it. */
+  first?: boolean }) {
+  const [self] = useState(() => ({}));
+  useLayoutEffect(() => {
+    if (first) turning.unshift(self); else turning.push(self);
+    turns.forEach(tell => tell());
+    return () => { turning.splice(turning.indexOf(self), 1); turns.forEach(tell => tell()); };
+  }, []);
+  const rests = useSyncExternalStore(onTurn, () => turning.length > 0 && turning[0] !== self, () => false);
+  return <span className={'orbit-indicator' + (rests ? ' rests' : '')} role={quiet ? 'img' : 'status'} aria-label={writing ? uiText(en.orbit_is_writing) : uiText(en.thinking)}>
     <Mark size={size} orbiting/><span className="orbit-fallback" aria-hidden="true">{writing ? uiText(en.writing) : uiText(en.thinking)}</span>
   </span>;
 }
 
-function CopyButton({ read, label, name }: { read: () => string; label: string; name?: string }) {
-  const [copied, setCopied] = useState(false);
+/** Copies, then says on the button itself for a moment how it went. */
+export function useCopied(write: () => Promise<{ ok: boolean }>, after?: () => void) {
+  const [state, setState] = useState<{ ok: boolean }>();
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(timer.current), []);
   async function copy() {
-    if (!(await window.orbit.copy(read())).ok) return;
-    setCopied(true);
+    const { ok } = await write().catch(() => ({ ok: false }));
+    setState({ ok });
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied(false), 1500);
+    timer.current = setTimeout(() => { setState(undefined); if (ok) after?.(); }, 1500);
   }
+  const copied = state && uiText(state.ok ? en.copied : en.not_copied);
+  return { copied, icon: state?.ok ? 'check' : state ? 'close' : 'copy', copy } as const;
+}
+
+export function CopyButton({ read, label, name }: { read: () => string; label: string; name?: string }) {
+  const { copied, icon, copy } = useCopied(() => window.orbit.copy(read()));
   // The accessible name says what is copied and stays put; the hidden status announces "Copied".
   return <>
     <button className="text-action" aria-label={name ?? label} type="button" onClick={() => void copy()}>
-      {copied ? <Icon name="check" size={16}/> : <Icon name="copy" size={16}/>}
-      <span aria-hidden="true">{copied ? uiText(en.copied) : label}</span>
+      <Icon name={icon} size={16}/>
+      <span aria-hidden="true">{copied ?? label}</span>
     </button>
-    <span className="visually-hidden" role="status" aria-live="polite">{copied ? uiText(en.copied) : ''}</span>
+    <span className="visually-hidden" role="status" aria-live="polite">{copied}</span>
   </>;
 }
 
@@ -119,15 +155,24 @@ export function imageName(src?: string): string {
   try { return decodeURIComponent(name); } catch { return name; }
 }
 
-type MessageProps = { text: string; streaming?: boolean; photos?: PhotoLinks; openPhoto?: (photo: Attachment) => void;
-  save?: (text: string) => void; canvas?: (item: CanvasItem) => void };
+export type MessageProps = { text: string; streaming?: boolean; words?: boolean; photos?: PhotoLinks; openPhoto?: (photo: Attachment) => void;
+  save?: (text: string) => void; canvas?: (item: CanvasItem) => void; fix?: (text: string) => void;
+  /** Saves a document as a PDF or Word file, or a deck or a workbook as its own kind. */
+  make?: (text: string, format: 'pdf' | 'docx' | 'pptx' | 'xlsx', title?: string) => void;
+  /** Set once its documents are taken out, so a tag that is only an example stays text. */
+  plain?: boolean };
 type MarkdownOptions = Pick<Options, 'remarkPlugins' | 'rehypePlugins'>;
 
 // Keep the original text selectable during the first load, or if the local chunk is missing.
 // No markup, navigation, or photo actions until the normal renderer has checked the reply.
-function PlainReply({ children, pending }: Options & { pending?: boolean }) {
+function PlainReply({ children, pending }: Options & { pending?: boolean; words?: boolean }) {
   return <p className="plain-reply" data-formatting={pending}>{children}</p>;
 }
+const DocumentReply = lazy(() => import('./document-reply'));
+const DrawingBlock = lazy(() => import('./drawing-block'));
+const VisualBlock = lazy(() => import('./visual-block'));
+/** Whether a code block has its closing fence. A drawing waits for it, also in a reply that was cut off. */
+const fenceClosed = (block: string) => /\n[ \t>]*(?:`{3,}|~{3,})[ \t]*$/.test(block.trimEnd());
 const Markdown = lazy(() => import('./reply-markdown').catch(() => ({ default: PlainReply })));
 
 const MathMessage = lazy(async () => {
@@ -137,15 +182,16 @@ const MathMessage = lazy(async () => {
 
 export const RenderMessage = memo(function RenderMessage(props: MessageProps) {
   useSyncExternalStore(subscribeLocale, localeVersion, localeVersion);
+  if (!props.plain && /<(?:pdf|slides|sheets)[\s>]/i.test(props.text)) return <Suspense fallback={null}><DocumentReply {...props}/></Suspense>;
   if (props.streaming) return streamingBlocks(props.text).map((text, index) =>
-    <RenderMessage key={index} text={text}/>);
+    <RenderMessage key={index} text={text} words/>);
   if (!/\$|\\[([]/.test(props.text)) return <MessageMarkdown {...props}/>;
   return <Suspense fallback={<MessageMarkdown {...props}/>}><MathMessage {...props}/></Suspense>;
 });
 
-function MessageMarkdown({ text, save, canvas, math, photos, openPhoto }: MessageProps & { math?: MarkdownOptions }) {
+function MessageMarkdown({ text, words, save, canvas, fix, math, photos, openPhoto }: MessageProps & { math?: MarkdownOptions }) {
   const items = canvas ? codeCanvases(text) : [];
-  return <Suspense fallback={<PlainReply pending>{text}</PlainReply>}><Markdown remarkPlugins={math?.remarkPlugins}
+  return <Suspense fallback={<PlainReply pending>{text}</PlainReply>}><Markdown words={words} remarkPlugins={math?.remarkPlugins}
     rehypePlugins={photos && openPhoto ? [linkPhotos(photos), ...(math?.rehypePlugins ?? [])] : math?.rehypePlugins} components={{
     button: ({ node, children }) => {
       const number = Number(node?.properties.value);
@@ -170,8 +216,13 @@ function MessageMarkdown({ text, save, canvas, math, photos, openPhoto }: Messag
       const code = child.children.map(part => part.type === 'text' ? part.value : '').join('').replace(/\n$/, '');
       const label = typeof language === 'string' ? language.slice(9) : 'text';
       const item = items.find(candidate => candidate.source === code && candidate.language === label);
-      return <CodeBlock code={code} language={label} save={save}
-        canvas={canvas ? () => canvas(item ?? codeCanvas(code, label)) : undefined}/>;
+      const open = canvas ? () => canvas(item ?? codeCanvas(code, label)) : undefined;
+      const plain = <CodeBlock code={code} language={label} save={save} canvas={open}/>;
+      const kind = drawingKind(label), { start, end } = node?.position ?? {};
+      const visual = visualFence(label, (child.data as { meta?: string | null } | undefined)?.meta);
+      if ((!kind && !visual) || !code.trim() || !fenceClosed(text.slice(start?.offset, end?.offset))) return plain;
+      if (visual) return <Suspense fallback={plain}><VisualBlock html={code} libraries={visual} send={fix}/></Suspense>;
+      return <Suspense fallback={plain}><DrawingBlock source={code} language={label} kind={kind!} canvas={open} fix={fix}/></Suspense>;
     },
   }}>{text}</Markdown></Suspense>;
 }
@@ -181,10 +232,9 @@ const thoughtToggle = {
   border: 0, background: 'none', color: 'inherit', font: 'inherit', cursor: 'pointer', textAlign: 'start',
 } as const;
 
-export function ThoughtLine({ text, milliseconds, running }: { text?: string; milliseconds?: number; running?: boolean }) {
-  const [open, setOpen] = useState(false);
+export function ThoughtLine({ text, milliseconds, shown = false }: { text?: string; milliseconds?: number; shown?: boolean }) {
+  const [open, setOpen] = useState(shown);
   const panel = useId();
-  if (running) return <div className="thought-line" aria-hidden="true">{uiText(en.thinking)}</div>;
   if (!text) return null;
   const seconds = Math.round((milliseconds ?? 0) / 1000);
   return <div className="thought-line" style={{ display: 'block' }}>

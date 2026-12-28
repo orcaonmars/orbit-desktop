@@ -31,7 +31,8 @@ internal sealed class Indicator : Form {
         BackColor = Color.DarkSlateGray;
         ForeColor = Color.White;
         StartPosition = FormStartPosition.Manual;
-        Bounds = new Rectangle(Screen.PrimaryScreen.WorkingArea.Right - 430, 8, 420, 92);
+        // Below the pill, which sits at the top centre and reaches this far on a narrow screen.
+        Bounds = new Rectangle(Screen.PrimaryScreen.WorkingArea.Right - 430, 56, 420, 92);
         Controls.Add(Status);
     }
 }
@@ -81,6 +82,36 @@ internal sealed class GuideFrame : Form {
     }
 }
 
+// A still line along the edge of the screen that Orbit is using. Only the line exists: the region cuts
+// the middle out, so there is nothing there to cover an app or take a click.
+internal sealed class ControlFrame : Form {
+    internal const int Line = 3;
+    protected override bool ShowWithoutActivation { get { return true; } }
+    protected override CreateParams CreateParams {
+        get { var p = base.CreateParams; p.ExStyle |= 0x080800A0; return p; }
+    }
+    internal static Region Edge(Size size, int line) {
+        var edge = new Region(new Rectangle(Point.Empty, size));
+        edge.Exclude(new Rectangle(line, line, size.Width - 2 * line, size.Height - 2 * line));
+        return edge;
+    }
+    // Six hex digits from Orbit's palette. Anything else keeps the default.
+    internal static Color Accent(string value) {
+        if (value == null || !Regex.IsMatch(value, @"^[0-9A-Fa-f]{6}\z")) value = "FFC53D";
+        return Color.FromArgb(255, Color.FromArgb(Convert.ToInt32(value, 16)));
+    }
+    internal ControlFrame(Rectangle screen, int line, Color color) {
+        AutoScaleMode = AutoScaleMode.None;
+        StartPosition = FormStartPosition.Manual;
+        TopMost = true;
+        ShowInTaskbar = false;
+        FormBorderStyle = FormBorderStyle.None;
+        BackColor = color;
+        Bounds = screen;
+        Region = Edge(screen.Size, line);
+    }
+}
+
 internal static partial class Drive {
     // Overlay captions follow the language Orbit passes in ORBIT_LANGUAGE. App names and control labels stay as read.
     static bool chinese = Environment.GetEnvironmentVariable("ORBIT_LANGUAGE") == "zh-CN";
@@ -91,8 +122,11 @@ internal static partial class Drive {
         {"Dry-run", "仅预演"},
         {"Pointer-free", "不移动指针"},
         {"Move to pause   /   Esc twice to stop", "移动鼠标可暂停   /   连按两次 Esc 可停止"},
+        {"Move to pause   /   Esc twice or say stop", "移动鼠标可暂停   /   连按两次 Esc 或说“停止”"},
         {"Paused", "已暂停"},
         {"Press F8 to approve once", "按 F8 批准一次"},
+        {"Runs in {0} s", "{0} 秒后执行"},
+        {"F8 runs it now, moving cancels", "按 F8 立即执行，移动鼠标取消"},
         {"Click here", "点击此处"},
         {"Use {0} {1} without moving the pointer", "不移动指针，使用 {0} {1}"},
         {"Wait {0} ms", "等待 {0} 毫秒"},
@@ -120,8 +154,10 @@ internal static partial class Drive {
     [DllImport("user32")] static extern bool GetWindowDisplayAffinity(IntPtr window, out uint affinity);
     [DllImport("user32", CharSet = CharSet.Unicode)]
     static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string title);
-    static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
+    static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 8000000 };
     static Indicator indicator;
+    static ControlFrame controlFrame;
+    [DllImport("user32")] static extern uint GetDpiForWindow(IntPtr handle);
     static IntPtr window;
     static int pid, framePid;
     static string app, exe;
@@ -231,8 +267,10 @@ internal static partial class Drive {
     static void Visit(AutomationElement e, List<Target> items, int depth, ref int count) {
         if (++count > 1000 || depth > 40 || items.Count >= MaxItems) return;
         var current = e.Current;
-        Require(!current.IsPassword);
         var type = current.ControlType;
+        // With a picture, a password field is painted over and left out of the list. While it takes the keys, nothing is read.
+        if (current.IsPassword) { Require(pictured && !current.HasKeyboardFocus); return; }
+        if (pictured && IsVault(type, current.Name)) return;
         // Nested windows are other surfaces, such as dialogs or embedded processes. Leave them out.
         if ((type == ControlType.Window && depth > 0) || current.IsOffscreen) return;
         if (type == ControlType.Text || type == ControlType.Image) return;
@@ -376,11 +414,24 @@ internal static partial class Drive {
         }
         CheckWindow();
         identified = true;
+        ShowFrame();
         Emit(new { app, exe }, true);
+    }
+    // Only a session that can send input has a frame. It stays, paused or not, until the session ends.
+    static void ShowFrame() {
+        if (preview || controlFrame != null) return;
+        indicator.Invoke((Action)delegate {
+            int line = Math.Max(ControlFrame.Line, ControlFrame.Line * (int)GetDpiForWindow(window) / 96);
+            controlFrame = new ControlFrame(Screen.FromHandle(window).Bounds, line,
+                ControlFrame.Accent(Environment.GetEnvironmentVariable("ORBIT_ACCENT")));
+            controlFrame.Show();
+        });
     }
     static void ReadScreen(bool image) {
         Require(identified);
         identified = false;
+        shape = null;
+        pictured = false;
         var items = Inspect();
         string before = Fingerprint(items);
         string png = image ? Frame(items, Overview(items, layout), Sample) : "";
@@ -486,8 +537,13 @@ internal static partial class Drive {
                         Require(!semanticOnly || line == "read");
                         ReadScreen(line == "read-image");
                     }
+                    else if (line.StartsWith("read-window ", StringComparison.Ordinal)) {
+                        var size = PictureSize(line);
+                        ReadPicture(size[0], size[1]);
+                    }
                     else if (guideOnly) PointOut(line);
                     else if (semanticOnly) ExecuteSemantic(line);
+                    else if (line == "again") Again();
                     else { Require(!preview); Execute(line); }
                 } catch { if (!paused) throw; }
             }
@@ -511,7 +567,14 @@ internal static partial class Drive {
                 else Talk(args.Length == 2, args.Length == 2 ? args[1] : "");
                 return;
             }
-            Require(args.Length == 3 && args[0] == "--session" && Console.IsInputRedirected
+            if (args.Length == 2 && args[0] == "--open-app") {
+                Require(Console.IsOutputRedirected);
+                Require(!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator));
+                OpenApp(args[1]);
+                return;
+            }
+            bool listen = args.Length == 4 && args[3] == "listen" && (args[2] == "input" || args[2] == "semantic");
+            Require((args.Length == 3 || listen) && args[0] == "--session" && Console.IsInputRedirected
                 && (args[2] == "preview" || args[2] == "guide" || args[2] == "input" || args[2] == "semantic" || args[2] == "guide-voice"));
             requestedApp = args[1];
             guideVoice = args[2] == "guide-voice";
@@ -524,7 +587,7 @@ internal static partial class Drive {
             indicator = new Indicator();
             indicator.Status.Text = "Orbit Drive   /   " + T("Screen on") + "   /   " + (requestedApp == "any" ? T("App behind Orbit") : requestedApp)
                 + (guideOnly ? "   /   " + T("Guide") : preview ? "   /   " + T("Dry-run") : semanticOnly ? "   /   " + T("Pointer-free") : "")
-                + "\n" + T("Move to pause   /   Esc twice to stop");
+                + "\n" + T(listen ? "Move to pause   /   Esc twice or say stop" : "Move to pause   /   Esc twice to stop");
             var watch = new System.Windows.Forms.Timer { Interval = 150 };
             watch.Tick += delegate {
                 if (paused) return;
@@ -540,6 +603,11 @@ internal static partial class Drive {
                 if (!IsWindowVisible(indicatorHandle)) { indicator.Close(); return; }
                 indicator.Refresh();
                 Listen();
+                if (listen) {
+                    bool heard = ListenForStop();
+                    Emit(new { listening = heard });
+                    if (!heard) { indicator.Close(); return; }
+                }
                 watch.Start();
                 new Thread(Work) { IsBackground = true }.Start();
                 new Thread(Receive) { IsBackground = true }.Start();

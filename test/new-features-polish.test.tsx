@@ -3,7 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { mcpErrorMessage, rewindErrorMessage, friendlyError } from '../src/friendly-error';
+import RewindRefused from '../src/ui/rewind-refused';
+import type { RewindRefusal } from '../src/rewind';
+import { mcpErrorMessage, rewindEdited, rewindErrorMessage, friendlyError } from '../src/friendly-error';
 import { httpFailure } from '../src/main/mcp/http';
 import { fleetLimits } from '../src/fleet-types';
 import { personalSkillProblem } from '../src/main/skills';
@@ -33,7 +35,7 @@ describe('MCP servers over HTTP', () => {
       ['http-timeout', 'its URL in mcp.json is right'],
       ['http-unreachable', 'Check your connection and its URL in mcp.json'],
       ['http-unreadable', 'Streamable HTTP'],
-      ['http-session', 'Choose Check in Fleet'],
+      ['http-session', 'Choose Check in Settings'],
     ] as const;
     for (const [failure, hint] of cases) {
       const message = mcpErrorMessage('Docs search', failure);
@@ -54,7 +56,7 @@ describe('MCP servers over HTTP', () => {
   });
 
   it('labels each Check button with its server and shows a failure once', () => {
-    const text = source('ui/fleet.tsx');
+    const text = source('ui/fleet-keys.tsx');
     expect(text).toContain("aria-label={(checking === server.name ? 'Checking ' : 'Check ') + server.name}");
     expect(text.match(/server\.error && </g)?.length).toBe(1);
   });
@@ -90,15 +92,30 @@ describe('error note', () => {
   });
 });
 
-describe('rewind to here', () => {
+describe('files that were not put back', () => {
+  it('says why, that nothing changed, and offers a branch', () => {
+    const shown = (refusal: RewindRefusal, branch?: () => void) => renderToStaticMarkup(<RewindRefused refusal={refusal} branch={branch} dismiss={noop}/>);
+    const one = shown({ why: 'committed', files: ['guide/tides.md'] }, noop);
+    expect(one).toContain('guide/tides.md is in a newer commit');
+    expect(one).toContain('Nothing was changed.');
+    expect(one).toContain('Branch from here');
+    expect(shown({ why: 'committed', files: ['a.md', 'b.md'] }, noop)).toContain('2 files are in newer commits');
+    expect(shown({ why: 'edited', files: [] }, noop)).toContain('changed after Orbit’s last edit');
+    expect(shown({ why: 'edited', files: [] })).not.toContain('Branch from here');
+  });
+});
+
+describe('rewind', () => {
   it('names the menu and keeps the choices keyboard operable', () => {
-    const screen = renderToStaticMarkup(<RewindMenu messages={2} checkpoints={1} rewind={noop}/>);
-    expect(screen).toContain('aria-label="Rewind to here"');
-    expect(screen).toContain('role="group" aria-label="Rewind chat, files or both"');
-    for (const label of ['Chat only', 'Files only', 'Chat and files']) expect(screen).toContain(`>${label}</button>`);
+    const screen = renderToStaticMarkup(<RewindMenu effects={{ messages: 2, files: 1 }} rewind={noop} branch={noop}/>);
+    expect(screen).toContain('role="group" aria-label="Rewind"');
+    const at = ['Rewind chat and files', 'Rewind chat only', 'Undo file changes only', 'Branch from here', 'Cancel'].map(label => screen.indexOf('>' + label + '<'));
+    expect(at.every(index => index > 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(screen).toContain('Restores 1 file');
+    expect(screen).toContain('Changes made by commands aren’t undone.');
     const text = source('ui/message-actions.tsx');
     expect(text).toContain('onKeyDown={event => moveFocus(event)}');
-    expect(text).toContain('aria-label={uiText(en.confirm_rewind)} aria-describedby={summaryId}');
     expect(text).toContain('opener.current?.focus()');
   });
 
@@ -107,13 +124,14 @@ describe('rewind to here', () => {
     expect(denied).toContain('Nothing was changed.');
     expect(denied).toContain('permissions');
     expect(rewindErrorMessage(new Error('EBUSY: resource busy'))).toContain('open in another app');
-    expect(rewindErrorMessage(new Error('something odd'))).toBe("Orbit couldn't rewind the files. Nothing was changed. Try again.");
+    expect(rewindErrorMessage(new Error('something odd'))).toBe("Orbit couldn’t rewind the files. Nothing was changed. Try again.");
     for (const code of ['EACCES', 'EBUSY', 'ENOSPC', 'EOTHER']) {
       const message = rewindErrorMessage({ code, message: path.join('folder', 'secret.txt') });
       expect(message).not.toContain('secret.txt');
       expect(message).not.toMatch(banned);
     }
-    expect(source('main/index.ts')).toContain('catch (error) { throw new Error(rewindErrorMessage(error)); }');
+    expect(source('main/index.ts')).toContain('const reason = rewindErrorMessage(error);');
+    expect(rewindErrorMessage(new Error('A file changed since review. Review a fresh proposal.'))).toBe(rewindEdited);
   });
 });
 
@@ -138,7 +156,7 @@ describe('skills in the slash menu', () => {
     try {
       writeFileSync(path.join(data, 'skills'), 'x');
       const problem = await personalSkillProblem(data);
-      expect(problem?.message).toContain("isn't a folder");
+      expect(problem?.message).toContain("isn’t a folder");
       expect(problem?.message).not.toContain(data);
     } finally { rmSync(data, { recursive: true, force: true }); }
   });
@@ -150,7 +168,7 @@ describe('skills in the slash menu', () => {
       mkdirSync(folder);
       chmodSync(folder, 0o000);
       const problem = await personalSkillProblem(data);
-      expect(problem?.message).toBe("Orbit can't read your skills folder, so your personal skills are missing from the menu. Check the folder's permissions in Orbit's data folder, then type / again.");
+      expect(problem?.message).toBe("Orbit can’t read your skills folder, so your personal skills are missing from the menu. Check the folder’s permissions in Orbit’s data folder, then type / again.");
       expect(problem?.detail).toMatch(/EACCES/);
     } finally {
       chmodSync(folder, 0o700);
@@ -160,9 +178,9 @@ describe('skills in the slash menu', () => {
 
   it('shows the skills folder problem in the slash menu with the raw text in the tooltip', () => {
     const screen = renderToStaticMarkup(<ComposerMenu label="Commands" options={[]} selected={0} empty="No command or skill starts with /x."
-      problem={{ message: "Orbit can't read your skills folder.", detail: 'EACCES: permission denied' }} choose={noop} hover={noop}/>);
+      problem={{ message: "Orbit can’t read your skills folder.", detail: 'EACCES: permission denied' }} choose={noop} hover={noop}/>);
     expect(screen).toContain('<p class="composer-menu-empty">No command or skill starts with /x.</p>');
-    expect(screen).toContain('role="alert" title="EACCES: permission denied">Orbit can&#x27;t read your skills folder.</p>');
+    expect(screen).toContain('role="alert" title="EACCES: permission denied">Orbit can’t read your skills folder.</p>');
   });
 
   it('mentions skills when nothing matches what was typed', () => {

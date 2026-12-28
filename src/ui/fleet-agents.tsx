@@ -3,6 +3,7 @@ import type { FleetAccess } from '../fleet-access';
 import type { FleetAgentChoice, FleetAgentNote, FleetTask } from '../fleet-types';
 import * as en from './locales/en';
 import { message as uiText } from './locale';
+import { rich } from './text';
 import { ErrorNote } from './error-note';
 import { usd } from './lead-labels';
 
@@ -25,7 +26,7 @@ export const AgentOptions = ({ agents }: { agents: FleetAgentChoice[] }) => <opt
 /** What the owner has to know before a program that isn't Orbit's starts, and the yes that a spending cap needs. */
 export function AgentTerms({ agent, capped, accepted, accept }: { agent: FleetAgentChoice; capped: boolean; accepted: boolean; accept: (yes: boolean) => void }) {
   return <div className="fleet-wide fleet-warning" role="note">
-    <p>{uiText(en.fleet_agent_terms, agent.name)} <code>{agent.command}</code></p>
+    <p>{uiText(en.fleet_agent_terms, agent.name)} {rich(en.fleet_agent_starts, <code>{agent.command}</code>)}</p>
     <p>{uiText(en.fleet_agent_copy)}</p>
     {agent.key && <p>{uiText(en.fleet_agent_key)}</p>}
     {capped && <label className="fleet-choice"><input type="checkbox" checked={accepted} onChange={event => accept(event.target.checked)}/>

@@ -67,7 +67,7 @@ describe('ten workers under one lead run with a cap of one cent', () => {
   const rate = { input: 0.01, output: 0.05 };
 
   it.each([1, 2, 3, 4, 5])('never lets the provider bill more than the cap (order %i)', async seed => {
-    // Orbit runs two lead workers at a time and gives each at least a cent. Here ten real ones race for the same cent.
+    // Orbit runs three lead workers at a time and gives each at least a cent. Here ten real ones race for the same cent.
     Object.assign(leadLimits, { parallel: 10 });
     Object.assign(planLimits, { parallel: 10 });
     Object.assign(fleetLimits, { minSpendCapUsd: 0.0001 });

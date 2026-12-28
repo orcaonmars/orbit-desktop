@@ -5,6 +5,8 @@ export interface DriveRequest {
   vision: boolean;
   speakGuide?: boolean;
   useNotes?: boolean;
+  /** Stop when the owner says "stop". Uses the microphone on this PC until the session ends. */
+  listen?: boolean;
 }
 
 export type DriveVoiceOptions = { source: 'pc'; language: string } | { source: 'service'; model: string };
@@ -16,6 +18,9 @@ export interface DriveApps {
   only: string[];
   never: string[];
 }
+
+/** An app the owner let Drive use for two hours. */
+export interface DriveGrant { app: string; exe: string; until: number }
 
 export type DriveSetup = {
   desktop: 'unchecked' | 'ready' | 'unavailable' | 'unsupported';
@@ -47,9 +52,28 @@ export interface DriveTiming {
 }
 export interface DriveDraft { name: string; goal: string }
 
+/** One thing Orbit did in an app. Names a control, never what was typed. */
+export interface DriveAction {
+  op: 'click' | 'type' | 'press' | 'scroll' | 'wait' | 'view';
+  target: string;
+  detail?: string;
+  failed?: true;
+}
+
+/** Where a step happened, in the window's own pixels. Kept in memory only. */
+export interface DriveShot {
+  width: number;
+  height: number;
+  /** Each control as left, top, width and height. */
+  boxes: number[][];
+  point?: { x: number; y: number };
+  /** Only if the owner shared a picture of the window for this session. */
+  picture?: string;
+}
+
 /** What Drive is doing now, for the companion window. Control names and step lines only, never screen text. */
 export interface DriveView {
-  state: 'reading' | 'planning' | 'paused' | 'guiding' | 'confirm' | 'running' | 'finished' | 'stopped';
+  state: 'reading' | 'planning' | 'paused' | 'guiding' | 'confirm' | 'countdown' | 'running' | 'finished' | 'stopped';
   app: string;
   guide?: boolean;
   /** Only the companion may return this short-lived control version. It never approves input. */
@@ -59,15 +83,23 @@ export interface DriveView {
   preview: boolean;
   /** The step the model is writing, as it streams in, or the step about to run. */
   next: string;
+  /** What allowing the step leads to. */
+  question?: string;
+  /** A name in the window spoke to the model, and Orbit left it out. */
+  instructed?: boolean;
   /** Ordered names for the read-only marks shown in the selected window. */
   marks?: string[];
   steps: string[];
   message: string;
+  /** What is left of a live session: this step, the most steps, and whole minutes. */
+  budget?: { step: number; steps: number; minutes: number };
+  /** How long the countdown runs before the step does. */
+  seconds?: number;
 }
 
 const headings: Record<DriveView['state'], string> = {
-  paused: 'Paused. Resume to read the window again.',
-  reading: 'Reading the window', planning: 'Choosing the next step', confirm: 'Press F8 to allow this step',
+  paused: 'Did you change anything?',
+  reading: 'Reading the window', planning: 'Choosing the next step', confirm: 'Press F8 to allow this step', countdown: 'About to run this step',
   guiding: 'Follow the numbered marks yourself', running: 'Working', finished: 'Finished', stopped: 'Stopped',
 };
 
@@ -77,9 +109,11 @@ export function companionText(view: DriveView) {
   const ended = view.state === 'finished' || view.state === 'stopped';
   return {
     title: where,
-    heading: headings[view.state],
-    next: ended ? view.message : view.next,
-    hint: ended ? '' : view.state === 'guiding' ? 'Move or press Esc to dismiss. Guide never clicks.' : view.state === 'paused' ? 'Resume needs a new review.' : 'Move to pause. Esc twice to stop.',
+    heading: view.state === 'confirm' && view.question || headings[view.state],
+    next: ended ? view.message : view.state === 'paused' ? 'Orbit reads the window again either way. Every step then waits for F8.' : view.next,
+    hint: ended ? '' : view.state === 'guiding' ? 'Move or press Esc to dismiss. Guide never clicks.' : view.state === 'paused' ? ''
+      : view.state === 'confirm' ? 'F8 allows it once. Esc twice stops.' : view.state === 'countdown' ? 'F8 runs it now. Esc cancels.' : 'Move to pause. Esc twice to stop.',
     working: !ended,
+    budget: view.budget && !ended ? `Step ${view.budget.step} of ${view.budget.steps}, ${view.budget.minutes} min left` : '',
   };
 }

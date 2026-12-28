@@ -2,13 +2,10 @@
 
 **Where do I get the Windows app?**
 
-Open [Windows package](https://github.com/orcaonmars/orbit-desktop/actions/workflows/windows-package.yml?query=branch%3Amain)
-while signed in to GitHub. Pick the latest successful run on `main`. Download and extract
-the artifact starting with `Orbit-Windows-x64-`. Artifacts expire after 14 days.
+Open the [latest release](https://github.com/orcaonmars/orbit-desktop/releases/latest).
 Use Orbit-Setup for an installed copy or extract the portable ZIP.
-Check the file against the included SHA256SUMS.txt before running it. It isn't signed
-yet, so Windows may warn, and a managed PC may block it. The
-[release download](https://github.com/orcaonmars/orbit-desktop/releases/latest) is for published builds only.
+Check the file against `SHA256SUMS.txt` from the same release before running it. If the release
+notes say it isn't signed, Windows may warn, and a managed PC may block it.
 
 **Do I need an API key?**
 
@@ -37,6 +34,27 @@ request may still be billed.
 tasks, and approve or change the plan of a Fleet lead run. Start a lead run on the PC.
 Approve a worker's sensitive edits there too. Applying finished work also happens on
 the PC, unless you allow it from the phone. Disconnecting does not stop a task.
+
+**Why does Orbit stop working in the background on my phone?**
+
+If alerts arrive only when you open Orbit, check **Settings > Apps > Orbit > Notifications**.
+For PC alerts, keep the paired computer awake and connected. If the phone puts Orbit to sleep,
+try the settings below for Orbit alone. They can increase battery use. Names vary by software version.
+
+**Samsung (One UI)**
+
+- Open [Settings > Battery > Background usage limits](https://www.samsung.com/us/support/answer/ANS10002534/).
+  Remove Orbit from **Sleeping apps** or **Deep sleeping apps** if listed.
+  In **Never auto sleeping apps**, tap **+ > Orbit > Add**. Earlier versions call this **Never sleeping apps**.
+- If the phone still pauses Orbit, choose [Settings > Apps > Orbit > Battery > Unrestricted](https://www.samsung.com/us/support/troubleshoot/TSG10001337/).
+
+**Xiaomi (HyperOS)**
+
+- Turn on Orbit under [Settings > Apps > Permissions > Background autostart](https://www.mi.com/uk/support/faq/details/KA-507608/).
+- Choose [Settings > Battery > Orbit > No restrictions](https://www.mi.com/global/support/faq/details/KA-538010/).
+  On phones with **Battery saver** in app info, use **Settings > Apps > Manage apps > Orbit > Battery saver > No restrictions**.
+
+Open Orbit again after changing the settings. Android can still delay background work.
 
 **Can Fleet change my project without asking?**
 

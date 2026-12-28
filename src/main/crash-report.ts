@@ -48,7 +48,7 @@ function fitted(report: string, address: (text: string) => string) {
     lines.pop();
     result = address(lines.join('\n') + '\n(cut short)');
   }
-  return result;
+  return result.length <= maxAddress ? result : address('(cut short)');
 }
 
 export const crashIssueAddress = (report: string) => fitted(report, text => 'https://github.com/orcaonmars/orbit-desktop/issues/new?title='

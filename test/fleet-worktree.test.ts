@@ -6,7 +6,10 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FleetService } from '../src/main/fleet/service';
 import { gitIn } from '../src/main/git';
-import { branchFor, branchSlug, createWorktree, finishWorktree } from '../src/main/fleet/worktree';
+import { branchFor, branchSlug, copiesKept, createWorktree, finishWorktree, putAwayWorktree, restoreWorktree } from '../src/main/fleet/worktree';
+import { FleetStore } from '../src/main/fleet/store';
+import { Workspace } from '../src/main/workspace';
+import type { FleetTask } from '../src/fleet-types';
 
 vi.mock('electron', () => ({ safeStorage: {} }));
 
@@ -38,6 +41,81 @@ it('names branches after the task', () => {
   expect(branchSlug('???')).toBe('task');
   expect(branchFor('Tidy docs', 'A1b2C3d4-0000')).toBe('orbit/tidy-docs-a1b2c3');
   expect(branchFor('x'.repeat(80), 'abcdef12').length).toBeLessThanOrEqual(6 + 40 + 7);
+});
+
+describe('putting copies away', () => {
+  it('commits what is left without running a hook, and brings the copy back from its branch', async () => {
+    const { worktree, directory } = await createWorktree(join(root, 'app'), data, 'abcdef12', 'Write notes');
+    await mkdir(join(worktree.root, 'hooks'));
+    for (const hook of ['pre-commit', 'post-commit', 'post-checkout']) await writeFile(join(worktree.root, 'hooks', hook), '#!/bin/sh\necho ran >> "' + join(data, 'ran').replaceAll('\\', '/') + '"\n', { mode: 0o755 });
+    git(root, 'config', 'core.hooksPath', 'hooks');
+    await writeFile(join(directory, 'notes.md'), 'from the task\n');
+    expect(await putAwayWorktree(worktree, 'Write notes')).toEqual({ branch: worktree.branch, committed: true });
+    expect(existsSync(worktree.root)).toBe(false);
+    expect(existsSync(worktree.root + '.removing')).toBe(false);
+    expect(await restoreWorktree(worktree, 'app')).toBe(join(worktree.root, 'app'));
+    expect(await readFile(join(directory, 'notes.md'), 'utf8')).toBe('from the task\n');
+    expect(git(worktree.root, 'branch', '--show-current')).toBe(worktree.branch);
+    expect(existsSync(join(data, 'ran'))).toBe(false);
+    await expect(restoreWorktree(worktree, 'app')).rejects.toThrow('in this copy’s place');
+  });
+
+  it('leaves a copy that holds a file Git ignores, unless a build makes it again', async () => {
+    const { worktree } = await createWorktree(root, data, 'abcdef12', 'Build');
+    await writeFile(join(worktree.root, '.gitignore'), 'node_modules\n.env\n');
+    await mkdir(join(worktree.root, 'node_modules'));
+    await writeFile(join(worktree.root, 'node_modules', 'made.js'), '');
+    await writeFile(join(worktree.root, '.env'), 'NAME=value\n');
+    await expect(putAwayWorktree(worktree, 'Build')).rejects.toThrow('.env is not in Git');
+    expect(await readFile(join(worktree.root, '.env'), 'utf8')).toBe('NAME=value\n');
+    expect(git(root, 'log', '-1', '--format=%s', worktree.branch)).toBe('Start');
+    await rm(join(worktree.root, '.env'));
+    await putAwayWorktree(worktree, 'Build');
+    expect(existsSync(worktree.root)).toBe(false);
+  });
+
+  it('says why a copy can’t come back', async () => {
+    const { worktree } = await createWorktree(root, data, 'abcdef12', 'Gone');
+    await finishWorktree(worktree, 'Gone', 'keep');
+    git(root, 'switch', '--quiet', worktree.branch);
+    await expect(restoreWorktree(worktree, '')).rejects.toThrow('is open in another folder');
+    git(root, 'switch', '--quiet', 'main');
+    await expect(restoreWorktree(worktree, 'missing')).rejects.toThrow('not on its branch');
+    expect(existsSync(worktree.root)).toBe(false);
+    git(root, 'branch', '-D', worktree.branch);
+    await expect(restoreWorktree(worktree, '')).rejects.toThrow('is gone');
+  });
+
+  it('keeps the newest copies, skips a task that is not finished, and restores on request', async () => {
+    const store = new FleetStore(join(data, 'fleet')), made: FleetTask[] = [];
+    for (let number = 0; number < copiesKept + 3; number++) {
+      const id = `${(number + 16).toString(16).padStart(8, '0')}-0000-4000-8000-000000000000`;
+      const { worktree, directory } = await createWorktree(join(root, 'app'), data, id, 'Task ' + number);
+      const workspace = await Workspace.open(directory);
+      // The oldest task is paused, so it can still go on in its copy.
+      const task = { id, title: 'Task ' + number, goal: 'Edit', provider: 'any', model: 'demo', workspace: workspace.directory, workspaceId: workspace.id, worktree, autonomy: 'review',
+        maxTurns: 4, status: number ? 'done' : 'paused', health: number ? 'finished' : 'healthy', healthNote: '', checkpoint: '', turns: [], interventions: 0, stalls: 0, consecutiveErrors: 0,
+        createdAt: number + 1, updatedAt: number + 1, lastActivity: number + 1 } as unknown as FleetTask;
+      made.push(task);
+      await store.saveTask(task);
+    }
+    await writeFile(join(made[1].workspace!, 'notes.md'), 'unsaved\n');
+    const service = new FleetService({ directory: join(data, 'fleet'), userData: data, secrets: { load: async () => undefined, save: async () => undefined, remove: async () => undefined } as never });
+    await service.start();
+    try {
+      await service.putAwayCopies();
+      const find = (number: number) => service.snapshot().tasks.find(task => task.id === made[number].id)!;
+      expect(made.filter(task => !existsSync(task.worktree!.root)).map(task => task.title)).toEqual(['Task 1', 'Task 2']);
+      expect(find(0).worktree).toBeDefined();
+      expect(find(1)).toMatchObject({ status: 'done', keptCopy: { branch: made[1].worktree!.branch, inner: 'app' } });
+      expect(git(root, 'show', made[1].worktree!.branch + ':app/notes.md')).toBe('unsaved');
+      await service.restoreCopy(made[1].id);
+      expect(find(1)).toMatchObject({ status: 'done', workspace: made[1].workspace, worktree: made[1].worktree });
+      expect(find(1).keptCopy).toBeUndefined();
+      expect(await readFile(join(made[1].workspace!, 'notes.md'), 'utf8')).toBe('unsaved\n');
+      await expect(service.restoreCopy(made[1].id)).rejects.toThrow('no copy to restore');
+    } finally { await service.dispose(); }
+  }, 120_000);
 });
 
 describe('a separate copy', () => {

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { cantReadImages } from '../friendly-error';
 import { maxDraftPhotos, maxDraftUploads, presets, uploadSizeMB, type Attachment, type Connection,
   type PhotoBatchProgress, type PhotoBatchReview, type ReplyUsage } from '../shared';
 import { imageBatchLimit, imageBytes } from '../upload-sharing';
@@ -7,7 +8,7 @@ import { HttpStatusError, mayBeBilled, photoCompletion } from './provider';
 import type { NoteTransfer } from './relay-notes';
 import { photoModel, strictPhotoNotes } from '../photo-models';
 
-const expired = 'The photos, question or connection changed. Review the batches again.';
+const expired = 'The photos, question or model changed. Review the batches again.';
 const readTokens = 8192;
 const answerTokens = 16384;
 const maxQuestionBytes = 4096;
@@ -186,9 +187,9 @@ async function dispatch(approved: ReturnType<typeof plan>, { signal, reader, che
     active.throwIfAborted();
     return { complete: true as const, text: answer.content, usage: totalUsage([...usage, answer.usage]) };
   } catch (error) {
-    const reason = signal.aborted ? 'Stopped.' : revision.aborted ? 'The connection changed.'
+    const reason = signal.aborted ? 'Stopped.' : revision.aborted ? 'The model changed.'
       : error instanceof BatchProblem ? error.message : error instanceof HttpStatusError
-        ? /can't read images/.test(error.message) ? error.message : 'The provider returned HTTP ' + error.status + '.'
+        ? cantReadImages(error.message) ? error.message : 'The provider returned HTTP ' + error.status + '.'
       : 'Orbit could not confirm the last reply.';
     const status = reason + ' Confirmed notes for ' + notes.length + ' of ' + files.length + ' photos. '
       + (last && notes.length < last ? 'Photos ' + (notes.length + 1) + ' to ' + last + ' may have been received. ' : '')

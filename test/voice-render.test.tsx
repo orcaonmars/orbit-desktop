@@ -52,7 +52,7 @@ describe('VoiceNotice', () => {
 
   it('asks the user to try again after silence', () => {
     const html = renderToStaticMarkup(<VoiceNotice error="silence"/>);
-    expect(html).toContain('Didn&#x27;t catch that. Try again.');
+    expect(html).toContain('Didn’t catch that. Try again.');
     expect(html).toContain('role="status"');
     expect(html).not.toContain('<button');
   });

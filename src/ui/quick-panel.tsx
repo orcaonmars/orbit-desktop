@@ -5,6 +5,8 @@ import { defaultAccent, type Attachment, type Message, type Thread } from '../sh
 import type { QuickInfo } from '../quick-ask';
 import { Icon, OrbitIndicator, RenderMessage, ThoughtLine } from './visuals';
 import { ErrorNote } from './error-note';
+import { onMac } from './shortcuts';
+import { setTheme } from './theme-switch';
 import { CopyNote, copyWith, type CopyState } from './copy-status';
 
 const idleInfo: QuickInfo = { theme: 'system' };
@@ -68,9 +70,10 @@ export default function QuickPanel() {
   }, []);
   const showingReply = Boolean(question || error);
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = info.theme;
+    setTheme(info.theme);
     document.documentElement.dataset.accent = info.accent ?? defaultAccent;
     document.documentElement.dataset.readingFont = info.readingFont ?? 'sans';
+    document.documentElement.dataset.motion = info.reduceMotion ? 'reduced' : '';
     const element = root.current;
     if (!element) return;
     const questionBar = element.querySelector('form')!;
@@ -115,9 +118,9 @@ export default function QuickPanel() {
     } finally { if (job.current === id) setBusy(false); }
   }
 
-  return <main className="quick-panel" ref={root} aria-label={uiText(en.quick_ask_8d5bfa)} onKeyDown={event => {
+  return <main className="quick-panel" ref={root} aria-label={uiText(en.quick_ask)} onKeyDown={event => {
     if (event.key === 'Escape') { event.preventDefault(); void window.orbit.quickHide(); }
-    if (event.ctrlKey && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'n') {
+    if ((onMac() ? event.metaKey : event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'n') {
       event.preventDefault();
       if (busy) void window.orbit.quickStop();
       clear();

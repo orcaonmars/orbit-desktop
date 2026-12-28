@@ -6,9 +6,11 @@ import { createTwoFilesPatch, formatPatch } from 'diff';
 import { currentPlan, planRevision, type StreamEvent, type Thread, type ToolStep, type WorkspaceChange } from '../../shared';
 import { fleetQuestionLimit, ProtocolError, type FleetAction, type FleetStartInput, type FleetTaskView, type MessageView, type StepView, type TaskEvent, type TaskSnapshot, type TaskSummary } from './protocol';
 import type { BridgeFolder, DeskHost } from './server';
+import type { ChatBridge } from './chats';
 import type { SharedFleetStart } from './protocol';
 import { actOnLead, leadPhoneReview, leadPhoneView, reviewOff, type LeadBridge, type LeadPhoneReview, type LeadPhoneView } from './fleet-lead';
 import type { FleetFolderGrant } from '../fleet/service';
+import { networkRisk } from '../shell';
 
 /** The parts of the app the phone host needs. index.ts supplies them; tests supply fakes. */
 /** A separate shared-folder start takes a live PC grant, never a path from the phone. */
@@ -36,8 +38,12 @@ export function startPhoneFleet(input: FleetStartInput, pages: boolean, create: 
 
 export interface HostDeps {
   fleet?: FleetBridge;
+  /** The chats the owner chose to sync. */
+  chats?: ChatBridge;
   name(): string;
   version(): string;
+  /** True while someone types or moves the mouse on this PC. */
+  inUse?(): boolean;
   threads(): Thread[];
   /** True while a reply streams, a message is being prepared, or a command runs. */
   busy(thread: Thread): boolean;
@@ -47,6 +53,8 @@ export interface HostDeps {
   create(folder: BridgeFolder): Promise<Thread>;
   /** Adds the owner's message and runs the agent until it stops for a review. */
   send(thread: Thread, text: string): Promise<unknown>;
+  /** Keeps the message for the task's next step. Throws a plain message when no more can wait. */
+  queue?(thread: Thread, text: string): Promise<unknown>;
   /** Accepts the numbered plan and runs Act until the first review. A revision refuses a newer plan than the phone showed. */
   act(thread: Thread, revision?: string): Promise<unknown>;
   /** Runs the desktop's own approval gate for one pending step, then lets the agent continue. */
@@ -110,6 +118,8 @@ function visibleReview(view: StepView) {
 export function stepView(step: ToolStep): StepView {
   const command = step.name === 'run_command' ? String(step.params.command ?? '') : undefined;
   const paths = step.changes?.map(change => change.path) ?? (step.params.path !== undefined ? [String(step.params.path)] : []);
+  // Every phone that can approve shows the risks, so the network goes there too.
+  const risks = [...(step.risks ?? []), ...(step.shell && step.network ? [networkRisk] : [])];
   let diff: string | undefined;
   let truncated = false;
   if (step.changes?.length) {
@@ -125,7 +135,7 @@ export function stepView(step: ToolStep): StepView {
     id: step.id, kind: step.name, status: step.status,
     title: step.name.startsWith('mcp__') ? 'Review ' + step.params.server + ' on the desktop' : command ?? (step.name === 'ask_user' ? String(step.params.question ?? '') : step.name === 'finish' ? String(step.params.summary ?? '') : paths.join(', ')).slice(0, 500),
     ...(command !== undefined ? { command } : {}),
-    ...(step.risks?.length ? { risks: step.risks } : {}),
+    ...(risks.length ? { risks } : {}),
     ...(diff !== undefined ? { diff: truncated ? phoneText(diff).slice(0, diffLimit) : diff, ...(truncated ? { diffTruncated: true } : {}) } : {}),
     ...(step.output !== undefined ? { output: phoneText(step.output).slice(-8000) } : {}),
     ...(step.exitCode !== undefined ? { exitCode: step.exitCode } : {}),
@@ -154,6 +164,7 @@ export function snapshot(thread: Thread, busy: boolean): TaskSnapshot {
     messages: thread.messages.filter(message => !message.displayOnly || message.role === 'assistant').slice(-60).map(messageView),
     steps: (thread.steps ?? []).slice(-40).map(stepView),
     ...(thread.todos?.length ? { todos: thread.todos.map(todo => ({ text: todo.text, state: todo.state })) } : {}),
+    ...(thread.queued?.length ? { queued: thread.queued.map(text => phoneText(text).slice(0, 500)) } : {}),
     ...planFields(thread, busy),
   };
 }
@@ -200,8 +211,10 @@ export class PhoneHost implements DeskHost {
 
   name() { return this.deps.name(); }
   version() { return this.deps.version(); }
+  inUse() { return this.deps.inUse?.() ?? false; }
+  get chats() { return this.deps.chats; }
 
-  /** Only tasks inside a shared folder are visible to phones. Chats never are. */
+  /** Only tasks inside a shared folder are visible here. Chats have their own requests and their own choice. */
   private visible(id: string) {
     const matches = this.deps.threads().filter(item => item.id === id);
     const thread = matches.length === 1 ? matches[0] : undefined;
@@ -238,6 +251,13 @@ export class PhoneHost implements DeskHost {
 
   async send(id: string, text: string) {
     const thread = this.visible(id);
+    if (this.deps.queue && (this.deps.busy(thread) || thread.steps?.some(step => step.status === 'pending' || step.status === 'running'))) {
+      try { await this.deps.queue(thread, text); } catch (error) {
+        throw new ProtocolError('busy', error instanceof Error ? error.message : 'Orbit is still working on this task.');
+      }
+      this.changed(thread);
+      return;
+    }
     this.ready(thread);
     this.run(thread, () => this.deps.send(thread, text));
   }
@@ -268,9 +288,10 @@ export class PhoneHost implements DeskHost {
 
   stop(id: string) { this.deps.stop(this.visible(id)); }
 
-  /** Tasks without a folder, and those whose own folder is shared. Ending a separate copy does not make its task public. */
+  /** Tasks without a folder, and those whose own folder is shared. A folder on a server can't be shared, so its task stays on the PC. Ending a separate copy does not make its task public. */
   private sharedFleetTasks() {
     return this.fleet().tasks().filter(task => {
+      if (task.server) return false;
       const folder = task.group?.source ?? task.worktree?.source ?? task.workspace ?? task.endedSource;
       return folder === undefined || this.deps.allows(folder);
     });

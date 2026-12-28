@@ -216,7 +216,7 @@ export class PushToTalk {
       checkGoal(voice.clip.text);
       this.expire(voice, 20_000);
       return await transcribe(voice.connection, voice.choice.model, voice.clip.wav, readKey, voice.controller.signal);
-    } catch { throw new Error('Voice stopped. Check that the connection supports the selected transcription model.'); }
+    } catch { throw new Error('Voice stopped. Check that the provider supports the selected transcription model.'); }
     finally { if (this.active === voice) this.discard(); }
   }
 }

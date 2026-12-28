@@ -43,7 +43,8 @@ async function walk(page, where) {
       seen.add(item); left.delete(item);
       const name = item.outerHTML.slice(0, 160);
       // The message box and a few fields draw the ring on the frame around them.
-      const ring = element => { const style = getComputedStyle(element); return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2; };
+      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().match(/\w\w/g).map(part => parseInt(part, 16)).join(', ');
+      const ring = element => { const style = getComputedStyle(element); return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2 || style.boxShadow.includes(accent); };
       if (!ring(item) && !(item.parentElement && ring(item.parentElement)) && !ring(item.closest('.composer') ?? item)) problems.push('No visible focus on ' + name);
       const box = item.getBoundingClientRect(), inside = [box.top + 2, (box.top + box.bottom) / 2, box.bottom - 2].flatMap(y => [box.left + 2, (box.left + box.right) / 2, box.right - 2].map(x => [x, y]));
       const shown = inside.some(([x, y]) => { const top = document.elementFromPoint(x, y); return top && (item.contains(top) || top.contains(item) && top.tagName === 'LABEL'); });
@@ -81,11 +82,10 @@ async function dialogsKeepAndReturnFocus(client, page, show) {
     ['search', 'sidebar', page.locator('.sidebar-top button').nth(2)],
     ['new project', 'sidebar', button(page, 'New project')],
     ['rename', 'sidebar', actions, 'Rename'],
-    ['delete', 'sidebar', actions, 'Delete'],
     ['remember this', 'chat with code and a table', more, 'Remember this'],
     ['save a file', 'chat with code and a table', page.locator('.code-block').getByRole('button', { name: /^Save/ }).first()],
     ['task controls', 'chat with code and a table', button(page, 'Task controls')],
-    ['what’s new', 'settings, general', page.locator('.whats-new-reopen')],
+    ['what’s new', 'settings, about', page.locator('.whats-new-reopen')],
     ['Full autonomy', 'settings, general', page.locator('[aria-labelledby="settings-autonomy"] input')],
   ]) {
     await show(screen);
@@ -106,7 +106,7 @@ async function dialogsKeepAndReturnFocus(client, page, show) {
 
 async function setUpAndChatWithKeysOnly(client, page, show) {
   await show('first setup');
-  await press(page, page.locator('[data-route="local"]'));
+  await press(page, page.locator('[data-route="pc"]'));
   await tabTo(page, page.locator('[data-provider]'));
   await page.keyboard.type('LM');
   await visible(page.locator('select').nth(1));
@@ -129,7 +129,7 @@ async function setUpAndChatWithKeysOnly(client, page, show) {
   await until(() => page.evaluate(() => Boolean(document.activeElement.closest('.model-groups'))), 'ArrowDown did not enter the model list');
   await page.keyboard.press('Escape');
   assert.ok(await holds(page.locator('.model-chip')), 'Escape did not go back to the model button');
-  for (const [opener, menu] of [[button(page, 'Add to message'), '.add-menu'], [page.locator('.mode-menu summary'), '.mode-menu']]) {
+  for (const [opener, menu] of [[button(page, 'Add to message'), '.add-menu'], [page.locator('.mode-chip'), '.mode-menu']]) {
     await press(page, opener);
     await page.keyboard.press('ArrowDown');
     await until(() => page.evaluate(menu => Boolean(document.activeElement.closest(menu + ' .flyout')), menu), 'ArrowDown did not enter ' + menu);
@@ -137,6 +137,8 @@ async function setUpAndChatWithKeysOnly(client, page, show) {
     assert.ok(await holds(opener), 'Escape did not go back to the button of ' + menu);
   }
   await show('approval of a command');
+  // A key that comes with the card itself doesn't answer it.
+  await page.waitForTimeout(550);
   await press(page, page.locator('.approval-actions button.primary'));
   await visible(page.locator('.risk-confirm'));
 }
@@ -145,11 +147,10 @@ async function fleetWithKeysOnly(client, page, show) {
   await show('fleet tasks');
   const nav = page.locator('.fleet-nav');
   await tabTo(page, nav.locator('[data-fleet="tasks"]'));
-  for (const section of ['schedules', 'keys', 'mcp', 'lead', 'plan', 'create']) {
+  for (const section of ['lead', 'plan']) {
     await page.keyboard.press('ArrowRight');
     assert.ok(await holds(nav.locator('[data-fleet="' + section + '"]')), 'ArrowRight did not reach ' + section);
   }
-  await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Enter');
   await tabTo(page, page.locator('#plan-goal'));
   await page.keyboard.type('Organize the museum guide');
@@ -160,6 +161,38 @@ async function fleetWithKeysOnly(client, page, show) {
   await press(page, button(page, 'Review changes'));
   await press(page, page.getByRole('button', { name: /^Comment: / }).first());
   await until(() => holds(page.locator('.fleet-lead-comment textarea')), 'The comment box did not get focus');
+}
+
+/** The task list on its own keys: move, look, approve, review, stop and remove. */
+async function taskListKeys(client, page, show) {
+  await show('fleet tasks');
+  await page.evaluate(() => { localStorage.removeItem('orbit-fleet-opened'); document.activeElement?.blur(); });
+  await show('fleet tasks');
+  const title = name => page.locator('.fleet-open', { hasText: name }), key = name => page.keyboard.press(name);
+  const at = name => until(() => holds(title(name)), 'The keys did not reach ' + name);
+  const answers = () => client.evaluate(({ app }) => app.flowProbe.taskAnswers());
+  await page.evaluate(() => document.activeElement?.blur());
+  await key('j'); await at('Rename the export');
+  await key('k'); await at('Rename the export');
+  await key('j'); await at('Update the field guide');
+  await page.waitForTimeout(600);
+  await key('a');
+  await until(async () => (await answers()).includes('fleetDecide fx-approve approval-1 true'), 'A did not approve');
+  await key('j'); await at('Correct the ferry times');
+  await key('Space'); await visible(page.getByText('src/ferries.ts'));
+  await key('Space'); await page.getByText('src/ferries.ts').waitFor({ state: 'detached' });
+  assert.ok(await page.locator('.fleet-group.ready', { hasText: 'Correct the ferry times' }).count(), 'A look with Space counted as a review');
+  await key('r'); await visible(page.getByText('src/ferries.ts'));
+  await key('j'); await at('Audit billing retries');
+  await key('Control+x');
+  await visible(page.getByText('Audit billing retries was stopped. Press Ctrl+X again to remove it.'));
+  await key('Control+x');
+  await until(async () => (await answers()).includes('fleetControl fx-task-1 remove'), 'A second Ctrl+X did not remove');
+  assert.equal((await answers()).filter(item => item.startsWith('fleetControl')).join(), 'fleetControl fx-task-1 stop,fleetControl fx-task-1 remove');
+  // Letters typed into an answer stay letters.
+  await page.locator('#fleet-question-fx-ask').focus();
+  await page.keyboard.type('jar');
+  assert.equal(await page.locator('#fleet-question-fx-ask').inputValue(), 'jar');
 }
 
 /** Listens the way a screen reader does: the nearest live region decides, and a hidden one says nothing. */
@@ -187,6 +220,7 @@ async function changesAreAnnouncedOnce(client, page, show) {
     ['a search without results', 'search', async () => { await page.keyboard.type('zzzz'); }, 'zzz'],
     ['a failed setup test', 'first setup, failed test', () => press(page, page.locator('[data-test]:enabled')), 'Could not reach LM Studio'],
     ['a finished reply', 'streaming reply', () => client.evaluate(({ app }) => app.flowProbe.finishReply())],
+    ['a failed reply', 'streaming reply', () => client.evaluate(({ app }) => app.flowProbe.failReply()), 'turned down the API key. Check it in Settings'],
     ['a finished Fleet task', 'fleet tasks', () => client.evaluate(({ app }) => app.flowProbe.finishTask()), 'Audit billing retries'],
   ]) {
     await show(screen);
@@ -200,6 +234,22 @@ async function changesAreAnnouncedOnce(client, page, show) {
     if (twice.length) problems.push(name + ' was announced more than once: ' + JSON.stringify(twice));
   }
   assert.deepEqual(problems, []);
+}
+
+/** Opening a step at the end of the chat leaves it in place, and the way back to the newest message appears. */
+async function openingAStepKeepsItsPlace(_client, page, show) {
+  await show('steps of a task');
+  const step = page.locator('.explored.edited > summary'), pane = page.locator('.thread');
+  const top = () => step.evaluate(item => item.getBoundingClientRect().top);
+  await tabTo(page, step);
+  // Close to the end, where the chat still follows new replies.
+  await pane.evaluate(item => { item.scrollTop = item.scrollHeight; });
+  await page.waitForTimeout(300);
+  const before = await top();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(700);
+  assert.ok(await step.evaluate(item => item.parentElement.open), 'The step opened');
+  assert.ok(Math.abs(await top() - before) < 2, 'The step stayed where it was: ' + before + ' and ' + await top());
 }
 
 /** The cost line opens its details on focus and closes them with Escape. The details stay inside the window. */
@@ -276,4 +326,4 @@ async function focusStaysClearOfJumpToLatest(_client, page, show) {
   assert.deepEqual(problems, []);
 }
 
-export const keyboardChecks = [focusStaysClearOfJumpToLatest, replyCostOpensOnFocus, refreshStaysWithItsModelField, everyControlIsReachable, dialogsKeepAndReturnFocus, setUpAndChatWithKeysOnly, fleetWithKeysOnly, changesAreAnnouncedOnce];
+export const keyboardChecks = [focusStaysClearOfJumpToLatest, openingAStepKeepsItsPlace, replyCostOpensOnFocus, refreshStaysWithItsModelField, everyControlIsReachable, dialogsKeepAndReturnFocus, setUpAndChatWithKeysOnly, fleetWithKeysOnly, taskListKeys, changesAreAnnouncedOnce];

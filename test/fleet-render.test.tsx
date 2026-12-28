@@ -2,10 +2,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { McpStatus } from '../src/main/mcp/registry';
-import { externalKey, type Permission } from '../src/preferences';
 import { fleetLimits, type FleetKey, type FleetSchedule, type FleetSnapshot, type FleetTask } from '../src/fleet-types';
-import { Fleet, formatBudget, planHandoffState } from '../src/ui/fleet';
+import { Fleet, fleetTaskStatus, formatBudget, planHandoffState } from '../src/ui/fleet';
 import type { PlanAssistantHandoff } from '../src/ui/fleet-plan';
 import * as zh from '../src/ui/locales/zh-CN';
 import { chooseLanguage, languageChoice } from '../src/ui/locale';
@@ -23,18 +21,18 @@ vi.mock('react', async importOriginal => {
   return { ...actual, default: { ...actual, useState }, useState };
 });
 
-const stateOrder = ['section', 'answers', 'snapshot', 'notice', 'busy', 'provider', 'keysText', 'baseUrl', 'label', 'title', 'goal',
-  'model', 'taskProvider', 'maxTurns', 'budgetHours', 'spendCap', 'open', 'now', 'folder', 'autonomy', 'autoAccepted', 'separate', 'browse', 'readPage', 'discarding', 'repeat', 'time', 'day', 'mcp', 'checking', 'signingIn', 'loadError', 'confirmation', 'announcement', 'serverError', 'details', 'assistantHandoff', 'agentId', 'agentBill', 'agents'] as const;
+const stateOrder = ['section', 'answers', 'snapshot', 'notice', 'busy', 'title', 'goal',
+  'model', 'taskProvider', 'maxTurns', 'budgetHours', 'spendCap', 'open', 'now', 'folder', 'server', 'autonomy', 'autoAccepted', 'separate', 'browse', 'readPage', 'discarding', 'repeat', 'time', 'day', 'loadError', 'confirmation', 'announcement', 'details', 'assistantHandoff', 'agentId', 'agentBill', 'agents', 'opened'] as const;
 type StateName = (typeof stateOrder)[number];
 
 const noop = () => {};
 const count = (html: string, needle: string) => html.split(needle).length - 1;
 
-function render(state: Partial<Record<StateName, unknown>>, policy?: Record<string, Permission>, browsePages?: boolean) {
+function render(state: Partial<Record<StateName, unknown>>, browsePages?: boolean) {
   seeds.values.clear();
   seeds.next = 0;
   for (const [name, value] of Object.entries(state)) seeds.values.set(stateOrder.indexOf(name as StateName), value);
-  try { return renderToStaticMarkup(<Fleet close={noop} policy={policy} change={noop} browsePages={browsePages}/>); }
+  try { return renderToStaticMarkup(<Fleet close={noop} openSettings={noop} browsePages={browsePages}/>); }
   finally { seeds.values.clear(); seeds.next = 0; }
 }
 
@@ -130,17 +128,17 @@ describe('saved Fleet history', () => {
 describe('fleet web pages', () => {
   it('offers web pages for a new task only while they are on in Settings', () => {
     expect(render({ snapshot: snapshot(), section: 'create' })).not.toContain('name="browse"');
-    const html = render({ snapshot: snapshot(), section: 'create', browse: 'ask' }, undefined, true);
+    const html = render({ snapshot: snapshot(), section: 'create', browse: 'ask' }, true);
     expect(html).toContain('<legend>Web pages</legend>');
     expect(count(html, 'name="browse"')).toBe(4);
     expect(html).toContain('Open pages, ask me first');
-    const daily = render({ snapshot: snapshot(), section: 'create', repeat: 'daily', browse: 'read' }, undefined, true);
+    const daily = render({ snapshot: snapshot(), section: 'create', repeat: 'daily', browse: 'read' }, true);
     expect(count(daily, 'name="browse"')).toBe(2);
     expect(daily).toContain('Each run waits for a new review on this PC.');
     expect(daily).toContain('Choose a specific built-in provider');
     expect(daily).not.toContain('Open pages without asking');
     expect(daily).not.toContain('Open pages, ask me first');
-    const withFolder = render({ snapshot: snapshot(), section: 'create', repeat: 'daily', folder: 'work' }, undefined, true);
+    const withFolder = render({ snapshot: snapshot(), section: 'create', repeat: 'daily', folder: 'work' }, true);
     expect(withFolder).not.toContain('name="browse"');
   });
 
@@ -148,7 +146,7 @@ describe('fleet web pages', () => {
     const readPage = 'https://example.com/news';
     const row = task('a', 'needs-attention', { readPage, approval: { id: 'decision', kind: 'browse_page',
       summary: 'Read one public page', detail: readPage + '\nShare public text with ollama / sample.', params: {}, requestedAt: 1 } });
-    const html = render({ snapshot: snapshot({ tasks: [row] }), section: 'tasks' }, undefined, true);
+    const html = render({ snapshot: snapshot({ tasks: [row] }), section: 'tasks' }, true);
     expect(html).toContain('Read and share once');
     expect(html).toContain('Decline and stop');
     expect(html).toContain(readPage);
@@ -172,7 +170,7 @@ describe('current manual Fleet plan progress', () => {
     const progressed = render({ snapshot: snapshot({ goalRun, tasks: [finished, awaiting] }) });
     expect(progressed).toContain('<p role="status">Plan · 1 of 3 tasks finished</p>');
     expect(progressed).toContain('Review this copy edit');
-    expect(progressed).toContain('>Approve</button>');
+    expect(progressed).toContain('<span>Edit once</span>');
     expect(progressed).not.toContain('Combine into a goal branch');
   });
 
@@ -203,11 +201,11 @@ describe('current manual Fleet plan progress', () => {
     expect(html).toContain('<p role="status">Plan progress unavailable.</p>');
     expect(html).not.toMatch(/Plan · \d+ of \d+ tasks finished/);
     expect(html).toContain('Review this copy edit');
-    expect(html).toContain('>Approve</button>');
+    expect(html).toContain('<span>Edit once</span>');
   });
 
   it.each([
-    [{ approval: { ...awaiting.approval!, id: 'additional-review' } }, 'Approval for Task finished'],
+    [{ approval: { ...awaiting.approval!, id: 'additional-review' } }, 'Permission for Task finished'],
     [{ question: 'Which sample should be used?', questionRevision: 'question-revision' }, 'Which sample should be used?'],
     [{ error: 'Synthetic conflicting error' }, 'Synthetic conflicting error'],
   ] as const)('does not count a done row with a contradictory pending issue (%j)', (extra, detail) => {
@@ -217,7 +215,7 @@ describe('current manual Fleet plan progress', () => {
     expect(html).not.toMatch(/Plan · \d+ of \d+ tasks finished/);
     expect(html).toContain(detail);
     expect(html).toContain('Review this copy edit');
-    expect(html).toContain('>Approve</button>');
+    expect(html).toContain('<span>Edit once</span>');
   });
 
   it('renders the same verified and unavailable statuses in Simplified Chinese', async () => {
@@ -253,19 +251,19 @@ describe('current manual Fleet plan reviews', () => {
     const unrelated = task('ordinary-review', 'needs-attention', { approval: review });
     const html = render({ snapshot: snapshot({ goalRun: running, tasks: [asking, old, unrelated, approving] }) });
     const reviews = extract(html);
-    expect(reviews).toContain('What needs my attention in this plan?');
+    expect(reviews).toContain('What needs me in this plan?');
     expect(reviews).not.toMatch(/<details[^>]*\bopen/);
-    expect(reviews).toContain('Task 1 · Waiting for your approval');
+    expect(reviews).toContain('Task 1 · Needs you');
     expect(reviews).toContain('Task 2 · Has a question for you');
     expect(reviews).toContain('Go to task 1');
     expect(reviews).toContain('Go to task 2');
     expect(reviews.indexOf('Go to task 1')).toBeLessThan(reviews.indexOf('Go to task 2'));
-    expect(reviews).not.toMatch(/Go to task 3|Which sample\?|Sample only|>Approve</);
-    expect(html).toContain('Approval for Task old-review');
+    expect(reviews).not.toMatch(/Go to task 3|Which sample\?|Sample only|<kbd/);
+    expect(html).toContain('Permission for Task old-review');
   });
 
   it('distinguishes fresh empty, pending data unavailable, terminal and replaced plans', () => {
-    const empty = 'No approvals or questions in this plan right now.';
+    const empty = 'Nothing in this plan needs you right now.';
     const unavailable = 'Plan reviews unavailable.';
     expect(extract(render({}))).toBe('');
     expect(queue([approving], { ...running, state: 'stopped' })).toBe('');
@@ -292,10 +290,10 @@ describe('current manual Fleet plan reviews', () => {
       await chooseLanguage('zh-CN');
       const html = queue([approving, asking]);
       expect(html).toContain('这个计划中有哪些任务需要我处理？');
-      expect(html).toContain('等待你批准');
+      expect(html).toContain('等你处理');
       expect(html).toContain('有问题等你回答');
       expect(html).toContain('前往任务 2');
-      expect(queue([])).toContain('这个计划目前没有待批准的事项或待回答的问题。');
+      expect(queue([])).toContain('这个计划目前没有需要你处理的事项。');
       expect(queue([approving], running, 'Could not refresh')).toContain('暂时无法查看计划中待处理的事项。');
     } finally {
       await chooseLanguage(previous);
@@ -350,9 +348,6 @@ describe('fleet totals', () => {
     expect(html).not.toContain('No tasks yet');
     expect(html).toContain('>Try again</button>');
     expect(render({ snapshot: snapshot(), loadError: 'Retrying.' })).toContain('Showing the last update.');
-    const servers = render({ section: 'mcp', serverError: 'Offline' });
-    expect(servers).not.toContain('Loading MCP servers');
-    expect(servers).toContain('>Try again</button>');
   });
 
   it('puts task intent before optional controls and keeps limits readable when collapsed', () => {
@@ -374,7 +369,7 @@ describe('fleet totals', () => {
       expect(totals.includes('hidden=""')).toBe(!details);
       expect(count(totals, 'class="fleet-stat"')).toBe(6);
       expect(totals).not.toContain('Stop Task a');
-      expect(html).toContain('aria-label="Stop Task a">Stop</button>');
+      expect(html).toContain('aria-keyshortcuts="Control+X"><span>Stop</span><span class="visually-hidden"> Task a</span><kbd aria-hidden="true">Ctrl+X</kbd></button>');
     }
   });
 
@@ -389,10 +384,21 @@ describe('fleet totals', () => {
     expect(html).not.toContain('Loading tasks…');
   });
 
-  it('presses only the open section', () => {
-    const html = render({ snapshot: snapshot(), section: 'keys' });
-    expect(html).toContain('data-fleet="keys" aria-pressed="true"');
-    expect(count(html, 'aria-pressed="true"')).toBe(1);
+  it('is a list of four tabs, with New task as the one main button', () => {
+    const html = render({ snapshot: snapshot(), section: 'plan' });
+    expect([...html.matchAll(/role="tab" id="fleet-tab-(\w+)"[^>]*>([^<]*)</g)].map(match => [match[1], match[2]])).toEqual([
+      ['tasks', 'Tasks'], ['lead', 'Lead'], ['plan', 'Plan'], ['schedules', 'Schedules']]);
+    expect(html).toContain('data-fleet="plan" aria-selected="true" aria-controls="fleet-panel" tabindex="0"');
+    expect(count(html, 'aria-selected="true"')).toBe(1);
+    expect(count(html, 'tabindex="0"')).toBe(1);
+    expect(html).toContain('id="fleet-panel" role="tabpanel" aria-labelledby="fleet-tab-plan"');
+    expect(html).toContain('<button class="primary">New task</button>');
+    // The form is not one of the tabs, so none is selected and the button that opened it is gone.
+    const form = render({ snapshot: snapshot(), section: 'create' });
+    expect(form).not.toContain('aria-selected="true"');
+    expect(form).not.toContain('role="tabpanel"');
+    expect(form).not.toContain('>New task</button>');
+    expect(form).toContain('data-fleet="tasks" aria-selected="false" tabindex="0"');
   });
 
   it('shows a load failure and a notice as alerts', () => {
@@ -407,10 +413,10 @@ describe('fleet totals', () => {
 describe('fleet tasks', () => {
   it('explains an empty list once loaded', () => {
     const html = render({ snapshot: snapshot() });
-    expect(html).toContain('Choose New task to use a local server or a provider with a key.');
+    expect(html).toContain('Start a task to run work in a copy of your project.');
   });
 
-  it('puts questions and reviews before active work without changing source order or reordering peers', () => {
+  it('sorts tasks into what needs you, what to review, what is working and what is finished', () => {
     const rows = [
       task('done', 'done'), task('first', 'running'), task('waiting', 'waiting-key'), task('paused', 'paused'),
       task('question', 'needs-attention', { question: 'Which day?', questionRevision: 'r1' }),
@@ -420,25 +426,27 @@ describe('fleet tasks', () => {
     ];
     const received = [...rows];
     const html = render({ snapshot: snapshot({ tasks: rows }) });
-    expect(html).toContain('3 tasks need you');
+    expect([...html.matchAll(/<h3 id="fleet-group-(\w+)">([^<]+) <span>(\d+)<\/span>/g)].map(match => match.slice(1))).toEqual([
+      ['needs', 'Needs you', '3'], ['working', 'Working', '5'], ['finished', 'Finished', '2']]);
     expect([...html.matchAll(/<strong>Task (\w+)<\/strong>/g)].map(match => match[1])).toEqual([
-      'question', 'review', 'retry', 'first', 'second', 'waiting', 'queued', 'paused', 'done', 'stop',
+      'question', 'review', 'retry', 'first', 'waiting', 'paused', 'second', 'queued', 'done', 'stop',
     ]);
     expect(rows).toEqual(received);
-    expect(count(html, 'role="progressbar"')).toBe(10);
+    expect(count(html, 'role="progressbar"')).toBe(5);
     expect(article(html, 'Task question')).toContain('<b>Question</b>');
-    expect(article(html, 'Task review')).toContain('<b>Review requested</b>');
+    expect(article(html, 'Task review')).toContain('<b>Permission</b>');
+    expect(article(html, 'Task retry')).toContain('<b>Needs you</b>');
     expect(article(html, 'Task waiting')).toContain('<b>Waiting for a key</b>');
     expect(article(html, 'Task stop')).toContain('<b>Stopped</b>');
     expect(article(html, 'Task question')).toContain('Which day?');
-    expect(article(html, 'Task review')).toContain('>Decline</button>');
+    expect(article(html, 'Task review')).toContain('<span>Don’t allow</span>');
   });
 
   it('names distinct queue, start and stop states for screen readers as well as sighted readers', () => {
     const html = render({ snapshot: snapshot({ tasks: [
       task('next', 'queued'), task('key', 'waiting-key'), task('run', 'running'), task('halt', 'stopped'),
     ] }) });
-    for (const [id, status] of Object.entries({ next: 'Queued', key: 'Waiting for a key', run: 'Running', halt: 'Stopped' })) {
+    for (const [id, status] of Object.entries({ next: 'Queued', key: 'Waiting for a key', run: 'Working', halt: 'Stopped' })) {
       const row = article(html, 'Task ' + id);
       expect(row).toContain(`id="fleet-task-${id}-status">${status}</span>`);
       expect(row).toContain(`<b>${status}</b>`);
@@ -448,7 +456,7 @@ describe('fleet tasks', () => {
   it('tracks actual turns rather than completion, even for early finishes and extra turns', () => {
     const turn = { index: 1, at: 1, keyLabel: 'Local', nudge: '', status: 'done' as const, text: '', tokens: 1 };
     const html = render({ snapshot: snapshot({ tasks: [
-      task('zero', 'running'), task('early', 'done', { turns: [turn], maxTurns: 4 }),
+      task('zero', 'running'), task('early', 'running', { turns: [turn], maxTurns: 4 }),
       task('extra', 'running', { turns: [turn, { ...turn, index: 2 }], maxTurns: 1 }),
     ] }) });
     const zero = article(html, 'Task zero');
@@ -456,10 +464,13 @@ describe('fleet tasks', () => {
     expect(zero).not.toContain('class="fleet-arc-tip"');
     const early = article(html, 'Task early');
     expect(early).toContain('aria-label="Turn budget used for Task early"');
-    expect(early).toContain('aria-describedby="fleet-budget-early"');
-    expect(early).toContain('id="fleet-budget-early">1 of 4 turns');
     expect(early).toContain('aria-valuemin="0" aria-valuemax="4" aria-valuenow="1" aria-valuetext="1 of 4 turns"');
     expect(early).toContain('stroke-dashoffset="75"');
+    // A finished task has no ring. Its details still say how many turns it took.
+    const finished = article(render({ snapshot: snapshot({ tasks: [task('over', 'done', { turns: [turn], maxTurns: 4 })] }), open: 'over' }), 'Task over');
+    expect(finished).not.toContain('progressbar');
+    expect(finished).toContain('id="fleet-budget-over">1 of 4 turns</p>');
+    expect(html).not.toContain('fleet-arc-pulse');
     const extra = article(html, 'Task extra');
     expect(extra).toContain('aria-valuemax="1" aria-valuenow="1" aria-valuetext="2 turns · limit 1"');
     expect(extra).toContain('stroke-dashoffset="0"');
@@ -478,32 +489,43 @@ describe('fleet tasks', () => {
   it('offers the right controls for each status', () => {
     const statuses: FleetTask['status'][] = ['queued', 'waiting-key', 'running', 'paused', 'needs-attention', 'done', 'stopped'];
     const html = render({ snapshot: snapshot({ tasks: statuses.map(status => task(status, status)) }) });
-    expect(html).toContain('Questions and approvals come first. Rings show turns used.');
-    const buttons = (status: string) => [...article(html, 'Task ' + status).matchAll(/<button class="(?:primary|secondary)" aria-label="[^"]+">([^<]+)<\/button>/g)].map(match => match[1]);
-    expect(buttons('queued')).toEqual(['Pause', 'Stop', 'Remove']);
-    expect(buttons('waiting-key')).toEqual(['Pause', 'Stop', 'Remove']);
-    expect(buttons('running')).toEqual(['Pause', 'Stop', 'Remove']);
-    expect(buttons('paused')).toEqual(['Resume', 'Stop', 'Remove']);
-    expect(buttons('needs-attention')).toEqual(['Resume', 'Stop', 'Remove']);
-    expect(buttons('done')).toEqual(['Remove']);
-    expect(buttons('stopped')).toEqual(['Resume', 'Remove']);
+    expect(html).toContain('Tasks that need you are listed first.');
+    // One next step stays in the row. Everything else is in its menu.
+    const row = (status: string) => article(html, 'Task ' + status).match(/<span class="fleet-row-actions">(.*?)<details class="message-menu fleet-menu">.*?<div class="flyout">(.*?)<\/div>/)!;
+    const names = (part: string) => [...part.matchAll(/<button [^>]*>(?:<span>)?([^<]+)(?:<\/span><span class="visually-hidden"> Task [\w-]+<\/span><kbd [^>]*>[^<]+<\/kbd>)?<\/button>/g)].map(match => match[1]);
+    const buttons = (status: string) => [names(row(status)[1]), names(row(status)[2])];
+    for (const status of ['queued', 'waiting-key', 'running']) expect(buttons(status)).toEqual([[], ['Pause', 'Stop', 'Remove']]);
+    expect(buttons('paused')).toEqual([['Resume'], ['Stop', 'Remove']]);
+    expect(buttons('needs-attention')).toEqual([['Resume'], ['Stop', 'Remove']]);
+    expect(buttons('done')).toEqual([[], ['Remove']]);
+    expect(buttons('stopped')).toEqual([['Resume'], ['Remove']]);
   });
 
   it('tones and labels each task by its watch state', () => {
     const html = render({ snapshot: snapshot({ tasks: [
-      task('a', 'running'), task('b', 'done'), task('c', 'needs-attention'), task('d', 'paused'),
+      task('a', 'running'), task('b', 'done'), task('c', 'needs-attention'), task('d', 'paused'), task('f', 'needs-attention', { error: 'The model stopped responding.' }),
       task('e', 'running', { turns: [{ index: 1, at: 1, keyLabel: 'Key 1', nudge: '', status: 'stalled', text: '', tokens: 0 }] }),
     ] }) });
-    expect(html).toContain('<article role="listitem" class="fleet-task live" aria-labelledby="fleet-task-a-title fleet-task-a-status"><header><div class="fleet-task-title"><span role="heading" aria-level="3" id="fleet-task-a-title" tabindex="-1"><strong>Task a</strong>');
-    expect(article(html, 'Task a')).toContain('<b>Running</b>');
-    expect(article(html, 'Task a')).toContain('data-watch="Watching"');
+    expect(html).toContain('<article role="listitem" class="fleet-task live" aria-labelledby="fleet-task-a-title fleet-task-a-status">');
+    expect(article(html, 'Task a')).toContain('<b>Working</b>');
     expect(html).toContain('<article role="listitem" class="fleet-task done"');
     expect(article(html, 'Task b')).toContain('<b>Done</b>');
-    expect(html).toContain('<article role="listitem" class="fleet-task warn"');
+    expect(html).toContain('<article role="listitem" class="fleet-task review"');
     expect(article(html, 'Task c')).toContain('<b>Needs you</b>');
     expect(article(html, 'Task d')).toContain('<b>Paused</b>');
-    expect(article(html, 'Task e')).toContain('<b>Restarted</b>');
-    expect(article(html, 'Task e')).toContain('Orbit restarted this task after a silent step.');
+    expect(html).toContain('<article role="listitem" class="fleet-task failed"');
+    expect(article(html, 'Task f')).toContain('<b>Failed</b>');
+    expect(article(html, 'Task e')).toContain('<b>Working</b>');
+    expect(article(html, 'Task e')).toContain('A step returned nothing, so Orbit restarted the task.');
+  });
+
+  it('keeps the row short and opens the rest from its title', () => {
+    const one = snapshot({ tasks: [task('a', 'running', { workspace: 'C:\\work', checkpoint: 'Halfway' })] });
+    const closed = article(render({ snapshot: one }), 'Task a'), shown = article(render({ snapshot: one, open: 'a' }), 'Task a');
+    expect(closed).toContain('aria-level="4" id="fleet-task-a-title" tabindex="-1"><button type="button" class="fleet-open" aria-expanded="false"><strong>Task a</strong></button>');
+    expect(closed).toContain('<p class="fleet-line">Do the thing</p>');
+    for (const part of ['C:\\work', 'Halfway', 'Add guidance', 'No turns yet.']) { expect(closed).not.toContain(part); expect(shown).toContain(part); }
+    expect(shown).toContain('aria-expanded="true" aria-controls="fleet-task-a-details"');
   });
 
   it('uses a singular turn limit and offers Resume only when more turns are possible', () => {
@@ -511,15 +533,15 @@ describe('fleet tasks', () => {
     const html = render({ snapshot: snapshot({ tasks: [
       task('a', 'needs-attention', { maxTurns: 1, turns: [turn] }),
       task('b', 'needs-attention', { maxTurns: fleetLimits.maxTurns, turns: Array.from({ length: fleetLimits.maxTurns }, (_, i) => ({ ...turn, index: i + 1 })) }),
-    ] }) });
-    expect(article(html, 'Task a')).toContain('1 of 1 turn ');
+    ] }), open: 'a' });
+    expect(article(html, 'Task a')).toContain('>1 of 1 turn</p>');
     expect(article(html, 'Task a')).toContain('>Resume</button>');
     expect(article(html, 'Task b')).not.toContain('>Resume</button>');
   });
 
   it('keeps the set limit in view after a follow-up runs past it', () => {
     const turn = { index: 1, at: 1, keyLabel: 'Local', nudge: '', status: 'done' as const, text: 'A step', tokens: 1 };
-    const html = render({ snapshot: snapshot({ tasks: [task('a', 'needs-attention', { maxTurns: 1, turns: [turn, { ...turn, index: 2 }] })] }) });
+    const html = render({ snapshot: snapshot({ tasks: [task('a', 'needs-attention', { maxTurns: 1, turns: [turn, { ...turn, index: 2 }] })] }), open: 'a' });
     expect(article(html, 'Task a')).toContain('2 turns · limit 1');
     expect(article(html, 'Task a')).not.toContain('2 of 1');
   });
@@ -527,11 +549,12 @@ describe('fleet tasks', () => {
   it('shows health, turns, budget and model on the detail line', () => {
     const html = render({ snapshot: snapshot({ tasks: [task('a', 'running', {
       health: 'looping', healthNote: 'It keeps repeating the same step.', budgetMs: 90 * 60_000, budgetUsedMs: 10 * 60_000, maxTurns: 30,
-    })] }) });
+    })] }), open: 'a' });
     const row = article(html, 'Task a');
-    expect(row).toContain('<span id="fleet-budget-a">Repeating itself · 0 of 30 turns · 1 h 20 min left · model-x</span>');
-    expect(row).toContain('<p class="fleet-note">It keeps repeating the same step.</p>');
-    expect(row).toContain('<article role="listitem" class="fleet-task warn"');
+    expect(row).toContain('id="fleet-budget-a">Repeating itself · 0 of 30 turns · 1 h 20 min left</p>');
+    expect(row).toContain('<p class="fleet-line">It keeps repeating the same step.</p>');
+    expect(row).toContain('</i>model-x</span>');
+    expect(row).toContain('<article role="listitem" class="fleet-task live"');
     expect(row).not.toContain('>Pause</button>');
     expect(formatBudget({ budgetMs: 60_000, budgetUsedMs: 60_000 })).toBe('Time budget used');
   });
@@ -550,16 +573,16 @@ describe('fleet tasks', () => {
     expect(next).toContain('<button class="primary" disabled="">Send answer</button>');
   });
 
-  it('shows a change waiting for approval with approve and decline', () => {
+  it('shows a change waiting for approval with a yes and a no', () => {
     const html = render({ snapshot: snapshot({ tasks: [task('a', 'needs-attention', { workspace: 'C:\\work\\site', approval: {
       id: 'ap1', kind: 'run_command', summary: 'Run a command', detail: 'npm test', params: {}, requestedAt: 1,
     } })] }) });
     const row = article(html, 'Task a');
-    expect(row).toContain('<strong>Run a command</strong><pre>npm test</pre>');
-    expect(row).toContain('>Approve</button>');
-    expect(row).toContain('>Decline</button>');
-    expect(row).toContain('Changes wait for your approval.');
-    const auto = article(render({ snapshot: snapshot({ tasks: [task('a', 'running', { workspace: 'C:\\work\\site', autonomy: 'auto' })] }) }), 'Task a');
+    expect(row).toContain('<pre class="scroll">npm test</pre>');
+    expect(row).toContain('<span>Run once</span>');
+    expect(row).toContain('<span>Don’t run</span>');
+    expect(row).toContain('Orbit asks before each change.');
+    const auto = article(render({ snapshot: snapshot({ tasks: [task('a', 'running', { workspace: 'C:\\work\\site', autonomy: 'auto' })] }), open: 'a' }), 'Task a');
     expect(auto).toContain('Changes apply automatically.');
   });
 
@@ -573,132 +596,19 @@ describe('fleet tasks', () => {
     const row = article(html, 'Task a');
     expect(row).toContain('The provider refused the key.');
     expect(row).toContain('<strong>Checkpoint</strong> ' + 'x'.repeat(260) + '…</p>');
-    expect(row).toContain('aria-expanded="true">Hide turns</button>');
     const metas = [...row.matchAll(/<span class="fleet-turn-meta">([^<]*)<\/span>/g)].map(match => match[1]);
-    expect(metas).toEqual(['Turn 3 · Key 1 · Failed', 'Turn 2 · Key 2 · No response, retried', 'Turn 1 · Key 1 · Finished']);
+    expect(metas).toEqual(['Turn 3 · Key 1 · Failed', 'Turn 2 · Key 2 · No reply, retried', 'Turn 1 · Key 1 · Finished']);
     expect(row).toContain('<p>First pass done</p>');
   });
 
-  it('counts turns on the closed toggle and says when an open task has none', () => {
-    expect(render({ snapshot: snapshot({ tasks: [task('a', 'queued')] }) })).toContain('aria-expanded="false">Show turns (0)</button>');
+  it('says when an open task has no turns', () => {
     expect(render({ snapshot: snapshot({ tasks: [task('a', 'queued')] }), open: 'a' })).toContain('<li class="fleet-turn-empty">No turns yet.</li>');
   });
 
   it('turns every task control off while busy', () => {
-    const row = article(render({ snapshot: snapshot({ tasks: [task('a', 'running')] }), busy: true }), 'Task a');
+    const row = article(render({ snapshot: snapshot({ tasks: [task('a', 'running')] }), busy: true, open: 'a' }), 'Task a');
     expect(row).toContain('<button class="secondary" disabled="">Send guidance</button>');
     expect(count(row, 'disabled=""')).toBe(4);
-  });
-});
-
-describe('fleet keys', () => {
-  it('shows loading and empty states', () => {
-    expect(render({ section: 'keys' })).toContain('Loading keys…');
-    const empty = render({ section: 'keys', snapshot: snapshot() });
-    expect(empty).toContain('No keys yet. Paste one or more keys above, then choose Add keys.');
-    expect(empty).toContain('<button class="primary" disabled="">Add keys</button>');
-  });
-
-  it('labels each key state with its tooltip, wait and usage', () => {
-    const keys = [
-      key('1', 'ready'), key('2', 'busy'),
-      key('3', 'cooling', { cooldownUntil: 45_000, rateLimits: 3 }),
-      key('4', 'disabled', { disabledReason: 'The provider rejected this key.' }),
-    ];
-    const html = render({ section: 'keys', snapshot: snapshot({ keys }), now: 0 });
-    expect(html).toContain('<span class="fleet-pill ready">Ready</span>');
-    expect(html).toContain('<span class="fleet-pill busy">In use</span>');
-    expect(html).toContain('title="The provider asked Orbit to wait. Orbit uses this key again when the wait ends.">Resting · 45 s</span>');
-    expect(html).toContain('title="Orbit does not use this key. Choose Turn on to use it again.">Off</span>');
-    expect(html).toContain('<small>OpenAI · …0001</small>');
-    expect(html).toContain('12 requests · 15.4K tokens · 3 limits');
-    expect(html).toContain('<span class="fleet-key-note">The provider rejected this key.</span>');
-    expect(count(html, '>Turn off</button>')).toBe(3);
-    expect(count(html, '>Turn on</button>')).toBe(1);
-    expect(html).toContain('disabled="" title="Stop the task using this key first">Remove</button>');
-    expect(count(html, 'title="Remove this key">Remove</button>')).toBe(3);
-  });
-
-  it('rounds a long wait to minutes and enables adding pasted keys', () => {
-    const html = render({ section: 'keys', snapshot: snapshot({ keys: [key('1', 'cooling', { cooldownUntil: 600_000 })] }), now: 0, keysText: 'one\ntwo' });
-    expect(html).toContain('Resting · 10 min');
-    expect(html).toContain('<button class="primary">Add keys</button>');
-  });
-
-  it('asks for an address only for a custom provider and shows the concurrency', () => {
-    expect(render({ section: 'keys', snapshot: snapshot() })).not.toContain('API address');
-    const custom = render({ section: 'keys', snapshot: snapshot(), provider: 'custom' });
-    expect(custom).toContain('API address');
-    expect(custom).toContain('<strong>4</strong></label>');
-  });
-});
-
-describe('fleet MCP servers', () => {
-  const status = (extra: Partial<McpStatus> = {}): McpStatus => ({ servers: [], problems: [], ...extra });
-
-  it('shows loading, empty and problem states', () => {
-    expect(render({ section: 'mcp' })).toContain('Loading MCP servers…');
-    expect(render({ section: 'mcp', mcp: status() })).toContain('Add a server to mcp.json in the Orbit data folder');
-    const problems = render({ section: 'mcp', mcp: status({ problems: ['mcp.json is not valid JSON.'] }) });
-    expect(problems).toContain('<p class="error" role="alert">mcp.json is not valid JSON.</p>');
-    expect(count(problems, 'mcp.json is not valid JSON.')).toBe(1);
-    expect(problems).not.toContain('Add a server to mcp.json');
-  });
-
-  it('labels unchecked, checked and failed servers', () => {
-    const html = render({ section: 'mcp', mcp: status({ servers: [
-      { name: 'files', revision: 'r1', command: 'node server.js' },
-      { name: 'docs', revision: 'r2', command: 'https://example.com/mcp', transport: 'http', tools: ['search', 'fetch'] },
-      { name: 'broken', revision: 'r3', command: 'missing.exe', error: 'spawn missing.exe ENOENT' },
-    ] }) });
-    expect(html).toContain('<strong>files</strong><small>Local · node server.js</small></span><span class="fleet-pill ">Not checked</span>');
-    expect(html).toContain('<strong>docs</strong><small>HTTP · https://example.com/mcp</small></span><span class="fleet-pill ready">2 tools</span>');
-    expect(html).toContain('<span class="fleet-pill disabled">Failed</span>');
-    const missing = 'Orbit can&#x27;t find the file. It may have been moved, renamed or deleted. Choose it again.';
-    expect(html).toContain('<p class="error fleet-mcp-error" role="alert" title="spawn missing.exe ENOENT">' + missing + '</p>');
-    expect(count(html, missing)).toBe(1);
-    expect(count(html, 'spawn missing.exe ENOENT')).toBe(1);
-    expect(html).not.toContain('fleet-key-note');
-    for (const name of ['files', 'docs', 'broken']) expect(html).toContain(`<button class="secondary" aria-label="Check ${name}">Check</button>`);
-    expect(count(html, '>Check</button>')).toBe(3);
-  });
-
-  it('shows one rule per tool with the saved policy chosen', () => {
-    const server = { name: 'docs', revision: 'r2', command: 'https://example.com/mcp', transport: 'http' as const, tools: ['search', 'fetch'], config: 'c1' };
-    const html = render({ section: 'mcp', mcp: status({ servers: [server] }) }, { [externalKey('docs', 'fetch', 'c1')]: 'deny' });
-    expect(html).toContain('aria-label="docs · search"');
-    const picked = (tool: string) => {
-      const at = html.indexOf('aria-label="docs · ' + tool + '"');
-      return /<option value="(\w+)" selected=""/.exec(html.slice(at, html.indexOf('</select>', at)))?.[1];
-    };
-    expect(picked('search')).toBe('ask');
-    expect(picked('fetch')).toBe('deny');
-  });
-
-  it('marks the server being checked and turns every check off', () => {
-    const html = render({ section: 'mcp', checking: 'b', mcp: status({ servers: [
-      { name: 'a', revision: 'r1', command: 'a.exe' }, { name: 'b', revision: 'r2', command: 'b.exe' },
-    ] }) });
-    expect(html).toContain('<button class="secondary" aria-label="Checking b" disabled="">Checking</button>');
-    expect(html).toContain('<button class="secondary" aria-label="Check a" disabled="">Check</button>');
-    expect(count(html, 'disabled="">Check')).toBe(2);
-  });
-
-  it('offers sign-in for a server that asked, sign-out once signed in, and cancel while waiting', () => {
-    const http = { command: 'https://example.com/mcp', transport: 'http' as const };
-    const html = render({ section: 'mcp', mcp: status({ servers: [
-      { name: 'a', revision: 'r1', ...http, signIn: 'needed', error: 'a needs you to sign in.' },
-      { name: 'b', revision: 'r2', ...http, signIn: 'signed-in', tools: ['search'] },
-    ] }) });
-    expect(html).toContain('<span class="fleet-pill disabled">Sign-in needed</span>');
-    expect(html).toContain('<button class="primary" aria-label="Sign in to a">Sign in</button>');
-    expect(html).toContain('<button class="secondary" aria-label="Sign out of b">Sign out</button>');
-    expect(html).toContain('a asks you to sign in. Choose Sign in, then approve Orbit in your browser.');
-    expect(html).not.toContain('role="alert" title');
-    const waiting = render({ section: 'mcp', signingIn: 'a', mcp: status({ servers: [{ name: 'a', revision: 'r1', ...http, signIn: 'needed' }] }) });
-    expect(waiting).toContain('<button class="secondary" aria-label="Cancel sign-in to a">Cancel sign-in</button>');
-    expect(waiting).toContain('Finish signing in to a in your browser.');
-    expect(waiting).toContain('<button class="secondary" aria-label="Check a" disabled="">Check</button>');
   });
 });
 
@@ -708,12 +618,12 @@ describe('fleet steering', () => {
       task('a', 'running', { title: 'Alpha', guidance: ['Keep the API'] }),
       task('b', 'done', { title: 'Beta' }),
       task('c', 'needs-attention', { title: 'Gamma', question: 'Which format?' }),
-    ] }) });
+    ] }), open: 'a' });
     expect(count(html, '<summary>Add guidance</summary>')).toBe(1);
     expect(html).toContain('aria-label="Guidance for Alpha"');
     expect(html).toContain('<button class="secondary" disabled="">Send guidance</button>');
     expect(html).toContain('<div class="fleet-guidance" role="status"><strong>Waiting for the next step</strong><ul><li>Keep the API</li></ul></div>');
-    const drafted = render({ section: 'tasks', answers: { 'steer:a': 'Use tabs' }, snapshot: snapshot({ tasks: [task('a', 'running', { title: 'Alpha' })] }) });
+    const drafted = render({ section: 'tasks', answers: { 'steer:a': 'Use tabs' }, snapshot: snapshot({ tasks: [task('a', 'running', { title: 'Alpha' })] }), open: 'a' });
     expect(drafted).toContain('<button class="secondary">Send guidance</button>');
   });
 });
@@ -758,13 +668,13 @@ describe('fleet new task', () => {
 
   it('shows a separate copy with its branch and asks before discarding it', () => {
     const worktree = { root: 'C:\\data\\worktrees\\abc', branch: 'orbit/tidy-abc123', source: 'C:\\work\\site' };
-    const running = article(render({ snapshot: snapshot({ tasks: [task('a', 'running', { workspace: 'C:\\data\\worktrees\\abc', worktree })] }) }), 'Task a');
+    const running = article(render({ snapshot: snapshot({ tasks: [task('a', 'running', { workspace: 'C:\\data\\worktrees\\abc', worktree })] }), open: 'a' }), 'Task a');
     expect(running).toContain('Separate copy of <code title="C:\\work\\site">C:\\work\\site</code> on branch <code>orbit/tidy-abc123</code>');
     expect(running).not.toContain('Keep as branch');
-    const stopped = article(render({ snapshot: snapshot({ tasks: [task('a', 'stopped', { workspace: 'C:\\data\\worktrees\\abc', worktree })] }) }), 'Task a');
+    const stopped = article(render({ snapshot: snapshot({ tasks: [task('a', 'stopped', { workspace: 'C:\\data\\worktrees\\abc', worktree })] }), open: 'a' }), 'Task a');
     expect(stopped).toContain('>Keep as branch</button>');
     expect(stopped).toContain('>Discard copy</button>');
-    const confirming = article(render({ snapshot: snapshot({ tasks: [task('a', 'done', { workspace: 'C:\\data\\worktrees\\abc', worktree })] }), discarding: 'a' }), 'Task a');
+    const confirming = article(render({ snapshot: snapshot({ tasks: [task('a', 'done', { workspace: 'C:\\data\\worktrees\\abc', worktree })] }), discarding: 'a', open: 'a' }), 'Task a');
     expect(confirming).toContain('role="alert">Discard the copy and branch orbit/tidy-abc123? Its work is deleted.</span>');
     expect(confirming).toContain('class="primary destructive"');
   });
@@ -796,9 +706,9 @@ describe('a task for an agent program', () => {
     const one = task('a', 'needs-attention', { provider: 'agent', model: 'Gemini CLI', spendCapMicros: 2_000_000, worktree: { root: 'r', branch: 'orbit/a', source: 's' },
       agent: { id: 'gemini', name: 'Gemini CLI', ownBill: true, latest: '<b>Reading</b>', changed: { count: 1, paths: ['a<i>.md'], link: 'out' }, notes: [{ at: 1, title: '<img>', answer: 'refused', reason: 'Blocked.' }] },
       approval: { id: 'p', kind: 'agent', summary: 'Gemini CLI wants to run a command', detail: 'npm test', params: {}, requestedAt: 1 } });
-    const html = render({ snapshot: snapshot({ tasks: [one] }) });
-    for (const part of ['Billed by the agent’s own account. The spending cap doesn’t cover it.', 'without asking', '&lt;b&gt;Reading&lt;/b&gt;', 'a&lt;i&gt;.md', 'Refused by Orbit: <bdi>&lt;img&gt;</bdi> · Blocked.', 'It does it by itself after you approve', 'leads out of this task']) expect(html).toContain(part);
-    for (const part of ['Changes wait for your approval', 'Keep as branch', 'US$0.00 of']) expect(html).not.toContain(part);
+    const html = render({ snapshot: snapshot({ tasks: [one] }), open: 'a' });
+    for (const part of ['Billed by the agent’s own account. The spending cap doesn’t cover it.', 'without asking', '&lt;b&gt;Reading&lt;/b&gt;', 'a&lt;i&gt;.md', 'Refused by Orbit: <bdi>&lt;img&gt;</bdi> · Blocked.', 'It acts by itself after your yes', 'leads out of this task']) expect(html).toContain(part);
+    for (const part of ['Orbit asks before each change', 'Keep as branch', 'US$0.00 of']) expect(html).not.toContain(part);
   });
 });
 
@@ -841,5 +751,14 @@ describe('fleet schedules', () => {
     expect(weekly).toContain('type="time" required="" value="17:30"');
     expect(weekly).toContain('Schedules run while Orbit is open.');
     expect(render({ section: 'create', goal: 'g', model: 'm', repeat: 'hourly' })).toContain('Minute past the hour');
+  });
+
+  it('names each state in one or two words', () => {
+    const word = (status: FleetTask['status'], extra: Partial<FleetTask> = {}) => fleetTaskStatus(task('a', status, extra));
+    expect(word('running')).toBe('Working');
+    expect(word('needs-attention')).toBe('Needs you');
+    expect(word('needs-attention', { error: 'The model stopped responding.' })).toBe('Failed');
+    expect(word('done')).toBe('Done');
+    expect([word('queued'), word('waiting-key'), word('paused'), word('stopped')]).toEqual(['Queued', 'Waiting for a key', 'Paused', 'Stopped']);
   });
 });

@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
 import { commandDangers, glob, reasonsFor, stopText } from './danger';
-import { launcherScript, sandboxEnvironment, type CommandSandbox } from './sandbox';
+import { launcherScript, noProxy, sandboxEnvironment, type CommandSandbox } from './sandbox';
 import { isSecret } from './workspace';
 
 export type ShellReview = { blocked: string; risks?: never } | { blocked?: never; risks: string[] };
@@ -10,7 +10,7 @@ type Rule = { test: RegExp; reason: string };
 
 // Never run, whatever the owner chooses: Orbit does not elevate.
 const blockedRules: Rule[] = [
-  { test: /\brunas\b|-verb\s+['"]?runas|\bsudo\b|\bgsudo\b/i, reason: 'Blocked. Orbit never runs commands as administrator.' },
+  { test: /\brunas\b|-verb\s+['"]?runas|\bsudo\b|\bgsudo\b|\bdoas\b|\bpkexec\b/i, reason: 'Blocked. Orbit never runs commands as administrator.' },
 ];
 
 const secretRisk = 'Touches a file that may hold secrets';
@@ -26,6 +26,7 @@ const riskRules: Rule[] = [
   { test: /set-executionpolicy|-executionpolicy\s+(?:bypass|unrestricted)/i, reason: 'Changes the PowerShell execution policy' },
   { test: /\b(?:new|remove|set|add|disable|enable)-local(?:user|group|groupmember)\b|\bnet\s+(?:user|localgroup)\b/i, reason: 'Changes Windows user accounts' },
   { test: /(?:iwr|irm|invoke-webrequest|invoke-restmethod|curl|wget|downloadstring)\b[^\n]*\|\s*(?:iex|invoke-expression|sh|bash|powershell|pwsh|cmd)\b|\b(?:iex|invoke-expression)\b[^\n]*(?:downloadstring|iwr|irm|invoke-webrequest|invoke-restmethod)/i, reason: 'Runs code downloaded from the internet' },
+  { test: /\bshell\.application\b|\bshellwindows\b|\bshellexecute\b/i, reason: 'Can start programs outside the sandbox' },
   { test: /\b(?:stop-process|taskkill|kill)\b/i, reason: 'Stops other programs' },
   { test: /0\.0\.0\.0|--host(?:=|\s+)(?:0\.0\.0\.0|::)/i, reason: 'Opens a port other devices can reach' },
   { test: /(?:^|[^\d])1234(?:[^\d]|$)/, reason: 'Touches port 1234, which LM Studio uses' },
@@ -49,8 +50,8 @@ function outsideWorkspace(source: string, workspace: string, api = path.win32) {
   // Folders of the PC that .NET and rooted paths reach without a drive or a variable.
   if (/\b(?:getfolderpath|getenvironmentvariables?|expandenvironmentvariables|getparent|getdirectoryroot)\b|\)\.parent\b/i.test(source)) return true;
   if (/(?:^|[\s'"(=,])(?:\\(?:users|windows|programdata)\b|\/(?:users|home|mnt|[a-z])\/)/i.test(source)) return true;
-  // A worker's own port is the one variable its commands may read.
-  source = source.replace(/\$env:PORT\b(?!\s*=)/gi, '0');
+  // A worker's own port and data folder are the only variables its commands may read.
+  source = source.replace(/\$env:(?:PORT|ORBIT_DATA)\b(?!\s*=)/gi, '0');
   if (/\$env:|\$home\b|%[a-z_]+%|(?:^|[\s'"(])~(?:[\\/]|$)/i.test(source)) return true;
   if (/(?:^|[\s'"(=,])\\\\[^\s\\]/.test(source)) return true;
   const root = api.resolve(workspace);
@@ -61,18 +62,18 @@ function outsideWorkspace(source: string, workspace: string, api = path.win32) {
   return false;
 }
 
-export function reviewShellCommand(source: string, workspace: string): ShellReview {
+export function reviewShellCommand(source: string, workspace: string, dialect: 'ps' | 'sh' = 'ps'): ShellReview {
   if (typeof source !== 'string' || !source.trim()) return { blocked: 'Blocked. The command is empty.' };
   if (source.length > 800) return { blocked: 'Blocked. Keep one command under 800 characters.' };
   if (/[\r\n\u0000]/.test(source)) return { blocked: 'Blocked. Send one command on a single line.' };
   for (const rule of blockedRules) if (rule.test.test(source)) return { blocked: rule.reason };
-  const dangers = commandDangers(source, workspace);
+  const dangers = commandDangers(source, workspace, dialect);
   const blocked = stopText(dangers);
   if (blocked) return { blocked };
   // First what always needs a person, in the words the review shows.
   const risks = [...new Set([...reasonsFor(dangers), ...riskRules.filter(rule => rule.test.test(source)).map(rule => rule.reason)])];
   if (!risks.includes(secretRisk) && namesKeyFile(source)) risks.push(secretRisk);
-  if (outsideWorkspace(source, workspace)) risks.push(outsideRisk);
+  if (dialect === 'ps' && outsideWorkspace(source, workspace)) risks.push(outsideRisk);
   return { risks };
 }
 
@@ -99,10 +100,61 @@ export function usesNetwork(source: string): boolean {
   return typeof source === 'string' && networkUse.test(source);
 }
 
+const gitWrites = new Set(['add', 'am', 'bisect', 'checkout', 'cherry-pick', 'commit', 'fetch', 'filter-branch', 'gc', 'maintenance', 'merge', 'mv', 'notes', 'pull',
+  'rebase', 'reset', 'restore', 'revert', 'rm', 'sparse-checkout', 'stash', 'switch', 'update-index', 'update-ref']);
+const gitCall = new RegExp(String.raw`(?:^|[;|&({])\s*git(?:\.exe)?\s+${options}([a-z][a-z-]*)([^;|&)}]*)`, 'gi');
+
+/**
+ * Whether a command plainly asks Git to change its own folder. The sandbox stops that anyway, also in a script.
+ * This only says so before anyone is asked.
+ */
+export function changesGit(source: string): boolean {
+  return [...source.matchAll(gitCall)].some(([, name, text]) => {
+    const verb = name.toLowerCase(), args = text.trim().split(/\s+/).filter(Boolean), first = args[0] ?? '';
+    if (verb === 'stash') return !/^(?:list|show)$/.test(first);
+    if (verb === 'branch' || verb === 'tag') return first !== '' && !first.startsWith('-') ||
+      args.some(arg => (verb === 'tag' ? /^-(?:[asdfmFu]|-(?:annotate|sign|delete|force|message|file|local-user)\b)/
+        : /^-(?:[dDmMcCfu]|-(?:delete|move|copy|force|set-upstream-to|unset-upstream|edit-description)\b)/).test(arg));
+    if (verb === 'remote') return /^(?:add|remove|rm|rename|set-url|set-head|set-branches|update|prune)$/.test(first);
+    if (verb === 'worktree') return first !== 'list';
+    if (verb === 'submodule') return /^(?:add|init|deinit|update|set-url|set-branch|sync|absorbgitdirs)$/.test(first);
+    return gitWrites.has(verb);
+  });
+}
+
+export const gitLocked = 'Blocked. Commands can’t change .git. Commit from the Changes panel or in your own terminal.';
+
 /** Task commands must stay inside the chosen folder and away from credential files. */
 export function reviewTaskCommand(source: string, directory: string): ShellReview {
   const review = reviewShellCommand(source, directory);
   if (review.risks?.some(item => item === secretRisk || item === outsideRisk)) {
+    return { blocked: 'Blocked. Choose a non-sensitive path in the task folder.' };
+  }
+  return review;
+}
+
+/** The same for a command that runs in Orbit's sandbox, where `.git` is locked. */
+export function reviewSandboxCommand(source: string, directory: string): ShellReview {
+  const review = reviewTaskCommand(source, directory);
+  return !review.blocked && changesGit(source) ? { blocked: gitLocked } : review;
+}
+
+/** Paths of a server that a command names outside the task's folder. Its programs and the usual output devices are fine. */
+function outsideServerFolder(source: string, root: string) {
+  if (/(?:^|[\s'"(=,:;|&<>])\.\.(?:[/'"\s),;|&}]|$)|\/\.\.(?:\/|\W|$)/.test(source)) return true;
+  if (/\$\{?(?:HOME|OLDPWD)\b|(?:^|[\s'"(=:])~/.test(source)) return true;
+  for (const match of source.matchAll(/(?:^|[\s'"(=,:;|&<>`])(\/[^\s'"`;|&()<>]*)/g)) {
+    const path = match[1];
+    if (path === root || path.startsWith(root + '/') || /^\/dev\/(?:null|stdin|stdout|stderr)$|^\/(?:usr\/(?:local\/)?)?bin\/[\w.+-]+$/.test(path)) continue;
+    return true;
+  }
+  return false;
+}
+
+/** A command for `sh` in a task's folder on a server, by the same rules as one on this PC. */
+export function reviewServerCommand(source: string, directory: string): ShellReview {
+  const review = reviewShellCommand(source, directory, 'sh');
+  if (review.risks && (review.risks.includes(secretRisk) || outsideServerFolder(source, directory))) {
     return { blocked: 'Blocked. Choose a non-sensitive path in the task folder.' };
   }
   return review;
@@ -138,12 +190,26 @@ export function outputForModel(output: string, limit = 16_000) {
 
 export interface ShellResult { state: 'completed' | 'stopped' | 'timed-out' | 'failed'; output: string; truncated: boolean; exitCode?: number }
 
-function wrapper(command: string) {
+/** What the model hears when a command fails with the network off. It may be why, and only a new request can change it. */
+export const offlineHint = 'The network was off for this command. If it needs the network, send it again with network set to true, so the owner can decide.';
+
+const sandboxLimits: Rule[] = [
+  // Windows lets a program with a restricted token make a named pipe, but not open its other end. Node uses one for each program it reads from.
+  { test: /\bspawn(?:Sync)?\b[^\n]{0,300}\bEPERM\b|\bEPERM\b[^\n]{0,40}\bspawn/, reason: 'Orbit’s sandbox stops Node from starting other programs and reading what they print, so tools such as Vitest, Jest and Vite can’t run in it. This says nothing about the code. The owner can run the command in their own terminal.' },
+  { test: /SEC_E_NO_CREDENTIALS|0x8009030e/i, reason: 'Programs that use the TLS built into Windows, such as curl, can’t open https addresses in Orbit’s sandbox. Node, Python and Git can.' },
+];
+
+/** Why a failed command may have failed: a limit of the sandbox that its own message doesn't explain. */
+export const sandboxLimit = (output: string) => sandboxLimits.find(rule => rule.test.test(output))?.reason;
+
+function wrapper(command: string, offline = false) {
   return [
     // Encoded commands otherwise send progress records, including module startup, to stderr as CLIXML.
     "$ProgressPreference = 'SilentlyContinue'",
     '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)',
     '$OutputEncoding = [Text.UTF8Encoding]::new($false)',
+    // Windows PowerShell reads the proxy of the Windows account, which would answer on this PC.
+    ...(offline ? ["[Net.WebRequest]::DefaultWebProxy = New-Object Net.WebProxy '" + noProxy + "', $true"] : []),
     '$global:LASTEXITCODE = 0',
     '& { ' + command + ' } 2>&1 | Out-String -Stream -Width 200',
     '$failed = -not $?',
@@ -172,9 +238,9 @@ export async function runShellCommand(
   if (signal.aborted) return { state: 'stopped', output: '', truncated: false };
   const root = process.env.SystemRoot ?? 'C:\\Windows';
   const executable = path.win32.resolve(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  const encoded = Buffer.from(wrapper(command), 'utf16le').toString('base64');
+  const encoded = Buffer.from(wrapper(command, sandbox?.offline), 'utf16le').toString('base64');
   // In the sandbox, a normal PowerShell starts the command's PowerShell under the write-restricted token.
-  const launch = sandbox ? Buffer.from(launcherScript(sandbox.sid), 'utf16le').toString('base64') : encoded;
+  const launch = sandbox ? Buffer.from(launcherScript(sandbox.sid, sandbox.offline), 'utf16le').toString('base64') : encoded;
   const env = sandbox ? sandboxEnvironment(commandEnvironment(), sandbox, encoded) : commandEnvironment();
   return new Promise((done, fail) => {
     const child = spawn(executable, ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', launch], {
@@ -213,6 +279,11 @@ export async function runShellCommand(
     child.on('error', () => { cleanup(); fail(new Error('Windows PowerShell could not start.')); });
     if (signal.aborted) abort();
     child.once('close', code => {
+      const limit = sandbox && !forced && code !== 0 ? sandboxLimit(output) : undefined;
+      if (limit) {
+        output += (output.endsWith('\n') ? '' : '\n') + limit + '\n';
+        try { onOutput(limit + '\n'); } catch { /* The command is over, and the result holds the text. */ }
+      }
       cleanup();
       done({ state: forced ?? (code === 0 ? 'completed' : 'failed'), output, truncated, ...(code === null ? {} : { exitCode: code }) });
     });

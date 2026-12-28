@@ -1,5 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
+import { rich } from './text';
 import { useEffect, useRef, useState } from 'react';
 import type { RelayReview } from '../relay';
 import './relay-review.css';
@@ -26,13 +27,13 @@ export default function RelayDialog({ review, answer }: {
     onCancel={() => decide(false)} onKeyDown={event => event.stopPropagation()}>
     <div className="relay-details" tabIndex={0} role="region" aria-label={uiText(en.transfer_details)}>
       <p className="muted">{reason}</p>
-      <h2 id="relay-title">{share.photoCount ? uiText(en.share_numbered_notes) : continuing ? uiText(en.continue_this_reply) : uiText(en.share_this_text)}?</h2>
+      <h2 id="relay-title">{share.photoCount ? uiText(en.share_numbered_notes) : continuing ? uiText(en.continue_this_reply) : uiText(en.share_this_text)}</h2>
       <p id="relay-destination"><bdi>{to.url}</bdi></p>
-      <p id="relay-cost">{uiText(en.one_text_request_it_may_cost_money_no_files)}{share.cache && uiText(en.review_copy_37)}
-        {share.photoCount && <>{uiText(en.only_your_question_and_notes_from)}{share.photoCount}{uiText(en.photos_no_images_file_metadata_or_earlier_chat_check)}</>}
-        {continuing && uiText(en.review_copy_38)}</p>
-      <p id="relay-model">{uiText(en.msg_from)}<bdi>{from.name}</bdi>{uiText(en.to)}<bdi>{to.name}</bdi><br/><strong><bdi>{to.model}</bdi></strong></p>
-      <p className="muted">{share.photoCount ? uiText(en.photo_notes) : carry === 'light' ? uiText(en.light) : carry === 'balanced' ? uiText(en.balanced) : uiText(en.full)}{uiText(en.about)}{carried.toLocaleString()}{uiText(en.of)}{full.toLocaleString()}{uiText(en.tokens_9f2720)}{summarized > 0 && uiText(summarized === 1 ? en.review_copy_39 : en.review_copy_40, summarized)}</p>
+      <p id="relay-cost">{uiText(en.one_text_request_it_may_cost_money_no_files)}{share.cache && ' ' + uiText(en.review_copy_37, to.name)}
+        {share.photoCount && <> {uiText(en.only_your_question_and_notes_from, share.photoCount)} {uiText(en.photos_no_images_file_metadata_or_earlier_chat_check)}</>}
+        {continuing && ' ' + uiText(en.review_copy_38)}</p>
+      <p id="relay-model">{rich(en.relay_from_to, <bdi>{from.name}</bdi>, <bdi>{to.name}</bdi>)}<br/><strong><bdi>{to.model}</bdi></strong></p>
+      <p className="muted">{uiText(share.photoCount ? en.relay_size_notes : carry === 'light' ? en.relay_size_light : carry === 'balanced' ? en.relay_size_balanced : en.relay_size_full, carried.toLocaleString(), full.toLocaleString())}{summarized > 0 && ' ' + uiText(summarized === 1 ? en.review_copy_39 : en.review_copy_40, summarized)}</p>
       <div className="relay-exact" role="region" aria-label={uiText(en.exact_text_to_share)}>
         <strong>{uiText(en.instructions)}</strong><p dir="auto">{share.system}</p>
         {share.messages.map((entry, index) => <div key={index}>

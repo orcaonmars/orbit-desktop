@@ -121,7 +121,7 @@ describe('fleet monitor edge cases', () => {
   it('checks a stall before anything else and only while running', () => {
     const turns = [{ text: 'STATUS: DONE', status: 'done' as const }];
     const base = { goal: 'parser', turns, now: 100_000, lastActivity: 0, stallMs: 60_000 };
-    expect(assess({ ...base, running: true })).toEqual({ health: 'stalled', note: 'No response for 100 seconds. Retrying with the checkpoint.' });
+    expect(assess({ ...base, running: true })).toEqual({ health: 'stalled', note: 'No reply for 100 seconds. Retrying with the checkpoint.' });
     expect(assess({ ...base, running: false }).health).toBe('finished');
     expect(assess({ ...base, running: true, now: 60_000 }).health).toBe('finished');
   });

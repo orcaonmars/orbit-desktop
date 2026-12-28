@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, win32 } from 'node:path';
 import type { FleetAgentChoice } from '../../fleet-types';
 import { programDangers, refuseDangers } from '../danger';
-import { cliSearchPath, executable } from '../installed-cli';
+import { cliSearchPath, executable, installedCli } from '../installed-cli';
 import type { AgentCommand } from './acp';
 
 /** The owner's own `claude`, which has no Agent Client Protocol of its own. `claude.ts` runs it. */
@@ -15,11 +15,19 @@ export const claudeArgs = ['-p', '--input-format', 'stream-json', '--output-form
   '--setting-sources', 'user', '--strict-mcp-config',
   // These need an answer that Orbit can't give: another way of asking, or a choice from a list.
   '--disallowedTools', 'EnterPlanMode', 'ExitPlanMode', 'AskUserQuestion'];
+
+/** The owner's own `codex`, which asks through its App Server. `codex.ts` runs it. */
+export const codexId = 'codex-app';
+export const codexTerminals = 'unified_exec_tty';
+/** Orbit only sees a program start. So no program gets a terminal that takes more input later, and no helpers or tools of Codex's apps act on their own. */
+export const codexSwitches = [codexTerminals, 'multi_agent', 'apps', 'plugins'].flatMap(name => ['--disable', name]);
+export const codexArgs = ['app-server', ...codexSwitches, '-c', 'web_search="disabled"'];
 interface KnownAgent { id: string; name: string; program: string; args: readonly string[]; /** It gets one of the owner's Anthropic keys, and nothing else from Orbit. */ key?: true }
 /** Agents Orbit looks for, by the start commands their makers document. Looking never runs them. */
 export const knownAgents: readonly KnownAgent[] = [
   { id: claudeId, name: 'Claude Code (your install)', program: 'claude', args: claudeArgs },
   { id: 'claude-acp', name: 'Claude Code (your API key)', program: 'claude-agent-acp', args: [], key: true },
+  { id: codexId, name: 'Codex (your install)', program: 'codex', args: codexArgs },
   { id: 'gemini', name: 'Gemini CLI', program: 'gemini', args: ['--acp'] },
   { id: 'opencode', name: 'OpenCode', program: 'opencode', args: ['acp'] },
   { id: 'copilot', name: 'Copilot CLI', program: 'copilot', args: ['--acp', '--stdio'] },
@@ -70,6 +78,9 @@ export async function findProgram(program: string): Promise<AgentCommand | undef
       if (command) return command;
     }
   }
+  // The Codex app for Windows brings the same program, but not on the PATH.
+  const cli = windows && program === 'codex' ? await installedCli('codex') : undefined;
+  if (cli) return { executable: cli.executable, args: cli.prefix };
 }
 
 /** Splits a command line into a program and its arguments. Quotes group words. Nothing is expanded and no shell reads it. */

@@ -12,8 +12,8 @@ beforeEach(async () => { profile = await mkdtemp(join(tmpdir(), 'orbit-accent-')
 afterEach(() => rm(profile, { recursive: true, force: true }));
 const file = () => join(profile, 'orbit-v1.json');
 
-it('gives a new install Tide', async () => {
-  expect((await new Storage(profile).loadProfile())).toMatchObject({ hadSavedData: false, data: { accent: 'tide' } });
+it('gives a new install Signal', async () => {
+  expect((await new Storage(profile).loadProfile())).toMatchObject({ hadSavedData: false, data: { accent: 'signal' } });
 });
 
 it.each(Object.keys(accentNames))('keeps a saved %s through a load, save and load', async accent => {
@@ -26,8 +26,8 @@ it.each(Object.keys(accentNames))('keeps a saved %s through a load, save and loa
   expect((await new Storage(profile).load()).accent).toBe(accent);
 });
 
-it('gives Tide to a profile saved before accents existed', async () => {
+it('gives Signal to a profile saved before accents existed', async () => {
   const { accent: _none, ...older } = defaultData();
   await writeFile(file(), JSON.stringify({ ...older, firstRun: false }));
-  expect((await new Storage(profile).load()).accent).toBe('tide');
+  expect((await new Storage(profile).load()).accent).toBe('signal');
 });

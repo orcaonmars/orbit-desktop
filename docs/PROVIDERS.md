@@ -1,14 +1,16 @@
 # Connect a model on Windows
 
-Choose a route on first launch. To repeat setup, use **Settings → Model connection →
+Choose a route on first launch. Setup looks for Ollama and LM Studio on this PC and offers
+one that answers. To repeat setup, use **Settings → Models →
 Run first-run again**. A test sends a short greeting to the selected service. Hosted
 tests can incur charges. Start with a non-sensitive example.
 
 ## Hosted API
 
-Choose **Use an API key**, then select **Provider**. Use only a key issued for that
+Choose **Use my API key**, then select **Provider**. Use only a key issued for that
 service. Enter it in the masked **API key** field, never in a chat, URL or file.
-Choose **Load models** and select a chat model, or enter an exact **Model ID**.
+Choose **Check key** and select a chat model from the list. If the provider has no list, enter
+an exact **Model ID**. In Settings, use **Load models**.
 
 | Provider | Where to get access | What to check |
 | --- | --- | --- |
@@ -21,9 +23,9 @@ Choose **Load models** and select a chat model, or enter an exact **Model ID**.
 | DeepSeek | [DeepSeek Platform](https://platform.deepseek.com/api_keys) | Load models and use the ID your account returns. |
 | xAI | [xAI Console](https://console.x.ai) | Pick a Grok chat model. Hidden thinking is billed too, so Orbit counts it as output. |
 
-Choose **Test connection**, then **Start chatting** after a reply appears. The
+Choose **Test model**, then **Start chatting** after a reply appears. The
 example in the composer is a draft. If you used **Settings** directly, choose
-**Test connection** with a model selected, then **Save connection**.
+**Test model** with a model selected, then **Save model**.
 
 ## Other connections
 
@@ -33,9 +35,9 @@ example in the composer is a draft. If you used **Settings** directly, choose
   apply. The plan connection accepts text, not photo batches.
 - **Ollama:** Follow [local setup](OLLAMA.md) to choose or download a model.
 - **LM Studio:** Load a chat model and [start the local server](https://lmstudio.ai/docs/developer/core/server)
-  on port 1234. Choose **Use a free model on this PC → LM Studio → Refresh models**, select the
+  on port 1234. Choose **Model on my PC → LM Studio → Refresh models**, select the
   loaded model, then test and start chatting.
-- **OpenAI compatible:** In **Use an API key**, choose **OpenAI compatible**. Enter
+- **OpenAI compatible:** In **Use my API key**, choose **OpenAI compatible**. Enter
   the server’s base URL, not a chat endpoint. Use HTTPS for a remote service. Confirm
   the host before entering a key. Use only that server’s credentials if required.
   Enter a supported chat model ID and test before saving.

@@ -2,7 +2,7 @@ import type { DictationEvent } from './dictation-types';
 import type { DriveView } from './drive-types';
 import { fleetLeadNativeProof } from './fleet-lead-native-proof';
 import { contextBridge, ipcRenderer } from 'electron';
-import type { OllamaProgress, Orbit, StreamEvent, Thread } from './shared';
+import type { Allowed, OllamaProgress, Orbit, PhoneAction, StreamEvent, Thread, NoticeTarget, OwnerNotice } from './shared';
 
 // A one-way visual hint, with no native controls exposed to the page.
 ipcRenderer.on('orbit:mica', (_event, enabled) => {
@@ -14,17 +14,21 @@ const orbit: Orbit = {
   driveRun: request => ipcRenderer.invoke('orbit:driveRun', request),
   driveSetup: checkDesktop => ipcRenderer.invoke('orbit:driveSetup', checkDesktop),
   driveStop: () => ipcRenderer.invoke('orbit:driveStop'),
+  driveSteps: step => ipcRenderer.invoke('orbit:driveSteps', step),
+  driveActions: () => ipcRenderer.invoke('orbit:driveActions'),
   driveTiming: () => ipcRenderer.invoke('orbit:driveTiming'),
   drivePresented: id => ipcRenderer.invoke('orbit:drivePresented', id),
   driveControl: (action, id) => ipcRenderer.invoke('orbit:driveControl', action, id),
-  driveCompanionHover: over => ipcRenderer.invoke('orbit:driveCompanionHover', over),
+  driveCompanionHover: (over, pill) => ipcRenderer.invoke('orbit:driveCompanionHover', over, pill),
   onDriveView(listener) {
-    const handler = (_event: unknown, view: DriveView, look: { theme: string; accent?: string }) => listener(view, look);
+    const handler = (_event: unknown, view: DriveView, look: { theme: string; accent?: string; reduceMotion?: boolean }) => listener(view, look);
     ipcRenderer.on('orbit:driveView', handler);
     void ipcRenderer.invoke('orbit:driveCompanionReady');
     return () => ipcRenderer.removeListener('orbit:driveView', handler);
   },
   driveApps: apps => ipcRenderer.invoke('orbit:driveApps', apps),
+  trustFolder: id => ipcRenderer.invoke('orbit:trustFolder', id),
+  driveAllowed: remove => ipcRenderer.invoke('orbit:driveAllowed', remove),
   driveDemo: example => ipcRenderer.invoke('orbit:driveDemo', example),
   driveTasks: value => ipcRenderer.invoke('orbit:driveTasks', value),
   driveLauncher: options => ipcRenderer.invoke('orbit:driveLauncher', options),
@@ -102,6 +106,27 @@ const orbit: Orbit = {
   setZoom: zoom => ipcRenderer.invoke('orbit:zoom', zoom),
   create: (mode, options) => ipcRenderer.invoke('orbit:create', mode, options),
   closeTemporary: id => ipcRenderer.invoke('orbit:closeTemporary', id),
+  setMode: (id, mode) => ipcRenderer.invoke('orbit:setMode', id, mode),
+  setAccess: (id, level) => ipcRenderer.invoke('orbit:setAccess', id, level),
+  allowed: () => ipcRenderer.invoke('orbit:allowed'),
+  allowInProject: (thread, id, feedback) => ipcRenderer.invoke('orbit:allowInProject', thread, id, feedback),
+  removeGrant: id => ipcRenderer.invoke('orbit:removeGrant', id),
+  dismissEditOffer: thread => ipcRenderer.invoke('orbit:dismissEditOffer', thread),
+  onNotice(listener) {
+    const handler = (_event: unknown, target: NoticeTarget, notice?: OwnerNotice) => listener(target, notice);
+    ipcRenderer.on('orbit:notice', handler);
+    return () => ipcRenderer.removeListener('orbit:notice', handler);
+  },
+  onOpenNotice(listener) {
+    const handler = (_event: unknown, target: NoticeTarget) => listener(target);
+    ipcRenderer.on('orbit:openNotice', handler);
+    return () => ipcRenderer.removeListener('orbit:openNotice', handler);
+  },
+  onAllowed(listener) {
+    const handler = (_event: unknown, allowed: Allowed) => listener(allowed);
+    ipcRenderer.on('orbit:allowed', handler);
+    return () => ipcRenderer.removeListener('orbit:allowed', handler);
+  },
   updateChat: (id, action, value) => ipcRenderer.invoke('orbit:updateChat', id, action, value),
   setPersonal: value => ipcRenderer.invoke('orbit:setPersonal', value),
   setUseMemory: value => ipcRenderer.invoke('orbit:setUseMemory', value),
@@ -119,7 +144,8 @@ const orbit: Orbit = {
   deleteProfile: id => ipcRenderer.invoke('orbit:deleteProfile', id),
   copyChatCode: id => ipcRenderer.invoke('orbit:copyChatCode', id),
   previewCanvas: source => ipcRenderer.invoke('orbit:previewCanvas', source),
-  previewDiagram: source => ipcRenderer.invoke('orbit:previewDiagram', source),
+  previewDiagram: (source, kind) => ipcRenderer.invoke('orbit:previewDiagram', source, kind),
+  previewVisual: (html, libraries) => ipcRenderer.invoke('orbit:previewVisual', html, libraries),
   releaseCanvas: id => ipcRenderer.invoke('orbit:releaseCanvas', id),
   setCanvasWidth: width => ipcRenderer.invoke('orbit:canvasWidth', width),
   saveArtifactEdit: (threadId, key, source) => ipcRenderer.invoke('orbit:artifactEdit', threadId, key, source),
@@ -140,12 +166,15 @@ const orbit: Orbit = {
   ollamaCancel: () => ipcRenderer.invoke('orbit:ollamaCancel'),
   ollamaDownload: () => ipcRenderer.invoke('orbit:ollamaDownload'),
   openLink: (url: unknown) => ipcRenderer.invoke('orbit:openLink', url),
+  messageMenu: request => ipcRenderer.invoke('orbit:messageMenu', request),
+  platform: process.platform,
   openKeyPage: (kind: unknown) => ipcRenderer.invoke('orbit:openKeyPage', kind),
   onOllamaProgress(listener) {
     const handler = (_event: unknown, progress: OllamaProgress) => listener(progress);
     ipcRenderer.on('orbit:ollamaProgress', handler);
     return () => ipcRenderer.removeListener('orbit:ollamaProgress', handler);
   },
+  localContext: (connection, model) => ipcRenderer.invoke('orbit:localContext', connection, model),
   probeLocal: kind => ipcRenderer.invoke('orbit:probeLocal', kind),
   cloudModel: model => ipcRenderer.invoke('orbit:cloudModel', model),
   testConnection: (connection, key) => ipcRenderer.invoke('orbit:testConnection', connection, key),
@@ -164,7 +193,7 @@ const orbit: Orbit = {
   gitDiff: (id, path) => ipcRenderer.invoke('orbit:gitDiff', id, path),
   gitCommit: (id, message, paths) => ipcRenderer.invoke('orbit:gitCommit', id, message, paths),
   review: (id, focus) => ipcRenderer.invoke('orbit:review', id, focus),
-  editMessage: (thread, message, text) => ipcRenderer.invoke('orbit:editMessage', thread, message, text),
+  editMessage: (thread, message, text, withoutImages) => ipcRenderer.invoke('orbit:editMessage', thread, message, text, withoutImages),
   compareMessage: (thread, original, model) => ipcRenderer.invoke('orbit:compareMessage', thread, original, model),
   keepComparedReply: (thread, original, chosen) => ipcRenderer.invoke('orbit:keepComparedReply', thread, original, chosen),
   retryMessage: (thread, message, style, model) => ipcRenderer.invoke('orbit:retryMessage', thread, message, style, model),
@@ -172,10 +201,11 @@ const orbit: Orbit = {
   remember: text => ipcRenderer.invoke('orbit:remember', text),
   copy: text => ipcRenderer.invoke('orbit:copy', text),
   proposeSave: (text, format) => ipcRenderer.invoke('orbit:proposeSave', text, format),
+  proposeDocument: (text, format, title) => ipcRenderer.invoke('orbit:proposeDocument', text, format, title),
   proposeScreenshotSave: (threadId, answerId) => ipcRenderer.invoke('orbit:proposeScreenshotSave', threadId, answerId),
   decideSave: (id, approved) => ipcRenderer.invoke('orbit:decideSave', id, approved),
   chooseWorkspace: id => ipcRenderer.invoke('orbit:workspace', id),
-  compact: thread => ipcRenderer.invoke('orbit:compact', thread),
+  compact: (thread, apart) => ipcRenderer.invoke('orbit:compact', thread, apart),
   commands: thread => ipcRenderer.invoke('orbit:commands', thread),
   skillProblem: () => ipcRenderer.invoke('orbit:skillProblem'),
   files: (id, deep) => ipcRenderer.invoke('orbit:files', id, deep),
@@ -191,9 +221,13 @@ const orbit: Orbit = {
   removePlugin: name => ipcRenderer.invoke('orbit:removePlugin', name),
   spellcheck: value => ipcRenderer.invoke('orbit:spellcheck', value),
   checkUpdates: value => ipcRenderer.invoke('orbit:checkUpdates', value),
+  setNoticeSound: value => ipcRenderer.invoke('orbit:noticeSound', value),
+  viewing: place => ipcRenderer.invoke('orbit:viewing', place),
+  showThinking: value => ipcRenderer.invoke('orbit:showThinking', value),
   hideFollowUps: value => ipcRenderer.invoke('orbit:hideFollowUps', value),
+  reduceMotion: value => ipcRenderer.invoke('orbit:reduceMotion', value),
   vimKeys: value => ipcRenderer.invoke('orbit:vimKeys', value),
-  setQueued: (id, values) => ipcRenderer.invoke('orbit:setQueued', id, values),
+  changeQueue: (id, change, value) => ipcRenderer.invoke('orbit:changeQueue', id, change, value),
   returnQueued: (id, value, draft) => ipcRenderer.invoke('orbit:returnQueued', id, value, draft),
   controls: id => ipcRenderer.invoke('orbit:controls', id),
   preferences: (id, value) => ipcRenderer.invoke('orbit:preferences', id, value),
@@ -207,11 +241,15 @@ const orbit: Orbit = {
   fleetAnswer: (id, answer, revision) => ipcRenderer.invoke('orbit:fleetAnswer', id, answer, revision),
   fleetSteer: (id, guidance) => ipcRenderer.invoke('orbit:fleetSteer', id, guidance),
   continuity: value => ipcRenderer.invoke('orbit:continuity', value),
-  startAct: (id, planRevision) => ipcRenderer.invoke('orbit:startAct', id, planRevision),
+  setGoal: (id, text) => ipcRenderer.invoke('orbit:setGoal', id, text),
+  startAct: (id, planRevision, choice) => ipcRenderer.invoke('orbit:startAct', id, planRevision, choice),
+  undoWork: (id, choice) => ipcRenderer.invoke('orbit:undoWork', id, choice),
   restore: (id, step) => ipcRenderer.invoke('orbit:restore', id, step),
+  branchFrom: (id, message) => ipcRenderer.invoke('orbit:branchFrom', id, message),
   rewind: (id, message, scope) => ipcRenderer.invoke('orbit:rewind', id, message, scope),
   rename: (id, title) => ipcRenderer.invoke('orbit:rename', id, title),
   remove: id => ipcRenderer.invoke('orbit:remove', id),
+  removeOnClose: id => ipcRenderer.invoke('orbit:removeOnClose', id),
   savePrompt: prompt => ipcRenderer.invoke('orbit:savePrompt', prompt),
   importCode: (type, code) => ipcRenderer.invoke('orbit:importCode', type, code),
   copyShareCode: (type, name) => ipcRenderer.invoke('orbit:copyShareCode', type, name),
@@ -225,6 +263,8 @@ const orbit: Orbit = {
   fleetSnapshot: () => ipcRenderer.invoke('orbit:fleetSnapshot'),
   fleetAgents: () => ipcRenderer.invoke('orbit:fleetAgents'),
   fleetAddAgent: input => ipcRenderer.invoke('orbit:fleetAddAgent', input),
+  fleetEnvironment: folder => ipcRenderer.invoke('orbit:fleetEnvironment', folder),
+  fleetSaveEnvironment: (folder, value) => ipcRenderer.invoke('orbit:fleetSaveEnvironment', folder, value),
   fleetRemoveAgent: id => ipcRenderer.invoke('orbit:fleetRemoveAgent', id),
   fleetAccess: request => ipcRenderer.invoke('orbit:fleetAccess', request),
   fleetAddKeys: input => ipcRenderer.invoke('orbit:fleetAddKeys', input),
@@ -232,11 +272,13 @@ const orbit: Orbit = {
   fleetUpdateKey: (id, patch) => ipcRenderer.invoke('orbit:fleetUpdateKey', id, patch),
   fleetRemoveKey: id => ipcRenderer.invoke('orbit:fleetRemoveKey', id),
   fleetCreateTask: input => ipcRenderer.invoke('orbit:fleetCreateTask', input),
+  fleetCheckServer: (host, path) => ipcRenderer.invoke('orbit:fleetCheckServer', host, path),
   fleetControl: (id, action) => ipcRenderer.invoke('orbit:fleetControl', id, action),
   fleetCreateSchedule: input => ipcRenderer.invoke('orbit:fleetCreateSchedule', input),
   fleetScheduleControl: (id, action) => ipcRenderer.invoke('orbit:fleetScheduleControl', id, action),
+  fleetRestoreCopy: id => ipcRenderer.invoke('orbit:fleetRestoreCopy', id),
   fleetFinishCopy: (id, mode) => ipcRenderer.invoke('orbit:fleetFinishCopy', id, mode),
-  fleetDecide: (id, approvalId, approved) => ipcRenderer.invoke('orbit:fleetDecide', id, approvalId, approved),
+  fleetDecide: (id, approvalId, approved, note) => ipcRenderer.invoke('orbit:fleetDecide', id, approvalId, approved, note),
   fleetCheckGoal: (plan, model) => ipcRenderer.invoke('orbit:fleetCheckGoal', plan, model),
   fleetForgetGoal: () => ipcRenderer.invoke('orbit:fleetForgetGoal'),
   fleetLeadDraft: (action, displayRevision) => ipcRenderer.invoke('orbit:fleetLeadDraft', action, displayRevision),
@@ -251,7 +293,9 @@ const orbit: Orbit = {
   fleetLeadAct: (action, revision, note) => ipcRenderer.invoke('orbit:fleetLeadAct', action, revision, note),
   fleetLeadAssign: (revision, task, model) => ipcRenderer.invoke('orbit:fleetLeadAssign', revision, task, model),
   fleetLeadRaise: (task, raise) => ipcRenderer.invoke('orbit:fleetLeadRaise', task, raise),
-  fleetLeadClosing: () => ipcRenderer.invoke('orbit:fleetLeadClosing'),
+  fleetLeadNext: input => ipcRenderer.invoke('orbit:fleetLeadNext', input),
+  fleetLeadShow: project => ipcRenderer.invoke('orbit:fleetLeadShow', project),
+  fleetLeadClosing: project => ipcRenderer.invoke('orbit:fleetLeadClosing', project),
   fleetLeadReview: () => ipcRenderer.invoke('orbit:fleetLeadReview'),
   fleetLeadCheck: commands => ipcRenderer.invoke('orbit:fleetLeadCheck', commands),
   fleetLeadRace: (revision, task, models) => ipcRenderer.invoke('orbit:fleetLeadRace', revision, task, models),
@@ -264,6 +308,10 @@ const orbit: Orbit = {
   fleetLeadApply: id => ipcRenderer.invoke('orbit:fleetLeadApply', id),
   fleetLeadUndoReview: () => ipcRenderer.invoke('orbit:fleetLeadUndoReview'),
   fleetLeadUndo: id => ipcRenderer.invoke('orbit:fleetLeadUndo', id),
+  fleetLeadIssues: folder => ipcRenderer.invoke('orbit:fleetLeadIssues', folder),
+  fleetLeadIssue: (folder, number) => ipcRenderer.invoke('orbit:fleetLeadIssue', folder, number),
+  fleetLeadPullReview: () => ipcRenderer.invoke('orbit:fleetLeadPullReview'),
+  fleetLeadPull: (id, title, body) => ipcRenderer.invoke('orbit:fleetLeadPull', id, title, body),
   fleetLeadForgetScores: () => ipcRenderer.invoke('orbit:fleetLeadForgetScores'),
   fleetLeadFull: (on, confirmed) => ipcRenderer.invoke('orbit:fleetLeadFull', on, confirmed),
   fleetPickWorkspace: purpose => ipcRenderer.invoke('orbit:fleetPickWorkspace', purpose),
@@ -275,11 +323,18 @@ const orbit: Orbit = {
   mcpSignOut: name => ipcRenderer.invoke('orbit:mcpSignOut', name),
   phoneStatus: opened => ipcRenderer.invoke('orbit:phoneStatus', opened === true),
   phoneSettings: change => ipcRenderer.invoke('orbit:phoneSettings', change),
+  phoneChats: () => ipcRenderer.invoke('orbit:phoneChats'),
+  phoneSyncChat: (id, on) => ipcRenderer.invoke('orbit:phoneSyncChat', id, on),
   phonePair: () => ipcRenderer.invoke('orbit:phonePair'),
   phoneCancelPair: () => ipcRenderer.invoke('orbit:phoneCancelPair'),
   phoneRevoke: id => ipcRenderer.invoke('orbit:phoneRevoke', id),
   phoneAddFolder: () => ipcRenderer.invoke('orbit:phoneAddFolder'),
   phoneRemoveFolder: id => ipcRenderer.invoke('orbit:phoneRemoveFolder', id),
+  onPhoneAction(listener) {
+    const handle = (_event: unknown, id: string, action?: PhoneAction) => listener(id, action);
+    ipcRenderer.on('orbit:phoneAction', handle);
+    return () => { ipcRenderer.removeListener('orbit:phoneAction', handle); };
+  },
   onPhone(listener) {
     const handler = () => listener();
     ipcRenderer.on('orbit:phone', handler);

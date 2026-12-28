@@ -59,8 +59,114 @@ internal static partial class Drive {
             Check(T("Not a caption") == "Not a caption");
         } finally { chinese = before; }
     }
+    static void VerifyStopWord() {
+        Check(StopWords("en-GB")[0] == "stop" && StopWords("zh-CN").Length == 2 && StopWords("fr-FR") == null);
+        // Needs an installed Windows speech language, which a runner may not have. No microphone is opened.
+        using (var engine = StopEngine()) {
+            if (engine == null) { Console.WriteLine("No English or Chinese speech language: spoken stop was not checked."); return; }
+            var words = StopWords(engine.RecognizerInfo.Culture.Name);
+            foreach (var word in words) Check(engine.EmulateRecognize(word) != null);
+            Check(engine.EmulateRecognize(words[0] == "stop" ? "open the file" : "打开文件") == null);
+        }
+    }
+    static void VerifyFrame() {
+        // The middle is not part of the window at all, so a click there reaches the app.
+        using (var edge = ControlFrame.Edge(new Size(1920, 1080), 3)) {
+            Check(edge.IsVisible(0, 0) && edge.IsVisible(2, 500) && edge.IsVisible(1919, 1079) && edge.IsVisible(960, 1077));
+            Check(!edge.IsVisible(3, 3) && !edge.IsVisible(960, 540) && !edge.IsVisible(1916, 1076));
+        }
+        Check(ControlFrame.Accent("5FD0BF").ToArgb() == Color.FromArgb(255, 0x5F, 0xD0, 0xBF).ToArgb());
+        foreach (var bad in new [] { null, "", "red", "5FD0BF0", "GGGGGG" })
+            Check(ControlFrame.Accent(bad).ToArgb() == Color.FromArgb(255, 0xFF, 0xC5, 0x3D).ToArgb());
+        // Without a window to use there is nothing to frame.
+        preview = true;
+        ShowFrame();
+        Check(controlFrame == null);
+        preview = false;
+    }
+    static T Fixture<T>(string name) {
+        using (var stream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
+        using (var reader = new StreamReader(stream, System.Text.Encoding.UTF8)) return Json.Deserialize<T>(reader.ReadToEnd());
+    }
+    // The same cases as drive-gate.test.ts, through the helper's own copy of the rules.
+    static void VerifyGate() {
+        app = "Any app";
+        var levels = new List<string> { "run", "count", "key" };
+        foreach (var item in Fixture<List<string[]>>("cases.json")) {
+            int level = Level("click", new Target { kind = item[0], label = item[1] });
+            if (levels[level] != item[2]) throw new InvalidOperationException("Gate case: " + item[0] + " " + item[1] + " is " + levels[level]);
+        }
+        var names = Fixture<Dictionary<string, object>>("names.json");
+        int count = 0;
+        foreach (var list in names.Values) {
+            if (list is string) continue;
+            foreach (string name in (System.Collections.IEnumerable)list)
+                foreach (string kind in new [] { "button", "link", "menu item", "list item", "tab", "tree item", "checkbox", "radio button", "combo box" }) {
+                    if (Level("click", new Target { kind = kind, label = name }) != Key) throw new InvalidOperationException("Gate name: " + kind + " " + name);
+                    count++;
+                }
+        }
+        Check(count > 2500);
+        var field = new Target { kind = "text field", label = "Search", focused = true };
+        Check(Level("type", field, "x") == Count && Level("press", field, "Tab") == Count);
+        Check(Level("press", field, "Enter") == Key && Level("press", field, "Down") == Run && Level("scroll", field, "1") == Run);
+        field.label = "Card number";
+        Check(Level("type", field, "x") == Key);
+        // Focus may move between two steps of a batch. Nothing else may.
+        var items = new List<Target> { field, new Target { kind = "button", label = "Plus", identity = "1" } };
+        string shape = Shape(items);
+        Check(field.focused);
+        field.focused = false;
+        Check(Shape(items) == shape);
+        items[1].x = 1;
+        Check(Shape(items) != shape);
+    }
+    // Masks are painted at full size, before a picture is scaled, and the marks land on the controls.
+    static void VerifyPicture() {
+        var bounds = new Rectangle(-2560, -100, 2560, 1440);
+        var items = new List<Target> {
+            new Target { kind = "button", label = "Plus", x = -2360, y = 100, width = 400, height = 200 },
+            new Target { kind = "text field", label = "Search", x = -1000, y = 900, width = 300, height = 60 }
+        };
+        var secrets = new List<Rectangle> { new Rectangle(-1960, 500, 300, 40) };
+        Size size;
+        string png;
+        using (var full = new Bitmap(bounds.Width, bounds.Height)) {
+            using (var g = Graphics.FromImage(full)) {
+                g.Clear(Color.White);
+                g.FillRectangle(Brushes.Red, new Rectangle(600, 600, 300, 40));
+                g.FillRectangle(Brushes.Lime, new Rectangle(200, 200, 400, 200));
+            }
+            png = Picture(full, bounds, items, secrets, 1920, 3700, out size);
+            Check(full.GetPixel(595, 595).ToArgb() == Color.Black.ToArgb() && full.GetPixel(905, 645).ToArgb() == Color.Black.ToArgb());
+        }
+        Check(size == new Size(1920, 1080));
+        using (var stream = new MemoryStream(Convert.FromBase64String(png)))
+        using (var picture = new Bitmap(stream)) {
+            Check(picture.Size == size);
+            for (int y = 0; y < 1080; y++) for (int x = 0; x < 1920; x++) { var c = picture.GetPixel(x, y); Check(!(c.R > 60 && c.G < 60 && c.B < 60)); }
+            Check(picture.GetPixel(300, 225).G > 200 && picture.GetPixel(300, 225).R < 60);
+            // The number sits above its control, so the control itself stays readable.
+            Check(picture.GetPixel(151, 138).ToArgb() == Color.FromArgb(255, 197, 61).ToArgb());
+        }
+        Check(Fit(new Size(1000, 500), 1920, 3700) == new Size(1000, 500) && Fit(new Size(3840, 2160), 1568, 1150).Width * Fit(new Size(3840, 2160), 1568, 1150).Height <= 1150000);
+        Check(PictureSize("read-window 1568 1150")[1] == 1150);
+        foreach (string bad in new [] { "read-window 2576 3700", "read-window 1920 4784", "read-window 100 300", "read-window 1920", "read-window 1920 3700\n", "read-window -1 300" }) {
+            bool refused = false;
+            try { PictureSize(bad); } catch (InvalidOperationException) { refused = true; }
+            Check(refused);
+        }
+        var document = System.Windows.Automation.ControlType.Document;
+        var edit = System.Windows.Automation.ControlType.Edit;
+        Check(IsVault(document, "Vaults | Bitwarden Web Vault") && IsVault(document, "1Password") && !IsVault(document, "Tide pools") && !IsVault(edit, "Bitwarden"));
+        Check(PrivateField(edit, "Card number") && PrivateField(edit, "PIN code") && PrivateField(edit, "Password") && !PrivateField(edit, "Search") && !PrivateField(document, "Password"));
+    }
     internal static void TestScreen() {
         VerifyCaptions();
+        VerifyFrame();
+        VerifyStopWord();
+        VerifyPicture();
+        VerifyGate();
         Check(System.Runtime.InteropServices.Marshal.SizeOf(typeof(WaveHeader)) == 48);
         Check(System.Runtime.InteropServices.Marshal.SizeOf(typeof(WaveFormat)) == 18);
         Check(System.Runtime.InteropServices.Marshal.SizeOf(typeof(Input)) == 40);

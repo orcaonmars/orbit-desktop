@@ -15,6 +15,6 @@ it('offers optional service transcription without selecting it', () => {
   const html = renderToStaticMarkup(<TalkButton connection={{ kind: 'openai', id: 'demo', name: 'Demo', model: 'fixture', url: '' }}
     setGoal={vi.fn()} setActive={vi.fn()}/>);
   expect(html).toContain('<option value="pc" selected="">On this PC</option>');
-  expect(html).toContain('With the selected connection');
+  expect(html).toContain('With the selected model');
   expect(html).not.toContain('Send audio');
 });

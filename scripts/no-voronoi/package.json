@@ -1,0 +1,9 @@
+{
+  "name": "vega-voronoi",
+  "version": "5.1.5",
+  "private": true,
+  "description": "Stands in for vega-voronoi 5.1, with nothing in it. Orbit's charts are still pictures and don't need nearest-point hover.",
+  "type": "module",
+  "main": "index.js",
+  "license": "MIT"
+}

@@ -1,6 +1,9 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
 
+/** 12,400 as 12.4K. */
+export const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+
 const FLEET_NOTES = [
   en.l10n_paused_by_the_owner, en.l10n_stopped_by_the_owner_saved_progress_is_kept, en.l10n_orbit_closed_while_this_task_was_running_resume,
   en.flow_copy_32, en.l10n_orbit_could_not_save_the_checkpoint_the_step_did, en.l10n_running_the_approved_step,
@@ -20,7 +23,7 @@ export const localAgentNote = (text: string, name: string) => {
 export function localFleetNote(text: string): string {
   const fixed = FLEET_NOTES.find(value => value === text);
   if (fixed) return uiText(fixed);
-  const stalled = /^No response for (\d+) seconds\. Retrying with the checkpoint\.$/.exec(text);
+  const stalled = /^No reply for (\d+) seconds\. Retrying with the checkpoint\.$/.exec(text);
   if (stalled) return uiText(en.l10n_no_response_for_0_seconds_retrying_with_the_chec, stalled[1]);
   const resting = /^All keys are resting\. The next one is free in (\d+) seconds\.$/.exec(text);
   if (resting) return uiText(en.l10n_all_keys_are_resting_the_next_one_is_free_in_0_s, resting[1]);

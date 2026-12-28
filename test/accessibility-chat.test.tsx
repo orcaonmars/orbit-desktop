@@ -1,3 +1,4 @@
+import { WorkingLine } from '../src/ui/working-line';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -77,8 +78,10 @@ describe('reasoning disclosure', () => {
     expect(html).toContain('Thought for 4 seconds');
   });
 
-  it('shows no toggle while still thinking', () => {
-    expect(renderToStaticMarkup(<ThoughtLine running/>)).not.toContain('<button');
+  it('shows no toggle and one live region while still thinking', () => {
+    const html = renderToStaticMarkup(<WorkingLine run={{}} stop={() => {}}/>);
+    expect(html).not.toContain('<button');
+    expect(html.match(/role="status"/g)).toHaveLength(1);
   });
 });
 

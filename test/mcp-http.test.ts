@@ -121,14 +121,14 @@ describe('MCP HTTP client', () => {
     const server = await fixture({ style: 'json' });
     const url = server.url;
     await fixtures.pop()?.close();
-    await expect(client(url).start()).rejects.toThrow(/couldn't reach remote\. Check your connection and its URL/);
+    await expect(client(url).start()).rejects.toThrow(/couldn’t reach remote\. Check your connection and its URL/);
   });
 
   it('refuses to follow redirects, so headers never go to another address', async () => {
     const fetched: RequestInit[] = [];
     const fake = (async (_url: unknown, init?: RequestInit) => { fetched.push(init!); throw new TypeError('redirect'); }) as typeof fetch;
     const mcp = new McpHttpClient({ name: 'remote', type: 'http', url: 'https://example.test/mcp', headers: {} }, { fetch: fake });
-    await expect(mcp.start()).rejects.toThrow(/couldn't reach remote\. Check your connection and its URL/);
+    await expect(mcp.start()).rejects.toThrow(/couldn’t reach remote\. Check your connection and its URL/);
     expect(fetched[0].redirect).toBe('error');
   });
 

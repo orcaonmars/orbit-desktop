@@ -29,7 +29,7 @@ import { EmptyChat } from '../src/ui/empty-chat';
 import { followUps } from '../src/follow-up';
 import { ErrorNote } from '../src/ui/error-note';
 import { followUpText, FollowUpChips } from '../src/ui/follow-up-chips';
-import { contextLabel } from '../src/ui/utility-panels';
+import { ContextFull } from '../src/ui/utility-panels';
 import { chatTime } from '../src/ui/chat-times';
 import { chatGroupLabel } from '../src/ui/groups';
 
@@ -82,10 +82,9 @@ it('renders actual Settings labels in Chinese without changing stable IDs, names
   expect(page).toContain('设置分类');
   expect(page).toContain('id="font-interface-font"');
   expect(page).toContain('id="font-code-font"');
-  const chat = renderToStaticMarkup(<EmptyChat setPrompt={noop} openChat={noop}
-    recent={[{ id: 'one', title: 'Close settings', updated: 1 }]}/>);
+  const chat = renderToStaticMarkup(<EmptyChat model="Close settings" setPrompt={noop} openPhone={noop}/>);
   expect(chat).toContain('Close settings');
-  expect(chat).toContain('继续上次的对话');
+  expect(chat).toContain('配对');
 });
 
 
@@ -106,8 +105,8 @@ it('localizes first-run setup while keeping field routing and connection values 
   vi.stubGlobal('localStorage', { setItem: noop });
   await chooseLanguage('zh-CN');
   const html = renderToStaticMarkup(<Onboarding connections={[]} onFinish={noop} onSkip={noop}/>);
-  expect(html).toContain('在这台电脑上使用免费模型');
-  expect(html).toContain('无需账号或 API 密钥。推荐的模型需下载 2 GB');
+  expect(html).toContain('免费模型');
+  expect(html).toContain('在这台电脑上运行，无需账号或 API 密钥。推荐的模型需下载 2 GB');
   expect(html).toContain('data-route="local"');
   expect(setupProblem({ id: '', kind: 'custom', name: 'Example', model: 'demo', url: '' }, '', [], message))
     .toEqual({ field: 'url', message: '请输入服务器的基础网址。' });
@@ -120,7 +119,7 @@ it('renders localized suggestions, context disclosures and dates without rewriti
   expect(followUpText('Demo content stays exact')).toBe('Demo content stays exact');
   const html = renderToStaticMarkup(<FollowUpChips questions={['What’s an example?']} draft="" use={noop}/>);
   expect(html).toContain('能举个例子吗？');
-  expect(contextLabel(5400, 10000, 54, false)).toContain('较早的消息可能不再发给模型');
+  expect(renderToStaticMarkup(<ContextFull summarize={noop}/>)).toContain('这个对话快满了');
   const now = new Date(2026, 10, 18, 9, 5).getTime();
   expect(chatTime(now, now)).toBe('今天 09:05');
   expect(chatGroupLabel('October')).toMatch(/月/);
@@ -184,7 +183,7 @@ it('localizes the local model check and keeps screenshot sharing disabled until 
     step={{ id: 'preview', name: 'browser_action', params: { action: 'screenshot', site: 'test.example' }, status: 'pending' }}
     setFeedback={noop} decide={noop}/>);
   expect(browser).toContain('test.example');
-  expect(browser).toMatch(/<button[^>]*disabled=""[^>]*>仅分享一次<\/button>/);
+  expect(browser).toMatch(/<button[^>]*disabled=""[^>]*><span>仅分享一次</);
   expect(browser).not.toContain('<img');
 });
 
@@ -292,32 +291,28 @@ it('labels diff lines and offline demo choices without changing files or demo ID
 
 it('keeps English rewind wording and translates fleet notes, shortcuts and native-window labels in Chinese', async () => {
   const { RewindMenu } = await import('../src/ui/message-actions');
-  const { rewindSummary } = await import('../src/rewind');
   const { translatedRewind } = await import('../src/ui/locale');
-  const shownSummary = (scope: 'chat' | 'files' | 'both', messages: number, checkpoints: number) => translatedRewind(rewindSummary(scope, messages, checkpoints));
   const { localFleetNote } = await import('../src/ui/fleet-notes');
   const { outsideLink } = await import('../src/main/links');
   const { default: ShortcutsSheet } = await import('../src/ui/shortcuts-sheet');
   const { ApprovalActions } = await import('../src/ui/approval-actions');
-  const rewind = () => renderToStaticMarkup(<RewindMenu messages={3} checkpoints={2} rewind={noop}
+  const rewind = () => renderToStaticMarkup(<RewindMenu effects={{ messages: 3, files: 2 }} rewind={noop}
     blocked="Finish the pending review before rewinding."/>);
   const englishMenu = rewind();
-  for (const scope of ['chat', 'files', 'both'] as const) {
-    for (const [messages, checkpoints] of [[1, 1], [2, 1], [3, 2]]) expect(shownSummary(scope, messages, checkpoints)).toBe(rewindSummary(scope, messages, checkpoints));
-  }
+  expect(englishMenu).toContain('Restores 2 files');
+  expect(englishMenu).toContain('Changes made by commands aren’t undone.');
   expect(englishMenu).toContain('title="Finish the pending review before rewinding."');
-  expect(localFleetNote('No response for 42 seconds. Retrying with the checkpoint.')).toBe('No response for 42 seconds. Retrying with the checkpoint.');
+  expect(localFleetNote('No reply for 42 seconds. Retrying with the checkpoint.')).toBe('No reply for 42 seconds. Retrying with the checkpoint.');
   expect(localFleetNote(outsideLink('src/far'))).toBe(outsideLink('src/far'));
 
   vi.stubGlobal('localStorage', { setItem: noop });
   await chooseLanguage('zh-CN');
   const chineseMenu = rewind();
-  expect(shownSummary('chat', 1, 0)).toBe('移除这条消息，其文本会放回输入框。');
-  expect(shownSummary('files', 2, 1)).toBe('查看并恢复这条消息之后创建的 1 个文件检查点（按从新到旧排列）。');
-  expect(translatedRewind('Remove this message. Something else.')).toBe('Remove this message. Something else.');
-  expect(shownSummary('both', 3, 2)).toBe('移除这条消息及其后的 2 条消息，这条消息的文本会放回输入框。查看并恢复这条消息之后创建的 2 个文件检查点（按从新到旧排列）。');
+  expect(translatedRewind('Something else.')).toBe('Something else.');
+  expect(chineseMenu).not.toContain('Restores');
+  expect(chineseMenu).not.toContain('commands');
   expect(chineseMenu).toContain('请先完成待处理的审核，再回退。');
-  expect(localFleetNote('No response for 42 seconds. Retrying with the checkpoint.')).toBe('42 秒内没有响应，正在从检查点重试。');
+  expect(localFleetNote('No reply for 42 seconds. Retrying with the checkpoint.')).toBe('42 秒内没有回复，正在从检查点重试。');
   expect(localFleetNote('All keys are resting. The next one is free in 7 seconds.')).toContain('7 秒后');
   expect(localFleetNote(outsideLink('src/far'))).toBe('Orbit 遇到一个指向此任务副本之外的链接，已停止处理：src/far');
   expect(localFleetNote('A provider sentence Orbit did not write.')).toBe('A provider sentence Orbit did not write.');
@@ -327,8 +322,8 @@ it('keeps English rewind wording and translates fleet notes, shortcuts and nativ
   expect(sheet).not.toContain('Queue a follow-up');
   const actions = renderToStaticMarkup(<ApprovalActions feedback="" setFeedback={noop} confirming={false} setConfirming={noop}
     requiresConfirmation={false} decide={noop}/>);
-  expect(actions).toContain('批准');
-  expect(actions).not.toMatch(/>(Approve|Reject|Feedback)</);
+  expect(actions).toContain('允许一次');
+  expect(actions).not.toMatch(/>(Allow once|Don’t allow)</);
 });
 
 it('translates the three fixed phone notices without altering other diagnostic text', async () => {

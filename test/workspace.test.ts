@@ -1,7 +1,7 @@
 import { mkdtemp, mkdir, writeFile, rm, symlink, link } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { Workspace, relativeWorkspacePath } from '../src/main/workspace';
+import { Workspace, matchingLines, relativeWorkspacePath, searchRule } from '../src/main/workspace';
 import { parseTool, toolNames } from '../src/main/tools';
 
 let temp: string | undefined;
@@ -14,8 +14,32 @@ async function make() {
   return { root, outer: temp, scope: await Workspace.open(root) };
 }
 afterEach(async () => { if (temp) await rm(temp, { recursive: true, force: true }); temp = undefined; });
-it.each(['../outside', 'folder/../file', '\\\\server\\share\\file', '\\\\?\\C:\\outside', 'C:drive-relative', 'note.txt:stream', 'NUL.txt', '.ENV.local', 'folder/SIGNING-prod.properties', 'credentials.json', 'id_rsa.pub'])('rejects a guarded path %s', value => {
+it.each(['../outside', 'folder/../file', '\\\\server\\share\\file', '\\\\?\\C:\\outside', 'C:drive-relative', 'note.txt:stream', 'NUL.txt', '.ENV.local', 'folder/SIGNING-prod.properties', 'credentials.json', 'id_rsa.pub', 'COM1', 'lpt1.txt', 'aux', 'C:\\Repos\\Orbit\\note.txt:stream', 'C:\\Repos\\Orbit\\.env', 'C:\\Repos\\Orbit\\src\\name. ', 'x'.repeat(4097)])('rejects a guarded path %s', value => {
   expect(() => relativeWorkspacePath('C:\\Repos\\Orbit', value, path.win32)).toThrow();
+});
+it('accepts a path of 4096 characters and a name that only starts like a device', () => {
+  expect(relativeWorkspacePath('C:\\Repos\\Orbit', 'x'.repeat(4096), path.win32)).toHaveLength(4096);
+  expect(relativeWorkspacePath('C:\\Repos\\Orbit', 'COM10.txt', path.win32)).toBe('COM10.txt');
+  expect(relativeWorkspacePath('C:\\Repos\\Orbit', 'console.log', path.win32)).toBe('console.log');
+});
+it('checks a search rule before any file is read, and stops at 100 lines', async () => {
+  expect(searchRule('x'.repeat(180)).source).toHaveLength(180);
+  for (const pattern of ['', 'x'.repeat(181), '(']) expect(() => searchRule(pattern)).toThrow();
+  const text = Array.from({ length: 150 }, (_, index) => 'hit ' + index).join('\n');
+  const found = await matchingLines(searchRule('hit'), [{ path: 'a.txt', text }, { path: 'b.txt', text }]);
+  expect(found.split('\n')).toHaveLength(100);
+  expect(found).not.toContain('b.txt');
+});
+it('reads a file of exactly the limit, and ranges of up to 2,000 lines', async () => {
+  const { root, scope } = await make();
+  await writeFile(path.join(root, 'ten.txt'), '0123456789');
+  expect((await scope.bytes('ten.txt', 10)).toString()).toBe('0123456789');
+  await expect(scope.bytes('ten.txt', 9)).rejects.toThrow('reading limit');
+  await writeFile(path.join(root, 'long.txt'), Array.from({ length: 2500 }, (_, index) => 'line ' + (index + 1)).join('\n'));
+  expect((await scope.lines('long.txt', 1, 2000)).split('\n')).toHaveLength(2000);
+  await expect(scope.lines('long.txt', 1, 2001)).rejects.toThrow('2,000');
+  for (const [start, end] of [[0, 5], [5, 4], [1.5, 3]]) await expect(scope.lines('long.txt', start, end)).rejects.toThrow('2,000');
+  expect((await scope.lines('long.txt')).split('\n')).toHaveLength(200);
 });
 it('handles Windows drive and case without accepting a sibling prefix', () => {
   expect(relativeWorkspacePath('C:\\Repos\\Orbit', 'c:\\repos\\ORBIT\\src\\test.ts', path.win32)).toBe('src\\test.ts');
@@ -32,6 +56,7 @@ it('reads text with line bounds and ignores secrets, build folders and gitignore
   await writeFile(path.join(root, 'read.txt'), 'line 1\nOrbit example\nline 3');
   expect(await scope.lines('read.txt', 2, 2)).toBe('2: Orbit example');
   expect((await scope.list('.', 200, true)).map(entry => entry.path)).toEqual(['.gitignore', 'read.txt']);
+  expect(await scope.list('.', 1, true)).toHaveLength(1);
   expect(await scope.search('orbit')).toBe('read.txt:2: Orbit example');
   await expect(scope.text('.env')).rejects.toThrow('secret');
 });

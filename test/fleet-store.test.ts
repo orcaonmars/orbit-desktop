@@ -125,8 +125,11 @@ describe('fleet store', () => {
     expect((await store.loadTasks())[0]).toMatchObject({ status: 'needs-attention', autonomy: 'review' });
     await store.saveTask({ ...automatic, effectInFlight: false });
     expect((await store.loadTasks())[0]).toMatchObject({ status: 'queued', autonomy: 'auto' });
-    await store.saveTask(task({ status: 'running', healthNote: 'Running the approved step.' }));
-    expect((await store.loadTasks())[0].status).toBe('needs-attention');
+    // The second text is in tasks that an earlier version saved.
+    for (const healthNote of ['Running the step you allowed.', 'Running the approved step.']) {
+      await store.saveTask(task({ status: 'running', healthNote }));
+      expect((await store.loadTasks())[0].status).toBe('needs-attention');
+    }
   });
 
   it('skips damaged files and keeps the rest of the fleet', async () => {

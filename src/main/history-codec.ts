@@ -2,20 +2,25 @@ import { savedNeverRun } from '../never-run';
 import { readBookmark } from './reply-journal';
 import { mayBeBilled } from './provider';
 import { maxRelayTargets, relayRoute } from '../relay';
+import { editCounts, editFolders } from '../access';
+import { folderTrusts, trustedBefore } from './folder-trust';
 import { fontsFor, optionsFor } from '../preferences';
 import { randomUUID } from 'node:crypto';
 import type { HistoryProblem } from '../history-notice';
 import { quickDefault, quickOptions } from '../quick-ask';
 import { continuityOptions } from './continuity';
 import { driveApps } from './drive/apps';
+import { liveGrants } from './drive/consent';
+import { savedActions } from './drive/log';
 import { launcherOptions } from './drive/launcher';
 import { savedAppNotes } from './drive/notes';
 import { savedDrafts } from './drive/drafts';
 import { defaultContinuity, maxQueued } from '../shared';
 import { artifactEdits } from '../artifact-edits';
 import { validTodos } from '../todos';
+import { validGoal } from '../goal';
 import { validSummary } from './compaction';
-import { accentNames, defaultAccent, presets, projectColors, readingFontNames, themeNames, zoomLevels,
+import { accentNames, defaultAccent, presets, noticeSounds, projectColors, readingFontNames, themeNames, zoomLevels,
   type AppData, type Attachment, type Message, type Thread } from '../shared';
 import { activePath, addChild, allTurns, treeOf } from '../tree';
 
@@ -108,13 +113,24 @@ function recoverThread(value: unknown, connections: AppData['connections']): Thr
   // A bad start time never costs the chat; the time is simply not shown.
   if (thread.created !== undefined && !(number(thread.created) && thread.created > 0 && thread.created <= thread.updated)) delete thread.created;
   if (thread.todos !== undefined && !validTodos(thread.todos)) delete thread.todos;
+  if (thread.goal !== undefined && !validGoal(thread.goal)) delete thread.goal;
+  // It belongs to a step that waits, and none does after a restart.
+  delete thread.workedMs;
   if (thread.summary !== undefined && !validSummary(thread.summary)) delete thread.summary;
   if (thread.queued !== undefined && !(Array.isArray(thread.queued) && thread.queued.length > 0 && thread.queued.length <= maxQueued
     && thread.queued.every(item => typeof item === 'string' && item.trim() !== '' && item.length <= 64_000))) delete thread.queued;
+  if (thread.queueHeld !== undefined && !thread.queued?.includes(thread.queueHeld)) delete thread.queueHeld;
+  if (thread.queuedByPhone !== undefined && !(Array.isArray(thread.queuedByPhone) && thread.queuedByPhone.length > 0
+    && thread.queuedByPhone.every(item => thread.queued?.includes(item)))) delete thread.queuedByPhone;
   if (thread.heldFollowUp !== undefined && !(typeof thread.heldFollowUp === 'string' && thread.heldFollowUp.trim())) delete thread.heldFollowUp;
   let tree = treeOf(thread);
   thread.messages = activePath(tree);
   for (const step of thread.steps ?? []) {
+    if (step.instructed !== undefined && step.instructed !== true) delete step.instructed;
+    if (step.actions !== undefined) {
+      const actions = savedActions(step.actions);
+      if (actions) step.actions = actions; else delete step.actions;
+    }
     if (step.status !== 'running' && step.status !== 'pending') continue;
     step.status = 'interrupted';
     step.output = 'Interrupted when Orbit closed. Request a fresh review to continue.';
@@ -211,10 +227,14 @@ export function decodeHistory(raw: string): DecodedHistory {
   if (Object.hasOwn(parsed, 'continuity') && !continuity) problem.settingsReset = true;
   data.continuity = continuity ?? defaultContinuity;
   if (Object.hasOwn(parsed, 'driveApps')) data.driveApps = driveApps(parsed.driveApps);
+  if (Object.hasOwn(parsed, 'driveGrants')) data.driveGrants = liveGrants(parsed.driveGrants);
   if (Object.hasOwn(parsed, 'driveLauncher')) data.driveLauncher = launcherOptions(parsed.driveLauncher);
   if (Object.hasOwn(parsed, 'driveAppNotes')) data.driveAppNotes = savedAppNotes(parsed.driveAppNotes);
   if (Object.hasOwn(parsed, 'driveDrafts')) data.driveDrafts = savedDrafts(parsed.driveDrafts);
   if (parsed.externalPolicy) data.externalPolicy = optionsFor({ policy: parsed.externalPolicy }).policy;
+  if (Object.hasOwn(parsed, 'editFolders')) data.editFolders = editFolders(parsed.editFolders);
+  if (Object.hasOwn(parsed, 'editCounts')) data.editCounts = editCounts(parsed.editCounts);
+  data.folderTrust = Object.hasOwn(parsed, 'folderTrust') ? folderTrusts(parsed.folderTrust) : trustedBefore(data.threads);
   if (Object.hasOwn(parsed, 'neverRun')) {
     const saved = savedNeverRun(parsed.neverRun);
     data.neverRun = saved.rules;
@@ -223,7 +243,7 @@ export function decodeHistory(raw: string): DecodedHistory {
   const quick = quickOptions(parsed.quickAsk);
   if (Object.hasOwn(parsed, 'quickAsk') && !quick) problem.settingsReset = true;
   data.quickAsk = quick ?? quickDefault;
-  for (const flag of ['sidebarCollapsed', 'firstRun', 'useMemory', 'approveReads', 'browsePages', 'driveTasks', 'spellcheck', 'vimKeys', 'hideFollowUps', 'checkUpdates'] as const) {
+  for (const flag of ['sidebarCollapsed', 'firstRun', 'useMemory', 'approveReads', 'browsePages', 'driveTasks', 'spellcheck', 'vimKeys', 'hideFollowUps', 'showThinking', 'reduceMotion', 'checkUpdates'] as const) {
     if (Object.hasOwn(parsed, flag) && typeof parsed[flag] !== 'boolean') {
       data[flag] = defaults[flag] ?? false;
       problem.settingsReset = true;
@@ -237,6 +257,10 @@ export function decodeHistory(raw: string): DecodedHistory {
   }
   if (Object.hasOwn(parsed, 'zoom') && !zoomLevels.includes(data.zoom as typeof zoomLevels[number])) {
     delete data.zoom;
+    problem.settingsReset = true;
+  }
+  if (Object.hasOwn(parsed, 'noticeSound') && !noticeSounds.includes(data.noticeSound!)) {
+    delete data.noticeSound;
     problem.settingsReset = true;
   }
   if (Object.hasOwn(parsed, 'sidebarWidth') && (!Number.isInteger(data.sidebarWidth) || data.sidebarWidth! < 220 || data.sidebarWidth! > 420)) {

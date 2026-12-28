@@ -4,7 +4,6 @@ import { useId, useState } from 'react';
 import { defaultStops, patternLimits, removeWord, type DefaultStop, type NeverRun } from '../never-run';
 import type { Reply } from '../shared';
 import { ErrorNote } from './error-note';
-import { Icon } from './visuals';
 
 const names = {
   shutdown: en.danger_shutdown, disk: en.danger_disk, outside: en.danger_outside, gitfolder: en.danger_gitfolder, force: en.danger_force,
@@ -47,7 +46,7 @@ export function NeverRunSettings({ rules, saved }: { rules?: NeverRun; saved: (r
     finally { setBusy(false); }
   }
   return <section className="setting-card never-run" role="group" aria-labelledby="settings-never-run">
-    <div className="section-label"><span className="section-icon"><Icon name="stop"/></span><div><h2 id="settings-never-run">{uiText(en.never_run_title)}</h2>
+    <div className="section-label"><div><h2 id="settings-never-run">{uiText(en.never_run_title)}</h2>
       <p>{uiText(en.never_run_help)}</p></div></div>
     <ul className="never-run-list">
       {defaultStops.map(stop => {

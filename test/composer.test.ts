@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { builtInCommands, composerToken, expandCommand, matchCommands, mentionedPaths, mergeCommands, parseCommandFile,
-  parseSlash, rankPaths, activeBuiltIns } from '../src/composer';
+  parseSlash, rankPaths, activeBuiltIns, longPaste } from '../src/composer';
 import { customCommands, projectNotes } from '../src/main/commands';
 import { Workspace } from '../src/main/workspace';
 import { helpText } from '../src/ui/composer-menu';
@@ -114,4 +114,11 @@ it('explains commands and mentions in the help text', () => {
   expect(text).toContain('/review  Review a file (project)');
   expect(text).toContain('.orbit/commands');
   expect(helpText([], false)).not.toContain('/init  ');
+});
+
+it('makes a chip of text over 1,000 characters or 20 lines', () => {
+  expect(longPaste('x'.repeat(1000))).toBe(false);
+  expect(longPaste('x'.repeat(1001))).toBe(true);
+  expect(longPaste('line\n'.repeat(20))).toBe(false);
+  expect(longPaste('line\n'.repeat(21))).toBe(true);
 });

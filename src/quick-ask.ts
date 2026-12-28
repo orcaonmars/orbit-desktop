@@ -8,7 +8,7 @@ export type QuickKey = (typeof quickKeys)[number];
 export const snipKeys = ['Alt+Shift+S', 'Ctrl+Alt+S', 'Ctrl+Shift+Alt+S'] as const;
 export type SnipKey = (typeof snipKeys)[number];
 export type QuickOptions = { enabled: boolean; key: QuickKey; snip?: boolean; snipKey?: SnipKey };
-export type QuickInfo = { theme: Theme; accent?: Accent; readingFont?: ReadingFont; model?: string; draft?: string };
+export type QuickInfo = { theme: Theme; accent?: Accent; readingFont?: ReadingFont; reduceMotion?: boolean; model?: string; draft?: string };
 export const quickDefault: QuickOptions = { enabled: false, key: quickKeys[0] };
 export const quickConflict = shortcutMessage('taken');
 export const snipConflict = (key: string) =>

@@ -1,5 +1,5 @@
 import { draftSlot } from '../draft-cache';
-import { maxQueued, type Thread } from '../shared';
+import { maxQueued, type QueueChange, type Thread } from '../shared';
 import type { ComposerDrafts } from './composer-drafts';
 
 type Drafts = Pick<ComposerDrafts, 'chatDrafts' | 'setChat' | 'flush'>;
@@ -11,11 +11,87 @@ const draftOf = (drafts: Drafts, thread: Thread) => drafts.chatDrafts.find(([slo
 export function setQueue(thread: Thread, values: string[]) {
   const list = values.map(item => item.trim()).filter(Boolean).slice(0, maxQueued);
   if (list.length) thread.queued = list; else delete thread.queued;
+  if (thread.queueHeld && !list.includes(thread.queueHeld)) delete thread.queueHeld;
+  const phone = thread.queuedByPhone?.filter(item => list.includes(item));
+  if (phone?.length) thread.queuedByPhone = phone; else delete thread.queuedByPhone;
 }
+const waiting = (thread: Thread) => thread.queued ?? [];
+const without = (thread: Thread, text: string) => {
+  const index = waiting(thread).findIndex(item => item.trim() === text.trim());
+  return index < 0 ? waiting(thread) : waiting(thread).filter((_, item) => item !== index);
+};
 
 /** A queued follow-up leaves the queue in the same save that adds it to the chat, so a crash never sends it twice. */
 export function takeFollowUp(thread: Thread, text: string) {
-  if (thread.queued?.[0]?.trim() === text) setQueue(thread, thread.queued.slice(1));
+  setQueue(thread, without(thread, text));
+}
+
+/**
+ * One change to what waits in a chat. True when the text should go out now, ahead of the rest: the reply on its way then has to stop.
+ * A row that was delivered a moment ago is left alone.
+ */
+export function changeQueue(thread: Thread, change: QueueChange, text: string): boolean {
+  const value = text.trim(), known = waiting(thread).includes(value);
+  if (change === 'remove') { takeFollowUp(thread, value); return false; }
+  if (change === 'hold') {
+    // It could not be sent. It goes back in front and waits for the owner, since trying again could send it twice.
+    if (!known) thread.queued = [value, ...waiting(thread)].slice(0, maxQueued);
+    thread.queueHeld = value;
+    return false;
+  }
+  if (change === 'now') {
+    if (!known) return false;
+    delete thread.queueHeld;
+    setQueue(thread, [value, ...without(thread, value)]);
+    return true;
+  }
+  if (waiting(thread).length >= maxQueued) throw new Error('Up to ' + maxQueued + ' messages can wait. Send or remove one first.');
+  setQueue(thread, change === 'add' ? [...waiting(thread), value] : [value, ...waiting(thread)]);
+  return change === 'add-now';
+}
+
+/** A message from a paired phone waits in the same queue as the ones typed here. */
+export function queueFromPhone(thread: Thread, text: string) {
+  changeQueue(thread, 'add', text);
+  thread.queuedByPhone = [...new Set([...thread.queuedByPhone ?? [], text.trim()])];
+}
+
+/**
+ * Sends what a phone queued once the task rests, also when its window is not open on that task. The window sends the queue of the
+ * task it shows by itself, so this waits a moment longer. A stopped or failed reply leaves the queue to the owner.
+ */
+export class PhoneQueue {
+  #timer?: ReturnType<typeof setInterval>;
+  #rested = new Map<string, number>();
+  constructor(private readonly deps: { threads(): Thread[]; busy(thread: Thread): boolean; send(thread: Thread, text: string): Promise<unknown>;
+    /** It could not be sent and waits for the owner now. */
+    held(thread: Thread): void }) {}
+  watch() {
+    if (this.#timer) return;
+    this.#timer = setInterval(() => this.check(), 1000);
+    this.#timer.unref?.();
+  }
+  check() {
+    const waiting = this.deps.threads().filter(thread => thread.queuedByPhone?.length);
+    for (const id of this.#rested.keys()) if (!waiting.some(thread => thread.id === id)) this.#rested.delete(id);
+    if (!waiting.length) { clearInterval(this.#timer); this.#timer = undefined; return; }
+    for (const thread of waiting) {
+      const next = thread.queued![0]!, last = thread.messages.at(-1);
+      const rests = next !== thread.queueHeld && last?.role === 'assistant' && last.status === 'done' && !this.deps.busy(thread)
+        && !thread.steps?.some(step => step.status === 'pending' || step.status === 'running');
+      const count = rests ? (this.#rested.get(thread.id) ?? 0) + 1 : 0;
+      this.#rested.set(thread.id, count);
+      if (count < 3) continue;
+      this.#rested.delete(thread.id);
+      void this.deps.send(thread, next).catch(() => { changeQueue(thread, 'hold', next); this.deps.held(thread); });
+    }
+  }
+}
+
+/** The follow-up a running task can take before its next step: after a finished step, and never one that failed to send. */
+export function nextFollowUp(thread: Thread) {
+  const next = thread.queued?.[0];
+  return thread.messages.at(-1)?.role === 'tool' && next && next !== thread.queueHeld ? next : undefined;
 }
 
 /** The owner sent the text by hand, so it doesn't come back to the message box. */

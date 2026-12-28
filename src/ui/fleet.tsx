@@ -1,31 +1,35 @@
 import * as en from './locales/en';
 import { dateLocale, message as uiText } from './locale';
-import { localAgentNote, localFleetNote } from './fleet-notes';
-import { externalKey, permissions, type Permission } from '../preferences';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { rich, Note } from './text';
+import { SpendMeter } from './spend-meter';
+import { compact, localAgentNote, localFleetNote } from './fleet-notes';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ProviderKind } from '../shared';
-import { isLocalProvider, keyedConnections, presets } from '../shared';
+import { isLocalProvider, presets } from '../shared';
 export { formatBudget } from '../fleet-types';
-import { dayNames, formatBudget, describeRepeat, fleetLimits, type FleetAgentChoice, type FleetApprovalFlag, type FleetGoalStatus, type FleetHealth, type FleetKey, type FleetSchedule, type FleetSnapshot, type FleetTask, type ScheduleRepeat } from '../fleet-types';
+import { dayNames, formatBudget, describeRepeat, fleetLimits, type FleetAgentChoice, type FleetServer, type FleetGoalStatus, type FleetHealth, type FleetSchedule, type FleetSnapshot, type FleetTask, type ScheduleRepeat } from '../fleet-types';
 import { planLimits } from '../fleet-plan';
 import { Icon } from './visuals';
 import { moveFocus } from './keyboard';
-import { fleetWatch } from '../continuity-status';
-import type { McpStatus } from '../main/mcp/registry';
+import { useTabFade } from './motion';
 import { FleetPlanEditor, type PlanAssistantHandoff } from './fleet-plan';
 import { FleetSummary } from './fleet-summary';
 import { LocalStart } from './cloud-note';
 import { AutonomyBadge, LeadPanel } from './fleet-lead';
-import { ErrorNote } from './error-note';
+import { ErrorNote, SettingLink } from './error-note';
+import { showSection } from './settings-focus';
 import { AccessPanel } from './fleet-access';
+import { FleetApprovalCard } from './fleet-approval';
+import { ProjectEnvironment, TaskEnvironment } from './fleet-environment';
+import { ServerForm } from './fleet-server';
+import { needKind, type NeedKind } from '../fleet-needs';
+import { useAway } from './away';
+import { FleetRecap } from './recap';
+import { board, boardGroups, filesChanged, groupOf, readOpened, steadyLine, withOpened, workerColor, type BoardGroup, type Lines, type Places } from './fleet-board';
+import { fleetAction, removeMs } from './fleet-shortcuts';
+import { keyHint, onMac } from './shortcuts';
 import { AgentEditor, AgentOptions, AgentStatus, AgentTerms, useAgents } from './fleet-agents';
 
-const approvalFlagText = {
-  network: en.fleet_flag_network, automation: en.fleet_flag_automation, package: en.fleet_flag_package,
-  build: en.fleet_flag_build, script: en.fleet_flag_script,
-} as const satisfies Record<FleetApprovalFlag, string>;
-
-const poolProviders = keyedConnections;
 const fleetPollMs = 1500;
 const planHandoffFreshMs = 3 * fleetPollMs;
 
@@ -34,24 +38,6 @@ const healthLabels = {
   drifting: en.fleet_drifting,
   looping: en.fleet_looping,
 } as const satisfies Partial<Record<FleetHealth, string>>;
-
-const keyLabels = {
-  ready: en.fleet_key_ready,
-  busy: en.in_use,
-  cooling: en.fleet_key_cooling,
-  disabled: en.off,
-} as const satisfies Record<FleetKey['state'], string>;
-
-/** Tooltips that say what each key state means and what happens next. */
-export const keyHints = { cooling: en.fleet_key_cooldown_hint, disabled: en.fleet_key_disabled_hint } as const;
-
-const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
-
-function formatWait(ms: number) {
-  const seconds = Math.max(1, Math.ceil(ms / 1000));
-  if (seconds < 90) return `${seconds} s`;
-  return `${Math.ceil(seconds / 60)} min`;
-}
 
 /** Remaining time budget for the task row, such as "1 h 20 min left". Empty when the task has no budget. */
 /** A calm message when the time budget field holds a value Fleet cannot use. Empty means no limit. */
@@ -67,10 +53,10 @@ export function spendCapProblem(value: string): string | undefined {
 
 function spendLine(task: FleetTask): string {
   const usd = (micros: number) => (micros / 1_000_000).toFixed(2);
-  const unknown = !task.unknownReplies ? '' : task.lostMicros ? uiText(en.fleet_spent_counted, task.unknownReplies, usd(task.lostMicros)) : uiText(en.fleet_spent_unknown, task.unknownReplies);
+  const unknown = !task.unknownReplies ? '' : ' · ' + (task.lostMicros ? uiText(en.fleet_spent_counted, task.unknownReplies, usd(task.lostMicros)) : uiText(en.fleet_spent_unknown, task.unknownReplies));
   if (task.agent) return '';
   if (task.spendCapMicros !== undefined) return uiText(en.fleet_spent_of_cap, usd(task.spentMicros ?? 0), usd(task.spendCapMicros)) + unknown;
-  return task.spentMicros ? uiText(en.fleet_spent, usd(task.spentMicros)) + unknown : unknown && ' · ' + uiText(en.fleet_lead_cost_unknown);
+  return task.spentMicros ? uiText(en.fleet_spent, usd(task.spentMicros)) + unknown : unknown && uiText(en.fleet_lead_cost_unknown);
 }
 
 export function budgetProblem(value: string): string | undefined {
@@ -93,13 +79,14 @@ export function formatRunTime(at: number, now: number): string {
 
 const runLabels = { started: en.l10n_started, skipped: en.l10n_skipped, failed: en.l10n_could_not_start } as const satisfies Record<FleetSchedule['runs'][number]['result'], string>;
 
-// Stable within each group, so a poll doesn't shuffle peers or change the source snapshot.
-function taskPriority(task: FleetTask) {
-  if (task.approval || task.question) return 0;
-  if (task.status === 'needs-attention') return 1;
-  if (task.status === 'running') return 2;
-  if (task.status === 'queued' || task.status === 'waiting-key') return 3;
-  return task.status === 'paused' ? 4 : 5;
+const groupNames = { needs: en.flow_copy_17, ready: en.board_ready, working: en.fleet_lead_task_running, finished: en.finished } as const satisfies Record<BoardGroup, string>;
+const needNames = { approval: en.access_title, question: en.board_question, cap: en.board_cap, time: en.board_time, look: en.flow_copy_17 } as const satisfies Record<NeedKind, string>;
+
+/** "3m", "2h" or "4d". Empty for less than a minute. */
+export function shortAge(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  if (!(minutes >= 1)) return '';
+  return minutes < 60 ? uiText(en.board_minutes, minutes) : minutes < 1440 ? uiText(en.board_hours, Math.floor(minutes / 60)) : uiText(en.board_days, Math.floor(minutes / 1440));
 }
 
 function hasTurnLimit(task: FleetTask) {
@@ -119,10 +106,9 @@ function TurnArc({ task, stale }: { task: FleetTask; stale: boolean }) {
   const limit = hasTurnLimit(task) ? task.maxTurns : undefined;
   const used = limit ? Math.min(task.turns.length, limit) : undefined;
   const fraction = limit && used ? used / limit : 0;
-  const icon = task.question ? 'chat' : task.approval ? 'file' : task.status === 'done' ? 'check'
-    : task.status === 'running' ? 'bolt' : task.status === 'waiting-key' ? 'key' : task.status === 'stopped' ? 'stop' : 'more';
+  const icon = task.status === 'running' ? 'bolt' : task.status === 'waiting-key' ? 'key' : 'more';
   return <span className="fleet-turn-arc" role="progressbar" aria-label={uiText(en.flow_copy_7, task.title)}
-    aria-describedby={`fleet-budget-${task.id}`} aria-valuemin={limit ? 0 : undefined} aria-valuemax={limit} aria-valuenow={used}
+    aria-valuemin={limit ? 0 : undefined} aria-valuemax={limit} aria-valuenow={used}
     aria-valuetext={stale ? uiText(en.flow_copy_8, turnCount(task)) : turnCount(task)}>
     <svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.5">
       <circle className="fleet-arc-track" cx="24" cy="24" r="20" strokeDasharray={limit ? undefined : '3 4'}/>
@@ -137,69 +123,56 @@ function TurnArc({ task, stale }: { task: FleetTask; stale: boolean }) {
   </span>;
 }
 
+/** What a task that isn't working stands at. A task that finished on screen pulses once. */
+function Glyph({ group, tone, pulse }: { group: BoardGroup; tone: string; pulse: boolean }) {
+  return <span className="fleet-glyph" aria-hidden="true">
+    <Icon name={group === 'needs' ? 'warning' : tone === 'done' ? 'check' : tone === 'failed' ? 'close' : 'stop'} size={16}/>
+    {pulse && <svg viewBox="0 0 24 24" fill="none"><circle className="fleet-arc-pulse" cx="12" cy="12" r="10"/></svg>}
+  </span>;
+}
+
 function excerpt(text: string, limit = 360) {
   const clean = text.replace(/\s+/g, ' ').trim();
   return clean.length > limit ? `${clean.slice(0, limit).trimEnd()}…` : clean;
 }
 
-function taskTone(task: FleetTask) {
-  if (task.approval || task.question) return 'review';
-  if (task.status === 'done') return 'done';
-  if (task.status === 'needs-attention' || task.health === 'stalled' || task.health === 'drifting' || task.health === 'looping') return 'warn';
-  if (task.status === 'running') return 'live';
-  return 'idle';
+/** One line on what a task found, does or waits for. A question and an approval speak for themselves. */
+function summary(task: FleetTask, restarted: boolean): string {
+  if (task.question || task.approval) return '';
+  const said = excerpt([...task.turns].reverse().find(turn => turn.text)?.text ?? '', 160);
+  if (task.error) return task.agent ? localAgentNote(task.error, task.agent.name) : task.error;
+  if (task.status === 'done') return said || localFleetNote(task.healthNote);
+  if (task.healthNote) return localFleetNote(task.healthNote);
+  if (restarted) return uiText(en.flow_copy_29);
+  return excerpt(task.agent?.latest ?? '', 160) || said || excerpt(task.goal, 160);
 }
 
-function cardStatus(task: FleetTask, watch: ReturnType<typeof fleetWatch>) {
-  if (task.approval) return 'Review requested';
-  if (task.question) return 'Question';
-  if (task.status === 'queued') return 'Queued';
-  if (task.status === 'waiting-key') return 'Waiting for a key';
-  if (task.status === 'stopped') return 'Stopped';
-  if (task.status === 'running' && watch.label === 'Watching') return 'Running';
-  return watch.label;
+/** One of four states a person acts on, or the plain reason why nothing is happening. */
+function taskState(task: FleetTask) {
+  if (task.approval || task.question) return { tone: 'review', label: en.flow_copy_17 } as const;
+  switch (task.status) {
+    case 'needs-attention': return task.error ? { tone: 'failed', label: en.failed } as const : { tone: 'review', label: en.flow_copy_17 } as const;
+    case 'running': return { tone: 'live', label: en.fleet_lead_task_running } as const;
+    case 'done': return { tone: 'done', label: en.flow_copy_19 } as const;
+    case 'queued': return { tone: 'idle', label: en.queued } as const;
+    case 'waiting-key': return { tone: 'idle', label: en.flow_copy_12 } as const;
+    case 'stopped': return { tone: 'idle', label: en.stopped } as const;
+    default: return { tone: 'idle', label: en.paused } as const;
+  }
 }
 
-const BUDGET_STATUS = [
-  en.flow_copy_9,
-  en.flow_copy_10,
-  en.queued,
-  en.flow_copy_12,
-  en.stopped,
-  en.running,
-  en.flow_copy_15,
-  en.flow_copy_16,
-  en.flow_copy_17,
-  en.paused,
-  en.flow_copy_19,
-  en.off,
-  en.waiting_for_your_approval,
-  en.flow_copy_22,
-] as const;
-const BUDGET_DETAIL = [
-  en.flow_copy_29,
-  en.flow_copy_30,
-  en.flow_copy_31,
-  en.flow_copy_32,
-  en.flow_copy_33,
-  en.flow_copy_34,
-  en.flow_copy_35,
-  en.flow_copy_36,
-] as const;
+const BUDGET_STATUS = [en.flow_copy_17, en.failed, en.fleet_lead_task_running, en.flow_copy_19, en.queued, en.flow_copy_12, en.stopped, en.paused,
+  en.flow_copy_17, en.flow_copy_22] as const;
 const localStatus = (text: string) => {
   const item = BUDGET_STATUS.find(value => value === text);
-  return item ? uiText(item) : text;
-};
-const localDetail = (text: string) => {
-  const item = BUDGET_DETAIL.find(value => value === text);
   return item ? uiText(item) : text;
 };
 
 /** What a screen reader hears about a task: its status, or the prompt that waits for an answer. */
 export function fleetTaskStatus(task: FleetTask): string {
-  if (task.approval) return 'Waiting for your approval';
+  if (task.approval) return 'Needs you';
   if (task.question) return 'Has a question for you';
-  return cardStatus(task, fleetWatch(task.status, task.turns.filter(turn => turn.status === 'stalled').length));
+  return taskState(task).label;
 }
 
 /** The host counter advances after a whole wave; current rows can verify progress sooner. */
@@ -260,12 +233,12 @@ function PlanReviews({ plan, tasks, stale }: { plan: FleetGoalStatus; tasks: rea
   const reviews = currentPlanReviews(plan, tasks, stale);
   const label = uiText(en.fleet_plan_attention);
   return <div className="todo-panel"><details data-plan-reviews="">
-    <summary><Icon name="down" size={15}/><span className="todo-heading">{label}</span></summary>
+    <summary><span className="todo-heading">{label}</span></summary>
     {reviews === undefined ? <p className="fleet-note" role="status">{uiText(en.fleet_plan_reviews_unavailable)}</p> :
       !reviews.length ? <p className="fleet-note">{uiText(en.fleet_plan_no_pending_reviews)}</p> :
       <ul className="todo-list" aria-label={label}>
         {reviews.map(review => <li className="todo-item" key={review.number}>
-          <span>{uiText(en.task_724742, review.number)} · {uiText(review.approval ? en.waiting_for_your_approval : en.flow_copy_22)}</span>
+          <span>{uiText(en.task_724742, review.number)} · {uiText(review.approval ? en.flow_copy_17 : en.flow_copy_22)}</span>
           <button type="button" className="secondary" onClick={() => document.getElementById(review.target)?.focus()}>
             {uiText(en.fleet_go_to_plan_task, review.number)}
           </button>
@@ -364,17 +337,16 @@ function promptKey(task: FleetTask) {
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
-/** Keys, concurrency and tasks for the fleet. */
-export function Fleet({ close, policy, change, browsePages }: { close: () => void; policy?: Record<string, Permission>; change: (key: string, mode: Permission) => void; browsePages?: boolean }) {
+const tabs = { tasks: en.tasks, lead: en.fleet_lead_by_lead, plan: en.plan, schedules: en.schedules } as const;
+
+export function Fleet({ close, openSettings, browsePages, focusTask }: { close: () => void; openSettings: () => void; browsePages?: boolean;
+  /** The task a notification was about. */
+  focusTask?: { id: string } }) {
   const [section, setSection] = useState('tasks');
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [snapshot, setSnapshot] = useState<FleetSnapshot>();
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const [provider, setProvider] = useState<(typeof poolProviders)[number]>('openai');
-  const [keysText, setKeysText] = useState('');
-  const [baseUrl, setBaseUrl] = useState('');
-  const [label, setLabel] = useState('');
   const [title, setTitle] = useState('');
   const [goal, setGoal] = useState('');
   const [model, setModel] = useState('');
@@ -387,49 +359,50 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
   const [open, setOpen] = useState<string>();
   const [now, setNow] = useState(Date.now());
   const [folder, setFolder] = useState('');
+  /** 'asking' while its form is open. Used in place of a folder on this PC, and only for a task that runs now. */
+  const [server, setServer] = useState<FleetServer | 'asking'>();
+  const remote = typeof server === 'object' ? server : undefined;
+  const remotePath = remote && remote.host + ':' + remote.path;
   const [autonomy, setAutonomy] = useState<'review' | 'auto'>('review');
   const [autoAccepted, setAutoAccepted] = useState(false);
   const [separate, setSeparate] = useState(false);
   const [browse, setBrowse] = useState<'off' | 'ask' | 'allow' | 'read'>('off');
   const [readPage, setReadPage] = useState('');
-  const reading = browsePages && browse === 'read' && !folder;
+  const reading = browsePages && browse === 'read' && !folder && !remote;
   const needsProvider = taskProvider === 'any' || taskProvider === 'custom';
   const [discarding, setDiscarding] = useState<string>();
   const [repeat, setRepeat] = useState<ScheduleRepeat | 'once'>('once');
   const [time, setTime] = useState('09:00');
   const [day, setDay] = useState(1);
-  const [mcp, setMcp] = useState<McpStatus>();
-  const [checking, setChecking] = useState<string>();
-  const [signingIn, setSigningIn] = useState<string>();
   const [loadError, setLoadError] = useState('');
   /** A calm confirmation, kept apart from errors so success never reads as a problem. */
   const [confirmation, setConfirmation] = useState('');
   const [announcement, setAnnouncement] = useState('');
-  const [serverError, setServerError] = useState('');
   const [details, setDetails] = useState(false);
   const [assistantHandoff, setAssistantHandoff] = useState<PlanAssistantHandoff>();
   const refreshing = useRef(false);
   const handoffArrival = useRef<{ snapshot: FleetSnapshot; at: number }>();
-  const serverRequest = useRef(0);
   const seen = useRef<{ status: Map<string, string>; prompts: Map<string, string> }>();
   const [agentId, setAgentId] = useState<string>();
   /** Agreed for this one task, and asked again for the next. */
   const [agentBill, setAgentBill] = useState(false);
   const [agents, setAgents] = useState<FleetAgentChoice[]>([]);
+  const [opened, setOpened] = useState(readOpened);
+  const places = useRef<Places>(new Map());
+  const lines = useRef<Lines>(new Map());
+  /** Tasks that were done when this list first saw them, and those that finished since. */
+  const ended = useRef<{ before: Set<string>; since: Set<string> }>();
   useAgents(section === 'create', setAgents);
-  const agent = agents.find(item => item.id === agentId && item.found);
-
-  async function refreshMcp() {
-    const request = ++serverRequest.current;
-    try {
-      const result = await window.orbit.mcpStatus();
-      if (request !== serverRequest.current) return;
-      if (result.ok) { setMcp(result.value); setServerError(''); }
-      else setServerError(result.error);
-    } catch {
-      if (request === serverRequest.current) setServerError(uiText(en.l10n_orbit_could_not_load_your_servers));
-    }
+  // The New task button leaves the page when its form opens, so focus moves to the form.
+  const createHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (section === 'create') createHeading.current?.focus(); }, [section]);
+  const panel = useTabFade(section);
+  function go(id: string) {
+    if (id !== 'tasks') setAssistantHandoff(undefined);
+    ended.current = undefined;
+    setSection(id);
   }
+  const agent = agents.find(item => item.id === agentId && item.found);
 
   function apply<T>(result: Result<T>, done?: (value: T) => void) {
     setConfirmation('');
@@ -460,7 +433,6 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
 
   useEffect(() => {
     void refresh();
-    void refreshMcp();
     const poll = setInterval(() => { setNow(Date.now()); void refresh(); }, fleetPollMs);
     return () => clearInterval(poll);
   }, []);
@@ -483,6 +455,16 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
     if (target && !typing) document.getElementById(target)?.focus();
   }, [snapshot]);
 
+  const arrivedAt = useRef<{ id: string }>();
+  useEffect(() => {
+    if (!focusTask || arrivedAt.current === focusTask || !snapshot?.tasks?.some(task => task.id === focusTask.id)) return;
+    if (section !== 'tasks') { go('tasks'); return; }
+    arrivedAt.current = focusTask;
+    const heading = document.getElementById(`fleet-task-${focusTask.id}-title`);
+    heading?.scrollIntoView({ block: 'center' });
+    heading?.focus();
+  }, [focusTask, snapshot, section]);
+
   const runStatus = snapshot?.goalRun;
   const arrival = handoffArrival.current;
   const invalidHandoffSample = Boolean(snapshot && (!arrival || arrival.snapshot !== snapshot || !freshHandoffSample(snapshot.now, arrival.at)));
@@ -491,11 +473,71 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
   const keys = snapshot?.keys ?? [];
   const rawTasks = snapshot?.tasks;
   const taskRows = Array.isArray(rawTasks) ? rawTasks : undefined;
-  const tasks = [...(taskRows ?? [])].sort((a, b) => taskPriority(a) - taskPriority(b));
-  const needsYou = tasks.filter(task => taskPriority(task) < 2).length;
+  const groups = board(taskRows ?? [], places.current, opened, open);
+  const tasks = boardGroups.flatMap(group => groups[group]);
+  if (taskRows) {
+    ended.current ??= { before: new Set(taskRows.filter(task => task.status === 'done').map(task => task.id)), since: new Set() };
+    for (const task of taskRows) if (task.status === 'done' && !ended.current.before.has(task.id)) ended.current.since.add(task.id);
+  }
+  function toggle(task: FleetTask, peek = false) {
+    if (open === task.id) { setOpen(undefined); return; }
+    setOpen(task.id);
+    // A look with Space leaves the task up for review.
+    if (!peek && task.status === 'done' && !opened.includes(task.id)) setOpened(withOpened(opened, task.id));
+  }
+  const stopKeys = onMac() ? 'Meta+X' : 'Control+X';
+  const stopping = useRef<{ id: string; at: number }>();
+  useEffect(() => {
+    if (section !== 'tasks') return;
+    const press = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null, page = document.querySelector('.fleet');
+      if (document.querySelector('[aria-modal="true"], details[open] > .flyout') || target?.closest?.('input, textarea, select, [contenteditable]')) return;
+      if (target && target !== document.body && !page?.contains(target)) return;
+      const action = fleetAction(event, onMac());
+      if (!action) return;
+      const row = target?.closest?.('.fleet-task'), rows = [...document.querySelectorAll<HTMLElement>('.fleet-open')];
+      const at = rows.findIndex(item => row?.contains(item)), task = tasks[at];
+      if (action === 'next' || action === 'previous') {
+        const next = rows[at < 0 ? 0 : at + (action === 'next' ? 1 : -1)];
+        if (next) { event.preventDefault(); next.focus(); next.closest('.fleet-task')!.scrollIntoView({ block: 'nearest' }); }
+        return;
+      }
+      if (!row || !task) return;
+      if (action === 'peek') {
+        // Space presses any other button in the row as usual.
+        if (target !== rows[at]) return;
+        event.preventDefault();
+        toggle(task, true);
+      } else if (action === 'approve') {
+        // The button itself decides, so a key can't answer a card that has only just appeared.
+        if (!task.approval) return;
+        event.preventDefault();
+        row.querySelector<HTMLButtonElement>('.approval-actions .primary')?.click();
+      } else if (action === 'review') {
+        event.preventDefault();
+        const prompt = fleetPromptTarget(task);
+        if (prompt) document.getElementById(prompt)?.focus(); else if (open !== task.id) toggle(task);
+      } else {
+        // With words selected these keys belong to them.
+        const again = stopping.current?.id === task.id && Date.now() - stopping.current.at < removeMs;
+        if (busy && !again || getSelection()?.toString()) return;
+        event.preventDefault();
+        stopping.current = again ? undefined : { id: task.id, at: Date.now() };
+        if (again) {
+          (rows[at + 1] ?? rows[at - 1])?.focus();
+          void run(() => window.orbit.fleetControl(task.id, 'remove'), () => setConfirmation(uiText(en.board_removed, task.title)));
+        } else if (task.status === 'done' || task.status === 'stopped') setConfirmation(uiText(en.board_remove_again, keyHint('Ctrl+X'), task.title));
+        else void run(() => window.orbit.fleetControl(task.id, 'stop'), () => setConfirmation(uiText(en.board_stopped_again, task.title, keyHint('Ctrl+X'))));
+      }
+    };
+    window.addEventListener('keydown', press);
+    return () => window.removeEventListener('keydown', press);
+  });
   const historyWarning = snapshot?.historyWarning;
   const schedules = snapshot?.schedules ?? [];
   const totals = snapshot?.totals;
+  const underWay = tasks.filter(task => groupOf(task) === 'working').map(task => task.id);
+  const cameBack = useAway('fleet', underWay.length ? { asked: underWay.join(), tasks: underWay } : undefined);
   const missing = loadError ? uiText(en.l10n_unknown) : '…';
   const providerChoices = [...new Set(keys.map(key => key.provider))];
 
@@ -503,11 +545,15 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
     <div className="page-heading">
       <div><h1>{uiText(en.task_fleet)}</h1><p>{section === 'tasks' && tasks.length
         ? uiText(en.questions_and_approvals_come_first_rings_show_turns_used) : uiText(en.see_what_s_running_and_what_needs_your_attention)}</p></div>
-      <button className="icon-plain" aria-label={uiText(en.close_fleet)} title={uiText(en.close_fleet)} onClick={close}><Icon name="close"/></button>
+      <div className="fleet-heading-actions">
+        {section !== 'create' && <button className="primary" onClick={() => go('create')}>{uiText(en.new_task)}</button>}
+        <button className="icon-plain" aria-label={uiText(en.close_fleet)} title={uiText(en.close_fleet)} onClick={close}><Icon name="close"/></button>
+      </div>
     </div>
     <p className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{announcement}</p>
+    {cameBack && snapshot && <FleetRecap key={cameBack.at} tasks={tasks} back={cameBack}/>}
     <AutonomyBadge status={snapshot?.lead}/>
-    {notice && <ErrorNote error={notice}/>}
+    {notice && <><ErrorNote error={notice}/><SettingLink error={notice} open={openSettings}/></>}
     {confirmation && !notice && <p className="fleet-confirmation" role="status">{confirmation}</p>}
     {loadError && <div className="fleet-recover">
       <ErrorNote error={loadError}/>
@@ -515,14 +561,13 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
       <button className="secondary" onClick={() => void refresh()}>{uiText(en.try_again)}</button>
     </div>}
 
-    <nav className="fleet-nav" aria-label={uiText(en.fleet_sections)} onKeyDown={event => moveFocus(event, 'horizontal')}>
-      {Object.entries({ tasks: uiText(en.tasks), schedules: uiText(en.schedules), keys: uiText(en.keys), mcp: uiText(en.mcp_servers), lead: uiText(en.fleet_lead_title), plan: uiText(en.plan_a_goal), create: uiText(en.new_task) }).map(([id, name]) =>
-        <button key={id} data-fleet={id} aria-pressed={section === id} onClick={() => {
-          if (id !== 'tasks') setAssistantHandoff(undefined);
-          setSection(id);
-        }}>{name}</button>)}
-    </nav>
+    <div className="fleet-nav" role="tablist" aria-label={uiText(en.fleet_sections)} onKeyDown={event => moveFocus(event, 'horizontal')}>
+      {Object.entries(tabs).map(([id, name]) => <button key={id} type="button" role="tab" id={'fleet-tab-' + id} data-fleet={id} aria-selected={section === id}
+        aria-controls={section === id ? 'fleet-panel' : undefined} tabIndex={section === id || section === 'create' && id === 'tasks' ? 0 : -1}
+        onClick={() => go(id)}>{uiText(name)}</button>)}
+    </div>
 
+    <div ref={panel} className="fleet-panel" {...section === 'create' ? {} : { id: 'fleet-panel', role: 'tabpanel', 'aria-labelledby': 'fleet-tab-' + section }}>
     {runStatus && <section className="setting-card fleet-plan">
       <p role="status">{runStatus.state === 'running' ? manualPlanProgress(runStatus, tasks, Boolean(loadError) || !taskRows) :
         runStatus.state === 'complete' ? uiText(en.plan_complete_review_the_results_in_tasks) :
@@ -545,58 +590,6 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
     {section === 'tasks' && assistantHandoff && <PlanHandoff key={assistantHandoff.displayRevision + ':' + assistantHandoff.runId}
       handoff={assistantHandoff} snapshot={snapshot} loadError={Boolean(loadError) || invalidHandoffSample}/>}
 
-    {section === 'keys' && <section className="setting-card">
-      <div className="section-label"><span className="section-icon"><Icon name="key"/></span><div><h2>{uiText(en.keys)}</h2>
-        <p>{uiText(en.windows_encrypts_up_to_keys_orbit_switches_keys_when, fleetLimits.maxKeys)}</p></div></div>
-      {snapshot?.savedKeys?.length ? <ul className="fleet-keys fleet-saved-keys" aria-label={uiText(en.keys_saved_in_settings)}>
-        {snapshot.savedKeys.map(saved => <li key={saved.connectionId}>
-          <span className="fleet-key-name"><strong>{saved.name}</strong><small>{uiText(en.saved_in_settings, presets[saved.provider].label, saved.mask)}</small></span>
-          <span className="fleet-row-actions"><button className="secondary" disabled={busy} onClick={() => void run(() => window.orbit.fleetUseSavedKey(saved.connectionId), () => setConfirmation(uiText(en.l10n_fleet_can_now_use_the_key_saved_for_0, saved.name)))}>{uiText(en.use_in_fleet)}</button></span>
-        </li>)}
-      </ul> : null}
-      <div className="fleet-form">
-        <label>{uiText(en.provider)}<select value={provider} onChange={event => setProvider(event.target.value as typeof provider)}>
-            {poolProviders.map(item => <option key={item} value={item}>{presets[item].label}</option>)}
-          </select>
-        </label>
-        {provider === 'custom' && <label>{uiText(en.api_address)}<input value={baseUrl} placeholder={uiText(en.https_example_com_v1)} onChange={event => setBaseUrl(event.target.value)}/>
-        </label>}
-        <label>{uiText(en.name_prefix_optional)}<input value={label} maxLength={40} placeholder={presets[provider].label} onChange={event => setLabel(event.target.value)}/>
-        </label>
-        <label className="fleet-wide">{uiText(en.keys_one_per_line)}<textarea rows={4} value={keysText} spellCheck={false} placeholder={uiText(en.paste_keys_here_blank_lines_are_ignored)} onChange={event => setKeysText(event.target.value)}/>
-        </label>
-        <div className="fleet-actions">
-          <button className="primary" disabled={busy || !keysText.trim()} onClick={() => void run(() => window.orbit.fleetAddKeys({ provider, text: keysText, baseUrl, label }), result => {
-            setKeysText('');
-            setConfirmation(uiText(result.added === 1 ? en.fleet_one_key_added : en.fleet_more_keys_added, result.added)
-              + (result.duplicates ? uiText(en.fleet_key_already_present, result.duplicates) : '')
-              + (result.rejected ? uiText(en.fleet_key_rows_skipped, result.rejected) : ''));
-          })}>{uiText(en.add_keys)}</button>
-        </div>
-      </div>
-      {!snapshot && !loadError && <p className="fleet-note" role="status">{uiText(en.loading_keys)}</p>}
-      {snapshot && !loadError && keys.length === 0 && <p className="fleet-note">{snapshot.savedKeys?.length ? uiText(en.no_keys_yet_use_a_key_saved_in_settings) : uiText(en.no_keys_yet_paste_one_or_more_keys_above)}</p>}
-      {keys.length > 0 && <ul className="fleet-keys" aria-label={uiText(en.saved_keys)}>
-        {keys.map(key => <li key={key.id}>
-          <span className="fleet-key-name"><strong>{key.label}</strong><small>{presets[key.provider].label} · {key.mask}{key.connectionId ? uiText(en.from_settings) : ''}</small></span>
-          <span className={'fleet-pill ' + key.state} title={key.state === "cooling" || key.state === "disabled" ? uiText(keyHints[key.state]) : undefined}>{uiText(keyLabels[key.state])}{key.state === 'cooling' && key.cooldownUntil ? ` · ${formatWait(key.cooldownUntil - now)}` : ''}</span>
-          <span className="fleet-key-usage">{key.requests}{uiText(en.requests)}{compact.format(key.tokens)}{uiText(en.tokens)}{key.rateLimits ? uiText(en.fleet_key_limit_count, key.rateLimits) : ''}</span>
-          {key.disabledReason && <span className="fleet-key-note">{localFleetNote(key.disabledReason)}</span>}
-          <span className="fleet-row-actions">
-            <button className="secondary" aria-label={uiText(key.enabled ? en.fleet_key_turn_off : en.fleet_key_turn_on, key.label)} disabled={busy} onClick={() => void run(() => window.orbit.fleetUpdateKey(key.id, { enabled: !key.enabled }))}>{key.enabled ? uiText(en.turn_off) : uiText(en.turn_on)}</button>
-            <button className="secondary" aria-label={uiText(en.flow_copy_27, key.label)} disabled={busy || key.state === 'busy'} title={key.state === 'busy' ? uiText(en.stop_the_task_using_this_key_first) : uiText(en.remove_this_key)} onClick={() => void run(() => window.orbit.fleetRemoveKey(key.id))}>{uiText(en.remove)}</button>
-          </span>
-        </li>)}
-      </ul>}
-      <details className="fleet-options">
-        <summary>{uiText(en.concurrency)}<span>{snapshot ? uiText(en.l10n_0_tasks_at_once, snapshot.concurrency) : missing}</span></summary>
-        <label className="fleet-concurrency">{uiText(en.tasks_at_once)}<input type="range" min={fleetLimits.minConcurrency} max={fleetLimits.maxConcurrency} value={snapshot?.concurrency ?? fleetLimits.defaultConcurrency}
-            onChange={event => void run(() => window.orbit.fleetConcurrency(Number(event.target.value)))}/>
-          <strong>{snapshot?.concurrency ?? fleetLimits.defaultConcurrency}</strong>
-        </label>
-      </details>
-    </section>}
-
     {section === 'lead' && <LeadPanel status={snapshot?.lead} keys={keys} stale={Boolean(loadError) || !snapshot} refresh={refresh}/>}
 
     <FleetPlanEditor started={handoff => { setAssistantHandoff(handoff); setSection('tasks'); }}
@@ -604,15 +597,15 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
       checkedPlanObservation={checkedPlanObservation}/>
 
     {section === 'create' && <section className="setting-card">
-      <div className="section-label"><span className="section-icon"><Icon name="plus"/></span><div><h2>{uiText(en.new_task)}</h2>
+      <div className="section-label"><div><h2 ref={createHeading} tabIndex={-1}>{uiText(en.new_task)}</h2>
         <p>{agent ? null : taskProvider === 'codex' ? uiText(en.sign_in_to_chatgpt_in_settings_use_default_or)
-          : isLocalProvider(taskProvider) ? <LocalStart kind={taskProvider} model={model}/> : uiText(en.choose_a_model_and_describe_the_result_you_want)}{uiText(en.add_a_folder_to_work_with_files)}</p></div></div>
+          : isLocalProvider(taskProvider) ? <LocalStart kind={taskProvider} model={model}/> : uiText(en.choose_a_model_and_describe_the_result_you_want)}{' '}{uiText(en.add_a_folder_to_work_with_files)}</p></div></div>
       <div className="fleet-form">
         <label className="fleet-wide">{uiText(en.goal)}<textarea className="fleet-goal" rows={3} aria-required="true" value={goal} maxLength={fleetLimits.maxGoalLength} placeholder={uiText(en.review_the_billing_service_and_summarize_any_retry_issues)} onChange={event => setGoal(event.target.value)}/>
         </label>
         <label>{uiText(en.provider)}<select value={agent ? 'agent:' + agent.id : taskProvider} onChange={event => {
             setAgentBill(false);
-            if (event.target.value.startsWith('agent:')) { setAgentId(event.target.value.slice(6)); setBrowse('off'); setReadPage(''); setRepeat('once'); return; }
+            if (event.target.value.startsWith('agent:')) { setAgentId(event.target.value.slice(6)); setServer(undefined); setBrowse('off'); setReadPage(''); setRepeat('once'); return; }
             setAgentId(undefined);
             const next = event.target.value as ProviderKind | 'any';
             if (next === 'codex' && !model.trim()) setModel('default');
@@ -633,15 +626,19 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
         </label>}
         {agent && <AgentTerms agent={agent} capped={Boolean(spendCap.trim())} accepted={agentBill} accept={setAgentBill}/>}
         <div className="fleet-wide fleet-folder">
-          <span className="fleet-folder-label">{uiText(en.folder)}<span className="hint">{uiText(en.optional_without_one_the_task_only_writes_text)}</span></span>
+          <span className="fleet-folder-label">{uiText(en.folder)} <span className="hint">{uiText(en.optional_without_one_the_task_only_writes_text)}</span></span>
           <span className="fleet-folder-row">
-            <span className="fleet-folder-path" title={folder}>{folder || uiText(en.no_folder_chosen)}</span>
-            <button className="secondary" disabled={busy} onClick={() => void run(() => window.orbit.fleetPickWorkspace(), value => { if (value) { setFolder(value); setAutoAccepted(false); setBrowse('off'); setReadPage(''); } })}>{uiText(en.choose_folder)}</button>
-            {folder && <button className="secondary" disabled={busy} onClick={() => { setFolder(''); setAutoAccepted(false); }}>{uiText(en.clear)}</button>}
+            <span className="fleet-folder-path" title={remotePath ?? folder}>{remotePath ?? (folder || uiText(en.no_folder_chosen))}</span>
+            <button className="secondary" disabled={busy} onClick={() => void run(() => window.orbit.fleetPickWorkspace(), value => { if (value) { setFolder(value); setServer(undefined); setAutoAccepted(false); setBrowse('off'); setReadPage(''); } })}>{uiText(en.choose_folder)}</button>
+            {!agent && !server && <button className="secondary" disabled={busy} onClick={() => setServer('asking')}>{uiText(en.fleet_server_use)}</button>}
+            {(folder || remote) && <button className="secondary" disabled={busy} onClick={() => { setFolder(''); setServer(undefined); setAutoAccepted(false); }}>{uiText(en.clear)}</button>}
           </span>
+          {remote && <small className="hint">{uiText(en.fleet_server_asks)}</small>}
         </div>
+        {server === 'asking' && <ServerForm cancel={() => setServer(undefined)} chosen={value => { setServer(value); setFolder(''); setAutonomy('review'); setAutoAccepted(false); setBrowse('off'); setReadPage(''); setRepeat('once'); }}/>}
         {folder && !agent && <label className="fleet-wide fleet-choice fleet-separate"><input type="checkbox" checked={separate} onChange={event => setSeparate(event.target.checked)}/>
           <span><strong>{uiText(en.work_in_a_separate_copy)}</strong> <small>{uiText(en.fleet_works_on_a_new_git_branch_in_its)}</small></span></label>}
+        {folder && (separate || agent) && <ProjectEnvironment key={folder} folder={folder}/>}
         {folder && <fieldset className="fleet-wide fleet-autonomy">
           <legend>{uiText(en.when_fleet_wants_to_change_files_or_run_a)}</legend>
           <label className="fleet-choice"><input type="radio" name="autonomy" checked={autonomy === 'review'} onChange={() => setAutonomy('review')}/>
@@ -649,7 +646,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
           <label className="fleet-choice"><input type="radio" name="autonomy" checked={autonomy === 'auto'} onChange={() => { setAutonomy('auto'); setAutoAccepted(false); }}/>
             <span><strong>{uiText(en.make_changes_automatically)}</strong> <small>{uiText(agent ? en.fleet_agent_access_sensitive : en.fleet_can_edit_files_in_this_folder_commands_always)}</small></span></label>
           {autonomy === 'auto' && <div className="fleet-warning" role="alert">
-            <p>{uiText(en.automatic_mode_can_overwrite_files_in_the_folder_while)}</p>
+            <p>{uiText(en.automatic_mode_can_overwrite_files_in_the_folder_while)} {uiText(en.automatic_mode_backups)}</p>
             <label className="fleet-choice"><input type="checkbox" checked={autoAccepted} onChange={event => setAutoAccepted(event.target.checked)}/>
               <span>{separate || agent ? uiText(en.i_understand_fleet_will_change_files_in_its_copy) : uiText(en.i_understand_fleet_will_change_files_in_this_folder)}</span></label>
           </div>}
@@ -658,8 +655,8 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
           <legend>{uiText(en.web_pages)}</legend>
           <label className="fleet-choice"><input type="radio" name="browse" checked={browse === 'off'} onChange={() => setBrowse('off')}/>
             <span><strong>{uiText(en.don_t_open_web_pages)}</strong></span></label>
-          {!folder && <label className="fleet-choice"><input type="radio" name="browse" checked={browse === 'read'} onChange={() => setBrowse('read')}/>
-            <span><strong>{uiText(en.read_one_public_page)}</strong> <small>{repeat === 'once' ? uiText(en.review_the_address_on_this_pc_first) : uiText(en.each_run_waits_for_a_new_review_on_this)}{uiText(en.no_sign_in_links_or_clicks)}</small></span></label>}
+          {!folder && !remote && <label className="fleet-choice"><input type="radio" name="browse" checked={browse === 'read'} onChange={() => setBrowse('read')}/>
+            <span><strong>{uiText(en.read_one_public_page)}</strong> <small>{repeat === 'once' ? uiText(en.review_the_address_on_this_pc_first) : uiText(en.each_run_waits_for_a_new_review_on_this)}{' '}{uiText(en.no_sign_in_links_or_clicks)}</small></span></label>}
           {reading && <label>{uiText(en.page_address)}<input type="url" value={readPage} autoComplete="off" spellCheck={false} maxLength={511} aria-required="true"
               placeholder={uiText(en.https_example_com_news)} onChange={event => setReadPage(event.target.value)}/>
             <small>{needsProvider ? uiText(en.choose_a_specific_built_in_provider_for_the_page) : uiText(en.use_a_direct_https_address_without_a_query_or)}</small>
@@ -683,13 +680,13 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
                 onChange={event => setBudgetHours(event.target.value)}/>
               {budgetError && <ErrorNote id="fleet-budget-error" error={budgetError}/>}
             </label>
-            <label>{uiText(en.fleet_spend_cap_optional)}<input type="number" min={fleetLimits.minSpendCapUsd} max={fleetLimits.maxSpendCapUsd} step={0.01} value={spendCap}
+            <div className="fleet-field"><label>{uiText(en.fleet_spend_cap_optional)}<input type="number" min={fleetLimits.minSpendCapUsd} max={fleetLimits.maxSpendCapUsd} step={0.01} value={spendCap}
                 placeholder={uiText(en.no_limit)} aria-invalid={spendError ? true : undefined} aria-describedby={spendError ? 'fleet-spend-error' : 'fleet-spend-help'}
-                onChange={event => setSpendCap(event.target.value)}/>
-              {spendError ? <ErrorNote id="fleet-spend-error" error={spendError}/> : <small id="fleet-spend-help">{uiText(en.fleet_spend_cap_help)}</small>}
-            </label>
+                onChange={event => setSpendCap(event.target.value)}/></label>
+              {spendError ? <ErrorNote id="fleet-spend-error" error={spendError}/> : <Note className="fleet-note" id="fleet-spend-help">{uiText(en.fleet_spend_cap_help)}</Note>}
+            </div>
             <div className="fleet-wide fleet-repeat">
-              <label>{uiText(en.repeat)}<select value={repeat} disabled={Boolean(agent)} onChange={event => {
+              <label>{uiText(en.repeat)}<select value={repeat} disabled={Boolean(agent || remote)} onChange={event => {
                   setRepeat(event.target.value as ScheduleRepeat | 'once');
                   if (browse !== 'read') setBrowse('off');
                 }}>
@@ -707,21 +704,21 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
               {repeat !== 'once' && <label>{repeat === 'hourly' ? uiText(en.minute_past_the_hour) : uiText(en.time)}
                 <input type="time" value={time} required onChange={event => setTime(event.target.value)}/>
               </label>}
-              {repeat !== 'once' && <p className="hint fleet-wide">{uiText(en.schedules_run_while_orbit_is_open_a_run_missed)}</p>}
+              {repeat !== 'once' && <p className="hint fleet-wide">{uiText(en.schedules_run_while_orbit_is_open_a_run_missed)} {uiText(en.schedules_never_overlap)}</p>}
             </div>
           </div>
         </details>
-        {agent ? <AccessPanel request={{ kind: 'agent', name: agent.name, key: agent.key, autonomy, ...(spendCap.trim() ? { spendCapUsd: Number(spendCap) } : {}) }}/> : model.trim() && <AccessPanel repeats={repeat !== 'once'} request={{ kind: 'task', provider: taskProvider, model,
-          ...(folder ? { workspace: folder, autonomy, separate } : {}), ...(reading ? { readPage } : {}),
+        {agent ? <AccessPanel request={{ kind: 'agent', name: agent.name, key: agent.key, autonomy, ...(folder ? { workspace: folder } : {}), ...(spendCap.trim() ? { spendCapUsd: Number(spendCap) } : {}) }}/> : model.trim() && <AccessPanel repeats={repeat !== 'once'} request={{ kind: 'task', provider: taskProvider, model,
+          ...(remote ? { server: { host: remote.host, path: remote.path } } : folder ? { workspace: folder, autonomy, separate } : {}), ...(reading ? { readPage } : {}),
           ...(browsePages && repeat === 'once' && (browse === 'ask' || browse === 'allow') ? { browse } : {}),
           ...(spendCap.trim() ? { spendCapUsd: Number(spendCap) } : {}) }}/>}
         <div className="fleet-actions">
-          <button className="primary" disabled={busy || Boolean(budgetError) || Boolean(spendError) || !goal.trim() || (agent ? !folder || Boolean(spendCap.trim()) && !agentBill : !model.trim()) || (reading && (!readPage.trim() || needsProvider)) || (repeat !== 'once' && !time) || (folder !== '' && autonomy === 'auto' && !autoAccepted)} onClick={() => {
+          <button className="primary" disabled={busy || Boolean(budgetError) || server === 'asking' || Boolean(spendError) || !goal.trim() || (agent ? !folder || Boolean(spendCap.trim()) && !agentBill : !model.trim()) || (reading && (!readPage.trim() || needsProvider)) || (repeat !== 'once' && !time) || (folder !== '' && autonomy === 'auto' && !autoAccepted)} onClick={() => {
             const input = {
               title, goal, model, provider: taskProvider, maxTurns,
               ...(budgetHours.trim() && Number(budgetHours) > 0 ? { budgetHours: Number(budgetHours) } : {}),
               ...(spendCap.trim() ? { spendCapUsd: Number(spendCap) } : {}),
-              ...(folder ? { workspace: folder, autonomy, confirmedWorkspace: autoAccepted ? folder : undefined, ...(separate || agent ? { separate: true } : {}) } : {}),
+              ...(remote ? { server: { host: remote.host, path: remote.path } } : folder ? { workspace: folder, autonomy, confirmedWorkspace: autoAccepted ? folder : undefined, ...(separate || agent ? { separate: true } : {}) } : {}),
               ...(agent ? { agent: agent.id, ...(agentBill ? { agentBill } : {}) } : {}),
               ...(reading ? { readPage: readPage.trim() } : {}),
               ...(browsePages && repeat === 'once' && (browse === 'ask' || browse === 'allow') ? { browse } : {}),
@@ -735,65 +732,6 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
       </div>
     </section>}
 
-    {section === 'mcp' && <section className="setting-card fleet-mcp">
-      <div className="section-label"><span className="section-icon"><Icon name="code"/></span><div><h2>{uiText(en.mcp_servers)}</h2>
-        <p>{uiText(en.check_starts_a_local_server_s_program_or_opens)}</p></div></div>
-      {!mcp && !serverError && <p className="fleet-note" role="status">{uiText(en.loading_mcp_servers)}</p>}
-      {serverError && <div className="fleet-recover">
-        <ErrorNote error={serverError}/>
-        {mcp && <span>{uiText(en.showing_the_last_update)}</span>}
-        <button className="secondary" onClick={() => void refreshMcp()}>{uiText(en.try_again)}</button>
-      </div>}
-      {mcp?.problems.map(problem => <ErrorNote key={problem} error={problem}/>)}
-      {mcp && !serverError && mcp.servers.length === 0 && mcp.problems.length === 0 && <p className="fleet-note">{uiText(en.add_a_server_to_mcp_json_in_the_orbit)}</p>}
-      {mcp && mcp.servers.length > 0 && <ul className="fleet-keys">
-        {mcp.servers.map(server => <li key={server.name}>
-          <span className="fleet-key-name"><strong>{server.name}</strong><small>{server.transport === 'http' ? uiText(en.http) : uiText(en.local)}{server.command}</small></span>
-          <span className={'fleet-pill ' + (server.error ? 'disabled' : server.tools ? 'ready' : '')}>{server.signIn === 'needed' && !server.tools ? uiText(en.sign_in_needed) : server.error ? uiText(en.failed) : server.tools ? `${server.tools.length} tools` : uiText(en.not_checked)}</span>
-          <span className="fleet-row-actions">
-            <button className="secondary" aria-label={(checking === server.name ? 'Checking ' : 'Check ') + server.name} disabled={busy || checking !== undefined || signingIn !== undefined} onClick={() => {
-              setChecking(server.name);
-              void window.orbit.mcpCheck(server.name, server.revision)
-                .then(result => { if (!result.ok) setNotice(result.error); })
-                .catch(() => setNotice(uiText(en.l10n_orbit_lost_contact_with_the_server_check_its_sta)))
-                .finally(() => { setChecking(undefined); void refreshMcp(); });
-            }}>{checking === server.name ? uiText(en.checking) : uiText(en.check)}</button>
-            {signingIn === server.name
-              ? <button className="secondary" aria-label={uiText(en.l10n_cancel_sign_in_to_0, server.name)} onClick={() => { void window.orbit.mcpCancelSignIn(server.name); }}>{uiText(en.cancel_sign_in)}</button>
-              : server.signIn === 'needed'
-                ? <button className="primary" aria-label={uiText(en.l10n_sign_in_to_0, server.name)} disabled={busy || checking !== undefined || signingIn !== undefined} onClick={() => {
-                  setSigningIn(server.name);
-                  void window.orbit.mcpSignIn(server.name, server.revision)
-                    .then(result => { if (!result.ok) setNotice(result.error); })
-                    .catch(() => setNotice(uiText(en.l10n_orbit_lost_contact_with_the_server_check_its_sta)))
-                    .finally(() => { setSigningIn(undefined); void refreshMcp(); });
-                }}>{uiText(en.sign_in)}</button>
-                : server.signIn === 'signed-in' && <button className="secondary" aria-label={uiText(en.l10n_sign_out_of_0, server.name)} disabled={busy || checking !== undefined || signingIn !== undefined} onClick={() => {
-                  void window.orbit.mcpSignOut(server.name)
-                    .then(result => { if (!result.ok) setNotice(result.error); })
-                    .catch(() => setNotice(uiText(en.l10n_orbit_lost_contact_with_the_server_check_its_sta)))
-                    .finally(() => { void refreshMcp(); });
-                }}>{uiText(en.sign_out)}</button>}
-          </span>
-          {signingIn === server.name && <p className="fleet-note fleet-mcp-error" role="status">{uiText(en.finish_signing_in_to_in_your_browser_orbit_checks, server.name)}</p>}
-          {server.signIn === 'needed' && !server.tools && signingIn !== server.name
-            ? <p className="fleet-note fleet-mcp-error">{uiText(en.asks_you_to_sign_in_choose_sign_in_then, server.name)}</p>
-            : server.error && <ErrorNote error={server.error} name={server.name} className="error fleet-mcp-error"/>}
-          {server.tools?.map(tool => {
-            const key = externalKey(server.name, tool, server.config);
-            return <label className="fleet-key-usage tool-rule" key={key}>{tool}
-              <select aria-label={server.name + ' · ' + tool} value={policy?.[key] ?? 'ask'} disabled={busy}
-                onChange={event => {
-                  const mode = event.target.value as Permission;
-                  void run(() => window.orbit.externalPolicy(key, mode), () => change(key, mode));
-                }}>
-                {permissions.map(p => <option value={p} key={p}>{p === 'ask' ? uiText(en.ask_first) : p === 'allow' ? uiText(en.always_allow) : uiText(en.deny)}</option>)}
-              </select></label>;
-          })}
-        </li>)}
-      </ul>}
-    </section>}
-
     {section === 'schedules' && <section className="fleet-tasks fleet-schedules" aria-label={uiText(en.schedules)}>
       <div className="section-label"><div><h2>{uiText(en.schedules)}</h2><p>{uiText(en.each_run_starts_an_ordinary_fleet_task_with_the)}</p></div></div>
       {!snapshot && !loadError && <p className="fleet-note" role="status">{uiText(en.loading_schedules)}</p>}
@@ -805,7 +743,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
             <div className="fleet-task-title"><strong>{schedule.title}</strong>
               <small>{describeRepeat(schedule)} · {schedule.enabled ? uiText(en.l10n_next_run_0, formatRunTime(schedule.nextRun, now)) : uiText(en.off)}</small>
               {schedule.task.readPage && <small>{uiText(en.review_on_this_pc_each_run, schedule.task.readPage)}</small>}
-              <small>{schedule.task.model}{schedule.task.budgetHours ? uiText(en.l10n_0_h_budget_per_run, schedule.task.budgetHours) : ''}{schedule.task.spendCapUsd ? uiText(en.fleet_spend_cap_per_run, schedule.task.spendCapUsd.toFixed(2)) : ''}{schedule.task.workspace ? (schedule.task.separate ? uiText(en.l10n_separate_copy_of_0, schedule.task.workspace) : ' · ' + schedule.task.workspace) : ''}</small>
+              <small>{schedule.task.model}{schedule.task.budgetHours ? ' · ' + uiText(en.l10n_0_h_budget_per_run, schedule.task.budgetHours) : ''}{schedule.task.spendCapUsd ? ' · ' + uiText(en.fleet_spend_cap_per_run, schedule.task.spendCapUsd.toFixed(2)) : ''}{schedule.task.workspace ? ' · ' + (schedule.task.separate ? uiText(en.l10n_separate_copy_of_0, schedule.task.workspace) : schedule.task.workspace) : ''}</small>
             </div>
             <span className="fleet-row-actions">
               <button className="secondary" disabled={busy} onClick={() => void run(() => window.orbit.fleetScheduleControl(schedule.id, 'run'))}>{uiText(en.run_now)}</button>
@@ -813,7 +751,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
               <button className="secondary" disabled={busy} title={uiText(en.tasks_this_schedule_started_stay_in_tasks)} onClick={() => void run(() => window.orbit.fleetScheduleControl(schedule.id, 'remove'))}>{uiText(en.remove)}</button>
             </span>
           </header>
-          {last ? <p className={'fleet-run ' + last.result}>{uiText(en.last_run)}{formatRunTime(last.at, now)}: {uiText(runLabels[last.result])}{last.note ? '. ' + last.note : '.'}</p>
+          {last ? <p className={'fleet-run ' + last.result}>{uiText(last.note ? en.last_run_note : en.last_run, formatRunTime(last.at, now), uiText(runLabels[last.result]), last.note)}</p>
             : <p className="fleet-run">{uiText(en.no_runs_yet)}</p>}
           {schedule.runs.length > 1 && <details className="fleet-runs"><summary>{uiText(en.run_history, schedule.runs.length)}</summary>
             <ol>{[...schedule.runs].reverse().map(item => <li key={item.at + item.result}>{formatRunTime(item.at, now)} · {uiText(runLabels[item.result])}{item.note ? ' · ' + item.note : ''}</li>)}</ol>
@@ -824,7 +762,8 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
 
     {section === 'tasks' && <section className="fleet-tasks" aria-label={uiText(en.tasks)}>
       <div className="fleet-list-label">
-        <h2>{needsYou ? (needsYou === 1 ? uiText(en.n_1_task_needs_you) : uiText(en.l10n_0_tasks_need_you, needsYou)) : uiText(en.tasks)}</h2>
+        <h2>{uiText(en.tasks)}</h2>
+        {tasks.length > 1 && <span className="fleet-hint" aria-hidden="true"><kbd>J</kbd> <kbd>K</kbd> {uiText(en.board_move)}</span>}
         <button type="button" className="fleet-details" aria-controls="fleet-totals" aria-expanded={details}
           onClick={() => setDetails(!details)}>{uiText(en.details)}<Icon name="down" size={15}/></button>
       </div>
@@ -848,37 +787,56 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
         <p>{uiText(en.choose_new_task_to_use_a_local_server_or)}</p>
       </div>}
       {!snapshot && !loadError && <p className="fleet-note" role="status">{uiText(en.loading_tasks)}</p>}
-      {tasks.length > 0 && <div className="fleet-task-list" role="list" aria-label={uiText(en.task_list)}>
-      {tasks.map(task => {
-        const watch = fleetWatch(task.status, task.turns.filter(turn => turn.status === 'stalled').length);
+      {boardGroups.filter(group => groups[group].length).map(group => <section key={group} className={'fleet-group ' + group} aria-labelledby={`fleet-group-${group}`}>
+      <h3 id={`fleet-group-${group}`}>{uiText(groupNames[group])} <span>{groups[group].length}</span></h3>
+      <div className="fleet-task-list" role="list" aria-labelledby={`fleet-group-${group}`}>
+      {groups[group].map(task => {
+        const state = taskState(task), need = needKind(task), files = filesChanged(task), shown = open === task.id;
+        const restarted = task.status === 'running' && task.turns.at(-1)?.status === 'stalled';
         const draft = promptKey(task);
         const revision = task.questionRevision;
+        const word = need ? needNames[need] : state.label;
+        const age = shortAge(now - (need === 'approval' ? task.approval!.requestedAt : group === 'working' ? task.createdAt : task.updatedAt));
+        const line = steadyLine(lines.current, task.id, group + ':' + word, summary(task, restarted), now);
+        const steps = !task.question && !task.approval;
         return <article key={task.id} role="listitem"
-        className={'fleet-task ' + taskTone(task)} aria-labelledby={`fleet-task-${task.id}-title fleet-task-${task.id}-status`}>
+        className={'fleet-task ' + (need ? 'review' : state.tone)} aria-labelledby={`fleet-task-${task.id}-title fleet-task-${task.id}-status`}>
         <header>
-          <div className="fleet-task-title"><span role="heading" aria-level={3} id={`fleet-task-${task.id}-title`} tabIndex={-1}><strong>{task.title}</strong></span>
+          {group === 'working' ? <TurnArc task={task} stale={Boolean(loadError)}/> : <Glyph group={group} tone={state.tone} pulse={Boolean(ended.current?.since.has(task.id))}/>}
+          <div className="fleet-task-title">
+            <div className="fleet-headline"><span role="heading" aria-level={4} id={`fleet-task-${task.id}-title`} tabIndex={-1}><button type="button" className="fleet-open" aria-expanded={shown}
+              aria-controls={shown ? `fleet-task-${task.id}-details` : undefined} onClick={() => toggle(task)}><strong>{task.title}</strong></button></span>
             <span className="visually-hidden" id={`fleet-task-${task.id}-status`}>{localStatus(fleetTaskStatus(task))}</span>
-            <TurnArc task={task} stale={Boolean(loadError)}/>
-            <small className={'watch-status ' + watch.tone} data-watch={watch.label} title={task.approval || task.question ? undefined : localDetail(watch.detail)}>
-              <b>{localStatus(cardStatus(task, watch))}</b>
-              <span id={`fleet-budget-${task.id}`}>{task.health in healthLabels ? `${uiText(healthLabels[task.health as keyof typeof healthLabels])} · ` : ''}{turnCount(task)}{task.budgetMs ? ` · ${formatBudget(task)}` : ''}{spendLine(task)} · {task.model}</span>
+            <small className="fleet-state"><b>{uiText(word)}</b>{need && age && <span>{uiText(en.board_waiting, age)}</span>}
+              {group === 'ready' && !opened.includes(task.id) && <span className="fleet-unread" role="img" aria-label={uiText(en.board_unread)}/>}</small></div>
+            {line && <p className="fleet-line">{line}</p>}
+            <small className="fleet-facts">
+              <span><i data-swatch={workerColor(task.id)} aria-hidden="true"/>{task.model}</span>
+              {files > 0 && <span>{files === 1 ? uiText(en.changes_count_single) : uiText(en.changes_count_many, files)}</span>}
+              {spendLine(task) && <span>{spendLine(task)}</span>}
+              {!need && <span>{group === 'working' ? age : age ? uiText(en.board_ago, age) : uiText(en.board_now)}</span>}
             </small>
-            {watch.label === 'Restarted' && <small>{localDetail(watch.detail)}</small>}
+            {!task.agent && task.spendCapMicros !== undefined && <SpendMeter spent={(task.spentMicros ?? 0) + (task.lostMicros ?? 0)} cap={task.spendCapMicros}/>}
           </div>
           <span className="fleet-row-actions">
-            {(task.status === 'queued' || task.status === 'waiting-key' || task.status === 'running' && !task.healthNote) && <button className="secondary" aria-label={uiText(en.flow_copy_24, task.title)} disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'pause'))}>{uiText(en.pause)}</button>}
+            {group === 'ready' && !shown && <button type="button" className="primary" aria-keyshortcuts="R" onClick={() => toggle(task)}><span>{uiText(en.review)}</span><span className="visually-hidden">{' ' + task.title}</span><kbd aria-hidden="true">R</kbd></button>}
             {(!task.group || task.status === 'paused') && !task.question && !task.approval && task.turns.length < fleetLimits.maxTurns && (task.status === 'paused' || task.status === 'needs-attention' || task.status === 'stopped') && <button className="secondary" aria-label={uiText(en.flow_copy_25, task.title)} disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'resume'))}>{uiText(en.resume)}</button>}
-            {task.status !== 'done' && task.status !== 'stopped' && <button className="secondary" aria-label={uiText(en.flow_copy_26, task.title)} disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'stop'))}>{uiText(en.stop)}</button>}
-            <button className="secondary" aria-label={uiText(en.flow_copy_27, task.title)} disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'remove'))}>{uiText(en.remove)}</button>
+            <TaskMenu name={task.title}>
+              {(task.status === 'queued' || task.status === 'waiting-key' || task.status === 'running' && !task.healthNote) && <button type="button" aria-label={uiText(en.flow_copy_24, task.title)} disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'pause'))}>{uiText(en.pause)}</button>}
+              {task.status !== 'done' && task.status !== 'stopped' && <button type="button" aria-keyshortcuts={stopKeys} disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'stop'))}><span>{uiText(en.stop)}</span><span className="visually-hidden">{' ' + task.title}</span><kbd aria-hidden="true">{keyHint('Ctrl+X')}</kbd></button>}
+              <button type="button" disabled={busy} onClick={() => void run(() => window.orbit.fleetControl(task.id, 'remove'))}><span>{uiText(en.remove)}</span><span className="visually-hidden">{' ' + task.title}</span><kbd aria-hidden="true">{uiText(en.board_twice, keyHint('Ctrl+X'))}</kbd></button>
+            </TaskMenu>
           </span>
         </header>
-        {task.group && <p className="fleet-folder-note">{uiText(en.plan_task)}{task.group.number}{uiText(en.of)}{task.group.total} · <code>{task.group.scope}</code>{uiText(task.group.lead ? en.fleet_lead_stop_task : en.stop_ends_this_plan)}</p>}
-        {task.readPage && !task.approval && <p className="fleet-folder-note">{uiText(en.read_only_39b5db)}<code>{task.readPage}</code></p>}
+        {(shown || !steps) && <>
+        {task.group && <p className="fleet-folder-note">{uiText(en.plan_task_of, task.group.number, task.group.total)} · <code>{task.group.scope}</code> · {uiText(task.group.lead ? en.fleet_lead_stop_task : en.stop_ends_this_plan)}</p>}
+        {task.readPage && !task.approval && <p className="fleet-folder-note">{rich(en.read_only_39b5db, <code>{task.readPage}</code>)}</p>}
         {task.browse && <p className="fleet-folder-note">{task.browse === 'allow' ? uiText(en.opens_pages_automatically_page_input_waits_for_approval) : uiText(en.web_pages_wait_for_your_approval)}</p>}
+        {task.server && <p className="fleet-folder-note"><code title={task.server.host + ':' + task.server.path}>{task.server.host}:{task.server.path}</code> {uiText(en.changes_wait_for_your_approval)}</p>}
         {task.workspace && !task.worktree && <p className="fleet-folder-note"><code title={task.workspace}>{task.workspace}</code> {task.autonomy === 'auto' ? uiText(en.changes_apply_automatically) : uiText(en.changes_wait_for_your_approval)}</p>}
         {task.worktree && <div className="fleet-copy">
-          <p className="fleet-folder-note">{uiText(en.separate_copy_of)}<code title={task.worktree.source}>{task.worktree.source}</code>{uiText(en.on_branch)}<code>{task.worktree.branch}</code>. {task.agent ? null : task.autonomy === 'auto' ? uiText(en.changes_apply_automatically) : uiText(en.changes_wait_for_your_approval)}</p>
-          {task.status !== 'running' && task.status !== 'queued' && task.status !== 'waiting-key' && task.approval?.kind !== 'agent' && <span className="fleet-row-actions">
+          <p className="fleet-folder-note">{rich(en.separate_copy_of, <code title={task.worktree.source}>{task.worktree.source}</code>, <code>{task.worktree.branch}</code>)} {task.agent ? null : task.autonomy === 'auto' ? uiText(en.changes_apply_automatically) : uiText(en.changes_wait_for_your_approval)}</p>
+          {shown && task.status !== 'running' && task.status !== 'queued' && task.status !== 'waiting-key' && task.approval?.kind !== 'agent' && <span className="fleet-row-actions">
             {discarding === task.id ? <>
               <span className="fleet-copy-warning" role="alert">{uiText(en.discard_the_copy_and_branch_its_work_is_deleted, task.worktree.branch)}</span>
               <button className="primary destructive" disabled={busy} onClick={() => void run(() => window.orbit.fleetFinishCopy(task.id, 'discard'), () => setDiscarding(undefined))}>{uiText(en.discard)}</button>
@@ -889,7 +847,7 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
             </>}
           </span>}
         </div>}
-        {task.agent && <AgentStatus task={task}/>}
+        </>}
         {task.question && <form key={draft} className="fleet-approval" onSubmit={event => {
           event.preventDefault();
           if (!revision || !answers[draft]?.trim()) return;
@@ -899,24 +857,22 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
             onChange={event => setAnswers({ ...answers, [draft]: event.target.value })}/></label>
           <button className="primary" disabled={busy || !revision || !answers[draft]?.trim()}>{uiText(en.send_answer)}</button>
         </form>}
-        {task.approval && <div className="fleet-approval" role="group" id={`fleet-approval-${task.id}`} tabIndex={-1}
-          aria-label={uiText(en.fleet_approval_for, task.title)}>
-          <strong>{task.approval.summary}</strong>
-          {task.approval.flags?.length ? <div className="fleet-warning fleet-approval-flags" role="note">
-            <p>{uiText(en.fleet_approval_flags)}</p>
-            <ul>{task.approval.flags.map(flag => <li key={flag}>{uiText(approvalFlagText[flag])}</li>)}</ul>
-          </div> : null}
-          <pre>{task.approval.detail}</pre>
-          {task.approval.kind === 'agent' && <p className="fleet-note">{uiText(en.fleet_agent_after_yes)}</p>}
-          <span className="fleet-row-actions">
-            <button className="primary" disabled={busy} onClick={() => void run(() => window.orbit.fleetDecide(task.id, task.approval!.id, true))}>{task.readPage ? uiText(en.read_and_share_once) : uiText(en.approve)}</button>
-            <button className="secondary" disabled={busy} onClick={() => void run(() => window.orbit.fleetDecide(task.id, task.approval!.id, false))}>{task.readPage ? uiText(en.decline_and_stop) : uiText(en.decline)}</button>
-          </span>
+        {task.approval && <FleetApprovalCard key={task.approval.id} task={task} busy={busy}
+          decide={(approved, note) => void run(() => window.orbit.fleetDecide(task.id, task.approval!.id, approved, note))}/>}
+        {/* A copy that isn't ready, or a service that stopped, explains why a task is stuck. */}
+        {(shown || task.environment?.setup !== 'done' || task.environment.services?.some(item => item.state === 'ended')) && <TaskEnvironment task={task}/>}
+        {task.error && <SettingLink error={task.error} open={openSettings}/>}
+        {task.keptCopy && <div className="fleet-copy">
+          <span className="fleet-row-actions"><button className="secondary" aria-label={uiText(en.fleet_copy_restore_named, task.title)} disabled={busy}
+            onClick={() => void run(() => window.orbit.fleetRestoreCopy(task.id))}>{uiText(en.fleet_copy_restore)}</button></span>
         </div>}
-        {task.healthNote && <p className="fleet-note">{localFleetNote(task.healthNote)}</p>}
-        {task.error && <ErrorNote error={task.agent ? localAgentNote(task.error, task.agent.name) : task.error}/>}
-        {task.checkpoint && <p className="fleet-checkpoint"><strong>{uiText(en.checkpoint)}</strong> {excerpt(task.checkpoint, 260)}</p>}
-        <div className="fleet-task-tools">
+        {shown && <div className="fleet-task-details" id={`fleet-task-${task.id}-details`}>
+          <p className="fleet-note" id={`fleet-budget-${task.id}`}>{task.health in healthLabels ? `${uiText(healthLabels[task.health as keyof typeof healthLabels])} · ` : ''}{turnCount(task)}{task.budgetMs ? ` · ${formatBudget(task)}` : ''}</p>
+          {task.agent && <AgentStatus task={task}/>}
+          {task.error && <ErrorNote error={task.agent ? localAgentNote(task.error, task.agent.name) : task.error}/>}
+          {task.healthNote && <p className="fleet-note">{localFleetNote(task.healthNote)}</p>}
+          {Boolean(task.edited?.length) && <div className="fleet-edited"><strong>{uiText(en.board_files)}</strong><ul>{task.edited!.slice(0, 50).map(path => <li key={path}><code>{path}</code></li>)}{task.edited!.length > 50 && <li>…</li>}</ul></div>}
+          {task.checkpoint && <p className="fleet-checkpoint"><strong>{uiText(en.checkpoint)}</strong> {excerpt(task.checkpoint, 260)}</p>}
           {!task.question && task.status !== 'done' && task.status !== 'stopped' && <details className="fleet-steer">
             <summary>{uiText(en.add_guidance)}</summary>
             <form onSubmit={event => {
@@ -932,30 +888,43 @@ export function Fleet({ close, policy, change, browsePages }: { close: () => voi
           </details>}
           {task.guidance?.length ? <div className="fleet-guidance" role="status"><strong>{uiText(en.waiting_for_the_next_step)}</strong>
             <ul>{task.guidance.map((item, index) => <li key={index}>{item}</li>)}</ul></div> : null}
-          <button className="fleet-toggle" aria-controls={open === task.id ? `fleet-task-${task.id}-turns` : undefined} aria-expanded={open === task.id} onClick={() => setOpen(open === task.id ? undefined : task.id)}>
-            {open === task.id ? uiText(en.hide_turns) : uiText(en.l10n_show_turns_0, task.turns.length)}
-          </button>
-        </div>
-        {open === task.id && <ol className="fleet-turns" id={`fleet-task-${task.id}-turns`} aria-label={uiText(en.l10n_turns_for_0, task.title)}>
+          <ol className="fleet-turns" id={`fleet-task-${task.id}-turns`} aria-label={uiText(en.l10n_turns_for_0, task.title)}>
           {task.turns.length === 0 && <li className="fleet-turn-empty">{uiText(en.no_turns_yet)}</li>}
           {task.turns.slice(-12).reverse().map(turn => <li key={turn.index}>
-            <span className="fleet-turn-meta">{uiText(en.turn)}{turn.index} · {turn.keyLabel} · {turn.status === 'done' ? uiText(en.finished) : turn.status === 'stalled' ? uiText(en.no_response_retried) : uiText(en.failed)}</span>
+            <span className="fleet-turn-meta">{uiText(en.turn, turn.index)} · {turn.keyLabel} · {turn.status === 'done' ? uiText(en.finished) : turn.status === 'stalled' ? uiText(en.no_response_retried) : uiText(en.failed)}</span>
             {turn.text && <p>{excerpt(turn.text)}</p>}
           </li>)}
-        </ol>}
-        {open === task.id && task.turns.length > 0 && <button type="button" className="fleet-toggle" onClick={() => document.getElementById(nextTask(tasks, task))?.focus()}>{uiText(en.skip_to_next_task)}</button>}
+          </ol>
+          {task.turns.length > 0 && <button type="button" className="fleet-toggle" onClick={() => document.getElementById(nextTask(tasks, task))?.focus()}>{uiText(en.skip_to_next_task)}</button>}
+        </div>}
       </article>; })}
-      </div>}
+      </div></section>)}
       <span id="fleet-tasks-end" className="visually-hidden" tabIndex={-1}>{uiText(en.end_of_tasks)}</span>
       {snapshot && keys.length === 0 && snapshot.savedKeys?.length ? <div className="fleet-offer" role="note">
         <p>{snapshot.savedKeys.length === 1 ? uiText(en.l10n_the_key_you_saved_for_0_in_settings_can_run_task, snapshot.savedKeys[0].name) : uiText(en.keys_you_saved_in_settings_can_run_tasks_here)}</p>
         {snapshot.savedKeys.length === 1
           ? <button className="secondary" disabled={busy} onClick={() => void run(() => window.orbit.fleetUseSavedKey(snapshot.savedKeys![0].connectionId),
             () => setConfirmation(uiText(en.l10n_fleet_can_now_use_the_key_saved_for_0, snapshot.savedKeys![0].name)))}>{uiText(en.use_this_key)}</button>
-          : <button className="secondary" onClick={() => setSection('keys')}>{uiText(en.choose_keys)}</button>}
+          : <button className="secondary" onClick={() => { openSettings(); showSection('settings-keys'); }}>{uiText(en.choose_keys)}</button>}
       </div> : null}
     </section>}
+    </div>
   </div></section>;
+}
+
+/** What else a task can do. The row keeps its one next step in view. */
+function TaskMenu({ name, children }: { name: string; children: ReactNode }) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  const close = () => { if (menu.current) menu.current.open = false; };
+  return <details className="message-menu fleet-menu" ref={menu} onClick={event => { if ((event.target as Element).closest('.flyout button')) close(); }}
+    onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close(); }}
+    onKeyDown={event => {
+      if (event.key !== 'Escape' || !menu.current?.open) return;
+      event.stopPropagation(); close(); menu.current.querySelector('summary')?.focus();
+    }}>
+    <summary className="icon-plain" aria-label={uiText(en.fleet_more_for, name)} title={uiText(en.fleet_more)}><Icon name="more" size={18}/></summary>
+    <div className="flyout">{children}</div>
+  </details>;
 }
 
 function nextTask(tasks: readonly FleetTask[], task: FleetTask) {

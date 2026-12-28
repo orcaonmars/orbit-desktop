@@ -47,6 +47,8 @@ export interface AcpHandlers extends ProgramOwner {
   notification(method: string, params: Json): void;
   /** Answers a request, or gives undefined for a method Orbit doesn't offer. `signal` ends when the answer no longer matters. */
   request(method: string, params: Json, signal: AbortSignal): Promise<Json> | undefined;
+  /** The program is gone, or broke the rules. Called once. */
+  ended?(error: Error): void;
 }
 
 /** Where an agent's settings and sign-in are, when the owner moved them. Orbit passes the place on and never looks there. */
@@ -185,14 +187,14 @@ export abstract class AgentProgram {
   }
 }
 
-/** The conversation with one agent that speaks the Agent Client Protocol. */
-export class AcpConnection extends AgentProgram {
+/** The conversation with one agent in JSON-RPC 2.0: the Agent Client Protocol, or Codex's App Server, which leaves out the version. */
+export class RpcConnection extends AgentProgram {
   readonly #handlers: AcpHandlers;
   readonly #waiting = new Map<number, { done: (value: unknown) => void; fail: (error: Error) => void }>();
   readonly #open = new Map<string, AbortController>();
   #next = 0;
 
-  constructor(command: AgentCommand, directory: string, handlers: AcpHandlers) {
+  constructor(command: AgentCommand, directory: string, handlers: AcpHandlers, readonly versioned = true) {
     super(command, directory, handlers);
     this.#handlers = handlers;
   }
@@ -202,10 +204,11 @@ export class AcpConnection extends AgentProgram {
     this.#waiting.clear();
     for (const open of this.#open.values()) open.abort(error);
     this.#open.clear();
+    this.#handlers.ended?.(error);
   }
 
   protected receive(value: Json, unreadable: () => Error) {
-    if (value.jsonrpc !== '2.0') throw unreadable();
+    if (this.versioned && value.jsonrpc !== '2.0') throw unreadable();
     const { id, method } = value, params = isObject(value.params) ? value.params : {};
     if (typeof method !== 'string') {
       const call = typeof id === 'number' ? this.#waiting.get(id) : undefined;
@@ -217,7 +220,7 @@ export class AcpConnection extends AgentProgram {
       return;
     }
     if (id === undefined) {
-      if (method === '$/cancel_request') this.#withdraw(params.requestId);
+      if (method === '$/cancel_request') this.withdraw(params.requestId);
       else this.#handlers.notification(method, params);
       return;
     }
@@ -226,11 +229,11 @@ export class AcpConnection extends AgentProgram {
   }
 
   /** The agent no longer wants an answer. A person's later yes goes nowhere. */
-  #withdraw(id: unknown) {
+  withdraw(id: unknown, reply = true) {
     const key = JSON.stringify(id), open = this.#open.get(key);
     if (!open) return;
     this.#open.delete(key);
-    this.#send({ id, error: { code: -32800, message: 'Request cancelled.' } });
+    if (reply) this.#send({ id, error: { code: -32800, message: 'Request cancelled.' } });
     open.abort();
   }
 
@@ -254,7 +257,7 @@ export class AcpConnection extends AgentProgram {
   }
 
   #send(message: Json) {
-    this.write({ jsonrpc: '2.0', ...message });
+    this.write(this.versioned ? { jsonrpc: '2.0', ...message } : message);
   }
 
   notify(method: string, params: Json) { this.#send({ method, params }); }

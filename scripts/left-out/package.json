@@ -1,0 +1,8 @@
+{
+  "name": "left-out",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Stands in, empty, for packages that exceljs and pptxgenjs need only in Node. scripts/office-parts.mjs has the parts Orbit uses instead.",
+  "main": "index.js",
+  "license": "MIT"
+}

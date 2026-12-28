@@ -5,9 +5,9 @@ import { pictureModels, type PictureJob, type PictureModel } from '../pictures';
 import type { Connection, ReplyUsage } from '../shared';
 
 export const pictureIssues = {
-  refused: 'The service refused to make this picture. Describe it differently, then try again.',
-  missing: 'The service answered without a picture. It may still charge for the request.',
-  tooLarge: 'The picture was too large for Orbit to receive. The service may still charge for it.',
+  refused: 'The provider refused to make this picture. Describe it differently, then try again.',
+  missing: 'The provider answered without a picture. It may still charge for the request.',
+  tooLarge: 'The picture was too large for Orbit to receive. The provider may still charge for it.',
   notSaved: 'The picture was made, but Orbit couldn’t save it on this PC. Free up some space first.',
 } as const;
 

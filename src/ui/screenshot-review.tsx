@@ -29,8 +29,8 @@ export function ScreenshotReview({ result, canSave, save }: { result: Screenshot
   const file = result.kind === 'receipts' ? 'CSV' : uiText(en.screenshot_text_file);
   return <section className="screenshot-review" aria-label={uiText(en.screenshot_review_label, label)}>
     <div className="screenshot-review-head">
-      <p><strong>{label}</strong> · {result.rows.length} {result.rows.length === 1 ? uiText(en.row) : uiText(en.rows)}
-        {result.missing > 0 && <> · {result.missing} {result.missing === 1 ? uiText(en.photo) : uiText(en.photos)}{uiText(en.without_a_row)}</>}</p>
+      <p><strong>{label}</strong> · {uiText(result.rows.length === 1 ? en.screenshot_row : en.screenshot_rows, result.rows.length)}
+        {result.missing > 0 && <> · {uiText(result.missing === 1 ? en.screenshot_missing_one : en.screenshot_missing_many, result.missing)}</>}</p>
       {canSave ? <button type="button" className="secondary" onClick={save}>{uiText(en.save_as, file)}</button>
         : <span className="muted">{uiText(en.temporary_chats_can_t_be_saved)}</span>}
     </div>

@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
-import { chmod, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { delimiter, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeskClient } from '../src/main/bridge/client';
 import { PhoneHost, type HostDeps } from '../src/main/bridge/host';
@@ -12,23 +11,11 @@ import { claudeArgs } from '../src/main/fleet/agents';
 import { claudeCall, recentEnough } from '../src/main/fleet/claude';
 import { fleetAccess } from '../src/main/fleet/run-access';
 import { sanitizeTask } from '../src/main/fleet/store';
-import { alive, base, data, ended, fleet, log, logged, root, task, until, waits } from './fixtures/agent-harness';
+import { alive, base, data, ended, fleet, install, log, logged, root, task, until, waits } from './fixtures/agent-harness';
 
 vi.mock('electron', () => ({ safeStorage: {} }));
 const name = 'Claude Code (your install)';
 
-/** Puts a program on the PATH the way npm does, so Orbit finds it like the real one. */
-async function install(program: string, fixture: string, ...first: string[]) {
-  const bin = join(base, 'bin'), script = join(bin, 'node_modules', program, 'cli.js');
-  await mkdir(join(bin, 'node_modules', program), { recursive: true });
-  await writeFile(script, `process.argv.splice(2, 0, ...${JSON.stringify(first)}); void import(${JSON.stringify(pathToFileURL(resolve(fixture)).href)});\n`);
-  await writeFile(join(bin, program + '.cmd'), `SET "_prog=node"\r\n"%_prog%"  "%dp0%\\node_modules\\${program}\\cli.js" %*\r\n`);
-  if (process.platform !== 'win32') {
-    await writeFile(join(bin, program), `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`);
-    await chmod(join(bin, program), 0o755);
-  }
-  vi.stubEnv('PATH', bin + delimiter + process.env.PATH);
-}
 async function start(mode: string, input: Record<string, unknown> = {}) {
   await install('claude', 'test/fixtures/claude-cli.mjs', mode, log);
   return fleet.createTask({ goal: 'Tidy the notes', agent: 'claude-code', workspace: root, separate: true, ...input });

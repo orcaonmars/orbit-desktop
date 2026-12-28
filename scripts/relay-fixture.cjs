@@ -52,7 +52,7 @@ module.exports = function offlineRelay() {
       "select.dispatchEvent(new Event('change', { bubbles: true })); })()");
     await until("!!document.querySelector('.relay-settings .primary:enabled')", 'named connections');
     await click('.relay-settings .primary');
-    await until("document.querySelector('.relay-settings h3').textContent.endsWith('On')", 'saved order');
+    await until("document.querySelector('.relay-settings h3').textContent.endsWith(': on')", 'saved order');
     assert.deepEqual((await saved()).relay.order.map(row => row.id), ['first', 'second']);
     assert.equal(requests.length, 0);
     await click('[aria-label="Close settings"]');

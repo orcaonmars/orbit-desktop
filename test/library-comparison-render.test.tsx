@@ -52,7 +52,7 @@ describe('Library', () => {
     const html = library(data, 'persona');
     expect(html).toContain('aria-pressed="true">In use');
     expect(html).toContain('aria-pressed="false">Use in new chats');
-    expect(html).toContain('<small>Imported Orbit persona</small>');
+    expect(html).toContain('<small>Imported Orbit assistant</small>');
     expect(html).toContain('orbit-persona:v1:');
     expect(html).not.toContain('Saved prompts</h2>');
   });

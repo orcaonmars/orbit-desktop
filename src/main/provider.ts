@@ -6,7 +6,8 @@ import { streamCodex } from './codex-provider';
 import { attachmentContent, type UploadReader } from './attachment-turns';
 import { ThinkingSplitter, type ReplyChunk } from './thinking';
 import { anthropicBody, anthropicEvent, geminiBody, geminiEvent, nativeSearchHeaders, nativeSearchUrl, readEvents, usesNativeSearch, type NativeKind } from './native-search';
-import { neverReached, reachErrorMessage, replyCutOffMessage, statusMessage } from '../friendly-error';
+import { neverReached, reachErrorMessage, replyCutOffMessage, statusMessage, noImagesMessage } from '../friendly-error';
+import { takesEffort } from '../model-notes';
 import { UsageMeter } from './usage-meter';
 import type { ReplyUsage } from '../shared';
 import type { ChatBody } from './fleet/reply-limit';
@@ -16,14 +17,51 @@ import { noteOllama, passedOn, runsElsewhere } from './ollama-cloud';
 import { photoModel, strictPhotoNotes } from '../photo-models';
 
 type ToolDefinition = { type: 'function'; function: { name: string; description: string; parameters: object } };
+type Signatures = { thought_signature?: string; thoughtSignature?: string };
+type GatewayFields = Signatures & { extra_content?: { google?: Signatures }; provider_specific_fields?: Signatures };
+type CallDelta = GatewayFields & { index?: number; id?: string; function?: { name?: string; arguments?: string } };
+// A symbol follows a call through object spreads but stays out of saved chats, exports and IPC.
+const gateway = Symbol('tool signatures');
+type GatewayCall = ToolCall & { [gateway]?: { fields: GatewayFields; origin?: string } };
+
+function keepSignatures(call: GatewayCall, item: CallDelta) {
+  const fields = call[gateway]?.fields ?? {};
+  function collect(from: Signatures | undefined, target: () => Signatures) {
+    for (const key of ['thought_signature', 'thoughtSignature'] as const) {
+      const value = from?.[key];
+      if (typeof value === 'string') target()[key] = value;
+    }
+  }
+  collect(item, () => fields);
+  collect(item.extra_content?.google, () => (fields.extra_content ??= {}).google ??= {});
+  collect(item.provider_specific_fields, () => fields.provider_specific_fields ??= {});
+  if (Object.keys(fields).length) call[gateway] = { fields };
+}
+
+function callOrigin(connection: Connection, call: ToolCall) {
+  return JSON.stringify([connection.id, providerBinding(connection), connection.model, call.id, call.name]);
+}
+
+export function signedFor(connection: Connection, call: GatewayCall) {
+  const stored = call[gateway];
+  return !!stored && connection.kind !== 'codex' && stored.origin === callOrigin(connection, call);
+}
+
+function chatCall(connection: Connection, call: GatewayCall) {
+  return {
+    id: call.id, type: 'function', function: { name: call.name, arguments: call.arguments },
+    ...(signedFor(connection, call) ? call[gateway]?.fields : {}),
+  };
+}
+
 type Packet = { choices?: { finish_reason?: unknown; delta?: {
   role?: unknown;
   content?: string | null;
   reasoning_content?: unknown;
   reasoning?: unknown;
-  tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[];
+  tool_calls?: CallDelta[];
   annotations?: unknown;
-}; message?: { annotations?: unknown } }[]; usage?: { total_tokens?: number }; model?: unknown; error?: unknown };
+}; message?: { annotations?: unknown; tool_calls?: CallDelta[] } }[]; usage?: { total_tokens?: number }; model?: unknown; error?: unknown };
 
 export function providerUrl(kind: ProviderKind, input: string): string {
   const parsed = new URL(kind === 'custom' ? input : presets[kind].url);
@@ -75,7 +113,7 @@ export function providerError(name: string, status?: number, detail = ''): strin
   if (status === 401 || status === 403 || status === 404 || status === 429) return statusMessage(status, name);
   if (/\b(?:imag(?:e|es)|vision|multimodal)\b/i.test(detail)
       && /not support|only supports text|not capable|unavailable|does not accept|cannot (?:read|process)/i.test(detail)) {
-    return "This model can't read images. Pick a vision model, or remove the image.";
+    return noImagesMessage;
   }
   // Some providers, such as Gemini, refuse an expired or invalid key with 400 rather than 401.
   if (/\bAPI[ _-]?key\b[^.\n]{0,40}\b(?:expired|not valid|invalid|revoked)\b|\b(?:invalid|expired)[ _-]api[ _-]key\b|API_KEY_INVALID/i.test(detail)) {
@@ -84,7 +122,7 @@ export function providerError(name: string, status?: number, detail = ''): strin
   if (/no models? (?:is |are )?loaded|no loaded models?|load (?:a|the) model|model_not_loaded/i.test(detail)) {
     return `${name} is running, but no model is loaded. Load one, then try again.`;
   }
-  if (status === undefined) return `Can't reach ${name}. Make sure it's running, then try again.`;
+  if (status === undefined) return `Can’t reach ${name}. Make sure it’s running, then try again.`;
   return statusMessage(status, name);
 }
 
@@ -157,7 +195,7 @@ async function requestAt(url: string, key: string | undefined, signal: AbortSign
       throw new Error('Nothing is listening at ' + new URL(url).origin + '. Is your model server running?');
     }
     throw new Error(reachErrorMessage(error, new URL(url).host)
-      ?? 'Could not reach the configured model server. Check its address and connection.');
+      ?? 'Could not reach the configured model server. Check its address and your network.');
   }
   if (signal.aborted) {
     void response.body?.cancel().catch(() => undefined);
@@ -216,6 +254,12 @@ export async function listModels(connection: Connection, key?: string, timeoutMs
   return modelNames(payload.data.map(item => item?.id));
 }
 
+/** OpenRouter lists its models to anyone, so a list says nothing about the key. This asks about the key itself. */
+export async function checkOpenRouterKey(connection: Connection, key: string): Promise<void> {
+  const response = await request(connection, 'key', key, AbortSignal.timeout(8000));
+  await response.body?.cancel();
+}
+
 function modelNames(names: unknown[]): string[] {
   return [...new Set(names.filter((name): name is string =>
     typeof name === 'string' && name.trim().length > 0 && name.length <= 256 && !/[\p{Cc}\p{Cf}]/u.test(name)))].slice(0, 200);
@@ -235,7 +279,7 @@ export async function probeLocalModels(kind: LocalProviderKind, fetcher = fetch,
     for (const item of payload.models) { const name = item?.name ?? item?.model; if (typeof name === 'string' && names.includes(name) && passedOn(item)) noteOllama(name, item); }
     return names;
   }
-  throw new Error('The local server returned an unreadable model list. Check that the selected service is running.');
+  throw new Error('The local server returned an unreadable model list. Check that the selected server is running.');
 }
 
 export async function sendSetupTest(connection: Connection, key?: string): Promise<string> {
@@ -253,7 +297,7 @@ export async function consumeStream(body: ReadableStream<Uint8Array>, onDelta: (
   signal?: AbortSignal, relay = false) {
   const reader = responseReader(body, signal);
   const decoder = new TextDecoder('utf-8', { fatal: relay });
-  const calls = new Map<number, ToolCall>();
+  const calls = new Map<number, GatewayCall>();
   let buffer = '';
   let content = '';
   let thinking = '';
@@ -321,13 +365,14 @@ export async function consumeStream(body: ReadableStream<Uint8Array>, onDelta: (
     const reasoning = typeof delta?.reasoning_content === 'string' ? delta.reasoning_content
       : typeof delta?.reasoning === 'string' ? delta.reasoning : '';
     emit(split.push(typeof delta?.content === 'string' ? delta.content : '', reasoning));
-    for (const item of delta?.tool_calls ?? []) {
-      const index = item.index ?? 0;
+    for (const [position, item] of (delta?.tool_calls ?? choice?.message?.tool_calls ?? []).entries()) {
+      const index = item.index ?? position;
       if (!Number.isSafeInteger(index) || index < 0 || index > 15) throw new Error('The server returned too many tool calls.');
       const call = calls.get(index) ?? { id: '', name: '', arguments: '' };
       call.id += item.id ?? '';
       call.name += item.function?.name ?? '';
       call.arguments += item.function?.arguments ?? '';
+      keepSignatures(call, item);
       if (call.arguments.length > 262_144) throw new Error('Tool arguments exceeded the size limit.');
       calls.set(index, call);
     }
@@ -412,13 +457,9 @@ export function webSearchFields(connection: Connection) {
 }
 
 export function reasoning(connection: Connection) {
-  const { kind, effort, model } = connection;
-  if (!effort) return {};
-  if (kind === 'openrouter') return { reasoning: { effort } };
-  if (kind === 'openai' && /^(o[134]|gpt-5)(?:[-.]|$)/i.test(model) && !/chat|pro/i.test(model)
-    || kind === 'google' && /gemini-(2\.5|3)/i.test(model)
-    || kind === 'custom' || kind === 'lmstudio' || kind === 'ollama') return { reasoning_effort: effort };
-  return {};
+  const { kind, effort } = connection;
+  if (!effort || !takesEffort(connection)) return {};
+  return kind === 'openrouter' ? { reasoning: { effort } } : { reasoning_effort: effort };
 }
 
 /** Services that report usage in a stream when asked. Fleet can reach the LM Studio endpoint through a custom connection too. */
@@ -438,7 +479,9 @@ export async function streamChat(connection: Connection, key: string | undefined
   // budget. The caller's Stop, setup deadline or silent-reply watch can win first.
   signal = AbortSignal.any([signal, AbortSignal.timeout(15 * 60_000)]);
   checkSignal(signal, connection.name);
-  const visible = messages.filter(message => message.status !== 'error' && !message.displayOnly);
+  // A reply stopped before its first word says nothing, and some services refuse an empty turn.
+  const visible = messages.filter(message => message.status !== 'error' && !message.displayOnly
+    && !(message.role === 'assistant' && message.status === 'cancelled' && !message.text && !message.toolCalls?.length));
   if (!connection.webSearch && requiresWebSearch(connection.kind, connection.model)) {
     throw new Error('This model always searches the web. Turn on web search or choose a different model.');
   }
@@ -452,15 +495,13 @@ export async function streamChat(connection: Connection, key: string | undefined
   const content = await attachmentContent(visible, uploads);
   checkSignal(signal, connection.name);
   if (connection.kind === 'codex' && content.some(Array.isArray)) {
-    throw new Error('This connection accepts text and documents, not images. Choose another connection for images.');
+    throw new Error('This model accepts text and documents, not images. Choose another model for images.');
   }
   const turns: ChatBody['messages'] = visible.map((message, index) => ({
     role: message.role === 'tool' && !message.toolId ? 'user' : message.role,
     content: content[index],
     ...(message.toolId ? { tool_call_id: message.toolId } : {}),
-    ...(message.toolCalls?.length ? { tool_calls: message.toolCalls.map(call => ({
-      id: call.id, type: 'function', function: { name: call.name, arguments: call.arguments },
-    })) } : {}),
+    ...(message.toolCalls?.length ? { tool_calls: message.toolCalls.map(call => chatCall(connection, call)) } : {}),
   }));
   let waiting = false;
   let hadOutput = false;
@@ -492,7 +533,7 @@ export async function streamChat(connection: Connection, key: string | undefined
   const cache = wait?.cache === true && relay ? relayCache(connection) : undefined;
   try {
     if (wait?.cache !== undefined && (!cache || !visible.length || visible.some(turn => turn.role !== 'user' && turn.role !== 'assistant')))
-      throw new Error('Review this connection again before requesting a cache.');
+      throw new Error('Review this model again before requesting a cache.');
     if (connection.kind === 'codex') {
       const plan = await streamCodex(connection.model, turns, signal, progress(onDelta), system, tools);
       wait?.served?.(undefined);
@@ -527,7 +568,7 @@ export async function streamChat(connection: Connection, key: string | undefined
       });
     if (!response.body || !response.headers.get('content-type')?.includes('text/event-stream')) {
       void response.body?.cancel().catch(() => undefined);
-      throw new Error("The model sent a reply Orbit couldn't read. Check the server and try again.");
+      throw new Error("The model sent a reply Orbit couldn’t read. Check the server and try again.");
     }
     try {
       const meter = new UsageMeter(cache === 'messages' ? 'anthropic' : native);
@@ -537,13 +578,17 @@ export async function streamChat(connection: Connection, key: string | undefined
       checkSignal(signal, connection.name);
       wait?.served?.(meter.served);
       wait?.usage?.(meter.snapshot(connection));
+      for (const call of result.calls as GatewayCall[]) {
+        const stored = call[gateway];
+        if (stored) stored.origin = callOrigin(connection, call);
+      }
       return connection.webSearch ? { ...result, calls: [] as ToolCall[] } : result;
     } catch (error) {
       checkSignal(signal, connection.name);
       if (relay && error instanceof HttpStatusError && error.interrupted) throw error;
       // Words that already arrived stay on screen; the line below them says the reply was cut off.
       if (hadOutput) throw new Error(replyCutOffMessage);
-      throw new Error(reachErrorMessage(error, connection.name) ?? "The model sent a reply Orbit couldn't read. Check the server and try again.");
+      throw new Error(reachErrorMessage(error, connection.name) ?? "The model sent a reply Orbit couldn’t read. Check the server and try again.");
     }
   } catch (error) {
     // No receipt came back, which says nothing about what the service charged.

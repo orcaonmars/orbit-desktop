@@ -10,7 +10,9 @@ import { setupError, setupProblem } from '../src/ui/onboarding';
 import { ArchivedChats, itemName, Memory } from '../src/ui/personal';
 import { ProjectPage, projectNameError } from '../src/ui/projects';
 import ShortcutsSheet from '../src/ui/shortcuts-sheet';
-import { shortcut, shortcutRows, type Shortcut } from '../src/ui/shortcuts';
+import { shortcut, shortcuts, type Shortcut } from '../src/ui/shortcuts';
+
+const shortcutRows = Object.values(shortcuts).flatMap(({ keys, label }) => keys.map(name => [name, label] as const));
 
 const noop = () => {};
 const source = (name: string) => readFileSync(resolve('src/ui', name), 'utf8').replace(/\r\n/g, '\n');
@@ -45,7 +47,7 @@ describe('item names on list actions', () => {
     expect(prompts).toContain('aria-label="Use prompt Weekly summary Sum up the week"');
     expect(prompts).toContain('aria-label="Use prompt Untitled prompt text"');
     const personas = renderToStaticMarkup(<Library data={data} update={noop} close={noop} usePrompt={noop} initial="persona"/>);
-    expect(personas).toContain('aria-label="Copy code for persona Tutor"');
+    expect(personas).toContain('aria-label="Copy code for assistant Tutor"');
     expect(personas).toMatch(/aria-label="In use: Tutor" aria-pressed="true"/);
   });
 
@@ -92,7 +94,9 @@ describe('task controls', () => {
 describe('form validation', () => {
   it('finds the first setup field that stops Continue, in screen order', () => {
     expect(setupProblem(connection('custom', { url: ' ' }), '', [])?.field).toBe('url');
-    expect(setupProblem(connection('openai'), '', [])).toEqual({ field: 'model', message: 'Enter a model ID, or choose Load models to pick one.' });
+    expect(setupProblem(connection('openai'), '', [])).toEqual({ field: 'key', message: 'Enter your API key.' });
+    expect(setupProblem(connection('openai'), 'k', [])).toEqual({ field: 'model', message: 'Enter a model ID.' });
+    expect(setupProblem(connection('openai'), 'k', ['gpt'])).toEqual({ field: 'model', message: 'Choose a model to continue.' });
     expect(setupProblem(connection('openai', { model: 'gpt' }), '', [])).toEqual({ field: 'key', message: 'Enter your API key.' });
     expect(setupProblem(connection('openai', { model: 'gpt', keyMask: '...abcd' }), '', [])).toBeUndefined();
     expect(setupProblem(connection('openai', { model: 'gpt' }), 'k', [])).toBeUndefined();
@@ -101,7 +105,7 @@ describe('form validation', () => {
   });
 
   it('only sends a refused connection to the API key field when the screen has one', () => {
-    const refused = 'Ollama turned down the API key. Check it in Settings > Model connection.';
+    const refused = 'Ollama turned down the API key. Check it in Settings > Models.';
     for (const kind of ['ollama', 'lmstudio'] as const) {
       const problem = setupError(refused, kind);
       expect(problem.field).toBe('model');
@@ -118,7 +122,7 @@ describe('form validation', () => {
     expect(onboarding).toContain('<p id="onboard-error"');
     expect(onboarding).toContain('noValidate');
     expect(onboarding).toContain('problemAt(problem.message, problem.field)');
-    expect(onboarding).toContain('requestAnimationFrame(() => input?.focus())');
+    expect(onboarding).toMatch(/input\?\.focus\(\);\s*\}, \[target\]\);/);
     expect(onboarding).toContain('type="submit" data-test disabled={unavailable}');
     expect(onboarding).toContain('type="button" className="primary" data-start disabled={unavailable}');
   });
@@ -143,23 +147,21 @@ describe('form validation', () => {
 });
 
 describe('shortcuts sheet', () => {
-  const ids = [...source('shortcuts.ts').match(/export type Shortcut =([^;]+);/)![1].matchAll(/'([^']+)'/g)].map(match => match[1]);
-
   function press(keys: string) {
     const parts = keys.split('+');
     const last = parts[parts.length - 1];
-    const key = last === 'Esc' ? 'Escape' : last === 'Up arrow' ? 'ArrowUp' : last === 'Space' ? ' ' : last.toLowerCase();
+    const key = last === 'Esc' ? 'Escape' : last === 'Del' ? 'Delete' : last === 'Up arrow' ? 'ArrowUp' : last === 'Space' ? ' ' : last.toLowerCase();
     return shortcut({ key, ctrlKey: parts.includes('Ctrl'), shiftKey: parts.includes('Shift'), altKey: false, metaKey: false, isComposing: false });
   }
 
   it('lists a row for every shortcut the app handles', () => {
-    expect(ids.length).toBeGreaterThan(10);
     const listed = new Set(shortcutRows.map(([keys]) => press(keys)).filter((id): id is Shortcut => Boolean(id)));
-    expect([...listed].sort()).toEqual([...ids].sort());
+    // Enter queues a message and Shift+Tab changes the mode only in the message box, which decides that itself.
+    expect([...listed].sort()).toEqual(Object.keys(shortcuts).filter(action => !['queue', 'send-now', 'plan-act'].includes(action)).sort());
   });
 
   it('only lists keys that do something', () => {
-    const composerKeys = ['Tab'];
+    const composerKeys = ['Enter', 'Ctrl+Enter', 'Shift+Tab'];
     for (const [keys, label] of shortcutRows) {
       if (composerKeys.includes(keys)) continue;
       expect(press(keys), keys + ' ' + label).toBeDefined();
@@ -168,8 +170,8 @@ describe('shortcuts sheet', () => {
 
   it('renders each row in the sheet', () => {
     const html = renderToStaticMarkup(<ShortcutsSheet close={noop}/>);
-    for (const [keys, label] of shortcutRows) {
-      expect(html).toContain('<dt>' + label + '</dt><dd><kbd>' + keys + '</kbd></dd>');
+    for (const { keys, label } of Object.values(shortcuts)) {
+      expect(html).toContain('<dt>' + label + '</dt><dd>' + keys.map(name => '<kbd>' + name + '</kbd>').join('') + '</dd>');
     }
   });
 });

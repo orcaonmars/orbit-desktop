@@ -143,6 +143,7 @@ module.exports = async ({ win, run, click, until, profile, stage, metadataCalls 
     original = await snapshotOriginal();
   }
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
+  dialog.showMessageBox = async (...given) => { const { message, buttons } = given.at(-1); assert.equal(message, 'Trust this folder?'); return { response: buttons.indexOf('Trust and continue') }; };
   await until("[...document.querySelectorAll('.sidebar-row')].some(n => n.textContent === 'Task fleet')", 'Fleet navigation');
   await run("[...document.querySelectorAll('.sidebar-row')].find(n => n.textContent === 'Task fleet').click()");
   await until("!!document.querySelector('[data-fleet=plan]')", 'PC Plan tab');

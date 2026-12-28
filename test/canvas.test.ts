@@ -15,6 +15,7 @@ it('serves the exact known preview ID with its exact offline CSP and no cache', 
   expect(response.headers.get('content-security-policy')).toBe(previewCsp);
   expect(previewCsp).toBe("default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'");
   expect(response.headers.get('cache-control')).toBe('no-store');
+  expect(response.headers.get('x-dns-prefetch-control')).toBe('off');
   for (const suffix of ['?t=1', 'unknown', '%2e%2e', '/', '#section']) {
     expect(previews.handle(valid + suffix).status).toBe(404);
   }

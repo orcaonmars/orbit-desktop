@@ -4,7 +4,7 @@ import { maxDraftPhotos, maxDraftUploads, type Connection, type Persona } from '
 import type { SlashCommand } from '../src/composer';
 import { RiskList, SummaryNotice, TodoPanel } from '../src/ui/agent-panels';
 import { ComposerMenu, commandOptions, composerMenuId, optionId, pathOptions } from '../src/ui/composer-menu';
-import { EmptyChat, EmptyTask, when } from '../src/ui/empty-chat';
+import { EmptyChat, EmptyTask, modelTitle } from '../src/ui/empty-chat';
 import { ModelMenu } from '../src/ui/model-menu';
 import { Palette, paletteOptionId } from '../src/ui/palette';
 import { Syntax } from '../src/ui/syntax';
@@ -21,6 +21,7 @@ describe('RiskList', () => {
   it('lists each risk under a labelled note', () => {
     const html = renderToStaticMarkup(<RiskList risks={['Deletes files', 'Uses the network']}/>);
     expect(html).toContain('role="note" aria-label="Why this command is risky"');
+    expect(html).toContain('<strong>Can’t be undone</strong>');
     expect(html).toContain('Orbit asks twice before it runs this command.');
     expect(html).toContain('<li>Deletes files</li><li>Uses the network</li>');
   });
@@ -38,9 +39,9 @@ describe('TodoPanel', () => {
       { text: 'Open a review', state: 'pending' },
       { text: 'Tidy up', state: 'pending' },
     ]}/>);
-    expect(html).toContain('<span class="todo-count">1 of 4 done</span>');
+    expect(html).toContain('<span class="todo-count">· 2 of 4</span>');
     expect(html).toContain('<span class="todo-current" title="Write the tests">Write the tests</span>');
-    expect(html).toContain('aria-valuenow="25"');
+    expect(html).toContain('aria-valuenow="25" aria-valuetext="1 of 4 done"');
     expect(html).toContain('style="width:25%"');
     expect(count(html, 'class="todo-item done"')).toBe(1);
     expect(count(html, 'class="todo-item active"')).toBe(1);
@@ -51,7 +52,7 @@ describe('TodoPanel', () => {
 
   it('shows a full meter and no current item when everything is done', () => {
     const html = renderToStaticMarkup(<TodoPanel todos={[{ text: 'One', state: 'done' }, { text: 'Two', state: 'done' }]}/>);
-    expect(html).toContain('2 of 2 done');
+    expect(html).toContain('· 2 of 2</span>');
     expect(html).toContain('aria-valuenow="100"');
     expect(html).not.toContain('todo-current');
     expect(count(html, '<span class="visually-hidden">Done</span>')).toBe(2);
@@ -59,15 +60,16 @@ describe('TodoPanel', () => {
 });
 
 describe('SummaryNotice', () => {
-  it('says how many messages the summary replaced', () => {
-    const html = renderToStaticMarkup(<SummaryNotice text="Notes so far" replaced={12}/>);
-    expect(html).toContain('Earlier work summarized, 12 messages');
+  it('marks where the summary takes over and offers the originals', () => {
+    const html = renderToStaticMarkup(<SummaryNotice text="Notes so far" originals={{ shown: false, toggle: () => undefined }}/>);
+    expect(html).toContain('<span class="summary-title">Earlier messages summarized</span>');
+    expect(html).toContain('aria-expanded="false">Show originals<');
     expect(html).toContain('Notes so far');
+    expect(renderToStaticMarkup(<SummaryNotice text="x" originals={{ shown: true, toggle: () => undefined }}/>)).toContain('Hide originals');
   });
 
-  it('leaves the count out when it is unknown or zero', () => {
-    expect(renderToStaticMarkup(<SummaryNotice text="x"/>)).toContain('<span class="summary-title">Earlier work summarized</span>');
-    expect(renderToStaticMarkup(<SummaryNotice text="x" replaced={0}/>)).toContain('<span class="summary-title">Earlier work summarized</span>');
+  it('offers nothing when no message comes before it', () => {
+    expect(renderToStaticMarkup(<SummaryNotice text="x"/>)).not.toContain('<button');
   });
 });
 
@@ -84,31 +86,31 @@ describe('EmptyTask', () => {
 });
 
 describe('EmptyChat', () => {
-  const recent = [
-    { id: 'a', title: 'Observation totals', updated: Date.now() - 5 * 60_000 },
-    { id: 'b', title: 'Update the field guide', updated: Date.now() - 3 * 3_600_000 },
-  ];
-
-  it('offers the drop zone, recent chats and the phone link, with no suggestion cards', () => {
-    const html = renderToStaticMarkup(<EmptyChat setPrompt={noop} attach={noop} recent={recent} openChat={noop}
-      phonePaired={false} openPhone={noop}/>);
+  it('is titled with the model and offers the drop row and the phone link, with nothing the sidebar already has', () => {
+    const html = renderToStaticMarkup(<EmptyChat model="qwen3:8b" setPrompt={noop} attach={noop} phonePaired={false} openPhone={noop}/>);
+    expect(html).toContain('<h1><bdi>qwen3:8b</bdi></h1>');
+    expect(count(html, 'class="mark"')).toBe(1);
+    expect(html.indexOf('class="mark"')).toBeLessThan(html.indexOf('<h1>'));
     expect(html).toContain('class="drop-zone"');
-    expect(html).toContain('Pick up where you left off');
-    expect(html).toContain('<span>Observation totals</span><small>5 min ago</small>');
-    expect(html).toContain('<span>Update the field guide</span><small>3 h ago</small>');
     expect(html).toContain('Pair your phone');
-    expect(html).not.toContain('class="starter"');
+    expect(html).not.toMatch(/Good (?:morning|afternoon|evening)|Still up|Pick up where|class="starter"/);
+  });
+
+  it('asks for a model when there is none, and names the sign-in when the plan picks the model', () => {
+    expect(renderToStaticMarkup(<EmptyChat setPrompt={noop}/>)).toContain('<h1>Choose a model</h1>');
+    expect(modelTitle('default', { name: 'ChatGPT' })).toBe('ChatGPT');
+    expect(modelTitle('qwen3:8b', { name: 'Ollama' })).toBe('qwen3:8b');
+    expect(modelTitle('')).toBeUndefined();
+    expect(modelTitle(undefined, { name: 'Ollama' })).toBeUndefined();
   });
 
   it('says when the phone is already paired', () => {
     expect(renderToStaticMarkup(<EmptyChat setPrompt={noop} phonePaired openPhone={noop}/>)).toContain('Your phone is paired');
   });
 
-  it('puts the screenshot action first, then at most three chats, with the real limits in one line', () => {
-    const many = ['a', 'b', 'c', 'd', 'e'].map((id, index) => ({ id, title: 'Chat ' + id, updated: Date.now() - index * 60_000 }));
-    const html = renderToStaticMarkup(<EmptyChat setPrompt={noop} attach={noop} recent={many} openChat={noop} openPhone={noop}/>);
+  it('puts the screenshot action first, with the real limits in one line', () => {
+    const html = renderToStaticMarkup(<EmptyChat setPrompt={noop} attach={noop} openPhone={noop}/>);
     expect(html.indexOf('<button')).toBe(html.indexOf('<button type="button" class="drop-zone"'));
-    expect(html.match(/<span>Chat \w<\/span>/g)).toEqual(['<span>Chat a</span>', '<span>Chat b</span>', '<span>Chat c</span>']);
     expect(count(html, `<span>Up to ${maxDraftPhotos} photos, read in batches, or ${maxDraftUploads} files.</span>`)).toBe(1);
   });
 
@@ -120,26 +122,17 @@ describe('EmptyChat', () => {
     expect(html).toContain('<span>Quiz me</span><small>Five quick questions</small>');
   });
 
-  it('shows nothing extra for an assistant with no prompts and no history', () => {
+  it('shows nothing extra for an assistant with no prompts', () => {
     const persona: Persona = { name: 'Plain', instructions: '', tagline: '', greeting: '', starters: [] };
     expect(count(renderToStaticMarkup(<EmptyChat persona={persona} setPrompt={noop}/>), 'class="empty-row"')).toBe(0);
   });
 
-  it('keeps the greeting in a project and names it', () => {
-    const html = renderToStaticMarkup(<EmptyChat projectName="Thesis" setPrompt={noop} attach={noop} recent={recent} openChat={noop}/>);
-    expect(html).toMatch(/<h1>(?:Good morning|Good afternoon|Good evening|Still up\?)<\/h1>/);
+  it('keeps the model as the title in a project and names the project', () => {
+    const html = renderToStaticMarkup(<EmptyChat model="qwen3:8b" projectName="Thesis" setPrompt={noop} attach={noop}/>);
+    expect(html).toContain('<h1><bdi>qwen3:8b</bdi></h1>');
     expect(html).toContain('<strong>Thesis</strong>');
-    expect(html).toContain('Chats here use this project&#x27;s instructions and files.');
+    expect(html).toContain('Chats here use this project’s instructions and files.');
     expect(html).not.toContain('class="drop-zone"');
-  });
-});
-
-describe('when', () => {
-  const now = Date.UTC(2026, 11, 18, 12);
-  it('reads recent times plainly', () => {
-    expect(when(now - 20_000, now)).toBe('Just now');
-    expect(when(now - 12 * 60_000, now)).toBe('12 min ago');
-    expect(when(now - 26 * 3_600_000, now)).toBe('Yesterday');
   });
 });
 
@@ -181,7 +174,7 @@ describe('ComposerMenu', () => {
 
 describe('Palette', () => {
   const actions = [
-    { label: 'New chat', icon: 'plus' as const, keys: 'Ctrl+N', run: noop },
+    { label: 'New chat', icon: 'plus' as const, shortcut: 'new-chat' as const, run: noop },
     { label: 'Settings', icon: 'gear' as const, run: noop },
   ];
 
@@ -232,24 +225,24 @@ describe('ModelMenu', () => {
     const html = renderToStaticMarkup(<ModelMenu connections={[local]} selected={local} open toggle={noop} choose={noop} settings={noop} query="small"/>);
     expect(html).toContain('placeholder="Search available models" autofocus="" value="small"');
     const plain = renderToStaticMarkup(<ModelMenu connections={[local]} selected={local} open toggle={noop} choose={noop} settings={noop}/>);
-    expect(plain).toContain('placeholder="Search available models" value=""');
+    expect(plain).toContain('placeholder="Search available models" autofocus="" value=""');
   });
 
   it('shows one loading group per connection and marks the current one', () => {
     const html = renderToStaticMarkup(<ModelMenu connections={[local, cloud]} selected={cloud} open toggle={noop} choose={noop} settings={noop}/>);
     expect(html).toContain('aria-expanded="true"');
     expect(html).toContain('<section aria-label="Ollama"><h2 class="model-provider-heading">Ollama</h2>');
-    expect(html).toContain('<h2 class="model-provider-heading">OpenAI<small>Current connection</small></h2>');
+    expect(html).toContain('<h2 class="model-provider-heading">OpenAI<small>Current</small></h2>');
     expect(count(html, 'class="model-state"')).toBe(2);
     expect(html).toContain('aria-label="Search models"');
-    expect(html).toContain('>Manage connections</button>');
-    expect(html).not.toContain('No model connections yet.');
+    expect(html).toContain('>Manage models</button>');
+    expect(html).not.toContain('No models yet.');
   });
 
   it('explains how to add a connection when there are none', () => {
     const html = renderToStaticMarkup(<ModelMenu connections={[]} open toggle={noop} choose={noop} settings={noop}/>);
     expect(html).toContain('<span>Choose a model</span>');
-    expect(html).toContain('No model connections yet. Add a local model or provider in Settings.');
+    expect(html).toContain('No models yet. Add a local model or provider in Settings.');
     expect(html).not.toContain('Search models');
   });
 });

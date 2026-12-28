@@ -5,6 +5,8 @@ import type { WorkspaceChange } from '../shared';
 import { relativeWorkspacePath, Workspace } from './workspace';
 
 const maxFiles = 128;
+/** Enough for the last hundred messages of a chat that changes files forty times for each. */
+const maxSteps = 4096;
 const receiptBytes = 8 * 1024 * 1024;
 const tooLarge = () => new Error('Too much to undo at once. Choose a more recent checkpoint.');
 const invalid = () => new Error('This checkpoint is incomplete or damaged. Choose another checkpoint.');
@@ -69,13 +71,14 @@ export async function saveCheckpoint(workspace: Workspace, directory: string, ta
 }
 
 export async function* newestFirst(workspace: Workspace, directory: string, task: string, steps: string[]) {
-  if (steps.length > 128) throw tooLarge();
+  if (steps.length > maxSteps) throw tooLarge();
   if (!steps.length) return;
   const ids = [...steps].reverse();
   if (new Set(ids.map(fileKey)).size !== ids.length) throw invalid();
   const files = ids.map(step => path.join(location(task, step), 'changes.json'));
   const profile = await Workspace.open(directory);
-  let remaining = 32 * 1024 * 1024;
+  // One is read at a time, so this bounds the time a restore takes, not its memory.
+  let remaining = 256 * 1024 * 1024;
   for (const [index, file] of files.entries()) {
     const step = ids[index];
     const size = (await profile.resolve(file)).stat?.size;

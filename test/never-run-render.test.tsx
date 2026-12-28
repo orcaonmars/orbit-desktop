@@ -20,7 +20,7 @@ it('lists every default, what was removed and the owner’s patterns', () => {
 it('warns in red and waits for the typed word', () => {
   const html = renderToStaticMarkup(<RemoveWarning name="Changes the firewall" busy={false} close={noop} confirm={noop}/>);
   expect(html).toContain('role="alertdialog"');
-  expect(html).toMatch(/class="danger-text"><strong>Changes the firewall\. If you remove this, one approval can do damage/);
+  expect(html).toMatch(/class="danger-text"><strong>Changes the firewall\. If you remove this, a single Run once can do damage/);
   expect(html).toContain('Type REMOVE to confirm');
   expect(html).toContain('class="danger" disabled="">Remove this protection</button>');
 });
