@@ -353,6 +353,10 @@ function Test-HostedInstall {
             if ($config -notcontains 'provider: github' -or $config -notcontains 'owner: orcaonmars' -or
                 $config -notcontains 'repo: orbit-desktop') { throw 'Invalid update target.' }
             Test-App $app ('"--user-data-dir=' + $profile + '"') $folder $true -MeasureStartup
+            # Reopen the installed app with the same profile. Exercise Chromium's device
+            # scale at launch without changing the runner's Windows display settings.
+            Test-App $app ('"--user-data-dir=' + $profile + '" --force-device-scale-factor=2') $folder $true
+            'The installed app reopened at 200% device scale with a renderer and a window icon.'
         } finally {
             Invoke-Package $uninstall '/S'
             $deadline = (Get-Date).AddSeconds(45)
