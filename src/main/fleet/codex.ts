@@ -3,11 +3,11 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { codexSignIn } from '../codex-provider';
 import { installedCli, runCli } from '../installed-cli';
 import { acpLimits, AgentError, AgentReplyError, isObject, RpcConnection, type AgentCommand } from './acp';
-import { firstMessage, permissionGate, untilStopped, type AgentEnd, type runAgent } from './agent-run';
+import { firstMessage, programText, permissionGate, untilStopped, type AgentEnd, type runAgent } from './agent-run';
 import { fileNow, oneLine, pathIn } from './agent-request';
 import { codexArgs, codexSwitches, codexTerminals } from './agents';
 
-const textLimit = 20_000, checkMs = 60_000, knownItems = 50;
+const checkMs = 60_000, knownItems = 50;
 const options = [{ optionId: 'allow', kind: 'allow_once' }, { optionId: 'deny', kind: 'reject_once' }];
 type Json = Record<string, unknown>;
 const text = (value: unknown) => typeof value === 'string' && value ? value : undefined;
@@ -199,7 +199,7 @@ export const runCodex: typeof runAgent = async ({ task, command, signal, alive, 
           items.delete(id);
           if (item.type !== 'agentMessage' || typeof item.text !== 'string') return;
           live = '';
-          said = (said + (said ? '\n\n' : '') + item.text).slice(-textLimit);
+          said = programText(said + (said ? '\n\n' : '') + item.text, task.group?.lead);
           return hooks.latest(oneLine(item.text.slice(-300)));
         }
         if (item.type === 'commandExecution' && typeof item.command === 'string') hooks.latest(oneLine(codexScript(item.command)));
@@ -274,7 +274,8 @@ export const runCodex: typeof runAgent = async ({ task, command, signal, alive, 
       const turn = await work(message);
       working = false;
       const problem = problemOf(name, turn), more = problem ? undefined : hooks.guidance();
-      if (!more) return { text: said.trim(), ...(problem ? { problem } : {}) };
+      if (!more) return { text: task.group?.lead ? said : said.trim(), ...(problem ? { problem } : {}) };
+      if (task.group?.lead) said = '';
       message = more;
     }
   } catch (error) {

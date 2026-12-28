@@ -3,14 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runCli } from '../installed-cli';
 import { AgentError, agentEnvironment, AgentProgram, isObject, type AgentCommand, type ProgramOwner } from './acp';
-import { firstMessage, permissionGate, untilStopped, type AgentEnd, type runAgent } from './agent-run';
+import { firstMessage, programText, permissionGate, untilStopped, type AgentEnd, type runAgent } from './agent-run';
 import { fileNow, oneLine, pathIn } from './agent-request';
 import { claudeArgs } from './agents';
 import { promptServer, startPromptServer } from './prompt-server';
 
 /** The first version that takes Orbit's answers and waits for its server before it starts. */
 const oldest = [2, 1, 207];
-const textLimit = 20_000, checkMs = 60_000;
+const checkMs = 60_000;
 const options = [{ optionId: 'allow', kind: 'allow_once' }, { optionId: 'deny', kind: 'reject_once' }];
 type Json = Record<string, unknown>;
 
@@ -123,7 +123,7 @@ export const runClaude: typeof runAgent = async ({ task, command, signal, alive,
         if (value.type !== 'assistant' || !working || !isObject(value.message) || !Array.isArray(value.message.content)) return;
         for (const part of value.message.content.filter(isObject)) {
           if (part.type === 'text' && typeof part.text === 'string' && !value.parent_tool_use_id) {
-            said = (said + (said && !said.endsWith('\n') ? '\n\n' : '') + part.text).slice(-textLimit);
+            said = programText(said + (said && !said.endsWith('\n') ? '\n\n' : '') + part.text, task.group?.lead);
             hooks.latest(oneLine(said.slice(-300)));
           } else if (part.type === 'tool_use' && typeof part.name === 'string') hooks.latest(doing(part.name, part.input));
         }
@@ -136,7 +136,8 @@ export const runClaude: typeof runAgent = async ({ task, command, signal, alive,
       const problem = result.subtype === 'error_max_turns' ? `${name} reached its own limit before it finished.`
         : result.is_error === true || result.subtype !== 'success' ? `${name} reported an error. Start ${name} in a terminal to check it, then choose Resume.` : undefined;
       const more = problem ? undefined : hooks.guidance();
-      if (!more) return { text: said.trim(), ...(problem ? { problem } : {}) };
+      if (!more) return { text: task.group?.lead ? said : said.trim(), ...(problem ? { problem } : {}) };
+      if (task.group?.lead) said = '';
       message = more;
     }
   } finally {

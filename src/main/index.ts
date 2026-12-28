@@ -138,6 +138,7 @@ import type { Attachment, PhoneStatus } from '../shared';
 import { decodeChatBackup, encodeChatCode, decodePersona, decodePrompts, encodePersona, encodePrompts, mergeChats, phoneHealth, validatePrompt } from './phone';
 import { Notices, question, settleMs, threadNotice } from './notices';
 import { FleetService } from './fleet/service';
+import { leadProgramSpendDialog } from './fleet/lead-program-consent';
 import { agentDialog, environmentDialog, leadApplyDialog, leadPullDialog, leadUndoDialog } from './fleet/lead-apply-dialog';
 import { fleetFixture } from './fleet/fixture';
 import { McpRegistry } from './mcp/registry';
@@ -4298,6 +4299,7 @@ async function ready() {
   const manualHistory = new ManualFleetHistory(new ManualFleetHistoryFile(dataPath));
   handleIpc(new LeadDrafts(dataPath, () => Boolean(window?.isFocused()), () => requireFleet().goalReview), manualHistory, nativeLeadProof);
   fleet = new FleetService({
+    confirmLeadProgramSpend: leadProgramSpendDialog(() => window, (owner, options) => dialog.showMessageBox(owner, options)),
     version: app.getVersion(),
     onNotice: notice => notices.show(notice),
     onAnswered: target => notices.answered(target),
