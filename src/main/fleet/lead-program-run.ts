@@ -1,13 +1,25 @@
 import { realpath } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
-import type { FleetTask } from '../../fleet-types';
+import type { FleetAgentChoice, FleetTask } from '../../fleet-types';
 import { nativeLanguage } from '../native-text';
+import { claudeId } from './agents';
 import { projectGit } from './goal-review';
 import { programHandoffInstruction, readProgramHandoff } from './lead-program-handoff';
 import type { AgentEnd, runAgent } from './agent-run';
 
 export const spendNotApproved = () => nativeLanguage() === 'zh-CN' ? '本次启动未获得单独的费用授权。' : 'Separate spending approval was not granted for this start.';
 export const invalidReport = () => nativeLanguage() === 'zh-CN' ? '程序未提交符合要求的任务交接报告。' : 'The program did not return a valid handoff for this task.';
+
+/** Plan against ACP when the installed family has an adapter. Never silently swap the program or its payer after planning. */
+export function leadPrograms(catalog: FleetAgentChoice[]) {
+  const adapter = catalog.some(choice => choice.id === 'claude-acp' && choice.found);
+  return catalog.filter(choice => choice.found && (!adapter || choice.id !== claudeId));
+}
+
+/** ID and label come from the approved plan. Payer comes only from the current installation catalog. */
+export function installedWorker(catalog: FleetAgentChoice[], planned: NonNullable<FleetTask['agent']>) {
+  return leadPrograms(catalog).find(choice => choice.id === planned.id && choice.name === planned.name);
+}
 
 /** Only the detached copy prepared from the approved base, not another checkout with the same content. */
 export async function programCopy(task: FleetTask, data: string) {

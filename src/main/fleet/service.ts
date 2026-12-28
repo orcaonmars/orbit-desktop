@@ -36,7 +36,7 @@ import { copiesFolder, copiesKept, createWorktree, finishWorktree, putAwayWorktr
 import { agentCommand, agentLimits, claudeId, codexId, listAgents, readAgent, type SavedAgent } from './agents';
 import { agentChanges, headOf, runAgent, type AgentHooks } from './agent-run';
 import { requestLeadProgramConsent, type ConfirmLeadProgramSpend, type LeadProgramOperation } from './lead-program-consent';
-import { programCopy, runLeadProgram, spendNotApproved } from './lead-program-run';
+import { installedWorker, leadPrograms, programCopy, runLeadProgram, spendNotApproved } from './lead-program-run';
 import type { AgentCommand } from './acp';
 import { FleetNotices, type Notice } from '../notices';
 import type { NoticeTarget } from '../../shared';
@@ -183,7 +183,7 @@ export class FleetService {
     this.goalReview = new GoalReview(() => availableForGoal(this.#fleet), () => probeLocalModels('lmstudio'), this.#now);
     this.#goalRun = new GoalRun(this.#fleet, this.#userData, id => this.#store.markGoal(id), this.#onChange);
     this.lead = new LeadEngine({ fleet: this.#fleet, directory: this.#userData, changed: this.#onChange, onError: this.#onError, now: this.#now, checks: sandboxedChecks(this.#userData, () => this.#port('lead-check')),
-      programs: () => this.agents(),
+      programs: async () => leadPrograms(await this.agents()),
       approve: (id, approvalId) => this.approve(id, approvalId, true),
       ask: (...request) => this.#askLead(...request), elsewhere: use => checkCloud(use.provider, use.model) });
     this.#fleet.subscribe(() => {
@@ -680,8 +680,8 @@ export class FleetService {
     const stopped = () => ({ text: '', tokens: 0, problem: spendNotApproved() });
     const current = async (): Promise<LeadProgramOperation | undefined> => {
       if (!task.agent || !this.lead.programOperation(task) || signal.aborted) return;
-      const choice = (await this.agents()).find(item => item.id === task.agent!.id && item.found && item.name === task.agent!.name);
-      if (!choice || Boolean(choice.key) !== Boolean(task.agent.key) || !await programCopy(task, this.#userData)) return;
+      const choice = installedWorker(await this.agents(), task.agent);
+      if (!choice || !await programCopy(task, this.#userData)) return;
       await openFolder(task);
       const { executable, args } = await agentCommand(choice.id, this.#agents);
       const op = this.lead.programOperation(task);

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { FleetTask } from '../src/fleet-types';
 import { runAgent } from '../src/main/fleet/agent-run';
 import { reviewRequest } from '../src/main/fleet/agent-request';
-import { invalidReport, programCopy, runLeadProgram } from '../src/main/fleet/lead-program-run';
+import { installedWorker, invalidReport, leadPrograms, programCopy, runLeadProgram } from '../src/main/fleet/lead-program-run';
 
 vi.mock('electron', () => ({ safeStorage: {} }));
 let data: string;
@@ -50,4 +50,13 @@ it('requires the exact registered detached copy at the approved commit', async (
   await expect(programCopy({ ...t, group: { ...t.group!, commit: 'a'.repeat(40) } }, data)).resolves.toBeUndefined();
   git(root, 'switch', '-qc', 'fixture');
   await expect(programCopy(t, data)).resolves.toBeUndefined();
+});
+
+it('uses the installed adapter and its catalog payer, never the payer or command in the plan', () => {
+  const own = { id: 'claude-code', name: 'Local install', found: true, command: 'native' };
+  const acp = { id: 'claude-acp', name: 'Installed adapter', found: true, command: 'adapter', key: true as const };
+  expect(leadPrograms([own, acp])).toEqual([acp]);
+  expect(installedWorker([own, acp], { id: acp.id, name: acp.name })?.key).toBe(true);
+  expect(installedWorker([own, acp], own)).toBeUndefined();
+  expect(leadPrograms([own, { ...acp, found: false }])).toEqual([own]);
 });
