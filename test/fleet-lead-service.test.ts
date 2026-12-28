@@ -137,7 +137,7 @@ it('mixes providers in one run, with each key sent only to its own provider', as
     }
     if (!String(init.body).includes('You lead a small team')) return answer(url, init);
     await answer(url, init);
-    return stream({ content: JSON.stringify({ tasks: [{ name: 'Add the receipt column', folder: 'src', after: [], role: 'build', model: 1 }, { name: 'Cover the receipt column', folder: 'test', after: [], role: 'test', model: 2 }] }) });
+    return stream({ content: JSON.stringify({ tasks: [{ name: 'Add the receipt column', folder: 'src', after: [], role: 'build', model: 1, done: ['The column is added'] }, { name: 'Cover the receipt column', folder: 'test', after: [], role: 'test', model: 2, done: ['A test covers the column'] }] }) });
   });
   const models = [{ provider: 'openrouter' as const, model: 'openai/gpt-5-mini' }, { provider: 'lmstudio' as const, model: 'local/reader-7b' }];
   await service.lead.start({ goal: 'Add a receipt column. Use OpenRouter for the code.', folder: root, provider: 'openai', model: 'gpt-5-mini', capUsd: 2, models });

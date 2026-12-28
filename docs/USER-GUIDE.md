@@ -243,6 +243,8 @@ You can undo a run once. The run and its decision log then say so. To bring the 
 
 ### The review of all changes together
 
+The plan gives each task that changes files 1 to 3 points that say when it is done. The worker gets them with its task, and the reviewer sends back a result that misses one.
+
 Each worker's result is reviewed on its own. When two or more tasks changed files, the lead then sends one more request with all of the changes, to find parts that don't fit together. A model that did none of the work reviews it when the run allows one. The request stays inside the run's cap.
 
 - It is advice. Its answer appears above the final review, and you can still apply the result or send work back. If it found problems, the Windows prompt says so, and a paired phone can't approve the result.
