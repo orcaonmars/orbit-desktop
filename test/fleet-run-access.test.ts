@@ -168,7 +168,7 @@ describe('with the running service', () => {
   it('matches the workers, tools, models and cap of a real lead run', async () => {
     await service.addKeys({ provider: 'openai', text: 'sk-test-000000000000000000000001' });
     answer(text => text.includes('You lead a small team') ? { content: JSON.stringify({ tasks: [{ name: 'Find the column', folder: 'src', after: [], role: 'scout', model: 1 },
-      { name: 'Cover the column', folder: 'test', after: [], role: 'test', model: 2 }] }) } : undefined);
+      { name: 'Cover the column', folder: 'test', after: [], role: 'test', model: 2, done: ['A test covers the column'] }] }) } : undefined);
     const input = { provider: 'openai' as const, model: 'gpt-5-mini', models: [{ provider: 'openai' as const, model: 'gpt-5-mini' }, { provider: 'lmstudio' as const, model: 'reader-7b' }], capUsd: 1 };
     const before = service.access({ kind: 'lead', ...input });
     service.lead.picked(root);

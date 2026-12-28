@@ -130,7 +130,8 @@ export function assess(input: AssessmentInput): Assessment {
 }
 
 /** One tool step, kept only as digests so nothing a task read stays in memory. */
-export interface StepMark { call: string; result: string; failed: boolean }
+/** `wrote`: the step changed or tried to change a file. */
+export interface StepMark { call: string; result: string; failed: boolean; wrote?: true }
 
 const digest = (value: string) => createHash('sha256').update(value).digest('base64');
 const sorted = (_key: string, value: unknown) => value && typeof value === 'object' && !Array.isArray(value)
@@ -139,7 +140,8 @@ const sorted = (_key: string, value: unknown) => value && typeof value === 'obje
 const timeless = (value: string) => value.replace(/\d+(?:[.,]\d+)?\s?(?:ms|s|secs?|seconds?|mins?|minutes?)\b/gi, '').replace(/\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?/g, '');
 
 export function markStep(name: string, params: object, result: string): StepMark {
-  return { call: digest(name + JSON.stringify(params, sorted)), result: digest(timeless(result)), failed: name === 'run_command' && !result.startsWith('Command completed.') };
+  return { call: digest(name + JSON.stringify(params, sorted)), result: digest(timeless(result)), failed: name === 'run_command' && !result.startsWith('Command completed.'),
+    ...(name === 'write_file' || name === 'edit_file' ? { wrote: true as const } : {}) };
 }
 
 /** How many past steps the checks below look at. */
@@ -154,7 +156,20 @@ export function stuckSteps(steps: StepMark[]): string | undefined {
   if (a?.failed && steps.slice(0, -1).some(step => same(step, a))) return 'The same command failed twice in the same way.';
 }
 
+/** Steps in a row without a change before a lead worker is warned. After a warning, as many again end it. */
+export const idleWindow = 8;
+export const idleNote = 'The last ' + idleWindow + ' steps changed no file.';
+
+/**
+ * A worker that should change files but has only looked around for a whole window of steps. Each step was different, so
+ * the checks above see nothing, yet the task isn't moving. The window is shorter than `stepWindow`, so a second time comes before the warning expires. Only for lead workers, whose task is one reviewable change.
+ */
+export function idleSteps(steps: StepMark[]): string | undefined {
+  if (steps.length >= idleWindow && !steps.slice(-idleWindow).some(step => step.wrote)) return idleNote;
+}
+
 export const nudges = {
+  idle: 'You have looked around enough. Make the change your part needs now, or finish and say what is missing.',
   stuck: 'Do not repeat it. Say what you learned from it, then take a different step. If you cannot continue, ask the owner or finish with what is missing.',
   start: 'Begin with the first concrete step toward the goal.',
   goOn: 'Continue toward the goal.',

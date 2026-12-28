@@ -47,9 +47,9 @@ export function planProblem(plan: FleetPlan, slots: number): string | undefined 
  * Lexical validation for a saved outline without a project folder or permission.
  * Only the Fleet lead may let tasks share a folder: it checks each result against the others before combining it.
  */
-export function draftPlanProblem(plan: FleetPlanDraft, slots: number, shareFolders = false): string | undefined {
+export function draftPlanProblem(plan: FleetPlanDraft, slots: number, shareFolders = false, fewest = 2): string | undefined {
   if (!readable(plan.goal, planLimits.goal)) return 'Write one goal on a single line.';
-  if (!Array.isArray(plan.tasks) || !bounded(plan.tasks.length, 2, planLimits.tasks)) return 'Plan 2 to 8 tasks.';
+  if (!Array.isArray(plan.tasks) || !bounded(plan.tasks.length, fewest, planLimits.tasks)) return 'Plan ' + fewest + ' to ' + planLimits.tasks + ' tasks.';
   if (!Number.isInteger(slots) || slots < 1) return 'Wait for Fleet to refresh its capacity.';
   const capacity = Math.min(planLimits.parallel, slots, plan.tasks.length);
   if (!bounded(plan.parallel, 1, capacity)) return capacity === 1 ? 'Fleet can run only one task at a time.' :
