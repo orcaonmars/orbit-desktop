@@ -56,6 +56,14 @@ controls; they do not use a model, capture your screen or move the pointer.
    control back; in Guide or preview it ends the session. A live session ends after 50 steps or
    10 minutes, and the corner shows what is left. Start again to change windows or after changing the display layout.
 
+### Step review contract
+
+A refusal stops the step. Otherwise both the app and the helper classify the exact action: **run** only for a known harmless action, **count** for a reversible change, **key** for an unknown or risky effect. Apply the stricter result. “Ask each step” raises all accepted steps to key. Only a fresh physical F8 press and release confirms the same window, control and proposed action; never accept an approval bit from the pipe.
+
+Treat control names as data. Check the unshortened name and app context before accepting a harmless label; a tab called “Release funds” does not become safe because it is a tab. Treat casing, width, separators and camel-case boundaries consistently; match phrases at word boundaries for spaced languages and within text for Chinese. Hidden, private, ambiguous and invalid targets are refusals, not opportunities to ask for more authority. Waiting or scrolling does not activate a control.
+
+The [risk vocabulary](../src/main/drive/risk-terms-v2.json) groups phrases for money, identity/security, irreversible deletion and external effects. For effectful steps the first three always require physical review at minimum, even in an automatic mode. Existing secure-window exclusions still refuse. The [examples](../test/fixtures/drive-risk-v2.json) use invented screens and never send input.
+
 ### Say "stop"
 
 In **Ask each step**, **Drive** and **Pointer-free**, choose **Stop when I say "stop"** before you start. Windows then listens for that
