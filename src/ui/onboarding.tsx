@@ -321,7 +321,8 @@ export function Onboarding({ connections, onFinish, onSkip }: {
         {error && <p id="onboard-error" className="onboard-status error" role="alert">{error}</p>}
         {!choice && <p className="visually-hidden" role="status">{offers.map(offer => offer.text).join(' ')}</p>}
         {!choice && <Example/>}
-        {!choice && <p className="muted onboard-note">{uiText(en.answers_can_be_wrong_double_check_anything_important)}</p>}
+        {!choice && <p className="muted onboard-note">{uiText(en.answers_can_be_wrong_double_check_anything_important)} <button type="button" className="key-page"
+          onClick={() => void window.orbit.openPrivacy()}>{uiText(en.privacy)}</button></p>}
         <footer className="onboard-footer">
           {choice && <button type="button" className="secondary" disabled={waiting} onClick={() => {
             setChoice(undefined); setConnection(undefined); setKey(''); setModels([]); setTyped(false); clearResult();

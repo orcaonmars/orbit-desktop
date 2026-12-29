@@ -22,6 +22,13 @@ export async function openCrashMail(report: string): Promise<void> {
   await shell.openExternal(crashMailAddress(report));
 }
 
+/** Where Orbit's privacy page lives. Fixed here, so no page, model or phone can choose it. */
+export const privacyPage = 'https://github.com/orcaonmars/orbit-desktop/blob/main/PRIVACY.md';
+
+export async function openPrivacyPage(): Promise<void> {
+  await openWebPage(privacyPage);
+}
+
 /** An address that is not a web page. It takes no argument, so no page, model or phone can choose it. */
 export async function openMicrophoneSettings(): Promise<void> {
   await shell.openExternal('ms-settings:privacy-microphone');

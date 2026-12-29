@@ -668,6 +668,8 @@ export interface Orbit {
   ollamaPull(): Promise<Reply<OllamaStatus>>;
   ollamaCancel(): Promise<Reply<void>>;
   ollamaDownload(): Promise<Reply<void>>;
+  /** Opens Orbit's privacy page. It takes no address. */
+  openPrivacy(): Promise<Reply<void>>;
   /** Asks in a native dialog that shows the real address, then opens an https link from an answer. */
   openLink(url: string): Promise<Reply<void>>;
   /** Shows the native menu for a message. No value means that it was closed. */

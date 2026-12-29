@@ -373,6 +373,7 @@ if (flow === 'first-run') {
   app.flowProbe.begin();
   replace('ollamaStatus',()=>pc.ollama);
   replace('ollamaDownload',()=>undefined);
+  replace('openPrivacy',()=>undefined);
   replace('ollamaPull',()=>(pc.ollama={state:'running',models:['llama3.2:3b']}));
   replace('ollamaCancel',()=>undefined);
   replace('cloudModel',()=>false);

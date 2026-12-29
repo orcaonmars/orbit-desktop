@@ -2808,3 +2808,4 @@ export const recap_count_stopped = "{0} stopped";
 export const recap_count_working = "{0} still working";
 export const recap_minutes = "{0} min";
 export const recap_hours = "{0} h {1} min";
+export const privacy = "Privacy";

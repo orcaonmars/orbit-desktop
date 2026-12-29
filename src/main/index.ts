@@ -30,7 +30,7 @@ import { countWork, runStep } from './run-step';
 import { goalLength, goalReached } from '../goal';
 import { continuationFor, continuationLimit, continuityOptions, instructionFor, lastGoal, stallRetries, stalledNudge, stripStatus, StallWatch, pauseFor } from './continuity';
 import { answerLink } from '../answer-links';
-import { openCrashMail, openMicrophoneSettings, openWebPage } from './open-external';
+import { openCrashMail, openMicrophoneSettings, openPrivacyPage, openWebPage } from './open-external';
 import { trustedSender } from './trusted-sender';
 import { isCloudModel } from '../cloud-model';
 import { isLocalProvider, defaultContinuity, diagramLimit, keyPages, maxDraftPhotos, recommendedOllamaModel, stillClosing } from '../shared';
@@ -2351,6 +2351,9 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     if (!fixtureMode && window?.isFocused()) return openWebPage(ollamaDownloadUrl(process.platform));
   });
   channel('openLink', askToOpen, 'either');
+  channel('openPrivacy', () => {
+    if (!fixtureMode && window?.isFocused()) return openPrivacyPage();
+  });
   channel('messageMenu', request => new Promise<MessageMenuChoice | undefined>(resolve => {
     if (!window || fixtureMode) { resolve(undefined); return; }
     // The menu closes just before its item is chosen, so an empty close answers a moment later.

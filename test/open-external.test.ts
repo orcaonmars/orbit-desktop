@@ -68,3 +68,11 @@ it('opens external addresses only through these helpers, and links in answers on
   expect(link).toMatch(/dialog\.showMessageBox\([\s\S]*defaultId: 0, cancelId: 0[\s\S]*if \(result\.response === 1\) await openWebPage\(address\);/);
   expect(link.match(/openWebPage/g)).toHaveLength(1);
 });
+
+it('opens the one fixed privacy page', async () => {
+  const { openPrivacyPage, privacyPage } = await import('../src/main/open-external');
+  expect(webAddress(privacyPage)).toBe(privacyPage);
+  expect(new URL(privacyPage).pathname.endsWith('/PRIVACY.md')).toBe(true);
+  await openPrivacyPage();
+  expect(openExternal.mock.calls).toEqual([[privacyPage]]);
+});
