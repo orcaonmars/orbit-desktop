@@ -7,6 +7,8 @@ In **Settings > Screen and voice control > Advanced**, find **Check Drive setup*
 without capture, input or a provider request. For an online model check, use **Test model**
 in Settings.
 
+For an optional second risk check, first [disable cloud features in Ollama](https://docs.ollama.com/faq), restart it, and verify its offline setting. Set `ORBIT_DRIVE_REVIEW_OFFLINE=1` to confirm this setup and `ORBIT_DRIVE_REVIEW_MODEL` to an installed model before opening Orbit. Disabled by default. Orbit checks the model's declared local format; a loopback server could still forward requests, so use only a trusted offline installation. Only structural control facts are sent to 127.0.0.1:11434, never labels, pictures, typed text or goals. Missing metadata, incomplete replies or errors require F8.
+
 ## Open Drive quickly on Windows
 
 In Drive's **Advanced** settings, under **Windows tray and shortcut**, choose either the tray menu or **Ctrl + Alt + Shift + D**.
