@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { chmod, mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -441,17 +441,22 @@ it('puts every file back when Git stops halfway', async () => {
   await commit('src/z.md', 'old z\n');
   const env = await finish({ src: async place => { await writeFile(place('a.md'), 'new a\n'); await writeFile(place('z.md'), 'new z\n'); await writeFile(place('new.md'), 'new\n'); await rm(place('gone.md')); } });
   await apply(env);
-  // A stand-in for a full disk or a file another program holds: Git can't write the last file, and has written the others by then.
-  await writeFile(join(root, '.git', 'info', 'attributes'), 'z.md filter=held\n');
-  git('config', 'filter.held.clean', 'cat');
-  git('config', 'filter.held.smudge', 'false');
-  git('config', 'filter.held.required', 'true');
+  // Make the index stat unambiguous on filesystems with coarse timestamps.
+  await utimes(join(root, 'src', 'z.md'), 1, 1);
+  git('update-index', '--refresh');
   const before = state(), review = await env.review();
+  // An unavailable required filter stops Git at the last write, without running a program.
+  const attrs = join(root, '.git', 'info', 'attributes');
+  await writeFile(attrs, 'z.md filter=held\n');
+  git('config', 'filter.held.smudge', 'echo called > ../smudge.ran; exit 1');
+  git('config', 'filter.held.required', 'true');
   // Putting that one file back needs the same broken step, so it is named instead.
   await expect(env.engine.undo(review.id, yes)).rejects.toThrow('Git stopped partway. Your branch is as it was, but check these files: src/z.md.');
   expect([await read('src/a.md'), await read('src/new.md'), existsSync(join(root, 'src/gone.md'))]).toEqual(['new a\n', 'new\n', false]);
   expect(env.run()).toMatchObject({ canUndo: true });
-  git('config', 'filter.held.smudge', 'cat');
+  expect(existsSync(join(root, '..', 'smudge.ran'))).toBe(false);
+  expect(existsSync(join(root, 'src', 'z.md'))).toBe(false);
+  await rm(attrs);
   git('checkout', '--', 'src/z.md');
   expect(state()).toEqual(before);
   await undone(env);

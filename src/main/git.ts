@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { lstat, readlink } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { linkOnTheWay, readInside } from './links';
+import { protectedGit } from './git-policy';
 import { isSecret } from './workspace';
 import type { GitChange, GitChanges, WorkspaceChange } from '../shared';
 
@@ -9,24 +10,34 @@ import type { GitChange, GitChanges, WorkspaceChange } from '../shared';
 const diffLimit = 512 * 1024;
 const maxFiles = 500;
 
-type Run = (args: string[], options?: { timeout?: number }) => Promise<string>;
+type Run = (args: string[], options?: { timeout?: number; remote?: boolean }) => Promise<string>;
 
-/**
- * Git in a task folder, without a shell. Status and diffs never run repository code: fsmonitor is
- * turned off and no external diff or text conversion is used. A commit runs the repository's own
- * hooks, like any commit the owner makes.
- */
+/** Keep the owner's identity and PATH, never inherited repository, index or program overrides. */
+function gitEnvironment(remote: boolean) {
+  const env: NodeJS.ProcessEnv = {};
+  for (const key of ['PATH', 'SystemRoot', 'TEMP', 'TMP', 'HOME', 'USERPROFILE', 'XDG_CONFIG_HOME', 'APPDATA', 'LOCALAPPDATA']) {
+    env[key] = process.env[key];
+  }
+  // Only the reviewed remote flow uses the owner's SSH transport. It takes precedence over repository config.
+  if (remote) {
+    env.GIT_SSH_COMMAND = process.env.GIT_SSH_COMMAND || 'ssh';
+    env.GIT_SSH_VARIANT = process.env.GIT_SSH_VARIANT;
+    env.SSH_AUTH_SOCK = process.env.SSH_AUTH_SOCK;
+  }
+  return { ...env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1',
+    GIT_ALLOW_PROTOCOL: remote ? 'https:ssh' : '', LC_ALL: 'C' };
+}
+
 export function gitIn(directory: string): Run {
-  return (args, { timeout = 15_000 } = {}) => new Promise((resolve, reject) => {
-    execFile('git', ['-c', 'core.fsmonitor=false', '-c', 'core.quotepath=false', '-c', 'color.ui=false', ...args], {
-      cwd: directory, timeout, windowsHide: true, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8',
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', GIT_PAGER: 'cat', LC_ALL: 'C' },
+  return (args, { timeout = 15_000, remote = false } = {}) => protectedGit(argv => new Promise((resolve, reject) => {
+    execFile('git', ['-C', directory, '-c', 'core.quotepath=false', '-c', 'color.ui=false', ...argv], {
+      timeout, windowsHide: true, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8', env: gitEnvironment(remote),
     }, (error, stdout, stderr) => {
       if (!error) return resolve(stdout);
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return reject(new Error('Install Git to see and commit changes here.'));
       reject(Object.assign(new Error(gitMessage(String(stderr || error.message)), { cause: String(stderr) }), { git: true }));
     });
-  });
+  }), args, directory);
 }
 
 /** Plain words for the git failures an owner can fix. */

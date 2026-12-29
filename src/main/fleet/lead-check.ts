@@ -1,6 +1,7 @@
 import { rm } from 'node:fs/promises';
 import { leadLimits, type LeadCheckStep } from '../../fleet-lead';
 import { gitIn } from '../git';
+import { checkCopy } from '../git-worktree';
 import { removeFolder } from '../links';
 import { criticalEditReason } from './edit-review-policy';
 import { prepareSandbox } from '../sandbox';
@@ -94,6 +95,7 @@ export async function suggestChecks(folder: string, commit: string): Promise<str
 /** A full checkout of one commit, outside the project. No branch points at it and no hook runs. */
 export async function openCheckCopy(folder: string, commit: string, root: string) {
   await gitIn(folder)(['-c', 'core.hooksPath=/dev/null', 'worktree', 'add', '--quiet', '--detach', root, commit], { timeout: 120_000 });
+  await checkCopy(root);
 }
 
 export async function removeCheckCopy(folder: string, root: string) {

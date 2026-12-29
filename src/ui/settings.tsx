@@ -17,6 +17,7 @@ import { ArchivedChats, Memory, Personal } from './personal';
 import { ProfileSettings } from './profiles';
 import { Icon } from './visuals';
 import { Advanced } from './advanced';
+import { OpenSourceLicenses } from './licenses';
 import { normalizeBaseUrl } from '../base-url';
 import { quickConflict, quickDefault, quickKeys, snipKeys, type QuickOptions } from '../quick-ask';
 import { connectionTestMessage, connectionTestSuccess, shortcutMessage } from '../friendly-error';
@@ -444,6 +445,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
         </div>
         {openWhatsNew && <button type="button" className="secondary whats-new-reopen" onClick={openWhatsNew}>{uiText(en.what_s_new)}</button>}
         <button type="button" className="secondary" onClick={() => void window.orbit.openPrivacy()}>{uiText(en.privacy)}</button>
+        <OpenSourceLicenses/>
       </section>
       </div>
       </div>

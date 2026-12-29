@@ -31,7 +31,13 @@ is never offered for the whole project. **Full access** keeps the network on, an
 The project's `.git` and `.orbit` are locked for commands at every permission level: they can be read, but not
 changed, moved or deleted, and no approval lifts that. The same goes for trusted hooks and for Fleet workers. You commit
 from the Changes panel or in your own terminal. A repository that a command creates is locked from the next command on,
-and one nested deeper in the project isn't locked.
+and one nested deeper in a regular project isn't locked. Fleet refuses nested repositories in worker copies, including
+ignored and bare repositories. The worker's Git pointer and its records in the main project stay locked.
+
+Orbit's own Git operations disable project hooks, file monitors, external diffs, conversion filters and repository
+SSH and credential commands. If a required filter cannot run, use your terminal to review the file before committing it.
+Only the pull request flow enables HTTPS and SSH for its Git transfers. Commands you explicitly run follow the
+sandbox rules above.
 
 Know the limits of this:
 

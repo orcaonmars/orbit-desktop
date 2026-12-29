@@ -6,6 +6,7 @@ const { once } = require('node:events');
 const { readFileSync, realpathSync } = require('node:fs');
 const { mkdir, readFile, writeFile } = require('node:fs/promises');
 const { join } = require('node:path');
+const settings = require('../src/main/git-settings.json');
 
 const marker = 'ORBIT_TEST_RESOLUTION_REF_WRITTEN';
 const oid = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
@@ -35,10 +36,9 @@ function ownerDigest(folder, job) {
 // Every other invocation, including a failed Git update, completes unchanged.
 function holdResolutionReceipt(execFile, folder, job, onPublished) {
   assert.match(job, jobId);
-  const fixed = ['--no-replace-objects', '-C', folder,
-    '--git-dir=' + join(folder, '.git'), '--work-tree=' + folder,
-    '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'protocol.allow=never',
-    '-c', 'submodule.recurse=false', '-c', 'core.sparseCheckout=false', '-c', 'core.longpaths=true',
+  const fixed = ['-C', folder, '--git-dir=' + join(folder, '.git'), '--work-tree=' + folder,
+    '-c', 'core.sparseCheckout=false', '-c', 'core.longpaths=true', '--no-pager', '--no-replace-objects',
+    ...settings.flatMap(value => ['-c', value]),
     'update-ref', '--no-deref', 'refs/orbit/resolutions/' + job];
   let seen = false;
   return function (file, args, options, callback) {

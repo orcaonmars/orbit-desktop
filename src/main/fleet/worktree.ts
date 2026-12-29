@@ -2,6 +2,7 @@ import { lstat, mkdir, realpath, rename, rm } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import type { FleetWorktree } from '../../fleet-types';
 import { gitIn } from '../git';
+import { checkCopy, linkedCopy } from '../git-worktree';
 import { inPlace, linkOnTheWay, outsideLink, removeFolder } from '../links';
 
 /** Lowercase words joined by dashes, short enough for a branch name. */
@@ -52,11 +53,9 @@ export async function createWorktree(source: string, userData: string, taskId: s
     await finishWorktree(worktree, title, 'discard', git).catch(() => undefined);
     throw new Error(outsideLink(link));
   }
+  await checkCopy(root);
   return { worktree, directory: prefix ? join(root, ...prefix.split('/').filter(Boolean)) : root };
 }
-
-/** A task can write hooks into its own copy. Git must not run those when nobody asked for a commit or when a copy comes back. */
-const withoutHooks = (root: string) => ['-c', 'core.hooksPath=' + join(dirname(root), '.no-hooks')];
 
 /** What a build or an install makes again. Any other file Git ignores would be lost with the folder. */
 const madeAgain = new Set(['node_modules', 'dist', 'build', 'out', 'target', 'coverage', '.gradle', '.venv', 'venv', '__pycache__', '.next', '.cache', '.pytest_cache', '.turbo']);
@@ -83,7 +82,7 @@ export async function restoreWorktree(worktree: FleetWorktree, inner: string, gi
   if (await lstat(worktree.root).then(() => true, () => false)) throw new Error('Another folder is in this copy’s place. Move it, then try again.');
   await mkdir(dirname(worktree.root), { recursive: true });
   await inSource(['worktree', 'prune']);
-  await inSource([...withoutHooks(worktree.root), 'worktree', 'add', '--quiet', worktree.root, worktree.branch], { timeout: 120_000 }).catch(error => {
+  await inSource(['worktree', 'add', '--quiet', worktree.root, worktree.branch], { timeout: 120_000 }).catch(error => {
     if (error instanceof Error && /already (checked out|used by worktree)/.test(String(error.cause))) throw new Error(`${worktree.branch} is open in another folder. Switch that folder to another branch, then try again.`);
     throw error;
   });
@@ -95,6 +94,7 @@ export async function restoreWorktree(worktree: FleetWorktree, inner: string, gi
     await removeFolder(worktree.root);
     throw new Error(problem ?? 'The task’s folder is not on its branch any more, so the copy was not restored.');
   }
+  await checkCopy(worktree.root);
   return directory;
 }
 
@@ -118,6 +118,9 @@ export async function finishWorktree(worktree: FleetWorktree, title: string, mod
   });
   if (exists) {
     try {
+      const link = await linkedCopy(worktree.root);
+      const common = (await inSource(['rev-parse', '--git-common-dir'])).trim();
+      if (!link || relative(link.common, await realpath(resolve(worktree.source, common)))) throw new Error('The copy changed projects.');
       const top = (await inCopy(['rev-parse', '--show-toplevel'])).trim();
       // A link in place of the copy, or a copy without its .git file, can make Git answer for another folder.
       if (!await inPlace(worktree.root) || relative(await realpath(top), await realpath(worktree.root))) throw new Error('Git answered for another folder.');
@@ -128,6 +131,7 @@ export async function finishWorktree(worktree: FleetWorktree, title: string, mod
       exists = false;
     }
   }
+  if (exists) await checkCopy(worktree.root);
   if (mode === 'keep' && exists) {
     // A program in the copy can switch it to another branch. Saving there would change that branch instead of the task's own.
     const head = await inCopy(['symbolic-ref', '--quiet', 'HEAD']).then(name => name.trim(), error => { if (error instanceof Error && 'git' in error) return ''; throw error; });
@@ -144,7 +148,7 @@ export async function finishWorktree(worktree: FleetWorktree, title: string, mod
         await inCopy(['reset', '--quiet']);
         throw new Error(outsideLink(late));
       }
-      await inCopy([...(unasked ? [...withoutHooks(worktree.root), '-c', 'commit.gpgsign=false'] : []), 'commit', '--quiet', '-m', 'Work from the Orbit task "' + title.replace(/["\s]+/g, ' ').trim() + '"'], { timeout: 120_000 });
+      await inCopy(['commit', '--quiet', '-m', 'Work from the Orbit task "' + title.replace(/["\s]+/g, ' ').trim() + '"'], { timeout: 120_000 });
       committed = true;
     }
   }

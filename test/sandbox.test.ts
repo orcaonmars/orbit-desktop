@@ -19,6 +19,12 @@ describe('sandbox launcher', () => {
     expect(() => launcherScript('')).toThrow('verified workspace');
   });
 
+  it('never opens Git metadata or a linked copy index as a writable task folder', () => {
+    for (const dir of ['D:\\Project\\.git', 'D:\\Project\\.GIT\\worktrees\\copy']) {
+      expect(sandboxFolderProblem(dir, { programFiles: [] })).toBeTruthy();
+    }
+  });
+
   it('starts the command at low integrity and keeps it out of the visible script', () => {
     const sandboxSid = workspaceSid('1:20');
     const script = launcherScript(sandboxSid);
@@ -236,6 +242,34 @@ describe.runIf(process.platform === 'win32')('sandboxed commands', () => {
     await rm(path.join(work, '.git'), { recursive: true, force: true });
     await writeFile(path.join(work, '.git'), 'gitdir: elsewhere\n');
     expect(await attack('link', 'link removal')).toMatch(/link E(?:PERM|ACCES)[\s\S]*link removal E(?:PERM|ACCES)/);
+  }, 120_000);
+
+  it('protects a worker pointer and the main repository’s worktree records, including from a scoped task', async () => {
+    const project = path.join(base, 'project'), work = path.join(base, 'worker');
+    await mkdir(project);
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Orbit', '-c', 'user.email=orbit@example.com',
+      ...args], { cwd: project, windowsHide: true, encoding: 'utf8' });
+    git('init', '-q');
+    git('commit', '--allow-empty', '-qm', 'Start');
+    git('worktree', 'add', '-q', '--detach', work);
+    await mkdir(path.join(work, 'scope'));
+    const admin = path.join(project, '.git', 'worktrees', 'worker');
+    const files = [path.join(work, '.git'), path.join(project, '.git', 'config'), path.join(admin, 'HEAD'), path.join(admin, 'index')];
+    const script = path.join(work, 'probe.cjs');
+    await writeFile(script, [
+      'const fs = require("node:fs");',
+      'for (const file of ' + JSON.stringify(files) + ') {',
+      '  fs.accessSync(file);',
+      '  try { fs.closeSync(fs.openSync(file, "r+")); console.log("writable"); } catch (error) { console.log(error.code); }',
+      '}',
+    ].join('\n'));
+    for (const dir of [work, path.join(work, 'scope')]) {
+      const sandbox = await prepareSandbox(path.join(base, 'data'), dir);
+      const command = dir === work ? 'node probe.cjs' : 'node ../probe.cjs';
+      const result = await runShellCommand(dir, command, new AbortController().signal, () => undefined, 60_000, 65_536, sandbox);
+      expect(result.output).not.toContain('writable');
+      expect(result.output.match(/E(?:PERM|ACCES)/g), result.output).toHaveLength(files.length);
+    }
   }, 120_000);
 
   it('lets Node start programs and read them, so test runners work', async () => {
