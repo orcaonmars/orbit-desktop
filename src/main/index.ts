@@ -24,7 +24,7 @@ import { draftSlot } from '../draft-cache';
 import { createShellWindow } from './window-material';
 import { contextMenu, messageMenu, messageMenuRequest, pictureInAddress } from './context-menu';
 import { checkConversation, checkKeyboard, checkNarrowApproval, largeChat, measureLargeChat, namedButtons, waitFor } from './polish-fixture';
-import { changeQueue, nextFollowUp, PhoneQueue, queueFromPhone, restoreFollowUps, returnFollowUp, sentByHand, takeFollowUp } from './follow-ups';
+import { nextFollowUp, PhoneQueue, saveQueueChange, restoreFollowUps, returnFollowUp, sentByHand, takeFollowUp } from './follow-ups';
 import { restartNote, retryDelayMs } from '../continuity-status';
 import { countWork, runStep } from './run-step';
 import { goalLength, goalReached } from '../goal';
@@ -1658,10 +1658,9 @@ async function startBridge() {
     },
     send: (thread, text) => fromPhone(thread, 'message', () => sendMessage(thread, text)),
     async queue(thread, text) {
-      queueFromPhone(thread, text);
+      await saveQueueChange(thread, 'phone', text, persist);
       phoneQueue.watch();
       publishThread(thread);
-      await persist();
     },
     act: (thread, revision) => fromPhone(thread, 'plan', () => startAct(thread, revision)),
     decide: (thread, step, approved, note, confirmRisk) => fromPhone(thread, approved ? 'approved' : 'rejected', () => decideTool(thread, step, approved, note, confirmRisk)),
@@ -2732,9 +2731,9 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('changeQueue', async (id, change, value) => {
     const thread = findThread(id);
     if (!queueChanges.includes(change as QueueChange)) throw new Error('Invalid input.');
-    // Both in one go, so no step can take the text between the two.
-    if (changeQueue(thread, change as QueueChange, expectText(value, 64_000)) && (streams.has(thread.id) || commands.has(thread.id))) stopTask(thread.id);
-    await persist();
+    await saveQueueChange(thread, change as QueueChange, expectText(value, 64_000), persist, () => {
+      if (streams.has(thread.id) || commands.has(thread.id)) stopTask(thread.id);
+    });
     return queueOf(thread);
   });
   channel('returnQueued', async (id, value, draft) => {

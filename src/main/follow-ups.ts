@@ -54,6 +54,36 @@ export function changeQueue(thread: Thread, change: QueueChange, text: string): 
   return change === 'add-now';
 }
 
+const writes = new WeakMap<Thread, Promise<void>>();
+
+/** Queue writes in one chat share a save order. A rejected addition goes back to its sender, never to the next task step. */
+export async function saveQueueChange(thread: Thread, change: QueueChange | 'phone', text: string, save: () => Promise<void>, stop?: () => void) {
+  const previous = writes.get(thread);
+  const write = async () => {
+    if (previous) await previous.catch(() => undefined);
+    const phone = thread.queuedByPhone;
+    const interrupt = change === 'phone' ? queueFromPhone(thread, text) : changeQueue(thread, change, text);
+    try {
+      if (interrupt) stop?.();
+      await save();
+    } catch (error) {
+      // An earlier row may have been delivered during the write. Undo only the addition at its end of the queue.
+      const rows = waiting(thread), front = change === 'add-now';
+      if ((front || change === 'add' || change === 'phone') && rows.at(front ? 0 : -1) === text.trim()) {
+        thread.queuedByPhone = phone;
+        setQueue(thread, front ? rows.slice(1) : rows.slice(0, -1));
+        // A save from another chat may already have taken a snapshot of the rejected row.
+        await save().catch(() => undefined);
+      }
+      throw error;
+    }
+  };
+  const pending = write();
+  writes.set(thread, pending);
+  try { await pending; }
+  finally { if (writes.get(thread) === pending) writes.delete(thread); }
+}
+
 /** A message from a paired phone waits in the same queue as the ones typed here. */
 export function queueFromPhone(thread: Thread, text: string) {
   changeQueue(thread, 'add', text);
@@ -80,6 +110,7 @@ export class PhoneQueue {
     for (const id of this.#rested.keys()) if (!waiting.some(thread => thread.id === id)) this.#rested.delete(id);
     if (!waiting.length) { clearInterval(this.#timer); this.#timer = undefined; return; }
     for (const thread of waiting) {
+      if (writes.has(thread)) { this.#rested.delete(thread.id); continue; }
       const next = thread.queued![0]!, last = thread.messages.at(-1);
       const rests = !thread.queueHeld && last?.role === 'assistant' && last.status === 'done' && !this.deps.busy(thread)
         && !thread.steps?.some(step => step.status === 'pending' || step.status === 'running');
@@ -94,6 +125,7 @@ export class PhoneQueue {
 
 /** The follow-up a running task can take before its next step: after a finished step, and never one that failed to send. */
 export function nextFollowUp(thread: Thread) {
+  if (writes.has(thread)) return;
   const next = thread.queued?.[0];
   return thread.messages.at(-1)?.role === 'tool' && !thread.queueHeld ? next : undefined;
 }
