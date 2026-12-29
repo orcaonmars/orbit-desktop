@@ -2,6 +2,8 @@ import { describe, parseAction, type Action, type ViewCommand } from './planner'
 import { isEditor, type DriveKind } from '../../drive-types';
 import type { Control, Reading } from './screen';
 import words from './gate-words.json';
+import riskTerms from './risk-terms-v2.json';
+import { instructs } from './consequence';
 
 /**
  * What a step needs before it runs. `run`: nothing, because it changes nothing. `count`: a short countdown the owner
@@ -32,6 +34,17 @@ function readings(label: string) {
 }
 // Latin, Greek and Cyrillic names are compared word by word. Other scripts often have no spaces, so any place counts.
 const spaced = /[a-zÀ-ɏͰ-ԯḀ-῿]/;
+// Match phrases, not bare English substrings ("wallet" is not "wall"). CJK names do not require spaces.
+const prepareTerms = (list: string[]) => list.map(term => {
+  const name = tokens(bare(term));
+  return spaced.test(name) ? { phrase: ' ' + name + ' ' } : { compact: name.replaceAll(' ', '') };
+});
+const sensitiveTerms = prepareTerms([...riskTerms.payment, ...riskTerms.identity, ...riskTerms.permanent]);
+const effectTerms = [...sensitiveTerms, ...prepareTerms(riskTerms.external)];
+function hasTerm(names: string[], terms: typeof sensitiveTerms) {
+  return names.some(name => terms.some(term => term.phrase !== undefined
+    ? (' ' + name + ' ').includes(term.phrase) : name.replaceAll(' ', '').includes(term.compact!)));
+}
 const floor = words.floor.map(entry => {
   const text = tokens(bare(entry));
   if (!spaced.test(text)) return { anywhere: text.replaceAll(' ', '') };
@@ -46,6 +59,7 @@ const floor = words.floor.map(entry => {
 export function onFloor(kind: DriveKind, label: string) {
   if (/\p{Sc}/u.test(label)) return true;
   const names = readings(label);
+  if (hasTerm(names, effectTerms)) return true;
   if (names.some(name => floor.some(entry => entry.whole !== undefined ? name === entry.whole
     : entry.part !== undefined ? (' ' + name + ' ').includes(entry.part) : name.replaceAll(' ', '').includes(entry.anywhere!)))) return true;
   // Text fields often have no name, or a long one. Typing into one still counts down.
@@ -64,12 +78,20 @@ function isPlain(label: string) {
 }
 
 /** Whether a click on this control can run without a confirmation in Drive mode. Matches Automatic in Hands.cs. */
-export function autoClick(app: string, target: Control) {
+function navigationClick(app: string, target: Control) {
   const label = target.label.toLowerCase();
   if (app === 'Calculator' && target.kind === 'button' && arithmetic.has(target.label)) return true;
   if (target.kind === 'button' && moves.has(label)) return true;
-  if (riskyLabel.test(label) || target.guarded || onFloor(target.kind, target.label)) return false;
+  if (riskyLabel.test(label)) return false;
   return target.kind === 'tab' || target.kind === 'tree item';
+}
+
+function guarded(app: string, target: Control) {
+  return target.guarded || onFloor(target.kind, target.label) || hasTerm(readings(app), sensitiveTerms);
+}
+
+export function autoClick(app: string, target: Control) {
+  return !guarded(app, target) && navigationClick(app, target);
 }
 
 const tabPrograms = new Set(words.tabPrograms), zoomPrograms = new Set(words.zoomPrograms);
@@ -78,9 +100,10 @@ export function viewAllowed({ exe }: Reading, name: ViewCommand) {
   return (name.endsWith('-tab') ? tabPrograms : zoomPrograms).has(exe.toLowerCase().replace(/\.exe$/, ''));
 }
 
+/** Called after the guard layer; control kind alone is never a grant. */
 function clickLevel(app: string, target: Control): Level {
-  if (autoClick(app, target)) return 'run';
-  if (target.guarded || onFloor(target.kind, target.label) || target.kind === 'document') return 'key';
+  if (navigationClick(app, target)) return 'run';
+  if (target.kind === 'document') return 'key';
   if (target.kind === 'button' || target.kind === 'menu item' || target.kind === 'link') return isPlain(target.label) ? 'count' : 'key';
   return 'count';
 }
@@ -98,14 +121,17 @@ export function review(reading: Reading, action: Action, askEach: boolean): { li
   const matches = reading.controls.filter(c => c.id === action.id);
   const target = matches[0];
   if (matches.length !== 1 || !target || target.hidden
-      || /password|secret|credential|token|passcode/i.test(target.label)) return refuse();
+      || instructs(target.label) || /password|secret|credential|token|passcode/i.test(bare(target.label))) return refuse();
   const editor = isEditor(target) && target.focused;
   if ((action.op === 'type' || action.op === 'press') && !editor) return refuse();
   const summary = reading.app + ' · ' + target.label + ' · ' + line;
   // Scrolling and moving the caret change nothing. Enter can send or submit, so it always waits for F8.
   if (action.op === 'scroll') return result('run', summary);
-  if (action.op === 'press') return result(action.key === 'Enter' ? 'key' : navigationKeys.has(action.key) ? 'run' : 'count', summary);
-  if (action.op === 'type') return result(target.guarded || onFloor(target.kind, target.label) ? 'key' : 'count', summary);
+  if (action.op === 'press' && navigationKeys.has(action.key)) return result('run', summary);
+  // The foreground context and full native name can only raise the requirement.
+  if (guarded(reading.app, target)) return result('key', summary);
+  if (action.op === 'press') return result(action.key === 'Enter' ? 'key' : 'count', summary);
+  if (action.op === 'type') return result('count', summary);
   return result(clickLevel(reading.app, target), summary);
 }
 
