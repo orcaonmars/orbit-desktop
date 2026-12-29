@@ -1415,6 +1415,7 @@ const catalog = {
   "{0} of {1}": "{0}/{1}",
   "A step returned nothing, so Orbit restarted the task.": "某一步没有返回内容，Orbit 已重启这个任务。",
   "Waiting for a free key.": "正在等待可用的密钥。",
+  "Something went wrong. Try again.": "出了点问题，请重试。",
   "Something went wrong. Try again, and if it keeps happening, check the details.": "出了点问题，请重试。如果反复出现，请查看详情。",
   "Another app is using the port Orbit needs. Close that app, then try again.": "其他应用占用了 Orbit 所需的端口。请关闭该应用，再重试。",
   "{0} took too long to respond. Try again in a moment.": "{0} 响应超时。请稍后重试。",

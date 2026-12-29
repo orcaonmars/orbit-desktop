@@ -25,3 +25,12 @@ it('shows a friendly error and keeps the raw text behind Details', () => {
   expect(screen).toContain('<summary>Details</summary><div><code>connect ECONNREFUSED 127.0.0.1:1234</code></div></details>');
   expect(renderToStaticMarkup(<ErrorNote error="Prompt saved."/>)).not.toContain('<details');
 });
+
+it('keeps the diagnostic line in Details without exposing stack frames', () => {
+  const screen = renderToStaticMarkup(<ErrorNote error={'net::ERR_INTERNET_DISCONNECTED\r\n    at send (request.js:13:8)\n    at run (reply.js:8:10)'}/>);
+  expect(screen).toContain('Check your connection and try again.');
+  expect(screen).toContain('<code>net::ERR_INTERNET_DISCONNECTED</code>');
+  expect(screen).not.toContain('request.js');
+  expect(screen).not.toContain('reply.js');
+  expect(renderToStaticMarkup(<ErrorNote error={'at send (request.js:13:8)'}/>)).not.toContain('request.js');
+});
