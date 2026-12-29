@@ -25,7 +25,7 @@ export class StallCheck {
   clear() { this.recent.length = 0; }
 }
 
-/** A second, read-only judgment. A planner's 'done' can also mean it is uncertain. */
+/** A second, read-only model judgment with fresh visible evidence, not proof of the underlying app state. */
 export async function confirmDone(connection: Connection, readKey: KeyReader, goal: string, reading: Reading, signal: AbortSignal, current: () => Promise<Reading | undefined>) {
   if (!reading.controls.some(c => !c.hidden && !c.guarded)) return false;
   const key = !isLocalProvider(connection.kind) && connection.keyMask ? await readKey(connection.id, providerBinding(connection)) : undefined;

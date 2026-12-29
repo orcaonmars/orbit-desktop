@@ -203,6 +203,8 @@ export class DriveSession {
       show(state, '', message);
       return message;
     };
+    const stoppedWithReceipt = (reason: string) => end('stopped',
+      reason + (done.length ? ' ' + nativeText('Done before that') + steps() : ''));
     // A pause invalidates the reading, plan and any native F8 review. Stop and
     // the original deadline stay live while we wait for the owner to resume.
     const pause = (native: boolean) => {
@@ -385,10 +387,10 @@ export class DriveSession {
               }), stepSignal));
               check();
               return verified ? end('finished', 'Finished in ' + app + ' after ' + completed.length + (completed.length === 1 ? ' step' : ' steps') + steps())
-                : end('stopped', nativeText('Drive stopped. The window did not confirm the requested result.'));
+                : stoppedWithReceipt(nativeText('Drive stopped. The window did not confirm the requested result.'));
             }
             const fingerprint = stepFingerprint(action, reading);
-            if (stall.repeats(fingerprint)) return end('stopped', nativeText('Drive stopped. The same step kept repeating without visible progress.'));
+            if (stall.repeats(fingerprint)) return stoppedWithReceipt(nativeText('Drive stopped. The same step kept repeating without visible progress.'));
             const direct = !completed.length && fastAction(goal, reading, []);
             question = consequence(action, reading);
             show(step.level === 'key' ? 'confirm' : step.level === 'count' ? 'countdown' : 'running', label, '', pointer);
@@ -426,17 +428,16 @@ export class DriveSession {
       }
     } catch (error) {
       // Do not surface provider responses, native diagnostics, screen text or request contents.
-      if (expired && live) return end('stopped', nativeText('Drive stopped at the {0}-minute limit.', String(minutes)));
-      if (stalled) return end('stopped', nativeText('Drive stopped. No next step or result check arrived within 90 seconds.'));
+      if (expired && live) return stoppedWithReceipt(nativeText('Drive stopped at the {0}-minute limit.', String(minutes)));
+      if (stalled) return stoppedWithReceipt(nativeText('Drive stopped. No next step or result check arrived within 90 seconds.'));
       if (rejected) return end('stopped', 'Step rejected. Drive stopped.');
       if (opening && !signal.aborted) return end('stopped', 'Drive couldn’t open ' + opening + '. Use its exact name from the Start menu.');
       if (asking) return end('stopped', 'Drive didn’t start in ' + asking + '. Nothing was read.');
       if (pointing) return end('stopped', 'Guide dismissed. No input sent.');
       if (error instanceof DeafSession) return end('stopped', 'Drive didn’t start, because Windows couldn’t listen for “stop”. Check the microphone and the speech language, or turn that choice off.');
       if (error instanceof RefusedWindow) return end('stopped', 'Drive is not allowed in ' + error.message + '. Change the app lists in Settings > Screen and voice control.');
-      const before = done.length ? ' Done before that' + steps() : '';
-      return end('stopped', (signal.aborted ? 'Paused or stopped. Start again to continue.'
-        : 'Drive stopped. Check the window behind Orbit and the model.') + before);
+      return stoppedWithReceipt(signal.aborted ? 'Paused or stopped. Start again to continue.'
+        : 'Drive stopped. Check the window behind Orbit and the model.');
     } finally {
       if (source === 'settings') this.timing = timer.summary(done.length);
       this.handleControl = undefined;

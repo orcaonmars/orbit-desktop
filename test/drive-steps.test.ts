@@ -171,7 +171,7 @@ it('stops before a fourth identical attempt even if two views cycle or coordinat
     port.read.mockImplementation(async () => ({ ...reading, controls: reading.controls.map(c => ({ ...c, x: ++sequence })) }));
     const pending = run();
     await vi.advanceTimersByTimeAsync(5000);
-    expect(await pending).toContain('without visible progress');
+    expect(await pending).toMatch(/without visible progress.*Done before that: One/);
     expect(port.execute).toHaveBeenCalledTimes(6);
     expect(views.at(-1)?.state).toBe('stopped');
   } finally { vi.useRealTimers(); }
@@ -220,6 +220,48 @@ it('stops an unanswered plan at 90 seconds and ignores its late action', async (
     expect(port.execute).not.toHaveBeenCalled();
     expect(session.available).toBe(true);
   } finally { vi.useRealTimers(); }
+});
+
+it('reports completed actions when a later plan stalls, and never executes its late proposal', async () => {
+  vi.useFakeTimers();
+  const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected provider call'));
+  try {
+    let release!: (step: Action) => void;
+    const { port } = live([]);
+    const next = vi.fn().mockResolvedValueOnce(click(1)).mockImplementationOnce(() => new Promise<Action>(resolve => { release = resolve; }));
+    const session = new DriveSession(() => port, next);
+    session.enable(true);
+    const pending = session.run({ mode: 'drive', goal: 'Add one and one', vision: false }, local, vi.fn(), vi.fn());
+    await vi.advanceTimersByTimeAsync(250);
+    expect(port.execute).toHaveBeenCalledTimes(1);
+    expect(next).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(await pending).toMatch(/90 seconds.*Done before that: One/);
+    release(click(2));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(port.execute).toHaveBeenCalledTimes(1);
+    expect(session.lastRecord('settings')?.actions).toEqual([{ op: 'click', target: 'One' }]);
+    expect(network).not.toHaveBeenCalled();
+  } finally { network.mockRestore(); vi.useRealTimers(); }
+});
+
+it('reports the first receipt when the next proposal hits the 30-minute limit', async () => {
+  vi.useFakeTimers();
+  const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected provider call'));
+  try {
+    const { port } = live([]), start = Date.now();
+    const next = vi.fn().mockResolvedValueOnce(click(1)).mockResolvedValueOnce(click(2));
+    let displayed = 0;
+    const session = new DriveSession(() => port, next, undefined, undefined,
+      async () => { if (++displayed === 2) vi.setSystemTime(start + 30 * 60_000); });
+    session.enable(true);
+    const pending = session.run({ mode: 'ask', goal: 'Add one and one', vision: false }, local, vi.fn(), vi.fn());
+    await vi.advanceTimersByTimeAsync(251);
+    expect(await pending).toMatch(/30-minute limit.*Done before that: One/);
+    expect(port.execute).toHaveBeenCalledTimes(1);
+    expect(session.lastRecord('settings')?.actions).toEqual([{ op: 'click', target: 'One' }]);
+    expect(network).not.toHaveBeenCalled();
+  } finally { network.mockRestore(); vi.useRealTimers(); }
 });
 
 it('cannot execute a proposal presented at the deadline, even if the timer has not run', async () => {
