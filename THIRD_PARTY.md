@@ -62,7 +62,6 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `@types/katex@0.16.8` | MIT |
 | `@types/mdast@4.0.4` | MIT |
 | `@types/ms@2.1.0` | MIT |
-| `@types/node@24.19.2` | MIT |
 | `@types/node@26.6.12` | MIT |
 | `@types/prismjs@1.26.6` | MIT |
 | `@types/prop-types@15.7.15` | MIT |
@@ -283,7 +282,6 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `trough@2.2.0` | MIT |
 | `tslib@2.8.1` | 0BSD |
 | `typescript@5.9.3` | Apache-2.0 |
-| `undici-types@7.24.6` | MIT |
 | `undici-types@8.9.0` | MIT |
 | `undici@7.30.2` | MIT |
 | `unified@11.0.5` | MIT |
