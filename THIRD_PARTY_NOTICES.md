@@ -14,7 +14,7 @@ Packages added for Orbit Desktop 0.2.0. Versions match the installed npm lockfil
 | `hast-util-from-html-isomorphic@2.0.0` | MIT |
 | `hast-util-from-parse5@8.0.4` | MIT |
 | `hast-util-to-text@4.0.5` | MIT |
-| `katex@0.19.1` | MIT |
+| `katex@0.19.2` | MIT |
 | `mdast-util-math@3.0.0` | MIT |
 | `micromark-extension-math@3.1.0` | MIT |
 | `parse5@8.1.1` | MIT |
@@ -103,7 +103,7 @@ without the packages they need only in Node:
 
 | Package | License |
 | --- | --- |
-| `docx@9.17.0` | MIT |
+| `docx@9.21.0` | MIT |
 | `exceljs@4.4.0` | MIT |
 | `fflate@0.8.4` | MIT |
 | `hast-util-to-html@9.0.7` | MIT |
@@ -116,8 +116,8 @@ Packages an interactive visual can use:
 | Package | License |
 | --- | --- |
 | `@kurkle/color@0.6.6` | MIT |
-| `chart.js@4.6.3` | MIT |
-| `three@0.187.0` | MIT |
+| `chart.js@4.6.4` | MIT |
+| `three@0.188.0` | MIT |
 
 Packages used to draw charts, and to clean every drawing before it is shown. DOMPurify is offered under MPL-2.0 or
 Apache-2.0, and Orbit uses it under Apache-2.0.
