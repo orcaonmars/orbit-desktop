@@ -84,6 +84,8 @@ beforeEach(async () => {
     await writeFile(join(root, dir, 'start.md'), dir + '\n');
   }
   git('add', '.'); git('commit', '--quiet', '-m', 'Start');
+  // Fleet captures the fetcher for its metadata catalog at construction time. Keep that offline too.
+  vi.stubGlobal('fetch', async () => Response.json({ models: [] }));
   service = open(confirmSpend);
   await service.start(); service.lead.picked(root);
 });
@@ -168,8 +170,11 @@ it('ignores an outstanding yes after stopping, and never replays it on restart',
   try {
     await until(() => expect(confirmSpend).toHaveBeenCalledOnce());
     expect(await transcript()).toEqual([]);
-    const stopping = service.lead.stop('owner');
+    let stopped = false;
+    const stopping = service.lead.stop('owner').then(() => { stopped = true; });
     await phase('stopped');
+    // Stop and release the worker before a human answers its obsolete dialog.
+    await vi.waitFor(() => expect(stopped).toBe(true), { timeout: 10_000 });
     allow(true); await stopping;
   } finally { allow(false); }
   await service.dispose();
