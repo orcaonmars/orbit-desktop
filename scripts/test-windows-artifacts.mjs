@@ -1,9 +1,13 @@
 import { strict as assert } from 'node:assert';
-import { createHash } from 'node:crypto';
+import { createHash, createPublicKey, generateKeyPairSync, verify } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { appendFile, link, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { publicUpdateKey } from '../src/main/update-manifest.mts';
+import { signingKey } from './update-feed.mjs';
 import { finalize, windowsPackage } from './windows-artifacts.mjs';
 
 const version = '1.2.3';
@@ -39,6 +43,48 @@ test('receipts match the final installer bytes and only the requested download f
     sums.push(createHash('sha256').update(await readFile(path(name))).digest('hex') + '  ' + name);
   }
   assert.equal(await readFile(path('SHA256SUMS.txt'), 'utf8'), sums.join('\n') + '\n');
+});
+
+test('sign the final bytes before computing receipts and check the public pin', async t => {
+  const { root, path } = await fixture(t);
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+  const encoded = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
+  const testPin = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+  const actualPin = createPublicKey({ key: Buffer.from(publicUpdateKey, 'base64'), type: 'spki', format: 'der' });
+  assert.equal(actualPin.asymmetricKeyType, 'ed25519');
+  assert.throws(() => signingKey(encoded), /does not match/);
+  const key = signingKey(encoded, testPin);
+  await finalize(root, version);
+  const unsigned = await readFile(path('latest.yml'), 'utf8');
+  assert.ok(!unsigned.includes('orbitSignature'));
+  await appendFile(path(setup), ' final bytes');
+  await finalize(root, version, key);
+  const feed = await readFile(path('latest.yml'), 'utf8');
+  const [manifest, signature] = feed.split('orbitSignature: ');
+  const sig = Buffer.from(signature.trim(), 'base64');
+  assert.ok(verify(null, Buffer.from(manifest), publicKey, sig));
+  assert.ok(!verify(null, Buffer.from(unsigned), publicKey, sig));
+  assert.ok(manifest.includes(createHash('sha512').update(await readFile(path(setup))).digest('base64')));
+  const checksum = createHash('sha256').update(feed).digest('hex');
+  assert.ok((await readFile(path('SHA256SUMS.txt'), 'utf8')).includes(checksum + '  latest.yml\n'));
+});
+
+test('the signing command stops before changing receipts on a missing, broken or wrong key', async t => {
+  const { root, path } = await fixture(t);
+  await writeFile(join(root, 'package.json'), JSON.stringify({ version }));
+  await writeFile(path('latest.yml'), 'original');
+  const script = fileURLToPath(new URL('windows-artifacts.mjs', import.meta.url));
+  const other = generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
+  for (const [key, reason] of [['', /Set ORBIT_UPDATE_PRIVATE_KEY/], ['invalid-key', /PKCS#8/], [other, /does not match/]]) {
+    const result = spawnSync(process.execPath, [script, '--sign-update'], {
+      cwd: root, encoding: 'utf8', windowsHide: true, env: { ORBIT_UPDATE_PRIVATE_KEY: key },
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, reason);
+    if (key) assert.ok(!(result.stderr + result.stdout).includes(key));
+    assert.equal(await readFile(path('latest.yml'), 'utf8'), 'original');
+    await assert.rejects(readFile(path('SHA256SUMS.txt')), { code: 'ENOENT' });
+  }
 });
 
 test('a missing or empty download fails before writing any receipts', async t => {

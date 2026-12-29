@@ -10,6 +10,27 @@ const frame = (text: string) => new TextEncoder().encode(
 
 afterEach(() => vi.unstubAllGlobals());
 
+it('keeps the complete prefix without retrying an oversized reply', async () => {
+  const server: Connection = { id: 'size', kind: 'custom', name: 'Local', model: 'demo', url: 'https://fixture.invalid/v1' };
+  for (const size of [1_000_001, 2_000_001]) {
+    for (const prefix of ['', 'First paragraph.']) {
+      const fetch = vi.fn(async () => new Response(new ReadableStream({
+        start(controller) {
+          if (prefix) controller.enqueue(frame(prefix));
+          controller.enqueue(frame('a'.repeat(size)));
+          controller.close();
+        },
+      }), { headers }));
+      vi.stubGlobal('fetch', fetch);
+      const chunks: string[] = [];
+      await expect(streamChat(server, undefined, message, new AbortController().signal, text => chunks.push(text)))
+        .rejects.toThrow('This reply is too long. Ask for a shorter answer or one section at a time.');
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(chunks.join('')).toBe(prefix);
+    }
+  }
+});
+
 for (const kind of httpKinds) {
   const connection: Connection = { id: 'demo', kind, model: 'demo', name: presets[kind].label,
     url: kind === 'custom' ? 'https://fixture.invalid/v1' : presets[kind].url };

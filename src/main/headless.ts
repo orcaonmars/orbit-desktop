@@ -24,7 +24,7 @@ export interface HeadlessArgs {
 export const headlessHelp = [
   'Usage: Orbit --task "<goal>" --model <model> [options]',
   '',
-  'Runs one fleet task without opening a window, using the keys in Task fleet, or else the keys saved in Settings. LM Studio, Ollama and a signed-in ChatGPT CLI need no key.',
+  'Runs one Fleet task without opening a window. It uses keys from Settings > Fleet keys, then saved model connections if needed. LM Studio, Ollama and a signed-in ChatGPT CLI need no key.',
   '',
   '  --model <name>       Model to use, as the provider lists it (optional for codex)',
   '  --provider <name>    openai, anthropic, google, openrouter, mistral, groq, deepseek, custom, lmstudio, ollama, codex or any (default any)',

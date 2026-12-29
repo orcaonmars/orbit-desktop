@@ -3,6 +3,13 @@ import { applyPatch } from 'diff';
 import { describe, expect, it } from 'vitest';
 import { caseDiff, casePrompt, caseSet, examples, languageCases, plan, readModel, rehearse, table, withTable, type Results } from './review-benchmark/benchmark';
 
+function completeRun(): Results {
+  return { format: 1, app: 'fixture', started: '', finished: '', complete: true, maxUsd: 0, rounds: 1,
+    models: [readModel('mistral:fixture@1,1')], cases: caseSet(languageCases),
+    answers: languageCases.flatMap(item => (['good', 'bad'] as const).map(change =>
+      ({ model: 0, case: item.id, change, round: 1, micros: 0 }))) };
+}
+
 describe('the three-language review set', () => {
   it('fixes seven cases per language and keeps answers and examples out of both prompts', () => {
     expect(new Set(languageCases.map(item => item.id)).size).toBe(21);
@@ -32,15 +39,28 @@ describe('the three-language review set', () => {
   });
 
   it('rejects incomplete or duplicated reviews even if the result says it finished', () => {
-    const sample: Results = { format: 1, app: 'fixture', started: '', finished: '', complete: true, maxUsd: 0, rounds: 1,
-      models: [readModel('mistral:fixture@1,1')], cases: caseSet(languageCases),
-      answers: languageCases.flatMap(item => (['good', 'bad'] as const).map(change =>
-        ({ model: 0, case: item.id, change, round: 1, micros: 0 }))) };
+    const sample = completeRun();
     expect(table([sample], languageCases)).toContain('| 42 | 1 |');
     sample.answers.pop();
     expect(() => table([sample], languageCases)).toThrow('every case');
     sample.answers.push(sample.answers[0]);
     expect(() => table([sample], languageCases)).toThrow('duplicated');
+  });
+
+  it('refuses damaged costs and verdicts instead of publishing an inaccurate table', () => {
+    const sample = completeRun();
+    const row = sample.answers[0];
+    for (const broken of [{ micros: undefined }, { micros: '2' }, { micros: -1 }, { micros: 0.5 },
+      { micros: Number.MAX_SAFE_INTEGER + 1 }, { assumed: 'false' }, { verdict: null },
+      { verdict: { accept: 'false', reason: 'lost' } }, { verdict: { accept: false } },
+      { verdict: { accept: false, reason: '', findings: 'lost' } },
+      { verdict: { accept: false, reason: '', findings: [7] } }]) {
+      sample.answers[0] = { ...row, ...broken } as typeof row;
+      expect(() => table([sample], languageCases), JSON.stringify(broken)).toThrow('damaged');
+    }
+    sample.answers[0] = { ...row, micros: Number.MAX_SAFE_INTEGER };
+    sample.answers[1].micros = 1;
+    expect(() => table([sample], languageCases)).toThrow('damaged');
   });
 
   it('runs the offline provider through the scorer and keeps the blank table tied to this case set', async () => {

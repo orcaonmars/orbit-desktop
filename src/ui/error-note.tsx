@@ -8,7 +8,8 @@ import { Details, shortened } from './text';
 export function ErrorNote({ error, name, className = 'error', id }: { error: string; name?: string; className?: string; id?: string }) {
   const { message, detail } = friendlyError(error, name);
   const [short, rest] = shortened(translatedIssue(message, name));
-  const raw = detail && detail !== message ? detail : '';
+  // Keep the diagnostic, without stack frames or their local paths.
+  const raw = detail && detail !== message ? detail.split(/\r?\n\s*at\s/, 1)[0] : '';
   return <><p id={id} className={className} role="alert">{short}</p>
     {(rest || raw) && <Details>{rest && <p>{rest}</p>}{raw && <code>{raw}</code>}</Details>}</>;
 }

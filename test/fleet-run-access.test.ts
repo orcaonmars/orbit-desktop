@@ -211,19 +211,22 @@ describe('with the running service', () => {
     expect(facts.cap).toBeUndefined();
   });
 
-  it('keeps a separate copy where it says, and the project’s own hooks do run for it', async () => {
+  it('keeps the copy where it says without running the project’s working checkout hook', async () => {
     const hook = join(root, '.git', 'hooks', 'post-checkout'), mark = join(root, '.git', 'hook-ran');
     await mkdir(join(root, '.git', 'hooks'), { recursive: true });
     await writeFile(hook, '#!/bin/sh\necho ran > "$(git rev-parse --git-common-dir)/hook-ran"\n');
     await chmod(hook, 0o755);
+    // Positive control. A normal checkout must run this exact hook.
+    git('checkout', '--quiet', '--', 'src/notes.md');
+    expect(existsSync(mark)).toBe(true);
+    await rm(mark);
     const request = { provider: 'lmstudio' as const, model: 'reader-7b', workspace: root, separate: true };
     const facts = service.access({ kind: 'task', ...request });
     answer(() => undefined);
     const task = await service.createTask({ goal: 'Tidy the notes', ...request });
     expect(facts.place).toBe('copy');
     expect(relative(facts.path!, task.workspace!)).toBe(task.id.slice(0, 8));
-    // The panel says that these hooks can run. If this ever stops, that line must go.
-    expect(existsSync(mark)).toBe(true);
+    expect(existsSync(mark)).toBe(false);
     expect(await readFile(join(root, 'src', 'notes.md'), 'utf8')).toBe('first\n');
   }, 60_000);
 

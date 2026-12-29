@@ -188,17 +188,33 @@ export function score(results: Results, model: number, cases: ReviewTask[] = rev
 
 const cell = (text: string) => text.replace(/[|\r\n]+/g, ' ');
 
+/** JSON on disk can contain values the typed runner would never produce. */
+function usableAnswer(answer: Answer) {
+  if (!Number.isSafeInteger(answer?.micros) || answer.micros < 0 ||
+    (answer.assumed !== undefined && answer.assumed !== true) ||
+    (answer.served !== undefined && typeof answer.served !== 'string')) return false;
+  const { verdict } = answer;
+  return verdict === undefined || (typeof verdict?.accept === 'boolean' && typeof verdict.reason === 'string' &&
+    (verdict.findings === undefined || (Array.isArray(verdict.findings) && verdict.findings.every(item => typeof item === 'string'))));
+}
+
 /** One row per model. Results of another case set or of an unfinished run are refused, never mixed in. */
 export function table(files: Results[], cases: ReviewTask[] = reviewCases) {
   const rows = files.flatMap(results => {
     if (results?.format !== 1) throw new Error('This is not a result file of the review benchmark.');
     if (results.cases !== caseSet(cases)) throw new Error('These results are from another version of the cases. Run the benchmark again.');
-    if (!results.complete) throw new Error('This run did not finish, so it gets no table.');
+    if (results.complete !== true) throw new Error('This run did not finish, so it gets no table.');
     // A saved file can lose a row or repeat a verdict. Every clean change must have exactly one matched defect per round.
     const { models, rounds, answers } = results;
-    if (!Number.isInteger(rounds) || rounds < 1 || rounds > 20 || !models.length || answers.length !== models.length * rounds * cases.length * 2) {
+    if (!Number.isInteger(rounds) || rounds < 1 || rounds > 20 || !Array.isArray(models) || !models.length
+        || !Array.isArray(answers) || answers.length !== models.length * rounds * cases.length * 2) {
       throw new Error('The result file does not cover every case and round.');
     }
+    if (typeof results.started !== 'string' || typeof results.app !== 'string' || !answers.every(usableAnswer)
+        || !Number.isSafeInteger(answers.reduce((sum, answer) => sum + answer.micros, 0))) {
+      throw new Error('The saved results are damaged. Run the benchmark again.');
+    }
+    models.forEach(readLeadModel);
     const seen = new Set(answers.map(a => JSON.stringify([a.model, a.case, a.change, a.round])));
     for (const { model, item, change, round } of requests(models, rounds, cases)) {
       if (!seen.has(JSON.stringify([model, item.id, change, round]))) throw new Error('A review is missing or duplicated.');

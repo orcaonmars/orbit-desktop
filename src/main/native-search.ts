@@ -1,4 +1,4 @@
-import { responseReader } from './response-reader';
+import { checkReplySize, responseReader } from './response-reader';
 import type { Connection } from '../shared';
 
 /**
@@ -149,7 +149,7 @@ export async function readEvents(body: ReadableStream<Uint8Array>, read: (data: 
     for (;;) {
       const part = await reader.read();
       buffer += part.done ? decoder.decode() : decoder.decode(part.value, { stream: true });
-      if (buffer.length > 2_000_000) throw new Error('The server sent an oversized streaming frame.');
+      checkReplySize(buffer.length, 2_000_000);
       let separator: RegExpExecArray | null;
       while ((separator = /\r?\n\r?\n/.exec(buffer)) !== null) {
         const done = frame(buffer.slice(0, separator.index).replace(/\r\n/g, '\n'));

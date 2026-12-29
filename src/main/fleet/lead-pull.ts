@@ -8,9 +8,7 @@ import { changedPaths, currentBranch, fileChanges, leadBranch, openPinned, readR
 /** Everything one yes is about. `known` is where the branch stood on GitHub. */
 export interface PreparedPull extends Omit<LeadPullReview, 'id' | 'expires' | 'tested' | 'title' | 'body'> { repos: ProjectRepos; known?: string }
 
-const network = { timeout: 120_000 };
-/** The owner's Git settings and sign-in, but no hooks and only the two kinds of address that Orbit reads. */
-const online = ['-c', 'core.hooksPath=/dev/null', '-c', 'protocol.allow=never', '-c', 'protocol.https.allow=always', '-c', 'protocol.ssh.allow=always'];
+const network = { timeout: 120_000, remote: true };
 const maxFiles = 500, maxCommits = 200;
 const oid = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
 const lines = (text: string) => text.split(/\r?\n/).filter(Boolean);
@@ -21,7 +19,7 @@ const unreachable = (remote: string) => (error: unknown): never => {
 
 async function remoteHeads(folder: string, remote: string, branches: string[]) {
   const refs = branches.map(branch => 'refs/heads/' + branch);
-  const rows = lines(await gitIn(folder)([...online, 'ls-remote', '--heads', '--', remote, ...refs], network).catch(unreachable(remote)));
+  const rows = lines(await gitIn(folder)(['ls-remote', '--heads', '--', remote, ...refs], network).catch(unreachable(remote)));
   return new Map(rows.map(row => row.split('\t')).filter(([commit, ref]) => oid.test(commit) && refs.includes(ref)).map(([commit, ref]) => [ref.slice('refs/heads/'.length), commit]));
 }
 
@@ -55,7 +53,7 @@ export async function preparePull(pin: LeadPin, id: string, tip: string): Promis
   const known = (await remoteHeads(pin.folder, pushRemote, [branch])).get(branch);
   if (known === tip && existing) return { url: existing.url };
   const missing = async (commit: string) => !await git(['cat-file', '-e', commit + '^{commit}']).then(() => true, () => false);
-  if (await missing(from)) await mine([...online, 'fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--no-recurse-submodules', '--refmap=', '--', baseRemote, 'refs/heads/' + base], network).catch(unreachable(baseRemote));
+  if (await missing(from)) await mine(['fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--no-recurse-submodules', '--refmap=', '--', baseRemote, 'refs/heads/' + base], network).catch(unreachable(baseRemote));
   if (known && (await missing(known) || !await git(['merge-base', '--is-ancestor', known, tip]).then(() => true, () => false))) {
     throw new Error('The branch ' + branch + ' on GitHub has other commits. Orbit never overwrites them, so finish this one yourself.');
   }
@@ -99,7 +97,7 @@ export async function publishPull(pin: LeadPin, review: PreparedPull, text: Pull
   const pull: LeadPull = { repo: review.repo, head: shortName(repos.push), branch, commit };
   if (known !== commit) {
     try {
-      await gitIn(pin.folder)([...online, 'push', '--quiet', '--no-verify', '--no-follow-tags', '--no-signed', '--recurse-submodules=no', '--no-force', '--', repos.pushRemote, commit + ':refs/heads/' + branch], network);
+      await gitIn(pin.folder)(['push', '--quiet', '--no-verify', '--no-follow-tags', '--no-signed', '--recurse-submodules=no', '--no-force', '--', repos.pushRemote, commit + ':refs/heads/' + branch], network);
     } catch (error) {
       // The answer can be lost after the branch arrived, so GitHub has the last word.
       const there = await remoteHeads(pin.folder, repos.pushRemote, [branch]).catch(() => undefined);

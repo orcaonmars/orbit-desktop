@@ -16,7 +16,8 @@ const fresh = () => ({firstRun:true, theme:'dark', connections:[], threads:[], p
 const state = fresh();
 const phone = {available:true,enabled:true,listening:true,hosts:['127.0.0.1'],port:19881,devices:[],folders:[]};
 const stats = {calls:[], clipboard:'', network:[], languages:[], phoneCode:'', quickQuestions:[], files:[]};
-const flow = process.argv.find(value => value.startsWith('--flow='))?.slice('--flow='.length);
+const requestedFlow = process.argv.find(value => value.startsWith('--flow='))?.slice('--flow='.length);
+const flow = requestedFlow === 'queue-write' ? 'queue' : requestedFlow;
 if (flow === 'long-chat') {
   state.firstRun = false;
   state.threads = [longChat()];
@@ -50,16 +51,17 @@ if (flow === 'backup-import') {
   ];
 }
 if (flow === 'diagrams') Object.assign(state,fixtureData('dark','canvas-diagram'),{firstRun:false,whatsNew:{available:false,show:false}},{threads:[...visualChats, ...diagramChats(diagramSample)]});
-const paidFlow = ['double-send','create-fails','queue-save-failure','queue-returned','queue'].includes(flow);
+const paidFlow = ['double-send','create-fails','queue-save-failure','queue-pair','queue-returned','queue'].includes(flow);
 let stopReply;
 if (paidFlow) {
   state.firstRun = false;
   state.activeConnection = 'museum';
   state.connections = [{id:'museum',name:'Museum local',kind:'lmstudio',model:'Museum fixture',url:'http://127.0.0.1:1234/v1'}];
 }
-if (['queue-save-failure','queue-returned','queue'].includes(flow)) state.threads = [{id:'tour',title:'Museum tour',updated:1,mode:'chat',connectionId:'museum',model:'Museum fixture',steps:[],
+if (['queue-save-failure','queue-pair','queue-returned','queue'].includes(flow)) state.threads = [{id:'tour',title:'Museum tour',updated:1,mode:'chat',connectionId:'museum',model:'Museum fixture',steps:[],
   ...(flow === 'queue' ? {} : { queued:['Which room has the sundial?'] }),
   messages:[{id:'q',role:'user',text:'Where is the map?'},{id:'a',role:'assistant',text:'The map is by the entrance.',status:'done'}]}];
+if (flow === 'queue-pair') state.threads[0].queued.push('When does the museum close?');
 let releaseCreate;
 const createGate = new Promise(resolve => { releaseCreate = resolve; });
 const first = {id:'import-statue',title:'Statue notes',updatedAtEpochMs:6,
@@ -184,6 +186,12 @@ if (flow === 'plans') {
 if (flow === 'modes') {
   const task = id => state.threads.find(thread => thread.id === id);
   stats.chips = [];
+  let visits = 0;
+  register('files', (_id, deep) => {
+    if (!deep) return {ok:true, value:[]};
+    if (++visits === 1) return {ok:false, error:'EACCES'};
+    return {ok:true, value:visits === 2 ? [] : [{kind:'file',path:'guide.md'}]};
+  });
   handle('gitChanges', () => ({ repository: false, files: [] }));
   handle('setMode', (id, mode) => { stats.chips.push(mode); return Object.assign(task(id), { mode }); });
   handle('setAccess', (id, level) => { stats.chips.push(level); const policy = level === 'edit' ? { edit_file: 'allow', write_file: 'allow' } : {}; return level === 'full' ? task(id) : Object.assign(task(id), { options: { policy } }); });
@@ -213,7 +221,7 @@ if (paidFlow) {
   });
   register('send',async (id,text,options)=>{
     // The model answered, then the chat could not be saved: the request was already paid for.
-    if (flow === 'queue-save-failure') return {ok:false,error:'Orbit could not save the reply.'};
+    if (flow === 'queue-save-failure' || flow === 'queue-pair') return {ok:false,error:'Orbit could not save the reply.'};
     const thread=state.threads.find(t=>t.id===id);
     // A missing connection or folder, or a file that is too large, stops a follow-up before it leaves the queue.
     if (flow === 'queue-returned' && options.fromQueue) return {ok:false,error:'Choose a workspace folder first.'};
@@ -230,8 +238,18 @@ if (paidFlow) {
     await save();
     return {ok:true,value:thread};
   });
+  if (flow === 'queue') register('addFile',async (name,bytes)=>{
+    stats.paste = Buffer.from(bytes).toString();
+    return {ok:true,value:{id:'pasted',kind:'text',name,size:bytes.length,chars:stats.paste.length}};
+  });
   register('stop',async ()=>{stopReply?.(); return {ok:true};});
-  register('changeQueue',async (id,change,value)=>{const thread=state.threads.find(t=>t.id===id); if (changeQueue(thread,change,value)) stopReply?.(); await save(); return {ok:true,value:{queued:thread.queued,queueHeld:thread.queueHeld}};});
+  register('changeQueue',async (id,change,value)=>{
+    if (flow === 'queue-pair' && change === 'hold') await createGate;
+    const thread=state.threads.find(t=>t.id===id);
+    if (changeQueue(thread,change,value)) stopReply?.();
+    await save();
+    return {ok:true,value:{queued:thread.queued,queueHeld:thread.queueHeld}};
+  });
   register('returnQueued',async (id,value,draft)=>{
     if (flow !== 'queue-save-failure') await returnFollowUp(state.threads.find(t=>t.id===id),value,draft,drafts,save,()=>false);
     const {queued,queueHeld}=state.threads.find(t=>t.id===id);
@@ -333,6 +351,11 @@ app.flowProbe = {
     releaseQuickFailure = undefined;
     release();
   },
+  phoneState(connected, enabled = true) {
+    Object.assign(phone.devices[0], { connected, lastSeen: Date.now() - 300000 });
+    Object.assign(phone, { enabled, listening: enabled });
+    window.webContents.send('orbit:phone');
+  },
   acceptDemoOffer(code) {assert.equal(code,phone.offer?.qr);delete phone.offer;delete phone.qr;phone.devices=[{id:'phone-demo',name:'Museum phone',fingerprint:'DEMO',added:1,connected:true}];window.webContents.send('orbit:phone');},
   deliverDemoSnip() {window.webContents.send('orbit:quickSnip',{id:'sample',name:'Museum label.png',type:'image/png',size:demoPng.length});},
 };
@@ -388,6 +411,17 @@ const sceneHost = {
   replace:(name,fn)=>{ ipcMain.removeHandler('orbit:'+name); register(name, async (...args)=>{ try { return {ok:true,value:await fn(...args)}; } catch(error) { return {ok:false,error:error.message}; } }); },
   send:(name,...values)=>window.webContents.send('orbit:'+name,...values),
 };
+if (requestedFlow === 'queue-write') {
+  state.threads.push({ ...state.threads[0], id:'gallery', title:'Gallery notes', messages:[] });
+  sceneHost.replace('changeQueue',async ()=>{
+    await createGate;
+    throw new Error('Orbit could not save the message.');
+  });
+  sceneHost.replace('chatDraft',(slot,text)=>{
+    drafts.setChat(slot,text);
+    stats.draft={slot,text};
+  });
+}
 if (scenes) require('./accessibility-host.cjs')(sceneHost);
 if (flow === 'pictures') require('./pictures-host.cjs').scenes(sceneHost);
 app.enableSandbox();

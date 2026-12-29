@@ -167,6 +167,22 @@ it('goes from a goal to a candidate branch and changes the owner’s branch only
   expect(env.fleet.snapshot().tasks).toHaveLength(0);
 }, 60_000);
 
+it('lets the lead keep a small goal as one task, and says why', async () => {
+  const env = await boot(async request => write(request, 'new.md', 'column\n'), messages => ({ text: isPlan(messages)
+    ? JSON.stringify({ single: 'One small change in one file.', tasks: [{ name: 'Add the receipt column', folder: 'src', after: [], done: ['The column is added'] }] }) : accept }));
+  await env.engine.start(input());
+  await phase(env, 'plan-review');
+  expect(env.asked.filter(isPlan)[0][0].content).toContain('Use one task when the goal is small');
+  expect(env.run().tasks).toHaveLength(1);
+  expect(env.run().log.find(entry => entry.kind === 'plan-drafted')).toMatchObject({ detail: 'One task: One small change in one file.' });
+  await env.engine.approve(env.run().revision, 'owner');
+  await phase(env, 'ready');
+  expect(states(env)).toEqual(['done']);
+  expect(git('show', env.run().branch + ':src/new.md')).toBe('column');
+  // A single task's own review saw everything, so nothing is reviewed twice.
+  expect(env.wholes).toHaveLength(0);
+}, 60_000);
+
 it('asks once more for a plan without a finish line, then tells the worker and the reviewer what done means', async () => {
   const goals: string[] = [];
   let plans = 0;

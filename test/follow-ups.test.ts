@@ -116,6 +116,23 @@ it('keeps a message that could not be sent in front, and only the owner lets it 
   expect(nextFollowUp(thread)).toBeUndefined();
 });
 
+it('does not release an unsent message when another one is moved ahead', async () => {
+  const thread = chat({ queued: ['Failed'] });
+  queueFromPhone(thread, 'Next');
+  changeQueue(thread, 'hold', 'Failed');
+  const after = (await open(disk(thread))).thread;
+  expect(changeQueue(after, 'now', 'Already gone')).toBe(false);
+  expect(() => changeQueue(after, 'now', 'Next')).toThrow('unsent message');
+  expect(() => changeQueue(after, 'add-now', 'New')).toThrow('unsent message');
+  expect(after).toMatchObject({ queued: ['Failed', 'Next'], queueHeld: 'Failed', queuedByPhone: ['Next'] });
+  const send = vi.fn(async () => {});
+  const queue = new PhoneQueue({ threads: () => [after], busy: () => false, send, held: vi.fn() });
+  for (let i = 0; i < 4; i++) queue.check();
+  expect(send).not.toHaveBeenCalled();
+  changeQueue(after, 'remove', 'Failed');
+  expect(changeQueue(after, 'now', 'Next')).toBe(true);
+});
+
 it('sends what a phone queued once the task rests, but not after a stop', async () => {
   const thread = chat();
   queueFromPhone(thread, ' From the phone ');

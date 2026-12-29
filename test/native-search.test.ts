@@ -8,6 +8,17 @@ const body = (text: string) => new ReadableStream<Uint8Array>({ start(controller
 const claude: Connection = { id: 'a', kind: 'anthropic', name: 'Anthropic', url: '', model: 'claude-opus-5-5', webSearch: true, keyMask: '•••' };
 const gemini: Connection = { id: 'g', kind: 'google', name: 'Gemini', url: '', model: 'models/gemini-2.5-flash', webSearch: true, keyMask: '•••' };
 
+it('counts the text and thinking together at the reply limit', async () => {
+  const chunk = (type: string, text: string) => ({ type: 'content_block_delta', delta: { type: type + '_delta', [type]: text } });
+  const full = sse(chunk('thinking', 'a'.repeat(999_999)), chunk('text', 'x'));
+  const result = await consumeNativeStream('anthropic', body(full + sse({ type: 'message_stop' })), () => {});
+  expect(result.content).toBe('x');
+  const shown: string[] = [];
+  await expect(consumeNativeStream('anthropic', body(full + sse(chunk('text', 'y'))), text => shown.push(text)))
+    .rejects.toThrow('Ask for a shorter answer');
+  expect(shown).toEqual(['x']);
+});
+
 const anthropicReply = sse(
   { type: 'message_start', message: { usage: { input_tokens: 900 } } },
   { type: 'content_block_start', index: 0, content_block: { type: 'server_tool_use', id: 's', name: 'web_search', input: {} } },
@@ -58,6 +69,13 @@ describe('native web search', () => {
     expect(deltas.join('')).toBe(result.content);
     expect(result.tokens).toBe(940);
     expect(result.calls).toEqual([]);
+  });
+
+  it('leaves the source list out if it would push the reply over the limit', async () => {
+    const full = anthropicReply.replace('High tide is at 14:10.', 'a'.repeat(1_000_000));
+    const lengths: number[] = [];
+    await expect(consumeNativeStream('anthropic', body(full), text => lengths.push(text.length))).rejects.toThrow('Ask for a shorter answer');
+    expect(lengths).toEqual([1_000_000]);
   });
 
   it('falls back to the searched pages when nothing is cited, and stops on a refusal', async () => {

@@ -84,11 +84,11 @@ Orbit never runs some commands, whatever you, a paired phone, a hook or Full aut
 
 Orbit checks every part of a line, including chained and nested commands. Change the list under **Settings → Commands Orbit never runs**. Add a pattern such as `npm publish` or `* --prod`; it matches from the start of a command, and `*` stands for any text. To remove a default, type `REMOVE`. Orbit then asks every time instead.
 
-Other commands need your yes for that exact command, whatever your permissions say: deleting containers, images or volumes, `kubectl delete`, `DROP` and `TRUNCATE` in a database client, a migration reset, `git clean -fdx` in a separate copy, moving or renaming `.git`, a delete that goes through a folder Orbit can't identify, and anything Orbit can't read. The question says what the command would do and shows it again, with **Cancel** selected. Where nobody can answer, Orbit refuses and says why. That covers Task fleet, scheduled tasks, the command line, hooks, a run's checks and the programs that start tool servers. A task can then continue another way.
+Other commands need your yes for that exact command, whatever your permissions say: deleting containers, images or volumes, `kubectl delete`, `DROP` and `TRUNCATE` in a database client, a migration reset, `git clean -fdx` in a separate copy, moving or renaming `.git`, a delete that goes through a folder Orbit can't identify, and anything Orbit can't read. The question says what the command would do and shows it again, with **Cancel** selected. Where nobody can answer, Orbit refuses and says why. That covers Fleet, scheduled tasks, the command line, hooks, a run's checks and the programs that start tool servers. A task can then continue another way.
 
 This is a safety net, not a sandbox. Orbit reads the command line. It can't see what a script, a build step or a program does once it runs, or what an external tool does with its input. An empty label doesn't mean a command is safe.
 
-Approved PowerShell commands, in Act and in Task fleet, run at Windows' low integrity level. The command and every program it starts can read files, but they can only change, move or delete what is in the task folder and in Orbit's own sandbox temp folder. They can't touch your other files, the registry or other programs. Programs in the sandbox start and read each other as usual, so test runners such as Vitest, Jest and `node --test` work. They get a desktop of their own, so a window a command opens stays out of sight and can't see or type into yours. The first sandboxed command in a folder labels it for the sandbox, which can take a moment in a large project. Temp files and the npm and pip caches go to the sandbox folder; tools that write caches or settings elsewhere may fail. It needs no administrator rights. Commands don't run in a whole drive, your user folder or a Windows folder, as that would open all of it to them; open the project's own folder. Commands can read the project's `.git` and `.orbit` folders but never change them, so commit from the Changes panel or in your own terminal. In **Ask first** and **Auto-edit** the network is off for commands, except when the card says **Network on**; [what that covers](SECURITY.md#tasks-and-input) is in the security notes. If a command fails without the network, the model can ask for it again with the network, and you decide. In Fleet and with Full access the network is on. Trusted project hooks run the same way; the built-in read-only inspections don't need it.
+Approved PowerShell commands, in Act and in Fleet, run at Windows' low integrity level. The command and every program it starts can read files, but they can only change, move or delete what is in the task folder and in Orbit's own sandbox temp folder. They can't touch your other files, the registry or other programs. Programs in the sandbox start and read each other as usual, so test runners such as Vitest, Jest and `node --test` work. They get a desktop of their own, so a window a command opens stays out of sight and can't see or type into yours. The first sandboxed command in a folder labels it for the sandbox, which can take a moment in a large project. Temp files and the npm and pip caches go to the sandbox folder; tools that write caches or settings elsewhere may fail. It needs no administrator rights. Commands don't run in a whole drive, your user folder or a Windows folder, as that would open all of it to them; open the project's own folder. Commands can read the project's `.git` and `.orbit` folders but never change them, so commit from the Changes panel or in your own terminal. In **Ask first** and **Auto-edit** the network is off for commands, except when the card says **Network on**; [what that covers](SECURITY.md#tasks-and-input) is in the security notes. If a command fails without the network, the model can ask for it again with the network, and you decide. In Fleet and with Full access the network is on. Trusted project hooks run the same way; the built-in read-only inspections don't need it.
 
 If your model does not support native tool calls, choose **Text block fallback** in the connection settings.
 
@@ -195,6 +195,8 @@ sync turned on gets the chosen chats.
 ## Task fleet
 
 ### Models for a lead run
+
+The lead keeps a small or closely connected goal as one task, and says why in the decision log. It splits a goal only into parts that can be done and checked on their own.
 
 In the **Lead** tab, open **Worker models** to list up to six models the workers may use. The lead gives each task one of them, with a role, a reason and a rough cost, before anything starts. Pick **Cheapest that works**, **Balanced** or **Best results** to guide it, and set a price ceiling to refuse models above it. Orbit offers the same choices the next time you open that project.
 
@@ -338,9 +340,9 @@ When a run is ready, **Test the combined result** lists build and test commands.
 
 ### Running tasks
 
-Open **Task fleet** in the sidebar to run several long tasks at once. Add API keys for one or more providers (up to 50). Each running task takes one key, so rate limits on one key do not stop the others. A key that is rate limited rests for the time the provider gives, and Orbit moves the task to a free key.
+Open **Task fleet** in the sidebar to run several long tasks at once. In **Settings → Fleet keys**, add up to 50 API keys across providers. Each running task takes one key, so rate limits on one key do not stop the others. A key that is rate limited rests for the time the provider gives, and Orbit moves the task to a free key.
 
-Orbit checks each running task. If it gets no response for two minutes, Orbit cancels the request and retries from the task's checkpoint. If the last replies repeat each other or stop mentioning the goal, Orbit sends a correction. After a few corrections in a row, it stops and asks you to look. It also warns a task that runs the same step three times with the same result, alternates between two steps, or gets the same failure from a command twice. If that happens again, the task stops and waits. In a lead run, that counts as a failed attempt. Tasks are saved after every turn; a task that was running when Orbit closed comes back paused, and you resume it when you are ready.
+Orbit checks each running task. If it gets no response for two minutes, Orbit cancels the request and retries from the task's checkpoint. If the last replies repeat each other or stop mentioning the goal, Orbit sends a correction. After a few corrections in a row, it stops and asks you to look. It also warns a task that runs the same step three times with the same result, alternates between two steps, or gets the same failure from a command twice. A lead worker that may change files is also warned after eight steps in a row that change no file. If that happens again, the task stops and waits. In a lead run, that counts as a failed attempt. Tasks are saved after every turn; a task that was running when Orbit closed comes back paused, and you resume it when you are ready.
 
 Windows encrypts stored keys. On Linux, GNOME Keyring or KWallet [protects them](NATIVE-PACKAGES.md#saved-keys-on-linux). Only a masked value appears in the key list. Choose a folder on the desktop for file tools, or leave it blank for a text task. Folder tasks can ask questions directly on the task card. Automatic mode can apply edits. Every command, including read-only inspections, requires a desktop decision, and Fleet rejects commands flagged as risky.
 
@@ -388,13 +390,13 @@ Its own account pays. Orbit can't measure that, so a spending cap needs a separa
 
 ### Schedules
 
-Set **Repeat** on a new task (every hour, day, weekday or week) and choose **Save schedule**. Each run starts an ordinary fleet task with the same goal, model, folder and time budget, so the budget limits what one run can spend. A run is skipped while the previous one is unfinished. Schedules run while Orbit is open; a run missed in the last 24 hours starts when Orbit opens. The **Schedules** tab shows the next run and the history, with **Run now**, **Turn off** and **Remove**.
+Set **Repeat** on a new task (every hour, day, weekday or week) and choose **Save schedule**. Each run starts a Fleet task with the same goal, model, folder and time budget, so the budget limits what one run can spend. A run is skipped while the previous one is unfinished. Schedules run while Orbit is open; a run missed in the last 24 hours starts when Orbit opens. The **Schedules** tab shows the next run and the history, with **Run now**, **Turn off** and **Remove**.
 
 **Read the same public page each time.** Turn on web pages in Settings. In **New task**, leave the folder empty, pick a specific built-in provider, and select **Read one public page**. Enter its direct HTTPS address. Set **Repeat** if needed. Each run waits at the PC: check the full address and recipient, then choose **Read and share once** or **Decline and stop**. One decision covers one model request, not automatic retries. Nothing opens just because a schedule came due or a paired phone proposed an address.
 
 ### Run a task from a terminal
 
-`Orbit --task "<goal>" --model <name>` runs one fleet task without opening a window, using the Fleet keys in Settings, or the keys of your model connections when there are none, and prints the result. With `--provider lmstudio` or `--provider ollama` it runs on the local server and needs no key. Run it from the folder that holds `Orbit.exe`, or give its full path. It works while the Orbit window is open, and the run is not added to your task list.
+`Orbit --task "<goal>" --model <name>` runs one Fleet task without opening a window, using the Fleet keys in Settings, or the keys of your model connections when there are none, and prints the result. With `--provider lmstudio` or `--provider ollama` it runs on the local server and needs no key. Run it from the folder that holds `Orbit.exe`, or give its full path. It works while the Orbit window is open, and the run is not added to your task list.
 
 ```powershell
 .\Orbit.exe --task "Summarize CHANGELOG.md in five bullets" --model gpt-5-mini --folder . --output summary.md
@@ -430,7 +432,7 @@ Some remote servers ask you to sign in instead of taking a key in a header. When
 
 ## Design references
 
-The stall, continuation and drift handling in the task fleet is adapted from the Task Continuity Agent by orcaonmars (MIT), reimplemented in TypeScript.
+The stall, continuation and drift handling in Fleet is adapted from the Task Continuity Agent by orcaonmars (MIT), reimplemented in TypeScript.
 
 ## License
 

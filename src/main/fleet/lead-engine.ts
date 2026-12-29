@@ -207,7 +207,8 @@ const passedOrFailed = (state: LeadTaskState) => passed(state) || state === 'fai
 export function leadPlannerPrompt(goal: string, folders: string[], correction?: string, models: PricedModel[] = [], preset: LeadPreset = 'balanced', note?: (use: LeadModel) => string, local?: number[], programs: readonly LeadProgram[] = []): LeadMessage[] {
   return [
     { role: 'system', content: [
-      'You lead a small team. Split one software goal into 2 to 8 tasks for separate workers on a Git project.',
+      'You lead a small team. Plan one software goal as 1 to ' + planLimits.tasks + ' tasks for separate workers on a Git project.',
+      'Use one task when the goal is small or its parts depend on each other closely. Split only into parts that can be done and checked on their own; when you keep one task, add "single":"short reason" next to "tasks".',
       'Each worker sees only one folder from the list and edits its own copy. Give tasks different folders when you can.',
       'Two tasks may share a folder only when the work needs it; then make the later one wait for the earlier one.',
       'A task can wait for earlier tasks by number. Workers can read and edit files but cannot run commands.',
@@ -220,6 +221,14 @@ export function leadPlannerPrompt(goal: string, folders: string[], correction?: 
     ].join('\n') },
     { role: 'user', content: 'Goal: ' + goal + (correction ? '\n\nChange the previous plan because: ' + correction : '') + '\n\nFolders:\n' + folders.join('\n') },
   ];
+}
+
+/** Why the lead kept the goal as one task, when it said. */
+function singleReason(text: string) {
+  try {
+    const { single } = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) as { single?: unknown };
+    return typeof single === 'string' ? clean(single, leadLimits.why).replace(/[.\s]+$/, '') : '';
+  } catch { return ''; }
 }
 
 /** A lead request that never left this PC, or that the provider refused without a bill. Sending it later costs nothing twice. */
@@ -725,17 +734,18 @@ export class LeadEngine {
     const readPicks = (text: string, models: PricedModel[]) => readCatalogPicks(text, models, programs);
     const folders = await leadFolders(run.pin.folder, run.pin.commit);
     if (!folders.length) throw new Error('This project needs a committed folder with up to 128 files and 4 MB for each worker.');
-    let wrong = correction;
+    let wrong = correction, single: string | undefined;
     for (let attempt = 1; ; attempt++) {
       const reply = await this.#ask(run, 'plan', 0, leadPlannerPrompt(goalOf(run), folders, wrong, run.models, run.preset, use => this.#scores.note(use), run.local, programs));
       if (this.#disposed || this.#run !== run || run.phase !== 'planning') return;
       try {
-        const tasks = readPlannerReply(reply, folders);
+        const tasks = readPlannerReply(reply, folders, 1);
         const picks = readPicks(reply, run.models);
         const done = readDone(reply, picks.map(pick => pick.role));
         const parallel = Math.max(1, Math.min(leadLimits.parallel, this.#fleet.concurrency, tasks.length));
-        const problem = draftPlanProblem({ goal: run.goal, tasks, parallel, turns: run.turns, minutes: run.minutes }, planLimits.parallel, true);
+        const problem = draftPlanProblem({ goal: run.goal, tasks, parallel, turns: run.turns, minutes: run.minutes }, planLimits.parallel, true, 1);
         if (problem) throw new Error(problem);
+        single = tasks.length === 1 ? singleReason(reply) : undefined;
         run.parallel = parallel;
         run.tasks = tasks.map((task, index) => {
           const { role, model, why, agent } = picks[index];
@@ -754,7 +764,8 @@ export class LeadEngine {
     run.phase = 'plan-review';
     delete run.sent;
     const used = run.models.length > 1 ? this.#scores.used(run.models) : [];
-    this.#log(run, 'lead', 'plan-drafted', undefined, used.length ? 'Saw earlier results on this PC for ' + used.join(', ') + '.' : undefined);
+    const notes = [single !== undefined && ('One task' + (single ? ': ' + single : '') + '.'), used.length && 'Saw earlier results on this PC for ' + used.join(', ') + '.'].filter(Boolean);
+    this.#log(run, 'lead', 'plan-drafted', undefined, notes.length ? notes.join(' ') : undefined);
     if (run.full) await this.approve(run.revision, 'lead');
   }
 
@@ -2612,7 +2623,7 @@ function readRun(value: unknown): LeadRun | undefined {
       && optional(task.base, item => hash.test(String(item))) && optional(task.taskId, item => uuid.test(String(item)))
       && optional(task.paths, item => Array.isArray(item) && item.every(text)))
     && (!run.tasks.length || !draftPlanProblem({ goal: run.goal, tasks: run.tasks.filter(planned).map(({ name, scope, after }) => ({ name, scope, after })),
-      parallel: run.parallel, turns: run.turns, minutes: run.minutes }, planLimits.parallel, true))
+      parallel: run.parallel, turns: run.turns, minutes: run.minutes }, planLimits.parallel, true, 1))
     && optional(run.sent, item => Array.isArray(item) && item.length <= 100 && item.every(one => one && leadCostKinds.includes(one.kind) && known({ provider: one.provider, model: one.model, ...(one.effort ? { effort: one.effort } : {}) })
       && (one.kind === 'plan' ? one.task === undefined : whole(one.task) && Boolean(run.tasks[one.task - 1]))))
     && optional(run.local, item => Array.isArray(item) && item.every(place)) && optional(run.workerCap, whole) && optional(run.heard, whole)

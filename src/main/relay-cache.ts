@@ -1,4 +1,5 @@
 import type { Connection, Message, ToolCall } from '../shared';
+import { checkReplySize } from './response-reader';
 import { readEvents } from './native-search';
 import type { UsageMeter } from './usage-meter';
 
@@ -65,7 +66,7 @@ export async function readCachedAnswer(body: ReadableStream<Uint8Array>, emit: (
     }
     if (open !== 'text' || delta.type !== 'text_delta' || typeof delta.text !== 'string') throw invalid();
     content += delta.text;
-    if (content.length > 1_000_000) throw invalid();
+    checkReplySize(content.length);
     if (delta.text) emit(delta.text);
   }, signal, true);
   signal.throwIfAborted();

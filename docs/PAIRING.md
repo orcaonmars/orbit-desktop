@@ -19,7 +19,7 @@ The older Python companion is not needed.
 
 ## Choose what the phone can do
 
-Under **Phone → Network and task access**, turn on **Allow fleet access** only
+Under **Phone → Network and task access**, turn on **Allow Fleet access** only
 if you want to steer Fleet. Starting tasks can spend the PC’s provider balance.
 Use **Add a folder** only for projects you want to share. Approve a task's file
 changes and each file listing or preview on the PC.

@@ -186,7 +186,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
       <DriveDemoPanel/>
       <DriveSetupPanel revision={connectionRevision} onChange={(value, revision) => setSetup({ value, revision })}/>
       <DriveNotesEditor notes={notes} onSaved={onNotes}/>
-      <DriveDraftsPanel values={drafts} draft={goal} busy={busy || speaking} onSaved={onDrafts} onLoad={text => {
+      <DriveDraftsPanel values={drafts} enabled={enabled} draft={goal} busy={busy || speaking} onSaved={onDrafts} onLoad={text => {
         setMode('dry');
         setVision(false);
         setSpeakGuide(false);

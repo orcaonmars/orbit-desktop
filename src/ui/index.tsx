@@ -4,7 +4,7 @@ import { rich } from './text';
 import { afterRelayEdit } from '../relay';
 import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { isLocalProvider, currentPlan, defaultAccent, planRevision, uploadAccept, type Attachment, type Accent, type PhoneHealth, type AppData, type Connection, type Mode, type StreamEvent, type Thread, type ToolStep } from '../shared';
+import { isLocalProvider, currentPlan, defaultAccent, planRevision, uploadAccept, uploadSizeMB, type Attachment, type Accent, type PhoneHealth, type AppData, type Connection, type Mode, type StreamEvent, type Thread, type ToolStep } from '../shared';
 import { accessOf, type Access } from '../access';
 import { acceptedPlan, planGoal, readPlan } from '../plan';
 import { EditOffer, GrantChips, ReadOnlyChip, useAllowed } from './grants';
@@ -279,7 +279,7 @@ function App() {
   const [commandList, setCommandList] = useState<CommandList>();
   const slashRequest = useRef(0);
   const [skillProblem, setSkillProblem] = useState<{ message: string; detail?: string }>();
-  const [mentionFiles, setMentionFiles] = useState<{ threadId: string; items: { path: string; kind: string }[] }>();
+  const [mentionFiles, setMentionFiles] = useState<typeof files | null>();
   const [paletteOpen, setPaletteOpen] = useState<boolean | { resume: string }>(false);
   const [controlsOpen, setControlsOpen] = useState(false);
   /** A waiting message that goes out at once, also after a reply that was stopped. */
@@ -526,7 +526,7 @@ function App() {
     [scope, draft, view, pending, approval, keeping, voice.recording, attachments, uploadDraft.rows,
       uploadConfirmation, connection, destination?.model]);
   const menuCommands = token?.kind === 'command' ? matchCommands(token.query, [...activeBuiltIns(slashCommands), ...slashCommands], inTask) : [];
-  const menuPaths = token?.kind === 'mention' && mentionFiles?.threadId === thread?.id ? rankPaths(token.query, mentionFiles?.items ?? []) : [];
+  const menuPaths = token?.kind === 'mention' && mentionFiles ? rankPaths(token.query, mentionFiles) : [];
   const menuOptions = token?.kind === 'command' ? commandOptions(menuCommands) : pathOptions(menuPaths);
   const menuSelected = Math.min(menuIndex, Math.max(0, menuOptions.length - 1));
   useEffect(() => {
@@ -538,11 +538,14 @@ function App() {
     void window.orbit.skillProblem().then(result => { if (live) setSkillProblem(result.ok ? result.value : undefined); }, () => undefined);
     return () => { live = false; };
   }, [token?.kind, thread?.id, scope]);
-  useEffect(() => {
+  // Clear old paths before painting a different task. A failed read is distinct from an empty folder.
+  useLayoutEffect(() => {
+    setMentionFiles(undefined);
     const id = thread?.id;
     if (token?.kind !== 'mention' || !id) return;
     let live = true;
-    void window.orbit.files(id, true).then(result => { if (live && result.ok) setMentionFiles({ threadId: id, items: result.value }); });
+    const finish = (items: typeof files | null) => { if (live) setMentionFiles(items); };
+    void window.orbit.files(id, true).then(result => finish(result.ok ? result.value : null), () => finish(null));
     return () => { live = false; };
   }, [token?.kind, thread?.id]);
   useEffect(() => { setMenuIndex(0); }, [token?.kind, token?.query]);
@@ -757,7 +760,7 @@ function App() {
     const last = thread.messages.at(-1);
     if (!next || !connection) return;
     const now = sendNow?.id === thread.id && sendNow.value === next;
-    if (!now && (next === thread.queueHeld || last?.status !== 'done' || last.role !== 'assistant')) return;
+    if (thread.queueHeld || !now && (last?.status !== 'done' || last.role !== 'assistant')) return;
     if (now) setSendNow(undefined);
     keepQueue(thread.id, { queued: thread.queued!.slice(1), queuedByPhone: thread.queuedByPhone?.filter(item => item !== next) });
     void submit(next, now ? 'now' : true);
@@ -769,7 +772,7 @@ function App() {
   /** Orbit keeps the queue with the chat; the window shows what it says waits there. */
   async function changeQueue(id: string, change: QueueChange, value: string) {
     const result = await window.orbit.changeQueue(id, change, value).catch(() => undefined);
-    if (!result?.ok) { if (result) setStatus(result.error); return false; }
+    if (!result?.ok) { if (result && activeThreadRef.current === id) setStatus(result.error); return false; }
     keepQueue(id, result.value);
     // Otherwise a step took it a moment ago: it is in the chat already, so there is nothing left to send.
     if (change.endsWith('now') && result.value.queued?.[0] === value) setSendNow({ id, value });
@@ -786,7 +789,7 @@ function App() {
     if ((thread.queued?.length ?? 0) >= maxQueued) { setStatus(uiText(en.review_copy_8, maxQueued)); return; }
     setStatus('');
     setDraft('');
-    void changeQueue(thread.id, now && !approval ? 'add-now' : 'add', value).then(kept => { if (!kept) setDraft(current => [value, current].filter(Boolean).join('\n')); });
+    void changeQueue(thread.id, now && !approval ? 'add-now' : 'add', value).then(kept => { if (!kept) returnText(thread, value, false); });
   }
   function takeBack(value: string) {
     if (thread) returnText(thread, value, true);
@@ -856,14 +859,16 @@ function App() {
     else if (queued && result.error === stillClosing && queueRetries.current < 3) {
       // Any other error can come after the model has answered. Only this one means nothing was sent. It still waits in front, so try again shortly.
       queueRetries.current++;
-      setTimeout(() => {
-        if (queued === 'now') setSendNow({ id: target.id, value });
-        setData(previous => ({ ...previous, threads: previous.threads.map(item => item.id === target.id ? { ...item, queued: [value, ...item.queued ?? []] } : item) }));
-      }, 1000);
+      await new Promise(done => setTimeout(done, 1000));
+      if (queued === 'now') setSendNow({ id: target.id, value });
+      setData(previous => ({ ...previous, threads: previous.threads.map(item => item.id === target.id ? { ...item, queued: [value, ...item.queued ?? []] } : item) }));
     } else {
       if (activeThreadRef.current === target.id) setStatus(result.error);
-      if (queued) { queueRetries.current = 0; void changeQueue(target.id, 'hold', value); }
-      else returnText(target, value, false);
+      if (queued) {
+        // Keep the send pending until the hold is visible, or the next row can start and replace it.
+        queueRetries.current = 0;
+        if (!await changeQueue(target.id, 'hold', value)) keepQueue(target.id, { ...target, queueHeld: value });
+      } else returnText(target, value, false);
     }
     if (stream.current.frame) cancelAnimationFrame(stream.current.frame);
     stream.current = { frame: 0, text: '', thinking: '', threadId: '' };
@@ -1358,19 +1363,21 @@ function App() {
     else setStatus(result.error);
   }
   useEffect(() => {
-    const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files');
-    const enter = (event: DragEvent) => {
-      if (!hasFiles(event)) return;
+    const controller = new AbortController();
+    const on = <K extends keyof WindowEventMap>(type: K, handle: (event: WindowEventMap[K]) => void) =>
+      window.addEventListener(type, handle, { signal: controller.signal });
+    on('dragenter', event => {
+      if (!event.dataTransfer?.types.includes('Files')) return;
       event.preventDefault();
       dragDepth.current++;
       if (!setup && !opening && !pending) setDropping(true);
-    };
-    const leave = () => {
+    });
+    on('dragleave', () => {
       dragDepth.current = Math.max(0, dragDepth.current - 1);
       if (!dragDepth.current) setDropping(false);
-    };
-    const over = (event: DragEvent) => event.preventDefault();
-    const drop = (event: DragEvent) => {
+    });
+    on('dragover', event => event.preventDefault());
+    on('drop', event => {
       event.preventDefault();
       dragDepth.current = 0;
       setDropping(false);
@@ -1378,33 +1385,30 @@ function App() {
       // Folders must be found while the drop event lasts; their size alone can look like a file's.
       markDroppedFolders(event.dataTransfer?.items, files);
       void addUploads(files);
-    };
-    const paste = (event: ClipboardEvent) => {
-      if (view !== 'thread' || setup || opening || pending || document.querySelector('[aria-modal="true"]')) return;
-      const files = Array.from(event.clipboardData?.files ?? []).filter(file => file.type.startsWith('image/'));
-      if (files.length) {
-        event.preventDefault();
-        void addUploads(files);
-      } else if (document.activeElement === compose.current) {
-        const text = event.clipboardData?.getData('text/plain') ?? '';
-        if (longPaste(text)) {
+    });
+    on('paste', event => {
+      const data = event.clipboardData, box = compose.current;
+      if (!data || view !== 'thread' || setup || opening || document.querySelector('[aria-modal="true"]')) return;
+      const files = [...data.files].filter(file => file.type.startsWith('image/'));
+      if (!files.length) {
+        if (!box || document.activeElement !== box) return;
+        const text = data.getData('text/plain');
+        // Native paste silently discards the part beyond maxLength. A selection frees up space.
+        const room = box.maxLength - box.textLength + box.selectionEnd - box.selectionStart;
+        if (text.length <= room && (pending || !longPaste(text))) return;
+        const file = new File([text], pastedName, { type: 'text/plain' });
+        if (file.size > uploadSizeMB.text * 1024 * 1024) {
           event.preventDefault();
-          void addUploads([new File([text], pastedName, { type: 'text/plain' })]);
+          setStatus(uiText(en.paste_smaller, uploadSizeMB.text));
+          return;
         }
+        files.push(file);
       }
-    };
-    window.addEventListener('dragenter', enter);
-    window.addEventListener('dragleave', leave);
-    window.addEventListener('dragover', over);
-    window.addEventListener('drop', drop);
-    window.addEventListener('paste', paste);
-    return () => {
-      window.removeEventListener('dragenter', enter);
-      window.removeEventListener('dragleave', leave);
-      window.removeEventListener('dragover', over);
-      window.removeEventListener('drop', drop);
-      window.removeEventListener('paste', paste);
-    };
+      event.preventDefault();
+      if (pending) setStatus(uiText(en.paste_later));
+      else { setStatus(''); void addUploads(files); }
+    });
+    return () => controller.abort();
   });
   async function chooseWorkspace(target = thread) {
     if (!target) return;
@@ -1416,7 +1420,7 @@ function App() {
   async function showFiles() {
     if (!thread?.workspace) return;
     const result = await window.orbit.files(thread.id);
-    if (result.ok) { setFiles(result.value); setPreview(undefined); setCanvas(undefined); } else setStatus(result.error);
+    if (result.ok) { setFiles(result.value.filter(item => item.kind === 'file')); setPreview(undefined); setCanvas(undefined); } else setStatus(result.error);
   }
   async function showFile(path: string) {
     if (!thread) return;
@@ -2280,7 +2284,7 @@ function App() {
               sendNow={approval ? undefined : text => void changeQueue(thread.id, 'now', text)}/></Suspense>}
             <form className="composer" onSubmit={event => { event.preventDefault(); if (busyHere) queueDraft(false); else void submit(); }}>
               {token && <ComposerMenu label={token.kind === 'command' ? uiText(en.commands) : uiText(en.files_and_folders)} options={menuOptions} selected={menuSelected}
-                empty={token.kind === 'command' ? uiText(en.composer_no_commands, token.query) : mentionFiles ? uiText(en.composer_no_matching_files) : uiText(en.composer_reading_folder)}
+                empty={token.kind === 'command' ? uiText(en.composer_no_commands, token.query) : uiText(mentionFiles === undefined ? en.composer_reading_folder : mentionFiles ? en.composer_no_matching_files : en.composer_failed_folder)}
                 problem={token.kind === 'command' ? skillProblem : undefined} choose={chooseMenu} hover={setMenuIndex}/>}
               {promptMenu && <div className="prompt-popover flyout" role="group" aria-label={uiText(en.saved_prompts)} onKeyDown={event => {
                 if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setPromptMenu(false); compose.current?.focus(); return; }
@@ -2337,7 +2341,7 @@ function App() {
               </div>}
             </form><div className="composer-caption">{destination?.webSearch ? uiText(en.setup_copy_0, destination.name) : data.vimKeys && vim.mode === 'normal' ? uiText(en.normal_mode_press_i_to_type) : busyHere ? uiText(en.queue_hint, keysOf('send-now')) : hosted && connection ? uiText(en.setup_copy_1, connection.name, connection.name) : null}</div>
           </div></div>
-          {(files || preview) && <aside className="side-panel" ref={previewEntry} aria-label={uiText(en.workspace_file_preview)}><div className="panel-heading"><h2>{preview?.title ?? uiText(en.workspace_files)}</h2><button className="icon-plain" aria-label={uiText(en.close_preview)} title={uiText(en.close_preview)} onClick={() => { setFiles(undefined); setPreview(undefined); }}><Icon name="close" size={16}/></button></div>{preview ? <>{preview.rich ? <div className="markdown side-review scroll"><RenderMessage text={preview.text}/></div> : <pre className="scroll">{preview.text}</pre>}{files && <div className="approval-actions"><button className="secondary" onClick={() => setPreview(undefined)}>{uiText(en.back_to_files)}</button><button className="primary" disabled={attachments.length >= 4 || attachments.includes(preview.title)} onClick={() => { setAttachments(current => [...current, preview.title]); setPreview(undefined); setFiles(undefined); }}>{uiText(en.attach)}</button></div>}</> : <div className="panel-files scroll">{files?.filter(item => item.kind === 'file').map(item => <button key={item.path} onClick={() => void showFile(item.path)}><Icon name="file" size={16}/>{item.path}</button>)}{!files?.some(item => item.kind === 'file') && <p className="muted">{uiText(en.no_files_to_preview)}</p>}</div>}</aside>}
+          {(files || preview) && <aside className="side-panel" ref={previewEntry} aria-label={uiText(en.workspace_file_preview)}><div className="panel-heading"><h2>{preview?.title ?? uiText(en.workspace_files)}</h2><button className="icon-plain" aria-label={uiText(en.close_preview)} title={uiText(en.close_preview)} onClick={() => { setFiles(undefined); setPreview(undefined); }}><Icon name="close" size={16}/></button></div>{preview ? <>{preview.rich ? <div className="markdown side-review scroll"><RenderMessage text={preview.text}/></div> : <pre className="scroll">{preview.text}</pre>}{files && <div className="approval-actions"><button className="secondary" onClick={() => setPreview(undefined)}>{uiText(en.back_to_files)}</button><button className="primary" disabled={attachments.length >= 4 || attachments.includes(preview.title)} onClick={() => { setAttachments(current => [...current, preview.title]); setPreview(undefined); setFiles(undefined); }}>{uiText(en.attach)}</button></div>}</> : <div className="panel-files scroll">{files?.map(item => <button key={item.path} onClick={() => void showFile(item.path)}><Icon name="file" size={16}/>{item.path}</button>)}{!files?.length && <p className="muted">{uiText(en.no_files_to_preview)}</p>}</div>}</aside>}
           {canvas && versions.length > 0 && <Suspense fallback={null}><Canvas key={canvas.key} versions={versions} selected={canvasIndex}
             change={index => setCanvas(versions[index])} close={() => setCanvas(undefined)}
             save={(text, document) => void saveCode(text, document)} make={makeDocument}

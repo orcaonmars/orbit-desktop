@@ -137,7 +137,18 @@ async function setupAndChat(client,page){
   await button(page,'Phone').click(); await visible(page.getByText('No phones are paired.',{exact:true}));
   await button(page,'Show pairing code').click(); await visible(page.getByRole('img',{name:'Pairing code'}));
   await client.evaluate(({app})=>app.flowProbe.acceptDemoOffer('DEMO-OFFER'));
-  await visible(page.getByText('Museum phone',{exact:true})); await button(page,'Revoke phone Museum phone').click();
+  await visible(page.getByText('Museum phone',{exact:true}));
+  const device=page.locator('.phone-list li').filter({hasText:'Museum phone'});
+  await client.evaluate(({app})=>app.flowProbe.phoneState(false));
+  await visible(device.getByText(/same network/));
+  assert.match(await device.innerText(),/Seen 5 min ago.*DEMO/);
+  await client.evaluate(({app})=>app.flowProbe.phoneState(false,false));
+  await visible(device.getByText(/Let paired phones connect/));
+  assert.doesNotMatch(await device.innerText(),/same network/);
+  await client.evaluate(({app})=>app.flowProbe.phoneState(true));
+  await visible(device.getByText(/Connected now/));
+  assert.doesNotMatch(await device.innerText(),/same network|Let paired phones connect/);
+  await button(page,'Revoke phone Museum phone').click();
   await visible(page.getByText('No phones are paired.',{exact:true}));
   await button(page,'Settings').click(); await visible(page.getByRole('heading',{name:'Settings',exact:true}));
   await languages(client,page);
@@ -311,6 +322,18 @@ async function queueSaveFailure(client,page){
   await page.waitForTimeout(1500);
   assert.equal(await sent(client),1,'A follow-up that was already sent must never be sent again on its own');
 }
+async function queuePair(client,page){
+  // Keep the first hold in flight until the window has painted the error.
+  await visible(page.getByText('Orbit could not save the reply.'));
+  await client.evaluate(({app})=>app.flowProbe.releaseCreate());
+  const rows=page.locator('.queue-strip li');
+  await visible(rows.first().getByText('Not sent'));
+  assert.deepEqual(await rows.locator('.queue-text').allInnerTexts(),['Which room has the sundial?','When does the museum close?']);
+  assert.equal(await rows.getByRole('button',{name:'Send now'}).count(),1);
+  assert.equal(await sent(client),1,'The next follow-up must wait for a decision about the first');
+  const positions=await rows.locator('.queue-remove').evaluateAll(buttons=>buttons.map(button=>button.getBoundingClientRect().left));
+  assert.equal(positions[0],positions[1],'The row actions stay in the same column');
+}
 async function queueStrip(client,page){
   const box=page.locator('#message-box'), rows=page.locator('.queue-text');
   const texts=async ()=>(await stats(client)).texts;
@@ -340,8 +363,62 @@ async function queueStrip(client,page){
   await waiting(['Later']);
   await page.locator('.queue-strip').getByRole('button',{name:'Send now'}).click();
   await visible(page.getByText('Answer to: Later',{exact:true}));
+
+  // A synthetic paste leaves the system clipboard alone. Only the browser's default action can truncate the text.
+  const intercepted=text=>box.evaluate((field,value)=>{
+    const clipboardData=new DataTransfer();
+    clipboardData.setData('text/plain',value);
+    return !field.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData}));
+  },text);
+  await box.fill('Tell me about the hall.'); await box.press('Enter'); await visible(button(page,'Stop'));
+  await box.fill('Keep this draft.');
+  assert.equal(await intercepted(' today'),false);
+  assert.equal(await intercepted('line\n'.repeat(14000)),true);
+  await visible(page.getByRole('alert').filter({hasText:'paste again'}));
+  assert.equal(await box.inputValue(),'Keep this draft.');
+  await button(page,'Stop').click(); await visible(button(page,'Send message'));
+  await box.focus();
+  assert.equal(await intercepted('界'.repeat(700000)),true);
+  await visible(page.getByRole('alert').filter({hasText:'2 MB'}));
+  assert.equal((await stats(client)).paste,undefined);
+  const full='Room 12 '.repeat(8000);
+  await box.fill(full);
+  await box.evaluate(field=>field.setSelectionRange(63995,64000));
+  assert.equal(await intercepted('Today'),false);
+  assert.equal(await intercepted('Monday'),true);
+  await visible(page.locator('.upload-chip:not(:disabled)'));
+  assert.equal((await stats(client)).paste,'Monday');
+  assert.equal(await box.inputValue(),full);
+  assert.equal(await page.getByRole('alert').count(),0);
 }
 const snapshot = client => client.evaluate(({app}) => app.flowProbe.threadSnapshot());
+async function queueWrite(client,page){
+  const box=page.locator('#message-box');
+  const tour=button(page,'Museum tour').first();
+  await tour.click();
+  await visible(page.getByText('The map is by the entrance.',{exact:true}));
+  await box.fill('Tell me about the hall.'); await box.press('Enter'); await visible(button(page,'Stop'));
+  await box.fill('When does the tour start?'); await box.press('Enter');
+  await page.waitForFunction(()=>document.querySelector('#message-box').value==='');
+  await box.fill('And the price?');
+  await button(page,'Gallery notes').first().click();
+  await page.waitForFunction(()=>document.querySelector('#message-box').value==='');
+  await box.fill('Open on Sunday.');
+  await client.evaluate(({app})=>app.flowProbe.releaseCreate());
+  // Wait for the restored draft to reach the host, whichever chat it went to.
+  for(let i=0;i<100 && !(await stats(client)).draft?.text.startsWith('When does');i++) await page.waitForTimeout(20);
+  assert.deepEqual((await stats(client)).draft,{slot:'thread:tour',text:'When does the tour start?\nAnd the price?'});
+  assert.equal(await box.inputValue(),'Open on Sunday.');
+  assert.equal(await page.getByText('Orbit could not save the message.').count(),0);
+  await tour.click();
+  await page.waitForFunction(()=>document.querySelector('#message-box').value==='When does the tour start?\nAnd the price?');
+  // A second refusal with the original chat open should still explain the problem there.
+  await box.press('Enter');
+  await visible(page.getByText('Orbit could not save the message.'));
+  assert.equal(await box.inputValue(),'When does the tour start?\nAnd the price?');
+  await button(page,'Stop').click();
+}
+
 async function backupImport(client, page) {
   const draft = 'Unsent museum note: bring the notebook.';
   const composer = page.locator('#message-box');
@@ -545,8 +622,10 @@ for(let pass=1;pass<=3;pass++){
   await run('double-send',doubleSend);
   await run('create-fails',createFails);
   await run('queue-save-failure',queueSaveFailure);
+  await run('queue-pair',queuePair);
   await run('queue-returned',queueReturned);
   await run('queue',queueStrip);
+  await run('queue-write',queueWrite);
   await run('backup-import',backupImport);
   await run('long-chat',longChat.verifyLongChat);
   await run('long-chat',readAloud);

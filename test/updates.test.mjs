@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync, verify } from 'node:crypto';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -11,7 +11,10 @@ import { askAboutUpdates, installedBuild, updateChoice, updateInterval, watchUpd
 
 // Use the real release parser, version comparison, installer selection and cache, but no
 // network, app profile, installer execution, or real release. Only the transport is mocked.
-const { NsisUpdater } = createRequire(import.meta.url)('electron-updater');
+const require = createRequire(import.meta.url);
+const { NsisUpdater } = require('electron-updater');
+const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+const pin = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
 const version = '0.4.0';
 const payload = Buffer.from('simulated installer contents');
 const hash = createHash('sha512').update(payload).digest('base64');
@@ -29,11 +32,11 @@ afterEach(async () => {
   await rm(directory, { recursive: true, force: true, maxRetries: 3 });
 });
 
-async function mockedRelease(edit = text => text, bytes = payload, current = '0.3.0') {
+async function mockedRelease(edit = text => text, bytes = payload, current = '0.3.0', trustedKey = pin) {
   const appUpdateConfigPath = join(directory, 'app-update.yml');
   await writeFile(appUpdateConfigPath, updateConfig);
   await writeFile(join(directory, name), payload);
-  await writeUpdateFeed(directory, version);
+  await writeUpdateFeed(directory, version, privateKey);
   const manifest = edit(await readFile(join(directory, 'latest.yml'), 'utf8'));
   const app = {
     version: current, name: 'Orbit', isPackaged: true, appUpdateConfigPath,
@@ -52,12 +55,17 @@ async function mockedRelease(edit = text => text, bytes = payload, current = '0.
   updater.httpExecutor = { request, download };
   const restart = vi.spyOn(updater, 'quitAndInstall').mockImplementation(() => {});
   const changed = vi.fn();
-  watcher = watchUpdates(updater, changed);
+  watcher = watchUpdates(updater, changed, trustedKey ?? undefined);
   await watcher.initialCheck;
   return { updater, changed, app, request, download, restart, manifest };
 }
 
 describe('installed desktop updater', () => {
+  it('keeps the tested updater until the Windows publisher and cross-origin policies are reviewed', () => {
+    expect(require('../package.json').dependencies['electron-updater']).toBe('6.8.11');
+    expect(require('electron-updater/package.json').version).toBe('6.8.11');
+  });
+
   it('checks only a marked Windows installation, never dev, portable or a foreign install', async () => {
     const home = 'C:\\Local';
     const exe = home + '\\Programs\\Orbit\\Orbit.exe';
@@ -76,6 +84,8 @@ describe('installed desktop updater', () => {
   it('uses the packaged feed and a single installer, and waits for an explicit idle restart', async () => {
     const { request, download, restart, app, changed, updater, manifest } = await mockedRelease();
     expect(updateConfig).toContain('provider: github\nowner: orcaonmars\nrepo: orbit-desktop\n');
+    const [signed, signature] = manifest.split('orbitSignature: ');
+    expect(verify(null, Buffer.from(signed), publicKey, Buffer.from(signature.trim(), 'base64'))).toBe(true);
     expect(manifest).toContain('sha512: ' + hash);
     expect(manifest).toContain('size: ' + payload.length);
     expect(manifest).not.toContain('Portable');
@@ -117,6 +127,46 @@ describe('installed desktop updater', () => {
     expect(changed).not.toHaveBeenCalled();
     expect(watcher.ready).toBe(false);
     await expect(watcher.restart(() => false)).rejects.toThrow('No update');
+  });
+
+  it.each([
+    ['missing signature', text => text.replace(/^orbitSignature: .*\n/m, '')],
+    ['invalid signature', text => text.replace(/^orbitSignature: .*/m, 'orbitSignature: ' + hash)],
+    ['extra signature data', text => text.replace(/^(orbitSignature: .*)/m, '$1?')],
+    ['altered size', text => text.replace('size: ' + payload.length, 'size: ' + (payload.length + 1))],
+    ['altered release date', text => text.replace(/releaseDate: .*/, "releaseDate: '2025-01-02T00:00:00.000Z'")],
+    ['different legacy path', text => text.replace('path: ' + name, 'path: other.exe')],
+    ['different legacy hash', text => text.replace('\nsha512: ' + hash, '\nsha512: ' + hash.slice(1))],
+    ['extra installer field', text => text.replace('    size:', '    blockMapSize: 12\n    size:')],
+    ['feed-supplied key', text => text + 'publicUpdateKey: ' + pin + '\n'],
+    ['unsigned policy', text => text + 'stagingPercentage: 100\n'],
+  ])('refuses a manifest with %s before transfer', async (_reason, edit) => {
+    const { download, restart, changed } = await mockedRelease(edit);
+    expect(download).not.toHaveBeenCalled();
+    expect(changed).not.toHaveBeenCalled();
+    await expect(watcher.restart(() => false)).rejects.toThrow('No update');
+    expect(restart).not.toHaveBeenCalled();
+  });
+
+  it('rejects a replacement file even when both feed hashes match its bytes', async () => {
+    const replaced = Buffer.alloc(payload.length);
+    const replacement = createHash('sha512').update(replaced).digest('base64');
+    const { download, changed } = await mockedRelease(text => text.replaceAll(hash, replacement), replaced);
+    expect(download).not.toHaveBeenCalled();
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it('rejects a valid signature made by a different key', async () => {
+    const other = generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+    const { download, changed } = await mockedRelease(undefined, payload, '0.3.0', other);
+    expect(download).not.toHaveBeenCalled();
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it('uses the embedded pin by default, never one supplied by the feed', async () => {
+    const { download, changed } = await mockedRelease(text => text, payload, '0.3.0', null);
+    expect(download).not.toHaveBeenCalled();
+    expect(changed).not.toHaveBeenCalled();
   });
 
   it('ignores a release older than the installed version', async () => {

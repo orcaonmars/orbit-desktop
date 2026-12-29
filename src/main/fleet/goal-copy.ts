@@ -1,5 +1,6 @@
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { checkCopy } from '../git-worktree';
 import { isSecret, relativeWorkspacePath, Workspace } from '../workspace';
 import { pinProject, projectGit, type CheckedGoal } from './goal-review';
 
@@ -79,6 +80,7 @@ export async function materializePinnedScope(goal: CheckedGoal, number: number, 
       const { location } = await tree.resolve(name, true);
       await writeFile(location, text, { flag: 'wx' });
     }
+    await checkCopy(root);
     const workspace = await Workspace.open((await tree.resolve(scope)).location);
     return { root, workspace };
   } catch {

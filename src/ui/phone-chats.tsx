@@ -15,7 +15,9 @@ export function listedChats(chats: PhoneChat[], find: string) {
   const words = find.trim().toLowerCase();
   const found = chats.filter(chat => !words || chat.title.toLowerCase().includes(words))
     .sort((a, b) => Number(b.synced) - Number(a.synced) || b.updated - a.updated);
-  return { chats: found.slice(0, Math.max(shownChats, found.filter(chat => chat.synced).length)), found: found.length };
+  // A refresh can shorten the list while it is filtered. Keep the field so the query can still be cleared.
+  const showSearch = chats.length > shownChats || find.length > 0;
+  return { chats: found.slice(0, Math.max(shownChats, found.filter(chat => chat.synced).length)), found: found.length, showSearch };
 }
 
 /** Choose the chats that stay the same on this PC and on paired phones. Off until the owner turns it on. */
@@ -48,7 +50,7 @@ export function PhoneChats({ on, busy, change }: { on: boolean; busy: boolean; c
     <Note id="phone-chats-help" className="muted font-note">{uiText(en.phone_chats_help)}</Note></div>
     {on && error && <ErrorNote error={error}/>}
     {on && chats && (!chats.length ? <p className="muted">{uiText(en.phone_chats_none)}</p> : <>
-      {chats.length > shownChats && <label className="phone-chat-find">{uiText(en.phone_chats_find)}<input type="search" value={find} onChange={event => setFind(event.target.value)}/></label>}
+      {list.showSearch && <label className="phone-chat-find">{uiText(en.phone_chats_find)}<input type="search" value={find} onChange={event => setFind(event.target.value)}/></label>}
       <ul className="phone-list" aria-labelledby="phone-chats">{list.chats.map(chat => <li key={chat.id}><span>
         <label className="checkbox"><input type="checkbox" checked={chat.synced} disabled={saving} onChange={event => {
           const { checked } = event.target;

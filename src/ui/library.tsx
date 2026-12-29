@@ -242,7 +242,9 @@ export function Phone({ close, onHealth }: { close: () => void; onHealth?: (valu
     <section className="setting-card">
       <div className="section-label"><div><h2>{uiText(en.paired_phones)}</h2><p>{uiText(en.check_that_the_code_matches_the_one_your_phone)}</p></div></div>
       {status?.devices?.length ? <ul className="phone-list">{status.devices.map(device => <li key={device.id}><span><strong>{device.name}</strong>
-        <span className="muted">{device.connected ? uiText(en.connected_now) : ago(device.lastSeen)} · {device.fingerprint}</span></span>
+        <span className="muted">{device.connected ? uiText(en.connected_now) : ago(device.lastSeen)} · {device.fingerprint}</span>
+        {!device.connected && (status.listening || !status.enabled) && <span className="muted">{status.listening
+          ? uiText(en.phone_reconnect_network) : uiText(en.phone_reconnect_off, uiText(en.let_paired_phones_connect))}</span>}</span>
         <button className="secondary danger-text" disabled={busy} aria-label={uiText(en.phone_revoke_access, itemName(device.name))} onClick={() => void act(() => window.orbit.phoneRevoke(device.id))}>{uiText(en.revoke)}</button></li>)}</ul>
         : <p className="muted">{uiText(en.no_phones_are_paired)}</p>}
     </section>
