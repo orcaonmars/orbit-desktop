@@ -1,5 +1,20 @@
 # Drive on Windows
 
+## Local helper pipe, version 2
+
+Only the private child process pipes carry these records. Each direction writes a strict UTF-8 JSON object followed by LF (header limit 128 KiB). No BOM, duplicate fields, extra keys or nonfinite numbers. Every header has `v:2`, a positive session ID and a per-direction `seq` starting at 1 and increasing by 1. Never log pipe contents.
+
+| Direction | Type | Fields after the envelope |
+| --- | --- | --- |
+| App → helper | start, stop | None; start once on a fresh pipe, stop discards pending work. |
+| Helper → app | frame | Increasing frame ID, width, height, encoding, byte length, controls. |
+| App → helper | step | Current frame ID, increasing step ID, canonical Drive action line, minimum review level. |
+| Helper → app | result | Matching frame and step IDs, status only; never echo typed input. |
+
+The [executable schema](../src/main/drive/wire-v2.ts) defines exact field names and limits. A frame line is immediately followed by exactly `bytes` raw PNG bytes, **no trailing separator**; controls-only frames use zero and `none`. Read across short reads; never scan image bytes for LF. Reject truncated, oversized or invalid images and mismatched dimensions before display. Coordinates are integer pixels relative to the redacted frame, not global desktop coordinates. Supply only sanitized control names, never field contents.
+
+Accept one outstanding step. Reject stale frames, unknown controls or mismatched results. Verify the foreground window and control again immediately before input. The helper takes the stricter review level; a message cannot supply a physical F8. At EOF abandon the pending step without replay. A new pipe starts a new session; never fall back to another version after a malformed record.
+
 ## Check setup
 
 In **Settings > Screen and voice control > Advanced**, find **Check Drive setup** and check the selected connection's destination before starting. Use
