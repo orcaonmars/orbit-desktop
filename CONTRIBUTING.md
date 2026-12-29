@@ -30,6 +30,10 @@ explore without connecting an account. The example search test uses local fixtur
   real chats, full logs or private paths in issues, test fixtures or captures.
   Do not post security-sensitive details in a public issue.
 
+For [Windows test builds](https://github.com/orcaonmars/orbit-desktop/actions/workflows/windows-package.yml?query=branch%3Amain),
+sign in to GitHub and open a successful run on `main`. For everyday use, download
+the [latest release](https://github.com/orcaonmars/orbit-desktop/releases/latest).
+
 ## Open a pull request
 
 One change per PR. Add a focused regression test for each fix or feature.
