@@ -352,6 +352,33 @@ async function queueStrip(client,page){
   await waiting(['Later']);
   await page.locator('.queue-strip').getByRole('button',{name:'Send now'}).click();
   await visible(page.getByText('Answer to: Later',{exact:true}));
+
+  // A synthetic paste leaves the system clipboard alone. Only the browser's default action can truncate the text.
+  const intercepted=text=>box.evaluate((field,value)=>{
+    const clipboardData=new DataTransfer();
+    clipboardData.setData('text/plain',value);
+    return !field.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData}));
+  },text);
+  await box.fill('Tell me about the hall.'); await box.press('Enter'); await visible(button(page,'Stop'));
+  await box.fill('Keep this draft.');
+  assert.equal(await intercepted(' today'),false);
+  assert.equal(await intercepted('line\n'.repeat(14000)),true);
+  await visible(page.getByRole('alert').filter({hasText:'paste again'}));
+  assert.equal(await box.inputValue(),'Keep this draft.');
+  await button(page,'Stop').click(); await visible(button(page,'Send message'));
+  await box.focus();
+  assert.equal(await intercepted('界'.repeat(700000)),true);
+  await visible(page.getByRole('alert').filter({hasText:'2 MB'}));
+  assert.equal((await stats(client)).paste,undefined);
+  const full='Room 12 '.repeat(8000);
+  await box.fill(full);
+  await box.evaluate(field=>field.setSelectionRange(63995,64000));
+  assert.equal(await intercepted('Today'),false);
+  assert.equal(await intercepted('Monday'),true);
+  await visible(page.locator('.upload-chip:not(:disabled)'));
+  assert.equal((await stats(client)).paste,'Monday');
+  assert.equal(await box.inputValue(),full);
+  assert.equal(await page.getByRole('alert').count(),0);
 }
 const snapshot = client => client.evaluate(({app}) => app.flowProbe.threadSnapshot());
 async function backupImport(client, page) {

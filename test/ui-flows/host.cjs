@@ -231,6 +231,10 @@ if (paidFlow) {
     await save();
     return {ok:true,value:thread};
   });
+  if (flow === 'queue') register('addFile',async (name,bytes)=>{
+    stats.paste = Buffer.from(bytes).toString();
+    return {ok:true,value:{id:'pasted',kind:'text',name,size:bytes.length,chars:stats.paste.length}};
+  });
   register('stop',async ()=>{stopReply?.(); return {ok:true};});
   register('changeQueue',async (id,change,value)=>{
     if (flow === 'queue-pair' && change === 'hold') await createGate;
