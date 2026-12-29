@@ -21,6 +21,16 @@ it('lists chosen chats first, then the newest, and never hides a chosen one', ()
   expect(listedChats(many, ' CHAT N3 ').chats.map(item => item.id)).toEqual(['n3']);
 });
 
+it('keeps the search field while a refresh leaves fewer chats than the current filter needs', () => {
+  const all = Array.from({ length: 9 }, (_, index) => chat('n' + index, index));
+  const few = all.slice(0, 2);
+  expect(listedChats(all, '').showSearch).toBe(true);
+  expect(listedChats(all, 'n8')).toMatchObject({ found: 1, showSearch: true });
+  expect(listedChats(few, 'n8')).toMatchObject({ found: 0, showSearch: true });
+  expect(listedChats(few, 'n1')).toMatchObject({ found: 1, showSearch: true });
+  expect(listedChats(few, '')).toMatchObject({ found: 2, showSearch: false });
+});
+
 it('knows every reason the PC can give, so it can be translated', () => {
   const source = readFileSync(new URL('../src/main/bridge/chats.ts', import.meta.url), 'utf8');
   const reasons = [...source.matchAll(/new Error\('([^']+)'\)/g)].map(match => match[1]);
