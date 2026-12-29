@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { interfaceLanguage } from './locale';
+import './drive-full-auto.css';
 
 const english = {
   name: 'Full auto', confirm: 'Turn on Full auto', cancel: 'Keep off',
@@ -30,7 +31,7 @@ export function FullAutoSwitch({ value, disabled, change }: { value: boolean; di
     setWarning(true);
   };
   return <div>
-    <label className="checkbox"><input type="checkbox" role="switch" checked={value} disabled={disabled || warning}
+    <label className="checkbox drive-full-auto-switch"><input type="checkbox" role="switch" checked={value} disabled={disabled || warning}
       onChange={e => toggle(e.target.checked)}/>{text.name}</label>
     {warning && <div role="group" aria-label={text.name}>
       <p className="step-note warning" role="alert">{text.warning}</p>
