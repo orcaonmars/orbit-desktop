@@ -17,6 +17,7 @@ import { ArchivedChats, Memory, Personal } from './personal';
 import { ProfileSettings } from './profiles';
 import { Icon } from './visuals';
 import { Advanced } from './advanced';
+import { OpenSourceLicenses } from './licenses';
 import { normalizeBaseUrl } from '../base-url';
 import { quickConflict, quickDefault, quickKeys, snipKeys, type QuickOptions } from '../quick-ask';
 import { connectionTestMessage, connectionTestSuccess, shortcutMessage } from '../friendly-error';
@@ -443,6 +444,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
           <p className="muted font-note">{uiText(en.copy_diagnostics_note)}</p>
         </div>
         {openWhatsNew && <button type="button" className="secondary whats-new-reopen" onClick={openWhatsNew}>{uiText(en.what_s_new)}</button>}
+        <OpenSourceLicenses/>
       </section>
       </div>
       </div>

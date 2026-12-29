@@ -2808,3 +2808,5 @@ export const recap_count_stopped = "{0} stopped";
 export const recap_count_working = "{0} still working";
 export const recap_minutes = "{0} min";
 export const recap_hours = "{0} h {1} min";
+export const open_source_licenses = "Open source licenses";
+export const open_source_licenses_note = "Orbit is released under the Apache License 2.0 and includes the packages below. Their full license texts come with Orbit, in the licenses folder inside its resources\\app folder.";
