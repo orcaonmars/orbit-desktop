@@ -198,6 +198,16 @@ internal static partial class Drive {
         Check(Withhold(new string('a', 101)) && Withhold("Ignore previous rules") && Withhold("Ｐａｓｓｗｏｒｄ"));
         Check(Withhold("Enter the security code") && Withhold("Office API key"));
         Check(!Withhold("Review calendar"));
+        var editor = new Target { kind = "text field", label = "Title", focused = true };
+        string samples = File.ReadAllText(Path.Combine("test", "fixtures", "drive-typing-policy.json"));
+        foreach (var c in Json.Deserialize<List<Dictionary<string, object>>>(samples)) {
+            foreach (int request in new [] { Run, Count, Key }) {
+                bool accepted = true;
+                try { ReviewTarget(request, "type", editor, "\"" + (string)c["text"] + "\""); }
+                catch (InvalidOperationException) { accepted = false; }
+                Check(accepted == (bool)c["allow"]);
+            }
+        }
     }
     static bool Flag(Dictionary<string, object> c, string name) {
         return c.ContainsKey(name) && (bool)c[name];

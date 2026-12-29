@@ -119,10 +119,22 @@ internal static partial class Drive {
         Require(requested >= Run && requested <= Key && native >= Run && native <= Key);
         return Math.Max(requested, native);
     }
+    // Validate the literal before constructing the consent prompt. Never echo rejected text.
+    static bool MayTypeLiteral(string arg) {
+        if (arg == null || arg.Length < 3 || arg.Length > 66 || arg[0] != '"' || arg[arg.Length - 1] != '"') return false;
+        string text = arg.Substring(1, arg.Length - 2);
+        if (text != text.Trim() || !Regex.IsMatch(text, @"^[a-zA-Z0-9 .,?!'()\-]+\z")
+            || !Regex.IsMatch(text, @"[a-zA-Z0-9]") || Regex.IsMatch(text, @"[a-zA-Z]\d|\d[a-zA-Z]")) return false;
+        return !Regex.IsMatch(text,
+            @"password|passphrase|passcode|secret|token|credential|private key|api[ -]?key|access key|bearer|verification code|security code|recovery|authenticator|one.time|credit card|card number|bank account|\b(?:pin|otp|cvv|ssn|2fa|mfa|pwd)\b|(?:\d[ .-]*){4}|[A-Za-z0-9]{24}|"
+            + @"\b(?:run|execute|powershell|terminal|cmd|shell|script|regedit|administrator|elevate|download|install|clipboard|paste|shortcut)\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
     internal static int ReviewTarget(int asked, string op, Target target, string arg) {
         Require(target != null && !target.withheld && !Withhold(target.label));
         Require(Editor(target) || !String.IsNullOrWhiteSpace(target.label));
         Require((op != "type" && op != "press") || (Editor(target) && target.focused));
+        Require(op != "type" || MayTypeLiteral(arg));
         return Stricter(asked, Level(op, target, arg));
     }
     internal static bool Automatic(string op, Target t, string arg = "") { return !t.withheld && !Withhold(t.label) && Level(op, t, arg) == Run; }
