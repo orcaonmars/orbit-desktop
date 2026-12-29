@@ -351,10 +351,10 @@ export class DriveSession {
             const pointer = action.op === 'click' || action.op === 'scroll'
               ? reading.controls.find(item => item.id === action.id) : undefined;
             if (action.op === 'done') return end('finished', 'Finished in ' + app + ' after ' + completed.length + (completed.length === 1 ? ' step' : ' steps') + steps());
+            question = consequence(action, reading);
             const model = process.env.ORBIT_DRIVE_REVIEW_MODEL;
             const floor = model ? stricterLevel(step.level, await untilStop(decisionFloor(reading, action, step.level, stepSignal, model), stepSignal)) : step.level;
             check();
-            question = consequence(action, reading);
             show(floor === 'key' ? 'confirm' : floor === 'count' ? 'countdown' : 'running', label, '', pointer);
             check();
             if (proposalId === undefined) throw new Error();

@@ -7,6 +7,8 @@ In **Settings > Screen and voice control > Advanced**, find **Check Drive setup*
 without capture, input or a provider request. For an online model check, use **Test model**
 in Settings.
 
+For an optional second risk check, first [disable cloud features in Ollama](https://docs.ollama.com/faq), restart it, and verify its offline setting. Set `ORBIT_DRIVE_REVIEW_OFFLINE=1` to confirm this setup and `ORBIT_DRIVE_REVIEW_MODEL` to an installed model before opening Orbit. Disabled by default. Orbit checks the model's declared local format; a loopback server could still forward requests, so use only a trusted offline installation. Only structural control facts are sent to 127.0.0.1:11434, never labels, pictures, typed text or goals. Missing metadata, incomplete replies or errors require F8.
+
 ## Open Drive quickly on Windows
 
 In Drive's **Advanced** settings, under **Windows tray and shortcut**, choose either the tray menu or **Ctrl + Alt + Shift + D**.
@@ -319,5 +321,3 @@ Physical Windows checks are separate from automated fixture coverage.
 | Realtime and computer-use preview | Always-on voice and frame stream, OpenAI Realtime/Gemini Live and experimental Qwen; model tools, alternate planners, computer-use adapter | The computer tools of Anthropic, OpenAI and Google can choose steps from a shared picture, under the same levels. No Realtime or Live session drives an app, and no always-on audio or capture. |
 | Local brain, tool server and headless clients | Loopback brain, optional remote service and protocol, MCP observation and control, CLI planner/doctor/replay, Windows and Linux headless integration | No new external screen/control server or headless capture. Existing local task access stays opt-in, previews by default and still requires local review. The offline demo and native fixture provide repeatable checks without access to real screens or input. |
 | Install and maintenance | macOS bundle, unsigned setup notes, signed-update check and rollback design, Windows MSI and Linux AppImage previews | Windows installer/portable artifact and update check are separate Orbit Desktop work. No new release, port, security permission exception or copied installer in Drive. |
-
-For an extra step check, set `ORBIT_DRIVE_REVIEW_MODEL` to an installed Ollama model before opening Orbit. Off by default. Only the operation, control type, focus, guard flag, control count and current risk go to 127.0.0.1:11434. No labels, pictures, typed text or goals. The reply can only add a countdown or require F8. If the check fails, F8 is required.
