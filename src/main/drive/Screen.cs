@@ -242,6 +242,17 @@ internal static partial class Drive {
         internal Point Center { get { return new Point(x + width / 2, y + height / 2); } }
     }
     internal const int MaxItems = 150;
+    // Only the completeness bit is retained. Never collect the names of omitted controls.
+    internal sealed class ScannedTargets : List<Target> {
+        internal bool Complete = true;
+        internal bool VerifiedProgram;
+        internal bool AutoContext { get { return Complete && VerifiedProgram; } }
+        internal void Unknown() { Complete = false; }
+        internal bool WithinBounds(int count, int depth) {
+            if (count > 1000 || depth > 40 || Count >= MaxItems) { Unknown(); return false; }
+            return true;
+        }
+    }
     internal static string Kind(ControlType t) {
         if (t == ControlType.Button || t == ControlType.SplitButton) return "button";
         if (t == ControlType.Hyperlink) return "link";
@@ -265,15 +276,16 @@ internal static partial class Drive {
         string text = Regex.Replace(plain, @"[\s\p{Cc}]+", " ").Trim();
         return text.Length > 100 ? text.Substring(0, 100) : text;
     }
-    static void Visit(AutomationElement e, List<Target> items, int depth, ref int count) {
-        if (++count > 1000 || depth > 40 || items.Count >= MaxItems) return;
+    static void Visit(AutomationElement e, ScannedTargets items, int depth, ref int count) {
+        if (!items.WithinBounds(++count, depth)) return;
         var current = e.Current;
         var type = current.ControlType;
         // With a picture, a password field is painted over and left out of the list. While it takes the keys, nothing is read.
-        if (current.IsPassword) { Require(pictured && !current.HasKeyboardFocus); return; }
-        if (pictured && IsVault(type, current.Name)) return;
+        if (current.IsPassword) { items.Unknown(); Require(pictured && !current.HasKeyboardFocus); return; }
+        if (pictured && IsVault(type, current.Name)) { items.Unknown(); return; }
         // Nested windows are other surfaces, such as dialogs or embedded processes. Leave them out.
-        if ((type == ControlType.Window && depth > 0) || current.IsOffscreen) return;
+        if (current.IsOffscreen) return;
+        if (type == ControlType.Window && depth > 0) { items.Unknown(); return; }
         if (type == ControlType.Text || type == ControlType.Image) return;
         string kind = Kind(type);
         if (kind != null && current.IsEnabled && current.ProcessId == pid) {
@@ -284,10 +296,12 @@ internal static partial class Drive {
                     withheld = Withhold(raw), guarded = raw != null && raw.Length > 60,
                     x = (int)r.X, y = (int)r.Y, width = (int)r.Width, height = (int)r.Height,
                     focused = current.HasKeyboardFocus, identity = String.Join(",", e.GetRuntimeId()) };
-                if (OnDisplay(target.Center, layout) && GetAncestor(WindowFromPoint(target.Center), 2) == window)
+                if (OnDisplay(target.Center, layout) && GetAncestor(WindowFromPoint(target.Center), 2) == window) {
+                    if (target.withheld) items.Unknown();
                     items.Add(target);
-            }
-        }
+                } else items.Unknown();
+            } else items.Unknown();
+        } else if (kind != null && current.IsEnabled) items.Unknown();
         // Lists, trees, menus, tabs, panes and documents (web pages) hold more controls. Other controls are leaves.
         if (kind != null && kind != "document" && kind != "list item" && kind != "tree item" && kind != "menu item" && kind != "tab")
             return;
@@ -305,18 +319,24 @@ internal static partial class Drive {
         }
         return null;
     }
-    static List<Target> Inspect() {
+    static ScannedTargets Inspect() {
         CheckWindow();
-        var items = new List<Target>();
+        var items = new ScannedTargets();
         int count = 0;
         Visit(AutomationElement.FromHandle(window), items, 0, ref count);
         Require(items.Count > 0 && items.Count <= MaxItems);
         CheckWindow();
+        if (fullMode) items.VerifiedProgram = VerifiedLocalProgram();
         return items;
     }
     static string Fingerprint(List<Target> items) {
         var result = new StringBuilder(Json.Serialize(items));
         foreach (var item in items) result.Append('|').Append(item.identity).Append(item.withheld ? 'x' : '-').Append(item.guarded ? 'g' : '-');
+        if (fullMode) {
+            var scanned = items as ScannedTargets;
+            result.Append('|').Append(scanned != null && scanned.Complete ? 'c' : '?')
+                .Append(scanned != null && scanned.VerifiedProgram ? 'v' : '?');
+        }
         return result.ToString();
     }
     static Bitmap Sample(Target t) {
@@ -440,7 +460,10 @@ internal static partial class Drive {
         string png = image ? Frame(items, Overview(items, layout), Sample) : "";
         Require(before == Fingerprint(Inspect()) && !paused);
         snapshot = before;
-        Emit(new { app, exe, items, png }, true);
+        // The parent uses this bounded signal to show the F8 state instead of claiming immediate input.
+        // Other modes and pictured-window replies keep their existing wire shape.
+        if (fullMode) Emit(new { app, exe, items, png, autoContext = items.AutoContext }, true);
+        else Emit(new { app, exe, items, png }, true);
     }
     static void Emit(object message, bool active = false) {
         lock (Json) {

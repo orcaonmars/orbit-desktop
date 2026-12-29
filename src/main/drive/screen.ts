@@ -32,6 +32,8 @@ export interface Reading {
   app: string;
   exe: string;
   controls: Control[];
+  /** Positive native proof of complete, locally verified Full auto context. Never sent to the model. */
+  autoContext?: true;
   frame?: Buffer;
   /** A name in this window spoke to the model. Its control is hidden. */
   instructs?: true;
@@ -75,10 +77,13 @@ export class ScreenReader {
 
   decode(raw: unknown, vision: boolean | PictureSize): Reading {
     if (!raw || typeof raw !== 'object') throw invalid();
-    const { app, exe, items, png, view } = raw as Record<string, unknown>;
+    const { app, exe, items, png, view, autoContext } = raw as Record<string, unknown>;
     const real = typeof vision === 'object', most = real ? pictured : overview;
+    const contextSignal = Object.hasOwn(raw, 'autoContext');
     const name = appName(app), file = appName(exe);
-    if (Object.keys(raw).length !== (real ? 5 : 4) || !name || !file || !/\.exe$/i.test(file)
+    const fields = ['app', 'exe', 'items', 'png', ...(real ? ['view'] : []), ...(contextSignal ? ['autoContext'] : [])];
+    if (Object.keys(raw).length !== fields.length || !fields.every(key => Object.hasOwn(raw, key))
+        || (contextSignal && (real || typeof autoContext !== 'boolean')) || !name || !file || !/\.exe$/i.test(file)
         || (neverDriven as readonly string[]).includes(file.toLowerCase().replace(/\.exe$/, ''))
         || !Array.isArray(items) || !items.length || items.length > driveLimits.controls
         || typeof png !== 'string' || png.length > most.characters) throw invalid();
@@ -107,7 +112,8 @@ export class ScreenReader {
       if (!control.hidden && onFloor(kind, label)) control.guarded = true;
       return control;
     });
-    const found = { app: name, exe: file, controls, ...(spoken && { instructs: true as const }) };
+    const found = { app: name, exe: file, controls, ...(spoken && { instructs: true as const }),
+      ...(autoContext === true && { autoContext: true as const }) };
     if (!vision && png === '') return found;
     if (!/^[A-Za-z0-9+/]+={0,2}$/.test(png)) throw invalid();
     const image = Buffer.from(png, 'base64');

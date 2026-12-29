@@ -16,7 +16,7 @@ export function reviewFullAuto(reading: Reading, action: Action, askEach: boolea
   const step = review(reading, action, askEach);
   if (action.op === 'wait' || action.op === 'done' || step.level === 'key') return step;
   const locked = { ...step, level: 'key' as const, ask: true };
-  if (askEach || reading.instructs || sensitive(reading.app)
+  if (askEach || reading.autoContext !== true || reading.instructs || sensitive(reading.app)
       || reading.controls.some(c => c.hidden || sensitive(c.label))) return locked;
   const target = 'id' in action && reading.controls.find(c => c.id === action.id);
   if (!target || target.guarded) return locked;

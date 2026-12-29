@@ -5,10 +5,10 @@ import { DrivePill } from '../src/ui/drive-companion';
 import { reviewFullAuto } from '../src/main/drive/full-auto';
 import { parseAction } from '../src/main/drive/planner';
 import { DriveSession } from '../src/main/drive/session';
-import type { Reading, Control } from '../src/main/drive/screen';
+import { ScreenReader, type Reading, type Control } from '../src/main/drive/screen';
 
 const body: Control = { id: 1, kind: 'document', label: 'Text editor', focused: true, x: 1, y: 1, width: 20, height: 20 };
-const local: Reading = { app: 'Notepad', exe: 'notepad.exe', controls: [body] };
+const local: Reading = { app: 'Notepad', exe: 'notepad.exe', controls: [body], autoContext: true };
 const type = parseAction('type 1 "hello"');
 it('allows only identified local note typing or a calculator button without a countdown', () => {
   expect(reviewFullAuto(local, type, false).level).toBe('run');
@@ -16,10 +16,26 @@ it('allows only identified local note typing or a calculator button without a co
   expect(reviewFullAuto({ ...local, exe: 'other.exe' }, type, false).level).toBe('key');
   expect(reviewFullAuto({ ...local, controls: [{ ...body, kind: 'text field' }] }, type, false).level).toBe('key');
   expect(reviewFullAuto({ ...local, instructs: true }, type, false).level).toBe('key');
-  const calc = { app: 'Calculator', exe: 'calculatorapp.exe', controls: [{ ...body, kind: 'button' as const, label: 'Plus' }] };
+  const calc: Reading = { app: 'Calculator', exe: 'calculatorapp.exe', autoContext: true, controls: [{ ...body, kind: 'button', label: 'Plus' }] };
   expect(reviewFullAuto(calc, parseAction('click 1'), false).level).toBe('run');
   expect(reviewFullAuto({ ...calc, app: 'Browser' }, parseAction('click 1'), false).level).toBe('key');
   expect(reviewFullAuto(local, parseAction('press 1 Enter'), false).level).toBe('key');
+});
+it('requires the fresh native completeness and executable signal, never an assumed default', () => {
+  const { id, ...item } = body;
+  expect(id).toBe(1);
+  const raw = { app: 'Notepad', exe: 'notepad.exe', png: '', items: [item] };
+  const reader = new ScreenReader();
+  for (const reply of [raw, { ...raw, autoContext: false }]) {
+    const at = reader.decode(reply, false);
+    expect(at).not.toHaveProperty('autoContext');
+    expect(reviewFullAuto(at, type, false).level).toBe('key');
+  }
+  expect(reviewFullAuto(reader.decode({ ...raw, autoContext: true }, false), type, false).level).toBe('run');
+  for (const value of [null, undefined, 1, 'true', {}, []]) {
+    expect(() => reader.decode({ ...raw, autoContext: value }, false)).toThrow();
+  }
+  expect(() => reader.decode({ ...raw, autoContext: true, surprise: true }, false)).toThrow();
 });
 it.each(['Pay now', 'Purchase credits', 'Wire money', 'Credential vault', 'Sign in', 'Account security',
   'Permanently delete files', 'Erase account forever', '永久注销', '密码保险库'])('keeps a named sensitive operation behind F8: %s', label => {
@@ -52,10 +68,11 @@ it('starts off and identifies the running mode in the corner', () => {
 });
 it('opens only an explicitly enabled Settings session in full mode and leaves visible review in place', async () => {
   const provider = { kind: 'ollama' as const, id: 'test', name: 'Local', model: 'fixture', url: '' };
-  for (const [label, state] of [['Plus', 'running'], ['Buy now', 'confirm'], ['Options', 'confirm']]) {
+  for (const [label, state, autoContext] of [['Plus', 'running', true], ['Buy now', 'confirm', true],
+    ['Options', 'confirm', true], ['Plus', 'confirm', undefined]] as const) {
     const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), listening: vi.fn(), identify: vi.fn(),
       again: vi.fn(), point: vi.fn(), execute: vi.fn(), read: vi.fn().mockResolvedValue({
-        app: 'Calculator', exe: 'CalculatorApp.exe', controls: [{ ...body, kind: 'button', label }],
+        app: 'Calculator', exe: 'CalculatorApp.exe', autoContext, controls: [{ ...body, kind: 'button', label }],
       }) };
     const open = vi.fn(() => port);
     const next = vi.fn().mockResolvedValueOnce({ op: 'click', id: 1 }).mockResolvedValue({ op: 'done' });

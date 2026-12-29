@@ -140,9 +140,9 @@ internal static partial class Drive {
     // Full mode never assumes that an innocuous name on an unknown page is harmless.
     // Only these local operations can omit the countdown, after ordinary validation.
     internal static int FullTargetMinimum(int asked, string op, Target target, string arg,
-                                          List<Target> controls, bool verifiedProgram) {
+                                          List<Target> controls, bool verifiedProgram, bool completeContext) {
         int ordinary = ReviewTarget(asked, op, target, arg);
-        if (ordinary == Key || asked != Run || !verifiedProgram || target.guarded) return Key;
+        if (ordinary == Key || asked != Run || !verifiedProgram || !completeContext || target.guarded) return Key;
         foreach (var control in controls) {
             if (control.withheld || Withhold(control.label) || HasTerms(Readings(control.label), false)
                 || Regex.IsMatch(Bare(control.label), @"password|passkey|credential|sign[ -]?in|security|\b(?:pay|buy|send money|wire funds|banking)\b|payment|purchase|checkout|transfer|永久|付款|支付|登录|密码|安全",

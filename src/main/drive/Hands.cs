@@ -306,7 +306,7 @@ internal static partial class Drive {
                 (op == "type" && Regex.IsMatch(arg, "^\"[a-zA-Z0-9 .,?!'()-]{1,64}\"\\z"))
                 || (op == "press" && Navigation.ContainsKey(arg)))));
             long began = Clock.ElapsedMilliseconds;
-            Consent(fullMode ? FullTargetMinimum(asked, op, item, arg, items, VerifiedLocalProgram()) : ReviewTarget(asked, op, item, arg), op + " #" + id + " " + item.kind + " " + item.label + " " + arg);
+            Consent(fullMode ? FullTargetMinimum(asked, op, item, arg, items, items.VerifiedProgram && VerifiedLocalProgram(), items.Complete) : ReviewTarget(asked, op, item, arg), op + " #" + id + " " + item.kind + " " + item.label + " " + arg);
             reviewMs = Clock.ElapsedMilliseconds - began;
             actionAt = Clock.ElapsedMilliseconds;
             if (Fingerprint(Inspect()) != snapshot) { Changed(); return; }
