@@ -4,12 +4,13 @@ import { execFile, spawn } from 'node:child_process';
 import { driveKinds, isEditor, type DriveApps, type DriveKind } from '../../drive-types';
 import { appAllowed, neverDriven } from './apps';
 import { instructs } from './consequence';
-import { onFloor, review, reviewSemantic, type Level } from './gate';
-import { stricterLevel } from './decision-review';
+import { onFloor, review, reviewSemantic } from './gate';
 import { guideTargets, type GuideMark } from './guide';
 import { driveLimits, privateText, type Action } from './planner';
 import type { PictureSize, PictureView } from './pointing';
 import { decodeNativeTiming } from './timing';
+import type { Level } from './gate';
+import { stricterLevel } from './decision-review';
 import { nativeLanguage } from '../native-text';
 import { frameColor } from './frame';
 
