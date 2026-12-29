@@ -14,7 +14,7 @@ import { changes, type Change } from './goal-merge';
 import { readPlannerReply } from './goal-planner';
 import { doneText, readDone } from './lead-plan';
 import { pinProject } from './goal-review';
-import { installedLeadPrograms, type LeadProgram, leadFacts, leadModelName, leadModelProblem, localReady, modelRules, pricedModel, readLeadModel, readPicks, readSavedPicks, remoteProblem, reviewerFor, sameModel, strongerModel,
+import { installedLeadPrograms, type LeadProgram, leadFacts, leadModelName, leadModelProblem, localReady, modelRules, pricedModel, readLeadModel, readPicks as readCatalogPicks, readSavedPicks, remoteProblem, reviewerFor, sameModel, strongerModel,
   type LeadFacts, type PricedModel } from './lead-models';
 import { clean, readVerdict, reviewPrompt, type Verdict } from './lead-review';
 import { addCost, addServed, readCosts, readServed } from './lead-costs';
@@ -720,16 +720,18 @@ export class LeadEngine {
   async #plan(run: LeadRun, correction?: string) {
     const git = await openPinned(run.pin);
     await git(['cat-file', '-e', run.pin.commit + '^{commit}']);
+    // Validate both plan attempts against the same installed choices shown in the prompt.
+    const programs = installedLeadPrograms(await this.#options.programs?.() ?? []);
+    const readPicks = (text: string, models: PricedModel[]) => readCatalogPicks(text, models, programs);
     const folders = await leadFolders(run.pin.folder, run.pin.commit);
     if (!folders.length) throw new Error('This project needs a committed folder with up to 128 files and 4 MB for each worker.');
-    const programs = installedLeadPrograms(await this.#options.programs?.() ?? []);
     let wrong = correction;
     for (let attempt = 1; ; attempt++) {
       const reply = await this.#ask(run, 'plan', 0, leadPlannerPrompt(goalOf(run), folders, wrong, run.models, run.preset, use => this.#scores.note(use), run.local, programs));
       if (this.#disposed || this.#run !== run || run.phase !== 'planning') return;
       try {
         const tasks = readPlannerReply(reply, folders);
-        const picks = readPicks(reply, run.models, programs);
+        const picks = readPicks(reply, run.models);
         const done = readDone(reply, picks.map(pick => pick.role));
         const parallel = Math.max(1, Math.min(leadLimits.parallel, this.#fleet.concurrency, tasks.length));
         const problem = draftPlanProblem({ goal: run.goal, tasks, parallel, turns: run.turns, minutes: run.minutes }, planLimits.parallel, true);
