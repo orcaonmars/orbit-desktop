@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { Workspace } from './workspace';
+import { checkCopy, linkedCopy } from './git-worktree';
 
 /**
  * Task commands run at Windows' low integrity level. Reads and the network work as usual, but Windows lets a low
@@ -319,9 +320,16 @@ const lockedNames = ['.git', '.orbit'];
 /** What of these the folder has now, each with a key that changes when it is made anew. */
 async function lockedPlaces(folder: string) {
   const found: { place: string; key: string }[] = [];
-  for (const name of lockedNames) {
-    const place = path.join(folder, name);
+  const places = new Set(lockedNames.map(name => path.join(folder, name)));
+  const copy = await linkedCopy(folder, true);
+  if (copy) {
+    await checkCopy(copy.root);
+    // A subfolder task can reach both the marker above it and the shared administration directory.
+    for (const place of [copy.marker, copy.common, path.dirname(copy.admin), copy.admin]) places.add(place);
+  }
+  for (const place of places) {
     const info = await lstat(place, { bigint: true }).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return undefined; throw error; });
+    if (info?.isSymbolicLink()) throw new Error('Choose a project with local Git and Orbit settings.');
     if (info) found.push({ place, key: place.toLowerCase() + ':' + info.dev + ':' + info.ino + ':' + info.birthtimeNs });
   }
   return found;
@@ -415,6 +423,7 @@ export function sandboxFolderProblem(directory: string, places: SystemPlaces): s
   const holds = [places.home, places.appData, places.localAppData, places.programData, places.systemRoot, ...places.programFiles].filter((place): place is string => Boolean(place)).map(plain);
   const closed = [places.systemRoot, ...places.programFiles, places.appData && path.win32.join(places.appData, 'Microsoft')].filter((place): place is string => Boolean(place)).map(plain);
   const root = plain(path.win32.parse(path.win32.normalize(directory)).root);
+  if (folder.split('\\').includes('.git')) return 'Choose the project folder outside Git’s own files.';
   if (folder === root || holds.some(place => inside(folder, place)) || closed.some(place => inside(place, folder))) {
     return 'Orbit runs commands only in a project’s own folder, not in a whole drive, your user folder or a Windows folder. Open the project’s folder instead.';
   }

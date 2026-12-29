@@ -5,6 +5,7 @@ import { planLimits, previewPlan, type FleetPlan, type FleetPlanDraft } from '..
 import { checkedPlanDisplayDeadline, type FleetCheckedPlanPreview, type FleetGoalCheckResult } from '../../fleet-types';
 import { execFile } from 'node:child_process';
 import { Workspace } from '../workspace';
+import { protectedGit } from '../git-policy';
 
 export interface GoalPin { folder: string; workspaceId: string; commit: string }
 export type CheckedGoal = { plan: FleetPlan; pin: GoalPin; model: string; waves: number[][] };
@@ -20,20 +21,21 @@ export function projectGit(folder: string, linked = false, extra: Record<string,
   // Git for Windows translates /dev/null itself; Node's native device path is not Git's sentinel.
   // GIT_NO_LAZY_FETCH is what --no-lazy-fetch sets. Git before 2.44, as macOS and many Linux systems have, refuses that
   // option but ignores the variable, and protocol.allow=never already keeps it from fetching anything.
+  if (Object.keys(extra).some(key => !/^GIT_(INDEX_FILE|(AUTHOR|COMMITTER)_(NAME|EMAIL))$/.test(key))) throw invalid();
   const env = { PATH: read('PATH'), SystemRoot: read('SystemRoot'), TEMP: read('TEMP'), TMP: read('TMP'),
     GIT_TERMINAL_PROMPT: '0', GIT_NO_LAZY_FETCH: '1', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_ALLOW_PROTOCOL: '', LC_ALL: 'C', ...extra };
-  const flags = ['--no-replace-objects', '-C', folder,
+  const flags = ['-C', folder,
     ...(linked ? [] : ['--git-dir=' + join(folder, '.git')]), '--work-tree=' + folder,
-    '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'protocol.allow=never',
-    '-c', 'submodule.recurse=false', '-c', 'core.sparseCheckout=false',
+    '-c', 'core.sparseCheckout=false',
     // Worker copies sit deep in Orbit's data folder. Git for Windows needs this for paths over 260 characters.
     '-c', 'core.longpaths=true'];
-  return (args: string[], input?: Buffer) => new Promise<string>((resolve, reject) => {
+  const run = (args: string[], input?: Buffer) => new Promise<string>((resolve, reject) => {
     const child = execFile('git', [...flags, ...args], { env, windowsHide: true, timeout: 15_000,
-      maxBuffer: 4 * 1024 * 1024, encoding }, (error, stdout, stderr) => error ? reject(Object.assign(invalid(), { cause: stderr })) : resolve(stdout));
+      maxBuffer: 4 * 1024 * 1024, encoding }, (error, stdout, stderr) => error ? reject(Object.assign(invalid(), { cause: stderr, code: error.code })) : resolve(stdout));
     // Git may end before it has read everything. Its exit code says why.
     if (input) child.stdin!.on('error', () => {}).end(input);
   });
+  return (args: string[], input?: Buffer) => protectedGit(run, args, folder, input, linked);
 }
 
 /** Inspect metadata only. Never follow a link to a different project or accept a parent repository. */

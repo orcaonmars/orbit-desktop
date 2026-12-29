@@ -26,6 +26,13 @@ const html = (access?: FleetAccess, about: About = {}) => renderToStaticMarkup(<
 const text = (markup: string) => markup.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
 const row = (markup: string, name: string) => text(new RegExp('<dt>' + name + '</dt><dd>(.*?)</dd>').exec(markup)![1]);
 
+it('explains that a separate copy is created without running the project’s Git hooks', async () => {
+  const copy: FleetAccess = { ...task, place: 'copy' };
+  expect(text(html(copy))).toContain('without running the project’s Git hooks');
+  await language('zh-CN');
+  expect(text(html(copy))).toContain('不会运行项目的 Git 钩子');
+});
+
 it('shows each worker of a lead run, who bills each model and what nobody knows', () => {
   const shown = html(mixed, { kind: 'run' });
   expect(shown).toContain('Find &lt;b&gt;it&lt;/b&gt;');

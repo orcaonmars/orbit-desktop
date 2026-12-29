@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import settings from '../src/main/git-settings.json';
 import { expect, it, vi } from 'vitest';
 import interruptionFixture from '../scripts/fleet-lead-native-fixture.cjs';
 import { allocateLeadProofRuns } from '../scripts/fleet-lead-native-proof-build.mjs';
@@ -27,10 +28,9 @@ it('withholds only the exact successful create-only resolution receipt', () => {
   const folder = join('continuity-test-disposable', 'fleet-lead-proof-project');
   const id = '00000000-0000-0000-0000-000000000001';
   const commit = 'a'.repeat(40);
-  const args = ['--no-replace-objects', '-C', folder,
-    '--git-dir=' + join(folder, '.git'), '--work-tree=' + folder,
-    '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'protocol.allow=never',
-    '-c', 'submodule.recurse=false', '-c', 'core.sparseCheckout=false', '-c', 'core.longpaths=true',
+  const args = ['-C', folder, '--git-dir=' + join(folder, '.git'), '--work-tree=' + folder,
+    '-c', 'core.sparseCheckout=false', '-c', 'core.longpaths=true', '--no-pager', '--no-replace-objects',
+    ...settings.flatMap(value => ['-c', value]),
     'update-ref', '--no-deref', 'refs/orbit/resolutions/' + id, commit, ''];
   const callback = vi.fn();
   const onPublished = vi.fn();
@@ -41,11 +41,12 @@ it('withholds only the exact successful create-only resolution receipt', () => {
   const guarded = wrap();
   const foreign = (index, item) => args.map((value, i) => i === args.length + index ? item : value);
   guarded('git', args.map((value, i) => i === 3 ? folder + '-other' : value), {}, callback);
+  guarded('git', args.map(value => value === 'core.fsmonitor=false' ? 'core.fsmonitor=true' : value), {}, callback);
   guarded('git', foreign(-3, 'refs/orbit/candidates/' + id), {}, callback);
   guarded('git', foreign(-3, 'refs/orbit/resolutions/00000000-0000-0000-0000-000000000002'), {}, callback);
   guarded('git', foreign(-2, 'not-an-object-id'), {}, callback);
   guarded('git', foreign(-1, commit), {}, callback);
-  expect(callback).toHaveBeenCalledTimes(5);
+  expect(callback).toHaveBeenCalledTimes(6);
   expect(onPublished).not.toHaveBeenCalled();
   error = failed;
   wrap()('git', args, {}, callback);
@@ -55,6 +56,6 @@ it('withholds only the exact successful create-only resolution receipt', () => {
   guarded('git', args, {}, callback);
   expect(git).toHaveBeenLastCalledWith('git', args, {}, expect.any(Function));
   expect(onPublished).toHaveBeenCalledExactlyOnceWith(commit);
-  expect(callback).toHaveBeenCalledTimes(6);
+  expect(callback).toHaveBeenCalledTimes(7);
   expect(() => guarded('git', args, {}, callback)).toThrow('Unexpected repeat resolution publication');
 });
