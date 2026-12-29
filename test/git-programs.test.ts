@@ -142,7 +142,7 @@ it.each(['bare', 'normal', 'gitfile'])('leaves an ignored nested %s repository a
   await writeFile(join(nested, 'keep'), 'unsaved');
   const commit = git('rev-parse', 'HEAD');
   await expect(agentChanges(worktree.root, commit)).rejects.toThrow(/another Git repository/);
-  await expect(putAwayWorktree(worktree, 'Review edits')).rejects.toThrow(/another Git repository/);
+  await expect(putAwayWorktree(worktree, 'Review edits')).rejects.toThrow(/another Git repository.*without nested repositories or submodules/);
   await expect(finishWorktree(worktree, 'Review edits', 'keep')).rejects.toThrow(/another Git repository/);
   expect(await readFile(join(nested, 'keep'), 'utf8')).toBe('unsaved');
   expect(git('rev-parse', worktree.branch)).toBe(commit);

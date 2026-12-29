@@ -1,7 +1,7 @@
 import { lstat, readdir, readFile, realpath } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 
-const nested = () => new Error('This copy contains another Git repository. Move it out of the copy and try again.');
+const nested = () => new Error('This copy contains another Git repository. Use a copy without nested repositories or submodules.');
 const invalid = () => new Error('Git cannot verify this separate copy. Check its link to the main project.');
 
 /** A .git pointer alone must never authorize changing permissions on an arbitrary folder. */
