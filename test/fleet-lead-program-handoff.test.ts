@@ -20,6 +20,15 @@ describe('program worker handoff', () => {
       .toEqual({ ...record, status: 'blocked', summary: 'Missing fixture.' });
   });
 
+  it('rejects shadowed fields, including escaped spellings, without counting punctuation inside strings', () => {
+    const payload = JSON.stringify(record);
+    for (const first of ['"status":"blocked",', '"taskId":"previous",', '"su\\u006dmary":"shadowed",', '"version":{"nested":1},']) {
+      expect(readProgramHandoff('ORBIT_HANDOFF {' + first + payload.slice(1), taskId)).toBeUndefined();
+    }
+    const summary = 'File: updated the "key": "value" example and C:\\work.';
+    expect(readProgramHandoff(line({ ...record, summary }), taskId)?.summary).toBe(summary);
+  });
+
   it.each([
     '', JSON.stringify(record), 'Report: ' + line(record), 'ORBIT_HANDOFF {', line([]), line(null), line('done'),
     line({ version: 1, taskId, status: 'done' }), line({ ...record, version: 2 }),
