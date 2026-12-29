@@ -1781,6 +1781,8 @@ const catalog = {
   "That change did not finish. Check the connection and try again.": "更改未完成。请检查连接后重试。",
   "The code could not be copied. Try again.": "无法复制配对码，请重试。",
   "That pairing code expired. Choose Show pairing code to get a new one.": "该配对码已过期。选择「显示配对码」可获取新的配对码。",
+  "Disconnected. Check that both devices are on the same network, then open Orbit Desktop on your phone.": "已断开连接。请确认两台设备在同一网络上，然后在手机上打开 Orbit Desktop。",
+  "Phone access is off. To reconnect, turn on “{0}”.": "手机访问已关闭。要重新连接，请开启“{0}”。",
   "Never connected": "从未连接",
   "Seen just now": "刚刚连接过",
   "Seen {0} min ago": "{0} 分钟前连接过",

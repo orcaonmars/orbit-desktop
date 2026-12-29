@@ -333,6 +333,11 @@ app.flowProbe = {
     releaseQuickFailure = undefined;
     release();
   },
+  phoneState(connected, enabled = true) {
+    Object.assign(phone.devices[0], { connected, lastSeen: Date.now() - 300000 });
+    Object.assign(phone, { enabled, listening: enabled });
+    window.webContents.send('orbit:phone');
+  },
   acceptDemoOffer(code) {assert.equal(code,phone.offer?.qr);delete phone.offer;delete phone.qr;phone.devices=[{id:'phone-demo',name:'Museum phone',fingerprint:'DEMO',added:1,connected:true}];window.webContents.send('orbit:phone');},
   deliverDemoSnip() {window.webContents.send('orbit:quickSnip',{id:'sample',name:'Museum label.png',type:'image/png',size:demoPng.length});},
 };
