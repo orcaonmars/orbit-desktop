@@ -72,6 +72,13 @@ export const chinese = new Map<string, string>([
   ['Change {0}?', '更改 {0} 吗？'],
   ['Allow this step?', '允许这一步吗？'],
   // Adding an agent
+  ['Program spending', '程序费用'],
+  ['Start {0} outside the spending cap?', '允许 {0} 在费用上限之外运行吗？'],
+  ['Folder: {0}', '文件夹：{0}'],
+  ['Task {0}: {1}', '任务 {0}：{1}'],
+  ['This program uses your provider key. Orbit can’t measure or cap its spending.', '此程序会使用你的服务商密钥。Orbit 无法统计或限制其费用。'],
+  ['This program uses its own account. Orbit can’t measure or cap its spending.', '此程序会使用它自己的账户。Orbit 无法统计或限制其费用。'],
+  ['Allow this start', '仅允许本次启动'],
   ['Add an agent', '添加代理程序'],
   ['Let Fleet start this program?', '允许 Fleet 启动这个程序吗？'],
   ['It runs as you, with its own tools, sign-in and bill. Orbit can’t limit what it does. It starts only when you choose it for a task.', '它以你的身份运行，使用自己的工具、登录和账单。Orbit 无法限制它的行为。只有你为任务选择它时，它才会启动。'],
