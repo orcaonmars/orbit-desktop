@@ -238,6 +238,7 @@ internal static partial class Drive {
         public int x, y, width, height;
         public bool focused;
         internal string identity, type;
+        internal bool guarded, withheld;
         internal Point Center { get { return new Point(x + width / 2, y + height / 2); } }
     }
     internal const int MaxItems = 150;
@@ -278,7 +279,9 @@ internal static partial class Drive {
         if (kind != null && current.IsEnabled && current.ProcessId == pid) {
             var r = current.BoundingRectangle;
             if (!r.IsEmpty && r.Width >= 6 && r.Height >= 6 && r.Width <= 16384 && r.Height <= 16384) {
-                var target = new Target { kind = kind, label = Label(current.Name), type = type.ProgrammaticName,
+                var raw = current.Name;
+                var target = new Target { kind = kind, label = Label(raw), type = type.ProgrammaticName,
+                    withheld = Withhold(raw), guarded = raw != null && raw.Length > 60,
                     x = (int)r.X, y = (int)r.Y, width = (int)r.Width, height = (int)r.Height,
                     focused = current.HasKeyboardFocus, identity = String.Join(",", e.GetRuntimeId()) };
                 if (OnDisplay(target.Center, layout) && GetAncestor(WindowFromPoint(target.Center), 2) == window)
@@ -313,7 +316,7 @@ internal static partial class Drive {
     }
     static string Fingerprint(List<Target> items) {
         var result = new StringBuilder(Json.Serialize(items));
-        foreach (var item in items) result.Append('|').Append(item.identity);
+        foreach (var item in items) result.Append('|').Append(item.identity).Append(item.withheld ? 'x' : '-').Append(item.guarded ? 'g' : '-');
         return result.ToString();
     }
     static Bitmap Sample(Target t) {
