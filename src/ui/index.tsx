@@ -772,7 +772,7 @@ function App() {
   /** Orbit keeps the queue with the chat; the window shows what it says waits there. */
   async function changeQueue(id: string, change: QueueChange, value: string) {
     const result = await window.orbit.changeQueue(id, change, value).catch(() => undefined);
-    if (!result?.ok) { if (result) setStatus(result.error); return false; }
+    if (!result?.ok) { if (result && activeThreadRef.current === id) setStatus(result.error); return false; }
     keepQueue(id, result.value);
     // Otherwise a step took it a moment ago: it is in the chat already, so there is nothing left to send.
     if (change.endsWith('now') && result.value.queued?.[0] === value) setSendNow({ id, value });
@@ -789,7 +789,7 @@ function App() {
     if ((thread.queued?.length ?? 0) >= maxQueued) { setStatus(uiText(en.review_copy_8, maxQueued)); return; }
     setStatus('');
     setDraft('');
-    void changeQueue(thread.id, now && !approval ? 'add-now' : 'add', value).then(kept => { if (!kept) setDraft(current => [value, current].filter(Boolean).join('\n')); });
+    void changeQueue(thread.id, now && !approval ? 'add-now' : 'add', value).then(kept => { if (!kept) returnText(thread, value, false); });
   }
   function takeBack(value: string) {
     if (thread) returnText(thread, value, true);
