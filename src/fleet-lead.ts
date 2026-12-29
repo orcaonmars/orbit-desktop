@@ -98,7 +98,9 @@ export interface LeadAttempt {
   attempt: number;
   /** The round of fixes after a review, from 1. */
   fix?: number;
-  /** Position in the run's models. */
+  /** A program attempt uses this public label, not the compatibility model index. */
+  agent?: { id: string; name: string };
+  /** Position in the run's models for model workers. */
   model: number;
   at: number;
   /** The commit the worker started from. */
@@ -119,7 +121,9 @@ export interface LeadTaskView {
   note?: string;
   paths?: string[];
   role: LeadRole;
-  /** Position in the run's models, from 0. */
+  /** Present only for a program assignment. Never includes launch configuration or consent. */
+  agent?: { id: string; name: string };
+  /** Position in the run's models, from 0, for model workers. */
   model: number;
   /** Why the lead chose this model. Absent when the owner chose it. */
   why?: string;
