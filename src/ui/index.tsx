@@ -279,7 +279,7 @@ function App() {
   const [commandList, setCommandList] = useState<CommandList>();
   const slashRequest = useRef(0);
   const [skillProblem, setSkillProblem] = useState<{ message: string; detail?: string }>();
-  const [mentionFiles, setMentionFiles] = useState<{ threadId: string; items: { path: string; kind: string }[] }>();
+  const [mentionFiles, setMentionFiles] = useState<typeof files | null>();
   const [paletteOpen, setPaletteOpen] = useState<boolean | { resume: string }>(false);
   const [controlsOpen, setControlsOpen] = useState(false);
   /** A waiting message that goes out at once, also after a reply that was stopped. */
@@ -526,7 +526,7 @@ function App() {
     [scope, draft, view, pending, approval, keeping, voice.recording, attachments, uploadDraft.rows,
       uploadConfirmation, connection, destination?.model]);
   const menuCommands = token?.kind === 'command' ? matchCommands(token.query, [...activeBuiltIns(slashCommands), ...slashCommands], inTask) : [];
-  const menuPaths = token?.kind === 'mention' && mentionFiles?.threadId === thread?.id ? rankPaths(token.query, mentionFiles?.items ?? []) : [];
+  const menuPaths = token?.kind === 'mention' && mentionFiles ? rankPaths(token.query, mentionFiles) : [];
   const menuOptions = token?.kind === 'command' ? commandOptions(menuCommands) : pathOptions(menuPaths);
   const menuSelected = Math.min(menuIndex, Math.max(0, menuOptions.length - 1));
   useEffect(() => {
@@ -538,11 +538,14 @@ function App() {
     void window.orbit.skillProblem().then(result => { if (live) setSkillProblem(result.ok ? result.value : undefined); }, () => undefined);
     return () => { live = false; };
   }, [token?.kind, thread?.id, scope]);
-  useEffect(() => {
+  // Clear old paths before painting a different task. A failed read is distinct from an empty folder.
+  useLayoutEffect(() => {
+    setMentionFiles(undefined);
     const id = thread?.id;
     if (token?.kind !== 'mention' || !id) return;
     let live = true;
-    void window.orbit.files(id, true).then(result => { if (live && result.ok) setMentionFiles({ threadId: id, items: result.value }); });
+    const finish = (items: typeof files | null) => { if (live) setMentionFiles(items); };
+    void window.orbit.files(id, true).then(result => finish(result.ok ? result.value : null), () => finish(null));
     return () => { live = false; };
   }, [token?.kind, thread?.id]);
   useEffect(() => { setMenuIndex(0); }, [token?.kind, token?.query]);
@@ -1416,7 +1419,7 @@ function App() {
   async function showFiles() {
     if (!thread?.workspace) return;
     const result = await window.orbit.files(thread.id);
-    if (result.ok) { setFiles(result.value); setPreview(undefined); setCanvas(undefined); } else setStatus(result.error);
+    if (result.ok) { setFiles(result.value.filter(item => item.kind === 'file')); setPreview(undefined); setCanvas(undefined); } else setStatus(result.error);
   }
   async function showFile(path: string) {
     if (!thread) return;
@@ -2280,7 +2283,7 @@ function App() {
               sendNow={approval ? undefined : text => void changeQueue(thread.id, 'now', text)}/></Suspense>}
             <form className="composer" onSubmit={event => { event.preventDefault(); if (busyHere) queueDraft(false); else void submit(); }}>
               {token && <ComposerMenu label={token.kind === 'command' ? uiText(en.commands) : uiText(en.files_and_folders)} options={menuOptions} selected={menuSelected}
-                empty={token.kind === 'command' ? uiText(en.composer_no_commands, token.query) : mentionFiles ? uiText(en.composer_no_matching_files) : uiText(en.composer_reading_folder)}
+                empty={token.kind === 'command' ? uiText(en.composer_no_commands, token.query) : uiText(mentionFiles === undefined ? en.composer_reading_folder : mentionFiles ? en.composer_no_matching_files : en.composer_failed_folder)}
                 problem={token.kind === 'command' ? skillProblem : undefined} choose={chooseMenu} hover={setMenuIndex}/>}
               {promptMenu && <div className="prompt-popover flyout" role="group" aria-label={uiText(en.saved_prompts)} onKeyDown={event => {
                 if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setPromptMenu(false); compose.current?.focus(); return; }
@@ -2337,7 +2340,7 @@ function App() {
               </div>}
             </form><div className="composer-caption">{destination?.webSearch ? uiText(en.setup_copy_0, destination.name) : data.vimKeys && vim.mode === 'normal' ? uiText(en.normal_mode_press_i_to_type) : busyHere ? uiText(en.queue_hint, keysOf('send-now')) : hosted && connection ? uiText(en.setup_copy_1, connection.name, connection.name) : null}</div>
           </div></div>
-          {(files || preview) && <aside className="side-panel" ref={previewEntry} aria-label={uiText(en.workspace_file_preview)}><div className="panel-heading"><h2>{preview?.title ?? uiText(en.workspace_files)}</h2><button className="icon-plain" aria-label={uiText(en.close_preview)} title={uiText(en.close_preview)} onClick={() => { setFiles(undefined); setPreview(undefined); }}><Icon name="close" size={16}/></button></div>{preview ? <>{preview.rich ? <div className="markdown side-review scroll"><RenderMessage text={preview.text}/></div> : <pre className="scroll">{preview.text}</pre>}{files && <div className="approval-actions"><button className="secondary" onClick={() => setPreview(undefined)}>{uiText(en.back_to_files)}</button><button className="primary" disabled={attachments.length >= 4 || attachments.includes(preview.title)} onClick={() => { setAttachments(current => [...current, preview.title]); setPreview(undefined); setFiles(undefined); }}>{uiText(en.attach)}</button></div>}</> : <div className="panel-files scroll">{files?.filter(item => item.kind === 'file').map(item => <button key={item.path} onClick={() => void showFile(item.path)}><Icon name="file" size={16}/>{item.path}</button>)}{!files?.some(item => item.kind === 'file') && <p className="muted">{uiText(en.no_files_to_preview)}</p>}</div>}</aside>}
+          {(files || preview) && <aside className="side-panel" ref={previewEntry} aria-label={uiText(en.workspace_file_preview)}><div className="panel-heading"><h2>{preview?.title ?? uiText(en.workspace_files)}</h2><button className="icon-plain" aria-label={uiText(en.close_preview)} title={uiText(en.close_preview)} onClick={() => { setFiles(undefined); setPreview(undefined); }}><Icon name="close" size={16}/></button></div>{preview ? <>{preview.rich ? <div className="markdown side-review scroll"><RenderMessage text={preview.text}/></div> : <pre className="scroll">{preview.text}</pre>}{files && <div className="approval-actions"><button className="secondary" onClick={() => setPreview(undefined)}>{uiText(en.back_to_files)}</button><button className="primary" disabled={attachments.length >= 4 || attachments.includes(preview.title)} onClick={() => { setAttachments(current => [...current, preview.title]); setPreview(undefined); setFiles(undefined); }}>{uiText(en.attach)}</button></div>}</> : <div className="panel-files scroll">{files?.map(item => <button key={item.path} onClick={() => void showFile(item.path)}><Icon name="file" size={16}/>{item.path}</button>)}{!files?.length && <p className="muted">{uiText(en.no_files_to_preview)}</p>}</div>}</aside>}
           {canvas && versions.length > 0 && <Suspense fallback={null}><Canvas key={canvas.key} versions={versions} selected={canvasIndex}
             change={index => setCanvas(versions[index])} close={() => setCanvas(undefined)}
             save={(text, document) => void saveCode(text, document)} make={makeDocument}

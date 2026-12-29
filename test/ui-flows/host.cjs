@@ -184,6 +184,12 @@ if (flow === 'plans') {
 if (flow === 'modes') {
   const task = id => state.threads.find(thread => thread.id === id);
   stats.chips = [];
+  let visits = 0;
+  register('files', (_id, deep) => {
+    if (!deep) return {ok:true, value:[]};
+    if (++visits === 1) return {ok:false, error:'EACCES'};
+    return {ok:true, value:visits === 2 ? [] : [{kind:'file',path:'guide.md'}]};
+  });
   handle('gitChanges', () => ({ repository: false, files: [] }));
   handle('setMode', (id, mode) => { stats.chips.push(mode); return Object.assign(task(id), { mode }); });
   handle('setAccess', (id, level) => { stats.chips.push(level); const policy = level === 'edit' ? { edit_file: 'allow', write_file: 'allow' } : {}; return level === 'full' ? task(id) : Object.assign(task(id), { options: { policy } }); });
