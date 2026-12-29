@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { checkReplySize } from './response-reader';
 import type { CodexStatus, ToolCall } from '../shared';
 import { installedCli, runCli, stopped, type InstalledCli } from './installed-cli';
 
@@ -77,7 +78,7 @@ export async function streamCodex(model: string, turns: object[], signal: AbortS
   let partial = '';
   const append = (text: string) => {
     if (!text) return;
-    if (content.length + text.length > 1_000_000) throw new Error('The streamed reply exceeded the size limit.');
+    checkReplySize(content.length + text.length);
     content += text;
     emit(text);
   };

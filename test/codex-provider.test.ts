@@ -69,6 +69,7 @@ if (args[0] === 'login') {
   send({ type: 'turn.started' });
   console.error('Private diagnostics');
   if (model === 'bad') process.stdout.write('not JSON\n');
+  else if (model === 'long') { answer('a'.repeat(1_000_001)); complete(); }
   else if (model === 'failed') send({ type: 'turn.failed', error: 'Private diagnostics' });
   else if (model === 'native') send({ type: 'item.started', item: { type: 'command_execution', command: 'private' } });
   else if (model === 'stop') { answer('first'); setTimeout(() => { answer('late'); complete(); }, 30000); }
@@ -166,6 +167,13 @@ describe('installed ChatGPT connection', () => {
     expect(await send('example', text => chunks.push(text))).toEqual({ content: 'Hi there.\n\nMore 🌱', calls: [], tokens: 12 });
     expect(chunks).toEqual(['Hi', ' there.', '\n\n', 'More 🌱']);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('asks for a shorter reply before forwarding an oversized item', async () => {
+    await install();
+    const emit = vi.fn();
+    await expect(send('long', emit)).rejects.toThrow('Ask for a shorter answer');
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it('aborts a real hanging process after the first item and keeps partial text', async () => {

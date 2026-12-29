@@ -1,4 +1,4 @@
-import { responseReader } from './response-reader';
+import { checkReplySize, ReplyTooLong, responseReader } from './response-reader';
 import { relayCache } from '../relay';
 import { cacheBody, readCachedAnswer } from './relay-cache';
 import { relayReason, type RelayReason } from './relay-policy';
@@ -319,7 +319,7 @@ export async function consumeStream(body: ReadableStream<Uint8Array>, onDelta: (
   const emit = (chunk: ReplyChunk) => {
     content += chunk.answer;
     thinking += chunk.thinking;
-    if (content.length + thinking.length > 1_000_000) throw new Error('The streamed reply exceeded the size limit.');
+    checkReplySize(content.length + thinking.length);
     if (chunk.thinking) onThinking(chunk.thinking);
     if (chunk.answer) onDelta(chunk.answer);
   };
@@ -381,7 +381,7 @@ export async function consumeStream(body: ReadableStream<Uint8Array>, onDelta: (
     for (;;) {
       const part = await reader.read();
       buffer += part.done ? decoder.decode() : decoder.decode(part.value, { stream: true });
-      if (buffer.length > 2_000_000) throw new Error('The server sent an oversized streaming frame.');
+      checkReplySize(buffer.length, 2_000_000);
       let separator: RegExpExecArray | null;
       while ((separator = /\r?\n\r?\n/.exec(buffer)) !== null) {
         packet(buffer.slice(0, separator.index).replace(/\r\n/g, '\n'));
@@ -401,6 +401,7 @@ export async function consumeStream(body: ReadableStream<Uint8Array>, onDelta: (
   else if (sources.size) {
     const list = sourceList(sources);
     content += list;
+    checkReplySize(content.length + thinking.length);
     onDelta(list);
   }
   return { content, ...(thinking ? { thinking } : {}), calls: [...calls.entries()].sort(([a], [b]) => a - b).map(([, call]) => call), tokens: meter.snapshot().total,
@@ -421,7 +422,7 @@ export async function consumeNativeStream(kind: NativeKind, body: ReadableStream
     end: () => { ended = true; },
     limit: () => { cutOff = true; },
   };
-  function check() { if (content.length + thinking.length > 1_000_000) throw new Error('The streamed reply exceeded the size limit.'); }
+  function check() { checkReplySize(content.length + thinking.length); }
   await readEvents(body, data => {
     if (kind === 'anthropic') anthropicEvent(data, sink, add(found)); else geminiEvent(data, sink);
     return kind === 'anthropic' && ended;
@@ -434,6 +435,7 @@ export async function consumeNativeStream(kind: NativeKind, body: ReadableStream
   else if (cited.size) {
     const listed = sourceList(cited);
     content += listed;
+    check();
     onDelta(listed);
   }
   return { content, ...(thinking ? { thinking } : {}), calls: [] as ToolCall[], tokens: meter.snapshot().total, ...(cutOff ? { cutOff: true as const } : {}) };
@@ -585,6 +587,7 @@ export async function streamChat(connection: Connection, key: string | undefined
       return connection.webSearch ? { ...result, calls: [] as ToolCall[] } : result;
     } catch (error) {
       checkSignal(signal, connection.name);
+      if (error instanceof ReplyTooLong) throw error;
       if (relay && error instanceof HttpStatusError && error.interrupted) throw error;
       // Words that already arrived stay on screen; the line below them says the reply was cut off.
       if (hadOutput) throw new Error(replyCutOffMessage);

@@ -1440,6 +1440,7 @@ const catalog = {
   "The server is rate limited. Try again later.": "服务器请求次数已达上限，请稍后重试。",
   "Could not reach the configured model server. Check its address and your network.": "无法连接已设置的模型服务器。请检查服务器地址和网络。",
   "Orbit could not finish the reply. Try again.": "Orbit 未能完成回复，请重试。",
+  "This reply is too long. Ask for a shorter answer or one section at a time.": "这次回复太长了。请让模型简短回答，或一次只回答一个部分。",
   "The reply was cut off before it finished. Choose Try again for a full reply.": "回复尚未完成就中断了。选择「重试」可重新获取完整回复。",
   "Preview expired. Check the tab again before sharing.": "预览已过期。共享前请重新查看此标签页。",
   "Orbit could not preview this tab. Reject this step to keep working with text.": "Orbit 无法预览此标签页。拒绝这一步即可继续使用文字。",

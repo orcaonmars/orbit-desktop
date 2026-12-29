@@ -99,6 +99,14 @@ it('uses gateway cache hints only for supported model IDs and never changes an o
   expect(blocked.request).not.toHaveBeenCalled();
 });
 
+it('explains an oversized cached answer without requesting a second reply', async () => {
+  const app = example(reply(begin + event('content_block_delta', { index: 0, delta: { type: 'text_delta', text: 'a'.repeat(1_000_000) } })));
+  await expect(app.send()).rejects.toThrow('Ask for a shorter answer');
+  expect(app.text.mock.calls).toEqual([['North']]);
+  expect(app.request).toHaveBeenCalledOnce();
+  expect(app.report).not.toHaveBeenCalled();
+});
+
 it('stops incomplete, refused, hidden and tool streams without offering a new service or trusting partial usage', async () => {
   for (const text of [begin, begin + done, begin + end + done, begin + end + reason('max_tokens') + done,
     begin + end + reason('refusal') + done, begin + end + reason() + done.trim(),

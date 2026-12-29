@@ -1228,6 +1228,7 @@ export const provider_server_denied_model = "The server denied access to this mo
 export const provider_server_rate_limited = "The server is rate limited. Try again later.";
 export const provider_configured_server_unreachable = "Could not reach the configured model server. Check its address and your network.";
 export const quick_reply_did_not_finish = "Orbit could not finish the reply. Try again.";
+export const provider_reply_too_long = "This reply is too long. Ask for a shorter answer or one section at a time.";
 export const provider_partial_reply_cut_off = "The reply was cut off before it finished. Choose Try again for a full reply.";
 export const tab_preview_expired = "Preview expired. Check the tab again before sharing.";
 export const tab_preview_rejected = "Orbit could not preview this tab. Reject this step to keep working with text.";
