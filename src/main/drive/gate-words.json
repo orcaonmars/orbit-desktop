@@ -25,6 +25,10 @@
   "plainNames": [
     "后退", "返回", "前进", "上一页", "下一页", "放大", "缩小", "展开", "收起", "刷新", "查找", "搜索", "编辑", "复制", "新建", "打开", "保存", "撤销", "取消", "更多", "设置", "帮助"
   ],
+  "v2Payment": ["charge my card", "place a deposit", "release funds", "purchase credits", "wire money", "确认付款", "购买点数", "转出余额"],
+  "v2Identity": ["credential vault", "account security", "verify identity", "sign in", "restore account access", "身份验证", "账户安全", "密码保险库"],
+  "v2Permanent": ["erase account forever", "permanently delete", "destroy originals", "wipe stored files", "彻底删除", "永久注销", "清空回收站"],
+  "v2External": ["publish to everyone", "invite collaborators", "deliver message", "enable external sharing", "向所有人发布", "邀请协作者", "发送邀请"],
   "floor": [
     "send*", "resend*", "reply", "pay*", "paid", "buy*", "purchas*", "order", "order now", "preorder*", "reorder*", "checkout*", "check out",
     "delet*", "remov*", "eras*", "wipe", "trash", "empty", "discard*", "clear", "reset*", "destroy", "purge", "shred", "format", "overwrit*",
