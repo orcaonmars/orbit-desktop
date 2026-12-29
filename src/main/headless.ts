@@ -139,7 +139,7 @@ function terminalText(text: string) {
 /** Drain typeahead while an opted-in terminal is idle. Each visible question gets
  * its own line decoder, so an earlier paste or partial line cannot answer it. */
 function openTerminal(terminal: HeadlessDeps['terminal']) {
-  const input = terminal?.input ?? process.stdin;
+  const input: NonNullable<HeadlessDeps['terminal']>['input'] = terminal?.input ?? process.stdin;
   const output = terminal?.output ?? process.stderr;
   if (input.isTTY !== true || output.isTTY !== true || !input.setRawMode) return;
   const wasRaw = input.isRaw === true;

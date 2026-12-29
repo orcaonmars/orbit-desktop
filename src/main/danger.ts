@@ -114,7 +114,7 @@ function afterOptions(words: readonly Word[], values: ReadonlySet<string>) {
   return words.slice(index);
 }
 
-function realPath(target: string, api: path.PlatformPath): string {
+function realPath(target: string, api: Pick<typeof path, 'join' | 'dirname' | 'basename'>): string {
   let rest = '';
   for (let current = target; ;) {
     try { return api.join(realpathSync.native(current), rest); } catch { /* Resolve the part that exists. */ }
