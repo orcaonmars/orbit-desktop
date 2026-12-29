@@ -50,16 +50,17 @@ if (flow === 'backup-import') {
   ];
 }
 if (flow === 'diagrams') Object.assign(state,fixtureData('dark','canvas-diagram'),{firstRun:false,whatsNew:{available:false,show:false}},{threads:[...visualChats, ...diagramChats(diagramSample)]});
-const paidFlow = ['double-send','create-fails','queue-save-failure','queue-returned','queue'].includes(flow);
+const paidFlow = ['double-send','create-fails','queue-save-failure','queue-pair','queue-returned','queue'].includes(flow);
 let stopReply;
 if (paidFlow) {
   state.firstRun = false;
   state.activeConnection = 'museum';
   state.connections = [{id:'museum',name:'Museum local',kind:'lmstudio',model:'Museum fixture',url:'http://127.0.0.1:1234/v1'}];
 }
-if (['queue-save-failure','queue-returned','queue'].includes(flow)) state.threads = [{id:'tour',title:'Museum tour',updated:1,mode:'chat',connectionId:'museum',model:'Museum fixture',steps:[],
+if (['queue-save-failure','queue-pair','queue-returned','queue'].includes(flow)) state.threads = [{id:'tour',title:'Museum tour',updated:1,mode:'chat',connectionId:'museum',model:'Museum fixture',steps:[],
   ...(flow === 'queue' ? {} : { queued:['Which room has the sundial?'] }),
   messages:[{id:'q',role:'user',text:'Where is the map?'},{id:'a',role:'assistant',text:'The map is by the entrance.',status:'done'}]}];
+if (flow === 'queue-pair') state.threads[0].queued.push('When does the museum close?');
 let releaseCreate;
 const createGate = new Promise(resolve => { releaseCreate = resolve; });
 const first = {id:'import-statue',title:'Statue notes',updatedAtEpochMs:6,
@@ -213,7 +214,7 @@ if (paidFlow) {
   });
   register('send',async (id,text,options)=>{
     // The model answered, then the chat could not be saved: the request was already paid for.
-    if (flow === 'queue-save-failure') return {ok:false,error:'Orbit could not save the reply.'};
+    if (flow === 'queue-save-failure' || flow === 'queue-pair') return {ok:false,error:'Orbit could not save the reply.'};
     const thread=state.threads.find(t=>t.id===id);
     // A missing connection or folder, or a file that is too large, stops a follow-up before it leaves the queue.
     if (flow === 'queue-returned' && options.fromQueue) return {ok:false,error:'Choose a workspace folder first.'};
@@ -231,7 +232,13 @@ if (paidFlow) {
     return {ok:true,value:thread};
   });
   register('stop',async ()=>{stopReply?.(); return {ok:true};});
-  register('changeQueue',async (id,change,value)=>{const thread=state.threads.find(t=>t.id===id); if (changeQueue(thread,change,value)) stopReply?.(); await save(); return {ok:true,value:{queued:thread.queued,queueHeld:thread.queueHeld}};});
+  register('changeQueue',async (id,change,value)=>{
+    if (flow === 'queue-pair' && change === 'hold') await createGate;
+    const thread=state.threads.find(t=>t.id===id);
+    if (changeQueue(thread,change,value)) stopReply?.();
+    await save();
+    return {ok:true,value:{queued:thread.queued,queueHeld:thread.queueHeld}};
+  });
   register('returnQueued',async (id,value,draft)=>{
     if (flow !== 'queue-save-failure') await returnFollowUp(state.threads.find(t=>t.id===id),value,draft,drafts,save,()=>false);
     const {queued,queueHeld}=state.threads.find(t=>t.id===id);

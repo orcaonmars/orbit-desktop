@@ -757,7 +757,7 @@ function App() {
     const last = thread.messages.at(-1);
     if (!next || !connection) return;
     const now = sendNow?.id === thread.id && sendNow.value === next;
-    if (!now && (next === thread.queueHeld || last?.status !== 'done' || last.role !== 'assistant')) return;
+    if (thread.queueHeld || !now && (last?.status !== 'done' || last.role !== 'assistant')) return;
     if (now) setSendNow(undefined);
     keepQueue(thread.id, { queued: thread.queued!.slice(1), queuedByPhone: thread.queuedByPhone?.filter(item => item !== next) });
     void submit(next, now ? 'now' : true);
@@ -856,14 +856,16 @@ function App() {
     else if (queued && result.error === stillClosing && queueRetries.current < 3) {
       // Any other error can come after the model has answered. Only this one means nothing was sent. It still waits in front, so try again shortly.
       queueRetries.current++;
-      setTimeout(() => {
-        if (queued === 'now') setSendNow({ id: target.id, value });
-        setData(previous => ({ ...previous, threads: previous.threads.map(item => item.id === target.id ? { ...item, queued: [value, ...item.queued ?? []] } : item) }));
-      }, 1000);
+      await new Promise(done => setTimeout(done, 1000));
+      if (queued === 'now') setSendNow({ id: target.id, value });
+      setData(previous => ({ ...previous, threads: previous.threads.map(item => item.id === target.id ? { ...item, queued: [value, ...item.queued ?? []] } : item) }));
     } else {
       if (activeThreadRef.current === target.id) setStatus(result.error);
-      if (queued) { queueRetries.current = 0; void changeQueue(target.id, 'hold', value); }
-      else returnText(target, value, false);
+      if (queued) {
+        // Keep the send pending until the hold is visible, or the next row can start and replace it.
+        queueRetries.current = 0;
+        if (!await changeQueue(target.id, 'hold', value)) keepQueue(target.id, { ...target, queueHeld: value });
+      } else returnText(target, value, false);
     }
     if (stream.current.frame) cancelAnimationFrame(stream.current.frame);
     stream.current = { frame: 0, text: '', thinking: '', threadId: '' };
