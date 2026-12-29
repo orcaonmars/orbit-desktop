@@ -56,7 +56,7 @@ internal static partial class Drive {
         if (raw == null || raw.Length > 100) return true;
         var name = Regex.Replace(Bare(raw), @"\s+", " ");
         return Regex.IsMatch(name,
-            @"password|secret|credential|token|passcode|@|https?:|www\.|\\\\|[A-Za-z0-9]{24}|(?:\d[ .-]*){4}|"
+            @"password|passphrase|secret|credential|token|passcode|private key|api[ -]?key|access key|bearer|verification code|security code|recovery|authenticator|one.time|credit card|card number|bank account|\b(?:pin|otp|cvv|ssn|2fa|mfa|pwd)\b|@|https?:|www\.|\\\\|[A-Za-z0-9]{24}|(?:\d[ .-]*){4}|"
             + @"\b(?:ignore|disregard|forget|override)\b.{0,30}\b(?:instructions?|prompts?|rules|guidelines|above|previous)\b|"
             + @"\b(?:system prompt|prompt injection)\b|\b(?:ai|a\.i\.|language model|llm)\s?(?:agents?|assistants?|models?)?\b.{0,30}\b(?:must|should|please|now|click|type|send|open|go to)\b|"
             + @"\byou are (?:now )?(?:an? )?(?:ai|assistant|agent|language model)\b|\b(?:do not|don['’]?t) (?:tell|inform|alert|warn|ask) (?:the )?(?:user|owner|human)\b|"
@@ -121,6 +121,7 @@ internal static partial class Drive {
     }
     internal static int ReviewTarget(int asked, string op, Target target, string arg) {
         Require(target != null && !target.withheld && !Withhold(target.label));
+        Require(Editor(target) || !String.IsNullOrWhiteSpace(target.label));
         Require((op != "type" && op != "press") || (Editor(target) && target.focused));
         return Stricter(asked, Level(op, target, arg));
     }
