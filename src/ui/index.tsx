@@ -4,7 +4,7 @@ import { rich } from './text';
 import { afterRelayEdit } from '../relay';
 import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { isLocalProvider, currentPlan, defaultAccent, planRevision, uploadAccept, type Attachment, type Accent, type PhoneHealth, type AppData, type Connection, type Mode, type StreamEvent, type Thread, type ToolStep } from '../shared';
+import { isLocalProvider, currentPlan, defaultAccent, planRevision, uploadAccept, uploadSizeMB, type Attachment, type Accent, type PhoneHealth, type AppData, type Connection, type Mode, type StreamEvent, type Thread, type ToolStep } from '../shared';
 import { accessOf, type Access } from '../access';
 import { acceptedPlan, planGoal, readPlan } from '../plan';
 import { EditOffer, GrantChips, ReadOnlyChip, useAllowed } from './grants';
@@ -1358,19 +1358,21 @@ function App() {
     else setStatus(result.error);
   }
   useEffect(() => {
-    const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files');
-    const enter = (event: DragEvent) => {
-      if (!hasFiles(event)) return;
+    const controller = new AbortController();
+    const on = <K extends keyof WindowEventMap>(type: K, handle: (event: WindowEventMap[K]) => void) =>
+      window.addEventListener(type, handle, { signal: controller.signal });
+    on('dragenter', event => {
+      if (!event.dataTransfer?.types.includes('Files')) return;
       event.preventDefault();
       dragDepth.current++;
       if (!setup && !opening && !pending) setDropping(true);
-    };
-    const leave = () => {
+    });
+    on('dragleave', () => {
       dragDepth.current = Math.max(0, dragDepth.current - 1);
       if (!dragDepth.current) setDropping(false);
-    };
-    const over = (event: DragEvent) => event.preventDefault();
-    const drop = (event: DragEvent) => {
+    });
+    on('dragover', event => event.preventDefault());
+    on('drop', event => {
       event.preventDefault();
       dragDepth.current = 0;
       setDropping(false);
@@ -1378,33 +1380,30 @@ function App() {
       // Folders must be found while the drop event lasts; their size alone can look like a file's.
       markDroppedFolders(event.dataTransfer?.items, files);
       void addUploads(files);
-    };
-    const paste = (event: ClipboardEvent) => {
-      if (view !== 'thread' || setup || opening || pending || document.querySelector('[aria-modal="true"]')) return;
-      const files = Array.from(event.clipboardData?.files ?? []).filter(file => file.type.startsWith('image/'));
-      if (files.length) {
-        event.preventDefault();
-        void addUploads(files);
-      } else if (document.activeElement === compose.current) {
-        const text = event.clipboardData?.getData('text/plain') ?? '';
-        if (longPaste(text)) {
+    });
+    on('paste', event => {
+      const data = event.clipboardData, box = compose.current;
+      if (!data || view !== 'thread' || setup || opening || document.querySelector('[aria-modal="true"]')) return;
+      const files = [...data.files].filter(file => file.type.startsWith('image/'));
+      if (!files.length) {
+        if (!box || document.activeElement !== box) return;
+        const text = data.getData('text/plain');
+        // Native paste silently discards the part beyond maxLength. A selection frees up space.
+        const room = box.maxLength - box.textLength + box.selectionEnd - box.selectionStart;
+        if (text.length <= room && (pending || !longPaste(text))) return;
+        const file = new File([text], pastedName, { type: 'text/plain' });
+        if (file.size > uploadSizeMB.text * 1024 * 1024) {
           event.preventDefault();
-          void addUploads([new File([text], pastedName, { type: 'text/plain' })]);
+          setStatus(uiText(en.paste_smaller, uploadSizeMB.text));
+          return;
         }
+        files.push(file);
       }
-    };
-    window.addEventListener('dragenter', enter);
-    window.addEventListener('dragleave', leave);
-    window.addEventListener('dragover', over);
-    window.addEventListener('drop', drop);
-    window.addEventListener('paste', paste);
-    return () => {
-      window.removeEventListener('dragenter', enter);
-      window.removeEventListener('dragleave', leave);
-      window.removeEventListener('dragover', over);
-      window.removeEventListener('drop', drop);
-      window.removeEventListener('paste', paste);
-    };
+      event.preventDefault();
+      if (pending) setStatus(uiText(en.paste_later));
+      else { setStatus(''); void addUploads(files); }
+    });
+    return () => controller.abort();
   });
   async function chooseWorkspace(target = thread) {
     if (!target) return;

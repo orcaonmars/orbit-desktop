@@ -230,6 +230,10 @@ if (paidFlow) {
     await save();
     return {ok:true,value:thread};
   });
+  if (flow === 'queue') register('addFile',async (name,bytes)=>{
+    stats.paste = Buffer.from(bytes).toString();
+    return {ok:true,value:{id:'pasted',kind:'text',name,size:bytes.length,chars:stats.paste.length}};
+  });
   register('stop',async ()=>{stopReply?.(); return {ok:true};});
   register('changeQueue',async (id,change,value)=>{const thread=state.threads.find(t=>t.id===id); if (changeQueue(thread,change,value)) stopReply?.(); await save(); return {ok:true,value:{queued:thread.queued,queueHeld:thread.queueHeld}};});
   register('returnQueued',async (id,value,draft)=>{
