@@ -20,6 +20,17 @@ describe('program worker handoff', () => {
       .toEqual({ ...record, status: 'blocked', summary: 'Missing fixture.' });
   });
 
+  it('keeps the summary to one displayed line without rejecting multilingual text or progress lines', () => {
+    const summary = '已修复。 Café — สวัสดี · ✅';
+    expect(readProgramHandoff('First note\nSecond note\r\n' + line({ ...record, summary }), taskId)?.summary).toBe(summary);
+    for (const code of [0x2028, 0x2029]) {
+      const separator = String.fromCodePoint(code);
+      const report = line({ ...record, summary: 'first' + separator + 'second' });
+      expect(readProgramHandoff(report, taskId)).toBeUndefined();
+      expect(readProgramHandoff(report.replace(separator, '\\u' + code.toString(16)), taskId)).toBeUndefined();
+    }
+  });
+
   it('rejects shadowed fields, including escaped spellings, without counting punctuation inside strings', () => {
     const payload = JSON.stringify(record);
     for (const first of ['"status":"blocked",', '"taskId":"previous",', '"su\\u006dmary":"shadowed",', '"version":{"nested":1},']) {

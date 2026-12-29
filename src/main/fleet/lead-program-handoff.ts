@@ -37,7 +37,7 @@ export function readProgramHandoff(text: string, taskId: string): ProgramHandoff
     const record = value as Record<string, unknown>;
     if (Object.keys(record).length !== 4 || record.version !== 1 || record.taskId !== taskId
       || (record.status !== 'done' && record.status !== 'blocked') || typeof record.summary !== 'string'
-      || record.summary.length > summaryLimit || /[\p{Cc}\p{Bidi_Control}]/u.test(record.summary)) return;
+      || record.summary.length > summaryLimit || /[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(record.summary)) return;
     // JSON.parse keeps the last of two identically named fields. This flat schema
     // has exactly four member separators; skip quoted strings (including escapes)
     // so a colon in the summary does not count. Extra separators mean an ambiguous report.
