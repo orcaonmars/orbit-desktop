@@ -1201,6 +1201,7 @@ export const flow_copy_27 = "Remove {0}";
 export const flow_copy_28 = "{0} of {1}";
 export const flow_copy_29 = "A step returned nothing, so Orbit restarted the task.";
 export const flow_copy_32 = "Waiting for a free key.";
+export const try_again_error = "Something went wrong. Try again.";
 export const flow_copy_37 = "Something went wrong. Try again, and if it keeps happening, check the details.";
 export const flow_copy_38 = "Another app is using the port Orbit needs. Close that app, then try again.";
 export const flow_copy_39 = "{0} took too long to respond. Try again in a moment.";

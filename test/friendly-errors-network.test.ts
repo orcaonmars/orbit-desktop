@@ -168,6 +168,18 @@ describe('a reply that is cut off midway', () => {
 });
 
 describe('friendlyError on raw errors with network causes', () => {
+  it('keeps the same recovery step when an error crosses the window boundary as text', () => {
+    for (const code of ['INTERNET_DISCONNECTED', 'NAME_NOT_RESOLVED', 'CERT_AUTHORITY_INVALID', 'CONNECTION_RESET', 'TUNNEL_CONNECTION_FAILED']) {
+      const error = 'net::ERR_' + code;
+      const expected = reachErrorMessage(new Error(error), 'My server');
+      expect(expected).toBeTruthy();
+      expect(friendlyError(error, 'My server')).toEqual({ message: expected, detail: error });
+    }
+    expect(friendlyError('net::ERR_NETWORK_CHANGED').message).toContain('Check your connection and try again.');
+    expect(friendlyError({ message: 'HTTP 429', code: '__proto__' }).message).toContain('Wait a minute');
+    expect(connectionTestMessage('net::ERR_INTERNET_DISCONNECTED', 'My server')).toContain('Check your connection and try again.');
+  });
+
   it('turns a certificate cause into the secure connection line', () => {
     expect(friendlyError(fetchFailure('UNABLE_TO_VERIFY_LEAF_SIGNATURE'), 'OpenAI').message).toMatch(/^Orbit couldn’t make a secure connection to OpenAI/);
   });
