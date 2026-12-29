@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import { button, run, stats, visible } from './launch.mjs';
 import longChat from './long-chat.cjs';
 import { diagrams } from './diagrams.mjs';
