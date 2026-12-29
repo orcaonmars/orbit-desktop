@@ -1,4 +1,3 @@
-import { execFile } from 'node:child_process';
 import { lstat, statfs } from 'node:fs/promises';
 import { join, parse } from 'node:path';
 import { projectGit } from './goal-review';
@@ -40,7 +39,6 @@ export async function projectProblem(folder: string): Promise<string | undefined
   if (!git) return 'This folder isn’t the root of a Git project. Choose the folder that holds “.git”.';
   if (git.isFile()) return 'This folder is a linked copy of a Git project, such as a worktree or submodule. Choose the project’s main folder.';
   // The same settings as every other step here, so a personal Git setting can't hide the reason.
-  return new Promise(resolve => execFile('git', ['-C', folder, 'rev-parse', '--verify', 'HEAD^{commit}'], { windowsHide: true, timeout: 15_000, encoding: 'utf8',
-    env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C' } },
-  (error, _stdout, stderr) => resolve(error ? gitProblem(error.code, stderr) : undefined)));
+  try { await projectGit(folder)(['rev-parse', '--verify', 'HEAD^{commit}']); }
+  catch (error) { return gitProblem((error as NodeJS.ErrnoException).code, String((error as Error).cause)); }
 }

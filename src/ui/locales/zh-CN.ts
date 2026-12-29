@@ -2608,7 +2608,7 @@ const catalog = {
   "Orbit asks before every edit.": "每次编辑前 Orbit 都会询问你。",
   "Edits happen without asking. Sensitive files, such as package or build settings, wait for you.": "编辑时不会询问你。软件包或构建设置等敏感文件会等你批准。",
   "Edits happen without asking. Full autonomy also allows the sensitive ones, such as package or build settings.": "编辑时不会询问你。完全自主还会允许软件包或构建设置等敏感编辑。",
-  "Your project gets a new Git branch for this copy. Its own Git hooks can run, as you and outside Orbit’s sandbox.": "你的项目会为此副本新增一个 Git 分支。项目自带的 Git 钩子可能会以你的身份运行，不受 Orbit 沙盒限制。",
+  "Orbit creates a new branch without running the project’s Git hooks.": "Orbit 会为此副本创建新分支，不会运行项目的 Git 钩子。",
   "Orbit adds accepted work to a new Git branch in your project. Your own branch and files change only when you apply it.": "Orbit 会把已接受的成果放到项目的一个新 Git 分支上。只有在你应用后，你自己的分支和文件才会改变。",
   "Your project’s files don’t change. You can combine the results into a new Git branch later.": "你项目中的文件不会改变。之后你可以把成果合并到一个新的 Git 分支。",
   "Commands you allow can also write in places Windows opens to everyone, and in:": "你允许的命令还可以写入 Windows 对所有人开放的位置，以及：",
