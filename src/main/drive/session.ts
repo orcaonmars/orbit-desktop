@@ -430,7 +430,7 @@ export class DriveSession {
       // Do not surface provider responses, native diagnostics, screen text or request contents.
       if (expired && live) return stoppedWithReceipt(nativeText('Drive stopped at the {0}-minute limit.', String(minutes)));
       if (stalled) return stoppedWithReceipt(nativeText('Drive stopped. No next step or result check arrived within 90 seconds.'));
-      if (rejected) return end('stopped', 'Step rejected. Drive stopped.');
+      if (rejected) return stoppedWithReceipt('Step rejected. Drive stopped.');
       if (opening && !signal.aborted) return end('stopped', 'Drive couldn’t open ' + opening + '. Use its exact name from the Start menu.');
       if (asking) return end('stopped', 'Drive didn’t start in ' + asking + '. Nothing was read.');
       if (pointing) return end('stopped', 'Guide dismissed. No input sent.');

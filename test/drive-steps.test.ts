@@ -264,6 +264,28 @@ it('reports the first receipt when the next proposal hits the 30-minute limit', 
   } finally { network.mockRestore(); vi.useRealTimers(); }
 });
 
+it('retains completed steps in the receipt when the owner rejects the next proposal', async () => {
+  vi.useFakeTimers();
+  const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected provider call'));
+  try {
+    const { port, views } = live([]);
+    const next = vi.fn().mockResolvedValueOnce(click(1)).mockResolvedValueOnce(click(2));
+    let shown = 0;
+    const session = new DriveSession(() => port, next, undefined, view => views.push(view),
+      async id => { if (++shown === 2) session.control('reject', id); });
+    session.enable(true);
+    const pending = session.run({ mode: 'ask', goal: 'Add one and one', vision: false }, local, vi.fn(), vi.fn());
+    await vi.advanceTimersByTimeAsync(251);
+    expect(await pending).toBe('Step rejected. Drive stopped. Done before that: One · click 1.');
+    expect(port.execute).toHaveBeenCalledExactlyOnceWith(click(1), true);
+    expect(port.close).toHaveBeenCalledOnce();
+    expect(session.available).toBe(true);
+    expect(views.at(-1)).toMatchObject({ state: 'stopped', proposalId: undefined, steps: ['One · click 1'] });
+    expect(session.lastRecord('settings')?.actions).toEqual([{ op: 'click', target: 'One' }]);
+    expect(network).not.toHaveBeenCalled();
+  } finally { network.mockRestore(); vi.useRealTimers(); }
+});
+
 it('cannot execute a proposal presented at the deadline, even if the timer has not run', async () => {
   vi.useFakeTimers();
   try {
