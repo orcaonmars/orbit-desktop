@@ -116,7 +116,7 @@ internal static partial class Drive {
     // Overlay captions follow the language Orbit passes in ORBIT_LANGUAGE. App names and control labels stay as read.
     static bool chinese = Environment.GetEnvironmentVariable("ORBIT_LANGUAGE") == "zh-CN";
     static readonly Dictionary<string, string> Chinese = new Dictionary<string, string> {
-        {"Screen on", "屏幕会话已开启"},
+        {"Screen on", "屏幕会话已开启"}, {"Full auto", "全自动"},
         {"App behind Orbit", "Orbit 后方的应用"},
         {"Guide", "引导"},
         {"Dry-run", "仅预演"},
@@ -162,7 +162,7 @@ internal static partial class Drive {
     static int pid, framePid;
     static string app, exe;
     static string requestedApp;
-    static bool preview, guideOnly, semanticOnly, guideVoice;
+    static bool preview, guideOnly, semanticOnly, guideVoice, fullMode;
     static readonly List<GuideFrame> guideFrames = new List<GuideFrame>();
 
     static void Require(bool ok) {
@@ -576,10 +576,11 @@ internal static partial class Drive {
                 OpenApp(args[1]);
                 return;
             }
-            bool listen = args.Length == 4 && args[3] == "listen" && (args[2] == "input" || args[2] == "semantic");
+            bool listen = args.Length == 4 && args[3] == "listen" && (args[2] == "input" || args[2] == "semantic" || args[2] == "full");
             Require((args.Length == 3 || listen) && args[0] == "--session" && Console.IsInputRedirected
-                && (args[2] == "preview" || args[2] == "guide" || args[2] == "input" || args[2] == "semantic" || args[2] == "guide-voice"));
+                && (args[2] == "preview" || args[2] == "guide" || args[2] == "input" || args[2] == "semantic" || args[2] == "guide-voice" || args[2] == "full"));
             requestedApp = args[1];
+            fullMode = args[2] == "full";
             guideVoice = args[2] == "guide-voice";
             guideOnly = args[2] == "guide" || guideVoice;
             semanticOnly = args[2] == "semantic";
@@ -588,7 +589,7 @@ internal static partial class Drive {
             Desktop();
             Require(SetProcessDpiAwarenessContext(new IntPtr(-4)));
             indicator = new Indicator();
-            indicator.Status.Text = "Orbit Drive   /   " + T("Screen on") + "   /   " + (requestedApp == "any" ? T("App behind Orbit") : requestedApp)
+            indicator.Status.Text = "Orbit Drive   /   " + (fullMode ? T("Full auto") + "   /   " : "") + T("Screen on") + "   /   " + (requestedApp == "any" ? T("App behind Orbit") : requestedApp)
                 + (guideOnly ? "   /   " + T("Guide") : preview ? "   /   " + T("Dry-run") : semanticOnly ? "   /   " + T("Pointer-free") : "")
                 + "\n" + T(listen ? "Move to pause   /   Esc twice or say stop" : "Move to pause   /   Esc twice to stop");
             var watch = new System.Windows.Forms.Timer { Interval = 150 };

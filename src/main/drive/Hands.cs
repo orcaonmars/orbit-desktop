@@ -125,7 +125,7 @@ internal static partial class Drive {
     }
     static void Show(string text) {
         indicator.Invoke((Action)delegate {
-            indicator.Status.Text = "Orbit Drive   /   " + (paused ? T("Paused") : text);
+            indicator.Status.Text = "Orbit Drive   /   " + (fullMode ? T("Full auto") + "   /   " : "") + (paused ? T("Paused") : text);
             indicator.Refresh();
         });
     }
@@ -280,7 +280,7 @@ internal static partial class Drive {
     static void Execute(string line) {
         Require(!semanticOnly && !preview && !guideOnly && snapshot != null && !paused && line.Length <= 128);
         var view = Regex.Match(line, @"^(ask|auto) view ([a-z-]{1,20})\z");
-        if (view.Success) { ExecuteView(AppMinimum(view.Groups[1].Value), view.Groups[2].Value); return; }
+        if (view.Success) { ExecuteView(fullMode ? Key : AppMinimum(view.Groups[1].Value), view.Groups[2].Value); return; }
         var m = Regex.Match(line, @"^(ask|count|auto) (click|type|press|scroll|wait) ([1-9]\d{0,3})(?: (.+))?\z");
         Require(m.Success);
         int asked = AppMinimum(m.Groups[1].Value);
@@ -306,7 +306,7 @@ internal static partial class Drive {
                 (op == "type" && Regex.IsMatch(arg, "^\"[a-zA-Z0-9 .,?!'()-]{1,64}\"\\z"))
                 || (op == "press" && Navigation.ContainsKey(arg)))));
             long began = Clock.ElapsedMilliseconds;
-            Consent(ReviewTarget(asked, op, item, arg), op + " #" + id + " " + item.kind + " " + item.label + " " + arg);
+            Consent(fullMode ? FullTargetMinimum(asked, op, item, arg, items, VerifiedLocalProgram()) : ReviewTarget(asked, op, item, arg), op + " #" + id + " " + item.kind + " " + item.label + " " + arg);
             reviewMs = Clock.ElapsedMilliseconds - began;
             actionAt = Clock.ElapsedMilliseconds;
             if (Fingerprint(Inspect()) != snapshot) { Changed(); return; }

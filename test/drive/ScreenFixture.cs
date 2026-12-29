@@ -212,7 +212,36 @@ internal static partial class Drive {
     static bool Flag(Dictionary<string, object> c, string name) {
         return c.ContainsKey(name) && (bool)c[name];
     }
+    static void TestFullPolicy() {
+        string beforeApp = app, beforeExe = exe;
+        try {
+            app = "Notepad"; exe = "notepad.exe";
+            var body = new Target { kind = "document", label = "Text editor", focused = true };
+            var controls = new List<Target> { body };
+            Check(FullTargetMinimum(Run, "type", body, "\"hello\"", controls, true) == Run);
+            Check(FullTargetMinimum(Key, "type", body, "\"hello\"", controls, true) == Key);
+            Check(FullTargetMinimum(Run, "type", body, "\"hello\"", controls, false) == Key);
+            foreach (string phrase in new [] { "Pay now", "Purchase credits", "Wire money", "Credential vault", "Sign in", "Account security",
+                    "Permanently delete files", "Erase account forever", "永久注销", "密码保险库" }) {
+                var sensitive = new Target { kind = "button", label = phrase };
+                var area = new List<Target> { body, sensitive };
+                Check(FullTargetMinimum(Run, "type", body, "\"hello\"", area, true) == Key);
+                bool safe = false;
+                try { safe = FullTargetMinimum(Run, "click", sensitive, "", area, true) == Key; }
+                catch (InvalidOperationException) { safe = true; }
+                Check(safe);
+            }
+            app = "Calculator"; exe = "calculatorapp.exe";
+            var plus = new Target { kind = "button", label = "Plus" };
+            Check(FullTargetMinimum(Run, "click", plus, "", new List<Target> { plus }, true) == Run);
+            app = "Browser"; exe = "browser.exe";
+            Check(FullTargetMinimum(Run, "click", plus, "", new List<Target> { plus }, true) == Key);
+            Check(InSystemInstall(@"C:\Windows\System32\notepad.exe", @"C:\Windows\System32", @"C:\Program Files"));
+            Check(!InSystemInstall(@"C:\Temp\notepad.exe", @"C:\Windows\System32", @"C:\Program Files"));
+        } finally { app = beforeApp; exe = beforeExe; }
+    }
     internal static void TestScreen() {
+        TestFullPolicy();
         VerifyCaptions();
         VerifyFrame();
         VerifyStopWord();
