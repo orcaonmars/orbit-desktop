@@ -3,6 +3,8 @@ export interface DriveRequest {
   mode: 'dry' | 'guide' | 'ask' | 'drive' | 'semantic';
   goal: string;
   vision: boolean;
+  /** Only an explicitly started, local Settings session may request this. */
+  fullAuto?: true;
   speakGuide?: boolean;
   useNotes?: boolean;
   /** Stop when the owner says "stop". Uses the microphone on this PC until the session ends. */
@@ -75,6 +77,7 @@ export interface DriveShot {
 export interface DriveView {
   state: 'reading' | 'planning' | 'paused' | 'guiding' | 'confirm' | 'countdown' | 'running' | 'finished' | 'stopped';
   app: string;
+  fullAuto?: true;
   guide?: boolean;
   /** Only the companion may return this short-lived control version. It never approves input. */
   controlId?: number;

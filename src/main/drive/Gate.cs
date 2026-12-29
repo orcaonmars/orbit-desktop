@@ -137,5 +137,39 @@ internal static partial class Drive {
         Require(op != "type" || MayTypeLiteral(arg));
         return Stricter(asked, Level(op, target, arg));
     }
+    // Full mode never assumes that an innocuous name on an unknown page is harmless.
+    // Only these local operations can omit the countdown, after ordinary validation.
+    internal static int FullTargetMinimum(int asked, string op, Target target, string arg,
+                                          List<Target> controls, bool verifiedProgram, bool completeContext) {
+        int ordinary = ReviewTarget(asked, op, target, arg);
+        if (ordinary == Key || asked != Run || !verifiedProgram || !completeContext || target.guarded) return Key;
+        foreach (var control in controls) {
+            if (control.withheld || Withhold(control.label) || HasTerms(Readings(control.label), false)
+                || Regex.IsMatch(Bare(control.label), @"password|passkey|credential|sign[ -]?in|security|\b(?:pay|buy|send money|wire funds|banking)\b|payment|purchase|checkout|transfer|永久|付款|支付|登录|密码|安全",
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) return Key;
+        }
+        bool typing = app == "Notepad" && String.Equals(exe, "notepad.exe", StringComparison.OrdinalIgnoreCase)
+            && op == "type" && target.focused && target.kind == "document"
+            && Regex.IsMatch(target.label, @"^(?:Text editor|Text area|文本编辑器|文本区域)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        bool number = app == "Calculator" && String.Equals(exe, "calculatorapp.exe", StringComparison.OrdinalIgnoreCase)
+            && op == "click" && target.kind == "button" && Arithmetic.Contains(target.label);
+        return typing || number ? Run : Key;
+    }
+    internal static bool InSystemInstall(string file, string system, string programFiles) {
+        if (String.IsNullOrEmpty(file) || String.IsNullOrEmpty(system) || String.IsNullOrEmpty(programFiles)) return false;
+        if (String.Equals(file, Path.Combine(system, "notepad.exe"), StringComparison.OrdinalIgnoreCase)) return true;
+        string prefix = Path.Combine(programFiles, "WindowsApps") + Path.DirectorySeparatorChar;
+        if (!file.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return false;
+        return Regex.IsMatch(file.Substring(prefix.Length),
+            @"^Microsoft\.(?:WindowsNotepad_[\d.]+_(?:x64|arm64|x86)__8wekyb3d8bbwe\\Notepad\\Notepad|WindowsCalculator_[\d.]+_(?:x64|arm64|x86)__8wekyb3d8bbwe\\CalculatorApp)\.exe\z",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+    static bool VerifiedLocalProgram() {
+        try {
+            using (var process = System.Diagnostics.Process.GetProcessById(pid))
+                return InSystemInstall(process.MainModule.FileName, Environment.SystemDirectory,
+                    Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
+        } catch { return false; }
+    }
     internal static bool Automatic(string op, Target t, string arg = "") { return !t.withheld && !Withhold(t.label) && Level(op, t, arg) == Run; }
 }
