@@ -11,6 +11,7 @@ import type { PictureSize, PictureView } from './pointing';
 import { decodeNativeTiming } from './timing';
 import { nativeLanguage } from '../native-text';
 import { frameColor } from './frame';
+import { WindowObservations, type FrameChange } from './markedFrames';
 
 export interface Control {
   id: number;
@@ -31,6 +32,8 @@ export interface Reading {
   app: string;
   exe: string;
   controls: Control[];
+  /** Local observation only. It never authorizes input. */
+  change?: FrameChange;
   frame?: Buffer;
   /** A name in this window spoke to the model. Its control is hidden. */
   instructs?: true;
@@ -151,6 +154,7 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
     windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], env: helperEnvironment(),
   });
   const reader = new ScreenReader();
+  const observations = new WindowObservations();
   let buffer = '';
   let pending: { resolve(value: unknown): void; reject(error: Error): void } | undefined;
   let timeout: NodeJS.Timeout;
@@ -163,6 +167,7 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
   function close() {
     if (closed) return;
     closed = true;
+    observations.clear();
     clearTimeout(timeout);
     signal.removeEventListener('abort', close);
     current = settled = undefined;
@@ -203,6 +208,7 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
           clearTimeout(pauseTimeout);
           clearTimeout(timeout);
           paused = true;
+          observations.clear();
           current = settled = undefined;
           pending?.reject(invalid());
           pending = undefined;
@@ -244,6 +250,7 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
     pause() {
       if (preview || closed || paused || signal.aborted) throw invalid();
       current = undefined;
+      observations.clear();
       pauseTimeout = setTimeout(lost, 2500);
       child.stdin.write('pause\n');
     },
@@ -266,6 +273,8 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
         if (closed || paused) throw invalid();
         current = reader.decode(raw, vision);
         if (identity.app !== current.app || identity.exe !== current.exe || !appAllowed(current, apps())) throw invalid();
+        const change = observations.record(current);
+        if (change) current.change = change;
         return current;
       } catch (error) {
         if (!paused) close();
@@ -298,7 +307,7 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
         const { same, focus } = reply as { same: unknown; focus: unknown };
         if (typeof same !== 'boolean' || !Number.isSafeInteger(focus) || (focus as number) < 0 || (focus as number) > last.controls.length) throw invalid();
         if (!same) return undefined;
-        current = { ...last, frame: undefined, controls: last.controls.map(item => ({ ...item, focused: item.id === focus })) };
+        current = { ...last, frame: undefined, change: undefined, controls: last.controls.map(item => ({ ...item, focused: item.id === focus })) };
         return current;
       } catch { close(); throw invalid(); }
     },
