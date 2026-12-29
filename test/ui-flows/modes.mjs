@@ -13,6 +13,17 @@ export async function modes(client, page) {
   await chat('Harbor survey').click();
   await reads(mode, 'Plan');
   await reads(access, 'Ask first');
+  await page.getByRole('button', { name: 'Browse files' }).click();
+  await visible(page.getByText('No files to preview. Add a file, then choose Browse files again.'));
+  await page.getByRole('button', { name: 'Close preview' }).click();
+  await box.fill('@');
+  await visible(page.getByText('Check folder access, then type @ again.'));
+  await box.fill('');
+  await box.fill('@');
+  await visible(page.getByText('No match. Check the name or add a file.'));
+  await box.fill('');
+  await box.fill('@gui');
+  await visible(page.locator('.composer-option').filter({ hasText: 'guide.md' }));
   await box.fill('Sort the notes');
   await box.press('Shift+Tab');
   await reads(mode, 'Act');
