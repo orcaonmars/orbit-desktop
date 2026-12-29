@@ -6,6 +6,7 @@ import { pictureSize } from './computer-use';
 import { answerWindow, type WindowPermission } from './question';
 import { DeafSession, openScreen, openStartApp, RefusedWindow, type Control, type Reading } from './screen';
 import { review, reviewSemantic } from './gate';
+import { decisionFloor, stricterLevel } from './decision-review';
 import { guideTargets, planGuide } from './guide';
 import { fastAction } from './fast';
 import { checkGoal, driveLimits, plan, planSteps, type Action, type KeyReader, type Step } from './planner';
@@ -350,15 +351,21 @@ export class DriveSession {
             const pointer = action.op === 'click' || action.op === 'scroll'
               ? reading.controls.find(item => item.id === action.id) : undefined;
             if (action.op === 'done') return end('finished', 'Finished in ' + app + ' after ' + completed.length + (completed.length === 1 ? ' step' : ' steps') + steps());
+            const model = process.env.ORBIT_DRIVE_REVIEW_MODEL;
+            const floor = model ? stricterLevel(step.level, await untilStop(decisionFloor(reading, action, step.level, stepSignal, model), stepSignal)) : step.level;
+            check();
             question = consequence(action, reading);
-            show(step.level === 'key' ? 'confirm' : step.level === 'count' ? 'countdown' : 'running', label, '', pointer);
+            show(floor === 'key' ? 'confirm' : floor === 'count' ? 'countdown' : 'running', label, '', pointer);
             check();
             if (proposalId === undefined) throw new Error();
             const shownId = proposalId;
             await timer.measure('display', () => this.presented(shownId, stepSignal));
             check();
             let receipt: Awaited<ReturnType<typeof port.execute>>;
-            try { receipt = await port.execute(action, askEach() || mode === 'semantic'); }
+            try {
+              const askNow = askEach() || mode === 'semantic';
+              receipt = model ? await port.execute(action, askNow, floor) : await port.execute(action, askNow);
+            }
             catch (error) {
               // A pause, a rejection or Stop is the owner's choice, not a failure.
               if (!stepSignal.aborted) log.add(action, reading, picture, true);
