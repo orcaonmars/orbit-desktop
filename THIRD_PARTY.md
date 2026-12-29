@@ -122,7 +122,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `decode-named-character-reference@1.3.0` | MIT |
 | `dequal@2.0.3` | MIT |
 | `devlop@1.1.0` | MIT |
-| `diff@9.0.0` | BSD-3-Clause |
+| `diff@10.0.1` | BSD-3-Clause |
 | `docx@9.17.0` | MIT |
 | `dompurify@3.5.2` | (MPL-2.0 OR Apache-2.0) |
 | `electron-updater@6.8.11` | MIT |
