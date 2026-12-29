@@ -6,7 +6,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | --- | --- |
 | `@electron/asar@3.4.1` | MIT |
 | `@electron/fuses@2.1.3` | MIT |
-| `@electron/get@5.1.0` | MIT |
+| `@electron/get@5.1.1` | MIT |
 | `@esbuild/win32-x64@0.25.12` | MIT |
 | `@fontsource-variable/schibsted-grotesk@5.3.1` | OFL-1.1 |
 | `@fontsource/commit-mono@5.3.1` | OFL-1.1 |
@@ -63,7 +63,6 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `@types/mdast@4.0.4` | MIT |
 | `@types/ms@2.1.0` | MIT |
 | `@types/node@24.19.2` | MIT |
-| `@types/node@26.6.12` | MIT |
 | `@types/prismjs@1.26.6` | MIT |
 | `@types/prop-types@15.7.15` | MIT |
 | `@types/react-dom@18.3.7` | MIT |
@@ -89,7 +88,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `character-entities-legacy@3.0.0` | MIT |
 | `character-entities@2.0.2` | MIT |
 | `character-reference-invalid@2.0.1` | MIT |
-| `chart.js@4.6.3` | MIT |
+| `chart.js@4.6.4` | MIT |
 | `cliui@9.0.1` | ISC |
 | `comma-separated-tokens@2.0.3` | MIT |
 | `commander@15.1.0` | MIT |
@@ -123,7 +122,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `dequal@2.0.3` | MIT |
 | `devlop@1.1.0` | MIT |
 | `diff@9.0.0` | BSD-3-Clause |
-| `docx@9.17.0` | MIT |
+| `docx@9.21.0` | MIT |
 | `dompurify@3.5.2` | (MPL-2.0 OR Apache-2.0) |
 | `electron-updater@6.8.11` | MIT |
 | `electron@45.8.2` | MIT |
@@ -160,7 +159,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `html-url-attributes@3.0.1` | MIT |
 | `html-void-elements@3.0.0` | MIT |
 | `iconv-lite@0.6.3` | MIT |
-| `ignore@7.0.16` | MIT |
+| `ignore@7.0.18` | MIT |
 | `inflight@1.0.6` | ISC |
 | `inherits@2.0.4` | ISC |
 | `inline-style-parser@0.2.9` | MIT |
@@ -173,7 +172,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `js-tokens@4.0.0` | MIT |
 | `json-stringify-pretty-compact@4.0.0` | MIT |
 | `jsonfile@6.2.1` | MIT |
-| `katex@0.19.1` | MIT |
+| `katex@0.19.2` | MIT |
 | `lazy-val@1.0.5` | MIT |
 | `left-out@1.0.0` | MIT |
 | `left-out@undefined` | MIT |
@@ -241,7 +240,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `path-is-absolute@1.0.1` | MIT |
 | `picocolors@1.1.1` | ISC |
 | `picomatch@4.0.7` | MIT |
-| `playwright-core@1.56.1` | Apache-2.0 |
+| `playwright-core@1.66.1` | Apache-2.0 |
 | `postcss@8.5.33` | MIT |
 | `pptxgenjs@4.0.1` | MIT |
 | `progress@2.0.3` | MIT |
@@ -273,7 +272,7 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `strip-ansi@7.2.0` | MIT |
 | `style-to-object@2.0.2` | MIT |
 | `sumchecker@3.0.1` | Apache-2.0 |
-| `three@0.187.0` | MIT |
+| `three@0.188.0` | MIT |
 | `tiny-typed-emitter@2.1.0` | MIT |
 | `tinybench@6.2.5` | MIT |
 | `tinyexec@1.5.1` | MIT |
@@ -284,7 +283,6 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `tslib@2.8.1` | 0BSD |
 | `typescript@5.9.3` | Apache-2.0 |
 | `undici-types@7.24.6` | MIT |
-| `undici-types@8.9.0` | MIT |
 | `undici@7.30.2` | MIT |
 | `unified@11.0.5` | MIT |
 | `unist-util-is@6.0.1` | MIT |
