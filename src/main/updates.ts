@@ -1,8 +1,9 @@
-import { createHash } from 'node:crypto';
+import { createHash, createPublicKey, verify } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { lstat, readFile } from 'node:fs/promises';
 import { basename, win32 } from 'node:path';
 import type { AppUpdater, UpdateInfo } from 'electron-updater';
+import { publicUpdateKey, updateManifest } from './update-manifest.mjs';
 
 export const updateInterval = 4 * 60 * 60_000;
 type Installer = { file: string; sha512: string; size: number };
@@ -20,16 +21,28 @@ export async function installedBuild(packaged: boolean, platform: string, execut
   catch { return false; }
 }
 
-function installer(info: UpdateInfo) {
-  const version = info.version;
-  const tag = (info as UpdateInfo & { tag?: string }).tag;
-  if (!/^\d+\.\d+\.\d+$/.test(version) || (tag !== version && tag !== 'v' + version)
-    || !Array.isArray(info.files) || info.files.length !== 1 || 'packages' in info) return;
+function installer(info: UpdateInfo & { tag?: string; orbitSignature?: string }, pin: string) {
+  const { version, tag, releaseDate, orbitSignature } = info;
+  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version) || (tag !== version && tag !== 'v' + version)
+    || !Array.isArray(info.files) || info.files.length !== 1 || 'packages' in info
+    || typeof releaseDate !== 'string' || new Date(releaseDate).toISOString() !== releaseDate
+    || typeof orbitSignature !== 'string' || !/^[A-Za-z0-9+/]{86}==$/.test(orbitSignature)) return;
+  // Only the provider's display text and the validated tag are outside the signed manifest.
+  const allowed = ['version', 'files', 'path', 'sha512', 'releaseDate', 'orbitSignature', 'tag', 'releaseName', 'releaseNotes'];
+  if (Object.keys(info).some(field => !allowed.includes(field))) return;
   const asset = info.files[0];
-  if (asset.url !== 'Orbit-Setup-' + version + '-x64.exe' || !asset.size || !Number.isSafeInteger(asset.size)
-    || asset.size < 1 || asset.size > 2_147_483_647 || asset.isAdminRightsRequired
-    || !/^[A-Za-z0-9+/]{86}==$/.test(asset.sha512) || 'sha2' in asset) return;
-  return { name: asset.url, size: asset.size, sha512: asset.sha512 };
+  if (!asset || asset.isAdminRightsRequired || 'sha2' in asset
+    || Object.keys(asset).some(field => !['url', 'size', 'sha512'].includes(field))) return;
+  const { url: name, sha512, size } = asset;
+  if (name !== 'Orbit-Setup-' + version + '-x64.exe' || !size || !Number.isSafeInteger(size)
+    || size < 1 || size > 2_147_483_647 || info.path !== name || info.sha512 !== sha512
+    || typeof sha512 !== 'string' || !/^[A-Za-z0-9+/]{86}==$/.test(sha512)) return;
+  const key = createPublicKey({ key: Buffer.from(pin, 'base64'), type: 'spki', format: 'der' });
+  const bytes = Buffer.from(updateManifest({ version, name, sha512, size, releaseDate }));
+  const signature = Buffer.from(orbitSignature, 'base64');
+  if (key.asymmetricKeyType !== 'ed25519' || signature.toString('base64') !== orbitSignature
+    || !verify(null, bytes, key, signature)) return;
+  return { name, size, sha512 };
 }
 
 async function intact(update: Installer) {
@@ -43,7 +56,7 @@ async function intact(update: Installer) {
 }
 
 /** Schedule just one lookup/download at a time. No prompts or installs on ordinary exit. */
-export function watchUpdates(feed: Feed, changed: (ready: boolean) => void) {
+export function watchUpdates(feed: Feed, changed: (ready: boolean) => void, pin = publicUpdateKey) {
   feed.logger = null;
   feed.allowDowngrade = false;
   feed.allowPrerelease = false;
@@ -65,7 +78,7 @@ export function watchUpdates(feed: Feed, changed: (ready: boolean) => void) {
     try {
       const result = await feed.checkForUpdates();
       if (stopped || !result?.isUpdateAvailable) return;
-      const expected = installer(result.updateInfo);
+      const expected = installer(result.updateInfo, pin);
       if (!expected) return;
       cancel = () => result.cancellationToken?.cancel();
       const [file] = await feed.downloadUpdate(result.cancellationToken);

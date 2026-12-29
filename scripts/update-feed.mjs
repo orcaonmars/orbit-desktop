@@ -1,7 +1,8 @@
-import { createHash } from 'node:crypto';
+import { createHash, createPrivateKey, createPublicKey, sign } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { publicUpdateKey, updateManifest } from '../src/main/update-manifest.mts';
 
 export const updateConfig = [
   'provider: github',
@@ -16,23 +17,32 @@ export function installerName(version) {
   return 'Orbit-Setup-' + version + '-x64.exe';
 }
 
-/** Build metadata only. Nothing here creates a release, uploads files, or writes tags. */
-export async function writeUpdateFeed(directory, version) {
+export function signingKey(encoded, pin = publicUpdateKey) {
+  if (!encoded) throw new Error('Set ORBIT_UPDATE_PRIVATE_KEY for the signing step.');
+  let key;
+  try {
+    const der = Buffer.from(encoded, 'base64');
+    try {
+      if (der.toString('base64') !== encoded) throw new Error();
+      key = createPrivateKey({ key: der, format: 'der', type: 'pkcs8' });
+    } finally { der.fill(0); }
+  } catch { throw new Error('Expected a base64 PKCS#8 update signing key.'); }
+  const actual = createPublicKey(key).export({ type: 'spki', format: 'der' });
+  if (key.asymmetricKeyType !== 'ed25519' || actual.toString('base64') !== pin) {
+    throw new Error('The signing key does not match the update key in Orbit Desktop.');
+  }
+  return key;
+}
+
+/** Ordinary package checks can build unsigned fixtures. Installed apps refuse them. */
+export async function writeUpdateFeed(directory, version, key) {
   const name = installerName(version);
   const path = join(directory, name);
   const { size } = await stat(path);
   const hash = createHash('sha512');
   for await (const chunk of createReadStream(path)) hash.update(chunk);
   const sha512 = hash.digest('base64');
-  await writeFile(join(directory, 'latest.yml'), [
-    'version: ' + version,
-    'files:',
-    '  - url: ' + name,
-    '    sha512: ' + sha512,
-    '    size: ' + size,
-    'path: ' + name,
-    'sha512: ' + sha512,
-    "releaseDate: '" + new Date().toISOString() + "'",
-    '',
-  ].join('\n'));
+  const manifest = updateManifest({ version, name, size, sha512, releaseDate: new Date().toISOString() });
+  const signature = key ? 'orbitSignature: ' + sign(null, Buffer.from(manifest), key).toString('base64') + '\n' : '';
+  await writeFile(join(directory, 'latest.yml'), manifest + signature);
 }
