@@ -435,7 +435,7 @@ export class DriveSession {
       if (asking) return end('stopped', 'Drive didn’t start in ' + asking + '. Nothing was read.');
       if (pointing) return end('stopped', 'Guide dismissed. No input sent.');
       if (error instanceof DeafSession) return end('stopped', 'Drive didn’t start, because Windows couldn’t listen for “stop”. Check the microphone and the speech language, or turn that choice off.');
-      if (error instanceof RefusedWindow) return end('stopped', 'Drive is not allowed in ' + error.message + '. Change the app lists in Settings > Screen and voice control.');
+      if (error instanceof RefusedWindow) return stoppedWithReceipt('Drive is not allowed in ' + error.message + '. Change the app lists in Settings > Screen and voice control.');
       return stoppedWithReceipt(signal.aborted ? 'Paused or stopped. Start again to continue.'
         : 'Drive stopped. Check the window behind Orbit and the model.');
     } finally {

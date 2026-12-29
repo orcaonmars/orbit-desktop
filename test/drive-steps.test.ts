@@ -334,3 +334,26 @@ it('shows the countdown, both keys and the budget in the corner', () => {
   expect(html).toContain('Step 3, 9 min left');
   expect(renderToStaticMarkup(createElement(DrivePanel, { view: { ...view, state: 'finished' } }))).not.toContain('min left');
 });
+
+it('keeps the completed receipt when the next foreground app is not allowed', async () => {
+  vi.useFakeTimers();
+  const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected provider call'));
+  try {
+    const { port, views } = live([]);
+    port.read.mockResolvedValueOnce(reading)
+      .mockResolvedValueOnce({ ...reading, app: 'Notes', exe: 'notes.exe' });
+    const next = vi.fn().mockResolvedValueOnce(click(1));
+    const session = new DriveSession(() => port, next, () => ({ only: ['CalculatorApp'], never: [] }),
+      view => views.push(view));
+    session.enable(true);
+    const pending = session.run({ mode: 'ask', goal: 'Add one and one', vision: false }, local, vi.fn(), vi.fn());
+    await vi.advanceTimersByTimeAsync(251);
+    expect(await pending).toMatch(/not allowed in Notes\..*Done before that: One · click 1\./);
+    expect(port.execute).toHaveBeenCalledExactlyOnceWith(click(1), true);
+    expect(next).toHaveBeenCalledOnce();
+    expect(port.close).toHaveBeenCalledOnce();
+    expect(views.at(-1)).toMatchObject({ state: 'stopped', proposalId: undefined, steps: ['One · click 1'] });
+    expect(session.lastRecord('settings')?.actions).toEqual([{ op: 'click', target: 'One' }]);
+    expect(network).not.toHaveBeenCalled();
+  } finally { network.mockRestore(); vi.useRealTimers(); }
+});
