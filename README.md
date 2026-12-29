@@ -28,7 +28,7 @@ To see that this repository built your file, run `gh attestation verify <file> -
 
 - **Splits one goal between models.** You approve [the plan](docs/screenshots/showcase/goal-plan.png) and a spending cap before work starts.
 - **Keeps your branch safe.** Review and test the result, then apply it. One more commit undoes it.
-- **Follows you to your phone.** [Pair Orbit for Android](docs/PAIRING.md) to approve plans, answer questions and stop runs.
+- [Pair Orbit for Android](docs/PAIRING.md) and choose **Follow on phone** to get updates on a running task.
 - **Works with agents you already have**, such as [Gemini CLI, OpenCode or Copilot CLI](docs/USER-GUIDE.md#use-an-agent-you-already-have).
 - **Reads hundreds of screenshots at once.** Click **photo 37** in the answer to [open that photo](docs/brand/photo-fares.gif). This needs a [supported model](docs/PHOTO-BATCHES.md#capability-check).
 - **Uses the models you choose.** Bring a key from [many providers](docs/PROVIDERS.md), sign in with ChatGPT, or run [LM Studio or Ollama](docs/OLLAMA.md) without a key.

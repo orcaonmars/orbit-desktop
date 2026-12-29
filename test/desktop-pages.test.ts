@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { parse, type DefaultTreeAdapterTypes as Tree } from 'parse5';
 import { expect, it } from 'vitest';
+import * as en from '../src/ui/locales/en';
 import { updateInterval } from '../src/main/updates';
 import { presets, recommendedOllamaModel } from '../src/shared';
 
@@ -84,8 +85,17 @@ it('describes the built-in connections and the actual local download', () => {
     expect(guide).toContain(presets[key].label);
   }
   expect(text('docs/OLLAMA.md')).toContain(recommendedOllamaModel);
-  expect(text('docs/PAIRING.md')).toContain('Allow fleet access');
+  expect(en.allow_fleet_access).toBe('Allow Fleet access');
+  expect(text('docs/PAIRING.md')).toContain('**' + en.allow_fleet_access + '**');
   expect(text('docs/FAQ.md')).toContain('PAIRING.md');
+});
+
+it('names the same Fleet controls in the guide and the app', () => {
+  expect(en.use_in_fleet).toBe('Use in Fleet');
+  expect(text('README.md')).toContain('**Follow on phone**');
+  expect(text('README.zh-CN.md')).toContain('**在手机上跟进**');
+  expect(text('docs/USER-GUIDE.md')).toContain('**Settings → ' + en.fleet_keys + '**');
+  expect(en.each_run_starts_an_ordinary_fleet_task_with_the).toContain('Fleet task');
 });
 
 it('links the phone settings and keeps the verification commands in the fact sheet current', () => {

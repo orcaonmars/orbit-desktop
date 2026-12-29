@@ -1733,7 +1733,7 @@ function requireMcp(): McpRegistry {
 }
 
 function requireFleet(): FleetService {
-  if (!fleet) throw new Error('Task fleet is still starting. Try again in a moment.');
+  if (!fleet) throw new Error('Fleet is still starting. Try again in a moment.');
   return fleet;
 }
 

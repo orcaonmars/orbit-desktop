@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FleetSnapshot, FleetTask } from '../src/fleet-types';
-import { headlessOutcome, headlessResult, parseHeadlessArgs, runHeadless, type HeadlessFleet } from '../src/main/headless';
+import { headlessHelp, headlessOutcome, headlessResult, parseHeadlessArgs, runHeadless, type HeadlessFleet } from '../src/main/headless';
 
 const task = (extra: Partial<FleetTask> = {}): FleetTask => ({
   id: 't1', title: 'Summarize', goal: 'Summarize', provider: 'any', model: 'm', autonomy: 'review', maxTurns: 40,
@@ -13,6 +13,10 @@ const task = (extra: Partial<FleetTask> = {}): FleetTask => ({
 const turn = (text: string, status: 'done' | 'failed' = 'done') => ({ index: 1, at: 1, keyLabel: 'K', nudge: '', status, text, tokens: 1 });
 
 describe('command line', () => {
+  it('points to the Fleet keys section of Settings', () => {
+    expect(headlessHelp).toContain('Settings > Fleet keys');
+  });
+
   it('opens normally without --task', () => {
     expect(parseHeadlessArgs(['orbit.exe', '--user-data-dir=x'])).toBeUndefined();
   });

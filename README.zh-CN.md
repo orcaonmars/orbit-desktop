@@ -28,7 +28,7 @@ Orbit Desktop 是适用于 Windows 和 Linux 的开源应用。给它一个目�
 
 - **把一个目标分给多个模型。** 开始之前，由你批准[计划](docs/screenshots/showcase/goal-plan.png)和费用上限。
 - **保护你的分支。** 查看并测试结果，再应用。之后用一次提交就能撤销。
-- **在手机上跟进。** [配对 Orbit 安卓版（英文）](docs/PAIRING.md)，批准计划、回答问题或停止运行。
+- [配对 Orbit 安卓版（英文）](docs/PAIRING.md)，选择**在手机上跟进**，接收正在运行的任务的进度通知。
 - **使用你已有的智能体程序**，例如 [Gemini CLI、OpenCode 或 Copilot CLI（英文）](docs/USER-GUIDE.md#use-an-agent-you-already-have)。
 - **一次读取数百张截图。** 点击回答中的 **photo 37**，就能[打开那张照片](docs/brand/photo-fares.gif)。需要[支持的模型（英文）](docs/PHOTO-BATCHES.md#capability-check)。
 - **使用你选择的模型。** 使用[多家服务商（英文）](docs/PROVIDERS.md)的密钥，用 ChatGPT 登录，或运行 [LM Studio 或 Ollama（英文）](docs/OLLAMA.md)，不需要密钥。

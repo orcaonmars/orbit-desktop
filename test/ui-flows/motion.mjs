@@ -81,7 +81,7 @@ export async function motion(client, page) {
   await visible(page.getByRole('heading', { name: 'Task fleet', exact: true }));
   assert.equal((await played(page)).filter(name => name === 'view').length, 2);
   const middle = async target => { const box = await target.boundingBox(); return [box.x + box.width / 2, box.y + box.height / 2]; };
-  const close = await middle(button(page, 'Close fleet')), library = await middle(nav(page, 'Library')), fleet = await middle(nav(page, 'Task fleet'));
+  const close = await middle(button(page, 'Close Fleet')), library = await middle(nav(page, 'Library')), fleet = await middle(nav(page, 'Task fleet'));
   await page.mouse.click(...library);
   await page.waitForFunction(() => document.getAnimations().some(item => item.effect.pseudoElement?.startsWith('::view-transition')));
   await page.mouse.click(...fleet);
