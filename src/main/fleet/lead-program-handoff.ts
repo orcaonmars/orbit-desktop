@@ -31,12 +31,18 @@ export function readProgramHandoff(text: string, taskId: string): ProgramHandoff
   const lines = text.trimEnd().split(/\r?\n/u), last = lines.pop();
   if (!last?.startsWith(marker) || lines.some(line => line.startsWith(marker)) || last.length > 4096) return;
   try {
-    const value: unknown = JSON.parse(last.slice(marker.length));
+    const body = last.slice(marker.length);
+    const value: unknown = JSON.parse(body);
     if (!value || typeof value !== 'object' || Array.isArray(value)) return;
     const record = value as Record<string, unknown>;
     if (Object.keys(record).length !== 4 || record.version !== 1 || record.taskId !== taskId
       || (record.status !== 'done' && record.status !== 'blocked') || typeof record.summary !== 'string'
       || record.summary.length > summaryLimit || /[\p{Cc}\p{Bidi_Control}]/u.test(record.summary)) return;
+    // JSON.parse keeps the last of two identically named fields. This flat schema
+    // has exactly four member separators; skip quoted strings (including escapes)
+    // so a colon in the summary does not count. Extra separators mean an ambiguous report.
+    const tokens = body.match(/"(?:\\.|[^"\\])*"|:/gu) ?? [];
+    if (tokens.filter(token => token === ':').length !== 4) return;
     const summary = record.summary.trim();
     if (!summary) return;
     return { version: 1, taskId, status: record.status, summary };
