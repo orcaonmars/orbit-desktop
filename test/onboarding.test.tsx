@@ -14,7 +14,9 @@ it('starts with exactly four ways to start and a skip button, not a wall of prov
   expect(screen).toContain('Step 1 of 2');
   expect(screen).toMatch(/<header class="onboard-heading"><span class="mark"><svg aria-hidden="true" width="48"/);
   expect(screen).toContain('class="provider-choices" role="group" aria-labelledby="onboard-heading"');
-  expect(screen.match(/<button /g)).toHaveLength(5);
+  // The privacy link sits in the note under the choices. Everything else is the four choices and Skip.
+  expect(screen.match(/<button [^>]*>Privacy<\/button>/g)).toHaveLength(1);
+  expect(screen.replace(/<button [^>]*>Privacy<\/button>/, '').match(/<button /g)).toHaveLength(5);
   expect(screen.match(/class="section-icon"/g)).toHaveLength(4);
   expect(screen).not.toContain('<input');
 });

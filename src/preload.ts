@@ -166,6 +166,7 @@ const orbit: Orbit = {
   ollamaCancel: () => ipcRenderer.invoke('orbit:ollamaCancel'),
   ollamaDownload: () => ipcRenderer.invoke('orbit:ollamaDownload'),
   openLink: (url: unknown) => ipcRenderer.invoke('orbit:openLink', url),
+  openPrivacy: () => ipcRenderer.invoke('orbit:openPrivacy'),
   messageMenu: request => ipcRenderer.invoke('orbit:messageMenu', request),
   platform: process.platform,
   openKeyPage: (kind: unknown) => ipcRenderer.invoke('orbit:openKeyPage', kind),

@@ -444,6 +444,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
           <p className="muted font-note">{uiText(en.copy_diagnostics_note)}</p>
         </div>
         {openWhatsNew && <button type="button" className="secondary whats-new-reopen" onClick={openWhatsNew}>{uiText(en.what_s_new)}</button>}
+        <button type="button" className="secondary" onClick={() => void window.orbit.openPrivacy()}>{uiText(en.privacy)}</button>
         <OpenSourceLicenses/>
       </section>
       </div>

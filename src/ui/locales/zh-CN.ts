@@ -1709,6 +1709,7 @@ const catalog = {
   "{0} still working": "{0} 个仍在运行",
   "{0} min": "{0} 分钟",
   "{0} h {1} min": "{0} 小时 {1} 分钟",
+  "Privacy": "隐私",
   "Open source licenses": "开源许可证",
   "Orbit is released under the Apache License 2.0 and includes the packages below. Their full license texts come with Orbit, in the licenses folder inside its resources\\app folder.": "Orbit 依据 Apache License 2.0 发布，并包含以下软件包。完整的许可证文本随 Orbit 一起提供，位于其 resources\\app 文件夹中的 licenses 文件夹内。",
   "Still working": "仍在处理",
