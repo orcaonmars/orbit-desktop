@@ -104,6 +104,21 @@ describe('one external program start', () => {
     expect(options.detail).toContain('服务商密钥');
     expect(options.detail).not.toContain('fixture-secret');
   });
+  it.each(['\u2028', '\u2029'])('keeps pasted label separators out of the native spending question', async separator => {
+    const owner = windowStub(), show = vi.fn().mockResolvedValue({ response: 0 });
+    const op = operation();
+    op.program.name = '编辑' + separator + '工具';
+    op.name = 'Release' + separator + 'notes';
+    op.scope = '本地' + separator + '文档';
+    expect(await leadProgramSpendDialog(() => owner, show)(op)).toBe(false);
+    const options = show.mock.calls[0][1];
+    expect(options.message).toContain('编辑 工具');
+    expect(options.detail).toContain('Task 1: Release notes\nFolder: 本地 文档\n\n');
+    expect(options.message + options.detail).not.toContain(separator);
+    expect(op.program.name).toBe('编辑' + separator + '工具');
+    expect(op.scope).toBe('本地' + separator + '文档');
+  });
+
   it('never accepts a headless, background or replaced window or the default cancel button', async () => {
     let owner = windowStub();
     const yes = vi.fn().mockResolvedValue({ response: 1 });
