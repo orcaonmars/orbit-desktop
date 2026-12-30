@@ -12,24 +12,25 @@ import { ProgramHandoffOutput } from '../src/main/fleet/program-output';
 
 vi.mock('electron', () => ({ safeStorage: {} }));
 
-it.each([
+// Each case includes one program's startup and complete Windows process-tree cleanup.
+const nativeTransports = [
   { adapter: runClaude, fixture: 'claude-cli', args: claudeArgs },
   { adapter: runCodex, fixture: 'codex-cli', args: codexArgs },
-])('retains a terminal report over the native transport ($fixture)', async ({ adapter, fixture, args }) => {
+];
+const reportCases = nativeTransports.flatMap(transport => ['report-long', 'report-duplicate'].map(mode => ({ ...transport, mode })));
+it.each(reportCases)('checks a terminal report over the native transport ($fixture, $mode)', async ({ adapter, fixture, args, mode }) => {
   const workspace = await realpath(await mkdtemp(join(tmpdir(), 'orbit-report-')));
   try {
     const task = { id: 'fixture-attempt', provider: 'agent', agent: { id: 'fake', name: 'Fixture' }, goal: 'Finish the fixture',
       group: { lead: true }, workspace, turns: [] } as unknown as FleetTask;
-    const run = async (mode: string) => {
-      const script = join(workspace, mode + '.mjs');
-      const input = JSON.stringify([mode, join(workspace, 'log')]);
-      await writeFile(script, 'process.argv.splice(2, 0, ...' + input + '); await import(' + JSON.stringify(pathToFileURL(resolve('test/fixtures', fixture + '.mjs')).href) + ');');
-      return runLeadProgram(adapter, { task, signal: new AbortController().signal, alive: () => {}, version: 'test',
-        command: { executable: process.execPath, args: [script, ...args] },
-        hooks: { ask: async () => false, note: () => {}, latest: () => {}, guidance: () => undefined, onGuidance: () => async () => {} } });
-    };
-    await expect(run('report-long')).resolves.toEqual({ text: 'Completed scoped work' });
-    await expect(run('report-duplicate')).resolves.toEqual({ text: '', problem: invalidReport() });
+    const script = join(workspace, mode + '.mjs');
+    const input = JSON.stringify([mode, join(workspace, 'log')]);
+    await writeFile(script, 'process.argv.splice(2, 0, ...' + input + '); await import(' + JSON.stringify(pathToFileURL(resolve('test/fixtures', fixture + '.mjs')).href) + ');');
+    const result = runLeadProgram(adapter, { task, signal: new AbortController().signal, alive: () => {}, version: 'test',
+      command: { executable: process.execPath, args: [script, ...args] },
+      hooks: { ask: async () => false, note: () => {}, latest: () => {}, guidance: () => undefined, onGuidance: () => async () => {} } });
+    if (mode === 'report-long') await expect(result).resolves.toEqual({ text: 'Completed scoped work' });
+    else await expect(result).resolves.toEqual({ text: '', problem: invalidReport() });
   } finally { await rm(workspace, { recursive: true, force: true, maxRetries: 5 }); }
 }, 20_000);
 
