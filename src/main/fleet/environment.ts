@@ -10,16 +10,18 @@ const secret = /key|token|secret|password|passwd|credential|auth|session|cookie|
 const reserved = /^(?:PORT|PATH|PATHEXT|TEMP|TMP|COMSPEC|OS|HOME|SYSTEM.*|WINDIR|USERPROFILE|(?:LOCAL)?APPDATA|PROGRAM.*|ORBIT_.*|PS.*|COR_.*|CORECLR_.*|COMPLUS_.*)$/i;
 const placeholder = /\{(?:port(?:\+([1-9]))?|data|task)\}/g;
 
+function checkCommand(command: string, folder: string) {
+  // Only the last program's exit code counts on one line, so an earlier failure would go unseen.
+  if (command.replace(/'[^']*'|"[^"]*"/g, '').includes(';')) throw new Error('Write each command on its own line instead of using “;”.');
+  const { blocked, risks } = reviewTaskCommand(command, folder);
+  if (blocked || risks?.length) throw new Error('Orbit can’t start “' + command.slice(0, 80) + '” by itself. ' + (blocked || risks?.join('. ')));
+}
+
 function commands(value: unknown, folder: string, max: number) {
   if (!Array.isArray(value) || !value.every(item => typeof item === 'string')) throw new Error('Write one command on each line.');
   const list = value.map(item => item.trim()).filter(Boolean);
   if (list.length > max) throw new Error('Use up to ' + max + ' commands.');
-  for (const command of list) {
-    // Only the last program's exit code counts on one line, so an earlier failure would go unseen.
-    if (command.replace(/'[^']*'|"[^"]*"/g, '').includes(';')) throw new Error('Write each command on its own line instead of using “;”.');
-    const { blocked, risks } = reviewTaskCommand(command, folder);
-    if (blocked || risks?.length) throw new Error('Orbit can’t start “' + command.slice(0, 80) + '” by itself. ' + (blocked || risks?.join('. ')));
-  }
+  for (const command of list) checkCommand(command, folder);
   return list;
 }
 
@@ -127,6 +129,7 @@ export class Environments {
   /** A list saved earlier runs without another question, so look again at what it would do. */
   #check(command: string, task: FleetTask) {
     refuseDangers(commandDangers(command, task.workspace!), 'Orbit didn’t start “' + command.slice(0, 80) + '”.');
+    checkCommand(command, task.workspace!);
   }
 
   async #serve(task: FleetTask, list: string[], signal: AbortSignal) {
