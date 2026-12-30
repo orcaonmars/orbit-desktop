@@ -159,3 +159,9 @@ it.each([
     vi.unstubAllGlobals();
   }
 });
+
+it('gives the install destination when the window cannot reach the desktop service', async () => {
+  const onError = vi.fn();
+  await openOllamaDownload(async () => { throw new Error('connection closed'); }, onError);
+  expect(onError).toHaveBeenCalledExactlyOnceWith(`Visit ${ollamaDownloadUrl()} to install Ollama.`);
+});

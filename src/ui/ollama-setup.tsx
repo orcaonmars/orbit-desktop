@@ -8,8 +8,9 @@ export async function openOllamaDownload(
   download: () => Promise<Reply<void>>,
   onError: (message: string) => void,
 ): Promise<void> {
-  const result = await download();
-  if (!result.ok) onError(uiText(en.ollama_install_fallback, ollamaDownloadUrl()));
+  // A disconnected desktop channel rejects instead of returning a failed reply.
+  const opened = await download().then(result => result.ok, () => false);
+  if (!opened) onError(uiText(en.ollama_install_fallback, ollamaDownloadUrl()));
 }
 
 const labels = {
