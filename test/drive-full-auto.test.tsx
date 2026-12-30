@@ -111,7 +111,7 @@ it('limits Notepad movement to four unmodified caret keys in the verified editor
     const press = parseAction('press 1 ' + key);
     expect(reviewFullAuto(local, press, false).level).toBe(['Left', 'Right', 'Home', 'End'].includes(key) ? 'run' : 'key');
     expect(reviewFullAuto(local, press, true).level).toBe('key');
-    for (const change of [{ autoContext: false }, { exe: 'copy.exe' }, { app: 'Other' }, { instructs: true },
+    for (const change of [{ autoContext: undefined }, { exe: 'copy.exe' }, { app: 'Other' }, { instructs: true as const },
       { controls: [{ ...body, kind: 'text field' as const }] }, { controls: [{ ...body, guarded: true }] },
       { controls: [body, { ...body, id: 2, label: 'Pay now' }] }, { controls: [body, { ...body, id: 2, label: 'Sign in' }] },
       { controls: [body, { ...body, id: 2, label: 'Permanently delete files' }] }]) {
