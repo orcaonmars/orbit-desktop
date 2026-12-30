@@ -28,6 +28,9 @@ it('gives a real ACP session the model worker brief and reads only its terminal 
   await expect(peer('blocked')).resolves.toEqual({ text: '', problem: 'Missing input' });
   await expect(peer('limit')).resolves.toMatchObject({ text: '', problem: expect.any(String) });
 });
+it('rejects an otherwise valid terminal ACP report with a Unicode line break in its summary', async () => {
+  await expect(peer('multiline')).resolves.toEqual({ text: '', problem: invalidReport() });
+});
 it('rejects a previous turn’s report and never treats a truncated record as complete', async () => {
   for (const mode of ['stale', 'oversize']) await expect(peer(mode)).resolves.toEqual({ text: '', problem: invalidReport() });
 });
