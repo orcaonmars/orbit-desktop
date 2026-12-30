@@ -54,7 +54,7 @@ export async function requestLeadProgramConsent(readCurrent: Current, ask?: Conf
 }
 
 /** User-supplied names get one line; the exact unmodified strings stay in the operation binding. */
-const label = (value: string) => value.replace(/[\p{Cc}\p{Cf}]/gu, ' ').slice(0, 200);
+const label = (value: string) => value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').slice(0, 200);
 
 /** Only an explicit choice on the PC pays for one start, including during unattended lead runs. */
 export function leadProgramSpendDialog<T extends Owner>(getWindow: () => T | undefined, show: Show<T>): ConfirmLeadProgramSpend {
