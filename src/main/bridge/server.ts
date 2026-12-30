@@ -50,7 +50,7 @@ export interface DeskHost {
   chats?: ChatBridge;
   hasLead?(): boolean;
   /** `label` names a project folder only while it is shared for Fleet. */
-  leadRun?(label: (path: string) => string | undefined, picks?: boolean, review?: boolean): { run?: LeadPhoneView };
+  leadRun?(label: (path: string) => string | undefined, picks?: boolean, review?: boolean, programReview?: boolean): { run?: LeadPhoneView };
   reviewLead?(run: string, label: (path: string) => string | undefined, allowed: () => boolean): Promise<LeadPhoneReview | { applied: true }>;
   actOnLead?(input: Omit<Extract<Request, { type: 'fleet.lead.act' }>, 'id' | 'type'>, label: (path: string) => string | undefined, allowed?: () => boolean): Promise<void>;
 }
@@ -564,7 +564,7 @@ export class DeskBridge {
     switch (request.type) {
       case 'hello':
         if (request.protocol !== protocolVersion) throw new ProtocolError('unsupported', 'Update Orbit on this phone or PC so both speak the same version.');
-        return { protocol: protocolVersion, fleetReadPage: true, ...(host.chats ? { chatSync: true } : {}), ...(host.decideFleet ? { fleetDecide: true } : {}), ...(host.hasLead?.() ? { fleetLead: true, fleetLeadPicks: true } : {}), ...(this.#files ? { fileReview: true } : {}),
+        return { protocol: protocolVersion, fleetReadPage: true, ...(host.chats ? { chatSync: true } : {}), ...(host.decideFleet ? { fleetDecide: true } : {}), ...(host.hasLead?.() ? { fleetLead: true, fleetLeadPicks: true, fleetLeadProgramReview: true } : {}), ...(this.#files ? { fileReview: true } : {}),
           ...(this.#fixtureTimeline && this.leadTimelineScope(session, this.#fixtureTimeline.source) ? { fleetLeadTimeline: true } : {}),
           desk: { name: host.name(), version: host.version() }, device: { id: session.device!.id, name: session.device!.name }, folders: this.folders() };
       case 'ping': return host.inUse?.() ? { inUse: true } : {};
@@ -658,7 +658,7 @@ export class DeskBridge {
       }
       case 'fleet.lead.get':
         if (!host.leadRun) throw new ProtocolError('unsupported', 'Update Orbit on the PC to use the Fleet lead.');
-        return host.leadRun(path => this.leadFolder(path), request.picks, this.mayApprove(session));
+        return host.leadRun(path => this.leadFolder(path), request.picks, this.mayApprove(session), request.programReview);
       case 'fleet.lead.review':
         if (!host.reviewLead) throw new ProtocolError('unsupported', 'Update Orbit on the PC to use the Fleet lead.');
         return host.reviewLead(request.run, path => this.leadFolder(path), () => this.mayApprove(session));
