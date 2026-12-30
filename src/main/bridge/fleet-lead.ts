@@ -73,7 +73,7 @@ export interface LeadPhoneView {
   commit: string;
   provider: string;
   model: string;
-  /** Absent when the model runs on the PC and costs nothing. */
+  /** Absent for a local-only run or when a program’s unmeasured bill would make the total incomplete. */
   capUsd?: number;
   spentUsd?: number;
   /** The part of `spentUsd` that is held because its real cost is unknown. Present only when there is some. An older phone ignores it. */
@@ -85,7 +85,8 @@ export interface LeadPhoneView {
   /** The models this run may use for workers. Present only for a phone that can show each task's choice. */
   models?: { provider: string; model: string; effort?: string; free?: true }[];
   tasks: { number: number; name: string; scope: string; after: number[]; state: LeadTaskState; attempt: number;
-    role?: string; model?: number; why?: string; race?: number; switching?: number; raise?: number; capped?: LeadCapped;
+    /** Program workers have no model index or estimate. This field describes the assignment, never consent. */
+    agent?: { name: string }; role?: string; model?: number; why?: string; race?: number; switching?: number; raise?: number; capped?: LeadCapped;
     /** A rough range for this worker. Absent when the price is unknown. */
     estimateUsd?: [low: number, high: number] }[];
   /** Present only while this exact plan can be approved from the phone. */
@@ -124,10 +125,12 @@ function paidAgain(run: LeadRunView) {
 
 /** `picks` says the phone shows each task's model. Without it, a plan that uses other models than the lead's can only be approved on the PC. */
 export function leadPhoneView(run: LeadRunView, folder: string, picks = false, review = false): LeadPhoneView {
-  let whole = picks || run.tasks.every(task => {
+  const programs = run.tasks.some(task => task.agent);
+  // v1 phones cannot show the independent spend approval. Keep such plans read-only for them.
+  let whole = !programs && (picks || run.tasks.every(task => {
     const use = run.models[task.model];
     return use.provider === run.provider && use.model === run.model && use.effort === run.effort;
-  });
+  }));
   const show = (value: string, limit: number) => {
     const text = phoneText(value).replace(/[\p{Cc}\p{Bidi_Control}]/gu, ' ').slice(0, limit);
     if (text !== value) whole = false;
@@ -135,14 +138,15 @@ export function leadPhoneView(run: LeadRunView, folder: string, picks = false, r
   };
   const view: LeadPhoneView = {
     run: run.id, phase: run.phase, goal: show(run.goal, 1000), folder, commit: run.commit.slice(0, 12), provider: presets[run.provider].label, model: show(run.model, 256),
-    ...(!leadPaid(run) ? {} : { capUsd: run.capMicros / 1_000_000, spentUsd: run.spentMicros / 1_000_000, ...(run.unknownMicros || leadCostOpen(run) ? { unknownUsd: (run.unknownMicros ?? 0) / 1_000_000 } : {}) }),
+    ...(!leadPaid(run) || programs ? {} : { capUsd: run.capMicros / 1_000_000, spentUsd: run.spentMicros / 1_000_000, ...(run.unknownMicros || leadCostOpen(run) ? { unknownUsd: (run.unknownMicros ?? 0) / 1_000_000 } : {}) }),
     parallel: run.parallel, turns: run.turns, minutes: run.minutes, full: run.full,
     ...(picks ? { models: run.models.map(item => ({ provider: presets[item.provider].label, model: show(item.model, 256), ...(item.effort ? { effort: item.effort } : {}),
       ...(leadEstimate(item, 1)?.[1] === 0 && !leadPassedOn(run, item) ? { free: true as const } : {}) })) } : {}),
     tasks: run.tasks.map(task => {
-      const estimate = leadPassedOn(run, run.models[task.model]) ? undefined : leadEstimate(run.models[task.model], run.turns);
+      const estimate = task.agent || leadPassedOn(run, run.models[task.model]) ? undefined : leadEstimate(run.models[task.model], run.turns);
       return { number: task.number, name: show(task.name, 200), scope: show(task.scope, 300), after: [...task.after], state: task.state, attempt: task.attempt,
-        ...(picks ? { role: task.role, model: task.model, ...(task.race ? { race: task.race, why: 'Several models do this task. One version is kept.' } : task.why ? { why: show(task.why, 160) } : {}), ...(task.switching === undefined ? {} : { switching: task.switching }),
+        ...(task.agent ? { role: task.role, agent: { name: show(withoutPaths(task.agent.name), 40) }, ...(task.why ? { why: show(withoutPaths(task.why), 160) } : {}) }
+          : picks ? { role: task.role, model: task.model, ...(task.race ? { race: task.race, why: 'Several models do this task. One version is kept.' } : task.why ? { why: show(task.why, 160) } : {}), ...(task.switching === undefined ? {} : { switching: task.switching }),
           ...(task.raise === undefined ? {} : { raise: task.raise }), ...(task.capped ? { capped: { spentMicros: task.capped.spentMicros, capMicros: task.capped.capMicros, ...(task.capped.raise ? { raise: task.capped.raise } : {}) } } : {}), ...(estimate ? { estimateUsd: [estimate[0] / 1_000_000, estimate[1] / 1_000_000] as [number, number] } : {}) } : {}) };
     }),
     log: [],
@@ -159,7 +163,7 @@ export function leadPhoneView(run: LeadRunView, folder: string, picks = false, r
   if (run.unfinished) view.unfinished = run.unfinished.map(({ kind, task, provider, model, effort, paid, idle }) => ({ kind, ...(task ? { task } : {}), provider: presets[provider].label, model: show(model, 256), ...(effort ? { effort } : {}),
     ...(paid?.micros ? { spentUsd: paid.micros / 1_000_000 } : {}), ...(paid?.unknown ? { unknown: true as const } : {}), ...(idle ? { idle: true as const } : {}) }));
   // Phone apps that only read an amount would show the total as if it were complete, so say it in words too.
-  const problem = [paidAgain(run), run.problem && withoutPaths(run.problem), leadCostOpen(run) && 'Part of the cost is unknown. The Fleet lead tab on the PC shows for which model.'].filter(Boolean).join(' ');
+  const problem = [programs && 'Agent program charges are not measured or covered by the cap. See the Fleet lead tab on the PC.', paidAgain(run), run.problem && withoutPaths(run.problem), leadCostOpen(run) && 'Part of the cost is unknown. The Fleet lead tab on the PC shows for which model.'].filter(Boolean).join(' ');
   if (problem) view.problem = show(problem, 300);
   view.log = run.log.slice(-phoneLogLimit).map(({ detail, leaves, ...entry }) => {
     const text = [detail && withoutPaths(detail).replace(/\.$/, leaves ? '' : '.'), leaves && 'This task no longer stays on the PC.'].filter(Boolean).join('. ');
