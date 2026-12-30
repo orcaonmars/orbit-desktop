@@ -152,3 +152,18 @@ it('keeps a deterministic refusal terminal without asking the model or touching 
   expect(send).not.toHaveBeenCalled();
   expect(port.execute).not.toHaveBeenCalled();
 });
+
+it('shows and sends the native F8 floor when a reviewer raises a Full auto Calculator step to countdown', async () => {
+  optIn();
+  vi.stubEnv('ORBIT_DRIVE_REVIEW_MODEL', 'fixture');
+  const send = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected fixture request'))
+    .mockResolvedValueOnce(Response.json(details)).mockResolvedValueOnce(Response.json(reply('count', 'fixture')));
+  const { run, port, views } = session();
+  port.read.mockResolvedValue({ ...reading, autoContext: true, controls: [{ ...target, label: 'Plus' }] });
+  expect(await run.run({ mode: 'drive', goal: 'Click Plus', fullAuto: true, vision: false }, local, vi.fn(), vi.fn())).toContain('after 1 step');
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(port.execute).toHaveBeenCalledExactlyOnceWith(click, false, 'key');
+  expect(views.filter(v => v.state === 'confirm')).toHaveLength(1);
+  expect(views.some(v => v.state === 'countdown')).toBe(false);
+  expect(views.find(v => v.state === 'confirm')).toMatchObject({ fullAuto: true, budget: { minutes: 30 } });
+});
