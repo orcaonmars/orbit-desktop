@@ -299,11 +299,14 @@ function App() {
   const dragDepth = useRef(0);
   const log = useRef<HTMLDivElement>(null);
   const stream = useRef<{ frame: number; text: string; thinking: string; threadId: string } & Run>({ frame: 0, text: '', thinking: '', threadId: '' });
+  /** The message box when Temporary chat was pressed. Until that chat is drawn, what is typed belongs to it and is never saved with the chat before. */
+  const beforeTemporary = useRef<string>();
   const lineNeeded = useRef(false), queueNeeded = useRef(false);
   const thread = data.threads.find(item => item.id === active);
   useLayoutEffect(() => {
     activeThreadRef.current = active;
-    if (opening || loadError || (active && !thread) || thread?.temporary) return;
+    if (thread?.temporary) beforeTemporary.current = undefined;
+    if (opening || loadError || (active && !thread) || thread?.temporary || beforeTemporary.current !== undefined) return;
     drafts.current.save(draftSlot(active, openProjectId), draft);
   }, [opening, loadError, active, openProjectId, thread?.id, thread?.temporary, draft]);
   const recovering = thread?.mode === 'chat' && thread.messages.at(-1)?.status === 'streaming';
@@ -716,7 +719,8 @@ function App() {
     const current = draftSlot(active, openProjectId);
     if (discardCurrent || thread?.temporary) drafts.current.discard(current);
     activeThreadRef.current = nextThreadId;
-    setDraft(drafts.current.read(draftSlot(nextThreadId, nextProjectId)));
+    const before = beforeTemporary.current, saved = drafts.current.read(draftSlot(nextThreadId, nextProjectId));
+    setDraft(now => before === undefined || now === before ? saved : now);
   }
   function record(next: Thread, insert = false) {
     setData(previous => {
@@ -1104,7 +1108,10 @@ function App() {
       switchDraft(undefined, undefined, true);
       setActive(undefined); setOpenProjectId(undefined);
       setPreview(undefined); setViewImage(undefined); uploadDraft.clear(true);
-    } else void newThread('chat', false, { temporary: true });
+    } else {
+      beforeTemporary.current = draft;
+      void newThread('chat', false, { temporary: true }).catch(() => undefined).then(made => { if (!made) beforeTemporary.current = undefined; });
+    }
   }
   function showProject(value: Project) {
     setNarrowSidebar(false);
