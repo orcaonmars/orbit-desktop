@@ -22,6 +22,8 @@ export interface GateAnswer { review?: AgentReview; reason?: string }
 export interface AgentEnd { text: string; /** Why this isn't a finished task, in plain words. */ problem?: string }
 
 const textLimit = 20_000, knownCalls = 50;
+/** Lead reports are strict: preserve an oversize sentinel rather than accepting a truncated record. */
+export const programText = (text: string, lead?: boolean) => lead ? text.slice(0, textLimit + 1) : text.slice(-textLimit);
 const callParts = ['title', 'kind', 'content', 'locations', 'rawInput'];
 type Json = Record<string, unknown>;
 
@@ -117,7 +119,7 @@ export async function runAgent({ task, command, signal, alive, hooks, version }:
       if (method !== 'session/update' || params.sessionId !== session || !working || !isObject(params.update)) return;
       const { update } = params;
       if (update.sessionUpdate === 'agent_message_chunk' && isObject(update.content) && update.content.type === 'text' && typeof update.content.text === 'string') {
-        text = (text + update.content.text).slice(-textLimit);
+        text = programText(text + update.content.text, task.group?.lead);
         hooks.latest(oneLine(text.slice(-300)));
       } else if (update.sessionUpdate === 'tool_call' || update.sessionUpdate === 'tool_call_update') {
         const call = merged(update);
@@ -153,8 +155,8 @@ export async function runAgent({ task, command, signal, alive, hooks, version }:
         : stop === 'max_tokens' || stop === 'max_turn_requests' ? `${name} reached its own limit before it finished.`
         : stop === 'cancelled' ? `${name} stopped before it finished.` : `${name} ended in a way Orbit doesn’t know.`;
       const more = problem ? undefined : hooks.guidance();
-      if (!more) return { text: text.trim(), ...(problem ? { problem } : {}) };
-      text += '\n\n';
+      if (!more) return { text: task.group?.lead ? text : text.trim(), ...(problem ? { problem } : {}) };
+      text = task.group?.lead ? '' : text + '\n\n';
       message = more;
     }
   } catch (error) {

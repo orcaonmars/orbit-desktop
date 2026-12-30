@@ -143,6 +143,11 @@ export async function reviewRequest(task: FleetTask, call: Json, options: unknow
   }
   const paths = new Set(changes.map(change => change.path));
   for (const item of Array.isArray(call.locations) ? call.locations : []) paths.add(await pathIn(directory, isObject(item) ? item.path : undefined));
+  // Planned workers get file tools in their assigned folder, not a shell or ambient tool access.
+  if (task.group?.lead && (runs || !['read', 'search', 'edit'].includes(kind) || !paths.size ||
+    (kind === 'edit' && (task.group.readOnly || !changes.length || [...paths].some(path => !changes.some(change => change.path === path)))))) {
+    return refuse('Fleet workers can’t do this.');
+  }
   const shown = [...paths].map(path => path || '.');
   if (fileKinds.includes(kind) && kind !== 'search' && !shown.length) return refuse('It names no file.');
 
