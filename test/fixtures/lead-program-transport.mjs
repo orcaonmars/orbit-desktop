@@ -10,7 +10,7 @@ createInterface({ input: process.stdin }).on('line', line => {
   const text = request.params.prompt[0].text, first = ++turn === 1;
   const taskId = text.match(/"taskId":"([^"]+)"/)?.[1], mode = process.argv[2];
   const status = mode === 'blocked' ? 'blocked' : 'done';
-  const good = 'ORBIT_HANDOFF ' + JSON.stringify({ version: 1, taskId, status, summary: status === 'blocked' ? 'Missing input' : 'Completed scoped work' });
+  const good = 'ORBIT_HANDOFF ' + JSON.stringify({ version: 1, taskId, status, summary: status === 'blocked' ? 'Missing input' : mode === 'multiline' ? 'Completed\u2028scoped work' : 'Completed scoped work' });
   const report = (first && !text.includes('Done when: blue button') ? '' : mode === 'oversize' ? ' '.repeat(21_000) + '\n' + good
     : mode === 'stale' && !first ? '' : good);
   send({ method: 'session/update', params: { sessionId: 'local', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: report } } } });
