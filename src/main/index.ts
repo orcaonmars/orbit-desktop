@@ -262,12 +262,12 @@ async function snipToAsk() {
     await stageRegion<Attachment>(controller.signal, region.png, {
       save: png => uploads.add('Snip from ' + region.app + '.png', png, true, false, false),
       remove: file => uploads.remove(file.id), clear: dropSnip,
-      stage: file => { quickSnip = file; }, open: () => quickWindow.show(origin, offscreen),
+      stage: file => { quickSnip = file; }, open: () => quickWindow.show(origin, offscreen, controller.signal),
       current: file => quickSnip === file, show: file => quickWindow.emit('quickSnip', file),
     });
   } catch {
     if (controller.signal.aborted) return;
-    await quickWindow.show(origin, offscreen).catch(() => undefined);
+    await quickWindow.show(origin, offscreen, controller.signal).catch(() => undefined);
     if (controller.signal.aborted) return;
     quickWindow.emit('quickSnip', undefined, pickFailed);
   } finally {

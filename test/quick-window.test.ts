@@ -82,3 +82,17 @@ it('sizes a zoomed draft once, including after reopening and resetting zoom', as
     expect(bounds).toHaveBeenLastCalledWith(expect.objectContaining({ height: 180 }));
   } finally { quick.close(); }
 });
+
+it('does not show or focus the panel if a snip is cancelled while its page is loading', async () => {
+  const panel = new QuickWindow(), cancel = new AbortController();
+  try {
+    const opening = panel.show('orbit://app', false, cancel.signal);
+    const window = panel.window!;
+    const focus = vi.spyOn(window, 'focus');
+    cancel.abort();
+    await opening;
+    expect(window.isVisible()).toBe(false);
+    expect(focus).not.toHaveBeenCalled();
+    expect(window.webContents.send).not.toHaveBeenCalledWith('orbit:quickShown');
+  } finally { panel.close(); }
+});

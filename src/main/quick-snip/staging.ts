@@ -1,7 +1,7 @@
 /** Stages one selected region as a draft, not a sent attachment. */
 export async function stageRegion<T>(signal: AbortSignal, pixels: Buffer, work: {
   save: (pixels: Buffer) => Promise<T>; remove: (file: T) => Promise<void>; clear: () => Promise<void>;
-  stage: (file: T) => void; open: () => Promise<void>; current: (file: T) => boolean; show: (file: T) => void;
+  stage: (file: T) => void; open: () => Promise<unknown>; current: (file: T) => boolean; show: (file: T) => void;
 }) {
   let file: T;
   try {
