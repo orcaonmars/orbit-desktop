@@ -82,7 +82,7 @@ export function ApprovalActions({ feedback, setFeedback, confirming, setConfirmi
   /** A click made by a key arrives without a pointer. */
   const settled = (event: { detail: number }) => event.detail > 0 || performance.now() - since.current >= settleMs;
   return <>
-    <div className="approval-actions" ref={group} role="group" aria-label={uiText(en.review_decision)} onKeyDown={event => {
+    <div className="approval-actions" data-review-decision="" ref={group} role="group" aria-label={uiText(en.review_decision)} onKeyDown={event => {
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' || (event.target as HTMLElement).tagName !== 'BUTTON') return;
       event.preventDefault();
       const rows = [...group.current!.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
