@@ -345,7 +345,7 @@ it('raises a capped task only by the amounts the phone names', async () => {
 it('negotiates program review over the paired bridge without approving charges or applying results', async () => {
   run!.tasks[0] = { ...run!.tasks[0], agent: { id: 'fixture', name: 'Local tool' }, done: ['Column exists'], why: 'Installed here.' };
   expect(await hello()).toMatchObject({ fleetLeadProgramReview: true });
-  const fetch = (options: object) => phone.request<{ run: LeadPhoneView }>('fleet.lead.get', options);
+  const fetch = (options: { picks: boolean; programReview?: boolean }) => phone.request<{ run: LeadPhoneView }>('fleet.lead.get', options);
   const options = { picks: true, programReview: true };
   expect((await fetch({ picks: true })).run.revision).toBeUndefined();
   expect((await fetch(options)).run).toMatchObject({ programCosts: 'outside-cap', revision: 'plan-1', tasks: [{ agent: { name: 'Local tool' }, done: ['Column exists'] }] });
