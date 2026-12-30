@@ -7,9 +7,9 @@ import type { PreparedPull } from './lead-pull';
 import type { PreparedUndo } from './lead-undo';
 import { commandLine, type SavedAgent } from './agents';
 
-type Owner = Pick<BrowserWindow, 'isDestroyed' | 'isVisible' | 'isFocused' | 'isMinimized'>;
+export type Owner = Pick<BrowserWindow, 'isDestroyed' | 'isVisible' | 'isFocused' | 'isMinimized'>;
 
-type Show<T> = (owner: T, options: MessageBoxOptions) => Promise<{ response: number }>;
+export type Show<T> = (owner: T, options: MessageBoxOptions) => Promise<{ response: number }>;
 
 /** Only a window the owner is looking at can ask, and only its own second button is a yes. */
 async function ask<T extends Owner>(getWindow: () => T | undefined, show: Show<T>, title: string, message: string, detail: string, yes: string) {
@@ -18,6 +18,8 @@ async function ask<T extends Owner>(getWindow: () => T | undefined, show: Show<T
   const result = await show(owner, { type: 'warning', noLink: true, title, message, detail, buttons: [nativeText('Cancel'), yes], defaultId: 0, cancelId: 0 });
   return result.response === 1 && getWindow() === owner && !owner.isDestroyed() && owner.isVisible() && !owner.isMinimized();
 }
+
+export { ask as askOwner };
 
 /** The first files, and the exact commits this one answer is about. */
 const listed = ({ files, from, to }: Pick<PreparedApply, 'files' | 'from' | 'to'>) => '\n' + files.slice(0, 8).map(file => file.path).join('\n') + (files.length > 8 ? '\n…' : '') + '\n\n' + from.slice(0, 12) + ' → ' + to.slice(0, 12);
