@@ -17,6 +17,7 @@ import { actPlan, applyPlan, pageGuard, planChoice, type PlanChoice, stillCurren
 import { app, crashReporter, Notification, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Tray, nativeImage, nativeTheme, powerMonitor, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
 import { QuickRegistration, quickConflict, quickDefault, quickOptions, quickThread, snipConflict, snipOptions, type SnipKey } from '../quick-ask';
 import { chooseRegion, pickFailed } from './quick-snip/picker';
+import { stageRegion } from './quick-snip/staging';
 import { QuickWindow } from './quick-window';
 import { pcInUse } from './pc-in-use';
 import { ComposerDrafts } from './composer-drafts';
@@ -258,15 +259,16 @@ async function snipToAsk() {
     quickWindow.hide();
     const region = await chooseRegion(controller.signal, () => driveApps(state.driveApps));
     if (!region) return;
-    let file: Attachment;
-    try { file = await uploads.add('Snip from ' + region.app + '.png', region.png, true, false, false); }
-    finally { region.png.fill(0); }
-    await dropSnip();
-    quickSnip = file;
-    await quickWindow.show(origin, offscreen);
-    quickWindow.emit('quickSnip', file);
+    await stageRegion<Attachment>(controller.signal, region.png, {
+      save: png => uploads.add('Snip from ' + region.app + '.png', png, true, false, false),
+      remove: file => uploads.remove(file.id), clear: dropSnip,
+      stage: file => { quickSnip = file; }, open: () => quickWindow.show(origin, offscreen),
+      current: file => quickSnip === file, show: file => quickWindow.emit('quickSnip', file),
+    });
   } catch {
+    if (controller.signal.aborted) return;
     await quickWindow.show(origin, offscreen).catch(() => undefined);
+    if (controller.signal.aborted) return;
     quickWindow.emit('quickSnip', undefined, pickFailed);
   } finally {
     if (snipping === controller) snipping = undefined;
@@ -1994,7 +1996,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
       state.quickAsk = { ...state.quickAsk, snip: false };
       quickNotice = snipConflict(snip.key);
     }
-    if (!state.quickAsk.snip) { snipping?.abort(); await dropSnip(); }
+    if (!state.quickAsk.enabled || !state.quickAsk.snip) { snipping?.abort(); await dropSnip(); }
     if (!state.quickAsk.enabled) {
       if (quickActive) streams.get(quickActive)?.abort();
       quickWindow.close();
