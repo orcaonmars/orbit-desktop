@@ -107,14 +107,15 @@ it('opens only an explicitly enabled Settings session in full mode and leaves vi
   }
 });
 it('limits Notepad movement to four unmodified caret keys in the verified editor', () => {
+  const uncertain: Partial<Reading>[] = [{ autoContext: undefined }, { exe: 'copy.exe' }, { app: 'Other' }, { instructs: true },
+    { controls: [{ ...body, kind: 'text field' }] }, { controls: [{ ...body, guarded: true }] },
+    { controls: [body, { ...body, id: 2, label: 'Pay now' }] }, { controls: [body, { ...body, id: 2, label: 'Sign in' }] },
+    { controls: [body, { ...body, id: 2, label: 'Permanently delete files' }] }];
   for (const key of ['Left', 'Right', 'Home', 'End', 'Tab', 'Enter', 'PageUp', 'PageDown', 'Up', 'Down']) {
     const press = parseAction('press 1 ' + key);
     expect(reviewFullAuto(local, press, false).level).toBe(['Left', 'Right', 'Home', 'End'].includes(key) ? 'run' : 'key');
     expect(reviewFullAuto(local, press, true).level).toBe('key');
-    for (const change of [{ autoContext: undefined }, { exe: 'copy.exe' }, { app: 'Other' }, { instructs: true as const },
-      { controls: [{ ...body, kind: 'text field' as const }] }, { controls: [{ ...body, guarded: true }] },
-      { controls: [body, { ...body, id: 2, label: 'Pay now' }] }, { controls: [body, { ...body, id: 2, label: 'Sign in' }] },
-      { controls: [body, { ...body, id: 2, label: 'Permanently delete files' }] }]) {
+    for (const change of uncertain) {
       expect(reviewFullAuto({ ...local, ...change }, press, false).level).toBe('key');
     }
     expect(() => reviewFullAuto({ ...local, controls: [{ ...body, focused: false }] }, press, false)).toThrow();
