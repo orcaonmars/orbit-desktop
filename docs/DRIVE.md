@@ -13,7 +13,7 @@ Only the private child process pipes carry these records. Each direction writes 
 
 The [executable schema](../src/main/drive/wire-v2.ts) defines exact field names and limits. A frame line is immediately followed by exactly `bytes` raw PNG bytes, **no trailing separator**; controls-only frames use zero and `none`. Read across short reads; never scan image bytes for LF. Reject truncated, oversized or invalid images and mismatched dimensions before display. Coordinates are integer pixels relative to the redacted frame, not global desktop coordinates. Supply only sanitized control names, never field contents.
 
-Accept one outstanding step. Reject stale frames, unknown controls or mismatched results. Verify the foreground window and control again immediately before input. The helper takes the stricter review level; a message cannot supply a physical F8. At EOF abandon the pending step without replay. A new pipe starts a new session; never fall back to another version after a malformed record.
+The [session checker](../src/main/drive/wire-session.ts) accepts one outstanding step. Send its result before the next frame. Reject stale frames, unknown controls or mismatched results. Verify the foreground window and control again immediately before input. The helper takes the stricter review level; a message cannot supply a physical F8. At EOF abandon the pending step without replay. A new pipe starts a new session; never fall back to another version after a malformed record.
 
 ## Check setup
 
