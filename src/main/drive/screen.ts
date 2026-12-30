@@ -9,6 +9,8 @@ import { guideTargets, type GuideMark } from './guide';
 import { driveLimits, privateText, type Action } from './planner';
 import type { PictureSize, PictureView } from './pointing';
 import { decodeNativeTiming } from './timing';
+import type { Level } from './gate';
+import { stricterLevel } from './decision-review';
 import { nativeLanguage } from '../native-text';
 import { frameColor } from './frame';
 import { WindowObservations, type FrameChange } from './markedFrames';
@@ -312,12 +314,12 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
       } catch { close(); throw invalid(); }
     },
     /** Runs one step, or answers `changed` without input when the window no longer matches the reading. */
-    async execute(action: Action, askEach: boolean) {
+    async execute(action: Action, askEach: boolean, floor: Level = 'run') {
       if (preview || !current || !appAllowed(current, apps()) || action.op === 'done') throw invalid();
       const step = dry === 'semantic' ? reviewSemantic(current, action) : review(current, action, askEach);
       const acted = current;
       current = settled = undefined;
-      const result = await request({ run: 'auto ', count: 'count ', key: 'ask ' }[step.level] + step.line, 35_000);
+      const result = await request({ run: 'auto ', count: 'count ', key: 'ask ' }[stricterLevel(step.level, floor)] + step.line, 35_000);
       try {
         if (closed || paused || signal.aborted) throw invalid();
         if (JSON.stringify(result) === '{"changed":true}') return 'changed' as const;
