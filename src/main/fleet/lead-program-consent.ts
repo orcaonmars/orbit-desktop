@@ -19,24 +19,38 @@ function identity(op: LeadProgramOperation) {
     op.program.id, op.program.name, op.program.executable, op.program.args, op.program.key === true]);
 }
 
-/** Serializes concurrent prompts on this window. There is no reusable grant: each call needs its own answer. */
-export async function requestLeadProgramConsent(readCurrent: Current, ask?: ConfirmLeadProgramSpend): Promise<boolean> {
-  if (!ask) return false;
+/** Keep the owning window's question serialized until its real response, even if its worker stops waiting. */
+async function queuedAnswer(readCurrent: Current, ask: ConfirmLeadProgramSpend, signal?: AbortSignal): Promise<boolean> {
   try {
     const initial = await readCurrent();
-    if (!initial) return false;
+    if (!initial || signal?.aborted) return false;
     const stamp = identity(initial);
     const before = pending.get(ask) ?? Promise.resolve();
     const result = before.then(async () => {
+      if (signal?.aborted) return false;
       const current = await readCurrent();
-      if (!current || identity(current) !== stamp || await ask(current) !== true) return false;
+      if (!current || signal?.aborted || identity(current) !== stamp || await ask(current) !== true || signal?.aborted) return false;
       const latest = await readCurrent();
-      return !!latest && identity(latest) === stamp;
+      return !signal?.aborted && !!latest && identity(latest) === stamp;
     }).catch(() => false);
     pending.set(ask, result);
     try { return await result; }
     finally { if (pending.get(ask) === result) pending.delete(ask); }
   } catch { return false; }
+}
+
+/** Every start needs its own answer. Stopping a worker releases its wait, not the native dialog's queue. */
+export async function requestLeadProgramConsent(readCurrent: Current, ask?: ConfirmLeadProgramSpend, signal?: AbortSignal): Promise<boolean> {
+  if (!ask || signal?.aborted) return false;
+  if (!signal) return queuedAnswer(readCurrent, ask);
+  let cancel!: () => void;
+  const cancelled = new Promise<false>(done => { cancel = () => done(false); });
+  signal.addEventListener('abort', cancel, { once: true });
+  try {
+    return await Promise.race([queuedAnswer(readCurrent, ask, signal), cancelled]);
+  } finally {
+    signal.removeEventListener('abort', cancel);
+  }
 }
 
 /** User-supplied names get one line; the exact unmodified strings stay in the operation binding. */

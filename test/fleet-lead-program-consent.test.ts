@@ -51,6 +51,45 @@ describe('one external program start', () => {
     expect(await second).toBe(false);
     expect(ask).toHaveBeenCalledTimes(1);
   });
+  it('releases an aborted worker without opening another dialog or accepting the late answer', async () => {
+    const stop = new AbortController(), other = new AbortController();
+    let answer!: (yes: boolean) => void;
+    const ask = vi.fn()
+      .mockImplementationOnce(() => new Promise<boolean>(done => { answer = done; }))
+      .mockResolvedValueOnce(true);
+    const first = requestLeadProgramConsent(operation, ask, stop.signal);
+    await vi.waitFor(() => expect(ask).toHaveBeenCalledOnce());
+    const queued = requestLeadProgramConsent(operation, ask, other.signal);
+    await Promise.resolve(); // enter the queue while the first modal is still shown
+    // The UI has not answered the old question, but both cancelled workers must settle.
+    stop.abort(); other.abort();
+    expect(await first).toBe(false);
+    expect(await queued).toBe(false);
+    const next = requestLeadProgramConsent(operation, ask);
+    await new Promise<void>(done => setImmediate(done));
+    expect(ask).toHaveBeenCalledOnce();
+    answer(true);
+    expect(await next).toBe(true);
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+  it('refuses an already aborted start without reading or asking', async () => {
+    const read = vi.fn(operation), ask = vi.fn().mockResolvedValue(true);
+    expect(await requestLeadProgramConsent(read, ask, AbortSignal.abort())).toBe(false);
+    expect(read).not.toHaveBeenCalled();
+    expect(ask).not.toHaveBeenCalled();
+  });
+  it('releases waiting for registry checks and never asks after its first check returns late', async () => {
+    const stop = new AbortController(), ask = vi.fn().mockResolvedValue(true);
+    let checked!: (value: LeadProgramOperation) => void;
+    const read = vi.fn(() => new Promise<LeadProgramOperation>(done => { checked = done; }));
+    const first = requestLeadProgramConsent(read, ask, stop.signal);
+    expect(read).toHaveBeenCalledOnce();
+    stop.abort();
+    expect(await first).toBe(false);
+    checked(operation());
+    await new Promise<void>(done => setImmediate(done));
+    expect(ask).not.toHaveBeenCalled();
+  });
   it('names the worker, task, payer and cap exception in Chinese without exposing arguments', async () => {
     setNativeLanguage('zh-CN');
     const owner = windowStub(), show = vi.fn().mockResolvedValue({ response: 1 });
