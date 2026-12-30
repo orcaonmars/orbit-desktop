@@ -2676,6 +2676,11 @@ const catalog = {
   "{0} bills your API key.": "{0} 通过你的 API 密钥计费。",
   "{0} bills whichever of your {1} API keys is free.": "{0} 通过你 {1} 个 API 密钥中空闲的一个计费。",
   "Unknown who bills this. Your key goes to {0}.": "计费方未知。你的密钥会发送到 {0}。",
+  "Agent program charges are not measured or covered by the cap.": "代理程序的费用不计入统计，也不受支出上限约束。",
+  "Model workers only": "仅限模型执行的任务",
+  "Worker": "执行者",
+  "Choose one installed agent program by its ID and give a short reason. Leave out the model and race.": "请按标识选择一个已安装的代理程序，并简要说明原因。不要同时指定模型或竞速。",
+  "Choose a model for a read-only scout task.": "请为只读调查任务选择模型。",
   "Agent programs on this PC": "这台电脑上的代理程序",
   "{0} (not found)": "{0}（未找到）",
   "{0} is a separate program with its own tools and sign-in. It runs as you, and Orbit can’t limit what it does.": "{0} 是独立的程序，有自己的工具和登录。它以你的身份运行，Orbit 无法限制它的行为。",
@@ -2845,6 +2850,7 @@ const curly = (text: string) => text.replace(/(\w)'(?=\w)/g, '$1’');
 /** Provider details stay verbatim unless they match an entire sentence written by Orbit. */
 export function localizeIssue(original: string, name: string, render: (english: string, args: readonly unknown[]) => string): string {
   const fixed = ([
+    en.fleet_lead_program_invalid, en.fleet_lead_program_scout,
     en.document_not_made,
     en.document_too_long,
     en.flow_copy_37,

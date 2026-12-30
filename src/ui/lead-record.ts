@@ -42,7 +42,7 @@ export function runRecord(run: LeadRunView): string {
   const logged = (kind: LeadRunView['log'][number]['kind']) => run.log.filter(entry => entry.kind === kind).at(-1);
   const cut = (run.log[0]?.seq ?? 1) > 1;
   const nobody = uiText(en.fleet_lead_record_nobody), unrecorded = uiText(en.fleet_lead_record_unrecorded);
-  const paid = leadPaid(run);
+  const paid = leadPaid(run), programs = run.tasks.some(task => task.agent);
   const planned = run.phase === 'planning' || run.phase === 'plan-review';
   // Only the plan under review now counts: an earlier approval belonged to another plan.
   const approval = who(run.approval) ?? (planned ? nobody : who(logged('plan-approved')) ?? (cut || logged('worker-started') ? unrecorded : nobody));
@@ -62,11 +62,11 @@ export function runRecord(run: LeadRunView): string {
   ];
   const lines = ['# ' + uiText(en.fleet_lead_record_title), '', ...facts.map(([name, value]) => `- **${name}:** ${value}`), ''];
 
-  if (run.tasks.length) lines.push('## ' + uiText(en.tasks), '', ...table(['#', uiText(en.name), uiText(en.fleet_lead_record_scope), uiText(en.fleet_lead_record_state), uiText(en.model)],
-    run.tasks.map(task => [String(task.number), plain(task.name) + ' (' + uiText(roles[task.role]) + ')', code(task.scope), uiText(taskStates[task.state]), model(run.models[task.model])])), '');
+  if (run.tasks.length) lines.push('## ' + uiText(en.tasks), '', ...table(['#', uiText(en.name), uiText(en.fleet_lead_record_scope), uiText(en.fleet_lead_record_state), uiText(programs ? en.fleet_lead_program_worker : en.model)],
+    run.tasks.map(task => [String(task.number), plain(task.name) + ' (' + uiText(roles[task.role]) + ')', code(task.scope), uiText(taskStates[task.state]), task.agent ? plain(task.agent.name) : model(run.models[task.model])])), '');
 
   const workers = run.tasks.flatMap(task => (task.attempts ?? []).map(item => `- ${time(item.at)} ${uiText(en.task_724742, task.number)}, ${uiText(en.fleet_lead_attempt, item.attempt)}`
-    + `${item.fix ? ', ' + uiText(en.fleet_lead_attempt_fix, item.fix) : ''}: **${uiText(outcomes[item.outcome])}** · ${model(run.models[item.model])} · ${code(item.base.slice(0, 12))}`
+    + `${item.fix ? ', ' + uiText(en.fleet_lead_attempt_fix, item.fix) : ''}: **${uiText(outcomes[item.outcome])}** · ${item.agent ? plain(item.agent.name) : model(run.models[item.model])} · ${code(item.base.slice(0, 12))}`
     + (item.commit ? ' → ' + code(item.commit.slice(0, 12)) : '') + (item.reason ? ': ' + plain(item.reason) : '')));
   lines.push('## ' + uiText(en.fleet_lead_record_workers), '');
   if (!workers.length) lines.push(uiText(en.fleet_lead_record_no_workers), '');
@@ -78,6 +78,7 @@ export function runRecord(run: LeadRunView): string {
   }
 
   lines.push('## ' + uiText(en.fleet_lead_costs), '');
+  if (programs) lines.push(uiText(en.fleet_lead_program_cost), '');
   if (paid) lines.push(uiText(en.fleet_lead_record_total, spent(run.spentMicros), usd(run.capMicros)), '');
   if (run.unknownMicros) lines.push(uiText(en.fleet_lead_costs_unknown, spent(run.unknownMicros)), '');
   if (leadCostOpen(run)) lines.push(uiText(en.fleet_lead_cost_open) + '.', '');
