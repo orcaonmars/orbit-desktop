@@ -70,6 +70,14 @@ const finish = (status = 'completed', codexErrorInfo) => note('turn/completed', 
 const helper = () => record({ helper: spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' }).pid });
 
 async function work(text) {
+  if (mode.startsWith('report-')) {
+    const taskId = text.match(/"taskId":"([^"]+)"/)?.[1];
+    const report = 'ORBIT_HANDOFF ' + JSON.stringify({ version: 1, taskId, status: 'done', summary: 'Completed scoped work' });
+    if (mode === 'report-duplicate') say(report);
+    for (let i = 0; i < 32; i++) say('Working on the task. '.repeat(100));
+    say(report);
+    return finish();
+  }
   if (mode === 'plain') { say('I looked at the notes.'); note('something/new', { threadId }); writeFileSync(file('made.md'), 'made\n'); }
   if (mode === 'command' && await command('npm test', { reason: 'Run the tests' })) writeFileSync(file('ran.md'), 'ran\n');
   if (mode === 'edit' && await change([update('notes.md', '@@ -1 +1 @@\n-notes\n+words\n'), { path: file('new.md'), kind: { type: 'add' }, diff: 'new\n' }])) { writeFileSync(file('notes.md'), 'words\n'); writeFileSync(file('new.md'), 'new\n'); }

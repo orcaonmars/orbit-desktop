@@ -3,7 +3,8 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { codexSignIn } from '../codex-provider';
 import { installedCli, runCli } from '../installed-cli';
 import { acpLimits, AgentError, AgentReplyError, isObject, RpcConnection, type AgentCommand } from './acp';
-import { firstMessage, programText, permissionGate, untilStopped, type AgentEnd, type runAgent } from './agent-run';
+import { firstMessage, permissionGate, untilStopped, type AgentEnd, type runAgent } from './agent-run';
+import { programText, ProgramHandoffOutput } from './program-output';
 import { fileNow, oneLine, pathIn } from './agent-request';
 import { codexArgs, codexSwitches, codexTerminals } from './agents';
 
@@ -170,6 +171,7 @@ async function check(command: AgentCommand, name: string, signal: AbortSignal) {
 export const runCodex: typeof runAgent = async ({ task, command, signal, alive, hooks, version }): Promise<AgentEnd> => {
   const { name } = task.agent!, directory = task.workspace!;
   let thread: string | undefined, working = false, canSteer = true, said = '', live = '';
+  let report = task.group?.lead ? new ProgramHandoffOutput() : undefined;
   const items = new Map<string, Json>(), ended = new Map<unknown, Json>();
   let completed: ((turn: Json) => void) | undefined, failed: ((error: Error) => void) | undefined;
   signal.throwIfAborted();
@@ -199,7 +201,9 @@ export const runCodex: typeof runAgent = async ({ task, command, signal, alive, 
           items.delete(id);
           if (item.type !== 'agentMessage' || typeof item.text !== 'string') return;
           live = '';
-          said = programText(said + (said ? '\n\n' : '') + item.text, task.group?.lead);
+          const added = (said ? '\n\n' : '') + item.text;
+          report?.append(added);
+          said = programText(said + added);
           return hooks.latest(oneLine(item.text.slice(-300)));
         }
         if (item.type === 'commandExecution' && typeof item.command === 'string') hooks.latest(oneLine(codexScript(item.command)));
@@ -274,8 +278,8 @@ export const runCodex: typeof runAgent = async ({ task, command, signal, alive, 
       const turn = await work(message);
       working = false;
       const problem = problemOf(name, turn), more = problem ? undefined : hooks.guidance();
-      if (!more) return { text: task.group?.lead ? said : said.trim(), ...(problem ? { problem } : {}) };
-      if (task.group?.lead) said = '';
+      if (!more) return { text: report?.result() ?? said.trim(), ...(problem ? { problem } : {}) };
+      if (report) { said = ''; report = new ProgramHandoffOutput(); }
       message = more;
     }
   } catch (error) {

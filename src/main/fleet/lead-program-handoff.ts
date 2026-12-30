@@ -10,6 +10,7 @@ export interface ProgramHandoff {
 }
 
 const marker = 'ORBIT_HANDOFF ';
+export { marker as programHandoffMarker };
 const summaryLimit = 1000;
 const idPattern = /^[a-zA-Z0-9_-]{1,128}$/u;
 

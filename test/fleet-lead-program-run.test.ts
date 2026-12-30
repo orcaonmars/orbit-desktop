@@ -20,7 +20,7 @@ const peer = (mode: string) => {
   let read = 0;
   return runLeadProgram(runAgent, { task: task(), signal: new AbortController().signal, alive: () => {}, version: 'test',
     command: { executable: process.execPath, args: [resolve('test/fixtures/lead-program-transport.mjs'), mode] },
-    hooks: { ask: async () => false, note: () => {}, latest: () => {}, guidance: () => (++read === 2 && mode === 'stale') ? 'Do one more thing.' : undefined,
+    hooks: { ask: async () => false, note: () => {}, latest: () => {}, guidance: () => (++read === 2 && ['stale', 'long-stale'].includes(mode)) ? 'Do one more thing.' : undefined,
       onGuidance: () => async () => {} } });
 };
 it('gives a real ACP session the model worker brief and reads only its terminal handoff', async () => {
@@ -31,6 +31,15 @@ it('gives a real ACP session the model worker brief and reads only its terminal 
 it('rejects a previous turn’s report and never treats a truncated record as complete', async () => {
   for (const mode of ['stale', 'oversize']) await expect(peer(mode)).resolves.toEqual({ text: '', problem: invalidReport() });
 });
+it('keeps a fragmented terminal report after a long stream of progress', async () => {
+  await expect(peer('long-progress')).resolves.toEqual({ text: 'Completed scoped work' });
+  await expect(peer('long-blank-progress')).resolves.toEqual({ text: 'Completed scoped work' });
+});
+it.each(['long-duplicate', 'long-midline', 'long-after', 'long-stale', 'long-invalid'])(
+  'refuses ambiguous or incomplete terminal output after a long stream: %s', async mode => {
+    await expect(peer(mode)).resolves.toEqual({ text: '', problem: invalidReport() });
+  },
+);
 it('allows only identified file operations in the assigned scope', async () => {
   const t = task(), options = [{ optionId: 'once', kind: 'allow_once' }];
   const edit = { kind: 'edit', title: 'Edit', content: [{ type: 'diff', path: 'a.txt', oldText: null, newText: 'a' }] };

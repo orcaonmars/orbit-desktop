@@ -4,6 +4,7 @@ import { gitIn } from '../git';
 import { linkOnTheWay } from '../links';
 import { RpcConnection, acpLimits, AgentError, AgentReplyError, acpVersion, isObject, type AgentCommand } from './acp';
 import { oneLine, choices, reviewRequest, type AgentReview } from './agent-request';
+import { programText, ProgramHandoffOutput } from './program-output';
 
 /** What Fleet does for an agent while it runs. */
 export interface AgentHooks {
@@ -21,9 +22,7 @@ export interface AgentHooks {
 export interface GateAnswer { review?: AgentReview; reason?: string }
 export interface AgentEnd { text: string; /** Why this isn't a finished task, in plain words. */ problem?: string }
 
-const textLimit = 20_000, knownCalls = 50;
-/** Lead reports are strict: preserve an oversize sentinel rather than accepting a truncated record. */
-export const programText = (text: string, lead?: boolean) => lead ? text.slice(0, textLimit + 1) : text.slice(-textLimit);
+const knownCalls = 50;
 const callParts = ['title', 'kind', 'content', 'locations', 'rawInput'];
 type Json = Record<string, unknown>;
 
@@ -95,6 +94,7 @@ export async function runAgent({ task, command, signal, alive, hooks, version }:
   const { name } = task.agent!, directory = task.workspace!;
   const calls = new Map<string, Json>();
   let session: string | undefined, working = false, text = '';
+  let report = task.group?.lead ? new ProgramHandoffOutput() : undefined;
   const gate = permissionGate(task, hooks, signal, () => working);
 
   /** The tool call with what the agent said earlier. An update only has what changed. */
@@ -119,7 +119,8 @@ export async function runAgent({ task, command, signal, alive, hooks, version }:
       if (method !== 'session/update' || params.sessionId !== session || !working || !isObject(params.update)) return;
       const { update } = params;
       if (update.sessionUpdate === 'agent_message_chunk' && isObject(update.content) && update.content.type === 'text' && typeof update.content.text === 'string') {
-        text = programText(text + update.content.text, task.group?.lead);
+        report?.append(update.content.text);
+        text = programText(text + update.content.text);
         hooks.latest(oneLine(text.slice(-300)));
       } else if (update.sessionUpdate === 'tool_call' || update.sessionUpdate === 'tool_call_update') {
         const call = merged(update);
@@ -155,8 +156,9 @@ export async function runAgent({ task, command, signal, alive, hooks, version }:
         : stop === 'max_tokens' || stop === 'max_turn_requests' ? `${name} reached its own limit before it finished.`
         : stop === 'cancelled' ? `${name} stopped before it finished.` : `${name} ended in a way Orbit doesn’t know.`;
       const more = problem ? undefined : hooks.guidance();
-      if (!more) return { text: task.group?.lead ? text : text.trim(), ...(problem ? { problem } : {}) };
-      text = task.group?.lead ? '' : text + '\n\n';
+      if (!more) return { text: report?.result() ?? text.trim(), ...(problem ? { problem } : {}) };
+      text = report ? '' : text + '\n\n';
+      if (report) report = new ProgramHandoffOutput();
       message = more;
     }
   } catch (error) {
