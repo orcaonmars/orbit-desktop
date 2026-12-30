@@ -30,6 +30,14 @@ const helper = () => record({ helper: spawn(process.execPath, ['-e', 'setInterva
 const finish = (more = {}) => send({ type: 'result', subtype: 'success', is_error: false, result: 'x', ...more });
 
 async function work(text) {
+  if (mode.startsWith('report-')) {
+    const taskId = text.match(/"taskId":"([^"]+)"/)?.[1];
+    const report = 'ORBIT_HANDOFF ' + JSON.stringify({ version: 1, taskId, status: 'done', summary: 'Completed scoped work' });
+    if (mode === 'report-duplicate') say(report);
+    for (let i = 0; i < 32; i++) say('Working on the task. '.repeat(100));
+    say(report);
+    return finish();
+  }
   if (mode === 'plain') {
     say('I looked at the notes.');
     send({ type: 'assistant', message: { content: [{ type: 'text', text: 'From a helper.' }] }, parent_tool_use_id: 'x' });

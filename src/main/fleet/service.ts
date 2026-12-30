@@ -34,7 +34,10 @@ import { draftGoalPlan } from './goal-planner';
 import { availableForGoal, GoalRun } from './goal-run';
 import { copiesFolder, copiesKept, createWorktree, finishWorktree, putAwayWorktree, restoreWorktree } from './worktree';
 import { agentCommand, agentLimits, claudeId, codexId, listAgents, readAgent, type SavedAgent } from './agents';
-import { agentChanges, headOf, runAgent } from './agent-run';
+import { agentChanges, headOf, runAgent, type AgentHooks } from './agent-run';
+import { requestLeadProgramConsent, type ConfirmLeadProgramSpend, type LeadProgramOperation } from './lead-program-consent';
+import { installedWorker, leadPrograms, programBrief, programCopy, runLeadProgram, spendNotApproved } from './lead-program-run';
+import type { AgentCommand } from './acp';
 import { FleetNotices, type Notice } from '../notices';
 import type { NoticeTarget } from '../../shared';
 import { runClaude } from './claude';
@@ -64,6 +67,7 @@ export interface FleetServiceOptions {
   onError?: (error: unknown) => void;
   /** Orbit's version, which an agent is told when it starts. */
   version?: string;
+  confirmLeadProgramSpend?: ConfirmLeadProgramSpend;
   /** Clock for schedules. Tests pass their own. */
   now?: () => number;
   /** Keys saved with model connections in Settings. The fleet reads them when a turn starts and never copies them. */
@@ -109,6 +113,7 @@ function isPooled(value: unknown): value is PooledProvider {
  */
 /** The task's folder inside its copy, with forward slashes. */
 const innerOf = async (task: FleetTask) => relative(await realpath(task.worktree!.root), await realpath(task.workspace!)).split(sep).join('/');
+const programTransport = (id: string) => id === claudeId ? runClaude : id === codexId ? runCodex : runAgent;
 const needsKey = 'This agent needs an Anthropic key. Add one in Settings, under Fleet keys, then try again.';
 export class FleetService {
   readonly #store: FleetStore;
@@ -139,6 +144,7 @@ export class FleetService {
   #disposed = false;
   readonly #ports = new WorkerPorts();
   readonly #version: string;
+  readonly #confirmLeadProgramSpend?: ConfirmLeadProgramSpend;
   #agents: SavedAgent[] = [];
   #projects: Record<string, FleetEnvironment> = {};
   readonly #environments: Environments;
@@ -156,6 +162,7 @@ export class FleetService {
     this.#browsers = new FleetBrowsers(this.#browser, this.#onError);
     this.#onChange = () => observe(options.onChange, this.#onError);
     this.#now = options.now ?? Date.now;
+    this.#confirmLeadProgramSpend = options.confirmLeadProgramSpend;
     this.#version = options.version ?? '0';
     this.#environments = new Environments({
       project: task => this.#projects[task.worktree?.source ?? ''],
@@ -176,6 +183,7 @@ export class FleetService {
     this.goalReview = new GoalReview(() => availableForGoal(this.#fleet), () => probeLocalModels('lmstudio'), this.#now);
     this.#goalRun = new GoalRun(this.#fleet, this.#userData, id => this.#store.markGoal(id), this.#onChange);
     this.lead = new LeadEngine({ fleet: this.#fleet, directory: this.#userData, changed: this.#onChange, onError: this.#onError, now: this.#now, checks: sandboxedChecks(this.#userData, () => this.#port('lead-check')),
+      programs: async () => leadPrograms(await this.agents()),
       approve: (id, approvalId) => this.approve(id, approvalId, true),
       ask: (...request) => this.#askLead(...request), elsewhere: use => checkCloud(use.provider, use.model) });
     this.#fleet.subscribe(() => {
@@ -667,7 +675,34 @@ export class FleetService {
     return secret;
   }
 
+  /** No saved task, phone message or plan approval can grant this one external start. */
+  async #runPlannedProgram(task: FleetTask, hooks: AgentHooks, signal: AbortSignal, alive: () => void): Promise<TurnResult> {
+    const stopped = () => ({ text: '', tokens: 0, problem: spendNotApproved() });
+    const current = async (): Promise<LeadProgramOperation | undefined> => {
+      if (!task.agent || !this.lead.programOperation(task) || signal.aborted) return;
+      const choice = installedWorker(await this.agents(), task.agent);
+      if (!choice || !await programCopy(task, this.#userData)) return;
+      await openFolder(task);
+      const { executable, args } = await agentCommand(choice.id, this.#agents);
+      const op = this.lead.programOperation(task);
+      if (op && !signal.aborted) return { ...op, taskSpec: programBrief(op.taskSpec, task), program: { id: choice.id, name: choice.name, executable, args, key: choice.key } };
+    };
+    let approved: LeadProgramOperation | undefined;
+    if (!await requestLeadProgramConsent(async () => (approved = await current()), this.#confirmLeadProgramSpend) || !approved) return stopped();
+    const { program } = approved;
+    const data = sandboxData(this.#userData, task.workspaceId!);
+    const port = await this.#port(task.id);
+    await mkdir(data, { recursive: true });
+    const env = { ...(port ? { PORT: String(port) } : {}), ORBIT_DATA: data, ...(program.key ? { ANTHROPIC_API_KEY: await this.#agentKey() } : {}) };
+    // Preparation can yield. Recheck the ticket, program, copy and revision, then use the originally approved argv.
+    if (JSON.stringify(await current()) !== JSON.stringify(approved) || signal.aborted) return stopped();
+    const command: AgentCommand = { executable: program.executable, args: [...program.args], env };
+    const end = await runLeadProgram(programTransport(program.id), { task, command, signal, alive, hooks, version: this.#version });
+    return { ...end, tokens: 0 };
+  }
+
   async #runAgent({ task, agent: hooks, signal, onProgress }: TurnRequest): Promise<TurnResult> {
+    if (hooks && task.group?.lead) return this.#runPlannedProgram(task, hooks, signal, onProgress);
     if (!task.agent || !hooks || !task.worktree || !task.workspace || task.group) throw new Error('Check this task on the PC.');
     if (task.spendCapMicros !== undefined && !task.agent.ownBill) throw new Error('The spending cap can’t cover this agent. Start a new task and confirm that its own account pays.');
     const { root } = task.worktree;
@@ -679,7 +714,7 @@ export class FleetService {
     command.env = { ...await this.#variables(task), ...(port ? { PORT: String(port) } : {}), ORBIT_DATA: data, ...(task.agent.key ? { ANTHROPIC_API_KEY: await this.#agentKey() } : {}) };
     delete task.agent.changed;
     try {
-      const { text, problem } = await (task.agent.id === claudeId ? runClaude : task.agent.id === codexId ? runCodex : runAgent)({ task: { ...task, workspace: workspace.directory }, command, signal, alive: onProgress, hooks, version: this.#version });
+      const { text, problem } = await programTransport(task.agent.id)({ task: { ...task, workspace: workspace.directory }, command, signal, alive: onProgress, hooks, version: this.#version });
       return { text, tokens: 0, ...(problem ? { problem } : {}) };
     } finally {
       // Also after a crash or Stop. A copy that Git can't read is left for the owner.

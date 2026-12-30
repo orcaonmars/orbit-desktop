@@ -4,13 +4,14 @@ import { join } from 'node:path';
 import { runCli } from '../installed-cli';
 import { AgentError, agentEnvironment, AgentProgram, isObject, type AgentCommand, type ProgramOwner } from './acp';
 import { firstMessage, permissionGate, untilStopped, type AgentEnd, type runAgent } from './agent-run';
+import { programText, ProgramHandoffOutput } from './program-output';
 import { fileNow, oneLine, pathIn } from './agent-request';
 import { claudeArgs } from './agents';
 import { promptServer, startPromptServer } from './prompt-server';
 
 /** The first version that takes Orbit's answers and waits for its server before it starts. */
 const oldest = [2, 1, 207];
-const textLimit = 20_000, checkMs = 60_000;
+const checkMs = 60_000;
 const options = [{ optionId: 'allow', kind: 'allow_once' }, { optionId: 'deny', kind: 'reject_once' }];
 type Json = Record<string, unknown>;
 
@@ -95,6 +96,7 @@ async function check(command: AgentCommand, name: string, signal: AbortSignal) {
 export const runClaude: typeof runAgent = async ({ task, command, signal, alive, hooks }): Promise<AgentEnd> => {
   const { name } = task.agent!, directory = task.workspace!;
   let working = false, said = '', unsafe: Error | undefined;
+  let report = task.group?.lead ? new ProgramHandoffOutput() : undefined;
   signal.throwIfAborted();
   await check(command, name, signal);
   const gate = permissionGate(task, hooks, signal, () => working && !unsafe);
@@ -123,7 +125,9 @@ export const runClaude: typeof runAgent = async ({ task, command, signal, alive,
         if (value.type !== 'assistant' || !working || !isObject(value.message) || !Array.isArray(value.message.content)) return;
         for (const part of value.message.content.filter(isObject)) {
           if (part.type === 'text' && typeof part.text === 'string' && !value.parent_tool_use_id) {
-            said = (said + (said && !said.endsWith('\n') ? '\n\n' : '') + part.text).slice(-textLimit);
+            const added = (said && !said.endsWith('\n') ? '\n\n' : '') + part.text;
+            report?.append(added);
+            said = programText(said + added);
             hooks.latest(oneLine(said.slice(-300)));
           } else if (part.type === 'tool_use' && typeof part.name === 'string') hooks.latest(doing(part.name, part.input));
         }
@@ -136,7 +140,8 @@ export const runClaude: typeof runAgent = async ({ task, command, signal, alive,
       const problem = result.subtype === 'error_max_turns' ? `${name} reached its own limit before it finished.`
         : result.is_error === true || result.subtype !== 'success' ? `${name} reported an error. Start ${name} in a terminal to check it, then choose Resume.` : undefined;
       const more = problem ? undefined : hooks.guidance();
-      if (!more) return { text: said.trim(), ...(problem ? { problem } : {}) };
+      if (!more) return { text: report?.result() ?? said.trim(), ...(problem ? { problem } : {}) };
+      if (report) { said = ''; report = new ProgramHandoffOutput(); }
       message = more;
     }
   } finally {
