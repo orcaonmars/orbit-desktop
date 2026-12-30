@@ -16,6 +16,18 @@ const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encodi
 type Body = { model: string; messages: { role: string; content: string }[]; tools?: { function: { name: string } }[] };
 const requests: { url: string; authorization: string | null; key: string | null; body: Body }[] = [];
 
+const routerCatalog = 'https://openrouter.ai/api/v1/models';
+const localCatalog = 'http://127.0.0.1:1234/api/v1/models';
+// The lead keeps this function when the service is constructed, before each case installs its worker replies.
+const metadata = vi.fn(async (url: string, init?: RequestInit) => {
+  if (!init?.body && (init?.method ?? 'GET') === 'GET') {
+    if (url === routerCatalog) return Response.json({ data: [{ id: 'openai/gpt-5-mini', context_length: 400_000,
+      supported_parameters: ['tools'], pricing: { prompt: '0.00000025', completion: '0.000002' } }] });
+    if (url === localCatalog) return Response.json({ models: [] });
+  }
+  throw new Error('No fixture for this metadata request.');
+});
+
 function stream(delta: object) {
   const packet = { model: 'served-by-fake', choices: [{ delta }], usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 } };
   return new Response('data: ' + JSON.stringify(packet) + '\n\ndata: [DONE]\n\n', { headers: { 'Content-Type': 'text/event-stream' } });
@@ -45,7 +57,8 @@ const run = () => service.snapshot().lead!.run!;
 const phase = (value: string) => vi.waitFor(() => { if (run().phase !== value) throw new Error(run().phase + ' ' + (run().problem ?? '')); }, { timeout: 30_000, interval: 20 });
 
 beforeEach(async () => {
-  requests.length = 0;
+  requests.length = 0; metadata.mockClear();
+  vi.stubGlobal('fetch', metadata);
   directory = await realpath(await mkdtemp(join(tmpdir(), 'orbit-lead-service-')));
   root = join(directory, 'Receipts');
   data = join(directory, 'data');
@@ -129,7 +142,7 @@ it('mixes providers in one run, with each key sent only to its own provider', as
   model({ src: 'new.md', test: 'new.md' });
   const answer = globalThis.fetch;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-    if (!init?.body) return Response.json({ data: [{ id: 'openai/gpt-5-mini', context_length: 400_000, supported_parameters: ['tools'], pricing: { prompt: '0.00000025', completion: '0.000002' } }] });
+    if (!init?.body) return metadata(url, init);
     if (url.includes('openrouter.ai')) {
       // OpenRouter reports what each reply cost, and Orbit counts that.
       const text = await (await answer(url, init)).text();
@@ -144,6 +157,7 @@ it('mixes providers in one run, with each key sent only to its own provider', as
   await phase('plan-review');
   // The planner can match a provider the owner names.
   const rules = JSON.stringify(requests[0].body.messages);
+  expect(metadata.mock.calls.map(([url]) => url)).toEqual(expect.arrayContaining([routerCatalog, localCatalog]));
   expect(rules).toContain('1. openai/gpt-5-mini - from OpenRouter, US$0.25 in');
   expect(rules).toContain('2. local/reader-7b - from LM Studio, free, runs on this PC');
   await service.lead.approve(run().revision, 'owner');
