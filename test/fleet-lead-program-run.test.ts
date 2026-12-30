@@ -16,11 +16,11 @@ function task(): FleetTask {
   return { id: 'worker-attempt-2', provider: 'agent', agent: { id: 'fake', name: 'Fixture' }, goal: 'Done when: blue button',
     group: { id: 'run', number: 1, total: 1, scope: 'src', source: data, commit: 'abc', lead: true }, workspace: data, workspaceId: 'fixture', turns: [] } as unknown as FleetTask;
 }
-const peer = (mode: string) => {
+const peer = (mode: string, budgetMs?: number, latest = (_text: string) => {}) => {
   let read = 0;
-  return runLeadProgram(runAgent, { task: task(), signal: new AbortController().signal, alive: () => {}, version: 'test',
+  return runLeadProgram(runAgent, { task: { ...task(), budgetMs }, signal: new AbortController().signal, alive: () => {}, version: 'test',
     command: { executable: process.execPath, args: [resolve('test/fixtures/lead-program-transport.mjs'), mode] },
-    hooks: { ask: async () => false, note: () => {}, latest: () => {}, guidance: () => (++read === 2 && mode === 'stale') ? 'Do one more thing.' : undefined,
+    hooks: { ask: async () => false, note: () => {}, latest, guidance: () => (++read === 2 && mode === 'stale') ? 'Do one more thing.' : undefined,
       onGuidance: () => async () => {} } });
 };
 it('gives a real ACP session the model worker brief and reads only its terminal handoff', async () => {
@@ -68,4 +68,17 @@ it('invalidates an outstanding spending prompt when the task is steered', () => 
   const original = programBrief('spec', { steered: ['one'], guidance: ['two'] });
   expect(programBrief('spec', { steered: ['one'], guidance: ['two', 'three'] })).not.toBe(original);
   expect(programBrief('spec', { steered: ['one', 'two'], guidance: [] })).not.toBe(original);
+});
+
+it('stops an installed peer that never finishes its report when the task budget expires', async () => {
+  const latest = vi.fn();
+  await expect(peer('no-handoff', 6_000, latest)).resolves.toEqual({ text: '', problem: 'The program did not finish its handoff before the time limit.' });
+  expect(latest).toHaveBeenCalledWith('Still working.');
+}, 20_000);
+
+it('does not guess between duplicate catalog assignments', () => {
+  const program = { id: 'local', name: 'Installed fixture', found: true, command: 'fixture' };
+  const choices = [program, { ...program, command: 'other' }];
+  expect(leadPrograms(choices)).toEqual([]);
+  expect(installedWorker(choices, program)).toBeUndefined();
 });

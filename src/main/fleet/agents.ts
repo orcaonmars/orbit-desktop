@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { open } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, win32 } from 'node:path';
 import type { FleetAgentChoice } from '../../fleet-types';
@@ -54,8 +54,27 @@ export function npmShim(text: string): { target: string; node: boolean; flags: s
   return { target: match[3], node, flags: match[2].split(/\s+/).filter(Boolean) };
 }
 
+/** A launcher is a short text file, never a whole installer. Bound reads even if it grows after discovery. */
+export async function readNpmShim(file: string): Promise<ReturnType<typeof npmShim>> {
+  const handle = await open(file, 'r').catch(() => undefined);
+  if (!handle) return;
+  try {
+    const limit = 32 * 1024, info = await handle.stat();
+    if (!info.isFile() || info.size > limit) return;
+    const bytes = Buffer.alloc(limit + 1);
+    let count = 0;
+    while (count < bytes.length) {
+      const { bytesRead } = await handle.read(bytes, count, bytes.length - count, count);
+      if (!bytesRead) break;
+      count += bytesRead;
+    }
+    return count > limit ? undefined : npmShim(bytes.toString('utf8', 0, count));
+  } catch { return; }
+  finally { await handle.close(); }
+}
+
 async function fromShim(file: string): Promise<AgentCommand | undefined> {
-  const shim = npmShim(await readFile(file, 'utf8').catch(() => ''));
+  const shim = await readNpmShim(file);
   const target = shim && win32.join(dirname(file), shim.target);
   if (!target || !await executable(target)) return;
   if (!shim.node) return { executable: target, args: [] };
