@@ -384,6 +384,12 @@ The run then has `unfinished`, the same list as on the PC. Each entry has `kind`
 replies, so no request was cut off). `spentUsd` here is already part of the run's `spentUsd`: don't add them. `problem`
 names the tasks and the amount in words for apps that don't read `unfinished`. Older PCs never send this field.
 
+A phone that shows program assignments, completion points and the separate-charge warning may request
+`programReview: true` alongside `picks: true` when hello advertises `fleetLeadProgramReview`.
+A mixed plan returns `programCosts: "outside-cap"`; echo `programReview: true` on its exact revision's
+approve/decline. This approves the plan only. Each program start needs separate spending consent on the PC.
+Without the capability or with hidden plan text, a program plan stays read-only on the phone.
+
 `fleetLeadPicks: true` in `hello` means workers can use different models. Send `picks: true` with
 `fleet.lead.get` and with `approve` only if the app shows every task's model before approval. The run then
 has `models` (each with `provider`, `model`, `effort?` and `free?`), and each task has `role`, `model` (its

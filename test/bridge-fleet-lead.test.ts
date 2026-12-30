@@ -341,3 +341,21 @@ it('raises a capped task only by the amounts the phone names', async () => {
   }
   expect(() => parse({ run: 'r', action: 'continue', addMicros: 1 })).toThrow(ProtocolError);
 });
+
+it('negotiates program review over the paired bridge without approving charges or applying results', async () => {
+  run!.tasks[0] = { ...run!.tasks[0], agent: { id: 'fixture', name: 'Local tool' }, done: ['Column exists'], why: 'Installed here.' };
+  expect(await hello()).toMatchObject({ fleetLeadProgramReview: true });
+  const fetch = (options: object) => phone.request<{ run: LeadPhoneView }>('fleet.lead.get', options);
+  const options = { picks: true, programReview: true };
+  expect((await fetch({ picks: true })).run.revision).toBeUndefined();
+  expect((await fetch(options)).run).toMatchObject({ programCosts: 'outside-cap', revision: 'plan-1', tasks: [{ agent: { name: 'Local tool' }, done: ['Column exists'] }] });
+  await expect(act({ action: 'approve', revision: 'plan-1', picks: true })).rejects.toThrow();
+  await expect(act({ action: 'approve', revision: 'old', ...options })).rejects.toThrow();
+  await act({ action: 'approve', revision: 'plan-1', ...options });
+  expect(calls).toEqual([['approve', 'plan-1']]);
+  run!.tasks[0].why = 'Use /private/path';
+  expect((await fetch(options)).run).toMatchObject({ reviewOnPc: true });
+  await expect(act({ action: 'approve', revision: 'plan-1', ...options })).rejects.toThrow();
+  await expect(act({ action: 'apply', review: 'r' })).rejects.toThrow();
+  expect(calls).toHaveLength(1);
+});

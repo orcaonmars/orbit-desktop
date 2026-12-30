@@ -117,9 +117,9 @@ export type Request =
   | { id: number; type: 'task.stop'; task: string }
   | { id: number; type: 'fleet.list' }
   | { id: number; type: 'fleet.lead.timeline' }
-  | { id: number; type: 'fleet.lead.get'; picks?: true }
+  | { id: number; type: 'fleet.lead.get'; picks?: true; programReview?: true }
   | { id: number; type: 'fleet.lead.review'; run: string }
-  | { id: number; type: 'fleet.lead.act'; run: string; action: 'approve' | 'decline' | 'stop' | 'continue' | 'assign' | 'raise' | 'apply' | 'send-back'; review?: string; file?: string; line?: number; output?: true; revision?: string; note?: string; picks?: true; task?: number; model?: number | null; raise?: { addMicros: number; runCapMicros?: number } }
+  | { id: number; type: 'fleet.lead.act'; run: string; action: 'approve' | 'decline' | 'stop' | 'continue' | 'assign' | 'raise' | 'apply' | 'send-back'; review?: string; file?: string; line?: number; output?: true; revision?: string; note?: string; picks?: true; programReview?: true; task?: number; model?: number | null; raise?: { addMicros: number; runCapMicros?: number } }
   | ({ id: number; type: 'fleet.start'; readPage?: string } & FleetText)
   | ({ id: number; type: 'fleet.startCappedText'; spendCapUsd: number } & FleetText)
   | ({ id: number; type: 'fleet.startShared'; folder: string; folderName: string } & SharedFleetStart)
@@ -217,7 +217,7 @@ export function parseRequest(raw: Buffer, fixtureLeadTimeline = false): Request 
     case 'fleet.list':
       return { ...base, type: 'fleet.list' };
     case 'fleet.lead.get':
-      return { ...base, type: 'fleet.lead.get', ...(input.picks === true ? { picks: true as const } : {}) };
+      return { ...base, type: 'fleet.lead.get', ...(input.programReview === true && input.picks === true ? { programReview: true as const } : {}), ...(input.picks === true ? { picks: true as const } : {}) };
     case 'fleet.lead.review':
       if (Object.keys(input).some(key => !['id', 'type', 'run'].includes(key))) throw new ProtocolError('bad-request', 'Check one request.');
       return { ...base, type: 'fleet.lead.review', run: id(input.run, 'run') };
@@ -237,8 +237,9 @@ export function parseRequest(raw: Buffer, fixtureLeadTimeline = false): Request 
         return { ...base, type: 'fleet.lead.act', run: id(input.run, 'run'), action, note: text(input.note, 500, 'note'),
           ...(place ? { task: task as number, ...(output ? { output: true as const } : {}) } : { file: text(input.file, 300, 'file'), ...(line === undefined ? {} : { line: line as number }) }) };
       }
-      if (Object.keys(input).some(key => !['id', 'type', 'run', 'action', 'revision', 'note', 'picks', 'task', 'model', 'addMicros', 'runCapMicros'].includes(key))) throw new ProtocolError('bad-request', 'Choose one action for this run.');
+      if (Object.keys(input).some(key => !['id', 'type', 'run', 'action', 'revision', 'note', 'picks', 'programReview', 'task', 'model', 'addMicros', 'runCapMicros'].includes(key))) throw new ProtocolError('bad-request', 'Choose one action for this run.');
       const count = (value: unknown, from: number, to = 12): value is number => typeof value === 'number' && Number.isInteger(value) && value >= from && value <= to;
+      if (input.programReview !== undefined && (input.programReview !== true || (action !== 'approve' && action !== 'decline') || (action === 'approve' && input.picks !== true))) throw new ProtocolError('bad-request', 'Review this plan in full first.');
       const { addMicros, runCapMicros } = input;
       if (action === 'raise') {
         const most = 1_000_000_000;
@@ -258,7 +259,7 @@ export function parseRequest(raw: Buffer, fixtureLeadTimeline = false): Request 
       const decision = action === 'approve' || action === 'decline';
       if (decision !== (input.revision !== undefined) || (input.note !== undefined && action !== 'decline')) throw new ProtocolError('bad-request', 'Review the current plan first.');
       return { ...base, type: 'fleet.lead.act', run: id(input.run, 'run'), action,
-        ...(input.picks ? { picks: true as const } : {}), ...(decision ? { revision: id(input.revision, 'plan revision') } : {}), ...(input.note === undefined ? {} : { note: text(input.note, 500, 'note') }) };
+        ...(input.programReview ? { programReview: true as const } : {}), ...(input.picks ? { picks: true as const } : {}), ...(decision ? { revision: id(input.revision, 'plan revision') } : {}), ...(input.note === undefined ? {} : { note: text(input.note, 500, 'note') }) };
     }
     case 'fleet.lead.timeline':
       if (!fixtureLeadTimeline) throw new ProtocolError('unsupported', 'This request type is not supported.');
