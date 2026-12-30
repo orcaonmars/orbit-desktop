@@ -34,6 +34,11 @@ describe('the release workflow', () => {
     expect(workflow.match(/gh release create/g)).toHaveLength(1);
     const secrets = workflow.split('\n').filter(line => /secrets\.\w/.test(line));
     expect(secrets).toHaveLength(4);
+    // Every job that reads one waits for the release environment, where a person can be asked first.
+    for (const name of ['build', 'linux', 'attest', 'publish']) {
+      expect(/secrets\.\w/.test(job(name)), name).toBe(name === 'build');
+    }
+    expect(job('build')).toContain('\n    environment: release\n');
     for (const line of secrets) expect(line).toMatch(/\$\{\{ secrets\.\w+ != '' \}\}$|\$\{\{ !inputs\.dry_run && secrets\.\w+ \|\| '' \}\}$/);
   });
 });
