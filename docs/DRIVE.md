@@ -60,7 +60,7 @@ controls; they do not use a model, capture your screen or move the pointer.
    from a list and buttons such as Save or New folder count down for 4 seconds: F8 runs the step now, and moving
    the mouse or Esc cancels it. Everything else waits for F8. That always covers paying, sending, deleting,
    submitting, signing in, sharing, allowing, installing, closing, Enter, and any button Orbit doesn't know.
-   No setting, request or model can remove a required F8 press. **Full auto** is off by default. Enable it in Drive Settings to skip the countdown only for verified local Notepad typing and Calculator arithmetic with a complete control reading. Unverified context, window pictures and other input require F8 or are refused. Leaving Settings turns it off; the corner names the mode while it runs.
+   No setting, request or model can remove a required F8 press. **Full auto** is off by default. Enable it in Drive Settings to skip the countdown only for verified local Notepad typing, moving the caret with Left, Right, Home or End, and Calculator arithmetic with a complete control reading. Unverified context, window pictures and other input require F8 or are refused. Leaving Settings turns it off; the corner names the mode while it runs.
    The F8 prompt expires after 20 seconds without granting approval.
 5. The corner shows the proposal as it forms, then the final control and operation. A step that waits for F8 starts with what it
    leads to, such as "Send this from Outlook?". Review the exact

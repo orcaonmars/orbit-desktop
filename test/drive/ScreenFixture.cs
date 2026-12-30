@@ -222,10 +222,18 @@ internal static partial class Drive {
             Check(FullTargetMinimum(Key, "type", body, "\"hello\"", controls, true, true) == Key);
             Check(FullTargetMinimum(Run, "type", body, "\"hello\"", controls, false, true) == Key);
             Check(FullTargetMinimum(Run, "type", body, "\"hello\"", controls, true, false) == Key);
+            foreach (string key in Navigation.Keys) {
+                int expected = key == "Left" || key == "Right" || key == "Home" || key == "End" ? Run : Key;
+                Check(FullTargetMinimum(Run, "press", body, key, controls, true, true) == expected);
+                Check(FullTargetMinimum(Key, "press", body, key, controls, true, true) == Key);
+                Check(FullTargetMinimum(Run, "press", body, key, controls, false, true) == Key);
+                Check(FullTargetMinimum(Run, "press", body, key, controls, true, false) == Key);
+            }
             foreach (string phrase in new [] { "Pay now", "Purchase credits", "Wire money", "Credential vault", "Sign in", "Account security",
                     "Permanently delete files", "Erase account forever", "永久注销", "密码保险库" }) {
                 var sensitive = new Target { kind = "button", label = phrase };
                 var area = new List<Target> { body, sensitive };
+                Check(FullTargetMinimum(Run, "press", body, "Left", area, true, true) == Key);
                 Check(FullTargetMinimum(Run, "type", body, "\"hello\"", area, true, true) == Key);
                 bool safe = false;
                 try { safe = FullTargetMinimum(Run, "click", sensitive, "", area, true, true) == Key; }

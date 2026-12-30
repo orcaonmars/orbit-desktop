@@ -23,7 +23,8 @@ export function reviewFullAuto(reading: Reading, action: Action, askEach: boolea
   const plainBody = target.kind === 'document' && target.focused
     && /^(?:Text editor|Text area|文本编辑器|文本区域)$/i.test(target.label);
   const arithmetic = action.op === 'click' && target.kind === 'button' && words.arithmetic.includes(target.label);
-  const known = (reading.app === 'Notepad' && /^notepad\.exe$/i.test(reading.exe) && plainBody && action.op === 'type')
+  const caret = action.op === 'press' && ['Left', 'Right', 'Home', 'End'].includes(action.key);
+  const known = (reading.app === 'Notepad' && /^notepad\.exe$/i.test(reading.exe) && plainBody && (action.op === 'type' || caret))
     || (reading.app === 'Calculator' && /^calculatorapp\.exe$/i.test(reading.exe) && arithmetic);
   return known ? { ...step, level: 'run' as const, ask: false } : locked;
 }

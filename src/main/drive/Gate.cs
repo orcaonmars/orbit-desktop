@@ -148,12 +148,13 @@ internal static partial class Drive {
                 || Regex.IsMatch(Bare(control.label), @"password|passkey|credential|sign[ -]?in|security|\b(?:pay|buy|send money|wire funds|banking)\b|payment|purchase|checkout|transfer|永久|付款|支付|登录|密码|安全",
                     RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) return Key;
         }
-        bool typing = app == "Notepad" && String.Equals(exe, "notepad.exe", StringComparison.OrdinalIgnoreCase)
-            && op == "type" && target.focused && target.kind == "document"
+        bool caret = op == "press" && (arg == "Left" || arg == "Right" || arg == "Home" || arg == "End");
+        bool note = app == "Notepad" && String.Equals(exe, "notepad.exe", StringComparison.OrdinalIgnoreCase)
+            && (op == "type" || caret) && target.focused && target.kind == "document"
             && Regex.IsMatch(target.label, @"^(?:Text editor|Text area|文本编辑器|文本区域)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         bool number = app == "Calculator" && String.Equals(exe, "calculatorapp.exe", StringComparison.OrdinalIgnoreCase)
             && op == "click" && target.kind == "button" && Arithmetic.Contains(target.label);
-        return typing || number ? Run : Key;
+        return note || number ? Run : Key;
     }
     internal static bool InSystemInstall(string file, string system, string programFiles) {
         if (String.IsNullOrEmpty(file) || String.IsNullOrEmpty(system) || String.IsNullOrEmpty(programFiles)) return false;

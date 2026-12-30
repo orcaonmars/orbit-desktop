@@ -76,30 +76,47 @@ it('opens only an explicitly enabled Settings session in full mode and leaves vi
   });
   onTestFinished(() => { completion.mockRestore(); });
 
-  for (const [label, state, autoContext] of [['Plus', 'running', true], ['Buy now', 'confirm', true],
-    ['Options', 'confirm', true], ['Plus', 'confirm', undefined]] as const) {
+  for (const [label, state, autoContext, key] of [['Plus', 'running', true], ['Buy now', 'confirm', true],
+    ['Options', 'confirm', true], ['Plus', 'confirm', undefined], ['Text editor', 'running', true, 'Home'],
+    ['Text editor', 'confirm', true, 'Enter'], ['Text editor', 'confirm', undefined, 'Right']] as const) {
     let pressed = false;
     completion.mockClear();
-    const app = { app: 'Calculator', exe: 'CalculatorApp.exe' };
+    const app = key ? { app: 'Notepad', exe: 'notepad.exe' } : { app: 'Calculator', exe: 'CalculatorApp.exe' };
     const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), listening: vi.fn(), identify: vi.fn().mockResolvedValue(app),
       again: vi.fn(), point: vi.fn(), execute: vi.fn(async () => { pressed = true; return undefined; }), read: vi.fn(async () => ({
-        ...app, autoContext, controls: [{ ...body, kind: 'button' as const, label },
+        ...app, autoContext, controls: [{ ...body, kind: key ? 'document' as const : 'button' as const, label },
           ...(pressed ? [{ ...body, id: 2, kind: 'button' as const, label: 'Button selected', focused: false }] : [])],
       })) };
     const open = vi.fn(() => port);
-    const next = vi.fn().mockResolvedValueOnce({ op: 'click', id: 1 }).mockResolvedValue({ op: 'done' });
+    const action = key ? { op: 'press', id: 1, key } : { op: 'click', id: 1 };
+    const next = vi.fn().mockResolvedValueOnce(action).mockResolvedValue({ op: 'done' });
     const stages: string[] = [];
     const session = new DriveSession(open, next, undefined, view => { if (view.fullAuto) stages.push(view.state); });
     session.enable(true);
-    const req = { mode: 'drive', goal: 'Click one button', vision: false, fullAuto: true };
+    const req = { mode: 'drive', goal: key ? 'Move the caret in the document' : 'Click one button', vision: false, fullAuto: true };
     for (const extra of [{ mode: 'ask' }, { mode: 'dry' }, { fullAuto: 'yes' }])
       await expect(session.run({ ...req, ...extra }, provider, vi.fn(), vi.fn())).rejects.toThrow();
     expect(open).not.toHaveBeenCalled();
     expect(await session.run(req, provider, vi.fn(), vi.fn())).toContain('Finished');
     expect(open).toHaveBeenCalledWith(true, expect.any(AbortSignal), expect.any(Function), 'any', 'full', expect.any(Function));
     expect(port.execute).toHaveBeenCalledOnce();
+    expect(port.execute.mock.calls[0]).toEqual([action, false]);
     expect(completion).toHaveBeenCalledOnce();
     expect(port.identify).toHaveBeenCalledOnce();
     expect(stages.filter(s => ['running', 'countdown', 'confirm'].includes(s))).toEqual([state]);
+  }
+});
+it('limits Notepad movement to four unmodified caret keys in the verified editor', () => {
+  for (const key of ['Left', 'Right', 'Home', 'End', 'Tab', 'Enter', 'PageUp', 'PageDown', 'Up', 'Down']) {
+    const press = parseAction('press 1 ' + key);
+    expect(reviewFullAuto(local, press, false).level).toBe(['Left', 'Right', 'Home', 'End'].includes(key) ? 'run' : 'key');
+    expect(reviewFullAuto(local, press, true).level).toBe('key');
+    for (const change of [{ autoContext: false }, { exe: 'copy.exe' }, { app: 'Other' }, { instructs: true },
+      { controls: [{ ...body, kind: 'text field' as const }] }, { controls: [{ ...body, guarded: true }] },
+      { controls: [body, { ...body, id: 2, label: 'Pay now' }] }, { controls: [body, { ...body, id: 2, label: 'Sign in' }] },
+      { controls: [body, { ...body, id: 2, label: 'Permanently delete files' }] }]) {
+      expect(reviewFullAuto({ ...local, ...change }, press, false).level).toBe('key');
+    }
+    expect(() => reviewFullAuto({ ...local, controls: [{ ...body, focused: false }] }, press, false)).toThrow();
   }
 });
