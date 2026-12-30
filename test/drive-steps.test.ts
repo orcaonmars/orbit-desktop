@@ -177,6 +177,40 @@ it('stops before a fourth identical attempt even if two views cycle or coordinat
   } finally { vi.useRealTimers(); }
 });
 
+it('does not inherit stalled attempts from an earlier visit to the same visible controls', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port, run } = live(Array.from({ length: 10 }, () => [click(1)]));
+    const pages = ['Overview', 'Overview', 'Overview', 'Details', 'Overview'];
+    let index = 0;
+    port.read.mockImplementation(async () => ({ ...reading, controls: [
+      ...reading.controls, button(4, pages[Math.min(index++, pages.length - 1)]),
+    ] }));
+    const pending = run();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await pending).toContain('without visible progress');
+    // Three on the first visit, one on Details, then three genuinely unchanged attempts.
+    expect(port.execute).toHaveBeenCalledTimes(7);
+  } finally { vi.useRealTimers(); }
+});
+
+it('lets changed pictures advance even when controls stay the same, but stops when the picture freezes', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port, run } = live(Array.from({ length: 12 }, () => [click(1)]));
+    let frame = 0;
+    port.read.mockImplementation(async () => {
+      frame++;
+      return { ...reading, ...(frame <= 5 && { change: { frame, previous: frame === 1 ? undefined : frame - 1,
+        imageChanged: true, sizeChanged: frame === 1, added: [], removed: [], updated: [] } }) };
+    });
+    const pending = run();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await pending).toContain('without visible progress');
+    expect(port.execute).toHaveBeenCalledTimes(7);
+  } finally { vi.useRealTimers(); }
+});
+
 it('counts consent and pauses inside the same 30-minute ceiling, including an unanswered planner', async () => {
   vi.useFakeTimers();
   try {
