@@ -14,6 +14,7 @@ import { Assembler, frame, FrameReader, pieces } from './frames';
 import { HandshakeState, hmacSha256, type KeyPair, type Transport } from './noise';
 import { AddressGuard, allowedReach, Bucket, normalizeAddress, reachOf } from './policy';
 import type { LeadPhoneReview, LeadPhoneView } from './fleet-lead';
+import type { LeadPhoneOffer } from './lead-start';
 import type { FleetAction, FleetStartInput, FleetTaskView, SharedFleetStart } from './protocol';
 import { defaultPort, encodeQr, pairingProofInput, parseRequest, prologue, protocolVersion, ProtocolError,
   type FolderView, type Request, type TaskEvent, type TaskSnapshot, type TaskSummary } from './protocol';
@@ -55,6 +56,9 @@ export interface DeskHost {
   hasLead?(): boolean;
   /** `label` names a project folder only while it is shared for Fleet. */
   leadRun?(label: (path: string) => string | undefined, picks?: boolean, review?: boolean): { run?: LeadPhoneView };
+  canStartLead?(): boolean;
+  leadProjects?(folders: BridgeFolder[]): Promise<LeadPhoneOffer>;
+  startLead?(input: { goal: string; choice: string; capUsd: number; clear?: string }, grant: FleetFolderGrant, label: (path: string) => string | undefined): Promise<{ run: string }>;
   reviewLead?(run: string, label: (path: string) => string | undefined, allowed: () => boolean): Promise<LeadPhoneReview | { applied: true }>;
   actOnLead?(input: Omit<Extract<Request, { type: 'fleet.lead.act' }>, 'id' | 'type'>, label: (path: string) => string | undefined, allowed?: () => boolean): Promise<void>;
 }
@@ -506,6 +510,22 @@ export class DeskBridge {
     return this.#config.folders.find(folder => folder.path === path && this.sharedForFleet(folder))?.name;
   }
 
+  /** Permission to start work in this folder, for as long as both the phone and the folder keep theirs. */
+  private grant(session: Session, id: string, name: string): FleetFolderGrant {
+    const folder = this.folder(id);
+    if (!folder?.workspaceId || name !== folder.name || !this.sharedForFleet(folder)) {
+      throw new ProtocolError('denied', 'Choose a current Fleet folder shared by the PC.');
+    }
+    if (!session.starts.take()) throw new ProtocolError('rate-limited', 'Too many new tasks. Wait a minute.');
+    const epoch = this.#fleetEpoch;
+    const { path, workspaceId } = folder;
+    return { path, workspaceId,
+      current: () => this.#config.enabled && this.#fleetEpoch === epoch && this.sharedForFleet(folder)
+        && this.folder(id) === folder && folder.path === path && folder.workspaceId === workspaceId && folder.name === name
+        && Boolean(session.authenticated) && !session.socket.destroyed && this.#sessions.has(session)
+        && this.#config.devices.some(device => device.key === session.device?.key) };
+  }
+
   private browsable(folder: BridgeFolder) {
     return this.#files && this.pinnedFolder(folder) && shareableName(folder.name);
   }
@@ -571,7 +591,7 @@ export class DeskBridge {
     switch (request.type) {
       case 'hello':
         if (request.protocol !== protocolVersion) throw new ProtocolError('unsupported', 'Update Orbit on this phone or PC so both speak the same version.');
-        return { protocol: protocolVersion, fleetReadPage: true, ...(host.chats ? { chatSync: true } : {}), ...(host.settings && this.#config.approveSettings ? { settingsApprovals: true } : {}), ...(host.decideFleet ? { fleetDecide: true } : {}), ...(host.hasLead?.() ? { fleetLead: true, fleetLeadPicks: true } : {}), ...(this.#files ? { fileReview: true } : {}),
+        return { protocol: protocolVersion, fleetReadPage: true, ...(host.chats ? { chatSync: true } : {}), ...(host.settings && this.#config.approveSettings ? { settingsApprovals: true } : {}), ...(host.decideFleet ? { fleetDecide: true } : {}), ...(host.hasLead?.() ? { fleetLead: true, fleetLeadPicks: true } : {}), ...(host.canStartLead?.() ? { fleetLeadStart: true } : {}), ...(this.#files ? { fileReview: true } : {}),
           ...(this.#fixtureTimeline && this.leadTimelineScope(session, this.#fixtureTimeline.source) ? { fleetLeadTimeline: true } : {}),
           desk: { name: host.name(), version: host.version() }, device: { id: session.device!.id, name: session.device!.name }, folders: this.folders() };
       case 'ping': return host.inUse?.() ? { inUse: true } : {};
@@ -656,21 +676,17 @@ export class DeskBridge {
           ...(request.type === 'fleet.startCappedText' ? { spendCapUsd: request.spendCapUsd } : request.readPage ? { readPage: request.readPage } : {}) });
       }
       case 'fleet.startShared': {
-        const folder = this.folder(request.folder);
-        if (!folder?.workspaceId || request.folderName !== folder.name || !this.sharedForFleet(folder)) {
-          throw new ProtocolError('denied', 'Choose a current Fleet folder shared by the PC.');
-        }
-        if (!session.starts.take()) throw new ProtocolError('rate-limited', 'Too many new tasks. Wait a minute.');
-        const epoch = this.#fleetEpoch;
-        const { path, workspaceId } = folder;
+        const grant = this.grant(session, request.folder, request.folderName);
         return host.startSharedFleet({ goal: request.goal, model: request.model, provider: request.provider, title: request.title,
-          maxTurns: request.maxTurns, budgetHours: request.budgetHours, spendCapUsd: request.spendCapUsd }, {
-          path, workspaceId,
-          current: () => this.#config.enabled && this.#fleetEpoch === epoch && this.sharedForFleet(folder)
-            && this.folder(request.folder) === folder && folder.path === path && folder.workspaceId === workspaceId && folder.name === request.folderName
-            && session.authenticated && !session.socket.destroyed && this.#sessions.has(session)
-            && this.#config.devices.some(device => device.key === session.device?.key),
-        });
+          maxTurns: request.maxTurns, budgetHours: request.budgetHours, spendCapUsd: request.spendCapUsd }, grant);
+      }
+      case 'fleet.lead.projects':
+        if (!host.leadProjects) throw new ProtocolError('unsupported', 'Update Orbit on the PC to start a goal from your phone.');
+        return host.leadProjects(this.#config.folders.filter(folder => this.sharedForFleet(folder)));
+      case 'fleet.lead.start': {
+        if (!host.startLead) throw new ProtocolError('unsupported', 'Update Orbit on the PC to start a goal from your phone.');
+        const grant = this.grant(session, request.folder, request.folderName);
+        return host.startLead({ goal: request.goal, choice: request.choice, capUsd: request.capUsd, ...(request.clear === undefined ? {} : { clear: request.clear }) }, grant, path => this.leadFolder(path));
       }
       case 'fleet.lead.get':
         if (!host.leadRun) throw new ProtocolError('unsupported', 'Update Orbit on the PC to use the Fleet lead.');
