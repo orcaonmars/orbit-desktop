@@ -70,6 +70,17 @@ it('plans in at most six lines that start with the app, for every mode', () => {
   }
 });
 
+it('names Full auto before the owner agrees to it', () => {
+  const plan = { mode: 'drive' as const, goal: 'Add a note', vision: true, listen: true };
+  for (const [language, name] of [['en', 'Full auto'], ['zh-CN', '全自动']] as const) {
+    setNativeLanguage(language);
+    const lines = consentPlan({ ...plan, fullAuto: true }, 'Notepad', 'fixture');
+    expect(lines.length).toBeLessThanOrEqual(6);
+    expect(lines.join('\n')).toContain(name);
+    expect(consentPlan(plan, 'Notepad', 'fixture').join('\n')).not.toContain(name);
+  }
+});
+
 function fixture(consent: DriveConsent) {
   const controls = [{ id: 1, label: 'Plus', kind: 'button' }];
   const port = {

@@ -95,8 +95,8 @@ export class ScreenReader {
     let spoken = false as boolean;
     const controls = items.map((item, index): Control => {
       if (!item || typeof item !== 'object') throw invalid();
-      const { kind, label, x, y, width, height, focused } = item;
-      if (Object.keys(item).length !== 7 || typeof focused !== 'boolean' || typeof label !== 'string' || label.length > 120
+      const { kind, label, x, y, width, height, focused, hidden = false } = item;
+      if (Object.keys(item).length !== (Object.hasOwn(item, 'hidden') ? 8 : 7) || typeof hidden !== 'boolean' || typeof focused !== 'boolean' || typeof label !== 'string' || label.length > 120
           || !(driveKinds as readonly string[]).includes(kind)
           || ![x, y, width, height].every(v => Number.isSafeInteger(v) && Math.abs(v) <= 65536)
           || width < 6 || height < 6) throw invalid();
@@ -109,6 +109,11 @@ export class ScreenReader {
         if (!text && label.trim()) control.hidden = true;
       } else if (text) control.label = text;
       else { control.label = kind; control.hidden = true; }
+      // The helper refuses every step on these, such as a control whose full name is over 100 characters.
+      if (hidden) {
+        control.label = kind;
+        control.hidden = true;
+      }
       if (instructs(label)) {
         spoken = true;
         control.label = kind;

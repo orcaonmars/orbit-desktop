@@ -15,6 +15,8 @@ interface FrameHeader {
 }
 export interface FrameChange {
   frame: number; previous?: number; imageChanged: boolean; sizeChanged: boolean;
+  /** Names these exact pixels, so a picture that comes back is recognized. */
+  picture?: string;
   added: number[]; removed: number[]; updated: number[];
 }
 type ControlMark = Pick<WireControl, 'id' | 'x' | 'y' | 'w' | 'h'>;
@@ -71,7 +73,7 @@ export class DriveFrames {
       const image = count ? this.render(png, f.width, f.height, alreadyNumbered ? [] : marks) : undefined;
       const digest = image?.pixels;
       const change: FrameChange = { frame: f.frame, previous: previous?.frame,
-        imageChanged: previous?.pixels !== digest, sizeChanged: !previous || previous.width !== f.width || previous.height !== f.height,
+        imageChanged: previous?.pixels !== digest, picture: digest, sizeChanged: !previous || previous.width !== f.width || previous.height !== f.height,
         added: [...signature.keys()].filter(id => !previous?.signature.has(id)),
         removed: [...previous?.signature.keys() ?? []].filter(id => !signature.has(id)),
         updated: [...signature.keys()].filter(id => previous?.signature.has(id) && previous.signature.get(id) !== signature.get(id)) };

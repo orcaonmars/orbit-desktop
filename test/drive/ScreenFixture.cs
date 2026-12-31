@@ -172,6 +172,14 @@ internal static partial class Drive {
             try { Stricter(Run, unknown); } catch (InvalidOperationException) { rejected = true; }
             Check(rejected);
         }
+        foreach (string level in new [] { "ask", "count", "auto" }) {
+            var view = ViewLine(level + " view next-tab");
+            Check(view.Success && AppMinimum(view.Groups[1].Value) >= Run && view.Groups[2].Value == "next-tab");
+        }
+        Check(!ViewLine("yes view next-tab").Success && !ViewLine("count view next-tab\n").Success);
+        // A step on a withheld control is refused, which ends the run. The reading has to say so first.
+        Check(Json.Serialize(new Target { kind = "link", label = "Long", withheld = true }).Contains("\"hidden\":true"));
+        Check(Json.Serialize(new Target { kind = "link", label = "Short" }).Contains("\"hidden\":false"));
         foreach (string bad in new [] { "", "yes", "approved", "f8" }) {
             bool rejected = false;
             try { AppMinimum(bad); } catch (InvalidOperationException) { rejected = true; }

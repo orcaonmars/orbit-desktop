@@ -10,6 +10,7 @@ import { DriveLog, savedActions } from '../src/main/drive/log';
 import type { Reading } from '../src/main/drive/screen';
 
 const local = { kind: 'ollama' as const, id: 'test', name: 'Test', model: 'fixture', url: '' };
+const hosted = { kind: 'anthropic' as const, id: 'test', name: 'Test', model: 'fixture', url: '', keyMask: 'set' };
 const button = (id: number, label: string) => ({ id, kind: 'button' as const, label, focused: false, x: 0, y: 0, width: 20, height: 20 });
 const reading: Reading = { app: 'Calculator', exe: 'CalculatorApp.exe', controls: [button(1, 'One'), button(2, 'Plus'), button(3, 'Equals')] };
 const click = (id: number): Action => ({ op: 'click', id });
@@ -396,6 +397,37 @@ it('counts consent and pauses inside the same 30-minute ceiling, including an un
   } finally { vi.useRealTimers(); }
 });
 
+it('gives a model on this PC five minutes for a plan', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port } = live([]);
+    const session = new DriveSession(() => port, () => new Promise(() => {}));
+    session.enable(true);
+    const pending = session.run({ mode: 'drive', goal: 'Click One', vision: false }, local, vi.fn(), vi.fn());
+    await vi.advanceTimersByTimeAsync(299_999);
+    expect(session.busy).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await pending).toContain('300 seconds');
+  } finally { vi.useRealTimers(); }
+});
+
+it('stops a stuck run although a blinking caret keeps changing the picture', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port, run } = live(Array.from({ length: 20 }, () => [click(1)]));
+    let frame = 0;
+    port.read.mockImplementation(async () => {
+      frame++;
+      return { ...reading, change: { frame, previous: frame === 1 ? undefined : frame - 1, imageChanged: true, sizeChanged: false,
+        picture: frame % 2 ? 'caret' : 'no caret', added: [], removed: [], updated: [] } };
+    });
+    const pending = run('drive', true);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(await pending).toContain('without visible progress');
+    expect(port.execute).toHaveBeenCalledTimes(4);
+  } finally { vi.useRealTimers(); }
+});
+
 it('stops an unanswered plan at 90 seconds and ignores its late action', async () => {
   vi.useFakeTimers();
   try {
@@ -403,7 +435,7 @@ it('stops an unanswered plan at 90 seconds and ignores its late action', async (
     const { port } = live([]);
     const session = new DriveSession(() => port, () => new Promise(resolve => { release = resolve; }));
     session.enable(true);
-    const pending = session.run({ mode: 'drive', goal: 'Click One', vision: false }, local, vi.fn(), vi.fn());
+    const pending = session.run({ mode: 'drive', goal: 'Click One', vision: false }, hosted, vi.fn(), vi.fn());
     await vi.advanceTimersByTimeAsync(89_999);
     expect(session.busy).toBe(true);
     await vi.advanceTimersByTimeAsync(1);
@@ -423,7 +455,7 @@ it('reports completed actions when a later plan stalls, and never executes its l
     const next = vi.fn().mockResolvedValueOnce(click(1)).mockImplementationOnce(() => new Promise<Action>(resolve => { release = resolve; }));
     const session = new DriveSession(() => port, next);
     session.enable(true);
-    const pending = session.run({ mode: 'drive', goal: 'Add one and one', vision: false }, local, vi.fn(), vi.fn());
+    const pending = session.run({ mode: 'drive', goal: 'Add one and one', vision: false }, hosted, vi.fn(), vi.fn());
     await vi.advanceTimersByTimeAsync(250);
     expect(port.execute).toHaveBeenCalledTimes(1);
     expect(next).toHaveBeenCalledTimes(2);

@@ -38,7 +38,7 @@ export function granted(list: unknown, { exe }: App, now = Date.now()) {
 }
 
 /** What the owner agrees to, in at most six lines. Written from Orbit's own rules, never by a model. */
-export function consentPlan({ mode, goal, vision, listen }: DriveRequest, app: string, recipient: string): string[] {
+export function consentPlan({ mode, goal, vision, listen, fullAuto }: DriveRequest, app: string, recipient: string): string[] {
   const live = mode === 'drive' || mode === 'ask';
   return [
     nativeText('In {0}: “{1}”', app, goal),
@@ -47,7 +47,8 @@ export function consentPlan({ mode, goal, vision, listen }: DriveRequest, app: s
     ...(live ? [nativeText('Runs for at most {0} minutes, including pauses.', String(driveLimits.minutes))] : []),
     nativeText(mode === 'dry' ? 'Shows one step. Clicks and types nothing.'
       : mode === 'guide' ? 'Marks up to three controls. You do the clicking.'
-        : mode === 'drive' ? 'Sending, paying and deleting always wait for F8.' : 'Every step waits for F8.'),
+        : fullAuto ? 'Full auto: types in Notepad and uses Calculator without a countdown. Every other step waits for F8.'
+          : mode === 'drive' ? 'Sending, paying and deleting always wait for F8.' : 'Every step waits for F8.'),
     ...(listen ? [nativeText('Windows listens for “stop” on this PC until it ends.')] : []),
     nativeText('Move the mouse to pause. Press Esc twice to stop.'),
   ];
