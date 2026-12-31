@@ -6,7 +6,7 @@ import { DrivePanel } from '../src/ui/drive-companion';
 import { driveLimits, planSteps, type Action } from '../src/main/drive/planner';
 import { DriveSession } from '../src/main/drive/session';
 import { confirmDone } from '../src/main/drive/completion';
-import { savedActions } from '../src/main/drive/log';
+import { DriveLog, savedActions } from '../src/main/drive/log';
 import type { Reading } from '../src/main/drive/screen';
 
 const local = { kind: 'ollama' as const, id: 'test', name: 'Test', model: 'fixture', url: '' };
@@ -143,23 +143,105 @@ it('waits for F8 on every line in Ask each step', async () => {
   expect(port.execute.mock.calls.map(([, ask]) => ask)).toEqual([true, true]);
 });
 
-it('accepts more than 50 progressing steps and keeps a bounded, readable history', async () => {
+it('allows genuine progress through 50 steps, then stops before the next action and retains every receipt', async () => {
   vi.useFakeTimers();
   try {
-    const { port, next, run, views, session } = live(Array.from({ length: 55 }, () => [click(1)]));
+    const { port, next, run, views, session, signals } = live(Array.from({ length: 55 }, () => [click(1)]));
     let sequence = 0;
     port.read.mockImplementation(async () => ({ ...reading, controls: [{ ...button(1, 'Page ' + ++sequence), kind: 'tab' }] }));
     const pending = run();
     await vi.advanceTimersByTimeAsync(15_000);
-    expect(await pending).toContain('after 55 steps');
-    expect(port.execute).toHaveBeenCalledTimes(55);
-    expect(next).toHaveBeenCalledTimes(56);
+    expect(await pending).toMatch(/50-step limit.*Done before that: Page 1.*Page 50/);
+    expect(port.execute).toHaveBeenCalledTimes(50);
+    expect(next).toHaveBeenCalledTimes(50);
     expect(views[0].budget).toEqual({ step: 1, minutes: 30, label: 'Step 1, 30 min left' });
-    expect(views.filter(view => view.state === 'running').at(-1)?.budget).toMatchObject({ step: 55 });
+    expect(views.filter(view => view.state === 'running').at(-1)?.budget).toMatchObject({ step: 50 });
+    expect(views.at(-1)).toMatchObject({ state: 'stopped', proposalId: undefined, budget: { step: 50 } });
     const record = session.lastRecord('settings')!;
     expect(record.actions).toHaveLength(50);
     expect(record.shots).toHaveLength(50);
-    expect(savedActions(record.actions)?.at(0)?.target).toBe('Page 6');
+    expect(savedActions(record.actions)?.at(0)?.target).toBe('Page 1');
+    expect(savedActions(record.actions)?.at(-1)?.target).toBe('Page 50');
+    expect(signals.every(signal => signal.aborted)).toBe(true);
+    expect(port.close).toHaveBeenCalledOnce();
+    expect(session.available).toBe(true);
+  } finally { vi.useRealTimers(); }
+});
+
+it('keeps the latest fifty entries in a bounded, readable receipt history', () => {
+  const record = new DriveLog();
+  for (let sequence = 1; sequence <= 55; sequence++) {
+    record.add({ op: 'click', id: 1 }, { ...reading, controls: [{ ...button(1, 'Page ' + sequence), kind: 'tab' }] }, undefined, false);
+  }
+  expect(record.actions).toHaveLength(50);
+  expect(record.shots).toHaveLength(50);
+  expect(savedActions(record.actions)?.at(0)?.target).toBe('Page 6');
+  expect(savedActions(record.actions)?.at(-1)?.target).toBe('Page 55');
+});
+
+it('stops at fifty accepted actions even while unrelated picture changes keep resetting the stall count', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port, run, session, views } = live(Array.from({ length: 55 }, () => [click(1)]));
+    let frame = 0;
+    port.read.mockImplementation(async () => {
+      frame++;
+      return { ...reading, change: { frame, previous: frame === 1 ? undefined : frame - 1, imageChanged: true, sizeChanged: frame === 1,
+        added: [], removed: [], updated: [] } };
+    });
+    const pending = run('drive', true);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(await pending).toContain('50-step limit');
+    expect(port.execute).toHaveBeenCalledTimes(50);
+    expect(session.lastRecord('settings')?.actions).toHaveLength(50);
+    expect(views.at(-1)?.state).toBe('stopped');
+    expect(port.close).toHaveBeenCalledOnce();
+    expect(session.available).toBe(true);
+  } finally { vi.useRealTimers(); }
+});
+
+it('ends a multi-step visual batch exactly at the accepted-action limit without running a later line', async () => {
+  vi.useFakeTimers();
+  try {
+    const cycle = Array.from({ length: 6 }, (_, i) => click(i + 1));
+    const stable = { ...reading, controls: Array.from({ length: 6 }, (_, i) => button(i + 1, 'Number ' + (i + 1))) };
+    const { port, next, run, session, signals } = live(Array.from({ length: 10 }, () => cycle));
+    let frame = 0;
+    port.read.mockImplementation(async () => {
+      frame++;
+      return { ...stable, change: { frame, previous: frame === 1 ? undefined : frame - 1, imageChanged: true, sizeChanged: frame === 1,
+        added: [], removed: [], updated: [] } };
+    });
+    port.again.mockResolvedValue(stable);
+    const pending = run('ask', true);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(await pending).toContain('50-step limit');
+    expect(port.execute.mock.calls.map(([action]) => action.id)).toEqual(Array.from({ length: 50 }, (_, i) => i % 6 + 1));
+    expect(port.execute.mock.calls.every(([, ask]) => ask === true)).toBe(true);
+    expect(next).toHaveBeenCalledTimes(9);
+    expect(port.again).toHaveBeenCalledTimes(41);
+    expect(signals.every(signal => signal.aborted)).toBe(true);
+    expect(session.lastRecord('settings')?.actions).toHaveLength(50);
+    expect(port.close).toHaveBeenCalledOnce();
+  } finally { vi.useRealTimers(); }
+});
+
+it('does not spend the total accepted-step limit on a changed-window refusal', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port, run, session } = live(Array.from({ length: 55 }, () => [click(1)]));
+    let frame = 0;
+    port.read.mockImplementation(async () => {
+      frame++;
+      return { ...reading, change: { frame, previous: frame === 1 ? undefined : frame - 1, imageChanged: true, sizeChanged: frame === 1,
+        added: [], removed: [], updated: [] } };
+    });
+    port.execute.mockResolvedValueOnce('changed');
+    const pending = run('drive', true);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(await pending).toContain('50-step limit');
+    expect(port.execute).toHaveBeenCalledTimes(51);
+    expect(session.lastRecord('settings')?.actions).toHaveLength(50);
   } finally { vi.useRealTimers(); }
 });
 
@@ -353,6 +435,49 @@ it('reports completed actions when a later plan stalls, and never executes its l
     expect(session.lastRecord('settings')?.actions).toEqual([{ op: 'click', target: 'One' }]);
     expect(network).not.toHaveBeenCalled();
   } finally { network.mockRestore(); vi.useRealTimers(); }
+});
+
+it('ends a frozen observation at the absolute deadline and ignores its later result', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port, run, session, next } = live([[click(1)]]);
+    let release!: (result: Reading) => void;
+    port.read.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+    const pending = run();
+    await vi.advanceTimersByTimeAsync(30 * 60_000 - 1);
+    expect(session.busy).toBe(true);
+    expect(next).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await pending).toContain('30-minute limit');
+    expect(port.close).toHaveBeenCalledOnce();
+    expect(session.available).toBe(true);
+    release(reading);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(next).not.toHaveBeenCalled();
+    expect(port.execute).not.toHaveBeenCalled();
+  } finally { vi.useRealTimers(); }
+});
+
+it('closes a helper that never returns its next execution receipt, retaining completed input only', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port, run, session } = live([[click(1)], [click(2)]]);
+    let release!: () => void;
+    port.execute.mockResolvedValueOnce(undefined).mockImplementationOnce(() => new Promise(resolve => { release = () => resolve(undefined); }));
+    const pending = run();
+    await vi.advanceTimersByTimeAsync(250);
+    expect(port.execute).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(30 * 60_000 - 251);
+    expect(session.busy).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await pending).toMatch(/30-minute limit.*Done before that: One/);
+    expect(port.close).toHaveBeenCalledOnce();
+    expect(session.available).toBe(true);
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(port.execute).toHaveBeenCalledTimes(2);
+    expect(session.lastRecord('settings')?.actions).toEqual([{ op: 'click', target: 'One' }]);
+  } finally { vi.useRealTimers(); }
 });
 
 it('reports the first receipt when the next proposal hits the 30-minute limit', async () => {

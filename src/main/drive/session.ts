@@ -193,9 +193,10 @@ export class DriveSession {
     const center = (target: Control) => ({ x: target.x + Math.floor(target.width / 2), y: target.y + Math.floor(target.height / 2) });
     const show = (state: DriveView['state'], next = '', message = '', target?: Control | Control[], marks?: string[]) => {
       const remaining = Math.max(0, Math.ceil((ends - Date.now()) / 60_000));
+      const stepNumber = Math.min(done.length + 1, driveLimits.steps);
       const avoid = Array.isArray(target) ? target.map(center) : target ? center(target) : undefined;
       try { this.watch({ state, app, proposalId, controlId: interactive ? controlId : undefined, preview: mode === 'dry' || mode === 'guide', guide: mode === 'guide', next, marks, steps: done.slice(-4), message,
-        ...(live && { budget: { step: done.length + 1, minutes: remaining, label: nativeText('Step {0}, {1} min left', String(done.length + 1), String(remaining)) } }),
+        ...(live && { budget: { step: stepNumber, minutes: remaining, label: nativeText('Step {0}, {1} min left', String(stepNumber), String(remaining)) } }),
         ...(instructed && { instructed }), ...(state === 'confirm' && { question }),
         ...(state === 'countdown' && { seconds: driveLimits.countdown }) }, avoid); } catch { /* display only */ }
     };
@@ -431,6 +432,10 @@ export class DriveSession {
             completed.push(action);
             log.add(action, reading, picture, false);
             done.push(label);
+            // The whole session is bounded even if animation keeps reporting changed pixels.
+            // Stop after recording the last accepted action, before another line or read can run.
+            if (live && completed.length >= driveLimits.steps)
+              return stoppedWithReceipt(nativeText('Drive stopped at the {0}-step limit.', String(driveLimits.steps)));
             if (mode === 'semantic') return end('finished', 'Used one control without moving the pointer' + steps());
             await timer.measure('settle', () => sleep(250, stepSignal));
           }
