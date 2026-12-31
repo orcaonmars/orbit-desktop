@@ -2315,7 +2315,7 @@ const catalog = {
   "Allow US${0} more": "再允许使用 US${0}",
   "Allow US${0} more and raise the run’s cap to US${1}": "再允许使用 US${0}，并将整个运行的上限提高到 US${1}",
   "Worker models": "执行者模型",
-  "The lead gives each task one of these models. With none, every worker uses the lead’s model.": "负责人会从这些模型中为每个任务选择一个。如果不添加，所有执行者都使用负责人的模型。",
+  "Each task gets one of these. If the lead’s model can’t answer, the next one leads. With none, all use the lead’s model.": "负责人会从中为每个任务选择一个模型。如果负责人的模型无法回答，则由下一个模型接替。如果不添加，全部使用负责人的模型。",
   "Add a model": "添加模型",
   "Remove model {0}": "移除模型 {0}",
   "Provider for model {0}": "模型 {0} 的提供商",

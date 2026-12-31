@@ -28,6 +28,7 @@ import { branchOpen, changedPaths, clashes, commitChanges, dropRef, fileChanges,
 import { listIssues, plainLine, readIssue } from './github';
 import { preparePull, publishPull, type PreparedPull } from './lead-pull';
 import { commitUndo, findApply, prepareUndo, provenApply, provenUndo, type AppliedWork, type PreparedUndo } from './lead-undo';
+import { LeadRests, leadRest } from './lead-relay';
 
 export interface LeadMessage { role: 'system' | 'user'; content: string }
 export interface LeadReply { text: string; costMicros?: number;
@@ -259,6 +260,8 @@ export class LeadEngine {
   /** Model choices by project folder, newest last. */
   #picks: Record<string, LeadPicks> = {};
   readonly #facts: (use: LeadModel) => Promise<LeadFacts>;
+  readonly #rests = new LeadRests(() => this.#now());
+  #speaker?: { run: string; use: LeadModel };
   #disposed = false;
   #starting = false;
   #controller = new AbortController();
@@ -2281,8 +2284,43 @@ export class LeadEngine {
     this.#log(run, 'lead', 'question-answered', number, clean(question, 400) + ' → ' + answer.slice(0, 500));
   }
 
-  /** One lead request, inside the run's cap. Throws `Unsent` when nothing was sent or billed. A paid reply with no price ends the run, because the cap could not hold. */
+  /**
+   * One question for the lead. When its model can't answer, the next model the owner allowed for this run does, in the order of
+   * that list. Each try holds its own money inside the cap, and work planned for this PC never leaves it this way. A review keeps
+   * its own model, because the next one could be the model that wrote the change.
+   */
   async #ask(run: LeadRun, kind: LeadCostKind, task: number, messages: LeadMessage[], use: LeadModel = run.lead) {
+    const others = kind === 'review' ? [] : run.models.filter(item => (item.provider !== use.provider || item.model !== use.model) && (!staysHere(run, use) || staysHere(run, item)));
+    const awake = [use, ...others].filter(item => !this.#rests.of(item));
+    let first: unknown;
+    // With every model resting, the lead's own is simply asked again.
+    for (const next of awake.length ? awake : [use]) {
+      try {
+        const text = await this.#askOne(run, kind, task, messages, next);
+        if (kind !== 'review') this.#speaks(run, use, next);
+        return text;
+      } catch (error) {
+        const rest = leadRest(error);
+        if (rest) this.#rests.add(next, rest);
+        // Another model on the list may still fit in what is left of the cap.
+        if (this.#controller.signal.aborted || this.#disposed || this.#run !== run || !leadActive(run.phase) || !others.length || !rest && !(first && error instanceof Unsent)) throw first ?? error;
+        first ??= error;
+      }
+    }
+    throw first;
+  }
+
+  /** Says once in the run's log that another model leads now, and once that the owner's choice is back. */
+  #speaks(run: LeadRun, own: LeadModel, now: LeadModel) {
+    const before = this.#speaker?.run === run.id ? this.#speaker.use : own;
+    if (before.provider === now.provider && before.model === now.model) return;
+    this.#speaker = { run: run.id, use: now };
+    const why = this.#rests.of(before)?.why;
+    this.#log(run, 'orbit', 'model-changed', undefined, 'Lead: ' + leadModelName(before, run.models) + ' → ' + leadModelName(now, run.models) + (why ? '. ' + leadModelName(before, run.models) + ' ' + why + '.' : ''));
+  }
+
+  /** One lead request, inside the run's cap. Throws `Unsent` when nothing was sent or billed. A paid reply with no price ends the run, because the cap could not hold. */
+  async #askOne(run: LeadRun, kind: LeadCostKind, task: number, messages: LeadMessage[], use: LeadModel) {
     const free = this.#free(run);
     const paid = !isLocalProvider(use.provider), billed = !staysHere(run, use);
     if (paid && free <= 0) throw new Unsent('The spending cap is used up.');

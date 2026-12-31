@@ -203,6 +203,7 @@ In the **Lead** tab, open **Worker models** to list up to six models the workers
 - Change any task's model on the plan, or write what you want, such as “use the cheaper model for the tests”, and ask for a new plan.
 - Change the model of a task that is already working. The new model takes over in the same copy when the current reply ends.
 - After two failures, a task moves to the next stronger model on your list. If that could use more than the task's share of the cap, Orbit asks you first. It also asks before a task that was given to a model on this PC moves to a hosted one. In Full autonomy it goes on, the log says so, and the cap still holds.
+- If the lead's own model hits a limit, runs out of credits, has its key refused or is unavailable, Orbit first tries that provider's other keys, then the next model on your list. The decision log says which model leads now and why. Every request counts toward the same cap. A lead on this PC never moves to a hosted model this way.
 - A model from a different maker checks each result when your list has one. Every provider on the list can receive task files or changes.
 
 Costs are estimates from standard prices, and a model without a known price says so. If you list an OpenRouter model, Orbit reads OpenRouter's public model list for prices and abilities. That request contains no key or project data.
