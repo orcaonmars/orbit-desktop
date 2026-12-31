@@ -236,8 +236,9 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
       </div>}
       <div className="settings-layout">
       <nav className="settings-nav" aria-label={uiText(en.settings_sections)}>
+        {/* On a narrow page the list scrolls sideways, and the browser takes one visible pixel of a button for enough. */}
         {settingsSections.map(([id, label]) => <button type="button" key={id} aria-current={current === id ? 'true' : undefined}
-          onClick={() => jump(id)}>{uiText(label)}</button>)}
+          onFocus={event => event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })} onClick={() => jump(id)}>{uiText(label)}</button>)}
       </nav>
       <div className="settings-sections">
       <section className="setting-card general-settings" role="group" aria-labelledby="settings-general">
