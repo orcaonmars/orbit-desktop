@@ -36,6 +36,7 @@ import { noteOllama } from '../src/main/ollama-cloud';
 import { leadFacts, type LeadFacts } from '../src/main/fleet/lead-models';
 import { leadRef } from '../src/main/fleet/lead-git';
 import { LeadEngine, parseSaved, type LeadMessage, type LeadReply } from '../src/main/fleet/lead-engine';
+import { HttpStatusError } from '../src/main/provider';
 
 let directory: string, root: string, data: string;
 const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -1881,6 +1882,39 @@ it.each(['Continue', 'a restart'])('pauses in Full autonomy when the chosen vers
   expect(last.run()).not.toHaveProperty('problem');
   expect(wins(last)).toEqual([['gpt-5', 1, 0], ['gpt-5-mini', 1, 1], ['gpt-5.5', 1, 0]]);
   expect(last.run().log.filter(entry => entry.kind === 'race-kept')).toHaveLength(1);
+}, 60_000);
+
+it.each([[500, 1], [503, 0]])('does not repeat a comparison after a %i, a later refusal and a failed join', async (firstStatus, unknown) => {
+  const compared: string[] = [];
+  let letGo = async () => {};
+  const ask: Ask = async (messages, use) => {
+    if (messages[0].content.startsWith('You compare')) {
+      compared.push(use.model);
+      if (compared.length === 1) {
+        const error = new HttpStatusError('Provider unavailable.', firstStatus);
+        throw unknown ? error : Object.assign(error, { costMicros: 0 });
+      }
+      if (compared.length === 2) {
+        letGo = await holdRef(env);
+        throw Object.assign(new HttpStatusError('Provider refused.', 403), { costMicros: 0 });
+      }
+      return { text: '{"pick":2,"reason":"Best."}', costMicros: 10 };
+    }
+    return { text: isPlan(messages) ? raced({ race: [2] }) : accept, costMicros: 10 };
+  };
+  const env: Env = await boot(versions, ask, 'openai');
+  try {
+    await env.engine.setFull(true, true);
+    await env.engine.start(input(hosted({ models: [mini, strong] })));
+    await until(() => env.run().phase === 'interrupted' || compared.length > 2);
+    expect(compared).toEqual([mini.model, strong.model]);
+    expect(env.run().phase).toBe('interrupted');
+    expect(env.run()).not.toHaveProperty('unfinished');
+  } finally { await letGo(); }
+  await env.engine.resume('phone');
+  await phase(env, 'ready');
+  expect(compared).toEqual([mini.model, strong.model]);
+  expect(env.run().costs?.find(item => item.kind === 'compare' && item.model === mini.model)).toMatchObject({ count: 1, unknown });
 }, 60_000);
 
 it('counts a race once when Orbit closes after the version joined and before that was saved', async () => {

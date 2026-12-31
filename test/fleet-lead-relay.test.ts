@@ -6,8 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LeadModel } from '../src/fleet-lead';
 import { LeadRests, leadRest } from '../src/main/fleet/lead-relay';
 import { SpendCapError } from '../src/main/fleet/reply-limit';
+import * as replyLimit from '../src/main/fleet/reply-limit';
 import { FleetService } from '../src/main/fleet/service';
-import { HttpStatusError, UnreachedError } from '../src/main/provider';
+import { HttpStatusError, UnreachedError, providerError } from '../src/main/provider';
 
 vi.mock('electron', () => ({ safeStorage: {} }));
 
@@ -147,6 +148,48 @@ describe('the lead of a run', () => {
     await start(openai, [openai, mistral]);
     await phase('failed');
     expect(plans()).toEqual(['api.openai.com']);
+  });
+
+  it.each([400, 403, 404, 413, 422])('stops at a %i even after the lead has already switched', async status => {
+    const third: LeadModel = { provider: 'groq', model: 'relay-fixture', rate: { input: 1, output: 1 } };
+    await service.addKeys({ provider: 'groq', text: 'third-test-key' });
+    provider(host => host === 'api.openai.com' ? 503 : host === 'api.mistral.ai' ? status : undefined);
+    await start(openai, [openai, mistral, third]);
+    await vi.waitFor(() => expect(['failed', 'plan-review']).toContain(run()?.phase), { timeout: 30_000 });
+    expect(plans()).toEqual(['api.openai.com', 'api.mistral.ai']);
+    expect(run().phase).toBe('failed');
+    expect(run().problem).toBe(providerError('Mistral', status, 'Not now'));
+    expect(changed()).toEqual([]);
+  });
+
+  it('can still pass over a candidate that cannot fit the remaining cap after an outage', async () => {
+    const expensive: LeadModel = { provider: 'mistral', model: 'expensive-fixture', rate: { input: 1000, output: 1000 } };
+    const third: LeadModel = { provider: 'groq', model: 'relay-fixture', rate: { input: 1, output: 1 } };
+    await service.addKeys({ provider: 'groq', text: 'third-test-key' });
+    provider(host => host === 'api.openai.com' ? 503 : undefined);
+    await start(openai, [openai, expensive, third]);
+    await phase('plan-review');
+    // The expensive candidate cannot send even one useful reply inside the cap.
+    expect(plans()).toEqual(['api.openai.com', 'api.groq.com']);
+    expect(run().spentMicros).toBeLessThanOrEqual(run().capMicros);
+  });
+
+  it('can pass over a candidate that fails the final request-size check without sending', async () => {
+    const third: LeadModel = { provider: 'groq', model: 'relay-fixture', rate: { input: 1, output: 1 } };
+    await service.addKeys({ provider: 'groq', text: 'third-test-key' });
+    const realLimitReply = replyLimit.limitReply;
+    const limit = vi.spyOn(replyLimit, 'limitReply').mockImplementation((kind, body, price, left) => {
+      if (kind === 'mistral') throw new SpendCapError();
+      return realLimitReply(kind, body, price, left);
+    });
+    try {
+      provider(host => host === 'api.openai.com' ? 503 : undefined);
+      await start(openai, [openai, mistral, third]);
+      await phase('plan-review');
+      expect(limit.mock.calls.map(([kind]) => kind)).toEqual(['openai', 'mistral', 'groq']);
+      expect(plans()).toEqual(['api.openai.com', 'api.groq.com']);
+      expect(run().spentMicros).toBeLessThanOrEqual(run().capMicros);
+    } finally { limit.mockRestore(); }
   });
 
   it('never lets the model that wrote a change stand in for its reviewer', async () => {

@@ -18,7 +18,7 @@ import { leadFacts, leadModelName, leadModelProblem, localReady, modelRules, pri
   type LeadFacts, type PricedModel } from './lead-models';
 import { clean, readVerdict, reviewPrompt, type Verdict } from './lead-review';
 import { addCost, addServed, readCosts, readServed } from './lead-costs';
-import { holdFor, replyPrice, type ReplyPrice } from './reply-limit';
+import { holdFor, replyPrice, SpendCapError, type ReplyPrice } from './reply-limit';
 import { checkoutSize, freeSpace, projectProblem, spaceProblem, spaceReserve } from './lead-ready';
 import { LeadScores } from './lead-scores';
 import { aboutProject, readPart, readSet, sameProject, type LeadProject, type LeadSet } from './lead-set';
@@ -29,6 +29,7 @@ import { listIssues, plainLine, readIssue } from './github';
 import { preparePull, publishPull, type PreparedPull } from './lead-pull';
 import { commitUndo, findApply, prepareUndo, provenApply, provenUndo, type AppliedWork, type PreparedUndo } from './lead-undo';
 import { LeadRests, leadRest } from './lead-relay';
+import { HttpStatusError } from '../provider';
 
 export interface LeadMessage { role: 'system' | 'user'; content: string }
 export interface LeadReply { text: string; costMicros?: number;
@@ -232,6 +233,16 @@ function singleReason(text: string) {
 
 /** A lead request that never left this PC, or that the provider refused without a bill. Sending it later costs nothing twice. */
 class Unsent extends Error {}
+
+/** A particular model could not fit a useful request inside the remaining cap. No request was sent. */
+class Unaffordable extends Unsent {}
+
+function providerRefused(error: unknown) {
+  for (let item = error, depth = 0; item instanceof Error && depth < 6; item = item.cause, depth++) {
+    if (item instanceof HttpStatusError) return true;
+  }
+  return false;
+}
 
 /**
  * Runs one goal from plan to a candidate branch. The lead plans, starts workers in their own copies, reviews what they did
@@ -2293,6 +2304,11 @@ export class LeadEngine {
     const others = kind === 'review' ? [] : run.models.filter(item => (item.provider !== use.provider || item.model !== use.model) && (!staysHere(run, use) || staysHere(run, item)));
     const awake = [use, ...others].filter(item => !this.#rests.of(item));
     let first: unknown;
+    let mayHaveCost = false;
+    // Callers can retry an Unsent comparison. A previous possible bill, or a hard provider refusal,
+    // must not be lost just because the final candidate was unbilled.
+    const failed = (error: unknown, refused = false) => error instanceof Unsent && (mayHaveCost || refused)
+      ? new Error(message(error), { cause: error }) : error;
     // With every model resting, the lead's own is simply asked again.
     for (const next of awake.length ? awake : [use]) {
       try {
@@ -2300,14 +2316,18 @@ export class LeadEngine {
         if (kind !== 'review') this.#speaks(run, use, next);
         return text;
       } catch (error) {
+        mayHaveCost ||= !(error instanceof Unsent);
         const rest = leadRest(error);
         if (rest) this.#rests.add(next, rest);
-        // Another model on the list may still fit in what is left of the cap.
-        if (this.#controller.signal.aborted || this.#disposed || this.#run !== run || !leadActive(run.phase) || !others.length || !rest && !(first && error instanceof Unsent)) throw first ?? error;
+        if (this.#controller.signal.aborted || this.#disposed || this.#run !== run || !leadActive(run.phase)) throw failed(first ?? error);
+        // A cheaper candidate may still fit after an outage. Other unbilled errors (including a provider's
+        // hard refusal) are not permission to send this request elsewhere.
+        if (!rest && !(first && error instanceof Unaffordable)) throw failed(error, providerRefused(error));
+        if (!others.length) throw failed(first ?? error);
         first ??= error;
       }
     }
-    throw first;
+    throw failed(first);
   }
 
   /** Says once in the run's log that another model leads now, and once that the owner's choice is back. */
@@ -2323,11 +2343,11 @@ export class LeadEngine {
   async #askOne(run: LeadRun, kind: LeadCostKind, task: number, messages: LeadMessage[], use: LeadModel) {
     const free = this.#free(run);
     const paid = !isLocalProvider(use.provider), billed = !staysHere(run, use);
-    if (paid && free <= 0) throw new Unsent('The spending cap is used up.');
+    if (paid && free <= 0) throw new Unaffordable('The spending cap is used up.');
     const price = replyPrice(use.provider, use.model, run.models.find(item => item.provider === use.provider && item.model === use.model) ?? use);
     // The most this request can cost. The reply is limited to that. Without a price Orbit can only set a part of the cap aside.
     const usual = Math.ceil(run.capMicros / 10), held = !paid ? 0 : price ? holdFor(price, messages, free, usual) : Math.min(free, usual);
-    if (held === undefined) throw new Unsent('Too little of the spending cap is left for this request.');
+    if (held === undefined) throw new Unaffordable('Too little of the spending cap is left for this request.');
     run.asking += held;
     const [open] = billed ? addCost([], kind, use, 0, held) : [];
     const call: LeadUnfinished = { kind, provider: use.provider, model: use.model, ...(use.effort ? { effort: use.effort } : {}), ...(task ? { task } : {}) };
@@ -2354,6 +2374,9 @@ export class LeadEngine {
         // Known to be free now, so a restart has nothing to warn about.
         run.sent = run.sent?.filter(item => item !== call);
         await this.#save().catch(problem => this.#options.onError?.(problem));
+        // The adapter wraps limitReply's pre-send failure with a known zero bill.
+        if (error instanceof SpendCapError || error instanceof Error && error.cause instanceof SpendCapError)
+          throw new Unaffordable(message(error), { cause: error });
         throw new Unsent(message(error), { cause: error });
       }
       throw error;
