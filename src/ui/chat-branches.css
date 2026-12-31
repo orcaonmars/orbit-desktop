@@ -1,0 +1,11 @@
+.chat-branches > .chat-branch-panel { width:min(320px,calc(100vw - var(--space-4))); max-height:60vh; overflow:auto; }
+.chat-branch-heading { font-size:var(--type-ui); font-weight:600; margin:0; padding:var(--space-2); }
+.chat-branch-list { list-style:none; margin:0; padding:0; }
+.chat-branch-list li { padding-inline-start:calc(var(--branch-depth) * var(--space-3)); }
+.chat-branch-list li button { align-items:start; }
+.chat-branch-list li button[aria-current=page] { background:var(--surface-2); color:var(--text); }
+.chat-branch-list li svg { flex:none; margin-top:var(--space-half); }
+.chat-branch-text { display:grid; gap:var(--space-half); min-width:0; flex:1; }
+.chat-branch-name { overflow-wrap:anywhere; }
+.chat-branch-text small { color:var(--muted); font-size:var(--type-label); overflow-wrap:anywhere; }
+.chat-branches .chat-branch-source { border-top:1px solid var(--line); margin-top:var(--space-1); justify-content:space-between; }

@@ -6,7 +6,7 @@ if (process.argv.includes('--flow=pictures')) { const fixed = Date.parse(require
 const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
 const { resolve, relative, extname, isAbsolute } = require('node:path');
-const { closeSession, contextMenu, messageMenu, CanvasPreviews, visualPage, diagramPage, diagramSample, drawingScript, fixtureData, encodeChatCode, decodeChatBackup, mergeChats, ComposerDrafts, decodeHistory, restoreFollowUps, returnFollowUp, sentByHand, changeQueue, takeFollowUp, currentTurn, undoneChanges } = require('../../.cache/ui-flows/codec.cjs');
+const { closeSession, contextMenu, messageMenu, CanvasPreviews, visualPage, diagramPage, diagramSample, drawingScript, fixtureData, encodeChatCode, decodeChatBackup, mergeChats, ComposerDrafts, decodeHistory, restoreFollowUps, returnFollowUp, sentByHand, changeQueue, takeFollowUp, currentTurn, undoneChanges, forkAtMessage } = require('../../.cache/ui-flows/codec.cjs');
 const { longChat } = require('./long-chat.cjs');
 const { diagramChats } = require('./diagram-chats.cjs');
 const { listen, visualChats } = require('./visual-chats.cjs');
@@ -27,6 +27,17 @@ if (flow === 'context-menu' || flow === 'shortcuts' || flow === 'modes' || flow 
   state.threads = [{id:'garden',title:'Garden plan',updated:1,mode:'chat',steps:[],messages:[
     {id:'asked',role:'user',status:'done',text:'What grows in **shade**?',attachments:[{id:'c'.repeat(32),kind:'image',name:'Garden.png',size:90,mime:'image/png',width:1,height:1}]},
     {id:'answered',role:'assistant',status:'done',text:'Plant **ferns** first.\n\n- [Fern guide](https://example.com/ferns)'}]}];
+}
+if (flow === 'chat-branches') {
+  state.firstRun = false;
+  state.activeConnection = 'museum';
+  state.connections = [{id:'museum',name:'Museum local',kind:'lmstudio',model:'Museum fixture',url:'http://127.0.0.1:1234/v1'}];
+  state.threads = [{id:'branch-notebook',title:'Museum notebook',updated:1,mode:'chat',messages:[
+    {id:'branch-q1',role:'user',status:'done',text:'Where is the map?'},
+    {id:'branch-a1',role:'assistant',status:'done',text:'The map is by the entrance.'},
+    {id:'branch-q2',role:'user',status:'done',text:'When is the next tour?'},
+    {id:'branch-a2',role:'assistant',status:'done',text:'The tour starts at noon.'},
+  ]}];
 }
 if (flow === 'approvals') state.threads.push(...[['tests','Run the tests','npm test',[]],['lint','Check the style','npm run lint',[]],['build','Clear the build','Remove-Item build -Recurse',['Deletes folders and everything inside them']]].map(([id,title,command,risks])=>({
   id,title,updated:2,mode:'act',workspace:'C:/Harbor',workspaceId:'1:2',steps:[{id:id+'-step',name:'run_command',shell:true,status:'pending',callId:id+'-call',params:{command},risks,standing:id==='lint'}],
@@ -319,6 +330,13 @@ handle('copy',text=>{stats.clipboard=text;});
 // A native menu can't be clicked from a test. The flow reads its items and says which one is chosen.
 handle('messageMenu',request=>{let chosen; const items=messageMenu(request,choice=>{chosen=choice;}); stats.menu=items.map(item=>item.label??'-'); items.find(item=>item.label===stats.choose)?.click(); return chosen;});
 handle('fork',id=>{const copy={...state.threads.find(t=>t.id===id),id:'copy',title:'Garden plan copy'}; state.threads.unshift(copy); return copy;});
+let branchNumber=0;
+handle('forkAtMessage',(id,messageId)=>{
+  const copy=forkAtMessage(state.threads.find(t=>t.id===id),messageId,'fork-'+(++branchNumber),Date.now());
+  state.threads.unshift(copy);
+  return copy;
+});
+
 // Record a mistaken start even if the renderer catches the rejected call. Never launch a task.
 handle('fleetStartGoal',()=>{throw new Error('A preview tried to start a task');});
 handle('fleetPickWorkspace',kind=>{assert.equal(kind,'plan');return 'D:\\MuseumDemo';});

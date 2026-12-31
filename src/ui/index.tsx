@@ -26,6 +26,7 @@ import { copyWith } from './copy-status';
 import { BranchArrows, CopyChoice, CopyMessage, RetryMenu, RewindMenu } from './message-actions';
 import { rewindBlocked, rewindEffects, type RewindRefusal, type RewindScope } from '../rewind';
 import { siblingsOf, treeOf } from '../tree';
+import { canForkMessage } from '../fork-message';
 import type { ContinuitySettings, CreateChatOptions, Message, NoticeTarget, OwnerNotice, Project, ProjectColor, PhoneAction, Queue, QueueChange, Reply } from '../shared';
 import { defaultContinuity, maxDraftUploads, maxQueued, searchConfirmation, searchInputIssue, stillClosing, type SendOptions } from '../shared';
 import { SearchAnswer } from './search-answer';
@@ -108,6 +109,7 @@ const replyCost = (message: Message, connections: readonly Connection[]) => (mes
   && <Suspense fallback={null}><ReplyCost message={message} local={isLocalProvider(connections.find(item => item.name === message.provider)?.kind)}/></Suspense>;
 
 const ChatRecap = lazy(() => import('./recap'));
+const ChatBranches = lazy(() => import('./chat-branches'));
 const PlanCard = lazy(() => import('./plan-card'));
 const DriveRow = lazy(() => import('./drive-row'));
 const VisualBlock = lazy(() => import('./visual-block'));
@@ -1024,10 +1026,7 @@ function App() {
       if (!thread || pending) { setStatus(uiText(en.review_copy_12)); return true; }
       if (name === 'fork' || name === 'branch') {
         const result = name === 'branch' ? await window.orbit.branch(thread.id, args) : await window.orbit.fork(thread.id);
-        if (result.ok) {
-          record(result.value, true);
-          if (activeThreadRef.current === thread.id) changeThread(result.value.id, true);
-        } else setStatus(result.error);
+        finishFork(thread.id, result, true);
       } else if (name === 'export') await shareThread(thread, 'file');
       else {
         const question = name === 'recap' ? 'Summarize the main decisions, open questions and next steps.' : args.trim();
@@ -1488,6 +1487,28 @@ function App() {
     setDraft(result.value.text);
     focusComposer();
   }
+  function finishFork(source: string, result: Reply<Thread>, discard = false) {
+    if (!result.ok) { setStatus(result.error); return false; }
+    record(result.value, true);
+    if (activeThreadRef.current !== source) return false;
+    changeThread(result.value.id, discard);
+    return true;
+  }
+  const forkingMessage = useRef(false);
+  const savedChat = thread?.mode === 'chat' && !thread.temporary;
+  const canForkHere = Boolean(savedChat && !pending && !approval && !phoneHere && !recovering);
+  async function forkVisibleMessage(message: Message) {
+    if (!thread || !canForkHere || !canForkMessage(message) || forkingMessage.current) return;
+    const source = thread.id;
+    forkingMessage.current = true;
+    try {
+      const result = await window.orbit.forkAtMessage(source, message.id);
+      if (finishFork(source, result)) focusComposer();
+    } catch { setStatus(uiText(en.review_copy_19)); }
+    finally { forkingMessage.current = false; }
+  }
+  const forkAction = (message: Message) => savedChat && canForkMessage(message)
+    ? <Suspense fallback={null}><ChatBranches disabled={!canForkHere} fork={() => void forkVisibleMessage(message)}/></Suspense> : undefined;
   const recentChats = useRef<string[]>([]), chatCycle = useRef<{ list: string[]; at: number }>();
   const unsentEdits = useRef(new Map<string, string>());
   useEffect(() => {
@@ -1504,11 +1525,13 @@ function App() {
     const rewinder = row.querySelector<HTMLDetailsElement>('.rewind-menu');
     const result = await window.orbit.messageMenu({
       rewind: Boolean(rewinder && !rewinder.querySelector('summary[aria-disabled=true]')), fork: mode === 'chat' && !pending && !thread.temporary,
+      forkAt: canForkHere && canForkMessage(message),
     });
     if (!result.ok || !result.value) return;
     if (result.value === 'markdown') await window.orbit.copy(message.text);
     else if (result.value === 'text') await (message.role === 'user' ? window.orbit.copy(message.text) : copyPlain(message.text));
     else if (result.value === 'rewind') { if (rewinder) { rewinder.open = true; rewinder.querySelector<HTMLElement>('button:not(:disabled)')?.focus(); } }
+    else if (result.value === 'fork-at') await forkVisibleMessage(message);
     else await runCommand('fork', '');
   }
   function openWork() { setFiles(undefined); setPreview(undefined); setCanvas(undefined); setDiffOpen('work'); }
@@ -1992,6 +2015,8 @@ function App() {
             hasDrafts={() => Boolean((thread?.temporary && draft) || attachments.length || uploadDraft.files.length || canvasDrafts.current.size)}
             notify={text => setToast({ text })}/>
           {view === 'thread' && <div className="header-actions">
+            {thread && mode === 'chat' && !thread.temporary && (thread.forkOrigin || data.threads.some(item => item.forkOrigin?.parentChatId === thread.id)) &&
+              <Suspense fallback={null}><ChatBranches threads={data.threads} active={thread.id} open={openChatMatch}/></Suspense>}
             <button type="button" className="icon-plain" disabled={Boolean(pending || approval)}
               aria-label={uiText(en.task_controls)} title={uiText(en.models_and_permissions)} onClick={() => void runCommand('controls', '')}><Icon name="controls" size={18}/></button>
             <button type="button" className={'icon-plain' + (thread?.temporary ? ' active' : '')}
@@ -2071,24 +2096,26 @@ function App() {
               {historyStart > 0 && <button type="button" className="secondary earlier-messages" onClick={showOlder}>{uiText(en.show_earlier_messages)}</button>}
               {paintedMessages.map(message => message.notice === 'summary'
                 ? <SummaryNotice key={message.id} text={message.text} originals={summarizedTo >= 0 && !visibleMessages[summarizedTo]!.notice ? { shown: originals, toggle: () => active && setHistory({ id: active, count: originals ? 60 : Math.max(historyCount, 120), originals: !originals }) } : undefined}/>
-                : message.inherited && message.displayOnly
+                : message.inherited && message.displayOnly && !(thread?.forkOrigin && message.picture)
                 ? <div key={message.id} className={message.role === 'user' ? 'user-row' : 'assistant-row'}
                     role="article" aria-label={message.role === 'user' ? uiText(en.you_imported) : uiText(en.imported_reply)} data-message-id={message.id} tabIndex={-1}>
+                    {thread?.forkOrigin && !!message.attachments?.length && <SentAttachments files={message.attachments} open={file => void showUpload(file)}/>}
                     <div className={message.role === 'user' ? 'user-bubble' : 'answer markdown'}>
                       <div className="plain-reply">{message.text}</div>
                     </div>
                     <div className="message-actions"><span className="muted">{uiText(en.imported_text)}</span>
-                      <CopyMessage text={message.text} label={message.role === 'user' ? uiText(en.copy_message) : uiText(en.copy_reply)}/>
+                      <CopyMessage text={message.text} label={message.role === 'user' ? uiText(en.copy_message) : uiText(en.copy_reply)}/>{forkAction(message)}
                     </div>
                   </div>
                 : message.search && message.role === 'assistant'
                 ? <div key={message.id} className="assistant-row" role="article" aria-label={uiText(en.web_search)} data-message-id={message.id} tabIndex={-1}>
                     <span className="assistant-marker"><Icon name="search"/></span>
-                    <div className="answer"><SearchAnswer text={message.text} report={message.search}/>{replyCost(message, data.connections)}</div>
+                    <div className="answer"><SearchAnswer text={message.text} report={message.search}/>{replyCost(message, data.connections)}
+                      {forkAction(message) && <div className="message-actions">{forkAction(message)}</div>}</div>
                   </div>
                 : message.picture
                 ? <Suspense key={message.id} fallback={null}><Pictures message={message} tree={activeTree} open={setViewImage} again={retryMessage}
-                    busy={Boolean(pending)} move={changeBranch}/></Suspense>
+                    busy={Boolean(pending)} move={changeBranch} fork={forkAction(message)}/></Suspense>
                 : message.role === 'tool'
                 ? runs.has(message.id) && (runs.get(message.id)!.kind === 'edited' || !detailed) ? <StepRunRow key={message.id + detailed} run={runs.get(message.id)!} open={detailed}/>
                 : <Fragment key={message.id}><ToolOutput step={stepsByCall.get(message.toolId ?? message.text)} text={message.text} open={detailed} note={notes.get(message.id)}
@@ -2116,7 +2143,7 @@ function App() {
                     <div className="message-actions">
                       {activeTree && <BranchArrows siblings={siblingsOf(activeTree, message.id)} id={message.id}
                         onMove={offset => void changeBranch(message, offset)} disabled={Boolean(pending)}/>}
-                      <CopyMessage text={message.text} label={uiText(en.copy_message)}/>
+                      <CopyMessage text={message.text} label={uiText(en.copy_message)}/>{forkAction(message)}
                       {mode === 'chat' && !message.displayOnly && <button type="button" className="icon-plain" aria-label={uiText(en.edit)} title={uiText(en.edit)}
                         disabled={Boolean(pending)} onClick={() => edit(message)}><Icon name="edit" size={17}/></button>}
                       {activeTree && thread && <RewindMenu effects={rewindEffects(activeTree, thread.steps ?? [], message.id)}
@@ -2180,6 +2207,7 @@ function App() {
                       <div className="message-actions">
                         {activeTree && <BranchArrows siblings={siblingsOf(activeTree, message.id)} id={message.id}
                           onMove={offset => void changeBranch(message, offset)} disabled={Boolean(pending)}/>}
+                        {forkAction(message)}
                         {message.text && <>
                           <CopyMessage text={message.text} label={uiText(en.copy_reply)}/>
                           <button type="button" className="icon-plain" aria-label={reading === message.id ? uiText(en.stop_reading) : uiText(en.read_aloud)}

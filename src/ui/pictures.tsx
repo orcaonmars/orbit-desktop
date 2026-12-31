@@ -1,6 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText, subscribeLocale, localeVersion, translatedIssue } from './locale';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { estimatePicture, maxPicturePrompt, offeredPictures, pictureDollars, pictureShapes, type PictureJob, type PictureRequest, type PictureShape } from '../pictures';
 import { friendlyError } from '../friendly-error';
 import { siblingsOf } from '../tree';
@@ -79,8 +79,9 @@ export function PictureDialog({ draft, connections, active, make, close }: Dialo
 interface ReplyProps {
   message: Message; tree?: ChatTree; busy: boolean; open: (file: Attachment) => void; again: (message: Message) => void;
   move: (message: Message, offset: -1 | 1) => void;
+  fork?: ReactNode;
 }
-export function PictureReply({ message, tree, busy, open, again, move }: ReplyProps) {
+export function PictureReply({ message, tree, busy, open, again, move, fork }: ReplyProps) {
   useSyncExternalStore(subscribeLocale, localeVersion, localeVersion);
   const [missing, setMissing] = useState(false);
   const file = message.attachments?.[0];
@@ -98,6 +99,7 @@ export function PictureReply({ message, tree, busy, open, again, move }: ReplyPr
     <ReplyCost message={message}/>
     <div className="message-actions">
       {tree && <BranchArrows siblings={siblingsOf(tree, message.id)} id={message.id} onMove={offset => move(message, offset)} disabled={busy}/>}
+      {fork}
       <button type="button" className="icon-plain" aria-label={uiText(en.try_again)} title={uiText(en.try_again)} disabled={busy} onClick={() => again(message)}><Icon name="retry" size={17}/></button>
     </div>
     </div>

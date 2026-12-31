@@ -15,3 +15,4 @@ export { undoneChanges } from '../../src/work-changes';
 export { pluginFixtures } from '../../src/main/plugin-fixture';
 export { markBudgetReached } from '../../src/main/reply-journal';
 export { activePath, addChild, fromLinear } from '../../src/tree';
+export { forkAtMessage } from '../../src/chat-fork';

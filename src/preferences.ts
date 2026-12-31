@@ -59,6 +59,7 @@ export function permissionFor(options: Options | undefined, tool: string, reads 
 export function forkChat(thread: Thread, id: string, now: number): Thread {
   if (thread.temporary || thread.mode !== 'chat') throw new Error('Choose a saved chat to fork.');
   const copy = structuredClone(thread);
+  delete copy.forkOrigin;
   delete copy.resume;
   delete copy.queued;
   delete copy.phoneSync;

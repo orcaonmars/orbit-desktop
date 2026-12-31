@@ -112,7 +112,7 @@ export function rewindEffects(tree: ChatTree, steps: readonly ToolStep[], messag
 }
 
 /** What belongs to one chat and its work, and never to a copy of it. */
-const ownState = ['resume', 'queued', 'queueHeld', 'queuedByPhone', 'heldFollowUp', 'phoneSync', 'goal', 'todos', 'finished', 'workedMs', 'usedTokens', 'archived', 'pinned'] as const;
+const ownState = ['forkOrigin', 'resume', 'queued', 'queueHeld', 'queuedByPhone', 'heldFollowUp', 'phoneSync', 'goal', 'todos', 'finished', 'workedMs', 'usedTokens', 'archived', 'pinned'] as const;
 
 /** An empty chat with the same model, folder and settings, for work that goes on from a summary. */
 export function continuedChat(thread: Thread, id: string, now: number): Thread {

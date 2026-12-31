@@ -43,16 +43,17 @@ export function contextMenu(place: Place, spellcheck: boolean, act: MenuActions)
 }
 
 export function messageMenuRequest(value: unknown): MessageMenuRequest {
-  const { rewind, fork } = (value ?? {}) as Partial<MessageMenuRequest>;
-  return { rewind: rewind === true, fork: fork === true };
+  const { rewind, fork, forkAt } = (value ?? {}) as Partial<MessageMenuRequest>;
+  return { rewind: rewind === true, fork: fork === true, ...(forkAt === true ? { forkAt: true } : {}) };
 }
 
 /** The menu for a right-click on a message. */
-export function messageMenu({ rewind, fork }: MessageMenuRequest, choose: (choice: MessageMenuChoice) => void): MenuItemConstructorOptions[] {
+export function messageMenu({ rewind, fork, forkAt }: MessageMenuRequest, choose: (choice: MessageMenuChoice) => void): MenuItemConstructorOptions[] {
   const item = (label: string, choice: MessageMenuChoice) => ({ label: nativeText(label), click: () => choose(choice) });
   return [item('Copy text', 'text'), item('Copy as Markdown', 'markdown'),
-    ...(rewind || fork ? [{ type: 'separator' as const }] : []),
-    ...(rewind ? [item('Rewind', 'rewind')] : []), ...(fork ? [item('Fork chat', 'fork')] : [])];
+    ...(rewind || fork || forkAt ? [{ type: 'separator' as const }] : []),
+    ...(rewind ? [item('Rewind', 'rewind')] : []), ...(fork ? [item('Fork chat', 'fork')] : []),
+    ...(forkAt ? [item('Fork from this message', 'fork-at')] : [])];
 }
 
 const extensions: Record<string, string> = { png: 'png', jpeg: 'jpg', gif: 'gif', webp: 'webp', 'svg+xml': 'svg' };

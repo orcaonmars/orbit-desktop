@@ -14,6 +14,7 @@ import { modes } from './modes.mjs';
 import { approvals } from './approvals.mjs';
 import { plans } from './plans.mjs';
 import { changes } from './changes.mjs';
+import { chatBranches } from './chat-branches.mjs';
 
 // This is a source precondition, not a native-dialog test. If main starts handling
 // the decode error differently, the fixture must not silently keep the #262 guard current.
@@ -586,9 +587,9 @@ async function rightClicks(client,page){
   assert.deepEqual(await on(page.locator('#message-box')),['Cut','Copy','Paste','Select all']);
   assert.deepEqual(await on(answered.getByText('Fern guide')),['Copy link','Open link']);
   assert.deepEqual(await on(asked.locator('img')),['Copy image','Save image']);
-  assert.deepEqual(await on(asked.locator('.user-bubble'),'Copy text'),['Copy text','Copy as Markdown','-','Rewind','Fork chat']);
+  assert.deepEqual(await on(asked.locator('.user-bubble'),'Copy text'),['Copy text','Copy as Markdown','-','Rewind','Fork chat','Fork from this message']);
   assert.equal((await stats(client)).clipboard,'What grows in **shade**?','A question is copied as it was typed');
-  assert.deepEqual(await on(answered.locator('p'),'Copy text'),['Copy text','Copy as Markdown','-','Fork chat']);
+  assert.deepEqual(await on(answered.locator('p'),'Copy text'),['Copy text','Copy as Markdown','-','Fork chat','Fork from this message']);
   await page.waitForTimeout(300);
   assert.equal((await stats(client)).clipboard,'Plant ferns first.\n\n- Fern guide');
   await on(answered.locator('p'),'Copy as Markdown');
@@ -630,6 +631,7 @@ for(let pass=1;pass<=3;pass++){
   await run('long-chat',longChat.verifyLongChat);
   await run('long-chat',readAloud);
   await run('context-menu',rightClicks);
+  await run('chat-branches',chatBranches);
   await run('shortcuts',shortcuts);
   await run('shortcuts',tooltips);
   await run('modes',modes);
