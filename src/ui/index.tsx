@@ -557,6 +557,7 @@ function App() {
   }
   const panelOpen = Boolean(files || preview || diffOpen);
   // The question at start is a native dialog, so its answer reaches Settings from the main process.
+  useEffect(() => window.orbit.onSettingsAgent(settings => setData(previous => ({ ...previous, ...settings }))), []);
   useEffect(() => window.orbit.onCheckUpdates(value => setData(previous => ({ ...previous, checkUpdates: value }))), []);
 
   useEffect(() => {

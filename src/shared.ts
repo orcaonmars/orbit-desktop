@@ -420,6 +420,7 @@ export type NoticeSound = typeof noticeSounds[number];
 
 export interface AppData {
   relay?: import('./relay').RelayRoute;
+  settingsAgent?: import('./settings-agent').SettingsAgentState;
   lastSeenVersion?: string;
   quickAsk?: QuickOptions;
   quickAskNotice?: string;
@@ -607,6 +608,16 @@ export interface Orbit {
   updateReady(): Promise<Reply<boolean>>;
   onUpdateReady(listener: (ready: boolean) => void): () => void;
   onCheckUpdates(listener: (value: boolean) => void): () => void;
+  /** The settings agent. Every one of these answers with the state after it. */
+  settingsAgentStatus(): Promise<Reply<import('./settings-agent').SettingsAgentStatus>>;
+  settingsAgentSet(input: { on?: boolean; auto?: import('./settings-agent').AutoLevel }): Promise<Reply<import('./settings-agent').SettingsAgentStatus>>;
+  settingsAgentAsk(words: string, pasted: boolean): Promise<Reply<import('./settings-agent').SettingsAgentStatus>>;
+  settingsAgentStop(): Promise<Reply<import('./settings-agent').SettingsAgentStatus>>;
+  settingsAgentEdit(id: string, values: Partial<Record<import('./settings-agent').SettingId, import('./settings-agent').SettingValue>>): Promise<Reply<import('./settings-agent').SettingsAgentStatus>>;
+  settingsAgentDecide(id: string, approved: boolean): Promise<Reply<import('./settings-agent').SettingsAgentStatus>>;
+  settingsAgentUndo(id: string): Promise<Reply<import('./settings-agent').SettingsAgentStatus>>;
+  /** The settings as they are now, after the agent changed or restored one. */
+  onSettingsAgent(listener: (settings: Partial<AppData>) => void): () => void;
   restartToUpdate(hasDrafts: boolean): Promise<Reply<void>>;
   dismissWhatsNew(): Promise<Reply<void>>;
   setInterfaceLanguage(language: 'en' | 'zh-CN'): Promise<Reply<void>>;
