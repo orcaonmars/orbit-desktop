@@ -30,9 +30,18 @@ export class RelaySpend {
   #held = 0;
   constructor(private read: () => RelaySpent | undefined, private write: (spent: RelaySpent) => void, private now = Date.now) {}
 
+  /**
+   * The day that counts now. The date can move back, on a flight west or when the clock is set right, and that must not
+   * start the amount again. Two places on Earth are never more than two dates apart, so a day further ahead came from a wrong clock.
+   */
+  get #day() {
+    const now = this.now(), today = localDay(now), saved = this.read()?.day;
+    return saved && saved > today && saved <= localDay(now + 2 * 86_400_000) ? saved : today;
+  }
+
   get today() {
     const saved = this.read();
-    return saved?.day === localDay(this.now()) ? saved.usd : 0;
+    return saved?.day === this.#day ? saved.usd : 0;
   }
 
   /** Room for at least the request itself. The reply isn't known yet, so the last one of a day can end over the amount. */
@@ -50,7 +59,7 @@ export class RelaySpend {
       if (!open) return;
       open = false;
       this.#held = Math.max(0, this.#held - held);
-      if (usd > 0) this.write({ day: localDay(this.now()), usd: this.today + usd });
+      if (usd > 0) this.write({ day: this.#day, usd: this.today + usd });
     };
   }
 
