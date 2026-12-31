@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { AgentModel, SettingChange, SettingRisk, SettingsProposal, SettingValue } from '../../settings-agent';
+import { shareText } from '../../private-text';
+import type { Connection } from '../../shared';
 import { phoneText } from './privacy';
 
 /** A waiting settings change as a phone shows it. A value that the phone may not see is left out, and then only the PC can approve. */
@@ -22,16 +24,37 @@ export interface SettingsBridge {
 /** The answer was refused and nothing changed. */
 export class SettingsRefusal extends Error {}
 
-const clean = (value: SettingValue) => (Array.isArray(value) ? value : [value]).every(item => typeof item !== 'string' || phoneText(item) === item);
-
 /** `approvable` is false when the phone can't show all of it, and for turning on Full autonomy. */
-export function settingsPhoneView(proposal: SettingsProposal, risk: SettingRisk, saved: readonly AgentModel[]): { view: SettingsPhoneView; approvable: boolean } {
+export function settingsPhoneView(proposal: SettingsProposal, risk: SettingRisk, saved: readonly AgentModel[], connections: readonly Connection[]): { view: SettingsPhoneView; approvable: boolean } {
   let whole = true;
   const keep = <T,>(shown: boolean, fields: T): T | undefined => { if (!shown) whole = false; return shown ? fields : undefined; };
+  // Check the original values, not a shortened or already hidden copy. A field that cannot be shown in full cannot be approved.
+  const privateFields = connections.flatMap(({ url, keyMask }) => {
+    const fields = [url, keyMask ?? ''];
+    try {
+      const address = new URL(url);
+      if (['http:', 'https:'].includes(address.protocol)) fields.push(address.origin);
+    } catch { /* Keep even an invalid saved address private. */ }
+    return fields.filter(Boolean).map(value => value.toLowerCase());
+  });
+  const clean = (value: SettingValue) => (Array.isArray(value) ? value : [value]).every(item => typeof item !== 'string' ||
+    phoneText(item) === item && shareText(item) === item && !/\[(?:hidden|path|email|pairing code)\]/i.test(item) &&
+    !privateFields.some(field => item.toLowerCase().includes(field)));
   const changes = proposal.changes.map(({ setting, before, after }) => ({ setting, ...keep(clean(before), { before }), ...keep(clean(after), { after }) }));
-  const named = new Set(proposal.changes.filter(({ setting }) => ['defaultModel', 'modelOrder', 'relay'].includes(setting)).flatMap(({ before, after }) => [before, after].flat()));
-  const models = saved.filter(({ id }) => named.has(id)).map(({ id, name, model, here, paid }) => ({ id, ...keep(clean([name, model]), { name, model, here, paid }) }));
-  const shown = { risk, ...(proposal.why ? { why: proposal.why } : {}), changes, models };
-  const id = createHash('sha256').update(JSON.stringify([proposal.id, shown])).digest('hex');
+  const named = new Set(proposal.changes.filter(({ setting }) => ['defaultModel', 'modelOrder', 'relay'].includes(setting))
+    .flatMap(({ before, after }) => [before, after].flat()).filter((id): id is string => typeof id === 'string'));
+  const selected = saved.filter(({ id }) => named.has(id));
+  if ([...named].some(id => selected.filter(model => model.id === id).length !== 1)) whole = false;
+  const models = selected.flatMap(({ id, name, model, here, paid }) => {
+    if (!clean(id)) { whole = false; return []; }
+    const raw = connections.find(connection => connection.id === id);
+    return [{ id, ...keep(clean([name, model, ...(raw ? [raw.name, raw.model] : [])]), { name, model, here, paid }) }];
+  });
+  const shown = { risk, ...(proposal.why ? keep(clean(proposal.why), { why: proposal.why }) : {}), changes, models };
+  // Bind the exact destination privately: changing the endpoint or provider can leave every visible model label unchanged.
+  // The proposal ID salts the digest; connection records and credential hints are never part of the phone view.
+  const bindings = connections.filter(({ id }) => named.has(id)).map(({ id, kind, url, model, name, keyMask, effort, toolProtocol, contextTokens, webSearch }) =>
+    [id, kind, url, model, name, keyMask, effort, toolProtocol, contextTokens, webSearch]);
+  const id = createHash('sha256').update(JSON.stringify([proposal.id, shown, bindings])).digest('hex');
   return { view: { id, ...shown }, approvable: whole && !proposal.changes.some(({ setting, after }) => setting === 'fullAutonomy' && after === true) };
 }

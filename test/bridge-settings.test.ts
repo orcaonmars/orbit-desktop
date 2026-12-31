@@ -4,7 +4,7 @@ import { PhoneHost, type HostDeps } from '../src/main/bridge/host';
 import { generateKeyPair } from '../src/main/bridge/noise';
 import { decodeQr, parseRequest, ProtocolError } from '../src/main/bridge/protocol';
 import { defaultBridgeConfig, DeskBridge } from '../src/main/bridge/server';
-import type { SettingsPhoneView } from '../src/main/bridge/settings';
+import { settingsPhoneView, type SettingsPhoneView } from '../src/main/bridge/settings';
 import { parseBridgeConfig } from '../src/main/bridge/store';
 import { defaultData } from '../src/main/history-codec';
 import { SettingsAgent } from '../src/main/settings-agent';
@@ -168,6 +168,82 @@ it('leaves out a value that looks like a key, and takes only a no for it', async
   await expect(decide(named.id, true, true)).rejects.toMatchObject(denied);
   await decide(named.id, false);
   expect([data.personal.reply, data.activeConnection]).toEqual(['Use ' + key, 'local']);
+});
+
+it.each([
+  'password is example982736',
+  'hf_' + 'a1b2c3d4'.repeat(3),
+  'https://user:example982736@example.invalid/v1',
+  '密钥：example982736',
+  'C:\\private\\folder',
+  'password is exa\u200bmple982736',
+  '[hidden]',
+])('omits an incomplete before, after or explanation instead of approving it: %s', value => {
+  const before = settingsPhoneView({ id: 'proposal', risk: 'low', expires: 200,
+    changes: [{ setting: 'replyStyle', before: value, after: 'Be brief.' }], why: value }, 'low', [], []);
+  expect(before.view.changes).toEqual([{ setting: 'replyStyle', after: 'Be brief.' }]);
+  expect(before.view).not.toHaveProperty('why');
+  expect(before.approvable).toBe(false);
+  expect(JSON.stringify(before.view)).not.toContain(value);
+  const after = settingsPhoneView({ id: 'other-proposal', risk: 'low', expires: 200,
+    changes: [{ setting: 'replyStyle', before: 'Be brief.', after: value }] }, 'low', [], []);
+  expect(after.view.changes).toEqual([{ setting: 'replyStyle', before: 'Be brief.' }]);
+  expect(after.approvable).toBe(false);
+});
+
+it('does not repeat an unsafe model ID independently of an omitted setting value', () => {
+  const id = 'hf_' + 'a1b2c3d4'.repeat(3);
+  const result = settingsPhoneView({ id: 'proposal', risk: 'high', expires: 200,
+    changes: [{ setting: 'defaultModel', before: null, after: id }] }, 'high',
+    [{ id, name: 'Reader', model: 'text', provider: 'Local', here: true, paid: false }], []);
+  expect(result.view.changes).toEqual([{ setting: 'defaultModel', before: null }]);
+  expect(result.view.models).toEqual([]);
+  expect(JSON.stringify(result.view)).not.toContain(id);
+  expect(result.approvable).toBe(false);
+});
+
+it('refuses an old model approval after only its endpoint changes', async () => {
+  Object.assign(data.connections[1], { kind: 'custom', url: 'https://first.example/v1' });
+  await hello();
+  await propose(['defaultModel', 'm2']);
+  const first = (await get())!;
+  data.connections[1].url = 'https://second.example/v1';
+  const second = (await get())!;
+  expect(second.models).toEqual(first.models);
+  expect(second.changes).toEqual(first.changes);
+  expect(JSON.stringify(second)).not.toContain('second.example');
+  expect(second.id).not.toBe(first.id);
+  await expect(decide(first.id, true, true)).rejects.toMatchObject(denied);
+  expect(data.activeConnection).toBe('local');
+  await decide(second.id, true, true);
+  expect(data.activeConnection).toBe('paid');
+});
+
+it.each(['密钥：example982736', 'hf_' + 'a1b2c3d4'.repeat(3), 'https://server.example/v1', 'HTTPS://SERVER.EXAMPLE'])(
+  'shows only a safe model reference when its current label is private: %s', async label => {
+    Object.assign(data.connections[1], { kind: 'custom', url: 'https://server.example/v1' });
+    await hello();
+    await propose(['defaultModel', 'm2']);
+    data.connections[1].name = label;
+    const view = (await get())!;
+    expect(view.models).toEqual([{ id: 'local', name: 'Reader', model: 'reader-7b', here: true, paid: false }, { id: 'paid' }]);
+    expect(JSON.stringify(view)).not.toContain(label);
+    await expect(decide(view.id, true, true)).rejects.toMatchObject(denied);
+    await decide(view.id, false);
+    expect(data.activeConnection).toBe('local');
+  },
+);
+
+it('also omits a private model identifier even after the proposal was made', async () => {
+  await hello();
+  await propose(['defaultModel', 'm2']);
+  data.connections[1].model = 'hf_' + 'a1b2c3d4'.repeat(3);
+  const view = (await get())!;
+  expect(view.models).toEqual([{ id: 'local', name: 'Reader', model: 'reader-7b', here: true, paid: false }, { id: 'paid' }]);
+  expect(JSON.stringify(view)).not.toContain(data.connections[1].model);
+  await expect(decide(view.id, true, true)).rejects.toMatchObject(denied);
+  await decide(view.id, false);
+  expect(data.activeConnection).toBe('local');
 });
 
 it('says that it failed, not that nothing changed, when saving fails', async () => {

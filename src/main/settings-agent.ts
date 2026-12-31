@@ -154,7 +154,7 @@ export class SettingsAgent implements SettingsBridge {
   #phone() {
     const { proposal, models } = this.status();
     // Worked out again: the models behind a proposal can change while it waits.
-    return this.#state().on && proposal ? settingsPhoneView(proposal, highestRisk([proposal.risk, this.#risk(proposal.changes)]), models) : undefined;
+    return this.#state().on && proposal ? settingsPhoneView(proposal, highestRisk([proposal.risk, this.#risk(proposal.changes)]), models, this.host.data().connections) : undefined;
   }
 
   proposal(): SettingsPhoneView | undefined { return this.#phone()?.view; }
