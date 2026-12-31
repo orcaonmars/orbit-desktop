@@ -1366,7 +1366,7 @@ button.context-ring:hover { background:var(--surface-2); }
 .todo-current { flex:1; min-width:0; color:var(--text); font-size:var(--type-ui); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .todo-meter { position:absolute; inset:auto 0 0; height:2px; background:var(--surface-2); }
 .spend-meter { display:block; box-sizing:border-box; width:min(100%,160px); height:4px; margin-block:var(--space-1); overflow:hidden; border-radius:999px; background:var(--line); }
-.spend-meter > span { display:block; height:100%; border-radius:inherit; background:var(--accent); }
+.spend-meter > span { display:block; height:100%; border-radius:inherit; background:var(--muted); }
 .spend-meter.warning > span { background:var(--warning); }
 .spend-meter.negative > span { background:var(--negative); }
 .todo-meter > span { display:block; height:100%; background:var(--accent); transition:width var(--motion-panel) var(--easing); }
@@ -1547,6 +1547,11 @@ form.fleet-approval > .primary { justify-self:start; }
   .fleet .fleet-nav button { padding-inline:var(--space-2); }
   .fleet .fleet-offer { align-items:flex-start; flex-direction:column; }
 }
+/* The line under the tabs is enough. */
+.setting-card.fleet-plan { border-block-start:0; padding-block-start:0; }
+/* Part of the page here, not a panel over the message box. */
+.fleet-plan > .todo-panel { background:none; border:0; }
+.fleet-plan > .todo-panel > :not(summary) { margin:var(--space-2) 0 0; padding-inline:0; }
 .fleet-autonomy-badge { display:inline-block; margin-bottom:var(--space-3); padding:var(--space-1) var(--space-3); border-radius:var(--radius-control);
   background:var(--negative); color:var(--bg); font-size:var(--type-note); }
 .overlay > .modal.fleet-autonomy-warning:not(.task-controls,.palette) { width:min(560px,100%); border:3px solid var(--negative); }
@@ -1888,7 +1893,11 @@ label.fleet-choice { display: flex; gap: var(--space-2); align-items: flex-start
 .settings-toggle .font-note { margin:var(--space-1) 0 0 var(--space-6); }
 .setting-card .checkbox { color:var(--text); }
 .setting-card .checkbox + .checkbox { margin-block-start:var(--space-2); }
-.quick-settings > .checkbox + p.muted, .setting-card > .checkbox + p.muted { margin:calc(-1 * var(--space-1)) 0 var(--space-2) var(--space-6); }
+.quick-settings > .checkbox + p.muted { margin:calc(-1 * var(--space-1)) 0 var(--space-2) var(--space-6); }
+.about-orbit > .secondary { margin:0 var(--space-2) var(--space-2) 0; }
+/* A setting's own row is only as high as its label, so its note starts below it and what follows keeps its distance. */
+.setting-card > .checkbox + p.muted { margin:var(--space-1) 0 var(--space-4) var(--space-6); }
+.setting-card > p.muted + .form-grid, .setting-card > .form-grid + * { margin-block-start:var(--space-3); }
 /* Code shows the characters as typed. Some code fonts draw >= as one symbol and !== as another, which misreads in code. */
 .markdown code, .code-block, .code-head, .path-text, .side-panel pre, .command-console, kbd, .canvas-source pre,
 .canvas-editor-wrap textarea, .approval-object pre, .work-step-detail pre, .composer-option-label, .fleet-form textarea, .fleet-lead-checks textarea, .changes-name, .command-row pre, .diff-file .diff-code, .side-panel .diff-file .diff-code { font-variant-ligatures:none; }
