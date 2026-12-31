@@ -1917,6 +1917,45 @@ it.each([[500, 1], [503, 0]])('does not repeat a comparison after a %i, a later 
   expect(env.run().costs?.find(item => item.kind === 'compare' && item.model === mini.model)).toMatchObject({ count: 1, unknown });
 }, 60_000);
 
+it('requires PC approval after a crash between a billed-possible comparison and the refused fallback being joined', async () => {
+  const compared: string[] = [];
+  let letGo = async () => {}, during = '', cut = '';
+  const ask: Ask = async (messages, use) => {
+    if (messages[0].content.startsWith('You compare')) {
+      compared.push(use.model);
+      if (compared.length === 1) throw new HttpStatusError('Provider unavailable.', 500);
+      if (compared.length === 2) {
+        letGo = await holdRef(env);
+        throw Object.assign(new HttpStatusError('Provider refused.', 403), { costMicros: 0 });
+      }
+      return { text: '{"pick":2,"reason":"Best."}', costMicros: 10 };
+    }
+    return { text: isPlan(messages) ? raced({ race: [2] }) : accept, costMicros: 10 };
+  };
+  const env: Env = await boot(versions, ask, 'openai');
+  // The exact file written after the second request is refused, before any comparison choice joins.
+  disk.before = text => {
+    const { run } = JSON.parse(text);
+    if (!during && run?.open?.some((item: { kind: string; model: string }) => item.kind === 'compare' && item.model === strong.model)) during = text;
+    if (!cut && run?.costs?.some((item: { kind: string; model: string }) => item.kind === 'compare' && item.model === strong.model) && !run.tasks[0].kept) cut = text;
+  };
+  try {
+    await env.engine.setFull(true, true);
+    await env.engine.start(input(hosted({ models: [mini, strong] })));
+    await until(() => cut);
+    await quit(env);
+  } finally { await letGo(); }
+  expect(JSON.parse(during).run.sent).toMatchObject([{ kind: 'compare', task: 1, model: mini.model }, { kind: 'compare', task: 1, model: strong.model }]);
+  expect(JSON.parse(cut).run.sent).toMatchObject([{ kind: 'compare', task: 1, model: mini.model }]);
+  await writeFile(saveFile(), cut);
+  const next = await boot(versions, ask, 'openai');
+  expect(next.run().phase).toBe('interrupted');
+  expect(next.run().unfinished).toMatchObject([{ kind: 'compare', task: 1, model: mini.model }]);
+  expect(next.run().costs?.find(item => item.kind === 'compare' && item.model === mini.model)).toMatchObject({ count: 1, unknown: 1 });
+  await expect(next.engine.resume('phone')).rejects.toThrow(/billed a second time/);
+  expect(compared).toEqual([mini.model, strong.model]);
+}, 60_000);
+
 it('counts a race once when Orbit closes after the version joined and before that was saved', async () => {
   const ask: Ask = messages => ({ text: isPlan(messages) ? raced({ race: [2] }) : accept, costMicros: 10 });
   const env = await boot(versions, ask, 'openai');

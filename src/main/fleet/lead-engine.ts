@@ -2312,7 +2312,7 @@ export class LeadEngine {
     // With every model resting, the lead's own is simply asked again.
     for (const next of awake.length ? awake : [use]) {
       try {
-        const text = await this.#askOne(run, kind, task, messages, next);
+        const text = await this.#askOne(run, kind, task, messages, next, mayHaveCost);
         if (kind !== 'review') this.#speaks(run, use, next);
         return text;
       } catch (error) {
@@ -2340,7 +2340,7 @@ export class LeadEngine {
   }
 
   /** One lead request, inside the run's cap. Throws `Unsent` when nothing was sent or billed. A paid reply with no price ends the run, because the cap could not hold. */
-  async #askOne(run: LeadRun, kind: LeadCostKind, task: number, messages: LeadMessage[], use: LeadModel) {
+  async #askOne(run: LeadRun, kind: LeadCostKind, task: number, messages: LeadMessage[], use: LeadModel, keepEarlier: boolean) {
     const free = this.#free(run);
     const paid = !isLocalProvider(use.provider), billed = !staysHere(run, use);
     if (paid && free <= 0) throw new Unaffordable('The spending cap is used up.');
@@ -2354,7 +2354,9 @@ export class LeadEngine {
     if (open) {
       run.open = [...run.open ?? [], open];
       // The review of the whole result is never sent again, so there is nothing to ask the owner about.
-      if (task || kind === 'plan') run.sent = [...run.sent?.filter(item => item.task !== call.task) ?? [], call];
+      // A later candidate may be refused without a bill. Until the enclosing step finishes, a restart
+      // must still know about the earlier attempts that might have cost money.
+      if (task || kind === 'plan') run.sent = [...run.sent?.filter(item => item.task !== call.task || keepEarlier && item.kind === kind) ?? [], call];
     }
     const settled = () => { run.asking -= held; run.open = run.open?.filter(item => item !== open); };
     let reply: LeadReply, sent = false;
