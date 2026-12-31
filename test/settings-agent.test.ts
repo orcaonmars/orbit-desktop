@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { decodeHistory, defaultData } from '../src/main/history-codec';
-import { SettingsAgent, readProposal, type SettingsAgentHost } from '../src/main/settings-agent';
+import { guardSettingsDispatch, SettingsAgent, readProposal, type SettingsAgentHost } from '../src/main/settings-agent';
 import { agentModels, autoAllows, checkSetting, describeSettings, highestRisk, isSettingId, mayCost, onThisPc, readSetting, savedSettingsAgent, settingIds, settingRisk, type SettingId, type SettingValue } from '../src/settings-agent';
 import { presets, type AppData, type Connection } from '../src/shared';
 
@@ -10,7 +10,7 @@ const paid: Connection = { id: 'id-paid', kind: 'openrouter', name: 'My OpenRout
 const free: Connection = { ...paid, id: 'id-free', name: 'Free one', model: 'maker/model:free' };
 const openai: Connection = { id: 'id-openai', kind: 'openai', name: 'OpenAI', url: presets.openai.url, model: 'gpt', keyMask: '••••1234' };
 
-function setup(answer: string | ((words: string) => string) = '{}', change: (data: AppData) => void = () => {}) {
+function setup(answer: string | ((words: string) => string) = '{}', change: (data: AppData) => void = () => {}, readCredential?: (connection: Connection) => Promise<string>) {
   const data = defaultData();
   data.connections = [local, ollama, paid, free, openai].map(item => ({ ...item }));
   data.activeConnection = local.id;
@@ -19,7 +19,7 @@ function setup(answer: string | ((words: string) => string) = '{}', change: (dat
   let now = 1_000_000, full = false;
   const persist = vi.fn(async () => {}), applied = vi.fn();
   const ask = vi.fn(async (_system: string, words: string) => typeof answer === 'string' ? answer : answer(words));
-  const host: SettingsAgentHost = { data: () => data, live: { fullAutonomy: { read: () => full, write: async value => { full = value; } } }, applied, persist, ask, changed: vi.fn(), now: () => now };
+  const host: SettingsAgentHost & { readCredential?: (connection: Connection) => Promise<string> } = { data: () => data, readCredential, live: { fullAutonomy: { read: () => full, write: async value => { full = value; } } }, applied, persist, ask, changed: vi.fn(), now: () => now };
   return { data, agent: new SettingsAgent(host), persist, applied, ask, wait: (ms: number) => { now += ms; }, full: () => full };
 }
 const change = (setting: string, value: unknown) => JSON.stringify({ changes: [{ setting, value }] });
@@ -132,6 +132,118 @@ describe('the request', () => {
     const { agent, ask } = setup();
     await expect(agent.ask('Use sk-or-v1-' + 'a1b2c3d4'.repeat(8), false)).rejects.toThrow('nothing was sent');
     expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('refuses a saved reply instruction or model label containing a recognizable secret before asking', async () => {
+    const key = 'sk-or-v1-' + 'a1b2c3d4'.repeat(8);
+    for (const set of [
+      (data: AppData) => { data.personal = { name: '', about: '', reply: 'Use ' + key }; },
+      (data: AppData) => { data.connections[0].name = 'r'.repeat(73) + key; },
+      (data: AppData) => { data.connections[0].model = 'Use Password: "synthetic phrase 714"'; },
+      (data: AppData) => { data.connections[0].name = 'sk-or-v1-' + '\u200b' + 'a1b2c3d4'.repeat(8); },
+    ]) {
+      const { agent, data, ask, persist } = setup('{"none":"models"}', set);
+      const before = structuredClone(data);
+      await expect(agent.ask('Light theme', false)).rejects.toThrow();
+      expect(ask).not.toHaveBeenCalled();
+      expect(persist).not.toHaveBeenCalled();
+      expect(data).toEqual(before);
+    }
+  });
+
+  it('rejects exact saved credentials and their configured server address in every free-text part of the request', async () => {
+    const key = 'opaque-test-credential-7142';
+    const address = 'https://private.example/v1';
+    const fakeRead = vi.fn(async () => key);
+    for (const privateText of [key, address]) {
+      for (const field of ['words', 'reply', 'name', 'model'] as const) {
+        const { agent, ask, persist } = setup('{"none":"models"}', data => {
+          data.connections[2].keyMask = '••••' + key.slice(-4);
+          data.connections[2].url = address;
+          if (field === 'reply') data.personal = { name: '', about: '', reply: privateText };
+          if (field === 'name') data.connections[0].name = privateText;
+          if (field === 'model') data.connections[0].model = privateText;
+        }, fakeRead);
+        await expect(agent.ask(field === 'words' ? privateText : 'Light theme', false)).rejects.toThrow();
+        expect(ask).not.toHaveBeenCalled();
+        expect(persist).not.toHaveBeenCalled();
+      }
+    }
+    expect(fakeRead).toHaveBeenCalled();
+  });
+
+  it('checks only candidate credentials and fails safely on a short or unavailable key', async () => {
+    const short = 'k-7142';
+    const shortRead = vi.fn(async () => short);
+    const { agent, ask } = setup('{"none":"models"}', data => { data.connections[2].keyMask = '••••'; }, shortRead);
+    await expect(agent.ask('Use ' + short, false)).rejects.toThrow('Nothing was sent');
+    expect(ask).not.toHaveBeenCalled();
+    expect(shortRead).toHaveBeenCalledTimes(1);
+    const masked = setup('{"none":"models"}', data => { data.personal = { name: '', about: '', reply: 'Use ••••9876' }; });
+    await expect(masked.agent.ask('Light theme', false)).rejects.toThrow('Nothing was sent');
+    expect(masked.ask).not.toHaveBeenCalled();
+    const collision = vi.fn(async (_connection: Connection) => 'private-value-9876');
+    const good = setup('{"none":"models"}', () => {}, collision);
+    await good.agent.ask('Version 9876', false);
+    expect(good.ask).toHaveBeenCalledTimes(1);
+    expect(collision.mock.calls.flat().map((item: Connection) => item.id)).toEqual([paid.id, free.id]);
+    const unavailable = setup('{"none":"models"}', () => {}, async () => { throw new Error('private details'); });
+    await expect(unavailable.agent.ask('Version 9876', false)).rejects.toThrow('Orbit couldn’t check your saved keys. Nothing was sent.');
+    expect(unavailable.ask).not.toHaveBeenCalled();
+  });
+
+  it('checks the actual dispatch key as well as the earlier catalog, including JSON escaping', () => {
+    const credential = 'opaque\\\"value';
+    expect(() => guardSettingsDispatch(JSON.stringify({ name: credential }), 'Light theme', credential)).toThrow('Nothing was sent');
+    expect(() => guardSettingsDispatch('{}', 'Use ' + credential, credential)).toThrow('Nothing was sent');
+    expect(() => guardSettingsDispatch('{}', 'Light theme', credential)).not.toThrow();
+  });
+
+  it('allows ordinary multiline instructions and keeps model references stable without unlocking unrelated keys', async () => {
+    const fakeRead = vi.fn(async () => 'an-unrelated-key');
+    const reply = 'Be concise.\nUse examples, and keep the formatting.';
+    const { agent, ask } = setup('{"none":"models"}', data => {
+      data.personal = { name: '', about: '', reply };
+      data.connections[0].name = 'Local reader';
+    }, fakeRead);
+    await agent.ask('Light theme', false);
+    expect(fakeRead).not.toHaveBeenCalled();
+    const system = ask.mock.calls[0][0];
+    const catalog = JSON.parse(system.split('\n').at(-1)!);
+    expect(catalog.settings.find((item: { setting: string }) => item.setting === 'replyStyle').now).toBe(reply);
+    expect(catalog.models[0]).toMatchObject({ ref: 'm1', name: 'Local reader', model: 'gemma' });
+    expect(catalog.models[2]).toMatchObject({ ref: 'm3', model: 'maker/model' });
+  });
+
+  it('rejects a model answer if the saved model aliases changed while it was waiting', async () => {
+    const { agent, data, ask, persist } = setup('', item => { item.settingsAgent!.auto = 'medium'; });
+    let answer = (_text: string) => {};
+    ask.mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+    const waiting = agent.ask('Use Ollama', false);
+    await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
+    [data.connections[1], data.connections[2]] = [data.connections[2], data.connections[1]];
+    answer(change('defaultModel', 'm2'));
+    await expect(waiting).rejects.toThrow('changed in the meantime');
+    expect(persist).not.toHaveBeenCalled();
+    expect(agent.status().proposal).toBeUndefined();
+    expect(data.activeConnection).toBe(local.id);
+  });
+
+  it('refuses the answer when just a provider address changes while the model is thinking', async () => {
+    const { agent, data, ask, persist } = setup('', item => {
+      item.connections[1] = { ...item.connections[1], kind: 'custom', url: 'https://original.example/v1' };
+      item.settingsAgent!.auto = 'medium';
+    });
+    let answer = (_text: string) => {};
+    ask.mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+    const waiting = agent.ask('Use the second saved model', false);
+    await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
+    data.connections[1].url = 'https://changed.example/v1';
+    answer(change('defaultModel', 'm2'));
+    await expect(waiting).rejects.toThrow('changed in the meantime');
+    expect(persist).not.toHaveBeenCalled();
+    expect(agent.status().proposal).toBeUndefined();
+    expect(data.activeConnection).toBe(local.id);
   });
 
   it('can’t be steered past the list by the name of a model', async () => {

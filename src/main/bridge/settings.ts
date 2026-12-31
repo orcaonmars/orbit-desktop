@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { AgentModel, SettingChange, SettingRisk, SettingsProposal, SettingValue } from '../../settings-agent';
-import { shareText } from '../../private-text';
+import { hideSecrets, shareText } from '../../private-text';
 import type { Connection } from '../../shared';
 import { phoneText } from './privacy';
 
@@ -31,6 +31,8 @@ export function settingsPhoneView(proposal: SettingsProposal, risk: SettingRisk,
   // Check the original values, not a shortened or already hidden copy. A field that cannot be shown in full cannot be approved.
   const privateFields = connections.flatMap(({ url, keyMask }) => {
     const fields = [url, keyMask ?? ''];
+    // An opaque saved key may not have any recognizable shape. Prefer PC review to sending a value containing its visible ending.
+    if (keyMask?.startsWith('••••') && keyMask.length === 8) fields.push(keyMask.slice(-4));
     try {
       const address = new URL(url);
       if (['http:', 'https:'].includes(address.protocol)) fields.push(address.origin);
@@ -38,7 +40,7 @@ export function settingsPhoneView(proposal: SettingsProposal, risk: SettingRisk,
     return fields.filter(Boolean).map(value => value.toLowerCase());
   });
   const clean = (value: SettingValue) => (Array.isArray(value) ? value : [value]).every(item => typeof item !== 'string' ||
-    phoneText(item) === item && shareText(item) === item && !/\[(?:hidden|path|email|pairing code)\]/i.test(item) &&
+    phoneText(item) === item && hideSecrets(item, true) === item && shareText(item) === item && !/\[(?:hidden|path|email|pairing code)\]/i.test(item) &&
     !privateFields.some(field => item.toLowerCase().includes(field)));
   const changes = proposal.changes.map(({ setting, before, after }) => ({ setting, ...keep(clean(before), { before }), ...keep(clean(after), { after }) }));
   const named = new Set(proposal.changes.filter(({ setting }) => ['defaultModel', 'modelOrder', 'relay'].includes(setting))

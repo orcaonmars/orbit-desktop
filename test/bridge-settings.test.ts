@@ -14,7 +14,7 @@ import { presets, type AppData } from '../src/shared';
 vi.mock('electron', () => ({ safeStorage: {} }));
 
 let data: AppData, agent: SettingsAgent, bridge: DeskBridge, phone: DeskClient, answer: object, now: number, full: boolean;
-let persist: () => Promise<void>, changed: Mock<() => void>, logged: { event: string }[];
+let persist: () => Promise<void>, changed: Mock<() => void>, asked: Mock<() => Promise<string>>, logged: { event: string }[];
 
 beforeEach(async () => {
   data = defaultData();
@@ -29,8 +29,9 @@ beforeEach(async () => {
   now = 1_000_000; full = false; logged = [];
   persist = async () => undefined;
   changed = vi.fn<() => void>();
+  asked = vi.fn(async () => JSON.stringify(answer));
   agent = new SettingsAgent({ data: () => data, live: { fullAutonomy: { read: () => full, write: async value => { full = value; } } }, applied: () => undefined,
-    persist: () => persist(), ask: async () => JSON.stringify(answer), changed, now: () => now });
+    persist: () => persist(), ask: asked, changed, now: () => now });
   const host = new PhoneHost({ name: () => 'Desktop', version: () => '1', allows: () => false, settings: agent } as unknown as HostDeps);
   bridge = new DeskBridge({ identity: generateKeyPair(), host, bind: '127.0.0.1', addresses: () => ['192.168.1.20'], log: entry => logged.push(entry),
     config: { ...defaultBridgeConfig(), enabled: true, approveSettings: true, port: 0 }, save: async () => undefined });
@@ -157,12 +158,20 @@ it('leaves out a value that looks like a key, and takes only a no for it', async
   const key = 'sk-or-v1-' + 'a1b2c3d4'.repeat(4);
   data.personal = { name: '', about: '', reply: 'Use ' + key };
   await hello();
-  await propose(['replyStyle', 'Be brief.']);
-  const view = (await get())!;
-  expect(view.changes).toEqual([{ setting: 'replyStyle', after: 'Be brief.' }]);
-  await expect(decide(view.id, true, true)).rejects.toMatchObject(denied);
-  data.connections[1].name = key;
+  // Even creating a proposal from a legacy private reply must stop before it leaves the PC.
+  await expect(propose(['replyStyle', 'Be brief.'])).rejects.toThrow('Nothing was sent');
+  expect(asked).not.toHaveBeenCalled();
+  expect(await get()).toBeUndefined();
+  // Keep the legacy view test too: any incomplete value can only be declined, not approved remotely.
+  const legacy = settingsPhoneView({ id: 'legacy-proposal', risk: 'low', expires: 200,
+    changes: [{ setting: 'replyStyle', before: data.personal.reply, after: 'Be brief.' }] }, 'low', [], data.connections);
+  expect(legacy.view.changes).toEqual([{ setting: 'replyStyle', after: 'Be brief.' }]);
+  expect(legacy.approvable).toBe(false);
+  await expect(decide(legacy.view.id, true, true)).rejects.toMatchObject(denied);
+  data.personal.reply = 'Be brief.';
   await propose(['defaultModel', 'm2']);
+  data.personal.reply = 'Use ' + key;
+  data.connections[1].name = key;
   const named = (await get())!;
   expect(named.models).toEqual([{ id: 'local', name: 'Reader', model: 'reader-7b', here: true, paid: false }, { id: 'paid' }]);
   await expect(decide(named.id, true, true)).rejects.toMatchObject(denied);
@@ -173,6 +182,7 @@ it('leaves out a value that looks like a key, and takes only a no for it', async
 it.each([
   'password is example982736',
   'hf_' + 'a1b2c3d4'.repeat(3),
+  'prefixsk-or-v1-' + 'a1b2c3d4'.repeat(3),
   'https://user:example982736@example.invalid/v1',
   '密钥：example982736',
   'C:\\private\\folder',
@@ -219,7 +229,7 @@ it('refuses an old model approval after only its endpoint changes', async () => 
   expect(data.activeConnection).toBe('paid');
 });
 
-it.each(['密钥：example982736', 'hf_' + 'a1b2c3d4'.repeat(3), 'https://server.example/v1', 'HTTPS://SERVER.EXAMPLE'])(
+it.each(['密钥：example982736', 'hf_' + 'a1b2c3d4'.repeat(3), 'https://server.example/v1', 'HTTPS://SERVER.EXAMPLE', 'opaque-example-credential-1234'])(
   'shows only a safe model reference when its current label is private: %s', async label => {
     Object.assign(data.connections[1], { kind: 'custom', url: 'https://server.example/v1' });
     await hello();

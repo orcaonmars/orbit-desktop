@@ -3,7 +3,7 @@ import { chatRelay, type RelayAccess } from './relay-chat';
 import { afterRelayEdit } from '../relay';
 import { transferNotes } from './relay-notes';
 import { RelayReviews } from './relay-reviews';
-import { SettingsAgent } from './settings-agent';
+import { guardSettingsDispatch, SettingsAgent } from './settings-agent';
 import { settingData } from '../settings-agent';
 import { approvalDeadline, deadline, readBudget, runBudget } from '../time-budget';
 import { bookmark, budgetConnection, canResume, checkpointWriter, closingReply, continuationPrompt, discardBookmark, joinContinuation, markBudgetReached, markStopped, recoverEach, recovery } from './reply-journal';
@@ -248,11 +248,15 @@ const settingsAgent = new SettingsAgent({
     if (['replyStyle', 'useMemory', 'defaultModel', 'modelOrder', 'relay'].includes(setting)) { photoReviews.invalidate(); relayReviews.invalidate(); }
   },
   persist,
+  readCredential: connection => fixtureMode ? Promise.resolve('fixture-credential') : storage.key(connection.id, providerBinding(connection)),
   async ask(system, words, signal) {
     if (fixtureMode) return fixtureSettingsAnswer(words);
-    const connection = state.connections.find(item => item.id === state.activeConnection);
-    if (!connection) throw new Error('Save a model in Settings first.');
+    const saved = state.connections.find(item => item.id === state.activeConnection);
+    if (!saved) throw new Error('Save a model in Settings first.');
+    const connection = { ...saved };
     const key = connection.keyMask ? await storage.key(connection.id, providerBinding(connection)) : undefined;
+    guardSettingsDispatch(system, words, key);
+    signal.throwIfAborted();
     let text = '';
     const reply = await streamChat({ ...connection, webSearch: false }, key, [{ id: '', role: 'user', status: 'done', text: words }], signal, delta => { text += delta; }, system);
     return text || reply.content || '';
