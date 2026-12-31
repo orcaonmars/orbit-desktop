@@ -420,7 +420,6 @@ export type NoticeSound = typeof noticeSounds[number];
 
 export interface AppData {
   relay?: import('./relay').RelayRoute;
-  settingsAgent?: import('./settings-agent').SettingsAgentState;
   lastSeenVersion?: string;
   quickAsk?: QuickOptions;
   quickAskNotice?: string;
@@ -464,6 +463,7 @@ export interface AppData {
   reduceMotion?: boolean;
   /** Let an installed Windows copy ask GitHub for newer releases. Missing until the owner answers; nothing is checked before a yes. */
   checkUpdates?: boolean;
+  settingsAgent?: import('./settings-agent').SettingsAgentState;
   /** Sent to the window, never saved: this copy can update itself, so Settings offers the choice. */
   updatable?: boolean;
   continuity?: ContinuitySettings;

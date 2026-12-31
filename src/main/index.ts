@@ -228,6 +228,11 @@ const relayReviews = new RelayReviews(review => {
   window.webContents.send('orbit:relayReview', review);
   return true;
 });
+let closingUploads = false;
+let state: AppData;
+let drafts: ComposerDrafts;
+let openedHistory: HistoryStartup | undefined;
+let whatsNewPending = false;
 const settingsAgent = new SettingsAgent({
   data: () => state,
   get live() {
@@ -254,11 +259,6 @@ const settingsAgent = new SettingsAgent({
   },
   changed: () => window?.webContents.send('orbit:settingsAgent', settingData(state)),
 });
-let closingUploads = false;
-let state: AppData;
-let drafts: ComposerDrafts;
-let openedHistory: HistoryStartup | undefined;
-let whatsNewPending = false;
 const quickWindow = new QuickWindow();
 const quickHotkey = new QuickRegistration(
   (key, action) => globalShortcut.register(key, action), key => globalShortcut.unregister(key),
