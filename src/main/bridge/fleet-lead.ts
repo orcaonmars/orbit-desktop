@@ -4,7 +4,7 @@ import { phoneText } from './privacy';
 import { ProtocolError } from './protocol';
 import type { LeadStarter } from './lead-start';
 
-export type LeadPhoneAction = 'approve' | 'decline' | 'stop' | 'continue' | 'assign' | 'raise' | 'apply' | 'send-back';
+export type LeadPhoneAction = 'approve' | 'decline' | 'stop' | 'continue' | 'assign' | 'raise' | 'apply' | 'send-back' | 'steer' | 'retry';
 
 /** What a phone may ask of the lead. There is no Full autonomy switch here, by design. */
 export interface LeadBridge extends Partial<Pick<LeadStarter, 'closing' | 'startShared'>> {
@@ -17,6 +17,10 @@ export interface LeadBridge extends Partial<Pick<LeadStarter, 'closing' | 'start
   raiseCap(task: number, raise: LeadRaise): Promise<void>;
   resume(): Promise<void>;
   stop(): Promise<void>;
+  /** Guide unfinished work, all of it or one task. */
+  steer?(note: string, task?: number): Promise<void>;
+  /** Go on with the unfinished tasks of a run that ended. */
+  retry?(note?: string): Promise<void>;
   /** The next four work only while the owner's setting lets a phone approve finished work. */
   review(): Promise<LeadApplyReview | 'applied'>;
   /** `allowed` is asked again right before the branch changes. */
@@ -94,6 +98,10 @@ export interface LeadPhoneView {
   /** The plan waits for review, but part of it was hidden or shortened here, so only the PC can approve it. */
   reviewOnPc?: true;
   branch?: string;
+  /** The owner's guidance so far, oldest first. Without `task` it is for all unfinished tasks. An older phone ignores it. */
+  notes?: { text: string; task?: number }[];
+  /** The run ended with unfinished tasks, and `retry` goes on with them. */
+  canRetry?: true;
   /** This phone may review, approve and send back the finished work. */
   canReview?: true;
   /** Paid work that was not finished when Orbit closed, as the PC names it before Continue. `spentUsd` is what the task's workers had already
@@ -146,6 +154,8 @@ export function leadPhoneView(run: LeadRunView, folder: string, picks = false, r
         ...(picks ? { role: task.role, model: task.model, ...(task.race ? { race: task.race, why: 'Several models do this task. One version is kept.' } : task.why ? { why: show(task.why, 160) } : {}), ...(task.switching === undefined ? {} : { switching: task.switching }),
           ...(task.raise === undefined ? {} : { raise: task.raise }), ...(task.capped ? { capped: { spentMicros: task.capped.spentMicros, capMicros: task.capped.capMicros, ...(task.capped.raise ? { raise: task.capped.raise } : {}) } } : {}), ...(estimate ? { estimateUsd: [estimate[0] / 1_000_000, estimate[1] / 1_000_000] as [number, number] } : {}) } : {}) };
     }),
+    // Part of what the plan was made from, so an approval covers it.
+    ...(run.notes ? { notes: run.notes.map(({ text, task }) => ({ text: show(text, 500), ...(task ? { task } : {}) })) } : {}),
     log: [],
   };
   // Decided before the log and problem text: only what the approval covers has to be complete.
@@ -155,6 +165,7 @@ export function leadPhoneView(run: LeadRunView, folder: string, picks = false, r
   }
   if (run.branch) view.branch = run.branch;
   if (review && run.phase === 'ready') view.canReview = true;
+  if (run.canRetry) view.canRetry = true;
   if (run.phase === 'ready' && run.check) view.check = run.check.state;
   if (run.undone) view.undone = true;
   if (run.unfinished) view.unfinished = run.unfinished.map(({ kind, task, provider, model, effort, paid, idle }) => ({ kind, ...(task ? { task } : {}), provider: presets[provider].label, model: show(model, 256), ...(effort ? { effort } : {}),
@@ -186,6 +197,10 @@ export async function actOnLead(lead: LeadBridge, folder: string, input: { run: 
       if (input.action === 'send-back') return await (input.file === undefined ? lead.sendBack(input.task!, input.note!, input.output === true) : lead.comment(input.file, input.line, input.note!));
       if (!await lead.apply(input.review!, allowed)) throw new ProtocolError('denied', reviewOff);
       return;
+    }
+    if (input.action === 'steer' || input.action === 'retry') {
+      if (!lead.steer || !lead.retry) throw new ProtocolError('unsupported', 'Update Orbit on the PC to guide this run.');
+      return await (input.action === 'steer' ? lead.steer(input.note!, input.task) : lead.retry(input.note));
     }
     if (input.action === 'continue') return await lead.resume();
     if (input.action === 'raise') return await lead.raiseCap(input.task!, input.raise!);

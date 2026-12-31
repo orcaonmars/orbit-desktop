@@ -3469,3 +3469,149 @@ it('starts a goal from a paired phone without Full autonomy, in the shared folde
   expect(env.run().id).not.toBe(old);
   await phase(env, 'plan-review');
 });
+
+/** What a worker was told to do and what the owner added since, as its model reads it. */
+const told = (request: TurnRequest) => request.system + '\n' + request.history.map(item => item.text).join('\n');
+
+it('passes the owner’s guidance to a busy worker, to later workers and to the reviewer, and one task’s note only to that task', async () => {
+  let release!: () => void;
+  const held = new Promise<void>(done => { release = done; });
+  const turns: { title: string; text: string }[] = [];
+  const env = await boot(async request => {
+    turns.push({ title: request.task.title, text: told(request) });
+    if (request.task.workspace && turns.length === 1) await held;
+    await write(request, 'new.md', request.task.title + '\n');
+  }, messages => ({ text: isPlan(messages) ? plan({ name: 'Add the column', folder: 'src' }, { name: 'Cover the column', folder: 'test', after: [1] }) : accept }));
+  await env.engine.start(input());
+  await phase(env, 'plan-review');
+  await expect(env.engine.steer('Use cents', undefined, 'owner')).rejects.toThrow(/different plan/);
+  await env.engine.approve(env.run().revision, 'owner');
+  await until(() => turns.length === 1);
+  for (const bad of ['', '  ', 'x'.repeat(leadLimits.steer + 1), 7]) await expect(env.engine.steer(bad, undefined, 'owner')).rejects.toThrow(/Write what/);
+  await expect(env.engine.steer('Use cents', 3, 'owner')).rejects.toThrow(/Choose a task/);
+  await env.engine.steer('Store amounts in cents', undefined, 'phone');
+  await env.engine.steer('Keep the old header', 1, 'owner');
+  release();
+  await phase(env, 'ready');
+  // The first worker said it was done before it had read either note, so it gets one more turn.
+  const first = turns.filter(turn => turn.title === turns[0].title), second = turns.filter(turn => turn.title !== turns[0].title);
+  expect(first).toHaveLength(2);
+  expect(first[1].text).toContain('Store amounts in cents');
+  expect(first[1].text).toContain('Keep the old header');
+  expect(second[0].text).toContain('Store amounts in cents');
+  expect(second[0].text).not.toContain('Keep the old header');
+  const reviews = env.asked.filter(isReview).map(messages => messages[1].content);
+  expect(reviews[0]).toContain('Keep the old header');
+  expect(reviews[1]).toContain('Store amounts in cents');
+  expect(reviews[1]).not.toContain('Keep the old header');
+  expect(env.run().notes).toEqual([{ text: 'Store amounts in cents' }, { text: 'Keep the old header', task: 1 }]);
+  expect(env.run().log.filter(entry => entry.kind === 'steered').map(({ by, task }) => [by, task])).toEqual([['phone', undefined], ['owner', 1]]);
+  await expect(env.engine.steer('Too late', undefined, 'owner')).rejects.toThrow(/No work is under way/);
+}, 60_000);
+
+it('keeps guidance over a restart and gives it to the worker that starts again', async () => {
+  let env = await boot(() => new Promise(() => {}), messages => ({ text: isPlan(messages) ? plan({ name: 'Add the column', folder: 'src' }) : accept }));
+  await begin(env);
+  await until(() => states(env)[0] === 'running');
+  await env.engine.steer('Store amounts in cents', undefined, 'owner');
+  open.splice(open.indexOf(env), 1);
+  await quit(env);
+  const seen: string[] = [];
+  env = await boot(async request => { seen.push(told(request)); await write(request, 'new.md', 'x\n'); }, () => ({ text: accept }));
+  await phase(env, 'interrupted');
+  expect(env.run().notes).toEqual([{ text: 'Store amounts in cents' }]);
+  await env.engine.resume('owner');
+  await phase(env, 'ready');
+  expect(seen[0]).toContain('Store amounts in cents');
+}, 60_000);
+
+it('tries failed and skipped tasks again on top of the accepted work, which is not paid for twice', async () => {
+  let broken = true;
+  const turns: string[] = [];
+  const env = await boot(async request => {
+    turns.push(request.task.goal);
+    if (broken && request.task.goal.includes('Work only inside test')) return { text: '', tokens: 0 };
+    await write(request, 'new.md', 'x\n');
+  }, messages => ({ text: isPlan(messages) ? plan({ name: 'Add the column', folder: 'src' }, { name: 'Cover the column', folder: 'test' }, { name: 'Describe it', folder: 'docs', after: [2] }) : accept }));
+  await begin(env);
+  await until(() => ['ready', 'failed'].includes(env.run().phase));
+  expect(states(env)).toEqual(['done', 'failed', 'skipped']);
+  expect(env.run().canRetry).toBe(true);
+  const { candidate, branch } = env.run(), count = (scope: string) => turns.filter(goal => goal.includes('Work only inside ' + scope)).length;
+  const source = count('src');
+  broken = false;
+  await env.engine.retry('Use the new test runner', 'phone');
+  await phase(env, 'ready');
+  expect(states(env)).toEqual(['done', 'done', 'done']);
+  expect(count('src')).toBe(source);
+  expect(turns.at(-1)).toContain('Use the new test runner');
+  expect(env.run()).not.toHaveProperty('canRetry');
+  expect(env.run().branch).toBe(branch);
+  await until(() => git('rev-parse', branch!) === env.run().candidate);
+  expect(() => git('merge-base', '--is-ancestor', candidate!, env.run().candidate!)).not.toThrow();
+  expect(env.run().log.find(entry => entry.kind === 'tried-again')).toMatchObject({ by: 'phone', detail: 'Use the new test runner' });
+  await expect(env.engine.retry(undefined, 'owner')).rejects.toThrow(/no unfinished work/);
+}, 120_000);
+
+it('goes back to the finished result when trying again is stopped, and can try once more', async () => {
+  let mode: 'fail' | 'hang' | 'work' = 'fail';
+  const env = await boot(async request => {
+    if (request.task.goal.includes('Work only inside test')) {
+      if (mode === 'fail') return { text: '', tokens: 0 };
+      if (mode === 'hang') await new Promise(done => request.signal?.addEventListener('abort', done, { once: true }));
+    }
+    await write(request, 'new.md', 'x\n');
+  }, messages => ({ text: isPlan(messages) ? apart : accept }));
+  await begin(env);
+  await phase(env, 'ready');
+  const { candidate } = env.run();
+  mode = 'hang';
+  await env.engine.retry(undefined, 'owner');
+  await until(() => states(env)[1] === 'running');
+  await env.engine.stop('owner');
+  expect(env.run()).toMatchObject({ phase: 'ready', candidate, canRetry: true });
+  expect(await env.engine.review()).toMatchObject({ files: [{ path: 'src/new.md' }] });
+  mode = 'work';
+  await env.engine.retry(undefined, 'owner');
+  await phase(env, 'ready');
+  expect(states(env)).toEqual(['done', 'done']);
+}, 120_000);
+
+it('goes on after Stop, and plans again when no plan was approved yet', async () => {
+  let hang = true;
+  const env = await boot(async request => {
+    if (hang) await new Promise(done => request.signal?.addEventListener('abort', done, { once: true }));
+    await write(request, 'new.md', 'x\n');
+  }, messages => ({ text: isPlan(messages) ? apart : accept }));
+  await env.engine.start(input());
+  await phase(env, 'plan-review');
+  await env.engine.decline(env.run().revision, 'owner');
+  expect(env.run()).toMatchObject({ phase: 'stopped', canRetry: true });
+  await env.engine.retry('Keep it small', 'phone');
+  await phase(env, 'plan-review');
+  expect(env.asked.at(-1)!.map(item => item.content).join('\n')).toContain('Keep it small');
+  await env.engine.approve(env.run().revision, 'owner');
+  await until(() => states(env).includes('running'));
+  await env.engine.stop('owner');
+  expect(env.run()).toMatchObject({ phase: 'stopped', canRetry: true });
+  hang = false;
+  await env.engine.retry(undefined, 'owner');
+  await phase(env, 'ready');
+  expect(states(env)).toEqual(['done', 'done']);
+}, 120_000);
+
+it('leaves trying again to the PC when Orbit closed during a paid plan', async () => {
+  const env = await boot(async () => undefined, () => new Promise(() => {}), 'openai');
+  await env.engine.start(input({ provider: 'openai', model: 'gpt-5-mini' }));
+  await until(() => env.asked.length);
+  const text = await readFile(join(data, 'fleet-lead.json'), 'utf8');
+  open.splice(open.indexOf(env), 1);
+  env.fleet.dispose();
+  await writeFile(join(data, 'fleet-lead.json'), text);
+  const next = await boot(async () => undefined, () => ({ text: apart, costMicros: 10 }), 'openai');
+  expect(next.run()).toMatchObject({ phase: 'stopped', canRetry: true, unfinished: [{ kind: 'plan' }] });
+  await expect(next.engine.retry(undefined, 'phone')).rejects.toThrow(/billed a second time/);
+  await next.engine.retry(undefined, 'owner');
+  await phase(next, 'plan-review');
+  expect(next.asked).toHaveLength(1);
+});

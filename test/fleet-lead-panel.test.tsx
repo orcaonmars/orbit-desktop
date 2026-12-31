@@ -358,3 +358,24 @@ it('names the project of each copy and every branch that stays', () => {
   const html = renderToStaticMarkup(<ClosingQuestion closing={closing} busy={false} cancel={() => {}} confirm={() => {}}/>);
   expect(html).toMatch(/C:\\Kiosk<\/div>.*Add it.*D:\\copy.*orbit\/lead-1.*other projects stay too.*orbit\/lead-2/s);
 });
+
+it('offers guidance only while work is open, and lists what was sent', async () => {
+  const notes = [{ text: 'Use <b>cents</b>' }, { text: 'Keep the header', task: 2 }];
+  const html = render(run({ phase: 'running', revision: undefined, notes }));
+  expect(html).toContain('Guide the work');
+  expect(html).toContain('<option value="0" selected="">All unfinished tasks</option>');
+  expect(html).toContain('Use &lt;b&gt;cents&lt;/b&gt;');
+  expect(html).toMatch(/Task 2 · <bdi>Keep the header<\/bdi>/);
+  for (const phase of leadPhases.filter(item => item !== 'running' && item !== 'interrupted')) expect(render(run({ phase }))).not.toContain('Guide the work');
+  const done = run().tasks.map(task => ({ ...task, state: 'done' as const }));
+  expect(render(run({ phase: 'running', tasks: done }))).not.toContain('Guide the work');
+  await language('zh-CN');
+  expect(render(run({ phase: 'running', notes }))).toContain('指引工作');
+});
+
+it('says what trying again keeps and that it counts toward the cap', () => {
+  const failed = run().tasks.map((task, index) => ({ ...task, state: index ? 'skipped' as const : 'failed' as const }));
+  expect(render(run({ phase: 'failed', tasks: failed }))).not.toContain('Try unfinished work again');
+  expect(render(run({ phase: 'failed', tasks: failed, canRetry: true, approval: { by: 'owner', at: 1 } }))).toMatch(/Finished tasks stay and aren’t paid for again\..*same cap.*Try unfinished work again/s);
+  expect(render(run({ phase: 'failed', tasks: [], canRetry: true }))).toContain('The lead makes a new plan for the same goal.');
+});
