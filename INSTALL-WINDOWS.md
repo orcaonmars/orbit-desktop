@@ -3,7 +3,7 @@
 Orbit Desktop 0.3.0 is a Windows x64 app. The downloads are not signed yet, so Windows may warn before they run.
 
 1. Get `Orbit-Setup-0.3.0-x64.exe` (per-user install) or `Orbit-Portable-0.3.0-x64.zip` (no install). Check the SHA-256 hash against `SHA256SUMS.txt` from the same download.
-2. To install, open the installer as your normal Windows user and choose **Yes** to install for your account. For no install, extract the ZIP to a folder you own, such as `Documents\Orbit`, and open `Orbit.exe` in it. On a managed PC, ask the administrator if Windows blocks the file.
+2. To install, open the installer as your normal Windows user and choose **Yes** to install for your account. For no install, extract the ZIP to a folder you own, such as `Documents\Orbit`, and open `Orbit.exe` in it. If Windows or an antivirus warns, [check the file first](docs/FAQ.md). On a managed PC, ask the administrator.
 3. Open **Orbit** from the Start menu, or `Orbit.exe` in the extracted folder. Choose your provider under **Model setup**, select a model, and run the test message. To use a local service, start LM Studio or Ollama first and load a model there.
 
 ![Model setup in the dark theme](docs/screenshots/dark/setup.png)
