@@ -26,17 +26,3 @@ export class DriveTimer {
     return { stages: { ...this.stages }, total: this.now() - this.started, completed };
   }
 }
-
-export function decodeNativeTiming(value: unknown): NativeTiming | undefined {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid Drive receipt.');
-  const result = value as Record<string, unknown>;
-  if (result.executed !== true) throw new Error('Invalid Drive receipt.');
-  if (Object.keys(result).length === 1) return undefined;
-  const ms = (number: unknown): number => {
-    if (typeof number !== 'number' || !Number.isSafeInteger(number) || number < 0 || number > 35_000)
-      throw new Error('Invalid Drive receipt.');
-    return number;
-  };
-  if (Object.keys(result).length !== 3) throw new Error('Invalid Drive receipt.');
-  return { reviewMs: ms(result.reviewMs), actionMs: ms(result.actionMs) };
-}

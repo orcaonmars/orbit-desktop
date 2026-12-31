@@ -1,20 +1,22 @@
 import { helperPath } from '../helper-path';
-import { createHash } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import { execFile, spawn } from 'node:child_process';
-import { driveKinds, isEditor, type DriveApps, type DriveKind } from '../../drive-types';
+import { isEditor, type DriveApps, type DriveKind } from '../../drive-types';
 import { appAllowed, neverDriven } from './apps';
 import { instructs } from './consequence';
 import { reviewFullAuto } from './full-auto';
 import { onFloor, review, reviewSemantic } from './gate';
 import { guideTargets, type GuideMark } from './guide';
-import { driveLimits, privateText, type Action } from './planner';
+import { privateText, type Action } from './planner';
 import type { PictureSize, PictureView } from './pointing';
-import { decodeNativeTiming } from './timing';
+import type { NativeTiming } from './timing';
 import type { Level } from './gate';
 import { stricterLevel } from './decision-review';
 import { nativeLanguage } from '../native-text';
 import { frameColor } from './frame';
-import { WindowObservations, type FrameChange } from './markedFrames';
+import { pngEnvelope, WindowObservations, type FrameChange } from './markedFrames';
+import { DriveWireReader, type HelperRecord, type WireFrame } from './wire-v2';
+import { DriveWireSession } from './wire-session';
 
 export interface Control {
   id: number;
@@ -56,9 +58,8 @@ export function cleanLabel(raw: string) {
   return text.length > 60 ? text.slice(0, 59).trimEnd() + '…' : text;
 }
 
-/** The most a picture may be. The masked overview is far smaller than a picture of the window. */
-const overview = { characters: 512_000, edge: 800 }, pictured = { characters: 4_000_000, edge: 1920 };
-const whole = (value: unknown, least: number): value is number => Number.isSafeInteger(value) && value as number >= least && value as number <= 65536;
+/** The longest side of the masked overview. A picture of the window itself may be as large as was asked for. */
+const overviewEdge = 800;
 
 function appName(value: unknown) {
   return typeof value === 'string' && /^[\p{L}\p{N} _.()&+-]{1,60}$/u.test(value) ? value : undefined;
@@ -72,7 +73,7 @@ export class ScreenReader {
   private previous?: string;
 
   identify(raw: unknown, apps: DriveApps) {
-    if (!raw || typeof raw !== 'object' || Object.keys(raw).length !== 2) throw invalid();
+    if (!raw || typeof raw !== 'object') throw invalid();
     const record = raw as Record<string, unknown>;
     const app = appName(record.app), exe = appName(record.exe);
     if (!app || !exe || !/\.exe$/i.test(exe)) throw invalid();
@@ -80,27 +81,20 @@ export class ScreenReader {
     return { app, exe };
   }
 
-  decode(raw: unknown, vision: boolean | PictureSize): Reading {
-    if (!raw || typeof raw !== 'object') throw invalid();
-    const { app, exe, items, png, view, autoContext } = raw as Record<string, unknown>;
-    const real = typeof vision === 'object', most = real ? pictured : overview;
-    const contextSignal = Object.hasOwn(raw, 'autoContext');
-    const name = appName(app), file = appName(exe);
-    const fields = ['app', 'exe', 'items', 'png', ...(real ? ['view'] : []), ...(contextSignal ? ['autoContext'] : [])];
-    if (Object.keys(raw).length !== fields.length || !fields.every(key => Object.hasOwn(raw, key))
-        || (contextSignal && (real || typeof autoContext !== 'boolean')) || !name || !file || !/\.exe$/i.test(file)
-        || (neverDriven as readonly string[]).includes(file.toLowerCase().replace(/\.exe$/, ''))
-        || !Array.isArray(items) || !items.length || items.length > driveLimits.controls
-        || typeof png !== 'string' || png.length > most.characters) throw invalid();
+  /** One frame that passed the wire checks, for the program that the helper named just before it. */
+  decode(frame: WireFrame, image: Buffer, { app, exe }: { app: string; exe: string }, vision: boolean | PictureSize): Reading {
+    const real = typeof vision === 'object';
+    if (frame.encoding !== (vision ? 'png' : 'none') || frame.bytes !== image.length || !frame.controls.length || (frame.auto && real)
+        || (vision && Math.max(frame.width, frame.height) > (real ? vision.edge : overviewEdge))
+        || (neverDriven as readonly string[]).includes(exe.toLowerCase().replace(/\.exe$/, ''))) throw invalid();
+    if (vision) pngEnvelope(image, frame.width, frame.height);
+    // The wire has only places in the frame. Orbit's own windows and the step list need them on the desktop.
+    const across = frame.place.w / frame.width, down = frame.place.h / frame.height;
     let spoken = false as boolean;
-    const controls = items.map((item, index): Control => {
-      if (!item || typeof item !== 'object') throw invalid();
-      const { kind, label, x, y, width, height, focused, hidden = false } = item;
-      if (Object.keys(item).length !== (Object.hasOwn(item, 'hidden') ? 8 : 7) || typeof hidden !== 'boolean' || typeof focused !== 'boolean' || typeof label !== 'string' || label.length > 120
-          || !(driveKinds as readonly string[]).includes(kind)
-          || ![x, y, width, height].every(v => Number.isSafeInteger(v) && Math.abs(v) <= 65536)
-          || width < 6 || height < 6) throw invalid();
-      const control: Control = { id: index + 1, kind, label: '', x, y, width, height, focused };
+    const controls = frame.controls.map(({ id, kind, label, focused, guarded, hidden, ...box }, index): Control => {
+      if (id !== index + 1) throw invalid();
+      const x = frame.place.x + Math.round(box.x * across), y = frame.place.y + Math.round(box.y * down);
+      const control: Control = { id, kind, label: '', x, y, width: Math.max(1, Math.round(box.w * across)), height: Math.max(1, Math.round(box.h * down)), focused };
       const text = cleanLabel(label);
       // Text fields and documents keep only a short, plain name such as "Search". Their contents are never read.
       if (isEditor({ kind })) {
@@ -119,27 +113,19 @@ export class ScreenReader {
         control.label = kind;
         control.hidden = true;
       }
-      if (!control.hidden && onFloor(kind, label)) control.guarded = true;
+      if (!control.hidden && (guarded || onFloor(kind, label))) control.guarded = true;
       return control;
     });
-    const found = { app: name, exe: file, controls, ...(spoken && { instructs: true as const }),
-      ...(autoContext === true && { autoContext: true as const }) };
-    if (!vision && png === '') return found;
-    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(png)) throw invalid();
-    const image = Buffer.from(png, 'base64');
-    if (image.length < 24 || image.toString('hex', 0, 8) !== '89504e470d0a1a0a'
-        || [16, 20].some(i => !image.readUInt32BE(i) || image.readUInt32BE(i) > most.edge)) throw invalid();
+    const found = { app, exe, controls, ...(spoken && { instructs: true as const }), ...(frame.auto && { autoContext: true as const }) };
+    if (!vision) return found;
     if (real) {
-      if (!view || typeof view !== 'object' || Object.keys(view).length !== 4) throw invalid();
-      const { x, y, width, height } = view as Record<string, unknown>;
-      if (!whole(x, -65536) || !whole(y, -65536) || !whole(width, 1) || !whole(height, 1)) throw invalid();
-      return { ...found, frame: image,
-        view: { x, y, width, height, pictureWidth: image.readUInt32BE(16), pictureHeight: image.readUInt32BE(20) } };
+      const { x, y, w, h } = frame.place;
+      return { ...found, frame: image, view: { x, y, width: w, height: h, pictureWidth: frame.width, pictureHeight: frame.height } };
     }
     const hash = createHash('sha256').update(image).digest('hex');
-    const frame = vision && hash !== this.previous ? image : undefined;
-    if (vision) this.previous = hash;
-    return { ...found, frame };
+    const changed = hash !== this.previous;
+    this.previous = hash;
+    return { ...found, frame: changed ? image : undefined };
   }
 }
 
@@ -169,15 +155,21 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
   });
   const reader = new ScreenReader();
   const observations = new WindowObservations();
-  let buffer = '';
-  let pending: { resolve(value: unknown): void; reject(error: Error): void } | undefined;
+  const wire = new DriveWireSession(), session = randomInt(1, 0x7fffffff);
+  let sent = 0, stepId = 0;
+  let pending: { resolve(value: { record: HelperRecord; body: Buffer }): void; reject(error: Error): void } | undefined;
   let timeout: NodeJS.Timeout;
   let closed = false;
   let paused = false;
   let pauseTimeout: NodeJS.Timeout | undefined;
-  let current: Reading | undefined;
+  let current: { reading: Reading; frame: number } | undefined;
   // The reading behind the step that just ran, until something else is asked of the helper.
-  let settled: Reading | undefined;
+  let settled: typeof current;
+  function send(type: string, fields: object = {}) {
+    const record = { v: 2, session, seq: ++sent, type, ...fields };
+    wire.accept(record, 'app');
+    child.stdin.write(JSON.stringify(record) + '\n');
+  }
   function close() {
     if (closed) return;
     closed = true;
@@ -186,11 +178,11 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
     signal.removeEventListener('abort', close);
     current = settled = undefined;
     clearTimeout(pauseTimeout);
+    wire.close();
     child.kill();
     hear(false);
     pending?.reject(invalid());
     pending = undefined;
-    buffer = '';
   }
   // Nothing is read before Windows says that it hears.
   let hear: (heard: boolean) => void = () => {};
@@ -204,46 +196,45 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
   }
   child.on('error', lost).on('exit', lost);
   child.stdin.on('error', lost);
-  child.stdout.on('error', lost).setEncoding('utf8').on('data', (chunk: string) => {
-    buffer += chunk;
-    if (buffer.length > 5_500_000) return lost();
-    while (!closed && buffer.includes('\n')) {
-      const end = buffer.indexOf('\n');
-      try {
-        const reply = JSON.parse(buffer.slice(0, end));
-        buffer = buffer.slice(end + 1);
-        if (typeof reply?.listening === 'boolean') {
-          if (!listen || Object.keys(reply).length !== 1) return lost();
-          hear(reply.listening);
-          continue;
-        }
-        if (reply?.paused === true) {
-          if (preview || paused || Object.keys(reply).length !== 1) return lost();
-          clearTimeout(pauseTimeout);
-          clearTimeout(timeout);
-          paused = true;
-          observations.clear();
-          current = settled = undefined;
-          pending?.reject(invalid());
-          pending = undefined;
-          interrupt('pause');
-          continue;
-        }
-        if (!pending || reply?.error) return lost();
-        pending.resolve(reply);
-        pending = undefined;
-        clearTimeout(timeout);
-      } catch { return lost(); }
+  let heard = false;
+  const incoming = new DriveWireReader((record, body) => {
+    if (closed) return;
+    wire.accept(record, 'helper');
+    if (record.type === 'listening') {
+      if (!listen || preview || heard) throw invalid();
+      heard = true;
+      hear(record.heard);
+    } else if (record.type === 'paused') {
+      if (preview) throw invalid();
+      clearTimeout(pauseTimeout);
+      clearTimeout(timeout);
+      paused = true;
+      observations.clear();
+      current = settled = undefined;
+      pending?.reject(invalid());
+      pending = undefined;
+      interrupt('pause');
+    } else {
+      if (!pending) throw invalid();
+      clearTimeout(timeout);
+      pending.resolve({ record, body });
+      pending = undefined;
     }
   });
-  function request(line: string, ms: number) {
-    if (pending || closed || signal.aborted || paused !== (line === 'resume')) throw invalid();
-    return new Promise<unknown>((resolve, reject) => {
-      pending = { resolve, reject };
+  child.stdout.on('error', lost).on('data', (chunk: Buffer) => {
+    if (closed) return;
+    try { incoming.push(chunk); } catch { lost(); }
+  });
+  /** Sends one request and waits for its reply. The wire has already matched the reply's type, frame and step. */
+  function request<T extends HelperRecord['type']>(type: string, ms: number, fields?: object) {
+    if (pending || closed || signal.aborted || paused !== (type === 'resume')) throw invalid();
+    return new Promise<{ record: Extract<HelperRecord, { type: T }>; body: Buffer }>((resolve, reject) => {
+      pending = { resolve: resolve as (value: { record: HelperRecord; body: Buffer }) => void, reject };
       timeout = setTimeout(lost, ms);
-      child.stdin.write(line + '\n');
+      send(type, fields);
     });
   }
+  send('start');
   return {
     close,
     /** Whether "stop" can be said aloud. True at once if nobody asked for that. */
@@ -252,7 +243,7 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
     async identify() {
       current = settled = undefined;
       try {
-        const found = reader.identify(await request('identify', 10_000), apps());
+        const found = reader.identify((await request<'window'>('look', 10_000)).record, apps());
         if (closed || paused || signal.aborted) throw invalid();
         return found;
       } catch (error) {
@@ -266,12 +257,12 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
       current = undefined;
       observations.clear();
       pauseTimeout = setTimeout(lost, 2500);
-      child.stdin.write('pause\n');
+      send('pause');
     },
     async resume() {
       if (preview || !paused) throw invalid();
-      const reply = await request('resume', 5000);
-      if (closed || JSON.stringify(reply) !== '{"resumed":true}') { close(); throw invalid(); }
+      await request<'resumed'>('resume', 5000);
+      if (closed) throw invalid();
       paused = false;
     },
     /** `true` reads the masked overview. A size reads a picture of the window itself, with private parts blacked out. */
@@ -279,17 +270,18 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
       current = settled = undefined;
       if (dry === 'semantic' && vision) throw invalid();
       try {
-        const identity = reader.identify(await request('identify', 10_000), apps());
+        const identity = reader.identify((await request<'window'>('look', 10_000)).record, apps());
         if (closed || paused || signal.aborted) throw invalid();
         // Large windows such as web pages can take a few seconds to read twice.
-        const raw = await request(typeof vision === 'object' ? 'read-window ' + vision.edge + ' ' + vision.kilopixels
-          : vision ? 'read-image' : 'read', 20_000);
-        if (closed || paused) throw invalid();
-        current = reader.decode(raw, vision);
-        if (identity.app !== current.app || identity.exe !== current.exe || !appAllowed(current, apps())) throw invalid();
-        const change = observations.record(current);
-        if (change) current.change = change;
-        return current;
+        const { record, body } = await request<'frame'>('read', 20_000, typeof vision === 'object'
+          ? { picture: 'window', edge: vision.edge, kilopixels: vision.kilopixels } : { picture: vision ? 'overview' : 'none', edge: 0, kilopixels: 0 });
+        if (closed || paused || (record.auto && dry !== 'full')) throw invalid();
+        const reading = reader.decode(record, body, identity, vision);
+        if (!appAllowed(reading, apps())) throw invalid();
+        const change = observations.record(reading);
+        if (change) reading.change = change;
+        current = { reading, frame: record.frame };
+        return reading;
       } catch (error) {
         if (!paused) close();
         if (error instanceof RefusedWindow) throw error;
@@ -297,48 +289,39 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
       }
     },
     async point(marks: readonly GuideMark[]) {
-      if ((dry !== 'guide' && dry !== 'guide-voice') || !current || !appAllowed(current, apps())) throw invalid();
-      guideTargets(marks, current);
-      const line = 'point ' + marks.map(mark => mark.id + ':' + mark.shape).join(' ');
+      if ((dry !== 'guide' && dry !== 'guide-voice') || !current || !appAllowed(current.reading, apps())) throw invalid();
+      guideTargets(marks, current.reading);
+      const { frame } = current;
       current = undefined;
-      const result = await request(line, 20_000);
-      if (!closed && JSON.stringify(result) === '{"pointed":true}' && dry === 'guide') return;
-      if (!closed && dry === 'guide-voice' && result && typeof result === 'object' && Object.keys(result).length === 2) {
-        const reply = result as { pointed: unknown; voice: unknown };
-        if (reply.pointed === true && typeof reply.voice === 'boolean') return reply.voice;
-      }
-      close();
-      throw invalid();
+      const { record } = await request<'pointed'>('point', 20_000, { frame, marks: marks.map(mark => mark.id + ':' + mark.shape).join(' ') });
+      if (closed || (record.voice === 'off') !== (dry === 'guide')) { close(); throw invalid(); }
+      return record.voice === 'off' ? undefined : record.voice === 'spoken';
     },
     /** The same reading again if the window still has the same controls after a step, or undefined if it changed. */
     async again() {
       const last = settled;
       settled = undefined;
-      if (preview || dry === 'semantic' || !last || !appAllowed(last, apps())) throw invalid();
-      const reply = await request('again', 20_000);
-      try {
-        if (closed || paused || signal.aborted || !reply || typeof reply !== 'object' || Object.keys(reply).length !== 2) throw invalid();
-        const { same, focus } = reply as { same: unknown; focus: unknown };
-        if (typeof same !== 'boolean' || !Number.isSafeInteger(focus) || (focus as number) < 0 || (focus as number) > last.controls.length) throw invalid();
-        if (!same) return undefined;
-        current = { ...last, frame: undefined, change: undefined, controls: last.controls.map(item => ({ ...item, focused: item.id === focus })) };
-        return current;
-      } catch { close(); throw invalid(); }
+      if (preview || dry === 'semantic' || !last || !appAllowed(last.reading, apps())) throw invalid();
+      const { record: { same, focus } } = await request<'same'>('again', 20_000, { frame: last.frame });
+      if (closed || paused || signal.aborted || focus > last.reading.controls.length) { close(); throw invalid(); }
+      if (!same) return undefined;
+      const reading = { ...last.reading, frame: undefined, change: undefined, controls: last.reading.controls.map(item => ({ ...item, focused: item.id === focus })) };
+      current = { reading, frame: last.frame };
+      return reading;
     },
     /** Runs one step, or answers `changed` without input when the window no longer matches the reading. */
     async execute(action: Action, askEach: boolean, floor: Level = 'run') {
-      if (preview || !current || !appAllowed(current, apps()) || action.op === 'done') throw invalid();
-      const step = dry === 'semantic' ? reviewSemantic(current, action) : (dry === 'full' ? reviewFullAuto : review)(current, action, askEach);
+      if (preview || !current || !appAllowed(current.reading, apps()) || action.op === 'done') throw invalid();
+      const { reading, frame } = current;
+      const step = dry === 'semantic' ? reviewSemantic(reading, action) : (dry === 'full' ? reviewFullAuto : review)(reading, action, askEach);
       const acted = current;
       current = settled = undefined;
-      const result = await request({ run: 'auto ', count: 'count ', key: 'ask ' }[stricterLevel(step.level, floor)] + step.line, 35_000);
-      try {
-        if (closed || paused || signal.aborted) throw invalid();
-        if (JSON.stringify(result) === '{"changed":true}') return 'changed' as const;
-        const timing = decodeNativeTiming(result);
-        settled = acted;
-        return timing;
-      } catch { close(); throw invalid(); }
+      const { record } = await request<'result'>('step', 35_000, { frame, step: ++stepId, line: step.line, minimum: stricterLevel(step.level, floor) });
+      if (closed || paused || signal.aborted) { close(); throw invalid(); }
+      if (record.status === 'stale') return 'changed' as const;
+      if (record.status !== 'applied') { close(); throw invalid(); }
+      settled = acted;
+      return { reviewMs: record.reviewMs, actionMs: record.actionMs } satisfies NativeTiming;
     },
   };
 }
