@@ -14,6 +14,7 @@ import { presets, type AppData } from '../src/shared';
 vi.mock('electron', () => ({ safeStorage: {} }));
 
 let data: AppData, agent: SettingsAgent, bridge: DeskBridge, phone: DeskClient, answer: object, now: number, full: boolean;
+let host: PhoneHost;
 let persist: () => Promise<void>, changed: Mock<() => void>, asked: Mock<() => Promise<string>>, logged: { event: string }[];
 
 beforeEach(async () => {
@@ -32,7 +33,7 @@ beforeEach(async () => {
   asked = vi.fn(async () => JSON.stringify(answer));
   agent = new SettingsAgent({ data: () => data, live: { fullAutonomy: { read: () => full, write: async value => { full = value; } } }, applied: () => undefined,
     persist: () => persist(), ask: asked, changed, now: () => now });
-  const host = new PhoneHost({ name: () => 'Desktop', version: () => '1', allows: () => false, settings: agent } as unknown as HostDeps);
+  host = new PhoneHost({ name: () => 'Desktop', version: () => '1', allows: () => false, settings: agent } as unknown as HostDeps);
   bridge = new DeskBridge({ identity: generateKeyPair(), host, bind: '127.0.0.1', addresses: () => ['192.168.1.20'], log: entry => logged.push(entry),
     config: { ...defaultBridgeConfig(), enabled: true, approveSettings: true, port: 0 }, save: async () => undefined });
   await bridge.start();
@@ -60,6 +61,20 @@ it('is off by default, stays off in older files, and turns off at once', async (
   await expect(get()).rejects.toMatchObject(denied);
   await expect(decide(id, true)).rejects.toMatchObject(denied);
   expect([data.theme, agent.status().proposal !== undefined]).toEqual(['light', true]);
+});
+
+it('advertises settings answers and Fleet starts independently', async () => {
+  const start = vi.spyOn(host, 'canStartLead');
+  try {
+    for (const settings of [false, true]) for (const fleet of [false, true]) {
+      start.mockReturnValue(fleet);
+      await bridge.update({ approveSettings: settings });
+      const view = await hello();
+      expect(view.fleetReadPage).toBe(true);
+      expect(view.settingsApprovals).toBe(settings ? true : undefined);
+      expect(view.fleetLeadStart).toBe(fleet ? true : undefined);
+    }
+  } finally { start.mockRestore(); }
 });
 
 it('takes an exact answer and has no request that asks for a change or edits one', async () => {

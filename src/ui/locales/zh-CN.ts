@@ -752,7 +752,7 @@ const catalog = {
   "Pair a phone": "配对手机",
   "Pair your phone": "配对你的手机",
   "Paired phones": "已配对的手机",
-  "Paired phones can control text tasks and tasks in shared folders. New text tasks use your provider balance. Sensitive edits are allowed on this PC.": "已配对的手机可控制文本任务及共享文件夹中的任务。新文本任务会消耗服务额度。敏感修改仍需在这台电脑上允许。",
+  "Paired phones can control text tasks and tasks in shared folders, and start Fleet goals there. New work uses your provider balance. Sensitive edits are allowed on this PC.": "已配对的手机可控制文本任务及共享文件夹中的任务，并在其中发起 Fleet 目标。新任务会消耗服务额度。敏感修改仍需在这台电脑上允许。",
   "Pairing code": "配对码",
   "Paste a share code to import it.": "粘贴分享码即可导入。",
   "Paste keys here. Blank lines are ignored.": "在这里粘贴密钥。空行会被忽略。",
