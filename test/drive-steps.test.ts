@@ -94,7 +94,7 @@ function live(batches: Action[][], again: (Reading | undefined)[] = [], verify =
   const views: DriveView[] = [];
   const session = new DriveSession(() => port, next as never, undefined, view => views.push(structuredClone(view)), undefined, undefined, undefined, undefined, undefined, verify);
   session.enable(true);
-  const run = (mode = 'drive') => session.run({ mode, goal: 'Add one and one', vision: false }, local, vi.fn(), vi.fn());
+  const run = (mode = 'drive', vision = false) => session.run({ mode, goal: 'Add one and one', vision }, local, vi.fn(), vi.fn());
   return { port, next, views, session, run, signals, verify };
 }
 
@@ -174,6 +174,82 @@ it('stops before a fourth identical attempt even if two views cycle or coordinat
     expect(await pending).toMatch(/without visible progress.*Done before that: One/);
     expect(port.execute).toHaveBeenCalledTimes(6);
     expect(views.at(-1)?.state).toBe('stopped');
+  } finally { vi.useRealTimers(); }
+});
+
+it('bounds different accepted attempts when the same window never changes', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port, run, views, session } = live(Array.from({ length: 25 }, (_, i) => [click(i % 5 + 1)]));
+    const stable = { ...reading, controls: Array.from({ length: 5 }, (_, i) => button(i + 1, 'Number ' + (i + 1))) };
+    port.read.mockResolvedValue(stable);
+    // This attempt did not run; it must not use one of the unchanged-window receipts.
+    port.execute.mockResolvedValueOnce('changed');
+    const pending = run();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await pending).toContain('without visible progress');
+    expect(port.execute).toHaveBeenCalledTimes(13);
+    expect(session.lastRecord('settings')?.actions).toHaveLength(12);
+    expect(views.at(-1)?.state).toBe('stopped');
+    expect(session.available).toBe(true);
+  } finally { vi.useRealTimers(); }
+});
+
+it('starts a fresh attempt window after a real visible change, even with different alternating steps', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port, run } = live(Array.from({ length: 24 }, (_, i) => [click(i % 5 + 1)]));
+    const choices = Array.from({ length: 5 }, (_, i) => button(i + 1, 'Number ' + (i + 1)));
+    let count = 0;
+    port.read.mockImplementation(async () => ({
+      ...reading, controls: [...choices, button(6, ++count <= 12 ? 'Overview' : 'Details')],
+    }));
+    const pending = run();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await pending).toContain('after 24 steps');
+    expect(port.execute).toHaveBeenCalledTimes(24);
+  } finally { vi.useRealTimers(); }
+});
+
+it('checks new pixels before declaring a stall halfway through a visually planned batch', async () => {
+  vi.useFakeTimers();
+  try {
+    const cycle = Array.from({ length: 12 }, (_, i) => click(i % 5 + 1));
+    const { port, run } = live([cycle.slice(0, 6), cycle.slice(6, 11), [cycle[11], click(5)], [click(4)]]);
+    const stable = { ...reading, controls: Array.from({ length: 5 }, (_, i) => button(i + 1, 'Number ' + (i + 1))) };
+    let frame = 0, changed = false;
+    port.read.mockImplementation(async () => {
+      frame++;
+      if (!changed && port.execute.mock.calls.length === 12) {
+        changed = true;
+        return { ...stable, change: { frame, previous: frame - 1, imageChanged: true, sizeChanged: false,
+          added: [], removed: [], updated: [] } };
+      }
+      return stable;
+    });
+    // The helper checks controls and focus between batch lines but has no newer pixels.
+    port.again.mockResolvedValue(stable);
+    const pending = run('drive', true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await pending).toContain('after 13 steps');
+    expect(changed).toBe(true);
+    expect(port.execute.mock.calls.map(([step]) => step.id)).toEqual([...cycle.map(step => 'id' in step && step.id), 4]);
+  } finally { vi.useRealTimers(); }
+});
+
+it('stops an unchanged visual batch after checking a fresh window, without running the stale action', async () => {
+  vi.useFakeTimers();
+  try {
+    const cycle = Array.from({ length: 12 }, (_, i) => click(i % 5 + 1));
+    const { port, run } = live([cycle.slice(0, 6), cycle.slice(6, 11), [cycle[11], click(5)], [click(4)]]);
+    const stable = { ...reading, controls: Array.from({ length: 5 }, (_, i) => button(i + 1, 'Number ' + (i + 1))) };
+    port.read.mockResolvedValue(stable);
+    port.again.mockResolvedValue(stable);
+    const pending = run('drive', true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await pending).toContain('without visible progress');
+    expect(port.read).toHaveBeenCalledTimes(4);
+    expect(port.execute.mock.calls.map(([step]) => step.id)).toEqual(cycle.map(step => 'id' in step && step.id));
   } finally { vi.useRealTimers(); }
 });
 

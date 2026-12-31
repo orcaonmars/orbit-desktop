@@ -391,7 +391,12 @@ export class DriveSession {
                 : stoppedWithReceipt(nativeText('Drive stopped. The window did not confirm the requested result.'));
             }
             const fingerprint = stepFingerprint(action, reading);
-            if (stall.repeats(fingerprint)) return stoppedWithReceipt(nativeText('Drive stopped. The same step kept repeating without visible progress.'));
+            if (stall.repeats(fingerprint)) {
+              // A later batch line only rechecks controls and focus. Re-read the authorized picture
+              // before calling it unchanged; the stale proposed line must never run.
+              if (!first && vision && !reading.change) break;
+              return stoppedWithReceipt(nativeText('Drive stopped. Repeated attempts ran without visible progress.'));
+            }
             const direct = !completed.length && fastAction(goal, reading, []);
             question = consequence(action, reading);
             const model = process.env.ORBIT_DRIVE_REVIEW_MODEL;

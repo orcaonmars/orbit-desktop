@@ -49,7 +49,7 @@ export const chinese = new Map<string, string>([
   ['Drive stopped. No next step or result check arrived within 90 seconds.', '等待下一步或结果确认已超过 90 秒，Drive 已停止。'],
   ['Drive stopped at the {0}-minute limit.', '已达到 {0} 分钟的时限，Drive 已停止。'],
   ['Drive stopped. The window did not confirm the requested result.', 'Drive 已停止。当前窗口未显示任务已完成。'],
-  ['Drive stopped. The same step kept repeating without visible progress.', 'Drive 已停止。相同步骤反复执行，但窗口没有可见进展。'],
+  ['Drive stopped. Repeated attempts ran without visible progress.', 'Drive 已停止。多次尝试后，窗口仍没有可见进展。'],
   ['Done before that', '此前已完成'],
   ['Step {0}, {1} min left', '第 {0} 步，剩余 {1} 分钟'],
   ['Shows one step. Clicks and types nothing.', '只显示一步，不点击也不输入。'],

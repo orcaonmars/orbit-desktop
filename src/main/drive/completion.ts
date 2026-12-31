@@ -17,6 +17,9 @@ export function stepFingerprint(action: Action, reading: Reading) {
   return { state: digest(state), operation: digest(operation), change: reading.change };
 }
 
+// Stop an unchanged window even if the planner rotates between different actions.
+const unchangedAttempts = 12;
+
 export class StallCheck {
   private readonly recent: string[] = [];
   private state?: string;
@@ -28,11 +31,11 @@ export class StallCheck {
     if (state !== this.state || newPicture) this.recent.length = 0;
     this.state = state;
     if (change) this.frame = change.frame;
-    return this.recent.filter(item => item === operation).length >= 3;
+    return this.recent.length >= unchangedAttempts || this.recent.filter(item => item === operation).length >= 3;
   }
   accepted({ operation }: ReturnType<typeof stepFingerprint>) {
     this.recent.push(operation);
-    if (this.recent.length > 12) this.recent.shift();
+    if (this.recent.length > unchangedAttempts) this.recent.shift();
   }
   clear() { this.recent.length = 0; this.state = undefined; this.frame = undefined; }
 }
