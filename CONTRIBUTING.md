@@ -40,9 +40,7 @@ Link the issue, describe the before and after, and list the checks you ran.
 Use demo data for UI comparisons. Say which Windows or device checks still need
 a person. Wait for CI and investigate failures rather than rerunning until green.
 
-Orbit is licensed under [AGPL-3.0](LICENSE). Outside contributors agree to a short [CLA](CLA.md): you keep your
-copyright, and Orcaonmars may relicense your contribution. After you open a pull request, a comment asks you to
-reply with one sentence.
+Contributions are accepted under [AGPL-3.0](LICENSE), the same license as Orbit.
 
 A new blank issue can start with `Bug:`, `Feature:` or `Question:` to pick a label.
 The forms already label their reports. Unmarked titles are left for a maintainer.
