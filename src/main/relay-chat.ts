@@ -92,42 +92,47 @@ export function chatRelay(data: AppData, thread: Thread, selected: Connection, a
         // An automatic order must never leave the owner worse off: with nobody to switch to, the first model is simply asked.
         const insist = Boolean(chosen && reason && !offer && !asked);
         if (reason && !offer && !insist) throw failure;
-        asked = true;
-        if (offer) {
-          const before = assistant.text;
-          if (!chosen) {
-            run.pause(true);
-            let approved;
-            try { approved = await access.review(preview(offer, carry, content, Boolean(before)), signal); }
-            finally { run.pause(false); }
-            verify();
-            if (approved !== true) throw new Error('Sharing cancelled. Nothing was sent to the next model.');
-          }
-          if (assistant.text !== before || !turn.accept(offer, data.relay, data.connections)) throw changed();
-          target = offer.to;
-          switched = true;
-        }
         const before = assistant.text;
-        const key = await credential(target, data, access);
-        verify();
-        if (before !== assistant.text || !insist && access.waits.reason(target)) throw changed();
-        if (offer) {
-          const receipt: RelayReceipt = { from: offer.from.name, to: target.name, host: new URL(target.url).host,
-            model: target.model, carried: content.carried, full: content.full, cache: offer.cache, ...(chosen ? { auto: offer.reason } : {}) };
-          (assistant.relay ??= []).push(receipt);
-          assistant.model = target.model;
-          assistant.provider = target.name;
-          if (chosen) access.switched?.({ from: offer.from.name, to: target.name, model: target.model, reason: offer.reason }, receipt);
+        if (offer && !chosen) {
+          run.pause(true);
+          let approved;
+          try { approved = await access.review(preview(offer, carry, content, Boolean(before)), signal); }
+          finally { run.pause(false); }
+          verify();
+          if (approved !== true) throw new Error('Sharing cancelled. Nothing was sent to the next model.');
         }
+        const next = offer ? offer.to : target;
+        const key = await credential(next, data, access);
+        verify();
+        if (before !== assistant.text || !insist && access.waits.reason(next)) throw changed();
         const append = joinContinuation(before, run.text);
         let hidden = false;
         let active = true;
         const live = () => active && !signal.aborted;
-        // Only what a switch adds counts toward the day's amount. The first choice is the owner's own everyday model.
-        const paid = chosen && switched && relayTargetMayCost(target) ? access.spend?.hold(content.carried) : undefined;
         let counted: ReplyUsage | undefined;
-        let billed = true;
+        let dispatched = false;
+        let billed = false;
+        // The offer's affordability check was only a preview. Claim a paid switch after the last await,
+        // before accepting it or publishing its receipt. A loser can still use the next free model.
+        const needsReservation = chosen && offer && relayTargetMayCost(next);
+        const paid = needsReservation ? access.spend?.reserve(turn.auto?.dailyUsd, content.carried) : undefined;
+        if (needsReservation && !paid) {
+          turn.withdraw(offer);
+          continue;
+        }
         try {
+          if (offer) {
+            if (!turn.accept(offer, data.relay, data.connections)) throw changed();
+            target = next;
+            switched = true;
+            const receipt: RelayReceipt = { from: offer.from.name, to: target.name, host: new URL(target.url).host,
+              model: target.model, carried: content.carried, full: content.full, cache: offer.cache, ...(chosen ? { auto: offer.reason } : {}) };
+            (assistant.relay ??= []).push(receipt);
+            assistant.model = target.model;
+            assistant.provider = target.name;
+            if (chosen) access.switched?.({ from: offer.from.name, to: target.name, model: target.model, reason: offer.reason }, receipt);
+          }
+          asked = dispatched = billed = true;
           const result = await run.stream(switched ? { ...target } : { ...selected }, key,
             switched ? content.messages : primary, signal, value => { if (live()) append(value); }, system, undefined,
             value => { if (live()) { hidden = true; run.thinking(value); } }, undefined,
@@ -140,6 +145,7 @@ export function chatRelay(data: AppData, thread: Thread, selected: Connection, a
           return result;
         } catch (error) {
           active = false;
+          if (!dispatched) throw error;
           billed = mayBeBilled(target, error);
           signal.throwIfAborted();
           const refused = refusal(error, chosen);

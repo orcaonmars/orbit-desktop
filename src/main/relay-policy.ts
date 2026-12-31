@@ -163,6 +163,11 @@ export class RelayTurn {
     return this.pending;
   }
 
+  /** The spend may be taken by another chat during credential lookup. Re-offer from the last real destination. */
+  withdraw(offer: RelayOffer) {
+    if (this.pending === offer) this.pending = undefined;
+  }
+
   valid(input: unknown, saved: readonly Connection[]) {
     const route = relayRoute(input, saved);
     return !this.stopped && !!route && this.currentRoute(route);

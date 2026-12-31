@@ -113,12 +113,13 @@ describe('the day’s amount', () => {
     let saved: RelaySpent | undefined, now = new Date(2026, 5, 1, 23, 0).getTime();
     const spend = new RelaySpend(() => saved, value => { saved = value; }, () => now);
     expect(spend.affords(undefined, 1)).toBe(false);
-    const settle = spend.hold(40_000);
+    const settle = spend.reserve(1, 40_000)!;
+    expect(spend.reserve(1, 20_000)).toBeUndefined();
     expect(spend.affords(1, 20_000)).toBe(false);
     settle(0.5); settle(0.5);
     expect(spend.today).toBe(0.5);
     expect(spend.affords(1, 20_000)).toBe(true);
-    spend.hold(0)(0.5);
+    spend.reserve(1, 0)!(0.5);
     expect(spend.affords(1, 1)).toBe(false);
     now += 2 * 3_600_000;
     expect(saved?.day).toBe('2026-06-01');
@@ -154,7 +155,7 @@ function setup(connections: Connection[], auto: RelayAuto, ...replies: (Response
   const access: RelayAccess = { revision: new AbortController().signal, waits: new RelayCooldowns(), review, switched, read: async id => 'key-' + id,
     spend: new RelaySpend(() => data.relaySpent, value => { data.relaySpent = value; }) };
   const system = { text: defaultReplyStyle };
-  const send = () => respond(thread, connections[0], undefined, () => {},
+  const send = (chat = thread) => respond(chat, connections[0], undefined, () => {},
     { stream: streamChat, controller, data, save: async () => {}, prompt: async () => system.text }, { relay: access });
   const ask = (text: string) => { delete thread.nodes; thread.messages.push({ id: text, role: 'user', text }); return send(); };
   return { data, thread, access, review, switched, sent, send, ask, controller, system, last: () => thread.messages.at(-1)! };
@@ -213,6 +214,41 @@ describe('an automatic chat', () => {
     // The resting first model is asked again, because nothing else may be used.
     expect(app.sent.map(item => item.body.model)).toEqual(['text-A', 'text-A', 'text-B', 'text-A']);
     expect(app.last().status).toBe('done');
+  });
+
+  it('admits only one concurrent paid switch and leaves the free model available to the other chat', async () => {
+    const [first, paid, free] = [hosted('First'), hosted('Paid', { keyMask: 'masked' }), router('Free', 'example/model:free')];
+    const app = setup([first, paid, free], { dailyUsd: 0.1 }, done(), done());
+    app.thread.messages[0].text = 'An example question. '.repeat(600);
+    const second = structuredClone(app.thread);
+    second.id = 'second-chat';
+    app.data.threads.push(second);
+    app.access.waits.record(relayTarget(first)!, 'credits', 60_000, true);
+
+    // Keep the winner at credential lookup. Before the fix, the second chat also chose Paid
+    // before either one had reserved its share. The gate has no timers or network requests.
+    let firstRead!: () => void, secondRead!: () => void, open!: () => void;
+    const waiting = new Promise<void>(resolve => { firstRead = resolve; });
+    const bothRead = new Promise<void>(resolve => { secondRead = resolve; });
+    const gate = new Promise<void>(resolve => { open = resolve; });
+    let reads = 0;
+    app.access.read = async id => {
+      if (id === paid.id) {
+        if (++reads === 1) firstRead(); else secondRead();
+        await gate;
+      }
+      return 'test-key';
+    };
+    const one = app.send();
+    await Promise.race([waiting, one.then(() => { throw new Error('First chat finished before reading the paid key.'); })]);
+    const two = app.send(second);
+    try { await Promise.race([bothRead, two]); } finally { open(); }
+    await Promise.all([one, two]);
+
+    expect(app.sent.map(request => request.body.model).sort()).toEqual([free.model, paid.model].sort());
+    expect(app.last()).toMatchObject({ status: 'done', relay: [{ from: 'First', to: 'Paid' }] });
+    expect(second.messages.at(-1)).toMatchObject({ status: 'done', relay: [{ from: 'First', to: 'Free' }] });
+    expect(app.data.relaySpent?.usd).toBeCloseTo(60 * 20e-6 + 12 * 100e-6, 8);
   });
 
   it('goes straight to the next model while the first one rests, with a note each time', async () => {

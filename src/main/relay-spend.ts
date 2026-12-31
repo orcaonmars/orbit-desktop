@@ -41,7 +41,8 @@ export class RelaySpend {
   }
 
   /** Holds the request's own share until the returned function gets the real cost. It counts once. */
-  hold(sentTokens: number) {
+  reserve(dailyUsd: number | undefined, sentTokens: number) {
+    if (!this.affords(dailyUsd, sentTokens)) return;
     const held = this.#request(sentTokens);
     this.#held += held;
     let open = true;
