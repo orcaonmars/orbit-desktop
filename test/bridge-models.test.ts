@@ -78,6 +78,19 @@ describe('the models a phone may use', () => {
     expect(body.tools).toBeUndefined();
   });
 
+  it('keeps the PC awake for exactly as long as a reply runs, also when it fails', async () => {
+    let awake = 0, during = 0;
+    const stayAwake = () => { awake++; return () => { awake--; }; };
+    for (const fails of [false, true]) {
+      const stream = (async () => { during += awake; if (fails) throw new Error('stopped'); return { text: 'Hi' }; }) as never;
+      const write = await new PcModels({ probe, cloud, stream, stayAwake }).open(ask);
+      expect(awake).toBe(0);
+      await write(new AbortController().signal, () => {});
+      expect(awake).toBe(0);
+    }
+    expect(during).toBe(2);
+  });
+
   it('tells the phone why a reply failed, once, and nothing after a stop', async () => {
     const stop = new AbortController(), events: unknown[] = [];
     const failing = new PcModels({ probe, cloud, stream: async () => { throw new Error('LM Studio is running, but no model is loaded.'); } });

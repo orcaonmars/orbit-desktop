@@ -15,7 +15,7 @@ import { Grants, grantScope } from './grants';
 import { noTrust, trustOf, trustQuestion, withTrust, type Folder, type TrustLevel, type TrustMoment } from './folder-trust';
 import { hookFile, runHooks } from './hooks';
 import { actPlan, applyPlan, pageGuard, planChoice, type PlanChoice, stillCurrentPlan, taskHookTrust, taskToolInMode } from './task-policy';
-import { app, crashReporter, Notification, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Tray, nativeImage, nativeTheme, powerMonitor, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
+import { app, crashReporter, Notification, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Tray, nativeImage, nativeTheme, powerMonitor, powerSaveBlocker, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
 import { QuickRegistration, quickConflict, quickDefault, quickOptions, quickThread, snipConflict, snipOptions, type SnipKey } from '../quick-ask';
 import { chooseRegion, pickFailed } from './quick-snip/picker';
 import { QuickWindow } from './quick-window';
@@ -1679,7 +1679,10 @@ async function startBridge() {
     publish: (task, event) => bridge?.publish(task, event),
     inUse: () => pcInUse(powerMonitor),
     chats: chatSync,
-    models: new PcModels(),
+    models: new PcModels({ stayAwake: () => {
+      const id = powerSaveBlocker.start('prevent-app-suspension');
+      return () => { powerSaveBlocker.stop(id); };
+    } }),
     fleet: {
       tasks: () => requireFleet().snapshot().tasks,
       start: input => startPhoneFleet(input, Boolean(state.browsePages), task => requireFleet().createTask(task)),

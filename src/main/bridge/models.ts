@@ -20,6 +20,8 @@ export class PcModels implements ModelBridge {
     probe?: (kind: LocalProviderKind) => Promise<string[]>;
     cloud?: (kind: LocalProviderKind, model: string) => Promise<boolean>;
     stream?: typeof streamChat;
+    /** Keeps the PC from falling asleep until the returned call. The person asking is often away from it. */
+    stayAwake?: () => () => void;
   } = {}) {}
 
   async list(): Promise<PcModelList> {
@@ -46,6 +48,7 @@ export class PcModels implements ModelBridge {
     }
     const turns = messages.map((message): Message => ({ id: randomUUID(), role: message.role, text: message.text }));
     return async (signal: AbortSignal, tell: (event: PcModelEvent) => void) => {
+      const rest = this.deps.stayAwake?.();
       try {
         const reply = await (this.deps.stream ?? streamChat)(connection, undefined, turns, signal, delta => tell({ delta }), system, undefined, thinking => tell({ thinking }));
         if (signal.aborted) return;
@@ -53,7 +56,7 @@ export class PcModels implements ModelBridge {
       } catch (error) {
         // Stopped on the phone, or the phone is gone: nobody waits for an explanation.
         if (!signal.aborted) tell({ error: (error instanceof Error ? error.message : 'The model stopped. Check it on the PC.').slice(0, 300) });
-      }
+      } finally { rest?.(); }
     };
   }
 }

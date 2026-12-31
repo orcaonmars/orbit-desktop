@@ -26,7 +26,7 @@ changes and each file listing or preview on the PC.
 
 To chat on the phone with the models in LM Studio or Ollama on this PC, turn on **Let paired phones chat
 with these models**. The chat uses the encrypted pairing, so you don't open the model server to your network.
-The PC must be awake with Orbit and the model program open.
+The PC must be awake with Orbit and the model program open. It stays awake while a reply is being written, but the phone can't wake it.
 
 For a Fleet lead run, the phone can start a goal, approve or change the plan, raise a cap,
 answer and stop. A goal starts only in a folder you shared, with the models you last chose for
