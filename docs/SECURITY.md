@@ -144,6 +144,8 @@ are left out, and Orbit sends nothing if your words look like they hold a key.
 - The model can only name settings on the list. One unknown setting or wrong value refuses the whole answer.
 - Its own switch and level, keys, trusted folders, blocked commands, phone access and updates aren't on the list.
 - Orbit works out the risk from the change itself. The highest risk of all parts counts, and high risk always asks.
+- Automatic switching, a new or higher daily amount, and models outside this PC always ask, at every level. The card says when Orbit will use a new order without asking.
+  If that changes while the card waits, the answer no longer counts.
 - A request starts only in Orbit's focused main window. Chats, web pages, files, tools, workers and phones have no way to start one.
 - A paired phone can answer a waiting change only after you turn that on under Phone. It is off by default. The phone can't edit a change,
   high risk needs a second yes, and Full autonomy can't be turned on there. If the phone can't show a change in full, it can only decline it.

@@ -4,7 +4,7 @@ import { dateLocale, interfaceLanguage, message as uiText, type English } from '
 import { agentLimits, autoLevels, settingChoices, settingKind, type AgentModel, type AgentOutcome, type AutoLevel, type SettingChange, type SettingId, type SettingPlace, type SettingRisk,
   type SettingsAgentStatus, type SettingsProposal, type SettingValue } from '../settings-agent';
 import type { Reply } from '../shared';
-import { maxRelayTargets } from '../relay';
+import { maxRelayTargets, relayDailyUsd } from '../relay';
 import { ApprovalActions } from './approval-actions';
 import { ErrorNote } from './error-note';
 import { Icon } from './visuals';
@@ -16,6 +16,7 @@ const names: Record<SettingId, English> = {
   theme: en.theme, accent: en.accent, readingFont: en.reading_font, zoom: en.text_size, noticeSound: en.notice_sound, reduceMotion: en.reduce_motion, showThinking: en.show_thinking,
   followUps: en.suggest_follow_up_questions, spellcheck: en.check_spelling_as_i_type, vimKeys: en.vim_keys_in_the_message_box, sidebarCollapsed: en.settings_agent_hide_sidebar,
   replyStyle: en.reply_style, modelOrder: en.settings_agent_model_order, useMemory: en.use_memory_in_chats, defaultModel: en.settings_agent_default_model, relay: en.label_provider_relay,
+  relayAuto: en.relay_switch_auto, relayDailyUsd: en.relay_daily, relayPcOnly: en.relay_pc_only, relayCarry: en.carry_into_the_next_provider, relayCache: en.ask_anthropic_models_to_cache_shared_text_for_five,
   stallSeconds: en.restart_a_silent_reply_after, resendHosted: en.resend_hosted, approveReads: en.allow_read_only_tools_inside_the_chosen_workspace_without,
   browsePages: en.let_tasks_open_public_web_pages, driveTasks: en.let_tasks_use_drive, fullAutonomy: en.fleet_autonomy_title,
 };
@@ -24,6 +25,7 @@ const choiceNames: Partial<Record<SettingId, Record<string, English>>> = {
   accent: { signal: en.label_signal, sun: en.label_sun, tide: en.label_tide, nebula: en.label_nebula, ember: en.label_ember, glacier: en.label_glacier },
   readingFont: { sans: en.label_sans, serif: en.label_serif },
   noticeSound: { never: en.notice_never, background: en.notice_background, always: en.notice_always },
+  relayCarry: { light: en.light_summary_and_last_4_turns, balanced: en.balanced_summary_and_last_10_turns, full: en.full_all_chat_text },
 };
 const levels: Record<AutoLevel, English> = { off: en.settings_agent_level_off, low: en.settings_agent_risk_low, medium: en.settings_agent_level_medium };
 const riskNames: Record<SettingRisk, English> = { low: en.settings_agent_risk_low, medium: en.settings_agent_risk_medium, high: en.settings_agent_risk_high };
@@ -32,6 +34,8 @@ const places: Record<SettingPlace, English> = {
 };
 const nameOf = (id: SettingId) => uiText(names[id]);
 const listed = (changes: readonly SettingChange[]) => changes.map(item => nameOf(item.setting)).join(interfaceLanguage() === 'zh-CN' ? '、' : ', ');
+
+const dollars = (value: SettingValue) => '$' + Number(value).toFixed(2);
 
 function choiceText(id: SettingId, value: string | number) {
   if (id === 'zoom') return Math.round(Number(value) * 100) + '%';
@@ -48,6 +52,7 @@ function Value({ id, value, models }: { id: SettingId; value: SettingValue; mode
   if (Array.isArray(value)) return <ol>{value.map(item => <li key={item}><bdi>{modelText(item, models)}</bdi></li>)}</ol>;
   if (typeof value === 'boolean') return <>{uiText(value ? en.on : en.off)}</>;
   if (settingKind(id) === 'text') return <>{value || uiText(en.settings_agent_empty_text)}</>;
+  if (settingKind(id) === 'amount') return <>{value === null ? uiText(en.settings_agent_no_paid) : dollars(value)}</>;
   if (value === null) return <>{uiText(en.off)}</>;
   return settingKind(id) === 'model' ? <bdi>{modelText(String(value), models)}</bdi> : <>{choiceText(id, value)}</>;
 }
@@ -65,7 +70,7 @@ function Changes({ changes, models }: { changes: readonly SettingChange[]; model
 }
 
 /** What a high risk is about, in Orbit's words and never the model's. */
-function reasons({ changes }: SettingsProposal, models: readonly AgentModel[]): string[] {
+function reasons({ changes, alone }: SettingsProposal, models: readonly AgentModel[]): string[] {
   const known = (id: unknown) => models.find(item => item.id === id);
   return changes.flatMap(({ setting, before, after }) => {
     if (setting === 'defaultModel') {
@@ -74,8 +79,12 @@ function reasons({ changes }: SettingsProposal, models: readonly AgentModel[]): 
       if (next.paid && !old?.paid) return [uiText(en.settings_agent_cost_model, next.name)];
       return !old || old.here ? [uiText(en.settings_agent_leave_model, next.name)] : [];
     }
-    if (setting === 'relay') return Array.isArray(after) ? [uiText(en.settings_agent_cost_relay)] : [];
+    if (setting === 'relay') return !Array.isArray(after) ? [] : [uiText(alone ? en.settings_agent_relay_alone : en.settings_agent_cost_relay)];
+    if (setting === 'relayDailyUsd') return typeof after === 'number' && !(typeof before === 'number' && before >= after) ? [uiText(en.settings_agent_relay_daily, dollars(after))] : [];
+    // Off can also mean that switching asks again, and then nothing new is allowed.
+    if (setting === 'relayPcOnly') return after === false && !changes.some(item => item.after === null && item.setting === 'relay' || item.after === false && item.setting === 'relayAuto') ? [uiText(en.settings_agent_relay_away)] : [];
     if (after !== true) return [];
+    if (setting === 'relayAuto') return [uiText(en.relay_auto_note), uiText(en.relay_auto_never)];
     if (setting === 'resendHosted') return [uiText(en.settings_agent_cost_resend)];
     if (setting === 'approveReads') return [uiText(en.settings_agent_wide_reads)];
     if (setting === 'browsePages') return [uiText(en.settings_agent_wide_pages)];
@@ -103,9 +112,18 @@ function OrderEditor({ id, value, models, change }: { id: SettingId; value: stri
   </div>;
 }
 
+/** What was typed stays as it is until it is a number. The form checks the limits. */
+function AmountEditor({ id, value, change }: { id: SettingId; value: SettingValue; change: (value: SettingValue) => void }) {
+  const [text, setText] = useState(value === null ? '' : String(value)), note = useId();
+  return <><label>{nameOf(id)}<input type="number" min={relayDailyUsd.min} max={relayDailyUsd.max} step="0.01" value={text} aria-describedby={note}
+    onChange={event => { setText(event.target.value); change(event.target.value === '' ? null : Number(event.target.value)); }}/></label>
+    <p className="muted" id={note}>{uiText(en.settings_agent_amount_empty)}</p></>;
+}
+
 function EditValue({ id, value, models, change }: { id: SettingId; value: SettingValue; models: readonly AgentModel[]; change: (value: SettingValue) => void }) {
   const kind = settingKind(id);
   if (kind === 'toggle') return <label className="checkbox"><input type="checkbox" checked={value === true} onChange={event => change(event.target.checked)}/>{nameOf(id)}</label>;
+  if (kind === 'amount') return <AmountEditor id={id} value={value} change={change}/>;
   if (kind === 'text') return <label>{nameOf(id)}<textarea rows={4} maxLength={agentLimits.reply} value={String(value ?? '')} onChange={event => change(event.target.value)}/></label>;
   if (kind === 'choice') return <label>{nameOf(id)}<select value={String(value)} onChange={event => change(settingChoices(id).find(item => String(item) === event.target.value)!)}>
     {settingChoices(id).map(item => <option key={item} value={String(item)}>{choiceText(id, item)}</option>)}</select></label>;

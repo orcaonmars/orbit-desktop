@@ -13,8 +13,8 @@ const models: AgentModel[] = [
 ];
 const status = (extra: Partial<SettingsAgentStatus> = {}): SettingsAgentStatus => ({ on: true, auto: 'off', models, asks: models[0], log: [], ...extra });
 const view = (value: SettingsAgentStatus, compact = false) => renderToStaticMarkup(<SettingsAgentView status={value} busy={false} problem="" act={async () => true} compact={compact}/>);
-const card = (changes: SettingChange[], risk: SettingRisk, why?: string) =>
-  renderToStaticMarkup(<ProposalCard proposal={{ id: 'p', changes, risk, why, expires: 1 }} models={models} busy={false} decide={() => {}} edit={() => {}}/>);
+const card = (changes: SettingChange[], risk: SettingRisk, why?: string, alone?: true) =>
+  renderToStaticMarkup(<ProposalCard proposal={{ id: 'p', changes, risk, why, ...(alone ? { alone } : {}), expires: 1 }} models={models} busy={false} decide={() => {}} edit={() => {}}/>);
 
 it('shows only the switch while it is off', () => {
   const html = view(status({ on: false }));
@@ -52,6 +52,17 @@ it('says in Orbit’s words what a high risk is, and shows the model’s reason 
   expect(html).toMatch(/<ol><li><bdi>LM Studio · gemma<\/bdi><\/li><li><bdi>OpenRouter · maker\/model/);
   expect(html).toContain('&lt;b&gt;safe&lt;/b&gt;');
   expect(card([{ setting: 'defaultModel', before: 'a', after: 'b' }], 'high')).toContain('New chats go to OpenRouter. That can cost money.');
+});
+
+it('never says that Orbit asks before a switch when it won’t', () => {
+  const order: SettingChange = { setting: 'relay', before: null, after: ['a', 'b'] };
+  const html = card([order, { setting: 'relayAuto', before: false, after: true }, { setting: 'relayDailyUsd', before: null, after: 2.5 }], 'high', undefined, true);
+  expect(html).not.toContain('asks before each switch');
+  for (const text of [en.settings_agent_relay_alone, en.relay_auto_never, en.settings_agent_no_paid, 'can cost up to $2.50 a day']) expect(html).toContain(text);
+  // A lower amount allows nothing new.
+  expect(card([{ setting: 'relayDailyUsd', before: 5, after: 1 }], 'medium')).not.toContain('can cost up to');
+  const off = card([{ setting: 'relayAuto', before: true, after: false }, { setting: 'relayPcOnly', before: true, after: false }], 'medium');
+  expect(off).not.toContain(en.settings_agent_relay_away);
 });
 
 it('holds Approve back until the Full autonomy warning is read', () => {

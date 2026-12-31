@@ -203,12 +203,16 @@ It can change looks, reply style, models, the provider relay, memory, silent rep
 **Apply without asking** starts at **Nothing**. You can let it apply low risk, or low and medium risk. Orbit works out the risk, not the model:
 
 - **Low:** looks, sound, sidebar, reply style and the order of the model menu.
-- **Medium:** memory, a silent reply's wait, a model or relay that adds no cost, and turning a permission off.
-- **High:** a model or fallback that can cost money or leaves this PC, and turning on a permission, Drive for tasks or Full autonomy. High always asks.
+- **Medium:** memory, a silent reply's wait, a model or relay that adds no cost, a lower daily amount, and turning a permission off.
+- **High:** a model or fallback that can cost money or leaves this PC, automatic switching, a new or higher daily amount, and turning on a permission, Drive for tasks or Full autonomy. High always asks.
 
 Words you paste always wait for your answer. **Change log** lists the last 100 changes, each with **Undo**. Undo leaves a setting alone if you changed it again later.
 
-The relay still shows what it will send and asks before each switch.
+#### Automatic switching
+
+You can also ask for it here, such as “When LM Studio is down, switch to OpenRouter by yourself, for at most $2 a day”. One card shows the order, **Switch automatically** and the
+most it may cost per day. Without an amount, Orbit only switches to models that are free. A later change to the order keeps the amount and the other choices.
+Turning the relay off drops them, and **Undo** brings all of them back. Unless you turn on automatic switching, the relay shows what it will send and asks before each switch.
 
 ### Answer a settings change from your phone
 

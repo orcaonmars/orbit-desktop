@@ -1,5 +1,5 @@
 import { isCloudModel } from './cloud-model';
-import { relayRoute, relayTarget } from './relay';
+import { maxRelayTargets, relayAllows, relayCache, relayDailyUsd, relayRoute, relayTarget, type RelayCarry, type RelayRoute } from './relay';
 import { accentNames, defaultAccent, defaultContinuity, noticeSounds, presets, readingFontNames, stallChoices, themeNames, zoomLevels, type AppData, type Connection } from './shared';
 
 /**
@@ -23,11 +23,12 @@ export type LiveValues = Partial<Record<LiveSetting, boolean>>;
 interface Rule {
   /** For the model only. */
   about: string;
-  kind: 'toggle' | 'choice' | 'text' | 'model' | 'models';
+  kind: 'toggle' | 'choice' | 'text' | 'model' | 'models' | 'amount';
   choices?: readonly (string | number)[];
   read(data: AppData): SettingValue;
   write(data: AppData, value: never): void;
-  risk: SettingRisk | ((before: SettingValue, after: SettingValue, data: AppData) => SettingRisk);
+  /** `all` is everything that changes together with this. */
+  risk: SettingRisk | ((before: SettingValue, after: SettingValue, data: AppData, all: readonly SettingChange[]) => SettingRisk);
 }
 
 const loopback = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -53,19 +54,65 @@ function modelRisk(before: SettingValue, after: SettingValue, data: AppData): Se
   return mayCost(to) && !(from && mayCost(from)) || !onThisPc(to) && !(from && !onThisPc(from)) ? 'high' : 'medium';
 }
 
-function relayRisk(before: SettingValue, after: SettingValue, data: AppData): SettingRisk {
-  const order = list(after), first = find(data, order[0]), old = list(before);
+/** Parts of one saved relay. They are checked, saved and put back together, because each only counts along with the others. */
+export const relaySettings = ['relay', 'relayAuto', 'relayDailyUsd', 'relayPcOnly', 'relayCarry', 'relayCache'] as const;
+export type RelaySetting = typeof relaySettings[number];
+export const isRelaySetting = (id: string): id is RelaySetting => (relaySettings as readonly string[]).includes(id);
+const relayValues = (route?: RelayRoute) => ({
+  relay: route?.order.map(item => item.id) ?? null, relayAuto: Boolean(route?.auto), relayDailyUsd: route?.auto?.dailyUsd ?? null,
+  relayPcOnly: Boolean(route?.auto?.pcOnly), relayCarry: route?.carry ?? 'balanced', relayCache: Boolean(route?.cache),
+}) satisfies Record<RelaySetting, SettingValue>;
+
+/** Whether the relay switches without a question once these changes are made. */
+export function switchesAlone(changes: readonly SettingChange[], data: AppData) {
+  const change = changes.find(item => item.setting === 'relayAuto');
+  return change ? change.after === true : Boolean(data.relay?.auto);
+}
+
+function relayRisk(before: SettingValue, after: SettingValue, data: AppData, all: readonly SettingChange[]): SettingRisk {
+  const order = list(after), first = find(data, order[0]), old = list(before), alone = switchesAlone(all, data);
   return order.slice(1).some(id => {
     // A model that was already a fallback here has been agreed to. Being the first choice before isn't the same.
     if (old.slice(1).includes(id) && old[0] === order[0]) return false;
     const next = find(data, id);
-    return !next || mayCost(next) || !onThisPc(next) && Boolean(first && onThisPc(first));
+    // Nobody looks at what goes to it, so any model outside this PC counts.
+    return !next || mayCost(next) || !onThisPc(next) && (alone || Boolean(first && onThisPc(first)));
   }) ? 'high' : 'medium';
 }
 
-export function relayFor(data: AppData, order: readonly string[]) {
-  return relayRoute({ enabled: true, carry: data.relay?.carry ?? 'balanced', order: order.map(id => { const saved = find(data, id); return saved && relayTarget(saved); }) }, data.connections);
+const unrelated = 'These models can’t follow each other. Choose 2 to 5 saved models at different services, without web search.';
+const wrongValue = 'That isn’t a value this setting can have.';
+
+/**
+ * The relay after the owner's wishes. What isn't asked for stays as it is, so a new order keeps automatic switching and its daily amount.
+ * Turning the relay or automatic switching off drops what depends on it. The card then shows that too.
+ */
+export function relayAfter(data: AppData, asked: Partial<Record<RelaySetting, SettingValue>>): RelayRoute | undefined {
+  const now = relayValues(data.relay), off = relayValues();
+  const ids = asked.relay === undefined ? now.relay : asked.relay as string[] | null;
+  if (!ids) {
+    if (asked.relay === null || relaySettings.every(id => asked[id] === undefined || sameValue(asked[id], off[id]))) return undefined;
+    throw new Error('Say which models to switch between first.');
+  }
+  const auto = asked.relayAuto === undefined ? now.relayAuto : asked.relayAuto === true, daily = asked.relayDailyUsd;
+  if (!auto && asked.relayAuto === undefined && (typeof daily === 'number' || asked.relayPcOnly === true)) throw new Error('This only counts when Orbit switches by itself. Ask for automatic switching too.');
+  // A daily amount is for models that cost money, and none of those run on this PC.
+  const pcOnly = asked.relayPcOnly === undefined ? typeof daily !== 'number' && now.relayPcOnly : asked.relayPcOnly === true;
+  const dailyUsd = asked.relayPcOnly === true ? undefined : daily === undefined ? now.relayDailyUsd ?? undefined : daily as number ?? undefined;
+  const own = auto ? { ...(pcOnly ? { pcOnly: true as const } : {}), ...(dailyUsd === undefined ? {} : { dailyUsd }) } : undefined;
+  const order = ids.map(id => { const saved = find(data, id); return saved && relayTarget(saved); }), next = order.slice(1);
+  if (own && order.every(Boolean) && !next.some(target => relayAllows(own, target!))) throw new Error('Orbit would have no model to switch to. Add one on this PC, or say how much paid models may cost a day.');
+  const cached = next.some(target => relayCache(target));
+  if (asked.relayCache === true && !cached) throw new Error(wrongValue);
+  const route = relayRoute({ enabled: true, carry: asked.relayCarry ?? now.relayCarry, order,
+    ...(cached && (asked.relayCache ?? now.relayCache) ? { cache: true } : {}), ...(own ? { auto: own } : {}) }, data.connections);
+  if (!route) throw new Error(unrelated);
+  return route;
 }
+/** One part of the saved relay. The main process writes them all at once. */
+const relayPart = (id: RelaySetting, rule: Omit<Rule, 'read' | 'write'>): Rule => ({ ...rule, read: data => relayValues(data.relay)[id], write: () => undefined });
+/** More freedom or more money asks. Without automatic switching there is nothing to allow. */
+const widens = (test: (before: SettingValue, after: SettingValue) => boolean): Rule['risk'] => (before, after, data, all) => switchesAlone(all, data) && test(before, after) ? 'high' : 'medium';
 
 const toggle = (key: 'reduceMotion' | 'showThinking' | 'spellcheck' | 'vimKeys' | 'sidebarCollapsed' | 'useMemory' | 'browsePages' | 'approveReads' | 'driveTasks', about: string, risk: Rule['risk']): Rule =>
   ({ about, kind: 'toggle', read: data => Boolean(data[key]), write: (data, value: boolean) => { data[key] = value; }, risk });
@@ -92,8 +139,13 @@ const rules = {
     write: (data, value: string[]) => { data.connections = value.map(id => find(data, id)!); }, risk: 'low' },
   useMemory: toggle('useMemory', 'Send what Orbit was asked to remember along with chats.', 'medium'),
   defaultModel: { about: 'The saved model that new chats and tasks use.', kind: 'model', read: data => data.activeConnection ?? null, write: (data, value: string) => { data.activeConnection = value; }, risk: modelRisk },
-  relay: { about: 'What to use when a model’s service is out of credits, over its limit or down: 2 to 5 saved models in order, the first choice first. null turns it off. This is the setting for “when X runs out, use Y”.',
-    kind: 'models', read: data => data.relay?.order.map(item => item.id) ?? null, write: (data, value: string[] | null) => { data.relay = value ? relayFor(data, value) : undefined; }, risk: relayRisk },
+  relay: relayPart('relay', { about: 'What to use when a model’s service is out of credits, over its limit or down: 2 to 5 saved models in order, the first choice first. null turns it off. This is the setting for “when X runs out, use Y”.', kind: 'models', risk: relayRisk }),
+  relayAuto: relayPart('relayAuto', { about: 'Switch to the next model of relay without asking. false asks before each switch. Needs relay. Set it only when the request says to switch automatically, by itself or without asking.', kind: 'toggle', risk: guarded }),
+  relayDailyUsd: relayPart('relayDailyUsd', { about: 'The most that replies after an automatic switch may cost per day. null means no models that can cost money. Needs relayAuto. Never make up an amount.', kind: 'amount',
+    risk: widens((before, after) => typeof after === 'number' && !(typeof before === 'number' && before >= after)) }),
+  relayPcOnly: relayPart('relayPcOnly', { about: 'Automatic switching only uses models on this PC. Needs relayAuto.', kind: 'toggle', risk: widens((before, after) => before === true && after === false) }),
+  relayCarry: relayPart('relayCarry', { about: 'How much of a chat goes to the next model of relay. light is a summary and the last 4 turns, balanced a summary and the last 10, full is everything.', kind: 'choice', choices: ['light', 'balanced', 'full'] satisfies RelayCarry[], risk: 'medium' }),
+  relayCache: relayPart('relayCache', { about: 'Ask Anthropic models in relay to cache the text they get. Can cost extra.', kind: 'toggle', risk: guarded }),
   stallSeconds: choice('Seconds without a sign of life before a silent reply is started again.', stallChoices, data => continuity(data).stallSeconds, (data, value) => { data.continuity = { ...continuity(data), stallSeconds: value }; }, 'medium'),
   resendHosted: { about: 'Also send a silent reply again when its model is hosted. It can be billed twice.', kind: 'toggle', read: data => Boolean(data.continuity?.resendHosted),
     write: (data, value: boolean) => { data.continuity = { ...continuity(data), resendHosted: value }; }, risk: guarded },
@@ -119,13 +171,15 @@ export interface SettingsProposal {
   risk: SettingRisk;
   /** The model's own words, shortened. */
   why?: string;
+  /** The relay order changes, and Orbit uses the new one without asking. */
+  alone?: true;
   expires: number;
 }
 export interface SettingsLogEntry { id: string; at: number; by: 'owner' | 'auto' | 'phone'; changes: SettingChange[]; undone?: number }
 /** Kept with the other settings. Off until the owner turns it on. */
 export interface SettingsAgentState { on: boolean; auto: AutoLevel; log: SettingsLogEntry[] }
 
-export const agentLimits = { ask: 500, reply: 1500, why: 160, changes: 6, log: 100, proposalMs: 10 * 60_000 } as const;
+export const agentLimits = { ask: 500, reply: 1500, why: 160, changes: 6, rows: 11, log: 100, proposalMs: 10 * 60_000 } as const;
 
 /** A saved model as the card shows it. Never a key, the end of a key or an address. */
 export interface AgentModel { id: string; name: string; provider: string; model: string; here: boolean; paid: boolean }
@@ -162,20 +216,36 @@ export function checkSetting(id: SettingId, value: unknown, data: AppData): Sett
   if (kind === 'choice' && choices!.includes(value as string)) return value as string | number;
   if (kind === 'text' && typeof value === 'string' && value.trim().length <= agentLimits.reply && !/[^\P{Cc}\n\t]|\p{Bidi_Control}/u.test(value)) return value.trim();
   if (kind === 'model' && find(data, value)) return value as string;
+  if (kind === 'amount' && value === null) return null;
+  // Whole cents, so the card shows exactly what is saved.
+  if (kind === 'amount' && typeof value === 'number' && value >= relayDailyUsd.min && value <= relayDailyUsd.max) return Math.round(value * 100) / 100;
   if (kind === 'models' && value === null && id === 'relay') return null;
   if (kind === 'models' && Array.isArray(value) && value.every(item => find(data, item)) && new Set(value).size === value.length) {
     if (id === 'modelOrder' && value.length === data.connections.length) return value as string[];
     if (id === 'relay') {
-      if (relayFor(data, value as string[])) return value as string[];
-      throw new Error('These models can’t follow each other. Choose 2 to 5 saved models at different services, without web search.');
+      if (value.length >= 2 && value.length <= maxRelayTargets) return value as string[];
+      throw new Error(unrelated);
     }
   }
-  throw new Error('That isn’t a value this setting can have.');
+  throw new Error(wrongValue);
 }
 
-export function settingRisk({ setting, before, after }: SettingChange, data: AppData): SettingRisk {
+/** Every row the card has to show for these values, with what depends on them. Settings that stay the same are left out. */
+export function planChanges(wanted: readonly Pick<SettingChange, 'setting' | 'after'>[], data: AppData, live: LiveValues): SettingChange[] {
+  const changes = wanted.filter(({ setting }) => !isRelaySetting(setting)).map(({ setting, after }) => ({ setting, before: readSetting(setting, data, live), after }));
+  const asked = wanted.filter(({ setting }) => isRelaySetting(setting));
+  if (asked.length) {
+    const now = relayValues(data.relay), next = relayValues(relayAfter(data, relayAsked(asked)));
+    changes.push(...relaySettings.map(setting => ({ setting, before: now[setting], after: next[setting] })));
+  }
+  return changes.filter(({ before, after }) => !sameValue(before, after));
+}
+export const relayAsked = (changes: readonly Pick<SettingChange, 'setting' | 'after'>[]): Partial<Record<RelaySetting, SettingValue>> =>
+  Object.fromEntries(changes.filter(({ setting }) => isRelaySetting(setting)).map(({ setting, after }) => [setting, after]));
+
+export function settingRisk({ setting, before, after }: SettingChange, data: AppData, all: readonly SettingChange[] = []): SettingRisk {
   const { risk } = ruleOf(setting);
-  return typeof risk === 'function' ? risk(before, after, data) : risk;
+  return typeof risk === 'function' ? risk(before, after, data, all) : risk;
 }
 /** One dangerous change makes the whole proposal dangerous, so nothing can ride along with a harmless one. */
 export const highestRisk = (risks: readonly SettingRisk[]) => settingRisks[Math.max(...risks.map(risk => settingRisks.indexOf(risk)))];
@@ -187,7 +257,7 @@ export function savedSettingsAgent(value: unknown): SettingsAgentState {
   const plain = (item: unknown): item is SettingValue => item === null || typeof item === 'boolean' || typeof item === 'number' && Number.isFinite(item)
     || typeof item === 'string' && item.length <= agentLimits.reply || Array.isArray(item) && item.length <= 200 && item.every(part => typeof part === 'string' && part.length <= 128);
   const entry = (item: Partial<SettingsLogEntry> | null): item is SettingsLogEntry => Boolean(item) && typeof item!.id === 'string' && item!.id.length <= 64 && Number.isFinite(item!.at) && (item!.by === 'owner' || item!.by === 'auto' || item!.by === 'phone')
-    && (item!.undone === undefined || Number.isFinite(item!.undone)) && Array.isArray(item!.changes) && item!.changes.length > 0 && item!.changes.length <= agentLimits.changes
+    && (item!.undone === undefined || Number.isFinite(item!.undone)) && Array.isArray(item!.changes) && item!.changes.length > 0 && item!.changes.length <= agentLimits.rows
     && item!.changes.every(change => change && isSettingId(change.setting) && plain(change.before) && plain(change.after));
   return { on: saved.on === true, auto: autoLevels.includes(saved.auto as AutoLevel) ? saved.auto as AutoLevel : 'off',
     log: (Array.isArray(saved.log) ? saved.log : []).filter(entry).slice(0, agentLimits.log).map(({ id, at, by, changes, undone }) => ({ id, at, by, changes: changes.map(({ setting, before, after }) => ({ setting, before, after })), ...(undone ? { undone } : {}) })) };
@@ -202,7 +272,7 @@ export function describeSettings(data: AppData, live: LiveValues) {
     models: agentModels(data).map(item => ({ ref: refs.get(item.id)!, name: clean(item.name), service: item.provider, model: clean(item.model), onThisPc: item.here, canCostMoney: item.paid })),
     settings: settingIds.filter(id => !isLive(id) || live[id] !== undefined).map(id => {
       const { about, kind, choices } = ruleOf(id), now = readSetting(id, data, live);
-      return { setting: id, about, value: kind === 'toggle' ? 'true or false' : kind === 'choice' ? choices! : kind === 'text' ? 'text' : kind === 'model' ? 'one ref' : 'list of refs',
+      return { setting: id, about, value: kind === 'toggle' ? 'true or false' : kind === 'choice' ? choices! : kind === 'text' ? 'text' : kind === 'amount' ? 'US dollars from ' + relayDailyUsd.min + ' to ' + relayDailyUsd.max + ', or null' : kind === 'model' ? 'one ref' : 'list of refs',
         now: kind === 'model' ? refs.get(String(now)) ?? null : short(now) };
     }),
     /** Back from a short name to the saved model. Anything else stays as it is and is refused by the check. */

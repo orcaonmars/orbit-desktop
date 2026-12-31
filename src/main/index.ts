@@ -5,7 +5,7 @@ import { RelaySpend } from './relay-spend';
 import { transferNotes } from './relay-notes';
 import { RelayReviews } from './relay-reviews';
 import { SettingsAgent } from './settings-agent';
-import { settingData } from '../settings-agent';
+import { isRelaySetting, settingData } from '../settings-agent';
 import { approvalDeadline, deadline, readBudget, runBudget } from '../time-budget';
 import { bookmark, budgetConnection, canResume, checkpointWriter, closingReply, continuationPrompt, discardBookmark, joinContinuation, markBudgetReached, markStopped, recoverEach, recovery } from './reply-journal';
 import type { MessageMenuChoice, ReplyJournal, SendOptions } from '../shared';
@@ -255,7 +255,7 @@ const settingsAgent = new SettingsAgent({
     if (setting === 'spellcheck') session.defaultSession.setSpellCheckerEnabled(value === true);
     if (setting === 'browsePages' && !value) { closeAllPages(); fleet?.revokePages(); }
     // A review that is open describes what would be sent with the old settings.
-    if (['replyStyle', 'useMemory', 'defaultModel', 'modelOrder', 'relay'].includes(setting)) { photoReviews.invalidate(); relayReviews.invalidate(); }
+    if (isRelaySetting(setting) || ['replyStyle', 'useMemory', 'defaultModel', 'modelOrder'].includes(setting)) { photoReviews.invalidate(); relayReviews.invalidate(); }
   },
   persist,
   async ask(system, words, signal) {

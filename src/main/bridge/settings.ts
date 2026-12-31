@@ -28,7 +28,9 @@ const clean = (value: SettingValue) => (Array.isArray(value) ? value : [value]).
 export function settingsPhoneView(proposal: SettingsProposal, risk: SettingRisk, saved: readonly AgentModel[]): { view: SettingsPhoneView; approvable: boolean } {
   let whole = true;
   const keep = <T,>(shown: boolean, fields: T): T | undefined => { if (!shown) whole = false; return shown ? fields : undefined; };
-  const changes = proposal.changes.map(({ setting, before, after }) => ({ setting, ...keep(clean(before), { before }), ...keep(clean(after), { after }) }));
+  // Without this row, a phone would say that the PC asks before it uses a new order. Nothing about it changes, so both values are the same.
+  const listed: SettingChange[] = proposal.alone && !proposal.changes.some(({ setting }) => setting === 'relayAuto') ? [...proposal.changes, { setting: 'relayAuto', before: true, after: true }] : proposal.changes;
+  const changes = listed.map(({ setting, before, after }) => ({ setting, ...keep(clean(before), { before }), ...keep(clean(after), { after }) }));
   const named = new Set(proposal.changes.filter(({ setting }) => ['defaultModel', 'modelOrder', 'relay'].includes(setting)).flatMap(({ before, after }) => [before, after].flat()));
   const models = saved.filter(({ id }) => named.has(id)).map(({ id, name, model, here, paid }) => ({ id, ...keep(clean([name, model]), { name, model, here, paid }) }));
   const shown = { risk, ...(proposal.why ? { why: proposal.why } : {}), changes, models };
