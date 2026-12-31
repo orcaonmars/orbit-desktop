@@ -1694,6 +1694,11 @@ async function startBridge() {
         raiseCap: (task, raise) => requireFleet().lead.raiseCap(task, raise, 'phone'),
         resume: () => requireFleet().lead.resume('phone'),
         stop: () => requireFleet().lead.stop('phone'),
+        closing: () => requireFleet().lead.closing(),
+        startShared: (input, grant, cleared) => {
+          if (trustOf(state.folderTrust, { id: grant.workspaceId, directory: grant.path }) === 'read-only') throw new Error('This folder is read-only in Orbit. Change that on the PC first.');
+          return requireFleet().lead.startShared(input, grant, cleared);
+        },
         review: () => requireFleet().lead.review(),
         apply: (review, allowed) => requireFleet().lead.apply(review, async () => allowed(), 'phone'),
         sendBack: (task, note, output) => requireFleet().lead.sendBack(task, note, output, 'phone'),

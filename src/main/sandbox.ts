@@ -72,6 +72,7 @@ public static class OrbitSandbox {
   [StructLayout(LayoutKind.Sequential)] struct SecurityAttributes { public int length; public IntPtr descriptor; public bool inherit; }
   [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr CreateWindowStation(string name, uint flags, uint access, ref SecurityAttributes attributes);
   [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr CreateDesktop(string name, IntPtr device, IntPtr mode, uint flags, uint access, ref SecurityAttributes attributes);
+  [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool GetUserObjectInformation(IntPtr handle, int kind, StringBuilder text, int length, out int needed);
   [DllImport("user32.dll", SetLastError = true)] static extern IntPtr GetProcessWindowStation();
   [DllImport("user32.dll", SetLastError = true)] static extern bool SetProcessWindowStation(IntPtr station);
   [DllImport("user32.dll")] static extern bool CloseWindowStation(IntPtr station);
@@ -138,19 +139,23 @@ public static class OrbitSandbox {
     string sddl = "D:(A;;GA;;;SY)(A;;GA;;;" + System.Security.Principal.WindowsIdentity.GetCurrent().User.Value + ")S:(ML;;NW;;;LW)";
     if (!ConvertStringSecurityDescriptorToSecurityDescriptor(sddl, 1, out descriptor, IntPtr.Zero)) throw Failed("Desktop");
     var attributes = new SecurityAttributes { length = Marshal.SizeOf(typeof(SecurityAttributes)), descriptor = descriptor };
-    string name = "OrbitSandbox-" + Guid.NewGuid().ToString("N");
-    // WINSTA_ALL_ACCESS
-    station = CreateWindowStation(name, 0, 0x37F, ref attributes);
+    // WINSTA_ALL_ACCESS. Only an administrator may choose the name. Without one, Windows names it after the sign-in, and
+    // commands that run at the same time share it. So the desktop has a name of its own.
+    station = CreateWindowStation(null, 0, 0x37F, ref attributes);
     if (station == IntPtr.Zero) { var error = Failed("Window station"); LocalFree(descriptor); throw error; }
+    var name = new StringBuilder(256); int needed;
+    // UOI_NAME
+    if (!GetUserObjectInformation(station, 2, name, name.Capacity * 2, out needed)) { var error = Failed("Window station"); CloseWindowStation(station); LocalFree(descriptor); throw error; }
+    string title = "OrbitSandbox-" + Guid.NewGuid().ToString("N");
     IntPtr own = GetProcessWindowStation();
     if (!SetProcessWindowStation(station)) { var error = Failed("Window station"); CloseWindowStation(station); LocalFree(descriptor); throw error; }
     // GENERIC_ALL
-    desktop = CreateDesktop("Default", IntPtr.Zero, IntPtr.Zero, 0, 0x10000000, ref attributes);
+    desktop = CreateDesktop(title, IntPtr.Zero, IntPtr.Zero, 0, 0x10000000, ref attributes);
     var failed = desktop == IntPtr.Zero ? Failed("Desktop") : null;
     SetProcessWindowStation(own);
     LocalFree(descriptor);
     if (failed != null) { CloseWindowStation(station); throw failed; }
-    return name + "\\Default";
+    return name + "\\" + title;
   }
 
   public static int Run(string application, string commandLine, string directory, bool offline) {
