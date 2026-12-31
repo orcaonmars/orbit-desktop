@@ -139,7 +139,7 @@ choose it for that run. Password fields are blacked out; other text in the windo
 
 This is off until you turn it on. A request goes to your current model as one message without tools, files, pages or earlier chats.
 It holds your words, a fixed list of settings with their values, and the names of your saved models. Your reply instruction is one of those values. Keys, parts of keys and server addresses
-are left out, and Orbit sends nothing if your words look like they hold a key.
+are left out. Orbit refuses a request if the words or saved values look private, checks matching saved credentials, and discards an answer if those settings changed while waiting.
 
 - The model can only name settings on the list. One unknown setting or wrong value refuses the whole answer.
 - Its own switch and level, keys, trusted folders, blocked commands, phone access and updates aren't on the list.

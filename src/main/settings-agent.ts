@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { agentLimits, agentModels, autoAllows, autoLevels, checkSetting, describeSettings, highestRisk, isLiveSetting, isSettingId, readSetting, sameValue, savedSettingsAgent, settingPlaces, settingRisk, writeSetting,
   type AgentOutcome, type LiveSetting, type SettingChange, type SettingId, type SettingPlace, type SettingsAgentStatus, type SettingsLogEntry, type SettingsProposal, type SettingValue } from '../settings-agent';
-import type { AppData } from '../shared';
-import { hideSecrets } from '../private-text';
+import type { AppData, Connection } from '../shared';
+import { hideSecrets, normalizePrivateText, shareText } from '../private-text';
 
 export interface SettingsAgentHost {
   data(): AppData;
@@ -10,6 +10,8 @@ export interface SettingsAgentHost {
   /** What has to happen in the app besides saving the new value. */
   applied(setting: SettingId, value: SettingValue): void;
   persist(): Promise<void>;
+  /** Read a candidate only when a saved key's visible ending appears in the request. */
+  readCredential?(connection: Connection): Promise<string>;
   /** One request without tools, files, pages or earlier messages. */
   ask(system: string, words: string, signal: AbortSignal): Promise<string>;
   changed(): void;
@@ -19,6 +21,41 @@ export interface SettingsAgentHost {
 const stale = 'This setting changed in the meantime. Ask again.';
 const unusable = 'The model’s answer couldn’t be used. Nothing changed. Try other words.';
 const oneLine = (value: string, limit: number) => hideSecrets(value).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\s]+/gu, ' ').trim().slice(0, limit);
+const privatePrompt = 'This request or a saved setting may contain a secret. Nothing was sent. Remove it first.';
+const keyCheckFailed = 'Orbit couldn’t check your saved keys. Nothing was sent.';
+
+/** Protect raw values before name truncation or JSON escaping can hide a secret from the check. */
+async function guardSettingsPrompt(fields: readonly string[], connections: readonly Connection[], readCredential?: SettingsAgentHost['readCredential']) {
+  const normalized = fields.map(normalizePrivateText);
+  const contains = (value: string) => fields.some(field => field.includes(value)) || normalized.some(field => field.includes(value));
+  if (fields.some((field, index) => shareText(field) !== normalized[index] || hideSecrets(normalized[index], true) !== normalized[index]) || connections.some(({ url }) => {
+    const address = url.replace(/\/+$/, '');
+    return address && contains(address);
+  })) throw new Error(privatePrompt);
+  for (const connection of connections) {
+    if (!connection.keyMask) continue;
+    if (connection.keyMask.length > 4 && contains(connection.keyMask)) throw new Error(privatePrompt);
+    const ending = connection.keyMask.startsWith('••••') && connection.keyMask.length === 8 ? connection.keyMask.slice(-4) : '';
+    if (ending && !contains(ending)) continue;
+    let credential: string | undefined;
+    try { credential = await readCredential?.(connection); } catch { throw new Error(keyCheckFailed); }
+    if (!credential) throw new Error(keyCheckFailed);
+    if (contains(credential)) throw new Error(privatePrompt);
+  }
+}
+
+/** The actual credential used to send the request might have changed since the catalog was read. */
+export function guardSettingsDispatch(system: string, words: string, credential?: string) {
+  if (!credential) return;
+  const escaped = JSON.stringify(credential).slice(1, -1);
+  if ([system, words].some(value => value.includes(credential) || value.includes(escaped))) throw new Error(privatePrompt);
+}
+
+/** This binding stays in the main process: never put ids, addresses or masks into the model prompt. */
+function settingsSnapshot(data: AppData, settings: unknown) {
+  return JSON.stringify([data.connections, settings]);
+}
+
 
 export function agentInstructions(list: unknown) {
   return [
@@ -109,10 +146,20 @@ export class SettingsAgent {
     this.#outcome = undefined;
     this.host.changed();
     try {
-      const { models, settings } = describeSettings(this.host.data(), this.#live());
+      const data = this.host.data(), { models, settings } = describeSettings(data, this.#live());
+      const binding = settingsSnapshot(data, settings);
+      const current = () => {
+        const latest = this.host.data();
+        if (settingsSnapshot(latest, describeSettings(latest, this.#live()).settings) !== binding) throw new Error(stale);
+      };
+      await guardSettingsPrompt([words, data.personal?.reply ?? '', ...data.connections.flatMap(({ name, model }) => [name, model])], data.connections,
+        this.host.readCredential?.bind(this.host));
+      control.signal.throwIfAborted();
+      current();
       const text = await this.host.ask(agentInstructions({ settings, models }), words.trim(), AbortSignal.any([control.signal, AbortSignal.timeout(90_000)]));
       control.signal.throwIfAborted();
       if (!this.#state().on) throw new Error('Turn on the settings agent first.');
+      current();
       const answer = readProposal(text, this.host.data(), this.#live());
       if ('none' in answer) { this.#outcome = { kind: 'none', ...(answer.none ? { place: answer.none } : {}) }; return; }
       const { changes, why } = answer;
