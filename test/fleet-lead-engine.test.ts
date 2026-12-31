@@ -35,6 +35,7 @@ import type { CheckRunner } from '../src/main/fleet/lead-check';
 import { noteOllama } from '../src/main/ollama-cloud';
 import { leadFacts, type LeadFacts } from '../src/main/fleet/lead-models';
 import { leadRef } from '../src/main/fleet/lead-git';
+import { Workspace } from '../src/main/workspace';
 import { LeadEngine, parseSaved, type LeadMessage, type LeadReply } from '../src/main/fleet/lead-engine';
 
 let directory: string, root: string, data: string;
@@ -3369,4 +3370,29 @@ it('says when only the first part of a long change was read', async () => {
   await phase(env, 'ready');
   expect(env.wholes[0][0].content).toContain('The diff is shortened');
   expect(env.run().whole).toMatchObject({ state: 'passed', cut: true });
+});
+
+it('starts a goal from a paired phone without Full autonomy, in the shared folder only', async () => {
+  const env = await boot(async () => undefined, () => ({ text: apart, costMicros: 0 }));
+  await env.engine.setFull(true, true);
+  env.engine.picked(undefined);
+  const { id: workspaceId, directory: path } = await Workspace.open(root);
+  let shared = false;
+  const grant = { path, workspaceId, current: () => shared };
+  await expect(env.engine.startShared(input(), grant)).rejects.toThrow('no longer shared');
+  await expect(env.engine.startShared(input(), { ...grant, workspaceId: '1:1', current: () => true })).rejects.toThrow('no longer shared');
+  expect(env.asked).toHaveLength(0);
+  shared = true;
+  await expect(env.engine.startShared(input(), grant, 'older')).rejects.toThrow('The last run changed');
+  await env.engine.startShared(input(), grant);
+  await phase(env, 'plan-review');
+  expect(env.run()).toMatchObject({ full: false, log: [{ by: 'phone', kind: 'goal-set' }, { by: 'lead', kind: 'plan-drafted' }] });
+  expect(env.fleet.snapshot().tasks).toHaveLength(0);
+  await expect(env.engine.startShared(input(), grant, env.run().id)).rejects.toThrow('Finish or stop');
+  await env.engine.stop('phone');
+  const old = env.run().id;
+  await expect(env.engine.startShared(input(), grant)).rejects.toThrow('The last run changed');
+  await env.engine.startShared(input(), grant, old);
+  expect(env.run().id).not.toBe(old);
+  await phase(env, 'plan-review');
 });
