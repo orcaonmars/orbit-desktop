@@ -1,0 +1,75 @@
+name: Contributor agreement
+on:
+  # Both events run this file from the default branch. Nothing from the pull request is checked out or run.
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+  issue_comment:
+    types: [created]
+permissions:
+  pull-requests: write
+  statuses: write
+concurrency:
+  group: cla-${{ github.event.pull_request.number || github.event.issue.number }}-${{ github.event.comment.id || 'push' }}
+jobs:
+  cla:
+    if: >-
+      github.event_name == 'pull_request_target' ||
+      (github.event.issue.pull_request && contains(github.event.comment.body, 'I have read the Orbit CLA and I agree to it.'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check that every outside author agreed to CLA.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import json, os, subprocess
+          repo = os.environ["GITHUB_REPOSITORY"]
+          phrase = "I have read the Orbit CLA and I agree to it."
+          marker = "<!-- orbit-cla -->"
+          exempt = {"orcaonmars", "dependabot[bot]"}
+
+          def api(path, *options):
+              done = subprocess.run(["gh", "api", f"repos/{repo}/{path}", *options],
+                                    check=True, stdout=subprocess.PIPE, encoding="utf-8")
+              return json.loads(done.stdout)
+
+          def pages(path):
+              return [item for page in api(path + "?per_page=100", "--paginate", "--slurp") for item in page]
+
+          def agreed(comment):
+              return phrase in [line.strip() for line in (comment["body"] or "").splitlines()]
+
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as file:
+              event = json.load(file)
+          number = int((event.get("pull_request") or event["issue"])["number"])
+          pull = api(f"pulls/{number}")
+          terms = f"https://github.com/{repo}/blob/{os.environ['GITHUB_SHA']}/CLA.md"
+          comments = pages(f"issues/{number}/comments")
+          signed = {c["user"]["login"] for c in comments if c["user"] and agreed(c)}
+          # A commit whose email has no GitHub account is covered by the person who opened the pull request (CLA.md, 4).
+          authors = {c["author"]["login"] for c in pages(f"pulls/{number}/commits") if c["author"]}
+          people = (authors | {(pull["user"] or {"login": "ghost"})["login"]}) - exempt
+          missing = sorted(people - signed)
+
+          if pull["commits"] > 250:
+              # GitHub lists only the first 250 commits, so someone could be missing from the list.
+              state, summary = "failure", "Too many commits to check. Ask the maintainer."
+          elif missing:
+              state, summary = "failure", "Waiting for " + ", ".join(missing)
+          else:
+              state, summary = "success", "Everyone agreed" if people else "Not needed"
+
+          say = None
+          comment = event.get("comment")
+          if comment and agreed(comment) and comment["user"]["login"] in people:
+              # Kept in a comment the contributor can't edit.
+              say = f"Recorded: @{comment['user']['login']} agreed to [this version of CLA.md]({terms}) in {comment['html_url']} at {comment['created_at']}."
+          elif missing and not any(marker in (c["body"] or "") and c["user"] and c["user"]["login"] == "github-actions[bot]" for c in comments):
+              say = ("Thank you for the pull request. Before it can be merged, " + ", ".join("@" + name for name in missing)
+                     + f" needs to read the [contributor agreement]({terms}) and post this as a comment:\n\n```\n{phrase}\n```")
+          if say:
+              api(f"issues/{number}/comments", "-f", f"body={marker}\n{say}")
+          api(f"statuses/{pull['head']['sha']}", "-f", f"state={state}", "-f", "context=CLA",
+              "-f", f"description={summary[:140]}", "-f", f"target_url={terms}")
+          print(state + ": " + summary)
