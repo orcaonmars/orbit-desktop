@@ -198,8 +198,8 @@ it('offers Auto-edit once in a folder, after ten edits allowed by hand', () => {
 });
 
 it('knows which commands Full access may run unseen', () => {
-  for (const fine of ['npm test', 'git status', 'git diff --stat; git log -3', 'echo digit', 'node build.mjs']) expect(runsUnseen(fine), fine).toBe(true);
-  for (const asks of ['git add .', 'git -C . commit', 'git.exe push', 'git', 'git status; git tag x', 'g`it commit', 'Set-Content .git/config x', 'Set-Content .orbit\\hooks.json x', 'echo x > CLAUDE.md', 'git diff --output=x'])
+  for (const fine of ['npm test', 'git status', 'git diff --stat; git log -3', 'echo digit', 'node build.mjs', 'node agents/list.js', 'node src/cursor.js']) expect(runsUnseen(fine), fine).toBe(true);
+  for (const asks of ['git add .', 'git -C . commit', 'git.exe push', 'git', 'git status; git tag x', 'g`it commit', 'Set-Content .git/config x', 'Set-Content .orbit\\hooks.json x', 'echo x > CLAUDE.md', 'echo x > .cursorrules', 'cp a .mcp.json', 'Set-Content .cursor\\rules\\a.mdc x', 'echo x > GEMINI.md', 'git diff --output=x'])
     expect(runsUnseen(asks), asks).toBe(false);
   expect(runsUnseen('npm test', ['Uses the network'])).toBe(false);
 });

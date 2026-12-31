@@ -72,12 +72,13 @@ describe('secret and review names', () => {
   });
 
   it('flags tool and repository configuration in any folder and either slash', () => {
-    for (const file of ['.github/workflows/ci.yml', 'pkg\\.vscode\\settings.json', 'docs/AGENTS.md', 'claude.md', '.orbit', 'sub/.husky/pre-commit', '.gitattributes', '.git'])
+    for (const file of ['.github/workflows/ci.yml', 'pkg\\.vscode\\settings.json', 'docs/AGENTS.md', 'claude.md', '.orbit', 'sub/.husky/pre-commit', '.gitattributes', '.git',
+      '.cursor/rules/a.mdc', '.cursorrules', '.windsurfrules', 'GEMINI.md', '.gemini/settings.json', '.agents/skills/a/SKILL.md', '.mcp.json', '.devcontainer/devcontainer.json', 'CLAUDE.local.md', 'src/AGENTS.override.md'])
       expect(requiresReview(file), file).toBe(true);
   });
 
   it('leaves look-alike names alone', () => {
-    for (const file of ['AGENTS.md.bak', 'my.vscode/x', '.gitignore', 'src/orbit.ts', 'github/readme.md', 'notes/CLAUDE.mdx'])
+    for (const file of ['AGENTS.md.bak', 'my.vscode/x', '.gitignore', 'src/orbit.ts', 'github/readme.md', 'notes/CLAUDE.mdx', 'src/cursor.ts', 'mcp.json', 'agents/list.ts', 'docs/gemini.html'])
       expect(requiresReview(file), file).toBe(false);
   });
 });

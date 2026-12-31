@@ -11,7 +11,7 @@ const reserved = /^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/i;
 
 /** Tool and repository configuration must stay under explicit owner review. */
 export function requiresReview(file: string) {
-  return /(?:^|[\\/])(?:\.orbit|\.git(?:hub)?|\.vscode|\.idea|\.husky|\.claude|\.codex|\.clinerules|\.gitattributes|\.gitmodules|AGENTS\.md|ORBIT\.md|CLAUDE\.md)(?:[\\/]|$)/i.test(file);
+  return /(?:^|[\\/])(?:\.orbit|\.git(?:hub)?|\.vscode|\.idea|\.husky|\.claude|\.codex|\.agents|\.gemini|\.cursor(?:rules)?|\.windsurf(?:rules)?|\.clinerules|\.devcontainer(?:\.json)?|\.mcp\.json|\.gitattributes|\.gitmodules|(?:AGENTS|ORBIT|CLAUDE|GEMINI)(?:\.local|\.override)?\.md)(?:[\\/]|$)/i.test(file);
 }
 
 export function isSecret(name: string) { return secret.test(name); }
