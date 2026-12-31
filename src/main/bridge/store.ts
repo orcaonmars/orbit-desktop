@@ -66,7 +66,7 @@ export async function saveBridgeConfig(directory: string, config: BridgeConfig) 
   } finally { await rm(temp, { force: true }); }
 }
 
-export const phoneKeyChanged = 'Orbit could not open the phone key with the current key store. Switch back to the one you used before and restart Orbit. Or delete credential-phone-identity.bin from the Orbit data folder, restart Orbit and pair again.';
+export const phoneKeyChanged = 'Orbit could not open the phone key with this key store. Switch back, or delete credential-phone-identity.bin from the Orbit data folder. Then restart Orbit.';
 
 /**
  * The PC's long-term key. The private half is kept with the same system protection as model keys.

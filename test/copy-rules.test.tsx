@@ -46,6 +46,11 @@ describe('the texts of the app', () => {
     expect(natives.filter(([text]) => /\bok(?:ay)?\b/i.test(text) || /\w!(?:\s|$)/.test(text))).toEqual([]);
   });
 
+  it('are never longer than 160 characters', () => {
+    const long = texts.filter(([name, text]) => !name.startsWith('command_help_') && text.length > 160);
+    expect(long).toEqual([]);
+  });
+
   it('put the rest behind Details once they pass 120 characters', () => {
     const open = texts.filter(([, text]) => text.length > 120).map(([name]) => name)
       // The help of the / menu opens as a document of its own.
