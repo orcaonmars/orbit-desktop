@@ -9,6 +9,8 @@ export interface McpToolDescriptor {
   tool: string;
   description: string;
   inputSchema: Record<string, unknown>;
+  /** Of everything the server says about the tool, before any of it is shortened. */
+  digest?: string;
 }
 
 export interface QualifiedMcpTool extends McpToolDescriptor {
@@ -53,6 +55,7 @@ export function qualifyMcpTools(tools: readonly McpToolDescriptor[]): QualifiedM
       tool: tool.tool,
       description: tool.description.slice(0, mcpDescriptionLimit),
       inputSchema: usableSchema(tool.inputSchema),
+      ...(tool.digest ? { digest: tool.digest } : {}),
     });
   }
   return result;
