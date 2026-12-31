@@ -1,4 +1,5 @@
-import { matchesTarget, relayCache, relayRoute, relayService, relayTarget, type RelayRoute, type RelayTarget } from '../relay';
+import { matchesTarget, relayAllows, relayCache, relayMayCost, relayRoute, relayService, relayTarget, type RelayAuto, type RelayReason, type RelayRoute, type RelayTarget } from '../relay';
+import { runsElsewhere } from './ollama-cloud';
 import type { Connection } from '../shared';
 
 export const relayReasons = {
@@ -7,8 +8,9 @@ export const relayReasons = {
   quota: 'Daily quota reached',
   outage: 'Service unavailable',
   context: 'This chat needs a larger context window',
-} as const;
-export type RelayReason = keyof typeof relayReasons;
+  auth: 'API key refused',
+} as const satisfies Record<RelayReason, string>;
+export type { RelayReason };
 
 /** Recognize a small catalog of explicit, internally consistent service refusals, never arbitrary prose.
  * On ambiguity (even if the HTTP status is usually transient), leave the normal error untouched. */
@@ -48,6 +50,26 @@ export function relayReason(status: number, detail: string): RelayReason | undef
     [], /^(?:service (?:temporarily )?unavailable|(?:server is )?overloaded|server busy)(?:[.,] (?:please )?try again later)?$/)) return 'outage';
 }
 
+/**
+ * Why an automatic order moves on. The owner agreed to it beforehand, so the HTTP status decides and the text only names the reason.
+ * A 403 is left out on purpose: it can also mean moderation or a region, and another provider must not be a way around those.
+ */
+export function switchReason(status: number, detail: string): RelayReason | undefined {
+  const known = relayReason(status, detail);
+  if (known) return known;
+  if (status === 401) return 'auth';
+  if (status === 400 && /API_KEY_INVALID|\bapi[ _-]?key\b[^.\n]{0,40}\b(?:expired|not valid|invalid|revoked)\b|\b(?:invalid|expired)[ _-]api[ _-]key\b/i.test(detail)) return 'auth';
+  if ([400, 413].includes(status) && /\bcontext_length_exceeded\b/.test(detail)) return 'context';
+  if (status === 402 || status === 400 && /\bcredit balance is too low\b/i.test(detail)) return 'credits';
+  if (status === 429) {
+    // Google words a daily limit like a missing plan, and only the name of the limit tells them apart.
+    if (/per[ _-]?day|\bdaily\b/i.test(detail)) return 'quota';
+    if (/per[ _-]?minute/i.test(detail)) return 'rate';
+    return /insufficient_quota|credit_balance|spend_limit|usage_limit|\bbilling\b/i.test(detail) ? 'credits' : 'rate';
+  }
+  if (status >= 500 && status <= 504 && status !== 501 || status >= 520 && status <= 529) return 'outage';
+}
+
 function retryAfter(header: string | null, now: number) {
   const value = header?.trim();
   if (!value) return;
@@ -56,7 +78,7 @@ function retryAfter(header: string | null, now: number) {
   if (Number.isFinite(date) && new Date(date).toUTCString() === value) return Math.max(0, date - now);
 }
 
-const waitMs = { rate: 60_000, credits: 3_600_000, quota: 86_400_000, outage: 60_000, context: 0 };
+const waitMs = { rate: 60_000, credits: 3_600_000, quota: 86_400_000, outage: 60_000, context: 0, auth: 86_400_000 };
 
 /** One short retry for an explicitly refused text request, never for a partial reply or a long wait. */
 export function relayWait(reason: RelayReason, header: string | null, now: number, mayRetry: boolean) {
@@ -67,13 +89,17 @@ export function relayWait(reason: RelayReason, header: string | null, now: numbe
 }
 
 type Wait = { until: number; reason: RelayReason };
-/** In-memory, monotonic, per service, shared by eligible chats. Never shorten another turn's wait. */
+// No host name holds a space.
+const keyPrefix = 'key ';
+const keyed = (target: RelayTarget) => keyPrefix + target.id;
+/** In-memory, monotonic, per service, shared by eligible chats. Never shorten another turn's wait.
+ * In an automatic order a limit or a refused key rests that key only. An outage always rests the whole service. */
 export class RelayCooldowns {
   private waits = new Map<string, Wait>();
   constructor(private now = () => performance.now()) {}
 
-  record(target: RelayTarget, reason: RelayReason, delay: number) {
-    const service = relayService(target);
+  record(target: RelayTarget, reason: RelayReason, delay: number, ownKey = false) {
+    const service = ownKey && reason !== 'outage' ? keyed(target) : relayService(target);
     const now = this.now();
     for (const [host, saved] of this.waits) if (saved.until <= now) this.waits.delete(host);
     if (delay > 0 && now + delay > (this.waits.get(service)?.until ?? 0))
@@ -81,10 +107,23 @@ export class RelayCooldowns {
   }
 
   reason(target: RelayTarget) {
-    const wait = this.waits.get(relayService(target));
-    if (wait && wait.until > this.now()) return wait.reason;
+    for (const service of [relayService(target), keyed(target)]) {
+      const wait = this.waits.get(service);
+      if (wait && wait.until > this.now()) return wait.reason;
+    }
+  }
+
+  /** The owner changed a model or its key, so what the old one ran into no longer counts. */
+  forgetKeys() {
+    for (const service of this.waits.keys()) if (service.startsWith(keyPrefix)) this.waits.delete(service);
   }
 }
+
+// Ollama may have said only while Orbit runs that it passes a model on.
+const mayCost = (target: RelayTarget) => relayMayCost(target) || runsElsewhere(target.kind, target.model);
+const automaticAllows = (auto: RelayAuto, target: RelayTarget) => relayAllows(auto, target) &&
+  (!runsElsewhere(target.kind, target.model) || !auto.pcOnly && auto.dailyUsd !== undefined);
+export { mayCost as relayTargetMayCost };
 
 export type RelayOffer = { from: RelayTarget; to: RelayTarget; reason: RelayReason; cache?: true };
 
@@ -103,18 +142,22 @@ export class RelayTurn {
   }
 
   get current() { return this.route.order[this.index]; }
+  get auto(): RelayAuto | undefined { return this.route.auto; }
 
   stop() {
     this.stopped = true;
     this.pending = undefined;
   }
 
-  offer(reason: RelayReason, requiredTokens: number): RelayOffer | undefined {
+  /** `affordable` says whether today's amount still has room. It is asked only for a target that can cost money. */
+  offer(reason: RelayReason, requiredTokens: number, affordable: (target: RelayTarget) => boolean = () => true): RelayOffer | undefined {
     if (this.stopped || this.pending || !Number.isSafeInteger(requiredTokens) || requiredTokens <= 0) return;
     if (reason === 'context') this.minimum = this.current.contextTokens ?? Infinity;
+    const { auto } = this.route;
     const to = this.route.order.slice(this.index + 1).find(item => !this.waits.reason(item) &&
+      (!auto || automaticAllows(auto, item) && (!mayCost(item) || affordable(item))) &&
       (!this.minimum || (item.contextTokens ?? 0) > this.minimum) && (!item.contextTokens || item.contextTokens > requiredTokens));
-    if (!to) { this.stop(); return; }
+    if (!to) { if (!auto) this.stop(); return; }
     this.pending = Object.freeze({ from: this.current, to, reason,
       ...(this.route.cache && relayCache(to) ? { cache: true as const } : {}) });
     return this.pending;
@@ -137,7 +180,8 @@ export class RelayTurn {
   }
 
   private currentRoute(route: RelayRoute) {
-    return route.carry === this.route.carry && route.cache === this.route.cache && route.order.length === this.route.order.length &&
+    return route.carry === this.route.carry && route.cache === this.route.cache && Boolean(route.auto) === Boolean(this.route.auto) &&
+      route.auto?.pcOnly === this.route.auto?.pcOnly && route.auto?.dailyUsd === this.route.auto?.dailyUsd && route.order.length === this.route.order.length &&
       route.order.every((item, index) => matchesTarget(item, this.route.order[index]));
   }
 }

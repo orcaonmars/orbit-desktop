@@ -1,6 +1,7 @@
 import { partialReview } from './hunk-review';
 import { chatRelay, type RelayAccess } from './relay-chat';
-import { afterRelayEdit } from '../relay';
+import { afterRelayEdit, relayLogKept } from '../relay';
+import { RelaySpend } from './relay-spend';
 import { transferNotes } from './relay-notes';
 import { RelayReviews } from './relay-reviews';
 import { approvalDeadline, deadline, readBudget, runBudget } from '../time-budget';
@@ -226,6 +227,15 @@ const relayReviews = new RelayReviews(review => {
   window.webContents.send('orbit:relayReview', review);
   return true;
 });
+const relaySpend = new RelaySpend(() => state.relaySpent, spent => { state.relaySpent = spent; });
+/** The way to the next provider for one message sent from the main window. */
+function relayAccess(thread: Thread): RelayAccess | undefined {
+  const access = relayReviews.access(thread.id, (id, binding) => storage.key(id, binding));
+  return access && { ...access, spend: relaySpend, switched: (entry, receipt) => {
+    state.relayLog = [{ at: Date.now(), ...entry }, ...state.relayLog ?? []].slice(0, relayLogKept);
+    window?.webContents.send('orbit:stream', { threadId: thread.id, messageId: '', relay: receipt } satisfies StreamEvent);
+  } };
+}
 let closingUploads = false;
 let state: AppData;
 let drafts: ComposerDrafts;
@@ -2300,6 +2310,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     if (input !== null && !window?.isFocused()) throw new Error('Open Settings in the active window to change this order.');
     return relayReviews.save(input, state, persist);
   });
+  channel('relayStatus', () => ({ log: state.relayLog ?? [], usedToday: relaySpend.today }));
   channel('relayDecision', (token, approved) => relayReviews.decide(token, approved === true && window?.isFocused()));
   channel('saveConnection', (value, secret) => relayReviews.edit(async () => {
     const connection = validateConnection(value);
@@ -3598,9 +3609,10 @@ async function sendMessage(thread: Thread, input: unknown, value?: unknown, sour
     thread.updated = Date.now();
     thread.finished = false;
     thread.connectionId = connection.id;
-    const relay = source === 'desktop' && state.relay && thread.mode === 'chat' && options?.reviewRelay === true &&
-      options.fromQueue === undefined && options.uploadConfirmation === undefined && !attachments.length && !files.length
-      ? relayReviews.access(thread.id, (id, binding) => storage.key(id, binding)) : undefined;
+    const relay = source === 'desktop' && state.relay && thread.mode === 'chat' &&
+      // A question before each switch needs the owner at the window. The owner's own automatic order also covers a waiting message.
+      (state.relay.auto || options?.reviewRelay === true && options.fromQueue === undefined) && options?.uploadConfirmation === undefined && !attachments.length && !files.length
+      ? relayAccess(thread) : undefined;
     return await respond(thread, connection, undefined, emitStream, undefined, { relay });
   } finally { sending.delete(thread.id); }
 }
