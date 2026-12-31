@@ -71,7 +71,7 @@ controls; they do not use a model, capture your screen or move the pointer.
    Up to three completed steps stay visible. Hovering over a button is the only time the
    companion and the pill take clicks. They move clear of the target.
 6. **Stop** or press Esc twice to end the session, even while paused. Other physical input takes
-   control back; in Guide or preview it ends the session. A live session ends after 30 minutes, including pauses.
+   control back; in Guide or preview it ends the session. A live session ends after 50 completed steps or 30 minutes, including pauses.
    The corner shows the remaining time. Drive stops on repeated steps without visible progress or after
    90 seconds without a planning result. It checks a direct action receipt or asks the model for a second
    read-only judgment tied to a fresh visible control; a model judgment is not proof of the underlying app

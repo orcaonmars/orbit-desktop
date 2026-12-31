@@ -17,8 +17,8 @@ export type Action =
 /** A step as a planner hands it over. `ask` means its service wants a person to confirm it, which can only make Drive stricter. */
 export type Step = Action & { ask?: true };
 
-/** One session: at most 30 minutes, including pauses. A model may plan up to 6 steps at once, and a countdown lasts 4 seconds. */
-export const driveLimits = { controls: 150, minutes: 30, lines: 6, countdown: 4 } as const;
+/** One session: at most 50 accepted steps or 30 minutes, including pauses. A model may plan up to 6 steps at once. */
+export const driveLimits = { controls: 150, steps: 50, minutes: 30, lines: 6, countdown: 4 } as const;
 export const driveKeys = ['Left', 'Right', 'Up', 'Down', 'Home', 'End', 'PageUp', 'PageDown', 'Tab', 'Enter'] as const;
 export type DriveKey = typeof driveKeys[number];
 /** Shortcuts that only change what a window shows. The person asks for them in so many words. A model can't. */

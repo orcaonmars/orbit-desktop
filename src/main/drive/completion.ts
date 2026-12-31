@@ -5,24 +5,39 @@ import { screenTurn } from './context';
 import { describe, type Action, type KeyReader } from './planner';
 import type { Reading } from './screen';
 
-/** In-memory only. Position jitter, hidden controls and image refreshes are not proof of progress. */
+const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+/** In-memory only. Hidden labels and control-coordinate jitter do not start a new attempt window. */
 export function stepFingerprint(action: Action, reading: Reading) {
   const visible = reading.controls.filter(c => !c.hidden);
   const state = visible.map(c => [c.kind, c.label, !!c.focused]);
   const target = 'id' in action ? visible.find(c => c.id === action.id) : undefined;
   const operation = target ? [action.op, target.kind, target.label, action.op === 'press' ? action.key : action.op === 'scroll' ? Math.sign(action.ticks) : '']
     : action.op === 'wait' ? 'wait' : describe(action);
-  return createHash('sha256').update(JSON.stringify([state, operation])).digest('hex');
+  return { state: digest(state), operation: digest(operation), change: reading.change };
 }
+
+// Stop an unchanged window even if the planner rotates between different actions.
+const unchangedAttempts = 12;
 
 export class StallCheck {
   private readonly recent: string[] = [];
-  repeats(key: string) { return this.recent.filter(item => item === key).length >= 3; }
-  accepted(key: string) {
-    this.recent.push(key);
-    if (this.recent.length > 12) this.recent.shift();
+  private state?: string;
+  private frame?: number;
+  repeats({ state, operation, change }: ReturnType<typeof stepFingerprint>) {
+    // A fresh image delta compares decoded pixels, not encoded bytes or a new frame number.
+    // A different visible state begins a fresh run of attempts, even when returning to an earlier screen.
+    const newPicture = change?.previous !== undefined && change.frame !== this.frame && (change.imageChanged || change.sizeChanged);
+    if (state !== this.state || newPicture) this.recent.length = 0;
+    this.state = state;
+    if (change) this.frame = change.frame;
+    return this.recent.length >= unchangedAttempts || this.recent.filter(item => item === operation).length >= 3;
   }
-  clear() { this.recent.length = 0; }
+  accepted({ operation }: ReturnType<typeof stepFingerprint>) {
+    this.recent.push(operation);
+    if (this.recent.length > unchangedAttempts) this.recent.shift();
+  }
+  clear() { this.recent.length = 0; this.state = undefined; this.frame = undefined; }
 }
 
 /** A second, read-only model judgment with fresh visible evidence, not proof of the underlying app state. */
