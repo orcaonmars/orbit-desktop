@@ -2963,8 +2963,8 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const owner = window;
     if (!owner || fixtureMode || storage.sessionOnly) throw new HistoryImportProblem('historyImport.windowUnavailable');
     return historyReview.choose(expectText(request, 64), state, async (ids, signal) => {
-      const selected = await dialog.showOpenDialog(owner, { title: nativeText('Choose conversations.json'),
-        properties: ['openFile', 'dontAddToRecent'], filters: [{ name: nativeText('Conversation file'), extensions: ['json'] }] });
+      const selected = await dialog.showOpenDialog(owner, { title: nativeText('Choose a chat export'),
+        properties: ['openFile', 'dontAddToRecent'], filters: [{ name: nativeText('Conversation file'), extensions: ['zip', 'json'] }] });
       if (!selected.canceled && selected.filePaths[0] && !signal.aborted) return historyWorker(selected.filePaths[0], ids, signal);
     });
   });

@@ -34,7 +34,7 @@ it('keeps an in-progress save protected and returns the other stable key', async
   const review = new HistoryReview(), data = defaultData();
   const select = async () => ({
     chats: [{ id: 'import-demo', title: 'Example', updated: 1, mode: 'chat' as const, messages: [] }],
-    duplicates: 0, skipped: 0,
+    duplicates: 0, skipped: 0, older: 0,
   });
   const preview = await review.choose('preview', data, select);
   let release = () => {};

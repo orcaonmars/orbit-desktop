@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { readHistoryExport } from '../src/main/history-import';
 import { decodeHistory } from '../src/main/history-codec';
+import { chatSearch } from '../src/ui/chat-search';
 import { contextTurns } from '../src/main/compaction';
 import { lastGoal } from '../src/main/continuity';
 
@@ -57,7 +58,7 @@ it('deduplicates reordered files before or after a local rename and falls back t
   expect(initial.duplicates).toBe(2);
   expect(initial.chats).toHaveLength(2);
   initial.chats[0].title = 'My title';
-  expect(read([reversed, sample], initial.chats.map(item => item.id))).toEqual({ chats: [], duplicates: 2, skipped: 0 });
+  expect(read([reversed, sample], initial.chats.map(item => item.id))).toEqual({ chats: [], duplicates: 2, skipped: 0, older: 0 });
   expect(initial.chats[0].title).toBe('My title');
   expect(read([{ mapping: { a: node(null, 'assistant') } }]).chats[0].id).not.toBe(initial.chats[1].id);
 });
@@ -67,7 +68,7 @@ it('accepts a BOM, quoted separators, escaped quotes and non-ASCII text, using v
   const file = [{ title: '', update_time: 5, mapping: { a: node(null, 'user', text, { create_time: 2.125 }) } }, sample];
   const result = readHistoryExport(Buffer.from('\ufeff\n' + JSON.stringify(file, null, 2)), [], 3000);
   expect(result.chats[1]).toMatchObject({ title: 'Imported chat', updated: 2125, messages: [{ text }] });
-  expect(read([])).toEqual({ chats: [], duplicates: 0, skipped: 0 });
+  expect(read([])).toEqual({ chats: [], duplicates: 0, skipped: 0, older: 0 });
 });
 
 it('masks apparent private fields in titles and turns and never treats markup as an operation', () => {
@@ -85,17 +86,70 @@ it('masks apparent private fields in titles and turns and never treats markup as
 it('rejects a damaged, non-UTF-8 or ambiguous file without leaking its text or returning a partial batch', () => {
   for (const input of ['', 'missing', '{}', '[{},]', '[{} {}]', '[] []', '[{"x":1,"\\u0078":2}]', '[{"a":true},null]',
     JSON.stringify([sample]) + ' private-fragment', '[{"private-fragment":', '[{"mapping":{"a":{"message":{}}}]']) {
-    expect(() => readHistoryExport(Buffer.from(input), [])).toThrow(/^Choose conversations\.json .*export\.$/);
+    expect(() => readHistoryExport(Buffer.from(input), [])).toThrow(/^Orbit can’t read chats .*conversations\.json\.$/);
   }
   const invalid = Buffer.concat([Buffer.from('[{"a":"'), Buffer.of(255), Buffer.from('"}]')]);
-  expect(() => readHistoryExport(invalid, [])).toThrow('Choose conversations');
-  expect(() => read([{ ...sample, title: '\ud800' }])).toThrow('Choose conversations');
+  expect(() => readHistoryExport(invalid, [])).toThrow('can’t read chats');
+  expect(() => read([{ ...sample, title: '\ud800' }])).toThrow('can’t read chats');
 });
 
 it('bounds nested metadata, strings, records and retained text, even if valid chats came first', () => {
   const deep = '[{"other":' + '['.repeat(65) + '0' + ']'.repeat(65) + '}]';
   expect(() => readHistoryExport(Buffer.from(deep), [])).toThrow('too large');
-  expect(() => read([{ other: 'x'.repeat(2_000_000) }])).toThrow('too large');
+  expect(() => read([{ other: 'x'.repeat(16_000_000) }])).toThrow('too large');
   expect(() => read(new Array(5001).fill({}))).toThrow('too large');
   expect(() => read([sample, { mapping: { a: node(null, 'user', 'x'.repeat(256_001)) } }])).toThrow('too large');
+});
+
+// Written by hand in the layout of Claude's export. Nothing here comes from a real person.
+const later = Date.UTC(2026, 0, 1);
+const readClaude = (value: unknown, existing: string[] = []) => readHistoryExport(bytes(value), existing, later);
+const said = (uuid: string, sender: string, text: string, extra: object = {}) => ({ uuid, sender, text,
+  content: [{ type: 'text', text, citations: [] }], created_at: '2025-03-01T10:00:00.123456Z', attachments: [], files: [], ...extra });
+const claude = (uuid: string, name: string, chat_messages: object[], extra: object = {}) => ({ uuid, name, summary: 'omit',
+  created_at: '2025-03-01T09:00:00Z', updated_at: '2025-03-02T10:00:00.5Z', account: { uuid: 'omit' }, chat_messages, ...extra });
+
+it('imports shown text from a Claude export and leaves thinking, tools and files behind', () => {
+  const value = [claude('garden', 'Tulip bulbs', [
+    said('a', 'human', 'When do I plant tulips?', { attachments: [{ file_name: 'omit', extracted_content: 'omit'.repeat(600_000) }] }),
+    said('b', 'assistant', 'omit', { content: [{ type: 'thinking', thinking: 'omit' }, { type: 'text', text: 'Let me look.' },
+      { type: 'tool_use', name: 'omit', input: {} }, { type: 'tool_result', content: [{ type: 'text', text: 'omit' }] },
+      { type: 'text', text: 'Plant them in **autumn** \ud83c.' }] })])];
+  const result = readClaude(value);
+  const [chat] = result.chats;
+  // The phone gives the same chat the same key, see ClaudeExportTest in Orbit for Android.
+  expect(chat).toMatchObject({ id: 'import-' + createHash('sha256').update('orbit-history:Claude:garden').digest('hex'),
+    title: 'Tulip bulbs', updated: Date.UTC(2025, 2, 2, 10, 0, 0, 500) });
+  expect(chat.id.slice(7, 15)).toBe('7ec9f266');
+  expect(chat.messages.map(m => [m.role, m.text])).toEqual([['user', 'When do I plant tulips?'],
+    ['assistant', 'Let me look.\n\nPlant them in **autumn** \ufffd.']]);
+  expect(JSON.stringify(chat)).not.toContain('omit');
+  expect(contextTurns(chat.messages)).toEqual([]);
+  expect(readClaude(value, [chat.id])).toMatchObject({ chats: [], duplicates: 1 });
+  expect(chatSearch(result.chats, 'AUTUMN')).toMatchObject([{ id: chat.id, messageId: chat.messages[1].id }]);
+});
+
+it('keeps one version of an edited Claude question, the order of older exports, and first words as a missing name', () => {
+  const root = { parent_message_uuid: '00000000-0000-4000-8000-000000000000' };
+  const messages = [said('a', 'human', 'First wording', root), said('b', 'assistant', 'First answer', { parent_message_uuid: 'a' }),
+    said('c', 'human', 'Second wording', root), said('d', 'assistant', 'Second answer', { parent_message_uuid: 'c' })];
+  const texts = (value: object) => readClaude([value]).chats[0]?.messages.map(m => m.text);
+  expect(texts(claude('x', 'Edited', messages))).toEqual(['Second wording', 'Second answer']);
+  expect(texts(claude('x', 'Edited', messages, { current_leaf_message_uuid: 'b' }))).toEqual(['First wording', 'First answer']);
+  const old = claude('y', '', [said('a', 'human', '\n Which soil?\nMore', { content: [] }), said('b', 'assistant', 'Loose soil.', { content: null })]);
+  expect(texts(old)).toEqual(['Which soil?\nMore', 'Loose soil.']);
+  expect(readClaude([old]).chats[0].title).toBe('Which soil?');
+  const loop = claude('l', 'Loop', [said('a', 'human', '1', { parent_message_uuid: 'b' }), said('b', 'assistant', '2', { parent_message_uuid: 'a' }),
+    said('c', 'assistant', '3', { parent_message_uuid: 'a' })]);
+  expect(readClaude([loop, claude('e', 'Empty', []), old])).toMatchObject({ chats: [{}], skipped: 2 });
+});
+
+it('keeps the newest chats when an export holds more text than fits', () => {
+  const filler = 'words '.repeat(33_333);
+  const file = Array.from({ length: 60 }, (_, i) => claude('chat' + i, 'Day ' + i, [said('a', 'human', filler + ' note' + i + ' end')],
+    { updated_at: new Date(Date.UTC(2025, 3, 1 + i)).toISOString() }));
+  const { chats, older } = readClaude(file);
+  expect([chats.length, older]).toEqual([49, 11]);
+  expect(chats.map(chat => chat.title)).toEqual(Array.from({ length: 49 }, (_, i) => 'Day ' + (59 - i)));
+  expect(chatSearch(chats, 'note47').map(match => match.title)).toEqual(['Day 47']);
 });
