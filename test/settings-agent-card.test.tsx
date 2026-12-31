@@ -72,6 +72,12 @@ it('offers Undo beside the result and in the change log, once', () => {
   expect(undone).not.toContain('>Undo<');
 });
 
+it('says in the change log which answers came from the phone', () => {
+  const changes = [{ setting: 'zoom' as const, before: 1, after: 1.5 }];
+  expect(view(status({ log: [{ id: 'e', at: 1, by: 'phone', changes }] }))).toMatch(/You approved it on your phone<.*>Undo/s);
+  expect(view(status({ log: [{ id: 'e', at: 1, by: 'owner', changes }] }))).not.toContain('phone');
+});
+
 it('leaves the one primary action of the lead tab to the lead', () => {
   expect(view(status(), true)).not.toContain('class="primary"');
 });

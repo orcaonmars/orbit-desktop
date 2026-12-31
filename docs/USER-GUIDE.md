@@ -210,6 +210,14 @@ Words you paste always wait for your answer. **Change log** lists the last 100 c
 
 The relay still shows what it will send and asks before each switch.
 
+### Answer a settings change from your phone
+
+This is off by default. On the PC, open **Phone**, then **Network and task access**, and turn on **Allow answering settings changes from my paired phone**. It needs an Android version that supports it. A phone that is already connected has to connect again.
+
+A change that waits on the PC then also appears on the phone, with each setting before and after. Choose **Approve** or **Decline** on either one. The first answer counts. High risk needs a second yes on the phone.
+
+You can ask for a change or edit one only on the PC. Turning on Full autonomy, and any change the phone can't show in full, can only be declined on the phone.
+
 ## Task fleet
 
 ### Models for a lead run

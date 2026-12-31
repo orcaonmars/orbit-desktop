@@ -1,0 +1,37 @@
+import { createHash } from 'node:crypto';
+import type { AgentModel, SettingChange, SettingRisk, SettingsProposal, SettingValue } from '../../settings-agent';
+import { phoneText } from './privacy';
+
+/** A waiting settings change as a phone shows it. A value that the phone may not see is left out, and then only the PC can approve. */
+export interface SettingsPhoneView {
+  /** Names the proposal and everything shown with it, so an answer never counts for a model that changed in the meantime. */
+  id: string;
+  risk: SettingRisk;
+  why?: string;
+  changes: { setting: SettingChange['setting']; before?: SettingValue; after?: SettingValue }[];
+  models: (Pick<AgentModel, 'id'> & Partial<Pick<AgentModel, 'name' | 'model' | 'here' | 'paid'>>)[];
+}
+
+/** What the phone bridge needs from the settings agent. It has no way to ask for a change or to edit one. */
+export interface SettingsBridge {
+  proposal(): SettingsPhoneView | undefined;
+  /** `allowed` is asked again right before anything changes. */
+  answer(id: string, approve: boolean, confirmRisk: boolean, allowed: () => boolean): Promise<void>;
+}
+
+/** The answer was refused and nothing changed. */
+export class SettingsRefusal extends Error {}
+
+const clean = (value: SettingValue) => (Array.isArray(value) ? value : [value]).every(item => typeof item !== 'string' || phoneText(item) === item);
+
+/** `approvable` is false when the phone can't show all of it, and for turning on Full autonomy. */
+export function settingsPhoneView(proposal: SettingsProposal, risk: SettingRisk, saved: readonly AgentModel[]): { view: SettingsPhoneView; approvable: boolean } {
+  let whole = true;
+  const keep = <T,>(shown: boolean, fields: T): T | undefined => { if (!shown) whole = false; return shown ? fields : undefined; };
+  const changes = proposal.changes.map(({ setting, before, after }) => ({ setting, ...keep(clean(before), { before }), ...keep(clean(after), { after }) }));
+  const named = new Set(proposal.changes.filter(({ setting }) => ['defaultModel', 'modelOrder', 'relay'].includes(setting)).flatMap(({ before, after }) => [before, after].flat()));
+  const models = saved.filter(({ id }) => named.has(id)).map(({ id, name, model, here, paid }) => ({ id, ...keep(clean([name, model]), { name, model, here, paid }) }));
+  const shown = { risk, ...(proposal.why ? { why: proposal.why } : {}), changes, models };
+  const id = createHash('sha256').update(JSON.stringify([proposal.id, shown])).digest('hex');
+  return { view: { id, ...shown }, approvable: whole && !proposal.changes.some(({ setting, after }) => setting === 'fullAutonomy' && after === true) };
+}

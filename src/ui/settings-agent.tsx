@@ -214,7 +214,7 @@ export function SettingsAgentView({ status, busy, problem, act, compact = false 
     {log.length > 0 && <details className="settings-options settings-agent-log"><summary>{uiText(en.settings_agent_log)}</summary>
       <ul>{log.map(entry => <li key={entry.id}>
         <Changes changes={entry.changes} models={models}/>
-        <div><span className="muted">{new Date(entry.at).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })} · {uiText(entry.by === 'auto' ? en.settings_agent_log_auto : en.settings_agent_log_owner)}</span>
+        <div><span className="muted">{new Date(entry.at).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })} · {uiText(entry.by === 'auto' ? en.settings_agent_log_auto : entry.by === 'phone' ? en.settings_agent_log_phone : en.settings_agent_log_owner)}</span>
           {entry.undone ? <span className="muted">{uiText(en.settings_agent_log_undone)}</span>
             : <button type="button" className="secondary" disabled={busy} onClick={() => undo(entry.id)}>{uiText(en.undo)}<span className="visually-hidden"> {listed(entry.changes)}</span></button>}</div>
       </li>)}</ul></details>}
