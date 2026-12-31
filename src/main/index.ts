@@ -1696,6 +1696,7 @@ async function startBridge() {
         stop: () => requireFleet().lead.stop('phone'),
         steer: (note, task) => requireFleet().lead.steer(note, task, 'phone'),
         retry: note => requireFleet().lead.retry(note, 'phone'),
+        update: () => requireFleet().lead.update('phone'),
         closing: () => requireFleet().lead.closing(),
         startShared: (input, grant, cleared) => {
           if (trustOf(state.folderTrust, { id: grant.workspaceId, directory: grant.path }) === 'read-only') throw new Error('This folder is read-only in Orbit. Change that on the PC first.');
@@ -3138,6 +3139,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('fleetLeadRaise', (task, raise) => { onPc(); return requireFleet().lead.raiseCap(task, raise, 'owner'); });
   channel('fleetLeadSteer', (note, task) => { onPc(); return requireFleet().lead.steer(note, task ?? undefined, 'owner'); });
   channel('fleetLeadRetry', note => { onPc(); return requireFleet().lead.retry(note ?? undefined, 'owner'); });
+  channel('fleetLeadUpdate', () => { onPc(); return requireFleet().lead.update('owner'); });
   channel('fleetLeadNext', input => { onPc(); return requireFleet().lead.next(input as Parameters<FleetService['lead']['next']>[0]); });
   channel('fleetLeadShow', project => { onPc(); return requireFleet().lead.show(project); });
   channel('fleetLeadClosing', project => requireFleet().lead.closing(project));

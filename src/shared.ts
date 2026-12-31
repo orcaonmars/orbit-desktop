@@ -848,6 +848,8 @@ export interface Orbit {
   fleetLeadSteer(note: string, task?: number): Promise<Reply<void>>;
   /** Go on with the unfinished tasks of a run that ended. Accepted work stays. */
   fleetLeadRetry(note?: string): Promise<Reply<void>>;
+  /** Take the owner's newer branch into a finished run, and have workers redo the files both changed. */
+  fleetLeadUpdate(): Promise<Reply<void>>;
   /** Start one more project of a goal that spans several. */
   fleetLeadNext(input: import('./fleet-lead').LeadNextInput): Promise<Reply<string>>;
   /** Bring back the finished run of another project of the goal. */

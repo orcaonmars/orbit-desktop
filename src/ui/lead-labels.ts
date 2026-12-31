@@ -41,7 +41,7 @@ export const decisions = {
   'fix-started': en.fleet_lead_log_fix_started, 'sent-back': en.fleet_lead_log_sent_back, 'no-changes': en.fleet_lead_log_no_changes, undone: en.fleet_lead_log_undone,
   'branch-pushed': en.fleet_lead_log_branch_pushed, 'pull-opened': en.fleet_lead_log_pull_opened, 'pull-updated': en.fleet_lead_log_pull_updated,
   'whole-accepted': en.fleet_lead_log_whole_accepted, 'whole-rejected': en.fleet_lead_log_whole_rejected, 'whole-unreviewed': en.fleet_lead_log_whole_unreviewed,
-  steered: en.fleet_lead_log_steered, 'tried-again': en.fleet_lead_log_tried_again,
+  steered: en.fleet_lead_log_steered, 'tried-again': en.fleet_lead_log_tried_again, updated: en.fleet_lead_log_updated,
 } as const satisfies Record<LeadDecisionKind, string>;
 
 export const checkStates = {

@@ -432,6 +432,11 @@ To send work back, use `action: "send-back"` with a `note` (up to 500 characters
   stopped, and keeps accepted work. Without an approved plan, the lead makes a new one, which waits for `approve`. It can cost money within the
   same cap, so say that first. It returns `denied` when a paid request was cut off: the owner tries again on the PC.
 
+`fleetLeadUpdate: true` in `hello` means a phone can settle a conflict with the owner's branch. A finished run has `clash`, up to 50 paths,
+after a review found that the branch changed the same files. It is sent only together with `canReview`. Show the files, then send
+`action: "update"`. The owner's version of these files stays, and workers make their change again on top of it, within the same cap. The run
+goes back to `running`, and its new result needs a new review. The branch itself doesn't change. `log` then has `updated`.
+
 `notes` lists the guidance so far, oldest first, each with `text` and, for one task, `task`. `log` can hold `steered` and `tried-again`.
 Older PCs send none of these.
 

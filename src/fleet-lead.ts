@@ -21,7 +21,7 @@ export const leadDecisions = ['goal-set', 'plan-drafted', 'plan-changes', 'plan-
   'task-skipped', 'interrupted', 'continued', 'stopped', 'budget-stop', 'candidate-ready', 'run-failed', 'applied',
   'autonomy-off', 'model-changed', 'model-raised', 'model-asked', 'raise-declined', 'cap-asked', 'cap-raised', 'task-stopped', 'checks-started', 'checks-passed', 'checks-failed', 'checks-off',
   'race-set', 'race-off', 'race-entered', 'race-kept', 'fix-started', 'sent-back', 'no-changes', 'undone', 'branch-pushed', 'pull-opened', 'pull-updated',
-  'whole-accepted', 'whole-rejected', 'whole-unreviewed', 'steered', 'tried-again'] as const;
+  'whole-accepted', 'whole-rejected', 'whole-unreviewed', 'steered', 'tried-again', 'updated'] as const;
 export type LeadDecisionKind = (typeof leadDecisions)[number];
 
 /** Every decision in a run, whoever made it. The detail is the reason or the affected files, never a credential or prompt. */
@@ -188,6 +188,8 @@ export interface LeadRunView {
   about?: string[];
   /** The owner's guidance so far, oldest first. */
   notes?: LeadNote[];
+  /** Files the owner's branch changed too, up to 50, found by the last review. The finished work can't be applied until a worker redid them. */
+  clash?: string[];
   /** The run ended with parts that failed, were skipped or were never planned, and can go on from the work it has. */
   canRetry?: true;
   branch?: string;

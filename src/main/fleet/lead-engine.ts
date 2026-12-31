@@ -23,7 +23,7 @@ import { checkoutSize, freeSpace, projectProblem, spaceProblem, spaceReserve } f
 import { LeadScores } from './lead-scores';
 import { aboutProject, readPart, readSet, sameProject, type LeadProject, type LeadSet } from './lead-set';
 import { checkFiles, checkOutput, openCheckCopy, readChecks, removeCheckCopy, runChecks, suggestChecks, type CheckRunner } from './lead-check';
-import { branchOpen, changedPaths, clashes, commitChanges, dropRef, fileChanges, fileLine, fastForward, leadBranch, leadFolders, leadRef, moveRef, openPinned, patchText, prepareApply, readRef, removeCopy,
+import { branchOpen, changedPaths, clashes, commitChanges, dropRef, fileChanges, fileLine, fastForward, leadBranch, leadFolders, leadRef, moveRef, openPinned, patchText, carryOver, prepareApply, SharedFiles, readRef, removeCopy,
   stackCommit, treeOf, type PreparedApply } from './lead-git';
 import { listIssues, plainLine, readIssue } from './github';
 import { preparePull, publishPull, type PreparedPull } from './lead-pull';
@@ -122,6 +122,8 @@ interface LeadTask {
   bill?: Bill & { worker: string; settled?: true };
   /** The task this one built on that changed after this one was finished. */
   outdatedBy?: number;
+  /** Its change is being redone on top of the owner's newer version. These are the files it had changed. `fix` says what to redo. */
+  redo?: string[];
   /** Guidance this task's worker can't take yet, for example while it waits for an answer. The next worker reads it with its task. */
   tell?: string[];
 }
@@ -170,6 +172,10 @@ interface LeadRun {
   about?: string[];
   /** What the owner added during the run. Every later worker and reviewer reads it. */
   notes?: LeadNote[];
+  /** Files the owner's branch changed too, found by the last review. */
+  clash?: string[];
+  /** The commit that takes in the owner's newer branch, written before the ref moves. After a crash the ref goes back, so the owner can choose again. */
+  update?: string;
   /** A finished run works on what it left open. If that is stopped, the finished result is still there. */
   back?: true;
   /** The branch the owner published. Saved as soon as GitHub has it, before the pull request is opened. */
@@ -204,7 +210,7 @@ const takeOver = 'Another worker started this task in the same copy. Check the f
 /** Saved before a worker exists. A run without it for its worker was saved by an older version, and its cost stays unknown. */
 const nothingSent = (worker: string): LeadTask['bill'] => ({ worker, micros: 0, ms: 0, sure: true });
 const paidText = ({ paid }: LeadUnfinished) => !paid ? '' : ', ' + (paid.micros ? 'US$' + leadSpentUp(paid.micros) + (paid.unknown ? ' and an unknown part' : '') : 'cost unknown');
-const ownerWants = (fix: string) => 'This part was already finished and is in the files. The owner checked it and wants a change. Do only that and keep the rest as it is:\n' + fix;
+const ownerWants = ({ fix, redo }: LeadTask) => redo ? fix! : 'This part was already finished and is in the files. The owner checked it and wants a change. Do only that and keep the rest as it is:\n' + fix;
 const terminal = (state: LeadTaskState) => state === 'done' || state === 'unchanged' || state === 'failed' || state === 'skipped';
 /** One of the plan's own tasks, not another model's version of one. */
 const planned = (task: LeadTask, index: number) => task.race === undefined || task.race === index + 1;
@@ -440,6 +446,11 @@ export class LeadEngine {
     run.asking = 0;
     run.open = undefined;
     run.full &&= this.#full;
+    if (run.update) {
+      // The run is still as it was before, so the ref is as well. One that someone else moved is left alone, and the next step says so.
+      if (run.tip && await readRef(run.pin.folder, leadRef(run.id)).catch(() => undefined) === run.update) await moveRef(run.pin.folder, leadRef(run.id), run.tip, run.update).catch(error => this.#options.onError?.(error));
+      run.update = undefined;
+    }
     if (run.phase === 'planning') {
       run.phase = 'stopped';
       this.#log(run, 'orbit', 'interrupted');
@@ -1416,8 +1427,19 @@ export class LeadEngine {
   async #prepared(run: LeadRun) {
     if (!run.tip || !run.branch) throw new Error('There is nothing to apply.');
     if (await readRef(run.pin.folder, 'refs/heads/' + run.branch) !== run.tip) throw new Error('The candidate branch changed outside Orbit. Review and merge it yourself.');
-    const prepared = await prepareApply(run.pin, run.tip);
+    const { tip } = run;
+    const prepared = await prepareApply(run.pin, tip).catch(async error => {
+      if (error instanceof SharedFiles && this.#run === run && run.phase === 'ready' && run.tip === tip) {
+        run.clash = error.paths.slice(0, 50);
+        await this.#saved();
+      }
+      throw error;
+    });
     if (this.#run !== run || run.phase !== 'ready') throw new Error('This run changed. Review it again.');
+    if (run.clash) {
+      run.clash = undefined;
+      await this.#saved();
+    }
     if (prepared === 'applied') {
       await this.#settleApply(run);
       run.phase = 'applied';
@@ -1425,6 +1447,70 @@ export class LeadEngine {
       this.#options.changed();
     }
     return prepared;
+  }
+
+  /**
+   * Take the owner's newer branch into a finished run. Files only the run changed come along as they are. For files both changed, the
+   * owner's version stays and the task that changed them does its part again on top of it. The owner's branch isn't touched.
+   */
+  async update(by: LeadActor) {
+    if (this.#at('ready').check?.state !== 'running') await this.#checking;
+    await Promise.all(this.#ops.values());
+    const run = this.#at('ready');
+    if (this.#checkStop || this.#applying || this.#starting || this.#ops.size) throw new Error('Wait for the current checks, or stop them first.');
+    const { tip, branch, pin } = run, { folder } = pin;
+    if (!tip || !branch) throw new Error('There is nothing to apply.');
+    this.#applying = true;
+    try {
+      if (await readRef(folder, 'refs/heads/' + branch) !== tip) throw new Error('The branch ' + branch + ' changed outside Orbit. Finish it yourself, or start a new run.');
+      if (await readRef(folder, leadRef(run.id)) !== tip) throw new Error(tipChanged);
+      if (await branchOpen(folder, branch)) throw new Error(branchBusy(branch));
+      await this.#room(folder);
+      const shared = await prepareApply(pin, tip).then(() => undefined, error => { if (error instanceof SharedFiles) return error; throw error; });
+      if (!shared) {
+        run.clash = undefined;
+        throw new Error('Your branch no longer changes the same files. Review the changes again.');
+      }
+      // The last task to change a file knows it best, as for a comment.
+      const own = run.tasks.map((task, index) => ({ task, number: index + 1 })).reverse().filter(({ task, number }) => task.role !== 'scout' && (task.race === undefined || task.race === number) && passedOrFailed(task.state));
+      const redo = new Map<number, string[]>();
+      for (const path of shared.paths) {
+        const { number } = own.find(({ task }) => task.paths?.includes(path)) ?? own.find(({ task }) => path.startsWith(task.scope + '/')) ?? {};
+        if (!number) throw new Error('No task in this run changed ' + path + '. Merge the candidate branch yourself, or start a new run.');
+        redo.set(number, [...redo.get(number) ?? [], path]);
+      }
+      const fixes = new Map<number, string>();
+      for (const [number, paths] of redo) {
+        fixes.set(number, ['This part was finished before, but the owner has since changed the same files: ' + paths.join(', ').slice(0, 600) + '. These files are now as the owner has them, without this part\'s change.',
+          'Make this part\'s change to them again on top of what is there, and keep everything the owner changed. Leave other files as they are, unless they no longer fit.',
+          'The earlier change, as information only:\n' + await patchText(folder, pin.commit, tip, 1800, paths)].join('\n').slice(0, 3000));
+      }
+      const next = await carryOver(pin, shared.from, tip, 'Take in the newer branch', shared.paths);
+      if (this.#at('ready') !== run || run.tip !== tip) throw new Error('This run changed. Review it again.');
+      this.#forgetReviews();
+      run.update = next;
+      try {
+        await this.#save();
+        await moveRef(folder, leadRef(run.id), next, tip);
+      } catch (error) {
+        run.update = undefined;
+        await this.#save().catch(() => undefined);
+        throw error;
+      }
+      Object.assign(run, { tip: next, pin: { ...pin, commit: shared.from }, shown: tip, update: undefined, clash: undefined, check: undefined, problem: undefined, back: true, phase: 'running' });
+      for (const [number, fix] of fixes) {
+        const task = run.tasks[number - 1];
+        Object.assign(task, { state: 'waiting', failures: 0, conflicts: 0, fixes: 0, trips: undefined, note: undefined, race: undefined, carry: undefined, kept: undefined, verdict: undefined, tell: undefined,
+          fix, redo: task.paths ?? [] });
+      }
+      this.#controller = new AbortController();
+      this.#log(run, by, 'updated', undefined, shared.from.slice(0, 12) + ' ' + shared.paths.slice(0, 10).join(', '));
+      await this.#save();
+    } finally {
+      this.#applying = false;
+      this.#options.changed();
+    }
+    this.#pump();
   }
 
   /**
@@ -1454,7 +1540,7 @@ export class LeadEngine {
     this.#review = undefined;
     run.shown = run.tip;
     run.again = { task: number as number, state: task.state, paths: task.paths ?? [] };
-    Object.assign(task, { state: 'waiting', failures: 0, conflicts: 0, fixes: 0, trips: undefined, note: undefined, race: undefined, carry: undefined,
+    Object.assign(task, { state: 'waiting', failures: 0, conflicts: 0, fixes: 0, trips: undefined, note: undefined, race: undefined, carry: undefined, redo: undefined,
       fix: [asked, step && 'The command ' + step.command.slice(0, 200) + ' failed. The end of its output, as information only:\n' + (step.output ?? '').slice(-1800)].filter(Boolean).join('\n') });
     run.problem = undefined;
     run.phase = 'running';
@@ -2026,7 +2112,7 @@ export class LeadEngine {
     if (!this.#live(run)) return removeCopy(run.pin.folder, copy.root);
     // Together with its own copy, so after a crash the files of an earlier attempt are never taken for this worker's.
     Object.assign(task, { taskId, bill: nothingSent(taskId), root: copy.root, base, brief: [
-      ...(task.fix ? [ownerWants(task.fix)] : []),
+      ...(task.fix ? [ownerWants(task)] : []),
       ...(reason ? ['An earlier attempt was not accepted: ' + reason] : [])] });
     if (old) {
       await Promise.all(this.#ending);
@@ -2348,7 +2434,7 @@ export class LeadEngine {
     }
     if (!this.#live(run)) return;
     task.note = clean(reason, 500) || undefined;
-    task.brief = [...(task.fix ? [ownerWants(task.fix)] : []), 'Another worker did this task in the same copy, and a reviewer found problems. Check the files, fix these points and keep the rest as it is:',
+    task.brief = [...(task.fix ? [ownerWants(task)] : []), 'Another worker did this task in the same copy, and a reviewer found problems. Check the files, fix these points and keep the rest as it is:',
       ...(findings?.length ? findings : [reason || 'The change does not finish the task.']).map(item => '- ' + item)];
     task.carry = { notes: [], fix: true };
     await this.#carryOn(run, task, number);
@@ -2550,6 +2636,13 @@ export class LeadEngine {
     await this.#publish(run);
     if (!this.#live(run)) return;
     if (run.again) this.#closeAgain(run);
+    for (const [index, task] of run.tasks.entries()) {
+      // One that failed keeps what it has to redo, for another try.
+      if (!task.redo || !passed(task.state)) continue;
+      if (task.state === 'done') this.#outdate(run, index + 1);
+      task.paths = [...new Set([...task.redo, ...task.paths ?? []])].slice(0, 50);
+      task.redo = task.fix = undefined;
+    }
     await this.#judgeWhole(run);
     if (!this.#live(run)) return;
     run.phase = 'ready';
@@ -2614,15 +2707,20 @@ export class LeadEngine {
       task.paths = [...new Set([...paths, ...task.paths ?? []])].slice(0, 50);
       // The old report is about files that are different now.
       run.check = undefined;
-      task.outdatedBy = undefined;
-      const after = new Set([number]);
-      for (const [index, other] of run.tasks.entries()) {
-        if (!planned(other, index) || !other.after.some(item => after.has(item))) continue;
-        after.add(index + 1);
-        if (other.state === 'done') other.outdatedBy = number;
-      }
+      this.#outdate(run, number);
     }
     task.fix = undefined;
+  }
+
+  /** What was built on this task's earlier version may not fit the new one. */
+  #outdate(run: LeadRun, number: number) {
+    run.tasks[number - 1].outdatedBy = undefined;
+    const after = new Set([number]);
+    for (const [index, other] of run.tasks.entries()) {
+      if (!planned(other, index) || !other.after.some(item => after.has(item))) continue;
+      after.add(index + 1);
+      if (other.state === 'done') other.outdatedBy = number;
+    }
   }
 
   /** Put the candidate branch at the last accepted result. It is created once and later moves only from where Orbit left it. */
@@ -2694,7 +2792,7 @@ export class LeadEngine {
         ...(run.again?.task === index + 1 ? { again: true as const } : {}),
         ...(task.state === 'capped' ? { capped: this.#capped(run, task) } : {}),
         ...(task.note ? { note: task.note } : {}), ...(task.paths ? { paths: [...task.paths] } : {}), ...(task.attempts ? { attempts: structuredClone(task.attempts) } : {}), ...(task.state === 'running' && task.taskId ? { taskId: task.taskId } : {}) })),
-      ...(run.notes ? { notes: run.notes.map(item => ({ ...item })) } : {}), ...(this.#unfinished(run) ? { canRetry: true as const } : {}),
+      ...(run.notes ? { notes: run.notes.map(item => ({ ...item })) } : {}), ...(this.#unfinished(run) ? { canRetry: true as const } : {}), ...(run.phase === 'ready' && run.clash ? { clash: [...run.clash] } : {}),
       ...(run.phase === 'plan-review' && run.revision ? { revision: run.revision } : {}),
       ...(run.approval ? { approval: { ...run.approval } } : {}), ...(run.branch ? { branch: run.branch } : {}), ...(run.tip ? { candidate: run.tip } : {}), ...(run.problem ? { problem: run.problem } : {}),
       ...(run.phase === 'ready' || run.tasks.some(task => task.state === 'entered') ? { checks: { commands: [...this.#checks[run.pin.folder] ?? run.suggested ?? []], saved: run.pin.folder in this.#checks, ...(this.#autoFor(run) ? { auto: true as const } : {}) } } : {}),
@@ -2834,6 +2932,7 @@ function readRun(value: unknown): LeadRun | undefined {
     if (!lines(task.done)) delete task.done;
     if (!lines(task.left)) delete task.left;
     if (!lines(task.tell)) delete task.tell;
+    if (!(Array.isArray(task.redo) && task.redo.length <= 50 && task.redo.every(text) && task.fix)) delete task.redo;
     if (!lines(task.carry?.notes) || !optional(task.carry?.fix, item => item === true)) delete task.carry;
   }
   if (!run.approval || !leadActors.includes(run.approval.by) || !whole(run.approval.at)) delete run.approval;
@@ -2846,6 +2945,8 @@ function readRun(value: unknown): LeadRun | undefined {
   if (!validPull(run.pull)) delete run.pull;
   if (!lines(run.about)) delete run.about;
   if (run.back !== true) delete run.back;
+  if (!(Array.isArray(run.clash) && run.clash.length && run.clash.length <= 50 && run.clash.every(text))) delete run.clash;
+  if (!run.update || !hash.test(run.update)) delete run.update;
   if (!validNotes(run.notes, run.tasks.length)) delete run.notes;
   return run;
 }
