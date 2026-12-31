@@ -24,8 +24,10 @@ if you want to steer Fleet. Starting tasks can spend the PC’s provider balance
 Use **Add a folder** only for projects you want to share. Approve a task's file
 changes and each file listing or preview on the PC.
 
-For a Fleet lead run, the phone can approve or change the plan, raise a cap, answer
-and stop. It can't start a run. **Allow approving candidates from my paired phone** is
+For a Fleet lead run, the phone can start a goal, approve or change the plan, raise a cap,
+answer and stop. A goal starts only in a folder you shared, with the models you last chose for
+that project on the PC and a spending cap you set on the phone. Planning uses those models.
+No worker starts until you approve the plan, also when Full autonomy is on. **Allow approving candidates from my paired phone** is
 a separate setting, off by default. It lets the phone
 [review and apply finished work](USER-GUIDE.md#approve-finished-work-from-your-phone).
 

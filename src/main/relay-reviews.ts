@@ -30,6 +30,7 @@ export class RelayReviews {
   async edit<T>(change: () => Promise<T>) {
     this.#edits++;
     this.invalidate();
+    this.#waits.forgetKeys();
     try { return await change(); }
     finally { this.#edits--; this.invalidate(); }
   }

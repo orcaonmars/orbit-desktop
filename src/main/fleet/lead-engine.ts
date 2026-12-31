@@ -579,6 +579,19 @@ export class LeadEngine {
   }
 
   /**
+   * Start a goal that a paired phone sent, in a folder the owner shared with it. `cleared` is the finished run the phone showed.
+   * The phone never gets Full autonomy: the plan waits for an approval, also when it is on for runs started here.
+   */
+  async startShared(input: LeadStartInput, grant: { path: string; workspaceId: string; current(): boolean }, cleared?: string) {
+    if (this.active || this.#applying || this.#starting) throw new Error('Finish or stop the current run first.');
+    if (this.#set || this.#run?.id !== cleared) throw new Error('The last run changed. Look at it again.');
+    return this.#begin(input, undefined, async pin => {
+      if (pin.folder !== grant.path || pin.workspaceId !== grant.workspaceId || !grant.current()) throw new Error('This folder is no longer shared.');
+      return { gone: this.#run ? [this.#run] : [], parked: [], index: 0 };
+    }, 'phone');
+  }
+
+  /**
    * Start one more project of the goal, or one whose run failed or was stopped. The owner does this for each project. The finished run
    * steps aside with its branch and copies, and show() brings it back.
    */
@@ -659,7 +672,7 @@ export class LeadEngine {
   }
 
   /** `arrange` says where the new run belongs, once its project and models passed. Until then nothing has changed. */
-  async #begin(input: LeadStartInput, issue: LeadRunView['issue'], arrange: (pin: LeadRun['pin'], use: LeadPicks, workerCap?: number) => Promise<{ gone: LeadRun[]; parked: LeadRun[]; index: number; set?: LeadSet }>) {
+  async #begin(input: LeadStartInput, issue: LeadRunView['issue'], arrange: (pin: LeadRun['pin'], use: LeadPicks, workerCap?: number) => Promise<{ gone: LeadRun[]; parked: LeadRun[]; index: number; set?: LeadSet }>, by: 'owner' | 'phone' = 'owner') {
     const { goal, folder, capUsd, preset = 'balanced', maxOutputUsd, localFirst = false } = input;
     const chosen = readLeadModel(input);
     if (input.models !== undefined && (!Array.isArray(input.models) || input.models.length > leadLimits.models)) throw new Error('Choose up to ' + leadLimits.models + ' models for the workers.');
@@ -704,7 +717,7 @@ export class LeadEngine {
       this.#more.clear();
       this.#controller = new AbortController();
       const run: LeadRun = { id: randomUUID(), phase: 'planning', goal: goal.trim(), pin, lead, models, preset, capMicros, ...(workerCap ? { workerCap } : {}), ...(local.length ? { local } : {}), spent: 0, asking: 0, costs: [],
-        parallel: leadLimits.parallel, turns: leadLimits.turns, minutes: leadLimits.minutes, tasks: [], full: this.#full, ...(issue ? { issue: { ...issue } } : {}), ...(set ? { about: aboutProject(set, index, parked) } : {}), log: [], createdAt: this.#now() };
+        parallel: leadLimits.parallel, turns: leadLimits.turns, minutes: leadLimits.minutes, tasks: [], full: by === 'owner' && this.#full, ...(issue ? { issue: { ...issue } } : {}), ...(set ? { about: aboutProject(set, index, parked) } : {}), log: [], createdAt: this.#now() };
       this.#run = run;
       this.#set = set;
       this.#parked = parked;
@@ -712,7 +725,7 @@ export class LeadEngine {
       // Last in the list is the most recent, so the oldest project is the one forgotten.
       delete this.#picks[folder];
       this.#picks = Object.fromEntries([...Object.entries(this.#picks), [folder, use] as const].slice(-leadLimits.picks));
-      this.#log(run, 'owner', 'goal-set', undefined, [set && 'Project ' + (index + 1) + ' of ' + set.projects.length, issue && issue.repo + '#' + issue.number].filter(Boolean).join('. '));
+      this.#log(run, by, 'goal-set', undefined, [set && 'Project ' + (index + 1) + ' of ' + set.projects.length, issue && issue.repo + '#' + issue.number].filter(Boolean).join('. '));
       this.#draft(run);
       this.#options.changed();
       return run.id;

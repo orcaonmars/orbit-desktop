@@ -151,6 +151,7 @@ const orbit: Orbit = {
   saveArtifactEdit: (threadId, key, source) => ipcRenderer.invoke('orbit:artifactEdit', threadId, key, source),
   selectModel: id => ipcRenderer.invoke('orbit:model', id),
   setRelay: route => ipcRenderer.invoke('orbit:setRelay', route),
+  relayStatus: () => ipcRenderer.invoke('orbit:relayStatus'),
   relayDecision: (token, approved) => ipcRenderer.invoke('orbit:relayDecision', token, approved),
   onRelayReview(listener) {
     const handler = (_event: unknown, review?: import('./relay').RelayReview) => listener(review);
