@@ -192,6 +192,15 @@ devices while they were apart, nothing is lost: the other version is behind the 
 To stop, untick the chat. Both devices keep their copy, and deleting a chat on one never deletes it on the other. Every paired phone with
 sync turned on gets the chosen chats.
 
+### Use this PC's models on your phone
+
+This is off by default. On the PC, open **Phone** and turn on **Let paired phones chat with these models**. Keep LM Studio (with its local
+server on) or Ollama open. In Orbit on Android, open the model menu and choose a model under your PC's name.
+
+The chat goes over the encrypted link, and the PC saves nothing of it. Away from home, connect both devices to your Tailscale network and
+turn on **Also accept phones on my Tailscale network** before you pair. The PC must be awake with Orbit open. The models see only the words
+of the chat: no photos, files or tools.
+
 ## Task fleet
 
 ### Models for a lead run

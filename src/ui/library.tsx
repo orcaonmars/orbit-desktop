@@ -255,6 +255,12 @@ export function Phone({ close, onHealth }: { close: () => void; onHealth?: (valu
         : <p className="muted">{uiText(en.no_folders_yet_choose_add_a_folder_to_let)}</p>}
       <button className="secondary phone-add-folder" disabled={busy || !status} onClick={() => void act(() => window.orbit.phoneAddFolder())}><Icon name="plus"/>{uiText(en.add_a_folder)}</button>
     </section>
+    <section className="setting-card" aria-labelledby="phone-models">
+      <div className="section-label"><div><h2 id="phone-models">{uiText(en.phone_models)}</h2><p>{uiText(en.phone_models_intro)}</p></div></div>
+      <div className="settings-toggle"><label className="checkbox"><input type="checkbox" role="switch" checked={Boolean(status?.models)} disabled={busy || !status} aria-describedby="phone-models-help"
+        onChange={event => void act(() => window.orbit.phoneSettings({ models: event.target.checked }))}/>{uiText(en.phone_models_switch)}</label>
+      <Note id="phone-models-help" className="muted font-note">{uiText(en.phone_models_help)}</Note></div>
+    </section>
     <PhoneChats on={Boolean(status?.chatSync)} busy={busy || !status} change={chatSync => void act(() => window.orbit.phoneSettings({ chatSync }))}/>
     </>}
   </div></section>;
