@@ -79,7 +79,9 @@ function reasons({ changes, alone }: SettingsProposal, models: readonly AgentMod
       if (next.paid && !old?.paid) return [uiText(en.settings_agent_cost_model, next.name)];
       return !old || old.here ? [uiText(en.settings_agent_leave_model, next.name)] : [];
     }
-    if (setting === 'relay') return !Array.isArray(after) ? [] : [uiText(alone ? en.settings_agent_relay_alone : en.settings_agent_cost_relay)];
+    if (setting === 'relay')
+      // Turning automatic switching on says the same in its own row.
+      return !Array.isArray(after) || alone && changes.some(item => item.setting === 'relayAuto') ? [] : [uiText(alone ? en.settings_agent_relay_alone : en.settings_agent_cost_relay)];
     if (setting === 'relayDailyUsd') return typeof after === 'number' && !(typeof before === 'number' && before >= after) ? [uiText(en.settings_agent_relay_daily, dollars(after))] : [];
     // Off can also mean that switching asks again, and then nothing new is allowed.
     if (setting === 'relayPcOnly') return after === false && !changes.some(item => item.after === null && item.setting === 'relay' || item.after === false && item.setting === 'relayAuto') ? [uiText(en.settings_agent_relay_away)] : [];

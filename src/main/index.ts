@@ -4216,7 +4216,7 @@ async function screenshots() {
         }
         // Off also drops the card of the screen before.
         await settingsAgent.set({ on: false });
-        if (screen === 'settings-agent-high') state.connections.push({ id: 'fixture-openrouter', kind: 'openrouter', name: 'OpenRouter', url: presets.openrouter.url, model: 'qwen/qwen3-coder', keyMask: '••••' });
+        if (screen === 'settings-agent-high' || screen === 'settings-agent-auto') state.connections.push({ id: 'fixture-openrouter', kind: 'openrouter', name: 'OpenRouter', url: presets.openrouter.url, model: 'qwen/qwen3-coder', keyMask: '••••' });
         nativeTheme.themeSource = theme === 'midnight' ? 'dark' : theme;
         window = makeWindow();
         try {

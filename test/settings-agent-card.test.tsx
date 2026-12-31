@@ -58,7 +58,10 @@ it('never says that Orbit asks before a switch when it won’t', () => {
   const order: SettingChange = { setting: 'relay', before: null, after: ['a', 'b'] };
   const html = card([order, { setting: 'relayAuto', before: false, after: true }, { setting: 'relayDailyUsd', before: null, after: 2.5 }], 'high', undefined, true);
   expect(html).not.toContain('asks before each switch');
-  for (const text of [en.settings_agent_relay_alone, en.relay_auto_never, en.settings_agent_no_paid, 'can cost up to $2.50 a day']) expect(html).toContain(text);
+  for (const text of [en.relay_auto_note, en.relay_auto_never, en.settings_agent_no_paid, 'can cost up to $2.50 a day']) expect(html).toContain(text);
+  const moved = card([order], 'high', undefined, true);
+  expect(moved).toContain(en.settings_agent_relay_alone);
+  expect(moved).not.toContain('asks before each switch');
   // A lower amount allows nothing new.
   expect(card([{ setting: 'relayDailyUsd', before: 5, after: 1 }], 'medium')).not.toContain('can cost up to');
   const off = card([{ setting: 'relayAuto', before: true, after: false }, { setting: 'relayPcOnly', before: true, after: false }], 'medium');
