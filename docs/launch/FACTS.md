@@ -46,7 +46,7 @@ Android certificate SHA-256: `109d4c786e18c81137accd7469dce7a24e6c1f66cd44166138
 | --- | --- | --- |
 | Source | [orcaonmars/orbit-desktop](https://github.com/orcaonmars/orbit-desktop) | [orcaonmars/Orbit](https://github.com/orcaonmars/Orbit) |
 | Page | [orcaonmars.github.io/orbit-desktop](https://orcaonmars.github.io/orbit-desktop/) | [orcaonmars.github.io/Orbit](https://orcaonmars.github.io/Orbit/) |
-| License | [Apache 2.0](../../LICENSE) | [MIT](https://github.com/orcaonmars/Orbit/blob/main/LICENSE) |
+| License | [AGPL-3.0](../../LICENSE) | [AGPL-3.0](https://github.com/orcaonmars/Orbit/blob/main/LICENSE) |
 | Install | [Windows](../../INSTALL-WINDOWS.md), [Linux](../NATIVE-PACKAGES.md) | [Android](https://github.com/orcaonmars/Orbit/blob/main/docs/INSTALL.md) |
 | Security | [Security guide](../../SECURITY.md) | [Security guide](https://github.com/orcaonmars/Orbit/blob/main/SECURITY.md) |
 | What leaves the device | [FAQ](../FAQ.md) | [FAQ](https://github.com/orcaonmars/Orbit/blob/main/docs/FAQ.md) |

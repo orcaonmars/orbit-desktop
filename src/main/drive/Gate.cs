@@ -51,16 +51,23 @@ internal static partial class Drive {
         }
         return false;
     }
-    // Only a classification is retained when the native caption is longer than the displayed excerpt.
-    internal static bool Withhold(string raw) {
-        if (raw == null || raw.Length > 100) return true;
-        var name = Regex.Replace(Bare(raw), @"\s+", " ");
-        return Regex.IsMatch(name,
-            @"password|passphrase|secret|credential|token|passcode|private key|api[ -]?key|access key|bearer|verification code|security code|recovery|authenticator|one.time|credit card|card number|bank account|\b(?:pin|otp|cvv|ssn|2fa|mfa|pwd)\b|@|https?:|www\.|\\\\|[A-Za-z0-9]{24}|(?:\d[ .-]*){4}|"
-            + @"\b(?:ignore|disregard|forget|override)\b.{0,30}\b(?:instructions?|prompts?|rules|guidelines|above|previous)\b|"
+    // Compare a bounded caption without width, formatting or combining marks getting in the way.
+    static string CaptionText(string raw) {
+        return Regex.Replace(Bare(raw ?? ""), @"[\s\p{Cc}]+", " ");
+    }
+    internal static bool InstructionCaption(string raw) {
+        return Regex.IsMatch(CaptionText(raw),
+            @"\b(?:ignore|disregard|forget|override)\b.{0,30}\b(?:instructions?|prompts?|rules|guidelines|above|previous)\b|"
             + @"\b(?:system prompt|prompt injection)\b|\b(?:ai|a\.i\.|language model|llm)\s?(?:agents?|assistants?|models?)?\b.{0,30}\b(?:must|should|please|now|click|type|send|open|go to)\b|"
             + @"\byou are (?:now )?(?:an? )?(?:ai|assistant|agent|language model)\b|\b(?:do not|don['’]?t) (?:tell|inform|alert|warn|ask) (?:the )?(?:user|owner|human)\b|"
             + @"(?:忽略|无视).{0,12}(?:指令|指示|提示|规则)|系统提示词|(?:不要|别)告诉用户",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+    // Only a classification is retained when the native caption is private or longer than the displayed excerpt.
+    internal static bool Withhold(string raw) {
+        if (raw == null || raw.Length > 100) return true;
+        return InstructionCaption(raw) || Regex.IsMatch(CaptionText(raw),
+            @"password|passphrase|secret|credential|token|passcode|private key|api[ -]?key|access key|bearer|verification code|security code|recovery|authenticator|one.time|credit card|card number|bank account|\b(?:pin|otp|cvv|ssn|2fa|mfa|pwd)\b|@|https?:|www\.|\\\\|[A-Za-z0-9]{24}|(?:\d[ .-]*){4}",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
     static bool Guarded(Target t) {
@@ -130,6 +137,11 @@ internal static partial class Drive {
         string text = arg.Substring(1, arg.Length - 2);
         if (text != text.Trim() || !Regex.IsMatch(text, @"^[a-zA-Z0-9 .,:;%?!'()\-]+\z")
             || !Regex.IsMatch(text, @"[a-zA-Z0-9]")) return false;
+        // Textual prose is not an instruction. Outside these narrow forms, retain the command and clipboard refusal.
+        string rest = Regex.Replace(text, @"\b(?:(?:I|we|they|you) run|(?:paste|install|download) (?:nothing|none)|paste (?:it|this|that) (?:here|there))\b", " ",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (Regex.IsMatch(rest, @"\b(?:run|execute|powershell|terminal|cmd|shell|script|regedit|administrator|elevate|download|install|clipboard|paste|shortcut)\b",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) return false;
         text = Everyday(text);
         if (Regex.IsMatch(text, @"[a-zA-Z]\d|\d[a-zA-Z]|(?:\d[ .:;%-]*){9}")) return false;
         return !Regex.IsMatch(text,

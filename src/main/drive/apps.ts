@@ -1,4 +1,7 @@
+import { appKey as key, appList } from '../../app-list';
 import type { DriveApps } from '../../drive-types';
+
+export { appList };
 
 // Apps Drive never reads or drives, whatever the lists in Settings say: shells, system tools,
 // sign-in and permission prompts, password managers, remote sessions and Orbit itself.
@@ -7,28 +10,6 @@ export const neverDriven = ['cmd', 'powershell', 'pwsh', 'windowsterminal', 'wt'
   'regedit', 'mmc', 'taskmgr', 'consent', 'logonui', 'lockapp', 'credentialuibroker', 'sechealthui',
   'securityhealthhost', 'useraccountcontrolsettings', 'keepass', 'keepassxc', '1password', 'bitwarden', 'dashlane',
   'lastpass', 'enpass', 'mstsc', 'msrdc', 'orbit', 'orbitdrive', 'orbitsnip', 'electron'] as const;
-
-const name = /^[\p{L}\p{N} _.()&+-]{1,60}$/u;
-
-function key(value: string) {
-  return value.trim().toLowerCase().replace(/\.exe$/, '');
-}
-
-/** One entry per line or comma. Keeps up to 40 short names; anything else is dropped. */
-export function appList(value: unknown): string[] {
-  const raw = Array.isArray(value) ? value : typeof value === 'string' ? value.split(/[\n,]/) : [];
-  const seen = new Set<string>();
-  const list: string[] = [];
-  for (const item of raw) {
-    if (typeof item !== 'string') continue;
-    const entry = item.trim();
-    if (!entry || !name.test(entry) || seen.has(key(entry))) continue;
-    seen.add(key(entry));
-    list.push(entry);
-    if (list.length === 40) break;
-  }
-  return list;
-}
 
 export function driveApps(value: unknown): DriveApps {
   const record = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};

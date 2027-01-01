@@ -54,7 +54,10 @@ const invalid = () => new Error('Drive could not verify the foreground window.')
 export function cleanLabel(raw: string) {
   const text = raw.replace(/\p{Cf}/gu, '').replace(/\p{Cc}/gu, ' ')
     .replace(/\s+/g, ' ').trim();
-  if (!text || privateText.test(text) || /@|https?:|www\.|\\\\/i.test(text)) return undefined;
+  // Classify the unshortened name in its normalized form, never the visible excerpt.
+  const classification = text.normalize('NFKD').replace(/[\p{M}\p{Cf}]/gu, '').replace(/\s+/g, ' ');
+  if (raw.length > 100 || !text || text === '[withheld credential]' || text === '[prompt injection withheld]'
+      || privateText.test(classification) || /@|https?:|www\.|\\\\/i.test(classification)) return undefined;
   return text.length > 60 ? text.slice(0, 59).trimEnd() + '…' : text;
 }
 
@@ -111,7 +114,7 @@ export class ScreenReader {
         control.label = kind;
         control.hidden = true;
       }
-      if (instructs(label)) {
+      if (label === '[prompt injection withheld]' || instructs(label)) {
         spoken = true;
         control.label = kind;
         control.hidden = true;
@@ -219,6 +222,8 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
       interrupt('pause');
     } else {
       if (!pending) throw invalid();
+      // Consume acknowledgements in wire order, before resolving the asynchronous caller.
+      if (record.type === 'resumed') paused = false;
       clearTimeout(timeout);
       pending.resolve({ record, body });
       pending = undefined;
@@ -267,8 +272,7 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
     async resume() {
       if (preview || !paused) throw invalid();
       await request<'resumed'>('resume', 5000);
-      if (closed) throw invalid();
-      paused = false;
+      if (closed || paused || signal.aborted) throw invalid();
     },
     /** `true` reads the masked overview. A size reads a picture of the window itself, with private parts blacked out. */
     async read(vision: boolean | PictureSize) {

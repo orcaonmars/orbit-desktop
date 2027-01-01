@@ -15,7 +15,7 @@ Orbit and its Windows helper talk only over the private pipes of the helper proc
 | pause, resume | None | paused, resumed | None. The helper also sends paused by itself when the owner takes over |
 | stop | None; discards pending work | The helper ends | |
 
-The [executable schema](../src/main/drive/wire-v2.ts) defines exact field names and limits. A frame line is immediately followed by exactly `bytes` raw PNG bytes, **no trailing separator**; controls-only frames use zero and `none`. Image bytes are counted, never searched for LF. Mismatched or oversized images end the session. Controls are in pixels of the frame. `place` says where the frame is on the desktop, so that Orbit's own windows can stay clear of a target; it never reaches a model. `hidden` marks a control on which the helper would refuse every step. Control names cross the pipe, field contents never do.
+The [executable schema](../src/main/drive/wire-v2.ts) defines exact field names and limits. A frame line is immediately followed by exactly `bytes` raw PNG bytes, **no trailing separator**; controls-only frames use zero and `none`. Image bytes are counted, never searched for LF. Mismatched or oversized images end the session. Controls are in pixels of the frame. `place` says where the frame is on the desktop, so that Orbit's own windows can stay clear of a target; it never reaches a model. `hidden` marks a control on which the helper would refuse every step. Ordinary control names cross the pipe; withheld and instruction-like names are replaced by fixed markers without renumbering controls. Field contents never cross the pipe.
 
 The [session checker](../src/main/drive/wire-session.ts) sees both directions. One request waits for its answer at a time. A step needs the current frame and a control that isn't hidden in it. After a step, that frame counts again only once the helper answered `same`. A pause drops the pending request and the frame, and a new look and reading are needed after it. The helper checks the order and the IDs itself, and verifies the foreground window and the control again immediately before input. It takes the stricter review level; a message cannot supply a physical F8. When either side breaks the contract or the pipe closes, the session ends without replay. There is no other version to fall back to.
 
@@ -48,7 +48,8 @@ controls; they do not use a model, capture your screen or move the pointer.
    The first time, Orbit asks "Let Orbit use Excel?" before it reads anything there, and lists what it will do: the
    app, where the control names go, the limits and how to stop. **Allow once** covers that session. **Allow for 2 hours**
    puts the app under **Allowed apps** on the same page, where **Remove** takes it off and stops Drive. It covers runs that do no
-   more than you agreed to: another model, a picture, input after a dry run or Full auto asks again. Every new app is
+   more than you agreed to. A different model, pictures, turning on the microphone, input after a dry run,
+   switching from Ask each step to Drive, or enabling Full auto all ask again. Every new app is
    asked about on its own, and what waits for F8 stays the same.
 2. Enter a short request. The model sees numbered controls with their kind and a short name. Names that
    look like addresses, links, long numbers or private text are hidden, and field values, document text
@@ -76,8 +77,8 @@ controls; they do not use a model, capture your screen or move the pointer.
    Up to three completed steps stay visible. Hovering over a button is the only time the
    companion and the pill take clicks. They move clear of the target.
 6. **Stop** or press Esc twice to end the session, even while paused. Other physical input takes
-   control back; in Guide or preview it ends the session. A live session ends after 50 completed steps or 30 minutes, including pauses.
-   The corner shows the remaining time. Drive stops on repeated steps without visible progress or after
+   control back; in Guide or preview it ends the session. A live session ends after 50 completed steps or 10 minutes, including pauses.
+   The corner shows the current step out of 50 and the remaining time. Drive stops on repeated steps without visible progress or after
    90 seconds without a planning result, or five minutes with a model on this PC. It checks a direct action receipt or asks the model for a second
    read-only judgment tied to a fresh visible control; a model judgment is not proof of the underlying app
    state. When stopped, completed steps remain in the receipt. Start again to change windows or after changing
@@ -155,7 +156,7 @@ Anything else, or a name that matches more than one control, goes to the planner
 ### Key combinations
 
 A step can press one key combination, such as Ctrl+B, Ctrl+Shift+T, Alt+Left or F5. Orbit can't know what it does in a program, so
-each one waits for F8, also in Full auto. Say “press Ctrl+B” for one without a model. The five view shortcuts above stay instant.
+each one must be named in the request and waits for F8, also in Full auto. A model cannot choose an unsolicited shortcut. Say “press Ctrl+B” for one without a model. The five view shortcuts above stay instant.
 
 Drive never presses the Windows key, switches to another window, uses Ctrl with Alt, pastes the clipboard or presses F8 itself.
 
@@ -165,7 +166,8 @@ Drive types up to 1,000 characters in one step, only words copied exactly from y
 characters, a task's goal up to 240. The countdown or F8 prompt shows the start, the end and the length of a long text. An empty text
 field is filled at once. Anywhere else Drive types letter by letter and checks the field each time, and any key, the mouse or Stop ends it.
 English letters, numbers and simple punctuation work, and so do times such as 5pm and a plain year. Words such as “password” and the
-names of programs that run commands are refused anywhere in the text. Words such as “run” are refused only outside the quotes. Orbit
+names of programs that run commands are refused anywhere in the text. Quoting ordinary prose such as “I run every day” is fine;
+commands such as “Run report” or “Open clipboard” are still refused, even inside quotes. Orbit
 says which word or character is in the way.
 
 ### Compare models

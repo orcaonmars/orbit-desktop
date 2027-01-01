@@ -658,6 +658,8 @@ details.thought-line { display:block; }
 .phone-pairing { display:flex; gap:var(--space-4); align-items:flex-start; flex-wrap:wrap; padding:var(--space-3); background:var(--inset); border:1px solid var(--rule); border-radius:var(--radius-control); }
 .phone-pairing > div { display:grid; gap:var(--space-2); min-width:0; overflow-wrap:anywhere; }
 .phone-qr { width:min(220px,100%); height:auto; border-radius:var(--radius-small); flex:none; }
+.phone-unreached { display:grid; gap:var(--space-3); margin-top:var(--space-4); }
+.phone-unreached .form-actions { justify-content:flex-start; }
 .pairing-steps { margin:0 0 var(--space-3); padding-left:var(--space-8); line-height:1.9; }
 .composer { position:relative; }
 .prompt-popover { top:auto; bottom:100%; left:0; right:auto; max-height:250px; overflow:auto; }
