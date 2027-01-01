@@ -1,0 +1,219 @@
+import { isCloudModel } from './cloud-model';
+import { relayRoute, relayTarget } from './relay';
+import { accentNames, defaultAccent, defaultContinuity, noticeSounds, presets, readingFontNames, stallChoices, themeNames, zoomLevels, type AppData, type Connection } from './shared';
+
+/**
+ * What the settings agent may change, and how much each change matters. A model can only name something in this file.
+ * Keys, the agent's own switch and level, folder trust, never-run commands, phone pairing and updates are left out on purpose:
+ * what isn't here can't be proposed, whatever the model answers.
+ */
+export const settingRisks = ['low', 'medium', 'high'] as const;
+export type SettingRisk = typeof settingRisks[number];
+/** The highest risk that may be applied without a question. There is no level for high. */
+export const autoLevels = ['off', 'low', 'medium'] as const;
+export type AutoLevel = typeof autoLevels[number];
+
+/** On or off, one of a few choices, a text, a saved model's id, or several ids in order. null is off. */
+export type SettingValue = boolean | number | string | string[] | null;
+/** Settings that Orbit doesn't keep with the others. The main process reads and writes them. */
+export const liveSettings = ['fullAutonomy'] as const;
+export type LiveSetting = typeof liveSettings[number];
+export type LiveValues = Partial<Record<LiveSetting, boolean>>;
+
+interface Rule {
+  /** For the model only. */
+  about: string;
+  kind: 'toggle' | 'choice' | 'text' | 'model' | 'models';
+  choices?: readonly (string | number)[];
+  read(data: AppData): SettingValue;
+  write(data: AppData, value: never): void;
+  risk: SettingRisk | ((before: SettingValue, after: SettingValue, data: AppData) => SettingRisk);
+}
+
+const loopback = new Set(['localhost', '127.0.0.1', '[::1]']);
+/** Ollama can pass a model on to its own servers, so the address alone is not enough. */
+export function onThisPc({ kind, model, url }: Pick<Connection, 'kind' | 'model' | 'url'>) {
+  if (kind === 'codex' || isCloudModel(kind, model)) return false;
+  try { return loopback.has(new URL(url).hostname); } catch { return false; }
+}
+/** Orbit can't see a provider's free tier, so a hosted model counts as paid unless its own name says that it is free. */
+export function mayCost(connection: Pick<Connection, 'kind' | 'model' | 'url'>) {
+  return !onThisPc(connection) && !(connection.kind === 'openrouter' && connection.url === presets.openrouter.url && connection.model.endsWith(':free'));
+}
+
+const find = (data: AppData, id: unknown) => data.connections.find(item => item.id === id);
+const list = (value: SettingValue) => Array.isArray(value) ? value : [];
+/** Turning it on lets something happen that didn't before. Turning it off only takes that away. */
+const guarded = (_before: SettingValue, after: SettingValue): SettingRisk => after === true ? 'high' : 'medium';
+
+/** The new model costs money, or sends the chat off this PC, when the one before it didn't. */
+function modelRisk(before: SettingValue, after: SettingValue, data: AppData): SettingRisk {
+  const from = find(data, before), to = find(data, after);
+  if (!to) return 'high';
+  return mayCost(to) && !(from && mayCost(from)) || !onThisPc(to) && !(from && !onThisPc(from)) ? 'high' : 'medium';
+}
+
+function relayRisk(before: SettingValue, after: SettingValue, data: AppData): SettingRisk {
+  const order = list(after), first = find(data, order[0]), old = list(before);
+  return order.slice(1).some(id => {
+    // A model that was already a fallback here has been agreed to. Being the first choice before isn't the same.
+    if (old.slice(1).includes(id) && old[0] === order[0]) return false;
+    const next = find(data, id);
+    return !next || mayCost(next) || !onThisPc(next) && Boolean(first && onThisPc(first));
+  }) ? 'high' : 'medium';
+}
+
+export function relayFor(data: AppData, order: readonly string[]) {
+  return relayRoute({ enabled: true, carry: data.relay?.carry ?? 'balanced', order: order.map(id => { const saved = find(data, id); return saved && relayTarget(saved); }) }, data.connections);
+}
+
+const toggle = (key: 'reduceMotion' | 'showThinking' | 'spellcheck' | 'vimKeys' | 'sidebarCollapsed' | 'useMemory' | 'browsePages' | 'approveReads' | 'driveTasks', about: string, risk: Rule['risk']): Rule =>
+  ({ about, kind: 'toggle', read: data => Boolean(data[key]), write: (data, value: boolean) => { data[key] = value; }, risk });
+const choice = <T extends string | number>(about: string, choices: readonly T[], read: (data: AppData) => T, write: (data: AppData, value: T) => void, risk: SettingRisk = 'low'): Rule =>
+  ({ about, kind: 'choice', choices, read, write: write as Rule['write'], risk });
+
+const continuity = (data: AppData) => data.continuity ?? defaultContinuity;
+
+const rules = {
+  theme: choice('Color theme. dark is called Night, light is called Paper.', Object.keys(themeNames) as (keyof typeof themeNames)[], data => data.theme, (data, value) => { data.theme = value; }),
+  accent: choice('Accent color.', Object.keys(accentNames) as (keyof typeof accentNames)[], data => data.accent ?? defaultAccent, (data, value) => { data.accent = value; }),
+  readingFont: choice('Typeface of replies.', Object.keys(readingFontNames) as (keyof typeof readingFontNames)[], data => data.readingFont ?? 'sans', (data, value) => { data.readingFont = value; }),
+  zoom: choice('Size of all text. 1 is 100%.', zoomLevels, data => data.zoom ?? 1, (data, value) => { data.zoom = value; }),
+  noticeSound: choice('When notifications make a sound. background means only while Orbit is not in front.', noticeSounds, data => data.noticeSound ?? 'never', (data, value) => { data.noticeSound = value; }),
+  reduceMotion: toggle('reduceMotion', 'Fewer animations.', 'low'),
+  showThinking: toggle('showThinking', 'Show what a model thought before its reply.', 'low'),
+  followUps: { about: 'Suggest two follow-up questions under a reply.', kind: 'toggle', read: data => !data.hideFollowUps, write: (data, value: boolean) => { data.hideFollowUps = !value; }, risk: 'low' },
+  spellcheck: toggle('spellcheck', 'Underline misspelled words.', 'low'),
+  vimKeys: toggle('vimKeys', 'Vim keys in the message box.', 'low'),
+  sidebarCollapsed: toggle('sidebarCollapsed', 'Hide the sidebar.', 'low'),
+  replyStyle: { about: 'How every model should reply, as an instruction in the owner’s words, up to 1500 characters. Keep what is there unless asked to replace it. Empty means no instruction.',
+    kind: 'text', read: data => data.personal?.reply ?? '', write: (data, value: string) => { data.personal = { name: data.personal?.name ?? '', about: data.personal?.about ?? '', reply: value }; }, risk: 'low' },
+  modelOrder: { about: 'Order of the saved models in the model menu. Give every model once. This never switches models by itself.', kind: 'models', read: data => data.connections.map(item => item.id),
+    write: (data, value: string[]) => { data.connections = value.map(id => find(data, id)!); }, risk: 'low' },
+  useMemory: toggle('useMemory', 'Send what Orbit was asked to remember along with chats.', 'medium'),
+  defaultModel: { about: 'The saved model that new chats and tasks use.', kind: 'model', read: data => data.activeConnection ?? null, write: (data, value: string) => { data.activeConnection = value; }, risk: modelRisk },
+  relay: { about: 'What to use when a model’s service is out of credits, over its limit or down: 2 to 5 saved models in order, the first choice first. null turns it off. This is the setting for “when X runs out, use Y”.',
+    kind: 'models', read: data => data.relay?.order.map(item => item.id) ?? null, write: (data, value: string[] | null) => { data.relay = value ? relayFor(data, value) : undefined; }, risk: relayRisk },
+  stallSeconds: choice('Seconds without a sign of life before a silent reply is started again.', stallChoices, data => continuity(data).stallSeconds, (data, value) => { data.continuity = { ...continuity(data), stallSeconds: value }; }, 'medium'),
+  resendHosted: { about: 'Also send a silent reply again when its model is hosted. It can be billed twice.', kind: 'toggle', read: data => Boolean(data.continuity?.resendHosted),
+    write: (data, value: boolean) => { data.continuity = { ...continuity(data), resendHosted: value }; }, risk: guarded },
+  approveReads: toggle('approveReads', 'Tasks read files in their own folder without asking.', guarded),
+  browsePages: toggle('browsePages', 'Tasks may open public web pages.', guarded),
+  driveTasks: toggle('driveTasks', 'Tasks may ask to control apps on this PC with Drive.', guarded),
+  fullAutonomy: { about: 'Fleet’s lead approves plans and edits by itself (Full autonomy).', kind: 'toggle', read: () => null, write: () => undefined, risk: guarded },
+} satisfies Record<string, Rule>;
+
+export type SettingId = keyof typeof rules;
+export const settingIds = Object.keys(rules) as SettingId[];
+const ruleOf = (id: SettingId): Rule => rules[id];
+export const settingKind = (id: SettingId) => ruleOf(id).kind;
+export const settingChoices = (id: SettingId) => ruleOf(id).choices ?? [];
+export const isSettingId = (value: unknown): value is SettingId => typeof value === 'string' && Object.hasOwn(rules, value);
+const isLive = (id: SettingId): id is LiveSetting & SettingId => (liveSettings as readonly string[]).includes(id);
+
+export interface SettingChange { setting: SettingId; before: SettingValue; after: SettingValue }
+export interface SettingsProposal {
+  id: string;
+  changes: SettingChange[];
+  /** The highest of all its changes. Orbit works it out; a model never says how risky something is. */
+  risk: SettingRisk;
+  /** The model's own words, shortened. */
+  why?: string;
+  expires: number;
+}
+export interface SettingsLogEntry { id: string; at: number; by: 'owner' | 'auto' | 'phone'; changes: SettingChange[]; undone?: number }
+/** Kept with the other settings. Off until the owner turns it on. */
+export interface SettingsAgentState { on: boolean; auto: AutoLevel; log: SettingsLogEntry[] }
+
+export const agentLimits = { ask: 500, reply: 1500, why: 160, changes: 6, log: 100, proposalMs: 10 * 60_000 } as const;
+
+/** A saved model as the card shows it. Never a key, the end of a key or an address. */
+export interface AgentModel { id: string; name: string; provider: string; model: string; here: boolean; paid: boolean }
+export const agentModels = (data: AppData): AgentModel[] => data.connections.map(item => ({ id: item.id, name: item.name, provider: presets[item.kind].label, model: item.model, here: onThisPc(item), paid: mayCost(item) }));
+
+/** Where to look by hand when the agent can't help. */
+export const settingPlaces = ['general', 'models', 'keys', 'approvals', 'appearance', 'personal', 'memory', 'drive', 'about'] as const;
+export type SettingPlace = typeof settingPlaces[number];
+export type AgentOutcome = { kind: 'proposed' } | { kind: 'applied' | 'undone'; entry: string } | { kind: 'declined' } | { kind: 'same' } | { kind: 'none'; place?: SettingPlace };
+export interface SettingsAgentStatus {
+  on: boolean; auto: AutoLevel; busy?: true;
+  /** The model that reads the request. Absent when none is saved. */
+  asks?: AgentModel;
+  models: AgentModel[];
+  proposal?: SettingsProposal;
+  log: SettingsLogEntry[];
+  outcome?: AgentOutcome;
+}
+
+export const sameValue = (a: SettingValue, b: SettingValue) => JSON.stringify(a) === JSON.stringify(b);
+export const readSetting = (id: SettingId, data: AppData, live: LiveValues): SettingValue => isLive(id) ? live[id] ?? null : ruleOf(id).read(data);
+export const isLiveSetting = isLive;
+export function writeSetting(id: SettingId, value: SettingValue, data: AppData) { ruleOf(id).write(data, value as never); }
+
+const saved = ['theme', 'accent', 'readingFont', 'zoom', 'noticeSound', 'reduceMotion', 'showThinking', 'hideFollowUps', 'spellcheck', 'vimKeys', 'sidebarCollapsed', 'personal', 'connections', 'useMemory',
+  'activeConnection', 'relay', 'continuity', 'approveReads', 'browsePages', 'driveTasks'] as const satisfies readonly (keyof AppData)[];
+/** Everything a change can touch, for the window to show. */
+export const settingData = (data: AppData): Partial<AppData> => Object.fromEntries(saved.map(key => [key, data[key]]));
+
+/** The value as Orbit would save it, or a plain reason why it can't. */
+export function checkSetting(id: SettingId, value: unknown, data: AppData): SettingValue {
+  const { kind, choices } = ruleOf(id);
+  if (kind === 'toggle' && typeof value === 'boolean') return value;
+  if (kind === 'choice' && choices!.includes(value as string)) return value as string | number;
+  if (kind === 'text' && typeof value === 'string' && value.trim().length <= agentLimits.reply && !/[^\P{Cc}\n\t]|\p{Bidi_Control}/u.test(value)) return value.trim();
+  if (kind === 'model' && find(data, value)) return value as string;
+  if (kind === 'models' && value === null && id === 'relay') return null;
+  if (kind === 'models' && Array.isArray(value) && value.every(item => find(data, item)) && new Set(value).size === value.length) {
+    if (id === 'modelOrder' && value.length === data.connections.length) return value as string[];
+    if (id === 'relay') {
+      if (relayFor(data, value as string[])) return value as string[];
+      throw new Error('These models can’t follow each other. Choose 2 to 5 saved models at different services, without web search.');
+    }
+  }
+  throw new Error('That isn’t a value this setting can have.');
+}
+
+export function settingRisk({ setting, before, after }: SettingChange, data: AppData): SettingRisk {
+  const { risk } = ruleOf(setting);
+  return typeof risk === 'function' ? risk(before, after, data) : risk;
+}
+/** One dangerous change makes the whole proposal dangerous, so nothing can ride along with a harmless one. */
+export const highestRisk = (risks: readonly SettingRisk[]) => settingRisks[Math.max(...risks.map(risk => settingRisks.indexOf(risk)))];
+export const autoAllows = (level: AutoLevel, risk: SettingRisk) => risk !== 'high' && level !== 'off' && settingRisks.indexOf(risk) <= settingRisks.indexOf(level);
+
+/** What was saved, or the safe start. A damaged level never becomes a wider one. */
+export function savedSettingsAgent(value: unknown): SettingsAgentState {
+  const saved = (value && typeof value === 'object' && !Array.isArray(value) ? value : {}) as Partial<SettingsAgentState>;
+  const plain = (item: unknown): item is SettingValue => item === null || typeof item === 'boolean' || typeof item === 'number' && Number.isFinite(item)
+    || typeof item === 'string' && item.length <= agentLimits.reply || Array.isArray(item) && item.length <= 200 && item.every(part => typeof part === 'string' && part.length <= 128);
+  const entry = (item: Partial<SettingsLogEntry> | null): item is SettingsLogEntry => Boolean(item) && typeof item!.id === 'string' && item!.id.length <= 64 && Number.isFinite(item!.at) && (item!.by === 'owner' || item!.by === 'auto' || item!.by === 'phone')
+    && (item!.undone === undefined || Number.isFinite(item!.undone)) && Array.isArray(item!.changes) && item!.changes.length > 0 && item!.changes.length <= agentLimits.changes
+    && item!.changes.every(change => change && isSettingId(change.setting) && plain(change.before) && plain(change.after));
+  return { on: saved.on === true, auto: autoLevels.includes(saved.auto as AutoLevel) ? saved.auto as AutoLevel : 'off',
+    log: (Array.isArray(saved.log) ? saved.log : []).filter(entry).slice(0, agentLimits.log).map(({ id, at, by, changes, undone }) => ({ id, at, by, changes: changes.map(({ setting, before, after }) => ({ setting, before, after })), ...(undone ? { undone } : {}) })) };
+}
+
+/** The list a model chooses from, with short names for models so that no id or address goes along. */
+export function describeSettings(data: AppData, live: LiveValues) {
+  const refs = new Map(data.connections.map((item, index) => [item.id, 'm' + (index + 1)] as const));
+  const short = (value: SettingValue): SettingValue => Array.isArray(value) ? value.map(id => refs.get(id) ?? '?') : value;
+  const clean = (value: string) => value.replace(/[\p{Cc}\p{Cf}]/gu, ' ').slice(0, 80);
+  return {
+    models: agentModels(data).map(item => ({ ref: refs.get(item.id)!, name: clean(item.name), service: item.provider, model: clean(item.model), onThisPc: item.here, canCostMoney: item.paid })),
+    settings: settingIds.filter(id => !isLive(id) || live[id] !== undefined).map(id => {
+      const { about, kind, choices } = ruleOf(id), now = readSetting(id, data, live);
+      return { setting: id, about, value: kind === 'toggle' ? 'true or false' : kind === 'choice' ? choices! : kind === 'text' ? 'text' : kind === 'model' ? 'one ref' : 'list of refs',
+        now: kind === 'model' ? refs.get(String(now)) ?? null : short(now) };
+    }),
+    /** Back from a short name to the saved model. Anything else stays as it is and is refused by the check. */
+    resolve(id: SettingId, value: unknown): unknown {
+      const back = (ref: unknown) => [...refs].find(([, name]) => name === ref)?.[0] ?? ref;
+      const { kind } = ruleOf(id);
+      if (kind === 'model') return back(value);
+      if (kind !== 'models' || !Array.isArray(value)) return value;
+      const ids = value.map(back);
+      // Naming only the first few is enough for an order.
+      return id === 'modelOrder' ? [...ids, ...data.connections.map(item => item.id).filter(item => !ids.includes(item))] : ids;
+    },
+  };
+}

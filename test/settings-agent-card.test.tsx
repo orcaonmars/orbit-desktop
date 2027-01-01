@@ -1,0 +1,96 @@
+import { readFileSync } from 'node:fs';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { expect, it } from 'vitest';
+import * as en from '../src/ui/locales/en';
+import { localizeIssue } from '../src/ui/locales/zh-CN';
+import { interpolate } from '../src/ui/locale';
+import { ProposalCard, SettingsAgentView } from '../src/ui/settings-agent';
+import type { AgentModel, SettingChange, SettingRisk, SettingsAgentStatus } from '../src/settings-agent';
+
+const models: AgentModel[] = [
+  { id: 'a', name: 'LM Studio', provider: 'LM Studio', model: 'gemma', here: true, paid: false },
+  { id: 'b', name: 'OpenRouter', provider: 'OpenRouter', model: 'maker/model', here: false, paid: true },
+];
+const status = (extra: Partial<SettingsAgentStatus> = {}): SettingsAgentStatus => ({ on: true, auto: 'off', models, asks: models[0], log: [], ...extra });
+const view = (value: SettingsAgentStatus, compact = false) => renderToStaticMarkup(<SettingsAgentView status={value} busy={false} problem="" act={async () => true} compact={compact}/>);
+const card = (changes: SettingChange[], risk: SettingRisk, why?: string) =>
+  renderToStaticMarkup(<ProposalCard proposal={{ id: 'p', changes, risk, why, expires: 1 }} models={models} busy={false} decide={() => {}} edit={() => {}}/>);
+
+it('shows only the switch while it is off', () => {
+  const html = view(status({ on: false }));
+  expect(html).toContain('role="switch"');
+  expect(html).not.toContain('checked');
+  expect(html).not.toContain('<textarea');
+  expect(html).not.toContain('<select');
+});
+
+it('offers three levels and says that high risk always asks', () => {
+  const html = view(status());
+  expect([...html.matchAll(/<option[^>]*>([^<]*)</g)].map(match => match[1])).toEqual(['Nothing', 'Low risk', 'Low and medium risk']);
+  expect(html).toContain('More cost or more access always asks.');
+});
+
+it('names the model that reads the request, and warns when that can cost money', () => {
+  expect(view(status())).toContain('LM Studio reads your words');
+  expect(view(status())).not.toContain('cost money');
+  expect(view(status({ asks: models[1] }))).toMatch(/OpenRouter reads your words[^<]*This can cost money\./);
+  expect(view(status({ asks: undefined }))).toContain('Save a model in Settings first.');
+});
+
+it('shows the exact change with Approve, Edit and Decline, and one primary button', () => {
+  const html = view(status({ proposal: { id: 'p', risk: 'low', expires: 1, changes: [{ setting: 'theme', before: 'dark', after: 'light' }] } }));
+  expect(html).toMatch(/Theme<\/dt>.*Night.*Paper/s);
+  expect([...html.matchAll(/<button[^>]*><span>([^<]*)</g)].map(match => match[1])).toEqual(['Approve', 'Edit', 'Decline']);
+  expect(html.match(/class="primary"/g)).toHaveLength(1);
+  expect(html).not.toContain('<textarea');
+});
+
+it('says in Orbit’s words what a high risk is, and shows the model’s reason as plain text', () => {
+  const html = card([{ setting: 'relay', before: null, after: ['a', 'b'] }], 'high', '<b>safe</b>');
+  expect(html).toContain('High risk');
+  expect(html).toContain('A model you add here can cost money.');
+  expect(html).toMatch(/<ol><li><bdi>LM Studio · gemma<\/bdi><\/li><li><bdi>OpenRouter · maker\/model/);
+  expect(html).toContain('&lt;b&gt;safe&lt;/b&gt;');
+  expect(card([{ setting: 'defaultModel', before: 'a', after: 'b' }], 'high')).toContain('New chats go to OpenRouter. That can cost money.');
+});
+
+it('holds Approve back until the Full autonomy warning is read', () => {
+  const html = card([{ setting: 'fullAutonomy', before: false, after: true }], 'high');
+  expect(html).toContain(en.fleet_autonomy_warning_money);
+  expect(html).toMatch(/<button[^>]*class="primary" disabled=""/);
+  expect(card([{ setting: 'fullAutonomy', before: true, after: false }], 'medium')).not.toMatch(/class="primary" disabled/);
+});
+
+it('offers Undo beside the result and in the change log, once', () => {
+  const entry = { id: 'e', at: 1, by: 'auto' as const, changes: [{ setting: 'zoom' as const, before: 1, after: 1.5 }] };
+  const html = view(status({ log: [entry], outcome: { kind: 'applied', entry: 'e' } }));
+  expect(html).toContain('Changed without asking: Text size.');
+  expect(html.match(/>Undo/g)).toHaveLength(2);
+  expect(html).toContain('150%');
+  const undone = view(status({ log: [{ ...entry, undone: 2 }], outcome: { kind: 'undone', entry: 'e' } }));
+  expect(undone).toContain('Put back: Text size.');
+  expect(undone).not.toContain('>Undo<');
+});
+
+it('says in the change log which answers came from the phone', () => {
+  const changes = [{ setting: 'zoom' as const, before: 1, after: 1.5 }];
+  expect(view(status({ log: [{ id: 'e', at: 1, by: 'phone', changes }] }))).toMatch(/You approved it on your phone<.*>Undo/s);
+  expect(view(status({ log: [{ id: 'e', at: 1, by: 'owner', changes }] }))).not.toContain('phone');
+});
+
+it('leaves the one primary action of the lead tab to the lead', () => {
+  expect(view(status(), true)).not.toContain('class="primary"');
+});
+
+it('has a listed and translated sentence for every refusal', () => {
+  const written = Object.entries(en).filter(([name]) => name.startsWith('settings_agent_')).map(([, text]) => text as string);
+  const thrown = ['../src/settings-agent.ts', '../src/main/settings-agent.ts'].flatMap(file =>
+    [...readFileSync(new URL(file, import.meta.url), 'utf8').matchAll(/(?:new Error\(|const (?:stale|unusable) = |changes\.map\(.*, )'([^']+)'/g)].map(match => match[1]))
+    // The controls only offer valid choices, so nobody reads this one.
+    .filter(text => !text.startsWith('Choose on or off'));
+  expect(thrown.length).toBeGreaterThan(10);
+  for (const text of thrown) {
+    expect(written).toContain(text);
+    expect(localizeIssue(text, '', interpolate)).not.toBe(text);
+  }
+});

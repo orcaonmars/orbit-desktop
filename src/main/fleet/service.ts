@@ -901,8 +901,9 @@ export class FleetService {
     return { connection, secret };
   }
 
-  /** One request for the lead, with no tools. It takes a key from the same pool, so it follows the same limits as the workers. */
-  async #askLead({ provider: kind, model, effort, rate }: LeadModel, messages: LeadMessage[], stop: AbortSignal, hold?: LeadHold): Promise<LeadReply> {
+  /** One request for the lead, with no tools. It takes a key from the same pool, so it follows the same limits as the workers. A refused key makes way for the provider's next free one. */
+  async #askLead(use: LeadModel, messages: LeadMessage[], stop: AbortSignal, hold?: LeadHold, keys = 4): Promise<LeadReply> {
+    const { provider: kind, model, effort, rate } = use;
     const signal = AbortSignal.any([stop, AbortSignal.timeout(leadRequestMs)]);
     let lease: Lease | undefined, sent = false;
     while (!isLocalProvider(kind) && !(lease = this.#pool.lease(kind))) {
@@ -927,6 +928,12 @@ export class FleetService {
       const { status, retryAfter } = (error ?? {}) as { status?: unknown; retryAfter?: unknown };
       this.#pool.settle(lease, stop.aborted ? { kind: 'released' } : typeof status === 'number'
         ? classifyStatus(status, typeof retryAfter === 'string' ? retryAfter : undefined, this.#now()) : { kind: 'failed' });
+      // These answers are about the key and have no bill, so the same amount is still held.
+      if (keys > 1 && !stop.aborted && !usage && refused(error) && [401, 402, 429].includes(status as number)) {
+        const next = this.#pool.lease(kind);
+        this.#pool.settle(next, { kind: 'released' });
+        if (next && next.key.id !== lease?.key.id) return this.#askLead(use, messages, stop, hold, keys - 1);
+      }
       // The provider may have reported the cost before the request failed or was stopped.
       // A request that never left, or that the provider refused, has no bill. The workers go by the same rule.
       const costMicros = usage ? turnCostMicros(kind, usage, rate, runsElsewhere(kind, model)) : sent && !refused(error) ? undefined : 0;
