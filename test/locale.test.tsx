@@ -51,6 +51,12 @@ it('ships a nonempty translation with the same slots for every source string', (
   }
 });
 
+it('translates settings privacy refusal errors without provider details', async () => {
+  vi.stubGlobal('localStorage', { setItem: noop });
+  await chooseLanguage('zh-CN');
+  for (const phrase of [english.settings_agent_issue_private_prompt, english.settings_agent_issue_key_check] as const) expect(translatedIssue(phrase)).toBe(chinese[phrase]);
+});
+
 it('follows the renderer language with a safe English fallback and honors overrides', () => {
   expect(matchLanguage('system', 'zh-Hans-SG')).toBe('zh-CN');
   expect(matchLanguage('system', 'zh-CN')).toBe('zh-CN');
