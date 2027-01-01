@@ -60,6 +60,8 @@ internal static partial class Drive {
         request.Frame = Whole(fields.Groups[1].Value);
         return request;
     }
+    // Room for the longest text to type and the fields around it.
+    const int MaxRecord = 1400;
     /// One line of plain ASCII without its line feed, or null at the end of the pipe.
     internal static string ReadRecord(Stream input) {
         var line = new StringBuilder();
@@ -67,7 +69,7 @@ internal static partial class Drive {
             int next = input.ReadByte();
             if (next == 10) return line.ToString();
             if (next < 0) { Require(line.Length == 0); return null; }
-            Require(next >= 32 && next < 127 && line.Length < 512);
+            Require(next >= 32 && next < 127 && line.Length < MaxRecord);
             line.Append((char)next);
         }
     }
