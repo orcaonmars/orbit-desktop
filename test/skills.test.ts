@@ -67,6 +67,15 @@ it('loads personal and project skills and skips other files, oversized files and
   expect(await personalSkills(path.join(data, 'missing'))).toEqual([]);
 });
 
+it('reads project skills that other tools use, and prefers the ones in .orbit', async () => {
+  const project = await folder();
+  for (const [place, name, words] of [['.claude', 'review', 'From claude.'], ['.agents', 'review', 'From agents.'], ['.claude', 'notes', 'Notes.'],
+    ['.agents', 'deploy', 'Deploy from agents.'], ['.claude', 'deploy', 'Deploy from claude.'], ['.orbit', 'review', 'From orbit.']]) await skill(path.join(project, place, 'skills'), name, words);
+  const found = await workspaceSkills(await Workspace.open(project));
+  expect(Object.fromEntries(found.map(item => [item.name, item.body?.split('\n').at(-1)]))).toEqual({ review: 'From orbit.', notes: 'Notes.', deploy: 'Deploy from agents.' });
+  expect(found.every(item => item.source === 'workspace')).toBe(true);
+});
+
 it('skips skill folders that are links or junctions out of the skills folder', async () => {
   const data = await folder();
   const project = await folder();

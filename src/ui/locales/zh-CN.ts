@@ -2131,7 +2131,7 @@ const catalog = {
   "Save a Markdown file in .orbit/commands in a project, or in the commands folder inside Orbit’s data folder. The file name is the command name.": "将 Markdown 文件保存在项目的 .orbit/commands 中，或放到 Orbit 数据目录的 commands 文件夹。文件名就是命令名。",
   "An optional first line \"description: ...\" sets the text shown in the menu. Write $ARGUMENTS where the words after the command should go.": "首行可以写 “description: ...”，用来设置菜单中的说明。在要插入命令参数的位置写 $ARGUMENTS。",
   "## Skills": "## 技能",
-  "A skill is a folder with a SKILL.md file in .orbit/skills in a project, or in the skills folder inside Orbit’s data folder.": "技能是一个包含 SKILL.md 文件的文件夹，可放在项目的 .orbit/skills 或 Orbit 数据目录的 skills 文件夹中。",
+  "A skill is a folder with a SKILL.md file in .orbit/skills, .agents/skills or .claude/skills in a project, or in the skills folder inside Orbit’s data folder.": "技能是一个包含 SKILL.md 文件的文件夹，可放在项目的 .orbit/skills、.agents/skills 或 .claude/skills，或 Orbit 数据目录的 skills 文件夹中。",
   "Front matter \"name\" and \"description\" set the menu entry. Orbit uses a skill only when you choose it, for that one message, and never runs files in the folder.": "文件头部的 “name” 和 “description” 决定菜单项。Orbit 只会在你选择时为当前这一条消息使用此技能，绝不会运行文件夹中的文件。",
   "## Notes for Orbit": "## 给 Orbit 的说明",
   "Orbit reads ORBIT.md (or AGENTS.md) at the top of the task folder before each reply, plus a personal ORBIT.md in Orbit’s data folder. Use /init to draft one.": "每次回复前，Orbit 会读取任务文件夹顶层的 ORBIT.md（或 AGENTS.md），以及 Orbit 数据目录中的个人 ORBIT.md。可使用 /init 起草说明。",

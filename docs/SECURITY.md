@@ -28,7 +28,7 @@ each other, so a local test server works. A command that looks like it needs the
 needs it, has **Network on** on its card, and it gets the network for that one run when you allow it. Such a command
 is never offered for the whole project. **Full access** keeps the network on, and so do Fleet and trusted hooks.
 
-The project's `.git` and `.orbit` are locked for commands at every permission level: they can be read, but not
+The project's `.git`, `.orbit`, `.claude` and `.agents` are locked for commands at every permission level: they can be read, but not
 changed, moved or deleted, and no approval lifts that. The same goes for trusted hooks and for Fleet workers. You commit
 from the Changes panel or in your own terminal. A repository that a command creates is locked from the next command on,
 and one nested deeper in a regular project isn't locked. Fleet refuses nested repositories in worker copies, including
