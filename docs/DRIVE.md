@@ -47,7 +47,8 @@ controls; they do not use a model, capture your screen or move the pointer.
    desktop, sign-in and UAC screens and Orbit itself are always refused.
    The first time, Orbit asks "Let Orbit use Excel?" before it reads anything there, and lists what it will do: the
    app, where the control names go, the limits and how to stop. **Allow once** covers that session. **Allow for 2 hours**
-   puts the app under **Allowed apps** on the same page, where **Remove** takes it off and stops Drive. Every new app is
+   puts the app under **Allowed apps** on the same page, where **Remove** takes it off and stops Drive. It covers runs that do no
+   more than you agreed to: another model, a picture, input after a dry run or Full auto asks again. Every new app is
    asked about on its own, and what waits for F8 stays the same.
 2. Enter a short request. The model sees numbered controls with their kind and a short name. Names that
    look like addresses, links, long numbers or private text are hidden, and field values, document text
