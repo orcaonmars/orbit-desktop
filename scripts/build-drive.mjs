@@ -14,7 +14,7 @@ if (process.platform === 'win32') {
     execFileSync(join(runtime, 'csc.exe'), ['/nologo', '/target:exe', '/platform:x64', '/optimize+',
       '/out:' + output, '/reference:System.Drawing.dll', '/reference:System.Windows.Forms.dll',
       '/reference:System.Web.Extensions.dll', ...references, join('src', 'main', 'drive', 'Screen.cs'),
-      join('src', 'main', 'drive', 'Hands.cs'), join('src', 'main', 'drive', 'Voice.cs'), join('src', 'main', 'drive', 'Gate.cs'), join('src', 'main', 'drive', 'Capture.cs'), join('src', 'main', 'drive', 'Act.cs'),
+      join('src', 'main', 'drive', 'Hands.cs'), join('src', 'main', 'drive', 'Voice.cs'), join('src', 'main', 'drive', 'Gate.cs'), join('src', 'main', 'drive', 'Capture.cs'), join('src', 'main', 'drive', 'Act.cs'), join('src', 'main', 'drive', 'Pipe.cs'),
       '/resource:' + join('src', 'main', 'drive', 'gate-words.json') + ',gate-words.json', ...extra],
     { windowsHide: true, stdio: 'inherit' });
   }

@@ -99,7 +99,7 @@ internal static partial class Drive {
         ClearGuideVoice();
         ThreadPool.QueueUserWorkItem(delegate {
             Show(T("Paused"));
-            Emit(new { paused = true });
+            Send("paused", "", null, false);
         });
     }
     // Hook callbacks run on the indicator thread. Never wait on the worker or a pipe here.
@@ -118,10 +118,15 @@ internal static partial class Drive {
             Require(GetForegroundWindow() == window);
             paused = false;
         });
-        Ready();
-        Show(T("Screen on"));
-        Require(!paused);
-        Emit(new { resumed = true }, true);
+        try {
+            Ready();
+            Show(T("Screen on"));
+            Require(!paused);
+            Send("resumed");
+        } catch {
+            // The owner moved the mouse or pressed a key meanwhile. That pause has its own notice.
+            if (!paused) throw;
+        }
     }
     static void Show(string text) {
         indicator.Invoke((Action)delegate {
@@ -275,11 +280,12 @@ internal static partial class Drive {
         else ((SelectionItemPattern)pattern).Select();
         snapshot = null;
         Require(!paused);
-        Emit(new { executed = true, reviewMs = action - reviewed, actionMs = Clock.ElapsedMilliseconds - action }, true);
+        SendResult(true, action - reviewed, Clock.ElapsedMilliseconds - action);
     }
     // A local reviewer can raise a view step to a countdown, so all three levels are valid here too.
-    internal static Match ViewLine(string line) {
-        return Regex.Match(line, @"^(ask|count|auto) view ([a-z-]{1,20})\z");
+    internal static Match ViewLine(string line) { return Regex.Match(line, @"^(ask|count|auto) view ([a-z-]{1,20})\z"); }
+    internal static string StepLine(Request request) {
+        return (request.Minimum == "run" ? "auto " : request.Minimum == "count" ? "count " : "ask ") + request.Text;
     }
     static void Execute(string line) {
         Require(!semanticOnly && !preview && !guideOnly && snapshot != null && !paused && line.Length <= 128);
@@ -323,7 +329,7 @@ internal static partial class Drive {
         shape = Shape(items);
         snapshot = null;
         Require(!paused);
-        Emit(new { executed = true, reviewMs, actionMs = Clock.ElapsedMilliseconds - actionAt }, true);
+        SendResult(true, reviewMs, Clock.ElapsedMilliseconds - actionAt);
     }
     static void ExecuteView(int asked, string name) {
         var keys = ViewKeys(name, exe);
@@ -335,12 +341,12 @@ internal static partial class Drive {
         PressView(keys);
         snapshot = shape = null;
         Require(!paused);
-        Emit(new { executed = true, reviewMs = action - began, actionMs = Clock.ElapsedMilliseconds - action }, true);
+        SendResult(true, action - began, Clock.ElapsedMilliseconds - action);
     }
     // The window no longer matches the reading, so nothing was sent. Orbit reads it again and plans from that.
     static void Changed() {
         snapshot = shape = null;
-        Emit(new { changed = true }, true);
+        SendResult(false, 0, 0);
     }
     // The controls of the step that just ran, whichever of them has focus now.
     static string shape;
@@ -362,6 +368,6 @@ internal static partial class Drive {
             snapshot = Fingerprint(items);
             for (int i = 0; i < items.Count; i++) if (items[i].focused) focus = i + 1;
         }
-        Emit(new { same, focus }, true);
+        Send("same", ",\"frame\":" + frameId + ",\"same\":" + Flag(same) + ",\"focus\":" + focus);
     }
 }

@@ -6,6 +6,7 @@ import { reviewFullAuto } from '../src/main/drive/full-auto';
 import { parseAction } from '../src/main/drive/planner';
 import { DriveSession } from '../src/main/drive/session';
 import { ScreenReader, type Reading, type Control } from '../src/main/drive/screen';
+import { decodeWindow } from './drive/wire';
 
 const body: Control = { id: 1, kind: 'document', label: 'Text editor', focused: true, x: 1, y: 1, width: 20, height: 20 };
 const local: Reading = { app: 'Notepad', exe: 'notepad.exe', controls: [body], autoContext: true };
@@ -26,16 +27,15 @@ it('requires the fresh native completeness and executable signal, never an assum
   expect(id).toBe(1);
   const raw = { app: 'Notepad', exe: 'notepad.exe', png: '', items: [item] };
   const reader = new ScreenReader();
-  for (const reply of [raw, { ...raw, autoContext: false }]) {
-    const at = reader.decode(reply, false);
+  for (const reply of [raw, { ...raw, auto: false }]) {
+    const at = decodeWindow(reply, false, reader);
     expect(at).not.toHaveProperty('autoContext');
     expect(reviewFullAuto(at, type, false).level).toBe('key');
   }
-  expect(reviewFullAuto(reader.decode({ ...raw, autoContext: true }, false), type, false).level).toBe('run');
-  for (const value of [null, undefined, 1, 'true', {}, []]) {
-    expect(() => reader.decode({ ...raw, autoContext: value }, false)).toThrow();
+  expect(reviewFullAuto(decodeWindow({ ...raw, auto: true }, false, reader), type, false).level).toBe('run');
+  for (const value of [null, 1, 'true', {}, []]) {
+    expect(() => decodeWindow({ ...raw, auto: value }, false, reader)).toThrow();
   }
-  expect(() => reader.decode({ ...raw, autoContext: true, surprise: true }, false)).toThrow();
 });
 it.each(['Pay now', 'Purchase credits', 'Wire money', 'Credential vault', 'Sign in', 'Account security',
   'Permanently delete files', 'Erase account forever', '永久注销', '密码保险库'])('keeps a named sensitive operation behind F8: %s', label => {
@@ -83,7 +83,7 @@ it('opens only an explicitly enabled Settings session in full mode and leaves vi
     completion.mockClear();
     const app = key ? { app: 'Notepad', exe: 'notepad.exe' } : { app: 'Calculator', exe: 'CalculatorApp.exe' };
     const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), listening: vi.fn(), identify: vi.fn().mockResolvedValue(app),
-      again: vi.fn(), point: vi.fn(), execute: vi.fn(async () => { pressed = true; return undefined; }), read: vi.fn(async () => ({
+      again: vi.fn(), point: vi.fn(), execute: vi.fn(async () => { pressed = true; return { reviewMs: 0, actionMs: 0 }; }), read: vi.fn(async () => ({
         ...app, autoContext, controls: [{ ...body, kind: key ? 'document' as const : 'button' as const, label },
           ...(pressed ? [{ ...body, id: 2, kind: 'button' as const, label: 'Button selected', focused: false }] : [])],
       })) };

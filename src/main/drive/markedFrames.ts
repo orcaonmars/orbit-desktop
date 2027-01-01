@@ -1,18 +1,9 @@
 import { createHash } from 'node:crypto';
-import type { DriveKind } from '../../drive-types';
 import { inPicture } from './pointing';
 import type { Reading } from './screen';
 import { paintFrameTags } from './frame-tags';
-import { driveWireBodyBytes, driveWireLimits } from './wire-v2';
+import { driveWireBodyBytes, driveWireLimits, type WireControl, type WireFrame } from './wire-v2';
 
-interface WireControl {
-  id: number; kind: DriveKind; x: number; y: number; w: number; h: number;
-  focused: boolean; guarded: boolean; label: string;
-}
-interface FrameHeader {
-  type: 'frame'; session: number; seq: number; frame: number; width: number; height: number;
-  controls: WireControl[];
-}
 export interface FrameChange {
   frame: number; previous?: number; imageChanged: boolean; sizeChanged: boolean;
   /** Names these exact pixels, so a picture that comes back is recognized. */
@@ -27,7 +18,7 @@ const invalid = () => new Error('Invalid Drive frame');
 const hash = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex');
 
 /** Decode only the bounded redacted PNG. Compare pixels, not compression. */
-function pngEnvelope(bytes: Buffer, width: number, height: number) {
+export function pngEnvelope(bytes: Buffer, width: number, height: number) {
   if (bytes.length < 45 || bytes.toString('hex', 0, 8) !== '89504e470d0a1a0a' ||
       bytes.readUInt32BE(8) !== 13 || bytes.toString('ascii', 12, 16) !== 'IHDR' ||
       bytes.readUInt32BE(16) !== width || bytes.readUInt32BE(20) !== height ||
@@ -48,7 +39,7 @@ function picture(bytes: Buffer, width: number, height: number, marks: readonly C
   return { pixels, png };
 }
 
-/** Attach numbers to v2 images; preserve the legacy helper's existing marks.
+/** Attach numbers to images without them; preserve the helper's own marks.
  * The session owns the last three frames (six MB total). Nothing here executes a step or writes to disk. */
 export class DriveFrames {
   private saved: Saved[] = [];
@@ -61,7 +52,7 @@ export class DriveFrames {
     if (this.closed) throw invalid();
     try {
       const count = driveWireBodyBytes(record, 'helper');
-      const f = record as FrameHeader;
+      const f = record as WireFrame;
       if (f.type !== 'frame' || count !== png.length || this.session !== f.session ||
           f.seq <= this.lastSeq || f.frame <= this.lastFrame) throw invalid();
       if (count) pngEnvelope(png, f.width, f.height);
@@ -101,8 +92,8 @@ export class DriveFrames {
   }
 }
 
-/** Adapt today's masked and numbered window capture to the frame-local v2 contract, only after
- * the caller has rechecked the allowed foreground window. No legacy desktop coordinates persist. */
+/** Keep the last masked and numbered window captures with only the names Orbit cleaned, after
+ * the caller has rechecked the allowed foreground window. No desktop coordinates persist. */
 export class WindowObservations {
   private window?: string;
   private history?: DriveFrames;
@@ -122,11 +113,12 @@ export class WindowObservations {
       const x = Math.max(0, c.x), y = Math.max(0, c.y);
       const w = Math.min(width, c.x + c.width) - x, h = Math.min(height, c.y + c.height) - y;
       if (w > 0 && h > 0) controls.push({ id: c.id, kind: c.kind, label: c.label, x, y, w, h,
-        focused: c.focused, guarded: !!c.guarded });
+        focused: c.focused, guarded: !!c.guarded, hidden: false });
     }
     const seq = ++this.sequence;
     return this.history!.accept({ type: 'frame', v: 2, session: 1, seq, frame: seq,
-      width, height, encoding: 'png', bytes: reading.frame.length, controls }, reading.frame, true);
+      width, height, encoding: 'png', bytes: reading.frame.length,
+      place: { x: 0, y: 0, w: width, h: height }, auto: false, controls }, reading.frame, true);
   }
 
   recent() { return this.history?.recent() ?? []; }
