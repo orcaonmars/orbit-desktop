@@ -490,3 +490,36 @@ it('names files the owner changed too and has them redone only for a phone that 
   await act({ action: 'update' });
   expect(calls).toEqual([['update']]);
 });
+
+it('takes a screenshot with a goal, only on a PC that can use it, and names the one model that gets it', async () => {
+  const picture = Buffer.from('a picture').toString('base64');
+  expect(parse({ ...startShape, picture })).toEqual({ id: 1, ...startShape, picture: Buffer.from('a picture') });
+  for (const wrong of ['', 'not base64!', 'abc', 5, null, 'A'.repeat(3_400_000)]) expect(() => parse({ ...startShape, picture: wrong })).toThrow(ProtocolError);
+  startable();
+  run = undefined;
+  expect(await hello()).not.toHaveProperty('fleetLeadPicture');
+  expect((await offer()).projects[0]).not.toHaveProperty('look');
+  await expect(begin({ picture })).rejects.toThrow(/can read a screenshot/);
+  const given: unknown[] = [];
+  lead = { ...lead!, looks: true, startShared: async (_input, _grant, _cleared, file) => { given.push(file); run = { id: 'run-2', phase: 'planning' } as LeadRunView; } };
+  expect(await hello()).toMatchObject({ fleetLeadPicture: true });
+  expect((await offer()).projects[0].look).toEqual({ provider: 'OpenAI', model: 'gpt-5-mini' });
+  // The largest one still fits in one message with the rest of the request.
+  const large = Buffer.alloc(2_500_000, 7);
+  await begin({ picture: large.toString('base64') });
+  expect(large.equals(given[0] as Buffer)).toBe(true);
+  run = undefined;
+  picks = { [folder]: { ...chosen, model: 'o3-mini', models: [] } };
+  expect((await offer()).projects[0]).not.toHaveProperty('look');
+  await expect(begin({ picture })).rejects.toThrow(/can read a screenshot/);
+});
+
+it('shows what a model saw in the screenshot as part of the plan', async () => {
+  await hello();
+  run = { ...run!, shot: 'The total shows NaN.' };
+  expect(await get()).toMatchObject({ shot: 'The total shows NaN.', revision: 'plan-1' });
+  run = { ...run, shot: 'The page shows sk-test-000000000000000000000001' };
+  const view = await get();
+  expect(view).toMatchObject({ reviewOnPc: true });
+  expect(JSON.stringify(view)).not.toContain('sk-test-');
+});

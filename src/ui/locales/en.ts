@@ -2112,6 +2112,7 @@ export const fleet_lead_retry_plan_help = "The lead makes a new plan for the sam
 export const fleet_lead_retry_note = "What should be different? (optional)";
 export const fleet_lead_retry = "Try unfinished work again";
 export const fleet_lead_log_updated = "took in your newer branch";
+export const fleet_lead_shot = "What a model saw in the screenshot. The other models get this text, not the picture:";
 export const fleet_lead_clash = "Your branch changed these files too, so this result can’t be applied yet:";
 export const fleet_lead_clash_help = "Your version stays. A worker makes its change again on top of it, within the same cap. Your branch doesn’t change.";
 export const fleet_lead_update = "Redo these on my version";

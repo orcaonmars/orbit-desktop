@@ -1818,10 +1818,11 @@ async function startBridge() {
         retry: note => requireFleet().lead.retry(note, 'phone'),
         update: () => requireFleet().lead.update('phone'),
         closing: () => requireFleet().lead.closing(),
-        startShared: (input, grant, cleared) => {
+        startShared: (input, grant, cleared, picture) => {
           if (trustOf(state.folderTrust, { id: grant.workspaceId, directory: grant.path }) === 'read-only') throw new Error('This folder is read-only in Orbit. Change that on the PC first.');
-          return requireFleet().lead.startShared(input, grant, cleared);
+          return requireFleet().lead.startShared(input, grant, cleared, picture);
         },
+        get looks() { return requireFleet().lead.looks; },
         review: () => requireFleet().lead.review(),
         apply: (review, allowed) => requireFleet().lead.apply(review, async () => allowed(), 'phone'),
         sendBack: (task, note, output) => requireFleet().lead.sendBack(task, note, output, 'phone'),
@@ -4468,6 +4469,16 @@ async function ready() {
     // The fleet reads a Settings key at the start of each turn, so a key changed or removed in Settings applies at once.
     savedKeys: settingsKeys(() => state.connections, (id, binding) => storage.key(id, binding)),
     onError: () => diagnostics?.record('fleet-failed'),
+    picture: bytes => {
+      const unreadable = 'Orbit can’t read this screenshot. Send a PNG or JPEG.';
+      const size = uploadImageDimensions(bytes);
+      if (!size || Math.max(size.width, size.height) > 8192 || size.width * size.height > 40_000_000) throw new Error(unreadable);
+      const image = nativeImage.createFromBuffer(bytes);
+      if (image.isEmpty()) throw new Error(unreadable);
+      const { width, height } = image.getSize();
+      // Drawn again, so a location or other hidden detail in the file stays here.
+      return (Math.max(width, height) > 1568 ? image.resize(width >= height ? { width: 1568 } : { height: 1568 }) : image).toJPEG(85);
+    },
   });
   mcp = new McpRegistry(app.getPath('userData'), createMcpClient, new McpOAuth({
     store: storage,

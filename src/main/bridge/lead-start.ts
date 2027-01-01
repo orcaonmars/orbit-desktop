@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { leadActive, type LeadClosing, type LeadPhase, type LeadPicks, type LeadStartInput, type LeadStatus } from '../../fleet-lead';
 import { fleetLimits } from '../../fleet-types';
 import { isLocalProvider, presets } from '../../shared';
+import { leadReader } from '../fleet/lead-models';
 import type { FleetFolderGrant } from '../fleet/service';
 import { phoneText } from './privacy';
 import { ProtocolError } from './protocol';
@@ -16,7 +17,9 @@ export interface LeadStarter {
   /** What clearing the last run would delete. Nothing is deleted by asking. */
   closing(): Promise<LeadClosing>;
   /** `cleared` is the finished run that the owner agreed to clear. The plan always waits for an approval, also in Full autonomy. */
-  startShared(input: LeadStartInput, grant: FleetFolderGrant, cleared?: string): Promise<unknown>;
+  startShared(input: LeadStartInput, grant: FleetFolderGrant, cleared?: string, picture?: Buffer): Promise<unknown>;
+  /** A goal can come with a screenshot. */
+  readonly looks?: boolean;
 }
 
 export interface LeadPhoneModel { provider: string; model: string; effort?: string;
@@ -29,6 +32,8 @@ export interface LeadPhoneProject {
   name: string;
   /** The models the owner last chose for this project. Absent until a goal was started there on the PC. */
   use?: { lead: LeadPhoneModel; workers: LeadPhoneModel[]; preset: LeadPicks['preset']; localFirst?: true; paid: boolean };
+  /** The one model that would get a screenshot. Absent when none of these can read one. */
+  look?: LeadPhoneModel;
   /** Names exactly these models. Present with `use`. */
   choice?: string;
 }
@@ -88,7 +93,8 @@ export async function leadOffer(lead: LeadStarter, folders: BridgeFolder[]): Pro
     projects: projects.map(({ folder, saved: found }) => {
       if (!found) return { folder: folder.id, name: folder.name };
       const { picks: chosen } = found, workers = chosen.models.length ? chosen.models : [chosen];
-      return { folder: folder.id, name: folder.name, choice: token(chosen),
+      const reader = lead.looks ? leadReader([chosen, ...workers]) : undefined;
+      return { folder: folder.id, name: folder.name, choice: token(chosen), ...(reader ? { look: model(reader) } : {}),
         use: { lead: model(chosen), workers: workers.map(model), preset: chosen.preset, ...(chosen.localFirst ? { localFirst: true as const } : {}), paid: [chosen, ...workers].some(item => !isLocalProvider(item.provider)) } };
     }),
     ...(busy ? { busy: true as const } : {}), ...(last ? { last } : {}),
@@ -107,16 +113,17 @@ export function phoneGoal(value: string) {
 }
 
 /** Start exactly what the phone showed: this project, these models, this cap, and nothing deleted that wasn't listed. */
-export async function startLeadFromPhone(lead: LeadStarter, input: { goal: string; choice: string; capUsd: number; clear?: string }, grant: FleetFolderGrant, shared: (path: string) => boolean) {
+export async function startLeadFromPhone(lead: LeadStarter, input: { goal: string; choice: string; capUsd: number; clear?: string; picture?: Buffer }, grant: FleetFolderGrant, shared: (path: string) => boolean) {
   const goal = phoneGoal(input.goal);
   const { run, picks } = lead.status();
   if (run && leadActive(run.phase)) throw new ProtocolError('busy', 'Finish or stop the current run first.');
   const found = saved(picks, grant.path);
   if (!found) throw new ProtocolError('denied', 'Start a goal in this project on the PC first, to choose its models.');
   if (token(found.picks) !== input.choice) throw new ProtocolError('denied', 'The models for this project changed. Look at them again.');
+  if (input.picture && !(lead.looks && leadReader([found.picks, ...found.picks.models]))) throw new ProtocolError('denied', 'None of this project’s models can read a screenshot. Send the goal without it, or choose other models on the PC.');
   const last = await lastRun(lead, shared);
   if (last && !last.clear) throw new ProtocolError('denied', 'Clear the last run on the PC first.');
   if (last?.clear !== input.clear) throw new ProtocolError('denied', 'The last run changed. Look at it again.');
   const { models, ...use } = found.picks;
-  await lead.startShared({ ...use, ...(models.length ? { models } : {}), goal, folder: found.path, capUsd: input.capUsd }, grant, run?.id);
+  await lead.startShared({ ...use, ...(models.length ? { models } : {}), goal, folder: found.path, capUsd: input.capUsd }, grant, run?.id, input.picture);
 }

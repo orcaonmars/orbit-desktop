@@ -221,6 +221,7 @@ function PlanDecision({ run, act, busy }: { run: LeadRunView; act: Act; busy: bo
   return <>
     <PlanCost run={run}/>
     <RunAccess run={run}/>
+    {run.shot && <div className="fleet-note"><p>{uiText(en.fleet_lead_shot)}</p><p><bdi>{plain(run.shot)}</bdi></p></div>}
     {run.about && <div className="fleet-note"><p>{uiText(en.fleet_lead_projects_about)}</p><ul>{run.about.map((line, index) => <li key={index}><bdi>{plain(line)}</bdi></li>)}</ul></div>}
     {readers.map(kind => <p className="fleet-note" key={kind}>{uiText(isLocalProvider(kind) ? en.fleet_lead_shared_local : en.fleet_lead_shared, presets[kind].label)}</p>)}
     <Note className="fleet-note">{uiText(en.fleet_lead_edits)}</Note>

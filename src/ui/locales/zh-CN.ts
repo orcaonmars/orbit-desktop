@@ -2747,6 +2747,7 @@ const catalog = {
   "Spending cap for all projects (US$)": "所有项目的支出上限（US$）",
   "US${0} is already used. Set a cap at least US$0.01 above that, up to US$1000.": "已使用 US${0}。请将上限设为至少比它高 US$0.01，最高 US$1000。",
   "The models are told the names of the goal’s projects, what each one does, and which tasks and files the earlier ones finished. They get no file contents from other projects.": "模型会得知此目标各项目的名称、各自的部分，以及先前项目完成的任务和文件名。它们不会收到其他项目的文件内容。",
+  "What a model saw in the screenshot. The other models get this text, not the picture:": "模型在截图中看到的内容。其他模型只会收到这段文字，不会收到图片：",
   "The models are also told:": "模型还会得知：",
   "These branches in the goal’s other projects stay too:": "此目标其他项目中的这些分支也会保留：",
   "Clear all projects and plan another": "清除所有项目并规划新目标",

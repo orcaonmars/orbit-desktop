@@ -361,6 +361,8 @@ export class PhoneHost implements DeskHost {
 
   canStartLead() { return Boolean(this.deps.fleet?.lead?.startShared); }
 
+  canLookLead() { return this.canStartLead() && Boolean(this.deps.fleet?.lead?.looks); }
+
   /** The shared projects a goal can start in, with the models the owner chose for each on the PC. */
   async leadProjects(folders: BridgeFolder[]): Promise<LeadPhoneOffer> {
     try { return await leadOffer(this.starter(), folders); } catch (error) { throw leadRefusal(error, 'Check the last run on the PC.'); }

@@ -550,3 +550,9 @@ when Full autonomy is on for runs started on the PC. After a lost connection, re
 ```json
 { "id": 15, "type": "fleet.lead.start", "folder": "project", "folderName": "Project", "goal": "Add a total to the receipt", "choice": "9c1e", "capUsd": 2 }
 ```
+
+`fleetLeadPicture: true` in `hello` means that a goal can come with a screenshot. Each project in `projects` then has `look`, the one
+model that would get the picture, or no `look` when none of its models reads pictures. Name that model before sending. `fleet.lead.start` takes
+`picture`: one PNG or JPEG of up to 2,500,000 bytes, in base64. Make it smaller first, because the PC uses at most 1,568 pixels on the
+longer side. The PC returns `denied` when it can't read the picture or no model can. A run that came with a screenshot has `shot`, up to 1,500
+characters of what the model saw in it. Show it with the plan: an approval covers it, and it is all that the other models get.
