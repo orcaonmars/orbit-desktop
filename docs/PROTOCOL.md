@@ -533,8 +533,10 @@ sensitive edit or turn on Full autonomy.
 `projects` lists the folders shared with `fleet: true`. The one the lead worked in last comes first. Each has
 `folder` (id) and `name`. `use` holds the models the owner last chose for it on the PC: `lead`, `workers` (each with
 `provider`, `model`, `effort?` and `local?`), `preset` (`cheapest`, `balanced` or `best`), `localFirst?` and `paid`. `paid` is
-true when a provider can charge for any of them. `choice` names exactly these models. A project without `use`
-can't start from a phone yet: say that its first goal starts on the PC.
+true when a provider can charge for any of them. `choice` names exactly these models. `defaults: true` in `use`
+means that nobody chose models for this project yet, and these are the ones the owner chose last for any project: say so.
+The project they come from is never named. A project without `use` can't start from a phone yet, because no goal was ever
+started on the PC: say that the first one starts there.
 
 `busy: true` means that a run is under way. `last` is a finished run that the new goal would replace. It has
 `phase`, `branch?` (this branch stays) and `copies`: work that never joined the result and would be deleted.
