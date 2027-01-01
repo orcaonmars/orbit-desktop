@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { decodeHistory } from '../src/main/history-codec';
 import { appAllowed, neverDriven } from '../src/main/drive/apps';
-import { consentPlan, granted, grantMs, liveGrants, withGrant, withoutGrant } from '../src/main/drive/consent';
+import { consentPlan, granted, grantMs, liveGrants, scopeOf, withGrant, withoutGrant } from '../src/main/drive/consent';
 import { RefusedWindow } from '../src/main/drive/screen';
 import { DriveSession, type DriveConsent } from '../src/main/drive/session';
 import { setNativeLanguage } from '../src/main/native-text';
@@ -9,42 +9,59 @@ import type { DriveRequest } from '../src/drive-types';
 
 const excel = { app: 'Excel', exe: 'EXCEL.EXE' };
 const now = 1_800_000_000_000;
+const scope = { to: 'fixture · this PC', picture: false, acts: true, full: false };
 const local = { kind: 'ollama' as const, id: 'test', name: 'Test', model: 'fixture', url: '' };
 const request: DriveRequest = { mode: 'drive', goal: 'Click plus', vision: false };
 
 afterEach(() => { vi.useRealTimers(); setNativeLanguage('en'); });
 
 it('ends a grant after two hours, to the millisecond', () => {
-  const list = withGrant(undefined, excel, now);
-  expect(granted(list, excel, now)).toBe(true);
-  expect(granted(list, { app: 'Renamed', exe: 'excel.exe' }, now + grantMs - 1)).toBe(true);
-  expect(granted(list, excel, now + grantMs)).toBe(false);
+  const list = withGrant(undefined, excel, scope, now);
+  expect(granted(list, excel, scope, now)).toBe(true);
+  expect(granted(list, { app: 'Renamed', exe: 'excel.exe' }, scope, now + grantMs - 1)).toBe(true);
+  expect(granted(list, excel, scope, now + grantMs)).toBe(false);
   expect(liveGrants(list, now + grantMs)).toEqual([]);
 });
 
 it('matches the program file, never the name an app shows', () => {
-  expect(granted(withGrant([], excel, now), { app: 'Excel', exe: 'other.exe' }, now)).toBe(false);
+  expect(granted(withGrant([], excel, scope, now), { app: 'Excel', exe: 'other.exe' }, scope, now)).toBe(false);
 });
 
 it('does not trust a grant from a clock that was set back, or a damaged one', () => {
-  const list = withGrant([], excel, now);
-  expect(granted(list, excel, now - 60_000)).toBe(false);
+  const list = withGrant([], excel, scope, now);
+  expect(granted(list, excel, scope, now - 60_000)).toBe(false);
   for (const until of [Infinity, NaN, '9', undefined, now, now + grantMs + 1])
-    expect(liveGrants([{ ...excel, until }], now)).toEqual([]);
-  for (const exe of ['excel', '..\\excel.exe', '', 5]) expect(liveGrants([{ app: 'Excel', exe, until: now + 1 }], now)).toEqual([]);
+    expect(liveGrants([{ ...excel, until, scope }], now)).toEqual([]);
+  for (const exe of ['excel', '..\\excel.exe', '', 5]) expect(liveGrants([{ app: 'Excel', exe, until: now + 1, scope }], now)).toEqual([]);
   expect(liveGrants('all', now)).toEqual([]);
 });
 
 it('renews instead of repeating an app, and forgets one that is removed', () => {
-  const list = withGrant(withGrant([], excel, now), excel, now + 1000);
-  expect(list).toEqual([{ ...excel, until: now + 1000 + grantMs }]);
+  const list = withGrant(withGrant([], excel, scope, now), excel, scope, now + 1000);
+  expect(list).toEqual([{ ...excel, until: now + 1000 + grantMs, scope }]);
   expect(withoutGrant(list, 'excel.exe', now + 1000)).toEqual([]);
+});
+
+it('asks again when a later run does more than the owner agreed to', () => {
+  const asked = (change: Partial<DriveRequest>, to = scope.to) => scopeOf({ ...request, ...change }, to);
+  const may = (first: Partial<DriveRequest>, later: Partial<DriveRequest>, to?: string) => granted(withGrant([], excel, asked(first), now), excel, asked(later, to), now);
+  expect(may({}, {})).toBe(true);
+  expect(may({}, {}, 'hosted · https://example.com')).toBe(false);
+  expect(may({}, { vision: true })).toBe(false);
+  expect(may({}, { fullAuto: true })).toBe(false);
+  expect(may({ mode: 'dry' }, {})).toBe(false);
+  expect(may({ mode: 'guide' }, { mode: 'ask' })).toBe(false);
+  // Less than that needs no new question.
+  for (const later of [{}, { mode: 'dry' as const }, { mode: 'ask' as const }, { vision: false }]) expect(may({ vision: true, fullAuto: true }, later)).toBe(true);
+  expect(may({ vision: true }, { mode: 'semantic' }, '')).toBe(true);
+  expect(may({ mode: 'semantic' }, {})).toBe(false);
+  for (const bad of [undefined, null, {}, { ...scope, to: 5 }, { ...scope, full: 'yes' }]) expect(liveGrants([{ ...excel, until: now + 1, scope: bad }], now)).toEqual([]);
 });
 
 it('reads saved grants with the rest of the settings', () => {
   const until = Date.now() + 60_000;
-  const { data } = decodeHistory(JSON.stringify({ driveGrants: [{ ...excel, until }, { ...excel, exe: 'word.exe', until: 1 }] }));
-  expect(data.driveGrants).toEqual([{ ...excel, until }]);
+  const { data } = decodeHistory(JSON.stringify({ driveGrants: [{ ...excel, until, scope }, { ...excel, exe: 'word.exe', until: 1, scope }, { ...excel, exe: 'old.exe', until }] }));
+  expect(data.driveGrants).toEqual([{ ...excel, until, scope }]);
 });
 
 it('keeps blocked apps blocked whatever was allowed', () => {

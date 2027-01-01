@@ -22,7 +22,9 @@ export interface DriveApps {
 }
 
 /** An app the owner let Drive use for two hours. */
-export interface DriveGrant { app: string; exe: string; until: number }
+/** What the owner read before "Allow for 2 hours": who gets the control names, and whether pictures, input and Full auto were part of it. */
+export interface DriveScope { to: string; picture: boolean; acts: boolean; full: boolean }
+export interface DriveGrant { app: string; exe: string; until: number; scope: DriveScope }
 
 export type DriveSetup = {
   desktop: 'unchecked' | 'ready' | 'unavailable' | 'unsupported';
