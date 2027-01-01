@@ -6,6 +6,7 @@ import { appAllowed, appToOpen } from './apps';
 import { pictureSize } from './computer-use';
 import { answerWindow, type WindowPermission } from './question';
 import { DeafSession, openScreen, openStartApp, RefusedWindow, type Control, type Reading } from './screen';
+import { reviewFullAuto } from './full-auto';
 import { review, reviewSemantic } from './gate';
 import { decisionFloor, stricterLevel } from './decision-review';
 import { guideTargets, planGuide } from './guide';
@@ -17,15 +18,16 @@ import { DriveTimer } from './timing';
 
 function validate(raw: unknown): DriveRequest {
   if (raw && typeof raw === 'object') {
-    const { mode, goal, vision, speakGuide, useNotes, listen } = raw as DriveRequest;
+    const { mode, goal, vision, speakGuide, useNotes, listen, fullAuto } = raw as DriveRequest;
     const keys = Object.keys(raw);
     if (['mode', 'goal', 'vision'].every(key => Object.hasOwn(raw, key))
-        && keys.every(key => ['mode', 'goal', 'vision', 'speakGuide', 'useNotes', 'listen'].includes(key))
+        && keys.every(key => ['mode', 'goal', 'vision', 'speakGuide', 'useNotes', 'listen', 'fullAuto'].includes(key))
         && (mode === 'dry' || mode === 'guide' || mode === 'ask' || mode === 'drive' || mode === 'semantic') && typeof vision === 'boolean' && (mode !== 'semantic' || !vision)
+        && (fullAuto === undefined || (mode === 'drive' && fullAuto === true))
         && (speakGuide === undefined || (mode === 'guide' && typeof speakGuide === 'boolean'))
         && (listen === undefined || (mode !== 'dry' && mode !== 'guide' && typeof listen === 'boolean'))
         && (useNotes === undefined || (mode !== 'semantic' && typeof useNotes === 'boolean')))
-      return { mode, goal: checkGoal(goal), vision, speakGuide, useNotes, listen };
+      return { mode, goal: checkGoal(goal), vision, speakGuide, useNotes, listen, ...(fullAuto && { fullAuto }) };
   }
   throw new Error('Choose a Drive mode and a short request.');
 }
@@ -141,7 +143,7 @@ export class DriveSession {
   async runForTask(raw: unknown, connection: Connection, readKey: KeyReader, begin: () => void) {
     if (this.active) throw new Error('Drive is already working. Wait for it to finish or stop it.');
     const request = validate(raw);
-    if (request.mode === 'guide' || request.mode === 'semantic' || request.useNotes || request.listen) throw new Error('Choose this mode directly in Settings.');
+    if (request.fullAuto || request.mode === 'guide' || request.mode === 'semantic' || request.useNotes || request.listen) throw new Error('Choose this mode directly in Settings.');
     return this.start(request, connection, readKey, begin, 'task');
   }
 
@@ -195,7 +197,7 @@ export class DriveSession {
       const remaining = Math.max(0, Math.ceil((ends - Date.now()) / 60_000));
       const stepNumber = Math.min(done.length + 1, driveLimits.steps);
       const avoid = Array.isArray(target) ? target.map(center) : target ? center(target) : undefined;
-      try { this.watch({ state, app, proposalId, controlId: interactive ? controlId : undefined, preview: mode === 'dry' || mode === 'guide', guide: mode === 'guide', next, marks, steps: done.slice(-4), message,
+      try { this.watch({ state, app, proposalId, controlId: interactive ? controlId : undefined, preview: mode === 'dry' || mode === 'guide', guide: mode === 'guide', ...(request.fullAuto && { fullAuto: true }), next, marks, steps: done.slice(-4), message,
         ...(live && { budget: { step: stepNumber, steps: driveLimits.steps, minutes: remaining, label: nativeText('Step {0} of {1}, {2} min left', String(stepNumber), String(driveLimits.steps), String(remaining)) } }),
         ...(instructed && { instructed }), ...(state === 'confirm' && { question }),
         ...(state === 'countdown' && { seconds: driveLimits.countdown }) }, avoid); } catch { /* display only */ }
@@ -272,7 +274,7 @@ export class DriveSession {
         // The answer is for this program. Any other window ends the session before a model sees it.
         ({ app, exe } = found);
       }
-      port = this.open(true, signal, reason => reason === 'pause' ? pause(true) : controller.abort(), 'any', mode === 'guide' ? speakGuide ? 'guide-voice' : 'guide' : mode === 'semantic' ? mode : mode === 'dry', this.apps, ...(listen ? [true] : []));
+      port = this.open(true, signal, reason => reason === 'pause' ? pause(true) : controller.abort(), 'any', mode === 'guide' ? speakGuide ? 'guide-voice' : 'guide' : mode === 'semantic' ? mode : request.fullAuto ? 'full' : mode === 'dry', this.apps, ...(listen ? [true] : []));
       if (listen && !await untilStop(port.listening(), signal)) throw new DeafSession();
       const completed: Action[] = [];
       const stall = new StallCheck();
@@ -370,7 +372,7 @@ export class DriveSession {
             // Orbit's own rules decide what a step needs. Neither the request, the screen nor a model can lower it, and
             // after a pause every remaining step waits for F8.
             const step = mode === 'semantic' && action.op !== 'done' ? reviewSemantic(reading, action)
-              : review(reading, action, askEach());
+              : (request.fullAuto ? reviewFullAuto : review)(reading, action, askEach());
             const label = action.op === 'wait' ? step.line : action.op === 'type'
               ? 'Type in control ' + action.id : step.summary.split(' · ').slice(1).join(' · ');
             if (mode === 'dry') {
@@ -401,7 +403,8 @@ export class DriveSession {
             const direct = !completed.length && fastAction(goal, reading, []);
             question = consequence(action, reading);
             const model = process.env.ORBIT_DRIVE_REVIEW_MODEL;
-            const floor = model ? stricterLevel(step.level, await untilStop(decisionFloor(reading, action, step.level, stepSignal, model), stepSignal)) : step.level;
+            const reviewed = model ? stricterLevel(step.level, await untilStop(decisionFloor(reading, action, step.level, stepSignal, model), stepSignal)) : step.level;
+            const floor = request.fullAuto && reviewed === 'count' ? 'key' : reviewed;
             check();
             show(floor === 'key' ? 'confirm' : floor === 'count' ? 'countdown' : 'running', label, '', pointer);
             check();

@@ -1,0 +1,47 @@
+import { useEffect, useState } from 'react';
+import { interfaceLanguage } from './locale';
+import './drive-full-auto.css';
+
+const english = {
+  name: 'Full auto', confirm: 'Turn on Full auto', cancel: 'Keep off',
+  hint: 'Verified local steps can run immediately. Other actions require F8 or are refused.',
+  warning: 'Some steps run immediately. In verified local apps, Notepad typing, Left/Right/Home/End in its editor, and Calculator arithmetic can run immediately. Payments, account security, permanent deletes and uncertain steps still require F8 or are refused.',
+};
+function useCopy() {
+  const lang = interfaceLanguage();
+  const [chinese, setChinese] = useState<typeof english>();
+  useEffect(() => {
+    let active = true;
+    if (lang === 'zh-CN') void import('./drive-full-auto-zh').then(text => { if (active) setChinese(text.default); });
+    return () => { active = false; };
+  }, [lang]);
+  return lang === 'zh-CN' && chinese ? chinese : english;
+}
+export function FullAutoHint() { return <>{useCopy().hint}</>; }
+export function FullAutoLabel() { return <>{useCopy().name}</>; }
+
+// Persist only acknowledgement of this exact wording, never authority to enable a session.
+const notice = 'orbit.drive.full-auto.notice.v2';
+export function FullAutoSwitch({ value, disabled, change }: { value: boolean; disabled: boolean; change: (on: boolean) => void }) {
+  const text = useCopy();
+  const [warning, setWarning] = useState(false);
+  const toggle = (on: boolean) => {
+    if (!on) { setWarning(false); change(false); return; }
+    try { if (localStorage.getItem(notice) === 'seen') { change(true); return; } } catch { /* prompt again */ }
+    setWarning(true);
+  };
+  return <div>
+    <label className="checkbox drive-full-auto-switch"><input type="checkbox" role="switch" checked={value} disabled={disabled || warning}
+      onChange={e => toggle(e.target.checked)}/>{text.name}</label>
+    {warning && <div role="group" aria-label={text.name}>
+      <p className="step-note warning" role="alert">{text.warning}</p>
+      <div className="form-actions">
+      <button type="button" className="secondary" disabled={disabled} onClick={() => {
+        try { localStorage.setItem(notice, 'seen'); } catch { /* next time, ask again */ }
+        setWarning(false); change(true);
+      }}>{text.confirm}</button>
+      <button type="button" className="primary" onClick={() => setWarning(false)}>{text.cancel}</button>
+      </div>
+    </div>}
+  </div>;
+}

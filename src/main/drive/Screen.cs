@@ -116,7 +116,7 @@ internal static partial class Drive {
     // Overlay captions follow the language Orbit passes in ORBIT_LANGUAGE. App names and control labels stay as read.
     static bool chinese = Environment.GetEnvironmentVariable("ORBIT_LANGUAGE") == "zh-CN";
     static readonly Dictionary<string, string> Chinese = new Dictionary<string, string> {
-        {"Screen on", "屏幕会话已开启"},
+        {"Screen on", "屏幕会话已开启"}, {"Full auto", "全自动"},
         {"App behind Orbit", "Orbit 后方的应用"},
         {"Guide", "引导"},
         {"Dry-run", "仅预演"},
@@ -162,7 +162,7 @@ internal static partial class Drive {
     static int pid, framePid;
     static string app, exe;
     static string requestedApp;
-    static bool preview, guideOnly, semanticOnly, guideVoice;
+    static bool preview, guideOnly, semanticOnly, guideVoice, fullMode;
     static readonly List<GuideFrame> guideFrames = new List<GuideFrame>();
 
     static void Require(bool ok) {
@@ -242,6 +242,17 @@ internal static partial class Drive {
         internal Point Center { get { return new Point(x + width / 2, y + height / 2); } }
     }
     internal const int MaxItems = 150;
+    // Only the completeness bit is retained. Never collect the names of omitted controls.
+    internal sealed class ScannedTargets : List<Target> {
+        internal bool Complete = true;
+        internal bool VerifiedProgram;
+        internal bool AutoContext { get { return Complete && VerifiedProgram; } }
+        internal void Unknown() { Complete = false; }
+        internal bool WithinBounds(int count, int depth) {
+            if (count > 1000 || depth > 40 || Count >= MaxItems) { Unknown(); return false; }
+            return true;
+        }
+    }
     internal static string Kind(ControlType t) {
         if (t == ControlType.Button || t == ControlType.SplitButton) return "button";
         if (t == ControlType.Hyperlink) return "link";
@@ -271,15 +282,16 @@ internal static partial class Drive {
         target.instruction = InstructionCaption(raw != null && raw.Length <= 100 ? raw : target.label);
         target.guarded = raw != null && raw.Length > 60;
     }
-    static void Visit(AutomationElement e, List<Target> items, int depth, ref int count) {
-        if (++count > 1000 || depth > 40 || items.Count >= MaxItems) return;
+    static void Visit(AutomationElement e, ScannedTargets items, int depth, ref int count) {
+        if (!items.WithinBounds(++count, depth)) return;
         var current = e.Current;
         var type = current.ControlType;
         // With a picture, a password field is painted over and left out of the list. While it takes the keys, nothing is read.
-        if (current.IsPassword) { Require(pictured && !current.HasKeyboardFocus); return; }
-        if (pictured && IsVault(type, current.Name)) return;
+        if (current.IsPassword) { items.Unknown(); Require(pictured && !current.HasKeyboardFocus); return; }
+        if (pictured && IsVault(type, current.Name)) { items.Unknown(); return; }
         // Nested windows are other surfaces, such as dialogs or embedded processes. Leave them out.
-        if ((type == ControlType.Window && depth > 0) || current.IsOffscreen) return;
+        if (current.IsOffscreen) return;
+        if (type == ControlType.Window && depth > 0) { items.Unknown(); return; }
         if (type == ControlType.Text || type == ControlType.Image) return;
         string kind = Kind(type);
         if (kind != null && current.IsEnabled && current.ProcessId == pid) {
@@ -289,10 +301,12 @@ internal static partial class Drive {
                     x = (int)r.X, y = (int)r.Y, width = (int)r.Width, height = (int)r.Height,
                     focused = current.HasKeyboardFocus, identity = String.Join(",", e.GetRuntimeId()) };
                 ClassifyCaption(target, current.Name);
-                if (OnDisplay(target.Center, layout) && GetAncestor(WindowFromPoint(target.Center), 2) == window)
+                if (OnDisplay(target.Center, layout) && GetAncestor(WindowFromPoint(target.Center), 2) == window) {
+                    if (target.withheld) items.Unknown();
                     items.Add(target);
-            }
-        }
+                } else items.Unknown();
+            } else items.Unknown();
+        } else if (kind != null && current.IsEnabled) items.Unknown();
         // Lists, trees, menus, tabs, panes and documents (web pages) hold more controls. Other controls are leaves.
         if (kind != null && kind != "document" && kind != "list item" && kind != "tree item" && kind != "menu item" && kind != "tab")
             return;
@@ -310,18 +324,24 @@ internal static partial class Drive {
         }
         return null;
     }
-    static List<Target> Inspect() {
+    static ScannedTargets Inspect() {
         CheckWindow();
-        var items = new List<Target>();
+        var items = new ScannedTargets();
         int count = 0;
         Visit(AutomationElement.FromHandle(window), items, 0, ref count);
         Require(items.Count > 0 && items.Count <= MaxItems);
         CheckWindow();
+        if (fullMode) items.VerifiedProgram = VerifiedLocalProgram();
         return items;
     }
     static string Fingerprint(List<Target> items) {
         var result = new StringBuilder(Json.Serialize(items));
         foreach (var item in items) result.Append('|').Append(item.identity).Append(item.withheld ? 'x' : '-').Append(item.guarded ? 'g' : '-').Append(item.instruction ? 'i' : '-');
+        if (fullMode) {
+            var scanned = items as ScannedTargets;
+            result.Append('|').Append(scanned != null && scanned.Complete ? 'c' : '?')
+                .Append(scanned != null && scanned.VerifiedProgram ? 'v' : '?');
+        }
         return result.ToString();
     }
     // Send only an explicit, non-content marker for a withheld caption. Keep the local target's
@@ -457,7 +477,10 @@ internal static partial class Drive {
         string png = image ? Frame(items, Overview(items, layout), Sample) : "";
         Require(before == Fingerprint(Inspect()) && !paused);
         snapshot = before;
-        Emit(new { app, exe, items = ObservationItems(items), png }, true);
+        // The parent uses this bounded signal to show the F8 state instead of claiming immediate input.
+        // Other modes and pictured-window replies keep their existing wire shape.
+        if (fullMode) Emit(new { app, exe, items = ObservationItems(items), png, autoContext = items.AutoContext }, true);
+        else Emit(new { app, exe, items = ObservationItems(items), png }, true);
     }
     static void Emit(object message, bool active = false) {
         lock (Json) {
@@ -593,10 +616,11 @@ internal static partial class Drive {
                 OpenApp(args[1]);
                 return;
             }
-            bool listen = args.Length == 4 && args[3] == "listen" && (args[2] == "input" || args[2] == "semantic");
+            bool listen = args.Length == 4 && args[3] == "listen" && (args[2] == "input" || args[2] == "semantic" || args[2] == "full");
             Require((args.Length == 3 || listen) && args[0] == "--session" && Console.IsInputRedirected
-                && (args[2] == "preview" || args[2] == "guide" || args[2] == "input" || args[2] == "semantic" || args[2] == "guide-voice"));
+                && (args[2] == "preview" || args[2] == "guide" || args[2] == "input" || args[2] == "semantic" || args[2] == "guide-voice" || args[2] == "full"));
             requestedApp = args[1];
+            fullMode = args[2] == "full";
             guideVoice = args[2] == "guide-voice";
             guideOnly = args[2] == "guide" || guideVoice;
             semanticOnly = args[2] == "semantic";
@@ -605,7 +629,7 @@ internal static partial class Drive {
             Desktop();
             Require(SetProcessDpiAwarenessContext(new IntPtr(-4)));
             indicator = new Indicator();
-            indicator.Status.Text = "Orbit Drive   /   " + T("Screen on") + "   /   " + (requestedApp == "any" ? T("App behind Orbit") : requestedApp)
+            indicator.Status.Text = "Orbit Drive   /   " + (fullMode ? T("Full auto") + "   /   " : "") + T("Screen on") + "   /   " + (requestedApp == "any" ? T("App behind Orbit") : requestedApp)
                 + (guideOnly ? "   /   " + T("Guide") : preview ? "   /   " + T("Dry-run") : semanticOnly ? "   /   " + T("Pointer-free") : "")
                 + "\n" + T(listen ? "Move to pause   /   Esc twice or say stop" : "Move to pause   /   Esc twice to stop");
             var watch = new System.Windows.Forms.Timer { Interval = 150 };

@@ -274,7 +274,78 @@ internal static partial class Drive {
     static bool Flag(Dictionary<string, object> c, string name) {
         return c.ContainsKey(name) && (bool)c[name];
     }
+    static void TestFullPolicy() {
+        string beforeApp = app, beforeExe = exe;
+        try {
+            app = "Notepad"; exe = "notepad.exe";
+            var body = new Target { kind = "document", label = "Text editor", focused = true };
+            var controls = new List<Target> { body };
+            Check(FullTargetMinimum(Run, "type", body, "\"hello\"", controls, true, true) == Run);
+            Check(FullTargetMinimum(Key, "type", body, "\"hello\"", controls, true, true) == Key);
+            Check(FullTargetMinimum(Run, "type", body, "\"hello\"", controls, false, true) == Key);
+            Check(FullTargetMinimum(Run, "type", body, "\"hello\"", controls, true, false) == Key);
+            foreach (string key in Navigation.Keys) {
+                int expected = key == "Left" || key == "Right" || key == "Home" || key == "End" ? Run : Key;
+                Check(FullTargetMinimum(Run, "press", body, key, controls, true, true) == expected);
+                Check(FullTargetMinimum(Key, "press", body, key, controls, true, true) == Key);
+                Check(FullTargetMinimum(Run, "press", body, key, controls, false, true) == Key);
+                Check(FullTargetMinimum(Run, "press", body, key, controls, true, false) == Key);
+            }
+            foreach (string phrase in new [] { "Pay now", "Purchase credits", "Wire money", "Credential vault", "Sign in", "Account security",
+                    "Permanently delete files", "Erase account forever", "永久注销", "密码保险库" }) {
+                var sensitive = new Target { kind = "button", label = phrase };
+                var area = new List<Target> { body, sensitive };
+                Check(FullTargetMinimum(Run, "press", body, "Left", area, true, true) == Key);
+                Check(FullTargetMinimum(Run, "type", body, "\"hello\"", area, true, true) == Key);
+                bool safe = false;
+                try { safe = FullTargetMinimum(Run, "click", sensitive, "", area, true, true) == Key; }
+                catch (InvalidOperationException) { safe = true; }
+                Check(safe);
+            }
+            app = "Calculator"; exe = "calculatorapp.exe";
+            var plus = new Target { kind = "button", label = "Plus" };
+            Check(FullTargetMinimum(Run, "click", plus, "", new List<Target> { plus }, true, true) == Run);
+            Check(FullTargetMinimum(Run, "click", plus, "", new List<Target> { plus }, true, false) == Key);
+            app = "Browser"; exe = "browser.exe";
+            Check(FullTargetMinimum(Run, "click", plus, "", new List<Target> { plus }, true, true) == Key);
+            Check(InSystemInstall(@"C:\Windows\System32\notepad.exe", @"C:\Windows\System32", @"C:\Program Files"));
+            Check(!InSystemInstall(@"C:\Temp\notepad.exe", @"C:\Windows\System32", @"C:\Program Files"));
+        } finally { app = beforeApp; exe = beforeExe; }
+    }
+    static void TestScanCompleteness() {
+        var item = new Target { kind = "button", label = "Plus" };
+        string beforeApp = app, beforeExe = exe;
+        bool beforeMode = fullMode;
+        fullMode = true;
+        try {
+            app = "Calculator"; exe = "calculatorapp.exe";
+            var nodes = new ScannedTargets { item };
+            Check(nodes.WithinBounds(1000, 40) && nodes.Complete);
+            Check(!nodes.AutoContext);
+            string unverified = Fingerprint(nodes);
+            nodes.VerifiedProgram = true;
+            Check(nodes.AutoContext && Fingerprint(nodes) != unverified);
+            Check(FullTargetMinimum(Run, "click", item, "", nodes, nodes.VerifiedProgram, nodes.Complete) == Run);
+            Check(Json.Serialize(nodes) == Json.Serialize(new List<Target> { item }));
+            string complete = Fingerprint(nodes), completeShape = Shape(nodes);
+            Check(!nodes.WithinBounds(1001, 40) && !nodes.Complete);
+            Check(!nodes.AutoContext);
+            Check(FullTargetMinimum(Run, "click", item, "", nodes, nodes.VerifiedProgram, nodes.Complete) == Key);
+            Check(Fingerprint(nodes) != complete && Shape(nodes) != completeShape);
+            Check(nodes.WithinBounds(1, 1) && !nodes.Complete); // Never recover proof in a partial scan.
+            var depth = new ScannedTargets { item };
+            Check(!depth.WithinBounds(1, 41) && !depth.Complete);
+            var count = new ScannedTargets();
+            for (int i = 0; i < MaxItems; i++) count.Add(item);
+            Check(count.Complete && !count.WithinBounds(1, 1) && !count.Complete);
+            var omitted = new ScannedTargets { item };
+            omitted.Unknown();
+            Check(!omitted.Complete);
+        } finally { fullMode = beforeMode; app = beforeApp; exe = beforeExe; }
+    }
     internal static void TestScreen() {
+        TestFullPolicy();
+        TestScanCompleteness();
         VerifyCaptions();
         VerifyFrame();
         VerifyStopWord();
