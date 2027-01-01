@@ -112,3 +112,10 @@ it('has a listed and translated sentence for every refusal', () => {
     expect(localizeIssue(text, '', interpolate)).not.toBe(text);
   }
 });
+
+it('shows lists, numbers and empty values, and says what more access means', () => {
+  const html = card([{ setting: 'driveOnly', before: ['Notepad'], after: [] }, { setting: 'blockedCommands', before: ['git push *'], after: ['npm publish'] }, { setting: 'assistant', before: null, after: 'Guide' }, { setting: 'codeSize', before: 0, after: 15 },
+    { setting: 'language', before: 'system', after: 'zh-CN' }, { setting: 'phoneAccess', before: false, after: true }, { setting: 'phonePort', before: 18_813, after: 20_000 }], 'high');
+  for (const text of ['Drive: only these apps', '<bdi>Notepad</bdi>', 'Any app', '<bdi>npm publish</bdi>', 'None', '<bdi>Guide</bdi>', 'Default', '15 px', 'Simplified Chinese', '20000',
+    'Drive can be used in any app that Orbit doesn’t always refuse.', 'Tasks can ask to run commands that you blocked.', 'Paired phones can reach this PC over your network.', 'have to pair again']) expect(html, text).toContain(text);
+});

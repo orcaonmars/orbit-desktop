@@ -207,17 +207,29 @@ Turn on **Settings agent** in Settings or on the Fleet **Lead** tab. Then write 
 Your current model reads the request, and Orbit shows a card with each setting before and after. Choose **Approve**, **Edit** or **Decline**.
 An edit comes back as a new card, so you always approve exactly what you see.
 
-It can change looks, reply style, models, the provider relay, memory, silent replies, reading files without asking, web pages, Drive for tasks and Full autonomy.
+One request can change up to 20 settings. They come on one card, and one **Undo** brings all of them back. It can change:
+
+- language, looks, fonts, sound, sidebar and keys for **Quick ask** and **Snip to ask**
+- what models know about you, your assistant, reply style and memory
+- the model for new chats, the model menu and the whole provider relay
+- silent replies, reading files without asking, web pages and your own blocked commands
+- Drive for tasks, the apps Drive may use, its tray icon and shortcut
+- Fleet tasks at once, Full autonomy, phone access and update checks
+
+It can't change keys, its own switch or level, trusted folders, the built-in blocked commands or paired phones. Plugins, MCP servers and permissions of single tools also stay in Settings.
 
 **Apply without asking** starts at **Nothing**. You can let it apply low risk, or low and medium risk. Orbit works out the risk, not the model:
 
-- **Low:** looks, sound, sidebar, reply style and the order of the model menu.
-- **Medium:** memory, a silent reply's wait, a model or relay that adds no cost, a lower daily amount, and turning a permission off.
-- **High:** a model or fallback that can cost money or leaves this PC, automatic switching, a new or higher daily amount, sending more of a chat along while Orbit switches by itself, and turning on a permission, Drive for tasks or Full autonomy. High always asks.
+- **Low:** language, looks, sound, sidebar, shortcuts, reply style and the order of the model menu.
+- **Medium:** memory, what models know about you, fewer apps for Drive, more blocked commands, a silent reply's wait, a model or relay that adds no cost, a lower daily amount, and turning a permission off.
+- **High:** a model or fallback that can cost money or leaves this PC, automatic switching, a new or higher daily amount, sending more of a chat along while Orbit switches by itself, and turning on a permission, Drive for tasks or Full autonomy. Also more apps for Drive, fewer blocked commands, more Fleet tasks at once, phone access and update checks. High always asks.
 
 Words you paste always wait for your answer. **Change log** lists the last 100 changes, each with **Undo**. Undo leaves a setting alone if you changed it again later.
 
 #### Automatic switching
+
+For a chain, name the steps in order: “Try my first OpenRouter key, then the second one, then LM Studio. Switch by yourself, for at most $2 a day”. Each step is a saved model with its own key, up to five.
+Save a key under **Models** first. Two saved keys with the same name and model get a number in saved order, such as “OpenRouter (2)”. Two keys at one service need automatic switching.
 
 You can also ask for it here, such as “When LM Studio is down, switch to OpenRouter by yourself, for at most $2 a day”. One card shows the order, **Switch automatically** and the
 most it may cost per day. Without an amount, Orbit only switches to models that are free. A later change to the order keeps the amount and the other choices.
@@ -455,6 +467,14 @@ stream both use an attached terminal. Check the prompt and press Enter without
 typing to stop. A pipe, redirection or console without terminal support never
 supplies an answer. Wait for each prompt: typing between questions is ignored.
 Approvals still stop with code 2. No reply is reused if the question changes.
+
+## Resume interrupted replies
+
+**Settings → Resume interrupted replies → Resume on its own** is on at first. If a model on this PC sends nothing for 90 seconds, Orbit asks it again, up to twice. Choose another limit under the switch, or turn the switch off so that Orbit sends only what you ask.
+
+- **Hosted providers** may charge again for the same reply, so Orbit asks them again only if you turn on **Also resend to hosted providers**. Otherwise the text so far stays, and you can choose **Try again**. A ChatGPT sign-in and Ollama's cloud models count as hosted.
+- **Plan and Act** go on with unfinished work for up to six automatic steps after your message, then stop and say so.
+- Each reply shows what happened: Watching, Restarted, Needs you, Paused, Done or Off.
 
 ## Review and import
 

@@ -795,6 +795,8 @@ export class FleetService {
     });
   }
 
+  get concurrency() { return this.#fleet.concurrency; }
+
   setConcurrency(value: unknown) {
     if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error('Choose how many tasks run at once.');
     this.#fleet.setConcurrency(value);
