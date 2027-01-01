@@ -54,7 +54,7 @@ You can [try a Fleet goal for free](docs/GETTING-STARTED.md#try-a-fleet-goal-for
 
 ## Help and contributing
 
-Read the [documentation](docs/README.md), the [FAQ](docs/FAQ.md) or [troubleshooting](docs/TROUBLESHOOTING.md). [Report a bug](https://github.com/orcaonmars/orbit-desktop/issues/new/choose) without keys or private files, and a security problem [privately](SECURITY.md). To help out, read [Contributing](CONTRIBUTING.md) and pick a [good first issue](https://github.com/orcaonmars/orbit-desktop/labels/good%20first%20issue).
+Read the [documentation](docs/README.md), the [FAQ](docs/FAQ.md) or [troubleshooting](docs/TROUBLESHOOTING.md). [Report a bug](https://github.com/orcaonmars/orbit-desktop/issues/new/choose) without keys or private files, and a security problem [privately](SECURITY.md). Read how Orbit handles your data in [Privacy](PRIVACY.md). To help out, read [Contributing](CONTRIBUTING.md) and pick a [good first issue](https://github.com/orcaonmars/orbit-desktop/labels/good%20first%20issue).
 
 ## License
 
