@@ -1,3 +1,4 @@
+import { fileErrorMessage, reachErrorMessage } from '../friendly-error';
 import type { SetupErrorKey, SetupFailure } from '../shared';
 
 /** What setup, model tests, Ollama and phone pairing can answer, with {0} for a name, an address or a number. */
@@ -88,6 +89,9 @@ const channels = new Set(['saveConnection', 'models', 'codexStatus', 'codexLogin
   'phoneAddFolder', 'phoneRemoveFolder']);
 
 /** Only setup, model tests and the Phone page receive these keys; other IPC failures keep their existing shape. */
-export function setupFailure(channel: string, error: string): SetupFailure {
-  return { ok: false, error, ...(channels.has(channel) ? setupKey(error) : {}) };
+export function setupFailure(channel: string, error: unknown): SetupFailure | undefined {
+  if (!channels.has(channel)) return;
+  const message = error instanceof Error && !('code' in error) ? error.message
+    : reachErrorMessage(error) ?? fileErrorMessage(error) ?? setupEnglish['setup.failed'];
+  return { ok: false, error: message, ...setupKey(message) };
 }

@@ -19,7 +19,7 @@ import { changes } from './changes.mjs';
 
 // This is a source precondition, not a native-dialog test. If main starts handling
 // the decode error differently, the fixture must not silently keep the #262 guard current.
-function assertBackupErrorHandoff(source,historySource,chatExportSource,libraryImportSource,libraryFileImportSource) {
+function assertBackupErrorHandoff(source,historySource,chatExportSource,libraryImportSource,libraryFileImportSource,setupSource) {
   const parsed = ts.createSourceFile('index.ts',source,ts.ScriptTarget.Latest,true);
   const printer = ts.createPrinter({removeComments:true});
   const printed = (node,file=parsed) => node && printer.printNode(ts.EmitHint.Unspecified,node,file).replace(/\s+/g,' ').trim();
@@ -47,7 +47,7 @@ function assertBackupErrorHandoff(source,historySource,chatExportSource,libraryI
   assert.ok(forward && ts.isTryStatement(forward) && !forward.finallyBlock,changed);
   assert.equal(printed(forward.tryBlock),'{ return { ok: true, value: await handle(...args) }; }',changed);
   assert.deepEqual(forward.catchClause?.block.statements.map(node=>printed(node)),[
-    'const keyedFailure = historyImportFailure(channelName, error) ?? chatExportFailure(channelName, error) ?? libraryImportFailure(channelName, error) ?? libraryFileImportFailure(channelName, error);',
+    'const keyedFailure = historyImportFailure(channelName, error) ?? chatExportFailure(channelName, error) ?? libraryImportFailure(channelName, error) ?? libraryFileImportFailure(channelName, error) ?? setupFailure(channelName, error);',
     'if (keyedFailure) return keyedFailure;',
     "if (error instanceof Error && !('code' in error)) return { ok: false, error: error.message };",
     "return { ok: false, error: reachErrorMessage(error) ?? fileErrorMessage(error) ?? 'Orbit could not complete this operation. Try again.' };"
@@ -74,6 +74,13 @@ function assertBackupErrorHandoff(source,historySource,chatExportSource,libraryI
     'const { scope, message } = libraryFileImportEnglish[errorKey];',
     "if (scope === 'both' || scope === channel) return { ok: false, error: message, errorKey };"
   ]);
+  // Its channels are listed there, and none of them imports a file.
+  assertKeyedScope('setup-problem',setupSource,'setupFailure',[
+    'if (!channels.has(channel)) return;',
+    "const message = error instanceof Error && !('code' in error) ? error.message : reachErrorMessage(error) ?? fileErrorMessage(error) ?? setupEnglish['setup.failed'];",
+    'return { ok: false, error: message, ...setupKey(message) };'
+  ]);
+  assert.doesNotMatch(setupSource,/'(?:import|choose|confirm)\w*'/,changed);
   const libraryRegistrations = calls(body('handleIpc'),'channel').filter(([name])=>name && ts.isStringLiteral(name) && name.text==='importCode');
   assert.equal(libraryRegistrations.length,1,changed);
   assert.equal(libraryRegistrations[0].length,2,changed);
@@ -102,7 +109,8 @@ assertBackupErrorHandoff(await readFile(resolve('src/main/index.ts'),'utf8'),
   await readFile(resolve('src/main/history-import-problem.ts'),'utf8'),
   await readFile(resolve('src/main/chat-export-problem.ts'),'utf8'),
   await readFile(resolve('src/main/library-import-problem.ts'),'utf8'),
-  await readFile(resolve('src/main/library-file-import-problem.ts'),'utf8'));
+  await readFile(resolve('src/main/library-file-import-problem.ts'),'utf8'),
+  await readFile(resolve('src/main/setup-problem.ts'),'utf8'));
 
 async function setupAndChat(client,page){
   await page.locator('[data-route="pc"]').click();

@@ -1883,10 +1883,11 @@ function channel(channelName: string, handle: (...args: unknown[]) => unknown, u
     try { return { ok: true, value: await handle(...args) }; }
     catch (error) {
       const keyedFailure = historyImportFailure(channelName, error) ?? chatExportFailure(channelName, error)
-        ?? libraryImportFailure(channelName, error) ?? libraryFileImportFailure(channelName, error);
+        ?? libraryImportFailure(channelName, error) ?? libraryFileImportFailure(channelName, error)
+        ?? setupFailure(channelName, error);
       if (keyedFailure) return keyedFailure;
-      return setupFailure(channelName, error instanceof Error && !('code' in error) ? error.message
-        : reachErrorMessage(error) ?? fileErrorMessage(error) ?? 'Orbit could not complete this operation. Try again.');
+      if (error instanceof Error && !('code' in error)) return { ok: false, error: error.message };
+      return { ok: false, error: reachErrorMessage(error) ?? fileErrorMessage(error) ?? 'Orbit could not complete this operation. Try again.' };
     }
   });
 }

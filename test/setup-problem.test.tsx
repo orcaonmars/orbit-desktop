@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { connectionSettings, fileErrorMessage, portErrorMessage, reachErrorMessage, saveErrorMessage, statusMessage } from '../src/friendly-error';
 import { cancelOllamaPull, pullOllama, startOllama } from '../src/main/ollama-setup';
 import { listModels, providerError, sendSetupTest } from '../src/main/provider';
-import { setupEnglish, setupFailure, setupKey } from '../src/main/setup-problem';
+import { setupEnglish, setupFailure as failureOf, setupKey } from '../src/main/setup-problem';
 import { presets, type Connection, type SetupErrorKey } from '../src/shared';
 import { checkConnection } from '../src/ui/connection-check';
 import { ErrorNote } from '../src/ui/error-note';
@@ -20,6 +20,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+const setupFailure = (channel: string, text: string) => failureOf(channel, new Error(text))!;
 const keys = Object.keys(setupEnglish) as SetupErrorKey[];
 const filled = (key: SetupErrorKey) => interpolate(setupEnglish[key], ['18813']);
 /** Names, codes and commands that stay as they are in Chinese. */
@@ -110,7 +111,11 @@ it('keeps the key through the Settings test and names the provider of a missing 
 
 it('leaves English, other channels, older replies and a server’s own words alone', async () => {
   const text = 'Turn on phone access first.';
-  expect(setupFailure('send', text)).toEqual({ ok: false, error: text });
+  expect(setupFailure('send', text)).toBeUndefined();
+  expect(setupFailure('importBackup', text)).toBeUndefined();
+  expect(failureOf('phoneSettings', Object.assign(new Error('EACCES: C:/Users/me/file'), { code: 'EACCES' })))
+    .toMatchObject({ errorKey: 'setup.fileNotAllowed', error: expect.not.stringContaining('C:/') });
+  expect(failureOf('phoneSettings', { code: 'EODD' })).toMatchObject({ errorKey: 'setup.failed' });
   expect(translatedSetupIssue(setupFailure('phonePair', text))).toBe(text);
   await chooseLanguage('zh-CN');
   expect(translatedSetupIssue(setupFailure('phonePair', text))).toBe('请先开启手机访问。');
