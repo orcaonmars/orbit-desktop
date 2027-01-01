@@ -31,6 +31,7 @@ export function controlAt({ controls, view }: Reading, x: number, y: number, use
   let under: Control | undefined;
   for (const control of controls)
     if (outside(control) <= 0 && (!under || control.width * control.height <= under.width * under.height)) under = control;
+  if (under?.hidden) return undefined;
   if (under && under.kind !== 'document') return usable(under) ? under : undefined;
   const beside = controls.filter(control => control.kind !== 'document' && outside(control) > 0 && outside(control) <= near);
   if (use === 'click' && beside.length === 1) return usable(beside[0]) ? beside[0] : undefined;

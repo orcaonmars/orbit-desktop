@@ -88,6 +88,18 @@ const orbit: Orbit = {
     ipcRenderer.on('orbit:updateReady', handler);
     return () => ipcRenderer.removeListener('orbit:updateReady', handler);
   },
+  settingsAgentStatus: () => ipcRenderer.invoke('orbit:settingsAgentStatus'),
+  settingsAgentSet: input => ipcRenderer.invoke('orbit:settingsAgentSet', input),
+  settingsAgentAsk: (words, pasted) => ipcRenderer.invoke('orbit:settingsAgentAsk', words, pasted),
+  settingsAgentStop: () => ipcRenderer.invoke('orbit:settingsAgentStop'),
+  settingsAgentEdit: (id, values) => ipcRenderer.invoke('orbit:settingsAgentEdit', id, values),
+  settingsAgentDecide: (id, approved) => ipcRenderer.invoke('orbit:settingsAgentDecide', id, approved),
+  settingsAgentUndo: id => ipcRenderer.invoke('orbit:settingsAgentUndo', id),
+  onSettingsAgent: listener => {
+    const handler = (_event: unknown, settings: Parameters<typeof listener>[0]) => listener(settings);
+    ipcRenderer.on('orbit:settingsAgent', handler);
+    return () => { ipcRenderer.removeListener('orbit:settingsAgent', handler); };
+  },
   onCheckUpdates: listener => {
     const handler = (_event: unknown, value: boolean) => listener(value);
     ipcRenderer.on('orbit:checkUpdatesChanged', handler);
@@ -95,7 +107,8 @@ const orbit: Orbit = {
   },
   restartToUpdate: hasDrafts => ipcRenderer.invoke('orbit:restartToUpdate', hasDrafts),
   dismissWhatsNew: () => ipcRenderer.invoke('orbit:dismissWhatsNew'),
-  setInterfaceLanguage: language => ipcRenderer.invoke('orbit:interfaceLanguage', language),
+  setInterfaceLanguage: (language, choice) => ipcRenderer.invoke('orbit:interfaceLanguage', language, choice),
+  onChooseLanguage: listener => { ipcRenderer.on('orbit:chooseLanguage', (_event, choice) => listener(choice)); },
   setTheme: theme => ipcRenderer.invoke('orbit:theme', theme),
   setAccent: accent => ipcRenderer.invoke('orbit:accent', accent),
   setReadingFont: font => ipcRenderer.invoke('orbit:readingFont', font),
@@ -151,6 +164,7 @@ const orbit: Orbit = {
   saveArtifactEdit: (threadId, key, source) => ipcRenderer.invoke('orbit:artifactEdit', threadId, key, source),
   selectModel: id => ipcRenderer.invoke('orbit:model', id),
   setRelay: route => ipcRenderer.invoke('orbit:setRelay', route),
+  relayStatus: () => ipcRenderer.invoke('orbit:relayStatus'),
   relayDecision: (token, approved) => ipcRenderer.invoke('orbit:relayDecision', token, approved),
   onRelayReview(listener) {
     const handler = (_event: unknown, review?: import('./relay').RelayReview) => listener(review);
@@ -162,6 +176,7 @@ const orbit: Orbit = {
   codexStatus: () => ipcRenderer.invoke('orbit:codexStatus'),
   codexLogin: () => ipcRenderer.invoke('orbit:codexLogin'),
   ollamaStatus: () => ipcRenderer.invoke('orbit:ollamaStatus'),
+  ollamaStart: () => ipcRenderer.invoke('orbit:ollamaStart'),
   ollamaPull: () => ipcRenderer.invoke('orbit:ollamaPull'),
   ollamaCancel: () => ipcRenderer.invoke('orbit:ollamaCancel'),
   ollamaDownload: () => ipcRenderer.invoke('orbit:ollamaDownload'),
@@ -294,6 +309,9 @@ const orbit: Orbit = {
   fleetLeadAct: (action, revision, note) => ipcRenderer.invoke('orbit:fleetLeadAct', action, revision, note),
   fleetLeadAssign: (revision, task, model) => ipcRenderer.invoke('orbit:fleetLeadAssign', revision, task, model),
   fleetLeadRaise: (task, raise) => ipcRenderer.invoke('orbit:fleetLeadRaise', task, raise),
+  fleetLeadSteer: (note, task) => ipcRenderer.invoke('orbit:fleetLeadSteer', note, task),
+  fleetLeadRetry: (note, again) => ipcRenderer.invoke('orbit:fleetLeadRetry', note, again),
+  fleetLeadUpdate: () => ipcRenderer.invoke('orbit:fleetLeadUpdate'),
   fleetLeadNext: input => ipcRenderer.invoke('orbit:fleetLeadNext', input),
   fleetLeadShow: project => ipcRenderer.invoke('orbit:fleetLeadShow', project),
   fleetLeadClosing: project => ipcRenderer.invoke('orbit:fleetLeadClosing', project),
@@ -328,6 +346,8 @@ const orbit: Orbit = {
   phoneChats: () => ipcRenderer.invoke('orbit:phoneChats'),
   phoneSyncChat: (id, on) => ipcRenderer.invoke('orbit:phoneSyncChat', id, on),
   phonePair: () => ipcRenderer.invoke('orbit:phonePair'),
+  phoneCheck: () => ipcRenderer.invoke('orbit:phoneCheck'),
+  phoneFirewall: () => ipcRenderer.invoke('orbit:phoneFirewall'),
   phoneCancelPair: () => ipcRenderer.invoke('orbit:phoneCancelPair'),
   phoneRevoke: id => ipcRenderer.invoke('orbit:phoneRevoke', id),
   phoneAddFolder: () => ipcRenderer.invoke('orbit:phoneAddFolder'),

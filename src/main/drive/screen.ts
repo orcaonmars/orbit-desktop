@@ -49,7 +49,10 @@ const invalid = () => new Error('Drive could not verify the foreground window.')
 export function cleanLabel(raw: string) {
   const text = raw.replace(/\p{Cf}/gu, '').replace(/\p{Cc}/gu, ' ')
     .replace(/\s+/g, ' ').trim();
-  if (!text || privateText.test(text) || /@|https?:|www\.|\\\\/i.test(text)) return undefined;
+  // Classify the unshortened name in its normalized form, never the visible excerpt.
+  const classification = text.normalize('NFKD').replace(/[\p{M}\p{Cf}]/gu, '').replace(/\s+/g, ' ');
+  if (raw.length > 100 || !text || text === '[withheld credential]' || text === '[prompt injection withheld]'
+      || privateText.test(classification) || /@|https?:|www\.|\\\\/i.test(classification)) return undefined;
   return text.length > 60 ? text.slice(0, 59).trimEnd() + '…' : text;
 }
 
@@ -103,7 +106,7 @@ export class ScreenReader {
         if (!text && label.trim()) control.hidden = true;
       } else if (text) control.label = text;
       else { control.label = kind; control.hidden = true; }
-      if (instructs(label)) {
+      if (label === '[prompt injection withheld]' || instructs(label)) {
         spoken = true;
         control.label = kind;
         control.hidden = true;
