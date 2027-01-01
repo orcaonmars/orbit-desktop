@@ -153,7 +153,7 @@ export class FleetStore {
     const destination = join(directory, name);
     const temp = `${destination}.${randomUUID()}.tmp`;
     try {
-      await writeFile(temp, contents, { encoding: 'utf8', flag: 'wx' });
+      await writeFile(temp, contents, { encoding: 'utf8', flag: 'wx', flush: true });
       // On Windows a backup or virus scanner can hold the file for a moment.
       for (let attempt = 0; ; attempt++) {
         try { await rename(temp, destination); break; } catch (error) {

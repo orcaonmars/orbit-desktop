@@ -85,7 +85,7 @@ export class Profiles {
   }
 
   async #write(path: string, text: string) {
-    await writeFile(path + '.tmp', text, { encoding: 'utf8', mode: 0o600 });
+    await writeFile(path + '.tmp', text, { encoding: 'utf8', mode: 0o600, flush: true });
     await rename(path + '.tmp', path);
   }
 }

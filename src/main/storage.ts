@@ -20,7 +20,7 @@ const historyFiles: HistoryFiles = {
   read: readFile,
   async writeExclusive(path, bytes) {
     const file = await open(path, 'wx');
-    try { await file.writeFile(bytes); }
+    try { await file.writeFile(bytes); await file.sync(); }
     catch (error) {
       await file.close().catch(() => undefined);
       await rm(path, { force: true }).catch(() => undefined);
@@ -259,7 +259,8 @@ export class Storage {
     const destination = join(this.#dir, name);
     const temp = destination + '.' + randomUUID() + '.tmp';
     try {
-      await writeFile(temp, contents, { flag: 'wx' });
+      // Without the flush, a power cut right after the rename can leave an empty file where the chats were.
+      await writeFile(temp, contents, { flag: 'wx', flush: true });
       // On Windows a reader can briefly prevent replacing the history file. Keep the old
       // snapshot intact and retry only the rename, in the original save queue.
       if (name !== historyName && name !== draftsName) return await rename(temp, destination);
