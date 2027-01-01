@@ -238,7 +238,9 @@ internal static partial class Drive {
         public int x, y, width, height;
         public bool focused;
         internal string identity, type;
-        internal bool guarded, withheld;
+        internal bool guarded, withheld, instruction;
+        // Every step on a withheld control is refused, so Orbit must not offer it to a model.
+        public bool hidden { get { return withheld; } }
         internal Point Center { get { return new Point(x + width / 2, y + height / 2); } }
     }
     internal const int MaxItems = 150;
@@ -276,6 +278,12 @@ internal static partial class Drive {
         string text = Regex.Replace(plain, @"[\s\p{Cc}]+", " ").Trim();
         return text.Length > 100 ? text.Substring(0, 100) : text;
     }
+    internal static void ClassifyCaption(Target target, string raw) {
+        target.label = Label(raw);
+        target.withheld = Withhold(raw);
+        target.instruction = InstructionCaption(raw != null && raw.Length <= 100 ? raw : target.label);
+        target.guarded = raw != null && raw.Length > 60;
+    }
     static void Visit(AutomationElement e, ScannedTargets items, int depth, ref int count) {
         if (!items.WithinBounds(++count, depth)) return;
         var current = e.Current;
@@ -291,11 +299,10 @@ internal static partial class Drive {
         if (kind != null && current.IsEnabled && current.ProcessId == pid) {
             var r = current.BoundingRectangle;
             if (!r.IsEmpty && r.Width >= 6 && r.Height >= 6 && r.Width <= 16384 && r.Height <= 16384) {
-                var raw = current.Name;
-                var target = new Target { kind = kind, label = Label(raw), type = type.ProgrammaticName,
-                    withheld = Withhold(raw), guarded = raw != null && raw.Length > 60,
+                var target = new Target { kind = kind, type = type.ProgrammaticName,
                     x = (int)r.X, y = (int)r.Y, width = (int)r.Width, height = (int)r.Height,
                     focused = current.HasKeyboardFocus, identity = String.Join(",", e.GetRuntimeId()) };
+                ClassifyCaption(target, current.Name);
                 if (OnDisplay(target.Center, layout) && GetAncestor(WindowFromPoint(target.Center), 2) == window) {
                     if (target.withheld) items.Unknown();
                     items.Add(target);
@@ -331,13 +338,28 @@ internal static partial class Drive {
     }
     static string Fingerprint(List<Target> items) {
         var result = new StringBuilder(Json.Serialize(items));
-        foreach (var item in items) result.Append('|').Append(item.identity).Append(item.withheld ? 'x' : '-').Append(item.guarded ? 'g' : '-');
+        foreach (var item in items) result.Append('|').Append(item.identity).Append(item.withheld ? 'x' : '-').Append(item.guarded ? 'g' : '-').Append(item.instruction ? 'i' : '-');
         if (fullMode) {
             var scanned = items as ScannedTargets;
             result.Append('|').Append(scanned != null && scanned.Complete ? 'c' : '?')
                 .Append(scanned != null && scanned.VerifiedProgram ? 'v' : '?');
         }
         return result.ToString();
+    }
+    // Send only an explicit, non-content marker for a withheld caption. Keep the local target's
+    // identity, number, real caption and guard for revalidation and never reassign another target its ID.
+    internal static string ObservationCaption(Target t) {
+        return t.withheld || t.instruction
+            ? (t.instruction ? "[prompt injection withheld]" : "[withheld credential]") : t.label;
+    }
+    internal static object[] ObservationItems(List<Target> items) {
+        var rows = new object[items.Count];
+        for (int i = 0; i < items.Count; i++) {
+            var t = items[i];
+            rows[i] = new { t.kind, label = ObservationCaption(t),
+                t.x, t.y, t.width, t.height, t.focused };
+        }
+        return rows;
     }
     static Bitmap Sample(Target t) {
         // Read only a small, central patch inside a verified button. A modal,
@@ -602,10 +624,10 @@ internal static partial class Drive {
                 else Talk(args.Length == 2, args.Length == 2 ? args[1] : "");
                 return;
             }
-            if (args.Length == 2 && (args[0] == "--open-app" || args[0] == "--find-app")) {
+            if (args.Length == 2 && (args[0] == "--open-app" || args[0] == "--find-app" || args[0] == "--front-app")) {
                 Require(Console.IsOutputRedirected);
                 Require(!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator));
-                OpenApp(args[1], args[0] == "--open-app");
+                OpenApp(args[1], args[0]);
                 return;
             }
             bool listen = args.Length == 4 && args[3] == "listen" && (args[2] == "input" || args[2] == "semantic" || args[2] == "full");

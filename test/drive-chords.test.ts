@@ -55,4 +55,6 @@ it('lets a request name a function key without allowing other mixed letters and 
   expect(() => checkRequest('Run the shortcut Ctrl+B')).toThrow();
   for (const bad of ['Press F13', 'Type F5a', 'Code AF5', 'Use x2', 'Run F5']) expect(() => checkRequest(bad), bad).toThrow();
   expect(() => checkGoal('Press F5')).toThrow();
+  expect(() => checkRequest('Type "F5"')).toThrow();
+  expect(() => checkRequest('Type "shortcut"')).toThrow();
 });

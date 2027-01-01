@@ -54,7 +54,10 @@ const invalid = () => new Error('Drive could not verify the foreground window.')
 export function cleanLabel(raw: string) {
   const text = raw.replace(/\p{Cf}/gu, '').replace(/\p{Cc}/gu, ' ')
     .replace(/\s+/g, ' ').trim();
-  if (!text || privateText.test(text) || /@|https?:|www\.|\\\\/i.test(text)) return undefined;
+  // Classify the unshortened name in its normalized form, never the visible excerpt.
+  const classification = text.normalize('NFKD').replace(/[\p{M}\p{Cf}]/gu, '').replace(/\s+/g, ' ');
+  if (raw.length > 100 || !text || text === '[withheld credential]' || text === '[prompt injection withheld]'
+      || privateText.test(classification) || /@|https?:|www\.|\\\\/i.test(classification)) return undefined;
   return text.length > 60 ? text.slice(0, 59).trimEnd() + '…' : text;
 }
 
@@ -111,7 +114,7 @@ export class ScreenReader {
         control.label = kind;
         control.hidden = true;
       }
-      if (instructs(label)) {
+      if (label === '[prompt injection withheld]' || instructs(label)) {
         spoken = true;
         control.label = kind;
         control.hidden = true;
@@ -147,7 +150,15 @@ export async function findStartApp(name: string, signal: AbortSignal) {
   return await startApp('--find-app', name, signal) === '{"found":true}';
 }
 
-function startApp(what: '--open-app' | '--find-app', name: string, signal: AbortSignal) {
+/** Only the executable basename leaves the helper, after its full path or package app ID matched the Start entry. */
+export async function foregroundStartApp(name: string, signal: AbortSignal): Promise<string | undefined> {
+  try {
+    const match = /^\{"exe":"([\p{L}\p{N} _.()&+-]{1,60}\.exe)"\}$/iu.exec(await startApp('--front-app', name, signal));
+    return match?.[1];
+  } catch { signal.throwIfAborted(); return undefined; }
+}
+
+function startApp(what: '--open-app' | '--find-app' | '--front-app', name: string, signal: AbortSignal) {
   return new Promise<string>((resolve, reject) => {
     execFile(helperPath('OrbitDrive.exe'), [what, name], { windowsHide: true, encoding: 'utf8', maxBuffer: 1024, timeout: 15_000,
       signal, env: helperEnvironment() }, (error, output) => {
@@ -228,6 +239,8 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
       interrupt('pause');
     } else {
       if (!pending) throw invalid();
+      // Consume acknowledgements in wire order, before resolving the asynchronous caller.
+      if (record.type === 'resumed') paused = false;
       clearTimeout(timeout);
       pending.resolve({ record, body });
       pending = undefined;
@@ -276,8 +289,7 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
     async resume() {
       if (preview || !paused) throw invalid();
       await request<'resumed'>('resume', 5000);
-      if (closed) throw invalid();
-      paused = false;
+      if (closed || paused || signal.aborted) throw invalid();
     },
     /** `true` reads the masked overview. A size reads a picture of the window itself, with private parts blacked out. */
     async read(vision: boolean | PictureSize) {

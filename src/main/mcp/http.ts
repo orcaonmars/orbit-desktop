@@ -31,6 +31,7 @@ export class McpHttpClient extends McpSession {
   readonly #controllers = new Set<AbortController>();
   readonly #token?: string;
   #session?: string;
+  #expired = false;
   #signIn?: { hint?: string };
   #protocol?: string;
   #nextId = 1;
@@ -43,6 +44,14 @@ export class McpHttpClient extends McpSession {
     this.#timeoutMs = options.timeoutMs ?? 30_000;
     this.#fetch = options.fetch ?? fetch;
     this.#token = options.token;
+  }
+
+  get alive() {
+    return !this.#closed && !this.#expired;
+  }
+
+  override get refused() {
+    return this.#expired;
   }
 
   /** Set when the server asked for an OAuth sign-in. The hint is its resource metadata address, if it gave one. */
@@ -125,6 +134,8 @@ export class McpHttpClient extends McpSession {
           this.#signIn = { hint: resourceMetadataHint(challenge) };
           throw new Reported(mcpErrorMessage(name, this.#token ? 'http-signed-out' : 'http-sign-in'));
         }
+        // The server no longer knows this session, so it did nothing with the request.
+        if (response.status === 404 && this.#session) this.#expired = true;
         throw new Reported(mcpErrorMessage(name, httpFailure(response.status, Boolean(this.#session))));
       }
       if (message.method === 'initialize') {

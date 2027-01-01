@@ -56,7 +56,7 @@ async function replace(workspace: Workspace, change: WorkspaceChange) {
   const temp = await workspace.resolve(tempRelative, true);
   if (temp.stat) throw new Error('A temporary file already exists.');
   try {
-    await writeFile(temp.location, change.after, { encoding: 'utf8', flag: 'wx', mode: target.stat ? Number(target.stat.mode & 0o777n) : 0o600 });
+    await writeFile(temp.location, change.after, { encoding: 'utf8', flag: 'wx', flush: true, mode: target.stat ? Number(target.stat.mode & 0o777n) : 0o600 });
     await currentMatches(workspace, change);
     const fresh = await workspace.resolve(change.path, true);
     if (change.before === null) await link(temp.location, fresh.location);

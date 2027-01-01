@@ -118,6 +118,27 @@ export function cliEnvironment() {
   return env;
 }
 
+/** How the system would reach an address, such as "PROXY 127.0.0.1:7890;DIRECT". Set once the app is ready. */
+export const systemNetwork: { resolveProxy?: (address: string) => Promise<string> } = {};
+
+/**
+ * Codex reads only environment variables, so on Windows it would miss a proxy set in the system's settings. Variables the
+ * owner set come first. Codex gets one proxy for all its addresses, so this asks for the one it uses most.
+ */
+export async function systemProxyEnvironment(wait = 3000): Promise<NodeJS.ProcessEnv> {
+  const set = [...proxySettings, ...proxySettings.map(name => name.toLowerCase())].some(name => process.env[name] !== undefined);
+  if (process.platform !== 'win32' || !systemNetwork.resolveProxy || set) return {};
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    const late = new Promise<string>(resolve => { timer = setTimeout(resolve, wait, ''); });
+    const answer = await Promise.race([systemNetwork.resolveProxy('https://chatgpt.com/'), late]);
+    const [, kind, place] = /^\s*(PROXY|HTTPS)\s+((?:[\w.-]+|\[[\da-f:.]+\]):\d{1,5})\s*(?:;|$)/i.exec(answer) ?? [];
+    if (!place) return {};
+    const proxy = (kind.toUpperCase() === 'HTTPS' ? 'https://' : 'http://') + place;
+    return { HTTP_PROXY: proxy, HTTPS_PROXY: proxy, NO_PROXY: 'localhost,127.0.0.1,::1' };
+  } catch { return {}; } finally { clearTimeout(timer); }
+}
+
 function terminate(child: ChildProcess) {
   if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
   if (process.platform === 'win32') {
@@ -135,6 +156,7 @@ export function stopped(signal: AbortSignal) {
   return new Error(signal.reason?.name === 'TimeoutError' ? 'The program took too long to respond. Try again.' : 'Stopped.');
 }
 
+/** Without `env`, this is Codex: every other program brings its own. */
 export async function runCli(cli: InstalledCli, args: string[], signal: AbortSignal, options: {
   input?: string;
   stdout?: (chunk: string) => void;
@@ -143,13 +165,14 @@ export async function runCli(cli: InstalledCli, args: string[], signal: AbortSig
 } = {}) {
   if (signal.aborted) throw stopped(signal);
   if (!isAbsolute(cli.executable) || cli.prefix.some(part => !isAbsolute(part))) throw new Error('Choose an installed program.');
+  const env = options.env ?? { ...cliEnvironment(), ...await systemProxyEnvironment() };
   const directory = await mkdtemp(join(tmpdir(), 'orbit-cli-'));
   try {
     return await new Promise<number | null>((resolve, reject) => {
       if (signal.aborted) return reject(stopped(signal));
       const child = spawn(cli.executable, [...cli.prefix, ...args], {
         shell: false, windowsHide: true, detached: process.platform !== 'win32',
-        env: options.env ?? cliEnvironment(), cwd: directory, stdio: 'pipe',
+        env, cwd: directory, stdio: 'pipe',
       });
       let failure: Error | undefined;
       const fail = (error: Error) => {

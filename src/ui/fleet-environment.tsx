@@ -1,7 +1,7 @@
 import * as en from './locales/en';
 import { useEffect, useId, useState } from 'react';
 import { environmentLimits, type FleetEnvironment, type FleetTask } from '../fleet-types';
-import { message as uiText } from './locale';
+import { message as uiText, translatedIssue } from './locale';
 import { Note } from './text';
 
 const rows = (text: string) => text.split('\n').map(line => line.trim()).filter(Boolean);
@@ -54,7 +54,7 @@ export function ProjectEnvironment({ folder }: { folder: string }) {
       <p className="fleet-note fleet-wide" id={values}>{uiText(en.fleet_env_variables_help)}</p>
       <label className="fleet-wide">{uiText(en.fleet_env_services)}<textarea rows={2} spellCheck={false} value={services} disabled={!saved} aria-describedby={lasting} onChange={event => setServices(event.target.value)}/></label>
       <p className="fleet-note fleet-wide" id={lasting}>{uiText(en.fleet_env_services_help, environmentLimits.services)}</p>
-      {note.problem && <p className="error fleet-wide" role="alert">{note.problem}</p>}
+      {note.problem && <p className="error fleet-wide" role="alert">{translatedIssue(note.problem)}</p>}
       {note.text && <p className="fleet-note fleet-wide" role="status">{note.text}</p>}
       <div className="fleet-row-actions fleet-wide"><button type="button" className="secondary" disabled={busy || !saved} onClick={() => void save()}>{uiText(en.fleet_env_save)}</button></div>
     </div>

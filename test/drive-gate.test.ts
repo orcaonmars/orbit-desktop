@@ -76,5 +76,7 @@ it('keeps the helper on the same word list and the same first check as Orbit', (
 
 it('tells people and models the real session limits', () => {
   expect(shown).toContain(driveLimits.minutes + ' minutes, including pauses');
-  expect(readFileSync('src/main/tools.ts', 'utf8')).toContain('up to ' + driveLimits.minutes + ' minutes including pauses');
+  const tools = readFileSync('src/main/tools.ts', 'utf8');
+  expect(tools).toContain('after ' + driveLimits.sameView + ' steps from the same view');
+  expect(tools).toContain(driveLimits.minutes + ' minutes including pauses');
 });

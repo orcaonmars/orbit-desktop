@@ -131,10 +131,10 @@ internal static partial class Drive {
         for (int i = 0; i < items.Count; i++) {
             var t = items[i];
             var box = Inside(new Rectangle(t.x, t.y, t.width, t.height), area, size);
-            text.Append(i == 0 ? "{" : ",{").Append("\"id\":" + (i + 1) + ",\"kind\":" + Quote(t.kind) + ",\"label\":" + Quote(t.label)
+            text.Append(i == 0 ? "{" : ",{").Append("\"id\":" + (i + 1) + ",\"kind\":" + Quote(t.kind) + ",\"label\":" + Quote(ObservationCaption(t))
                 + ",\"x\":" + box.X + ",\"y\":" + box.Y + ",\"w\":" + box.Width + ",\"h\":" + box.Height + ",\"focused\":" + Flag(t.focused)
                 // The name is cut at 100 characters, so what the whole of it means is decided here.
-                + ",\"guarded\":" + Flag(t.guarded || OnFloor(t)) + ",\"hidden\":" + Flag(t.withheld) + "}");
+                + ",\"guarded\":" + Flag(t.guarded || OnFloor(t)) + ",\"hidden\":" + Flag(t.withheld || t.instruction) + "}");
         }
         return text.Append(']').ToString();
     }

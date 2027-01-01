@@ -6,8 +6,9 @@ Three short videos of the real app, with captions in English and Simplified Chin
 ## Before you record
 
 - Use a new Windows account or a demo profile, and a demo phone profile. Use made-up files, such as the
-  [practice project](../GETTING-STARTED.md#try-a-fleet-goal-for-free).
+  [practice project](../GETTING-STARTED.md#try-a-fleet-goal-for-free). `node scripts/make-practice-project.mjs` makes it for you.
 - Turn off notifications. Never show a key, a pairing code, an email address, your name or a personal folder.
+- Show checks only after they really passed, and keep the finished work apart from the original project until the last shot.
 - Record what really happens. You may shorten waits, and the captions say so. Don't stage an answer or a passing test.
 - Set the window to 1920 × 1080 at 100% scaling, and the app to the dark theme.
 

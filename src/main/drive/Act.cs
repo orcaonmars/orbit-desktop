@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Automation;
@@ -164,14 +166,37 @@ internal static partial class Drive {
     }
 
     /// Opens one program from the Start menu's own list, by the exact name or program file the person wrote. Without `open` it only says whether there is one.
-    static void OpenApp(string name, bool open) {
+    static void OpenApp(string name, string command) {
         Require(Regex.IsMatch(name, @"^[\p{L}\p{N} _.()&+-]{1,60}\z"));
         Desktop();
         string id = StartEntry(name, StartMenu());
-        if (!open) { Emit(new { found = id != null }); return; }
+        if (command == "--find-app") { Emit(new { found = id != null }); return; }
         Require(id != null);
+        if (command == "--front-app") {
+            var window = GetForegroundWindow(); int owner;
+            Require(window != IntPtr.Zero);
+            Require(GetWindowThreadProcessId(window, out owner) != 0);
+            int pid = ContentProcess(window, owner);
+            string exe = Identify(pid)[1];
+            using (var process = Process.GetProcessById(pid)) {
+                string identity = process.MainModule.FileName;
+                if (!Path.IsPathRooted(id)) {
+                    var appId = new StringBuilder(512); int length = appId.Capacity;
+                    identity = GetApplicationUserModelId(process.Handle, ref length, appId) == 0 ? appId.ToString() : null;
+                }
+                // The exact Start entry, never the caption or just the most recently focused program.
+                Emit(new { exe = GetForegroundWindow() == window && SameOpenedTarget(id, identity) ? exe : "" });
+            }
+            return;
+        }
+        Require(command == "--open-app");
         using (Process.Start(new ProcessStartInfo("explorer.exe", "\"shell:AppsFolder\\" + id + "\"") { UseShellExecute = false })) { }
         Emit(new { opened = true });
+    }
+    [DllImport("kernel32", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    static extern int GetApplicationUserModelId(IntPtr process, ref int length, StringBuilder id);
+    internal static bool SameOpenedTarget(string expected, string observed) {
+        return !String.IsNullOrEmpty(expected) && String.Equals(expected, observed, StringComparison.OrdinalIgnoreCase);
     }
     static List<KeyValuePair<string, string>> StartMenu() {
         var list = new List<KeyValuePair<string, string>>();

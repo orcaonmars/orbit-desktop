@@ -1,5 +1,6 @@
 import { fleetLimits } from '../../fleet-types';
 import { pageProposal } from '../page-scope';
+import { isLocalProvider, type LocalProviderKind } from '../../shared';
 
 /** Orbit Desk phone protocol, version 1. See docs/PROTOCOL.md. */
 export const protocolVersion = 1;
@@ -68,6 +69,16 @@ export interface ChatPut { chat: string; base?: string; title: string; messages:
 export type ChatPutResult = { revision: string; conflict?: true };
 export const chatSyncLimits = { chats: 50, messages: 2000, text: 200_000, title: 100, bytes: 3_000_000 } as const;
 
+/** A model that runs on the PC itself, through LM Studio or Ollama. */
+export interface PcModel { server: LocalProviderKind; model: string }
+export interface PcModelList { running: LocalProviderKind[]; models: PcModel[] }
+export interface PcModelChat extends PcModel { system?: string; messages: { role: 'user' | 'assistant'; text: string }[] }
+/** One reply is any number of `delta` and `thinking` events, then exactly one `done` or `error`. */
+export type PcModelEvent = { delta: string } | { thinking: string } | { done: true; cutOff?: true } | { error: string; reason?: PcModelProblem };
+/** Why a reply ended, so the phone can say it in its own language. `error` has the English sentence. */
+export type PcModelProblem = 'not-running' | 'not-loaded' | 'slow' | 'cut-off' | 'rejected' | 'turned-off' | 'failed';
+export const pcModelLimits = { messages: 1000, text: 1_000_000, system: 100_000, bytes: 3_000_000 } as const;
+
 type FleetText = { goal: string; title?: string; model: string; provider: string };
 export type FleetStartInput = FleetText & ({ readPage?: string; spendCapUsd?: never } | { readPage?: never; spendCapUsd: number });
 export interface SharedFleetStart {
@@ -106,6 +117,9 @@ export type Request =
   | { id: number; type: 'chats.follow' | 'chats.unfollow' }
   | { id: number; type: 'chats.get'; chat: string }
   | ({ id: number; type: 'chats.put' } & ChatPut)
+  | { id: number; type: 'models.list' }
+  | ({ id: number; type: 'models.chat'; run: string } & PcModelChat)
+  | { id: number; type: 'models.stop'; run: string }
   | { id: number; type: 'tasks.list' }
   | { id: number; type: 'task.start'; folder: string; prompt: string }
   | { id: number; type: 'task.send'; task: string; text: string }
@@ -115,11 +129,18 @@ export type Request =
   | { id: number; type: 'task.unsubscribe'; task: string }
   | { id: number; type: 'step.decide'; task: string; step: string; approve: boolean; note?: string; confirmRisk?: boolean }
   | { id: number; type: 'task.stop'; task: string }
+  | { id: number; type: 'settings.proposal.get' }
+  | { id: number; type: 'fleet.pulls.get' }
+  | { id: number; type: 'fleet.pulls.review'; work: string }
+  | { id: number; type: 'fleet.pulls.allow'; work: string; review: string }
+  | { id: number; type: 'settings.proposal.decide'; proposal: string; approve: boolean; confirmRisk?: boolean }
   | { id: number; type: 'fleet.list' }
   | { id: number; type: 'fleet.lead.timeline' }
   | { id: number; type: 'fleet.lead.get'; picks?: true }
   | { id: number; type: 'fleet.lead.review'; run: string }
-  | { id: number; type: 'fleet.lead.act'; run: string; action: 'approve' | 'decline' | 'stop' | 'continue' | 'assign' | 'raise' | 'apply' | 'send-back'; review?: string; file?: string; line?: number; output?: true; revision?: string; note?: string; picks?: true; task?: number; model?: number | null; raise?: { addMicros: number; runCapMicros?: number } }
+  | { id: number; type: 'fleet.lead.projects' }
+  | { id: number; type: 'fleet.lead.start'; folder: string; folderName: string; goal: string; choice: string; capUsd: number; clear?: string; picture?: Buffer }
+  | { id: number; type: 'fleet.lead.act'; run: string; action: 'approve' | 'decline' | 'stop' | 'continue' | 'assign' | 'raise' | 'apply' | 'send-back' | 'steer' | 'retry' | 'update'; review?: string; file?: string; line?: number; output?: true; revision?: string; note?: string; picks?: true; task?: number; model?: number | null; raise?: { addMicros: number; runCapMicros?: number } }
   | ({ id: number; type: 'fleet.start'; readPage?: string } & FleetText)
   | ({ id: number; type: 'fleet.startCappedText'; spendCapUsd: number } & FleetText)
   | ({ id: number; type: 'fleet.startShared'; folder: string; folderName: string } & SharedFleetStart)
@@ -136,6 +157,14 @@ export const fleetQuestionLimit = 1000;
 
 export class ProtocolError extends Error {
   constructor(readonly code: 'bad-request' | 'not-found' | 'denied' | 'busy' | 'rate-limited' | 'unsupported' | 'fleet-disabled' | 'failed', message: string) { super(message); }
+}
+
+/** The largest screenshot a phone can send, before it is written as text. */
+export const pictureLimit = 2_500_000;
+function picture(value: unknown) {
+  // Two thirds of a message at most, so the rest of the request always fits.
+  if (typeof value !== 'string' || !value || value.length > Math.ceil(pictureLimit / 3) * 4 || value.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) throw new ProtocolError('bad-request', 'The screenshot is missing or too large.');
+  return Buffer.from(value, 'base64');
 }
 
 function text(value: unknown, limit: number, name: string, blank = false) {
@@ -177,6 +206,22 @@ function chatMessages(value: unknown): ChatMessageView[] {
   });
 }
 
+function modelMessages(value: unknown): PcModelChat['messages'] {
+  const wrong = () => new ProtocolError('bad-request', 'The chat is damaged or too long.');
+  if (!Array.isArray(value) || !value.length || value.length > pcModelLimits.messages) throw wrong();
+  let size = 0;
+  const messages = value.map((item): PcModelChat['messages'][number] => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw wrong();
+    const { role, text: words, ...rest } = item as Record<string, unknown>;
+    if ((role !== 'user' && role !== 'assistant') || Object.keys(rest).length) throw wrong();
+    const said = text(words, pcModelLimits.text, 'message');
+    size += Buffer.byteLength(said);
+    return { role, text: said };
+  });
+  if (size > pcModelLimits.bytes || messages.at(-1)!.role !== 'user') throw wrong();
+  return messages;
+}
+
 /** The loopback-only fixture has its own strict request shape and is not enabled by default. */
 export function parseRequest(raw: Buffer, fixtureLeadTimeline = false): Request {
   let value: unknown;
@@ -192,6 +237,15 @@ export function parseRequest(raw: Buffer, fixtureLeadTimeline = false): Request 
       return { ...base, type: 'hello', protocol: input.protocol as number, ...(input.app === undefined ? {} : { app: text(input.app, 80, 'app name') }) };
     case 'ping': case 'folders.list': case 'tasks.list':
       return { ...base, type: input.type };
+    case 'models.list':
+      return { ...base, type: input.type };
+    case 'models.chat':
+      if (Object.keys(input).some(key => !['id', 'type', 'run', 'server', 'model', 'system', 'messages'].includes(key))) throw new ProtocolError('bad-request', 'Send one chat with words only.');
+      if (!isLocalProvider(input.server)) throw new ProtocolError('bad-request', 'Choose a model on the PC.');
+      return { ...base, type: input.type, run: id(input.run, 'run'), server: input.server, model: text(input.model, 256, 'model'),
+        ...(input.system === undefined ? {} : { system: text(input.system, pcModelLimits.system, 'instructions') }), messages: modelMessages(input.messages) };
+    case 'models.stop':
+      return { ...base, type: input.type, run: id(input.run, 'run') };
     case 'chats.follow': case 'chats.unfollow':
       return { ...base, type: input.type };
     case 'chats.get':
@@ -221,6 +275,15 @@ export function parseRequest(raw: Buffer, fixtureLeadTimeline = false): Request 
     case 'fleet.lead.review':
       if (Object.keys(input).some(key => !['id', 'type', 'run'].includes(key))) throw new ProtocolError('bad-request', 'Check one request.');
       return { ...base, type: 'fleet.lead.review', run: id(input.run, 'run') };
+    case 'fleet.lead.projects':
+      if (Object.keys(input).some(key => key !== 'id' && key !== 'type')) throw new ProtocolError('bad-request', 'Check one request.');
+      return { ...base, type: input.type };
+    case 'fleet.lead.start':
+      if (Object.keys(input).some(key => !['id', 'type', 'folder', 'folderName', 'goal', 'choice', 'capUsd', 'clear', 'picture'].includes(key))) throw new ProtocolError('bad-request', 'Choose a shared project without extra permissions.');
+      return { ...base, type: input.type, folder: id(input.folder, 'folder'), folderName: text(input.folderName, 80, 'folder name'),
+        // Line breaks and double spaces are taken out later, so there is some room here.
+        goal: text(input.goal, 4000, 'goal'), choice: id(input.choice, 'model choice'), capUsd: requiredSpendCap(input.capUsd),
+        ...(input.clear === undefined ? {} : { clear: id(input.clear, 'last run') }), ...(input.picture === undefined ? {} : { picture: picture(input.picture) }) };
     case 'fleet.lead.act': {
       const { action } = input;
       const only = (...names: string[]) => { if (Object.keys(input).some(key => !['id', 'type', 'run', 'action', ...names].includes(key))) throw new ProtocolError('bad-request', 'Choose one action for this run.'); };
@@ -236,6 +299,17 @@ export function parseRequest(raw: Buffer, fixtureLeadTimeline = false): Request 
           : line !== undefined && !(Number.isInteger(line) && (line as number) >= 1 && (line as number) <= 1_000_000)) throw new ProtocolError('bad-request', 'Choose a task or a line, and write a note.');
         return { ...base, type: 'fleet.lead.act', run: id(input.run, 'run'), action, note: text(input.note, 500, 'note'),
           ...(place ? { task: task as number, ...(output ? { output: true as const } : {}) } : { file: text(input.file, 300, 'file'), ...(line === undefined ? {} : { line: line as number }) }) };
+      }
+      if (action === 'update') {
+        only();
+        return { ...base, type: 'fleet.lead.act', run: id(input.run, 'run'), action };
+      }
+      if (action === 'steer' || action === 'retry') {
+        const { task } = input;
+        if (action === 'steer') only('task', 'note'); else only('note');
+        if (task !== undefined && !(Number.isInteger(task) && (task as number) >= 1 && (task as number) <= 12)) throw new ProtocolError('bad-request', 'Choose a task from this run.');
+        return { ...base, type: 'fleet.lead.act', run: id(input.run, 'run'), action, ...(task === undefined ? {} : { task: task as number }),
+          ...(action === 'retry' && input.note === undefined ? {} : { note: text(input.note, 500, 'note') }) };
       }
       if (Object.keys(input).some(key => !['id', 'type', 'run', 'action', 'revision', 'note', 'picks', 'task', 'model', 'addMicros', 'runCapMicros'].includes(key))) throw new ProtocolError('bad-request', 'Choose one action for this run.');
       const count = (value: unknown, from: number, to = 12): value is number => typeof value === 'number' && Number.isInteger(value) && value >= from && value <= to;
@@ -308,6 +382,22 @@ export function parseRequest(raw: Buffer, fixtureLeadTimeline = false): Request 
     case 'fleet.control': {
       if (input.action !== 'pause' && input.action !== 'resume' && input.action !== 'stop') throw new ProtocolError('bad-request', 'Choose pause, resume or stop.');
       return { ...base, type: 'fleet.control', task: id(input.task, 'task'), action: input.action };
+    }
+    case 'fleet.pulls.get': case 'fleet.pulls.review': case 'fleet.pulls.allow': {
+      const fields = input.type === 'fleet.pulls.get' ? [] : input.type === 'fleet.pulls.review' ? ['work'] : ['work', 'review'];
+      if (Object.keys(input).some(key => !['id', 'type', ...fields].includes(key))) throw new ProtocolError('bad-request', 'This request takes no other fields.');
+      if (input.type === 'fleet.pulls.get') return { ...base, type: input.type };
+      return input.type === 'fleet.pulls.review' ? { ...base, type: input.type, work: id(input.work, 'work') } : { ...base, type: 'fleet.pulls.allow', work: id(input.work, 'work'), review: id(input.review, 'review') };
+    }
+    case 'settings.proposal.get':
+      if (Object.keys(input).some(key => key !== 'id' && key !== 'type')) throw new ProtocolError('bad-request', 'This request takes no other fields.');
+      return { ...base, type: 'settings.proposal.get' };
+    case 'settings.proposal.decide': {
+      if (Object.keys(input).some(key => !['id', 'type', 'proposal', 'approve', 'confirmRisk'].includes(key))) throw new ProtocolError('bad-request', 'Answer one settings change.');
+      if (typeof input.approve !== 'boolean') throw new ProtocolError('bad-request', 'Choose approve or decline.');
+      if (input.confirmRisk !== undefined && typeof input.confirmRisk !== 'boolean') throw new ProtocolError('bad-request', 'The risk confirmation is invalid.');
+      return { ...base, type: 'settings.proposal.decide', proposal: id(input.proposal, 'proposal'), approve: input.approve,
+        ...(input.confirmRisk === undefined ? {} : { confirmRisk: input.confirmRisk }) };
     }
     case 'fleet.decide': {
       if (Object.keys(input).some(key => !['id', 'type', 'task', 'approval', 'approve', 'confirmRisk'].includes(key))) throw new ProtocolError('bad-request', 'Answer one request.');

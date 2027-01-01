@@ -41,9 +41,9 @@ function answer(...bodies: unknown[]) {
   return send;
 }
 const bodyOf = (send: ReturnType<typeof answer>, call = 0) => JSON.parse(String(send.mock.calls[call][1]?.body));
-async function steps(connection: Connection, at = reading) {
+async function steps(connection: Connection, at = reading, request = goal) {
   const found: Step[] = [];
-  for await (const step of planSteps(connection, readKey, goal, at, [], AbortSignal.timeout(5000))) found.push(step);
+  for await (const step of planSteps(connection, readKey, request, at, [], AbortSignal.timeout(5000))) found.push(step);
   return found;
 }
 
@@ -150,6 +150,7 @@ describe('the reply of each service', () => {
       ['anthropic', anthropic(['left_click', { coordinate: [30, 20], text: 'ctrl' }])],
       ['anthropic', anthropic(['left_click', { coordinate: [500, 300] }])],
       ['anthropic', anthropic(['left_click', { coordinate: ['30', 20] }])],
+      ['anthropic', anthropic(['key', { text: 'ctrl+s' }])],
       ['anthropic', anthropic(['key', { text: 'super+r' }])],
       ['anthropic', anthropic(['key', { text: 'ctrl+v' }])],
       ['anthropic', anthropic(['key', { text: 'ctrl+s', repeat: 3 }])],
@@ -160,9 +161,11 @@ describe('the reply of each service', () => {
       ['anthropic', { stop_reason: 'refusal', content: [] }],
       ['openai', openai([{ type: 'click', button: 'right', x: 30, y: 20 }])],
       ['openai', openai([{ type: 'click', button: 'left', x: 30, y: 20, keys: ['SHIFT'] }])],
+      ['openai', openai([{ type: 'keypress', keys: ['CTRL', 'S'] }])],
       ['openai', openai([{ type: 'keypress', keys: ['CTRL', 'ALT', 'DELETE'] }])],
       ['openai', openai([{ type: 'drag', path: [{ x: 30, y: 20 }, { x: 40, y: 20 }] }])],
       ['openai', { ...openai([{ type: 'click', button: 'left', x: 30, y: 20 }]), status: 'incomplete' }],
+      ['google', google(['hotkey', { keys: ['ctrl', 's'] }])],
       ['google', google(['hotkey', { keys: ['alt', 'tab'] }])],
       ['google', google(['click', { x: 1000, y: 40 }])],
       ['google', google(['click', { x: 30, y: 40, safety_decision: { decision: 'block' } }])],
@@ -177,11 +180,21 @@ describe('the reply of each service', () => {
     const send = answer(anthropic(['left_click', { coordinate: [30, 20] }], ['key', { text: 'alt+Tab' }], ['left_click', { coordinate: [920, 20] }]));
     expect(await steps(connections.anthropic)).toEqual([{ op: 'click', id: 1 }]);
     send.mockRestore();
+    // Keep the accepted prefix, never an unsolicited shortcut or any following step.
+    const unsolicited = answer(anthropic(['left_click', { coordinate: [30, 20] }], ['key', { text: 'ctrl+s' }], ['left_click', { coordinate: [920, 20] }]));
+    expect(await steps(connections.anthropic)).toEqual([{ op: 'click', id: 1 }]);
+    unsolicited.mockRestore();
     // A combination becomes one step that waits for F8.
     for (const [service, body] of [['anthropic', anthropic(['key', { text: 'ctrl+s' }])], ['openai', openai([{ type: 'keypress', keys: ['CTRL', 'S'] }])],
       ['google', google(['hotkey', { keys: ['ctrl', 's'] }])]] as [Service, object][]) {
       const sent = answer(body);
-      expect(await steps(connections[service]), service).toEqual([{ op: 'keys', chord: 'Ctrl+S' }]);
+      expect(await steps(connections[service], reading, 'Press Ctrl+S to save'), service).toEqual([{ op: 'keys', chord: 'Ctrl+S' }]);
+      expect(sent).toHaveBeenCalledOnce();
+      sent.mockRestore();
+    }
+    for (const request of ['Do not press Ctrl+S', 'Describe Ctrl+S', 'Press Ctrl+B to format']) {
+      const sent = answer(openai([{ type: 'keypress', keys: ['CTRL', 'S'] }]));
+      await expect(steps(connections.openai, reading, request)).rejects.toThrow();
       sent.mockRestore();
     }
     // Words that are not in the goal are never typed.
