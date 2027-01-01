@@ -55,15 +55,23 @@ async function mockedRelease(edit = text => text, bytes = payload, current = '0.
   updater.httpExecutor = { request, download };
   const restart = vi.spyOn(updater, 'quitAndInstall').mockImplementation(() => {});
   const changed = vi.fn();
-  watcher = watchUpdates(updater, changed, trustedKey ?? undefined);
+  const unverified = vi.fn();
+  watcher = watchUpdates(updater, changed, trustedKey ?? undefined, unverified);
   await watcher.initialCheck;
-  return { updater, changed, app, request, download, restart, manifest };
+  return { updater, changed, unverified, app, request, download, restart, manifest };
 }
 
 describe('installed desktop updater', () => {
   it('keeps the tested updater until the Windows publisher and cross-origin policies are reviewed', () => {
     expect(require('../package.json').dependencies['electron-updater']).toBe('6.8.11');
     expect(require('electron-updater/package.json').version).toBe('6.8.11');
+  });
+
+  it('keeps every line of the packaged update settings, and leaves a new major version of the updater to a person', async () => {
+    expect(updateConfig.trim().split('\n')).toEqual(['provider: github', 'owner: orcaonmars', 'repo: orbit-desktop',
+      'updaterCacheDirName: orbit-desktop-updater', 'verifyUpdateCodeSignature: false']);
+    const robot = (await readFile('.github/dependabot.yml', 'utf8')).replaceAll('\r\n', '\n');
+    expect(robot).toContain('      - dependency-name: "electron-updater"\n        update-types: ["version-update:semver-major"]\n');
   });
 
   it('checks only a marked Windows installation, never dev, portable or a foreign install', async () => {
@@ -93,6 +101,7 @@ describe('installed desktop updater', () => {
     for (const [req] of request.mock.calls) {
       expect(req).toMatchObject({ protocol: 'https:', hostname: 'github.com' });
       expect(new Headers(req.headers).has('authorization')).toBe(false);
+      expect(new Headers(req.headers).get('x-user-staging-id')).toBe('00000000-0000-0000-0000-000000000000');
     }
     expect(download).toHaveBeenCalledOnce();
     expect(download.mock.calls[0][0].href).toBe('https://github.com' + root + '/download/v0.4.0/' + name);
@@ -161,6 +170,25 @@ describe('installed desktop updater', () => {
     const { download, changed } = await mockedRelease(undefined, payload, '0.3.0', other);
     expect(download).not.toHaveBeenCalled();
     expect(changed).not.toHaveBeenCalled();
+  });
+
+  it('points to GitHub once when a newer release can’t be verified, and stays quiet about every other feed', async () => {
+    const unsigned = text => text.replace(/^orbitSignature: .*\n/m, '');
+    const { unverified, updater, download } = await mockedRelease(unsigned);
+    expect(unverified).toHaveBeenCalledExactlyOnceWith();
+    watcher.dispose();
+    vi.useFakeTimers();
+    const again = vi.fn();
+    watcher = watchUpdates(updater, vi.fn(), pin, again);
+    await watcher.initialCheck;
+    await vi.advanceTimersByTimeAsync(updateInterval * 2);
+    expect(again).toHaveBeenCalledOnce();
+    expect(download).not.toHaveBeenCalled();
+    vi.useRealTimers();
+    for (const [edit, current] of [[text => text, '0.3.0'], [unsigned, '0.4.0'], [unsigned, '0.5.0'], [() => 'not a manifest', '0.3.0']]) {
+      watcher.dispose();
+      expect((await mockedRelease(edit, payload, current)).unverified, current).not.toHaveBeenCalled();
+    }
   });
 
   it('uses the embedded pin by default, never one supplied by the feed', async () => {
@@ -298,7 +326,10 @@ describe('installed desktop updater', () => {
     expect(() => installerName('../preview')).toThrow('stable');
     await copyReleaseNotices(directory, version);
     const notices = await readFile(join(directory, 'THIRD_PARTY_NOTICES.md'), 'utf8');
-    const table = notices.split('Packages used by the desktop updater')[1];
+    const table = notices.split('Packages used by the desktop updater')[1].split('<!-- Written by')[0];
+    // Both versions of a package keep their own license.
+    expect((await readdir(join(directory, 'licenses'))).filter(folder => /^commander(?:@|$)/.test(folder)).length).toBeGreaterThan(1);
+    expect(await readdir(join(directory, 'licenses', 'react'))).toContain('LICENSE');
     for (const [, dep, pinned] of table.matchAll(/^\| \x60(.+)@([0-9.]+)\x60 \|/gm)) {
       const dir = noticeRoot(dep);
       const pkg = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8'));

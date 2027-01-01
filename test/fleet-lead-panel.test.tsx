@@ -77,6 +77,8 @@ it('names each paid request that Orbit may send twice, right before Continue', (
   const plan = render(run({ phase: 'stopped', unfinished: [{ kind: 'plan', provider: 'openai', model: 'gpt-5-mini' }] }));
   expect(plan).toContain('a new run sends another one');
   expect(plan).toContain('Planning · OpenAI');
+  const again = render(run({ phase: 'stopped', canRetry: true, unfinished }));
+  expect(again).toMatch(/Trying again may send and bill them a second time\..*Reviews · Task 2 · OpenAI · <bdi>.*Try unfinished work again<\/button>/s);
 });
 
 it('names a paid worker that was between replies, with what it already cost, right before Continue', () => {
@@ -348,6 +350,7 @@ it('lists every project of a goal, and offers only what can be done now', async 
 });
 
 it('shows what the models hear about the other projects before the plan is approved', () => {
+  expect(render(run({ shot: 'The <b>total</b> shows NaN' }))).toContain('The &lt;b&gt;total&lt;/b&gt; shows NaN');
   const html = render(run({ about: ['This run changes only project 2, kiosk.', 'Project 1, <api>: not finished'] }));
   expect(html).toMatch(/The models are also told:.*project 2, kiosk\..*&lt;api&gt;: not finished.*Approve and start/s);
   expect(render(run())).not.toContain('The models are also told');
@@ -357,4 +360,33 @@ it('names the project of each copy and every branch that stays', () => {
   const closing: LeadClosing = { run: 'run', branch: 'orbit/lead-1', others: [{ folder: 'C:\\Kiosk', branch: 'orbit/lead-2' }], copies: [{ folder: 'C:\\Kiosk', task: 1, name: 'Add it', state: 'failed', root: 'D:\\copy', files: ['src/a.md'] }] };
   const html = renderToStaticMarkup(<ClosingQuestion closing={closing} busy={false} cancel={() => {}} confirm={() => {}}/>);
   expect(html).toMatch(/C:\\Kiosk<\/div>.*Add it.*D:\\copy.*orbit\/lead-1.*other projects stay too.*orbit\/lead-2/s);
+});
+
+it('offers guidance only while work is open, and lists what was sent', async () => {
+  const notes = [{ text: 'Use <b>cents</b>' }, { text: 'Keep the header', task: 2 }];
+  const html = render(run({ phase: 'running', revision: undefined, notes }));
+  expect(html).toContain('Guide the work');
+  expect(html).toContain('<option value="0" selected="">All unfinished tasks</option>');
+  expect(html).toContain('Use &lt;b&gt;cents&lt;/b&gt;');
+  expect(html).toMatch(/Task 2 · <bdi>Keep the header<\/bdi>/);
+  for (const phase of leadPhases.filter(item => item !== 'running' && item !== 'interrupted')) expect(render(run({ phase }))).not.toContain('Guide the work');
+  const done = run().tasks.map(task => ({ ...task, state: 'done' as const }));
+  expect(render(run({ phase: 'running', tasks: done }))).not.toContain('Guide the work');
+  await language('zh-CN');
+  expect(render(run({ phase: 'running', notes }))).toContain('指引工作');
+});
+
+it('says what trying again keeps and that it counts toward the cap', () => {
+  const failed = run().tasks.map((task, index) => ({ ...task, state: index ? 'skipped' as const : 'failed' as const }));
+  expect(render(run({ phase: 'failed', tasks: failed }))).not.toContain('Try unfinished work again');
+  expect(render(run({ phase: 'failed', tasks: failed, canRetry: true, approval: { by: 'owner', at: 1 } }))).toMatch(/Finished tasks stay and aren’t paid for again\..*same cap.*Try unfinished work again/s);
+  expect(render(run({ phase: 'failed', tasks: [], canRetry: true }))).toContain('The lead makes a new plan for the same goal.');
+});
+
+it('offers to redo files that the owner’s branch changed too', () => {
+  const ready = { phase: 'ready' as const, revision: undefined, branch: 'orbit/lead-1' };
+  expect(render(run(ready))).not.toContain('Redo these on my version');
+  const html = render(run({ ...ready, clash: ['src/<b>.md'] }));
+  expect(html).toContain('<code>src/&lt;b&gt;.md</code>');
+  expect(html).toMatch(/Your version stays\..*Redo these on my version/s);
 });

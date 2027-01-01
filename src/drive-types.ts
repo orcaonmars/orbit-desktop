@@ -95,7 +95,7 @@ export interface DriveView {
   steps: string[];
   message: string;
   /** What is left of a live session: this step, the most steps, and whole minutes. */
-  budget?: { step: number; minutes: number; label?: string };
+  budget?: { step: number; steps: number; minutes: number; label?: string };
   /** How long the countdown runs before the step does. */
   seconds?: number;
 }
@@ -117,6 +117,6 @@ export function companionText(view: DriveView) {
     hint: ended ? '' : view.state === 'guiding' ? 'Move or press Esc to dismiss. Guide never clicks.' : view.state === 'paused' ? ''
       : view.state === 'confirm' ? 'F8 allows it once. Esc twice stops.' : view.state === 'countdown' ? 'F8 runs it now. Esc cancels.' : 'Move to pause. Esc twice to stop.',
     working: !ended,
-    budget: view.budget && !ended ? view.budget.label ?? `Step ${view.budget.step}, ${view.budget.minutes} min left` : '',
+    budget: view.budget && !ended ? view.budget.label ?? `Step ${view.budget.step} of ${view.budget.steps}, ${view.budget.minutes} min left` : '',
   };
 }

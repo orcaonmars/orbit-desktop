@@ -277,9 +277,12 @@ internal static partial class Drive {
         Require(!paused);
         Emit(new { executed = true, reviewMs = action - reviewed, actionMs = Clock.ElapsedMilliseconds - action }, true);
     }
+    internal static Match ViewLine(string line) {
+        return Regex.Match(line, @"^(ask|count|auto) view ([a-z-]{1,20})\z");
+    }
     static void Execute(string line) {
         Require(!semanticOnly && !preview && !guideOnly && snapshot != null && !paused && line.Length <= 128);
-        var view = Regex.Match(line, @"^(ask|auto) view ([a-z-]{1,20})\z");
+        var view = ViewLine(line);
         if (view.Success) { ExecuteView(fullMode ? Key : AppMinimum(view.Groups[1].Value), view.Groups[2].Value); return; }
         var m = Regex.Match(line, @"^(ask|count|auto) (click|type|press|scroll|wait) ([1-9]\d{0,3})(?: (.+))?\z");
         Require(m.Success);

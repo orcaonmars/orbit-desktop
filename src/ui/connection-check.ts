@@ -1,7 +1,7 @@
-import type { Connection, Orbit } from '../shared';
+import type { Connection, Orbit, SetupFailure } from '../shared';
 
 type CheckApi = Pick<Orbit, 'models' | 'probeLocal' | 'testConnection'>;
-export type ConnectionCheck = { ok: true; models: string[] } | { ok: false; error: string; models?: string[] };
+export type ConnectionCheck = { ok: true; models: string[] } | (SetupFailure & { models?: string[] });
 
 /**
  * Test what Settings will save. A typed model is always asked directly, as first-run setup does:
@@ -16,7 +16,7 @@ export async function checkConnection(edit: Connection, key: string, api: CheckA
     if (!local.value.length || (model && !local.value.includes(model))) return { ok: false, error: 'model not found', models: local.value };
     if (!model) return { ok: true, models: local.value };
     const answer = await api.testConnection(edit, key);
-    return answer.ok ? { ok: true, models: local.value } : { ok: false, error: answer.error, models: local.value };
+    return answer.ok ? { ok: true, models: local.value } : { ...answer, models: local.value };
   }
   const listed = await api.models(edit, key);
   if (!model) return listed.ok ? { ok: true, models: listed.value } : listed;
@@ -24,7 +24,7 @@ export async function checkConnection(edit: Connection, key: string, api: CheckA
   const answer = await api.testConnection(edit, key);
   if (answer.ok) return { ok: true, models: models ?? [] };
   // When the server's own list says the model is missing, that explains the failure best.
-  return { ok: false, error: models?.length && !models.includes(model) ? 'model not found' : answer.error, models };
+  return models?.length && !models.includes(model) ? { ok: false, error: 'model not found', models } : { ...answer, models };
 }
 
 

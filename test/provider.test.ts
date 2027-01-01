@@ -2,7 +2,7 @@ import { createServer, type RequestListener } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, expect, it, vi } from 'vitest';
 import { consumeStream, listModels, providerError, probeLocalModels, providerUrl, sendSetupTest, streamChat } from '../src/main/provider';
-import type { Connection } from '../src/shared';
+import { presets, type Connection } from '../src/shared';
 import { noImagesMessage } from '../src/friendly-error';
 
 let server: ReturnType<typeof createServer> | undefined;
@@ -115,6 +115,17 @@ it('sends the one-line setup test and returns the actual reply', async () => {
     res.end('data: {"choices":[{"delta":{"content":"Hello from the fixture."}}]}\n\ndata: [DONE]\n\n');
   });
   expect(await sendSetupTest(connection)).toBe('Hello from the fixture.');
+});
+it('gives a local model 90 seconds to load, and a hosted one 20', async () => {
+  const timeout = vi.spyOn(AbortSignal, 'timeout');
+  const waits = async (kind: 'ollama' | 'openai') => {
+    timeout.mockClear();
+    await sendSetupTest({ id: '', name: 'Test', kind, url: presets[kind].url, model: 'demo' }, 'not-a-real-key').catch(() => undefined);
+    return timeout.mock.calls[0][0];
+  };
+  vi.stubGlobal('fetch', async () => { throw new Error('offline'); });
+  try { expect([await waits('ollama'), await waits('openai')]).toEqual([90_000, 20_000]); }
+  finally { vi.unstubAllGlobals(); timeout.mockRestore(); }
 });
 it.each([[401, 'rejected the API key'], [429, 'rate limited'], [503, 'unavailable']])('classifies HTTP %i safely', async (status, reason) => {
   const connection = await endpoint((_req, res) => { res.statusCode = status; res.end('mock body'); });
