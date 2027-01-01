@@ -1,22 +1,33 @@
+import { isCloudModel } from './cloud-model';
 import { presets, requiresProviderKey, requiresWebSearch, type Connection } from './shared';
 
 /** Public destination snapshot. Never copy authentication, a key hint, or arbitrary saved fields. */
 export type RelayTarget = Pick<Connection, 'id' | 'name' | 'kind' | 'model' | 'url' | 'contextTokens'>;
 export type RelayCarry = 'light' | 'balanced' | 'full';
-export type RelayRoute = { enabled: true; carry: RelayCarry; order: RelayTarget[]; cache?: true };
+/** The owner's standing yes to switch without a question. Without a daily amount, nothing that can cost money is used. */
+export type RelayAuto = { pcOnly?: true; dailyUsd?: number };
+export type RelayRoute = { enabled: true; carry: RelayCarry; order: RelayTarget[]; cache?: true; auto?: RelayAuto };
+export const relayReasonNames = ['rate', 'credits', 'quota', 'outage', 'context', 'auth'] as const;
+export type RelayReason = typeof relayReasonNames[number];
 export type RelayReceipt = {
   from: string; to: string; host: string; model: string; carried: number; full: number; cache?: true;
+  /** Set when Orbit switched by itself. A switch the owner reviewed has none. */
+  auto?: RelayReason;
 };
+/** One automatic switch, for the list in Settings. Names only, never any text of the chat. */
+export type RelaySwitch = { at: number; from: string; to: string; model: string; reason: RelayReason };
+/** What models Orbit switched to by itself have cost on one local day. */
+/** `held` is what the requests of running replies cost at least. */
+export type RelaySpent = { day: string; usd: number; held?: number };
+export const relayLogKept = 50;
+export const relayDailyUsd = { min: 0.1, max: 100, usual: 1 } as const;
 export type RelayPreview = {
   from: RelayTarget; to: RelayTarget; reason: string; carry: RelayCarry; continuing: boolean;
   system: string; messages: { role: 'assistant' | 'user'; text: string }[];
   carried: number; full: number; summarized: number; photoCount?: number; cache?: true;
 };
 export type RelayReview = { chat: string; token: string; share: RelayPreview };
-/** Never silently re-enable a route when a changed model or saved credential is later restored. */
-export function afterRelayEdit(route: RelayRoute | undefined, id: string, model?: string) {
-  return route?.order.some(item => item.id === id && item.model !== model) ? undefined : route;
-}
+export { afterRelayEdit } from './relay-edit';
 export const maxRelayTargets = 5;
 const local = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -25,6 +36,28 @@ export function relayCache(target?: RelayTarget) {
   if (target?.kind === 'anthropic' && target.url === presets.anthropic.url) return 'messages';
   if (target?.kind === 'openrouter' && target.url === presets.openrouter.url &&
       /^anthropic\/[a-z0-9][a-z0-9.-]*$/.test(target.model)) return 'gateway';
+}
+
+/** Whether a target answers on this PC. Ollama passes its cloud models on, so the address alone is not enough. */
+export function relayOnThisPc(target: Pick<RelayTarget, 'kind' | 'model' | 'url'>) {
+  return local.has(new URL(target.url).hostname) && !isCloudModel(target.kind, target.model);
+}
+
+/** Orbit can't see a provider's free tier, so a hosted model counts as paid unless its own name says that it is free. */
+export function relayMayCost(target: Pick<RelayTarget, 'kind' | 'model' | 'url'>) {
+  return !relayOnThisPc(target) && !(target.kind === 'openrouter' && target.url === presets.openrouter.url && target.model.endsWith(':free'));
+}
+
+/** Whether the owner's own limits allow this target at all, whatever has been spent. */
+export function relayAllows(auto: RelayAuto, target: Pick<RelayTarget, 'kind' | 'model' | 'url'>) {
+  return !(auto.pcOnly && !relayOnThisPc(target)) && !(auto.dailyUsd === undefined && relayMayCost(target));
+}
+
+function relayAuto(input: unknown): RelayAuto | undefined {
+  const { pcOnly, dailyUsd } = (input && typeof input === 'object' && !Array.isArray(input) ? input : { pcOnly: null }) as { pcOnly?: unknown; dailyUsd?: unknown };
+  if (pcOnly !== undefined && pcOnly !== true) return;
+  if (dailyUsd !== undefined && !(typeof dailyUsd === 'number' && dailyUsd >= relayDailyUsd.min && dailyUsd <= relayDailyUsd.max)) return;
+  return { ...(pcOnly ? { pcOnly } : {}), ...(dailyUsd !== undefined ? { dailyUsd } : {}) };
 }
 
 /** A different model, account, port or path is not a different service. */
@@ -63,15 +96,21 @@ export function relayRoute(input: unknown, saved: readonly Connection[]): RelayR
   const value = input as Partial<RelayRoute> | undefined;
   if (value?.enabled !== true || !['light', 'balanced', 'full'].includes(value.carry ?? '') ||
       !Array.isArray(value.order) || value.order.length < 2 || value.order.length > maxRelayTargets) return;
+  const auto = value.auto === undefined ? undefined : relayAuto(value.auto);
+  if (value.auto !== undefined && !auto) return;
   const order: RelayTarget[] = [];
-  const hosts = new Set<string>();
+  // Two keys at one service are two choices only for the owner's own automatic order.
+  const slot = (target: RelayTarget) => auto ? target.id : relayService(target);
+  const taken = new Set<string>();
   for (const reviewed of value.order) {
     const matches = saved.filter(item => item.id === reviewed?.id);
     const target = matches.length === 1 && relayTarget(matches[0]);
-    if (!target || !matchesTarget(target, reviewed) || hosts.has(relayService(target))) return;
+    if (!target || !matchesTarget(target, reviewed) || taken.has(slot(target))) return;
     order.push(Object.freeze(target));
-    hosts.add(relayService(target));
+    taken.add(slot(target));
   }
+  // An order in which nothing after the first choice may be used would only look as if it helped.
+  if (auto && !order.slice(1).some(target => relayAllows(auto, target))) return;
   if (value.cache !== undefined && (value.cache !== true || !order.slice(1).some(relayCache))) return;
-  return { enabled: true, carry: value.carry!, order, ...(value.cache ? { cache: true } : {}) };
+  return { enabled: true, carry: value.carry!, order, ...(value.cache ? { cache: true } : {}), ...(auto ? { auto } : {}) };
 }

@@ -9,7 +9,7 @@ import type { DriveRequest } from '../src/drive-types';
 
 const excel = { app: 'Excel', exe: 'EXCEL.EXE' };
 const now = 1_800_000_000_000;
-const scope = { to: 'fixture · this PC', picture: false, acts: true, full: false };
+const scope = { to: 'fixture · this PC', picture: false, acts: true, automatic: true, full: false, listen: false };
 const local = { kind: 'ollama' as const, id: 'test', name: 'Test', model: 'fixture', url: '' };
 const request: DriveRequest = { mode: 'drive', goal: 'Click plus', vision: false };
 
@@ -56,6 +56,31 @@ it('asks again when a later run does more than the owner agreed to', () => {
   expect(may({ vision: true }, { mode: 'semantic' }, '')).toBe(true);
   expect(may({ mode: 'semantic' }, {})).toBe(false);
   for (const bad of [undefined, null, {}, { ...scope, to: 5 }, { ...scope, full: 'yes' }]) expect(liveGrants([{ ...excel, until: now + 1, scope: bad }], now)).toEqual([]);
+});
+
+it('does not broaden a physical-key grant or turn on the microphone without asking', () => {
+  const permit = (first: Partial<DriveRequest>, next: Partial<DriveRequest>) => granted(
+    withGrant([], excel, scopeOf({ ...request, ...first }, scope.to), now), excel,
+    scopeOf({ ...request, ...next }, scope.to), now);
+  expect(permit({ mode: 'ask' }, { mode: 'drive' })).toBe(false);
+  expect(permit({ mode: 'drive' }, { mode: 'ask' })).toBe(true);
+  for (const mode of ['semantic', 'ask', 'drive'] as const) {
+    expect(permit({ mode }, { mode, listen: true })).toBe(false);
+    expect(permit({ mode, listen: true }, { mode })).toBe(true);
+  }
+  expect(permit({ mode: 'dry' }, { mode: 'semantic' })).toBe(false);
+  const legacy = { to: scope.to, picture: false, acts: true, full: false };
+  expect(liveGrants([{ ...excel, until: now + 1, scope: legacy }], now)).toEqual([]);
+});
+
+it('asks again for distinct model routes on the same displayed origin', () => {
+  const display = 'fixture · https://models.example';
+  const prior = scopeOf(request, display, 'https://models.example/team-a');
+  const later = scopeOf(request, display, 'https://models.example/team-b');
+  const list = withGrant([], excel, prior, now);
+  expect(granted(list, excel, prior, now)).toBe(true);
+  expect(granted(list, excel, later, now)).toBe(false);
+  expect(JSON.stringify(list)).not.toContain('/team-a');
 });
 
 it('reads saved grants with the rest of the settings', () => {

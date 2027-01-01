@@ -56,7 +56,8 @@ export class StallCheck {
     this.recent.push(operation);
     if (this.recent.length > unchangedAttempts) this.recent.shift();
   }
-  clear() { this.recent.length = 0; this.state = undefined; this.frame = undefined; this.seen.clear(); this.taken.clear(); }
+  // Resume discards stale observations, not the accepted count for a view in this session.
+  clear() { this.recent.length = 0; this.state = undefined; this.frame = undefined; this.seen.clear(); }
 }
 
 /** A second, read-only model judgment with fresh visible evidence, not proof of the underlying app state. */

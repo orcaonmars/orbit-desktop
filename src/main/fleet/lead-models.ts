@@ -4,6 +4,7 @@ import { isCloudModel } from '../../cloud-model';
 import { isLocalProvider, keyedConnections, presets, requiresWebSearch } from '../../shared';
 import { passedOn } from '../ollama-cloud';
 import { standardPrice } from '../../model-prices';
+import { photoModel } from '../../photo-models';
 
 /** What is known about a model. An absent value means unknown, never a yes or a no. */
 export interface LeadFacts { price?: LeadPrice; tools?: boolean; context?: number;
@@ -57,6 +58,9 @@ export function leadModelProblem(use: LeadModel, facts: LeadFacts) {
   if (requiresWebSearch(use.provider, use.model)) return use.model + ' always searches the web, which workers can’t do. Remove it from the workers’ models.';
   if (facts.context !== undefined && facts.context < minContext) return use.model + ' can’t hold enough text for a task. Remove it from the workers’ models.';
 }
+
+/** The model that looks at a screenshot: the lead's own when it reads pictures, otherwise the first on the list that does. */
+export const leadReader = (list: LeadModel[]) => list.find(({ provider, model }) => photoModel({ id: '', name: '', url: presets[provider].url, kind: provider, model }));
 
 /** Whether a model on this PC is known to do a worker's job. Unknown tool support doesn't count. */
 export const localReady = ({ provider }: LeadModel, { tools, loaded, context = minContext }: LeadFacts) =>

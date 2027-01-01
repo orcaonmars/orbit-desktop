@@ -1,10 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
-import { presets, requiresProviderKey, type ProviderKind } from '../src/shared';
+import { presets, recommendedOllamaSize, requiresProviderKey, type ProviderKind } from '../src/shared';
 import * as en from '../src/ui/locales/en';
 import { decodeHistory } from '../src/main/history-codec';
 import { normalizeBaseUrl, versionedBaseUrl } from '../src/base-url';
-import { findLocalServers, firstModel, Onboarding, setupChoices, setupProblem } from '../src/ui/onboarding';
+import { findLocalServers, firstModel, Onboarding, setupChoices, setupError, setupProblem } from '../src/ui/onboarding';
 
 it('starts with exactly four ways to start and a skip button, not a wall of providers or credential fields', () => {
   const screen = renderToStaticMarkup(<Onboarding connections={[]} onFinish={() => {}} onSkip={() => {}}/>);
@@ -28,7 +28,8 @@ it('puts the free model on this PC first, says what it needs, then a key, a mode
   expect(setupChoices[2].providers).toEqual(['lmstudio', 'ollama']);
   expect(screen).toContain('no account or API key.');
   // The size in the hint is the one on the download button.
-  expect(setupChoices[0].hint).toContain(en.get_2_gb.split('· ')[1]);
+  expect(screen).toContain('The suggested model is a ' + recommendedOllamaSize + ' download');
+  expect(en.get_model_size).toBe('Get {0} · {1}');
 });
 
 it('says that local models are free and stay here, and offers a labelled example', () => {
@@ -36,6 +37,14 @@ it('says that local models are free and stay here, and offers a labelled example
   expect(screen).toContain('Local models are free and stay on this PC.');
   expect(screen).toContain('See an example');
   expect(screen).toContain('Example. No model used.');
+});
+
+it('says that a model is still loading only when its server answered and the test ran out of time', () => {
+  const late = 'Ollama took too long to respond. Try again in a moment.';
+  expect(setupError(late, 'ollama', 'demo:4b').message).toBe('Ollama is running, but demo:4b is still loading. Try again, or choose a smaller model.');
+  expect(setupError(late, 'ollama').message).toBe('Could not reach Ollama. Start its local server and try again.');
+  expect(setupError('Nothing is listening at this address.', 'ollama', 'demo:4b').message).toBe('Could not reach Ollama. Start its local server and try again.');
+  expect(setupError('OpenAI took too long to respond.', 'openai', 'demo').message).not.toContain('still loading');
 });
 
 it('finds the local servers that have a model for this PC', async () => {

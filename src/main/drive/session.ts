@@ -17,7 +17,7 @@ import { consequence } from './consequence';
 import { DriveLog, type DriveRecord } from './log';
 import { DriveTimer } from './timing';
 
-function validate(raw: unknown): DriveRequest {
+function validate(raw: unknown, goalLimit = 240): DriveRequest {
   if (raw && typeof raw === 'object') {
     const { mode, goal, vision, speakGuide, useNotes, listen, fullAuto } = raw as DriveRequest;
     const keys = Object.keys(raw);
@@ -28,7 +28,7 @@ function validate(raw: unknown): DriveRequest {
         && (speakGuide === undefined || (mode === 'guide' && typeof speakGuide === 'boolean'))
         && (listen === undefined || (mode !== 'dry' && mode !== 'guide' && typeof listen === 'boolean'))
         && (useNotes === undefined || (mode !== 'semantic' && typeof useNotes === 'boolean')))
-      return { mode, goal: checkRequest(goal), vision, speakGuide, useNotes, listen, ...(fullAuto && { fullAuto }) };
+      return { mode, goal: checkRequest(goal, goalLimit), vision, speakGuide, useNotes, listen, ...(fullAuto && { fullAuto }) };
   }
   throw new Error('Choose a Drive mode and a short request.');
 }
@@ -135,7 +135,7 @@ export class DriveSession {
   /** A start from Settings > Screen and voice control, which turns Drive on only while that page is open. */
   async run(raw: unknown, connection: Connection | undefined, readKey: KeyReader, begin: () => void) {
     if (!this.available) throw new Error('Enable Drive in Settings and finish any active session.');
-    const request = validate(raw);
+    const request = validate(raw, driveLimits.goal);
     if (!connection?.model && request.mode !== 'semantic') throw new Error('Choose a model in Settings before starting Drive.');
     return this.start(request, connection, readKey, begin, 'settings');
   }
@@ -314,6 +314,7 @@ export class DriveSession {
             throw error;
           } finally { resuming = false; }
           signal.throwIfAborted();
+          if (waiting) continue;
         }
         const stepSignal = AbortSignal.any([signal, phase.signal]);
         const batch = new AbortController();

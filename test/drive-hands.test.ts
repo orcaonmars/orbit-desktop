@@ -186,6 +186,31 @@ windows('takes nothing for an answer that is about another step, frame or sessio
   }
 });
 
+it('keeps the later pause when resumed and paused arrive in the same turn', async () => {
+  // Only the mocked transport is opened. No native process, screen or input is used.
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  let session: ReturnType<typeof open>;
+  try {
+    Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+    session = open();
+  } finally { Object.defineProperty(process, 'platform', platform); }
+  const { port, send, requests, child } = session;
+  try {
+    send('paused');
+    const first = port.resume();
+    send('resumed');
+    send('paused');
+    await expect(first).rejects.toThrow();
+    await expect(port.execute(click, false)).rejects.toThrow();
+    const next = port.resume();
+    send('resumed');
+    await next;
+    expect(requests()).toEqual([{ type: 'resume' }, { type: 'resume' }]);
+    expect(child.kill).not.toHaveBeenCalled();
+    await read(session);
+  } finally { port.close(); }
+});
+
 windows('requires a pause acknowledgement and new observation after Resume', async () => {
   const pause = vi.fn();
   const session = await fixture(pause), { port, requests, send } = session;
