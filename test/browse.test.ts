@@ -136,6 +136,7 @@ describe('acting on an open page', () => {
     expect(text.indexOf('[2] button')).toBeLessThan(text.indexOf('<<<END OF WEB PAGE>>>'));
     expect(text).not.toContain('Links on the page');
     expect(text).toContain('[Page text shortened]');
+    expect(text).toContain('Use scroll_down to read on.');
   });
 
   it('lists the open tabs inside the untrusted block, with page titles cleaned', () => {

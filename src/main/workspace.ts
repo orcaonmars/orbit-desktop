@@ -4,6 +4,7 @@ import path, { win32 } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import ignore, { type Ignore } from 'ignore';
 import { fileErrorMessage } from '../friendly-error';
+import { lookLimits, nearest, searchResult, type Found } from './look';
 
 export const skippedFolders: ReadonlySet<string> = new Set(['node_modules', '.git', 'build', 'dist', 'release', '.next', 'target']);
 const secret = /^(?:\.env.*|\.npmrc|\.netrc|\.pypirc|\.ssh|\.aws|\.gnupg|id_(?:rsa|ecdsa|ed25519|dsa).*|credentials.*|signing.*\.properties|local\.properties|\.git|auth\.json|\.credentials\.json|\.netrc\.json)$|\.(?:pem|key|jks|keystore|p12|pfx)$/i;
@@ -11,7 +12,7 @@ const reserved = /^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/i;
 
 /** Tool and repository configuration must stay under explicit owner review. */
 export function requiresReview(file: string) {
-  return /(?:^|[\\/])(?:\.orbit|\.git(?:hub)?|\.vscode|\.idea|\.husky|\.claude|\.codex|\.clinerules|\.gitattributes|\.gitmodules|AGENTS\.md|ORBIT\.md|CLAUDE\.md)(?:[\\/]|$)/i.test(file);
+  return /(?:^|[\\/])(?:\.orbit|\.git(?:hub)?|\.vscode|\.idea|\.husky|\.claude|\.codex|\.agents|\.gemini|\.cursor(?:rules)?|\.windsurf(?:rules)?|\.clinerules|\.devcontainer(?:\.json)?|\.mcp\.json|\.gitattributes|\.gitmodules|(?:AGENTS|ORBIT|CLAUDE|GEMINI)(?:\.local|\.override)?\.md)(?:[\\/]|$)/i.test(file);
 }
 
 export function isSecret(name: string) { return secret.test(name); }
@@ -45,30 +46,39 @@ export function searchRule(pattern: string): RegExp {
   catch { throw new Error('Invalid regular expression.'); }
 }
 
-export function matchingLines(rule: RegExp, files: { path: string; text: string }[]): Promise<string> {
-  return new Promise<string>((done, fail) => {
+/** Up to `max` matches, each with its file and line number. */
+export function matchingLines(rule: RegExp, files: { path: string; text: string }[], max: number = lookLimits.hits): Promise<string[]> {
+  return new Promise<string[]>((done, fail) => {
     const code = `const {parentPort,workerData} = require('node:worker_threads');
-      const {rule,files} = workerData;
+      const {rule,files,max} = workerData;
       const found = [];
       for (const file of files) {
         const lines = file.text.split(/\\r?\\n/);
-        for (let i=0;i<lines.length&&found.length<100;i++) {
+        for (let i=0;i<lines.length&&found.length<max;i++) {
           const sample = lines[i].slice(0,4000);
           if (rule.test(sample)) found.push(file.path + ':' + (i+1) + ': ' + sample.slice(0,500));
         }
-        if(found.length>=100) break;
+        if(found.length>=max) break;
       }
-      parentPort.postMessage(found.join('\\n'));`;
-    const worker = new Worker(code, { eval: true, workerData: { rule, files } });
-    const timer = setTimeout(() => { void worker.terminate(); fail(new Error('The search timed out. Make the expression narrower.')); }, 1500);
-    worker.once('message', (text: string) => {
+      parentPort.postMessage(found);`;
+    const worker = new Worker(code, { eval: true, workerData: { rule, files, max } });
+    let timer: NodeJS.Timeout | undefined;
+    // The time counts from the start of the match, so a busy PC isn't taken for a slow expression.
+    worker.once('online', () => {
+      timer = setTimeout(() => { void worker.terminate(); fail(new Error('The search timed out. Make the expression narrower.')); }, 1500);
+    });
+    worker.once('message', (found: string[]) => {
       clearTimeout(timer);
       void worker.terminate();
-      done(text || 'No matching lines.');
+      done(found);
     });
     worker.once('error', () => { clearTimeout(timer); fail(new Error('Orbit could not complete this search.')); });
   });
 }
+
+/** Files that are never text, so a search doesn't read them. */
+export const neverText = /\.(?:png|jpe?g|gif|webp|avif|bmp|ico|icns|woff2?|ttf|otf|eot|mp[34]|m4a|mov|webm|ogg|wav|flac|pdf|docx|xlsx|pptx|zip|gz|7z|rar|jar|exe|dll|so|dylib|node|wasm|class|pyc|o|a|lib|pdb|db|sqlite3?)$/i;
+const searchLimits = { files: 5000, file: 1_048_576, batch: 4_000_000, total: 60_000_000 } as const;
 
 export class Workspace {
   private constructor(readonly directory: string, readonly id: string) {}
@@ -146,10 +156,13 @@ export class Workspace {
     return (await this.text(input)).split(/\r?\n/).slice(start - 1, end).map((line, i) => (start + i) + ': ' + line).join('\n').slice(0, 60_000);
   }
 
-  async list(input = '.', max = 200, recursive = false) {
+  async list(input = '.', max = 200, recursive = false) { return (await this.survey(input, max, recursive)).items; }
+
+  /** What a folder holds, the nearest entries first when there are more than `max`. */
+  async survey(input = '.', max = 200, recursive = true): Promise<{ items: Found[]; more: boolean }> {
     const start = await this.resolve(input);
     if (!start.stat?.isDirectory()) throw new Error('Choose a workspace folder.');
-    const paths: { path: string; kind: 'file' | 'folder' }[] = [];
+    const paths: Found[] = [];
     type Rule = { base: string; matcher: Ignore };
     const loadRule = async (local: string): Promise<Rule | undefined> => {
       try { return { base: local, matcher: ignore().add(await this.text(path.join(local, '.gitignore'), 32_768)) }; }
@@ -161,15 +174,16 @@ export class Workspace {
       if (rule) inherited.unshift(rule);
       if (parent === '.') break;
     }
-    let examined = 0;
-    const visit = async (local: string, rules: Rule[], depth: number): Promise<void> => {
+    let examined = 0, more = false;
+    let waiting: { local: string; rules: Rule[]; depth: number }[] = [{ local: start.local, rules: inherited, depth: 0 }];
+    const visit = async ({ local, rules, depth }: typeof waiting[number]): Promise<void> => {
       const folder = await this.resolve(local || '.');
       if (!folder.stat?.isDirectory()) return;
       const nextRule = await loadRule(local);
       const active = nextRule ? [...rules, nextRule] : rules;
       const entries = await opendir(folder.location);
       for await (const entry of entries) {
-        if (paths.length >= max || ++examined > 10_000) break;
+        if (++examined > 20_000) { more = true; return; }
         if (entry.isSymbolicLink() || isSecret(entry.name) || skippedFolders.has(entry.name.toLowerCase())) continue;
         const child = path.join(local, entry.name);
         let hidden = false;
@@ -184,30 +198,43 @@ export class Workspace {
           if (!checked.stat || (!entry.isDirectory() && checked.stat.nlink !== 1n)) continue;
         } catch { continue; }
         paths.push({ path: child.split(path.sep).join('/'), kind: entry.isDirectory() ? 'folder' : 'file' });
-        if (recursive && entry.isDirectory() && depth < 10) await visit(child, active, depth + 1);
+        if (recursive && entry.isDirectory()) { if (depth < 10) waiting.push({ local: child, rules: active, depth: depth + 1 }); else more = true; }
       }
     };
-    await visit(start.local, inherited, 0);
-    return paths.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+    // One whole level after the other, so the first large folder can't use up the whole list.
+    while (waiting.length && paths.length <= max && !more) {
+      const level = waiting;
+      waiting = [];
+      for (const folder of level) await visit(folder);
+    }
+    return { items: nearest(paths, max), more: more || paths.length > max || waiting.length > 0 && recursive };
   }
+
+  whole(input: string) { return this.text(input); }
 
   async search(pattern: string, input = '.') {
     const rule = searchRule(pattern);
     const start = await this.resolve(input);
     // A file path searches that one file; a folder path searches what list_files would show.
-    const candidates = start.stat?.isFile()
-      ? [{ path: start.local.split(path.sep).join('/'), kind: 'file' as const }]
-      : await this.list(input, 200, true);
-    const files: { path: string; text: string }[] = [];
-    let size = 0;
-    for (const item of candidates) {
-      if (item.kind !== 'file' || size > 4_000_000) continue;
-      try {
-        const text = await this.text(item.path, 64_000);
-        size += text.length;
-        files.push({ path: item.path, text });
-      } catch { /* Unreadable, oversized and binary files are skipped. */ }
+    const { items, more } = start.stat?.isFile()
+      ? { items: [{ path: start.local.split(path.sep).join('/'), kind: 'file' as const }], more: false }
+      : await this.survey(input, searchLimits.files);
+    const files = items.filter(item => item.kind === 'file' && !neverText.test(item.path));
+    const hits: string[] = [];
+    let searched = 0, unread = 0, total = 0;
+    while (searched < files.length && hits.length < lookLimits.hits && total < searchLimits.total) {
+      const batch: { path: string; text: string }[] = [];
+      for (let size = 0; searched < files.length && size < searchLimits.batch;) {
+        const some = files.slice(searched, searched + 16);
+        searched += some.length;
+        for (const [index, read] of (await Promise.allSettled(some.map(file => this.text(file.path, searchLimits.file)))).entries()) {
+          if (read.status === 'fulfilled') { size += read.value.length; batch.push({ path: some[index].path, text: read.value }); }
+          else if (/reading limit/.test(String(read.reason))) unread++;
+        }
+        if (size >= searchLimits.batch) total += size;
+      }
+      hits.push(...await matchingLines(rule, batch, lookLimits.hits - hits.length));
     }
-    return matchingLines(rule, files);
+    return searchResult(hits, { searched, unread, more: hits.length < lookLimits.hits && (more || searched < files.length) });
   }
 }

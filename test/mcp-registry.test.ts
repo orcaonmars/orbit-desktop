@@ -64,7 +64,7 @@ describe('MCP registry', () => {
     expect(first.config).toBe((await registry.status()).servers[0].config);
     await writeSettings({ echo: { ...echo, args: [...echo.args, 'changed'] } });
     expect((await registry.status()).servers[0].tools).toBeUndefined();
-    await expect(registry.call('echo', 'echo', {}, first.config)).rejects.toThrow('changed');
+    await expect(registry.call('echo', 'echo', {}, first.config, { task: 'task' })).rejects.toThrow('changed');
     expect(await registry.discover()).toEqual([]);
     await expect(registry.check('echo', original.revision)).rejects.toThrow('changed');
     await registry.check('echo');
@@ -82,7 +82,7 @@ describe('MCP registry', () => {
     const { revision } = await registry.check('remote');
     const controller = new AbortController();
     refreshing = () => controller.abort();
-    await expect(registry.call('remote', 'send', {}, revision, controller.signal)).rejects.toThrow();
+    await expect(registry.call('remote', 'send', {}, revision, { task: 'task' }, controller.signal)).rejects.toThrow();
     expect(calls).toEqual([]);
   });
 

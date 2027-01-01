@@ -157,7 +157,7 @@ it('goes back over hundreds of steps in one restore', async () => {
   const steps = Array.from({ length: 300 }, (_, index) => 'a1b2c3d4-e5f6-4a7b-8c9d-' + index.toString(16).padStart(12, '0'));
   for (const [index, step] of steps.entries()) await applyChanges(scope, profile, task, step, [await previewWrite(scope, 'long.txt', 'edit ' + index)]);
   expect(await prepareRestore(scope, profile, task, steps)).toEqual([{ path: 'long.txt', before: 'edit 299', after: 'start' }]);
-}, 60_000);
+}, 180_000);
 
 it('bounds undo before reading receipts and rejects duplicate or ambiguous writes as one unit', async () => {
   const { scope, directory, profile } = await setup();

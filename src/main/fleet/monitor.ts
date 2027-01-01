@@ -144,6 +144,13 @@ export function markStep(name: string, params: object, result: string): StepMark
     ...(name === 'write_file' || name === 'edit_file' ? { wrote: true as const } : {}) };
 }
 
+/** One reply that asked for several steps counts as one, so a wide look around isn't taken for going in circles. */
+export function joinSteps(steps: readonly StepMark[]): StepMark | undefined {
+  if (steps.length < 2) return steps[0];
+  return { call: digest(steps.map(step => step.call).join()), result: digest(steps.map(step => step.result).join()), failed: steps.some(step => step.failed),
+    ...(steps.some(step => step.wrote) ? { wrote: true as const } : {}) };
+}
+
 /** How many past steps the checks below look at. */
 export const stepWindow = 12;
 

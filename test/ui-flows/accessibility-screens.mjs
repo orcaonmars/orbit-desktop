@@ -299,6 +299,20 @@ export const screens = {
   } },
   'fleet, server asks': { route: 'fleet', scene: 'fleet-server', open: async page => { await fleet(page, 'tasks'); await visible(page.getByText('Run a command on devbox')); await unfold(page); } },
   'fleet, agent asks': { route: 'fleet', scene: 'fleet-agent', open: async page => { await fleet(page, 'tasks'); await visible(page.getByText('Gemini CLI wants to run a command')); await unfold(page); } },
+  'fleet, pull requests': { route: 'fleet', scene: 'pulls', open: async page => {
+    await fleet(page, 'pulls'); await button(page, 'Show open pull requests').click(); await visible(page.locator('.github-list').getByText('#14 Add tide times to the map')); await page.locator('.github-work details').evaluate(item => { item.open = true; });
+  } },
+  'fleet, pull requests, fix a check': { route: 'fleet', scene: 'pulls', open: async page => {
+    await fleet(page, 'pulls'); await button(page, 'Show open pull requests').click(); const row = page.locator('.github-list > li').filter({ hasText: '#16' }); await row.locator('summary').click(); await row.getByLabel('Model', { exact: true }).fill('coder'); await row.scrollIntoViewIfNeeded();
+  } },
+  'fleet, pull requests, review a fix': { route: 'fleet', scene: 'pull-fix', open: async page => {
+    await fleet(page, 'pulls'); await button(page, 'Review changes').click(); await visible(page.getByText('src/captions.ts').first()); await page.locator('.github-review details').evaluate(item => { item.open = true; });
+  } },
+  'fleet, pull requests, a list': { route: 'fleet', scene: 'pulls', open: async page => {
+    await fleet(page, 'pulls'); await button(page, 'Show open pull requests').click(); await page.locator('.github-order summary').click();
+    await button(page, 'Add #14 to the list').click(); await button(page, 'Add #12 to the list').click(); await page.getByLabel('Let a model fix failed checks and conflicts').check();
+  } },
+  'fleet, pull requests, a merge to allow': { route: 'fleet', scene: 'pull-ask', open: async page => { await fleet(page, 'pulls'); await visible(page.getByText('Waiting for you to allow the merge')); } },
   'plan a goal': { route: 'fleet', open: async page => { await fleet(page, 'plan'); await unfold(page); } },
   'plan a goal, six at once': { route: 'fleet', scene: 'fleet-roomy', open: async page => {
     await fleet(page, 'plan'); await page.locator('#plan-goal').fill('Organize the museum guide'); await button(page, 'Choose folder').click();

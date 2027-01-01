@@ -130,6 +130,9 @@ export type Request =
   | { id: number; type: 'step.decide'; task: string; step: string; approve: boolean; note?: string; confirmRisk?: boolean }
   | { id: number; type: 'task.stop'; task: string }
   | { id: number; type: 'settings.proposal.get' }
+  | { id: number; type: 'fleet.pulls.get' }
+  | { id: number; type: 'fleet.pulls.review'; work: string }
+  | { id: number; type: 'fleet.pulls.allow'; work: string; review: string }
   | { id: number; type: 'settings.proposal.decide'; proposal: string; approve: boolean; confirmRisk?: boolean }
   | { id: number; type: 'fleet.list' }
   | { id: number; type: 'fleet.lead.timeline' }
@@ -379,6 +382,12 @@ export function parseRequest(raw: Buffer, fixtureLeadTimeline = false): Request 
     case 'fleet.control': {
       if (input.action !== 'pause' && input.action !== 'resume' && input.action !== 'stop') throw new ProtocolError('bad-request', 'Choose pause, resume or stop.');
       return { ...base, type: 'fleet.control', task: id(input.task, 'task'), action: input.action };
+    }
+    case 'fleet.pulls.get': case 'fleet.pulls.review': case 'fleet.pulls.allow': {
+      const fields = input.type === 'fleet.pulls.get' ? [] : input.type === 'fleet.pulls.review' ? ['work'] : ['work', 'review'];
+      if (Object.keys(input).some(key => !['id', 'type', ...fields].includes(key))) throw new ProtocolError('bad-request', 'This request takes no other fields.');
+      if (input.type === 'fleet.pulls.get') return { ...base, type: input.type };
+      return input.type === 'fleet.pulls.review' ? { ...base, type: input.type, work: id(input.work, 'work') } : { ...base, type: 'fleet.pulls.allow', work: id(input.work, 'work'), review: id(input.review, 'review') };
     }
     case 'settings.proposal.get':
       if (Object.keys(input).some(key => key !== 'id' && key !== 'type')) throw new ProtocolError('bad-request', 'This request takes no other fields.');

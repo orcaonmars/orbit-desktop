@@ -190,7 +190,7 @@ describe('MCP registry with HTTP servers', () => {
     return dir;
   }
 
-  it('checks and calls an HTTP server with a fresh session each time, without showing header values', async () => {
+  it('checks an HTTP server in a session of its own and keeps one for the calls of a task, without showing header values', async () => {
     const server = await fixture({ style: 'sse', sessions: true, requireHeader: ['Authorization', 'Bearer test-token'] });
     const dir = await settings({ remote: { type: 'http', url: server.url + '?key=hidden', headers: { Authorization: 'Bearer test-token' } } });
     const registry = new McpRegistry(dir);
@@ -199,10 +199,14 @@ describe('MCP registry with HTTP servers', () => {
     expect(JSON.stringify(status)).not.toMatch(/test-token|hidden/);
     const checked = await registry.check('remote', status.servers[0].revision);
     expect(checked.tools).toEqual(['echo', 'shout']);
-    const result = await registry.call('remote', 'echo', { text: 'over http' }, checked.revision);
+    const result = await registry.call('remote', 'echo', { text: 'over http' }, checked.revision, { task: 'task' });
     expect(result).toEqual({ text: 'over http', isError: false });
+    await registry.call('remote', 'echo', { text: 'again' }, checked.revision, { task: 'task' });
     expect(server.sessions).toEqual(['session-1', 'session-2']);
-    await until(() => server.requests.filter(request => request.method === 'DELETE').length === 2);
+    const closed = () => server.requests.filter(request => request.method === 'DELETE').length;
+    await until(() => closed() === 1);
+    registry.endTask('task');
+    await until(() => closed() === 2);
   });
 
   it('keeps the failure of an HTTP server for the owner to see', async () => {

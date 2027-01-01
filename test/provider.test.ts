@@ -167,6 +167,9 @@ it.each(['reasoning_content', 'reasoning'])('streams %s separately from the answ
   expect(answer).toEqual(['Answer']);
 });
 
+const tooLongChat = 'This chat is too long for the model at Mock. Summarize it or choose a model with more room.';
+const noToolsModel = 'The model at Mock can’t use tools. Choose another or use Text block fallback in Settings > Models.';
+
 it.each([
   [undefined, '', "Can’t reach Mock. Make sure it’s running, then try again."],
   [409, 'no models loaded', 'Mock is running, but no model is loaded. Load one, then try again.'],
@@ -178,6 +181,14 @@ it.each([
     "Mock turned down the API key. Check it in Settings > Models."],
   [400, '{"error":{"message":"API key not valid. Please pass a valid API key."}}', "Mock turned down the API key. Check it in Settings > Models."],
   [400, '{"error":{"message":"The api_key field is optional for this model."}}', "Mock rejected the request. Check the model in Settings > Models."],
+  [400, "This model's maximum context length is 8192 tokens. However, your messages resulted in 9001 tokens.", tooLongChat],
+  [400, '{"error":{"message":"prompt is too long: 210000 tokens > 200000 maximum"}}', tooLongChat],
+  [400, '{"error":"the request exceeds the available context size, try increasing it"}', tooLongChat],
+  [413, '{"error":{"message":"file too large"}}', 'Mock rejected the request. Check the model in Settings > Models.'],
+  [400, '{"error":"registry.ollama.ai/library/gemma:2b does not support tools"}', noToolsModel],
+  [404, '{"error":{"message":"No endpoints found that support tool use."}}', noToolsModel],
+  [404, '{"error":{"message":"No endpoints found that support image input"}}', noImagesMessage],
+  [400, '{"error":{"message":"Invalid value for tools[0].name"}}', 'Mock rejected the request. Check the model in Settings > Models.'],
 ])('explains provider failures without reflecting the response', (status, detail, message) => {
   expect(providerError('Mock', status, detail)).toBe(message);
 });
@@ -245,4 +256,13 @@ it('accepts finish_reason followed by EOF and rejects unreadable output without 
   expect(await streamChat(connection, undefined, [], AbortSignal.timeout(1000), () => {})).toMatchObject({ content: 'Finished' });
   await expect(streamChat(connection, undefined, [], AbortSignal.timeout(1000), () => {}))
     .rejects.toThrow("The model sent a reply Orbit couldn’t read. Check the server and try again.");
+});
+
+it('offers every model of a service with a long list', async () => {
+  const data = Array.from({ length: 450 }, (_, index) => ({ id: 'maker/model-' + index }));
+  const connection = await endpoint((_request, response) => {
+    response.setHeader('Content-Type', 'application/json');
+    response.end(JSON.stringify({ data }));
+  });
+  expect(await listModels(connection)).toHaveLength(450);
 });

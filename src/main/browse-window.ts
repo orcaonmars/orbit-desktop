@@ -1,21 +1,33 @@
 import { randomUUID } from 'node:crypto';
-import { lookup } from 'node:dns/promises';
 import { BrowserWindow, session } from 'electron';
 import { BrowserPreview, frameLimit } from './browser-vision';
-import { actionProblem, allowsTabImage, browseLimits, controlKey, checkBrowseUrl, dateFieldFormats, isPrivateAddress, matchOption, type BrowserAction, type PageControl, type PageRead } from './browse';
+import { actionProblem, allowsTabImage, browseLimits, controlKey, checkBrowseUrl, dateFieldFormats, matchOption, type BrowserAction, type PageControl, type PageRead } from './browse';
+import { checkSite, NoSuchSite, type SiteLookup } from './site-address';
 
 /**
  * For the browser's end-to-end test only: answer name lookups and serve a made-up public site from memory, so the test
  * never reaches the network. Nothing in the app sets these, and every guard still runs on the addresses they return.
  */
-export const browseTestHooks: { lookup?: (host: string) => Promise<{ address: string }[]>; prepare?: (session: Electron.Session) => void } = {};
+export const browseTestHooks: SiteLookup & { prepare?: (session: Electron.Session) => void } = {};
 
-/** Fails when a site name resolves to this computer or the local network, so a public name can't point inward. */
-async function checkHost(url: string) {
-  const host = new URL(url).hostname.replace(/^\[|\]$/g, '');
-  const addresses = await (browseTestHooks.lookup ? browseTestHooks.lookup(host) : lookup(host, { all: true, verbatim: true })).catch(() => { throw new Error('Orbit could not find that site.'); });
-  if (!addresses.length || addresses.some(entry => isPrivateAddress(entry.address))) {
-    throw new Error('Orbit does not open pages on this computer or your local network.');
+const checkHost = (url: string) => checkSite(url, browseTestHooks);
+
+const checkedFor = 60_000;
+/**
+ * The same check for everything a page loads or moves to. Each site is looked up once a minute. A name this PC can't find
+ * is left to the browser, which may reach it through a proxy.
+ */
+class SiteChecks {
+  readonly #known = new Map<string, { at: number; allowed: Promise<boolean> }>();
+
+  allows(url: string) {
+    const { origin } = new URL(url);
+    const known = this.#known.get(origin);
+    if (known && Date.now() - known.at < checkedFor) return known.allowed;
+    if (this.#known.size >= 500) this.#known.clear();
+    const allowed = checkHost(url).then(() => true, error => error instanceof NoSuchSite);
+    this.#known.set(origin, { at: Date.now(), allowed });
+    return allowed;
   }
 }
 
@@ -144,6 +156,7 @@ class TaskBrowser {
   closed = false;
   // Requests in flight for each tab, so a click that loads results in the background is waited for like a page load.
   readonly #pending = new Map<number, Set<number>>();
+  readonly #sites = new SiteChecks();
   #idle?: NodeJS.Timeout;
 
   constructor(private readonly onClose: () => void) {
@@ -152,19 +165,23 @@ class TaskBrowser {
     this.profile.setPermissionCheckHandler(() => false);
     this.profile.setDevicePermissionHandler(() => false);
     this.profile.on('will-download', event => event.preventDefault());
+    const done = (details: { id: number; webContentsId?: number }) => { if (details.webContentsId !== undefined) this.#pending.get(details.webContentsId)?.delete(details.id); };
     this.profile.webRequest.onBeforeRequest((details, decide) => {
       const inline = details.url.startsWith('data:') || details.url.startsWith('blob:');
       const allowed = inline || (details.resourceType === 'image'
         ? allowsTabImage(details, this.tabs.some(tab => tab.owns(details.webContents)))
         : !('error' in checkBrowseUrl(details.url)));
-      if (allowed && !details.url.startsWith('data:') && !details.url.startsWith('blob:') && details.webContentsId !== undefined) {
+      if (!allowed || inline) { decide({ cancel: !allowed }); return; }
+      if (details.webContentsId !== undefined) {
         const pending = this.#pending.get(details.webContentsId) ?? new Set();
         pending.add(details.id);
         this.#pending.set(details.webContentsId, pending);
       }
-      decide({ cancel: !allowed });
+      void this.#sites.allows(details.url).then(open => {
+        if (!open) done(details);
+        decide({ cancel: !open });
+      });
     });
-    const done = (details: { id: number; webContentsId?: number }) => { if (details.webContentsId !== undefined) this.#pending.get(details.webContentsId)?.delete(details.id); };
     this.profile.webRequest.onCompleted(done);
     this.profile.webRequest.onErrorOccurred(done);
     browseTestHooks.prepare?.(this.profile);

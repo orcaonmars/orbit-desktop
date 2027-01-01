@@ -24,9 +24,9 @@ export const copiesFolder = (userData: string) => join(userData, 'worktrees');
 /**
  * Gives a fleet task its own checkout: a git worktree on a new branch, started from the folder's
  * last commit, so tasks running side by side never edit the same files. Uncommitted work in the
- * original folder stays there.
+ * original folder stays there. `start` is another commit to begin from, which the repository must already have.
  */
-export async function createWorktree(source: string, userData: string, taskId: string, title: string, git = gitIn) {
+export async function createWorktree(source: string, userData: string, taskId: string, title: string, git = gitIn, start = 'HEAD') {
   const inSource = git(source);
   let top: string, prefix: string;
   try {
@@ -45,7 +45,7 @@ export async function createWorktree(source: string, userData: string, taskId: s
   await mkdir(parent, { recursive: true });
   const root = join(parent, taskId.slice(0, 8));
   const branch = branchFor(title, taskId);
-  await git(top)(['worktree', 'add', '--quiet', '-b', branch, root, 'HEAD'], { timeout: 120_000 });
+  await git(top)(['worktree', 'add', '--quiet', '-b', branch, root, start], { timeout: 120_000 });
   const worktree: FleetWorktree = { root, branch, source };
   // The last commit can have a link where the owner now has a folder.
   const link = await linkOnTheWay(root, [prefix]);

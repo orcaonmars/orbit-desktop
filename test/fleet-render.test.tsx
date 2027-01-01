@@ -385,10 +385,10 @@ describe('fleet totals', () => {
     expect(html).not.toContain('Loading tasks…');
   });
 
-  it('is a list of four tabs, with New task as the one main button', () => {
+  it('is a list of five tabs, with New task as the one main button', () => {
     const html = render({ snapshot: snapshot(), section: 'plan' });
     expect([...html.matchAll(/role="tab" id="fleet-tab-(\w+)"[^>]*>([^<]*)</g)].map(match => [match[1], match[2]])).toEqual([
-      ['tasks', 'Tasks'], ['lead', 'Lead'], ['plan', 'Plan'], ['schedules', 'Schedules']]);
+      ['tasks', 'Tasks'], ['lead', 'Lead'], ['plan', 'Plan'], ['schedules', 'Schedules'], ['pulls', 'Pull requests']]);
     expect(html).toContain('data-fleet="plan" aria-selected="true" aria-controls="fleet-panel" tabindex="0"');
     expect(count(html, 'aria-selected="true"')).toBe(1);
     expect(count(html, 'tabindex="0"')).toBe(1);
