@@ -34,7 +34,7 @@ import { markStep } from '../src/main/fleet/monitor';
 import type { CheckRunner } from '../src/main/fleet/lead-check';
 import { noteOllama } from '../src/main/ollama-cloud';
 import { leadFacts, type LeadFacts } from '../src/main/fleet/lead-models';
-import { leadRef } from '../src/main/fleet/lead-git';
+import { earlierChange, leadRef } from '../src/main/fleet/lead-git';
 import { Workspace } from '../src/main/workspace';
 import { LeadEngine, parseSaved, type LeadMessage, type LeadReply } from '../src/main/fleet/lead-engine';
 import { HttpStatusError } from '../src/main/provider';
@@ -3679,10 +3679,11 @@ async function clashing(work: Work = async request => write(request, 'notes.md',
 }
 
 it('has a worker redo only the files the owner changed too, on top of the ownerâ€™s version', async () => {
-  const goals: string[] = [];
+  const goals: string[] = [], given: (string | undefined)[] = [];
   let seen = '';
   const env = await clashing(async request => {
     goals.push(request.task.goal);
+    given.push(request.task.reference);
     const file = join(request.task.workspace!, 'notes.md'), before = await readFile(file, 'utf8');
     if (goals.length > 2) seen = before;
     await writeFile(file, before + request.task.title + '\n');
@@ -3693,7 +3694,12 @@ it('has a worker redo only the files the owner changed too, on top of the ownerâ
   await phase(env, 'ready');
   expect(goals).toHaveLength(3);
   expect(seen).toBe('owner line\n');
-  expect(goals[2]).toContain('+Add the receipt column');
+  expect(goals[2]).toContain('The earlier change comes with this task');
+  expect(goals[2]).not.toContain('too long');
+  expect([given[0], given[1]]).toEqual([undefined, undefined]);
+  expect(given[2]).toContain('+Add the receipt column');
+  // The reviewer compares the new work with it.
+  expect(env.asked.some(messages => messages[1].content.includes('comes with this task') && messages[1].content.includes('+Add the receipt column'))).toBe(true);
   expect(goals[2]).not.toContain('The owner checked it and wants a change');
   expect(env.run()).not.toHaveProperty('clash');
   expect(env.run()).toMatchObject({ commit: owner, branch, tasks: [{ state: 'done', paths: ['src/notes.md'] }, { state: 'done' }] });
@@ -3706,6 +3712,45 @@ it('has a worker redo only the files the owner changed too, on top of the ownerâ
   expect(await readFile(join(root, 'src', 'notes.md'), 'utf8')).toBe('owner line\nAdd the receipt column\n');
   expect(await readFile(join(root, 'test', 'notes.md'), 'utf8')).toContain('Cover the receipt column');
   expect(git('status', '--porcelain')).toBe('');
+}, 120_000);
+
+it('gives a worker much of a long earlier change, and names what was cut', async () => {
+  const requests: { goal: string; reference?: string }[] = [];
+  const long = Array.from({ length: 400 }, (_, line) => 'Receipt line ' + line).join('\n') + '\n';
+  const env = await clashing(async request => {
+    requests.push(request.task);
+    await write(request, 'notes.md', request.task.title + '\n' + (requests.length > 2 ? '' : long));
+  });
+  await env.engine.update('owner');
+  await phase(env, 'ready');
+  expect(requests[2].reference).toContain('+Receipt line 399');
+  expect(requests[2].goal).not.toContain('too long');
+
+  const from = env.run().commit, to = env.run().candidate!;
+  const whole = await earlierChange(root, from, to, ['src/notes.md', 'test/notes.md'], 100_000);
+  expect(whole.cut).toEqual([]);
+  expect(whole.text).toMatch(/src\/notes\.md[^]*test\/notes\.md/);
+  const some = await earlierChange(root, from, to, ['src/notes.md', 'test/notes.md'], 60);
+  expect(some.cut).toEqual(['src/notes.md', 'test/notes.md']);
+  expect(some.text).toContain('[Diff shortened]');
+}, 120_000);
+
+it('says what is missing when redoing a part is stopped, and redoes it on another try', async () => {
+  let hang = false;
+  const env = await clashing(async request => {
+    if (hang) await new Promise(done => request.signal?.addEventListener('abort', done, { once: true }));
+    await write(request, 'notes.md', request.task.title + '\n');
+  });
+  hang = true;
+  await env.engine.update('owner');
+  await until(() => states(env)[0] === 'running');
+  await env.engine.stop('owner');
+  expect(env.run()).toMatchObject({ phase: 'ready', canRetry: true, problem: expect.stringContaining('before task 1 was redone on your version') });
+  hang = false;
+  await env.engine.retry(undefined, 'owner');
+  await phase(env, 'ready');
+  expect(states(env)).toEqual(['done', 'done']);
+  expect(env.run().problem).toBeUndefined();
 }, 120_000);
 
 it('says which part is missing when redoing it fails, and redoes it on another try', async () => {

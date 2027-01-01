@@ -126,6 +126,19 @@ export async function patchText(folder: string, from: string, to: string, limit:
   return text.length > limit ? text.slice(0, limit) + '\n[Diff shortened]' : text;
 }
 
+/** What a change did to these files, whole files first come, first served. `cut` names the ones that are shortened or left out. */
+export async function earlierChange(folder: string, from: string, to: string, paths: string[], limit: number) {
+  const parts: string[] = [], cut: string[] = [];
+  let left = limit;
+  for (const path of paths) {
+    const text = left > 0 ? await patchText(folder, from, to, left, [path]) : '';
+    if (!text || text.length > left) cut.push(path);
+    if (text) parts.push(text);
+    left -= text.length;
+  }
+  return { text: parts.join('\n'), cut };
+}
+
 /** Files first, so Git only has to forget the copy. If that fails, Git isn't asked to go on with it. */
 export async function removeCopy(folder: string, root: string) {
   await removeFolder(root).then(() => projectGit(folder)(['worktree', 'remove', '--force', root])).catch(() => undefined);

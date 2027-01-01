@@ -23,7 +23,7 @@ import { checkoutSize, freeSpace, projectProblem, spaceProblem, spaceReserve } f
 import { LeadScores } from './lead-scores';
 import { aboutProject, readPart, readSet, sameProject, type LeadProject, type LeadSet } from './lead-set';
 import { checkFiles, checkOutput, openCheckCopy, readChecks, removeCheckCopy, runChecks, suggestChecks, type CheckRunner } from './lead-check';
-import { branchOpen, changedPaths, clashes, commitChanges, dropRef, fileChanges, fileLine, fastForward, leadBranch, leadFolders, leadRef, moveRef, openPinned, patchText, carryOver, prepareApply, SharedFiles, readRef, removeCopy,
+import { branchOpen, changedPaths, clashes, commitChanges, dropRef, fileChanges, fileLine, fastForward, leadBranch, leadFolders, leadRef, moveRef, openPinned, patchText, earlierChange, carryOver, prepareApply, SharedFiles, readRef, removeCopy,
   stackCommit, treeOf, type PreparedApply } from './lead-git';
 import { listIssues, plainLine, readIssue } from './github';
 import { preparePull, publishPull, type PreparedPull } from './lead-pull';
@@ -124,6 +124,8 @@ interface LeadTask {
   outdatedBy?: number;
   /** Its change is being redone on top of the owner's newer version. These are the files it had changed. `fix` says what to redo. */
   redo?: string[];
+  /** What it had changed in the files that clash, for the worker and the reviewer. */
+  earlier?: string;
   /** Guidance this task's worker can't take yet, for example while it waits for an answer. The next worker reads it with its task. */
   tell?: string[];
 }
@@ -210,6 +212,8 @@ const takeOver = 'Another worker started this task in the same copy. Check the f
 /** Saved before a worker exists. A run without it for its worker was saved by an older version, and its cost stays unknown. */
 const nothingSent = (worker: string): LeadTask['bill'] => ({ worker, micros: 0, ms: 0, sure: true });
 const paidText = ({ paid }: LeadUnfinished) => !paid ? '' : ', ' + (paid.micros ? 'US$' + leadSpentUp(paid.micros) + (paid.unknown ? ' and an unknown part' : '') : 'cost unknown');
+/** How much of its earlier change a worker gets when it redoes it, in characters. A model on this PC has to have room for it too. */
+const earlierLimit = 16_000;
 const ownerWants = ({ fix, redo }: LeadTask) => redo ? fix! : 'This part was already finished and is in the files. The owner checked it and wants a change. Do only that and keep the rest as it is:\n' + fix;
 const terminal = (state: LeadTaskState) => state === 'done' || state === 'unchanged' || state === 'failed' || state === 'skipped';
 /** One of the plan's own tasks, not another model's version of one. */
@@ -1308,6 +1312,7 @@ export class LeadEngine {
     run.revision = undefined;
     if (phase === 'failed') this.#log(run, 'orbit', 'run-failed', undefined, problem);
     if (this.#run === run) this.#controller.abort(new Error('This run ended.'));
+    const undone = run.tasks.flatMap((task, index) => task.redo && !terminal(task.state) ? [index + 1] : []);
     for (const task of run.tasks) {
       this.#release(run, task);
       this.#stopWorker(task);
@@ -1323,6 +1328,7 @@ export class LeadEngine {
     if (run.back) {
       delete run.back;
       run.phase = 'ready';
+      if (undone.length) run.problem ??= 'Stopped before task ' + undone.join(', ') + ' was redone on your version. Its change to the files you also changed is missing from this result.';
     }
     // Every task was over and only the last review was missing. The result is as finished without it.
     if (run.whole?.state === 'asked') {
@@ -1485,11 +1491,14 @@ export class LeadEngine {
         if (!number) throw new Error('No task in this run changed ' + path + '. Merge the candidate branch yourself, or start a new run.');
         redo.set(number, [...redo.get(number) ?? [], path]);
       }
-      const fixes = new Map<number, string>();
+      const fixes = new Map<number, string>(), earlier = new Map<number, string>();
       for (const [number, paths] of redo) {
+        const was = await earlierChange(folder, pin.commit, tip, paths, earlierLimit);
+        earlier.set(number, was.text);
         fixes.set(number, ['This part was finished before, but the owner has since changed the same files: ' + paths.join(', ').slice(0, 600) + '. These files are now as the owner has them, without this part\'s change.',
           'Make this part\'s change to them again on top of what is there, and keep everything the owner changed. Leave other files as they are, unless they no longer fit.',
-          'The earlier change, as information only:\n' + await patchText(folder, pin.commit, tip, 1800, paths)].join('\n').slice(0, 3000));
+          'The earlier change comes with this task as project text.',
+          ...(was.cut.length ? ['It was too long to include in full. It is cut short or missing for: ' + was.cut.join(', ').slice(0, 600) + '. Work out that part from the task.'] : [])].join('\n'));
       }
       const next = await carryOver(pin, shared.from, tip, 'Take in the newer branch', shared.paths);
       if (this.#at('ready') !== run || run.tip !== tip) throw new Error('This run changed. Review it again.');
@@ -1507,7 +1516,7 @@ export class LeadEngine {
       for (const [number, fix] of fixes) {
         const task = run.tasks[number - 1];
         Object.assign(task, { state: 'waiting', failures: 0, conflicts: 0, fixes: 0, trips: undefined, note: undefined, race: undefined, carry: undefined, kept: undefined, verdict: undefined, tell: undefined,
-          fix, redo: task.paths ?? [] });
+          fix, redo: task.paths ?? [], earlier: earlier.get(number) || undefined });
       }
       this.#controller = new AbortController();
       this.#log(run, by, 'updated', undefined, shared.from.slice(0, 12) + ' ' + shared.paths.slice(0, 10).join(', '));
@@ -1546,7 +1555,7 @@ export class LeadEngine {
     this.#review = undefined;
     run.shown = run.tip;
     run.again = { task: number as number, state: task.state, paths: task.paths ?? [] };
-    Object.assign(task, { state: 'waiting', failures: 0, conflicts: 0, fixes: 0, trips: undefined, note: undefined, race: undefined, carry: undefined, redo: undefined,
+    Object.assign(task, { state: 'waiting', failures: 0, conflicts: 0, fixes: 0, trips: undefined, note: undefined, race: undefined, carry: undefined, redo: undefined, earlier: undefined,
       fix: [asked, step && 'The command ' + step.command.slice(0, 200) + ' failed. The end of its output, as information only:\n' + (step.output ?? '').slice(-1800)].filter(Boolean).join('\n') });
     run.problem = undefined;
     run.phase = 'running';
@@ -2225,6 +2234,7 @@ export class LeadEngine {
       group: { id: run.id, number, total: run.tasks.length, scope: task.scope, source: run.pin.folder, commit: task.base!, lead: true, ...(scout ? { readOnly: true as const } : {}) },
       title: task.name,
       goal: goals.find(text => text.length <= fleetLimits.maxGoalLength) ?? goals.at(-1)!,
+      ...(task.earlier ? { reference: 'The earlier change:\n' + task.earlier } : {}),
       workspace: workspace.directory, workspaceId: workspace.id, autonomy: 'auto',
       provider, model, ...(effort ? { effort } : {}), maxTurns: run.turns, budgetHours: run.minutes / 60,
       // Fleet runs no lead worker without a cap. A model on this PC never spends any of it.
@@ -2515,7 +2525,7 @@ export class LeadEngine {
   async #judge(run: LeadRun, task: LeadTask, number: number, patch: string): Promise<{ verdict?: Verdict; sent: boolean }> {
     const other = reviewerFor(run.lead, run.models, run.models[task.model]);
     try {
-      const verdict = readVerdict(await this.#ask(run, 'review', number, reviewPrompt({ goal: goalOf(run, run.about, task.race ?? number), task: task.name, folder: task.scope, fix: task.fix, done: task.done, patch }), other));
+      const verdict = readVerdict(await this.#ask(run, 'review', number, reviewPrompt({ goal: goalOf(run, run.about, task.race ?? number), task: task.name, folder: task.scope, fix: task.fix && [task.fix, task.earlier].filter(Boolean).join('\n'), done: task.done, patch }), other));
       if (!verdict || run.models.length < 2) return { verdict, sent: true };
       return { verdict: { ...verdict, reason: (other ? 'Checked by ' + leadModelName(other, run.models) : 'Checked by the same model family') + '. ' + verdict.reason }, sent: true };
     } catch (error) { return { sent: !(error instanceof Unsent) }; }
@@ -2647,7 +2657,7 @@ export class LeadEngine {
       if (!task.redo || !passed(task.state)) continue;
       if (task.state === 'done') this.#outdate(run, index + 1);
       task.paths = [...new Set([...task.redo, ...task.paths ?? []])].slice(0, 50);
-      task.redo = task.fix = undefined;
+      task.redo = task.fix = task.earlier = undefined;
     }
     await this.#judgeWhole(run);
     if (!this.#live(run)) return;
@@ -2939,6 +2949,7 @@ function readRun(value: unknown): LeadRun | undefined {
     if (!lines(task.left)) delete task.left;
     if (!lines(task.tell)) delete task.tell;
     if (!(Array.isArray(task.redo) && task.redo.length <= 50 && task.redo.every(text) && task.fix)) delete task.redo;
+    if (!task.redo || typeof task.earlier !== 'string' || task.earlier.length > fleetLimits.maxReference) delete task.earlier;
     if (!lines(task.carry?.notes) || !optional(task.carry?.fix, item => item === true)) delete task.carry;
   }
   if (!run.approval || !leadActors.includes(run.approval.by) || !whole(run.approval.at)) delete run.approval;
