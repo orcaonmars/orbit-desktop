@@ -2,7 +2,7 @@ import { savedNeverRun } from '../never-run';
 import { readBookmark } from './reply-journal';
 import { mayBeBilled } from './provider';
 import { maxRelayTargets, relayLogKept, relayReasonNames, relayRoute, type RelaySwitch } from '../relay';
-import { savedSpent } from './relay-spend';
+import { spentAtStart } from './relay-spend';
 import { editCounts, editFolders } from '../access';
 import { folderTrusts, trustedBefore } from './folder-trust';
 import { fontsFor, optionsFor } from '../preferences';
@@ -200,7 +200,7 @@ export function decodeHistory(raw: string): DecodedHistory {
   if (Object.hasOwn(parsed, 'relayLog')) data.relayLog = Array.isArray(parsed.relayLog) ? parsed.relayLog.filter((item): item is RelaySwitch => object(item) &&
     number(item.at) && relayReasonNames.includes(item.reason as RelaySwitch['reason']) &&
     [item.from, item.to, item.model].every(value => typeof value === 'string' && value.length <= 256 && !/[\p{Cc}\p{Cf}]/u.test(value))).slice(0, relayLogKept) : [];
-  if (Object.hasOwn(parsed, 'relaySpent')) data.relaySpent = savedSpent(parsed.relaySpent);
+  if (Object.hasOwn(parsed, 'relaySpent')) data.relaySpent = spentAtStart(parsed.relaySpent);
   // Prompt titles and persona names are their stable identities in every released desktop schema.
   data.prompts = list('prompts', item => id(item.title) && typeof item.text === 'string') as AppData['prompts'];
   data.personas = list('personas', item => id(item.name) && textFields(item, ['instructions', 'tagline', 'greeting'])

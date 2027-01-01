@@ -6,7 +6,7 @@ import { respond } from '../src/main/index';
 import { streamChat } from '../src/main/provider';
 import type { RelayAccess } from '../src/main/relay-chat';
 import { RelayCooldowns, RelayTurn, switchReason } from '../src/main/relay-policy';
-import { localDay, RelaySpend, replyUsd } from '../src/main/relay-spend';
+import { localDay, RelaySpend, replyUsd, spentAtStart } from '../src/main/relay-spend';
 import { defaultReplyStyle } from '../src/main/system-prompt';
 
 vi.mock('electron', () => ({
@@ -124,6 +124,20 @@ describe('the day’s amount', () => {
     now += 2 * 3_600_000;
     expect(saved?.day).toBe('2026-06-01');
     expect([spend.today, spend.affords(1, 1)]).toEqual([0, true]);
+  });
+
+  it('counts the request of a reply that a crash cut off', () => {
+    let saved: RelaySpent | undefined = { day: '2026-06-01', usd: 0.25 };
+    const now = new Date(2026, 5, 1, 12, 0).getTime();
+    const spend = new RelaySpend(() => saved, value => { saved = value; }, () => now);
+    const first = spend.reserve(5, 10_000)!, second = spend.reserve(5, 5_000)!;
+    expect(saved).toEqual({ day: '2026-06-01', usd: 0.25, held: expect.closeTo(0.3) });
+    // Orbit closes here. What is read from the file counts both requests.
+    const again = decodeHistory(JSON.stringify({ relaySpent: saved })).data.relaySpent;
+    expect(again).toEqual({ day: '2026-06-01', usd: expect.closeTo(0.55) });
+    first(0.02); second(0);
+    expect(saved).toEqual({ day: '2026-06-01', usd: 0.27 });
+    for (const held of [-1, NaN, '2', null]) expect(spentAtStart({ day: '2026-06-01', usd: 1, held })).toEqual({ day: '2026-06-01', usd: 1 });
   });
 
   it('does not start again when the date moves back, as on a flight west', () => {
