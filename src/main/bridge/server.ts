@@ -1,5 +1,6 @@
 import { phoneJson, phoneText } from './privacy';
 import { SettingsRefusal, type SettingsBridge } from './settings';
+import { noteKnock } from './reachability';
 import { FileReviews, shareableName, type ReviewFiles } from './files';
 import type { ChatBridge } from './chats';
 import type { ModelBridge } from './models';
@@ -225,7 +226,7 @@ export class DeskBridge {
     if (change.models === false) for (const session of this.#sessions) {
       const run = session.model?.run;
       this.stopModel(session);
-      if (run) this.tellModel(session, run, { error: modelsOff });
+      if (run) this.tellModel(session, run, { error: modelsOff, reason: 'turned-off' });
     }
     if (change.tailnet === false) for (const session of this.#sessions) if (reachOf(session.address) === 'tailnet') session.socket.destroy();
     if (restart) await this.close();
@@ -441,6 +442,7 @@ export class DeskBridge {
     if (session.handshake) throw new Error('Unexpected handshake frame.');
     const handshake = session.handshake = new HandshakeState({ initiator: false, prologue, s: this.options.identity });
     const payload = parseJson(handshake.readMessageOne(message));
+    noteKnock(this.now());
     const phoneKey = handshake.remoteStatic!;
     const name = typeof payload.device === 'string' ? payload.device.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 60) : '';
     let device = this.#config.devices.find(item => item.key === phoneKey.toString('base64url'));

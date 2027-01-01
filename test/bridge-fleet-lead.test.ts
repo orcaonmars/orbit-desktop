@@ -383,7 +383,9 @@ it('offers the shared projects with the models chosen on the PC, newest first an
   expect(view.projects.map(item => item.name)).toEqual(['Later', 'Receipts', 'Untouched']);
   expect(view.projects[0].use).toEqual({ lead: { provider: 'LM Studio', model: 'local', local: true }, workers: [{ provider: 'LM Studio', model: 'local', local: true }], preset: 'balanced', paid: false });
   expect(view.projects[1]).toMatchObject({ folder: shared, use: { paid: true, preset: 'cheapest', workers: [{ provider: 'Ollama', model: 'qwen3', local: true }, { provider: 'OpenAI', model: 'gpt-5-mini', effort: 'high' }] } });
-  expect(view.projects[2]).toEqual({ folder: expect.any(String), name: 'Untouched' });
+  // Nobody chose models for this one yet, so it starts with the newest choice and says so.
+  expect(view.projects[2]).toMatchObject({ name: 'Untouched', choice: view.projects[0].choice, use: { ...view.projects[0].use, defaults: true } });
+  expect(view.projects[0].use).not.toHaveProperty('defaults');
   expect(view).not.toHaveProperty('last');
   for (const hidden of ['Private', JSON.stringify(data).slice(1, -1)]) expect(JSON.stringify(view)).not.toContain(hidden);
 });
@@ -394,6 +396,24 @@ it('starts dictated words as one goal with exactly the models and cap that were 
   run = { ...run!, phase: 'applied', revision: undefined };
   expect(await begin({ goal: '  Add a total\nto  the receipt ' })).toEqual({ run: 'run-2' });
   expect(starts.at(-1)).toEqual({ cleared: 'run-1', current: true, input: { provider: 'openai', model: 'gpt-5-mini', models: chosen.models, preset: 'cheapest', maxOutputUsd: 5, goal: 'Add a total to the receipt', folder, capUsd: 2 } });
+});
+
+it('starts a first goal in a project with the default models it showed, and never with others', async () => {
+  await hello();
+  startable();
+  run = undefined;
+  picks = {};
+  expect((await offer()).projects).toEqual([{ folder: shared, name: 'Receipts' }]);
+  await expect(begin({ choice: 'any' })).rejects.toThrow('on the PC first');
+  picks = { [join(data, 'Private')]: chosen };
+  const { choice, use } = (await offer()).projects[0];
+  expect(use).toMatchObject({ defaults: true, paid: true, preset: 'cheapest' });
+  picks = { ...picks, [join(data, 'Other')]: { ...chosen, model: 'gpt-5' } };
+  await expect(begin({ choice })).rejects.toThrow('models for this project changed');
+  await expect(begin({ capUsd: undefined })).rejects.toThrow();
+  expect(starts).toEqual([]);
+  await begin();
+  expect(starts).toMatchObject([{ input: { model: 'gpt-5', models: chosen.models, folder, capUsd: 2 } }]);
 });
 
 it('refuses a new goal when the models, the folder or the goal text are not what they should be', async () => {
