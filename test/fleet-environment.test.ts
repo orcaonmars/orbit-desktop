@@ -135,6 +135,12 @@ describe('preparing a copy', () => {
     expect(ran).toEqual([]);
   });
 
+  it.each(['setup', 'services'] as const)('revalidates saved %s with the same single-command rules before running it', async kind => {
+    const environments = make(environment({ [kind]: ['first; second'] }));
+    await expect(environments.ready(taskOf(), signal(), () => {})).rejects.toThrow(PrepareError);
+    expect(ran).toEqual([]);
+  });
+
   it('checks a saved command again before it starts', async () => {
     const environments = make(environment({ setup: ['Remove-Item -Recurse -Force C:\\'] }));
     await expect(environments.ready(taskOf(), signal(), () => {})).rejects.toThrow(PrepareError);
