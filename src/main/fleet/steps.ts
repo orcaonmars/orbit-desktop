@@ -1,7 +1,8 @@
 import { lookFor } from '../look';
 import { createHash, randomUUID } from 'node:crypto';
 import { relative } from 'node:path';
-import type { ToolName, WorkspaceChange } from '../../shared';
+import type { ToolCall, ToolName, WorkspaceChange } from '../../shared';
+import { notRun, separateCalls } from '../tool-calls';
 import { editedKept, type FleetApproval, type FleetApprovalFlag, type FleetAutonomy, type FleetServer, type FleetTask } from '../../fleet-types';
 import { actionProblem, checkBrowseUrl, controlActions, controlKey, controlLine, pageForModel, quietBrowserActions, siteOf,
   type BrowserAction, type PageControl, type PageRead } from '../browse';
@@ -14,7 +15,7 @@ import { parseTool, validateTool } from '../tools';
 import { requiresReview, Workspace } from '../workspace';
 import { criticalEditReason } from './edit-review-policy';
 import type { TurnOutcome } from './fleet';
-import { markStep } from './monitor';
+import { markStep, type StepMark } from './monitor';
 import { ServerFolder, ServerRefused } from './ssh';
 
 /** Tools a fleet task may use. General shell commands always require separate review. */
@@ -110,7 +111,7 @@ export interface StepContext {
   task: FleetTask;
   /** The model's reply for this turn. */
   text: string;
-  calls?: import('../../shared').ToolCall[];
+  calls?: ToolCall[];
   /** Folder where checkpoints for applied changes are kept. */
   userData: string;
   signal: AbortSignal;
@@ -162,6 +163,40 @@ export async function runStep(context: StepContext): Promise<StepOutcome> {
   // Waiting for a page is meant to be repeated.
   if (!call || outcome.toolResult === undefined || (call.name === 'browser_action' && (call.params as { action?: unknown }).action === 'wait')) return outcome;
   return { ...outcome, step: markStep(call.name, call.params, outcome.toolResult) };
+}
+
+/** The calls of one reply, and the results so far in the same order. It waits in memory while one of them needs the owner. */
+export interface CallBatch { calls: ToolCall[]; outputs: string[]; steps: StepMark[]; unreadable: ReadonlySet<string> }
+
+export function callBatch(calls: readonly ToolCall[]): CallBatch {
+  return { ...separateCalls(calls), outputs: [], steps: [] };
+}
+
+/**
+ * Runs the calls of one reply that have no result yet, in order. Each is checked and reviewed like a single call. Reads
+ * next to each other run side by side. When one needs the owner, the rest wait for the answer.
+ */
+export async function runCalls(context: Omit<StepContext, 'text' | 'calls'>, batch: CallBatch): Promise<StepOutcome> {
+  const { task, signal } = context;
+  let pageResult = false;
+  while (batch.outputs.length < batch.calls.length) {
+    signal.throwIfAborted();
+    const left = batch.calls.slice(batch.outputs.length), [call] = left;
+    if (batch.unreadable.has(call.id)) { batch.outputs.push(notRun.unreadable); continue; }
+    if (call.name === 'finish') { batch.outputs.push(notRun.finish); continue; }
+    const other = left.findIndex(item => !isRead(item.name) || batch.unreadable.has(item.id));
+    const group = task.reviewAfterPage || task.server || !isRead(call.name) ? [call] : left.slice(0, other < 0 ? left.length : other);
+    for (const outcome of await Promise.all(group.map(item => runStep({ ...context, text: '', calls: [item] })))) {
+      if (outcome.approval || outcome.question !== undefined) return { ...outcome, batch };
+      batch.outputs.push(outcome.toolResult ?? '');
+      if (outcome.step) batch.steps.push(outcome.step);
+      // What comes after a page in the same reply needs a review, as it would in the next one.
+      if (outcome.pageResult) pageResult = task.reviewAfterPage = true;
+    }
+    // That step is over. A later one that can't start must not look like an interrupted change.
+    delete task.effectInFlight;
+  }
+  return { toolResult: '', batch, ...(pageResult ? { pageResult } : {}) };
 }
 
 async function takeStep(context: StepContext, taken: (call: { name: string; params: object }) => void): Promise<StepOutcome> {

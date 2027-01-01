@@ -15,7 +15,10 @@ export const unknownContext = 60_000;
 export function recentTurns(messages: readonly Message[], context?: number, system = '') {
   const head = messages[0]?.id === summaryTurnId ? [messages[0]] : [];
   const rest = messages.slice(head.length);
-  const turns = rest.map((turn, index) => turn.role === 'tool' && index < rest.length - 8 && turn.text.length > 2000
+  // One reply can ask for many results at once. They are all new to the model, so they stay whole and go together.
+  let newest = rest.length - 1;
+  while (newest > 0 && rest[newest].role === 'tool') newest--;
+  const turns = rest.map((turn, index) => turn.role === 'tool' && index < Math.min(rest.length - 8, newest) && turn.text.length > 2000
     ? { ...turn, text: turn.text.slice(0, 2000) + '\n[Older output shortened by Orbit]' } : turn);
   const asked = turns.map(turn => turn.role).lastIndexOf('user');
   const cost = (turn: Message) => estimateTokens(turn.text + (turn.toolCalls ?? []).map(call => call.arguments).join('')) + 4;
@@ -25,8 +28,8 @@ export function recentTurns(messages: readonly Message[], context?: number, syst
   let from = turns.length;
   while (from > 0) {
     const next = from - 1 === asked ? 0 : cost(turns[from - 1]);
-    // The newest turn always goes: it may be a result the model is waiting for.
-    if (next > room && from < turns.length) break;
+    // The newest turn always goes: it may be a result the model is waiting for. So does the reply that asked for it.
+    if (next > room && from <= newest) break;
     room -= next;
     from--;
   }

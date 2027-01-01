@@ -22,6 +22,7 @@ import { WorkerPorts } from './runtime';
 import { autonomyOf, executeApproval, noteEdit, openFolder, serverCommandTool, fleetRules, offeredTools, runStep, runtimeRules, type FleetBrowser } from './steps';
 import { browseNote } from '../browse';
 import { FleetBrowsers } from './browser-lifetime';
+import { callBatch, runCalls } from './steps';
 import { matchesPageReview, pageProposal } from '../page-scope';
 import type { PageReader } from '../read-page';
 import { clearSandbox, prepareSandbox, sandboxData } from '../sandbox';
@@ -171,6 +172,7 @@ export class FleetService {
       prepare: (task, signal, alive) => this.#environments.ready(task, signal, alive),
       pool: this.#pool,
       runTurn: request => this.#runTurn(request),
+      runCalls: ({ batch, ...request }) => runCalls({ ...request, userData: this.#userData, browser: this.#browsers.forTask(request.task) }, batch),
       persist: task => this.#enqueue(() => this.#store.saveTask(task).then(() => this.#updatePool())).then(() => undefined),
       forget: id => this.#enqueue(() => this.#store.deleteTask(id)).then(() => undefined),
       onError: this.#onError,
@@ -837,10 +839,10 @@ export class FleetService {
     for (const [index, item] of request.history.entries()) {
       const signed = request.history[index - 1]?.signed;
       let text = item.text;
-      if (item.role === 'user' && signed?.reply && text.endsWith(signed.reply.nudge) && signedFor(connection, signed.call)) {
-        // Leave guidance and the next instruction in the user turn. Only the result belongs to the call.
-        messages[messages.length - 1].toolCalls = [signed.call];
-        messages.push({ id: 'tool-' + index, role: 'tool', toolId: signed.call.id, text: signed.reply.output });
+      if (item.role === 'user' && signed?.reply && text.endsWith(signed.reply.nudge) && signed.reply.outputs.length === signed.calls.length && signed.calls.some(call => signedFor(connection, call))) {
+        // Leave guidance and the next instruction in the user turn. Only its own result belongs to each call.
+        messages[messages.length - 1].toolCalls = signed.calls;
+        for (const [number, call] of signed.calls.entries()) messages.push({ id: 'tool-' + index + '-' + number, role: 'tool', toolId: call.id, text: signed.reply.outputs[number] });
         text = text.slice(0, -signed.reply.nudge.length) + signed.reply.instruction;
       }
       messages.push({ id: `turn-${index}`, role: item.role, text });
@@ -862,7 +864,7 @@ export class FleetService {
     const native = allowed.length > 0 && connection.toolProtocol === 'native';
     const tools = native ? toolDefinitions('act', 5, browser ? [browseTool, browserActionTool] : []).filter(tool => allowed.some(name => name === tool.function.name))
       .map(tool => task.server && tool.function.name === 'run_command' ? { ...tool, function: { ...tool.function, description: serverCommandTool } } : tool) : undefined;
-    const rules = native ? ['Call one tool per turn. Wait for the result before continuing.'] : fleetRules(task, Boolean(browser));
+    const rules = native ? ['You may call several tools in one reply when none needs the result of another. They run in the order you give, and you get every result. Call ask_user or finish by itself.'] : fleetRules(task, Boolean(browser));
     const system = [request.system, ...rules, ...runtimeRules(task, Object.keys((task.worktree && this.#projects[task.worktree.source]?.variables) ?? {})), ...(browser ? [browseNote] : []),
       ...projectContext(await this.#notes(task))].join('\n\n');
     let usage: ReplyUsage | undefined;
@@ -882,15 +884,16 @@ export class FleetService {
     });
     const costMicros = turnCostMicros(kind, usage, rate, runsElsewhere(kind, task.model));
     request.onCost?.(costMicros);
-    const text = result.content || (result.calls.length ? 'Requested ' + result.calls[0].name : '');
+    const text = result.content || (result.calls.length ? 'Requested ' + result.calls.map(call => call.name).join(', ') : '');
     request.signal.throwIfAborted();
     // A fixed page task never interprets calls or commands in either the response or the page.
     if (task.readPage) return { text: result.content || '', tokens: result.tokens ?? 0, ...costField(costMicros) };
-    const step = await runStep({ task, text, calls: result.calls, userData: this.#userData, signal: request.signal, browser,
-      beforeEffect: request.beforeEffect });
-    const call = result.calls[0];
-    const signed = call && (step.approval || step.toolResult !== undefined) && signedFor(connection, call);
-    return { ...step, ...(signed ? { signedCall: call } : {}), text: step.text ?? text, tokens: result.tokens ?? 0, ...costField(costMicros) };
+    const context = { task, userData: this.#userData, signal: request.signal, browser, beforeEffect: request.beforeEffect };
+    const batch = allowed.length && result.calls.length > 1 ? callBatch(result.calls) : undefined;
+    const step = batch ? await runCalls(context, batch) : await runStep({ ...context, text, calls: result.calls });
+    const calls = batch?.calls ?? result.calls;
+    const signed = (step.approval || step.toolResult !== undefined) && calls.some(call => signedFor(connection, call));
+    return { ...step, ...(signed ? { signedCalls: calls } : {}), text: step.text ?? text, tokens: result.tokens ?? 0, ...costField(costMicros) };
   }
 
   /** The notes a chat in this folder would get. They go with every request, so a worker gets a shorter start of long ones. */
