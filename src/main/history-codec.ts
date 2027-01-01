@@ -1,3 +1,4 @@
+import { notRun, openCalls } from './tool-calls';
 import { savedNeverRun } from '../never-run';
 import { readBookmark } from './reply-journal';
 import { mayBeBilled } from './provider';
@@ -141,6 +142,11 @@ function recoverThread(value: unknown, connections: AppData['connections']): Thr
         { id: randomUUID(), role: 'tool', toolId: step.callId, text: step.output, status: 'done' });
       thread.messages = activePath(tree);
     }
+  }
+  // The same reply may have asked for more that had not run yet.
+  for (const { id } of openCalls(thread.messages)?.calls ?? []) {
+    tree = addChild(tree, thread.messages.at(-1)!.id, { id: randomUUID(), role: 'tool', toolId: id, text: notRun.stopped, status: 'done' });
+    thread.messages = activePath(tree);
   }
   Object.assign(thread, tree);
   const entry = readBookmark(thread);

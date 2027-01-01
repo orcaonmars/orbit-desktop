@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { message as uiText } from './locale';
+import { message as uiText, translatedIssue } from './locale';
 
 /** 12,400 as 12.4K. */
 export const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
@@ -29,5 +29,5 @@ export function localFleetNote(text: string): string {
   if (resting) return uiText(en.l10n_all_keys_are_resting_the_next_one_is_free_in_0_s, resting[1]);
   const link = /^Orbit stopped at a link that leads out of this task’s copy: (.+)$/su.exec(text);
   if (link) return uiText(en.fleet_link_outside, link[1]);
-  return text;
+  return translatedIssue(text);
 }

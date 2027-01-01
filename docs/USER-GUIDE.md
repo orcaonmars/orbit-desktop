@@ -88,17 +88,17 @@ Other commands need your yes for that exact command, whatever your permissions s
 
 This is a safety net, not a sandbox. Orbit reads the command line. It can't see what a script, a build step or a program does once it runs, or what an external tool does with its input. An empty label doesn't mean a command is safe.
 
-Approved PowerShell commands, in Act and in Fleet, run at Windows' low integrity level. The command and every program it starts can read files, but they can only change, move or delete what is in the task folder and in Orbit's own sandbox temp folder. They can't touch your other files, the registry or other programs. Programs in the sandbox start and read each other as usual, so test runners such as Vitest, Jest and `node --test` work. They get a desktop of their own, so a window a command opens stays out of sight and can't see or type into yours. The first sandboxed command in a folder labels it for the sandbox, which can take a moment in a large project. Temp files and the npm and pip caches go to the sandbox folder; tools that write caches or settings elsewhere may fail. It needs no administrator rights. Commands don't run in a whole drive, your user folder or a Windows folder, as that would open all of it to them; open the project's own folder. Commands can read the project's `.git` and `.orbit` folders but never change them, so commit from the Changes panel or in your own terminal. In **Ask first** and **Auto-edit** the network is off for commands, except when the card says **Network on**; [what that covers](SECURITY.md#tasks-and-input) is in the security notes. If a command fails without the network, the model can ask for it again with the network, and you decide. In Fleet and with Full access the network is on. Trusted project hooks run the same way; the built-in read-only inspections don't need it.
+Approved PowerShell commands, in Act and in Fleet, run at Windows' low integrity level. The command and every program it starts can read files, but they can only change, move or delete what is in the task folder and in Orbit's own sandbox temp folder. They can't touch your other files, the registry or other programs. Programs in the sandbox start and read each other as usual, so test runners such as Vitest, Jest and `node --test` work. They get a desktop of their own, so a window a command opens stays out of sight and can't see or type into yours. The first sandboxed command in a folder labels it for the sandbox, which can take a moment in a large project. Temp files and the npm and pip caches go to the sandbox folder; tools that write caches or settings elsewhere may fail. It needs no administrator rights. Commands don't run in a whole drive, your user folder or a Windows folder, as that would open all of it to them; open the project's own folder. Commands can read the project's `.git`, `.orbit`, `.claude` and `.agents` folders but never change them, so commit from the Changes panel or in your own terminal. In **Ask first** and **Auto-edit** the network is off for commands, except when the card says **Network on**; [what that covers](SECURITY.md#tasks-and-input) is in the security notes. If a command fails without the network, the model can ask for it again with the network, and you decide. In Fleet and with Full access the network is on. Trusted project hooks run the same way; the built-in read-only inspections don't need it.
 
 If your model does not support native tool calls, choose **Text block fallback** in the connection settings.
 
 To go back, open **Rewind** on one of your messages. Each choice says what it would change before you pick it. **Rewind chat only** removes that message and everything after it and puts its text back in the composer; the removed turns stay as an earlier version you can reach with the version arrows. **Undo file changes only** restores the files changed after that message, newest first, through the usual restore review. **Rewind chat and files** does both. **Branch from here** leaves this chat and your files alone and opens a copy that stops just before the message. Changes made by commands aren't undone. If a file is in a newer Git commit, or you changed it yourself since, Orbit leaves every file as it is and offers a branch instead. Rewind is unavailable while a reply is streaming or a review is pending. In a temporary chat you can rewind but not branch.
 
-Steps that only read files, list folders or search come together in one row, such as **Explored 6 files**; open it to see each one. `Ctrl+O` shows every step with its output, and hides them again. The same choice is in the chat's menu in the sidebar. A command shows the first and last lines of its output, and how it ended if it failed or took a second or more. **Show all** opens the rest. A step that failed and worked later says **Corrected since**. When the same error comes back a third time, the step says so and offers **Tell it what to do**, with **Stop** while the task runs. Edits come together as **Edited 3 files** with the number of added and removed lines; open it for the changes in each file. Long unchanged parts are folded behind **⋮**, which shows them.
+Steps that only read files, list folders or search come together in one row, such as **Explored 6 files**; open it to see each one. `Ctrl+O` shows every step with its output, and hides them again. The same choice is in the chat's menu in the sidebar. A model can ask for several steps in one reply. Orbit reads files side by side, and makes changes and runs commands one at a time, in order. Each step follows your permissions and asks you by itself if it has to. If you say no to one, the steps after it in that reply don't run. A command shows the first and last lines of its output, and how it ended if it failed or took a second or more. **Show all** opens the rest. A step that failed and worked later says **Corrected since**. When the same error comes back a third time, the step says so and offers **Tell it what to do**, with **Stop** while the task runs. Edits come together as **Edited 3 files** with the number of added and removed lines; open it for the changes in each file. Long unchanged parts are folded behind **⋮**, which shows them.
 
 When a task that changed files ends, a card under the reply says **Done** with a **Review changes** button. A task you stopped shows only the files it changed. Either one opens the review, where you can look through the last turn or all changes of the chat. **Keep** (`K`) marks a change as seen, and **Undo** (`U`) takes it back out of the file. Undo works for one change, or for all that are left. Click a line number or **Comment** to write a note, then send your notes to Orbit in one message. You never have to answer: a change you leave alone stays. Orbit won't undo a change in a file that was edited after it.
 
-The agent keeps a checklist above the task as it works. Once half of the model's context is used, a ring next to the send button shows how much, such as **62%**. Near 80 percent, Orbit summarizes older work in a task so it can continue; select the ring or type `/compact` to do it sooner. At 90 percent a line above the message box offers **Summarize and continue** or **New chat with summary**, which leaves this chat as it is. Ollama and LM Studio often load a model with less context than it can take, and drop the start of a longer chat without saying so. Orbit asks them what they loaded, shows it in the model menu, and tells you before a chat gets longer than that. In a summarized chat, **Show originals** brings the earlier messages back into view. The full history stays in the chat.
+The agent keeps a checklist above the task as it works. It pauses after 50 steps without an approval and asks you to continue. Once half of the model's context is used, a ring next to the send button shows how much, such as **62%**. Near 80 percent, Orbit summarizes older work in a task so it can continue; select the ring or type `/compact` to do it sooner. At 90 percent a line above the message box offers **Summarize and continue** or **New chat with summary**, which leaves this chat as it is. Ollama and LM Studio often load a model with less context than it can take, and drop the start of a longer chat without saying so. Orbit asks them what they loaded, shows it in the model menu, and tells you before a chat gets longer than that. When a chat is still too long, the oldest messages stay behind, and a line under the reply says how many. In a summarized chat, **Show originals** brings the earlier messages back into view. The full history stays in the chat.
 
 ### Commands and mentions
 
@@ -118,7 +118,7 @@ Save a custom command as a Markdown file in `.orbit/commands` in a project or in
 
 #### Skills
 
-A skill is a folder with a `SKILL.md` file, in `.orbit/skills` in a project or in the `skills` folder in Orbit's data folder. Front matter `name` and `description` set the menu entry; the folder name is used when `name` is missing. Skills appear in the `/` menu next to your commands. Choosing one sends its instructions with that message only. In a task, the model also sees each skill's name and description and can read a skill when it fits the request; the transcript shows **Read the … skill** when it does. To stop that for a task, set **Read a skill** to Deny in Task controls. Orbit never runs scripts or other files in a skill folder. Project skills are read only in a task with that folder. Links, junctions and files over 32 KB are skipped, and a command or built-in with the same name takes priority.
+A skill is a folder with a `SKILL.md` file, in `.orbit/skills`, `.agents/skills` or `.claude/skills` in a project, or in the `skills` folder in Orbit's data folder. If a project has the same name in more than one, `.orbit` comes first, then `.agents`. Front matter `name` and `description` set the menu entry; the folder name is used when `name` is missing. Skills appear in the `/` menu next to your commands. Choosing one sends its instructions with that message only. In a task, the model also sees each skill's name and description and can read a skill when it fits the request; the transcript shows **Read the … skill** when it does. To stop that for a task, set **Read a skill** to Deny in Task controls. Orbit never runs scripts or other files in a skill folder. Project skills are read only in a task with that folder. Links, junctions and files over 32 KB are skipped, and a command or built-in with the same name takes priority.
 
 #### Sub-agents
 
@@ -134,7 +134,7 @@ Open **Library**, then **Plugins**, and choose **Add a plugin folder**. Orbit sh
 
 Turn on **Let tasks open public web pages** in Settings, under Files and commands. In Act, Orbit can read public pages in a private browser. Each task has its own temporary session. It starts without your sign-ins or cookies. Close the last tab, press Stop or turn off browsing to discard the session. Fleet also closes a task’s tabs when you pause or remove it, or when the task finishes. Idle browsers close after ten minutes.
 
-Orbit asks before opening a page unless you allow page opens in Task controls. The page stays open, with numbered controls for models that use text. A click, entry or menu choice still needs its own review. Scrolling, waiting, going back, switching tabs and closing don't ask. Password entry, file uploads and private addresses are off limits.
+Orbit asks before opening a page unless you allow page opens in Task controls. The page stays open, with numbered controls for models that use text. A click, entry or menu choice still needs its own review. Scrolling, waiting, going back, switching tabs and closing don't ask. Password entry, file uploads and private addresses are off limits. Pages also open behind Clash and similar VPNs, with [an extra check](SECURITY.md#public-web-pages).
 
 **Read a chart or layout.** In a desktop Act task, ask an image-capable model to read the visible part of a public HTTPS page. Choose **Preview on this PC**. Check the picture, model and destination, then **Share once** or **Reject**. This captures just the private tab, not your desktop. Previews expire after 90 seconds. Pages with private fields, filled text boxes or embedded documents may only offer a text reading. Images from other sites can be missing. The picture is not saved to the task. Its description becomes part of the task, just like a text reading.
 
@@ -143,11 +143,11 @@ Type `@` and a file or folder name in a task to attach it from the task folder. 
 
 ### Notes for Orbit
 
-Orbit reads personal `ORBIT.md` notes from its data folder, then enabled `ORBIT.md`, `AGENTS.md`, `CLAUDE.md` and `.clinerules` files from parent folders down to the workspace. Discovery stops at the repository root, before entering a parent home or filesystem root, or after 12 folders. To scope a rule, add `paths: [src/**/*.ts, test/*.ts]` between `---` lines at the top. Orbit matches these globs against mentioned paths and recent tool paths. Use `/init` to draft a project file.
+Orbit reads personal `ORBIT.md` notes from its data folder, then enabled `ORBIT.md`, `AGENTS.md`, `CLAUDE.md` and `.clinerules` files from parent folders down to the workspace. Discovery stops at the repository root, before entering a parent home or filesystem root, or after 12 folders. Of a long file, Orbit sends the first 24,000 characters. Fleet tasks in a folder on this PC get the same notes, up to 8,000 characters in all. To scope a rule, add `paths: [src/**/*.ts, test/*.ts]` between `---` lines at the top. Orbit matches these globs against mentioned paths and recent tool paths. Use `/init` to draft a project file.
 
 ### Project hooks
 
-Open **Task controls** to inspect and trust the commands in `.orbit/hooks.json` for one task. Hooks run in the workspace at the same low level as approved commands: they can read files and use the network, but write only in the task folder, except its `.git` and `.orbit`, and in Orbit's sandbox temp folder. Review referenced scripts before trusting them. A hook can't run a command that Orbit [blocks or always asks about](#work-in-a-project). Editing the command configuration invalidates trust. A change to a script's contents alone does not.
+Open **Task controls** to inspect and trust the commands in `.orbit/hooks.json` for one task. Hooks run in the workspace at the same low level as approved commands: they can read files and use the network, but write only in the task folder, except its `.git`, `.orbit`, `.claude` and `.agents`, and in Orbit's sandbox temp folder. Review referenced scripts before trusting them. A hook can't run a command that Orbit [blocks or always asks about](#work-in-a-project). Editing the command configuration invalidates trust. A change to a script's contents alone does not.
 
 ```json
 {
@@ -364,6 +364,48 @@ When the work is finished, **Prepare a pull request…** shows what would leave 
 - If you ask for a change afterwards, **Update the pull request…** adds the new commits after the same review.
 - The review works once, for five minutes. A paired phone and Full autonomy can't push.
 
+### Merge pull requests
+
+Open **Task fleet → Pull requests**, choose **Add a project…** and say yes in the prompt. You do this once for each project. It uses the same `gh` program and sign-in as above. Orbit asks GitHub when you choose **Show open pull requests** or **Refresh**, and while it works on one.
+
+Each open pull request shows its checks, conflicts and reviews. Then choose:
+
+- **Merge…** when everything has passed.
+- **Merge when checks pass…** while checks are still running. Orbit looks every 30 seconds, for up to 6 hours, and merges once all of them have passed. Keep Orbit open.
+
+Both ask you in a prompt on the PC that names the commit. Your yes is for that commit only: if someone pushes another one, Orbit stops and says so. It also stops when a check fails, when no check starts within 10 minutes, and when a review or a rule of the repository is in the way. After a restart, choose **Continue** to go on.
+
+#### Fix failed checks
+
+Open **Fix failed checks** under a pull request, choose a model and how many attempts it gets (3 at first, 5 at most), then **Start the fix**. Orbit reads the end of the failed GitHub Actions logs and starts a Fleet task in a separate copy of the pull request's newest commit. Edits in that copy don't ask. Commands do, under **Tasks**.
+
+When the task is done, choose **Review changes**. You see every changed file, and which of them decide what the checks do or may hold keys. Then choose:
+
+- **Push to GitHub…** to add the fix to the pull request's branch as one commit, after a prompt. Orbit waits for the checks again and starts the next attempt if they still fail.
+- **Ask for a change** to send it back with a note. Nothing is pushed.
+
+Orbit stops when the checks pass, when the attempts run out, or when someone else pushes to the branch. It doesn't merge here. Pull requests from someone else's fork can't be fixed this way, and checks that run outside GitHub Actions have no log Orbit can read.
+
+#### Merge several in order
+
+Open **Merge several in order**, add pull requests in the order you want and choose **Merge in this order…**. They all have to go into the same branch, and a list holds up to 20. One prompt names every pull request with its commit. Then Orbit takes them one at a time:
+
+1. It brings the newest target branch into the pull request's branch and pushes that. Git does this without a model when there are no conflicts.
+2. It waits for the checks and merges.
+3. It waits until the checks of the target branch have passed before it starts the next one.
+
+**Let a model fix failed checks and conflicts** starts a Fleet task for either. You review each result before it is pushed. For conflicts, the review shows the files against the version with both sides marked. **Ask me before each merge** adds a prompt for every merge.
+
+Orbit stops and says why when a check fails and no model may fix it, when a review or a rule is in the way, when someone else pushes to a pull request in the list, or when the target branch fails. **Continue** goes on from the same place. If the target branch had no checks at the start, the prompt tells you that Orbit can't confirm it. This needs Git 2.38 or newer.
+
+#### Allow a push or merge from your phone
+
+This is off by default. On the PC, open **Phone**, then **Network and task access**, and turn on **Allow pushes and merges from my paired phone**. It needs Fleet access, the project's own folder shared with your phone, and an Android version that supports it.
+
+Without it, the phone shows the work but can't answer. With it, you can read a waiting fix or conflict solution in full and push it, or allow the next merge of a list, without another prompt on the PC. The first answer on either one counts. If the phone can't show the whole change, or a file may hold a key, allow it on the PC. The decision log shows what came from your phone. Finished Fleet lead runs are still pushed only on the PC.
+
+Orbit never forces a push, never uses admin rights to get past a check or a rule, and never deletes a branch. If your repository deletes merged branches itself, the prompt says so.
+
 ### One goal in several projects
 
 When a goal needs changes in more than one project, such as an API and the app that uses it, choose the first folder and open **More projects for this goal**. Add up to three more, and write what each one does. Every folder must be the root of its own Git project.
@@ -507,9 +549,9 @@ Approvals still stop with code 2. No reply is reused if the question changes.
 
 ## MCP servers
 
-Orbit connects to Model Context Protocol servers over stdio. In `mcp.json` in Orbit's data folder, define a `servers` object with each server's `command`, `args` and optional `env`. Use full executable paths on Windows. Only configure servers you trust. Orbit may launch them to discover tools when Act starts.
+Orbit connects to Model Context Protocol servers that run on your computer or answer at a web address. Most servers show a block that starts with `mcpServers`; save it as `mcp.json` in Orbit's data folder. Each server has a `command` with `args` and optional `env`, or a `url`. `npx` and `uvx` work if Node.js or uv is installed. Only configure servers you trust. Orbit may launch them to discover tools when Act starts.
 
-In **Settings → MCP servers**, check a server to set individual tools to Ask first, Always allow or Deny. Calls require review by default. Each check and call starts a fresh process and closes it afterward, so server memory does not carry across calls. A changed configuration requires new permission choices.
+In **Settings → MCP servers**, check a server to set individual tools to Ask first, Always allow or Deny. Calls require review by default. A server starts with the first call of a task and keeps running for the next ones, so it can build on what it did before. Every task has its own. It closes when the task finishes or is stopped, when its settings change, after 10 minutes without a call, and when you quit Orbit. If it crashes, the next call starts it again. A changed configuration requires new permission choices.
 
 Some remote servers ask you to sign in instead of taking a key in a header. When a check finds one, the server shows **Sign-in needed** and a **Sign in** button. Orbit opens the sign-in page in your browser; approve Orbit there and come back. Orbit checks the server again by itself. **Cancel sign-in** stops waiting, and **Sign out** forgets the sign-in. Sign-ins are kept encrypted on this computer and are only sent to the address they were made for. A server with its own `Authorization` header in `mcp.json` always uses that header.
 

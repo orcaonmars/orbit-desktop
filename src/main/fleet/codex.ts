@@ -1,7 +1,7 @@
 import { relative, win32 } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { codexSignIn } from '../codex-provider';
-import { installedCli, runCli } from '../installed-cli';
+import { installedCli, runCli, systemProxyEnvironment } from '../installed-cli';
 import { acpLimits, AgentError, AgentReplyError, isObject, RpcConnection, type AgentCommand } from './acp';
 import { firstMessage, permissionGate, untilStopped, type AgentEnd, type runAgent } from './agent-run';
 import { fileNow, oneLine, pathIn } from './agent-request';
@@ -177,7 +177,7 @@ export const runCodex: typeof runAgent = async ({ task, command, signal, alive, 
   const gate = permissionGate(task, hooks, signal, () => working);
   // A project the owner trusts in Codex could bring rules that allow its own commands without asking. This applies to this run only.
   const untrusted = [...new Set([directory, task.worktree?.root ?? directory])].map(folder => JSON.stringify(folder) + '={trust_level="untrusted"}').join(',');
-  const env = { ...command.env, ...(process.env.CODEX_HOME === undefined ? {} : { CODEX_HOME: process.env.CODEX_HOME }) };
+  const env = { ...await systemProxyEnvironment(), ...command.env, ...(process.env.CODEX_HOME === undefined ? {} : { CODEX_HOME: process.env.CODEX_HOME }) };
   const server = new RpcConnection({ ...command, env, args: [...command.args, '-c', `projects={${untrusted}}`] }, directory, {
     name, alive,
     ended: error => failed?.(error),

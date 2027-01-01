@@ -1,9 +1,11 @@
 import * as en from './en';
 import { maxDraftUploads, presets, type ChatExportErrorKey, type Connection, type HistoryImportErrorKey, type LibraryFileImportErrorKey, type LibraryImportErrorKey, type SetupErrorKey } from '../../shared';
 import type * as english from './en';
+import { issues } from './zh-CN-issues';
 
 // The English tuple indexes in braces identify arguments, not pieces of translated content.
 const catalog = {
+  "Commands run only on Windows for now. Use your own terminal instead.": "目前只能在 Windows 上运行命令。请改用你自己的终端。",
   "Run this command?": "运行此命令？",
   "Edit 1 file?": "编辑 1 个文件？",
   "Edit {0} files?": "编辑 {0} 个文件？",
@@ -1448,6 +1450,8 @@ const catalog = {
   "Couldn’t find the model server at that address. Check the address and model in Settings > Models.": "在此地址找不到模型服务器。请在「设置 → 模型」中检查地址和模型。",
   "{0} turned down the API key. Check it in Settings > Models.": "{0} 拒绝了 API 密钥。请在「设置 → 模型」中检查密钥。",
   "{0} says this key is out of credit. Add credit with the provider or use another key.": "{0} 的密钥额度已用完。请向服务商充值，或改用另一枚密钥。",
+  "This chat is too long for the model at {0}. Summarize it or choose a model with more room.": "此对话对 {0} 的模型来说过长。请总结对话，或选择上下文更长的模型。",
+  "The model at {0} can’t use tools. Choose another or use Text block fallback in Settings > Models.": "{0} 的这个模型不能使用工具。请选择其他模型，或在「设置 → 模型」中使用文本块后备模式。",
   "{0} rejected the request. Check the model in Settings > Models.": "{0} 拒绝了请求。请在「设置 → 模型」中检查模型。",
   "Can’t reach {0}. Make sure it’s running, then try again.": "无法连接 {0}。确认服务正在运行，然后重试。",
   "{0} is running, but no model is loaded. Load one, then try again.": "{0} 正在运行，但尚未加载模型。请加载模型后重试。",
@@ -1847,6 +1851,7 @@ const catalog = {
   "Finished after {0} automatic steps.": "自动执行 {0} 步后已完成。",
   "Finished after {0} restarts.": "重启 {0} 次后已完成。",
   "Finished after {0} automatic steps and {1} restarts.": "自动执行 {0} 步并重启 {1} 次后已完成。",
+  "Older messages not sent, too long: {0}.": "较早的消息因过长未发送：{0} 条。",
   "Screen session active. Move to pause or press Esc twice to stop.": "屏幕会话正在运行。移动鼠标可暂停，按两次 Esc 可停止。",
   "Loaded as a dry run. Review the request before starting.": "已按预演模式载入。开始前请检查请求。",
   "Your request and the window’s numbered controls (never their contents) go to {0}.": "你的请求和窗口中带编号的控件清单（不含控件内容）将发送给 {0}。",
@@ -2131,7 +2136,7 @@ const catalog = {
   "Save a Markdown file in .orbit/commands in a project, or in the commands folder inside Orbit’s data folder. The file name is the command name.": "将 Markdown 文件保存在项目的 .orbit/commands 中，或放到 Orbit 数据目录的 commands 文件夹。文件名就是命令名。",
   "An optional first line \"description: ...\" sets the text shown in the menu. Write $ARGUMENTS where the words after the command should go.": "首行可以写 “description: ...”，用来设置菜单中的说明。在要插入命令参数的位置写 $ARGUMENTS。",
   "## Skills": "## 技能",
-  "A skill is a folder with a SKILL.md file in .orbit/skills in a project, or in the skills folder inside Orbit’s data folder.": "技能是一个包含 SKILL.md 文件的文件夹，可放在项目的 .orbit/skills 或 Orbit 数据目录的 skills 文件夹中。",
+  "A skill is a folder with a SKILL.md file in .orbit/skills, .agents/skills or .claude/skills in a project, or in the skills folder inside Orbit’s data folder.": "技能是一个包含 SKILL.md 文件的文件夹，可放在项目的 .orbit/skills、.agents/skills 或 .claude/skills，或 Orbit 数据目录的 skills 文件夹中。",
   "Front matter \"name\" and \"description\" set the menu entry. Orbit uses a skill only when you choose it, for that one message, and never runs files in the folder.": "文件头部的 “name” 和 “description” 决定菜单项。Orbit 只会在你选择时为当前这一条消息使用此技能，绝不会运行文件夹中的文件。",
   "## Notes for Orbit": "## 给 Orbit 的说明",
   "Orbit reads ORBIT.md (or AGENTS.md) at the top of the task folder before each reply, plus a personal ORBIT.md in Orbit’s data folder. Use /init to draft one.": "每次回复前，Orbit 会读取任务文件夹顶层的 ORBIT.md（或 AGENTS.md），以及 Orbit 数据目录中的个人 ORBIT.md。可使用 /init 起草说明。",
@@ -2985,6 +2990,134 @@ const catalog = {
   "Plan a task in a folder": "规划文件夹中的任务",
   "Steps before any changes": "先列步骤，再做更改",
   "Help me plan a task in one of my folders. Ask what I want to get done, then list the steps. The folder is for:": "帮我规划一个文件夹中的任务。先问我想完成什么，再列出步骤。这个文件夹用于：",
+  "Turn on pull requests for this project first.": "请先为此项目开启拉取请求。",
+  "This project now belongs to another GitHub repository. Turn pull requests on again.": "此项目现在属于另一个 GitHub 仓库。请重新开启拉取请求。",
+  "Orbit is already working on a pull request in this project.": "Orbit 正在处理此项目中的一个拉取请求。",
+  "This work is no longer here.": "这项工作已不在这里。",
+  "Choose the main folder of a Git project, not one inside it.": "请选择 Git 项目的主文件夹，而不是其中的子文件夹。",
+  "Orbit keeps up to {0} projects here. Turn one off first.": "这里最多保留 {0} 个项目。请先关闭一个。",
+  "Orbit couldn’t read its saved pull request work, so nothing was changed.": "Orbit 无法读取已保存的拉取请求工作，因此没有做任何更改。",
+  "Choose a pull request from the list.": "请从列表中选择一个拉取请求。",
+  "This repository doesn’t allow this way of merging.": "此仓库不允许这种合并方式。",
+  "Pull request #{0} was closed.": "拉取请求 #{0} 已关闭。",
+  "Pull request #{0} got other commits after you allowed this. Look at it again first.": "在你同意之后，拉取请求 #{0} 又有了其他提交。请先重新查看。",
+  "Pull request #{0} now goes into another branch. Look at it again first.": "拉取请求 #{0} 现在要合并到另一个分支。请先重新查看。",
+  "Pull request #{0} is still a draft.": "拉取请求 #{0} 仍是草稿。",
+  "Pull request #{0} has conflicts with the branch it goes into.": "拉取请求 #{0} 与目标分支有冲突。",
+  "Pull request #{0} has to be brought up to date with the branch it goes into first.": "拉取请求 #{0} 需要先与目标分支保持同步。",
+  "Pull request #{0} still needs a review on GitHub.": "拉取请求 #{0} 还需要在 GitHub 上通过审核。",
+  "A reviewer asked for changes on pull request #{0}.": "审核者要求更改拉取请求 #{0}。",
+  "A rule of this repository blocks pull request #{0}. Open it on GitHub to see which one.": "此仓库的一条规则阻止了拉取请求 #{0}。请在 GitHub 上打开它查看是哪条规则。",
+  "GitHub hasn’t said whether pull request #{0} can be merged. Try again in a minute.": "GitHub 尚未说明拉取请求 #{0} 能否合并。请稍后再试。",
+  "Checks failed on pull request #{0}: {1}": "拉取请求 #{0} 的检查未通过：{1}",
+  "Checks are still running on pull request #{0}.": "拉取请求 #{0} 的检查仍在运行。",
+  "No checks started on pull request #{0}.": "拉取请求 #{0} 没有启动任何检查。",
+  "Checks on pull request #{0} took longer than {1} hours.": "拉取请求 #{0} 的检查超过了 {1} 小时。",
+  "GitHub didn’t merge pull request #{0}. {1}": "GitHub 没有合并拉取请求 #{0}。{1}",
+  "Orbit was closed while it worked on this.": "处理过程中 Orbit 被关闭了。",
+  "Orbit couldn’t reach GitHub several times in a row. {0}": "Orbit 连续多次无法访问 GitHub。{0}",
+  "Install GitHub’s own program, gh, from cli.github.com. Then sign in with “gh auth login” in a terminal.": "请从 cli.github.com 安装 GitHub 官方程序 gh，然后在终端中运行“gh auth login”登录。",
+  "gh isn’t signed in to this GitHub server. Run “gh auth login” in a terminal, then try again.": "gh 尚未登录此 GitHub 服务器。请在终端中运行“gh auth login”，然后重试。",
+  "gh gave an answer Orbit can’t read. Update gh, then try again.": "Orbit 无法读取 gh 的结果。请更新 gh 后重试。",
+  "Pull requests": "拉取请求",
+  "See the open pull requests of a project and merge them here. Uses your own gh program.": "查看项目中打开的拉取请求并在此合并。使用你自己的 gh 程序。",
+  "Show open pull requests": "显示打开的拉取请求",
+  "{0} has no open pull requests.": "{0} 没有打开的拉取请求。",
+  "GitHub has more open pull requests than this list shows.": "GitHub 上打开的拉取请求比此列表显示的更多。",
+  "Merge as": "合并方式",
+  "One commit": "一个提交",
+  "Merge commit": "合并提交",
+  "Separate commits": "逐个提交",
+  "by {0}": "作者：{0}",
+  "Draft": "草稿",
+  "From a fork": "来自复刻仓库",
+  "Checks passed": "检查已通过",
+  "Checks running: {0} of {1}": "检查运行中：{0}/{1}",
+  "Checks failed: {0}": "检查未通过：{0}",
+  "No checks": "没有检查",
+  "Conflicts": "有冲突",
+  "Behind its target branch": "落后于目标分支",
+  "Blocked by a repository rule": "被仓库规则阻止",
+  "Changes requested": "要求更改",
+  "Needs a review": "需要审核",
+  "Merge…": "合并…",
+  "Merge when checks pass…": "检查通过后合并…",
+  "Current work": "当前工作",
+  "Waiting for its checks": "正在等待检查",
+  "Merging": "正在合并",
+  "Merged": "已合并",
+  "Keep Orbit open until this is finished.": "完成之前请保持 Orbit 打开。",
+  "Finished.": "已完成。",
+  "Nothing was merged.": "没有合并任何内容。",
+  "Hide": "隐藏",
+  "You started this": "你启动了这项工作",
+  "You let it continue": "你让它继续",
+  "No check has failed on pull request #{0}.": "拉取请求 #{0} 没有失败的检查。",
+  "Pull request #{0} comes from a repository this project doesn’t push to, so Orbit can’t change it.": "拉取请求 #{0} 来自此项目不会推送到的仓库，因此 Orbit 无法更改它。",
+  "Choose between 1 and {0} attempts.": "请选择 1 到 {0} 次尝试。",
+  "Choose a provider and a model first.": "请先选择提供商和模型。",
+  "GitHub gave no log for the failed checks of pull request #{0}.": "GitHub 没有提供拉取请求 #{0} 失败检查的日志。",
+  "The task for pull request #{0} ended without finishing. Look at it under Tasks.": "拉取请求 #{0} 的任务未完成就结束了。请在“任务”中查看。",
+  "The task for pull request #{0} or its copy is gone.": "拉取请求 #{0} 的任务或其副本已不存在。",
+  "The task for pull request #{0} changed no files.": "拉取请求 #{0} 的任务没有更改任何文件。",
+  "The result for pull request #{0} changes more than {1} files.": "拉取请求 #{0} 的结果更改了超过 {1} 个文件。",
+  "The result for pull request #{0} holds a link that leads out of its copy: {1}": "拉取请求 #{0} 的结果中有一个指向副本之外的链接：{1}",
+  "The checks of pull request #{0} still fail after {1} attempts: {2}": "拉取请求 #{0} 的检查在 {1} 次尝试后仍然失败：{2}",
+  "Open the review again. Something changed in the meantime.": "请重新打开审查。期间有内容发生了变化。",
+  "Write what should change, in up to {0} characters.": "请写明需要更改的内容，最多 {0} 个字符。",
+  "GitHub didn’t take the fix for pull request #{0}. {1}": "GitHub 没有接受拉取请求 #{0} 的修复。{1}",
+  "Orbit couldn’t confirm whether the fix for pull request #{0} reached GitHub.": "Orbit 无法确认拉取请求 #{0} 的修复是否已到达 GitHub。",
+  "A task is fixing it": "任务正在修复",
+  "Waiting for your review": "等待你审查",
+  "Pushing": "正在推送",
+  "A task started on a fix": "任务开始修复",
+  "The fix is ready for your review": "修复已准备好供你审查",
+  "You allowed the push": "你允许了推送",
+  "You asked for a change": "你要求了更改",
+  "Pushed to GitHub": "已推送到 GitHub",
+  "Fix failed checks": "修复失败的检查",
+  "The model gets the end of the failed logs and works in a separate copy. You review each fix before it is pushed.": "模型会收到失败日志的末尾，并在单独的副本中工作。每次修复推送前都由你审查。",
+  "Spending cap for each attempt in US$ (optional)": "每次尝试的支出上限（美元，可选）",
+  "Attempts": "尝试次数",
+  "Start the fix": "开始修复",
+  "Follow it under Tasks. It asks there before it runs a command.": "请在“任务”中跟进。它运行命令前会在那里询问。",
+  "Attempt {0} of {1}": "第 {0} 次尝试，共 {1} 次",
+  "Changed files: {0}": "更改的文件：{0} 个",
+  "These files may hold keys or passwords. Check them before you push.": "这些文件可能含有密钥或密码。推送前请检查。",
+  "A new task starts from this result and gets your note. Nothing is pushed.": "新任务会从此结果开始并收到你的说明。不会推送任何内容。",
+  "Choose between 1 and {0} different pull requests.": "请选择 1 到 {0} 个不同的拉取请求。",
+  "All pull requests in a list have to go into the same branch.": "列表中的所有拉取请求必须合并到同一个分支。",
+  "Pull request #{0} has conflicts with {1}. Solve them yourself, or start again with a model.": "拉取请求 #{0} 与 {1} 有冲突。请自行解决，或选择模型后重新开始。",
+  "Update Git to version 2.38 or newer first.": "请先将 Git 更新到 2.38 或更高版本。",
+  "This project has its own merge program in its Git settings, so Orbit doesn’t merge here.": "此项目的 Git 设置中有自己的合并程序，因此 Orbit 不在这里合并。",
+  "Git couldn’t bring {1} into pull request #{0}.": "Git 无法将 {1} 合并到拉取请求 #{0} 中。",
+  "The result for pull request #{0} still has conflict markers: {1}": "拉取请求 #{0} 的结果中仍有冲突标记：{1}",
+  "Checks failed on {0}: {1}": "{0} 上的检查失败：{1}",
+  "No checks started on {0} after the merge.": "合并后 {0} 上没有开始任何检查。",
+  "Checks on {0} took longer than {1} hours.": "{0} 上的检查超过了 {1} 小时。",
+  "{1} changed again each time Orbit brought it into pull request #{0}.": "每次 Orbit 将目标分支 {1} 合并到拉取请求 #{0} 时，它又有了变化。",
+  "Waiting for you to allow the merge": "等待你允许合并",
+  "Merged. Waiting for the checks of its target branch": "已合并。正在等待目标分支的检查",
+  "Brought in the newest target branch": "已合入最新的目标分支",
+  "A task started on conflicts": "任务开始解决冲突",
+  "You allowed the merge": "你允许了合并",
+  "The target branch passed its checks": "目标分支已通过检查",
+  "Merge several in order": "按顺序合并多个",
+  "Orbit brings the target branch into each one, waits for its checks, merges it, and waits for the checks of the target branch.": "Orbit 会将目标分支合入每个拉取请求，等待其检查，然后合并，再等待目标分支的检查。",
+  "Choose them in the order you want.": "请按你想要的顺序选择。",
+  "Chosen order": "所选顺序",
+  "Ask me before each merge": "每次合并前询问我",
+  "Let a model fix failed checks and conflicts": "让模型修复失败的检查和冲突",
+  "You review each change before it is pushed. Without a model, Orbit stops there and tells you why.": "每项更改推送前都由你审查。没有模型时，Orbit 会在该处停止并说明原因。",
+  "Merge in this order…": "按此顺序合并…",
+  "Add #{0} to the list": "将 #{0} 加入列表",
+  "Move up #{0}": "上移 #{0}",
+  "Remove #{0} from the list": "从列表中移除 #{0}",
+  "This solves conflicts with {0} in these files. What Git merged without a conflict isn’t shown.": "这会解决以下文件中与 {0} 的冲突。Git 无冲突合并的内容不会显示。",
+  "Add": "添加",
+  "Allow pushes and merges from my paired phone": "允许从已配对的手机推送和合并",
+  "Off by default. With it on, a paired phone can allow a waiting push to a pull request, or a waiting merge, without asking on this PC. It needs Fleet access, a folder shared with your phone, and a change the phone can show in full. A phone can’t start this work.": "默认关闭。开启后，已配对的手机无需在这台电脑上询问，即可允许正在等待的拉取请求推送或合并。这需要 Fleet 访问权限、与手机共享的文件夹，以及手机能完整显示的更改。手机无法启动这项工作。",
+  "You allowed it on your phone": "你在手机上允许了",
 } satisfies Record<(typeof english)[keyof typeof english], string>;
 
 export default catalog;
@@ -3166,6 +3299,7 @@ export function localizeIssue(original: string, name: string, render: (english: 
     en.picture_missing,
     en.picture_too_large,
     en.picture_not_saved,
+    en.commands_windows_only,
   ] as const).find(english => english === curly(original));
   if (fixed) return catalog[fixed];
   const [before, after] = en.danger_blocked.split('{0}');
@@ -3184,6 +3318,8 @@ export function localizeIssue(original: string, name: string, render: (english: 
     en.provider_key_rejected,
     en.provider_out_of_credit,
     en.provider_request_rejected,
+    en.provider_chat_too_long,
+    en.provider_no_tools,
     en.provider_not_reachable,
     en.provider_model_unloaded,
     en.provider_dns_failure,
@@ -3196,7 +3332,22 @@ export function localizeIssue(original: string, name: string, render: (english: 
       return render(catalog[pattern], [name === en.flow_copy_45 ? catalog[en.flow_copy_45] : expected]);
     }
   }
-  return original;
+  return wholeMessage(curly(original), render) ?? original;
+}
+
+const patterns = Object.entries(issues).filter(([english]) => english.includes('{0}')).map(([english, chinese]) =>
+  ({ chinese, literal: new RegExp('^' + english.split('{0}').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.{1,200}?)') + '$') }));
+
+/** A whole message from the main process, which writes them in English. */
+function wholeMessage(original: string, render: (english: string, args: readonly unknown[]) => string): string | undefined {
+  if (Object.hasOwn(issues, original)) return issues[original];
+  // The same sentence can also be a label that the interface writes itself. A single word may be a name instead.
+  if (/ .*[.?]$/.test(original) && Object.hasOwn(catalog, original)) return catalog[original as keyof typeof catalog];
+  for (const { chinese, literal } of patterns) {
+    const match = literal.exec(original);
+    if (match) return render(chinese, match.slice(1));
+  }
+  return undefined;
 }
 
 /** Only the fixed watch-status sentences generated by Orbit reach this parser. */
@@ -3219,6 +3370,7 @@ export function localizeWatch(original: string, render: (english: string, args: 
     [/^Finished after (\d+) automatic steps?\.$/, en.watch_finished_after_steps],
     [/^Finished after (\d+) restarts?\.$/, en.watch_finished_after_restarts],
     [/^Finished after (\d+) automatic steps? and (\d+) restarts?\.$/, en.watch_finished_after_steps_and_restarts],
+    [/^Older messages not sent, too long: (\d+)\.$/, en.watch_left_out],
     ] as const) {
     const match = original.match(literal);
     if (match) return render(catalog[pattern], match.slice(1));

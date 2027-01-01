@@ -2,6 +2,7 @@ import type { AppData, Connection, Message, ReplyUsage, Thread } from '../shared
 import type { RelayCarry, RelayPreview, RelayReceipt, RelaySwitch, RelayTarget } from '../relay';
 import { pauseFor } from './continuity';
 import { HttpStatusError, mayBeBilled, providerBinding, UnreachedError, type streamChat } from './provider';
+import { recentTurns } from './run-limits';
 import { chatCarry, relaySkips, relaySystem, type RelayContent } from './relay-carry';
 import { RelayTurn, relayReasons, relayTargetMayCost, relayWait, type RelayCooldowns, type RelayOffer, type RelayReason } from './relay-policy';
 import { replyUsd, type RelaySpend } from './relay-spend';
@@ -58,13 +59,15 @@ export function chatRelay(data: AppData, thread: Thread, selected: Connection, a
   if (!turn || !route || !current() || !chatCarry(thread, thread.messages, first, route.carry, '', automatic)) return;
   const { carry } = route;
   const source = thread.messages.map(({ id, text, role, displayOnly, status }) => ({ id, text, role, displayOnly, status }));
-  const primary = source.filter(row => !relaySkips(row)).slice(-48).map(({ role, text }) => ({ id: '', role, text }));
+  const { turns, left } = recentTurns(source.filter(row => !relaySkips(row)), selected.contextTokens, first);
+  const primary = turns.map(({ role, text }) => ({ id: '', role, text }));
   let used = false;
 
   return async (run: Run) => {
     if (used) throw changed();
     used = true;
     const { assistant, system } = run;
+    if (left) assistant.leftOut = left; else delete assistant.leftOut;
     const signal = AbortSignal.any([run.signal, access.revision]);
     const verify = () => {
       signal.throwIfAborted();

@@ -203,7 +203,7 @@ it('stops a pending retry and never restarts a silent stream or bookmarks it for
   expect(app.review).not.toHaveBeenCalled();
 });
 
-it('checks the entire original transcript before projecting the last 48 turns, not just the latest message', () => {
+it('checks the entire original transcript before choosing the turns that fit, not just the latest message', () => {
   const app = setup();
   const hidden: Message[] = Array.from({ length: 50 }, (_, index) =>
     ({ id: String(index), role: index % 2 ? 'assistant' : 'user', text: 'Ordinary' }));

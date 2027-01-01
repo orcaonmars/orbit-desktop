@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { checkReplySize, ReplyTooLong, responseReader } from './response-reader';
 import { relayCache } from '../relay';
 import { cacheBody, readCachedAnswer } from './relay-cache';
@@ -40,6 +41,14 @@ function keepSignatures(call: GatewayCall, item: CallDelta) {
 
 function callOrigin(connection: Connection, call: ToolCall) {
   return JSON.stringify([connection.id, providerBinding(connection), connection.model, call.id, call.name]);
+}
+
+/** Some servers write "no arguments" as an empty text, or leave out the ID that the answer goes back with. */
+function wholeCall(call: GatewayCall, complete: boolean) {
+  if (!complete) return call;
+  if (!call.arguments.trim()) call.arguments = '{}';
+  if (!call.id) call.id = 'call_' + randomUUID();
+  return call;
 }
 
 export function signedFor(connection: Connection, call: GatewayCall) {
@@ -111,7 +120,16 @@ export function mayBeBilled(connection: Connection, error: unknown) {
   return error.interrupted || error.status >= 500 && error.status !== 503 && error.status !== 529;
 }
 
+const tooLong = /context_length_exceeded|\b(?:context|prompt|input tokens?)\b[^.\n]{0,80}\b(?:too long|too large|exceeds?|longer than)\b|\b(?:exceeds?|maximum|longer than)\b[^.\n]{0,40}\bcontext\b/i;
+const noTools = /\btools?\b[^.\n]{0,40}\b(?:not supported|unsupported)\b|\b(?:not support|no endpoints found that support)\b[^.\n]{0,20}\b(?:tools?|function calling)\b/i;
+
 export function providerError(name: string, status?: number, detail = ''): string {
+  // Only the cause is named. The service's own words can repeat a key or a part of the chat.
+  if ([400, 404, 413, 422].includes(status!)) {
+    if (tooLong.test(detail)) return `This chat is too long for the model at ${name}. Summarize it or choose a model with more room.`;
+    if (noTools.test(detail)) return `The model at ${name} can’t use tools. Choose another or use Text block fallback in Settings > Models.`;
+    if (/no endpoints found that support image/i.test(detail)) return noImagesMessage;
+  }
   if (status === 401 || status === 403 || status === 404 || status === 429) return statusMessage(status, name);
   if (/\b(?:imag(?:e|es)|vision|multimodal)\b/i.test(detail)
       && /not support|only supports text|not capable|unavailable|does not accept|cannot (?:read|process)/i.test(detail)) {
@@ -265,7 +283,7 @@ export async function checkOpenRouterKey(connection: Connection, key: string): P
 
 function modelNames(names: unknown[]): string[] {
   return [...new Set(names.filter((name): name is string =>
-    typeof name === 'string' && name.trim().length > 0 && name.length <= 256 && !/[\p{Cc}\p{Cf}]/u.test(name)))].slice(0, 200);
+    typeof name === 'string' && name.trim().length > 0 && name.length <= 256 && !/[\p{Cc}\p{Cf}]/u.test(name)))].slice(0, 2000);
 }
 
 export async function probeLocalModels(kind: LocalProviderKind, fetcher = fetch, parent?: AbortSignal): Promise<string[]> {
@@ -376,7 +394,9 @@ export async function consumeStream(body: ReadableStream<Uint8Array>, onDelta: (
       const call = calls.get(index) ?? { id: '', name: '', arguments: '' };
       call.id += item.id ?? '';
       call.name += item.function?.name ?? '';
-      call.arguments += item.function?.arguments ?? '';
+      // Some servers send the finished object instead of its text.
+      const args: unknown = item.function?.arguments;
+      call.arguments += typeof args === 'string' ? args : args ? JSON.stringify(args) : '';
       keepSignatures(call, item);
       if (call.arguments.length > 262_144) throw new Error('Tool arguments exceeded the size limit.');
       calls.set(index, call);
@@ -409,7 +429,7 @@ export async function consumeStream(body: ReadableStream<Uint8Array>, onDelta: (
     checkReplySize(content.length + thinking.length);
     onDelta(list);
   }
-  return { content, ...(thinking ? { thinking } : {}), calls: [...calls.entries()].sort(([a], [b]) => a - b).map(([, call]) => call), tokens: meter.snapshot().total,
+  return { content, ...(thinking ? { thinking } : {}), calls: [...calls.entries()].sort(([a], [b]) => a - b).map(([, call]) => wholeCall(call, !cutOff && (finished || terminalPacket))), tokens: meter.snapshot().total,
     ...(cutOff ? { cutOff: true as const } : {}) };
 }
 

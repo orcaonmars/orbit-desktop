@@ -169,26 +169,67 @@ const safeVariables = new Set(['path', 'pathext', 'systemroot', 'systemdrive', '
   'appdata', 'localappdata', 'comspec', 'homedrive', 'homepath', 'programfiles', 'programfiles(x86)', 'programw6432',
   'commonprogramfiles', 'commonprogramfiles(x86)', 'commonprogramw6432', 'programdata', 'allusersprofile', 'public',
   'psmodulepath', 'number_of_processors', 'processor_architecture', 'processor_identifier', 'processor_level',
-  'processor_revision', 'os', 'driverdata', 'java_home', 'android_home', 'android_sdk_root', 'lang', 'home', 'term']);
+  'processor_revision', 'os', 'driverdata', 'java_home', 'android_home', 'android_sdk_root', 'lang', 'home', 'term',
+  // Where tools live when they were not installed in their usual place.
+  'rustup_home', 'cargo_home', 'goroot', 'gopath', 'nvm_home', 'nvm_symlink', 'volta_home', 'pnpm_home', 'dotnet_root', 'maven_home',
+  'm2_home', 'virtual_env', 'conda_prefix']);
+// Without these, downloads fail on a PC that reaches the internet through a proxy. One with a sign-in in it stays out.
+const proxyVariables = new Set(['http_proxy', 'https_proxy', 'all_proxy', 'no_proxy']);
 const secretVariable = /key|token|secret|password|passwd|credential|auth|session|cookie|private/i;
 
 export function commandEnvironment(source: NodeJS.ProcessEnv = process.env) {
   const env: Record<string, string> = {};
   for (const [name, value] of Object.entries(source)) {
-    if (value === undefined || !safeVariables.has(name.toLowerCase()) || secretVariable.test(name)) continue;
+    const key = name.toLowerCase();
+    const allowed = proxyVariables.has(key) ? !value?.includes('@') : safeVariables.has(key) && !secretVariable.test(name);
+    if (value === undefined || !allowed) continue;
     env[name] = value;
   }
   return env;
 }
 
-export function outputForModel(output: string, limit = 16_000) {
+const headOf = (limit: number) => Math.floor(limit * 0.375);
+const leftOut = (count: number) => '\n[' + count.toLocaleString('en-US') + ' characters left out by Orbit]\n';
+
+/** The start and the end, where builds and tests report what failed. `omitted` is what was already left out of the middle. */
+export function outputForModel(output: string, limit = 16_000, omitted = 0) {
   if (output.length <= limit) return output;
-  const head = Math.floor(limit * 0.375);
-  const tail = limit - head;
-  return output.slice(0, head) + '\n[' + (output.length - limit).toLocaleString('en-US') + ' characters left out by Orbit]\n' + output.slice(-tail);
+  const head = headOf(limit);
+  // The note about the part left out earlier goes too, so its own length doesn't count.
+  const cut = output.length - limit + (omitted && omitted - leftOut(omitted).length);
+  return output.slice(0, head) + leftOut(cut) + output.slice(head - limit);
 }
 
-export interface ShellResult { state: 'completed' | 'stopped' | 'timed-out' | 'failed'; output: string; truncated: boolean; exitCode?: number }
+/** Keeps the start and the end of output that can be far longer than what is stored. */
+function keepEnds(limit: number) {
+  const head = headOf(limit), tail = limit - head;
+  let first = '', last = '', total = 0;
+  return {
+    add(chunk: string) {
+      total += chunk.length;
+      const room = Math.max(0, head - first.length);
+      first += chunk.slice(0, room);
+      last += chunk.slice(room);
+      if (last.length > tail * 2) last = last.slice(-tail);
+    },
+    /** The note takes the place of some output, so the whole never passes the limit. */
+    get omitted() {
+      if (total <= limit) return 0;
+      let count = total - limit;
+      for (let pass = 0; pass < 2; pass++) count = total - limit + leftOut(count).length;
+      return count;
+    },
+    get text() {
+      const count = this.omitted;
+      if (!count) return first + last;
+      const note = leftOut(count), room = tail - note.length;
+      return first + note + (room > 0 ? last.slice(-room) : '');
+    },
+  };
+}
+
+/** `omitted` counts the characters left out of the middle of long output. */
+export interface ShellResult { state: 'completed' | 'stopped' | 'timed-out' | 'failed'; output: string; truncated: boolean; omitted?: number; exitCode?: number }
 
 /** What the model hears when a command fails with the network off. It may be why, and only a new request can change it. */
 export const offlineHint = 'The network was off for this command. If it needs the network, send it again with network set to true, so the owner can decide.';
@@ -202,8 +243,13 @@ function wrapper(command: string, offline = false) {
     // Windows PowerShell reads the proxy of the Windows account, which would answer on this PC.
     ...(offline ? ["[Net.WebRequest]::DefaultWebProxy = New-Object Net.WebProxy '" + noProxy + "', $true"] : []),
     '$global:LASTEXITCODE = 0',
-    '& { ' + command + ' } 2>&1 | Out-String -Stream -Width 200',
-    '$failed = -not $?',
+    '$global:OrbitLast = $true',
+    '& { ' + command,
+    // A last step that fails, such as a mistyped program name, is a failure. Text a program writes to its error output is not.
+    "$global:OrbitLast = $? -or -not $Error.Count -or $Error[0].FullyQualifiedErrorId -like 'NativeCommand*'",
+    // Windows PowerShell wraps the first line of a program's error output in its own error report. Keep the line.
+    "} 2>&1 | ForEach-Object { if ($_ -is [Management.Automation.ErrorRecord] -and $_.FullyQualifiedErrorId -like 'NativeCommand*') { $_.Exception.Message } else { $_ } } | Out-String -Stream -Width 200",
+    '$failed = -not $? -or -not $global:OrbitLast',
     'if ($global:LASTEXITCODE) { exit $global:LASTEXITCODE } elseif ($failed) { exit 1 } else { exit 0 }',
   ].join('\n');
 }
@@ -237,8 +283,8 @@ export async function runShellCommand(
     const child = spawn(executable, ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', launch], {
       cwd: directory, shell: false, windowsHide: true, env, stdio: ['ignore', 'pipe', 'pipe'],
     });
-    let output = '';
-    let truncated = false;
+    const kept = keepEnds(outputCap);
+    let shown = 0;
     let forced: 'stopped' | 'timed-out' | 'failed' | undefined;
     let finished = false;
     const interrupt = (reason: NonNullable<typeof forced>) => {
@@ -257,10 +303,10 @@ export async function runShellCommand(
     const cleanup = () => { finished = true; clearTimeout(timeout); signal.removeEventListener('abort', abort); };
     const buffer = (chunk: string) => {
       if (forced || finished) return;
-      const allowed = chunk.slice(0, Math.max(0, outputCap - output.length));
-      if (allowed.length < chunk.length) truncated = true;
+      kept.add(chunk);
+      const allowed = chunk.slice(0, Math.max(0, outputCap - shown));
       if (allowed) {
-        output += allowed;
+        shown += allowed.length;
         try { onOutput(allowed); } catch { interrupt('failed'); }
       }
     };
@@ -271,7 +317,8 @@ export async function runShellCommand(
     if (signal.aborted) abort();
     child.once('close', code => {
       cleanup();
-      done({ state: forced ?? (code === 0 ? 'completed' : 'failed'), output, truncated, ...(code === null ? {} : { exitCode: code }) });
+      done({ state: forced ?? (code === 0 ? 'completed' : 'failed'), output: kept.text, truncated: kept.omitted > 0,
+        ...(kept.omitted ? { omitted: kept.omitted } : {}), ...(code === null ? {} : { exitCode: code }) });
     });
   });
 }

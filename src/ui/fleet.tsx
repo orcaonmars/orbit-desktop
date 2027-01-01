@@ -13,6 +13,7 @@ import { Icon } from './visuals';
 import { SettingsAgent } from './settings-agent';
 import { moveFocus } from './keyboard';
 import { useTabFade } from './motion';
+import { PullRequests } from './pull-requests';
 import { FleetPlanEditor, type PlanAssistantHandoff } from './fleet-plan';
 import { FleetSummary } from './fleet-summary';
 import { LocalStart } from './cloud-note';
@@ -344,7 +345,7 @@ function promptKey(task: FleetTask) {
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
-const tabs = { tasks: en.tasks, lead: en.fleet_lead_by_lead, plan: en.plan, schedules: en.schedules } as const;
+const tabs = { tasks: en.tasks, lead: en.fleet_lead_by_lead, plan: en.plan, schedules: en.schedules, pulls: en.github_title } as const;
 
 export function Fleet({ close, openSettings, browsePages, focusTask }: { close: () => void; openSettings: () => void; browsePages?: boolean;
   /** The task a notification was about. */
@@ -599,6 +600,8 @@ export function Fleet({ close, openSettings, browsePages, focusTask }: { close: 
 
     {section === 'lead' && <><LeadPanel status={snapshot?.lead} keys={keys} stale={Boolean(loadError) || !snapshot} refresh={refresh}/>
       <SettingsAgent compact/></>}
+
+    {section === 'pulls' && <PullRequests keys={keys}/>}
 
     <FleetPlanEditor started={handoff => { setAssistantHandoff(handoff); setSection('tasks'); }}
       active={section === 'plan'} slots={loadError ? 0 : snapshot?.concurrency ?? 0}

@@ -2041,3 +2041,16 @@ details > summary::-webkit-details-marker { display:none; }
 .canvas-actions .message-menu .flyout { inset:100% 0 auto auto; }
 .license-list { margin:var(--space-2) 0 var(--space-4); padding:0; list-style:none; max-height:16rem; overflow:auto; font-size:var(--type-note); }
 .license-list li { display:flex; justify-content:space-between; gap:var(--space-3); padding:var(--space-1) 0; }
+.github-pulls :is(.github-facts,.github-steps,.github-list) { list-style:none; margin:0; padding:0; }
+.github-facts { display:flex; flex-wrap:wrap; gap:0 var(--space-3); color:var(--muted); font-size:var(--type-note); line-height:1.6; }
+.github-work { display:grid; gap:var(--space-3); margin-block:var(--space-4); padding-block:var(--space-4); border-block:1px solid var(--rule); }
+.github-steps li { display:flex; justify-content:space-between; gap:var(--space-3); padding-block:var(--space-1); overflow-wrap:anywhere; }
+.github-steps li > :last-child { flex:none; color:var(--muted); font-size:var(--type-note); }
+.github-steps li[aria-current] > :first-child { font-weight:600; }
+.github-pulls :is(.github-facts,.github-steps) .positive { color:var(--positive); }
+.github-pulls .fleet-options:not(.fleet-lead-log) > :is(.fleet-note,.fleet-row-actions,.checkbox,.github-steps) { padding-inline:var(--space-4); }
+.github-steps li { align-items:center; }
+.github-pulls .fleet-options:not(.fleet-lead-log) > .fleet-row-actions { padding-block-end:var(--space-4); }
+.github-review { display:grid; gap:var(--space-3); }
+.github-facts .negative { color:var(--negative); }
+.github-facts .warning { color:var(--warning); }

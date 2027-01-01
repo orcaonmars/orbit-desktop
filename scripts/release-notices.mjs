@@ -80,5 +80,6 @@ export async function copyReleaseNotices(app, version) {
   // Code that other people sent to Orbit before it moved to AGPL-3.0.
   await cp(join('third-party', 'licenses', 'apache-2.0.txt'), join(licenseRoot, 'orbit-contributions', 'LICENSE'));
   await cp(join('third-party', 'licenses', 'katex-fonts.txt'), join(licenseRoot, 'katex', 'LICENSE-FONTS'));
+  await cp(join('third-party', 'licenses', 'pdf-character-maps.txt'), join(licenseRoot, 'unpdf', 'LICENSE-CHARACTER-MAPS'));
   await cp(join('node_modules', 'unpdf', 'dist', 'licenses'), join(licenseRoot, 'unpdf', 'bundled'), { recursive: true });
 }

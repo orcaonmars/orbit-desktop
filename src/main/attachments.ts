@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { decodeText, limitText } from './attachment-text';
+import { decodeTextFile, limitText } from './attachment-text';
 import { pastedName } from '../composer';
 import { fileErrorMessage } from '../friendly-error';
 import { docxText, EmptyDocx, hasDocxDocument } from './docx';
@@ -92,10 +92,11 @@ class EmptyPdf extends Error {}
 
 export async function extractPdf(bytes: Buffer) {
   // Large, and only a PDF needs it, so it stays out of every start.
-  const { getDocumentProxy } = await import('unpdf');
+  const [{ getDocumentProxy }, { CharacterMaps }] = await Promise.all([import('unpdf'), import('./pdf-maps')]);
   const pdf = await getDocumentProxy(Uint8Array.from(bytes), {
     useSystemFonts: true, disableFontFace: true, useWorkerFetch: false,
     isOffscreenCanvasSupported: false, isImageDecoderSupported: false, useWasm: false,
+    cMapUrl: 'maps/', BinaryDataFactory: CharacterMaps,
   });
   let text = '';
   let pages = 0;
@@ -244,7 +245,7 @@ export class AttachmentStore {
         await store('thumb.jpg', result.thumbnail);
       } else {
         const result: { text: string; truncated: boolean; pages?: number } = kind === 'pdf'
-          ? await extractPdf(bytes) : kind === 'docx' ? docxText(bytes) : limitText(decodeText(bytes), 100_000);
+          ? await extractPdf(bytes) : kind === 'docx' ? docxText(bytes) : limitText(decodeTextFile(bytes), 100_000);
         file.mime = kind === 'pdf' ? 'application/pdf' : kind === 'docx' ? wordMime : 'text/plain';
         file.checksum = createHash('sha256').update(result.text).digest('hex');
         file.chars = result.text.length;

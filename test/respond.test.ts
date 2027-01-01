@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { confirmUploads } from '../src/main/attachment-turns';
 import { uploadReview } from '../src/upload-sharing';
 import { defaultData } from '../src/main/history-codec';
@@ -59,6 +59,33 @@ it('still allows two retries at the five-minute stall setting', async () => {
   await vi.advanceTimersByTimeAsync(1100000);
   expect((await result).messages.at(-1)?.status).toBe('error');
   expect(mock).toHaveBeenCalledTimes(3);
+});
+
+it('lets a reply that keeps arriving go on for longer than five minutes', async () => {
+  vi.useFakeTimers();
+  // Node keeps its own clock for this one, so it has to follow the test's clock.
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(new DOMException('Too long', 'TimeoutError')), ms);
+    return controller.signal;
+  });
+  onTestFinished(() => timeout.mockRestore());
+  const { result } = begin(async (_connection, _key, _messages, signal, delta) => {
+    for (let minute = 0; minute < 20; minute++) {
+      await new Promise(resolve => setTimeout(resolve, 20_000));
+      signal.throwIfAborted();
+      delta('More. ');
+      await new Promise(resolve => setTimeout(resolve, 20_000));
+      delta('And more. ');
+      await new Promise(resolve => setTimeout(resolve, 20_000));
+      delta('Still. ');
+    }
+    return { content: 'x', calls: [], tokens: 4 };
+  });
+  await vi.advanceTimersByTimeAsync(20 * 60_000 + 5000);
+  const last = (await result).messages.at(-1);
+  expect(last).toMatchObject({ status: 'done' });
+  expect(last?.text.match(/More\. /g)).toHaveLength(20);
 });
 
 it('does not retry after Stop', async () => {
