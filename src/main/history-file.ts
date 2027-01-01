@@ -1,8 +1,8 @@
 import { constants } from 'node:fs';
 import { lstat, open, realpath } from 'node:fs/promises';
 import { basename, isAbsolute, relative } from 'node:path';
-import { historyImportBytes, readHistoryExport } from './history-import';
-import { hasZipEntry, readZipEntry } from './zip';
+import { historyImportBytes, partTooLarge, readHistoryExport } from './history-import';
+import { hasZipEntry, readZipEntry, ZipEntryTooLarge } from './zip';
 
 const choose = 'Choose the zip you downloaded from ChatGPT or Claude, or its conversations.json.';
 const unreadable = 'Orbit couldn’t read that file. Extract the export and choose the conversation file again.';
@@ -14,7 +14,10 @@ function* zipped(bytes: Uint8Array) {
   const names = ['conversations.json', ...Array.from({ length: 100 }, (_, i) => 'conversations-' + String(i).padStart(3, '0') + '.json')]
     .filter(name => hasZipEntry(bytes, name, zipEntries));
   if (!names.length) throw new Error();
-  for (const name of names) yield readZipEntry(bytes, name, { maxEntries: zipEntries, maxOutputLength: historyImportBytes });
+  for (const name of names) {
+    try { yield readZipEntry(bytes, name, { maxEntries: zipEntries, maxOutputLength: historyImportBytes }); }
+    catch (error) { throw error instanceof ZipEntryTooLarge ? new Error(partTooLarge) : error; }
+  }
 }
 
 /** The source comes only from the native picker. No adjacent files or URL reads. */
@@ -26,7 +29,7 @@ export async function readPickedHistory(source: string, ids: string[]) {
   const bytes = await readFileBytes(source, zip ? zipBytes : historyImportBytes).catch(() => undefined);
   if (!bytes) throw new Error(unreadable);
   if (bytes === 'large' && zip) throw new Error('This zip is over 256 MB. Extract it and choose conversations.json.');
-  if (bytes === 'large') throw new Error('Choose a conversation file no larger than 128 MB.');
+  if (bytes === 'large') throw new Error('Choose a conversation file no larger than 128 MB. Orbit on Android can import exports up to 512 MB.');
   return readHistoryExport(zip ? zipped(bytes) : bytes, ids);
 }
 

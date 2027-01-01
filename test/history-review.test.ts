@@ -80,6 +80,10 @@ it('reads the downloaded zip and its numbered parts, and nothing else inside it'
     await writeFile(file, broken);
     await expect(readPickedHistory(file, [])).rejects.toThrow('can’t read chats from this file');
   }
+  const large = zip({ 'conversations.json': source.toString() });
+  large.writeUInt32LE(128_000_001, large.indexOf(Buffer.from([0x50, 0x4b, 1, 2])) + 24);
+  await writeFile(file, large);
+  await expect(readPickedHistory(file, [])).rejects.toThrow('over 128 MB');
   await truncate(file, 256_000_001);
   await expect(readPickedHistory(file, [])).rejects.toThrow('256 MB');
 }));
