@@ -197,9 +197,27 @@ sync turned on gets the chosen chats.
 This is off by default. On the PC, open **Phone** and turn on **Let paired phones chat with these models**. Keep LM Studio (with its local
 server on) or Ollama open. In Orbit on Android, open the model menu and choose a model under your PC's name.
 
-The chat goes over the encrypted link, and the PC saves nothing of it. Away from home, connect both devices to your Tailscale network and
+The chat goes over the encrypted link, and Orbit keeps no copy on the PC. LM Studio and Ollama may keep their own logs. Away from home, connect both devices to your Tailscale network and
 turn on **Also accept phones on my Tailscale network** before you pair. The PC must be awake with Orbit open. The models see only the words
 of the chat: no photos, files or tools.
+
+## Change settings in plain words
+
+Turn on **Settings agent** in Settings or on the Fleet **Lead** tab. Then write what you want, such as “When my first model runs out, use my OpenRouter key”.
+Your current model reads the request, and Orbit shows a card with each setting before and after. Choose **Approve**, **Edit** or **Decline**.
+An edit comes back as a new card, so you always approve exactly what you see.
+
+It can change looks, reply style, models, the provider relay, memory, silent replies, reading files without asking, web pages, Drive for tasks and Full autonomy.
+
+**Apply without asking** starts at **Nothing**. You can let it apply low risk, or low and medium risk. Orbit works out the risk, not the model:
+
+- **Low:** looks, sound, sidebar, reply style and the order of the model menu.
+- **Medium:** memory, a silent reply's wait, a model or relay that adds no cost, and turning a permission off.
+- **High:** a model or fallback that can cost money or leaves this PC, and turning on a permission, Drive for tasks or Full autonomy. High always asks.
+
+Words you paste always wait for your answer. **Change log** lists the last 100 changes, each with **Undo**. Undo leaves a setting alone if you changed it again later.
+
+The relay still shows what it will send and asks before each switch.
 
 ## Task fleet
 
@@ -212,6 +230,7 @@ In the **Lead** tab, open **Worker models** to list up to six models the workers
 - Change any task's model on the plan, or write what you want, such as “use the cheaper model for the tests”, and ask for a new plan.
 - Change the model of a task that is already working. The new model takes over in the same copy when the current reply ends.
 - After two failures, a task moves to the next stronger model on your list. If that could use more than the task's share of the cap, Orbit asks you first. It also asks before a task that was given to a model on this PC moves to a hosted one. In Full autonomy it goes on, the log says so, and the cap still holds.
+- If the lead's own model hits a limit, runs out of credits, has its key refused or is unavailable, Orbit first tries that provider's other keys, then the next model on your list. The decision log says which model leads now and why. Every request counts toward the same cap. A lead on this PC never moves to a hosted model this way.
 - A model from a different maker checks each result when your list has one. Every provider on the list can receive task files or changes.
 
 Costs are estimates from standard prices, and a model without a known price says so. If you list an OpenRouter model, Orbit reads OpenRouter's public model list for prices and abilities. That request contains no key or project data.
