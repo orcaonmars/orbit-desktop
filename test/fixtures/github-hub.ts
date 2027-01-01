@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { vi } from 'vitest';
+import { createWorktree, finishWorktree } from '../../src/main/fleet/worktree';
+import type { PullWorkers } from '../../src/main/github/work';
 
 export interface HubPull { number: number; title: string; branch: string; base: string; state: 'OPEN' | 'CLOSED' | 'MERGED'; draft?: boolean; review?: string; owner?: string; status?: string; mergeable?: string; merged?: string }
 export interface HubCheck { __typename?: string; name?: string; workflowName?: string; status?: string; conclusion?: string; startedAt?: string; detailsUrl?: string; context?: string; state?: string }
@@ -44,6 +46,7 @@ export async function openHub() {
   git('push', '--quiet', 'origin', 'main');
   /** Commits these files to a branch on the server, from `from`, and leaves the project on main. */
   async function push(branch: string, files: Record<string, string>, from = 'main') {
+    git('fetch', '--quiet', 'origin', from);
     git('checkout', '--quiet', '-B', 'temporary', head(from));
     for (const [path, text] of Object.entries(files)) await put(path, text);
     git('add', '-A'); git('commit', '--quiet', '-m', 'Change ' + branch);
@@ -59,4 +62,23 @@ export async function openHub() {
   return { directory, root, data: join(directory, 'data'), git, remote, read, set, put, head, push, pull,
     calls: async (what: string) => (await readFile(join(directory, 'calls.jsonl'), 'utf8')).split('\n').filter(Boolean).map(line => JSON.parse(line) as string[]).filter(args => args.join(' ').startsWith(what)),
     close: () => rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) };
+}
+
+type Start = Parameters<PullWorkers['start']>[0];
+/** Stands in for Fleet. Copies are real. Each start runs the next step of `script` in its copy. */
+export function openTeam(hub: { data: string }, script: ((root: string, input: Start) => Promise<unknown>)[]) {
+  const tasks = new Map<string, NonNullable<ReturnType<PullWorkers['task']>>>(), started: Start[] = [], ended: string[] = [], stopped: string[] = [], resumed: string[] = [];
+  const workers: PullWorkers = {
+    async start(input) {
+      const id = 'task-' + (started.length + 1), { worktree } = await createWorktree(input.folder, hub.data, started.length + 'a'.repeat(8), input.title, undefined, input.start);
+      started.push(input);
+      tasks.set(id, { status: 'running', worktree });
+      const result = await script[started.length - 1]?.(worktree.root, input);
+      tasks.get(id)!.status = (result ?? 'done') as 'done';
+      return id;
+    },
+    task: id => tasks.get(id), resume: id => { resumed.push(id); tasks.get(id)!.status = 'done'; }, stop: id => { stopped.push(id); tasks.get(id)!.status = 'stopped'; },
+    async end(id) { ended.push(id); await finishWorktree(tasks.get(id)!.worktree!, 'x', 'discard'); delete tasks.get(id)!.worktree; },
+  };
+  return { workers, tasks, started, ended, stopped, resumed };
 }

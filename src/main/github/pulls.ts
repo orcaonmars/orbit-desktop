@@ -87,6 +87,28 @@ export async function viewPull({ base, push }: ProjectRepos, number: number): Pr
   return pull;
 }
 
+const branchQuery = 'query($owner:String!,$name:String!,$ref:String!,$after:String){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid ... on Commit{statusCheckRollup{contexts(first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{__typename'
+  + ' ... on CheckRun{name status conclusion startedAt detailsUrl checkSuite{workflowRun{workflow{name}}}} ... on StatusContext{context state targetUrl startedAt:createdAt}}}}}}}}}';
+
+/** The newest commit of a branch on GitHub with all of its checks. */
+export async function branchState(base: Repo, branch: string): Promise<{ head: string; checks: PullChecks }> {
+  const list: Check[] = [];
+  let head = '', after = '';
+  for (let page = 0; page < 20; page++) {
+    const answer = object(await ghJson(['api', 'graphql', '--hostname', base.host, '-f', 'owner=' + base.owner, '-f', 'name=' + base.name, '-f', 'ref=refs/heads/' + branch, ...(after ? ['-f', 'after=' + after] : []), '-f', 'query=' + branchQuery]));
+    const target = object(object(object(object(answer.data).repository).ref).target), contexts = object(object(target.statusCheckRollup).contexts), next = object(contexts.pageInfo), oid = text(target.oid);
+    if (!commitId.test(oid)) throw unreadable();
+    // Another commit arrived between two pages, so start again with that one.
+    if (head && head !== oid) { list.length = 0; head = after = ''; continue; }
+    head = oid;
+    for (const node of Array.isArray(contexts.nodes) ? contexts.nodes : []) list.push(readCheck({ ...object(node), workflowName: object(object(object(object(node).checkSuite).workflowRun).workflow).name }));
+    if (next.hasNextPage !== true) return { head, checks: sumChecks(list) };
+    after = text(next.endCursor);
+    if (!after) break;
+  }
+  throw unreadable();
+}
+
 /**
  * Merge exactly this commit. Without `--admin` GitHub applies every rule of the repository, and without `--delete-branch`
  * the branch stays unless the repository itself deletes it.

@@ -19,6 +19,8 @@ const issues: Record<GithubIssue, English> = {
   no_failure: en.github_issue_no_failure, fork: en.github_issue_fork, attempts: en.github_issue_attempts, model: en.github_issue_model, no_log: en.github_issue_no_log,
   fix_stopped: en.github_issue_fix_stopped, fix_gone: en.github_issue_fix_gone, fix_empty: en.github_issue_fix_empty, fix_large: en.github_issue_fix_large, fix_link: en.github_issue_fix_link,
   fix_limit: en.github_issue_fix_limit, review_gone: en.github_issue_review_gone, note: en.github_issue_note, push_refused: en.github_issue_push_refused, push_unknown: en.github_issue_push_unknown,
+  list_size: en.github_issue_list_size, list_base: en.github_issue_list_base, conflict_model: en.github_issue_conflict_model, git_old: en.github_issue_git_old, merge_driver: en.github_issue_merge_driver,
+  merge_failed: en.github_issue_merge_failed, markers: en.github_issue_markers, main_failed: en.github_issue_main_failed, main_none: en.github_issue_main_none, main_slow: en.github_issue_main_slow, main_moving: en.github_issue_main_moving,
   restarted: en.github_issue_restarted, offline: en.github_issue_offline, gh_missing: en.github_issue_gh_missing, gh_signed_out: en.github_issue_gh_signed_out, gh_unreadable: en.github_issue_gh_unreadable,
 };
 /** Orbit's own sentences in the owner's language. What GitHub or Git said stays as it is. */
@@ -30,9 +32,10 @@ export function githubText(text: string): string {
 // Titles, names and branches are other people's text: shown as plain text, never as Markdown or a link.
 const plain = (text: string) => text.replace(/[\p{Bidi_Control}\p{Cc}]/gu, ' ');
 const methods: Record<MergeMethod, English> = { squash: en.github_method_squash, merge: en.github_method_merge, rebase: en.github_method_rebase };
-const steps: Record<WorkStep, English> = { waiting: en.github_step_waiting, checks: en.github_step_checks, fixing: en.github_step_fixing, review: en.github_step_review, pushing: en.github_step_pushing, passed: en.github_step_passed, merging: en.github_step_merging, merged: en.github_step_merged };
+const steps: Record<WorkStep, English> = { waiting: en.github_step_waiting, checks: en.github_step_checks, fixing: en.github_step_fixing, review: en.github_step_review, pushing: en.github_step_pushing, passed: en.github_step_passed, asking: en.github_step_asking, confirming: en.github_step_confirming, merging: en.github_step_merging, merged: en.github_step_merged };
 const events: Record<WorkEvent['kind'], English> = { started: en.github_event_started, continued: en.github_event_continued, merged: en.github_event_merged, stopped: en.github_event_stopped,
-  'fix-started': en.github_event_fix_started, 'fix-ready': en.github_event_fix_ready, 'fix-allowed': en.github_event_fix_allowed, 'fix-returned': en.github_event_fix_returned, pushed: en.github_event_pushed, passed: en.github_step_passed };
+  'fix-started': en.github_event_fix_started, 'fix-ready': en.github_event_fix_ready, 'fix-allowed': en.github_event_fix_allowed, 'fix-returned': en.github_event_fix_returned, pushed: en.github_event_pushed, passed: en.github_step_passed,
+  updated: en.github_event_updated, conflicts: en.github_event_conflicts, 'merge-allowed': en.github_event_merge_allowed, confirmed: en.github_event_confirmed };
 
 /** Everything GitHub says about one pull request, in a few words each. */
 export function pullFacts(pull: PullRow): { text: string; tone?: 'positive' | 'negative' | 'warning' }[] {
@@ -125,6 +128,7 @@ export function FixReview({ work, act, busy, first }: { work: GithubWork; act: A
   if (!review) return <div className="fleet-row-actions"><button type="button" className="primary" disabled={busy} onClick={() => void open()}>{uiText(en.review_changes)}</button></div>;
   return <div className="github-review">
     <p>{uiText(en.github_review_into, review.files.length)} · <code>{plain(review.branch)}</code> · <code>{review.from.slice(0, 12)}</code> → <code>{review.commit.slice(0, 12)}</code></p>
+    {review.conflicts && <div className="fleet-note"><p>{uiText(en.github_review_conflicts, plain(review.base ?? ''))}</p><ul>{review.conflicts.map(path => <li key={path}><code>{plain(path)}</code></li>)}</ul></div>}
     <ChangePreview changes={review.files.flatMap(file => file.change ?? [])}/>
     <Hidden files={review.files}/>
     <CheckTouched files={review.touched}/>
@@ -143,6 +147,52 @@ export function FixReview({ work, act, busy, first }: { work: GithubWork; act: A
   </div>;
 }
 
+/** A list whose owner wants to be asked before each merge. */
+function MergeAsk({ work, act, busy }: { work: GithubWork; act: Act; busy: boolean }) {
+  const [cancelled, setCancelled] = useState(false);
+  return <>
+    {cancelled && <p className="fleet-note" role="status">{uiText(en.github_cancelled)}</p>}
+    <div className="fleet-row-actions"><button type="button" className="primary" disabled={busy} onClick={() => void act(async () => {
+      const reply = await window.orbit.githubAllow(work.id, work.items[work.at]!.head);
+      setCancelled(reply.ok && !reply.value);
+      return reply;
+    })}>{uiText(en.github_merge)}</button></div>
+  </>;
+}
+
+/** Several pull requests, merged one after the other in the order the owner chose. */
+export function MergeList({ list, method, folder, act, busy, working, helper, start = [] }: { list: PullList; method: MergeMethod; folder: string; act: Act; busy: boolean; working: boolean; helper: Helper; /** For tests. */ start?: number[] }) {
+  const [order, setOrder] = useState<number[]>(start);
+  const [each, setEach] = useState(false);
+  const [help, setHelp] = useState(false);
+  const [cancelled, setCancelled] = useState(false);
+  const { use } = modelOf(helper.choice, helper.keys);
+  const pulls = list.pulls.filter(pull => !pull.draft), chosen = order.flatMap(number => pulls.find(pull => pull.number === number) ?? []);
+  const label = (pull: PullRow) => <span>#{pull.number} <bdi>{plain(pull.title)}</bdi></span>;
+  const up = (index: number) => setOrder(chosen.map(pull => pull.number).flatMap((number, place, all) => place === index - 1 ? [all[index]!, number] : place === index ? [] : [number]));
+  return <details className="fleet-options github-order" open={start.length > 0 || undefined}><summary>{uiText(en.github_list)}<span>{chosen.length || ''}</span></summary>
+    <Note className="fleet-note">{uiText(en.github_list_help)}</Note>
+    {chosen.length > 0 && <ol className="github-steps" aria-label={uiText(en.github_list_chosen)}>{chosen.map((pull, index) => <li key={pull.number}>{label(pull)}<span className="fleet-row-actions">
+      {index > 0 && <button type="button" className="secondary" aria-label={uiText(en.github_list_up, pull.number)} onClick={() => up(index)}>{uiText(en.settings_agent_move_up)}</button>}
+      <button type="button" className="secondary" aria-label={uiText(en.github_list_remove, pull.number)} onClick={() => setOrder(order.filter(number => number !== pull.number))}>{uiText(en.remove)}</button>
+    </span></li>)}</ol>}
+    {pulls.length > chosen.length && <><p className="fleet-note">{uiText(en.github_list_pick)}</p>
+      <ul className="github-steps">{pulls.filter(pull => !order.includes(pull.number)).map(pull => <li key={pull.number}>{label(pull)}<span>
+        <button type="button" className="secondary" disabled={chosen.length >= githubLimits.list} aria-label={uiText(en.github_list_add, pull.number)} onClick={() => setOrder([...chosen.map(item => item.number), pull.number])}>{uiText(en.github_add_one)}</button></span></li>)}</ul></>}
+    <label className="checkbox"><input type="checkbox" checked={each} onChange={event => setEach(event.target.checked)}/>{uiText(en.github_list_each)}</label>
+    <label className="checkbox"><input type="checkbox" checked={help} onChange={event => setHelp(event.target.checked)}/>{uiText(en.github_list_model)}</label>
+    <Note className="fleet-note">{uiText(en.github_list_model_help)}</Note>
+    {help && <ModelFields {...helper}/>}
+    {cancelled && <p className="fleet-note" role="status">{uiText(en.github_cancelled)}</p>}
+    <div className="fleet-row-actions"><button type="button" className="primary" disabled={busy || working || !chosen.length || (help && !use)} onClick={() => void act(async () => {
+      const reply = await window.orbit.githubMergeList(folder, { pulls: chosen.map(({ number, head }) => ({ number, head })), method, each, ...(help ? { use: use!, attempts: helper.choice.attempts } : {}) });
+      setCancelled(reply.ok && !reply.value);
+      if (reply.ok && reply.value) setOrder([]);
+      return reply;
+    })}>{uiText(en.github_list_start)}</button></div>
+  </details>;
+}
+
 /** The work Orbit does in this project now, or how the last one ended. */
 export function WorkCard({ work, act, busy }: { work: GithubWork; act: Act; busy: boolean }) {
   const problem = work.problem && githubText(work.problem), item = work.items[work.at]!;
@@ -155,6 +205,7 @@ export function WorkCard({ work, act, busy }: { work: GithubWork; act: Act; busy
     {work.state !== 'done' && item.attempt && work.attempts && <p className="fleet-note">{uiText(en.github_attempt, item.attempt, work.attempts)}</p>}
     {work.state === 'working' && item.step === 'fixing' && <p className="fleet-note">{uiText(en.github_fix_tasks)}</p>}
     {work.state === 'review' && item.commit && <FixReview key={item.commit} work={work} act={act} busy={busy}/>}
+    {work.state === 'review' && item.step === 'asking' && <MergeAsk key={item.head} work={work} act={act} busy={busy}/>}
     {work.state === 'done' && <p className="fleet-confirmation" role="status">{uiText(en.github_finished)}</p>}
     {work.state === 'stopped' && problem && <ErrorNote error={problem}/>}
     <div className="fleet-row-actions">
@@ -205,6 +256,7 @@ export function PullRequests({ keys = [], first }: { keys?: FleetKey[]; /** For 
   const load = async () => { const value = await act(() => window.orbit.githubPulls(folder)); if (value) setList(value); };
   const add = async () => { const value = await act(() => window.orbit.githubEnable()); if (value) { setFolder(value); setList(undefined); } };
   const projects = status?.projects ?? [], pulls = list?.folder === folder ? list : undefined, work = status?.works.find(item => item.folder === folder);
+  const active = work?.state === 'working' || work?.state === 'review', helper: Helper = { choice, change: setChoice, keys };
   const chosen = pulls && (method && pulls.methods.includes(method) ? method : pulls.methods[0]);
   return <section className="setting-card github-pulls">
     <div className="section-label"><div><h2>{uiText(en.github_title)}</h2><Note>{uiText(en.github_help)}</Note></div></div>
@@ -223,8 +275,9 @@ export function PullRequests({ keys = [], first }: { keys?: FleetKey[]; /** For 
       {folder && <button type="button" className="secondary" disabled={busy} onClick={() => void act(() => window.orbit.githubDisable(folder))}>{uiText(en.turn_off)}</button>}
     </div>
     {work && <WorkCard work={work} act={act} busy={busy}/>}
+    {pulls && chosen && pulls.pulls.length > 1 && <MergeList key={folder} list={pulls} method={chosen} folder={folder} act={act} busy={busy} working={active} helper={helper}/>}
     {pulls && chosen && pulls.pulls.length > 0 && <ul className="github-list" aria-label={uiText(en.github_title)}>
-      {pulls.pulls.map(pull => <PullItem key={pull.number} pull={pull} method={chosen} folder={folder} act={act} busy={busy} working={work?.state === 'working' || work?.state === 'review'} helper={{ choice, change: setChoice, keys }}/>)}
+      {pulls.pulls.map(pull => <PullItem key={pull.number} pull={pull} method={chosen} folder={folder} act={act} busy={busy} working={active} helper={helper}/>)}
     </ul>}
     {pulls && pulls.pulls.length === 0 && <p className="fleet-note" role="status">{uiText(en.github_none, pulls.repo)}</p>}
     {pulls?.more && <p className="fleet-note">{uiText(en.github_more)}</p>}

@@ -386,6 +386,18 @@ When the task is done, choose **Review changes**. You see every changed file, an
 
 Orbit stops when the checks pass, when the attempts run out, or when someone else pushes to the branch. It doesn't merge here. Pull requests from someone else's fork can't be fixed this way, and checks that run outside GitHub Actions have no log Orbit can read.
 
+#### Merge several in order
+
+Open **Merge several in order**, add pull requests in the order you want and choose **Merge in this order…**. They all have to go into the same branch, and a list holds up to 20. One prompt names every pull request with its commit. Then Orbit takes them one at a time:
+
+1. It brings the newest target branch into the pull request's branch and pushes that. Git does this without a model when there are no conflicts.
+2. It waits for the checks and merges.
+3. It waits until the checks of the target branch have passed before it starts the next one.
+
+**Let a model fix failed checks and conflicts** starts a Fleet task for either. You review each result before it is pushed. For conflicts, the review shows the files against the version with both sides marked. **Ask me before each merge** adds a prompt for every merge.
+
+Orbit stops and says why when a check fails and no model may fix it, when a review or a rule is in the way, when someone else pushes to a pull request in the list, or when the target branch fails. **Continue** goes on from the same place. If the target branch had no checks at the start, the prompt tells you that Orbit can't confirm it. This needs Git 2.38 or newer.
+
 Orbit never forces a push, never uses admin rights to get past a check or a rule, and never deletes a branch. If your repository deletes merged branches itself, the prompt says so.
 
 ### One goal in several projects

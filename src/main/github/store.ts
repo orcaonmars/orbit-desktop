@@ -28,12 +28,14 @@ export function readModel(value: unknown): WorkModel | undefined {
 }
 
 function item(value: unknown): WorkItem | undefined {
-  const { number, title, url, branch, base, head, step, attempt, task, start, commit, previous, expected } = (value ?? {}) as WorkItem;
+  const { number, title, url, branch, base, head, step, attempt, task, start, commit, previous, expected, merge, updates, allowed, against } = (value ?? {}) as WorkItem;
   if (!pullNumber(number) || typeof title !== 'string' || !line(url, 1000) || !line(branch, 1000) || !line(base, 1000) || !commitId.test(head) || !workSteps.includes(step)) return;
-  const ids = { start, commit, previous };
-  if (Object.values(ids).some(id => id !== undefined && !commitId.test(id)) || [attempt, expected].some(count => count !== undefined && !whole(count)) || (task !== undefined && !line(task, 64))) return;
+  const ids = { start, commit, previous, allowed, against, ...(merge ? { onto: merge.onto, marked: merge.marked } : {}) };
+  if (Object.values(ids).some(id => id !== undefined && !commitId.test(id)) || [attempt, expected, updates].some(count => count !== undefined && !whole(count)) || (task !== undefined && !line(task, 64))) return;
+  if (merge && (!commitId.test(merge.onto) || !commitId.test(merge.marked) || !Array.isArray(merge.files) || !merge.files.every(path => line(path)))) return;
   if ((step === 'fixing' && (!task || !start)) || ((step === 'review' || step === 'pushing') && !commit)) return;
-  return { number, title, url, branch, base, head, step, ...(attempt ? { attempt } : {}), ...(task ? { task } : {}), ...(start ? { start } : {}), ...(commit ? { commit } : {}), ...(previous ? { previous } : {}), ...(expected ? { expected } : {}) };
+  return { number, title, url, branch, base, head, step, ...(attempt ? { attempt } : {}), ...(task ? { task } : {}), ...(start ? { start } : {}), ...(commit ? { commit } : {}), ...(previous ? { previous } : {}), ...(expected ? { expected } : {}),
+    ...(merge ? { merge: { onto: merge.onto, marked: merge.marked, files: merge.files } } : {}), ...(updates ? { updates } : {}), ...(allowed ? { allowed } : {}), ...(against ? { against } : {}) };
 }
 
 function work(value: unknown): GithubWork | undefined {
@@ -41,12 +43,15 @@ function work(value: unknown): GithubWork | undefined {
   if (!line(saved.id, 64) || !workKinds.includes(saved.kind) || !line(saved.folder) || !line(saved.repo, 400) || !['working', 'review', 'stopped', 'done'].includes(saved.state)
     || !Array.isArray(saved.items) || !saved.items.length || !whole(saved.at) || saved.at >= saved.items.length || !whole(saved.createdAt)) return;
   const use = readModel(saved.use), { method, attempts } = saved;
-  if (saved.kind === 'fix' ? !use || !whole(attempts) || attempts > githubLimits.attempts : !method || !mergeMethods.includes(method)) return;
+  const helped = use && whole(attempts) && attempts > 0 && attempts <= githubLimits.attempts;
+  if (saved.kind !== 'merge' && (use || attempts !== undefined || saved.kind === 'fix') && !helped) return;
+  if (saved.kind !== 'fix' && (!method || !mergeMethods.includes(method))) return;
   const items = saved.items.map(item);
-  if (items.some(found => !found) || saved.state === 'review' && items[saved.at]!.step !== 'review') return;
+  if (items.some(found => !found) || saved.state === 'review' && !['review', 'asking'].includes(items[saved.at]!.step)) return;
   const log = (Array.isArray(saved.log) ? saved.log : []).filter((entry): entry is WorkEvent => whole(entry?.at) && workEvents.includes(entry.kind)).slice(-githubLimits.log)
     .map(({ at, number, kind, detail }) => ({ at, kind, ...(pullNumber(number) ? { number } : {}), ...(line(detail, 1000) ? { detail } : {}) }));
-  return { id: saved.id, kind: saved.kind, folder: saved.folder, repo: saved.repo, ...(method ? { method } : {}), ...(use ? { use } : {}), ...(whole(attempts) ? { attempts } : {}), state: saved.state, items: items as WorkItem[], at: saved.at,
+  return { id: saved.id, kind: saved.kind, folder: saved.folder, repo: saved.repo, ...(method ? { method } : {}), ...(use ? { use } : {}), ...(whole(attempts) ? { attempts } : {}),
+    ...(saved.each === true ? { each: true as const } : {}), ...(saved.mainless === true ? { mainless: true as const } : {}), ...(whole(saved.mainChecks) ? { mainChecks: saved.mainChecks } : {}), state: saved.state, items: items as WorkItem[], at: saved.at,
     ...(line(saved.problem, 2000) ? { problem: saved.problem } : {}), ...(saved.again === true ? { again: true as const } : {}), log, createdAt: saved.createdAt };
 }
 

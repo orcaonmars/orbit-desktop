@@ -11,6 +11,8 @@ export const githubLimits = {
   /** How much of the logs of failed checks a model gets. */
   logs: 15_000, failedChecks: 6,
   reviewFiles: 300,
+  /** Pull requests in one list, and how often main may be brought into one of them. */
+  list: 20, updates: 5,
 } as const;
 
 export type CheckState = 'passed' | 'failed' | 'running' | 'none';
@@ -37,11 +39,11 @@ export interface PullList {
   deletes?: true;
 }
 
-/** `fix` ends once the checks pass. It never merges. */
-export const workKinds = ['merge', 'fix'] as const;
+/** `fix` ends once the checks pass. It never merges. `list` merges several, one after the other. */
+export const workKinds = ['merge', 'fix', 'list'] as const;
 export type WorkKind = (typeof workKinds)[number];
-/** `fixing`: a Fleet task works in a separate copy. `review`: its result waits for the owner. */
-export const workSteps = ['waiting', 'checks', 'fixing', 'review', 'pushing', 'merging', 'merged', 'passed'] as const;
+/** `fixing`: a Fleet task works in a separate copy. `review`: its result waits for the owner. `asking`: the merge does. `confirming`: merged, and the branch it went into has to pass. */
+export const workSteps = ['waiting', 'checks', 'fixing', 'review', 'pushing', 'asking', 'merging', 'confirming', 'merged', 'passed'] as const;
 export type WorkStep = (typeof workSteps)[number];
 export interface WorkItem {
   number: number; title: string; url: string; branch: string; base: string;
@@ -58,10 +60,18 @@ export interface WorkItem {
   previous?: string;
   /** How many checks there were before the push. */
   expected?: number;
+  /** Conflicts that the task solves: the commit that is brought in, the commit with both sides marked, and the files. */
+  merge?: { onto: string; marked: string; files: string[] };
+  /** How often the target branch was brought in. */
+  updates?: number;
+  /** The commit whose merge the owner allowed by itself. */
+  allowed?: string;
+  /** Where the target branch was before the merge. */
+  against?: string;
 }
 export interface WorkModel { provider: import('./shared').ProviderKind | 'any'; model: string; spendCapUsd?: number }
 export type WorkState = 'working' | 'review' | 'stopped' | 'done';
-export const workEvents = ['started', 'continued', 'merged', 'stopped', 'fix-started', 'fix-ready', 'fix-allowed', 'fix-returned', 'pushed', 'passed'] as const;
+export const workEvents = ['started', 'continued', 'merged', 'stopped', 'fix-started', 'fix-ready', 'fix-allowed', 'fix-returned', 'pushed', 'passed', 'updated', 'conflicts', 'merge-allowed', 'confirmed'] as const;
 
 /** What a push would add to a pull request. */
 export interface PushReview {
@@ -71,12 +81,18 @@ export interface PushReview {
   touched: string[];
   /** Files that may hold keys. */
   secrets: string[];
+  /** Files whose conflicts this solves. Then `files` shows them against the marked version, without what was merged cleanly. */
+  conflicts?: string[]; base?: string;
 }
 export interface WorkEvent { at: number; number?: number; kind: (typeof workEvents)[number]; detail?: string }
 export interface GithubWork {
   id: string; kind: WorkKind; folder: string; repo: string; method?: MergeMethod;
   /** Who fixes failed checks, and how often. */
   use?: WorkModel; attempts?: number;
+  /** Ask before each merge of a list too. */
+  each?: true;
+  /** The target branch had no checks when the owner started the list, or how many it had. */
+  mainless?: true; mainChecks?: number;
   state: WorkState; items: WorkItem[];
   /** The pull request it is at, as a place in `items`. */
   at: number;
@@ -132,6 +148,17 @@ export const githubIssues = {
   note: 'Write what should change, in up to {0} characters.',
   push_refused: 'GitHub didn’t take the fix for pull request #{0}. {1}',
   push_unknown: 'Orbit couldn’t confirm whether the fix for pull request #{0} reached GitHub.',
+  list_size: 'Choose between 1 and {0} different pull requests.',
+  list_base: 'All pull requests in a list have to go into the same branch.',
+  conflict_model: 'Pull request #{0} has conflicts with {1}. Solve them yourself, or start again with a model.',
+  git_old: 'Update Git to version 2.38 or newer first.',
+  merge_driver: 'This project has its own merge program in its Git settings, so Orbit doesn’t merge here.',
+  merge_failed: 'Git couldn’t bring {1} into pull request #{0}.',
+  markers: 'The result for pull request #{0} still has conflict markers: {1}',
+  main_failed: 'Checks failed on {0}: {1}',
+  main_none: 'No checks started on {0} after the merge.',
+  main_slow: 'Checks on {0} took longer than {1} hours.',
+  main_moving: '{1} changed again each time Orbit brought it into pull request #{0}.',
   restarted: 'Orbit was closed while it worked on this.',
   offline: 'Orbit couldn’t reach GitHub several times in a row. {0}',
   gh_missing: 'Install GitHub’s own program, gh, from cli.github.com. Then sign in with “gh auth login” in a terminal.',
