@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { agentLimits, agentModels, autoAllows, autoLevels, checkSetting, describeSettings, highestRisk, isLiveSetting, isRelaySetting, isSettingId, planChanges, readSetting, relayAfter, relayAsked, sameValue, savedSettingsAgent, settingPlaces, settingRisk, switchesAlone, writeSetting,
+import { agentLimits, agentModels, autoAllows, autoLevels, carriesMore, checkSetting, describeSettings, highestRisk, isLiveSetting, isRelaySetting, isSettingId, planChanges, readSetting, relayAfter, relayAsked, sameValue, savedSettingsAgent, settingPlaces, settingRisk, switchesAlone, writeSetting,
   type AgentOutcome, type LiveSetting, type SettingChange, type SettingId, type SettingPlace, type SettingsAgentStatus, type SettingsLogEntry, type SettingsProposal, type SettingValue } from '../settings-agent';
-import type { AppData } from '../shared';
-import { hideSecrets } from '../private-text';
+import type { AppData, Connection } from '../shared';
+import { hideSecrets, normalizePrivateText, shareText } from '../private-text';
 import { SettingsRefusal, settingsPhoneView, type SettingsBridge, type SettingsPhoneView } from './bridge/settings';
 
 export interface SettingsAgentHost {
@@ -11,6 +11,8 @@ export interface SettingsAgentHost {
   /** What has to happen in the app besides saving the new value. */
   applied(setting: SettingId, value: SettingValue): void;
   persist(): Promise<void>;
+  /** Read a candidate only when a saved key's visible ending appears in the request. */
+  readCredential?(connection: Connection): Promise<string>;
   /** One request without tools, files, pages or earlier messages. */
   ask(system: string, words: string, signal: AbortSignal): Promise<string>;
   changed(): void;
@@ -18,8 +20,44 @@ export interface SettingsAgentHost {
 }
 
 const stale = 'This setting changed in the meantime. Ask again.';
+const riskier = 'This change became riskier while it waited. Look at it again.';
 const unusable = 'The model’s answer couldn’t be used. Nothing changed. Try other words.';
 const oneLine = (value: string, limit: number) => hideSecrets(value).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\s]+/gu, ' ').trim().slice(0, limit);
+const privatePrompt = 'This request or a saved setting may contain a secret. Nothing was sent. Remove it first.';
+const keyCheckFailed = 'Orbit couldn’t check your saved keys. Nothing was sent.';
+
+/** Protect raw values before name truncation or JSON escaping can hide a secret from the check. */
+async function guardSettingsPrompt(fields: readonly string[], connections: readonly Connection[], readCredential?: SettingsAgentHost['readCredential']) {
+  const normalized = fields.map(normalizePrivateText);
+  const contains = (value: string) => fields.some(field => field.includes(value)) || normalized.some(field => field.includes(value));
+  if (fields.some((field, index) => shareText(field) !== normalized[index] || hideSecrets(normalized[index], true) !== normalized[index]) || connections.some(({ url }) => {
+    const address = url.replace(/\/+$/, '');
+    return address && contains(address);
+  })) throw new Error(privatePrompt);
+  for (const connection of connections) {
+    if (!connection.keyMask) continue;
+    if (connection.keyMask.length > 4 && contains(connection.keyMask)) throw new Error(privatePrompt);
+    const ending = connection.keyMask.startsWith('••••') && connection.keyMask.length === 8 ? connection.keyMask.slice(-4) : '';
+    if (ending && !contains(ending)) continue;
+    let credential: string | undefined;
+    try { credential = await readCredential?.(connection); } catch { throw new Error(keyCheckFailed); }
+    if (!credential) throw new Error(keyCheckFailed);
+    if (contains(credential)) throw new Error(privatePrompt);
+  }
+}
+
+/** The actual credential used to send the request might have changed since the catalog was read. */
+export function guardSettingsDispatch(system: string, words: string, credential?: string) {
+  if (!credential) return;
+  const escaped = JSON.stringify(credential).slice(1, -1);
+  if ([system, words].some(value => value.includes(credential) || value.includes(escaped))) throw new Error(privatePrompt);
+}
+
+/** This binding stays in the main process: never put ids, addresses or masks into the model prompt. */
+function settingsSnapshot(data: AppData, settings: unknown) {
+  return JSON.stringify([data.connections, settings]);
+}
+
 
 export function agentInstructions(list: unknown) {
   return [
@@ -79,7 +117,7 @@ export class SettingsAgent implements SettingsBridge {
   #risk(changes: SettingChange[]) { return highestRisk(changes.map(change => settingRisk(change, this.host.data(), changes))); }
 
   /** What the card says about the relay besides its values. It is part of what is approved. */
-  #unasked(changes: SettingChange[]) { return changes.some(item => item.setting === 'relay' && item.after !== null) && switchesAlone(changes, this.host.data()) ? { alone: true as const } : {}; }
+  #unasked(changes: SettingChange[]) { return changes.some(({ setting, before, after }) => setting === 'relay' && after !== null || setting === 'relayCarry' && carriesMore(before, after)) && switchesAlone(changes, this.host.data()) ? { alone: true as const } : {}; }
   #offer(changes: SettingChange[], why?: string): SettingsProposal {
     return { id: randomUUID(), changes, risk: this.#risk(changes), ...(why ? { why } : {}), ...this.#unasked(changes), expires: this.#now() + agentLimits.proposalMs };
   }
@@ -117,10 +155,20 @@ export class SettingsAgent implements SettingsBridge {
     this.#outcome = undefined;
     this.host.changed();
     try {
-      const { models, settings } = describeSettings(this.host.data(), this.#live());
+      const data = this.host.data(), { models, settings } = describeSettings(data, this.#live());
+      const binding = settingsSnapshot(data, settings);
+      const current = () => {
+        const latest = this.host.data();
+        if (settingsSnapshot(latest, describeSettings(latest, this.#live()).settings) !== binding) throw new Error(stale);
+      };
+      await guardSettingsPrompt([words, data.personal?.reply ?? '', ...data.connections.flatMap(({ name, model }) => [name, model])], data.connections,
+        this.host.readCredential?.bind(this.host));
+      control.signal.throwIfAborted();
+      current();
       const text = await this.host.ask(agentInstructions({ settings, models }), words.trim(), AbortSignal.any([control.signal, AbortSignal.timeout(90_000)]));
       control.signal.throwIfAborted();
       if (!this.#state().on) throw new Error('Turn on the settings agent first.');
+      current();
       const answer = readProposal(text, this.host.data(), this.#live());
       if ('none' in answer) { this.#outcome = { kind: 'none', ...(answer.none ? { place: answer.none } : {}) }; return; }
       const { changes, why } = answer;
@@ -140,7 +188,11 @@ export class SettingsAgent implements SettingsBridge {
   /** The owner's own values. They make a new proposal with its own risk, so what is approved is always what the card shows. */
   edit(id: unknown, values: unknown) {
     const proposal = this.#open(id), given = (values ?? {}) as Record<string, unknown>;
-    const changes = planChanges(proposal.changes.map(({ setting, after }) => ({ setting, after: Object.hasOwn(given, setting) ? valid(setting, given[setting], this.host.data()) : after })), this.host.data(), this.#live());
+    const asked = proposal.changes.map(({ setting, after }) => ({ setting, after: Object.hasOwn(given, setting) ? valid(setting, given[setting], this.host.data()) : after }));
+    // The card offers an amount whenever it turns automatic switching on, also when the request named none.
+    if (Object.hasOwn(given, 'relayDailyUsd') && given.relayDailyUsd !== null && asked.some(item => item.setting === 'relayAuto' && item.after === true) && !asked.some(item => item.setting === 'relayDailyUsd'))
+      asked.push({ setting: 'relayDailyUsd', after: valid('relayDailyUsd', given.relayDailyUsd, this.host.data()) });
+    const changes = planChanges(asked, this.host.data(), this.#live());
     if (!changes.length) { this.#proposal = undefined; this.#outcome = { kind: 'same' }; }
     else this.#proposal = this.#offer(changes);
     this.host.changed();
@@ -149,6 +201,12 @@ export class SettingsAgent implements SettingsBridge {
   /** One answer for one exact proposal. */
   async decide(id: unknown, approved: unknown) {
     const proposal = this.#open(id);
+    // A model can start to cost money while the card waits. The owner then sees the new risk before saying yes.
+    if (approved === true && highestRisk([proposal.risk, this.#risk(proposal.changes)]) !== proposal.risk) {
+      this.#proposal = this.#offer(proposal.changes, proposal.why);
+      this.host.changed();
+      throw new Error(riskier);
+    }
     this.#proposal = undefined;
     if (approved !== true) this.#outcome = { kind: 'declined' };
     else await this.#alone(() => this.#apply(proposal, 'owner'));
@@ -158,7 +216,7 @@ export class SettingsAgent implements SettingsBridge {
   #phone() {
     const { proposal, models } = this.status();
     // Worked out again: the models behind a proposal can change while it waits.
-    return this.#state().on && proposal ? settingsPhoneView({ ...proposal, alone: this.#unasked(proposal.changes).alone }, highestRisk([proposal.risk, this.#risk(proposal.changes)]), models) : undefined;
+    return this.#state().on && proposal ? settingsPhoneView({ ...proposal, alone: this.#unasked(proposal.changes).alone }, highestRisk([proposal.risk, this.#risk(proposal.changes)]), models, this.host.data().connections) : undefined;
   }
 
   proposal(): SettingsPhoneView | undefined { return this.#phone()?.view; }

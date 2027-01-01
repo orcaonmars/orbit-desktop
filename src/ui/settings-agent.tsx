@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import * as en from './locales/en';
 import { dateLocale, interfaceLanguage, message as uiText, type English } from './locale';
-import { agentLimits, autoLevels, settingChoices, settingKind, type AgentModel, type AgentOutcome, type AutoLevel, type SettingChange, type SettingId, type SettingPlace, type SettingRisk,
+import { agentLimits, carriesMore, autoLevels, settingChoices, settingKind, type AgentModel, type AgentOutcome, type AutoLevel, type SettingChange, type SettingId, type SettingPlace, type SettingRisk,
   type SettingsAgentStatus, type SettingsProposal, type SettingValue } from '../settings-agent';
 import type { Reply } from '../shared';
 import { maxRelayTargets, relayDailyUsd } from '../relay';
@@ -85,6 +85,7 @@ function reasons({ changes, alone }: SettingsProposal, models: readonly AgentMod
     if (setting === 'relayDailyUsd') return typeof after === 'number' && !(typeof before === 'number' && before >= after) ? [uiText(en.settings_agent_relay_daily, dollars(after))] : [];
     // Off can also mean that switching asks again, and then nothing new is allowed.
     if (setting === 'relayPcOnly') return after === false && !changes.some(item => item.after === null && item.setting === 'relay' || item.after === false && item.setting === 'relayAuto') ? [uiText(en.settings_agent_relay_away)] : [];
+    if (setting === 'relayCarry') return alone && carriesMore(before, after) ? [uiText(after === 'full' ? en.settings_agent_relay_all : en.settings_agent_relay_more)] : [];
     if (after !== true) return [];
     if (setting === 'relayAuto') return [uiText(en.relay_auto_note), uiText(en.relay_auto_never)];
     if (setting === 'resendHosted') return [uiText(en.settings_agent_cost_resend)];
@@ -134,6 +135,12 @@ function EditValue({ id, value, models, change }: { id: SettingId; value: Settin
   return <><span>{nameOf(id)}</span>{Array.isArray(value) ? <OrderEditor id={id} value={value} models={models} change={change}/> : <p className="muted">{uiText(en.off)}</p>}</>;
 }
 
+/** Automatic switching that is being turned on without an amount can get one here. Models on this PC cost nothing. */
+function asksAmount(changes: readonly SettingChange[], values: Values) {
+  const now = (id: SettingId) => Object.hasOwn(values, id) ? values[id] : changes.find(item => item.setting === id)?.after;
+  return now('relayAuto') === true && now('relayPcOnly') !== true && !changes.some(item => item.setting === 'relayDailyUsd');
+}
+
 /** One proposal. The number keys work only while the focus is in it, and an edit comes back as a new card. */
 export function ProposalCard({ proposal, models, busy, decide, edit }: {
   proposal: SettingsProposal; models: readonly AgentModel[]; busy: boolean; decide: (approved: boolean) => void; edit: (values: Values) => void;
@@ -150,6 +157,7 @@ export function ProposalCard({ proposal, models, busy, decide, edit }: {
     {values ? <form className="settings-agent-edit" onSubmit={event => { event.preventDefault(); edit(values); }}>
       {changes.map(({ setting, after }) => <div key={setting}><EditValue id={setting} models={models}
         value={Object.hasOwn(values, setting) ? values[setting]! : after} change={value => setValues({ ...values, [setting]: value })}/></div>)}
+      {asksAmount(changes, values) && <div><EditValue id="relayDailyUsd" models={models} value={values.relayDailyUsd ?? null} change={value => setValues({ ...values, relayDailyUsd: value })}/></div>}
       <div className="form-actions"><button type="button" className="secondary" disabled={busy} onClick={() => setValues(undefined)}>{uiText(en.cancel)}</button>
         <button className="primary" disabled={busy}>{uiText(en.settings_agent_review_edit)}</button></div>
     </form> : <>

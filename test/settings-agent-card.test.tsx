@@ -62,6 +62,10 @@ it('never says that Orbit asks before a switch when it won’t', () => {
   const moved = card([order], 'high', undefined, true);
   expect(moved).toContain(en.settings_agent_relay_alone);
   expect(moved).not.toContain('asks before each switch');
+  const carry: SettingChange = { setting: 'relayCarry', before: 'light', after: 'full' };
+  expect(card([carry], 'high', undefined, true)).toContain(en.settings_agent_relay_all);
+  expect(card([{ ...carry, after: 'balanced' }], 'high', undefined, true)).toContain(en.settings_agent_relay_more);
+  expect(card([carry], 'medium')).not.toContain(en.settings_agent_relay_all);
   // A lower amount allows nothing new.
   expect(card([{ setting: 'relayDailyUsd', before: 5, after: 1 }], 'medium')).not.toContain('can cost up to');
   const off = card([{ setting: 'relayAuto', before: true, after: false }, { setting: 'relayPcOnly', before: true, after: false }], 'medium');
@@ -99,7 +103,7 @@ it('leaves the one primary action of the lead tab to the lead', () => {
 it('has a listed and translated sentence for every refusal', () => {
   const written = Object.entries(en).filter(([name]) => name.startsWith('settings_agent_')).map(([, text]) => text as string);
   const thrown = ['../src/settings-agent.ts', '../src/main/settings-agent.ts'].flatMap(file =>
-    [...readFileSync(new URL(file, import.meta.url), 'utf8').matchAll(/(?:new Error\(|const (?:stale|unusable) = |changes\.map\(.*, )'([^']+)'/g)].map(match => match[1]))
+    [...readFileSync(new URL(file, import.meta.url), 'utf8').matchAll(/(?:new Error\(|const (?:stale|riskier|unusable) = |changes\.map\(.*, )'([^']+)'/g)].map(match => match[1]))
     // The controls only offer valid choices, so nobody reads this one.
     .filter(text => !text.startsWith('Choose on or off'));
   expect(thrown.length).toBeGreaterThan(10);

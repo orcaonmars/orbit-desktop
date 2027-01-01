@@ -185,8 +185,8 @@ There are 1 to 11 `changes`. A value is true or false, a number, a text, a model
 that it can cost money. An id without a model was removed. `risk` is `low`, `medium` or `high`. A proposal is open for ten minutes.
 
 `relay` can come with `relayAuto` (switches without asking), `relayDailyUsd` (US dollars per day after such a switch, null for no paid models),
-`relayPcOnly`, `relayCarry` (`light`, `balanced` or `full`) and `relayCache`. When `relayAuto` is true before and after, only the order
-changes, and the PC will use the new one without asking. Don't say then that it asks before each switch.
+`relayPcOnly`, `relayCarry` (`light`, `balanced` or `full`) and `relayCache`. When `relayAuto` is true before and after, only the order or
+how much of a chat goes along changes, and the PC will switch without asking. Don't say then that it asks before each switch.
 
 Show every setting with both values. If a setting, a value or a model is unknown or missing, offer only a no: the PC leaves out
 what it may not send. The PC also refuses a yes to turning on Full autonomy, and a high-risk yes without `confirmRisk: true`.

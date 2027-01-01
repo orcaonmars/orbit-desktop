@@ -111,6 +111,9 @@ export function relayAfter(data: AppData, asked: Partial<Record<RelaySetting, Se
 }
 /** One part of the saved relay. The main process writes them all at once. */
 const relayPart = (id: RelaySetting, rule: Omit<Rule, 'read' | 'write'>): Rule => ({ ...rule, read: data => relayValues(data.relay)[id], write: () => undefined });
+const carries = ['light', 'balanced', 'full'] as const satisfies readonly RelayCarry[];
+/** More of each chat goes to the next service. */
+export const carriesMore = (before: SettingValue, after: SettingValue) => carries.indexOf(after as RelayCarry) > carries.indexOf(before as RelayCarry);
 /** More freedom or more money asks. Without automatic switching there is nothing to allow. */
 const widens = (test: (before: SettingValue, after: SettingValue) => boolean): Rule['risk'] => (before, after, data, all) => switchesAlone(all, data) && test(before, after) ? 'high' : 'medium';
 
@@ -144,7 +147,7 @@ const rules = {
   relayDailyUsd: relayPart('relayDailyUsd', { about: 'The most that replies after an automatic switch may cost per day. null means no models that can cost money. Needs relayAuto. Never make up an amount.', kind: 'amount',
     risk: widens((before, after) => typeof after === 'number' && !(typeof before === 'number' && before >= after)) }),
   relayPcOnly: relayPart('relayPcOnly', { about: 'Automatic switching only uses models on this PC. Needs relayAuto.', kind: 'toggle', risk: widens((before, after) => before === true && after === false) }),
-  relayCarry: relayPart('relayCarry', { about: 'How much of a chat goes to the next model of relay. light is a summary and the last 4 turns, balanced a summary and the last 10, full is everything.', kind: 'choice', choices: ['light', 'balanced', 'full'] satisfies RelayCarry[], risk: 'medium' }),
+  relayCarry: relayPart('relayCarry', { about: 'How much of a chat goes to the next model of relay. light is a summary and the last 4 turns, balanced a summary and the last 10, full is everything.', kind: 'choice', choices: carries, risk: widens(carriesMore) }),
   relayCache: relayPart('relayCache', { about: 'Ask Anthropic models in relay to cache the text they get. Can cost extra.', kind: 'toggle', risk: guarded }),
   stallSeconds: choice('Seconds without a sign of life before a silent reply is started again.', stallChoices, data => continuity(data).stallSeconds, (data, value) => { data.continuity = { ...continuity(data), stallSeconds: value }; }, 'medium'),
   resendHosted: { about: 'Also send a silent reply again when its model is hosted. It can be billed twice.', kind: 'toggle', read: data => Boolean(data.continuity?.resendHosted),
@@ -171,7 +174,7 @@ export interface SettingsProposal {
   risk: SettingRisk;
   /** The model's own words, shortened. */
   why?: string;
-  /** The relay order changes, and Orbit uses the new one without asking. */
+  /** The relay order changes or more of a chat goes along, and Orbit switches without asking. */
   alone?: true;
   expires: number;
 }
