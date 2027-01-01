@@ -407,7 +407,19 @@ it('gives a model on this PC five minutes for a plan', async () => {
     await vi.advanceTimersByTimeAsync(299_999);
     expect(session.busy).toBe(true);
     await vi.advanceTimersByTimeAsync(1);
-    expect(await pending).toContain('300 seconds');
+    expect(await pending).toContain('5 minutes');
+  } finally { vi.useRealTimers(); }
+});
+
+it('gives an Ollama model that runs elsewhere the same 90 seconds as any other service', async () => {
+  vi.useFakeTimers();
+  try {
+    const session = new DriveSession(vi.fn(() => ({ close: vi.fn(), pause: vi.fn(), resume: vi.fn(), point: vi.fn(), execute: vi.fn(), listening: vi.fn(), identify: vi.fn(), again: vi.fn(),
+      read: vi.fn().mockResolvedValue(reading) })) as never, vi.fn(() => new Promise<never>(() => {})));
+    session.enable(true);
+    const pending = session.run({ mode: 'drive', goal: 'Add one and one', vision: false }, { ...local, kind: 'ollama', model: 'big:cloud' }, vi.fn(), vi.fn());
+    await vi.advanceTimersByTimeAsync(90_001);
+    expect(await pending).toContain('90 seconds');
   } finally { vi.useRealTimers(); }
 });
 
