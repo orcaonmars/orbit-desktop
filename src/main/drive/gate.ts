@@ -118,6 +118,8 @@ export function review(reading: Reading, action: Action, askEach: boolean): { li
   };
   if (action.op === 'done' || action.op === 'wait') return result('run', line);
   if (action.op === 'view') return viewAllowed(reading, action.name) ? result('run', reading.app + ' · ' + action.name.replace('-', ' ')) : refuse();
+  // Nobody can tell from its name what a combination does in this program, so it always waits for F8.
+  if (action.op === 'keys') return result('key', reading.app + ' · ' + action.chord.replaceAll('+', ' + '));
   const matches = reading.controls.filter(c => c.id === action.id);
   const target = matches[0];
   if (matches.length !== 1 || !target || target.hidden

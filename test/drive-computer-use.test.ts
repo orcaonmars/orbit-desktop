@@ -150,7 +150,9 @@ describe('the reply of each service', () => {
       ['anthropic', anthropic(['left_click', { coordinate: [30, 20], text: 'ctrl' }])],
       ['anthropic', anthropic(['left_click', { coordinate: [500, 300] }])],
       ['anthropic', anthropic(['left_click', { coordinate: ['30', 20] }])],
-      ['anthropic', anthropic(['key', { text: 'ctrl+s' }])],
+      ['anthropic', anthropic(['key', { text: 'super+r' }])],
+      ['anthropic', anthropic(['key', { text: 'ctrl+v' }])],
+      ['anthropic', anthropic(['key', { text: 'ctrl+s', repeat: 3 }])],
       ['anthropic', anthropic(['type', { text: 'blue boats' }])],
       ['anthropic', anthropic(['screenshot', {}])],
       ['anthropic', { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'left_click', input: { coordinate: [30, 20] } }] }],
@@ -158,10 +160,10 @@ describe('the reply of each service', () => {
       ['anthropic', { stop_reason: 'refusal', content: [] }],
       ['openai', openai([{ type: 'click', button: 'right', x: 30, y: 20 }])],
       ['openai', openai([{ type: 'click', button: 'left', x: 30, y: 20, keys: ['SHIFT'] }])],
-      ['openai', openai([{ type: 'keypress', keys: ['CTRL', 'S'] }])],
+      ['openai', openai([{ type: 'keypress', keys: ['CTRL', 'ALT', 'DELETE'] }])],
       ['openai', openai([{ type: 'drag', path: [{ x: 30, y: 20 }, { x: 40, y: 20 }] }])],
       ['openai', { ...openai([{ type: 'click', button: 'left', x: 30, y: 20 }]), status: 'incomplete' }],
-      ['google', google(['hotkey', { keys: ['ctrl', 's'] }])],
+      ['google', google(['hotkey', { keys: ['alt', 'tab'] }])],
       ['google', google(['click', { x: 1000, y: 40 }])],
       ['google', google(['click', { x: 30, y: 40, safety_decision: { decision: 'block' } }])],
       ['google', { ...google(['click', { x: 30, y: 40 }]), status: 'failed' }],
@@ -172,9 +174,16 @@ describe('the reply of each service', () => {
       expect(send).toHaveBeenCalledTimes(1);
       send.mockRestore();
     }
-    const send = answer(anthropic(['left_click', { coordinate: [30, 20] }], ['key', { text: 'ctrl+s' }], ['left_click', { coordinate: [920, 20] }]));
+    const send = answer(anthropic(['left_click', { coordinate: [30, 20] }], ['key', { text: 'alt+Tab' }], ['left_click', { coordinate: [920, 20] }]));
     expect(await steps(connections.anthropic)).toEqual([{ op: 'click', id: 1 }]);
     send.mockRestore();
+    // A combination becomes one step that waits for F8.
+    for (const [service, body] of [['anthropic', anthropic(['key', { text: 'ctrl+s' }])], ['openai', openai([{ type: 'keypress', keys: ['CTRL', 'S'] }])],
+      ['google', google(['hotkey', { keys: ['ctrl', 's'] }])]] as [Service, object][]) {
+      const sent = answer(body);
+      expect(await steps(connections[service]), service).toEqual([{ op: 'keys', chord: 'Ctrl+S' }]);
+      sent.mockRestore();
+    }
     // Words that are not in the goal are never typed.
     answer(anthropic(['left_click', { coordinate: [200, 20] }], ['type', { text: 'something else' }]));
     expect(await steps(connections.anthropic)).toEqual([{ op: 'click', id: 2 }]);

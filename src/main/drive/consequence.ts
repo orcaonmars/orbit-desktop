@@ -19,6 +19,7 @@ const leads: [RegExp, (app: string) => string][] = [
  * happens and never a number or a person Orbit hasn't seen. Unknown names get no guess.
  */
 export function consequence(action: Action, reading: Reading): string {
+  if (action.op === 'keys') return 'Press ' + action.chord.replaceAll('+', ' + ') + ' in ' + reading.app + '?';
   const target = 'id' in action ? reading.controls.find(item => item.id === action.id) : undefined;
   if (!target) return 'Allow this step in ' + reading.app + '?';
   const name = '“' + target.label + '”';

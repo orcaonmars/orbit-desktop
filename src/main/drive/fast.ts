@@ -1,6 +1,6 @@
 import { isEditor, type DriveKind } from '../../drive-types';
 import { viewAllowed } from './gate';
-import type { Action, ViewCommand } from './planner';
+import { chordOf, type Action, type ViewCommand } from './planner';
 import type { Control, Reading } from './screen';
 
 // One-step requests that need no model: the request names a visible control, a scroll or text to type.
@@ -87,6 +87,11 @@ export function fastAction(goal: string, reading: Reading, completed: readonly A
     const tab = placedTab(reading, plain), view = Object.hasOwn(views, plain.toLowerCase()) ? views[plain.toLowerCase()] : undefined;
     if (tab) action = { op: 'click', id: tab.id };
     else if (view && viewAllowed(reading, view)) action = { op: 'view', name: view };
+  }
+  // Names of visible controls come first: “press Delete” with a Delete button means the button.
+  if (!action) {
+    const chord = chordOf(/^(?:press|use) (.+)$/i.exec(plain)?.[1]);
+    if (chord) action = { op: 'keys', chord };
   }
   if (!action) return undefined;
   return completed.length ? { op: 'done' } : action;

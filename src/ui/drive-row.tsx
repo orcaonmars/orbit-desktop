@@ -12,7 +12,8 @@ export function actionTitle({ op, target, detail = '' }: DriveAction) {
   switch (op) {
     case 'click': return uiText(en.activity_clicked, '“' + target + '”');
     case 'type': return uiText(en.activity_typed, '“' + target + '”');
-    case 'press': return uiText(en.drive_did_press, detail);
+    case 'press':
+    case 'keys': return uiText(en.drive_did_press, detail);
     case 'scroll': return uiText(detail === 'up' ? en.activity_scrolled_up : en.activity_scrolled_down);
     case 'wait': return uiText(en.drive_did_wait, detail);
     case 'view': return uiText(views[detail as keyof typeof views] ?? en.drive_did_view);
