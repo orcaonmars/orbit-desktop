@@ -157,7 +157,7 @@ async function ensureStore(dataFolder: string) {
 async function writeIndex(dataFolder: string, entries: readonly IndexEntry[]) {
   await ensureStore(dataFolder);
   const temporary = path.join(root(dataFolder), indexFile + '.' + randomUUID() + '.tmp');
-  await writeFile(temporary, JSON.stringify({ plugins: entries }, null, 2), 'utf8');
+  await writeFile(temporary, JSON.stringify({ plugins: entries }, null, 2), { encoding: 'utf8', flush: true });
   await rename(temporary, path.join(root(dataFolder), indexFile));
 }
 

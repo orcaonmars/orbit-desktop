@@ -63,7 +63,7 @@ export async function saveBridgeConfig(directory: string, config: BridgeConfig) 
   const destination = join(directory, fileName);
   const temp = destination + '.' + randomUUID() + '.tmp';
   try {
-    await writeFile(temp, JSON.stringify(config, null, 1), { flag: 'wx' });
+    await writeFile(temp, JSON.stringify(config, null, 1), { flag: 'wx', flush: true });
     await rename(temp, destination);
   } finally { await rm(temp, { force: true }); }
 }
