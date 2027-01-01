@@ -42,7 +42,7 @@ export function parseGuide(raw: string, reading: Reading): GuideMark[] {
 export async function planGuide(connection: Connection, readKey: KeyReader, goal: string, reading: Reading,
   signal: AbortSignal, notes: readonly string[] = []): Promise<GuideMark[]> {
   signal.throwIfAborted();
-  const request = checkGoal(goal);
+  const request = checkGoal(goal, driveLimits.goal);
   const direct = fastAction(request, reading, []);
   if (direct?.op === 'click') return parseGuide('guide ' + direct.id + ':box', reading);
   if (direct || !connection.model.trim()) return [];

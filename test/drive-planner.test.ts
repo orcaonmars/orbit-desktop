@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { checkGoal, describe, parseAction, plan } from '../src/main/drive/planner';
+import { checkGoal, describe, driveLimits, parseAction, plan, planSteps, shortStep } from '../src/main/drive/planner';
 import type { Reading } from '../src/main/drive/screen';
 import { providerBinding } from '../src/main/provider';
 import type { Connection } from '../src/shared';
@@ -31,6 +31,27 @@ function provider(delta: object) {
     new Response('data: ' + JSON.stringify({ choices: [{ delta }] }) + '\n\ndata: [DONE]\n\n',
       { headers: { 'content-type': 'text/event-stream' } }));
 }
+
+it('types a long text from the request, and shows it by its start, end and length', async () => {
+  const text = 'The boats leave at noon. '.repeat(39) + 'Bring warm clothes today.';
+  expect(text).toHaveLength(1000);
+  const action = { op: 'type' as const, id: 2, text }, goal = 'type "' + text + '"';
+  expect(parseAction(describe(action))).toEqual(action);
+  expect(() => parseAction('type 2 "' + text + 's"')).toThrow();
+  expect(checkGoal(goal, driveLimits.goal)).toBe(goal);
+  expect(() => checkGoal(goal)).toThrow();
+  expect(shortStep(action)).toMatch(/^type 2 "The boats.{1,80} … .{1,40}today\." \(1000\)$/);
+  expect(shortStep({ op: 'type', id: 2, text: 'Hello there' })).toBe('type 2 "Hello there"');
+  // The model's line is longer than one short step, and has to arrive whole.
+  const request = 'Write this in the notes "' + text + '"';
+  const focused: Reading = { app: 'Notepad', exe: 'notepad.exe', controls: [
+    ...screen.controls, { id: 2, kind: 'document', label: 'Text editor', focused: true, x: 0, y: 30, width: 200, height: 200 }] };
+  provider({ content: describe(action) });
+  const steps = [];
+  for await (const step of planSteps(local, vi.fn(), request, focused, [], AbortSignal.timeout(1000))) steps.push(step);
+  expect(steps).toEqual([action]);
+  await expect(plan(local, vi.fn(), 'Write something nice', focused, [], AbortSignal.timeout(1000))).rejects.toThrow();
+});
 
 it('accepts short multilingual goals without changing the executable action grammar', () => {
   for (const goal of ['Ouvrir Présentation', '設定を開く', 'إظهار الأزرار', '42']) expect(checkGoal(goal)).toBe(goal);

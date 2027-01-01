@@ -24,6 +24,9 @@ export type HelperRecord = WireFrame | Envelope & (
   | { type: 'listening'; heard: boolean }
   | { type: 'paused' } | { type: 'resumed' });
 
+/** As long as Orbit waits for the longest text in a slow program. See stepPatience in screen.ts. */
+const longestStep = 300_000;
+
 const invalid = (): never => { throw new Error('Invalid Drive record'); };
 const int = (n: unknown, min = 1, max = 0x7fffffff): n is number =>
   typeof n === 'number' && Number.isSafeInteger(n) && n >= min && n <= max;
@@ -97,7 +100,7 @@ export function driveWireBodyBytes(o: unknown, from: DriveWireSide): number {
       break;
     case 'result':
       if (helper && exact('frame step status reviewMs actionMs') && int(o.frame) && int(o.step)
-          && int(o.reviewMs, 0, 35_000) && int(o.actionMs, 0, 35_000)
+          && int(o.reviewMs, 0, longestStep) && int(o.actionMs, 0, longestStep)
           && one(o.status, ['applied', 'unchanged', 'stale', 'refused', 'cancelled', 'failed'])) return 0;
       break;
     case 'listening':

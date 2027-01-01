@@ -153,8 +153,8 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
           <option value="dry">{uiText(en.dry_run)}</option><option value="guide">{uiText(en.guide)}</option><option value="ask">{uiText(en.ask_each_step)}</option><option value="drive">{uiText(en.drive)}</option>
           <option value="semantic">{uiText(en.pointer_free)}</option>
         </select></label>
-        <label className="wide">{uiText(en.what_should_drive_do)}<input disabled={busy} value={goal} autoComplete="off" spellCheck={false}
-          maxLength={240} placeholder={uiText(en.click_plus)} onChange={event => setGoal(event.target.value)}/></label>
+        <label className="wide">{uiText(en.what_should_drive_do)}<textarea className="drive-request" rows={2} disabled={busy} value={goal} autoComplete="off" spellCheck={false}
+          maxLength={1200} placeholder={uiText(en.click_plus)} onChange={event => setGoal(event.target.value.replace(/\s*[\r\n]+\s*/g, ' '))}/></label>
       </div>
       {mode === 'drive' && <FullAutoSwitch value={fullAuto} disabled={busy} change={setFullAuto}/>}
       {!busy && <TalkButton connection={connection} setGoal={setGoal} setActive={setSpeaking}/>}

@@ -636,3 +636,14 @@ it('keeps the completed receipt when the next foreground app is not allowed', as
     expect(network).not.toHaveBeenCalled();
   } finally { network.mockRestore(); vi.useRealTimers(); }
 });
+
+it('keeps a task-originated request at 240 characters before opening a helper', async () => {
+  const open = vi.fn(() => { throw new Error('Unexpected helper'); });
+  const begin = vi.fn();
+  const session = new DriveSession(open);
+  const goal = 'Plan this ordinary lunch. '.repeat(10).trim();
+  expect(goal.length).toBeGreaterThan(240);
+  await expect(session.runForTask({ mode: 'dry', goal, vision: false }, local, vi.fn(), begin)).rejects.toThrow();
+  expect(open).not.toHaveBeenCalled();
+  expect(begin).not.toHaveBeenCalled();
+});

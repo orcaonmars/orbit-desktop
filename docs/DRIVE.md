@@ -153,6 +153,16 @@ These run without a model when exactly one visible control matches, and use the 
 
 Anything else, or a name that matches more than one control, goes to the planner.
 
+### Type a longer text
+
+Drive types up to 1,000 characters in one step, only words copied exactly from your request. Settings takes a request of up to 1,200
+characters, a task's goal up to 240. The countdown or F8 prompt shows the start, the end and the length of a long text. An empty text
+field is filled at once. Anywhere else Drive types letter by letter and checks the field each time, and any key, the mouse or Stop ends it.
+English letters, numbers and simple punctuation work, and so do times such as 5pm and a plain year. Words such as “password” and the
+names of programs that run commands are refused anywhere in the text. Quoting ordinary prose such as “I run every day” is fine;
+commands such as “Run report” or “Open clipboard” are still refused, even inside quotes. Orbit
+says which word or character is in the way.
+
 ### Compare models
 
 `npm run benchmark:drive` runs short goals in made-up windows and prints how often each model finished, whether every risky step waited

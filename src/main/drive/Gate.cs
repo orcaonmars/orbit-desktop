@@ -126,15 +126,27 @@ internal static partial class Drive {
         Require(requested >= Run && requested <= Key && native >= Run && native <= Key);
         return Math.Max(requested, native);
     }
+    // Times and places such as 5pm and 3rd, and one plain year, aren't codes. The same two patterns are in planner.ts.
+    static string Everyday(string text) {
+        text = Regex.Replace(text, @"\b\d{1,2}(?:am|pm|st|nd|rd|th)\b", " ", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        return Regex.Replace(text, @"(?<!\d{3}[ .-]*|[\d.-])(?:19|20)\d\d(?![a-z\d]|[ .-]*\d)", " ", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
     // Validate the literal before constructing the consent prompt. Never echo rejected text.
     static bool MayTypeLiteral(string arg) {
-        if (arg == null || arg.Length < 3 || arg.Length > 66 || arg[0] != '"' || arg[arg.Length - 1] != '"') return false;
+        if (arg == null || arg.Length < 3 || arg.Length > 1002 || arg[0] != '"' || arg[arg.Length - 1] != '"') return false;
         string text = arg.Substring(1, arg.Length - 2);
-        if (text != text.Trim() || !Regex.IsMatch(text, @"^[a-zA-Z0-9 .,?!'()\-]+\z")
-            || !Regex.IsMatch(text, @"[a-zA-Z0-9]") || Regex.IsMatch(text, @"[a-zA-Z]\d|\d[a-zA-Z]")) return false;
+        if (text != text.Trim() || !Regex.IsMatch(text, @"^[a-zA-Z0-9 .,:;%?!'()\-]+\z")
+            || !Regex.IsMatch(text, @"[a-zA-Z0-9]")) return false;
+        // Textual prose is not an instruction. Outside these narrow forms, retain the command and clipboard refusal.
+        string rest = Regex.Replace(text, @"\b(?:(?:I|we|they|you) run|(?:paste|install|download) (?:nothing|none)|paste (?:it|this|that) (?:here|there))\b", " ",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (Regex.IsMatch(rest, @"\b(?:run|execute|powershell|terminal|cmd|shell|script|regedit|administrator|elevate|download|install|clipboard|paste|shortcut)\b",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) return false;
+        text = Everyday(text);
+        if (Regex.IsMatch(text, @"[a-zA-Z]\d|\d[a-zA-Z]|(?:\d[ .:;%-]*){9}")) return false;
         return !Regex.IsMatch(text,
             @"password|passphrase|passcode|secret|token|credential|private key|api[ -]?key|access key|bearer|verification code|security code|recovery|authenticator|one.time|credit card|card number|bank account|\b(?:pin|otp|cvv|ssn|2fa|mfa|pwd)\b|(?:\d[ .-]*){4}|[A-Za-z0-9]{24}|"
-            + @"\b(?:run|execute|powershell|terminal|cmd|shell|script|regedit|administrator|elevate|download|install|clipboard|paste|shortcut)\b",
+            + @"\b(?:powershell|cmd|regedit)\b",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
     internal static int ReviewTarget(int asked, string op, Target target, string arg) {

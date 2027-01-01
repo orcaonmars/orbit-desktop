@@ -287,8 +287,12 @@ internal static partial class Drive {
     internal static string StepLine(Request request) {
         return (request.Minimum == "run" ? "auto " : request.Minimum == "count" ? "count " : "ask ") + request.Text;
     }
+    // The prompt is small: a long text by its start, its end and its length.
+    internal static string ShortText(string arg) {
+        return arg.Length <= 122 ? arg : arg.Substring(0, 71) + " ... " + arg.Substring(arg.Length - 31) + " (" + (arg.Length - 2) + ")";
+    }
     static void Execute(string line) {
-        Require(!semanticOnly && !preview && !guideOnly && snapshot != null && !paused && line.Length <= 128);
+        Require(!semanticOnly && !preview && !guideOnly && snapshot != null && !paused && line.Length <= 1110);
         var view = ViewLine(line);
         if (view.Success) { ExecuteView(fullMode ? Key : AppMinimum(view.Groups[1].Value), view.Groups[2].Value); return; }
         var m = Regex.Match(line, @"^(ask|count|auto) (click|type|press|scroll|wait) ([1-9]\d{0,3})(?: (.+))?\z");
@@ -313,10 +317,10 @@ internal static partial class Drive {
             var item = items[id - 1];
             bool editor = Editor(item) && item.focused;
             Require((op == "click" && arg == "") || (op == "scroll" && Regex.IsMatch(arg, @"^-?[1-5]\z")) || (editor && (
-                (op == "type" && Regex.IsMatch(arg, "^\"[a-zA-Z0-9 .,?!'()-]{1,64}\"\\z"))
+                (op == "type" && Regex.IsMatch(arg, "^\"[a-zA-Z0-9 .,:;%?!'()-]{1,1000}\"\\z"))
                 || (op == "press" && Navigation.ContainsKey(arg)))));
             long began = Clock.ElapsedMilliseconds;
-            Consent(fullMode ? FullTargetMinimum(asked, op, item, arg, items, items.VerifiedProgram && VerifiedLocalProgram(), items.Complete) : ReviewTarget(asked, op, item, arg), op + " #" + id + " " + item.kind + " " + item.label + " " + arg);
+            Consent(fullMode ? FullTargetMinimum(asked, op, item, arg, items, items.VerifiedProgram && VerifiedLocalProgram(), items.Complete) : ReviewTarget(asked, op, item, arg), op + " #" + id + " " + item.kind + " " + item.label + " " + ShortText(arg));
             reviewMs = Clock.ElapsedMilliseconds - began;
             actionAt = Clock.ElapsedMilliseconds;
             if (Fingerprint(Inspect()) != snapshot) { Changed(); return; }

@@ -68,6 +68,9 @@ function appName(value: unknown) {
   return typeof value === 'string' && /^[\p{L}\p{N} _.()&+-]{1,60}$/u.test(value) ? value : undefined;
 }
 
+/** Long enough for the F8 prompt and for typing a long text letter by letter, which the helper checks each time. */
+export const stepPatience = (action: Action) => 35_000 + (action.op === 'type' ? action.text.length * 250 : 0);
+
 export class RefusedWindow extends Error {}
 /** Windows can't listen for "stop", so the session didn't start. */
 export class DeafSession extends Error {}
@@ -322,7 +325,7 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
       const step = dry === 'semantic' ? reviewSemantic(reading, action) : (dry === 'full' ? reviewFullAuto : review)(reading, action, askEach);
       const acted = current;
       current = settled = undefined;
-      const { record } = await request<'result'>('step', 35_000, { frame, step: ++stepId, line: step.line, minimum: stricterLevel(step.level, floor) });
+      const { record } = await request<'result'>('step', stepPatience(action), { frame, step: ++stepId, line: step.line, minimum: stricterLevel(step.level, floor) });
       if (closed || paused || signal.aborted) { close(); throw invalid(); }
       if (record.status === 'stale') return 'changed' as const;
       if (record.status !== 'applied') { close(); throw invalid(); }

@@ -1,3 +1,4 @@
+import { nativeText } from '../native-text';
 import { isLocalProvider, requiresProviderKey, type Connection } from '../../shared';
 import { providerBinding } from '../provider';
 import { computerSteps } from './computer-use';
@@ -17,8 +18,9 @@ export type Action =
 /** A step as a planner hands it over. `ask` means its service wants a person to confirm it, which can only make Drive stricter. */
 export type Step = Action & { ask?: true };
 
-/** One session: at most 50 accepted steps or 10 minutes, including pauses. A model may plan up to 6 steps at once. */
-export const driveLimits = { controls: 150, steps: 50, minutes: 10, lines: 6, countdown: 4 } as const;
+/** One session: at most 50 accepted steps or 10 minutes, including pauses. A model may plan up to 6 steps at once.
+ * One step types up to 1,000 characters, and a request has room for them. The same numbers are in Hands.cs and Pipe.cs. */
+export const driveLimits = { controls: 150, steps: 50, minutes: 10, lines: 6, countdown: 4, text: 1000, line: 1100, goal: 1200 } as const;
 export const driveKeys = ['Left', 'Right', 'Up', 'Down', 'Home', 'End', 'PageUp', 'PageDown', 'Tab', 'Enter'] as const;
 export type DriveKey = typeof driveKeys[number];
 /** Shortcuts that only change what a window shows. The person asks for them in so many words. A model can't. */
@@ -29,18 +31,66 @@ const refused = () => new Error('Drive needs one clear, supported action.');
 export const privateText = /password|passphrase|passcode|secret|token|credential|private key|api[ -]?key|access key|bearer|verification code|security code|recovery|authenticator|one.time|credit card|card number|bank account|\b(?:pin|otp|cvv|ssn|2fa|mfa|pwd)\b|(?:\d[ .-]*){4}|[A-Za-z0-9]{24}/i;
 const command = /\b(?:run|execute|powershell|terminal|cmd|shell|script|regedit|administrator|elevate|download|install|clipboard|paste|shortcut)\b/i;
 
-export function checkGoal(value: unknown): string {
-  if (typeof value !== 'string' || value.length > 240 || !value.trim() || value !== value.trim()
-      || !/^[\p{L}\p{M}0-9 .,?!'’"+()-]+$/u.test(value) || !/[0-9\p{L}]/u.test(value)
-      || privateText.test(value.normalize('NFKC')) || command.test(value.normalize('NFKC'))
-      || /\p{L}\d|\d\p{L}/u.test(value)) throw refused();
+/** Typed between quotes these words are only text. The programs that run typed commands stay refused, as in Gate.cs. */
+const programs = /\b(?:powershell|cmd|regedit)\b/i;
+/** Times and places such as 5pm and 3rd, and one plain year, aren't codes. The same two patterns are in Gate.cs. */
+const everyday = (text: string) => text.replace(/\b\d{1,2}(?:am|pm|st|nd|rd|th)\b/gi, ' ')
+  .replace(/(?<!\d{3}[ .-]*|[\d.-])(?:19|20)\d\d(?![a-z\d]|[ .-]*\d)/gi, ' ');
+const typeable = /[^a-zA-Z0-9 .,:;%?!'()-]/;
+
+/** Says what is in the way. A word from the lists above or one visible character, never more of the text. */
+function checkWords(value: string, commands: RegExp, outside: string) {
+  const text = everyday(value.normalize('NFKC'));
+  const found = privateText.exec(text)?.[0];
+  if (found || /(?:\d[ .:;%-]*){9}/.test(text)) {
+    throw new Error(found && !/\d{2}|\d[ .-]|[a-z0-9]{24}/i.test(found) ? nativeText('Drive can’t use “{0}”. Leave out passwords, codes and other private details.', found)
+      : nativeText('Drive can’t use long numbers or codes. Leave them out.'));
+  }
+  const word = commands.exec(outside)?.[0];
+  if (word) throw new Error(commands === programs ? nativeText('Drive can’t type “{0}”.', word)
+    : nativeText('Drive can’t use the word “{0}” in a request. Text to type goes between double quotes.', word));
+  const joined = /[\p{L}\d]*(?:\p{L}\d|\d\p{L})/u.exec(text);
+  if (joined) throw new Error(nativeText('Drive can’t use letters and numbers joined together, such as “a1”.'));
+}
+function wrongCharacter(value: string, other: RegExp) {
+  const found = other.exec(value)?.[0];
+  if (!found) return;
+  throw /[\p{P}\p{S}\p{L}]/u.test(found) ? new Error(nativeText('Drive can’t use the character “{0}”. Use letters, numbers and simple punctuation.', found)) : refused();
+}
+
+/** Text between the quotes of a step. Ordinary words are fine here, also ones that would be a command in a request. */
+function checkTyped(value: string) {
+  if (value.length > driveLimits.text || !value.trim() || value !== value.trim()) throw refused();
+  wrongCharacter(value, typeable);
+  if (!/[a-z0-9]/i.test(value)) throw refused();
+  checkWords(value, programs, value);
+  // Permit a few unambiguous prose constructions, not an instruction to run software or access the clipboard.
+  // The helper applies the same grammar before showing any prompt.
+  const rest = value.replace(/\b(?:(?:I|we|they|you) run|(?:paste|install|download) (?:nothing|none)|paste (?:it|this|that) (?:here|there))\b/gi, ' ');
+  const blocked = command.exec(rest)?.[0];
+  if (blocked) throw new Error(nativeText('Drive can’t type “{0}”.', blocked));
+  return value;
+}
+
+/** Names, notes, spoken phrases and a task's goals stay short. Only the owner's own request may be longer. */
+export function checkGoal(value: unknown, most = 240): string {
+  if (typeof value !== 'string' || value.length > most || !value.trim() || value !== value.trim()
+      || !/[0-9\p{L}]/u.test(value)) throw refused();
+  wrongCharacter(value, /[^\p{L}\p{M}0-9 .,:;%?!'’"+()-]/u);
+  const text = value.normalize('NFKC');
+  // An open quote quotes nothing.
+  checkWords(value, command, text.replace(/"[^"]*"/g, '" "'));
+  const program = programs.exec(text)?.[0];
+  if (program) throw new Error(nativeText('Drive can’t type “{0}”.', program));
+  // Said before the session starts, not when the step is refused.
+  for (const [, typed] of value.matchAll(/\btype "([^"]*)"/gi)) checkTyped(typed);
   return value;
 }
 
 // One complete line per observation. Never run a prefix, trim extra lines,
 // interpret markdown, unescape text or recover a valid subset of a reply.
 export function parseAction(raw: string): Action {
-  if (typeof raw !== 'string' || raw.length > 128) throw refused();
+  if (typeof raw !== 'string' || raw.length > driveLimits.line) throw refused();
   const line = raw.replace(/\r?\n$/, '');
   if (/[\r\n]/.test(line)) throw refused();
   if (line === 'done') return { op: 'done' };
@@ -59,8 +109,8 @@ export function parseAction(raw: string): Action {
     if ((driveKeys as readonly string[]).includes(key)) return { op, id, key: key as DriveKey };
   }
   if (op === 'type') {
-    const text = /^ "([a-zA-Z0-9 .,?!'()-]{1,64})"$/.exec(arg)?.[1];
-    if (text) return { op, id, text: checkGoal(text) };
+    const text = /^ "([^"]{1,1000})"$/.exec(arg)?.[1];
+    if (text) return { op, id, text: checkTyped(text) };
   }
   throw refused();
 }
@@ -75,6 +125,13 @@ export function describe(action: Action) {
     case 'view': return 'view ' + action.name;
     case 'done': return 'done';
   }
+}
+
+/** The step for a small window: a long text by its start, its end and its length. */
+export function shortStep(action: Action) {
+  const line = describe(action);
+  if (action.op !== 'type' || action.text.length <= 120) return line;
+  return 'type ' + action.id + ' "' + action.text.slice(0, 70) + ' … ' + action.text.slice(-30) + '" (' + action.text.length + ')';
 }
 
 const rules = (lines: number, pictured: boolean) => [
@@ -129,7 +186,7 @@ function checkedSteps(chosen: readonly Step[], request: string, reading: Reading
 /** The step that needs no model, or a call that asks the model for up to `lines` steps. */
 async function prepare(lines: number, [connection, readKey, goal, reading, completed, signal, , notes = []]: PlanRequest) {
   signal.throwIfAborted();
-  const request = checkGoal(goal);
+  const request = checkGoal(goal, driveLimits.goal);
   if (completed.length >= driveLimits.steps) throw refused();
   // A request that names one visible control, a scroll or quoted text needs no model.
   const fast = fastAction(request, reading, completed);
@@ -180,8 +237,8 @@ export async function* planSteps(...options: PlanRequest): AsyncGenerator<Step, 
   let partial = '', finished = false, failure: unknown;
   let wake = () => {};
   void ask(delta => {
-    // Six lines of 128 characters are enough. Anything longer is not a list of steps.
-    partial = (partial + delta).slice(0, 1024);
+    // Anything longer than six full lines is not a list of steps.
+    partial = (partial + delta).slice(0, driveLimits.lines * driveLimits.line);
     for (let end = partial.indexOf('\n'); end >= 0; end = partial.indexOf('\n')) {
       lines.push(partial.slice(0, end).replace(/\r$/, ''));
       partial = partial.slice(end + 1);

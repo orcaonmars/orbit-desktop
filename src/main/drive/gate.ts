@@ -1,4 +1,4 @@
-import { describe, parseAction, type Action, type ViewCommand } from './planner';
+import { describe, parseAction, shortStep, type Action, type ViewCommand } from './planner';
 import { isEditor, type DriveKind } from '../../drive-types';
 import type { Control, Reading } from './screen';
 import words from './gate-words.json';
@@ -124,7 +124,7 @@ export function review(reading: Reading, action: Action, askEach: boolean): { li
       || instructs(target.label) || /password|secret|credential|token|passcode/i.test(bare(target.label))) return refuse();
   const editor = isEditor(target) && target.focused;
   if ((action.op === 'type' || action.op === 'press') && !editor) return refuse();
-  const summary = reading.app + ' · ' + target.label + ' · ' + line;
+  const summary = reading.app + ' · ' + target.label + ' · ' + shortStep(action);
   // Scrolling and moving the caret change nothing. Enter can send or submit, so it always waits for F8.
   if (action.op === 'scroll') return result('run', summary);
   if (action.op === 'press' && navigationKeys.has(action.key)) return result('run', summary);
