@@ -4,8 +4,10 @@ import { afterRelayEdit, relayLogKept } from '../relay';
 import { RelaySpend } from './relay-spend';
 import { transferNotes } from './relay-notes';
 import { RelayReviews } from './relay-reviews';
-import { guardSettingsDispatch, SettingsAgent } from './settings-agent';
-import { isRelaySetting, settingData } from '../settings-agent';
+import { guardSettingsDispatch, SettingsAgent, type SettingsAgentHost } from './settings-agent';
+import { isRelaySetting, settingData, type SettingValue } from '../settings-agent';
+import type { DriveLauncherOptions } from '../drive-types';
+import type { LanguageChoice } from '../ui/locale';
 import { approvalDeadline, deadline, readBudget, runBudget } from '../time-budget';
 import { bookmark, budgetConnection, canResume, checkpointWriter, closingReply, continuationPrompt, discardBookmark, joinContinuation, markBudgetReached, markStopped, recoverEach, recovery } from './reply-journal';
 import type { MessageMenuChoice, ReplyJournal, SendOptions } from '../shared';
@@ -18,7 +20,7 @@ import { noTrust, trustOf, trustQuestion, withTrust, type Folder, type TrustLeve
 import { hookFile, runHooks } from './hooks';
 import { actPlan, applyPlan, pageGuard, planChoice, type PlanChoice, stillCurrentPlan, taskHookTrust, taskToolInMode } from './task-policy';
 import { app, crashReporter, Notification, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Tray, nativeImage, nativeTheme, powerMonitor, powerSaveBlocker, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
-import { QuickRegistration, quickConflict, quickDefault, quickOptions, quickThread, snipConflict, snipOptions, type SnipKey } from '../quick-ask';
+import { QuickRegistration, quickConflict, quickDefault, quickOptions, quickThread, registerQuick, replaceQuick, snipConflict, snipKeys, snipOptions, type QuickOptions, type SnipKey } from '../quick-ask';
 import { chooseRegion, pickFailed } from './quick-snip/picker';
 import { QuickWindow } from './quick-window';
 import { pcInUse } from './pc-in-use';
@@ -212,6 +214,10 @@ app.enableSandbox();
 let window: BrowserWindow | undefined;
 let refreshTitle: (() => void) | undefined;
 let updatable = Promise.resolve(false);
+/** The same, once it is known. */
+let updatesItself = false;
+/** What the owner chose in the window, which keeps it. Unknown until the window has said. */
+let languageChoice: LanguageChoice | undefined;
 const updateReady = (ready: boolean) => {
   if (window && !window.isDestroyed()) window.webContents.send('orbit:updateReady', ready);
 };
@@ -244,19 +250,58 @@ let state: AppData;
 let drafts: ComposerDrafts;
 let openedHistory: HistoryStartup | undefined;
 let whatsNewPending = false;
+/** What the settings agent changes outside the saved settings. A setting that this PC doesn't have is left out, and then the agent can't name it. */
+function liveSettings(): SettingsAgentHost['live'] {
+  const live: SettingsAgentHost['live'] = {}, lead = fleet?.lead, tasks = fleet, phone = bridge;
+  if (lead) live.fullAutonomy = { read: () => lead.status().full, write: async value => { await lead.setFull(value === true, value === true); } };
+  if (tasks) live.tasksAtOnce = { read: () => tasks.concurrency, write: async value => tasks.setConcurrency(value) };
+  if (languageChoice) live.language = { read: () => languageChoice!, write: async value => {
+    languageChoice = value as LanguageChoice;
+    window?.webContents.send('orbit:chooseLanguage', value);
+  } };
+  if (updatesItself) live.checkUpdates = { read: () => Boolean(state.checkUpdates), write: value => saveUpdateChoice(value === true) };
+  const quick = (read: (now: QuickOptions) => SettingValue, change: (value: never) => Partial<QuickOptions>) => ({ read: () => read(state.quickAsk ?? quickDefault), write: async (value: SettingValue) => {
+    const before = state.quickAsk ?? quickDefault, { notice } = await applyQuick({ ...before, ...change(value as never) }, before);
+    if (notice) throw new Error(notice);
+  } });
+  live.quickAskKey = quick(now => now.key, (key: QuickOptions['key']) => ({ key }));
+  live.quickAsk = quick(now => now.enabled, (enabled: boolean) => ({ enabled }));
+  live.snipKey = quick(now => now.snipKey ?? snipKeys[0], (snipKey: SnipKey) => ({ snipKey }));
+  live.snipToAsk = quick(now => now.snip === true, (snip: boolean) => ({ snip }));
+  if (process.platform === 'win32' && !fixtureMode) {
+    const launcher = (key: 'tray' | 'shortcut') => ({ read: () => launcherOptions(state.driveLauncher)[key], write: async (value: SettingValue) => {
+      const { notice } = await applyDriveLauncher({ ...launcherOptions(state.driveLauncher), [key]: value === true });
+      if (notice) throw new Error(notice);
+    } });
+    live.driveTray = launcher('tray');
+    live.driveShortcut = launcher('shortcut');
+  }
+  if (phone) {
+    const access = (key: 'enabled' | 'tailnet' | 'fleetAccess' | 'approveResults' | 'approveSettings' | 'chatSync') => ({ read: () => Boolean(phone.status()[key]), write: (value: SettingValue) => phone.update({ [key]: value === true }) });
+    live.phonePort = { read: () => phone.status().port, write: value => phone.update({ port: Number(value) }) };
+    live.phoneAccess = access('enabled');
+    live.phoneTailnet = access('tailnet');
+    live.phoneFleet = access('fleetAccess');
+    live.phoneResults = access('approveResults');
+    live.phoneSettings = access('approveSettings');
+    live.phoneChats = access('chatSync');
+  }
+  return live;
+}
 const settingsAgent = new SettingsAgent({
   data: () => state,
-  get live() {
-    const lead = fleet?.lead;
-    return lead ? { fullAutonomy: { read: () => lead.status().full, write: (value: boolean) => lead.setFull(value, value) } } : {};
-  },
+  get live() { return liveSettings(); },
   applied(setting, value) {
     if (setting === 'theme') { nativeTheme.themeSource = state.theme === 'midnight' ? 'dark' : state.theme; refreshTitle?.(); }
     if (setting === 'zoom') window?.webContents.setZoomFactor(state.zoom ?? 1);
     if (setting === 'spellcheck') session.defaultSession.setSpellCheckerEnabled(value === true);
     if (setting === 'browsePages' && !value) { closeAllPages(); fleet?.revokePages(); }
+    if (setting === 'autoContinue' && !value) stopContinuing();
+    if (setting === 'driveTasks' && !value) drive.stopTask();
+    if (setting === 'driveOnly' || setting === 'driveNever') drive.stop();
+    if (setting === 'blockedCommands') setNeverRun(state.neverRun);
     // A review that is open describes what would be sent with the old settings.
-    if (isRelaySetting(setting) || ['replyStyle', 'useMemory', 'defaultModel', 'modelOrder'].includes(setting)) { photoReviews.invalidate(); relayReviews.invalidate(); }
+    if (isRelaySetting(setting) || ['replyStyle', 'ownName', 'aboutOwner', 'assistant', 'useMemory', 'defaultModel', 'modelOrder'].includes(setting)) { photoReviews.invalidate(); relayReviews.invalidate(); }
   },
   persist,
   readCredential: connection => fixtureMode ? Promise.resolve('fixture-credential') : storage.key(connection.id, providerBinding(connection)),
@@ -286,6 +331,43 @@ const snipHotkey = new QuickRegistration<SnipKey>(
 // One snip waits in Quick ask at a time. It is a saved image only once the question is sent.
 let quickSnip: Attachment | undefined;
 let snipping: AbortController | undefined;
+
+/** With `before`, a shortcut that is taken changes nothing. Without it, only that shortcut stays off. */
+async function applyQuick(wanted: QuickOptions, before?: QuickOptions) {
+  const { options, notice } = fixtureMode ? { options: wanted } as ReturnType<typeof registerQuick>
+    : before ? replaceQuick(wanted, before, quickHotkey, snipHotkey) : registerQuick(wanted, quickHotkey, snipHotkey);
+  state.quickAsk = options;
+  if (!before || !notice) quickNotice = notice;
+  if (!options.snip) { snipping?.abort(); await dropSnip(); }
+  if (!options.enabled) {
+    if (quickActive) streams.get(quickActive)?.abort();
+    quickWindow.close();
+  }
+  return { options, notice };
+}
+
+async function applyDriveLauncher(options: DriveLauncherOptions) {
+  if (changingDriveLauncher) throw new Error('Wait for the last change of the Drive tray or shortcut.');
+  changingDriveLauncher = true;
+  try {
+    const result = await driveLauncher.apply(options);
+    state.driveLauncher = result.options;
+    return result;
+  } finally { changingDriveLauncher = false; }
+}
+
+/** Nothing goes on by itself from here: running replies aren't restarted, and unfinished ones wait for the owner. */
+function stopContinuing() {
+  for (const controller of streams.values()) disabledRuns.add(controller);
+  for (const waiter of retryWaits) waiter.abort();
+  for (const thread of state.threads) {
+    if (streams.has(thread.id)) delete thread.resume;
+    else if (thread.resume) {
+      discardBookmark(thread);
+      publishThread(thread);
+    }
+  }
+}
 
 async function dropSnip() {
   const file = quickSnip;
@@ -1907,17 +1989,15 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
         || !Object.hasOwn(value, 'tray') || !Object.hasOwn(value, 'shortcut')
         || typeof (value as { tray?: unknown }).tray !== 'boolean' || typeof (value as { shortcut?: unknown }).shortcut !== 'boolean')
       throw new Error('Choose on or off for the Drive tray and shortcut.');
-    changingDriveLauncher = true;
     const before = launcherOptions(state.driveLauncher);
     try {
-      const result = await driveLauncher.apply(launcherOptions(value));
-      state.driveLauncher = result.options;
+      const result = await applyDriveLauncher(launcherOptions(value));
       await persist();
       return result;
     } catch (error) {
-      state.driveLauncher = (await driveLauncher.apply(before)).options;
+      await applyDriveLauncher(before);
       throw error;
-    } finally { changingDriveLauncher = false; }
+    }
   });
   channel('driveSteps', step => {
     if (step !== undefined && typeof step !== 'string') throw new Error('Choose a step.');
@@ -2039,21 +2119,9 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('quickPreferences', async value => {
     const options = quickOptions(value);
     if (!options) throw new Error('Choose one of the available shortcuts.');
-    const registered = fixtureMode || quickHotkey.apply(options);
-    state.quickAsk = registered ? options : { ...options, enabled: false };
-    quickNotice = registered ? undefined : quickConflict;
-    const snip = snipOptions(state.quickAsk);
-    if (!fixtureMode && !snipHotkey.apply(snip)) {
-      state.quickAsk = { ...state.quickAsk, snip: false };
-      quickNotice = snipConflict(snip.key);
-    }
-    if (!state.quickAsk.snip) { snipping?.abort(); await dropSnip(); }
-    if (!state.quickAsk.enabled) {
-      if (quickActive) streams.get(quickActive)?.abort();
-      quickWindow.close();
-    }
+    const result = await applyQuick(options);
     await persist();
-    return { options: state.quickAsk, notice: quickNotice };
+    return result;
   });
   channel('quickInfo', () => ({
     theme: state.theme, accent: state.accent, readingFont: state.readingFont, reduceMotion: state.reduceMotion,
@@ -2112,7 +2180,10 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     await update.restart(() => !owner.isFocused() || workRunning());
   });
   // The window sends only the resolved language enum, never any text.
-  channel('interfaceLanguage', value => { setNativeLanguage(value); }, 'either');
+  channel('interfaceLanguage', (value, choice) => {
+    setNativeLanguage(value);
+    if (choice === 'system' || choice === 'en' || choice === 'zh-CN') languageChoice = choice;
+  }, 'either');
   channel('theme', async value => {
     if (typeof value !== 'string' || !Object.hasOwn(themeNames, value)) throw new Error('Unknown theme.');
     state.theme = value as Theme;
@@ -2772,17 +2843,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const next = continuityOptions(value);
     if (!next) throw new Error('Choose on or off, and a stall limit from the list.');
     state.continuity = next;
-    if (!next.autoContinue) {
-      for (const controller of streams.values()) disabledRuns.add(controller);
-      for (const waiter of retryWaits) waiter.abort();
-      for (const thread of state.threads) {
-        if (streams.has(thread.id)) delete thread.resume;
-        else if (thread.resume) {
-          discardBookmark(thread);
-          publishThread(thread);
-        }
-      }
-    }
+    if (!next.autoContinue) stopContinuing();
     await persist();
   });
   channel('changeQueue', async (id, change, value) => {
@@ -4435,6 +4496,7 @@ async function ready() {
     }
     updatable = isolatedProfile ? Promise.resolve(false)
       : installedBuild(packaged, process.platform, process.execPath, process.env.LOCALAPPDATA);
+    void updatable.then(known => { updatesItself = known; });
     // The saved accent, so the opening screen never shows another one first.
     await window.loadURL(origin + '/?accent=' + state.accent);
     if (storage.draftsReadOnly && !storage.sessionOnly) {

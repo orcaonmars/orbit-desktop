@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import * as en from './locales/en';
 import { dateLocale, interfaceLanguage, message as uiText, type English } from './locale';
-import { agentLimits, carriesMore, autoLevels, settingChoices, settingKind, type AgentModel, type AgentOutcome, type AutoLevel, type SettingChange, type SettingId, type SettingPlace, type SettingRisk,
+import { agentLimits, carriesMore, autoLevels, settingChoices, settingKind, settingLongest, settingRange, type AgentModel, type AgentOutcome, type AutoLevel, type SettingChange, type SettingId, type SettingPlace, type SettingRisk,
   type SettingsAgentStatus, type SettingsProposal, type SettingValue } from '../settings-agent';
 import type { Reply } from '../shared';
 import { maxRelayTargets, relayDailyUsd } from '../relay';
@@ -19,11 +19,19 @@ const names: Record<SettingId, English> = {
   relayAuto: en.relay_switch_auto, relayDailyUsd: en.relay_daily, relayPcOnly: en.relay_pc_only, relayCarry: en.carry_into_the_next_provider, relayCache: en.ask_anthropic_models_to_cache_shared_text_for_five,
   stallSeconds: en.restart_a_silent_reply_after, resendHosted: en.resend_hosted, approveReads: en.allow_read_only_tools_inside_the_chosen_workspace_without,
   browsePages: en.let_tasks_open_public_web_pages, driveTasks: en.let_tasks_use_drive, fullAutonomy: en.fleet_autonomy_title,
+  language: en.language, interfaceFont: en.interface_font, codeFont: en.code_font, codeSize: en.code_size, sidebarWidth: en.settings_agent_sidebar_width,
+  quickAsk: en.quick_ask, quickAskKey: en.quick_ask_shortcut, snipToAsk: en.snip_to_ask, snipKey: en.snip_shortcut,
+  ownName: en.settings_agent_own_name, aboutOwner: en.what_should_orbit_know_about_you, assistant: en.settings_agent_assistant, autoContinue: en.keep_work_going_on_its_own,
+  driveOnly: en.settings_agent_drive_only, driveNever: en.settings_agent_drive_never, driveTray: en.show_drive_in_the_windows_tray, driveShortcut: en.open_drive_settings_with_ctrl_alt_shift_d,
+  blockedCommands: en.settings_agent_blocked, tasksAtOnce: en.settings_agent_tasks_at_once, checkUpdates: en.check_for_updates,
+  phonePort: en.settings_agent_phone_port, phoneAccess: en.let_paired_phones_connect, phoneTailnet: en.also_accept_phones_on_my_tailscale_network, phoneFleet: en.settings_agent_phone_fleet,
+  phoneResults: en.phone_approve_results, phoneSettings: en.phone_approve_settings, phoneChats: en.settings_agent_phone_chats,
 };
 const choiceNames: Partial<Record<SettingId, Record<string, English>>> = {
   theme: { system: en.label_system, dark: en.label_night, light: en.label_paper, midnight: en.label_midnight },
   accent: { signal: en.label_signal, sun: en.label_sun, tide: en.label_tide, nebula: en.label_nebula, ember: en.label_ember, glacier: en.label_glacier },
   readingFont: { sans: en.label_sans, serif: en.label_serif },
+  language: { system: en.system_language, en: en.english, 'zh-CN': en.settings_agent_chinese },
   noticeSound: { never: en.notice_never, background: en.notice_background, always: en.notice_always },
   relayCarry: { light: en.light_summary_and_last_4_turns, balanced: en.balanced_summary_and_last_10_turns, full: en.full_all_chat_text },
 };
@@ -40,6 +48,7 @@ const dollars = (value: SettingValue) => '$' + Number(value).toFixed(2);
 function choiceText(id: SettingId, value: string | number) {
   if (id === 'zoom') return Math.round(Number(value) * 100) + '%';
   if (id === 'stallSeconds') return Number(value) < 120 ? uiText(en.continuity_seconds, value) : uiText(en.continuity_minutes, Number(value) / 60);
+  if (id === 'codeSize') return value ? value + ' px' : uiText(en.msg_default);
   const label = choiceNames[id]?.[value];
   return label ? uiText(label) : String(value);
 }
@@ -49,11 +58,14 @@ function modelText(id: string, models: readonly AgentModel[]) {
 }
 
 function Value({ id, value, models }: { id: SettingId; value: SettingValue; models: readonly AgentModel[] }) {
+  if (settingKind(id) === 'names') return Array.isArray(value) && value.length ? <ul>{value.map(item => <li key={item}><bdi>{item}</bdi></li>)}</ul>
+    : <>{uiText(id === 'driveOnly' ? en.any_app : en.settings_agent_empty_list)}</>;
   if (Array.isArray(value)) return <ol>{value.map(item => <li key={item}><bdi>{modelText(item, models)}</bdi></li>)}</ol>;
   if (typeof value === 'boolean') return <>{uiText(value ? en.on : en.off)}</>;
-  if (settingKind(id) === 'text') return <>{value || uiText(en.settings_agent_empty_text)}</>;
+  if (settingKind(id) === 'text') return <>{value || uiText(id === 'interfaceFont' || id === 'codeFont' ? en.msg_default : id === 'replyStyle' ? en.settings_agent_empty_text : en.settings_agent_empty)}</>;
   if (settingKind(id) === 'amount') return <>{value === null ? uiText(en.settings_agent_no_paid) : dollars(value)}</>;
-  if (value === null) return <>{uiText(en.off)}</>;
+  if (value === null) return <>{uiText(id === 'assistant' ? en.settings_agent_empty : en.off)}</>;
+  if (settingKind(id) === 'assistant') return <bdi>{value}</bdi>;
   return settingKind(id) === 'model' ? <bdi>{modelText(String(value), models)}</bdi> : <>{choiceText(id, value)}</>;
 }
 
@@ -85,8 +97,21 @@ function reasons({ changes, alone }: SettingsProposal, models: readonly AgentMod
     if (setting === 'relayDailyUsd') return typeof after === 'number' && !(typeof before === 'number' && before >= after) ? [uiText(en.settings_agent_relay_daily, dollars(after))] : [];
     // Off can also mean that switching asks again, and then nothing new is allowed.
     if (setting === 'relayPcOnly') return after === false && !changes.some(item => item.after === null && item.setting === 'relay' || item.after === false && item.setting === 'relayAuto') ? [uiText(en.settings_agent_relay_away)] : [];
+    if (setting === 'driveOnly' && Array.isArray(before) && Array.isArray(after)) return !before.length ? [] : !after.length ? [uiText(en.settings_agent_wide_any_app)] : after.some(item => !before.includes(item)) ? [uiText(en.settings_agent_wide_more_apps)] : [];
+    if (setting === 'driveNever' && Array.isArray(before) && Array.isArray(after)) return before.some(item => !after.includes(item)) ? [uiText(en.settings_agent_wide_more_apps)] : [];
+    if (setting === 'blockedCommands' && Array.isArray(before) && Array.isArray(after)) return before.some(item => !after.includes(item)) ? [uiText(en.settings_agent_wide_commands)] : [];
+    if (setting === 'tasksAtOnce') return Number(after) > Number(before) ? [uiText(en.settings_agent_wide_tasks)] : [];
+    if (setting === 'phonePort') return [uiText(en.settings_agent_wide_port)];
     if (setting === 'relayCarry') return alone && carriesMore(before, after) ? [uiText(after === 'full' ? en.settings_agent_relay_all : en.settings_agent_relay_more)] : [];
     if (after !== true) return [];
+    if (setting === 'autoContinue') return [uiText(en.settings_agent_wide_continue)];
+    if (setting === 'checkUpdates') return [uiText(en.settings_agent_wide_updates)];
+    if (setting === 'phoneAccess') return [uiText(en.settings_agent_wide_phone)];
+    if (setting === 'phoneTailnet') return [uiText(en.settings_agent_wide_tailnet)];
+    if (setting === 'phoneFleet') return [uiText(en.settings_agent_wide_fleet)];
+    if (setting === 'phoneResults') return [uiText(en.settings_agent_wide_results)];
+    if (setting === 'phoneSettings') return [uiText(en.settings_agent_wide_answers)];
+    if (setting === 'phoneChats') return [uiText(en.settings_agent_wide_chats)];
     if (setting === 'relayAuto') return [uiText(en.relay_auto_note), uiText(en.relay_auto_never)];
     if (setting === 'resendHosted') return [uiText(en.settings_agent_cost_resend)];
     if (setting === 'approveReads') return [uiText(en.settings_agent_wide_reads)];
@@ -123,11 +148,22 @@ function AmountEditor({ id, value, change }: { id: SettingId; value: SettingValu
     <p className="muted" id={note}>{uiText(en.settings_agent_amount_empty)}</p></>;
 }
 
+/** One entry per line. What was typed stays as it is, and Orbit checks it. */
+function NamesEditor({ id, value, change }: { id: SettingId; value: string[]; change: (value: SettingValue) => void }) {
+  const [text, setText] = useState(value.join('\n')), note = useId();
+  return <><label>{nameOf(id)}<textarea rows={4} value={text} aria-describedby={note}
+    onChange={event => { setText(event.target.value); change(event.target.value.split('\n').map(item => item.trim()).filter(Boolean)); }}/></label>
+    <p className="muted" id={note}>{uiText(en.settings_agent_one_per_line)}</p></>;
+}
+
 function EditValue({ id, value, models, change }: { id: SettingId; value: SettingValue; models: readonly AgentModel[]; change: (value: SettingValue) => void }) {
   const kind = settingKind(id);
   if (kind === 'toggle') return <label className="checkbox"><input type="checkbox" checked={value === true} onChange={event => change(event.target.checked)}/>{nameOf(id)}</label>;
   if (kind === 'amount') return <AmountEditor id={id} value={value} change={change}/>;
-  if (kind === 'text') return <label>{nameOf(id)}<textarea rows={4} maxLength={agentLimits.reply} value={String(value ?? '')} onChange={event => change(event.target.value)}/></label>;
+  if (kind === 'text') return <label>{nameOf(id)}<textarea rows={4} maxLength={settingLongest(id)} value={String(value ?? '')} onChange={event => change(event.target.value)}/></label>;
+  if (kind === 'names') return <NamesEditor id={id} value={Array.isArray(value) ? value : []} change={change}/>;
+  if (kind === 'number') return <label>{nameOf(id)}<input type="number" required step={1} min={settingRange(id)[0]} max={settingRange(id)[1]} defaultValue={Number(value)} onChange={event => change(event.target.valueAsNumber)}/></label>;
+  if (kind === 'assistant') return <label>{nameOf(id)}<input value={String(value ?? '')} onChange={event => change(event.target.value || null)}/></label>;
   if (kind === 'choice') return <label>{nameOf(id)}<select value={String(value)} onChange={event => change(settingChoices(id).find(item => String(item) === event.target.value)!)}>
     {settingChoices(id).map(item => <option key={item} value={String(item)}>{choiceText(id, item)}</option>)}</select></label>;
   if (kind === 'model') return <label>{nameOf(id)}<select value={String(value)} onChange={event => change(event.target.value)}>
@@ -178,6 +214,7 @@ function outcomeText(outcome: AgentOutcome, status: SettingsAgentStatus) {
     const entry = status.log.find(item => item.id === outcome.entry);
     return entry && uiText(outcome.kind === 'undone' ? en.settings_agent_undone : entry.by === 'auto' ? en.settings_agent_applied_auto : en.settings_agent_applied, listed(entry.changes));
   }
+  if (outcome.kind === 'stuck') return uiText(en.settings_agent_stuck, outcome.settings.map(nameOf).join(', '));
   if (outcome.kind === 'declined') return uiText(en.settings_agent_declined);
   if (outcome.kind === 'same') return uiText(en.settings_agent_same);
   if (outcome.kind === 'none') return outcome.place ? uiText(en.settings_agent_none_place, uiText(places[outcome.place])) : uiText(en.settings_agent_none);
