@@ -607,7 +607,7 @@ const catalog = {
   "Models use the current provider. Orbit tries the fallback once if the provider is busy.": "模型使用当前服务提供方。如果服务繁忙，Orbit 会尝试备用模型一次。",
   "More reply actions": "更多回复操作",
   "Move to pause. Press Esc twice to stop. It ends after 2 minutes.": "移动鼠标可暂停，连按两次 Esc 可停止。最多持续 2 分钟。",
-  "Move to pause. Press Esc twice to stop. Sessions end after 30 minutes, including pauses.": "移动鼠标可暂停，连按两次 Esc 可停止。会话最多持续 30 分钟，含暂停时间。",
+  "Move to pause. Press Esc twice to stop. Sessions end after 50 steps or 10 minutes, including pauses.": "移动鼠标可暂停，连按两次 Esc 可停止。会话最多持续 50 步或 10 分钟，含暂停时间。",
   "Move to project": "移到项目",
   "Default": "默认",
   "Delete": "删除",

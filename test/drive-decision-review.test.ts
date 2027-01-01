@@ -118,7 +118,7 @@ function session(first: Action = click, observed: Reading = reading) {
   const views: DriveView[] = [];
   const run = new DriveSession(() => port, next, undefined, v => views.push(structuredClone(v)));
   run.enable(true);
-  return { run, port, views, go: (mode: 'drive' | 'ask' = 'drive') => run.run({ mode, vision: false, goal: first.op === 'view' ? 'Change the view' : 'Click One' }, local, vi.fn(), vi.fn()) };
+  return { run, port, views, go: (mode: 'drive' | 'ask' = 'drive') => run.run({ mode, vision: false, goal: first.op === 'view' ? (first.name === 'zoom-reset' ? 'reset zoom' : first.name.replace('-', ' ')) : 'Click One' }, local, vi.fn(), vi.fn()) };
 }
 it.each([['key', 'confirm'], ['count', 'countdown']])('carries %s from review through the displayed step to execution', async (level, state) => {
   optIn();
