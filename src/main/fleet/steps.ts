@@ -1,3 +1,4 @@
+import { lookFor } from '../look';
 import { createHash, randomUUID } from 'node:crypto';
 import { relative } from 'node:path';
 import type { ToolName, WorkspaceChange } from '../../shared';
@@ -241,15 +242,7 @@ function readReview(kind: ReadTool, params: FleetApproval['params']) {
 async function readWorkspace(task: FleetTask, kind: ReadTool, params: FleetApproval['params'], signal: AbortSignal) {
   const workspace = task.server ? new ServerFolder(task.server, signal) : await openFolder(task);
   signal.throwIfAborted();
-  if (kind === 'list_files') {
-    const items = await workspace.list(String(params.path ?? '.'), 200, true);
-    return items.map(item => (item.kind === 'folder' ? 'folder ' : 'file   ') + item.path).join('\n') || 'No discoverable files.';
-  }
-  if (kind === 'read_file') {
-    const text = await workspace.lines(String(params.path), params.start as number | undefined, params.end as number | undefined);
-    return text || 'No lines in this range.';
-  }
-  return workspace.search(String(params.pattern), String(params.path ?? '.'));
+  return lookFor(workspace, kind, params);
 }
 
 /** Carries out a step the owner approved. The result goes back to the model. */

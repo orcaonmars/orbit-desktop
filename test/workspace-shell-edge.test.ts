@@ -172,7 +172,8 @@ describe('workspace files on disk', () => {
     await writeFile(path.join(root, 'notes.txt'), rows.join('\n'));
     const scope = await Workspace.open(root);
     const hits = (await scope.search('bl[ue]e', 'notes.txt')).split('\n');
-    expect(hits).toHaveLength(100);
+    expect(hits).toHaveLength(101);
+    expect(hits[100]).toContain('Stopped at 100 matches.');
     expect(hits[0]).toBe('notes.txt:2: ' + line.slice(0, 500));
     expect(hits[99]).toBe('notes.txt:101: ' + line.slice(0, 500));
   });
