@@ -155,6 +155,14 @@ It contacts GitHub only after you choose an issue list or a pull request. Before
 every file, and asks in a prompt on the PC. It then pushes exactly that commit to its own branch, never with force. Issue text can
 come from anyone. Orbit leaves out comments and invisible characters that GitHub doesn't show, but models follow the goal, so read it first.
 
+## Pull requests
+
+This is off until you turn it on for a project, in a prompt on the PC. If the project's remotes later point to another repository, you have to
+turn it on again. Every merge needs a yes in a prompt that names the commit, and `gh` gets that commit, so a later push is never merged by
+mistake. Orbit counts every check, not only the required ones, and an unknown result counts as failed. It doesn't use `--admin`, `--auto` or
+`--delete-branch`, so the rules of the repository always apply. Titles, names and check results from GitHub are shown as plain text and never
+decide a step. The list of projects and the current work are saved in Orbit's data folder, without any key or token.
+
 ## Drive
 
 Drive previews tasks by default. In a live task, steps that change nothing run, and changes that can be undone count down first.

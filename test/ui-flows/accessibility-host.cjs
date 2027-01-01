@@ -140,6 +140,14 @@ module.exports = ({ app, state, phone, replace, send }) => {
   const answers = [];
   replace('fleetSnapshot', fleet);
   for (const name of ['fleetControl', 'fleetDecide']) replace(name, (...values) => { answers.push([name, ...values.slice(0, 3)].join(' ')); });
+  const pullRepo = 'field-notes/guide', pullFolder = 'D:\\Projects\\guide', pullAt = (number, title, more = {}) => ({ number, title, author: 'tide-watcher', url: 'https://github.com/' + pullRepo + '/pull/' + number,
+    branch: 'change-' + number, base: 'main', head: String(number).repeat(20), draft: false, fork: false, merge: 'ready', review: 'none', checks: { state: 'passed', total: 3, running: 0, failed: [] }, ...more });
+  const pulls = [pullAt(12, 'Correct the ferry times', { review: 'approved' }), pullAt(14, 'Add tide times to the map', { merge: 'blocked', checks: { state: 'running', total: 3, running: 2, failed: [] } }),
+    pullAt(15, 'Sort the photo captions', { merge: 'conflict', fork: true, review: 'changes', checks: { state: 'failed', total: 3, running: 0, failed: ['test', 'lint'] } }), pullAt(16, 'Describe the winter route', { draft: true, checks: { state: 'none', total: 0, running: 0, failed: [] } })];
+  const pullStatus = () => ({ projects: [{ folder: pullFolder, repo: pullRepo }], works: [{ id: 'merge-11', kind: 'merge', folder: pullFolder, repo: pullRepo, method: 'squash', state: 'stopped', at: 0, createdAt: now, again: true,
+    problem: 'Checks failed on pull request #11: test', items: [{ ...pullAt(11, 'Count each flock once'), step: 'checks' }], log: [{ at: now - 60_000, kind: 'started' }, { at: now, kind: 'stopped', number: 11, detail: 'Checks failed on pull request #11: test' }] }] });
+  replace('githubStatus', pullStatus);
+  replace('githubPulls', () => ({ folder: pullFolder, repo: pullRepo, pulls, methods: ['squash', 'merge'] }));
   replace('reduceMotion', value => { state.reduceMotion = value; });
   replace('fleetAccess', request => {
     if (!request.server) throw new Error('No sample.');

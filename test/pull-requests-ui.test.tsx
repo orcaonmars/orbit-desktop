@@ -1,0 +1,61 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, expect, it, vi } from 'vitest';
+import { githubIssues, issueText, type GithubIssue, type GithubWork, type PullList, type PullRow } from '../src/github-work';
+import * as en from '../src/ui/locales/en';
+import { chooseLanguage } from '../src/ui/locale';
+import { githubText, mergeChoice, pullFacts, PullRequests } from '../src/ui/pull-requests';
+
+const folder = 'C:\\Projects\\Receipts';
+const pull = (patch: Partial<PullRow> = {}): PullRow => ({ number: 1, title: 'Fix totals', author: 'guide', url: 'https://github.com/museum/receipts/pull/1', branch: 'totals', base: 'main', head: 'a'.repeat(40),
+  draft: false, fork: false, merge: 'ready', review: 'none', checks: { state: 'passed', total: 2, running: 0, failed: [] }, ...patch });
+const list = (...pulls: PullRow[]): PullList => ({ folder, repo: 'museum/receipts', pulls, methods: ['squash', 'merge'] });
+const work = (patch: Partial<GithubWork> = {}): GithubWork => ({ id: 'w', kind: 'merge', folder, repo: 'museum/receipts', method: 'squash', state: 'working', at: 0, createdAt: 1,
+  items: [{ number: 1, title: 'Fix totals', url: 'https://github.com/museum/receipts/pull/1', branch: 'totals', base: 'main', head: 'a'.repeat(40), step: 'checks' }], log: [{ at: 1, kind: 'started' }], ...patch });
+const render = (pulls?: PullList, ...works: GithubWork[]) => renderToStaticMarkup(<PullRequests first={{ status: { projects: [{ folder, repo: 'museum/receipts' }], works }, list: pulls }}/>);
+const language = (value: 'en' | 'zh-CN') => {
+  vi.stubGlobal('localStorage', { getItem: () => value, setItem: () => {} });
+  vi.stubGlobal('document', { documentElement: { lang: '' } });
+  return chooseLanguage(value);
+};
+afterEach(async () => { await language('en'); vi.unstubAllGlobals(); });
+
+it('has every sentence the work can stop with, in both languages', async () => {
+  for (const issue of Object.keys(githubIssues) as GithubIssue[]) expect((en as Record<string, string>)['github_issue_' + issue], issue).toBe(githubIssues[issue]);
+  expect(githubText(issueText('closed', 12))).toBe('Pull request #12 was closed.');
+  await language('zh-CN');
+  expect(githubText(issueText('closed', 12))).toBe('拉取请求 #12 已关闭。');
+  expect(githubText('fatal: no such ref')).toBe('fatal: no such ref');
+});
+
+it('offers only what GitHub would take', () => {
+  expect(mergeChoice(pull())).toBe('now');
+  expect(mergeChoice(pull({ merge: 'blocked', checks: { state: 'running', total: 2, running: 1, failed: [] } }))).toBe('later');
+  for (const patch of [{ draft: true }, { merge: 'conflict' }, { merge: 'behind' }, { merge: 'blocked' }, { review: 'changes' }, { review: 'needed' }, { checks: { state: 'failed', total: 1, running: 0, failed: ['test'] } }] as Partial<PullRow>[]) {
+    expect(mergeChoice(pull(patch)), JSON.stringify(patch)).toBeUndefined();
+  }
+  expect(pullFacts(pull({ merge: 'conflict', review: 'changes', fork: true, checks: { state: 'failed', total: 4, running: 0, failed: ['a', 'b', 'c', 'd'] } })).map(fact => fact.text))
+    .toEqual(['Checks failed: a, b, c…', 'Conflicts', 'Changes requested', 'From a fork']);
+});
+
+it('shows a title as plain text and never as a link', () => {
+  const html = render(list(pull({ title: '<a href="https://x.example">click</a> **bold**' })));
+  expect(html).toContain('&lt;a href=&quot;https://x.example&quot;&gt;click&lt;/a&gt; **bold**');
+  expect(html).not.toContain('<a ');
+  expect(html).toContain('>Merge…</button>');
+});
+
+it('says what it waits for, why it stopped and how to go on', () => {
+  const going = render(list(pull()), work());
+  expect(going).toContain('Waiting for its checks');
+  expect(going).toContain('Keep Orbit open');
+  expect(going).toMatch(/disabled="">Merge…/);
+  const stopped = render(undefined, work({ state: 'stopped', problem: issueText('checks_failed', 1, 'test'), again: true }));
+  expect(stopped).toContain('Checks failed on pull request #1: test');
+  expect(stopped).toContain('>Continue</button>');
+  expect(render(undefined, work({ state: 'stopped', problem: issueText('changed', 1) }))).not.toContain('>Continue</button>');
+});
+
+it('asks GitHub for nothing until the owner does', () => {
+  expect(render()).toContain('Show open pull requests');
+  expect(renderToStaticMarkup(<PullRequests first={{ status: { projects: [], works: [] } }}/>)).toContain('Add a project…');
+});

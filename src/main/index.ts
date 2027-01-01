@@ -149,6 +149,8 @@ import type { Attachment, PhoneStatus } from '../shared';
 import { decodeChatBackup, encodeChatCode, decodePersona, decodePrompts, encodePersona, encodePrompts, mergeChats, phoneHealth, validatePrompt } from './phone';
 import { Notices, question, settleMs, threadNotice } from './notices';
 import { FleetService } from './fleet/service';
+import { enableDialog, mergeDialog } from './github/dialogs';
+import { GithubWorks } from './github/work';
 import { agentDialog, environmentDialog, leadApplyDialog, leadPullDialog, leadUndoDialog } from './fleet/lead-apply-dialog';
 import { fleetFixture } from './fleet/fixture';
 import { McpRegistry } from './mcp/registry';
@@ -233,6 +235,7 @@ let diagnostics: DesktopDiagnostics | undefined;
 let crashes: CrashReports | undefined;
 let storage: Storage;
 let fleet: FleetService | undefined;
+let github: GithubWorks | undefined;
 let mcp: McpRegistry | undefined;
 let uploads: AttachmentStore;
 const photoReviews = new PhotoReviews();
@@ -1978,6 +1981,11 @@ function requireFleet(): FleetService {
   return fleet;
 }
 
+function requireGithub(): GithubWorks {
+  if (!github) throw new Error('Orbit is still starting. Try again in a moment.');
+  return github;
+}
+
 function channel(channelName: string, handle: (...args: unknown[]) => unknown, use: 'main' | 'quick' | 'either' | 'drive' | 'companion' = 'main') {
   ipcMain.handle('orbit:' + channelName, async (event: IpcMainInvokeEvent, ...args: unknown[]): Promise<Reply<unknown>> => {
     const trusted = trustedSender(event, origin + '/', contents =>
@@ -1999,7 +2007,7 @@ function channel(channelName: string, handle: (...args: unknown[]) => unknown, u
 
 /** Anything a restart would cut off. */
 const workRunning = () => Boolean(streams.size || commands.size || sending.size || quickActive || retryWaits.size || uploadJobs.size || projectJobs.size
-  || dictationSession !== undefined || fleet?.lead.busy
+  || dictationSession !== undefined || fleet?.lead.busy || github?.busy
   || fleet?.snapshot().tasks.some(task => task.status === 'running' || task.status === 'queued' || task.approval?.kind === 'agent'));
 
 function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, leadProof?: LeadNativeProof) {
@@ -3409,6 +3417,25 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     onPc();
     return requireFleet().lead.pull(id, title, body, leadPullDialog(() => window, (owner, options) => dialog.showMessageBox(owner, options)));
   });
+  channel('githubStatus', () => requireGithub().status());
+  channel('githubEnable', async () => {
+    onPc();
+    if (!window) return;
+    const selection = await dialog.showOpenDialog(window, { title: nativeText('Choose a project folder'), properties: ['openDirectory'] });
+    const chosen = selection.canceled ? undefined : selection.filePaths[0];
+    if (!chosen) return;
+    const scope = await Workspace.open(chosen);
+    if (await askTrust(scope, 'work') !== 'trusted') return;
+    return await requireGithub().enable(scope.directory, enableDialog(() => window, (owner, options) => dialog.showMessageBox(owner, options))) ? scope.directory : undefined;
+  });
+  channel('githubDisable', folder => { onPc(); return requireGithub().disable(folder); });
+  channel('githubPulls', folder => { onPc(); return requireGithub().list(folder); });
+  channel('githubMerge', (folder, choice) => {
+    onPc();
+    return requireGithub().merge(folder, (choice ?? {}) as Parameters<GithubWorks['merge']>[1], mergeDialog(() => window, (owner, options) => dialog.showMessageBox(owner, options)));
+  });
+  channel('githubResume', id => { onPc(); return requireGithub().resume(id); });
+  channel('githubCancel', id => { onPc(); return requireGithub().cancel(id); });
   channel('fleetLeadForgetScores', () => { onPc(); return requireFleet().lead.forgetScores(); });
   channel('fleetLeadFull', (on, confirmed) => {
     if (on === true) onPc();
@@ -4602,6 +4629,9 @@ async function ready() {
       await openWebPage(url);
     },
   }));
+  github = new GithubWorks({ directory: app.getPath('userData'), onError: () => diagnostics?.record('fleet-failed'),
+    allowed: scope => { if (trustOf(state.folderTrust, scope) === 'read-only') throw new Error('This folder is read-only in Orbit. Change that on the PC first.'); } });
+  if (!fixtureMode) await github.load();
   if (fixtureMode) fleet.useFixture(fleetFixture(Date.now()));
   if (!fixtureMode) await fleet.start().catch(() => diagnostics?.record('fleet-failed'));
   waiting.show(fleet.waiting);
@@ -4777,7 +4807,7 @@ if (headless) {
     for (const stream of streams.values()) stream.abort(closingReply);
     // A snip that was never sent is not part of any chat, so its image must not stay behind.
     snipping?.abort();
-    void Promise.allSettled([dropSnip(), Promise.resolve(finishRemoval()).then(() => drafts?.flush()), openedHistory && Promise.allSettled([persist(), storage.flush()]), ...uploadJobs, temporaryClosing, fleet?.dispose() ?? Promise.resolve()]).then(() => uploads.close())
+    void Promise.allSettled([dropSnip(), Promise.resolve(finishRemoval()).then(() => drafts?.flush()), openedHistory && Promise.allSettled([persist(), storage.flush()]), ...uploadJobs, temporaryClosing, github?.dispose() ?? Promise.resolve(), fleet?.dispose() ?? Promise.resolve()]).then(() => uploads.close())
       .catch(() => undefined).finally(() => { readyToQuit = true; app.quit(); });
   });
   void app.whenReady().then(ready).catch(error => {
