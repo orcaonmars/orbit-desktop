@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DriveWireReader, driveWireBodyBytes, driveWireLimits } from '../src/main/drive/wire-v2';
+import { stepPatience } from '../src/main/drive/screen';
 
 const env = { v: 2, session: 5, seq: 1 };
 const mark = { id: 4, kind: 'button', label: 'Map', x: 1, y: 0, w: 3, h: 2, focused: false, guarded: false, hidden: false };
@@ -28,7 +29,7 @@ describe('Drive local wire v2', () => {
     [{ ...env, type: 'read', picture: 'desktop', edge: 0, kilopixels: 0 }, 'app'], [{ ...env, type: 'point', frame: 7, marks: '4:text' }, 'app'],
     [{ ...env, type: 'point', frame: 7, marks: '1:box 2:box 3:box 4:box' }, 'app'], [{ ...env, type: 'window', app: 'Bad‮name', exe: 'bad.exe' }, 'helper'],
     [{ ...env, type: 'window', app: 'Tool', exe: 'tool' }, 'helper'], [{ ...env, type: 'same', frame: 7, same: false, focus: 2 }, 'helper'],
-    [{ ...result, reviewMs: -1 }, 'helper'], [{ ...result, actionMs: 45_000 }, 'helper'], [{ ...result, reviewMs: '1' }, 'helper'],
+    [{ ...result, reviewMs: -1 }, 'helper'], [{ ...result, actionMs: 300_001 }, 'helper'], [{ ...result, reviewMs: '1' }, 'helper'],
   ] as const)('refuses values outside the contract %#', (record, side) => {
     expect(() => driveWireBodyBytes(record, side)).toThrow();
   });
@@ -64,4 +65,9 @@ describe('reading the pipe', () => {
     expect(driveWireLimits.lineBytes).toBe(2 * part.length);
     expect(() => reader.push(Buffer.from('a'))).toThrow();
   });
+});
+
+it('takes the time that the longest text needs in a slow program', () => {
+  const slow = stepPatience({ op: 'type', id: 1, text: 'a'.repeat(1000) });
+  expect(driveWireBodyBytes({ ...result, status: 'applied', actionMs: slow }, 'helper')).toBe(0);
 });
