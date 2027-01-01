@@ -71,6 +71,22 @@ describe('single-response reader, synthetic transport only', () => {
     expect(net.get).not.toHaveBeenCalled();
   });
 
+  it('connects to the real address behind a VPN that hides it, and only to a public one', async () => {
+    const real = (data: string) => vi.stubGlobal('fetch', vi.fn(async (address: string) => new Response(JSON.stringify({ Status: 0, Answer: address.endsWith('=A') ? [{ type: 1, data }] : [] }))));
+    try {
+      net.lookup.mockResolvedValue([{ address: '198.18.0.9', family: 4 }]);
+      real('93.184.216.34');
+      respond('<p>Our week</p>');
+      expect(await read()).toContain('Our week');
+      expect(net.get.mock.calls[0][0]).toMatchObject({ hostname: '93.184.216.34', servername: 'news.example.com', rejectUnauthorized: true });
+      for (const address of ['192.168.1.1', '198.18.0.9', '203.0.113.1']) { real(address); await expect(read()).rejects.toThrow('safely'); }
+      real('93.184.216.34');
+      net.lookup.mockResolvedValue([{ address: '198.18.0.9', family: 4 }, { address: '10.0.0.1', family: 4 }]);
+      await expect(read()).rejects.toThrow('safely');
+      expect(net.get).toHaveBeenCalledTimes(1);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it('can read plain text over public IPv6, bounds it and keeps the closing marker', async () => {
     net.lookup.mockResolvedValueOnce([{ address: '2606:2800:220:1::1', family: 6 }]);
     respond('Forecast\n' + 'a'.repeat(9100), { 'content-type': 'text/plain' });

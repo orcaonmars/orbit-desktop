@@ -203,6 +203,9 @@ export const issues: Record<string, string> = {
   "The project hook blocked this tool.": "项目钩子禁止了该工具。",
 
   // Web pages
+  "Orbit does not open pages on this computer or your local network.": "Orbit 不会打开此电脑或本地网络中的页面。",
+  "Your VPN hides where sites are, so Orbit opens only https pages while it is on.": "VPN 隐藏了网站的真实地址，因此开启期间 Orbit 只打开 https 页面。",
+  "Your VPN hides where sites are, and Orbit could not check this one. Try again.": "VPN 隐藏了网站的真实地址，Orbit 无法核实此网站。请重试。",
   "Orbit could not find that site.": "Orbit 找不到该网站。",
   "This page has no visible preview.": "此网页没有可见的预览。",
   "Orbit could not open that page.": "Orbit 无法打开该网页。",

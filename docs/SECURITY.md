@@ -77,6 +77,29 @@ that spells out a common key file, a path outside the folder or a variable of yo
 program opens: one you approve can read `.env` in the project, and can ask Windows to open what Windows protects
 for your account, Orbit's saved keys included. Check scripts before you approve them, and keep keys out of project folders.
 
+## Public web pages
+
+The task browser and the page reader open only public sites. They refuse this PC, your home network (`10.x`, `172.16` to `172.31`,
+`192.168.x`, link-local) and local names, whether typed or reached through a link, a redirect or a site name that leads there.
+
+Clash, sing-box and similar VPNs can answer every lookup with a stand-in address from `198.18.0.0/15`, so Orbit can't see where a
+site is. Typing such an address is refused. When a site name leads to one, Orbit does two things:
+
+- It asks a public name service for the real address, over an encrypted connection: Cloudflare (`1.1.1.1`), or AliDNS (`223.5.5.5`) if
+  that fails. If the real address is at home, or there is no answer, the page doesn't open. That service then sees the names of the
+  sites that tasks open. Without such a VPN, Orbit doesn't ask it.
+- It allows only https. If the VPN still leads the name to a device at home, that device has no certificate for the site, and the
+  connection ends before a request is sent. The page reader goes further and connects to the real address it checked.
+
+What is left:
+
+- The VPN decides where the browser connects. A device at home that holds a valid certificate for a site name could be opened if
+  public name services give that name a public address and your VPN a private one. That takes a setup you made yourself, such as
+  your own domain on a home server.
+- Without such a VPN, a site can still change its address between Orbit's check and the connection. Over plain http it
+  could then lead to a device at home. Https pages are protected by the certificate.
+- Stand-in IPv6 addresses and ranges other than `198.18.0.0/15` stay refused.
+
 ## Setup commands and services
 
 The setup commands and services you save for a project start in each new separate copy without asking, also for schedules and
