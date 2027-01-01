@@ -145,10 +145,10 @@ const invisible = /[­؜ᅟᅠ឴឵᠎​-‏‪-‮⁠-⁯ㅤ︀-️﻿ﾠ\u{e
 const controls = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;
 
 /** Page text without invisible characters, with runs of blank space collapsed. */
-export function cleanPageText(text: string, limit: number = browseLimits.text) {
+export function cleanPageText(text: string, limit: number = browseLimits.text, more = '[Page text shortened]') {
   const clean = text.replace(invisible, '').replace(controls, ' ').replace(/[ \t ]+/g, ' ')
     .split('\n').map(line => line.trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
-  return clean.length > limit ? clean.slice(0, limit) + '\n[Page text shortened]' : clean;
+  return clean.length > limit ? clean.slice(0, limit) + '\n' + more : clean;
 }
 
 const fence = '<<<WEB PAGE>>>';
@@ -163,7 +163,8 @@ export function pageForModel(page: PageRead) {
   const links = page.links.slice(0, browseLimits.links)
     .map((link, index) => `[${index + 1}] ${strip(cleanPageText(link.text, browseLimits.linkText)) || '(no text)'} - ${link.url}`);
   const controls = (page.controls ?? []).slice(0, browseLimits.controls).map(control => strip(controlLine(control)));
-  const text = strip(cleanPageText(page.text, page.controls ? browseLimits.actionText : browseLimits.text));
+  // An open page is read from what is on screen, so scrolling reads on.
+  const text = strip(page.controls ? cleanPageText(page.text, browseLimits.actionText, '[Page text shortened]\nUse scroll_down to read on.') : cleanPageText(page.text));
   const tabs = (page.tabs ?? []).map(tab => '[' + tab.number + '] ' + (strip(cleanPageText(tab.title, 100)).replace(/\s+/g, ' ') || '(no title)')
     + ' - ' + siteOf(tab.url) + (tab.current ? ' (this tab)' : ''));
   return [
