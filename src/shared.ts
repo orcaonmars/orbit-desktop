@@ -420,6 +420,9 @@ export type NoticeSound = typeof noticeSounds[number];
 
 export interface AppData {
   relay?: import('./relay').RelayRoute;
+  /** The last automatic switches, newest first. */
+  relayLog?: import('./relay').RelaySwitch[];
+  relaySpent?: import('./relay').RelaySpent;
   lastSeenVersion?: string;
   quickAsk?: QuickOptions;
   quickAskNotice?: string;
@@ -506,6 +509,8 @@ export interface StreamEvent {
   done?: boolean;
   waiting?: boolean;
   photoProgress?: PhotoBatchProgress;
+  /** Orbit just moved this reply to the next model of an automatic order. */
+  relay?: import('./relay').RelayReceipt;
   watch?: { restarts: number; resumed?: boolean; retryAt?: number; resend?: boolean };
   step?: RunStep;
   /** What changed about the task itself while it runs. The messages come when the run ends. */
@@ -670,6 +675,7 @@ export interface Orbit {
   selectModel(id: string): Promise<Reply<void>>;
   setRelay(route: import('./relay').RelayRoute | null): Promise<Reply<import('./relay').RelayRoute | undefined>>;
   relayDecision(token: string, approved: boolean): Promise<Reply<void>>;
+  relayStatus(): Promise<Reply<{ log: import('./relay').RelaySwitch[]; usedToday: number }>>;
   onRelayReview(listener: (review?: import('./relay').RelayReview) => void): () => void;
   saveConnection(connection: Connection, key: string): Promise<Reply<Connection>>;
   models(connection: Connection, key?: string): Promise<Reply<string[]>>;
