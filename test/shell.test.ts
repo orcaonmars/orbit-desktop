@@ -173,4 +173,4 @@ it.runIf(process.platform === 'win32')('times out and caps output', async () => 
   const capped = await runShellCommand(cwd, "1..2000 | ForEach-Object { 'line ' + $_ }", new AbortController().signal, () => undefined, 30_000, 200);
   expect(capped.truncated).toBe(true);
   expect(capped.output.length).toBe(200);
-}, 120_000);
+}, 30_000);
