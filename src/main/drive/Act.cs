@@ -174,7 +174,8 @@ internal static partial class Drive {
         Require(id != null);
         if (command == "--front-app") {
             var window = GetForegroundWindow(); int owner;
-            Require(window != IntPtr.Zero && GetWindowThreadProcessId(window, out owner) != 0);
+            Require(window != IntPtr.Zero);
+            Require(GetWindowThreadProcessId(window, out owner) != 0);
             int pid = ContentProcess(window, owner);
             string exe = Identify(pid)[1];
             using (var process = Process.GetProcessById(pid)) {
