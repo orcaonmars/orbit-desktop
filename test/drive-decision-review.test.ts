@@ -166,7 +166,7 @@ it('shows and sends the native F8 floor when a reviewer raises a Full auto Calcu
   expect(port.execute).toHaveBeenCalledExactlyOnceWith(click, false, 'key');
   expect(views.filter(v => v.state === 'confirm')).toHaveLength(1);
   expect(views.some(v => v.state === 'countdown')).toBe(false);
-  expect(views.find(v => v.state === 'confirm')).toMatchObject({ fullAuto: true, budget: { minutes: 10 } });
+  expect(views.find(v => v.state === 'confirm')).toMatchObject({ fullAuto: true, budget: { minutes: 30 } });
 });
 
 const reviewLevels = [['run', 'running'], ['count', 'countdown'], ['key', 'confirm']] as const;

@@ -107,7 +107,7 @@ const replies = {
 
 module.exports = ({ app, state, phone, replace, send }) => {
   let scene = 'empty';
-  const budget = { step: 4, steps: 50, minutes: 9 }, steps = ['Home · click 3', 'Sort · click 12'];
+  const budget = { step: 4, minutes: 9 }, steps = ['Home · click 3', 'Sort · click 12'];
   const driven = [{ op: 'click', target: 'Data' }, { op: 'click', target: 'Sort' }, { op: 'type', target: 'Sort by' }, { op: 'scroll', target: 'List', detail: 'down' }, { op: 'click', target: 'OK', failed: true }];
   const driving = {
     'drive-running': { state: 'running', next: 'Sort A to Z · click 14', steps, budget },

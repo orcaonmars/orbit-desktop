@@ -22,32 +22,34 @@ const planners = [
 
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); setNativeLanguage('en'); });
 
-it('keeps the existing hard step and time ceilings visible in both languages and the task schema', () => {
-  expect(driveLimits).toMatchObject({ steps: 50, minutes: 10 });
-  expect(shown).toContain('50 steps or 10 minutes, including pauses');
-  expect(zh[shown]).toContain('50 步或 10 分钟，含暂停时间');
-  expect(driveTool.description).toContain('up to 50 steps');
-  expect(driveTool.description).toContain('10 minutes including pauses');
+it('keeps the per-view and session limits visible in both languages and the task schema', () => {
+  expect(driveLimits).toMatchObject({ sameView: 50, minutes: 30 });
+  expect(shown).toContain('30 minutes, including pauses');
+  expect(zh[shown]).toContain('30 分钟，含暂停时间');
+  expect(driveTool.description).toContain('after 50 steps from the same view');
+  expect(driveTool.description).toContain('30 minutes including pauses');
   for (const language of ['en', 'zh-CN']) {
     setNativeLanguage(language);
     for (const mode of ['drive', 'ask'] as const) {
       const lines = consentPlan({ mode, goal: 'Click One', vision: false, listen: true }, reading.app, 'fixture');
-      expect(lines).toContain(language === 'en' ? 'Takes up to 50 steps in 10 minutes, including pauses.'
-        : '最多执行 50 步，限时 10 分钟，含暂停时间。');
+      expect(lines).toContain(language === 'en' ? 'Runs for at most 30 minutes, including pauses.'
+        : '最多运行 30 分钟，含暂停时间。');
       expect(lines).toHaveLength(6);
     }
-    expect(nativeText('Step {0} of {1}, {2} min left', '3', '50', '9')).toBe(language === 'en'
-      ? 'Step 3 of 50, 9 min left' : '第 3 步（共 50 步），剩余 9 分钟');
+    expect(nativeText('Step {0}, {1} min left', '3', '9')).toBe(language === 'en'
+      ? 'Step 3, 9 min left' : '第 3 步，剩余 9 分钟');
   }
 });
 
 it.each(planners.flatMap(p => ['Click One', 'Add one and one'].map(goal => ({ ...p, goal }))))(
-  '$name rejects at the accepted cap before a fast path, key read or fetch: $goal', async ({ ask, goal }) => {
-    const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('No network in this fixture'));
+  '$name allows fast and model-assisted plans after 50 accepted steps: $goal', async ({ ask, goal }) => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(
+      'data: {"choices":[{"delta":{"content":"click 1"}}]}\n\ndata: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } }));
     const key = vi.fn().mockResolvedValue('fixture key');
-    await expect(ask(hosted, key, goal, reading, atCap, new AbortController().signal)).rejects.toThrow();
-    expect(key).not.toHaveBeenCalled();
-    expect(fetch).not.toHaveBeenCalled();
+    const direct = goal === 'Click One';
+    expect(await ask(hosted, key, goal, reading, atCap, new AbortController().signal)).toEqual(direct ? { op: 'done' } : click);
+    expect(key).toHaveBeenCalledTimes(direct ? 0 : 1);
+    expect(fetch).toHaveBeenCalledTimes(direct ? 0 : 1);
   });
 
 it.each(planners)('$name still allows a plan at 49 accepted actions', async ({ ask }) => {
@@ -60,7 +62,7 @@ it.each(planners)('$name still allows a plan at 49 accepted actions', async ({ a
   expect(key).not.toHaveBeenCalled();
 });
 
-it('ends a live session waiting for consent at ten minutes, including a noncooperative promise', async () => {
+it('ends a live session waiting for consent at thirty minutes, including a noncooperative promise', async () => {
   vi.useFakeTimers();
   const port = { identify: vi.fn().mockResolvedValue(reading), close: vi.fn(), read: vi.fn(), execute: vi.fn(),
     pause: vi.fn(), resume: vi.fn(), point: vi.fn(), listening: vi.fn(), again: vi.fn() };
@@ -71,12 +73,12 @@ it('ends a live session waiting for consent at ten minutes, including a noncoope
   session.enable(true);
   const pending = session.run({ mode: 'drive', goal: 'Click One', vision: false }, local, vi.fn(), vi.fn());
   try {
-    await vi.advanceTimersByTimeAsync(599_999);
+    await vi.advanceTimersByTimeAsync(1_799_999);
     expect(session.busy).toBe(true);
     expect(port.read).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(session.busy).toBe(false);
-    expect(await pending).toContain('10-minute limit');
+    expect(await pending).toContain('30-minute limit');
     expect(session.available).toBe(true);
     allow(true);
     await vi.advanceTimersByTimeAsync(0);
