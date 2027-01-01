@@ -29,7 +29,7 @@ beforeEach(async () => {
   now = 1_000_000; full = false; logged = [];
   persist = async () => undefined;
   changed = vi.fn<() => void>();
-  agent = new SettingsAgent({ data: () => data, live: { fullAutonomy: { read: () => full, write: async value => { full = value; } } }, applied: () => undefined,
+  agent = new SettingsAgent({ data: () => data, live: { fullAutonomy: { read: () => full, write: async value => { full = value === true; } } }, applied: () => undefined,
     persist: () => persist(), ask: async () => JSON.stringify(answer), changed, now: () => now });
   const host = new PhoneHost({ name: () => 'Desktop', version: () => '1', allows: () => false, settings: agent } as unknown as HostDeps);
   bridge = new DeskBridge({ identity: generateKeyPair(), host, bind: '127.0.0.1', addresses: () => ['192.168.1.20'], log: entry => logged.push(entry),
@@ -209,4 +209,23 @@ it('tells a phone that a new order is used without asking', async () => {
   data.relay = { ...data.relay, auto: undefined };
   await expect(decide(view.id, true, true)).rejects.toMatchObject(denied);
   await decide((await get())!.id, false);
+});
+
+it('leaves phone access and long cards to the PC', async () => {
+  await hello();
+  await propose(['driveOnly', ['Notepad']], ['blockedCommands', ['git push *']]);
+  const plain = (await get())!;
+  expect(plain.changes).toEqual([{ setting: 'driveOnly', before: [], after: ['Notepad'] }, { setting: 'blockedCommands', before: [], after: ['git push *'] }]);
+  await decide(plain.id, true);
+  expect(data.neverRun?.patterns).toEqual(['git push *']);
+  await propose(['blockedCommands', []]);
+  await expect(decide((await get())!.id, true, true)).rejects.toMatchObject(denied);
+  expect(data.neverRun?.patterns).toEqual(['git push *']);
+  // More rows than a phone takes: the last one has no values, so the phone offers only a no.
+  await propose(['theme', 'dark'], ['accent', 'tide'], ['readingFont', 'serif'], ['zoom', 1.25], ['noticeSound', 'always'], ['reduceMotion', true], ['showThinking', true], ['vimKeys', true], ['sidebarCollapsed', true], ['codeSize', 15], ['sidebarWidth', 300], ['ownName', 'Sam']);
+  const long = (await get())!;
+  expect(long.changes).toHaveLength(11);
+  expect(long.changes.at(-1)).toEqual({ setting: 'sidebarWidth' });
+  await expect(decide(long.id, true, true)).rejects.toMatchObject(denied);
+  expect(data.theme).toBe('light');
 });
