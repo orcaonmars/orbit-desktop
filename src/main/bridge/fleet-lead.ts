@@ -52,12 +52,15 @@ const patchLimit = 60_000, reviewLimit = 600_000, fileLimit = 200;
 // Characters that can make a line look like something else.
 const misleading = /[^\P{Cc}\n\r\t]|\p{Bidi_Control}/u;
 
-export function leadPhoneReview(run: string, review: LeadApplyReview, patch: (change: WorkspaceChange) => string | undefined): LeadPhoneReview {
-  // The phone has no words for a task that another one overtook or for problems in the whole result, so those decisions stay on the PC.
-  let size = 0, whole = review.files.length <= fileLimit && review.open.every(item => item.outdatedBy === undefined) && review.whole?.state !== 'problems';
-  const files = review.files.slice(0, fileLimit).map(({ path, change }) => {
+/** A file name that looks the same wherever it is shown. */
+export const phoneName = (value: string) => phoneText(value).replace(/[\p{Cc}\p{Bidi_Control}]/gu, ' ');
+
+/** Changed files as a phone can show them. `whole` is false when anything was hidden, shortened or left out. */
+export function phoneFiles(list: { path: string; change?: WorkspaceChange }[], patch: (change: WorkspaceChange) => string | undefined) {
+  let size = 0, whole = list.length <= fileLimit;
+  const files = list.slice(0, fileLimit).map(({ path, change }): { path: string; patch?: string } => {
     const text = change && patch(change);
-    const shown = phoneText(path).replace(/[\p{Cc}\p{Bidi_Control}]/gu, ' ').slice(0, 300);
+    const shown = phoneName(path).slice(0, 300);
     // A change without a hunk, such as a new empty file, has nothing to read here.
     if (shown === path && text?.includes('\n@@ ') && text.length <= patchLimit && size + text.length <= reviewLimit && phoneText(text) === text && !misleading.test(text)) {
       size += text.length;
@@ -66,8 +69,15 @@ export function leadPhoneReview(run: string, review: LeadApplyReview, patch: (ch
     whole = false;
     return { path: shown };
   });
+  return { files, whole };
+}
+
+export function leadPhoneReview(run: string, review: LeadApplyReview, patch: (change: WorkspaceChange) => string | undefined): LeadPhoneReview {
+  // The phone has no words for a task that another one overtook or for problems in the whole result, so those decisions stay on the PC.
+  const { files, whole: shown } = phoneFiles(review.files, patch);
+  const whole = shown && review.open.every(item => item.outdatedBy === undefined) && review.whole?.state !== 'problems';
   return { run, ...(whole && review.tested !== 'needed' ? { review: review.id } : {}), expires: review.expires, branch: phoneText(review.branch).slice(0, 200), from: review.from.slice(0, 12), to: review.to.slice(0, 12),
-    moved: review.moved, tested: review.tested, files, ...(review.touched.length ? { touched: review.touched.slice(0, 50).map(path => phoneText(path).replace(/[\p{Cc}\p{Bidi_Control}]/gu, ' ').slice(0, 300)) } : {}), ...(whole ? {} : { applyOnPc: true as const }) };
+    moved: review.moved, tested: review.tested, files, ...(review.touched.length ? { touched: review.touched.slice(0, 50).map(path => phoneName(path).slice(0, 300)) } : {}), ...(whole ? {} : { applyOnPc: true as const }) };
 }
 
 /** One run as a phone sees it. The project's path, keys and results stay on the PC. */

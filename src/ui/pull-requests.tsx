@@ -35,7 +35,7 @@ const methods: Record<MergeMethod, English> = { squash: en.github_method_squash,
 const steps: Record<WorkStep, English> = { waiting: en.github_step_waiting, checks: en.github_step_checks, fixing: en.github_step_fixing, review: en.github_step_review, pushing: en.github_step_pushing, passed: en.github_step_passed, asking: en.github_step_asking, confirming: en.github_step_confirming, merging: en.github_step_merging, merged: en.github_step_merged };
 const events: Record<WorkEvent['kind'], English> = { started: en.github_event_started, continued: en.github_event_continued, merged: en.github_event_merged, stopped: en.github_event_stopped,
   'fix-started': en.github_event_fix_started, 'fix-ready': en.github_event_fix_ready, 'fix-allowed': en.github_event_fix_allowed, 'fix-returned': en.github_event_fix_returned, pushed: en.github_event_pushed, passed: en.github_step_passed,
-  updated: en.github_event_updated, conflicts: en.github_event_conflicts, 'merge-allowed': en.github_event_merge_allowed, confirmed: en.github_event_confirmed };
+  updated: en.github_event_updated, conflicts: en.github_event_conflicts, 'merge-allowed': en.github_event_merge_allowed, confirmed: en.github_event_confirmed, 'phone-allowed': en.github_event_phone };
 
 /** Everything GitHub says about one pull request, in a few words each. */
 export function pullFacts(pull: PullRow): { text: string; tone?: 'positive' | 'negative' | 'warning' }[] {

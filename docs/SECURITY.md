@@ -149,6 +149,10 @@ One yes can cover a list of pull requests. It counts for the commits the prompt 
 target branch. Anything a model changed, also to solve a conflict, needs its own review and prompt before a push. Git merges in its own storage,
 and a project whose Git settings name a merge program is refused, so no such program runs.
 
+A paired phone can see this work for folders you share with it for Fleet. It can allow a waiting push or merge only after you turn that on under
+**Phone**. It is off by default. Then the PC doesn't ask again. The phone has to show every changed file in full, and its yes counts for exactly that. A change with a
+possible key, a hidden character or a file that isn't text can only be allowed on the PC. A phone can't start this work, send a fix back or turn it on for a project.
+
 The list of projects and the current work are saved in Orbit's data folder, without any key or token.
 
 ## Drive

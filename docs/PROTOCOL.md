@@ -81,6 +81,7 @@ Error codes: `bad-request`, `not-found`, `denied`, `busy`, `rate-limited`, `unsu
 | `chats.put` | `chat`, `base?`, `title`, `messages` | The new revision, or a conflict |
 | `models.list`, `models.chat`, `models.stop` | | Chat with a model that runs on the PC. See [Chatting with the PC's models](#chatting-with-the-pcs-models) |
 | `settings.proposal.get`, `settings.proposal.decide` | | See [Answering a settings change](#answering-a-settings-change) |
+| `fleet.pulls.get`, `fleet.pulls.review`, `fleet.pulls.allow` | | See [Pull requests](#pull-requests) |
 | `tasks.list` | | `[TaskSummary]`, newest first, only tasks in shared folders |
 | `task.start` | `folder`, `prompt` (at most 64,000 chars) | `{ task: TaskSummary, seq: 0 }`; starts in Plan mode and subscribes |
 | `task.get` | `task` | `{ task: TaskSnapshot, seq }`; subscribes |
@@ -195,6 +196,33 @@ what it may not send. The PC also refuses a yes to turning on Full autonomy, to 
 `id` names the proposal together with everything shown, so it changes when one of its models changes. The PC returns `denied`
 when the id is no longer current, when a setting changed, or when the owner turned this off. Nothing changed then. After a lost
 connection or `failed`, read the proposal again and never repeat the answer by yourself.
+
+### Pull requests
+
+`pullRequests: true` in `hello` means that this PC can show its work on GitHub pull requests. All three requests need Fleet access, and
+they only cover projects whose own folder is shared with the phone. No request starts, stops or changes this work.
+
+| Request | Fields | Result |
+| --- | --- | --- |
+| `fleet.pulls.get` | none | `{ works, mayAllow? }` |
+| `fleet.pulls.review` | `work` (id) | What waits for the owner, in full |
+| `fleet.pulls.allow` | `work`, `review` (the name from `fleet.pulls.review`) | `{}` |
+
+`mayAllow: true` means that the owner turned on **Allow pushes and merges from my paired phone**. It is off by default, and without it the last two
+requests answer `denied`.
+
+Each of `works` has `id`, `folder` (the shared name), `repo`, `kind` (`merge`, `fix` or `list`), `state` (`working`, `review`, `stopped` or `done`),
+`items` with `number`, `title` and `step`, and `at`, the place of the current one. `problem` says why it stopped. `attempt` and `attempts` count
+fixes. `asks` is `push` or `merge` while `state` is `review`.
+
+A review has `work`, `kind` (`push` or `merge`), `number`, `title`, `repo`, `branch`, `base` and `commit`. A push adds `from`, `files` with a unified diff as `patch`,
+`touched` (files that decide what the checks do) and `conflicts` (files whose conflicts it solves). A merge adds `method` (`squash`, `merge` or `rebase`),
+`checks` (`passed` or `none`) and `deletes: true` when the repository deletes the branch afterwards.
+
+`review` names exactly what the reply shows. It is missing, and `onPc: true` is there instead, when a file can't be shown in full, when Orbit hid
+something in it, or when a file may hold keys. Show everything before you offer a yes, and leave an unknown `kind`, `method` or `checks` to the PC. Titles,
+branches and files are other people's text: show them as plain text. The PC builds the review again before it acts and returns `denied`
+when anything differs, when someone answered on the PC first, or when the owner turned this off. After a lost connection, read `fleet.pulls.get` again and never repeat the yes by yourself.
 
 ## Security limits
 

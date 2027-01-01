@@ -398,6 +398,12 @@ Open **Merge several in order**, add pull requests in the order you want and cho
 
 Orbit stops and says why when a check fails and no model may fix it, when a review or a rule is in the way, when someone else pushes to a pull request in the list, or when the target branch fails. **Continue** goes on from the same place. If the target branch had no checks at the start, the prompt tells you that Orbit can't confirm it. This needs Git 2.38 or newer.
 
+#### Allow a push or merge from your phone
+
+This is off by default. On the PC, open **Phone**, then **Network and task access**, and turn on **Allow pushes and merges from my paired phone**. It needs Fleet access, the project's own folder shared with your phone, and an Android version that supports it.
+
+Without it, the phone shows the work but can't answer. With it, you can read a waiting fix or conflict solution in full and push it, or allow the next merge of a list, without another prompt on the PC. The first answer on either one counts. If the phone can't show the whole change, or a file may hold a key, allow it on the PC. The decision log shows what came from your phone. Finished Fleet lead runs are still pushed only on the PC.
+
 Orbit never forces a push, never uses admin rights to get past a check or a rule, and never deletes a branch. If your repository deletes merged branches itself, the prompt says so.
 
 ### One goal in several projects

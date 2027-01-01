@@ -3136,3 +3136,6 @@ export const github_list_up = "Move up #{0}";
 export const github_list_remove = "Remove #{0} from the list";
 export const github_review_conflicts = "This solves conflicts with {0} in these files. What Git merged without a conflict isn’t shown.";
 export const github_add_one = "Add";
+export const phone_approve_pulls = "Allow pushes and merges from my paired phone";
+export const phone_approve_pulls_help = "Off by default. With it on, a paired phone can allow a waiting push to a pull request, or a waiting merge, without asking on this PC. It needs Fleet access, a folder shared with your phone, and a change the phone can show in full. A phone can’t start this work.";
+export const github_event_phone = "You allowed it on your phone";
