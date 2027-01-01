@@ -1,5 +1,6 @@
 import type { Session } from 'electron';
 import { isPrivateAddress } from './browse';
+import { systemNetwork } from './installed-cli';
 
 type Network = Pick<Session, 'resolveProxy' | 'fetch'>;
 
@@ -49,5 +50,6 @@ export function useSystemProxy(session: { fromPartition(name: string): Session }
   // Its own session, in memory: the windows' session is cut off from every network.
   const network = session.fromPartition('orbit-requests');
   network.setUserAgent('node', 'en');
+  systemNetwork.resolveProxy = address => network.resolveProxy(address);
   globalThis.fetch = throughSystemProxy(globalThis.fetch, network);
 }
