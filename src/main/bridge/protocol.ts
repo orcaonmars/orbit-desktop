@@ -115,6 +115,8 @@ export type Request =
   | { id: number; type: 'task.unsubscribe'; task: string }
   | { id: number; type: 'step.decide'; task: string; step: string; approve: boolean; note?: string; confirmRisk?: boolean }
   | { id: number; type: 'task.stop'; task: string }
+  | { id: number; type: 'settings.proposal.get' }
+  | { id: number; type: 'settings.proposal.decide'; proposal: string; approve: boolean; confirmRisk?: boolean }
   | { id: number; type: 'fleet.list' }
   | { id: number; type: 'fleet.lead.timeline' }
   | { id: number; type: 'fleet.lead.get'; picks?: true }
@@ -326,6 +328,16 @@ export function parseRequest(raw: Buffer, fixtureLeadTimeline = false): Request 
     case 'fleet.control': {
       if (input.action !== 'pause' && input.action !== 'resume' && input.action !== 'stop') throw new ProtocolError('bad-request', 'Choose pause, resume or stop.');
       return { ...base, type: 'fleet.control', task: id(input.task, 'task'), action: input.action };
+    }
+    case 'settings.proposal.get':
+      if (Object.keys(input).some(key => key !== 'id' && key !== 'type')) throw new ProtocolError('bad-request', 'This request takes no other fields.');
+      return { ...base, type: 'settings.proposal.get' };
+    case 'settings.proposal.decide': {
+      if (Object.keys(input).some(key => !['id', 'type', 'proposal', 'approve', 'confirmRisk'].includes(key))) throw new ProtocolError('bad-request', 'Answer one settings change.');
+      if (typeof input.approve !== 'boolean') throw new ProtocolError('bad-request', 'Choose approve or decline.');
+      if (input.confirmRisk !== undefined && typeof input.confirmRisk !== 'boolean') throw new ProtocolError('bad-request', 'The risk confirmation is invalid.');
+      return { ...base, type: 'settings.proposal.decide', proposal: id(input.proposal, 'proposal'), approve: input.approve,
+        ...(input.confirmRisk === undefined ? {} : { confirmRisk: input.confirmRisk }) };
     }
     case 'fleet.decide': {
       if (Object.keys(input).some(key => !['id', 'type', 'task', 'approval', 'approve', 'confirmRisk'].includes(key))) throw new ProtocolError('bad-request', 'Answer one request.');

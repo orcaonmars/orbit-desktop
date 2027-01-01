@@ -88,6 +88,18 @@ const orbit: Orbit = {
     ipcRenderer.on('orbit:updateReady', handler);
     return () => ipcRenderer.removeListener('orbit:updateReady', handler);
   },
+  settingsAgentStatus: () => ipcRenderer.invoke('orbit:settingsAgentStatus'),
+  settingsAgentSet: input => ipcRenderer.invoke('orbit:settingsAgentSet', input),
+  settingsAgentAsk: (words, pasted) => ipcRenderer.invoke('orbit:settingsAgentAsk', words, pasted),
+  settingsAgentStop: () => ipcRenderer.invoke('orbit:settingsAgentStop'),
+  settingsAgentEdit: (id, values) => ipcRenderer.invoke('orbit:settingsAgentEdit', id, values),
+  settingsAgentDecide: (id, approved) => ipcRenderer.invoke('orbit:settingsAgentDecide', id, approved),
+  settingsAgentUndo: id => ipcRenderer.invoke('orbit:settingsAgentUndo', id),
+  onSettingsAgent: listener => {
+    const handler = (_event: unknown, settings: Parameters<typeof listener>[0]) => listener(settings);
+    ipcRenderer.on('orbit:settingsAgent', handler);
+    return () => { ipcRenderer.removeListener('orbit:settingsAgent', handler); };
+  },
   onCheckUpdates: listener => {
     const handler = (_event: unknown, value: boolean) => listener(value);
     ipcRenderer.on('orbit:checkUpdatesChanged', handler);

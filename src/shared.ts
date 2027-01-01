@@ -466,6 +466,7 @@ export interface AppData {
   reduceMotion?: boolean;
   /** Let an installed Windows copy ask GitHub for newer releases. Missing until the owner answers; nothing is checked before a yes. */
   checkUpdates?: boolean;
+  settingsAgent?: import('./settings-agent').SettingsAgentState;
   /** Sent to the window, never saved: this copy can update itself, so Settings offers the choice. */
   updatable?: boolean;
   continuity?: ContinuitySettings;
@@ -496,7 +497,7 @@ export interface PhoneDevice { id: string; name: string; added: number; lastSeen
 export interface PhoneChat { id: string; title: string; updated: number; synced: boolean; tooLong?: true }
 export interface PhoneStatus {
   available: boolean; error?: string;
-  enabled?: boolean; listening?: boolean; port?: number; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; chatSync?: boolean; hosts?: string[];
+  enabled?: boolean; listening?: boolean; port?: number; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; approveSettings?: boolean; chatSync?: boolean; hosts?: string[];
   folders?: { id: string; name: string; path: string }[]; devices?: PhoneDevice[];
   offer?: { qr: string; expires: number; fingerprint?: string }; qr?: { size: number; path: string };
 }
@@ -612,6 +613,16 @@ export interface Orbit {
   updateReady(): Promise<Reply<boolean>>;
   onUpdateReady(listener: (ready: boolean) => void): () => void;
   onCheckUpdates(listener: (value: boolean) => void): () => void;
+  /** The settings agent. Every one of these answers with the state after it. */
+  settingsAgentStatus(): Promise<Reply<import('./settings-agent').SettingsAgentStatus>>;
+  settingsAgentSet(input: { on?: boolean; auto?: import('./settings-agent').AutoLevel }): Promise<Reply<import('./settings-agent').SettingsAgentStatus>>;
+  settingsAgentAsk(words: string, pasted: boolean): Promise<Reply<import('./settings-agent').SettingsAgentStatus>>;
+  settingsAgentStop(): Promise<Reply<import('./settings-agent').SettingsAgentStatus>>;
+  settingsAgentEdit(id: string, values: Partial<Record<import('./settings-agent').SettingId, import('./settings-agent').SettingValue>>): Promise<Reply<import('./settings-agent').SettingsAgentStatus>>;
+  settingsAgentDecide(id: string, approved: boolean): Promise<Reply<import('./settings-agent').SettingsAgentStatus>>;
+  settingsAgentUndo(id: string): Promise<Reply<import('./settings-agent').SettingsAgentStatus>>;
+  /** The settings as they are now, after the agent changed or restored one. */
+  onSettingsAgent(listener: (settings: Partial<AppData>) => void): () => void;
   restartToUpdate(hasDrafts: boolean): Promise<Reply<void>>;
   dismissWhatsNew(): Promise<Reply<void>>;
   setInterfaceLanguage(language: 'en' | 'zh-CN'): Promise<Reply<void>>;
@@ -901,7 +912,7 @@ export interface Orbit {
   mcpSignOut(name: string): Promise<Reply<McpServerStatus>>;
   /** opened: the owner is on the Phone page, so Linux may ask to unlock the key store. */
   phoneStatus(opened?: boolean): Promise<Reply<PhoneStatus>>;
-  phoneSettings(change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; chatSync?: boolean; port?: number }): Promise<Reply<PhoneStatus>>;
+  phoneSettings(change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; approveSettings?: boolean; chatSync?: boolean; port?: number }): Promise<Reply<PhoneStatus>>;
   /** Saved chats, with the ones chosen to sync with paired phones marked. */
   phoneChats(): Promise<Reply<PhoneChat[]>>;
   phoneSyncChat(id: string, on: boolean): Promise<Reply<PhoneChat[]>>;
