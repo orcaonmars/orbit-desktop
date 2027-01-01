@@ -55,7 +55,6 @@ export const chinese = new Map<string, string>([
   ['Drive can’t use letters and numbers joined together, such as “a1”.', 'Drive 不能使用连在一起的字母和数字，例如“a1”。'],
   ['Drive can’t use the character “{0}”. Use letters, numbers and simple punctuation.', 'Drive 不能使用字符“{0}”。请使用字母、数字和简单标点。'],
   ['Drive stopped at the {0}-minute limit.', '已达到 {0} 分钟的时限，Drive 已停止。'],
-  ['Drive stopped at the {0}-step limit.', '已达到 {0} 步的上限，Drive 已停止。'],
   ['Drive stopped. The window did not confirm the requested result.', 'Drive 已停止。当前窗口未显示任务已完成。'],
   ['Drive stopped. Repeated attempts ran without visible progress.', 'Drive 已停止。多次尝试后，窗口仍没有可见进展。'],
   ['Done before that', '此前已完成'],

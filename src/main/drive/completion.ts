@@ -2,19 +2,30 @@ import { createHash } from 'node:crypto';
 import { isLocalProvider, requiresProviderKey, type Connection } from '../../shared';
 import { providerBinding } from '../provider';
 import { screenTurn } from './context';
-import { describe, type Action, type KeyReader } from './planner';
+import { describe, driveLimits, type Action, type KeyReader } from './planner';
 import type { Reading } from './screen';
 
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
+const viewState = (reading: Reading) => digest(reading.controls.filter(c => !c.hidden).map(c => [c.kind, c.label, !!c.focused]));
+
+/**
+ * Whether a step left a mark the next reading can show: other controls, another focus or other pixels. Undefined when it
+ * can't show one. Typed text and the caret are never read, so "nothing changed" would mislead the model there.
+ */
+export function leftMark(action: Action, before: Reading, after: Reading): boolean | undefined {
+  if (viewState(before) !== viewState(after)) return true;
+  if (after.change?.previous !== undefined && (after.change.imageChanged || after.change.sizeChanged)) return true;
+  const quiet = action.op === 'type' || action.op === 'wait' || (action.op === 'press' && action.key !== 'Enter' && action.key !== 'Tab');
+  return quiet ? undefined : false;
+}
+
 /** In-memory only. Hidden labels and control-coordinate jitter do not start a new attempt window. */
 export function stepFingerprint(action: Action, reading: Reading) {
-  const visible = reading.controls.filter(c => !c.hidden);
-  const state = visible.map(c => [c.kind, c.label, !!c.focused]);
-  const target = 'id' in action ? visible.find(c => c.id === action.id) : undefined;
+  const target = 'id' in action ? reading.controls.find(c => !c.hidden && c.id === action.id) : undefined;
   const operation = target ? [action.op, target.kind, target.label, action.op === 'press' ? action.key : action.op === 'scroll' ? Math.sign(action.ticks) : '']
     : action.op === 'wait' ? 'wait' : describe(action);
-  return { state: digest(state), operation: digest(operation), change: reading.change };
+  return { state: viewState(reading), operation: digest(operation), change: reading.change };
 }
 
 // Stop an unchanged window even if the planner rotates between different actions.
@@ -26,6 +37,8 @@ export class StallCheck {
   private frame?: number;
   // Pictures since the count last began. A blinking caret only alternates between ones that were already here.
   private readonly seen = new Set<string>();
+  // Steps taken from each view, also when it comes back. An animation, or going round between views, must not run until the time limit.
+  private readonly taken = new Map<string, number>();
   repeats({ state, operation, change }: ReturnType<typeof stepFingerprint>) {
     // A fresh image delta compares decoded pixels, not encoded bytes or a new frame number.
     // A different visible state begins a fresh run of attempts, even when returning to an earlier screen.
@@ -36,13 +49,14 @@ export class StallCheck {
     if (change?.picture) this.seen.add(change.picture);
     this.state = state;
     if (change) this.frame = change.frame;
-    return this.recent.length >= unchangedAttempts || this.recent.filter(item => item === operation).length >= 3;
+    return (this.taken.get(state) ?? 0) >= driveLimits.sameView || this.recent.length >= unchangedAttempts || this.recent.filter(item => item === operation).length >= 3;
   }
-  accepted({ operation }: ReturnType<typeof stepFingerprint>) {
+  accepted({ state, operation }: ReturnType<typeof stepFingerprint>) {
+    this.taken.set(state, (this.taken.get(state) ?? 0) + 1);
     this.recent.push(operation);
     if (this.recent.length > unchangedAttempts) this.recent.shift();
   }
-  clear() { this.recent.length = 0; this.state = undefined; this.frame = undefined; this.seen.clear(); }
+  clear() { this.recent.length = 0; this.state = undefined; this.frame = undefined; this.seen.clear(); this.taken.clear(); }
 }
 
 /** A second, read-only model judgment with fresh visible evidence, not proof of the underlying app state. */

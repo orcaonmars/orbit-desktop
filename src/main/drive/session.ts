@@ -1,6 +1,6 @@
 import { nativeText } from '../native-text';
 import { runsElsewhere } from '../ollama-cloud';
-import { confirmDone, StallCheck, stepFingerprint } from './completion';
+import { confirmDone, leftMark, StallCheck, stepFingerprint } from './completion';
 import type { DriveApps, DriveOverlayPoints, DriveRequest, DriveTiming, DriveView } from '../../drive-types';
 import { isLocalProvider, type Connection } from '../../shared';
 import { appAllowed, appToOpen } from './apps';
@@ -12,7 +12,7 @@ import { review, reviewSemantic } from './gate';
 import { decisionFloor, stricterLevel } from './decision-review';
 import { guideTargets, planGuide } from './guide';
 import { fastAction } from './fast';
-import { checkRequest, describe, driveLimits, plan, planSteps, type Action, type KeyReader, type Step } from './planner';
+import { checkRequest, describe, driveLimits, plan, planSteps, type Action, type Completed, type KeyReader, type Step } from './planner';
 import { consequence } from './consequence';
 import { DriveLog, type DriveRecord } from './log';
 import { DriveTimer } from './timing';
@@ -199,7 +199,7 @@ export class DriveSession {
     const center = (target: Control) => ({ x: target.x + Math.floor(target.width / 2), y: target.y + Math.floor(target.height / 2) });
     const show = (state: DriveView['state'], next = '', message = '', target?: Control | Control[], marks?: string[]) => {
       const remaining = Math.max(0, Math.ceil((ends - Date.now()) / 60_000));
-      const stepNumber = Math.min(done.length + 1, driveLimits.steps);
+      const stepNumber = done.length + 1;
       const avoid = Array.isArray(target) ? target.map(center) : target ? center(target) : undefined;
       try { this.watch({ state, app, proposalId, controlId: interactive ? controlId : undefined, preview: mode === 'dry' || mode === 'guide', guide: mode === 'guide', ...(request.fullAuto && { fullAuto: true }), next, marks, steps: done.slice(-4), message,
         ...(live && { budget: { step: stepNumber, minutes: remaining, label: nativeText('Step {0}, {1} min left', String(stepNumber), String(remaining)) } }),
@@ -280,7 +280,15 @@ export class DriveSession {
       }
       port = this.open(true, signal, reason => reason === 'pause' ? pause(true) : controller.abort(), 'any', mode === 'guide' ? speakGuide ? 'guide-voice' : 'guide' : mode === 'semantic' ? mode : request.fullAuto ? 'full' : mode === 'dry', this.apps, ...(listen ? [true] : []));
       if (listen && !await untilStop(port.listening(), signal)) throw new DeafSession();
-      const completed: Action[] = [];
+      const completed: Completed[] = [];
+      // The last step that ran and the reading it was planned on, until a later reading shows whether it did anything.
+      let unread: { step: Completed; before: Reading } | undefined;
+      const readBack = (reading: Reading) => {
+        if (!unread) return;
+        const changed = leftMark(unread.step, unread.before, reading);
+        if (changed !== undefined) unread.step.changed = changed;
+        unread = undefined;
+      };
       const stall = new StallCheck();
       let directReceipt = false;
       // Readings in a row that went out of date before their step could run.
@@ -293,6 +301,8 @@ export class DriveSession {
           proposalId = undefined;
           directReceipt = false;
           stall.clear();
+          // What the owner did meanwhile isn't this step's doing.
+          unread = undefined;
           // A pause that arrives before the helper has resumed starts a new wait.
           phase = new AbortController();
           waiting = undefined;
@@ -320,6 +330,7 @@ export class DriveSession {
             if (app && (reading.app !== app || reading.exe !== exe)) throw new Error();
           };
           check();
+          readBack(reading);
           // Later steps in one reply use the same window, so they keep its picture.
           const picture = reading.view && reading.frame;
           app = reading.app;
@@ -373,6 +384,7 @@ export class DriveSession {
               const same = await timer.measure('observation', () => untilStop(port!.again(), stepSignal));
               check();
               if (!same) break;
+              readBack(same);
               reading = same;
               proposalId = ++this.serial;
             }
@@ -442,13 +454,11 @@ export class DriveSession {
             timer.native(receipt);
             stall.accepted(fingerprint);
             directReceipt = !!direct && describe(direct) === describe(action);
-            completed.push(action);
+            const used = 'id' in action ? reading.controls.find(item => item.id === action.id) : undefined;
+            unread = { step: { ...action, ...(used && { control: used.label, kind: used.kind }) }, before: reading };
+            completed.push(unread.step);
             log.add(action, reading, picture, false);
             done.push(label);
-            // The whole session is bounded even if animation keeps reporting changed pixels.
-            // Stop after recording the last accepted action, before another line or read can run.
-            if (live && completed.length >= driveLimits.steps)
-              return stoppedWithReceipt(nativeText('Drive stopped at the {0}-step limit.', String(driveLimits.steps)));
             if (mode === 'semantic') return end('finished', 'Used one control without moving the pointer' + steps());
             await timer.measure('settle', () => sleep(250, stepSignal));
           }

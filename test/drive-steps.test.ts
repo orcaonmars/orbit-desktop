@@ -1,11 +1,11 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { companionText, type DriveView } from '../src/drive-types';
 import { DrivePanel } from '../src/ui/drive-companion';
-import { driveLimits, planSteps, type Action } from '../src/main/drive/planner';
+import { driveLimits, planSteps, recount, type Action, type Completed } from '../src/main/drive/planner';
 import { DriveSession } from '../src/main/drive/session';
-import { confirmDone } from '../src/main/drive/completion';
+import { confirmDone, leftMark } from '../src/main/drive/completion';
 import { DriveLog, savedActions } from '../src/main/drive/log';
 import type { Reading } from '../src/main/drive/screen';
 
@@ -144,7 +144,7 @@ it('waits for F8 on every line in Ask each step', async () => {
   expect(port.execute.mock.calls.map(([, ask]) => ask)).toEqual([true, true]);
 });
 
-it('allows genuine progress through 50 steps, then stops before the next action and retains every receipt', async () => {
+it('goes on past 50 steps while each one changes the window, and keeps the last 50 receipts', async () => {
   vi.useFakeTimers();
   try {
     const { port, next, run, views, session, signals } = live(Array.from({ length: 55 }, () => [click(1)]));
@@ -152,17 +152,17 @@ it('allows genuine progress through 50 steps, then stops before the next action 
     port.read.mockImplementation(async () => ({ ...reading, controls: [{ ...button(1, 'Page ' + ++sequence), kind: 'tab' }] }));
     const pending = run();
     await vi.advanceTimersByTimeAsync(15_000);
-    expect(await pending).toMatch(/50-step limit.*Done before that: Page 1.*Page 50/);
-    expect(port.execute).toHaveBeenCalledTimes(50);
-    expect(next).toHaveBeenCalledTimes(50);
+    expect(await pending).toMatch(/^Finished in Calculator after 55 steps: Page 6.*Page 55/);
+    expect(port.execute).toHaveBeenCalledTimes(55);
+    expect(next).toHaveBeenCalledTimes(56);
     expect(views[0].budget).toEqual({ step: 1, minutes: 30, label: 'Step 1, 30 min left' });
-    expect(views.filter(view => view.state === 'running').at(-1)?.budget).toMatchObject({ step: 50 });
-    expect(views.at(-1)).toMatchObject({ state: 'stopped', proposalId: undefined, budget: { step: 50 } });
+    expect(views.filter(view => view.state === 'running').at(-1)?.budget).toMatchObject({ step: 55 });
+    expect(views.at(-1)).toMatchObject({ state: 'finished', proposalId: undefined });
     const record = session.lastRecord('settings')!;
     expect(record.actions).toHaveLength(50);
     expect(record.shots).toHaveLength(50);
-    expect(savedActions(record.actions)?.at(0)?.target).toBe('Page 1');
-    expect(savedActions(record.actions)?.at(-1)?.target).toBe('Page 50');
+    expect(savedActions(record.actions)?.at(0)?.target).toBe('Page 6');
+    expect(savedActions(record.actions)?.at(-1)?.target).toBe('Page 55');
     expect(signals.every(signal => signal.aborted)).toBe(true);
     expect(port.close).toHaveBeenCalledOnce();
     expect(session.available).toBe(true);
@@ -180,7 +180,7 @@ it('keeps the latest fifty entries in a bounded, readable receipt history', () =
   expect(savedActions(record.actions)?.at(-1)?.target).toBe('Page 55');
 });
 
-it('stops at fifty accepted actions even while unrelated picture changes keep resetting the stall count', async () => {
+it('stops after 50 steps from one view even while an animation keeps resetting the stall count', async () => {
   vi.useFakeTimers();
   try {
     const { port, run, session, views } = live(Array.from({ length: 55 }, () => [click(1)]));
@@ -192,7 +192,7 @@ it('stops at fifty accepted actions even while unrelated picture changes keep re
     });
     const pending = run('drive', true);
     await vi.advanceTimersByTimeAsync(15_000);
-    expect(await pending).toContain('50-step limit');
+    expect(await pending).toContain('without visible progress');
     expect(port.execute).toHaveBeenCalledTimes(50);
     expect(session.lastRecord('settings')?.actions).toHaveLength(50);
     expect(views.at(-1)?.state).toBe('stopped');
@@ -201,7 +201,7 @@ it('stops at fifty accepted actions even while unrelated picture changes keep re
   } finally { vi.useRealTimers(); }
 });
 
-it('ends a multi-step visual batch exactly at the accepted-action limit without running a later line', async () => {
+it('ends a multi-step visual batch exactly at the limit for one view without running a later line', async () => {
   vi.useFakeTimers();
   try {
     const cycle = Array.from({ length: 6 }, (_, i) => click(i + 1));
@@ -216,18 +216,19 @@ it('ends a multi-step visual batch exactly at the accepted-action limit without 
     port.again.mockResolvedValue(stable);
     const pending = run('ask', true);
     await vi.advanceTimersByTimeAsync(15_000);
-    expect(await pending).toContain('50-step limit');
+    expect(await pending).toContain('without visible progress');
     expect(port.execute.mock.calls.map(([action]) => action.id)).toEqual(Array.from({ length: 50 }, (_, i) => i % 6 + 1));
     expect(port.execute.mock.calls.every(([, ask]) => ask === true)).toBe(true);
-    expect(next).toHaveBeenCalledTimes(9);
-    expect(port.again).toHaveBeenCalledTimes(41);
+    // The last line is not run from the old picture. A fresh one gets one more plan, and that is refused too.
+    expect(next).toHaveBeenCalledTimes(10);
+    expect(port.again).toHaveBeenCalledTimes(42);
     expect(signals.every(signal => signal.aborted)).toBe(true);
     expect(session.lastRecord('settings')?.actions).toHaveLength(50);
     expect(port.close).toHaveBeenCalledOnce();
   } finally { vi.useRealTimers(); }
 });
 
-it('does not spend the total accepted-step limit on a changed-window refusal', async () => {
+it('does not count a changed-window refusal toward the steps from one view', async () => {
   vi.useFakeTimers();
   try {
     const { port, run, session } = live(Array.from({ length: 55 }, () => [click(1)]));
@@ -240,7 +241,7 @@ it('does not spend the total accepted-step limit on a changed-window refusal', a
     port.execute.mockResolvedValueOnce('changed');
     const pending = run('drive', true);
     await vi.advanceTimersByTimeAsync(15_000);
-    expect(await pending).toContain('50-step limit');
+    expect(await pending).toContain('without visible progress');
     expect(port.execute).toHaveBeenCalledTimes(51);
     expect(session.lastRecord('settings')?.actions).toHaveLength(50);
   } finally { vi.useRealTimers(); }
@@ -635,4 +636,71 @@ it('keeps the completed receipt when the next foreground app is not allowed', as
     expect(session.lastRecord('settings')?.actions).toEqual([{ op: 'click', target: 'One' }]);
     expect(network).not.toHaveBeenCalled();
   } finally { network.mockRestore(); vi.useRealTimers(); }
+});
+
+it('stops going round between two views without an end', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port, run } = live(Array.from({ length: 120 }, () => [click(1)]));
+    let count = 0;
+    port.read.mockImplementation(async () => ({ ...reading, controls: [button(1, count++ % 2 ? 'Overview' : 'Details')] }));
+    const pending = run();
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(await pending).toContain('without visible progress');
+    expect(port.execute).toHaveBeenCalledTimes(100);
+  } finally { vi.useRealTimers(); }
+});
+
+describe('reading the app back after a step', () => {
+  const page = (label: string): Reading => ({ ...reading, controls: [button(1, label), button(2, 'Plus')] });
+  const told = (next: ReturnType<typeof live>['next']) => next.mock.calls.map(options => (options[4] as Completed[]));
+
+  it('tells the next plan which control was used and whether the window changed', async () => {
+    const { port, next, run } = live([[click(1)], [click(2)], [click(1)]]);
+    port.read.mockResolvedValueOnce(page('Start')).mockResolvedValueOnce(page('Overview')).mockResolvedValue(page('Overview'));
+    await run();
+    expect(told(next).at(-1)).toEqual([
+      { ...click(1), control: 'Start', kind: 'button', changed: true },
+      { ...click(2), control: 'Plus', kind: 'button', changed: false },
+      { ...click(1), control: 'Overview', kind: 'button', changed: false },
+    ]);
+  });
+
+  it('reads back each line of a batch', async () => {
+    const { next, run, port } = live([[click(1), click(2)]], [reading]);
+    port.read.mockResolvedValueOnce(reading).mockResolvedValue(page('Result'));
+    await run();
+    expect(told(next).at(-1)?.map(step => step.changed)).toEqual([false, true]);
+  });
+
+  it('does not take a change the owner made during a pause for the step’s own', async () => {
+    const { port, next, run, session, views } = live([[click(1)]]);
+    port.read.mockResolvedValueOnce(reading).mockResolvedValue(page('Elsewhere'));
+    port.pause.mockImplementation(() => { paused?.('pause'); });
+    let paused: ((reason: 'pause') => void) | undefined;
+    port.execute.mockImplementation(async () => { setTimeout(() => session.control('pause', views.at(-1)!.controlId)); });
+    Object.assign(session, { open: (_on: boolean, _signal: AbortSignal, interrupt: (reason?: 'pause') => void) => { paused = interrupt; return port; } });
+    const work = run();
+    await vi.waitFor(() => expect(views.at(-1)?.state).toBe('paused'));
+    session.control('resume', views.at(-1)!.controlId);
+    await work;
+    expect(told(next).at(-1)).toEqual([{ ...click(1), control: 'One', kind: 'button' }]);
+  });
+
+  it('only says that nothing changed where a change would show', () => {
+    expect(leftMark(click(1), reading, reading)).toBe(false);
+    expect(leftMark({ op: 'type', id: 1, text: 'hi' }, reading, reading)).toBeUndefined();
+    expect(leftMark({ op: 'press', id: 1, key: 'Left' }, reading, reading)).toBeUndefined();
+    expect(leftMark({ op: 'press', id: 1, key: 'Enter' }, reading, reading)).toBe(false);
+    const change = { frame: 2, previous: 1, imageChanged: true, sizeChanged: false, added: [], removed: [], updated: [] };
+    expect(leftMark(click(1), reading, { ...reading, change })).toBe(true);
+    // The first picture after a pause has nothing to compare with.
+    expect(leftMark(click(1), reading, { ...reading, change: { ...change, previous: undefined } })).toBe(false);
+  });
+
+  it('sends names instead of old control numbers', () => {
+    expect(recount({ ...click(7), control: 'Save', kind: 'button', changed: false })).toEqual({ did: 'click', control: 'Save', kind: 'button', after: 'nothing changed' });
+    expect(recount({ op: 'type', id: 3, text: 'hello', control: 'Search', kind: 'text field' })).toEqual({ did: 'type', control: 'Search', kind: 'text field', text: 'hello' });
+    expect(recount({ op: 'keys', chord: 'Ctrl+B', changed: true })).toEqual({ did: 'keys Ctrl+B', after: 'window changed' });
+  });
 });
