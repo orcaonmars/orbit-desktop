@@ -3816,14 +3816,14 @@ const shotPlan = plan({ name: 'Show the right total', folder: 'src', model: 1 })
 it('has one model describe a screenshot, and gives every other request only the words', async () => {
   const goals: string[] = [], readers: string[] = [];
   const env = await boot(async request => { goals.push(request.task.goal); await write(request, 'new.md', 'fixed\n'); }, (messages, use) => {
-    if (isLook(messages)) { readers.push(use.model); return { text: 'The total shows\n“NaN” under the receipt.', costMicros: 700 }; }
+    if (isLook(messages)) { readers.push(use.model); return { text: 'The total shows\n“NaN” under the receipt. Key: sk-abcdefghijklmnop1234', costMicros: 700 }; }
     return { text: isPlan(messages) ? shotPlan : accept, costMicros: 0 };
   }, 'openai');
   await sendShot(env, { ...blind, models: [blind, seeing] });
   await phase(env, 'plan-review');
   // The lead's own model can't read pictures, so the first one on the list that can gets it.
   expect(readers).toEqual(['gpt-5-mini']);
-  expect(env.run()).toMatchObject({ shot: 'The total shows “NaN” under the receipt.', spentMicros: 700, full: false });
+  expect(env.run()).toMatchObject({ shot: 'The total shows “NaN” under the receipt. Key: [hidden]', spentMicros: 700, full: false });
   expect(env.run().log[0].detail).toContain('gpt-5-mini');
   expect(await shots()).toEqual([]);
   await env.engine.decline(env.run().revision, 'phone', 'Smaller');
@@ -3832,7 +3832,10 @@ it('has one model describe a screenshot, and gives every other request only the 
   await phase(env, 'ready');
   expect(env.asked.filter(isLook)).toHaveLength(1);
   expect(env.asked.filter(messages => messages.some(item => item.picture)).map(messages => String(messages[1].picture))).toEqual(['small shot']);
-  for (const text of [...goals, ...env.asked.filter(messages => isPlan(messages) || isReview(messages)).map(messages => messages[1].content)]) expect(text).toContain('“NaN”');
+  for (const text of [...goals, ...env.asked.filter(messages => isPlan(messages) || isReview(messages)).map(messages => messages[1].content)]) {
+    expect(text).toContain('“NaN”');
+    expect(text).not.toContain('sk-abc');
+  }
 }, 60_000);
 
 it('never sends a screenshot to another model after a failure, and looks again on another try', async () => {

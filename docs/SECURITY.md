@@ -123,7 +123,7 @@ a version that can't turn them off. Rules and tool servers in your own Codex set
 
 ## Screenshots for the Fleet lead
 
-A paired phone can send one screenshot with a new goal. The PC decodes it, draws it again at up to 1,568 pixels and keeps only that copy, so metadata is dropped. The copy goes to one model, which the phone named before sending, and never to another one after a failure. It is deleted once the model's description is saved, when the run is cleared, or at the next start if no run needs it. Text in a screenshot can try to steer a model: the description is passed on as information, it is shown with the plan, and nothing starts before the owner approves that plan. Workers still have only the tools and folders of any other lead run.
+A paired phone can send one screenshot with a new goal. The PC decodes it, draws it again at up to 1,568 pixels and keeps only that copy, so metadata is dropped. The copy goes to one model, which the phone named before sending, and never to another one after a failure. Orbit hides keys it recognizes in the description before any other model gets it. The copy is deleted once the model's description is saved, when the run is cleared, or at the next start if no run needs it. Text in a screenshot can try to steer a model: the description is passed on as information, it is shown with the plan, and nothing starts before the owner approves that plan. Workers still have only the tools and folders of any other lead run.
 
 ## GitHub from the Fleet lead
 

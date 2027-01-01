@@ -23,6 +23,7 @@ import { checkoutSize, freeSpace, projectProblem, spaceProblem, spaceReserve } f
 import { LeadScores } from './lead-scores';
 import { aboutProject, readPart, readSet, sameProject, type LeadProject, type LeadSet } from './lead-set';
 import { checkFiles, checkOutput, openCheckCopy, readChecks, removeCheckCopy, runChecks, suggestChecks, type CheckRunner } from './lead-check';
+import { hideSecrets } from '../../private-text';
 import { branchOpen, changedPaths, clashes, commitChanges, dropRef, fileChanges, fileLine, fastForward, leadBranch, leadFolders, leadRef, moveRef, openPinned, patchText, earlierChange, carryOver, prepareApply, SharedFiles, readRef, removeCopy,
   stackCommit, treeOf, type PreparedApply } from './lead-git';
 import { listIssues, plainLine, readIssue } from './github';
@@ -820,7 +821,8 @@ export class LeadEngine {
     const reader = leadReader([run.lead, ...run.models]);
     if (!reader) throw new Error('None of these models can read a screenshot. Choose one that can, or start without it.');
     const picture = await readFile(this.#shot(run.id)).catch(() => { throw new Error('The screenshot is gone. Start again with a new one.'); });
-    const text = clean(await this.#askOne(run, 'plan', 0, lookPrompt(run.goal, picture), reader, false), leadLimits.shot);
+    // A screenshot can show a key. The model was asked to leave it out, but the other models mustn't get it if it didn't.
+    const text = clean(hideSecrets(await this.#askOne(run, 'plan', 0, lookPrompt(run.goal, picture), reader, false)), leadLimits.shot);
     if (this.#disposed || this.#run !== run || run.phase !== 'planning') return;
     if (!text) throw new Error('The model said nothing about the screenshot.');
     run.shot = { text };
