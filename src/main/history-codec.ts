@@ -17,6 +17,7 @@ import { launcherOptions } from './drive/launcher';
 import { savedAppNotes } from './drive/notes';
 import { savedDrafts } from './drive/drafts';
 import { defaultContinuity, maxQueued } from '../shared';
+import { savedSettingsAgent } from '../settings-agent';
 import { artifactEdits } from '../artifact-edits';
 import { validTodos } from '../todos';
 import { validGoal } from '../goal';
@@ -246,6 +247,7 @@ export function decodeHistory(raw: string): DecodedHistory {
     data.neverRun = saved.rules;
     if (saved.damaged) problem.settingsReset = true;
   }
+  if (Object.hasOwn(parsed, 'settingsAgent')) data.settingsAgent = savedSettingsAgent(parsed.settingsAgent);
   const quick = quickOptions(parsed.quickAsk);
   if (Object.hasOwn(parsed, 'quickAsk') && !quick) problem.settingsReset = true;
   data.quickAsk = quick ?? quickDefault;

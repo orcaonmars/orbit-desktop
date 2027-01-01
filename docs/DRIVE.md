@@ -1,5 +1,20 @@
 # Drive on Windows
 
+## Local helper pipe, version 2
+
+Only the private child process pipes carry these records. Each direction writes a strict UTF-8 JSON object followed by LF (header limit 128 KiB). No BOM, duplicate fields, extra keys or nonfinite numbers. Every header has `v:2`, a positive session ID and a per-direction `seq` starting at 1 and increasing by 1. Never log pipe contents.
+
+| Direction | Type | Fields after the envelope |
+| --- | --- | --- |
+| App → helper | start, stop | None; start once on a fresh pipe, stop discards pending work. |
+| Helper → app | frame | Increasing frame ID, width, height, encoding, byte length, controls. |
+| App → helper | step | Current frame ID, increasing step ID, canonical Drive action line, minimum review level. |
+| Helper → app | result | Matching frame and step IDs, status only; never echo typed input. |
+
+The [executable schema](../src/main/drive/wire-v2.ts) defines exact field names and limits. A frame line is immediately followed by exactly `bytes` raw PNG bytes, **no trailing separator**; controls-only frames use zero and `none`. Read across short reads; never scan image bytes for LF. Reject truncated, oversized or invalid images and mismatched dimensions before display. Coordinates are integer pixels relative to the redacted frame, not global desktop coordinates. Supply only sanitized control names, never field contents.
+
+Accept one outstanding step. Reject stale frames, unknown controls or mismatched results. Verify the foreground window and control again immediately before input. The helper takes the stricter review level; a message cannot supply a physical F8. At EOF abandon the pending step without replay. A new pipe starts a new session; never fall back to another version after a malformed record.
+
 ## Check setup
 
 In **Settings > Screen and voice control > Advanced**, find **Check Drive setup** and check the selected connection's destination before starting. Use
@@ -55,6 +70,14 @@ controls; they do not use a model, capture your screen or move the pointer.
 6. **Stop** or press Esc twice to end the session, even while paused. Other physical input takes
    control back; in Guide or preview it ends the session. A live session ends after 50 steps or
    10 minutes, and the corner shows what is left. Start again to change windows or after changing the display layout.
+
+### Step review contract
+
+A refusal stops the step. Otherwise both the app and the helper classify the exact action: **run** only for a known harmless action, **count** for a reversible change, **key** for an unknown or risky effect. Apply the stricter result. “Ask each step” raises all accepted steps to key. Only a fresh physical F8 press and release confirms the same window, control and proposed action; never accept an approval bit from the pipe.
+
+Treat control names as data. Check the unshortened name and app context before accepting a harmless label; a tab called “Release funds” does not become safe because it is a tab. Treat casing, width, separators and camel-case boundaries consistently; match phrases at word boundaries for spaced languages and within text for Chinese. Hidden, private, ambiguous and invalid targets are refusals, not opportunities to ask for more authority. Waiting or scrolling does not activate a control.
+
+The [risk vocabulary](../src/main/drive/risk-terms-v2.json) groups phrases for money, identity/security, irreversible deletion and external effects. For effectful steps the first three always require physical review at minimum, even in an automatic mode. Existing secure-window exclusions still refuse. The [examples](../test/fixtures/drive-risk-v2.json) use invented screens and never send input.
 
 ### Say "stop"
 

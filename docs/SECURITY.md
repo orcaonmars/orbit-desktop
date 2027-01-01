@@ -139,6 +139,24 @@ Anything that may pay, send, delete, submit, sign in, share, allow, install or c
 That can't be switched off, and the Windows helper checks it a second time. A picture of the window goes to the model only if you
 choose it for that run. Password fields are blacked out; other text in the window is not. Moving the mouse pauses input. Use Stop to end the task.
 
+## Settings agent
+
+This is off until you turn it on. A request goes to your current model as one message without tools, files, pages or earlier chats.
+It holds your words, a fixed list of settings with their values, and the names of your saved models. Your reply instruction is one of those values. Keys, parts of keys and server addresses
+are left out. Orbit refuses a request if the words or saved values look private, checks matching saved credentials, and discards an answer if those settings changed while waiting.
+
+- The model can only name settings on the list. One unknown setting or wrong value refuses the whole answer.
+- Its own switch and level, keys, trusted folders, blocked commands, phone access and updates aren't on the list.
+- Orbit works out the risk from the change itself. The highest risk of all parts counts, and high risk always asks.
+- A request starts only in Orbit's focused main window. Chats, web pages, files, tools, workers and phones have no way to start one.
+- A paired phone can answer a waiting change only after you turn that on under Phone. It is off by default. The phone can't edit a change,
+  high risk needs a second yes, and Full autonomy can't be turned on there. If the phone can't show a change in full, it can only decline it.
+- An answer from the phone counts only for the values and models it showed. The change log says when you approved on your phone.
+- An answer counts for one card, for ten minutes, and only while the settings still have the values it shows.
+- The change and its log entry are saved together or not at all.
+
+A model can still misread you or give a poor reason, so read the before and after on the card.
+
 ## The app itself
 
 Packaged copies can't be started as a plain Node program or with `NODE_OPTIONS` or `--inspect`, and

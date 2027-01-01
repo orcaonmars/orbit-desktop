@@ -192,6 +192,32 @@ devices while they were apart, nothing is lost: the other version is behind the 
 To stop, untick the chat. Both devices keep their copy, and deleting a chat on one never deletes it on the other. Every paired phone with
 sync turned on gets the chosen chats.
 
+## Change settings in plain words
+
+Turn on **Settings agent** in Settings or on the Fleet **Lead** tab. Then write what you want, such as “When my first model runs out, use my OpenRouter key”.
+Your current model reads the request, and Orbit shows a card with each setting before and after. Choose **Approve**, **Edit** or **Decline**.
+An edit comes back as a new card, so you always approve exactly what you see.
+
+It can change looks, reply style, models, the provider relay, memory, silent replies, reading files without asking, web pages, Drive for tasks and Full autonomy.
+
+**Apply without asking** starts at **Nothing**. You can let it apply low risk, or low and medium risk. Orbit works out the risk, not the model:
+
+- **Low:** looks, sound, sidebar, reply style and the order of the model menu.
+- **Medium:** memory, a silent reply's wait, a model or relay that adds no cost, and turning a permission off.
+- **High:** a model or fallback that can cost money or leaves this PC, and turning on a permission, Drive for tasks or Full autonomy. High always asks.
+
+Words you paste always wait for your answer. **Change log** lists the last 100 changes, each with **Undo**. Undo leaves a setting alone if you changed it again later.
+
+The relay still shows what it will send and asks before each switch.
+
+### Answer a settings change from your phone
+
+This is off by default. On the PC, open **Phone**, then **Network and task access**, and turn on **Allow answering settings changes from my paired phone**. It needs an Android version that supports it. A phone that is already connected has to connect again.
+
+A change that waits on the PC then also appears on the phone, with each setting before and after. Choose **Approve** or **Decline** on either one. The first answer counts. High risk needs a second yes on the phone.
+
+You can ask for a change or edit one only on the PC. Turning on Full autonomy, and any change the phone can't show in full, can only be declined on the phone.
+
 ## Task fleet
 
 ### Models for a lead run
@@ -459,4 +485,4 @@ The stall, continuation and drift handling in Fleet is adapted from the Task Con
 
 ## License
 
-Apache License 2.0. See `LICENSE`. Third-party packages are listed in `THIRD_PARTY.md` and `THIRD_PARTY_NOTICES.md`.
+AGPL-3.0. See `LICENSE`. Third-party packages are listed in `THIRD_PARTY.md` and `THIRD_PARTY_NOTICES.md`.
