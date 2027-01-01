@@ -438,7 +438,7 @@ export function sandboxFolderProblem(directory: string, places: SystemPlaces): s
   }
 }
 
-/** Makes Orbit's sandbox temp folder and lets sandboxed commands write there and in the task folder, except in `.git`, `.orbit`, `.claude` and `.agents`. */
+/** Makes Orbit's sandbox temp folder and lets sandboxed commands write there and in the task folder, except in `.git` and `.orbit`. */
 export async function prepareSandbox(dataFolder: string, directory: string, expectedId?: string): Promise<CommandSandbox> {
   const workspace = await Workspace.open(directory, expectedId);
   const problem = sandboxFolderProblem(workspace.directory, await systemPlaces());
