@@ -4,6 +4,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { mcpErrorMessage } from '../../friendly-error';
+import { needsLauncher, packageLauncher } from './launcher';
 
 /**
  * A small client for the Model Context Protocol over stdio: newline-delimited JSON-RPC 2.0
@@ -46,6 +47,8 @@ export interface McpToolResult {
 type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> };
 
 const nameLimit = /^[a-zA-Z0-9_-]{1,40}$/;
+/** What the protocol allows in the name of a tool. */
+const toolName = /^(?!.*\.\.)[a-zA-Z0-9_.-]{1,128}$/;
 const maxServers = 16;
 const maxArgs = 40;
 const maxLine = 1_000_000;
@@ -61,7 +64,9 @@ export function parseMcpConfig(text: string): { servers: McpServerConfig[]; prob
   } catch {
     return { servers: [], problems: ['The MCP settings file is not valid JSON.'] };
   }
-  const entries = value && typeof value === 'object' && !Array.isArray(value) && (value as { servers?: unknown }).servers;
+  // Most servers show their setup under `mcpServers`, the name that other apps use.
+  const file = value && typeof value === 'object' && !Array.isArray(value) ? value as { servers?: unknown; mcpServers?: unknown } : {};
+  const entries = file.servers ?? file.mcpServers;
   if (!entries || typeof entries !== 'object' || Array.isArray(entries)) return { servers: [], problems: ['Add a "servers" object to the MCP settings file.'] };
   const servers: McpServerConfig[] = [];
   for (const [name, raw] of Object.entries(entries as Record<string, unknown>)) {
@@ -154,7 +159,9 @@ export async function loadMcpConfig(directory: string) {
 }
 
 /** Only these variables reach a server. Orbit's own secrets are never passed along. */
-const inheritedEnv = ['PATH', 'PATHEXT', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'COMSPEC', 'HOMEDRIVE', 'HOMEPATH'];
+const inheritedEnv = ['PATH', 'PATHEXT', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'COMSPEC', 'HOMEDRIVE', 'HOMEPATH',
+  // macOS and Linux.
+  'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LC_ALL', 'TMPDIR', 'XDG_CACHE_HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME'];
 
 export function serverEnvironment(extra: Record<string, string> = {}): Record<string, string> {
   const env: Record<string, string> = {};
@@ -180,7 +187,7 @@ export abstract class McpSession {
       if (!Array.isArray(result?.tools)) throw new Error(mcpErrorMessage(this.name, 'unreadable'));
       for (const item of result.tools) {
         const tool = item as Partial<McpTool>;
-        if (typeof tool?.name !== 'string' || !nameLimit.test(tool.name)) continue;
+        if (typeof tool?.name !== 'string' || !toolName.test(tool.name)) continue;
         tools.push({
           name: tool.name,
           description: typeof tool.description === 'string' ? tool.description.slice(0, 1000) : '',
@@ -195,15 +202,18 @@ export abstract class McpSession {
   }
 
   async callTool(name: string, args: Record<string, unknown>): Promise<McpToolResult> {
-    if (!nameLimit.test(name)) throw new Error('That tool name is not valid.');
+    if (!toolName.test(name)) throw new Error('That tool name is not valid.');
     const result = await this.request('tools/call', { name, arguments: args }) as { content?: unknown; isError?: unknown };
     const parts = Array.isArray(result?.content) ? result.content : [];
-    const text = parts
-      .filter((part): part is { type: 'text'; text: string } => Boolean(part) && (part as { type?: unknown }).type === 'text' && typeof (part as { text?: unknown }).text === 'string')
-      .map(part => part.text)
-      .join('\n')
-      .slice(0, 200_000);
-    return { text, isError: result?.isError === true };
+    let unread = 0;
+    const text = parts.flatMap((item: { type?: unknown; text?: unknown; uri?: unknown; resource?: { text?: unknown } } | null) => {
+      const value = item?.type === 'text' ? item.text : item?.type === 'resource' ? item.resource?.text : item?.type === 'resource_link' ? item.uri : undefined;
+      if (typeof value === 'string') return [value];
+      unread++;
+      return [];
+    }).join('\n').slice(0, 200_000);
+    const note = unread && `[${unread} ${unread === 1 ? 'part of the answer isn’t' : 'parts of the answer aren’t'} text, so Orbit left ${unread === 1 ? 'it' : 'them'} out.]`;
+    return { text: [text, note].filter(Boolean).join('\n'), isError: result?.isError === true };
   }
 }
 
@@ -239,7 +249,14 @@ export class McpClient extends McpSession {
     if (this.#closed) throw new Error('The MCP session is closed.');
     if (this.#child) return;
     refuseDangers(programDangers(this.#config.command, this.#config.args, undefined), 'Orbit didn’t start ' + this.#config.name + '.');
-    const child = this.#spawn(this.#config.command, this.#config.args, {
+    let { command, args } = this.#config;
+    if (needsLauncher(command)) {
+      const found = await packageLauncher(command, args);
+      if (!found) throw new Error(mcpErrorMessage(this.#config.name, 'missing'));
+      if (this.#closed) throw new Error(`${this.#config.name} was closed.`);
+      ({ command, args } = found);
+    }
+    const child = this.#spawn(command, args, {
       env: serverEnvironment(this.#config.env),
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,

@@ -27,6 +27,8 @@ export interface McpStatus {
 }
 
 export const checkTimeoutMs = 15_000;
+/** The first start of a local server can download it. */
+export const localCheckTimeoutMs = 90_000;
 export const callTimeoutMs = 120_000;
 
 const summary = (config: McpServerConfig) => ({
@@ -121,9 +123,10 @@ export class McpRegistry {
   /** Start one configured server, list its tools, and stop it. The result is kept for the status view and for chat. */
   async check(name: string, revision?: string): Promise<McpServerStatus> {
     const config = await this.#find(name, revision);
-    const client = this.#start(config, checkTimeoutMs, await this.#token(config));
+    const limit = config.type === 'http' ? checkTimeoutMs : localCheckTimeoutMs;
+    const client = this.#start(config, limit, await this.#token(config));
     this.#active.add(client);
-    const timeout = setTimeout(() => client.close(), checkTimeoutMs);
+    const timeout = setTimeout(() => client.close(), limit);
     try {
       await client.start();
       const tools = await client.listTools();
