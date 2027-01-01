@@ -19,7 +19,7 @@ export async function phoneReach(client, page) {
   assert.equal(await hint.count(), 0, 'A phone gets some time first');
   await page.clock.runFor(6000);
   await visible(hint.getByText(/If your phone can’t connect/));
-  await button(page, 'Check connection').click();
+  await button(page, 'Check the network').click();
   await visible(hint.getByText(/this network is set to Public/));
   assert.deepEqual(await calls(), ['phoneSettings', 'phonePair', 'phoneCheck'], 'Nothing is opened or changed without a click');
   if (process.env.ORBIT_FLOW_SHOTS) await page.screenshot({ path: process.env.ORBIT_FLOW_SHOTS });

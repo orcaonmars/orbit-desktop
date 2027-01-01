@@ -39,7 +39,7 @@ Away from home, use your own Tailscale network on both devices and enable
 code. If the code expires, choose **Show pairing code** again. After a disconnect,
 reconnect and check the current task before repeating any action.
 
-If no phone gets through for a while, the Phone page offers two things. **Check connection** tells whether Orbit answers
+If no phone gets through for a while, the Phone page offers two things. **Check the network** tells whether Orbit answers
 at this PC's network address and whether Windows treats the network as Public, where it may block phones. It changes
 nothing and can't see the firewall's rules. **Open firewall settings** opens the Windows page where you allow Orbit.
 
