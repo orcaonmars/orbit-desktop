@@ -251,7 +251,7 @@ PC reads this list from the two programs each time. Models that Ollama runs on i
 
 `messages` is the whole conversation, oldest first, as `{ role: "user" | "assistant", text }`, and ends with a `user` message. Limits:
 1,000 messages, 1,000,000 characters in one, 3,000,000 bytes together, 100,000 characters in `system`. Extra fields are refused. There are no
-files, pictures or tools here: the model sees only these words, and nothing is saved on the PC.
+files, pictures or tools here: the model sees only these words, and Orbit keeps no copy on the PC.
 
 After the reply, the words arrive as events without `task` or `seq`:
 
@@ -265,6 +265,8 @@ model's own and aren't filtered for keys, because hiding parts would damage code
 
 - One reply at a time per connection, four for the whole PC. More return `busy`.
 - `not-found` means that the program isn't running or the model is gone. Read the list again.
+- `failed` means that Ollama didn't confirm that the model runs on this PC, so nothing was sent. The user can try again.
+- The PC ends a reply after 15 minutes with an `error`.
 - Closing the connection, revoking the phone or turning the switch off stops the model. A lost connection loses the rest of the
   reply. Keep what arrived, and send again only when the user asks.
 

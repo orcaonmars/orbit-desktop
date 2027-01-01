@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { presets, type Connection, type LocalProviderKind, type Message } from '../../shared';
-import { checkCloud } from '../ollama-cloud';
+import { checkCloud, runsHere } from '../ollama-cloud';
 import { onThisPc, probeLocalModels, streamChat } from '../provider';
 import { ProtocolError, type PcModel, type PcModelChat, type PcModelEvent, type PcModelList } from './protocol';
 
@@ -19,6 +19,7 @@ export class PcModels implements ModelBridge {
   constructor(private readonly deps: {
     probe?: (kind: LocalProviderKind) => Promise<string[]>;
     cloud?: (kind: LocalProviderKind, model: string) => Promise<boolean>;
+    here?: typeof runsHere;
     stream?: typeof streamChat;
     /** Keeps the PC from falling asleep until the returned call. The person asking is often away from it. */
     stayAwake?: () => () => void;
@@ -39,11 +40,13 @@ export class PcModels implements ModelBridge {
   }
 
   async open({ server, model, system, messages }: PcModelChat) {
-    const { running, models } = await this.list();
-    if (!running.includes(server)) throw new ProtocolError('not-found', presets[server].label + ' is not running on the PC.');
-    const connection: Connection = { id: 'phone', name: presets[server].label, kind: server, url: presets[server].url, model };
     // Asked again here: a model can be removed, or replaced by one that runs on Ollama's servers, after the phone saw the list.
-    if (!models.some(item => item.server === server && item.model === model) || !onThisPc(connection)) {
+    const names = await (this.deps.probe ?? (kind => probeLocalModels(kind)))(server).catch(() => undefined);
+    if (!names) throw new ProtocolError('not-found', presets[server].label + ' is not running on the PC.');
+    const here = server !== 'ollama' || !names.includes(model) || await (this.deps.here ?? runsHere)(model);
+    if (here === undefined) throw new ProtocolError('failed', 'Ollama did not confirm that this model runs on the PC. Try again.');
+    const connection: Connection = { id: 'phone', name: presets[server].label, kind: server, url: presets[server].url, model };
+    if (here !== true || !names.includes(model) || !answers(model) || !onThisPc(connection)) {
       throw new ProtocolError('not-found', 'This model is no longer on the PC.');
     }
     const turns = messages.map((message): Message => ({ id: randomUUID(), role: message.role, text: message.text }));

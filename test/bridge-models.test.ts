@@ -53,11 +53,32 @@ describe('the models a phone may use', () => {
 
   it('never sends a chat to a model that is gone or runs elsewhere', async () => {
     const stream = vi.fn();
-    const models = new PcModels({ probe, cloud, stream });
+    const here = async (model: string) => !await cloud('', model);
+    const models = new PcModels({ probe, cloud, stream, here });
     for (const name of ['missing', 'gpt-oss:120b-cloud', 'renamed']) {
       await expect(models.open({ ...ask, server: 'ollama', model: name })).rejects.toMatchObject({ code: 'not-found' });
     }
     expect(stream).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing until Ollama says that the model runs here, and asks each time', async () => {
+    const stream = vi.fn(async () => ({ text: 'Hi' })) as never;
+    const answers: (() => Response)[] = [() => Response.json({ details: {} }), () => { throw new Error('timed out'); }, () => new Response('', { status: 500 }),
+      () => new Response('not json'), () => Response.json({ remote_host: 'https://ollama.com' }), () => new Response('', { status: 404 })];
+    const fetcher = vi.fn(async () => answers[fetcher.mock.calls.length - 1]());
+    vi.stubGlobal('fetch', fetcher);
+    const models = new PcModels({ probe, stream });
+    const local = { ...ask, server: 'ollama' as const, model: 'llama3.2:3b' };
+    await expect(models.open(local)).resolves.toBeTypeOf('function');
+    for (const code of ['failed', 'failed', 'failed', 'not-found', 'not-found']) await expect(models.open(local)).rejects.toMatchObject({ code });
+    expect(fetcher).toHaveBeenCalledTimes(6);
+    expect(stream).not.toHaveBeenCalled();
+  });
+
+  it('asks only the program that has the chosen model', async () => {
+    const asked: string[] = [];
+    await new PcModels({ probe: async kind => { asked.push(kind); return lists[kind]; }, cloud }).open(ask);
+    expect(asked).toEqual(['lmstudio']);
   });
 
   it('sends the chat to the local address only, with no key, tools or files', async () => {

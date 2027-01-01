@@ -2865,7 +2865,7 @@ const catalog = {
   "This PC’s models on your phone": "在手机上使用此电脑的模型",
   "Chat on your phone with the models in LM Studio and Ollama on this PC.": "在手机上与此电脑中 LM Studio 和 Ollama 的模型聊天。",
   "Let paired phones chat with these models": "允许已配对的手机与这些模型聊天",
-  "Off by default. Chats travel over the encrypted link to your phone and aren’t saved on this PC. The models can’t open files or use tools. Away from home, use Tailscale. Cloud models and your other providers stay out of reach. The PC must be awake.": "默认关闭。聊天通过加密连接在手机与电脑之间传输，不会保存在此电脑上。模型无法打开文件或使用工具。外出时请使用 Tailscale。云端模型和你的其他提供商不会开放。电脑必须处于唤醒状态。",
+  "Chats go over the encrypted link to LM Studio or Ollama here. Orbit keeps no copy on this PC. The models can’t open files or use tools.": "聊天通过加密连接发送到此电脑上的 LM Studio 或 Ollama。Orbit 不会在此电脑上保留副本。模型无法打开文件或使用工具。",
   "Chats on your phone": "手机上的聊天",
   "Keep chosen chats the same on this PC and your paired phones.": "让所选聊天在这台电脑和已配对的手机上保持一致。",
   "Sync the chats I choose": "同步我选择的聊天",
