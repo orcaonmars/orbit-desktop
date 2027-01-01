@@ -46,6 +46,7 @@ import { ManualFleetHistory, ManualFleetHistoryFile } from './fleet/manual-goal-
 import { fleetLeadNativeProof } from '../fleet-lead-native-proof';
 import { openLeadNativeProof, type LeadNativeProof } from './fleet/lead-native-host';
 import { parseMcpArguments, qualifyMcpTools, type QualifiedMcpTool } from './mcp/names';
+import { fitResult, notRun, openCalls, separateCalls } from './tool-calls';
 import { browseTool, pageActions, delegateTool, driveTool } from './tools';
 import { acceptsFrame, describeBrowserFrame } from './browser-vision';
 import { actionProblem, browseNote, checkBrowseUrl, controlActions, controlLine, pageForModel, quietBrowserActions, siteOf, type BrowserAction } from './browse';
@@ -161,7 +162,7 @@ import { isPackaged } from './packaged';
 import { Profiles } from './profiles';
 import { loadBridgeConfig, loadIdentity, qrPath, saveBridgeConfig } from './bridge/store';
 import { homedir, hostname } from 'node:os';
-import { accentNames, mainProfile, noticeSounds, presets, requiresProviderKey, readingFontNames, projectColors, themeNames, zoomLevels, type NoticeSound, type Project, type ProjectColor, type PhoneAction, type Queue, type QueueChange, type Accent, type ReadingFont, type AppData, type ChatTree, type Connection, type Message, type ProviderKind, type Reply, type Theme, type Thread, type ToolName, type ToolStep, type Zoom } from '../shared';
+import { accentNames, mainProfile, noticeSounds, presets, requiresProviderKey, readingFontNames, projectColors, themeNames, zoomLevels, type NoticeSound, type Project, type ProjectColor, type PhoneAction, type Queue, type QueueChange, type Accent, type ReadingFont, type AppData, type ChatTree, type Connection, type Message, type ProviderKind, type Reply, type Theme, type Thread, type ToolCall, type ToolName, type ToolStep, type Zoom } from '../shared';
 
 const milestone = 5;
 
@@ -738,6 +739,8 @@ async function performRead(scope: Workspace, name: ToolName, params: ToolStep['p
   throw new Error('This tool is unavailable here.');
 }
 
+const plainReads: ReadonlySet<string> = new Set(['list_files', 'read_file', 'search_files']);
+
 /** Only servers checked by the owner in this session can offer tools. */
 async function chatMcpTools(): Promise<QualifiedMcpTool[]> {
   if (!mcp) return [];
@@ -749,14 +752,25 @@ function externalToolNote(tools: readonly QualifiedMcpTool[]) {
   return `External tools from MCP servers the owner set up. Each call follows the owner's tool permissions, so use one only when it helps, and never say it ran before its result arrives. Tools: ${JSON.stringify(list)}`;
 }
 
+/** Gives one call of a reply its result without a step of its own, because nothing ran. */
+function answerCall(thread: Thread, toolId: string, text: string) {
+  appendTurn(thread, { id: randomUUID(), role: 'tool', status: 'done', text, toolId });
+}
+
+/** Answers the calls that will not run any more, so the next request has a result for each. */
+function settleCalls(thread: Thread, text: string = notRun.stopped) {
+  for (const { id } of openCalls(thread.messages)?.calls ?? []) answerCall(thread, id, text);
+}
+
 function appendToolResult(thread: Thread, step: ToolStep, result: string) {
-  step.output = result.slice(0, 60_000);
+  step.output = fitResult(result, step.callId ? openCalls(thread.messages)?.message.toolCalls?.length ?? 1 : 1);
   appendTurn(thread, { id: randomUUID(), role: 'tool', status: 'done',
     text: step.callId ? step.output : 'Orbit tool result (' + step.name + '):\n' + step.output, toolId: step.callId });
 }
 
 /** A task stopped inside a step has no reply to mark, so it gets an empty one that says so and offers Continue. */
 function noteStopped(thread: Thread) {
+  settleCalls(thread);
   if (thread.mode === 'chat' || thread.finished || thread.messages.at(-1)?.role !== 'tool') return;
   appendTurn(thread, { id: randomUUID(), role: 'assistant', text: '', status: 'cancelled' });
 }
@@ -909,7 +923,7 @@ async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeo
 }
 
 async function completeTool(thread: Thread, step: ToolStep, approved: boolean, feedback: string, run: ReturnType<typeof runBudget>, pageReceipt?: unknown,
-  save: () => Promise<void> = persist, trusts = state.folderTrust) {
+  save: () => Promise<void> = persist, trusts = state.folderTrust, ready?: () => Promise<string>) {
   if (step.status !== 'pending') throw new Error('This approval is no longer pending.');
   const guard = pageGuard(thread);
   if (approved && !guard.mayRun(step.decision)) throw new Error('Review this step and allow it once.');
@@ -941,7 +955,7 @@ async function completeTool(thread: Thread, step: ToolStep, approved: boolean, f
     }
     commands.get(thread.id)?.signal.throwIfAborted();
     run.throwIfAborted();
-    const output = await performTool(thread, step, run, pageReceipt);
+    const output = await (ready ? ready() : performTool(thread, step, run, pageReceipt));
     step.status = step.commandState === 'stopped' ? 'interrupted' :
       step.commandState === 'failed' || step.commandState === 'timed-out' ? 'failed' : 'approved';
     appendToolResult(thread, step, output);
@@ -1086,6 +1100,7 @@ const notices = new Notices({
 const paused = `I paused after ${stepLimit} steps. Send a message to continue.`;
 function pauseAtLimit(thread: Thread, assistant: Message, text = paused) {
   assistant.pausedAtLimit = true;
+  settleCalls(thread);
   appendTurn(thread, { id: randomUUID(), role: 'assistant', status: 'done', text });
 }
 
@@ -1152,7 +1167,274 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
       ...(thread.mode === 'act' && runtime.data.driveTasks && process.platform === 'win32' && permissionFor(thread.options, 'drive_app') !== 'deny' ? [driveTool] : [])];
     const allowed = [...toolNames(thread.mode, milestone), ...extraTools.map(tool => tool.name)];
     let turn = 0, latestReply: Message | undefined;
-    for (; turn < stepLimit && !budget.elapsed() && !signal.aborted; turn++) {
+    /** One call of a reply. `next` goes on, `stop` ends the run or waits for the owner, and `refused` means Orbit never started it. */
+    const takeCall = async (call: NonNullable<ReturnType<typeof parseTool>>, assistant: Message, ready?: () => Promise<string>): Promise<'next' | 'stop' | 'refused'> => {
+      const guard = pageGuard(thread);
+      const step: ToolStep = { ...call, name: call.name as ToolStep['name'], id: randomUUID(), status: 'pending', turn: currentTurn(thread.messages) };
+      const mcpTool = externalByName.get(step.name);
+      if (mcpTool) step.params = { server: mcpTool.server, config: mcpTool.config ?? '', tool: mcpTool.tool, arguments: step.params.arguments ?? '{}' };
+      if (repeatsRejected(thread.steps, step)) {
+        // The owner already said no to this exact step since their last message. Don't ask them again.
+        (thread.steps ??= []).push(step);
+        step.status = 'blocked';
+        appendToolResult(thread, step, 'The owner already rejected this exact step. Ask the owner how to continue.');
+        return 'stop';
+      }
+      const external = mcpTool && reviewTool(mcpTool.tool, parseMcpArguments(step.params.arguments),
+        permissionFor({ policy: runtime.data.externalPolicy }, externalKey(mcpTool.server, mcpTool.tool, mcpTool.config)), thread.workspace);
+      if (external?.risks.length) step.risks = external.risks;
+      const policy = guard.permission(external ? external.permission : stepPermission(thread.options, step.name, Boolean(runtime.data.approveReads), hasFullAccess(thread)));
+      try {
+        if (!taskToolInMode(thread.mode, step.name)) throw new Error('This tool is not available in the current mode.');
+        if (external?.stopped) throw new Error(external.stopped);
+        if (policy === 'deny') throw new Error('Blocked by your tool settings.');
+        const trust = taskHookTrust(thread);
+        if (trust && !guard.review) {
+          const hookScope = await taskWorkspace(thread);
+          await runHooks(hookScope, () => taskHookTrust(thread), 'PreToolUse', { tool: step.name, input: step.params }, signal, () => hookSandbox(hookScope));
+        }
+      } catch (error) {
+        budget.throwIfAborted();
+        (thread.steps ??= []).push(step);
+        step.status = 'blocked';
+        appendToolResult(thread, step, error instanceof Error ? error.message : 'Tool blocked.');
+        return 'refused';
+      }
+      budget.throwIfAborted();
+      if (step.name === 'use_skill') {
+        (thread.steps ??= []).push(step);
+        try {
+          appendToolResult(thread, step, skillText(skills, String(step.params.name)));
+          step.status = 'approved';
+        } catch (error) {
+          step.status = 'failed';
+          appendToolResult(thread, step, error instanceof Error ? error.message : 'Orbit could not read that skill.');
+        }
+        return 'next';
+      }
+      if (step.name === 'render_visualization') {
+        (thread.steps ??= []).push(step);
+        step.status = step.params.problem ? 'failed' : 'approved';
+        appendToolResult(thread, step, step.params.problem ? String(step.params.problem) : 'Shown to the owner. Say in a sentence what to try.');
+        return 'next';
+      }
+      if (step.name === 'delegate') {
+        // A read-only answer can still use provider credits. Respect Ask just as for other tools.
+        (thread.steps ??= []).push(step);
+        const agent = subAgents.find(item => item.name === String(step.params.agent));
+        try {
+          if (!agent) throw new Error('That sub-agent is not set up.');
+          if (policy !== 'allow') {
+            stageDelegation(step, agent, connection, delegationContext(thread, thread.connectionId ?? state.activeConnection));
+            return 'stop';
+          }
+          stepChanged(thread, step);
+          const answer = await runSubAgent(thread, connection, key, agent, String(step.params.task), signal);
+          step.status = 'approved';
+          appendToolResult(thread, step, answer || '(No answer)');
+        } catch (error) {
+          step.status = 'failed';
+          appendToolResult(thread, step, error instanceof Error && !('code' in error) ? error.message : 'The sub-agent could not finish.');
+        } finally { if (step.status !== 'pending') stepChanged(thread, step, Date.now()); }
+        return 'next';
+      }
+      (thread.steps ??= []).push(step);
+      if (step.name === 'ask_user' || step.name === 'finish') {
+        const detail = String(step.params.question ?? step.params.summary);
+        if (step.name === 'finish') thread.finished = true;
+        step.status = 'approved';
+        appendToolResult(thread, step, detail);
+        // Results come straight after their reply, before anything else is said.
+        settleCalls(thread);
+        if (!assistant.text || !step.callId) {
+          appendTurn(thread, { id: randomUUID(), role: 'assistant', status: 'done', text: detail });
+        }
+        return 'stop';
+      }
+      if (step.name === 'update_todos') {
+        try {
+          thread.todos = parseTodos(String(step.params.list));
+          tellTask(thread);
+          const progress = todoProgress(thread.todos);
+          step.status = 'approved';
+          appendToolResult(thread, step, 'Checklist saved. ' + progress.done + ' of ' + progress.total + ' done.');
+        } catch (error) {
+          step.status = 'failed';
+          appendToolResult(thread, step, error instanceof Error ? error.message : 'The checklist could not be read.');
+        }
+        return 'next';
+      }
+      if (step.name === 'browse_page') {
+        // Check the address before the owner sees it, so the card only ever offers a page Orbit would open.
+        const checked = checkBrowseUrl(String(step.params.url));
+        if ('error' in checked) {
+          step.status = 'blocked';
+          appendToolResult(thread, step, checked.error);
+          return 'next';
+        }
+        step.params = { url: checked.url, ...(step.params.new_tab === 'yes' ? { new_tab: 'yes' } : {}) };
+        if (policy !== 'allow') return 'stop';
+        await completeTool(thread, step, true, '', budget, undefined, runtime.save, runtime.data.folderTrust);
+        return 'next';
+      }
+      if (step.name === 'drive_app') {
+        // Refuse a goal Drive would refuse before the owner sees the card. Drive always waits for the owner, even when allowed.
+        try { checkGoal(String(step.params.goal)); } catch {
+          step.status = 'blocked';
+          appendToolResult(thread, step, 'Drive takes one short goal in plain letters, numbers and basic punctuation, with no private details, commands or shortcuts. Rephrase it.');
+          return 'next';
+        }
+        return 'stop';
+      }
+      if (step.name === 'browser_action') {
+        const action = String(step.params.action) as BrowserAction;
+        const page = openedPage(thread.id);
+        let problem = page ? '' : 'No page is open in this task. Open one with browse_page first.';
+        if (page && action === 'screenshot') {
+          if (!acceptsFrame(connection) || !page.revision() || !page.url().startsWith('https:'))
+            problem = 'A screenshot requires an open secure page and a model that reads images.';
+          else step.params = { action, site: siteOf(page.url()), view: page.revision() };
+        } else if (page && controlActions.includes(action)) {
+          // The card names the exact control, and the step only runs on that same control.
+          const control = page.control(Number(step.params.element));
+          if (!control) problem = 'There is no control ' + step.params.element + ' in the latest reading. Read the page again.';
+          else if (actionProblem(action, control)) problem = actionProblem(action, control)!;
+          else step.params = { ...step.params, label: controlLine(control), key: controlKey(control, page.url(), action, String(step.params.text ?? ''), step.params.submit === 'yes'), site: siteOf(page.url()) };
+        } else if (page) step.params = { ...step.params, site: siteOf(page.url()) };
+        if (problem) {
+          step.status = 'blocked';
+          appendToolResult(thread, step, problem);
+          return 'next';
+        }
+        // Even navigation can be a request from the page.
+        if (guard.review || !quietBrowserActions.includes(action)) return 'stop';
+        await completeTool(thread, step, true, '', budget, undefined, runtime.save, runtime.data.folderTrust);
+        return 'next';
+      }
+      if (step.name === 'write_file' || step.name === 'edit_file') {
+        try {
+          const scope = await taskWorkspace(thread);
+          step.changes = [await previewWrite(scope, String(step.params.path), String(step.params.text ?? step.params.replace), step.name === 'edit_file' ? String(step.params.find) : undefined)];
+        } catch (error) {
+          step.status = 'failed';
+          appendToolResult(thread, step, error instanceof Error && !('code' in error) ? error.message : 'Orbit could not preview the requested file.');
+        }
+        if (step.status !== 'pending') return 'refused';
+        if (policy !== 'allow' || requiresReview(step.changes![0].path)) return 'stop';
+        await completeTool(thread, step, true, '', budget, undefined, runtime.save, runtime.data.folderTrust);
+        return 'next';
+      }
+      if (step.name === 'run_command') {
+        const review = reviewCommand(String(step.params.command));
+        try {
+          if (!review.command) {
+            const shell = reviewSandboxCommand(String(step.params.command), (await taskWorkspace(thread)).directory);
+            if (shell.blocked) throw new Error(shell.blocked);
+            step.shell = true;
+            step.risks = shell.risks;
+            step.network = hasFullAccess(thread) || step.params.network === 'yes' || usesNetwork(String(step.params.command));
+            if (!step.network) step.openAdapter = await openAdapter();
+            // Full access keeps the network on. Otherwise only a command that asks for it gets it, and its card says so.
+            if (step.openAdapter) step.network = true;
+            if (!guard.review && !step.network && grantScope(step.params.command, step.risks)) step.standing = true;
+          } else await (await taskWorkspace(thread)).resolve(review.command.path);
+        } catch (error) {
+          step.status = 'blocked';
+          appendToolResult(thread, step, error instanceof Error && !('code' in error) ? error.message : 'This command’s path is unavailable.');
+        }
+        // Only Full access and a command the owner allowed for this project run unseen. A saved permission never does.
+        const command = String(step.params.command);
+        const granted = () => !step.network && !phoneDriven.has(thread.id) && grantScope(command, step.risks) !== undefined && grants.use(thread.workspaceId, command);
+        if (step.status === 'blocked') return 'refused';
+        if (guard.review || !(policy === 'allow' ? runsUnseen(command, step.risks) : granted())) return 'stop';
+        window?.webContents.send('orbit:command', { threadId: thread.id, delta: '', command: step.params.command });
+        try { await completeTool(thread, step, true, '', budget, undefined, runtime.save, runtime.data.folderTrust); }
+        finally { window?.webContents.send('orbit:command', { threadId: thread.id, delta: '', command: '' }); }
+        if (step.status === 'interrupted') return 'stop';
+        // A long command can use up the time one run has.
+        if (signal.aborted && !controller.signal.aborted && !budget.elapsed()) pauseAtLimit(thread, assistant, 'I paused because this run took too long. Send a message to continue.');
+        return 'next';
+      }
+      if (policy !== 'allow') return 'stop';
+      await completeTool(thread, step, true, '', budget, undefined, runtime.save, runtime.data.folderTrust, ready);
+      return 'next';
+    };
+    /** Reads that need nobody's answer, from the start of these calls up to the first one that is something else. They run side by side. */
+    const readAhead = async (calls: readonly ToolCall[]) => {
+      const reads = new Map<string, () => Promise<string>>();
+      if (pageGuard(thread).review || taskHookTrust(thread)) return reads;
+      const found: { id: string; name: ToolName; params: ToolStep['params'] }[] = [];
+      for (const call of calls) {
+        if (!plainReads.has(call.name) || stepPermission(thread.options, call.name as ToolStep['name'], Boolean(runtime.data.approveReads), hasFullAccess(thread)) !== 'allow') break;
+        try { found.push({ id: call.id, name: call.name as ToolName, params: parseTool('', [call], allowed)!.params }); } catch { break; }
+      }
+      if (found.length < 2) return reads;
+      const scope = await taskWorkspace(thread);
+      for (const { id, name, params } of found) {
+        const read = performRead(scope, name, params);
+        // Its turn to report comes later. Until then a failure is not an unhandled one.
+        read.catch(() => undefined);
+        reads.set(id, () => read);
+      }
+      return reads;
+    };
+    /**
+     * Runs the calls of one reply that have no result yet, in the order the model gave them. Each goes through the same
+     * permission check and review as a single call. False ends the run here: a step waits for the owner, or the task stopped.
+     */
+    const runCalls = async (assistant: Message) => {
+      const calls = openCalls(thread.messages)?.calls ?? [];
+      let reads = new Map<string, () => Promise<string>>(), refused = 0;
+      try {
+        for (const [index, raw] of calls.entries()) {
+          // A run that paused has answered the rest already.
+          if (!openCalls(thread.messages)?.calls.some(call => call.id === raw.id)) return true;
+          budget.throwIfAborted();
+          if (raw.name === 'finish') { answerCall(thread, raw.id, notRun.finish); continue; }
+          if (!reads.has(raw.id)) reads = await readAhead(calls.slice(index));
+          let call: ReturnType<typeof parseTool>;
+          try { call = parseTool('', [raw], allowed.filter(pageGuard(thread).offers)); } catch (error) {
+            refused++;
+            answerCall(thread, raw.id, error instanceof Error ? error.message : 'Orbit could not read this call.');
+            continue;
+          }
+          const outcome = await takeCall(call!, assistant, reads.get(raw.id));
+          if (outcome === 'stop') return false;
+          if (outcome === 'refused') refused++;
+          if (index < calls.length - 1) publishThread(thread);
+        }
+        // As with a single call, a reply in which nothing could start ends the run.
+        return !calls.length || refused < calls.length;
+      } finally {
+        if (!thread.steps?.some(step => step.status === 'pending')) settleCalls(thread);
+      }
+    };
+    const endTurn = async (assistant: Message) => {
+      const pending = thread.steps?.find(step => step.status === 'pending');
+      if (pending && limit !== undefined) pending.budgetLeftMs = Math.max(0, limit - Date.now());
+      if (!branch?.comparison) counted = countWork(thread, worked + Date.now() - started, counted);
+      if (thread.goal && !branch?.comparison) thread.goal = { ...thread.goal, ms: goalBefore + Date.now() - started };
+      if (goalReached(thread)) delete thread.goal;
+      emit({ threadId: thread.id, messageId: assistant.id, done: true });
+      await runtime.save();
+    };
+    // The owner answered one step of a reply that asked for more. Finish that reply before asking the model again.
+    let open = branch || resume ? undefined : openCalls(thread.messages);
+    const decided = thread.steps?.at(-1);
+    // A step that was decided never runs again, even if its result got lost.
+    if (decided?.callId && decided.status !== 'pending' && open?.calls.some(call => call.id === decided.callId)) {
+      answerCall(thread, decided.callId, decided.output ?? 'This step ended without a result. Check what it did before trying it again.');
+      open = openCalls(thread.messages);
+    }
+    let going = true;
+    if (open && decided?.status === 'rejected') settleCalls(thread, notRun.rejected);
+    else if (open) {
+      latestReply = open.message;
+      try { going = await runCalls(open.message); } catch (error) {
+        if (!budget.elapsed() && !signal.aborted) throw error;
+      } finally { await endTurn(open.message); }
+    }
+    for (; going && turn < stepLimit && !budget.elapsed() && !signal.aborted; turn++) {
       const comparison = branch?.comparison;
       if (!branch && thread.mode !== 'chat' && contextLimit(connection)) {
         const estimate = estimateContext(await runtime.prompt(thread), contextTurns(thread.messages, activeSummary(thread.messages, thread.summary)));
@@ -1333,8 +1615,9 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
         const latest = assistant.text;
         assistant.text = stripStatus(latest);
         runReplies.push({ text: assistant.text, status: 'done' });
-        const call = parseTool(assistant.text, result.calls, allowed.filter(guard.offers));
-        if (!call) {
+        const several = result.calls.length > 1;
+        const call = several ? undefined : parseTool(assistant.text, result.calls, allowed.filter(guard.offers));
+        if (!several && !call) {
           const decision = continuationFor({ goal: lastGoal(thread.messages), replies: runReplies, latest, used: continuations,
             allowed: turn < stepLimit - 1 && !signal.aborted && enabled() });
           if (decision.action === 'stop') {
@@ -1353,191 +1636,16 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           pendingNudge = decision.nudge;
           continue;
         }
-        // Only the call Orbit runs goes in the history, so every saved call has exactly one result.
-        if (call.callId) assistant.toolCalls = result.calls.slice(0, 1);
-        const step: ToolStep = { ...call, name: call.name as ToolStep['name'], id: randomUUID(), status: 'pending', turn: currentTurn(thread.messages) };
-        const mcpTool = externalByName.get(step.name);
-        if (mcpTool) step.params = { server: mcpTool.server, config: mcpTool.config ?? '', tool: mcpTool.tool, arguments: step.params.arguments ?? '{}' };
-        if (repeatsRejected(thread.steps, step)) {
-          // The owner already said no to this exact step since their last message. Don't ask them again.
-          (thread.steps ??= []).push(step);
-          step.status = 'blocked';
-          appendToolResult(thread, step, 'The owner already rejected this exact step. Ask the owner how to continue.');
-          break;
-        }
-        const external = mcpTool && reviewTool(mcpTool.tool, parseMcpArguments(step.params.arguments),
-          permissionFor({ policy: runtime.data.externalPolicy }, externalKey(mcpTool.server, mcpTool.tool, mcpTool.config)), thread.workspace);
-        if (external?.risks.length) step.risks = external.risks;
-        const policy = guard.permission(external ? external.permission : stepPermission(thread.options, step.name, Boolean(runtime.data.approveReads), hasFullAccess(thread)));
-        try {
-          if (!taskToolInMode(thread.mode, step.name)) throw new Error('This tool is not available in the current mode.');
-          if (external?.stopped) throw new Error(external.stopped);
-          if (policy === 'deny') throw new Error('Blocked by your tool settings.');
-          const trust = taskHookTrust(thread);
-          if (trust && !guard.review) {
-            const hookScope = await taskWorkspace(thread);
-            await runHooks(hookScope, () => taskHookTrust(thread), 'PreToolUse', { tool: step.name, input: step.params }, signal, () => hookSandbox(hookScope));
-          }
-        } catch (error) {
-          budget.throwIfAborted();
-          (thread.steps ??= []).push(step);
-          step.status = 'blocked';
-          appendToolResult(thread, step, error instanceof Error ? error.message : 'Tool blocked.');
-          break;
-        }
-        budget.throwIfAborted();
-        if (step.name === 'use_skill') {
-          (thread.steps ??= []).push(step);
-          try {
-            appendToolResult(thread, step, skillText(skills, String(step.params.name)));
-            step.status = 'approved';
-          } catch (error) {
-            step.status = 'failed';
-            appendToolResult(thread, step, error instanceof Error ? error.message : 'Orbit could not read that skill.');
-          }
+        // Everything the reply asked for goes in the history, and every saved call gets exactly one result.
+        if (several) {
+          const { calls, unreadable } = separateCalls(result.calls);
+          assistant.toolCalls = calls;
+          for (const { id } of calls) if (unreadable.has(id)) answerCall(thread, id, notRun.unreadable);
+          if (!await runCalls(assistant)) break;
           continue;
         }
-        if (step.name === 'render_visualization') {
-          (thread.steps ??= []).push(step);
-          step.status = step.params.problem ? 'failed' : 'approved';
-          appendToolResult(thread, step, step.params.problem ? String(step.params.problem) : 'Shown to the owner. Say in a sentence what to try.');
-          continue;
-        }
-        if (step.name === 'delegate') {
-          // A read-only answer can still use provider credits. Respect Ask just as for other tools.
-          (thread.steps ??= []).push(step);
-          const agent = subAgents.find(item => item.name === String(step.params.agent));
-          try {
-            if (!agent) throw new Error('That sub-agent is not set up.');
-            if (policy !== 'allow') {
-              stageDelegation(step, agent, connection, delegationContext(thread, thread.connectionId ?? state.activeConnection));
-              break;
-            }
-            stepChanged(thread, step);
-            const answer = await runSubAgent(thread, connection, key, agent, String(step.params.task), signal);
-            step.status = 'approved';
-            appendToolResult(thread, step, answer || '(No answer)');
-          } catch (error) {
-            step.status = 'failed';
-            appendToolResult(thread, step, error instanceof Error && !('code' in error) ? error.message : 'The sub-agent could not finish.');
-          } finally { if (step.status !== 'pending') stepChanged(thread, step, Date.now()); }
-          continue;
-        }
-        (thread.steps ??= []).push(step);
-        if (step.name === 'ask_user' || step.name === 'finish') {
-          const detail = String(step.params.question ?? step.params.summary);
-          if (step.name === 'finish') thread.finished = true;
-          step.status = 'approved';
-          appendToolResult(thread, step, detail);
-          if (!assistant.text || !step.callId) {
-            appendTurn(thread, { id: randomUUID(), role: 'assistant', status: 'done', text: detail });
-          }
-          break;
-        }
-        if (step.name === 'update_todos') {
-          try {
-            thread.todos = parseTodos(String(step.params.list));
-            tellTask(thread);
-            const progress = todoProgress(thread.todos);
-            step.status = 'approved';
-            appendToolResult(thread, step, 'Checklist saved. ' + progress.done + ' of ' + progress.total + ' done.');
-          } catch (error) {
-            step.status = 'failed';
-            appendToolResult(thread, step, error instanceof Error ? error.message : 'The checklist could not be read.');
-          }
-          continue;
-        }
-        if (step.name === 'browse_page') {
-          // Check the address before the owner sees it, so the card only ever offers a page Orbit would open.
-          const checked = checkBrowseUrl(String(step.params.url));
-          if ('error' in checked) {
-            step.status = 'blocked';
-            appendToolResult(thread, step, checked.error);
-            continue;
-          }
-          step.params = { url: checked.url, ...(step.params.new_tab === 'yes' ? { new_tab: 'yes' } : {}) };
-          if (policy !== 'allow') break;
-          await completeTool(thread, step, true, '', budget, undefined, runtime.save, runtime.data.folderTrust);
-          continue;
-        }
-        if (step.name === 'drive_app') {
-          // Refuse a goal Drive would refuse before the owner sees the card. Drive always waits for the owner, even when allowed.
-          try { checkGoal(String(step.params.goal)); } catch {
-            step.status = 'blocked';
-            appendToolResult(thread, step, 'Drive takes one short goal in plain letters, numbers and basic punctuation, with no private details, commands or shortcuts. Rephrase it.');
-            continue;
-          }
-          break;
-        }
-        if (step.name === 'browser_action') {
-          const action = String(step.params.action) as BrowserAction;
-          const page = openedPage(thread.id);
-          let problem = page ? '' : 'No page is open in this task. Open one with browse_page first.';
-          if (page && action === 'screenshot') {
-            if (!acceptsFrame(connection) || !page.revision() || !page.url().startsWith('https:'))
-              problem = 'A screenshot requires an open secure page and a model that reads images.';
-            else step.params = { action, site: siteOf(page.url()), view: page.revision() };
-          } else if (page && controlActions.includes(action)) {
-            // The card names the exact control, and the step only runs on that same control.
-            const control = page.control(Number(step.params.element));
-            if (!control) problem = 'There is no control ' + step.params.element + ' in the latest reading. Read the page again.';
-            else if (actionProblem(action, control)) problem = actionProblem(action, control)!;
-            else step.params = { ...step.params, label: controlLine(control), key: controlKey(control, page.url(), action, String(step.params.text ?? ''), step.params.submit === 'yes'), site: siteOf(page.url()) };
-          } else if (page) step.params = { ...step.params, site: siteOf(page.url()) };
-          if (problem) {
-            step.status = 'blocked';
-            appendToolResult(thread, step, problem);
-            continue;
-          }
-          // Even navigation can be a request from the page.
-          if (guard.review || !quietBrowserActions.includes(action)) break;
-          await completeTool(thread, step, true, '', budget, undefined, runtime.save, runtime.data.folderTrust);
-          continue;
-        }
-        if (step.name === 'write_file' || step.name === 'edit_file') {
-          try {
-            const scope = await taskWorkspace(thread);
-            step.changes = [await previewWrite(scope, String(step.params.path), String(step.params.text ?? step.params.replace), step.name === 'edit_file' ? String(step.params.find) : undefined)];
-          } catch (error) {
-            step.status = 'failed';
-            appendToolResult(thread, step, error instanceof Error && !('code' in error) ? error.message : 'Orbit could not preview the requested file.');
-          }
-          if (step.status !== 'pending' || policy !== 'allow' || requiresReview(step.changes![0].path)) break;
-          await completeTool(thread, step, true, '', budget, undefined, runtime.save, runtime.data.folderTrust);
-          continue;
-        }
-        if (step.name === 'run_command') {
-          const review = reviewCommand(String(step.params.command));
-          try {
-            if (!review.command) {
-              const shell = reviewSandboxCommand(String(step.params.command), (await taskWorkspace(thread)).directory);
-              if (shell.blocked) throw new Error(shell.blocked);
-              step.shell = true;
-              step.risks = shell.risks;
-              step.network = hasFullAccess(thread) || step.params.network === 'yes' || usesNetwork(String(step.params.command));
-              if (!step.network) step.openAdapter = await openAdapter();
-              // Full access keeps the network on. Otherwise only a command that asks for it gets it, and its card says so.
-              if (step.openAdapter) step.network = true;
-              if (!guard.review && !step.network && grantScope(step.params.command, step.risks)) step.standing = true;
-            } else await (await taskWorkspace(thread)).resolve(review.command.path);
-          } catch (error) {
-            step.status = 'blocked';
-            appendToolResult(thread, step, error instanceof Error && !('code' in error) ? error.message : 'This command’s path is unavailable.');
-          }
-          // Only Full access and a command the owner allowed for this project run unseen. A saved permission never does.
-          const command = String(step.params.command);
-          const granted = () => !step.network && !phoneDriven.has(thread.id) && grantScope(command, step.risks) !== undefined && grants.use(thread.workspaceId, command);
-          if (guard.review || step.status === 'blocked' || !(policy === 'allow' ? runsUnseen(command, step.risks) : granted())) break;
-          window?.webContents.send('orbit:command', { threadId: thread.id, delta: '', command: step.params.command });
-          try { await completeTool(thread, step, true, '', budget, undefined, runtime.save, runtime.data.folderTrust); }
-          finally { window?.webContents.send('orbit:command', { threadId: thread.id, delta: '', command: '' }); }
-          if (step.status === 'interrupted') break;
-          // A long command can use up the time one run has.
-          if (signal.aborted && !controller.signal.aborted && !budget.elapsed()) pauseAtLimit(thread, assistant, 'I paused because this run took too long. Send a message to continue.');
-          continue;
-        }
-        if (policy !== 'allow') break;
-        await completeTool(thread, step, true, '', budget, undefined, runtime.save, runtime.data.folderTrust);
+        if (call!.callId) assistant.toolCalls = result.calls;
+        if (await takeCall(call!, assistant) !== 'next') break;
       } catch (error) {
         const stalled = watch.stalled && !controller.signal.aborted;
         if (budget.elapsed()) {
@@ -1580,15 +1688,9 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
         break;
       } finally {
         if (!keepJournal) delete thread.resume;
-        const pending = thread.steps?.find(step => step.status === 'pending');
-        if (pending && limit !== undefined) pending.budgetLeftMs = Math.max(0, limit - Date.now());
         clearInterval(stallTimer);
         signal.removeEventListener('abort', abortAttempt);
-        if (!branch?.comparison) counted = countWork(thread, worked + Date.now() - started, counted);
-        if (thread.goal && !branch?.comparison) thread.goal = { ...thread.goal, ms: goalBefore + Date.now() - started };
-        if (goalReached(thread)) delete thread.goal;
-        emit({ threadId: thread.id, messageId: assistant.id, done: true });
-        await runtime.save();
+        await endTurn(assistant);
       }
     }
     // Every way to use the last step ends here, so a task never stops without saying so.
@@ -1619,6 +1721,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
 }
 
 function pauseForBudget(thread: Thread, connection?: Connection) {
+  settleCalls(thread);
   const last = thread.messages.at(-1);
   const message = last?.role === 'assistant' && (last.status === 'streaming' || last.id === thread.resume?.messageId)
     ? last : appendTurn(thread, { id: randomUUID(), role: 'assistant', text: '', status: 'error' });
@@ -1695,7 +1798,11 @@ async function decideTool(thread: Thread, step: ToolStep, approved: boolean, fee
   if (connection && step.name !== 'restore' && step.commandState !== 'stopped' && !thread.finished) {
     return respond(thread, connection, undefined, emitStream, undefined, { remainingDeadline: limit, worked: worked + Date.now() - now });
   }
-  if (step.name !== 'restore' && step.commandState === 'stopped') { noteStopped(thread); await persist(); }
+  if (step.name !== 'restore') {
+    settleCalls(thread);
+    if (step.commandState === 'stopped') noteStopped(thread);
+    await persist();
+  }
   return thread;
 }
 

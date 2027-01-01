@@ -320,6 +320,7 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
     ...(reviewAfterPage ? { reviewAfterPage: true as const } : {}),
     ...(readPage ? { readPage } : {}),
     ...(approval ? { approval } : {}),
+    ...(waiting && Number.isSafeInteger(task.otherCalls) && task.otherCalls! > 0 && task.otherCalls! < 100 ? { otherCalls: task.otherCalls } : {}),
     maxTurns: Math.min(Math.max(count(task.maxTurns) || 40, 1), 200),
     ...(count(task.turnGrant) > 0 ? { turnGrant: Math.min(count(task.turnGrant), 200) } : {}),
     ...budgetOf(task),

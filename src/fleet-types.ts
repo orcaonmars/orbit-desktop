@@ -188,6 +188,8 @@ export interface FleetTask {
   /** One opaque receipt per question, even if the next one has identical wording. */
   questionRevision?: string;
   approval?: FleetApproval;
+  /** How many other steps the waiting reply asked for. Their results stay in memory, so after a restart the model is told to ask again. */
+  otherCalls?: number;
   /** Persisted before an action; a missing result requires review after interruption. */
   effectInFlight?: boolean;
   /** The turn limit the owner set. It is shown as set; Resume grants extra turns in turnGrant. */
