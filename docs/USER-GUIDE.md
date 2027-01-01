@@ -143,7 +143,7 @@ Type `@` and a file or folder name in a task to attach it from the task folder. 
 
 ### Notes for Orbit
 
-Orbit reads personal `ORBIT.md` notes from its data folder, then enabled `ORBIT.md`, `AGENTS.md`, `CLAUDE.md` and `.clinerules` files from parent folders down to the workspace. Discovery stops at the repository root, before entering a parent home or filesystem root, or after 12 folders. To scope a rule, add `paths: [src/**/*.ts, test/*.ts]` between `---` lines at the top. Orbit matches these globs against mentioned paths and recent tool paths. Use `/init` to draft a project file.
+Orbit reads personal `ORBIT.md` notes from its data folder, then enabled `ORBIT.md`, `AGENTS.md`, `CLAUDE.md` and `.clinerules` files from parent folders down to the workspace. Discovery stops at the repository root, before entering a parent home or filesystem root, or after 12 folders. Of a long file, Orbit sends the first 24,000 characters. Fleet tasks in a folder on this PC get the same notes, up to 8,000 characters in all. To scope a rule, add `paths: [src/**/*.ts, test/*.ts]` between `---` lines at the top. Orbit matches these globs against mentioned paths and recent tool paths. Use `/init` to draft a project file.
 
 ### Project hooks
 

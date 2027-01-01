@@ -1,7 +1,8 @@
 import { nativeText } from '../native-text';
+import { runsElsewhere } from '../ollama-cloud';
 import { confirmDone, StallCheck, stepFingerprint } from './completion';
 import type { DriveApps, DriveOverlayPoints, DriveRequest, DriveTiming, DriveView } from '../../drive-types';
-import type { Connection } from '../../shared';
+import { isLocalProvider, type Connection } from '../../shared';
 import { appAllowed, appToOpen } from './apps';
 import { pictureSize } from './computer-use';
 import { answerWindow, type WindowPermission } from './question';
@@ -157,9 +158,11 @@ export class DriveSession {
     const minutes = live ? driveLimits.minutes : 2;
     const ends = Date.now() + minutes * 60_000;
     let expired = false, stalled = false;
+    // A model on this PC may first have to load, and reads a long list of controls slowly.
+    const patience = connection && isLocalProvider(connection.kind) && !runsElsewhere(connection.kind, connection.model) ? 300 : 90;
     const planningWait = async <T>(work: () => Promise<T>) => {
       if (!live) return work();
-      const idle = setTimeout(() => { stalled = true; controller.abort(); }, 90_000);
+      const idle = setTimeout(() => { stalled = true; controller.abort(); }, patience * 1000);
       try { return await work(); } finally { clearTimeout(idle); }
     };
     const expire = () => { expired = true; controller.abort(); };
@@ -449,7 +452,8 @@ export class DriveSession {
     } catch (error) {
       // Do not surface provider responses, native diagnostics, screen text or request contents.
       if (expired && live) return stoppedWithReceipt(nativeText('Drive stopped at the {0}-minute limit.', String(minutes)));
-      if (stalled) return stoppedWithReceipt(nativeText('Drive stopped. No next step or result check arrived within 90 seconds.'));
+      if (stalled) return stoppedWithReceipt(patience >= 120 ? nativeText('Drive stopped. No next step or result check arrived within {0} minutes.', String(patience / 60))
+        : nativeText('Drive stopped. No next step or result check arrived within {0} seconds.', String(patience)));
       if (rejected) return stoppedWithReceipt('Step rejected. Drive stopped.');
       if (opening && !signal.aborted) return end('stopped', 'Drive couldn’t open ' + opening + '. Use its exact name from the Start menu.');
       if (asking) return end('stopped', 'Drive didn’t start in ' + asking + '. Nothing was read.');

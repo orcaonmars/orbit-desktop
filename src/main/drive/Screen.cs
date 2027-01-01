@@ -239,6 +239,8 @@ internal static partial class Drive {
         public bool focused;
         internal string identity, type;
         internal bool guarded, withheld, instruction;
+        // Every step on a withheld control is refused, so Orbit must not offer it to a model.
+        public bool hidden { get { return withheld; } }
         internal Point Center { get { return new Point(x + width / 2, y + height / 2); } }
     }
     internal const int MaxItems = 150;
