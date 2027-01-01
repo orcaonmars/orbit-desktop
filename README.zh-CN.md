@@ -20,7 +20,7 @@ Orbit Desktop 是适用于 Windows 和 Linux 的开源应用。给它一个目�
 
 ## 下载
 
-获取适用于 64 位电脑的[最新版本](https://github.com/orcaonmars/orbit-desktop/releases/latest)。在 Windows 上，运行 **Orbit-Setup**，或解压 **Orbit-Portable** 并打开 `Orbit.exe`。在 Debian 或 Ubuntu 上，安装 `.deb` 软件包。如果 Windows 显示警告，请看[安装指南（英文）](INSTALL-WINDOWS.md)。
+获取适用于 64 位电脑的[最新版本](https://github.com/orcaonmars/orbit-desktop/releases/latest)。在 Windows 上，运行 **Orbit-Setup**，或解压 **Orbit-Portable** 并打开 `Orbit.exe`。在 Debian 或 Ubuntu 上，安装 `.deb` 软件包；[任务暂时不能在 Linux 上运行命令](docs/NATIVE-PACKAGES.md#commands)。如果 Windows 显示警告，请看[安装指南（英文）](INSTALL-WINDOWS.md)。
 
 想确认文件由本仓库构建，可以用 [GitHub CLI](https://cli.github.com) 运行 `gh attestation verify <file> -R orcaonmars/orbit-desktop`。[其他校验方法（英文）](SECURITY.md#verify-a-download) · [代码签名政策（英文）](docs/CODE-SIGNING-POLICY.md)
 

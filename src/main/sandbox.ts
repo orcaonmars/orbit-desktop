@@ -434,8 +434,13 @@ export function sandboxFolderProblem(directory: string, places: SystemPlaces): s
   }
 }
 
+/** Commands start through Windows PowerShell, in a sandbox that only Windows has. */
+export const commandsRunOn = (platform: NodeJS.Platform = process.platform) => platform === 'win32';
+export const noCommandsHere = 'Commands run only on Windows for now. Use your own terminal instead.';
+
 /** Makes Orbit's sandbox temp folder and lets sandboxed commands write there and in the task folder, except in `.git` and `.orbit`. */
 export async function prepareSandbox(dataFolder: string, directory: string, expectedId?: string): Promise<CommandSandbox> {
+  if (!commandsRunOn()) throw new Error(noCommandsHere);
   const workspace = await Workspace.open(directory, expectedId);
   const problem = sandboxFolderProblem(workspace.directory, await systemPlaces());
   if (problem) throw new Error(problem);

@@ -18,7 +18,7 @@ import { FleetStore } from './store';
 import { ServerFolder } from './ssh';
 import { emptyEnvironment, Environments, readEnvironment, taskVariables } from './environment';
 import { WorkerPorts } from './runtime';
-import { autonomyOf, executeApproval, noteEdit, openFolder, serverCommandTool, fleetRules, fleetToolNames, runStep, runtimeRules, type FleetBrowser } from './steps';
+import { autonomyOf, executeApproval, noteEdit, openFolder, serverCommandTool, fleetRules, offeredTools, runStep, runtimeRules, type FleetBrowser } from './steps';
 import { browseNote } from '../browse';
 import { FleetBrowsers } from './browser-lifetime';
 import { matchesPageReview, pageProposal } from '../page-scope';
@@ -855,7 +855,7 @@ export class FleetService {
       last.text = text + '\n\n' + last.text;
     }
     const browser = this.#browsers.forTask(task);
-    const allowed = fleetToolNames(task, Boolean(browser));
+    const allowed = offeredTools(task, Boolean(browser));
     const native = allowed.length > 0 && connection.toolProtocol === 'native';
     const tools = native ? toolDefinitions('act', 5, browser ? [browseTool, browserActionTool] : []).filter(tool => allowed.some(name => name === tool.function.name))
       .map(tool => task.server && tool.function.name === 'run_command' ? { ...tool, function: { ...tool.function, description: serverCommandTool } } : tool) : undefined;
