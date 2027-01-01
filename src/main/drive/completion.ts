@@ -24,11 +24,16 @@ export class StallCheck {
   private readonly recent: string[] = [];
   private state?: string;
   private frame?: number;
+  // Pictures since the count last began. A blinking caret only alternates between ones that were already here.
+  private readonly seen = new Set<string>();
   repeats({ state, operation, change }: ReturnType<typeof stepFingerprint>) {
     // A fresh image delta compares decoded pixels, not encoded bytes or a new frame number.
     // A different visible state begins a fresh run of attempts, even when returning to an earlier screen.
-    const newPicture = change?.previous !== undefined && change.frame !== this.frame && (change.imageChanged || change.sizeChanged);
+    const newPicture = change?.previous !== undefined && change.frame !== this.frame && (change.imageChanged || change.sizeChanged)
+      && !(change.picture && this.seen.has(change.picture));
+    if (state !== this.state) this.seen.clear();
     if (state !== this.state || newPicture) this.recent.length = 0;
+    if (change?.picture) this.seen.add(change.picture);
     this.state = state;
     if (change) this.frame = change.frame;
     return this.recent.length >= unchangedAttempts || this.recent.filter(item => item === operation).length >= 3;
@@ -37,7 +42,7 @@ export class StallCheck {
     this.recent.push(operation);
     if (this.recent.length > unchangedAttempts) this.recent.shift();
   }
-  clear() { this.recent.length = 0; this.state = undefined; this.frame = undefined; }
+  clear() { this.recent.length = 0; this.state = undefined; this.frame = undefined; this.seen.clear(); }
 }
 
 /** A second, read-only model judgment with fresh visible evidence, not proof of the underlying app state. */

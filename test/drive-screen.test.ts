@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it, vi } from 'vitest';
-import { screenTurn } from '../src/main/drive/context';
+import { screenTurn, windowData } from '../src/main/drive/context';
 import { cleanLabel, helperEnvironment, openScreen, ScreenReader } from '../src/main/drive/screen';
 import { setNativeLanguage } from '../src/main/native-text';
 
@@ -48,6 +48,15 @@ describe('Drive screen boundary', () => {
       expect(() => screenTurn(screen.decode(raw, true), connection, undefined, AbortSignal.abort(), '')).toThrow();
       expect(send).toHaveBeenCalledTimes(3);
     } finally { send.mockRestore(); }
+  });
+
+  it('never offers a control that the helper would refuse', async () => {
+    const title = 'A long link title that says a lot about its page. '.repeat(3).slice(0, 100);
+    const items = [{ ...item, hidden: false }, { ...item, kind: 'link', label: title, hidden: true }];
+    const reading = new ScreenReader().decode({ ...raw, items, png: '' }, false);
+    expect(reading.controls.map(({ label, hidden }) => [label, hidden])).toEqual([['Plus', undefined], ['link', true]]);
+    expect(windowData(reading)).not.toContain('A long link');
+    expect(() => new ScreenReader().decode({ ...raw, items: [{ ...item, hidden: 'no' }], png: '' }, false)).toThrow();
   });
 
   it('refuses always-refused programs, extra data, unknown kinds and invalid geometry', () => {

@@ -277,6 +277,7 @@ internal static partial class Drive {
         Require(!paused);
         Emit(new { executed = true, reviewMs = action - reviewed, actionMs = Clock.ElapsedMilliseconds - action }, true);
     }
+    // A local reviewer can raise a view step to a countdown, so all three levels are valid here too.
     internal static Match ViewLine(string line) {
         return Regex.Match(line, @"^(ask|count|auto) view ([a-z-]{1,20})\z");
     }
