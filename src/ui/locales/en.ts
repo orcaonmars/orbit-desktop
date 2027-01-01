@@ -2908,4 +2908,4 @@ export const recap_minutes = "{0} min";
 export const recap_hours = "{0} h {1} min";
 export const privacy = "Privacy";
 export const open_source_licenses = "Open source licenses";
-export const open_source_licenses_note = "Orbit is released under the Apache License 2.0 and includes the packages below. Their full license texts come with Orbit, in the licenses folder inside its resources\\app folder.";
+export const open_source_licenses_note = "Orbit is released under the GNU Affero General Public License 3.0 (AGPL-3.0) and includes the packages below. Their full license texts come with Orbit, in the licenses folder inside its resources\\app folder.";

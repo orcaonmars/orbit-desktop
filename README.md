@@ -58,4 +58,4 @@ Read the [documentation](docs/README.md), the [FAQ](docs/FAQ.md) or [troubleshoo
 
 ## License
 
-[Apache License 2.0](LICENSE). Made by [Orcaonmars](https://github.com/orcaonmars).
+[AGPL-3.0](LICENSE). Made by [Orcaonmars](https://github.com/orcaonmars).

@@ -463,4 +463,4 @@ The stall, continuation and drift handling in Fleet is adapted from the Task Con
 
 ## License
 
-Apache License 2.0. See `LICENSE`. Third-party packages are listed in `THIRD_PARTY.md` and `THIRD_PARTY_NOTICES.md`.
+AGPL-3.0. See `LICENSE`. Third-party packages are listed in `THIRD_PARTY.md` and `THIRD_PARTY_NOTICES.md`.
