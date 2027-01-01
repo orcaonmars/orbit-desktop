@@ -79,6 +79,7 @@ Error codes: `bad-request`, `not-found`, `denied`, `busy`, `rate-limited`, `unsu
 | `chats.follow`, `chats.unfollow` | | The chats the owner chose, then an event when they change. See [Syncing chosen chats](#syncing-chosen-chats) |
 | `chats.get` | `chat` | One chosen chat |
 | `chats.put` | `chat`, `base?`, `title`, `messages` | The new revision, or a conflict |
+| `models.list`, `models.chat`, `models.stop` | | Chat with a model that runs on the PC. See [Chatting with the PC's models](#chatting-with-the-pcs-models) |
 | `settings.proposal.get`, `settings.proposal.decide` | | See [Answering a settings change](#answering-a-settings-change) |
 | `tasks.list` | | `[TaskSummary]`, newest first, only tasks in shared folders |
 | `task.start` | `folder`, `prompt` (at most 64,000 chars) | `{ task: TaskSummary, seq: 0 }`; starts in Plan mode and subscribes |
@@ -180,9 +181,13 @@ and doesn't need Fleet access. A phone can only answer. No request asks for a ch
   "models": [{ "id": "m1", "name": "Writing", "model": "gpt-5.5", "here": false, "paid": true }, { "id": "m2", "name": "Reader", "model": "reader-7b", "here": true, "paid": false }] } }
 ```
 
-There are 1 to 6 `changes`. A value is true or false, a number, a text, a model id, a list of model ids in order, or null for off.
+There are 1 to 11 `changes`. A value is true or false, a number, a text, a model id, a list of model ids in order, or null for off.
 `models` names the saved models in the values, never with a key or an address. `here` means the model runs on the PC, and `paid`
 that it can cost money. An id without a model was removed. `risk` is `low`, `medium` or `high`. A proposal is open for ten minutes.
+
+`relay` can come with `relayAuto` (switches without asking), `relayDailyUsd` (US dollars per day after such a switch, null for no paid models),
+`relayPcOnly`, `relayCarry` (`light`, `balanced` or `full`) and `relayCache`. When `relayAuto` is true before and after, only the order or
+how much of a chat goes along changes, and the PC will switch without asking. Don't say then that it asks before each switch.
 
 Show every setting with both values. If a setting, a value or a model is unknown or missing, offer only a no: the PC leaves out
 what it may not send. The PC also refuses a yes to turning on Full autonomy, and a high-risk yes without `confirmRisk: true`.
@@ -260,6 +265,42 @@ still running stay on their device. Tasks and temporary chats can't be chosen.
 
 Every paired phone that turned sync on sees the same chosen chats. `test/fixtures/chat-sync-v1.json` holds one example that the
 tests of both apps read.
+
+## Chatting with the PC's models
+
+A PC that can lend its models adds `pcModels: true` to its `hello` reply. This signals support, not permission: until the owner
+turns on **Let paired phones chat with these models** on the PC, `models.list` and `models.chat` return `denied`. The switch is off by
+default. Older PCs answer `unsupported`.
+
+| Request | Fields | Result |
+| --- | --- | --- |
+| `models.list` | none | `{ running, models }` |
+| `models.chat` | `run` (a new id), `server`, `model`, `system?`, `messages` | `{}`, then events |
+| `models.stop` | `run` | `{}`, also when that reply already ended |
+
+`running` lists the programs that answered: `lmstudio`, `ollama`, both or neither. Each entry of `models` has `server` and `model`. The
+PC reads this list from the two programs each time. Models that Ollama runs on its own servers and embedding models are left out.
+
+`messages` is the whole conversation, oldest first, as `{ role: "user" | "assistant", text }`, and ends with a `user` message. Limits:
+1,000 messages, 1,000,000 characters in one, 3,000,000 bytes together, 100,000 characters in `system`. Extra fields are refused. There are no
+files, pictures or tools here: the model sees only these words, and Orbit keeps no copy on the PC.
+
+After the reply, the words arrive as events without `task` or `seq`:
+
+```json
+{ "type": "event", "event": "model", "run": "r1", "delta": "Plant them " }
+```
+
+Each has one of `delta`, `thinking`, `done: true` (with `cutOff: true` when the model reached its length limit) or `error` (plain text for the
+user). `done` or `error` comes exactly once and last. After `models.stop` no more events come for that run. These words are the
+model's own and aren't filtered for keys, because hiding parts would damage code.
+
+- One reply at a time per connection, four for the whole PC. More return `busy`.
+- `not-found` means that the program isn't running or the model is gone. Read the list again.
+- `failed` means that Ollama didn't confirm that the model runs on this PC, so nothing was sent. The user can try again.
+- The PC ends a reply after 15 minutes with an `error`.
+- Closing the connection, revoking the phone or turning the switch off stops the model. A lost connection loses the rest of the
+  reply. Keep what arrived, and send again only when the user asks.
 
 ## Differences from the product spec
 

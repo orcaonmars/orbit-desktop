@@ -144,6 +144,8 @@ are left out. Orbit refuses a request if the words or saved values look private,
 - The model can only name settings on the list. One unknown setting or wrong value refuses the whole answer.
 - Its own switch and level, keys, trusted folders, blocked commands, phone access and updates aren't on the list.
 - Orbit works out the risk from the change itself. The highest risk of all parts counts, and high risk always asks.
+- Automatic switching, a new or higher daily amount, and models outside this PC always ask, at every level. The card says when Orbit will use a new order without asking.
+  If that changes while the card waits, the answer no longer counts.
 - A request starts only in Orbit's focused main window. Chats, web pages, files, tools, workers and phones have no way to start one.
 - A paired phone can answer a waiting change only after you turn that on under Phone. It is off by default. The phone can't edit a change,
   high risk needs a second yes, and Full autonomy can't be turned on there. If the phone can't show a change in full, it can only decline it.
@@ -189,5 +191,9 @@ is authenticated and encrypted. You choose which task folders to share and can r
 any time. Applying a finished Fleet run from the phone is a separate setting, off by default.
 So is chat sync. With it on, paired phones that also turned it on can read and add to the chats you ticked, and to no others.
 Only words travel: no files, keys, instructions or tool results. Text that looks like a key is hidden first.
+Chatting on the phone with this PC's own models is a third setting, off by default. The phone sends a chat over the same encrypted link,
+and Orbit passes it to LM Studio or Ollama on this PC and to nothing else. The model gets no tools and no files, and Orbit keeps no copy of the
+chat on the PC. LM Studio and Ollama may keep their own logs. Models that Ollama runs on its own servers are refused. Orbit asks Ollama
+before each reply and sends nothing without a clear answer.
 Phone approvals need a complete command or file preview. Risky commands, and every command of an agent program, need a second
 confirmation. Browser input, Drive and external tools require desktop review.

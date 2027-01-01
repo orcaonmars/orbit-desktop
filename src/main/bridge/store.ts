@@ -22,6 +22,7 @@ export function parseBridgeConfig(text: string): BridgeConfig {
   config.approveResults = data.approveResults === true;
   config.approveSettings = data.approveSettings === true;
   config.chatSync = data.chatSync === true;
+  config.models = data.models === true;
   if (Number.isInteger(data.port) && (data.port as number) >= 1024 && (data.port as number) <= 65535) config.port = data.port as number;
   for (const raw of Array.isArray(data.folders) ? data.folders.slice(0, 20) : []) {
     const item = raw as Record<string, unknown>;

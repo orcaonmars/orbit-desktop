@@ -1,5 +1,6 @@
 import { fleetLimits } from '../../fleet-types';
 import { pageProposal } from '../page-scope';
+import { isLocalProvider, type LocalProviderKind } from '../../shared';
 
 /** Orbit Desk phone protocol, version 1. See docs/PROTOCOL.md. */
 export const protocolVersion = 1;
@@ -68,6 +69,14 @@ export interface ChatPut { chat: string; base?: string; title: string; messages:
 export type ChatPutResult = { revision: string; conflict?: true };
 export const chatSyncLimits = { chats: 50, messages: 2000, text: 200_000, title: 100, bytes: 3_000_000 } as const;
 
+/** A model that runs on the PC itself, through LM Studio or Ollama. */
+export interface PcModel { server: LocalProviderKind; model: string }
+export interface PcModelList { running: LocalProviderKind[]; models: PcModel[] }
+export interface PcModelChat extends PcModel { system?: string; messages: { role: 'user' | 'assistant'; text: string }[] }
+/** One reply is any number of `delta` and `thinking` events, then exactly one `done` or `error`. */
+export type PcModelEvent = { delta: string } | { thinking: string } | { done: true; cutOff?: true } | { error: string };
+export const pcModelLimits = { messages: 1000, text: 1_000_000, system: 100_000, bytes: 3_000_000 } as const;
+
 type FleetText = { goal: string; title?: string; model: string; provider: string };
 export type FleetStartInput = FleetText & ({ readPage?: string; spendCapUsd?: never } | { readPage?: never; spendCapUsd: number });
 export interface SharedFleetStart {
@@ -106,6 +115,9 @@ export type Request =
   | { id: number; type: 'chats.follow' | 'chats.unfollow' }
   | { id: number; type: 'chats.get'; chat: string }
   | ({ id: number; type: 'chats.put' } & ChatPut)
+  | { id: number; type: 'models.list' }
+  | ({ id: number; type: 'models.chat'; run: string } & PcModelChat)
+  | { id: number; type: 'models.stop'; run: string }
   | { id: number; type: 'tasks.list' }
   | { id: number; type: 'task.start'; folder: string; prompt: string }
   | { id: number; type: 'task.send'; task: string; text: string }
@@ -181,6 +193,22 @@ function chatMessages(value: unknown): ChatMessageView[] {
   });
 }
 
+function modelMessages(value: unknown): PcModelChat['messages'] {
+  const wrong = () => new ProtocolError('bad-request', 'The chat is damaged or too long.');
+  if (!Array.isArray(value) || !value.length || value.length > pcModelLimits.messages) throw wrong();
+  let size = 0;
+  const messages = value.map((item): PcModelChat['messages'][number] => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw wrong();
+    const { role, text: words, ...rest } = item as Record<string, unknown>;
+    if ((role !== 'user' && role !== 'assistant') || Object.keys(rest).length) throw wrong();
+    const said = text(words, pcModelLimits.text, 'message');
+    size += Buffer.byteLength(said);
+    return { role, text: said };
+  });
+  if (size > pcModelLimits.bytes || messages.at(-1)!.role !== 'user') throw wrong();
+  return messages;
+}
+
 /** The loopback-only fixture has its own strict request shape and is not enabled by default. */
 export function parseRequest(raw: Buffer, fixtureLeadTimeline = false): Request {
   let value: unknown;
@@ -196,6 +224,15 @@ export function parseRequest(raw: Buffer, fixtureLeadTimeline = false): Request 
       return { ...base, type: 'hello', protocol: input.protocol as number, ...(input.app === undefined ? {} : { app: text(input.app, 80, 'app name') }) };
     case 'ping': case 'folders.list': case 'tasks.list':
       return { ...base, type: input.type };
+    case 'models.list':
+      return { ...base, type: input.type };
+    case 'models.chat':
+      if (Object.keys(input).some(key => !['id', 'type', 'run', 'server', 'model', 'system', 'messages'].includes(key))) throw new ProtocolError('bad-request', 'Send one chat with words only.');
+      if (!isLocalProvider(input.server)) throw new ProtocolError('bad-request', 'Choose a model on the PC.');
+      return { ...base, type: input.type, run: id(input.run, 'run'), server: input.server, model: text(input.model, 256, 'model'),
+        ...(input.system === undefined ? {} : { system: text(input.system, pcModelLimits.system, 'instructions') }), messages: modelMessages(input.messages) };
+    case 'models.stop':
+      return { ...base, type: input.type, run: id(input.run, 'run') };
     case 'chats.follow': case 'chats.unfollow':
       return { ...base, type: input.type };
     case 'chats.get':

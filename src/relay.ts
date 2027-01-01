@@ -17,7 +17,8 @@ export type RelayReceipt = {
 /** One automatic switch, for the list in Settings. Names only, never any text of the chat. */
 export type RelaySwitch = { at: number; from: string; to: string; model: string; reason: RelayReason };
 /** What models Orbit switched to by itself have cost on one local day. */
-export type RelaySpent = { day: string; usd: number };
+/** `held` is what the requests of running replies cost at least. */
+export type RelaySpent = { day: string; usd: number; held?: number };
 export const relayLogKept = 50;
 export const relayDailyUsd = { min: 0.1, max: 100, usual: 1 } as const;
 export type RelayPreview = {

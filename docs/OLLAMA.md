@@ -21,5 +21,5 @@ Try a text question first. The recommended model is for text, not the
 
 **Installed but not responding?** Open Ollama before choosing **Refresh models**.
 If the list stays empty, confirm you have a model installed on this same PC.
-Keep the server local. [Phone pairing](PAIRING.md) is separate and does not
-require opening the Ollama port to your network.
+Keep the server local. To use these models on your phone, [pair it](PAIRING.md) and turn on
+**Let paired phones chat with these models**. That doesn't open the Ollama port to your network.
