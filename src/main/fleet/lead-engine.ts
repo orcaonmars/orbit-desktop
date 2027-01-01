@@ -1190,7 +1190,7 @@ export class LeadEngine {
    * Go on with a run that ended before all of its work was done: tasks that failed, the ones that waited for them, and what Stop
    * cut short. Accepted work stays and isn't paid for again. Without an approved plan the lead makes a new one. The cap still holds.
    */
-  async retry(note: unknown, by: LeadActor) {
+  async retry(note: unknown, by: LeadActor, mayBillAgain = false) {
     const { phase } = this.#run ?? {};
     if (!this.#run || !this.#unfinished(this.#run)) throw new Error('This run has no unfinished work to try again.');
     // Stop returns before the last steps are saved.
@@ -1203,7 +1203,11 @@ export class LeadEngine {
       if (this.#checkStop || this.#applying || this.#starting || this.#ops.size) throw new Error('Wait for the current step to finish, or stop it first.');
     };
     wait();
-    if (run.sent?.length && by !== 'owner') throw new Error('A paid request of this run was not finished, and sending it again may be billed a second time. Try again in Orbit on the PC.');
+    // Only the PC names the requests, so only the PC can accept paying for them twice.
+    if (run.sent?.length && !(by === 'owner' && mayBillAgain)) {
+      throw new Error((run.sent.every(item => item.idle) ? 'A paid worker of this run was cut off, and starting it again costs more.'
+        : 'A paid request of this run was not finished, and sending it again may be billed a second time.') + ' Try again in Orbit on the PC.');
+    }
     const add = note === undefined || note === '' ? undefined : this.#readNote(run, note);
     this.#starting = true;
     try {
@@ -1220,7 +1224,8 @@ export class LeadEngine {
     if (add) run.notes = [...run.notes ?? [], { text: add }];
     this.#controller = new AbortController();
     run.problem = undefined;
-    run.full &&= this.#full;
+    // Stop ended the run's autonomy too. Only the owner at the PC starts it again.
+    run.full &&= this.#full && by === 'owner';
     delete run.sent;
     this.#log(run, by, 'tried-again', undefined, add);
     if (this.#unplanned(run)) this.#draft(run);
@@ -1296,8 +1301,9 @@ export class LeadEngine {
   }
 
   #end(run: LeadRun, phase: 'stopped' | 'failed', problem?: string) {
+    // What Orbit cut off when it closed may still be billed, so a later try has to ask about it, as Continue does.
+    if (run.phase !== 'interrupted') delete run.sent;
     run.phase = phase;
-    delete run.sent;
     run.problem = problem;
     run.revision = undefined;
     if (phase === 'failed') this.#log(run, 'orbit', 'run-failed', undefined, problem);
@@ -2784,7 +2790,7 @@ export class LeadEngine {
     const heldMicros = run.asking + run.tasks.reduce((sum, task) => sum + Math.max(0, task.reserved - (this.#worker(task)?.spentMicros ?? 0)), 0);
     return {
       id: run.id, phase: run.phase, goal: run.goal, folder: run.pin.folder, commit: run.pin.commit, ...run.lead, models: structuredClone(run.models), preset: run.preset,
-      capMicros: run.capMicros, ...(run.workerCap ? { workerCapMicros: run.workerCap } : {}), spentMicros: this.#used(run), ...(unknownMicros ? { unknownMicros } : {}), ...(heldMicros ? { heldMicros } : {}), ...(run.costs ? { costs: run.costs.map(item => ({ ...item })) } : {}), ...(run.passedOn ? { passedOn: [...run.passedOn] } : {}), ...(run.sent && (run.phase === 'interrupted' || run.phase === 'stopped') ? { unfinished: structuredClone(run.sent) } : {}),
+      capMicros: run.capMicros, ...(run.workerCap ? { workerCapMicros: run.workerCap } : {}), spentMicros: this.#used(run), ...(unknownMicros ? { unknownMicros } : {}), ...(heldMicros ? { heldMicros } : {}), ...(run.costs ? { costs: run.costs.map(item => ({ ...item })) } : {}), ...(run.passedOn ? { passedOn: [...run.passedOn] } : {}), ...(run.sent && (run.phase === 'interrupted' || run.phase === 'stopped' || (run.sent.length && this.#unfinished(run))) ? { unfinished: structuredClone(run.sent) } : {}),
       parallel: run.parallel, turns: run.turns, minutes: run.minutes, full: run.full, createdAt: run.createdAt,
       tasks: run.tasks.map((task, index) => ({ number: index + 1, name: task.name, scope: task.scope, after: [...task.after], state: task.state, attempt: task.attempt,
         role: task.role, model: task.model, ...(task.why ? { why: task.why } : {}), ...(task.done?.length ? { done: [...task.done] } : {}), ...(task.switchTo === undefined ? {} : { switching: task.switchTo }), ...(task.raise === undefined ? {} : { raise: task.raise }),

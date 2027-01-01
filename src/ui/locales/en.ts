@@ -1818,6 +1818,7 @@ export const fleet_lead_unfinished = "These paid requests weren’t finished whe
 export const fleet_lead_paid_before = "These workers were already paid for when Orbit closed. Continuing costs more: another worker goes on, or starts again.";
 export const fleet_lead_paid_amount = "US${0} already spent";
 export const fleet_lead_paid_unknown = "Already spent: unknown";
+export const fleet_lead_unfinished_retry = "These paid requests weren’t finished when Orbit closed. Trying again may send and bill them a second time.";
 export const fleet_lead_unfinished_plan = "Orbit closed before the plan was finished. This paid request may still be billed, and a new run sends another one.";
 export const fleet_lead_paused = "This run is paused. Finished work is safe. Continue tries the same step again.";
 export const fleet_lead_interrupted = "Orbit closed during this run. Finished work is safe. Continue when you are ready.";
