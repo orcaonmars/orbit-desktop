@@ -240,7 +240,7 @@ While a run works, open **Guide the work**, write what should change and send it
 
 If a run ends with tasks that failed or were skipped, or you stopped it, choose **Try unfinished work again**. You can add what should be different. Accepted work stays on the run's branch and isn't paid for again. New attempts count toward the same cap. If you stop that attempt, a result that was finished before is still there. When no plan was approved yet, the lead makes a new plan, which waits for you as usual.
 
-A paired phone can do both, unless a paid request was cut off before the run ended. Trying again could then be billed twice, so it needs you at the PC.
+A paired phone can do both, unless a paid request was cut off before the run ended. Trying again could then be billed twice, so it needs you at the PC, where Orbit names those requests first. A run with Full autonomy that is tried again from the phone goes on without it.
 
 ### Spending limits for a lead run
 

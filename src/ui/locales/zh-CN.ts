@@ -2269,6 +2269,7 @@ const catalog = {
   "These workers were already paid for when Orbit closed. Continuing costs more: another worker goes on, or starts again.": "Orbit 关闭时，这些执行者已经产生费用。继续会产生更多费用：另一个执行者会接着做，或重新开始。",
   "US${0} already spent": "已花费 US${0}",
   "Already spent: unknown": "已花费：未知",
+  "These paid requests weren’t finished when Orbit closed. Trying again may send and bill them a second time.": "Orbit 关闭时，以下付费请求尚未完成。重试可能会再次发送，并再次收费。",
   "Orbit closed before the plan was finished. This paid request may still be billed, and a new run sends another one.": "计划尚未完成，Orbit 就已关闭。这个付费请求仍可能被收费，而新的运行会再发送一次请求。",
   "Part of the cost is unknown": "部分费用未知",
   "This run is paused. Finished work is safe. Continue tries the same step again.": "本次运行已暂停。已完成的工作不受影响，点“继续”会重试同一步。",

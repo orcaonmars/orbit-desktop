@@ -430,7 +430,8 @@ To send work back, use `action: "send-back"` with a `note` (up to 500 characters
   still has to read earlier notes.
 - `action: "retry"` with an optional `note`, only while the run has `canRetry: true`. It works on tasks that failed, were skipped or were
   stopped, and keeps accepted work. Without an approved plan, the lead makes a new one, which waits for `approve`. It can cost money within the
-  same cap, so say that first. It returns `denied` when a paid request was cut off: the owner tries again on the PC.
+  same cap, so say that first. It returns `denied` when a paid request was cut off, also after `stop`: the owner tries again on the PC.
+  A run with Full autonomy goes on without it.
 
 `notes` lists the guidance so far, oldest first, each with `text` and, for one task, `task`. `log` can hold `steered` and `tried-again`.
 Older PCs send none of these.

@@ -846,8 +846,8 @@ export interface Orbit {
   fleetLeadRaise(task: number, raise: import('./fleet-lead').LeadRaise): Promise<Reply<void>>;
   /** Guide unfinished work of a run, all of it or one task. */
   fleetLeadSteer(note: string, task?: number): Promise<Reply<void>>;
-  /** Go on with the unfinished tasks of a run that ended. Accepted work stays. */
-  fleetLeadRetry(note?: string): Promise<Reply<void>>;
+  /** Go on with the unfinished tasks of a run that ended. Accepted work stays. Takes 'may-bill-again' once the owner saw the unfinished paid requests. */
+  fleetLeadRetry(note?: string, again?: 'may-bill-again'): Promise<Reply<void>>;
   /** Start one more project of a goal that spans several. */
   fleetLeadNext(input: import('./fleet-lead').LeadNextInput): Promise<Reply<string>>;
   /** Bring back the finished run of another project of the goal. */

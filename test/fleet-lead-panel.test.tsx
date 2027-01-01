@@ -77,6 +77,8 @@ it('names each paid request that Orbit may send twice, right before Continue', (
   const plan = render(run({ phase: 'stopped', unfinished: [{ kind: 'plan', provider: 'openai', model: 'gpt-5-mini' }] }));
   expect(plan).toContain('a new run sends another one');
   expect(plan).toContain('Planning · OpenAI');
+  const again = render(run({ phase: 'stopped', canRetry: true, unfinished }));
+  expect(again).toMatch(/Trying again may send and bill them a second time\..*Reviews · Task 2 · OpenAI · <bdi>.*Try unfinished work again<\/button>/s);
 });
 
 it('names a paid worker that was between replies, with what it already cost, right before Continue', () => {
