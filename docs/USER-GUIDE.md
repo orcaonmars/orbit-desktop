@@ -240,7 +240,7 @@ While a run works, open **Guide the work**, write what should change and send it
 
 If a run ends with tasks that failed or were skipped, or you stopped it, choose **Try unfinished work again**. You can add what should be different. Accepted work stays on the run's branch and isn't paid for again. New attempts count toward the same cap. If you stop that attempt, a result that was finished before is still there. When no plan was approved yet, the lead makes a new plan, which waits for you as usual.
 
-A paired phone can do both, unless a paid request was cut off before the run ended. Trying again could then be billed twice, so it needs you at the PC.
+A paired phone can do both, unless a paid request was cut off before the run ended. Trying again could then be billed twice, so it needs you at the PC, where Orbit names those requests first. A run with Full autonomy that is tried again from the phone goes on without it.
 
 ### Spending limits for a lead run
 
@@ -296,7 +296,7 @@ The plan shows the description, on the PC and on the phone. Check that it names 
 
 ### When your branch changed the same files
 
-You can keep working while a run is going. When you apply its result, Orbit adds it on top of your newer commits. If you both changed the same file, Orbit never mixes the two versions by itself. It lists the files and offers **Redo these on my version**: your version stays, and a worker makes its change again on top of it. Everything else that was finished comes along as it is. The new work is reviewed like any other and counts toward the same cap. Your branch changes only when you apply the new result.
+You can keep working while a run is going. When you apply its result, Orbit adds it on top of your newer commits. If you both changed the same file, Orbit never mixes the two versions by itself. It lists the files and offers **Redo these on my version**: your version stays, and a worker makes its change again on top of it. It gets up to 16,000 characters of the earlier change. If you stop this, the result says which part is missing, and **Try unfinished work again** goes on with it. Everything else that was finished comes along as it is. The new work is reviewed like any other and counts toward the same cap. Your branch changes only when you apply the new result.
 
 If the worker fails, the run is ready without that part and says so. Choose **Try unfinished work again** to give it another go. A phone that may approve finished work can start this too.
 

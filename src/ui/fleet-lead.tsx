@@ -340,7 +340,7 @@ function Retry({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean }
     <div className="fleet-form"><label className="fleet-wide">{uiText(en.fleet_lead_retry_note)}
       <textarea rows={2} maxLength={leadLimits.steer} value={note} onChange={event => setNote(event.target.value)}/></label></div>
     <div className="fleet-row-actions"><button type="button" className="secondary" disabled={busy || run.check?.state === 'running'} aria-describedby={id}
-      onClick={() => void act(() => window.orbit.fleetLeadRetry(note.trim() || undefined))}>{uiText(en.fleet_lead_retry)}</button></div>
+      onClick={() => void act(() => window.orbit.fleetLeadRetry(note.trim() || undefined, run.unfinished && 'may-bill-again'))}>{uiText(en.fleet_lead_retry)}</button></div>
   </div>;
 }
 
@@ -962,7 +962,7 @@ export function LeadPanel({ status, keys, stale, refresh }: { status?: LeadStatu
       {run.phase === 'applied' && <Undo key={run.id} run={run} act={act} busy={blocked}/>}
       {run.phase === 'stopped' && run.branch && <p>{uiText(en.fleet_lead_partial)} <code>{run.branch}</code></p>}
       {[false, true].map(idle => [idle, run.unfinished?.filter(item => Boolean(item.idle) === idle) ?? []] as const).map(([idle, list]) => list.length > 0 && <div key={String(idle)} role="note">
-        <p>{uiText(idle ? en.fleet_lead_paid_before : run.phase === 'interrupted' ? en.fleet_lead_unfinished : en.fleet_lead_unfinished_plan)}</p>
+        <p>{uiText(idle ? en.fleet_lead_paid_before : list.some(item => item.kind === 'plan') ? en.fleet_lead_unfinished_plan : run.phase === 'interrupted' ? en.fleet_lead_unfinished : en.fleet_lead_unfinished_retry)}</p>
         <ul>{list.map(({ paid, ...item }, index) => <li key={index}>{uiText(costKinds[item.kind])}{item.task ? ' · ' + uiText(en.task_724742, item.task) : ''} · {presets[item.provider].label} · <bdi>{modelName(item)}</bdi>
           {paid && ' · ' + (paid.micros ? uiText(en.fleet_lead_paid_amount, leadSpentUp(paid.micros)) + (paid.unknown ? ' · ' + uiText(en.fleet_lead_cost_open) : '') : uiText(en.fleet_lead_paid_unknown))}</li>)}</ul>
       </div>)}

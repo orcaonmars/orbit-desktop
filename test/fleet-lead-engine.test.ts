@@ -34,7 +34,7 @@ import { markStep } from '../src/main/fleet/monitor';
 import type { CheckRunner } from '../src/main/fleet/lead-check';
 import { noteOllama } from '../src/main/ollama-cloud';
 import { leadFacts, type LeadFacts } from '../src/main/fleet/lead-models';
-import { leadRef } from '../src/main/fleet/lead-git';
+import { earlierChange, leadRef } from '../src/main/fleet/lead-git';
 import { Workspace } from '../src/main/workspace';
 import { LeadEngine, parseSaved, type LeadMessage, type LeadReply } from '../src/main/fleet/lead-engine';
 import { HttpStatusError } from '../src/main/provider';
@@ -3600,6 +3600,55 @@ it('goes on after Stop, and plans again when no plan was approved yet', async ()
   expect(states(env)).toEqual(['done', 'done']);
 }, 120_000);
 
+it('keeps asking about a cut-off paid request after Stop, so a phone canâ€™t send it again that way', async () => {
+  let calls = 0;
+  const env = await boot(async request => { await new Promise((_, reject) => request.signal.addEventListener('abort', () => reject(request.signal.reason))); }, messages => ({ text: isPlan(messages) ? apart : accept, costMicros: 1_000 }), 'openai');
+  await env.engine.start(input({ provider: 'openai', model: 'gpt-5-mini', capUsd: 1 }));
+  await phase(env, 'plan-review');
+  await env.engine.approve(env.run().revision, 'owner');
+  await until(() => states(env).every(state => state === 'running'));
+  let cut = '';
+  await until(async () => { cut = await readFile(saveFile(), 'utf8'); return JSON.parse(cut).run.sent?.length === 2; });
+  await quit(env);
+  await writeFile(saveFile(), cut);
+
+  const work: Work = async request => { calls++; await write(request, 'new.md', 'x\n'); };
+  const reply: Ask = () => ({ text: accept, costMicros: 1_000 });
+  let next = await boot(work, reply, 'openai');
+  await expect(next.engine.resume('phone')).rejects.toThrow(/billed a second time/);
+  await next.engine.stop('phone');
+  for (let restart = 0; restart < 2; restart++) {
+    if (restart) { await quit(next); next = await boot(work, reply, 'openai'); }
+    expect(next.run()).toMatchObject({ phase: 'stopped', canRetry: true });
+    expect(next.run().unfinished!.map(item => [item.kind, item.task]).sort()).toEqual([['work', 1], ['work', 2]]);
+    await expect(next.engine.retry(undefined, 'phone')).rejects.toThrow(/billed a second time.*on the PC/);
+    await expect(next.engine.retry(undefined, 'phone', true)).rejects.toThrow(/billed a second time/);
+    await expect(next.engine.retry(undefined, 'owner')).rejects.toThrow(/billed a second time/);
+  }
+  expect(calls).toBe(0);
+  await next.engine.retry(undefined, 'owner', true);
+  await phase(next, 'ready');
+  expect(calls).toBe(2);
+  expect(next.run()).not.toHaveProperty('unfinished');
+  expect(next.run().spentMicros).toBe(counted(next));
+}, 120_000);
+
+it.each([['phone', false], ['owner', true]] as const)('tries a stopped run again for the %s with Full autonomy %s', async (by, full) => {
+  let hang = true;
+  const env = await boot(async request => {
+    if (hang) await new Promise(done => request.signal?.addEventListener('abort', done, { once: true }));
+    await write(request, 'new.md', 'x\n');
+  }, messages => ({ text: isPlan(messages) ? apart : accept }));
+  await env.engine.setFull(true, true);
+  await env.engine.start(input());
+  await until(() => states(env).includes('running'));
+  await env.engine.stop('owner');
+  hang = false;
+  await env.engine.retry(undefined, by);
+  expect(Boolean(env.run().full)).toBe(full);
+  await until(() => ['ready', 'applied'].includes(env.run().phase));
+}, 120_000);
+
 it('leaves trying again to the PC when Orbit closed during a paid plan', async () => {
   const env = await boot(async () => undefined, () => new Promise(() => {}), 'openai');
   await env.engine.start(input({ provider: 'openai', model: 'gpt-5-mini' }));
@@ -3611,7 +3660,8 @@ it('leaves trying again to the PC when Orbit closed during a paid plan', async (
   const next = await boot(async () => undefined, () => ({ text: apart, costMicros: 10 }), 'openai');
   expect(next.run()).toMatchObject({ phase: 'stopped', canRetry: true, unfinished: [{ kind: 'plan' }] });
   await expect(next.engine.retry(undefined, 'phone')).rejects.toThrow(/billed a second time/);
-  await next.engine.retry(undefined, 'owner');
+  await expect(next.engine.retry(undefined, 'owner')).rejects.toThrow(/billed a second time/);
+  await next.engine.retry(undefined, 'owner', true);
   await phase(next, 'plan-review');
   expect(next.asked).toHaveLength(1);
 });
@@ -3629,10 +3679,11 @@ async function clashing(work: Work = async request => write(request, 'notes.md',
 }
 
 it('has a worker redo only the files the owner changed too, on top of the ownerâ€™s version', async () => {
-  const goals: string[] = [];
+  const goals: string[] = [], given: (string | undefined)[] = [];
   let seen = '';
   const env = await clashing(async request => {
     goals.push(request.task.goal);
+    given.push(request.task.reference);
     const file = join(request.task.workspace!, 'notes.md'), before = await readFile(file, 'utf8');
     if (goals.length > 2) seen = before;
     await writeFile(file, before + request.task.title + '\n');
@@ -3643,7 +3694,12 @@ it('has a worker redo only the files the owner changed too, on top of the ownerâ
   await phase(env, 'ready');
   expect(goals).toHaveLength(3);
   expect(seen).toBe('owner line\n');
-  expect(goals[2]).toContain('+Add the receipt column');
+  expect(goals[2]).toContain('The earlier change comes with this task');
+  expect(goals[2]).not.toContain('too long');
+  expect([given[0], given[1]]).toEqual([undefined, undefined]);
+  expect(given[2]).toContain('+Add the receipt column');
+  // The reviewer compares the new work with it.
+  expect(env.asked.some(messages => messages[1].content.includes('comes with this task') && messages[1].content.includes('+Add the receipt column'))).toBe(true);
   expect(goals[2]).not.toContain('The owner checked it and wants a change');
   expect(env.run()).not.toHaveProperty('clash');
   expect(env.run()).toMatchObject({ commit: owner, branch, tasks: [{ state: 'done', paths: ['src/notes.md'] }, { state: 'done' }] });
@@ -3656,6 +3712,45 @@ it('has a worker redo only the files the owner changed too, on top of the ownerâ
   expect(await readFile(join(root, 'src', 'notes.md'), 'utf8')).toBe('owner line\nAdd the receipt column\n');
   expect(await readFile(join(root, 'test', 'notes.md'), 'utf8')).toContain('Cover the receipt column');
   expect(git('status', '--porcelain')).toBe('');
+}, 120_000);
+
+it('gives a worker much of a long earlier change, and names what was cut', async () => {
+  const requests: { goal: string; reference?: string }[] = [];
+  const long = Array.from({ length: 400 }, (_, line) => 'Receipt line ' + line).join('\n') + '\n';
+  const env = await clashing(async request => {
+    requests.push(request.task);
+    await write(request, 'notes.md', request.task.title + '\n' + (requests.length > 2 ? '' : long));
+  });
+  await env.engine.update('owner');
+  await phase(env, 'ready');
+  expect(requests[2].reference).toContain('+Receipt line 399');
+  expect(requests[2].goal).not.toContain('too long');
+
+  const from = env.run().commit, to = env.run().candidate!;
+  const whole = await earlierChange(root, from, to, ['src/notes.md', 'test/notes.md'], 100_000);
+  expect(whole.cut).toEqual([]);
+  expect(whole.text).toMatch(/src\/notes\.md[^]*test\/notes\.md/);
+  const some = await earlierChange(root, from, to, ['src/notes.md', 'test/notes.md'], 60);
+  expect(some.cut).toEqual(['src/notes.md', 'test/notes.md']);
+  expect(some.text).toContain('[Diff shortened]');
+}, 120_000);
+
+it('says what is missing when redoing a part is stopped, and redoes it on another try', async () => {
+  let hang = false;
+  const env = await clashing(async request => {
+    if (hang) await new Promise(done => request.signal?.addEventListener('abort', done, { once: true }));
+    await write(request, 'notes.md', request.task.title + '\n');
+  });
+  hang = true;
+  await env.engine.update('owner');
+  await until(() => states(env)[0] === 'running');
+  await env.engine.stop('owner');
+  expect(env.run()).toMatchObject({ phase: 'ready', canRetry: true, problem: expect.stringContaining('before task 1 was redone on your version') });
+  hang = false;
+  await env.engine.retry(undefined, 'owner');
+  await phase(env, 'ready');
+  expect(states(env)).toEqual(['done', 'done']);
+  expect(env.run().problem).toBeUndefined();
 }, 120_000);
 
 it('says which part is missing when redoing it fails, and redoes it on another try', async () => {
