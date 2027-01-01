@@ -586,7 +586,17 @@ export class FleetService {
     return this.#createTask(input, randomUUID());
   }
 
-  async #createTask(input: Parameters<FleetService['createTask']>[0], id: string): Promise<FleetTask> {
+  /**
+   * A task that Orbit starts for a pull request: always in a separate copy, from exactly this commit. Edits in the copy don't ask,
+   * and commands ask as in any other task. Nothing leaves the copy by itself. `reference` is text from GitHub, which the model gets as information.
+   */
+  async createPullTask(input: { folder: string; start: string; title: string; goal: string; reference: string; provider: unknown; model: unknown; spendCapUsd?: number }): Promise<FleetTask> {
+    if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(input.start)) throw new Error('Choose a commit to start from.');
+    const { folder, start, reference, ...rest } = input, { directory } = await Workspace.open(folder);
+    return this.#createTask({ ...rest, workspace: directory, confirmedWorkspace: directory, autonomy: 'auto', separate: true }, randomUUID(), { start, reference });
+  }
+
+  async #createTask(input: Parameters<FleetService['createTask']>[0], id: string, pull?: { start: string; reference: string }): Promise<FleetTask> {
     if (typeof input.goal !== 'string') throw new Error('Describe the goal before starting the task.');
     const readPage = pageProposal(input);
     if (readPage && !this.#pageReader()) throw new Error('Turn on web pages in Settings first.');
@@ -608,7 +618,7 @@ export class FleetService {
     let copy: Awaited<ReturnType<typeof createWorktree>> | undefined;
     if (workspace && input.separate === true) {
       const title = typeof input.title === 'string' && input.title.trim() ? input.title : input.goal.trim().split('\n')[0];
-      copy = await createWorktree(workspace.directory, this.#userData, id, title);
+      copy = await createWorktree(workspace.directory, this.#userData, id, title, undefined, pull?.start);
       try { workspace = await Workspace.open(copy.directory); } catch (error) {
         await finishWorktree(copy.worktree, title, 'discard').catch(this.#onError);
         throw error;
@@ -621,6 +631,7 @@ export class FleetService {
       ...(agent ? { agent } : {}),
       model,
       autonomy: workspace ? autonomyOf(input.autonomy) : 'review',
+      ...(pull ? { reference: pull.reference } : {}),
       ...(readPage ? { readPage } : {}),
       ...(input.browse === 'ask' || input.browse === 'allow' ? { browse: input.browse } : {}),
       ...(workspace ? { workspace: workspace.directory, workspaceId: workspace.id } : {}),

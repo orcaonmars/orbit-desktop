@@ -375,6 +375,17 @@ Each open pull request shows its checks, conflicts and reviews. Then choose:
 
 Both ask you in a prompt on the PC that names the commit. Your yes is for that commit only: if someone pushes another one, Orbit stops and says so. It also stops when a check fails, when no check starts within 10 minutes, and when a review or a rule of the repository is in the way. After a restart, choose **Continue** to go on.
 
+#### Fix failed checks
+
+Open **Fix failed checks** under a pull request, choose a model and how many attempts it gets (3 at first, 5 at most), then **Start the fix**. Orbit reads the end of the failed GitHub Actions logs and starts a Fleet task in a separate copy of the pull request's newest commit. Edits in that copy don't ask. Commands do, under **Tasks**.
+
+When the task is done, choose **Review changes**. You see every changed file, and which of them decide what the checks do or may hold keys. Then choose:
+
+- **Push to GitHub…** to add the fix to the pull request's branch as one commit, after a prompt. Orbit waits for the checks again and starts the next attempt if they still fail.
+- **Ask for a change** to send it back with a note. Nothing is pushed.
+
+Orbit stops when the checks pass, when the attempts run out, or when someone else pushes to the branch. It doesn't merge here. Pull requests from someone else's fork can't be fixed this way, and checks that run outside GitHub Actions have no log Orbit can read.
+
 Orbit never forces a push, never uses admin rights to get past a check or a rule, and never deletes a branch. If your repository deletes merged branches itself, the prompt says so.
 
 ### One goal in several projects

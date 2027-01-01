@@ -236,7 +236,7 @@ function PlanDecision({ run, act, busy }: { run: LeadRunView; act: Act; busy: bo
 }
 
 /** So a passed check isn't read as proof from outside the run. */
-function CheckTouched({ files }: { files?: string[] }) {
+export function CheckTouched({ files }: { files?: string[] }) {
   if (!files?.length) return null;
   return <div className="fleet-warning"><p>{uiText(en.fleet_lead_checks_touched)}</p><ul>{files.map(path => <li key={path}><code>{plain(path)}</code></li>)}</ul></div>;
 }
@@ -389,7 +389,7 @@ function LineComment({ path, at, open, close, act, busy }: { path: string; at?: 
 }
 
 /** Changed files whose text can't be shown here. */
-function Hidden({ files }: { files: LeadApplyReview['files'] }) {
+export function Hidden({ files }: { files: LeadApplyReview['files'] }) {
   const hidden = files.filter(file => !file.change);
   return hidden.length > 0 && <div className="fleet-warning"><p>{uiText(en.fleet_lead_no_preview)}</p><ul>{hidden.map(file => <li key={file.path}><code>{file.path}</code></li>)}</ul></div>;
 }

@@ -1,6 +1,7 @@
 import { ask, type Owner, type Show } from '../fleet/lead-apply-dialog';
 import { shortName, type ProjectRepos } from '../fleet/github';
 import { nativeText } from '../native-text';
+import type { PushReview } from '../../github-work';
 import type { MergeQuestion } from './work';
 
 /** Once for each project, before Orbit works with its pull requests. */
@@ -19,4 +20,16 @@ export function mergeDialog<T extends Owner>(getWindow: () => T | undefined, sho
       + (wait ? nativeText('Orbit stops if anyone adds another commit or a check fails.') + '\n' : '')
       + (deletes ? nativeText('This repository deletes the branch after merging.') + '\n' : ''),
     nativeText(wait ? 'Merge when checks pass' : 'Merge'));
+}
+
+const some = (list: string[]) => list.slice(0, 5).join(', ') + (list.length > 5 ? '…' : '');
+
+/** The last step before a fix is added to somebody's pull request. */
+export function pushDialog<T extends Owner>(getWindow: () => T | undefined, show: Show<T>) {
+  return async ({ repo, number, title, branch, from, commit, files, touched, secrets }: PushReview) => ask(getWindow, show, nativeText('Push a fix'),
+    nativeText('Add this fix to pull request #{0}?', String(number)),
+    title + '\n' + repo + ', ' + branch + '\n\n' + nativeText('Changed files: {0}', String(files.length)) + '\n' + files.slice(0, 8).map(file => file.path).join('\n') + (files.length > 8 ? '\n…' : '') + '\n'
+      + (touched.length ? '\n' + nativeText('These files decide what the checks do: {0}', some(touched)) + '\n' : '')
+      + (secrets.length ? '\n' + nativeText('These files may hold keys or passwords: {0}', some(secrets)) + '\n' : '')
+      + '\n' + from.slice(0, 12) + ' → ' + commit.slice(0, 12), nativeText('Push to GitHub'));
 }

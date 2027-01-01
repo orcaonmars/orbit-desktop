@@ -149,7 +149,7 @@ import type { Attachment, PhoneStatus } from '../shared';
 import { decodeChatBackup, encodeChatCode, decodePersona, decodePrompts, encodePersona, encodePrompts, mergeChats, phoneHealth, validatePrompt } from './phone';
 import { Notices, question, settleMs, threadNotice } from './notices';
 import { FleetService } from './fleet/service';
-import { enableDialog, mergeDialog } from './github/dialogs';
+import { enableDialog, mergeDialog, pushDialog } from './github/dialogs';
 import { GithubWorks } from './github/work';
 import { agentDialog, environmentDialog, leadApplyDialog, leadPullDialog, leadUndoDialog } from './fleet/lead-apply-dialog';
 import { fleetFixture } from './fleet/fixture';
@@ -3434,6 +3434,10 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     onPc();
     return requireGithub().merge(folder, (choice ?? {}) as Parameters<GithubWorks['merge']>[1], mergeDialog(() => window, (owner, options) => dialog.showMessageBox(owner, options)));
   });
+  channel('githubFix', (folder, choice) => { onPc(); return requireGithub().fix(folder, (choice ?? {}) as Parameters<GithubWorks['fix']>[1]); });
+  channel('githubReview', id => { onPc(); return requireGithub().review(id); });
+  channel('githubAllow', (id, commit) => { onPc(); return requireGithub().allow(id, commit, pushDialog(() => window, (owner, options) => dialog.showMessageBox(owner, options))); });
+  channel('githubSendBack', (id, commit, note) => { onPc(); return requireGithub().sendBack(id, commit, note); });
   channel('githubResume', id => { onPc(); return requireGithub().resume(id); });
   channel('githubCancel', id => { onPc(); return requireGithub().cancel(id); });
   channel('fleetLeadForgetScores', () => { onPc(); return requireFleet().lead.forgetScores(); });
@@ -4629,7 +4633,11 @@ async function ready() {
       await openWebPage(url);
     },
   }));
-  github = new GithubWorks({ directory: app.getPath('userData'), onError: () => diagnostics?.record('fleet-failed'),
+  const tasks = fleet;
+  github = new GithubWorks({ directory: app.getPath('userData'),
+    workers: { start: async input => (await tasks.createPullTask(input)).id, task: id => tasks.snapshot().tasks.find(task => task.id === id),
+      resume: id => tasks.control(id, 'resume'), stop: id => tasks.control(id, 'stop'), end: id => tasks.finishCopy(id, 'discard') },
+    onError: () => diagnostics?.record('fleet-failed'),
     allowed: scope => { if (trustOf(state.folderTrust, scope) === 'read-only') throw new Error('This folder is read-only in Orbit. Change that on the PC first.'); } });
   if (!fixtureMode) await github.load();
   if (fixtureMode) fleet.useFixture(fleetFixture(Date.now()));

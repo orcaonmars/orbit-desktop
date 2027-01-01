@@ -7,6 +7,10 @@ export const githubLimits = {
   settleMs: 5 * 60_000,
   /** Reads that fail in a row before the work stops. */
   failures: 10,
+  attempts: 5, defaultAttempts: 3, note: 2000,
+  /** How much of the logs of failed checks a model gets. */
+  logs: 15_000, failedChecks: 6,
+  reviewFiles: 300,
 } as const;
 
 export type CheckState = 'passed' | 'failed' | 'running' | 'none';
@@ -33,14 +37,46 @@ export interface PullList {
   deletes?: true;
 }
 
-export type WorkKind = 'merge';
-export type WorkStep = 'waiting' | 'checks' | 'merging' | 'merged';
-export interface WorkItem { number: number; title: string; url: string; branch: string; base: string; head: string; step: WorkStep }
-export type WorkState = 'working' | 'stopped' | 'done';
-export const workEvents = ['started', 'continued', 'merged', 'stopped'] as const;
+/** `fix` ends once the checks pass. It never merges. */
+export const workKinds = ['merge', 'fix'] as const;
+export type WorkKind = (typeof workKinds)[number];
+/** `fixing`: a Fleet task works in a separate copy. `review`: its result waits for the owner. */
+export const workSteps = ['waiting', 'checks', 'fixing', 'review', 'pushing', 'merging', 'merged', 'passed'] as const;
+export type WorkStep = (typeof workSteps)[number];
+export interface WorkItem {
+  number: number; title: string; url: string; branch: string; base: string;
+  /** The commit this work is about. Only Orbit's own reviewed push moves it. */
+  head: string;
+  step: WorkStep;
+  /** Fixes started for its checks. */
+  attempt?: number;
+  /** The Fleet task that works on it, and the commit its copy started from. */
+  task?: string; start?: string;
+  /** The finished fix, not pushed yet. */
+  commit?: string;
+  /** What GitHub may still show right after a push. */
+  previous?: string;
+  /** How many checks there were before the push. */
+  expected?: number;
+}
+export interface WorkModel { provider: import('./shared').ProviderKind | 'any'; model: string; spendCapUsd?: number }
+export type WorkState = 'working' | 'review' | 'stopped' | 'done';
+export const workEvents = ['started', 'continued', 'merged', 'stopped', 'fix-started', 'fix-ready', 'fix-allowed', 'fix-returned', 'pushed', 'passed'] as const;
+
+/** What a push would add to a pull request. */
+export interface PushReview {
+  work: string; number: number; title: string; repo: string; branch: string; from: string; commit: string;
+  files: { path: string; change?: import('./shared').WorkspaceChange }[];
+  /** Files that decide what the checks do, such as tests and workflows. */
+  touched: string[];
+  /** Files that may hold keys. */
+  secrets: string[];
+}
 export interface WorkEvent { at: number; number?: number; kind: (typeof workEvents)[number]; detail?: string }
 export interface GithubWork {
-  id: string; kind: WorkKind; folder: string; repo: string; method: MergeMethod;
+  id: string; kind: WorkKind; folder: string; repo: string; method?: MergeMethod;
+  /** Who fixes failed checks, and how often. */
+  use?: WorkModel; attempts?: number;
   state: WorkState; items: WorkItem[];
   /** The pull request it is at, as a place in `items`. */
   at: number;
@@ -81,6 +117,21 @@ export const githubIssues = {
   checks_none: 'No checks started on pull request #{0}.',
   checks_slow: 'Checks on pull request #{0} took longer than {1} hours.',
   refused: 'GitHub didn’t merge pull request #{0}. {1}',
+  no_failure: 'No check has failed on pull request #{0}.',
+  fork: 'Pull request #{0} comes from a repository this project doesn’t push to, so Orbit can’t change it.',
+  attempts: 'Choose between 1 and {0} attempts.',
+  model: 'Choose a provider and a model first.',
+  no_log: 'GitHub gave no log for the failed checks of pull request #{0}.',
+  fix_stopped: 'The task for pull request #{0} ended without finishing. Look at it under Tasks.',
+  fix_gone: 'The task for pull request #{0} or its copy is gone.',
+  fix_empty: 'The task for pull request #{0} changed no files.',
+  fix_large: 'The result for pull request #{0} changes more than {1} files.',
+  fix_link: 'The result for pull request #{0} holds a link that leads out of its copy: {1}',
+  fix_limit: 'The checks of pull request #{0} still fail after {1} attempts: {2}',
+  review_gone: 'Open the review again. Something changed in the meantime.',
+  note: 'Write what should change, in up to {0} characters.',
+  push_refused: 'GitHub didn’t take the fix for pull request #{0}. {1}',
+  push_unknown: 'Orbit couldn’t confirm whether the fix for pull request #{0} reached GitHub.',
   restarted: 'Orbit was closed while it worked on this.',
   offline: 'Orbit couldn’t reach GitHub several times in a row. {0}',
   gh_missing: 'Install GitHub’s own program, gh, from cli.github.com. Then sign in with “gh auth login” in a terminal.',
