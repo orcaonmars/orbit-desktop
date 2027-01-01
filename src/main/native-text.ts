@@ -64,6 +64,7 @@ export const chinese = new Map<string, string>([
   ['Drive can’t use the character “{0}”. Use letters, numbers and simple punctuation.', 'Drive 不能使用字符“{0}”。请使用字母、数字和简单标点。'],
   ['Drive stopped at the {0}-minute limit.', '已达到 {0} 分钟的时限，Drive 已停止。'],
   ['Drive stopped. The window did not confirm the requested result.', 'Drive 已停止。当前窗口未显示任务已完成。'],
+  ['Drive stopped rather than repeat an already completed command.', '为避免重复执行已完成的指令，Drive 已停止。'],
   ['Drive stopped. Repeated attempts ran without visible progress.', 'Drive 已停止。多次尝试后，窗口仍没有可见进展。'],
   ['Done before that', '此前已完成'],
   ['Step {0}, {1} min left', '第 {0} 步，剩余 {1} 分钟'],

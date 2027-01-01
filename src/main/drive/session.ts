@@ -12,7 +12,7 @@ import { reviewFullAuto } from './full-auto';
 import { review, reviewSemantic } from './gate';
 import { decisionFloor, stricterLevel } from './decision-review';
 import { guideTargets, planGuide } from './guide';
-import { fastAction } from './fast';
+import { fastAction, fastStep, remainingChain, sameReceipt } from './fast';
 import { checkRequest, describe, driveLimits, plan, planSteps, type Action, type Completed, type KeyReader, type Step } from './planner';
 import { consequence } from './consequence';
 import { DriveLog, type DriveRecord } from './log';
@@ -465,7 +465,12 @@ export class DriveSession {
             }
             if (mode === 'semantic' && action.op !== 'click' && action.op !== 'done')
               return end('stopped', 'Pointer-free can only use a named navigation button or tab. No input sent.');
-            if (action.op === 'type' && !goal.includes(action.text)) throw new Error();
+            const residual = remainingChain(goal, completed);
+            const direct = fastStep(goal, reading, completed);
+            const instant = direct && describe(direct.action) === describe(action);
+            if (!instant && residual?.prefix.some(step => sameReceipt(step, action, reading)))
+              return stoppedWithReceipt(nativeText('Drive stopped rather than repeat an already completed command.'));
+            if (action.op === 'type' && !(residual?.goal ?? goal).includes(action.text)) throw new Error();
             // Orbit's own rules decide what a step needs. Neither the request, the screen nor a model can lower it, and
             // after a pause every remaining step waits for F8.
             const step = mode === 'semantic' && action.op !== 'done' ? reviewSemantic(reading, action)
@@ -497,7 +502,6 @@ export class DriveSession {
               if (!first && vision && !reading.change) break;
               return stoppedWithReceipt(nativeText('Drive stopped. Repeated attempts ran without visible progress.'));
             }
-            const direct = !completed.length && fastAction(goal, reading, []);
             question = consequence(action, reading);
             const model = process.env.ORBIT_DRIVE_REVIEW_MODEL;
             const reviewed = model ? stricterLevel(step.level, await untilStop(decisionFloor(reading, action, step.level, stepSignal, model), stepSignal)) : step.level;
@@ -528,14 +532,15 @@ export class DriveSession {
             stale = 0;
             timer.native(receipt);
             stall.accepted(fingerprint);
-            directReceipt = !!direct && describe(direct) === describe(action);
+            directReceipt = instant === true && direct.last;
             const used = 'id' in action ? reading.controls.find(item => item.id === action.id) : undefined;
-            unread = { step: { ...action, ...(used && { control: used.label, kind: used.kind }) }, before: reading };
+            unread = { step: { ...action, ...(used && { control: used.label, kind: used.kind }), ...(instant && { instant: direct.part }) }, before: reading };
             completed.push(unread.step);
             log.add(action, reading, picture, false);
             done.push(label);
             if (mode === 'semantic') return end('finished', 'Used one control without moving the pointer' + steps());
             await timer.measure('settle', () => sleep(250, stepSignal));
+            if (instant) break; // Each deterministic part must use a new reading, not the rest of a batched plan.
           }
         } catch (error) {
           if (!waiting || signal.aborted) throw error;

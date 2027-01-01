@@ -32,7 +32,7 @@ it('turns a request that names one visible control into a step without asking a 
 
 it('leaves anything unclear to the planner', () => {
   for (const goal of ['click Downloads', 'click button', 'click Search', 'click Forward', 'open Downloads and then Home',
-    'type budget', 'type "a\\nb"', 'press Enter', 'scroll sideways'])
+    'type budget', 'type "a\\nb"', 'press Enter', 'press Return', 'scroll sideways'])
     expect(fastAction(goal, explorer, []), goal).toBeUndefined();
 });
 

@@ -14,7 +14,7 @@ const reading: Reading = { app: 'Calculator', exe: 'CalculatorApp.exe', controls
   { id: 1, kind: 'button', label: 'One', focused: false, x: 0, y: 0, width: 20, height: 20 },
 ] };
 const click = { op: 'click' as const, id: 1 };
-const atCap: Action[] = Array(50).fill(click);
+const atCap: Action[] = Array(50).fill({ ...click, control: 'One', kind: 'button' });
 const planners = [
   { name: 'plan', ask: plan },
   { name: 'planSteps', ask: async (...args: Parameters<typeof plan>) => (await planSteps(...args).next()).value },
