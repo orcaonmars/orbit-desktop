@@ -1,4 +1,4 @@
-import type { ChatExportFailure, Connection, HistoryImportFailure, LibraryFileImportFailure, LibraryImportFailure } from '../shared';
+import type { ChatExportFailure, Connection, HistoryImportFailure, LibraryFileImportFailure, LibraryImportFailure, SetupFailure } from '../shared';
 import type * as en from './locales/en';
 export type Language = 'en' | 'zh-CN';
 export type LanguageChoice = 'system' | Language;
@@ -40,7 +40,19 @@ let choice = readChoice();
 let language: Language = 'en';
 export const languageChoice = () => choice;
 export const interfaceLanguage = () => language;
-export const dateLocale = () => language === 'zh-CN' ? 'zh-CN' : 'en-GB';
+/** English dates read the way this PC's own English does. Another system language would mix two languages in one line. */
+export const dateLocale = () => {
+  if (language === 'zh-CN') return 'zh-CN';
+  const system = rendererLanguage();
+  return system && /^en(?:-[a-z0-9]+)*$/i.test(system) ? system : 'en-US';
+};
+/** How a list of things reads in a sentence. The texts of the app leave out the comma before "and", whatever the dates look like. */
+export const listLocale = () => language === 'zh-CN' ? 'zh-CN' : 'en-GB';
+/** "09:05" on a 24-hour clock and "9:05 AM" on a 12-hour one. */
+export function clockTime(date: Date): string {
+  const hour12 = new Intl.DateTimeFormat(dateLocale(), { hour: 'numeric' }).resolvedOptions().hour12;
+  return date.toLocaleTimeString(dateLocale(), { hour: hour12 ? 'numeric' : '2-digit', minute: '2-digit' });
+}
 export const localeVersion = () => version;
 export function subscribeLocale(listener: () => void) {
   listeners.add(listener);
@@ -58,7 +70,7 @@ async function resolveLanguage(): Promise<void> {
   language = target;
   if (typeof document !== 'undefined') document.documentElement.lang = target;
   // Native menus and dialogs follow the same language. Older or test bridges may not offer it.
-  if (typeof window !== 'undefined') void window.orbit?.setInterfaceLanguage?.(target)?.catch(() => {});
+  if (typeof window !== 'undefined') void window.orbit?.setInterfaceLanguage?.(target, choice)?.catch(() => {});
   version++;
   listeners.forEach(listener => listener());
 }
@@ -76,6 +88,7 @@ export async function startLocale(): Promise<void> {
     choice = readChoice();
     void resolveLanguage().catch(() => {});
   });
+  window.orbit?.onChooseLanguage?.(next => { void chooseLanguage(next).catch(() => {}); });
   window.addEventListener('languagechange', () => { void resolveLanguage().catch(() => {}); });
   await resolveLanguage();
 }
@@ -96,6 +109,12 @@ export function message(english: English, ...args: readonly unknown[]): string {
 /** Match only our completed error templates; unknown provider diagnostics stay verbatim. */
 export function translatedIssue(original: string, provider = 'the model server'): string {
   return language === 'zh-CN' ? chinese?.localizeIssue(original, provider, interpolate) ?? original : original;
+}
+
+/** A failed setup step, model test or phone setting. What a model server said itself stays as it is. */
+export function translatedSetupIssue({ error, errorKey, errorArgs }: Omit<SetupFailure, 'ok'>, provider?: string): string {
+  const chosen = language === 'zh-CN' && errorKey ? chinese?.localizeSetupIssue(errorKey) : undefined;
+  return chosen ? interpolate(chosen, errorArgs ?? []) : translatedIssue(error, provider);
 }
 
 /** Only this picker receives history import keys. Keep older or unknown replies readable verbatim. */

@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { message as uiText } from './locale';
+import { message as uiText, translatedSetupIssue } from './locale';
 import { useEffect, useRef, useState } from 'react';
 import type { CodexStatus } from '../shared';
 
@@ -27,7 +27,7 @@ export function CodexSignIn({ onReady, disabled }: { onReady?: (ready: boolean) 
     try {
       const result = await (login ? window.orbit.codexLogin() : window.orbit.codexStatus());
       if (id !== revision.current) return;
-      if (!result.ok) { setError(result.error); setStatus('unknown'); return; }
+      if (!result.ok) { setError(translatedSetupIssue(result)); setStatus('unknown'); return; }
       setStatus(result.value);
       ready.current?.(result.value === 'signed-in');
     } catch {

@@ -303,7 +303,7 @@ it('keeps the original deadline while waiting to resume', async () => {
     const pending = run();
     await vi.advanceTimersByTimeAsync(1);
     expect(views.at(-1)?.state).toBe('paused');
-    await vi.advanceTimersByTimeAsync(29 * 60_000);
+    await vi.advanceTimersByTimeAsync(9 * 60_000);
     expect(views.at(-1)?.state).toBe('paused');
     await vi.advanceTimersByTimeAsync(60_000);
     expect(await pending).toContain('stopped');

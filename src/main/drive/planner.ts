@@ -18,9 +18,9 @@ export type Action =
 /** A step as a planner hands it over. `ask` means its service wants a person to confirm it, which can only make Drive stricter. */
 export type Step = Action & { ask?: true };
 
-/** One session: at most 50 accepted steps or 30 minutes, including pauses. A model may plan up to 6 steps at once.
+/** One session: at most 50 accepted steps or 10 minutes, including pauses. A model may plan up to 6 steps at once.
  * One step types up to 1,000 characters, and a request has room for them. The same numbers are in Hands.cs and Pipe.cs. */
-export const driveLimits = { controls: 150, steps: 50, minutes: 30, lines: 6, countdown: 4, text: 1000, line: 1100, goal: 1200 } as const;
+export const driveLimits = { controls: 150, steps: 50, minutes: 10, lines: 6, countdown: 4, text: 1000, line: 1100, goal: 1200 } as const;
 export const driveKeys = ['Left', 'Right', 'Up', 'Down', 'Home', 'End', 'PageUp', 'PageDown', 'Tab', 'Enter'] as const;
 export type DriveKey = typeof driveKeys[number];
 /** Shortcuts that only change what a window shows. The person asks for them in so many words. A model can't. */
@@ -64,6 +64,11 @@ function checkTyped(value: string) {
   wrongCharacter(value, typeable);
   if (!/[a-z0-9]/i.test(value)) throw refused();
   checkWords(value, programs, value);
+  // Permit a few unambiguous prose constructions, not an instruction to run software or access the clipboard.
+  // The helper applies the same grammar before showing any prompt.
+  const rest = value.replace(/\b(?:(?:I|we|they|you) run|(?:paste|install|download) (?:nothing|none)|paste (?:it|this|that) (?:here|there))\b/gi, ' ');
+  const blocked = command.exec(rest)?.[0];
+  if (blocked) throw new Error(nativeText('Drive can’t type “{0}”.', blocked));
   return value;
 }
 
@@ -182,6 +187,7 @@ function checkedSteps(chosen: readonly Step[], request: string, reading: Reading
 async function prepare(lines: number, [connection, readKey, goal, reading, completed, signal, , notes = []]: PlanRequest) {
   signal.throwIfAborted();
   const request = checkGoal(goal, driveLimits.goal);
+  if (completed.length >= driveLimits.steps) throw refused();
   // A request that names one visible control, a scroll or quoted text needs no model.
   const fast = fastAction(request, reading, completed);
   if (fast) return fast;

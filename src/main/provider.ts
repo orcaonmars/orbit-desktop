@@ -1,7 +1,7 @@
 import { checkReplySize, ReplyTooLong, responseReader } from './response-reader';
 import { relayCache } from '../relay';
 import { cacheBody, readCachedAnswer } from './relay-cache';
-import { relayReason, type RelayReason } from './relay-policy';
+import { relayReason, switchReason, type RelayReason } from './relay-policy';
 import { streamCodex } from './codex-provider';
 import { attachmentContent, type UploadReader } from './attachment-turns';
 import { ThinkingSplitter, type ReplyChunk } from './thinking';
@@ -12,7 +12,7 @@ import { UsageMeter } from './usage-meter';
 import type { ReplyUsage } from '../shared';
 import type { ChatBody } from './fleet/reply-limit';
 import { addSource, reportSources, type ReportSources } from './search-sources';
-import { presets, requiresWebSearch, webSearchProblem, maxDraftUploads, type Attachment, type Connection, type LocalProviderKind, type Message, type ProviderKind, type ToolCall } from '../shared';
+import { isLocalProvider, presets, requiresWebSearch, webSearchProblem, maxDraftUploads, type Attachment, type Connection, type LocalProviderKind, type Message, type ProviderKind, type ToolCall } from '../shared';
 import { noteOllama, passedOn, runsElsewhere } from './ollama-cloud';
 import { photoModel, strictPhotoNotes } from '../photo-models';
 
@@ -86,7 +86,9 @@ async function request(connection: Connection, suffix: string, key: string | und
 /** A failed provider response that keeps its HTTP status, so the key pool can schedule around it. */
 export class HttpStatusError extends Error {
   constructor(message: string, readonly status: number, readonly retryAfter: string | null = null,
-    readonly relay?: RelayReason, readonly interrupted = false) {
+    readonly relay?: RelayReason, readonly interrupted = false,
+    /** The broader reason that only an automatic order acts on. */
+    readonly automatic?: RelayReason) {
     super(message);
   }
 }
@@ -206,7 +208,8 @@ async function requestAt(url: string, key: string | undefined, signal: AbortSign
       const detail = await errorDetail(response, signal, relay);
       checkSignal(signal, connection.name);
       throw new HttpStatusError(providerError(connection.name, response.status, detail), response.status,
-        response.headers.get('retry-after'), relay && detail !== undefined ? relayReason(response.status, detail) : undefined);
+        response.headers.get('retry-after'), relay && detail !== undefined ? relayReason(response.status, detail) : undefined, false,
+        relay ? switchReason(response.status, detail ?? '') : undefined);
     }
     void response.body?.cancel().catch(() => undefined);
     if (response.status === 401) throw new Error('The server rejected the API key.');
@@ -284,9 +287,11 @@ export async function probeLocalModels(kind: LocalProviderKind, fetcher = fetch,
 
 export async function sendSetupTest(connection: Connection, key?: string): Promise<string> {
   if (!connection.model.trim()) throw new Error('Choose a model before running the test.');
+  // The first request to a local model also loads it into memory, which can take a minute.
+  const waitMs = isLocalProvider(connection.kind) ? 90_000 : 20_000;
   const result = await streamChat(connection, key, [{
     id: 'first-run-test', role: 'user', text: 'Say hello in one short sentence.',
-  }], AbortSignal.timeout(20_000), () => {});
+  }], AbortSignal.timeout(waitMs), () => {});
   const reply = result.content.trim();
   if (!reply) throw new Error('The model returned no text. Choose a chat model and try again.');
   return reply.slice(0, 400);
@@ -473,13 +478,16 @@ export function recipientOf({ kind, url, model }: Connection) {
   return runsElsewhere(kind, model) ? 'ollama.com (via ' + origin + ')' : origin;
 }
 
+/** A large model on this PC can write for a long time and costs nothing. A paired phone waits an hour for it too. */
+export const replyLimit = (kind: ProviderKind) => (isLocalProvider(kind) ? 60 : 15) * 60_000;
+
 export async function streamChat(connection: Connection, key: string | undefined, messages: Message[], signal: AbortSignal, onDelta: (text: string) => void, system?: string, tools?: ToolDefinition[], onThinking?: (text: string) => void, uploads?: UploadReader,
   wait?: { change: (waiting: boolean) => void; delayMs?: number; sources?: ReportSources; usage?: (value: ReplyUsage) => void; uncounted?: () => void; served?: (model: string | undefined) => void; relay?: boolean; noteLimit?: number; cache?: true;
     /** Sees the whole request just before it is sent. It adds the fields that limit the reply, or throws to send nothing. */
     limit?: (body: ChatBody) => Promise<object> }) {
   // A single turn is bounded even if the enclosing task has a much longer
   // budget. The caller's Stop, setup deadline or silent-reply watch can win first.
-  signal = AbortSignal.any([signal, AbortSignal.timeout(15 * 60_000)]);
+  signal = AbortSignal.any([signal, AbortSignal.timeout(replyLimit(connection.kind))]);
   checkSignal(signal, connection.name);
   // A reply stopped before its first word says nothing, and some services refuse an empty turn.
   const visible = messages.filter(message => message.status !== 'error' && !message.displayOnly

@@ -1,14 +1,26 @@
 # Install Orbit Desktop on Windows
 
-Orbit Desktop 0.3.0 is a Windows x64 app. The downloads are not signed yet, so Windows may warn before they run.
+Orbit Desktop 0.3.0 is a Windows x64 app. The downloads are not signed yet, so Windows may warn before they run. [What to choose then](#if-windows-warns).
 
 1. Get `Orbit-Setup-0.3.0-x64.exe` (per-user install) or `Orbit-Portable-0.3.0-x64.zip` (no install). Check the SHA-256 hash against `SHA256SUMS.txt` from the same download.
-2. To install, open the installer as your normal Windows user and choose **Yes** to install for your account. For no install, extract the ZIP to a folder you own, such as `Documents\Orbit`, and open `Orbit.exe` in it. On a managed PC, ask the administrator if Windows blocks the file.
+2. To install, open the installer as your normal Windows user and choose **Yes** to install for your account. For no install, extract the ZIP to a folder you own, such as `Documents\Orbit`, and open `Orbit.exe` in it. If Windows or an antivirus warns, [check the file first](docs/FAQ.md). On a managed PC, ask the administrator.
 3. Open **Orbit** from the Start menu, or `Orbit.exe` in the extracted folder. Choose your provider under **Model setup**, select a model, and run the test message. To use a local service, start LM Studio or Ollama first and load a model there.
 
 ![Model setup in the dark theme](docs/screenshots/dark/setup.png)
 
 4. The ZIP runs from its folder and needs no cache. A portable EXE that you build yourself with `npm run dist` instead prepares an app cache on first launch, under `%LOCALAPPDATA%\Orbit\portable`.
+
+## If Windows warns
+
+Windows warns about unsigned files that few people have downloaded. It shows the same warning for a changed copy, so check the file first.
+
+1. Download only from the [release page](https://github.com/orcaonmars/orbit-desktop/releases/latest).
+2. If Microsoft Edge holds the file back, open its menu (**…**) in the downloads list, choose **Keep**, then **Show more**, then **Keep anyway**.
+3. In PowerShell, run `Get-FileHash <file>` and compare the result with the line for that file in `SHA256SUMS.txt`. If they differ, delete the file.
+4. Open the file. If you see **Windows protected your PC**, choose **More info**, then **Run anyway**.
+5. Smart App Control has no exception for a single app. If it blocks the installer, use the portable ZIP. If it blocks that too, Orbit can't run on this PC until the downloads are signed.
+
+Keep your antivirus on. If it names a threat or removes the file, see [Antivirus or SmartScreen flagged Orbit](docs/FAQ.md).
 
 ## Uninstall
 
