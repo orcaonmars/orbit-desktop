@@ -138,18 +138,18 @@ choose it for that run. Password fields are blacked out; other text in the windo
 ## Settings agent
 
 This is off until you turn it on. A request goes to your current model as one message without tools, files, pages or earlier chats.
-It holds your words, a fixed list of settings with their values, and the names of your saved models. Your reply instruction, what models know about you, your app lists and your own blocked commands are among those values. Keys, parts of keys and server addresses
-are left out, and Orbit sends nothing if your words look like they hold a key.
+It holds your words, a fixed list of settings with their values, and the names of your saved models. Your reply instruction, your name, what models know about you, your app lists and your own blocked commands are among those values. Keys, parts of keys and server addresses
+are left out. Orbit refuses a request if the words or saved values look private, checks matching saved credentials, and discards an answer if those settings changed while waiting.
 
 - The model can only name settings on the list. One unknown setting or wrong value refuses the whole answer.
 - Its own switch and level, keys, trusted folders, the built-in blocked commands and pairing a phone aren't on the list.
-- Part of a saved text that looks like a key is hidden from the model, and an answer that would save the hidden version is refused.
+- Part of a saved text that looks like a key, a folder or an email address is hidden from the model, and an answer that would save the hidden version is refused.
 - Orbit works out the risk from the change itself. The highest risk of all parts counts, and high risk always asks.
 - Automatic switching, a new or higher daily amount, and models outside this PC always ask, at every level. The card says when Orbit will use a new order without asking.
   If that changes while the card waits, the answer no longer counts.
 - A request starts only in Orbit's focused main window. Chats, web pages, files, tools, workers and phones have no way to start one.
 - A paired phone can answer a waiting change only after you turn that on under Phone. It is off by default. The phone can't edit a change,
-  high risk needs a second yes. Full autonomy, phone access and removing a blocked command need a yes on the PC. If the phone can't show a change in full, it can only decline it.
+  high risk needs a second yes. Full autonomy, phone access, removing a blocked command and letting Drive into more apps need a yes on the PC. If the phone can't show a change in full, it can only decline it.
 - An answer from the phone counts only for the values and models it showed. The change log says when you approved on your phone.
 - An answer counts for one card, for ten minutes, and only while the settings still have the values it shows.
 - The change and its log entry are saved together or not at all.

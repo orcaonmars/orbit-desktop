@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import * as en from './locales/en';
 import { dateLocale, interfaceLanguage, message as uiText, type English } from './locale';
-import { agentLimits, autoLevels, settingChoices, settingKind, settingLongest, settingRange, type AgentModel, type AgentOutcome, type AutoLevel, type SettingChange, type SettingId, type SettingPlace, type SettingRisk,
+import { agentLimits, carriesMore, autoLevels, settingChoices, settingKind, settingLongest, settingRange, type AgentModel, type AgentOutcome, type AutoLevel, type SettingChange, type SettingId, type SettingPlace, type SettingRisk,
   type SettingsAgentStatus, type SettingsProposal, type SettingValue } from '../settings-agent';
 import type { Reply } from '../shared';
 import { maxRelayTargets, relayDailyUsd } from '../relay';
@@ -102,6 +102,7 @@ function reasons({ changes, alone }: SettingsProposal, models: readonly AgentMod
     if (setting === 'blockedCommands' && Array.isArray(before) && Array.isArray(after)) return before.some(item => !after.includes(item)) ? [uiText(en.settings_agent_wide_commands)] : [];
     if (setting === 'tasksAtOnce') return Number(after) > Number(before) ? [uiText(en.settings_agent_wide_tasks)] : [];
     if (setting === 'phonePort') return [uiText(en.settings_agent_wide_port)];
+    if (setting === 'relayCarry') return alone && carriesMore(before, after) ? [uiText(after === 'full' ? en.settings_agent_relay_all : en.settings_agent_relay_more)] : [];
     if (after !== true) return [];
     if (setting === 'autoContinue') return [uiText(en.settings_agent_wide_continue)];
     if (setting === 'checkUpdates') return [uiText(en.settings_agent_wide_updates)];
@@ -170,6 +171,12 @@ function EditValue({ id, value, models, change }: { id: SettingId; value: Settin
   return <><span>{nameOf(id)}</span>{Array.isArray(value) ? <OrderEditor id={id} value={value} models={models} change={change}/> : <p className="muted">{uiText(en.off)}</p>}</>;
 }
 
+/** Automatic switching that is being turned on without an amount can get one here. Models on this PC cost nothing. */
+function asksAmount(changes: readonly SettingChange[], values: Values) {
+  const now = (id: SettingId) => Object.hasOwn(values, id) ? values[id] : changes.find(item => item.setting === id)?.after;
+  return now('relayAuto') === true && now('relayPcOnly') !== true && !changes.some(item => item.setting === 'relayDailyUsd');
+}
+
 /** One proposal. The number keys work only while the focus is in it, and an edit comes back as a new card. */
 export function ProposalCard({ proposal, models, busy, decide, edit }: {
   proposal: SettingsProposal; models: readonly AgentModel[]; busy: boolean; decide: (approved: boolean) => void; edit: (values: Values) => void;
@@ -186,6 +193,7 @@ export function ProposalCard({ proposal, models, busy, decide, edit }: {
     {values ? <form className="settings-agent-edit" onSubmit={event => { event.preventDefault(); edit(values); }}>
       {changes.map(({ setting, after }) => <div key={setting}><EditValue id={setting} models={models}
         value={Object.hasOwn(values, setting) ? values[setting]! : after} change={value => setValues({ ...values, [setting]: value })}/></div>)}
+      {asksAmount(changes, values) && <div><EditValue id="relayDailyUsd" models={models} value={values.relayDailyUsd ?? null} change={value => setValues({ ...values, relayDailyUsd: value })}/></div>}
       <div className="form-actions"><button type="button" className="secondary" disabled={busy} onClick={() => setValues(undefined)}>{uiText(en.cancel)}</button>
         <button className="primary" disabled={busy}>{uiText(en.settings_agent_review_edit)}</button></div>
     </form> : <>
@@ -206,6 +214,7 @@ function outcomeText(outcome: AgentOutcome, status: SettingsAgentStatus) {
     const entry = status.log.find(item => item.id === outcome.entry);
     return entry && uiText(outcome.kind === 'undone' ? en.settings_agent_undone : entry.by === 'auto' ? en.settings_agent_applied_auto : en.settings_agent_applied, listed(entry.changes));
   }
+  if (outcome.kind === 'stuck') return uiText(en.settings_agent_stuck, outcome.settings.map(nameOf).join(', '));
   if (outcome.kind === 'declined') return uiText(en.settings_agent_declined);
   if (outcome.kind === 'same') return uiText(en.settings_agent_same);
   if (outcome.kind === 'none') return outcome.place ? uiText(en.settings_agent_none_place, uiText(places[outcome.place])) : uiText(en.settings_agent_none);

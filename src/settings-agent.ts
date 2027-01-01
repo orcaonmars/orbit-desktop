@@ -4,7 +4,7 @@ import { appList } from './app-list';
 import { fleetLimits } from './fleet-types';
 import { cleanPattern, patternLimits } from './never-run';
 import { codeSizes, fontsFor, sanitizeFontName, type FontPrefs } from './preferences';
-import { hideSecrets } from './private-text';
+import { hideSecrets, shareText } from './private-text';
 import { quickKeys, snipKeys } from './quick-ask';
 import { accentNames, defaultAccent, defaultContinuity, noticeSounds, presets, readingFontNames, stallChoices, themeNames, zoomLevels, type AppData, type Connection } from './shared';
 
@@ -129,6 +129,9 @@ export function relayAfter(data: AppData, asked: Partial<Record<RelaySetting, Se
 }
 /** One part of the saved relay. The main process writes them all at once. */
 const relayPart = (id: RelaySetting, rule: Omit<Rule, 'read' | 'write'>): Rule => ({ ...rule, read: data => relayValues(data.relay)[id], write: () => undefined });
+const carries = ['light', 'balanced', 'full'] as const satisfies readonly RelayCarry[];
+/** More of each chat goes to the next service. */
+export const carriesMore = (before: SettingValue, after: SettingValue) => carries.indexOf(after as RelayCarry) > carries.indexOf(before as RelayCarry);
 /** More freedom or more money asks. Without automatic switching there is nothing to allow. */
 const widens = (test: (before: SettingValue, after: SettingValue) => boolean): Rule['risk'] => (before, after, data, all) => switchesAlone(all, data) && test(before, after) ? 'high' : 'medium';
 
@@ -140,6 +143,8 @@ const choice = <T extends string | number>(about: string, choices: readonly T[],
 const sidebarDefault = 272;
 const continuity = (data: AppData) => data.continuity ?? defaultContinuity;
 const personal = (data: AppData) => data.personal ?? { name: '', about: '', reply: '' };
+/** Whether Drive could be used in an app that the first list left out. An empty list is the widest one. */
+const moreApps = (before: SettingValue, after: SettingValue) => list(before).length > 0 && (!list(after).length || without(list(after), list(before)).length > 0);
 const without = <T,>(all: readonly T[], some: readonly T[]) => all.filter(item => !some.includes(item));
 /** Kept outside the saved settings, so the main process has the real value. */
 const outside = (rule: Omit<Rule, 'read' | 'write'>): Rule => ({ ...rule, read: () => null, write: () => undefined });
@@ -186,7 +191,7 @@ const rules = {
   relayDailyUsd: relayPart('relayDailyUsd', { about: 'The most that replies after an automatic switch may cost per day. null means no models that can cost money. Needs relayAuto. Never make up an amount.', kind: 'amount',
     risk: widens((before, after) => typeof after === 'number' && !(typeof before === 'number' && before >= after)) }),
   relayPcOnly: relayPart('relayPcOnly', { about: 'Automatic switching only uses models on this PC. Needs relayAuto.', kind: 'toggle', risk: widens((before, after) => before === true && after === false) }),
-  relayCarry: relayPart('relayCarry', { about: 'How much of a chat goes to the next model of relay. light is a summary and the last 4 turns, balanced a summary and the last 10, full is everything.', kind: 'choice', choices: ['light', 'balanced', 'full'] satisfies RelayCarry[], risk: 'medium' }),
+  relayCarry: relayPart('relayCarry', { about: 'How much of a chat goes to the next model of relay. light is a summary and the last 4 turns, balanced a summary and the last 10, full is everything.', kind: 'choice', choices: carries, risk: widens(carriesMore) }),
   relayCache: relayPart('relayCache', { about: 'Ask Anthropic models in relay to cache the text they get. Can cost extra.', kind: 'toggle', risk: guarded }),
   autoContinue: { about: 'Let Orbit start a reply again that went silent, and go on when a task stopped early. Can use more of a paid model.', kind: 'toggle', read: data => continuity(data).autoContinue,
     write: (data, value: boolean) => { data.continuity = { ...continuity(data), autoContinue: value }; }, risk: guarded },
@@ -197,8 +202,7 @@ const rules = {
   browsePages: toggle('browsePages', 'Tasks may open public web pages.', guarded),
   driveTasks: toggle('driveTasks', 'Tasks may ask to control apps on this PC with Drive.', guarded),
   driveOnly: driveList('only', 'Drive may only be used in these apps, by name or program file. An empty list means any app that is not refused.', (before, after) =>
-    // An empty list is the widest one.
-    list(before).length && (!list(after).length || without(list(after), list(before)).length) ? 'high' : 'medium'),
+    moreApps(before, after) ? 'high' : 'medium'),
   driveNever: driveList('never', 'Drive is never used in these apps, by name or program file.', (before, after) => without(list(before), list(after)).length ? 'high' : 'medium'),
   driveTray: outside({ about: 'Show Drive in the Windows tray.', kind: 'toggle', risk: 'low' }),
   driveShortcut: outside({ about: 'Open Drive settings with Ctrl + Alt + Shift + D.', kind: 'toggle', risk: 'low' }),
@@ -237,7 +241,7 @@ export interface SettingsProposal {
   risk: SettingRisk;
   /** The model's own words, shortened. */
   why?: string;
-  /** The relay order changes, and Orbit uses the new one without asking. */
+  /** The relay order changes or more of a chat goes along, and Orbit switches without asking. */
   alone?: true;
   expires: number;
 }
@@ -259,7 +263,7 @@ export const agentModels = (data: AppData): AgentModel[] => data.connections.map
 /** Where to look by hand when the agent can't help. */
 export const settingPlaces = ['general', 'models', 'keys', 'approvals', 'appearance', 'personal', 'memory', 'drive', 'about'] as const;
 export type SettingPlace = typeof settingPlaces[number];
-export type AgentOutcome = { kind: 'proposed' } | { kind: 'applied' | 'undone'; entry: string } | { kind: 'declined' } | { kind: 'same' } | { kind: 'none'; place?: SettingPlace };
+export type AgentOutcome = { kind: 'proposed' } | { kind: 'applied' | 'undone'; entry: string } | { kind: 'declined' } | { kind: 'same' } | { kind: 'stuck'; settings: SettingId[] } | { kind: 'none'; place?: SettingPlace };
 export interface SettingsAgentStatus {
   on: boolean; auto: AutoLevel; busy?: true;
   /** The model that reads the request. Absent when none is saved. */
@@ -343,23 +347,28 @@ export function savedSettingsAgent(value: unknown): SettingsAgentState {
     log: (Array.isArray(saved.log) ? saved.log : []).filter(entry).slice(0, agentLimits.log).map(({ id, at, by, changes, undone }) => ({ id, at, by, changes: changes.map(({ setting, before, after }) => ({ setting, before, after })), ...(undone ? { undone } : {}) })) };
 }
 
-/** What only the PC may say yes to: more power for the phone itself, or less of what keeps tasks in check. */
+/** Something masked, which the model saw in place of the real text. */
+export const maskedPart = /\[(?:hidden|path|email|pairing code)\]/i;
+
+/** What only the PC may say yes to: more power for the phone itself, or less of what keeps tasks and Drive in check. */
 export const onlyOnPc = ({ setting, before, after }: SettingChange) => setting === 'fullAutonomy' && after === true || setting.startsWith('phone')
-  || setting === 'blockedCommands' && without(list(before), list(after)).length > 0;
+  || (setting === 'blockedCommands' || setting === 'driveNever') && without(list(before), list(after)).length > 0
+  || setting === 'driveOnly' && moreApps(before, after);
 
 /** The list a model chooses from, with short names for models so that no id or address goes along. */
 export function describeSettings(data: AppData, live: LiveValues) {
   const refs = new Map(data.connections.map((item, index) => [item.id, 'm' + (index + 1)] as const));
   const short = (value: SettingValue): SettingValue => Array.isArray(value) ? value.map(id => refs.get(id) ?? '?') : value;
-  // An own text can hold a key. That part never goes to a model.
-  const safe = (value: SettingValue): SettingValue => typeof value === 'string' ? hideSecrets(value) : Array.isArray(value) ? value.map(hideSecrets) : value;
+  // An own text can hold a key, an address or a folder. That part never goes to a model.
+  const mask = (value: string) => hideSecrets(shareText(value), true);
+  const safe = (value: SettingValue): SettingValue => typeof value === 'string' ? mask(value) : Array.isArray(value) ? value.map(mask) : value;
   const clean = (value: string) => value.replace(/[\p{Cc}\p{Cf}]/gu, ' ').slice(0, 80);
   return {
     models: agentModels(data).map(item => ({ ref: refs.get(item.id)!, name: clean(item.name), service: item.provider, model: clean(item.model), onThisPc: item.here, canCostMoney: item.paid })),
     settings: settingIds.filter(id => !isLive(id) || live[id] !== undefined).map(id => {
       const { about, kind, choices, range } = ruleOf(id), now = readSetting(id, data, live);
       return { setting: id, about, value: kind === 'toggle' ? 'true or false' : kind === 'choice' ? choices! : kind === 'text' ? 'text' : kind === 'amount' ? 'US dollars from ' + relayDailyUsd.min + ' to ' + relayDailyUsd.max + ', or null' : kind === 'model' ? 'one ref'
-          : kind === 'number' ? 'whole number from ' + range![0] + ' to ' + range![1] : kind === 'names' ? 'list of texts' : kind === 'assistant' ? [null, ...data.personas.slice(0, 50).map(item => item.name)] : 'list of refs',
+          : kind === 'number' ? 'whole number from ' + range![0] + ' to ' + range![1] : kind === 'names' ? 'list of texts' : kind === 'assistant' ? [null, ...data.personas.slice(0, 50).map(item => mask(item.name))] : 'list of refs',
         now: kind === 'model' ? refs.get(String(now)) ?? null : kind === 'models' ? short(now) : safe(now) };
     }),
     /** Back from a short name to the saved model. Anything else stays as it is and is refused by the check. */

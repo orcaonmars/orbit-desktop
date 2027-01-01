@@ -4,7 +4,7 @@ import { afterRelayEdit, relayLogKept } from '../relay';
 import { RelaySpend } from './relay-spend';
 import { transferNotes } from './relay-notes';
 import { RelayReviews } from './relay-reviews';
-import { SettingsAgent, type SettingsAgentHost } from './settings-agent';
+import { guardSettingsDispatch, SettingsAgent, type SettingsAgentHost } from './settings-agent';
 import { isRelaySetting, settingData, type SettingValue } from '../settings-agent';
 import type { DriveLauncherOptions } from '../drive-types';
 import type { LanguageChoice } from '../ui/locale';
@@ -20,7 +20,7 @@ import { noTrust, trustOf, trustQuestion, withTrust, type Folder, type TrustLeve
 import { hookFile, runHooks } from './hooks';
 import { actPlan, applyPlan, pageGuard, planChoice, type PlanChoice, stillCurrentPlan, taskHookTrust, taskToolInMode } from './task-policy';
 import { app, crashReporter, Notification, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Tray, nativeImage, nativeTheme, powerMonitor, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
-import { QuickRegistration, quickConflict, quickDefault, quickOptions, quickThread, snipConflict, snipKeys, snipOptions, type QuickOptions, type SnipKey } from '../quick-ask';
+import { QuickRegistration, quickConflict, quickDefault, quickOptions, quickThread, registerQuick, replaceQuick, snipConflict, snipKeys, snipOptions, type QuickOptions, type SnipKey } from '../quick-ask';
 import { chooseRegion, pickFailed } from './quick-snip/picker';
 import { QuickWindow } from './quick-window';
 import { pcInUse } from './pc-in-use';
@@ -260,7 +260,7 @@ function liveSettings(): SettingsAgentHost['live'] {
   } };
   if (updatesItself) live.checkUpdates = { read: () => Boolean(state.checkUpdates), write: value => saveUpdateChoice(value === true) };
   const quick = (read: (now: QuickOptions) => SettingValue, change: (value: never) => Partial<QuickOptions>) => ({ read: () => read(state.quickAsk ?? quickDefault), write: async (value: SettingValue) => {
-    const { notice } = await applyQuick({ ...(state.quickAsk ?? quickDefault), ...change(value as never) });
+    const before = state.quickAsk ?? quickDefault, { notice } = await applyQuick({ ...before, ...change(value as never) }, before);
     if (notice) throw new Error(notice);
   } });
   live.quickAskKey = quick(now => now.key, (key: QuickOptions['key']) => ({ key }));
@@ -303,11 +303,15 @@ const settingsAgent = new SettingsAgent({
     if (isRelaySetting(setting) || ['replyStyle', 'ownName', 'aboutOwner', 'assistant', 'useMemory', 'defaultModel', 'modelOrder'].includes(setting)) { photoReviews.invalidate(); relayReviews.invalidate(); }
   },
   persist,
+  readCredential: connection => fixtureMode ? Promise.resolve('fixture-credential') : storage.key(connection.id, providerBinding(connection)),
   async ask(system, words, signal) {
     if (fixtureMode) return fixtureSettingsAnswer(words);
-    const connection = state.connections.find(item => item.id === state.activeConnection);
-    if (!connection) throw new Error('Save a model in Settings first.');
+    const saved = state.connections.find(item => item.id === state.activeConnection);
+    if (!saved) throw new Error('Save a model in Settings first.');
+    const connection = { ...saved };
     const key = connection.keyMask ? await storage.key(connection.id, providerBinding(connection)) : undefined;
+    guardSettingsDispatch(system, words, key);
+    signal.throwIfAborted();
     let text = '';
     const reply = await streamChat({ ...connection, webSearch: false }, key, [{ id: '', role: 'user', status: 'done', text: words }], signal, delta => { text += delta; }, system);
     return text || reply.content || '';
@@ -327,22 +331,18 @@ const snipHotkey = new QuickRegistration<SnipKey>(
 let quickSnip: Attachment | undefined;
 let snipping: AbortController | undefined;
 
-/** The shortcuts are registered first. One that another app holds stays off, and the notice says so. */
-async function applyQuick(options: QuickOptions) {
-  const registered = fixtureMode || quickHotkey.apply(options);
-  state.quickAsk = registered ? options : { ...options, enabled: false };
-  quickNotice = registered ? undefined : quickConflict;
-  const snip = snipOptions(state.quickAsk);
-  if (!fixtureMode && !snipHotkey.apply(snip)) {
-    state.quickAsk = { ...state.quickAsk, snip: false };
-    quickNotice = snipConflict(snip.key);
-  }
-  if (!state.quickAsk.snip) { snipping?.abort(); await dropSnip(); }
-  if (!state.quickAsk.enabled) {
+/** With `before`, a shortcut that is taken changes nothing. Without it, only that shortcut stays off. */
+async function applyQuick(wanted: QuickOptions, before?: QuickOptions) {
+  const { options, notice } = fixtureMode ? { options: wanted } as ReturnType<typeof registerQuick>
+    : before ? replaceQuick(wanted, before, quickHotkey, snipHotkey) : registerQuick(wanted, quickHotkey, snipHotkey);
+  state.quickAsk = options;
+  if (!before || !notice) quickNotice = notice;
+  if (!options.snip) { snipping?.abort(); await dropSnip(); }
+  if (!options.enabled) {
     if (quickActive) streams.get(quickActive)?.abort();
     quickWindow.close();
   }
-  return { options: state.quickAsk, notice: quickNotice };
+  return { options, notice };
 }
 
 async function applyDriveLauncher(options: DriveLauncherOptions) {
