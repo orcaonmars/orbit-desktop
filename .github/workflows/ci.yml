@@ -30,7 +30,7 @@ jobs:
       - name: Install
         run: npm ci --ignore-scripts
       - name: License policy
-        run: node scripts/licenses.mjs && git diff --exit-code THIRD_PARTY.md
+        run: node scripts/licenses.mjs && git diff --exit-code THIRD_PARTY.md THIRD_PARTY_NOTICES.md
       - name: Typecheck
         run: npm run typecheck
       - name: Lint
