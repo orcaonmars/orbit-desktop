@@ -381,3 +381,11 @@ it('says what trying again keeps and that it counts toward the cap', () => {
   expect(render(run({ phase: 'failed', tasks: failed, canRetry: true, approval: { by: 'owner', at: 1 } }))).toMatch(/Finished tasks stay and aren’t paid for again\..*same cap.*Try unfinished work again/s);
   expect(render(run({ phase: 'failed', tasks: [], canRetry: true }))).toContain('The lead makes a new plan for the same goal.');
 });
+
+it('offers to redo files that the owner’s branch changed too', () => {
+  const ready = { phase: 'ready' as const, revision: undefined, branch: 'orbit/lead-1' };
+  expect(render(run(ready))).not.toContain('Redo these on my version');
+  const html = render(run({ ...ready, clash: ['src/<b>.md'] }));
+  expect(html).toContain('<code>src/&lt;b&gt;.md</code>');
+  expect(html).toMatch(/Your version stays\..*Redo these on my version/s);
+});

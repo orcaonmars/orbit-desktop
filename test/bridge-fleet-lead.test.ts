@@ -474,3 +474,19 @@ it('guides a run and tries it again from the phone, only on a PC that can', asyn
   run = { ...run, phase: 'plan-review', revision: 'plan-2' };
   expect(await get()).toMatchObject({ reviewOnPc: true });
 });
+
+it('names files the owner changed too and has them redone only for a phone that may approve', async () => {
+  expect(parse({ run: 'r', action: 'update' })).toEqual({ id: 1, type: 'fleet.lead.act', run: 'r', action: 'update' });
+  expect(() => parse({ run: 'r', action: 'update', note: 'x' })).toThrow(ProtocolError);
+  expect(await hello()).not.toHaveProperty('fleetLeadUpdate');
+  lead = { ...lead!, update: async () => { calls.push(['update']); }, review: async () => { throw new Error('Your branch changed src/a.md'); } };
+  expect(await hello()).toMatchObject({ fleetLeadUpdate: true });
+  run = { ...run!, phase: 'ready', revision: undefined, branch: 'orbit/lead-1', clash: ['src/a.md'] };
+  expect(await get()).not.toHaveProperty('clash');
+  await expect(act({ action: 'update' })).rejects.toThrow(/Turn on approving/);
+  await bridge.update({ approveResults: true });
+  expect(await get()).toMatchObject({ canReview: true, clash: ['src/a.md'] });
+  await expect(phone.request('fleet.lead.review', { run: 'run-1' })).rejects.toThrow(/Have a worker redo them first/);
+  await act({ action: 'update' });
+  expect(calls).toEqual([['update']]);
+});

@@ -62,6 +62,7 @@ export interface DeskHost {
   leadRun?(label: (path: string) => string | undefined, picks?: boolean, review?: boolean): { run?: LeadPhoneView };
   canStartLead?(): boolean;
   canSteerLead?(): boolean;
+  canUpdateLead?(): boolean;
   leadProjects?(folders: BridgeFolder[]): Promise<LeadPhoneOffer>;
   startLead?(input: { goal: string; choice: string; capUsd: number; clear?: string }, grant: FleetFolderGrant, label: (path: string) => string | undefined): Promise<{ run: string }>;
   reviewLead?(run: string, label: (path: string) => string | undefined, allowed: () => boolean): Promise<LeadPhoneReview | { applied: true }>;
@@ -652,6 +653,7 @@ export class DeskBridge {
           ...(host.hasLead?.() ? { fleetLead: true, fleetLeadPicks: true } : {}),
           ...(host.canStartLead?.() ? { fleetLeadStart: true } : {}),
           ...(host.canSteerLead?.() ? { fleetLeadSteer: true } : {}),
+          ...(host.canUpdateLead?.() ? { fleetLeadUpdate: true } : {}),
           ...(this.#files ? { fileReview: true } : {}),
           ...(this.#fixtureTimeline && this.leadTimelineScope(session, this.#fixtureTimeline.source) ? { fleetLeadTimeline: true } : {}),
           desk: { name: host.name(), version: host.version() }, device: { id: session.device!.id, name: session.device!.name }, folders: this.folders() };

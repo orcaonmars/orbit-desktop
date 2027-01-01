@@ -319,6 +319,17 @@ function Guidance({ run }: { run: LeadRunView }) {
     <ul>{run.notes.map(({ text, task }, index) => <li key={index}>{task ? uiText(en.task_724742, task) + ' · ' : ''}<bdi>{plain(text)}</bdi></li>)}</ul></div> : null;
 }
 
+/** The owner's branch and the finished work changed the same files. */
+function Clash({ files, act, busy }: { files: string[]; act: Act; busy: boolean }) {
+  const id = useId();
+  return <div className="fleet-warning">
+    <p>{uiText(en.fleet_lead_clash)}</p>
+    <ul>{files.map(path => <li key={path}><code>{path}</code></li>)}</ul>
+    <p id={id}>{uiText(en.fleet_lead_clash_help)}</p>
+    <div className="fleet-row-actions"><button type="button" className="primary" disabled={busy} aria-describedby={id} onClick={() => void act(() => window.orbit.fleetLeadUpdate())}>{uiText(en.fleet_lead_update)}</button></div>
+  </div>;
+}
+
 /** Go on with what a run that ended left open. */
 function Retry({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean }) {
   const [note, setNote] = useState('');
@@ -561,6 +572,7 @@ function Apply({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean }
     <Checks run={run} act={act} busy={busy} started={() => setReview(undefined)}/>
     <SendBack key={run.check?.at} run={run} act={act} busy={busy}/>
     {cancelled && <p className="fleet-note" role="status">{uiText(en.fleet_lead_not_applied)}</p>}
+    {run.clash && <Clash files={run.clash} act={act} busy={busy || run.check?.state === 'running'}/>}
     {!review ? <div className="fleet-row-actions">
       <button className="primary" disabled={busy || run.check?.state === 'running'} onClick={() => void open()}>{uiText(en.fleet_lead_review)}</button>
     </div> : <>

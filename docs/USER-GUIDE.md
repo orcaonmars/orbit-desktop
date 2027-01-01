@@ -337,6 +337,12 @@ This is off by default. On the PC, open **Phone**, then **Network and task acces
 
 A paired phone can then read every change in a finished run, send work back with a note, or approve it. Approving applies the result to your project's current branch on the PC without another prompt there. It works only if your checks pass, or the project has none, and only when the phone could show the whole change. Orbit never pushes, and the run's decision log shows what came from the phone.
 
+### When your branch changed the same files
+
+You can keep working while a run is going. When you apply its result, Orbit adds it on top of your newer commits. If you both changed the same file, Orbit never mixes the two versions by itself. It lists the files and offers **Redo these on my version**: your version stays, and a worker makes its change again on top of it. It gets up to 16,000 characters of the earlier change. If you stop this, the result says which part is missing, and **Try unfinished work again** goes on with it. Everything else that was finished comes along as it is. The new work is reviewed like any other and counts toward the same cap. Your branch changes only when you apply the new result.
+
+If the worker fails, the run is ready without that part and says so. Choose **Try unfinished work again** to give it another go. A phone that may approve finished work can start this too.
+
 ### From a GitHub issue to a pull request
 
 This uses GitHub's own program, [gh](https://cli.github.com). Install it and sign in once with `gh auth login` in a terminal. Orbit never sees that sign-in.
