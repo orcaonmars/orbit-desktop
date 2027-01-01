@@ -55,9 +55,10 @@ async function mockedRelease(edit = text => text, bytes = payload, current = '0.
   updater.httpExecutor = { request, download };
   const restart = vi.spyOn(updater, 'quitAndInstall').mockImplementation(() => {});
   const changed = vi.fn();
-  watcher = watchUpdates(updater, changed, trustedKey ?? undefined);
+  const unverified = vi.fn();
+  watcher = watchUpdates(updater, changed, trustedKey ?? undefined, unverified);
   await watcher.initialCheck;
-  return { updater, changed, app, request, download, restart, manifest };
+  return { updater, changed, unverified, app, request, download, restart, manifest };
 }
 
 describe('installed desktop updater', () => {
@@ -169,6 +170,25 @@ describe('installed desktop updater', () => {
     const { download, changed } = await mockedRelease(undefined, payload, '0.3.0', other);
     expect(download).not.toHaveBeenCalled();
     expect(changed).not.toHaveBeenCalled();
+  });
+
+  it('points to GitHub once when a newer release can’t be verified, and stays quiet about every other feed', async () => {
+    const unsigned = text => text.replace(/^orbitSignature: .*\n/m, '');
+    const { unverified, updater, download } = await mockedRelease(unsigned);
+    expect(unverified).toHaveBeenCalledExactlyOnceWith();
+    watcher.dispose();
+    vi.useFakeTimers();
+    const again = vi.fn();
+    watcher = watchUpdates(updater, vi.fn(), pin, again);
+    await watcher.initialCheck;
+    await vi.advanceTimersByTimeAsync(updateInterval * 2);
+    expect(again).toHaveBeenCalledOnce();
+    expect(download).not.toHaveBeenCalled();
+    vi.useRealTimers();
+    for (const [edit, current] of [[text => text, '0.3.0'], [unsigned, '0.4.0'], [unsigned, '0.5.0'], [() => 'not a manifest', '0.3.0']]) {
+      watcher.dispose();
+      expect((await mockedRelease(edit, payload, current)).unverified, current).not.toHaveBeenCalled();
+    }
   });
 
   it('uses the embedded pin by default, never one supplied by the feed', async () => {

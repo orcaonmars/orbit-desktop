@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { reviewCommand, runApprovedCommand } from '../src/main/command';
@@ -7,14 +8,20 @@ import { Workspace } from '../src/main/workspace';
 
 let directory: string | undefined;
 async function fixture(text = 'alpha\nbeta\nthird\n') {
-  const base = path.resolve('.cache', 'tests');
-  await mkdir(base, { recursive: true });
-  directory = await mkdtemp(path.join(base, 'orbit-command-'));
+  directory = await mkdtemp(path.join(tmpdir(), 'orbit-command-'));
   await writeFile(path.join(directory, 'notes with space.txt'), text);
   return Workspace.open(directory);
 }
-// Windows can hold a just-closed handle for a moment; retry instead of failing the test on EBUSY.
-afterEach(async () => { if (directory) await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); directory = undefined; });
+afterEach(async () => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+  const old = directory;
+  directory = undefined;
+  // Windows, or a scanner, can hold a just-closed file for a while. The system clears its temporary folder, so that isn't a failure.
+  if (old) await rm(old, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }).catch((error: NodeJS.ErrnoException) => {
+    if (!['EBUSY', 'EPERM', 'ENOTEMPTY'].includes(error.code ?? '')) throw error;
+  });
+});
 function allowed(value: string) {
   const command = reviewCommand(value).command;
   if (!command) throw new Error('Fixture command should be allowed.');
@@ -81,15 +88,12 @@ it.each(['timeout', 'stop'])('settles during a stalled read on %s and ignores la
   let finish!: (value: Awaited<ReturnType<Workspace['list']>>) => void;
   vi.spyOn(workspace, 'list').mockReturnValue(new Promise(resolve => { finish = resolve; }));
   const output = vi.fn();
-  vi.useFakeTimers();
-  try {
-    const run = runApprovedCommand(workspace, command, abort.signal, output, 1000);
-    if (mode === 'stop') abort.abort(); else await vi.advanceTimersByTimeAsync(1000);
-    expect((await run).state).toBe(mode === 'stop' ? 'stopped' : 'timed-out');
-    finish([{ path: 'late.txt', kind: 'file' }]);
-    await vi.runAllTimersAsync();
-    expect(output).not.toHaveBeenCalled();
-  } finally {
-    vi.useRealTimers();
-  }
+  // Only the command's own deadline. Faking everything also stops the file system's callbacks.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  const run = runApprovedCommand(workspace, command, abort.signal, output, 1000);
+  if (mode === 'stop') abort.abort(); else await vi.advanceTimersByTimeAsync(1000);
+  expect((await run).state).toBe(mode === 'stop' ? 'stopped' : 'timed-out');
+  finish([{ path: 'late.txt', kind: 'file' }]);
+  await vi.runAllTimersAsync();
+  expect(output).not.toHaveBeenCalled();
 });
