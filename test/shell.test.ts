@@ -184,11 +184,15 @@ it.runIf(process.platform === 'win32')('times out and caps output', async () => 
 it.runIf(process.platform === 'win32')('tells a failed last step from text a program writes to its error output', async () => {
   const cwd = await folder();
   const run = (command: string) => runShellCommand(cwd, command, new AbortController().signal, () => undefined);
-  const warned = await run("node -e \"console.log('done');console.error('warning: one')\"");
+  // Side by side: looking for a program that doesn't exist makes PowerShell search every module, which takes long on some PCs.
+  const [warned, unknown, missing, silenced, comment] = await Promise.all([
+    run("node -e \"console.log('done');console.error('warning: one')\""), run('no-such-program --version'), run('Get-Item missing.txt'),
+    run("Get-Item missing.txt -ErrorAction SilentlyContinue; 'next'"), run('node --version # a comment'),
+  ]);
   expect(warned).toMatchObject({ state: 'completed', exitCode: 0 });
   expect(warned.output.trim().split(/\r?\n/)).toEqual(['done', 'warning: one']);
-  expect(await run('no-such-program --version')).toMatchObject({ state: 'failed', exitCode: 1 });
-  expect(await run('Get-Item missing.txt')).toMatchObject({ state: 'failed', exitCode: 1 });
-  expect(await run("Get-Command no-such-program -ErrorAction SilentlyContinue; 'next'")).toMatchObject({ state: 'completed', exitCode: 0 });
-  expect(await run('node --version # a comment')).toMatchObject({ state: 'completed', exitCode: 0 });
+  expect(unknown).toMatchObject({ state: 'failed', exitCode: 1 });
+  expect(missing).toMatchObject({ state: 'failed', exitCode: 1 });
+  expect(silenced).toMatchObject({ state: 'completed', exitCode: 0 });
+  expect(comment).toMatchObject({ state: 'completed', exitCode: 0 });
 }, 60_000);
