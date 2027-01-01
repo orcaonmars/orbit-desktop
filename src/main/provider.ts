@@ -111,7 +111,16 @@ export function mayBeBilled(connection: Connection, error: unknown) {
   return error.interrupted || error.status >= 500 && error.status !== 503 && error.status !== 529;
 }
 
+const tooLong = /context_length_exceeded|\b(?:context|prompt|input tokens?)\b[^.\n]{0,80}\b(?:too long|too large|exceeds?|longer than)\b|\b(?:exceeds?|maximum|longer than)\b[^.\n]{0,40}\bcontext\b/i;
+const noTools = /\btools?\b[^.\n]{0,40}\b(?:not supported|unsupported)\b|\b(?:not support|no endpoints found that support)\b[^.\n]{0,20}\b(?:tools?|function calling)\b/i;
+
 export function providerError(name: string, status?: number, detail = ''): string {
+  // Only the cause is named. The service's own words can repeat a key or a part of the chat.
+  if ([400, 404, 413, 422].includes(status!)) {
+    if (tooLong.test(detail)) return `This chat is too long for the model at ${name}. Summarize it or choose a model with more room.`;
+    if (noTools.test(detail)) return `The model at ${name} can’t use tools. Choose another or use Text block fallback in Settings > Models.`;
+    if (/no endpoints found that support image/i.test(detail)) return noImagesMessage;
+  }
   if (status === 401 || status === 403 || status === 404 || status === 429) return statusMessage(status, name);
   if (/\b(?:imag(?:e|es)|vision|multimodal)\b/i.test(detail)
       && /not support|only supports text|not capable|unavailable|does not accept|cannot (?:read|process)/i.test(detail)) {
@@ -265,7 +274,7 @@ export async function checkOpenRouterKey(connection: Connection, key: string): P
 
 function modelNames(names: unknown[]): string[] {
   return [...new Set(names.filter((name): name is string =>
-    typeof name === 'string' && name.trim().length > 0 && name.length <= 256 && !/[\p{Cc}\p{Cf}]/u.test(name)))].slice(0, 200);
+    typeof name === 'string' && name.trim().length > 0 && name.length <= 256 && !/[\p{Cc}\p{Cf}]/u.test(name)))].slice(0, 2000);
 }
 
 export async function probeLocalModels(kind: LocalProviderKind, fetcher = fetch, parent?: AbortSignal): Promise<string[]> {
