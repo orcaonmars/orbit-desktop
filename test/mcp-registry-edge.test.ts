@@ -90,7 +90,7 @@ describe('MCP registry edges', () => {
     await expect(registry.call('missing', 'echo', {}, revision)).rejects.toThrow(/not in the settings/);
     expect(await registry.call('files', 'echo', { text: 'é' }, revision)).toEqual({ content: [{ type: 'text', text: 'ok' }] });
     expect(fake.log.at(-1)).toBe('call echo {"text":"é"}');
-    expect(fake.log.filter(line => line.startsWith('start'))).toEqual(['start files 15000', 'start files 120000']);
+    expect(fake.log.filter(line => line.startsWith('start'))).toEqual(['start files 90000', 'start files 120000']);
   });
 
   it('does not start a server for a call that was already stopped', async () => {

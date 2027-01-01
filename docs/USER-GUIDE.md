@@ -507,7 +507,7 @@ Approvals still stop with code 2. No reply is reused if the question changes.
 
 ## MCP servers
 
-Orbit connects to Model Context Protocol servers over stdio. In `mcp.json` in Orbit's data folder, define a `servers` object with each server's `command`, `args` and optional `env`. Use full executable paths on Windows. Only configure servers you trust. Orbit may launch them to discover tools when Act starts.
+Orbit connects to Model Context Protocol servers that run on your computer or answer at a web address. Most servers show a block that starts with `mcpServers`; save it as `mcp.json` in Orbit's data folder. Each server has a `command` with `args` and optional `env`, or a `url`. `npx` and `uvx` work if Node.js or uv is installed. Only configure servers you trust. Orbit may launch them to discover tools when Act starts.
 
 In **Settings → MCP servers**, check a server to set individual tools to Ask first, Always allow or Deny. Calls require review by default. Each check and call starts a fresh process and closes it afterward, so server memory does not carry across calls. A changed configuration requires new permission choices.
 
