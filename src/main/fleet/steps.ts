@@ -274,7 +274,7 @@ export async function executeApproval(task: FleetTask, approval: FleetApproval, 
       if (command !== approval.detail || shell.blocked || shell.risks?.length) throw new Error('This command needs a new review.');
       const sandbox = { ...await prepareSandbox(userData, workspace.directory, workspace.id), copy: Boolean(task.worktree), port: await port?.(), variables: await variables?.() };
       const result = await runShellCommand(workspace.directory, command, signal, () => {}, undefined, undefined, sandbox);
-      return 'Command ' + result.state + '.\n' + outputForModel(result.output);
+      return 'Command ' + result.state + '.\n' + outputForModel(result.output, undefined, result.omitted);
     }
     const result = await runApprovedCommand(workspace, review.command, signal, () => undefined);
     return 'Command ' + result.state + '.\n' + (result.output || '(No output)') + (result.truncated ? '\n[Output capped]' : '');
