@@ -8,6 +8,7 @@ import { fleetQuestionLimit, ProtocolError, type FleetAction, type FleetStartInp
 import type { SettingsBridge } from './settings';
 import type { BridgeFolder, DeskHost } from './server';
 import type { ChatBridge } from './chats';
+import type { ModelBridge } from './models';
 import type { SharedFleetStart } from './protocol';
 import { actOnLead, leadPhoneReview, leadPhoneView, leadRefusal, reviewOff, type LeadBridge, type LeadPhoneReview, type LeadPhoneView } from './fleet-lead';
 import type { FleetFolderGrant } from '../fleet/service';
@@ -42,6 +43,8 @@ export interface HostDeps {
   fleet?: FleetBridge;
   /** The chats the owner chose to sync. */
   chats?: ChatBridge;
+  /** The models that run on this PC. */
+  models?: ModelBridge;
   /** What the settings agent waits for. A phone can only answer it. */
   settings?: SettingsBridge;
   name(): string;
@@ -217,6 +220,7 @@ export class PhoneHost implements DeskHost {
   version() { return this.deps.version(); }
   inUse() { return this.deps.inUse?.() ?? false; }
   get chats() { return this.deps.chats; }
+  get models() { return this.deps.models; }
 
   /** Only tasks inside a shared folder are visible here. Chats have their own requests and their own choice. */
   private visible(id: string) {
