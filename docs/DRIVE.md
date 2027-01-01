@@ -150,9 +150,20 @@ These run without a model when exactly one visible control matches, and use the 
 - `type "some text"` into the focused field (counts down)
 - `next tab`, `previous tab`, `tab 3`, `last tab`, `zoom in`, `zoom out`, `reset zoom`. The shortcuts behind these are used only in
   browsers and Notepad, and for tabs in File Explorer, because other programs give them other meanings
-- `open Calculator`, if that exact name or program file is on the "Only these apps" list. In Dry-run it only says what it would open
 
 Anything else, or a name that matches more than one control, goes to the planner.
+
+### Open an app, a folder or a web page
+
+Start the request with `open`, in Drive or Dry-run. Drive verifies the foreground application before continuing:
+
+- `open Calculator`, `open Notepad and type "Hello"`, `launch Paint`. The name must be exactly as in the Start menu, or be the program file.
+  Names that are often buttons, such as Settings or Calendar, need `open the app Settings`
+- `open Downloads`, `open my documents`, `open the Pictures folder`. Only Windows' own Downloads, Documents, Desktop, Pictures, Music and Videos
+- `open example.com`, `open https://example.com/news, then scroll down`. In your usual browser. The requested address is not sent to the model
+
+Dry-run only says what it would open. The app lists apply: with names under "Only these apps", no other app opens. Programs Drive always
+refuses, such as terminals and password managers, never open. If the foreground process cannot be matched to the exact Start-menu entry or expected browser, Drive stops. A program match cannot prove which page or folder is open. For a follow-up there, check the destination in the fresh one-time prompt; a remembered app grant cannot answer it. Opening isn't permission to read. Tasks, Guide and Ask each step open nothing.
 
 ### Key combinations
 

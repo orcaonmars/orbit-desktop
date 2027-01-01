@@ -624,10 +624,10 @@ internal static partial class Drive {
                 else Talk(args.Length == 2, args.Length == 2 ? args[1] : "");
                 return;
             }
-            if (args.Length == 2 && args[0] == "--open-app") {
+            if (args.Length == 2 && (args[0] == "--open-app" || args[0] == "--find-app" || args[0] == "--front-app")) {
                 Require(Console.IsOutputRedirected);
                 Require(!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator));
-                OpenApp(args[1]);
+                OpenApp(args[1], args[0]);
                 return;
             }
             bool listen = args.Length == 4 && args[3] == "listen" && (args[2] == "input" || args[2] == "semantic" || args[2] == "full");

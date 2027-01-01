@@ -448,20 +448,21 @@ const drive = new DriveSession(undefined, undefined, () => driveApps(state.drive
 const talk = new PushToTalk();
 const driveRecords = new DriveRecords();
 /** "Let Orbit use Excel?", asked by the main process so no page can answer it. */
-async function allowDrive(app: { app: string; exe: string }, request: DriveRequest, connection: Connection | undefined, signal: AbortSignal) {
+async function allowDrive(app: { app: string; exe: string }, request: DriveRequest, connection: Connection | undefined, signal: AbortSignal, verifyPlace?: string) {
   const recipient = connection ? connection.model + ' · ' + recipientOf(connection) : '', scope = scopeOf(request, recipient, connection && providerBinding(connection));
-  if (granted(state.driveGrants, app, scope)) return true;
+  if (!verifyPlace && granted(state.driveGrants, app, scope)) return true;
   const owner = window;
   if (!owner || owner.isDestroyed()) return false;
   if (owner.isMinimized()) owner.restore();
   owner.focus();
   const { response } = await dialog.showMessageBox(owner, {
     type: 'question', title: 'Orbit Drive', message: nativeText('Let Orbit use {0}?', app.app),
-    detail: consentPlan(request, app.app, recipient).join('\n'),
-    buttons: [nativeText('Allow for 2 hours'), nativeText('Allow once'), nativeText('Cancel')], defaultId: 2, cancelId: 2, noLink: true, signal,
+    detail: [...(verifyPlace ? [nativeText('Check that the foreground page or folder is {0} before allowing the next step.', verifyPlace)] : []), ...consentPlan(request, app.app, recipient)].join('\n'),
+    buttons: verifyPlace ? [nativeText('Allow once'), nativeText('Cancel')] : [nativeText('Allow for 2 hours'), nativeText('Allow once'), nativeText('Cancel')],
+    defaultId: verifyPlace ? 1 : 2, cancelId: verifyPlace ? 1 : 2, noLink: true, signal,
   });
-  if (signal.aborted || (response !== 0 && response !== 1)) return false;
-  if (response === 0) { state.driveGrants = withGrant(state.driveGrants, app, scope); await persist(); }
+  if (signal.aborted || (verifyPlace ? response !== 0 : response !== 0 && response !== 1)) return false;
+  if (!verifyPlace && response === 0) { state.driveGrants = withGrant(state.driveGrants, app, scope); await persist(); }
   if (owner.isDestroyed()) return false;
   // Back to the app behind Orbit. Drive stops if another one is there now.
   owner.minimize();
