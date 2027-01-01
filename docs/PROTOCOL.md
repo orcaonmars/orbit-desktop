@@ -79,6 +79,7 @@ Error codes: `bad-request`, `not-found`, `denied`, `busy`, `rate-limited`, `unsu
 | `chats.follow`, `chats.unfollow` | | The chats the owner chose, then an event when they change. See [Syncing chosen chats](#syncing-chosen-chats) |
 | `chats.get` | `chat` | One chosen chat |
 | `chats.put` | `chat`, `base?`, `title`, `messages` | The new revision, or a conflict |
+| `models.list`, `models.chat`, `models.stop` | | Chat with a model that runs on the PC. See [Chatting with the PC's models](#chatting-with-the-pcs-models) |
 | `settings.proposal.get`, `settings.proposal.decide` | | See [Answering a settings change](#answering-a-settings-change) |
 | `tasks.list` | | `[TaskSummary]`, newest first, only tasks in shared folders |
 | `task.start` | `folder`, `prompt` (at most 64,000 chars) | `{ task: TaskSummary, seq: 0 }`; starts in Plan mode and subscribes |
@@ -260,6 +261,42 @@ still running stay on their device. Tasks and temporary chats can't be chosen.
 
 Every paired phone that turned sync on sees the same chosen chats. `test/fixtures/chat-sync-v1.json` holds one example that the
 tests of both apps read.
+
+## Chatting with the PC's models
+
+A PC that can lend its models adds `pcModels: true` to its `hello` reply. This signals support, not permission: until the owner
+turns on **Let paired phones chat with these models** on the PC, `models.list` and `models.chat` return `denied`. The switch is off by
+default. Older PCs answer `unsupported`.
+
+| Request | Fields | Result |
+| --- | --- | --- |
+| `models.list` | none | `{ running, models }` |
+| `models.chat` | `run` (a new id), `server`, `model`, `system?`, `messages` | `{}`, then events |
+| `models.stop` | `run` | `{}`, also when that reply already ended |
+
+`running` lists the programs that answered: `lmstudio`, `ollama`, both or neither. Each entry of `models` has `server` and `model`. The
+PC reads this list from the two programs each time. Models that Ollama runs on its own servers and embedding models are left out.
+
+`messages` is the whole conversation, oldest first, as `{ role: "user" | "assistant", text }`, and ends with a `user` message. Limits:
+1,000 messages, 1,000,000 characters in one, 3,000,000 bytes together, 100,000 characters in `system`. Extra fields are refused. There are no
+files, pictures or tools here: the model sees only these words, and Orbit keeps no copy on the PC.
+
+After the reply, the words arrive as events without `task` or `seq`:
+
+```json
+{ "type": "event", "event": "model", "run": "r1", "delta": "Plant them " }
+```
+
+Each has one of `delta`, `thinking`, `done: true` (with `cutOff: true` when the model reached its length limit) or `error` (plain text for the
+user). `done` or `error` comes exactly once and last. After `models.stop` no more events come for that run. These words are the
+model's own and aren't filtered for keys, because hiding parts would damage code.
+
+- One reply at a time per connection, four for the whole PC. More return `busy`.
+- `not-found` means that the program isn't running or the model is gone. Read the list again.
+- `failed` means that Ollama didn't confirm that the model runs on this PC, so nothing was sent. The user can try again.
+- The PC ends a reply after 15 minutes with an `error`.
+- Closing the connection, revoking the phone or turning the switch off stops the model. A lost connection loses the rest of the
+  reply. Keep what arrived, and send again only when the user asks.
 
 ## Differences from the product spec
 
