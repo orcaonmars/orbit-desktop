@@ -56,6 +56,7 @@ export class DriveLog implements DriveRecord {
   add(action: Exclude<Action, { op: 'done' }>, reading: Reading, picture: Buffer | undefined, failed: boolean) {
     const kept = picture && this.size + picture.length <= pictureLimit ? picture : undefined;
     this.size += kept?.length ?? 0;
+    if (this.actions.length === most) { this.actions.shift(); this.shots.shift(); }
     this.actions.push({ ...actionOf(action, reading), ...(failed && { failed }) });
     this.shots.push(shotOf(reading, 'id' in action ? action.id : undefined, kept));
   }

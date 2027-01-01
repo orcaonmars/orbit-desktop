@@ -258,7 +258,7 @@ describe('in a Drive session', () => {
         return now = { ...now, frame: undefined, controls: now.controls.map(item => ({ ...item, focused: 'id' in last && last.id === item.id })) };
       }),
       execute: vi.fn(async (action: Action, ask: boolean) => { executed.push([action, ask]); return { approval: 0, execution: 0 }; }) };
-    const session = new DriveSession(() => port as never);
+    const session = new DriveSession(() => port as never, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, vi.fn().mockResolvedValue(true));
     session.enable(true);
     const result = await session.run({ mode, goal, vision: true }, connections[service], readKey, vi.fn());
     send.mockRestore();
