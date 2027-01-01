@@ -9,7 +9,8 @@ import type { Workspace } from './workspace';
  * skill in the composer, and in a task the model can read one with the use_skill tool when its
  * description fits. Other files in the folder are never read or run.
  */
-export const workspaceSkillFolder = '.orbit/skills';
+/** Where a project keeps skills. The last one wins when two hold the same name, so Orbit's own folder comes last. */
+export const workspaceSkillFolders = ['.claude/skills', '.agents/skills', '.orbit/skills'] as const;
 export const skillFile = 'SKILL.md';
 
 const inside = (root: string, location: string) => {
@@ -69,19 +70,21 @@ export async function personalSkillProblem(dataFolder: string): Promise<{ messag
 
 /** Project skills are read through the workspace, which blocks links, parent traversal and secret files. */
 export async function workspaceSkills(scope: Workspace): Promise<SlashCommand[]> {
-  let entries: { path: string; kind: string }[];
-  try { entries = await scope.list(workspaceSkillFolder, skillLimits.folders); }
-  catch { return []; }
-  const found: SlashCommand[] = [];
-  for (const entry of entries) {
-    const name = path.posix.basename(entry.path);
-    if (entry.kind !== 'folder' || !commandNamePattern.test(name.toLowerCase())) continue;
-    try {
-      const skill = parseSkillFile(name, 'workspace', await scope.text(workspaceSkillFolder + '/' + name + '/' + skillFile, skillLimits.bytes));
-      if (skill) found.push(skill);
-    } catch { /* Missing, oversized, binary or blocked files are left out. */ }
+  const found = new Map<string, SlashCommand>();
+  for (const folder of workspaceSkillFolders) {
+    let entries: { path: string; kind: string }[];
+    try { entries = await scope.list(folder, skillLimits.folders); }
+    catch { continue; }
+    for (const entry of entries) {
+      const name = path.posix.basename(entry.path);
+      if (entry.kind !== 'folder' || !commandNamePattern.test(name.toLowerCase())) continue;
+      try {
+        const skill = parseSkillFile(name, 'workspace', await scope.text(folder + '/' + name + '/' + skillFile, skillLimits.bytes));
+        if (skill) found.set(skill.name, skill);
+      } catch { /* Missing, oversized, binary or blocked files are left out. */ }
+    }
   }
-  return found;
+  return [...found.values()];
 }
 
 /**

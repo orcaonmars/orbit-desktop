@@ -321,19 +321,23 @@ const granted = new Set<string>();
 
 /** Git's folder, or the file a separate copy has in its place, and the folder that steers Orbit. */
 const lockedNames = ['.git', '.orbit'];
+/** Folders of other tools that Orbit reads skills from. It reads nothing through a link, so a link needs no lock. */
+const lockedSkillFolders = ['.claude', '.agents'];
 
 /** What of these the folder has now, each with a key that changes when it is made anew. */
 async function lockedPlaces(folder: string) {
   const found: { place: string; key: string }[] = [];
   const places = new Set(lockedNames.map(name => path.join(folder, name)));
+  const skills = new Set(lockedSkillFolders.map(name => path.join(folder, name)));
   const copy = await linkedCopy(folder, true);
   if (copy) {
     await checkCopy(copy.root);
     // A subfolder task can reach both the marker above it and the shared administration directory.
     for (const place of [copy.marker, copy.common, path.dirname(copy.admin), copy.admin]) places.add(place);
   }
-  for (const place of places) {
+  for (const place of [...places, ...skills]) {
     const info = await lstat(place, { bigint: true }).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return undefined; throw error; });
+    if (info?.isSymbolicLink() && skills.has(place)) continue;
     if (info?.isSymbolicLink()) throw new Error('Choose a project with local Git and Orbit settings.');
     if (info) found.push({ place, key: place.toLowerCase() + ':' + info.dev + ':' + info.ino + ':' + info.birthtimeNs });
   }
