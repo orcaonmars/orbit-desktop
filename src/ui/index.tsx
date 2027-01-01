@@ -55,7 +55,7 @@ function ReplyWatch({ message, settings, retryAt, resend, provider }: { message:
     continuation: message.continuation, pausedAtLimit: message.pausedAtLimit,
     // Plain words for provider and network failures; messages Orbit wrote itself pass through unchanged.
     error,
-    resumed: message.resumed, budgetReached: message.budgetReached, outputLimit: message.outputLimit,
+    resumed: message.resumed, budgetReached: message.budgetReached, outputLimit: message.outputLimit, leftOut: message.leftOut,
     retryInSeconds: retryAt ? Math.max(1, Math.ceil((retryAt - now) / 1000)) : message.retryInSeconds, stallSeconds: settings.stallSeconds });
   if (!watch) return null;
   // Include the recovery step when the reply stops. Leave a changing retry countdown out of the live region.

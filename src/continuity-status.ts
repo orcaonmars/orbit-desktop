@@ -45,6 +45,8 @@ export interface ReplyFacts {
   budgetReached?: boolean;
   /** The provider stopped the reply at its output limit. */
   outputLimit?: boolean;
+  /** Older messages that were not sent, because they didn't fit. */
+  leftOut?: number;
   resumed?: boolean;
   /** The stored error text, shown as the detail when the reply failed. */
   error?: string;
@@ -85,5 +87,7 @@ export function replyWatch(facts: ReplyFacts): WatchView | undefined {
     const parts = [steps > 0 ? `${steps} automatic ${steps === 1 ? 'step' : 'steps'}` : '', restarts > 0 ? `${restarts} ${restarts === 1 ? 'restart' : 'restarts'}` : ''].filter(Boolean);
     return { label: 'Done', detail: `Finished after ${parts.join(' and ')}.`, tone: 'quiet' };
   }
+  if (facts.leftOut) return { label: 'Done', detail: facts.leftOut === 1 ? 'The oldest message didn’t fit, so it wasn’t sent.'
+    : `The oldest ${facts.leftOut} messages didn’t fit, so they weren’t sent.`, tone: 'quiet' };
   return undefined;
 }

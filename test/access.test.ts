@@ -11,6 +11,7 @@ import { decodeHistory, defaultData } from '../src/main/history-codec';
 import { fullAccess, grants, remindOnce, respond, taskNotes } from '../src/main/index';
 import { withTrust, type TrustLevel } from '../src/main/folder-trust';
 import { streamChat } from '../src/main/provider';
+import { stepLimit } from '../src/main/run-limits';
 import { agentInstructions, toolNames } from '../src/main/tools';
 import { Workspace } from '../src/main/workspace';
 import type { Connection, Mode, Thread } from '../src/shared';
@@ -57,7 +58,7 @@ afterEach(async () => {
   for (const path of [folder, profile.folder]) await rm(path, { recursive: true, force: true });
 });
 
-let trust: TrustLevel;
+let trust: TrustLevel, last: Thread;
 async function run(mode: Mode, level: Access, ...asked: Call[]) {
   calls = asked;
   const scope = await Workspace.open(folder);
@@ -69,10 +70,25 @@ async function run(mode: Mode, level: Access, ...asked: Call[]) {
   const data = defaultData();
   data.connections = [connection]; data.threads = [thread]; data.folderTrust = withTrust(undefined, scope, trust);
   await respond(thread, connection, undefined, () => {}, { data, controller: new AbortController(), stream: streamChat, save: async () => {}, prompt: async () => 'Work.' });
+  last = thread;
   return thread.steps?.map(step => step.name + ' ' + step.status) ?? [];
 }
 const notes = () => readFile(join(folder, 'notes.txt'), 'utf8');
 const edit: Call = { name: 'edit_file', arguments: { path: 'notes.txt', find: 'old', replace: 'new' } };
+
+it('works through more than eight steps, and says so when it pauses', async () => {
+  const read = (count: number) => Array.from({ length: count }, (): Call => ({ name: 'read_file', arguments: { path: 'notes.txt' } }));
+  expect(await run('act', 'full', ...read(20))).toHaveLength(20);
+  expect(last.messages.at(-1)?.text).toBe('Done.');
+  expect(await run('act', 'full', ...read(stepLimit + 5))).toHaveLength(stepLimit);
+  expect(last.messages.at(-1)?.text).toContain('I paused after ' + stepLimit + ' steps.');
+  expect(last.messages.some(message => message.pausedAtLimit)).toBe(true);
+});
+
+it('also says so when the last step is one that only answers the model', async () => {
+  await run('act', 'full', ...Array.from({ length: stepLimit }, (): Call => ({ name: 'render_visualization', arguments: { title: 'Test', html: '<p>Hi</p>' } })));
+  expect(last.messages.at(-1)?.text).toContain('I paused after');
+});
 const write: Call = { name: 'write_file', arguments: { path: 'more.txt', text: 'more' } };
 const command: Call = { name: 'run_command', arguments: { command: 'Get-ChildItem' } };
 
