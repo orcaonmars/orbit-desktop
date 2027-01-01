@@ -326,7 +326,10 @@ describe('installed desktop updater', () => {
     expect(() => installerName('../preview')).toThrow('stable');
     await copyReleaseNotices(directory, version);
     const notices = await readFile(join(directory, 'THIRD_PARTY_NOTICES.md'), 'utf8');
-    const table = notices.split('Packages used by the desktop updater')[1];
+    const table = notices.split('Packages used by the desktop updater')[1].split('<!-- Written by')[0];
+    // Both versions of a package keep their own license.
+    expect((await readdir(join(directory, 'licenses'))).filter(folder => /^commander(?:@|$)/.test(folder)).length).toBeGreaterThan(1);
+    expect(await readdir(join(directory, 'licenses', 'react'))).toContain('LICENSE');
     for (const [, dep, pinned] of table.matchAll(/^\| \x60(.+)@([0-9.]+)\x60 \|/gm)) {
       const dir = noticeRoot(dep);
       const pkg = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8'));
