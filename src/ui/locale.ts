@@ -58,7 +58,7 @@ async function resolveLanguage(): Promise<void> {
   language = target;
   if (typeof document !== 'undefined') document.documentElement.lang = target;
   // Native menus and dialogs follow the same language. Older or test bridges may not offer it.
-  if (typeof window !== 'undefined') void window.orbit?.setInterfaceLanguage?.(target)?.catch(() => {});
+  if (typeof window !== 'undefined') void window.orbit?.setInterfaceLanguage?.(target, choice)?.catch(() => {});
   version++;
   listeners.forEach(listener => listener());
 }
@@ -76,6 +76,7 @@ export async function startLocale(): Promise<void> {
     choice = readChoice();
     void resolveLanguage().catch(() => {});
   });
+  window.orbit?.onChooseLanguage?.(next => { void chooseLanguage(next).catch(() => {}); });
   window.addEventListener('languagechange', () => { void resolveLanguage().catch(() => {}); });
   await resolveLanguage();
 }

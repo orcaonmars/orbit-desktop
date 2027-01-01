@@ -625,7 +625,9 @@ export interface Orbit {
   onSettingsAgent(listener: (settings: Partial<AppData>) => void): () => void;
   restartToUpdate(hasDrafts: boolean): Promise<Reply<void>>;
   dismissWhatsNew(): Promise<Reply<void>>;
-  setInterfaceLanguage(language: 'en' | 'zh-CN'): Promise<Reply<void>>;
+  setInterfaceLanguage(language: 'en' | 'zh-CN', choice: 'system' | 'en' | 'zh-CN'): Promise<Reply<void>>;
+  /** The settings agent changed the language. The window keeps the choice. */
+  onChooseLanguage?(listener: (choice: 'system' | 'en' | 'zh-CN') => void): void;
   setTheme(theme: Theme): Promise<Reply<void>>;
   setAccent(accent: Accent): Promise<Reply<void>>;
   setReadingFont(font: ReadingFont): Promise<Reply<void>>;

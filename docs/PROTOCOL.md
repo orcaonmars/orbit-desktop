@@ -180,7 +180,7 @@ and doesn't need Fleet access. A phone can only answer. No request asks for a ch
   "models": [{ "id": "m1", "name": "Writing", "model": "gpt-5.5", "here": false, "paid": true }, { "id": "m2", "name": "Reader", "model": "reader-7b", "here": true, "paid": false }] } }
 ```
 
-There are 1 to 11 `changes`. A value is true or false, a number, a text, a model id, a list of model ids in order, or null for off.
+There are 1 to 11 `changes`. When more wait on the PC, the last one comes without values, and only the PC can approve. A value is true or false, a number, a text, a model id, a list of model ids in order, a list of texts, or null for off.
 `models` names the saved models in the values, never with a key or an address. `here` means the model runs on the PC, and `paid`
 that it can cost money. An id without a model was removed. `risk` is `low`, `medium` or `high`. A proposal is open for ten minutes.
 
@@ -189,7 +189,7 @@ that it can cost money. An id without a model was removed. `risk` is `low`, `med
 changes, and the PC will use the new one without asking. Don't say then that it asks before each switch.
 
 Show every setting with both values. If a setting, a value or a model is unknown or missing, offer only a no: the PC leaves out
-what it may not send. The PC also refuses a yes to turning on Full autonomy, and a high-risk yes without `confirmRisk: true`.
+what it may not send. The PC also refuses a yes to turning on Full autonomy, to any `phone…` setting and to removing a blocked command, and a high-risk yes without `confirmRisk: true`.
 
 `id` names the proposal together with everything shown, so it changes when one of its models changes. The PC returns `denied`
 when the id is no longer current, when a setting changed, or when the owner turned this off. Nothing changed then. After a lost
