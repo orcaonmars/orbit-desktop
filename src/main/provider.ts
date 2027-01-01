@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { checkReplySize, ReplyTooLong, responseReader } from './response-reader';
 import { relayCache } from '../relay';
 import { cacheBody, readCachedAnswer } from './relay-cache';
@@ -40,6 +41,14 @@ function keepSignatures(call: GatewayCall, item: CallDelta) {
 
 function callOrigin(connection: Connection, call: ToolCall) {
   return JSON.stringify([connection.id, providerBinding(connection), connection.model, call.id, call.name]);
+}
+
+/** Some servers write "no arguments" as an empty text, or leave out the ID that the answer goes back with. */
+function wholeCall(call: GatewayCall, complete: boolean) {
+  if (!complete) return call;
+  if (!call.arguments.trim()) call.arguments = '{}';
+  if (!call.id) call.id = 'call_' + randomUUID();
+  return call;
 }
 
 export function signedFor(connection: Connection, call: GatewayCall) {
@@ -385,7 +394,9 @@ export async function consumeStream(body: ReadableStream<Uint8Array>, onDelta: (
       const call = calls.get(index) ?? { id: '', name: '', arguments: '' };
       call.id += item.id ?? '';
       call.name += item.function?.name ?? '';
-      call.arguments += item.function?.arguments ?? '';
+      // Some servers send the finished object instead of its text.
+      const args: unknown = item.function?.arguments;
+      call.arguments += typeof args === 'string' ? args : args ? JSON.stringify(args) : '';
       keepSignatures(call, item);
       if (call.arguments.length > 262_144) throw new Error('Tool arguments exceeded the size limit.');
       calls.set(index, call);
@@ -418,7 +429,7 @@ export async function consumeStream(body: ReadableStream<Uint8Array>, onDelta: (
     checkReplySize(content.length + thinking.length);
     onDelta(list);
   }
-  return { content, ...(thinking ? { thinking } : {}), calls: [...calls.entries()].sort(([a], [b]) => a - b).map(([, call]) => call), tokens: meter.snapshot().total,
+  return { content, ...(thinking ? { thinking } : {}), calls: [...calls.entries()].sort(([a], [b]) => a - b).map(([, call]) => wholeCall(call, !cutOff && (finished || terminalPacket))), tokens: meter.snapshot().total,
     ...(cutOff ? { cutOff: true as const } : {}) };
 }
 
