@@ -24,6 +24,7 @@ import { connectionTestMessage, connectionTestSuccess, shortcutMessage } from '.
 import { voiceHint } from './voice-input';
 import { DriveSettings } from './drive-settings';
 import { FullAutonomySetting } from './fleet-lead';
+import { SettingsAgent } from './settings-agent';
 import { FleetKeys, McpServers } from './fleet-keys';
 import { GrantList } from './grants';
 import { NeverRunSettings } from './never-run';
@@ -83,7 +84,7 @@ function draftConnection(kind: Connection['kind'] = 'lmstudio'): Connection {
 
 /** Heading ids of the settings sections, in page order, with their names in the section list. */
 export const settingsSections = [
-  ['settings-general', en.general], ['settings-connection', en.models],
+  ['settings-general', en.general], ['settings-agent', en.settings_agent_title], ['settings-connection', en.models],
   ['settings-keys', en.fleet_keys], ['settings-mcp', en.mcp_servers], ['drive-title', en.drive_for_windows],
   ['settings-approvals', en.workspace_approvals], ['settings-continuity', en.keep_work_going], ['settings-appearance', en.appearance],
   ['settings-profile', en.personal], ['settings-memory', en.memory], ['settings-profiles', en.profiles], ['settings-archive', en.archived_chats],
@@ -96,6 +97,15 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
   unarchive: (chat: Thread) => void | Promise<string | undefined>; deleteChat: (chat: Thread) => void; openWhatsNew?: () => void;
 }) {
   const calm = useSystemCalm();
+  // These two forms keep what is being typed, so they start over only when the settings agent changed what they show.
+  const latest = useRef(data);
+  latest.current = data;
+  const [outside, setOutside] = useState({ relay: 0, personal: 0 });
+  useEffect(() => window.orbit.onSettingsAgent(next => {
+    const moved = (key: 'relay' | 'personal') => Number(JSON.stringify(next[key]) !== JSON.stringify(latest.current[key]));
+    const relay = moved('relay'), personal = moved('personal');
+    if (relay || personal) setOutside(current => ({ relay: current.relay + relay, personal: current.personal + personal }));
+  }), []);
   useEffect(() => {
     if (!focusDrive) return;
     document.getElementById('drive-title')?.focus();
@@ -226,8 +236,9 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
       </div>}
       <div className="settings-layout">
       <nav className="settings-nav" aria-label={uiText(en.settings_sections)}>
+        {/* On a narrow page the list scrolls sideways, and the browser takes one visible pixel of a button for enough. */}
         {settingsSections.map(([id, label]) => <button type="button" key={id} aria-current={current === id ? 'true' : undefined}
-          onClick={() => jump(id)}>{uiText(label)}</button>)}
+          onFocus={event => event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })} onClick={() => jump(id)}>{uiText(label)}</button>)}
       </nav>
       <div className="settings-sections">
       <section className="setting-card general-settings" role="group" aria-labelledby="settings-general">
@@ -262,6 +273,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
         </div>
         {voiceMissing && <p className="muted">{uiText(voiceHint)}</p>}
       </section>
+      <SettingsAgent/>
       <section className="setting-card" role="group" aria-labelledby="settings-connection">
         <div className="section-label"><div><h2 id="settings-connection">{uiText(en.models)}</h2><p>{uiText(en.connect_to_a_model_you_already_use)}</p></div></div>
         <form id="connection-form" onSubmit={event => void save(event).catch(connectionFailed)} onChange={() => setNotice('')}>
@@ -300,7 +312,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
             {edit.kind !== 'codex' && <label>{uiText(en.agent_tool_protocol)}<select form="connection-form" aria-describedby="connection-advanced-note" value={edit.toolProtocol ?? 'native'} onChange={event => setEdit({ ...edit, toolProtocol: event.target.value as Connection['toolProtocol'] })}><option value="native">{uiText(en.native_tool_calling)}</option><option value="text">{uiText(en.text_block_fallback)}</option></select></label>}
             <p id="connection-advanced-note" className="muted wide">{uiText(en.connection_advanced_note)}</p>
           </div>
-          <RelaySettings key={JSON.stringify(data.connections.map(c => [c.id, c.url, c.name, c.model, c.contextTokens]))}
+          <RelaySettings key={outside.relay + JSON.stringify(data.connections.map(c => [c.id, c.url, c.name, c.model, c.contextTokens]))}
             active={data.activeConnection} connections={data.connections} saved={data.relay} disabled={busy} commit={async choice => {
               const result = await window.orbit.setRelay(choice);
               if (result.ok) update(current => ({ ...current, relay: result.value }));
@@ -424,7 +436,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
           </div>
         </Advanced>
       </section>
-      <Personal data={data} update={update}/>
+      <Personal key={outside.personal} data={data} update={update}/>
       <Memory data={data} update={update}/>
       <ProfileSettings/>
       <ArchivedChats chats={data.threads.filter(chat => chat.archived)} unarchive={unarchive} remove={deleteChat}/>
