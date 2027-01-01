@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { message as uiText } from './locale';
+import { message as uiText, translatedIssue } from './locale';
 import { rich } from './text';
 import { useEffect, useState } from 'react';
 import type { ToolStep } from '../shared';
@@ -32,7 +32,7 @@ export default function BrowserPreviewCard({ thread, step, feedback, setFeedback
     setPicture(undefined);
     try {
       const result = await window.orbit.previewBrowser(thread, step.id);
-      if (result.ok) setPicture(result.value); else setNotice(result.error);
+      if (result.ok) setPicture(result.value); else setNotice(translatedIssue(result.error));
     } catch { setNotice(uiText(en.tab_preview_rejected)); }
     finally { setLoading(false); }
   }
