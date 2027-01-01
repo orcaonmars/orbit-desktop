@@ -23,12 +23,16 @@ describe('private tab image requests', () => {
     }
   });
 
-  it('refuses a missing or foreign origin, including a redirect, even when the tab URL matches', () => {
+  it('takes pictures from any public host, and refuses a missing origin or a local address', () => {
     const loaded = { ...image, webContents: { ...contents, getURL: () => image.url } };
-    for (const initiatorOrigin of [undefined, '', 'null', 'https://example.org', 'http://example.com', 'https://example.com:8443']) {
+    for (const initiatorOrigin of [undefined, '', 'null', 'file://', 'https://192.168.0.1']) {
       expect(allowsTabImage({ ...loaded, initiatorOrigin }, true)).toBe(false);
     }
-    expect(allowsTabImage({ ...loaded, url: 'https://example.org/next.svg' }, true)).toBe(false);
+    for (const url of ['https://example.org/next.svg', 'https://images.example.net/a.png?w=200']) {
+      expect(allowsTabImage({ ...loaded, url }, true)).toBe(true);
+      expect(allowsTabImage({ ...loaded, url }, false)).toBe(false);
+    }
+    for (const url of ['https://192.168.0.1/a.png', 'http://printer.local/a.png', 'file:///C:/a.png']) expect(allowsTabImage({ ...loaded, url }, true), url).toBe(false);
     expect(allowsTabImage({ ...loaded, url: 'https://localhost/a.svg', initiatorOrigin: 'https://localhost' }, true)).toBe(false);
     expect(allowsTabImage({ ...loaded, get frame(): never { throw new Error('Tab closed'); } }, true)).toBe(false);
   });

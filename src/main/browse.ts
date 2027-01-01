@@ -117,6 +117,7 @@ export function checkBrowseUrl(value: string): { url: string } | { error: string
 /**
  * A parser can request an image before the tab's address commits. Use the browser's
  * initiating origin (retained across redirects), never a guessed URL or referrer.
+ * Pages keep most pictures on another host, so any public one will do, as for the page's scripts and styles.
  */
 export function allowsTabImage(request: {
   url: string;
@@ -129,8 +130,7 @@ export function allowsTabImage(request: {
     const { frame, webContents } = request;
     if (!webContents || webContents.isDestroyed() || !frame || frame.isDestroyed() ||
         frame.detached || frame.parent !== null || frame !== webContents.mainFrame) return false;
-    const target = checkBrowseUrl(request.url);
-    return 'url' in target && new URL(target.url).origin === request.initiatorOrigin;
+    return !('error' in checkBrowseUrl(request.initiatorOrigin)) && !('error' in checkBrowseUrl(request.url));
   } catch { return false; } // The requesting frame may disappear during navigation.
 }
 

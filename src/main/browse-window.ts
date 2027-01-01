@@ -19,6 +19,9 @@ async function checkHost(url: string) {
   }
 }
 
+/** How long an answer about a site name counts. A page asks for the same few hosts many times. */
+const hostMs = 30_000;
+
 // Runs inside the page. It reads what a person would see and numbers the controls they could use.
 const extractor = `(() => {
   const hidden = element => { for (let node = element; node && node.nodeType === 1; node = node.parentElement) {
@@ -145,6 +148,7 @@ class TaskBrowser {
   // Requests in flight for each tab, so a click that loads results in the background is waited for like a page load.
   readonly #pending = new Map<number, Set<number>>();
   #idle?: NodeJS.Timeout;
+  readonly #hosts = new Map<string, { until: number; safe: Promise<boolean> }>();
 
   constructor(private readonly onClose: () => void) {
     this.profile = session.fromPartition(this.partition, { cache: false });
@@ -157,18 +161,29 @@ class TaskBrowser {
       const allowed = inline || (details.resourceType === 'image'
         ? allowsTabImage(details, this.tabs.some(tab => tab.owns(details.webContents)))
         : !('error' in checkBrowseUrl(details.url)));
-      if (allowed && !details.url.startsWith('data:') && !details.url.startsWith('blob:') && details.webContentsId !== undefined) {
+      if (allowed && !inline && details.webContentsId !== undefined) {
         const pending = this.#pending.get(details.webContentsId) ?? new Set();
         pending.add(details.id);
         this.#pending.set(details.webContentsId, pending);
       }
-      decide({ cancel: !allowed });
+      if (!allowed || inline) { decide({ cancel: !allowed }); return; }
+      // Every request and every redirect, so a public name that points at the local network loads nothing.
+      void this.#safeHost(details.url).then(safe => decide({ cancel: !safe }));
     });
     const done = (details: { id: number; webContentsId?: number }) => { if (details.webContentsId !== undefined) this.#pending.get(details.webContentsId)?.delete(details.id); };
     this.profile.webRequest.onCompleted(done);
     this.profile.webRequest.onErrorOccurred(done);
     browseTestHooks.prepare?.(this.profile);
     this.touch();
+  }
+
+  /** Whether the site name of this address stays off this PC and the local network. */
+  #safeHost(url: string) {
+    const host = new URL(url).host, now = Date.now(), known = this.#hosts.get(host);
+    if (known && known.until > now) return known.safe;
+    const safe = checkHost(url).then(() => true, () => { this.#hosts.delete(host); return false; });
+    this.#hosts.set(host, { until: now + hostMs, safe });
+    return safe;
   }
 
   pending(contentsId: number) { return this.#pending.get(contentsId)?.size ?? 0; }

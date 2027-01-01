@@ -11,6 +11,9 @@ import type { FleetTask } from '../../src/fleet-types';
 import { executeApproval, runStep, type FleetBrowser } from '../../src/main/fleet/steps';
 
 const site = 'rentals.sunline.example';
+/** Another public site, and a public name whose address is on the local network. */
+const pictures = 'pictures.cdn.example', inward = 'inward.example';
+const reached: string[] = [];
 const folder = app.commandLine.getSwitchValue('site');
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const json = (value: unknown) => new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } });
@@ -18,6 +21,8 @@ const prices: Record<string, [string, number]> = { eco: ['Economy', 38.5], cmp: 
 
 async function serve(request: Request) {
   const url = new URL(request.url);
+  reached.push(url.host);
+  if (url.host === pictures) return new Response('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>', { headers: { 'content-type': 'image/svg+xml' } });
   if (url.host !== site) return new Response('Not here', { status: 404 });
   if (url.pathname === '/') return new Response(await readFile(join(folder, 'index.html')), { headers: { 'content-type': 'text/html' } });
   if (url.pathname === '/chart') {
@@ -25,6 +30,9 @@ async function serve(request: Request) {
       + '<img alt="Chart" src="/graphic.svg" onload="document.title = &quot;Loaded chart&quot;">';
     return new Response(chart, { headers: { 'content-type': 'text/html' } });
   }
+  if (url.pathname === '/away') return new Response(null, { status: 302, headers: { location: 'https://' + inward + '/' } });
+  if (url.pathname === '/gallery') return new Response('<!doctype html><title>Gallery</title><h1>Gallery</h1><p id="seen"></p>' + [pictures, inward, '192.168.0.1']
+    .map(host => `<img src="https://${host}/a.svg" onload="seen.textContent += ' shown:${host}'" onerror="seen.textContent += ' missing:${host}'">`).join(''), { headers: { 'content-type': 'text/html' } });
   if (url.pathname === '/graphic.svg') return new Response('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="400" height="200" fill="red"/></svg>',
     { headers: { 'content-type': 'image/svg+xml' } });
   if (url.pathname === '/api/places') {
@@ -93,7 +101,8 @@ async function checkReview(png: Buffer) {
 }
 
 async function run() {
-  browseTestHooks.lookup = async host => { assert.equal(host, site); return [{ address: '203.0.113.10' }]; };
+  const lookups: string[] = [];
+  browseTestHooks.lookup = async host => { lookups.push(host); assert.ok([site, pictures, inward].includes(host)); return [{ address: host === inward ? '192.168.0.7' : '203.0.113.10' }]; };
   browseTestHooks.prepare = session => session.protocol.handle('https', serve);
 
   // Guards still hold with the test site in place.
@@ -112,6 +121,17 @@ async function run() {
     assert.equal(openedPage(owner), undefined);
   }
   browseTestHooks.lookup = lookup;
+
+  // Pictures load from any public host. A public name that points inward loads nothing, also after a redirect.
+  const gallery = await openPage(owner, 'https://' + site + '/gallery');
+  for (const seen of ['shown:' + pictures, 'missing:' + inward, 'missing:192.168.0.1']) assert.ok(gallery.text.includes(seen), seen + ' in ' + gallery.text);
+  assert.ok(!reached.includes(inward) && !reached.includes('192.168.0.1'), 'Nothing inward was asked for');
+  // Only these in-memory pages are asked before the check of a redirect ends. Over a real connection the request waits for it.
+  await assert.rejects(openPage(owner, 'https://' + site + '/away').then(page => { if (!page.url.includes(inward)) throw new Error('kept out'); }));
+  // One lookup when a page opens, and one for all its requests to the same host.
+  assert.ok(lookups.filter(host => host === pictures).length === 1);
+  console.log('Pictures load from public hosts only.');
+  closePages(owner);
 
   const chart = await openPage(owner, 'https://' + site + '/chart');
   assert.equal(chart.title, 'Loaded chart');
