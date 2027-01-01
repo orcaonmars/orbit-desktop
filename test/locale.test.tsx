@@ -51,6 +51,12 @@ it('ships a nonempty translation with the same slots for every source string', (
   }
 });
 
+it('translates settings privacy refusal errors without provider details', async () => {
+  vi.stubGlobal('localStorage', { setItem: noop });
+  await chooseLanguage('zh-CN');
+  for (const phrase of [english.settings_agent_issue_private_prompt, english.settings_agent_issue_key_check] as const) expect(translatedIssue(phrase)).toBe(chinese[phrase]);
+});
+
 it('follows the renderer language with a safe English fallback and honors overrides', () => {
   expect(matchLanguage('system', 'zh-Hans-SG')).toBe('zh-CN');
   expect(matchLanguage('system', 'zh-CN')).toBe('zh-CN');
@@ -106,7 +112,7 @@ it('localizes first-run setup while keeping field routing and connection values 
   await chooseLanguage('zh-CN');
   const html = renderToStaticMarkup(<Onboarding connections={[]} onFinish={noop} onSkip={noop}/>);
   expect(html).toContain('免费模型');
-  expect(html).toContain('在这台电脑上运行，无需账号或 API 密钥。推荐的模型需下载 2 GB');
+  expect(html).toContain('在这台电脑上运行，无需账号或 API 密钥。推荐的模型需下载 3 GB');
   expect(html).toContain('data-route="local"');
   expect(setupProblem({ id: '', kind: 'custom', name: 'Example', model: 'demo', url: '' }, '', [], message))
     .toEqual({ field: 'url', message: '请输入服务器的基础网址。' });

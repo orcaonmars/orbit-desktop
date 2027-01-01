@@ -66,6 +66,20 @@ export class QuickRegistration<K extends string = QuickKey> {
   }
 }
 
+type Hotkey<K extends string> = Pick<QuickRegistration<K>, 'apply'>;
+/** The shortcuts are registered first. One that another app holds stays off, and the notice says so. */
+export function registerQuick(wanted: QuickOptions, ask: Hotkey<QuickKey>, snip: Hotkey<SnipKey>): { options: QuickOptions; notice?: string } {
+  const registered = ask.apply(wanted);
+  const options = registered ? wanted : { ...wanted, enabled: false }, next = snipOptions(options);
+  if (!snip.apply(next)) return { options: { ...options, snip: false }, notice: snipConflict(next.key) };
+  return { options, ...(registered ? {} : { notice: quickConflict }) };
+}
+/** All of it or nothing: when a shortcut is taken, both go back to what worked before. */
+export function replaceQuick(wanted: QuickOptions, before: QuickOptions, ask: Hotkey<QuickKey>, snip: Hotkey<SnipKey>) {
+  const tried = registerQuick(wanted, ask, snip);
+  return tried.notice ? { options: registerQuick(before, ask, snip).options, notice: tried.notice } : tried;
+}
+
 export class QuickVisibility {
   private timer?: ReturnType<typeof setTimeout>;
   constructor(private readonly clear: () => void) {}

@@ -94,6 +94,12 @@ export const chinese = new Map<string, string>([
     'Orbit 会在每次启动时以及每四小时向 GitHub 查询新版本，并下载它。GitHub 会看到你的 IP 地址。在你选择重启之前不会安装任何内容。你可以在“设置”中更改。'],
   ['Don’t check', '不检查'],
   ['Check for updates', '检查更新'],
+  // Update that can't be verified
+  ['A new version is on GitHub', 'GitHub 上有新版本'],
+  ['Orbit couldn’t check that this update is genuine, so it downloaded nothing. You can get the new version from the Releases page.',
+    'Orbit 无法确认此更新是否为官方版本，因此没有下载任何内容。你可以从发布页面获取新版本。'],
+  ['Not now', '暂不'],
+  ['Open Releases', '打开发布页面'],
   ['Open link', '打开链接'],
   ['Open this address in your browser?', '要在浏览器中打开这个地址吗？'],
   ['Open', '打开'],
@@ -133,7 +139,7 @@ export const chinese = new Map<string, string>([
   // File pickers
   ['Choose an Orbit workspace', '选择 Orbit 工作区'],
   ['Choose an Orbit plugin folder', '选择 Orbit 插件文件夹'],
-  ['Choose conversations.json', '选择 conversations.json'],
+  ['Choose a chat export', '选择聊天导出文件'],
   ['Open an Orbit chat backup', '打开 Orbit 聊天备份'],
   ['Open a Claude Code or Codex session', '打开 Claude Code 或 Codex 会话'],
   ['Choose a folder your phone can work in', '选择手机可以使用的文件夹'],
