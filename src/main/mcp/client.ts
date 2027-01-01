@@ -1,5 +1,5 @@
 import { programDangers, refuseDangers } from '../danger';
-import { stopCommandTree } from '../shell';
+import { stopServer } from './stop-server';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -175,8 +175,13 @@ export function serverEnvironment(extra: Record<string, string> = {}): Record<st
 /** The calls Orbit makes on any MCP server, whatever the transport. */
 export abstract class McpSession {
   abstract readonly name: string;
+  /** False once the server stopped or forgot this session. The next call then needs a new one. */
+  abstract readonly alive: boolean;
+  /** True when the server answered that it no longer knows this session, so it did nothing with the last request. */
+  get refused() { return false; }
   abstract start(): Promise<void>;
-  abstract close(): void;
+  /** `now` leaves the server no time of its own to finish, because Orbit is closing. */
+  abstract close(now?: boolean): void;
   protected abstract request(method: string, params: unknown): Promise<unknown>;
 
   async listTools(): Promise<McpTool[]> {
@@ -231,6 +236,7 @@ export class McpClient extends McpSession {
   #nextId = 1;
   #buffer = '';
   #closed = false;
+  #failed = false;
   /** Set when the server printed a line that was not JSON, so a later failure can say why. */
   #unreadable = false;
 
@@ -243,6 +249,10 @@ export class McpClient extends McpSession {
 
   get name() {
     return this.#config.name;
+  }
+
+  get alive() {
+    return !this.#closed && !this.#failed && this.#child !== undefined;
   }
 
   async start(): Promise<void> {
@@ -261,18 +271,24 @@ export class McpClient extends McpSession {
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
       shell: false,
+      // Its own group outside Windows, so what a launcher such as npx started ends with it.
+      detached: process.platform !== 'win32',
     }) as ChildProcessWithoutNullStreams;
     this.#child = child;
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => this.#receive(chunk));
     child.stderr.resume();
     const name = this.#config.name;
-    child.stdin.on('error', () => this.#failAll(new Error(mcpErrorMessage(name, 'input'))));
+    child.stdin.on('error', () => { this.#failed = true; this.#failAll(new Error(mcpErrorMessage(name, 'input'))); });
     child.on('error', error => {
+      this.#failed = true;
       const code = (error as NodeJS.ErrnoException).code;
       this.#failAll(new Error(mcpErrorMessage(name, code === 'ENOENT' ? 'missing' : code === 'EACCES' || code === 'EPERM' ? 'denied' : 'start')));
     });
-    child.on('exit', () => this.#failAll(new Error(mcpErrorMessage(name, this.#unreadable ? 'unreadable' : 'stopped'))));
+    child.on('exit', () => {
+      this.#failed = true;
+      this.#failAll(new Error(mcpErrorMessage(name, this.#unreadable ? 'unreadable' : 'stopped')));
+    });
     await this.request('initialize', {
       protocolVersion: mcpProtocolVersion,
       capabilities: {},
@@ -281,7 +297,7 @@ export class McpClient extends McpSession {
     this.#notify('notifications/initialized');
   }
 
-  close() {
+  close(now = false) {
     if (this.#closed) return;
     this.#closed = true;
     this.#failAll(new Error(`${this.#config.name} was closed.`));
@@ -290,7 +306,7 @@ export class McpClient extends McpSession {
       child.stdin.destroy();
       child.stdout.destroy();
       child.stderr.destroy();
-      stopCommandTree(child);
+      stopServer(child, now);
     }
   }
 

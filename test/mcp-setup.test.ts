@@ -57,6 +57,7 @@ describe.runIf(process.platform === 'win32')('npx on Windows', () => {
 
 class Answers extends McpSession {
   name = 'files';
+  alive = true;
   constructor(private readonly answer: unknown) { super(); }
   async start() {}
   close() {}

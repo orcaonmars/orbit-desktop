@@ -225,3 +225,8 @@ chat on the PC. LM Studio and Ollama may keep their own logs. Models that Ollama
 before each reply and sends nothing without a clear answer.
 Phone approvals need a complete command or file preview. Risky commands, and every command of an agent program, need a second
 confirmation. Browser input, Drive and external tools require desktop review.
+
+A tool server from `mcp.json` starts with a task's first call and stays open for that task only. Another task or another
+project never shares it. Orbit ends it, with everything it started, when the task finishes or is stopped, when its
+settings change, after 10 minutes without a call, and on quit. If Orbit itself is forced to close, a local server only
+sees its input end. Most servers then stop by themselves, but one that ignores it keeps running until you end it.

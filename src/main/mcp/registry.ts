@@ -3,6 +3,7 @@ import { describeMcpServer, loadMcpConfig, type McpServerConfig, type McpSession
 import { createMcpClient } from './http';
 import type { McpToolDescriptor } from './names';
 import type { McpOAuth } from './oauth';
+import { RunningServers, serverIdleMs, type ServerOwner } from './running';
 
 const fingerprint = (config: McpServerConfig) => createHash('sha256').update(JSON.stringify(config)).digest('hex');
 
@@ -39,13 +40,16 @@ const summary = (config: McpServerConfig) => ({
 });
 
 /**
- * Reads the MCP settings, checks servers on request and calls their tools. Each check or call
- * starts the server (or opens a new HTTP session), does its work and stops it again, so nothing
- * runs in the background.
+ * Reads the MCP settings, checks servers on request and calls their tools. A check starts the server (or opens a new
+ * HTTP session) and stops it again. A call keeps it open for the same task, so the next call can build on it. It closes
+ * when the task ends, its settings change, nobody used it for a while, or Orbit quits.
  */
 export class McpRegistry {
   readonly #directory: string;
   readonly #active = new Set<McpSession>();
+  readonly #running: RunningServers;
+  readonly #sweepMs: number;
+  #sweep?: ReturnType<typeof setInterval>;
   #disposed = false;
   readonly #checks = new Map<string, { config: string; tools?: string[]; error?: string }>();
   /** Servers whose last check asked for a sign-in, with the metadata hint they gave. */
@@ -54,10 +58,34 @@ export class McpRegistry {
   readonly #descriptors = new Map<string, McpTool[]>();
   readonly #start: (config: McpServerConfig, timeoutMs: number, token?: string) => McpSession;
 
-  constructor(directory: string, start: (config: McpServerConfig, timeoutMs: number, token?: string) => McpSession = createMcpClient, auth?: McpOAuth) {
+  constructor(directory: string, start: (config: McpServerConfig, timeoutMs: number, token?: string) => McpSession = createMcpClient, auth?: McpOAuth,
+    { idleMs = serverIdleMs, sweepMs = 5000 } = {}) {
     this.#directory = directory;
     this.#start = start;
     this.#auth = auth;
+    this.#sweepMs = sweepMs;
+    this.#running = new RunningServers((config, token) => this.#start(config, callTimeoutMs, token), idleMs);
+  }
+
+  /** The settings file can change at any time. While a server is open, look whether it should still be. */
+  #watch() {
+    if (this.#sweep || this.#disposed) return;
+    this.#sweep = setInterval(() => {
+      if (this.#running.size) void this.#load().catch(() => undefined);
+      else { clearInterval(this.#sweep); this.#sweep = undefined; }
+    }, this.#sweepMs);
+    this.#sweep.unref();
+  }
+
+  async #load() {
+    const loaded = await loadMcpConfig(this.#directory);
+    this.#running.keep(new Set(loaded.servers.map(fingerprint)));
+    return loaded;
+  }
+
+  /** The task ended or was stopped, so the servers it used close. */
+  endTask(task: string) {
+    this.#running.endTask(task);
   }
 
   async #token(config: McpServerConfig) {
@@ -71,7 +99,7 @@ export class McpRegistry {
   }
 
   async #find(name: string, revision?: string) {
-    const { servers } = await loadMcpConfig(this.#directory);
+    const { servers } = await this.#load();
     const config = servers.find(server => server.name === name);
     if (!config) throw new Error('That MCP server is not in the settings file.');
     if (this.#disposed || (revision !== undefined && revision !== fingerprint(config))) {
@@ -105,12 +133,14 @@ export class McpRegistry {
 
   dispose() {
     this.#disposed = true;
-    for (const client of this.#active) client.close();
+    clearInterval(this.#sweep);
+    for (const client of this.#active) client.close(true);
     this.#active.clear();
+    this.#running.closeAll(true);
   }
 
   async status(): Promise<McpStatus> {
-    const { servers, problems } = await loadMcpConfig(this.#directory);
+    const { servers, problems } = await this.#load();
     return {
       problems,
       servers: await Promise.all(servers.map(async server => {
@@ -148,7 +178,7 @@ export class McpRegistry {
 
   /** Listing tools must never start an executable. Only explicitly checked servers participate. */
   async discover(): Promise<McpToolDescriptor[]> {
-    const { servers } = await loadMcpConfig(this.#directory);
+    const { servers } = await this.#load();
     return servers.flatMap(server => (this.#checks.get(server.name)?.config === fingerprint(server)
       ? this.#descriptors.get(server.name) ?? [] : []).map(tool => ({
       config: fingerprint(server),
@@ -159,9 +189,9 @@ export class McpRegistry {
     })));
   }
 
-  /** Call one tool on one server. The server is started for this call only. */
-  async call(server: string, tool: string, args: Record<string, unknown>, expectedConfig?: string, signal?: AbortSignal): Promise<McpToolResult> {
-    const { servers } = await loadMcpConfig(this.#directory);
+  /** Call one tool on the server this task uses. It starts with the first call and stays open for the next one. */
+  async call(server: string, tool: string, args: Record<string, unknown>, expectedConfig: string | undefined, owner: ServerOwner, signal?: AbortSignal): Promise<McpToolResult> {
+    const { servers } = await this.#load();
     const config = servers.find(item => item.name === server);
     if (!config) throw new Error('That MCP server is not in the settings file.');
     if (!expectedConfig || expectedConfig !== fingerprint(config)) {
@@ -174,19 +204,8 @@ export class McpRegistry {
     const token = await this.#token(config);
     // Refreshing the token can take a while. Nothing starts if the owner pressed Stop meanwhile.
     signal?.throwIfAborted();
-    const client = this.#start(config, callTimeoutMs, token);
-    this.#active.add(client);
-    const abort = () => client.close();
-    signal?.addEventListener('abort', abort, { once: true });
-    const timeout = setTimeout(abort, callTimeoutMs);
-    try {
-      await client.start();
-      return await client.callTool(tool, args);
-    } finally {
-      signal?.removeEventListener('abort', abort);
-      this.#active.delete(client);
-      clearTimeout(timeout);
-      client.close();
-    }
+    if (this.#disposed) throw new Error('Orbit is closing.');
+    this.#watch();
+    return this.#running.call(server, owner, { config, revision: expectedConfig, token }, tool, args, callTimeoutMs, signal);
   }
 }
