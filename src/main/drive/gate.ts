@@ -1,4 +1,4 @@
-import { describe, parseAction, shortStep, type Action, type ViewCommand } from './planner';
+import { describe, parseAction, shortStep, type Action, type ViewCommand, RefusedStep } from './planner';
 import { isEditor, type DriveKind } from '../../drive-types';
 import type { Control, Reading } from './screen';
 import words from './gate-words.json';
@@ -109,7 +109,7 @@ function clickLevel(app: string, target: Control): Level {
 }
 
 export function review(reading: Reading, action: Action, askEach: boolean): { line: string; ask: boolean; level: Level; summary: string } {
-  const refuse = () => { throw new Error('Drive cannot verify this action.'); };
+  const refuse = () => { throw new RefusedStep('Drive cannot verify this action.'); };
   const line = describe(action);
   if (JSON.stringify(parseAction(line)) !== JSON.stringify(action)) return refuse();
   const result = (level: Level, summary: string) => {

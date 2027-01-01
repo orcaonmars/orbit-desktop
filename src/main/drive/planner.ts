@@ -33,7 +33,9 @@ export type DriveKey = typeof driveKeys[number];
 export const viewCommands = ['next-tab', 'previous-tab', 'zoom-in', 'zoom-out', 'zoom-reset'] as const;
 export type ViewCommand = typeof viewCommands[number];
 
-const refused = () => new Error('Drive needs one clear, supported action.');
+/** The model’s step isn’t one Drive can take. Says nothing about the step itself. */
+export class RefusedStep extends Error {}
+const refused = () => new RefusedStep('Drive needs one clear, supported action.');
 
 /**
  * A key combination in its one spelling, such as Ctrl+Shift+T. Each one waits for F8, because Orbit can't know what it does in a program.

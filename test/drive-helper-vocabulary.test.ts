@@ -24,7 +24,7 @@ it('uses the same synthetic typing decisions as the native consent boundary', ()
 
 it('says what a request can’t have, and allows ordinary words in any language', () => {
   for (const goal of ['Type "I run every day"', 'Click Save at 5pm', 'Run the report', 'Open a/b', 'Type "don’t"', '打开设置', 'Download invoice #4021 & rename it', 'Reset my password',
-    'Type "ask the administrator"', 'Press F5', 'Use the shortcut Ctrl+B']) expect(checkGoal(goal)).toBe(goal);
+    'Type "ask the administrator"', 'Press F5', 'Use the shortcut Ctrl+B', 'Download the PDF and paste it into Word']) expect(checkGoal(goal)).toBe(goal);
   for (const [goal, reason] of [
     ['Open it as administrator', 'the word “administrator” in a request'], ['Type "as administrator', 'the word “administrator”'],
     ['Type "open powershell"', 'can’t type “powershell”'], ['Open regedit', 'can’t type “regedit”'], ['Click\u202e OK', 'invisible characters'], ['Click\nOK', 'invisible characters'],

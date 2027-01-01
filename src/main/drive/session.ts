@@ -1,3 +1,4 @@
+import { HttpStatusError } from '../provider';
 import { nativeText } from '../native-text';
 import { runsElsewhere } from '../ollama-cloud';
 import { confirmDone, leftMark, StallCheck, stepFingerprint } from './completion';
@@ -7,13 +8,13 @@ import { appAllowed } from './apps';
 import { arrived, linkToOpen, openPlace, placesToOpen, type Opening } from './open';
 import { pictureSize } from './computer-use';
 import { answerWindow, type WindowPermission } from './question';
-import { DeafSession, findStartApp, openScreen, openStartApp, RefusedWindow, type Control, type Reading } from './screen';
+import { LostWindow, DeafSession, findStartApp, openScreen, openStartApp, RefusedWindow, type Control, type Reading } from './screen';
 import { reviewFullAuto } from './full-auto';
 import { review, reviewSemantic } from './gate';
 import { decisionFloor, stricterLevel } from './decision-review';
 import { guideTargets, planGuide } from './guide';
 import { fastAction, fastStep } from './fast';
-import { asked as askedFor, checkRequest, describe, driveLimits, plan, planSteps, type Action, type Completed, type KeyReader, type Step } from './planner';
+import { asked as askedFor, checkRequest, describe, driveLimits, plan, planSteps, type Action, type Completed, type KeyReader, RefusedStep, type Step } from './planner';
 import { consequence } from './consequence';
 import { DriveLog, type DriveRecord } from './log';
 import { DriveTimer } from './timing';
@@ -378,7 +379,7 @@ export class DriveSession {
             checkTime();
             stepSignal.throwIfAborted();
             if (!appAllowed(reading, this.apps())) throw new RefusedWindow(reading.app);
-            if (app && (reading.app !== app || reading.exe !== exe)) throw new Error();
+            if (app && (reading.app !== app || reading.exe !== exe)) throw new LostWindow();
           };
           check();
           readBack(reading);
@@ -530,6 +531,9 @@ export class DriveSession {
       if (pointing) return end('stopped', 'Guide dismissed. No input sent.');
       if (error instanceof DeafSession) return end('stopped', 'Drive didn’t start, because Windows couldn’t listen for “stop”. Check the microphone and the speech language, or turn that choice off.');
       if (error instanceof RefusedWindow) return stoppedWithReceipt('Drive is not allowed in ' + error.message + '. Change the app lists in Settings > Screen and voice control.');
+      if (!signal.aborted && error instanceof HttpStatusError) return stoppedWithReceipt(nativeText('Drive stopped. The model’s service answered with error {0}. Check the provider in Settings.', String(error.status)));
+      if (!signal.aborted && error instanceof RefusedStep) return stoppedWithReceipt(nativeText('Drive stopped. The model chose a step Drive can’t take here. Try a shorter request or another model.'));
+      if (!signal.aborted && error instanceof LostWindow) return stoppedWithReceipt(nativeText('Drive stopped. The window changed, closed or can’t be read. Put it behind Orbit and start again.'));
       return stoppedWithReceipt(signal.aborted ? 'Paused or stopped. Start again to continue.'
         : 'Drive stopped. Check the window behind Orbit and the model.');
     } finally {

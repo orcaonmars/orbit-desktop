@@ -103,3 +103,14 @@ it('moves the caret at once, and keeps F8 for Enter', () => {
     expect(() => reviewFullAuto({ ...local, controls: [{ ...body, focused: false }] }, press, false)).toThrow();
   }
 });
+it('works in ordinary windows: a folder beside a sign-in link, and a browser search box', () => {
+  const at = (app: string, ...controls: [Control['kind'], string, boolean?][]): Reading => ({ app, exe: 'chrome.exe',
+    controls: controls.map(([kind, label, focused = false], index) => ({ ...body, id: index + 1, kind, label, focused })) });
+  const files = at('File Explorer', ['button', 'New folder'], ['link', 'Sign in'], ['button', 'Pay now'], ['button', 'Delete permanently']);
+  expect([1, 2, 3, 4].map(id => reviewFullAuto(files, { op: 'click', id }, false).level)).toEqual(['run', 'key', 'key', 'key']);
+  const search = at('Google Chrome', ['text field', 'Search', true], ['link', 'Sign in'], ['text field', 'Password']);
+  expect(reviewFullAuto(search, parseAction('type 1 "你好，我晚十分钟到"'), false).level).toBe('run');
+  expect(reviewFullAuto(search, parseAction('press 1 Enter'), false).level).toBe('key');
+  search.controls[2].focused = true;
+  expect(() => reviewFullAuto(search, parseAction('type 3 "hello"'), false)).toThrow();
+});

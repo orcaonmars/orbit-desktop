@@ -48,7 +48,9 @@ export interface Reading {
   view?: PictureView;
 }
 
-const invalid = () => new Error('Drive could not verify the foreground window.');
+/** The window changed, closed or couldn’t be read. */
+export class LostWindow extends Error {}
+const invalid = () => new LostWindow('Drive could not verify the foreground window.');
 
 /** A control name as the model sees it, or undefined when it should stay on this PC. */
 export function cleanLabel(raw: string) {

@@ -1,4 +1,7 @@
 import { expect, it, vi } from 'vitest';
+import { HttpStatusError } from '../src/main/provider';
+import { RefusedStep } from '../src/main/drive/planner';
+import { LostWindow } from '../src/main/drive/screen';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DrivePanel, DrivePill } from '../src/ui/drive-companion';
@@ -313,4 +316,16 @@ it('keeps the original deadline while waiting to resume', async () => {
     expect(port.resume).not.toHaveBeenCalled();
     expect(port.execute).not.toHaveBeenCalled();
   } finally { vi.useRealTimers(); }
+});
+
+it('says why it stopped, without what the service or the window said', async () => {
+  for (const [error, reason] of [[new HttpStatusError('private reply', 429), 'answered with error 429'], [new RefusedStep('private step'), 'chose a step Drive can’t take'],
+    [new LostWindow('private window'), 'The window changed'], [new Error('private detail'), 'Check the window behind Orbit']] as const) {
+    const { run, next, port } = pauseFixture();
+    next.mockRejectedValueOnce(error);
+    const said = await run();
+    expect(said).toContain(reason);
+    expect(said).not.toContain('private');
+    expect(port.execute).not.toHaveBeenCalled();
+  }
 });

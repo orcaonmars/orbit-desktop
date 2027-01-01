@@ -1,4 +1,10 @@
 [
+  {"text": "你好，我晚十分钟到", "allow": true},
+  {"text": "Meet in Room 1024 at 3:30", "allow": true},
+  {"text": "sam@example.com", "allow": true},
+  {"text": "https://example.com/a?b=1", "allow": true},
+  {"text": "Q4 report", "allow": true},
+  {"text": "Milk and bread\nCall Sam", "allow": true},
   {"text": "I run every day", "allow": true},
   {"text": "Three things: bread, milk & tea.", "allow": true},
   {"text": "On 5 June 2026 at 10:30 it was 40% done.", "allow": true},
