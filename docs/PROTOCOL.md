@@ -492,6 +492,19 @@ problems; its points are in `log` under `whole-rejected`. Show every file, then 
 To send work back, use `action: "send-back"` with a `note` (up to 500 characters) and either `task`, with
 `output: true` to include the end of a failed check, or `file` with an optional `line` in the new file.
 
+`fleetLeadSteer: true` in `hello` means a phone can guide a run and try unfinished work again:
+
+- `action: "steer"` with a `note` (up to 500 characters), while `phase` is `running` or `interrupted`. Add `task` to guide one task.
+  Without it, the note is for every unfinished task. It sends no model request. `denied` means the work is already finished or a worker
+  still has to read earlier notes.
+- `action: "retry"` with an optional `note`, only while the run has `canRetry: true`. It works on tasks that failed, were skipped or were
+  stopped, and keeps accepted work. Without an approved plan, the lead makes a new one, which waits for `approve`. It can cost money within the
+  same cap, so say that first. It returns `denied` when a paid request was cut off, also after `stop`: the owner tries again on the PC.
+  A run with Full autonomy goes on without it.
+
+`notes` lists the guidance so far, oldest first, each with `text` and, for one task, `task`. `log` can hold `steered` and `tried-again`.
+Older PCs send none of these.
+
 `undone: true` means the owner took applied work out of their branch again, on the PC. `phase` stays `applied`, so apps
 that don't know the field keep working, and `log` ends with a decision of the kind `undone`. Say that the work was undone
 instead of applied. Older PCs never send it. A phone can't start or approve an undo: there is no request or action for it.

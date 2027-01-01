@@ -450,3 +450,27 @@ it('ends the permission to start when the phone is revoked or the folder is no l
   await bridge.removeFolder(shared);
   expect(current!()).toBe(false);
 });
+
+it('guides a run and tries it again from the phone, only on a PC that can', async () => {
+  expect(parse({ run: 'r', action: 'steer', note: 'Use cents' })).toEqual({ id: 1, type: 'fleet.lead.act', run: 'r', action: 'steer', note: 'Use cents' });
+  expect(parse({ run: 'r', action: 'steer', note: 'Use cents', task: 2 })).toMatchObject({ task: 2 });
+  expect(parse({ run: 'r', action: 'retry' })).toEqual({ id: 1, type: 'fleet.lead.act', run: 'r', action: 'retry' });
+  for (const input of [{ action: 'steer' }, { action: 'steer', note: '' }, { action: 'steer', note: 'x'.repeat(501) }, { action: 'steer', note: 'x', task: 0 }, { action: 'steer', note: 'x', task: 13 },
+    { action: 'steer', note: 'x', full: true }, { action: 'retry', task: 1 }, { action: 'retry', note: 'x', revision: 'p' }]) expect(() => parse({ run: 'r', ...input }), JSON.stringify(input)).toThrow(ProtocolError);
+  expect(await hello()).not.toHaveProperty('fleetLeadSteer');
+  await expect(act({ action: 'steer', note: 'Use cents' })).rejects.toThrow(/Update Orbit/);
+  lead = { ...lead!, steer: async (...args) => { calls.push(['steer', ...args]); }, retry: async (...args) => { calls.push(['retry', ...args]); } };
+  expect(await hello()).toMatchObject({ fleetLeadSteer: true });
+  run = { ...run!, phase: 'running', revision: undefined };
+  await act({ action: 'steer', note: 'Use cents', task: 1 });
+  run = { ...run, phase: 'failed', canRetry: true, notes: [{ text: 'Use cents', task: 1 }, { text: 'The key is sk-test-000000000000000000000001' }] };
+  const view = (await get())!;
+  expect(view).toMatchObject({ canRetry: true, notes: [{ text: 'Use cents', task: 1 }, {}] });
+  expect(JSON.stringify(view)).not.toContain('sk-test-');
+  await act({ action: 'retry' });
+  await act({ action: 'retry', note: 'Smaller' });
+  expect(calls).toEqual([['steer', 'Use cents', 1], ['retry', undefined], ['retry', 'Smaller']]);
+  // The plan was made from the guidance, so a phone that can't show all of it can't approve that plan.
+  run = { ...run, phase: 'plan-review', revision: 'plan-2' };
+  expect(await get()).toMatchObject({ reviewOnPc: true });
+});

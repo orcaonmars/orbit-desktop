@@ -352,6 +352,8 @@ export class PhoneHost implements DeskHost {
     await actOnLead(lead, folder, input, allowed && (() => allowed() && label(run!.folder) !== undefined));
   }
 
+  canSteerLead() { return Boolean(this.deps.fleet?.lead?.steer && this.deps.fleet.lead.retry); }
+
   canStartLead() { return Boolean(this.deps.fleet?.lead?.startShared); }
 
   /** The shared projects a goal can start in, with the models the owner chose for each on the PC. */

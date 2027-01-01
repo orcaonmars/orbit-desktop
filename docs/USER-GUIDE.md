@@ -285,6 +285,14 @@ After a lead run, the **Lead** tab shows **How models did on this PC**: how many
 
 Once a model has at least three results at one kind of task, the lead sees them when it plans, and the decision log says so. They are a hint: what you ask for comes first. **Reset results** clears them.
 
+### Guide a lead run and try again
+
+While a run works, open **Guide the work**, write what should change and send it to all unfinished tasks or to one. A worker reads it before its next step, and one that was about to finish takes another turn for it. Workers that start later and the model that reviews their results get it too. Finished tasks stay as they are: ask for a change to those when the run is ready. Guidance sends no request of its own, and it stays listed on the run.
+
+If a run ends with tasks that failed or were skipped, or you stopped it, choose **Try unfinished work again**. You can add what should be different. Accepted work stays on the run's branch and isn't paid for again. New attempts count toward the same cap. If you stop that attempt, a result that was finished before is still there. When no plan was approved yet, the lead makes a new plan, which waits for you as usual.
+
+A paired phone can do both, unless a paid request was cut off before the run ended. Trying again could then be billed twice, so it needs you at the PC, where Orbit names those requests first. A run with Full autonomy that is tried again from the phone goes on without it.
+
 ### Spending limits for a lead run
 
 The cap covers the whole run, including the lead's own requests. You can also set a cap for each worker. When a worker has used 85% of its cap, or the run 85% of its own, Orbit pauses that worker between replies and asks you on the PC and on a paired phone. Let it continue with the amount shown, choose a cheaper model, or leave the task out. If continuing needs a higher cap for the run, the button names that amount too. The last reply before a pause can end past the 85%. Before each reply Orbit sets aside the most it can cost and limits its length to fit, so with a small cap and an expensive model a reply can be cut short, or not start at all. A model whose price Orbit doesn't know beforehand can pass the cap by its last reply, and so can an xAI model, because its hidden thinking has no limit. The panel before the run names those.

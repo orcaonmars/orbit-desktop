@@ -1022,7 +1022,13 @@ export class Fleet {
       stallMs: this.#stallMs,
     });
 
-    if ((task.readPage && !status) || assessment.health === 'finished' || status === 'done') {
+    const finished = (task.readPage && !status) || assessment.health === 'finished' || status === 'done';
+    // Guidance that arrived during this turn wasn't read yet, so the work isn't finished for the owner.
+    if (finished && !task.readPage && task.guidance?.length && task.turns.length < turnLimitOf(task)) {
+      Object.assign(task, { status: 'queued', health: 'healthy', healthNote: '', pendingNudge: nudges.next });
+      return;
+    }
+    if (finished) {
       task.status = 'done';
       task.health = 'finished';
       task.healthNote = 'The goal is complete.';
