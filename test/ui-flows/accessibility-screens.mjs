@@ -302,6 +302,12 @@ export const screens = {
   'fleet, pull requests': { route: 'fleet', scene: 'pulls', open: async page => {
     await fleet(page, 'pulls'); await button(page, 'Show open pull requests').click(); await visible(page.getByText('#14 Add tide times to the map')); await page.locator('.github-work details').evaluate(item => { item.open = true; });
   } },
+  'fleet, pull requests, fix a check': { route: 'fleet', scene: 'pulls', open: async page => {
+    await fleet(page, 'pulls'); await button(page, 'Show open pull requests').click(); const row = page.locator('.github-list > li').filter({ hasText: '#16' }); await row.locator('summary').click(); await row.getByLabel('Model', { exact: true }).fill('coder'); await row.scrollIntoViewIfNeeded();
+  } },
+  'fleet, pull requests, review a fix': { route: 'fleet', scene: 'pull-fix', open: async page => {
+    await fleet(page, 'pulls'); await button(page, 'Review changes').click(); await visible(page.getByText('src/captions.ts').first()); await page.locator('.github-review details').evaluate(item => { item.open = true; });
+  } },
   'plan a goal': { route: 'fleet', open: async page => { await fleet(page, 'plan'); await unfold(page); } },
   'plan a goal, six at once': { route: 'fleet', scene: 'fleet-roomy', open: async page => {
     await fleet(page, 'plan'); await page.locator('#plan-goal').fill('Organize the museum guide'); await button(page, 'Choose folder').click();

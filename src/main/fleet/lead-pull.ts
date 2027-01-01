@@ -8,16 +8,16 @@ import { changedPaths, currentBranch, fileChanges, leadBranch, openPinned, readR
 /** Everything one yes is about. `known` is where the branch stood on GitHub. */
 export interface PreparedPull extends Omit<LeadPullReview, 'id' | 'expires' | 'tested' | 'title' | 'body'> { repos: ProjectRepos; known?: string }
 
-const network = { timeout: 120_000, remote: true };
+export const network = { timeout: 120_000, remote: true };
 const maxFiles = 500, maxCommits = 200;
 const oid = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
 const lines = (text: string) => text.split(/\r?\n/).filter(Boolean);
 
-const unreachable = (remote: string) => (error: unknown): never => {
+export const unreachable = (remote: string) => (error: unknown): never => {
   throw new Error('Git couldn’t read ' + remote + '. Check your connection and your Git sign-in for it, then try again.', { cause: error });
 };
 
-async function remoteHeads(folder: string, remote: string, branches: string[]) {
+export async function remoteHeads(folder: string, remote: string, branches: string[]) {
   const refs = branches.map(branch => 'refs/heads/' + branch);
   const rows = lines(await gitIn(folder)(['ls-remote', '--heads', '--', remote, ...refs], network).catch(unreachable(remote)));
   return new Map(rows.map(row => row.split('\t')).filter(([commit, ref]) => oid.test(commit) && refs.includes(ref)).map(([commit, ref]) => [ref.slice('refs/heads/'.length), commit]));
@@ -73,7 +73,7 @@ export async function preparePull(pin: LeadPin, id: string, tip: string): Promis
 }
 
 /** Why GitHub refused, in fixed words where Orbit knows the reason. */
-function refusal(error: unknown) {
+export function refusal(error: unknown) {
   const { cause, message } = (error ?? {}) as { cause?: unknown; message?: string }, text = typeof cause === 'string' ? cause : '';
   if (/GH007|private email/i.test(text)) return 'Your GitHub settings block commits that show your private email address.';
   if (/GH013|GH006|protected branch|rule violations/i.test(text)) return 'A rule of this repository blocked it.';

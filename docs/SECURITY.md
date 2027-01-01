@@ -138,7 +138,14 @@ This is off until you turn it on for a project, in a prompt on the PC. If the pr
 turn it on again. Every merge needs a yes in a prompt that names the commit, and `gh` gets that commit, so a later push is never merged by
 mistake. Orbit counts every check, not only the required ones, and an unknown result counts as failed. It doesn't use `--admin`, `--auto` or
 `--delete-branch`, so the rules of the repository always apply. Titles, names and check results from GitHub are shown as plain text and never
-decide a step. The list of projects and the current work are saved in Orbit's data folder, without any key or token.
+decide a step.
+
+To fix failed checks, a model gets the end of the failed logs. Orbit removes terminal codes and the keys it recognizes first and marks the
+text as information, never instructions, but a model can still be misled by it. That is why its work stays in a separate copy, its commands ask as in
+any other task, and you review the whole change before a push. `.git` stays locked for the task: Orbit's own code makes the commit and pushes it
+to that one branch, without force and only if nobody else pushed in the meantime.
+
+The list of projects and the current work are saved in Orbit's data folder, without any key or token.
 
 ## Drive
 

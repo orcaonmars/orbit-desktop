@@ -2047,5 +2047,8 @@ details > summary::-webkit-details-marker { display:none; }
 .github-steps li > :last-child { flex:none; color:var(--muted); font-size:var(--type-note); }
 .github-steps li[aria-current] > :first-child { font-weight:600; }
 .github-pulls :is(.github-facts,.github-steps) .positive { color:var(--positive); }
+.github-pulls .fleet-options:not(.fleet-lead-log) > :is(.fleet-note,.fleet-row-actions) { padding-inline:var(--space-4); }
+.github-pulls .fleet-options:not(.fleet-lead-log) > .fleet-row-actions { padding-block-end:var(--space-4); }
+.github-review { display:grid; gap:var(--space-3); }
 .github-facts .negative { color:var(--negative); }
 .github-facts .warning { color:var(--warning); }

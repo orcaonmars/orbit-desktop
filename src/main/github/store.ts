@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
-import { githubLimits, GithubProblem, mergeMethods, workEvents, type GithubWork, type WorkEvent, type WorkItem } from '../../github-work';
+import { githubLimits, GithubProblem, mergeMethods, workEvents, workKinds, workSteps, type GithubWork, type WorkEvent, type WorkItem, type WorkModel } from '../../github-work';
+import { spendCapFromUsd } from '../../fleet-types';
+import { isKeylessProvider, keyedConnections } from '../../shared';
 import type { Repo } from '../fleet/github';
 import { commitId, pullNumber } from './pulls';
 
@@ -15,23 +17,36 @@ const repo = (value: unknown): value is Repo => {
   const { host, owner, name } = (value ?? {}) as Repo;
   return [host, owner, name].every(part => line(part, 200) && /^\w[\w.-]*$/.test(part));
 };
-const steps: WorkItem['step'][] = ['waiting', 'checks', 'merging', 'merged'];
+
+/** A provider, a model and a cap that Fleet would take, or nothing. */
+export function readModel(value: unknown): WorkModel | undefined {
+  const { provider, model, spendCapUsd } = (value ?? {}) as WorkModel;
+  if (provider !== 'any' && !isKeylessProvider(provider) && !(keyedConnections as readonly unknown[]).includes(provider)) return;
+  if (typeof model !== 'string' || !model.trim() || model.length > 256 || /\p{Cc}/u.test(model)) return;
+  if (spendCapUsd !== undefined) { try { if (spendCapFromUsd(spendCapUsd) === undefined) return; } catch { return; } }
+  return { provider, model: model.trim(), ...(spendCapUsd !== undefined ? { spendCapUsd } : {}) };
+}
 
 function item(value: unknown): WorkItem | undefined {
-  const { number, title, url, branch, base, head, step } = (value ?? {}) as WorkItem;
-  if (!pullNumber(number) || typeof title !== 'string' || !line(url, 1000) || !line(branch, 1000) || !line(base, 1000) || !commitId.test(head) || !steps.includes(step)) return;
-  return { number, title, url, branch, base, head, step };
+  const { number, title, url, branch, base, head, step, attempt, task, start, commit, previous, expected } = (value ?? {}) as WorkItem;
+  if (!pullNumber(number) || typeof title !== 'string' || !line(url, 1000) || !line(branch, 1000) || !line(base, 1000) || !commitId.test(head) || !workSteps.includes(step)) return;
+  const ids = { start, commit, previous };
+  if (Object.values(ids).some(id => id !== undefined && !commitId.test(id)) || [attempt, expected].some(count => count !== undefined && !whole(count)) || (task !== undefined && !line(task, 64))) return;
+  if ((step === 'fixing' && (!task || !start)) || ((step === 'review' || step === 'pushing') && !commit)) return;
+  return { number, title, url, branch, base, head, step, ...(attempt ? { attempt } : {}), ...(task ? { task } : {}), ...(start ? { start } : {}), ...(commit ? { commit } : {}), ...(previous ? { previous } : {}), ...(expected ? { expected } : {}) };
 }
 
 function work(value: unknown): GithubWork | undefined {
   const saved = (value ?? {}) as GithubWork;
-  if (!line(saved.id, 64) || saved.kind !== 'merge' || !line(saved.folder) || !line(saved.repo, 400) || !mergeMethods.includes(saved.method) || !['working', 'stopped', 'done'].includes(saved.state)
+  if (!line(saved.id, 64) || !workKinds.includes(saved.kind) || !line(saved.folder) || !line(saved.repo, 400) || !['working', 'review', 'stopped', 'done'].includes(saved.state)
     || !Array.isArray(saved.items) || !saved.items.length || !whole(saved.at) || saved.at >= saved.items.length || !whole(saved.createdAt)) return;
+  const use = readModel(saved.use), { method, attempts } = saved;
+  if (saved.kind === 'fix' ? !use || !whole(attempts) || attempts > githubLimits.attempts : !method || !mergeMethods.includes(method)) return;
   const items = saved.items.map(item);
-  if (items.some(found => !found)) return;
+  if (items.some(found => !found) || saved.state === 'review' && items[saved.at]!.step !== 'review') return;
   const log = (Array.isArray(saved.log) ? saved.log : []).filter((entry): entry is WorkEvent => whole(entry?.at) && workEvents.includes(entry.kind)).slice(-githubLimits.log)
     .map(({ at, number, kind, detail }) => ({ at, kind, ...(pullNumber(number) ? { number } : {}), ...(line(detail, 1000) ? { detail } : {}) }));
-  return { id: saved.id, kind: saved.kind, folder: saved.folder, repo: saved.repo, method: saved.method, state: saved.state, items: items as WorkItem[], at: saved.at,
+  return { id: saved.id, kind: saved.kind, folder: saved.folder, repo: saved.repo, ...(method ? { method } : {}), ...(use ? { use } : {}), ...(whole(attempts) ? { attempts } : {}), state: saved.state, items: items as WorkItem[], at: saved.at,
     ...(line(saved.problem, 2000) ? { problem: saved.problem } : {}), ...(saved.again === true ? { again: true as const } : {}), log, createdAt: saved.createdAt };
 }
 

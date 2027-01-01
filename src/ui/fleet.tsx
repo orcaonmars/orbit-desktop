@@ -601,7 +601,7 @@ export function Fleet({ close, openSettings, browsePages, focusTask }: { close: 
     {section === 'lead' && <><LeadPanel status={snapshot?.lead} keys={keys} stale={Boolean(loadError) || !snapshot} refresh={refresh}/>
       <SettingsAgent compact/></>}
 
-    {section === 'pulls' && <PullRequests/>}
+    {section === 'pulls' && <PullRequests keys={keys}/>}
 
     <FleetPlanEditor started={handoff => { setAssistantHandoff(handoff); setSection('tasks'); }}
       active={section === 'plan'} slots={loadError ? 0 : snapshot?.concurrency ?? 0}

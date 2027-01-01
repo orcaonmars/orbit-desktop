@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { GithubIssue, GithubStatus, GithubWork, MergeMethod, PullList, PullRow, WorkEvent, WorkStep } from '../github-work';
-import { readIssue } from '../github-work';
-import type { Reply } from '../shared';
+import { fleetLimits, type FleetKey } from '../fleet-types';
+import type { GithubIssue, GithubStatus, GithubWork, MergeMethod, PullList, PullRow, PushReview, WorkEvent, WorkModel, WorkStep } from '../github-work';
+import { githubLimits, readIssue } from '../github-work';
+import { isLocalProvider, keyedConnections, presets, type ProviderKind, type Reply } from '../shared';
+import { ChangePreview } from './diff';
 import { ErrorNote } from './error-note';
+import { CheckTouched, Hidden } from './fleet-lead';
 import * as en from './locales/en';
 import { dateLocale, message as uiText, type English } from './locale';
 import { Note } from './text';
@@ -13,6 +16,9 @@ const issues: Record<GithubIssue, English> = {
   retargeted: en.github_issue_retargeted, draft: en.github_issue_draft, conflict: en.github_issue_conflict, behind: en.github_issue_behind, review_needed: en.github_issue_review_needed,
   review_changes: en.github_issue_review_changes, blocked: en.github_issue_blocked, unsettled: en.github_issue_unsettled, checks_failed: en.github_issue_checks_failed,
   checks_running: en.github_issue_checks_running, checks_none: en.github_issue_checks_none, checks_slow: en.github_issue_checks_slow, refused: en.github_issue_refused,
+  no_failure: en.github_issue_no_failure, fork: en.github_issue_fork, attempts: en.github_issue_attempts, model: en.github_issue_model, no_log: en.github_issue_no_log,
+  fix_stopped: en.github_issue_fix_stopped, fix_gone: en.github_issue_fix_gone, fix_empty: en.github_issue_fix_empty, fix_large: en.github_issue_fix_large, fix_link: en.github_issue_fix_link,
+  fix_limit: en.github_issue_fix_limit, review_gone: en.github_issue_review_gone, note: en.github_issue_note, push_refused: en.github_issue_push_refused, push_unknown: en.github_issue_push_unknown,
   restarted: en.github_issue_restarted, offline: en.github_issue_offline, gh_missing: en.github_issue_gh_missing, gh_signed_out: en.github_issue_gh_signed_out, gh_unreadable: en.github_issue_gh_unreadable,
 };
 /** Orbit's own sentences in the owner's language. What GitHub or Git said stays as it is. */
@@ -24,8 +30,9 @@ export function githubText(text: string): string {
 // Titles, names and branches are other people's text: shown as plain text, never as Markdown or a link.
 const plain = (text: string) => text.replace(/[\p{Bidi_Control}\p{Cc}]/gu, ' ');
 const methods: Record<MergeMethod, English> = { squash: en.github_method_squash, merge: en.github_method_merge, rebase: en.github_method_rebase };
-const steps: Record<WorkStep, English> = { waiting: en.github_step_waiting, checks: en.github_step_checks, merging: en.github_step_merging, merged: en.github_step_merged };
-const events: Record<WorkEvent['kind'], English> = { started: en.github_event_started, continued: en.github_event_continued, merged: en.github_event_merged, stopped: en.github_event_stopped };
+const steps: Record<WorkStep, English> = { waiting: en.github_step_waiting, checks: en.github_step_checks, fixing: en.github_step_fixing, review: en.github_step_review, pushing: en.github_step_pushing, passed: en.github_step_passed, merging: en.github_step_merging, merged: en.github_step_merged };
+const events: Record<WorkEvent['kind'], English> = { started: en.github_event_started, continued: en.github_event_continued, merged: en.github_event_merged, stopped: en.github_event_stopped,
+  'fix-started': en.github_event_fix_started, 'fix-ready': en.github_event_fix_ready, 'fix-allowed': en.github_event_fix_allowed, 'fix-returned': en.github_event_fix_returned, pushed: en.github_event_pushed, passed: en.github_step_passed };
 
 /** Everything GitHub says about one pull request, in a few words each. */
 export function pullFacts(pull: PullRow): { text: string; tone?: 'positive' | 'negative' | 'warning' }[] {
@@ -52,9 +59,35 @@ export function mergeChoice(pull: PullRow): 'now' | 'later' | undefined {
 
 export type Act = <T>(work: () => Promise<Reply<T>>) => Promise<T | undefined>;
 
-function PullItem({ pull, method, folder, act, busy, working }: { pull: PullRow; method: MergeMethod; folder: string; act: Act; busy: boolean; working: boolean }) {
+/** Who fixes things, as the owner typed it. One choice for the whole page. */
+interface ModelChoice { provider?: ProviderKind | 'any'; model: string; cap: string; attempts: number }
+const noChoice: ModelChoice = { model: '', cap: '', attempts: githubLimits.defaultAttempts };
+const providersOf = (keys: FleetKey[]): (ProviderKind | 'any')[] => [...keyedConnections.filter(kind => keys.some(key => key.provider === kind && key.state !== 'disabled')), 'lmstudio', 'ollama'];
+function modelOf(choice: ModelChoice, keys: FleetKey[]): { use?: WorkModel; provider: ProviderKind | 'any'; capWrong: boolean } {
+  const kinds = providersOf(keys), provider = choice.provider && kinds.includes(choice.provider) ? choice.provider : kinds[0]!, paid = provider === 'any' || !isLocalProvider(provider);
+  const cap = paid && choice.cap.trim() ? Number(choice.cap) : undefined, capWrong = cap !== undefined && !(cap >= fleetLimits.minSpendCapUsd && cap <= fleetLimits.maxSpendCapUsd);
+  return { provider, capWrong, ...(choice.model.trim() && !capWrong ? { use: { provider, model: choice.model.trim(), ...(cap !== undefined ? { spendCapUsd: cap } : {}) } } : {}) };
+}
+function ModelFields({ choice, change, keys }: { choice: ModelChoice; change(choice: ModelChoice): void; keys: FleetKey[] }) {
+  const { provider, capWrong } = modelOf(choice, keys);
+  return <div className="fleet-form">
+    <label>{uiText(en.provider)}<select value={provider} onChange={event => change({ ...choice, provider: event.target.value as ProviderKind })}>
+      {providersOf(keys).map(kind => <option key={kind} value={kind}>{presets[kind as ProviderKind].label}</option>)}
+    </select></label>
+    <label>{uiText(en.model)}<input maxLength={256} value={choice.model} spellCheck={false} placeholder={uiText(en.model_name_as_your_provider_lists_it)} onChange={event => change({ ...choice, model: event.target.value })}/></label>
+    {!isLocalProvider(provider as ProviderKind) && <label>{uiText(en.github_fix_cap)}<input type="number" min={fleetLimits.minSpendCapUsd} max={fleetLimits.maxSpendCapUsd} step="0.01" value={choice.cap}
+      aria-invalid={capWrong} onChange={event => change({ ...choice, cap: event.target.value })}/></label>}
+    <label>{uiText(en.github_fix_attempts)}<select value={choice.attempts} onChange={event => change({ ...choice, attempts: Number(event.target.value) })}>
+      {Array.from({ length: githubLimits.attempts }, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}
+    </select></label>
+    {capWrong && <p className="error fleet-wide" role="alert">{uiText(en.fleet_spend_cap_problem, fleetLimits.minSpendCapUsd, fleetLimits.maxSpendCapUsd)}</p>}
+  </div>;
+}
+
+interface Helper { choice: ModelChoice; change(choice: ModelChoice): void; keys: FleetKey[] }
+function PullItem({ pull, method, folder, act, busy, working, helper }: { pull: PullRow; method: MergeMethod; folder: string; act: Act; busy: boolean; working: boolean; helper: Helper }) {
   const [cancelled, setCancelled] = useState(false);
-  const choice = mergeChoice(pull);
+  const choice = mergeChoice(pull), { use } = modelOf(helper.choice, helper.keys);
   const merge = async (wait: boolean) => {
     setCancelled(false);
     const started = await act(() => window.orbit.githubMerge(folder, { number: pull.number, head: pull.head, method, wait }));
@@ -65,6 +98,12 @@ function PullItem({ pull, method, folder, act, busy, working }: { pull: PullRow;
       <small><bdi>{uiText(en.github_by, plain(pull.author))}</bdi> · <code>{plain(pull.branch)}</code> → <code>{plain(pull.base)}</code></small></div>
     <ul className="github-facts">{pullFacts(pull).map(({ text, tone }) => <li key={text} className={tone}>{text}</li>)}</ul>
     {cancelled && <p className="fleet-note" role="status">{uiText(en.github_cancelled)}</p>}
+    {pull.checks.state === 'failed' && !pull.fork && <details className="fleet-options"><summary>{uiText(en.github_fix)}</summary>
+      <Note className="fleet-note">{uiText(en.github_fix_help)}</Note>
+      <ModelFields {...helper}/>
+      <div className="fleet-row-actions"><button type="button" className="secondary" disabled={busy || working || !use}
+        onClick={() => void act(() => window.orbit.githubFix(folder, { number: pull.number, head: pull.head, use: use!, attempts: helper.choice.attempts }))}>{uiText(en.github_fix_start)}</button></div>
+    </details>}
     <div className="fleet-row-actions">
       <button type="button" className="secondary" onClick={() => void window.orbit.openLink(pull.url)}>{uiText(en.fleet_lead_pull_open, pull.number)}</button>
       {choice && <button type="button" className="secondary" disabled={busy || working} onClick={() => void merge(choice === 'later')}>{uiText(choice === 'later' ? en.github_merge_later : en.github_merge)}</button>}
@@ -72,20 +111,55 @@ function PullItem({ pull, method, folder, act, busy, working }: { pull: PullRow;
   </li>;
 }
 
+/** A finished fix. The owner reads it here, and a prompt on the PC decides about the push. */
+export function FixReview({ work, act, busy, first }: { work: GithubWork; act: Act; busy: boolean; /** For tests. */ first?: PushReview }) {
+  const [review, setReview] = useState<PushReview | undefined>(first);
+  const [cancelled, setCancelled] = useState(false);
+  const [note, setNote] = useState('');
+  const open = () => act(async () => {
+    setCancelled(false);
+    const reply = await window.orbit.githubReview(work.id);
+    if (reply.ok) setReview(reply.value);
+    return reply;
+  });
+  if (!review) return <div className="fleet-row-actions"><button type="button" className="primary" disabled={busy} onClick={() => void open()}>{uiText(en.review_changes)}</button></div>;
+  return <div className="github-review">
+    <p>{uiText(en.github_review_into, review.files.length)} · <code>{plain(review.branch)}</code> · <code>{review.from.slice(0, 12)}</code> → <code>{review.commit.slice(0, 12)}</code></p>
+    <ChangePreview changes={review.files.flatMap(file => file.change ?? [])}/>
+    <Hidden files={review.files}/>
+    <CheckTouched files={review.touched}/>
+    {review.secrets.length > 0 && <div className="fleet-warning"><p>{uiText(en.github_push_secrets)}</p><ul>{review.secrets.map(path => <li key={path}><code>{plain(path)}</code></li>)}</ul></div>}
+    {cancelled && <p className="fleet-note" role="status">{uiText(en.github_not_pushed)}</p>}
+    <div className="fleet-row-actions"><button type="button" className="primary" disabled={busy} onClick={() => void act(async () => {
+      const reply = await window.orbit.githubAllow(work.id, review.commit);
+      setCancelled(reply.ok && !reply.value);
+      return reply;
+    })}>{uiText(en.fleet_lead_pull_push)}</button></div>
+    <details className="fleet-options"><summary>{uiText(en.fleet_lead_send_back_title)}</summary>
+      <Note className="fleet-note">{uiText(en.github_back_help)}</Note>
+      <div className="fleet-form"><label className="fleet-wide">{uiText(en.fleet_lead_send_back_note)}<textarea rows={3} maxLength={githubLimits.note} value={note} onChange={event => setNote(event.target.value)}/></label></div>
+      <div className="fleet-row-actions"><button type="button" className="secondary" disabled={busy || !note.trim()} onClick={() => void act(() => window.orbit.githubSendBack(work.id, review.commit, note))}>{uiText(en.fleet_lead_send_back)}</button></div>
+    </details>
+  </div>;
+}
+
 /** The work Orbit does in this project now, or how the last one ended. */
 export function WorkCard({ work, act, busy }: { work: GithubWork; act: Act; busy: boolean }) {
-  const problem = work.problem && githubText(work.problem);
+  const problem = work.problem && githubText(work.problem), item = work.items[work.at]!;
   return <section className="github-work" aria-label={uiText(en.github_work)}>
     <ol className="github-steps">{work.items.map((item, index) => <li key={item.number} aria-current={work.state !== 'done' && index === work.at ? 'step' : undefined}>
       <span>#{item.number} <bdi>{plain(item.title)}</bdi></span>
-      <span className={item.step === 'merged' ? 'positive' : undefined}>{uiText(work.state === 'stopped' && index === work.at ? en.stopped : steps[item.step])}</span>
+      <span className={item.step === 'merged' || item.step === 'passed' ? 'positive' : undefined}>{uiText(work.state === 'stopped' && index === work.at ? en.stopped : steps[item.step])}</span>
     </li>)}</ol>
     {work.state === 'working' && <p className="fleet-note" role="status">{uiText(en.github_keep_open)}</p>}
+    {work.state !== 'done' && item.attempt && work.attempts && <p className="fleet-note">{uiText(en.github_attempt, item.attempt, work.attempts)}</p>}
+    {work.state === 'working' && item.step === 'fixing' && <p className="fleet-note">{uiText(en.github_fix_tasks)}</p>}
+    {work.state === 'review' && item.commit && <FixReview key={item.commit} work={work} act={act} busy={busy}/>}
     {work.state === 'done' && <p className="fleet-confirmation" role="status">{uiText(en.github_finished)}</p>}
     {work.state === 'stopped' && problem && <ErrorNote error={problem}/>}
     <div className="fleet-row-actions">
       {work.state === 'stopped' && work.again && <button type="button" className="primary" disabled={busy} onClick={() => void act(() => window.orbit.githubResume(work.id))}>{uiText(en.fleet_lead_continue)}</button>}
-      <button type="button" className="secondary" disabled={busy} onClick={() => void act(() => window.orbit.githubCancel(work.id))}>{uiText(work.state === 'working' ? en.stop : en.github_hide)}</button>
+      <button type="button" className="secondary" disabled={busy} onClick={() => void act(() => window.orbit.githubCancel(work.id))}>{uiText(work.state === 'working' || work.state === 'review' ? en.stop : en.github_hide)}</button>
     </div>
     <details className="fleet-options fleet-lead-log"><summary>{uiText(en.fleet_lead_log)}<span>{work.log.length}</span></summary>
       <ol aria-label={uiText(en.fleet_lead_log)}>{[...work.log].reverse().map((entry, index) => <li key={work.log.length - index}>
@@ -96,11 +170,12 @@ export function WorkCard({ work, act, busy }: { work: GithubWork; act: Act; busy
 }
 
 /** Pull requests of the projects the owner turned this on for. GitHub is asked only after a click, or while work is going on. */
-export function PullRequests({ first }: { /** For tests: what the page starts with. */ first?: { status: GithubStatus; list?: PullList } }) {
+export function PullRequests({ keys = [], first }: { keys?: FleetKey[]; /** For tests: what the page starts with. */ first?: { status: GithubStatus; list?: PullList } }) {
   const [status, setStatus] = useState<GithubStatus | undefined>(first?.status);
   const [folder, setFolder] = useState(first?.status.projects[0]?.folder ?? '');
   const [list, setList] = useState<PullList | undefined>(first?.list);
   const [method, setMethod] = useState<MergeMethod>();
+  const [choice, setChoice] = useState(noChoice);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const shown = useRef(true);
@@ -149,7 +224,7 @@ export function PullRequests({ first }: { /** For tests: what the page starts wi
     </div>
     {work && <WorkCard work={work} act={act} busy={busy}/>}
     {pulls && chosen && pulls.pulls.length > 0 && <ul className="github-list" aria-label={uiText(en.github_title)}>
-      {pulls.pulls.map(pull => <PullItem key={pull.number} pull={pull} method={chosen} folder={folder} act={act} busy={busy} working={work?.state === 'working'}/>)}
+      {pulls.pulls.map(pull => <PullItem key={pull.number} pull={pull} method={chosen} folder={folder} act={act} busy={busy} working={work?.state === 'working' || work?.state === 'review'} helper={{ choice, change: setChoice, keys }}/>)}
     </ul>}
     {pulls && pulls.pulls.length === 0 && <p className="fleet-note" role="status">{uiText(en.github_none, pulls.repo)}</p>}
     {pulls?.more && <p className="fleet-note">{uiText(en.github_more)}</p>}

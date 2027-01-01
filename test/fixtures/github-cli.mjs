@@ -33,6 +33,7 @@ else if (state.fail?.[what]) end(1, '', state.fail[what] + '\n');
 else if (what === 'repo view') json({ squashMergeAllowed: true, mergeCommitAllowed: true, rebaseMergeAllowed: false, viewerDefaultMergeMethod: 'SQUASH', deleteBranchOnMerge: false, ...state.rules });
 else if (what === 'pr list') json(state.pulls.filter(item => item.state === 'OPEN').map(view));
 else if (what === 'pr view' && pull) json(view(pull));
+else if (what === 'run view') { const log = state.logs?.[value('--job')]; if (log === undefined) end(1, '', 'log not found\n'); else end(0, log); }
 else if (what === 'pr merge' && pull) {
   const now = view(pull);
   if (args.includes('--admin') || args.includes('--delete-branch') || args.includes('--auto')) end(1, '', 'This test never allows that\n');

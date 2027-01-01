@@ -165,6 +165,10 @@ export const chinese = new Map<string, string>([
   ['This repository deletes the branch after merging.', '此仓库会在合并后删除该分支。'],
   ['Merge when checks pass', '检查通过后合并'],
   ['Merge', '合并'],
+  ['Push a fix', '推送修复'],
+  ['Add this fix to pull request #{0}?', '要将此修复添加到拉取请求 #{0} 吗？'],
+  ['Changed files: {0}', '更改的文件：{0} 个'],
+  ['These files decide what the checks do: {0}', '这些文件决定检查的内容：{0}'],
   // File pickers
   ['Choose an Orbit workspace', '选择 Orbit 工作区'],
   ['Choose an Orbit plugin folder', '选择 Orbit 插件文件夹'],
