@@ -81,7 +81,7 @@ export const driveTool: ExtraTool = {
   name: 'drive_app',
   description: 'Control the Windows app directly behind Orbit with Drive, for one short goal such as "Open the Downloads folder" or '
     + '"Click the Insert tab". Orbit minimizes, reads the app\'s buttons, links, tabs and fields by name (never their contents), '
-    + 'and runs for up to 30 minutes including pauses. Typing only uses words from the goal. By default, preview one step without '
+    + 'and runs for up to 30 minutes including pauses. It stops after 50 steps from the same view. Typing only uses words from the goal. By default, preview one step without '
     + 'touching the app. Only set preview to false for an explicit action request. The owner approves requests, clicks and keystrokes. '
     + 'Plain letters, numbers and basic punctuation only; never passwords, codes or private details.',
   parameters: { type: 'object', additionalProperties: false, required: ['goal'], properties: {

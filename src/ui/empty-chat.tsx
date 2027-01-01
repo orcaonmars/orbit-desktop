@@ -1,6 +1,6 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
-import { maxDraftPhotos, maxDraftUploads, type Persona } from '../shared';
+import { maxDraftPhotos, maxDraftUploads, type Persona, type Thread } from '../shared';
 import { Icon, Mark, iconName } from './visuals';
 
 export function EmptyTask({ hasWorkspace, openFolder }: { hasWorkspace: boolean; openFolder: () => void }) {
@@ -21,12 +21,31 @@ export function modelTitle(model?: string, connection?: { name: string }): strin
   return model === 'default' ? connection?.name : model || undefined;
 }
 
-export function EmptyChat({ model, persona, projectName, setPrompt, attach, phonePaired, openPhone }: {
+/** Ideas for someone who has just started. They leave once a few chats show that they are no longer needed.
+ * A prompt that ends with a colon leaves the next line for the person's own words. */
+const firstIdeas = [
+  { title: en.starter_receipts, hint: en.starter_receipts_hint, prompt: en.starter_receipts_prompt, icon: 'image' },
+  { title: en.starter_diagram, hint: en.starter_diagram_hint, prompt: en.starter_diagram_prompt, icon: 'canvas' },
+  { title: en.starter_pdf, hint: en.starter_pdf_hint, prompt: en.starter_pdf_prompt, icon: 'file' },
+  { title: en.starter_task, hint: en.starter_task_hint, prompt: en.starter_task_prompt, icon: 'folder' },
+] as const;
+/** A prompt that ends with a colon leaves the next line for the person's own words. */
+const ideasUntil = 5;
+
+/** Whether someone has sent a message in so few chats that ideas still help. */
+export const isNew = (threads: readonly Pick<Thread, 'messages'>[]) =>
+  threads.filter(thread => thread.messages.some(message => message.role === 'user')).length < ideasUntil;
+
+export function EmptyChat({ model, persona, projectName, setPrompt, attach, phonePaired, openPhone, ideas }: {
   /** The model that answers here, or the connection's name when the model is left to the provider. */
   model?: string; persona?: Persona; projectName?: string; setPrompt: (text: string) => void; attach?: () => void;
   phonePaired?: boolean; openPhone?: () => void;
+  /** Show Orbit's own starters when no assistant is chosen. */
+  ideas?: boolean;
 }) {
-  const starters = persona?.starters ?? [];
+  const starters = persona ? persona.starters : ideas ? firstIdeas.map(idea =>
+    ({ title: uiText(idea.title), hint: uiText(idea.hint), prompt: uiText(idea.prompt).replace(/[:：]$/, '$&\n'), icon: idea.icon })) : [];
+  const heading = persona?.name ?? uiText(en.starters_title);
   return <div className="welcome empty-chat">
     <Mark size={32}/>
     <h1>{model ? <bdi>{model}</bdi> : uiText(en.choose_a_model)}</h1>
@@ -37,8 +56,8 @@ export function EmptyChat({ model, persona, projectName, setPrompt, attach, phon
         <span><strong>{uiText(en.drop_screenshots_or_files_anywhere)}</strong>
           <span>{uiText(en.up_to_photos_in_batches_or_files, maxDraftPhotos, maxDraftUploads)}</span></span>
       </button>}
-      {starters.length > 0 && <section className="empty-list" aria-label={uiText(en.label_0_prompts, persona?.name)}>
-        <h2>{persona?.name}</h2>
+      {starters.length > 0 && <section className="empty-list" aria-label={persona ? uiText(en.label_0_prompts, persona.name) : heading}>
+        <h2>{heading}</h2>
         {starters.map(card => <button type="button" className="empty-row" key={card.title} onClick={() => setPrompt(card.prompt)}>
           <Icon name={iconName(card.icon)} size={16}/><span>{card.title}</span><small>{card.hint}</small>
         </button>)}

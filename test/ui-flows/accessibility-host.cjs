@@ -107,7 +107,7 @@ const replies = {
 
 module.exports = ({ app, state, phone, replace, send }) => {
   let scene = 'empty';
-  const budget = { step: 4, steps: 50, minutes: 9 }, steps = ['Home · click 3', 'Sort · click 12'];
+  const budget = { step: 4, minutes: 9 }, steps = ['Home · click 3', 'Sort · click 12'];
   const driven = [{ op: 'click', target: 'Data' }, { op: 'click', target: 'Sort' }, { op: 'type', target: 'Sort by' }, { op: 'scroll', target: 'List', detail: 'down' }, { op: 'click', target: 'OK', failed: true }];
   const driving = {
     'drive-running': { state: 'running', next: 'Sort A to Z · click 14', steps, budget },
@@ -325,7 +325,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
     if (name === 'budget') markBudgetReached(state.threads[0].messages.at(-1), state.threads[0], state.connections[0]);
     for (const key of Object.keys(phone)) delete phone[key];
     Object.assign(phone, { available: true, enabled: true, listening: true, hosts: ['127.0.0.1'], port: 19881, folders: [], devices: [] });
-    if (name === 'phone-paired') Object.assign(phone, { fleetAccess: true, chatSync: true, folders: [{ id: 'guide', name: 'Field guide', path: 'D:\\Projects\\guide' }],
+    if (name === 'phone-paired') Object.assign(phone, { fleetAccess: true, chatSync: true, models: true, folders: [{ id: 'guide', name: 'Field guide', path: 'D:\\Projects\\guide' }],
       devices: [{ id: 'museum', name: 'Museum phone', fingerprint: '42F0 78C5', added: 1, connected: true }] });
   };
   app.flowProbe.finishReply = () => release?.();

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { DriveGrant, DriveRequest, DriveScope } from '../../drive-types';
 import { nativeText } from '../native-text';
 import { driveLimits } from './planner';
@@ -10,12 +11,17 @@ const name = /^[\p{L}\p{N} _.()&+-]{1,60}$/u;
 type App = { app: string; exe: string };
 const program = (exe: string) => exe.toLowerCase();
 
-export const scopeOf = ({ mode, vision, fullAuto }: DriveRequest, recipient: string): DriveScope =>
-  ({ to: mode === 'semantic' ? '' : recipient, picture: mode !== 'semantic' && vision, acts: mode !== 'dry' && mode !== 'guide', full: fullAuto === true });
+export const scopeOf = ({ mode, vision, fullAuto, listen }: DriveRequest, recipient: string, endpoint = recipient): DriveScope =>
+  // The dialog displays an origin, but two services can share one host. Persist no URL path.
+  ({ to: mode === 'semantic' ? '' : createHash('sha256').update(JSON.stringify([recipient, endpoint])).digest('hex'),
+    picture: mode !== 'semantic' && vision, acts: mode !== 'dry' && mode !== 'guide',
+    automatic: mode === 'drive', full: fullAuto === true, listen: listen === true });
 
 function savedScope(value: unknown): DriveScope | undefined {
-  const { to, picture, acts, full } = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
-  return typeof to === 'string' && to.length <= 1000 && typeof picture === 'boolean' && typeof acts === 'boolean' && typeof full === 'boolean' ? { to, picture, acts, full } : undefined;
+  const { to, picture, acts, automatic, full, listen } = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  return typeof to === 'string' && to.length <= 1000 && typeof picture === 'boolean' && typeof acts === 'boolean' && typeof automatic === 'boolean'
+    && typeof full === 'boolean' && typeof listen === 'boolean' && (!automatic || acts) && (!full || automatic)
+    ? { to, picture, acts, automatic, full, listen } : undefined;
 }
 
 /** Grants that still count. One without a scope is from an older version, so Orbit asks again. One that ends later than two hours from now was made under another clock, so it no longer counts. */
@@ -44,7 +50,7 @@ export function withGrant(list: unknown, { app, exe }: App, scope: DriveScope, n
 /** Matched by program file, and only for a run that does no more than the owner read. The name an app shows is only for the owner to read. */
 export function granted(list: unknown, { exe }: App, asked: DriveScope, now = Date.now()) {
   return liveGrants(list, now).some(({ exe: known, scope }) => program(known) === program(exe) && (!asked.to || asked.to === scope.to)
-    && (['picture', 'acts', 'full'] as const).every(part => scope[part] || !asked[part]));
+    && (['picture', 'acts', 'automatic', 'full', 'listen'] as const).every(part => scope[part] || !asked[part]));
 }
 
 /** What the owner agrees to, in at most six lines. Written from Orbit's own rules, never by a model. */

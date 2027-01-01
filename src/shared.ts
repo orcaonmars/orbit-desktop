@@ -50,7 +50,9 @@ export type KeylessProviderKind = LocalProviderKind | 'codex';
 export function isKeylessProvider(value: unknown): value is KeylessProviderKind {
   return value === 'codex' || isLocalProvider(value);
 }
-export const recommendedOllamaModel = 'llama3.2:3b';
+/** Small, reads photos, under Apache 2.0. Change its download size with it. */
+export const recommendedOllamaModel = 'ministral-3:3b';
+export const recommendedOllamaSize = '3 GB';
 export type OllamaStatus = { state: 'missing' | 'stopped' | 'running'; models: string[] };
 export type OllamaProgress = { phase: 'pulling' | 'verifying' | 'ready'; percent?: number };
 export type CodexStatus = 'missing' | 'signed-out' | 'signed-in' | 'other-login' | 'unknown';
@@ -271,7 +273,7 @@ export interface ReplyUsage {
 }
 
 export type HistoryPreview = {
-  token?: string; count: number; messages: number; duplicates: number; skipped: number; latest?: number;
+  token?: string; count: number; messages: number; duplicates: number; skipped: number; older: number; latest?: number;
 };
 
 export interface Message {
@@ -420,6 +422,9 @@ export type NoticeSound = typeof noticeSounds[number];
 
 export interface AppData {
   relay?: import('./relay').RelayRoute;
+  /** The last automatic switches, newest first. */
+  relayLog?: import('./relay').RelaySwitch[];
+  relaySpent?: import('./relay').RelaySpent;
   lastSeenVersion?: string;
   quickAsk?: QuickOptions;
   quickAskNotice?: string;
@@ -463,8 +468,11 @@ export interface AppData {
   reduceMotion?: boolean;
   /** Let an installed Windows copy ask GitHub for newer releases. Missing until the owner answers; nothing is checked before a yes. */
   checkUpdates?: boolean;
+  settingsAgent?: import('./settings-agent').SettingsAgentState;
   /** Sent to the window, never saved: this copy can update itself, so Settings offers the choice. */
   updatable?: boolean;
+  /** Orbit's own version, for About. Never saved. */
+  version?: string;
   continuity?: ContinuitySettings;
   externalPolicy?: import('./preferences').Options['policy'];
   /** Folders where tasks edit files without asking. Full access is never saved. */
@@ -491,9 +499,12 @@ export interface InitialData extends AppData {
 export type PhoneHealth = { status: 'unreachable' | 'running' | 'paired'; version?: string };
 export interface PhoneDevice { id: string; name: string; added: number; lastSeen?: number; connected: boolean; fingerprint: string }
 export interface PhoneChat { id: string; title: string; updated: number; synced: boolean; tooLong?: true }
+export interface PhoneCheck { answers: boolean; host?: string; network?: 'public' | 'private' }
 export interface PhoneStatus {
-  available: boolean; error?: string;
-  enabled?: boolean; listening?: boolean; port?: number; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; chatSync?: boolean; hosts?: string[];
+  available: boolean; error?: string; errorKey?: SetupErrorKey; errorArgs?: string[];
+  /** When a phone last got through to this PC since Orbit started, even if it was refused. */
+  knocked?: number;
+  enabled?: boolean; listening?: boolean; port?: number; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; approveSettings?: boolean; chatSync?: boolean; models?: boolean; hosts?: string[];
   folders?: { id: string; name: string; path: string }[]; devices?: PhoneDevice[];
   offer?: { qr: string; expires: number; fingerprint?: string }; qr?: { size: number; path: string };
 }
@@ -505,6 +516,8 @@ export interface StreamEvent {
   done?: boolean;
   waiting?: boolean;
   photoProgress?: PhotoBatchProgress;
+  /** Orbit just moved this reply to the next model of an automatic order. */
+  relay?: import('./relay').RelayReceipt;
   watch?: { restarts: number; resumed?: boolean; retryAt?: number; resend?: boolean };
   step?: RunStep;
   /** What changed about the task itself while it runs. The messages come when the run ends. */
@@ -547,6 +560,21 @@ export type LibraryFileImportErrorKey = 'libraryFileImport.sensitiveFile' | 'lib
   | 'libraryFileImport.sessionFile' | 'libraryFileImport.sessionTooLarge' | 'libraryFileImport.sessionFormat'
   | 'libraryFileImport.sessionEmpty';
 export type LibraryFileImportFailure = { ok: false; error: string; errorKey?: LibraryFileImportErrorKey };
+/** Setup, model tests and the Phone page. What a model server said itself has no key. */
+export type SetupErrorKey = 'setup.invalidInput' | 'setup.failed' | 'setup.chooseServer' | 'setup.addressNotSecure' | 'setup.keyNeeded'
+  | 'setup.planNeedsNoKey' | 'setup.modelToSave' | 'setup.modelToTest' | 'setup.serverSilent' | 'setup.serverUnavailable'
+  | 'setup.serverRejected' | 'setup.notAModelList' | 'setup.localListUnreadable' | 'setup.noText' | 'setup.streamInvalid'
+  | 'setup.streamError' | 'setup.streamEnded' | 'setup.replyUnreadable' | 'setup.stopped' | 'setup.reachTimeout' | 'setup.reachOffline' | 'setup.reachRefused' | 'setup.reachDropped'
+  | 'setup.reachName' | 'setup.reachProxy' | 'setup.reachExpired' | 'setup.reachUntrusted' | 'setup.credentialUnreadable'
+  | 'setup.credentialLocked' | 'setup.credentialUnprotected' | 'setup.saveFailed' | 'setup.saveDiskFull' | 'setup.saveNotAllowed'
+  | 'setup.saveInUse' | 'setup.fileDiskFull' | 'setup.fileNotAllowed' | 'setup.fileInUse' | 'setup.ollamaNotStarted'
+  | 'setup.ollamaBusy' | 'setup.ollamaFailed' | 'setup.ollamaIncomplete' | 'setup.ollamaCanceled' | 'setup.cliMissing'
+  | 'setup.cliSignIn' | 'setup.cliSignInUnfinished' | 'setup.cliModel' | 'setup.cliFailed' | 'setup.cliUnreadable' | 'setup.cliTools'
+  | 'setup.cliEnded' | 'setup.phoneOff' | 'setup.phoneOnPc' | 'setup.phonePort' | 'setup.phonePortUsed' | 'setup.phonePortBlocked'
+  | 'setup.phoneNoNetwork' | 'setup.phonePortFailed' | 'setup.phoneSettingsUnreadable' | 'setup.phoneKeyUnreadable'
+  | 'setup.folderAllowed' | 'setup.folderLimit' | 'setup.folderNotLocal' | 'setup.folderFailed';
+export type SetupFailure = { ok: false; error: string; errorKey?: SetupErrorKey; errorArgs?: string[] };
+export type SetupReply<T> = { ok: true; value: T } | SetupFailure;
 type LibraryFileImportReply<T> = { ok: true; value: T } | LibraryFileImportFailure;
 /** What a right-click on a message can do besides copying it. */
 export interface MessageMenuRequest { rewind: boolean; fork: boolean }
@@ -607,9 +635,21 @@ export interface Orbit {
   updateReady(): Promise<Reply<boolean>>;
   onUpdateReady(listener: (ready: boolean) => void): () => void;
   onCheckUpdates(listener: (value: boolean) => void): () => void;
+  /** The settings agent. Every one of these answers with the state after it. */
+  settingsAgentStatus(): Promise<Reply<import('./settings-agent').SettingsAgentStatus>>;
+  settingsAgentSet(input: { on?: boolean; auto?: import('./settings-agent').AutoLevel }): Promise<Reply<import('./settings-agent').SettingsAgentStatus>>;
+  settingsAgentAsk(words: string, pasted: boolean): Promise<Reply<import('./settings-agent').SettingsAgentStatus>>;
+  settingsAgentStop(): Promise<Reply<import('./settings-agent').SettingsAgentStatus>>;
+  settingsAgentEdit(id: string, values: Partial<Record<import('./settings-agent').SettingId, import('./settings-agent').SettingValue>>): Promise<Reply<import('./settings-agent').SettingsAgentStatus>>;
+  settingsAgentDecide(id: string, approved: boolean): Promise<Reply<import('./settings-agent').SettingsAgentStatus>>;
+  settingsAgentUndo(id: string): Promise<Reply<import('./settings-agent').SettingsAgentStatus>>;
+  /** The settings as they are now, after the agent changed or restored one. */
+  onSettingsAgent(listener: (settings: Partial<AppData>) => void): () => void;
   restartToUpdate(hasDrafts: boolean): Promise<Reply<void>>;
   dismissWhatsNew(): Promise<Reply<void>>;
-  setInterfaceLanguage(language: 'en' | 'zh-CN'): Promise<Reply<void>>;
+  setInterfaceLanguage(language: 'en' | 'zh-CN', choice: 'system' | 'en' | 'zh-CN'): Promise<Reply<void>>;
+  /** The settings agent changed the language. The window keeps the choice. */
+  onChooseLanguage?(listener: (choice: 'system' | 'en' | 'zh-CN') => void): void;
   setTheme(theme: Theme): Promise<Reply<void>>;
   setAccent(accent: Accent): Promise<Reply<void>>;
   setReadingFont(font: ReadingFont): Promise<Reply<void>>;
@@ -659,13 +699,16 @@ export interface Orbit {
   selectModel(id: string): Promise<Reply<void>>;
   setRelay(route: import('./relay').RelayRoute | null): Promise<Reply<import('./relay').RelayRoute | undefined>>;
   relayDecision(token: string, approved: boolean): Promise<Reply<void>>;
+  relayStatus(): Promise<Reply<{ log: import('./relay').RelaySwitch[]; usedToday: number }>>;
   onRelayReview(listener: (review?: import('./relay').RelayReview) => void): () => void;
-  saveConnection(connection: Connection, key: string): Promise<Reply<Connection>>;
-  models(connection: Connection, key?: string): Promise<Reply<string[]>>;
-  codexStatus(): Promise<Reply<CodexStatus>>;
-  codexLogin(): Promise<Reply<CodexStatus>>;
-  ollamaStatus(): Promise<Reply<OllamaStatus>>;
-  ollamaPull(): Promise<Reply<OllamaStatus>>;
+  saveConnection(connection: Connection, key: string): Promise<SetupReply<Connection>>;
+  models(connection: Connection, key?: string): Promise<SetupReply<string[]>>;
+  codexStatus(): Promise<SetupReply<CodexStatus>>;
+  codexLogin(): Promise<SetupReply<CodexStatus>>;
+  ollamaStatus(): Promise<SetupReply<OllamaStatus>>;
+  /** Starts the installed Ollama and answers once it does. */
+  ollamaStart(): Promise<SetupReply<OllamaStatus>>;
+  ollamaPull(): Promise<SetupReply<OllamaStatus>>;
   ollamaCancel(): Promise<Reply<void>>;
   ollamaDownload(): Promise<Reply<void>>;
   /** Opens Orbit's privacy page. It takes no address. */
@@ -681,11 +724,11 @@ export interface Orbit {
   onOllamaProgress(listener: (event: OllamaProgress) => void): () => void;
   /** The context a local server loaded this model with, or nothing when it isn't loaded or doesn't say. */
   localContext(connection: string, model: string): Promise<Reply<number | undefined>>;
-  probeLocal(kind: LocalProviderKind): Promise<Reply<string[]>>;
+  probeLocal(kind: LocalProviderKind): Promise<SetupReply<string[]>>;
   /** Whether Ollama passes this model's requests on to its own servers. */
   cloudModel(model: string): Promise<Reply<boolean>>;
-  testConnection(connection: Connection, key: string): Promise<Reply<string>>;
-  dismissSetup(): Promise<Reply<void>>;
+  testConnection(connection: Connection, key: string): Promise<SetupReply<string>>;
+  dismissSetup(): Promise<SetupReply<void>>;
   cancelPhotoReview(token: string): Promise<Reply<void>>;
   reviewPhotos(threadId: string | undefined, text: string, ids: string[], connectionId: string): Promise<Reply<PhotoBatchReview>>;
   send(threadId: string, text: string, options?: SendOptions): Promise<Reply<Thread>>;
@@ -838,6 +881,12 @@ export interface Orbit {
   fleetLeadAssign(revision: string | undefined, task: number, model: number | null): Promise<Reply<void>>;
   /** Let a capped task continue with the amounts that were shown. */
   fleetLeadRaise(task: number, raise: import('./fleet-lead').LeadRaise): Promise<Reply<void>>;
+  /** Guide unfinished work of a run, all of it or one task. */
+  fleetLeadSteer(note: string, task?: number): Promise<Reply<void>>;
+  /** Go on with the unfinished tasks of a run that ended. Accepted work stays. Takes 'may-bill-again' once the owner saw the unfinished paid requests. */
+  fleetLeadRetry(note?: string, again?: 'may-bill-again'): Promise<Reply<void>>;
+  /** Take the owner's newer branch into a finished run, and have workers redo the files both changed. */
+  fleetLeadUpdate(): Promise<Reply<void>>;
   /** Start one more project of a goal that spans several. */
   fleetLeadNext(input: import('./fleet-lead').LeadNextInput): Promise<Reply<string>>;
   /** Bring back the finished run of another project of the goal. */
@@ -890,16 +939,19 @@ export interface Orbit {
   mcpCancelSignIn(name: string): Promise<Reply<void>>;
   mcpSignOut(name: string): Promise<Reply<McpServerStatus>>;
   /** opened: the owner is on the Phone page, so Linux may ask to unlock the key store. */
-  phoneStatus(opened?: boolean): Promise<Reply<PhoneStatus>>;
-  phoneSettings(change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; chatSync?: boolean; port?: number }): Promise<Reply<PhoneStatus>>;
+  phoneStatus(opened?: boolean): Promise<SetupReply<PhoneStatus>>;
+  phoneSettings(change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; approveSettings?: boolean; chatSync?: boolean; models?: boolean; port?: number }): Promise<SetupReply<PhoneStatus>>;
   /** Saved chats, with the ones chosen to sync with paired phones marked. */
   phoneChats(): Promise<Reply<PhoneChat[]>>;
   phoneSyncChat(id: string, on: boolean): Promise<Reply<PhoneChat[]>>;
-  phonePair(): Promise<Reply<PhoneStatus>>;
-  phoneCancelPair(): Promise<Reply<PhoneStatus>>;
-  phoneRevoke(id: string): Promise<Reply<PhoneStatus>>;
-  phoneAddFolder(): Promise<Reply<PhoneStatus>>;
-  phoneRemoveFolder(id: string): Promise<Reply<PhoneStatus>>;
+  phonePair(): Promise<SetupReply<PhoneStatus>>;
+  /** Whether Orbit answers at this PC's own network address, and what Windows takes that network for. */
+  phoneCheck(): Promise<SetupReply<PhoneCheck>>;
+  phoneFirewall(): Promise<Reply<void>>;
+  phoneCancelPair(): Promise<SetupReply<PhoneStatus>>;
+  phoneRevoke(id: string): Promise<SetupReply<PhoneStatus>>;
+  phoneAddFolder(): Promise<SetupReply<PhoneStatus>>;
+  phoneRemoveFolder(id: string): Promise<SetupReply<PhoneStatus>>;
   /** A phone started or decided something in a task. Without an action, what came of it has ended. */
   onPhoneAction(listener: (threadId: string, action?: PhoneAction) => void): () => void;
   onPhone(listener: () => void): () => void;

@@ -282,7 +282,7 @@ describe.runIf(process.platform === 'win32')('sandboxed commands', () => {
       'const child = fork(__filename, ["child"]); child.on("message", message => { console.log("forked " + message); child.kill(); });',
     ].join('\n'));
     await writeFile(path.join(work, 'one.test.js'), 'require("node:test")("adds", () => require("node:assert").equal(1 + 1, 2));');
-    const result = await runShellCommand(work, "node child.js; node --test one.test.js; 'tested ' + $LASTEXITCODE; whoami /groups | Select-String 'S-1-16-4096' | ForEach-Object { 'level low' }",
+    const result = await runShellCommand(work, "node child.js; node --test one.test.js; 'tested ' + $LASTEXITCODE; & $env:SystemRoot\\System32\\whoami.exe /groups | Select-String 'S-1-16-4096' | ForEach-Object { 'level low' }",
       new AbortController().signal, () => undefined, 60_000, 65_536, await prepareSandbox(path.join(base, 'data'), work));
     expect(result.output).toContain('piped out');
     expect(result.output).toContain('forked ipc');
@@ -291,6 +291,23 @@ describe.runIf(process.platform === 'win32')('sandboxed commands', () => {
     expect(result.output).toContain('level low');
     expect(result.output).not.toContain('EPERM');
     expect(result.state).toBe('completed');
+  }, 90_000);
+
+  it('starts for a standard user, who may not name a window station', () => {
+    // The build machines run as administrator, where a name is allowed, so only the source shows this there.
+    expect(launcherSource.match(/ = CreateWindowStation\([^)]*/g)).toEqual([' = CreateWindowStation(null, 0, 0x37F, ref attributes']);
+  });
+
+  it('runs two commands at once, and one goes on after the other ends', async () => {
+    const work = path.join(base, 'two-commands');
+    await mkdir(work);
+    const sandbox = await prepareSandbox(path.join(base, 'data'), work);
+    const run = (command: string) => runShellCommand(work, command, new AbortController().signal, () => undefined, 60_000, 65_536, sandbox);
+    const [long, short] = await Promise.all([
+      run("while (!(Test-Path short-ended)) { Start-Sleep -Milliseconds 50 }; node -e \"console.log('long done')\""),
+      run("'short done'").finally(() => writeFile(path.join(work, 'short-ended'), '')),
+    ]);
+    expect([short.state, short.output.trim(), long.state, long.output.trim()]).toEqual(['completed', 'short done', 'completed', 'long done']);
   }, 90_000);
 
   it('cannot delete, move, rename, link or add to anything outside the project, and can change what was in it before', async () => {

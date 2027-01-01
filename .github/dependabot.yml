@@ -4,6 +4,10 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # A new major version can change how updates are trusted. Read its notes and raise it by hand.
+    ignore:
+      - dependency-name: "electron-updater"
+        update-types: ["version-update:semver-major"]
     groups:
       npm-minor-and-patch:
         update-types: ["minor", "patch"]

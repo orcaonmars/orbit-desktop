@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { QuickRegistration, QuickVisibility, quickBounds, quickDefault, quickOptions, quickThread, snipKeys, snipOptions } from '../src/quick-ask';
+import { QuickRegistration, QuickVisibility, quickBounds, quickDefault, quickOptions, quickThread, registerQuick, replaceQuick, snipKeys, snipOptions, type QuickKey, type QuickOptions, type SnipKey } from '../src/quick-ask';
 
 afterEach(() => vi.useRealTimers());
 
@@ -80,6 +80,25 @@ it('registers the snip shortcut on its own and gives it back when turned off', (
   expect(register).toHaveBeenCalledWith('Alt+Shift+S', snip);
   expect(keys.apply({ enabled: false, key: 'Alt+Shift+S' })).toBe(true);
   expect(unregister).toHaveBeenCalledWith('Alt+Shift+S');
+});
+
+it('keeps what worked when a new shortcut is taken, for both windows', () => {
+  const held = new Map<string, () => void>(), taken = new Set(['Ctrl+Alt+O', 'Ctrl+Alt+S']);
+  const registration = <K extends string>() => new QuickRegistration<K>((key, action) => !taken.has(key) && Boolean(held.set(key, action)), key => { held.delete(key); }, vi.fn());
+  const ask = registration<QuickKey>(), snip = registration<SnipKey>();
+  const before: QuickOptions = { enabled: true, key: 'Alt+Shift+Space', snip: true, snipKey: 'Alt+Shift+S' };
+  expect(registerQuick(before, ask, snip)).toEqual({ options: before });
+  for (const change of [{ key: 'Ctrl+Alt+O' }, { snipKey: 'Ctrl+Alt+S' }, { key: 'Ctrl+Shift+O', snipKey: 'Ctrl+Alt+S' }] as Partial<QuickOptions>[]) {
+    const { options, notice } = replaceQuick({ ...before, ...change }, before, ask, snip);
+    expect(options).toEqual(before);
+    expect(notice).toBeTruthy();
+    expect([...held.keys()].sort()).toEqual(['Alt+Shift+S', 'Alt+Shift+Space']);
+  }
+  const moved = { ...before, key: 'Ctrl+Shift+O' as const };
+  expect(replaceQuick(moved, before, ask, snip)).toEqual({ options: moved });
+  expect([...held.keys()].sort()).toEqual(['Alt+Shift+S', 'Ctrl+Shift+O']);
+  // In Settings, where the notice is next to the switch, only the shortcut that is taken goes off.
+  expect(registerQuick({ ...moved, key: 'Ctrl+Alt+O' }, ask, snip).options).toMatchObject({ enabled: false });
 });
 
 it('attaches a snip to the quick question as an image', () => {
