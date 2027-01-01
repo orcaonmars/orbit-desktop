@@ -253,6 +253,19 @@ describe('consumeStream tool calls', () => {
     }
   });
 
+  it('completes a finished call that came without arguments or ID', async () => {
+    const call = (fields: object) => ({ choices: [{ delta: { tool_calls: [{ index: 0, ...fields }] } }] });
+    const done = (reason: string) => ({ choices: [{ delta: {}, finish_reason: reason }] });
+    for (const fields of [{ function: { name: 'list_files', arguments: '' } }, { id: '', function: { name: 'list_files' } }]) {
+      const { result } = await collect(sse(call(fields), done('tool_calls')) + 'data: [DONE]\n\n', 64, true);
+      expect(result.calls).toEqual([{ id: expect.stringMatching(/^call_[\w-]{36}$/), name: 'list_files', arguments: '{}' }]);
+      // Cut off at the length limit, nobody knows whether arguments were still to come.
+      expect((await collect(sse(call(fields), done('length')), 64)).result.calls[0].arguments).toBe('');
+    }
+    const whole = await collect(sse(call({ id: 'a', function: { name: 'read_file', arguments: { path: 'a.ts' } } }), done('tool_calls')), 64, true);
+    expect(whole.result.calls).toEqual([{ id: 'a', name: 'read_file', arguments: '{"path":"a.ts"}' }]);
+  });
+
   it('orders calls by index even when a later index arrives first', async () => {
     const text = sse(
       { choices: [{ delta: { tool_calls: [{ index: 3, id: 'c3', function: { name: 'c', arguments: '{}' } }] } }] },
