@@ -207,17 +207,29 @@ Turn on **Settings agent** in Settings or on the Fleet **Lead** tab. Then write 
 Your current model reads the request, and Orbit shows a card with each setting before and after. Choose **Approve**, **Edit** or **Decline**.
 An edit comes back as a new card, so you always approve exactly what you see.
 
-It can change looks, reply style, models, the provider relay, memory, silent replies, reading files without asking, web pages, Drive for tasks and Full autonomy.
+One request can change up to 20 settings. They come on one card, and one **Undo** brings all of them back. It can change:
+
+- language, looks, fonts, sound, sidebar and keys for **Quick ask** and **Snip to ask**
+- what models know about you, your assistant, reply style and memory
+- the model for new chats, the model menu and the whole provider relay
+- silent replies, reading files without asking, web pages and your own blocked commands
+- Drive for tasks, the apps Drive may use, its tray icon and shortcut
+- Fleet tasks at once, Full autonomy, phone access and update checks
+
+It can't change keys, its own switch or level, trusted folders, the built-in blocked commands or paired phones. Plugins, MCP servers and permissions of single tools also stay in Settings.
 
 **Apply without asking** starts at **Nothing**. You can let it apply low risk, or low and medium risk. Orbit works out the risk, not the model:
 
-- **Low:** looks, sound, sidebar, reply style and the order of the model menu.
-- **Medium:** memory, a silent reply's wait, a model or relay that adds no cost, a lower daily amount, and turning a permission off.
-- **High:** a model or fallback that can cost money or leaves this PC, automatic switching, a new or higher daily amount, sending more of a chat along while Orbit switches by itself, and turning on a permission, Drive for tasks or Full autonomy. High always asks.
+- **Low:** language, looks, sound, sidebar, shortcuts, reply style and the order of the model menu.
+- **Medium:** memory, what models know about you, fewer apps for Drive, more blocked commands, a silent reply's wait, a model or relay that adds no cost, a lower daily amount, and turning a permission off.
+- **High:** a model or fallback that can cost money or leaves this PC, automatic switching, a new or higher daily amount, sending more of a chat along while Orbit switches by itself, and turning on a permission, Drive for tasks or Full autonomy. Also more apps for Drive, fewer blocked commands, more Fleet tasks at once, phone access and update checks. High always asks.
 
 Words you paste always wait for your answer. **Change log** lists the last 100 changes, each with **Undo**. Undo leaves a setting alone if you changed it again later.
 
 #### Automatic switching
+
+For a chain, name the steps in order: “Try my first OpenRouter key, then the second one, then LM Studio. Switch by yourself, for at most $2 a day”. Each step is a saved model with its own key, up to five.
+Save a key under **Models** first. Two saved keys with the same name and model get a number in saved order, such as “OpenRouter (2)”. Two keys at one service need automatic switching.
 
 You can also ask for it here, such as “When LM Studio is down, switch to OpenRouter by yourself, for at most $2 a day”. One card shows the order, **Switch automatically** and the
 most it may cost per day. Without an amount, Orbit only switches to models that are free. A later change to the order keeps the amount and the other choices.
@@ -273,6 +285,14 @@ After a lead run, the **Lead** tab shows **How models did on this PC**: how many
 
 Once a model has at least three results at one kind of task, the lead sees them when it plans, and the decision log says so. They are a hint: what you ask for comes first. **Reset results** clears them.
 
+### Guide a lead run and try again
+
+While a run works, open **Guide the work**, write what should change and send it to all unfinished tasks or to one. A worker reads it before its next step, and one that was about to finish takes another turn for it. Workers that start later and the model that reviews their results get it too. Finished tasks stay as they are: ask for a change to those when the run is ready. Guidance sends no request of its own, and it stays listed on the run.
+
+If a run ends with tasks that failed or were skipped, or you stopped it, choose **Try unfinished work again**. You can add what should be different. Accepted work stays on the run's branch and isn't paid for again. New attempts count toward the same cap. If you stop that attempt, a result that was finished before is still there. When no plan was approved yet, the lead makes a new plan, which waits for you as usual.
+
+A paired phone can do both, unless a paid request was cut off before the run ended. Trying again could then be billed twice, so it needs you at the PC, where Orbit names those requests first. A run with Full autonomy that is tried again from the phone goes on without it.
+
 ### Spending limits for a lead run
 
 The cap covers the whole run, including the lead's own requests. You can also set a cap for each worker. When a worker has used 85% of its cap, or the run 85% of its own, Orbit pauses that worker between replies and asks you on the PC and on a paired phone. Let it continue with the amount shown, choose a cheaper model, or leave the task out. If continuing needs a higher cap for the run, the button names that amount too. The last reply before a pause can end past the 85%. Before each reply Orbit sets aside the most it can cost and limits its length to fit, so with a small cap and an expensive model a reply can be cut short, or not start at all. A model whose price Orbit doesn't know beforehand can pass the cap by its last reply, and so can an xAI model, because its hidden thinking has no limit. The panel before the run names those.
@@ -316,6 +336,20 @@ Workers that share a folder take turns, so neither misses the other's change.
 This is off by default. On the PC, open **Phone**, then **Network and task access**, and turn on **Allow approving candidates from my paired phone**. It needs Fleet access and an Android version that supports it.
 
 A paired phone can then read every change in a finished run, send work back with a note, or approve it. Approving applies the result to your project's current branch on the PC without another prompt there. It works only if your checks pass, or the project has none, and only when the phone could show the whole change. Orbit never pushes, and the run's decision log shows what came from the phone.
+
+### Start from a screenshot
+
+Share a screenshot of a bug with Orbit on your phone and choose **Fix on my PC**. The phone shows which project, models and cap are used, and which one model gets the picture. It needs a project in which you started a goal on the PC before, with at least one model that reads pictures.
+
+Orbit on the PC makes a smaller copy without location or other hidden details. That one model describes what it shows, which counts toward the cap. The lead, the workers and the reviewers get only this description, never the picture. If that model can't be reached, the run stops, and the picture isn't sent to another one. Orbit deletes its copy as soon as the description is saved, or when you clear the run.
+
+The plan shows the description, on the PC and on the phone. Check that it names the right problem before you approve. Crop out anything private before you share the picture.
+
+### When your branch changed the same files
+
+You can keep working while a run is going. When you apply its result, Orbit adds it on top of your newer commits. If you both changed the same file, Orbit never mixes the two versions by itself. It lists the files and offers **Redo these on my version**: your version stays, and a worker makes its change again on top of it. It gets up to 16,000 characters of the earlier change. If you stop this, the result says which part is missing, and **Try unfinished work again** goes on with it. Everything else that was finished comes along as it is. The new work is reviewed like any other and counts toward the same cap. Your branch changes only when you apply the new result.
+
+If the worker fails, the run is ready without that part and says so. Choose **Try unfinished work again** to give it another go. A phone that may approve finished work can start this too.
 
 ### From a GitHub issue to a pull request
 
@@ -455,6 +489,14 @@ stream both use an attached terminal. Check the prompt and press Enter without
 typing to stop. A pipe, redirection or console without terminal support never
 supplies an answer. Wait for each prompt: typing between questions is ignored.
 Approvals still stop with code 2. No reply is reused if the question changes.
+
+## Resume interrupted replies
+
+**Settings → Resume interrupted replies → Resume on its own** is on at first. If a model on this PC sends nothing for 90 seconds, Orbit asks it again, up to twice. Choose another limit under the switch, or turn the switch off so that Orbit sends only what you ask.
+
+- **Hosted providers** may charge again for the same reply, so Orbit asks them again only if you turn on **Also resend to hosted providers**. Otherwise the text so far stays, and you can choose **Try again**. A ChatGPT sign-in and Ollama's cloud models count as hosted.
+- **Plan and Act** go on with unfinished work for up to six automatic steps after your message, then stop and say so.
+- Each reply shows what happened: Watching, Restarted, Needs you, Paused, Done or Off.
 
 ## Review and import
 

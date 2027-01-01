@@ -19,6 +19,17 @@ export function changes(text, version) {
   return found.map(part => part.text);
 }
 
+const unsigned = `The Windows installer isn't signed, so Windows may warn before it runs. Check the file's SHA-256 first, as described below. If it matches:
+
+1. If Microsoft Edge holds the download back, open its menu (**…**), choose **Keep**, then **Show more**, then **Keep anyway**.
+2. If you see **Windows protected your PC**, choose **More info**, then **Run anyway**.
+3. Smart App Control has no exception for a single app. If it blocks the installer, use the portable ZIP.`;
+const unsignedChinese = `Windows 安装包尚未签名，运行前 Windows 可能会提示风险。请先按下文核对文件的 SHA-256。如果一致：
+
+1. 如果 Microsoft Edge 拦住了下载，打开该文件的菜单（**…**），依次选择**保留**、**显示更多**、**仍然保留**。
+2. 如果出现**Windows 已保护你的电脑**，选择**更多信息**，再选择**仍要运行**。
+3. 智能应用控制不能为单个应用设置例外。如果它阻止安装包，请使用便携版 ZIP。`;
+
 /** Fill in the release notes. Every file in the checksum list must be named, and nothing may stay unfilled. */
 export function releaseNotes(template, { version, signing, checksums, log }) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Use a version such as 1.2.3.');
@@ -33,8 +44,8 @@ export function releaseNotes(template, { version, signing, checksums, log }) {
     CHANGES: english,
     CHANGES_ZH: chinese,
     VERSION: version,
-    SIGNING: signing === 'signed' ? 'The Windows installer is signed by Orcaonmars.' : "The Windows installer isn't signed, so Windows may warn before it runs.",
-    SIGNING_ZH: signing === 'signed' ? 'Windows 安装包由 Orcaonmars 签名。' : 'Windows 安装包尚未签名，运行前 Windows 可能会提示风险。',
+    SIGNING: signing === 'signed' ? 'The Windows installer is signed by Orcaonmars.' : unsigned,
+    SIGNING_ZH: signing === 'signed' ? 'Windows 安装包由 Orcaonmars 签名。' : unsignedChinese,
     SHA256SUMS: rows.join('\n'),
   };
   return template.replace(/\{\{(\w+)\}\}/g, (_, key) => {

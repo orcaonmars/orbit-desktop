@@ -181,7 +181,7 @@ and doesn't need Fleet access. A phone can only answer. No request asks for a ch
   "models": [{ "id": "m1", "name": "Writing", "model": "gpt-5.5", "here": false, "paid": true }, { "id": "m2", "name": "Reader", "model": "reader-7b", "here": true, "paid": false }] } }
 ```
 
-There are 1 to 11 `changes`. A value is true or false, a number, a text, a model id, a list of model ids in order, or null for off.
+There are 1 to 11 `changes`. When more wait on the PC, the last one comes without values, and only the PC can approve. A value is true or false, a number, a text, a model id, a list of model ids in order, a list of texts, or null for off.
 `models` names the saved models in the values, never with a key or an address. `here` means the model runs on the PC, and `paid`
 that it can cost money. An id without a model was removed. `risk` is `low`, `medium` or `high`. A proposal is open for ten minutes.
 
@@ -190,7 +190,7 @@ that it can cost money. An id without a model was removed. `risk` is `low`, `med
 how much of a chat goes along changes, and the PC will switch without asking. Don't say then that it asks before each switch.
 
 Show every setting with both values. If a setting, a value or a model is unknown or missing, offer only a no: the PC leaves out
-what it may not send. The PC also refuses a yes to turning on Full autonomy, and a high-risk yes without `confirmRisk: true`.
+what it may not send. The PC also refuses a yes to turning on Full autonomy, to any `phone…` setting, to removing a blocked command and to letting Drive into more apps, and a high-risk yes without `confirmRisk: true`.
 
 `id` names the proposal together with everything shown, so it changes when one of its models changes. The PC returns `denied`
 when the id is no longer current, when a setting changed, or when the owner turned this off. Nothing changed then. After a lost
@@ -492,6 +492,24 @@ problems; its points are in `log` under `whole-rejected`. Show every file, then 
 To send work back, use `action: "send-back"` with a `note` (up to 500 characters) and either `task`, with
 `output: true` to include the end of a failed check, or `file` with an optional `line` in the new file.
 
+`fleetLeadSteer: true` in `hello` means a phone can guide a run and try unfinished work again:
+
+- `action: "steer"` with a `note` (up to 500 characters), while `phase` is `running` or `interrupted`. Add `task` to guide one task.
+  Without it, the note is for every unfinished task. It sends no model request. `denied` means the work is already finished or a worker
+  still has to read earlier notes.
+- `action: "retry"` with an optional `note`, only while the run has `canRetry: true`. It works on tasks that failed, were skipped or were
+  stopped, and keeps accepted work. Without an approved plan, the lead makes a new one, which waits for `approve`. It can cost money within the
+  same cap, so say that first. It returns `denied` when a paid request was cut off, also after `stop`: the owner tries again on the PC.
+  A run with Full autonomy goes on without it.
+
+`fleetLeadUpdate: true` in `hello` means a phone can settle a conflict with the owner's branch. A finished run has `clash`, up to 50 paths,
+after a review found that the branch changed the same files. It is sent only together with `canReview`. Show the files, then send
+`action: "update"`. The owner's version of these files stays, and workers make their change again on top of it, within the same cap. The run
+goes back to `running`, and its new result needs a new review. The branch itself doesn't change. `log` then has `updated`.
+
+`notes` lists the guidance so far, oldest first, each with `text` and, for one task, `task`. `log` can hold `steered` and `tried-again`.
+Older PCs send none of these.
+
 `undone: true` means the owner took applied work out of their branch again, on the PC. `phase` stays `applied`, so apps
 that don't know the field keep working, and `log` ends with a decision of the kind `undone`. Say that the work was undone
 instead of applied. Older PCs never send it. A phone can't start or approve an undo: there is no request or action for it.
@@ -532,3 +550,9 @@ when Full autonomy is on for runs started on the PC. After a lost connection, re
 ```json
 { "id": 15, "type": "fleet.lead.start", "folder": "project", "folderName": "Project", "goal": "Add a total to the receipt", "choice": "9c1e", "capUsd": 2 }
 ```
+
+`fleetLeadPicture: true` in `hello` means that a goal can come with a screenshot. Each project in `projects` then has `look`, the one
+model that would get the picture, or no `look` when none of its models reads pictures. Name that model before sending. `fleet.lead.start` takes
+`picture`: one PNG or JPEG of up to 2,500,000 bytes, in base64. Make it smaller first, because the PC uses at most 1,568 pixels on the
+longer side. The PC returns `denied` when it can't read the picture or no model can. A run that came with a screenshot has `shot`, up to 1,500
+characters of what the model saw in it. Show it with the plan: an approval covers it, and it is all that the other models get.

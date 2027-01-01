@@ -625,7 +625,9 @@ export interface Orbit {
   onSettingsAgent(listener: (settings: Partial<AppData>) => void): () => void;
   restartToUpdate(hasDrafts: boolean): Promise<Reply<void>>;
   dismissWhatsNew(): Promise<Reply<void>>;
-  setInterfaceLanguage(language: 'en' | 'zh-CN'): Promise<Reply<void>>;
+  setInterfaceLanguage(language: 'en' | 'zh-CN', choice: 'system' | 'en' | 'zh-CN'): Promise<Reply<void>>;
+  /** The settings agent changed the language. The window keeps the choice. */
+  onChooseLanguage?(listener: (choice: 'system' | 'en' | 'zh-CN') => void): void;
   setTheme(theme: Theme): Promise<Reply<void>>;
   setAccent(accent: Accent): Promise<Reply<void>>;
   setReadingFont(font: ReadingFont): Promise<Reply<void>>;
@@ -855,6 +857,12 @@ export interface Orbit {
   fleetLeadAssign(revision: string | undefined, task: number, model: number | null): Promise<Reply<void>>;
   /** Let a capped task continue with the amounts that were shown. */
   fleetLeadRaise(task: number, raise: import('./fleet-lead').LeadRaise): Promise<Reply<void>>;
+  /** Guide unfinished work of a run, all of it or one task. */
+  fleetLeadSteer(note: string, task?: number): Promise<Reply<void>>;
+  /** Go on with the unfinished tasks of a run that ended. Accepted work stays. Takes 'may-bill-again' once the owner saw the unfinished paid requests. */
+  fleetLeadRetry(note?: string, again?: 'may-bill-again'): Promise<Reply<void>>;
+  /** Take the owner's newer branch into a finished run, and have workers redo the files both changed. */
+  fleetLeadUpdate(): Promise<Reply<void>>;
   /** Start one more project of a goal that spans several. */
   fleetLeadNext(input: import('./fleet-lead').LeadNextInput): Promise<Reply<string>>;
   /** Bring back the finished run of another project of the goal. */

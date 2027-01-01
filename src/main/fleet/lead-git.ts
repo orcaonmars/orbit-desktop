@@ -120,9 +120,23 @@ export async function clashes(folder: string, base: string, tip: string, list: P
   return list.filter(change => others.has(samePath(change.path))).map(change => change.path);
 }
 
-export async function patchText(folder: string, from: string, to: string, limit: number) {
-  const text = await projectGit(folder)(['diff-tree', '-r', '-p', '--no-ext-diff', '--no-textconv', '--no-renames', '--no-color', from, to]);
+/** The whole difference, or only that of the given files. */
+export async function patchText(folder: string, from: string, to: string, limit: number, paths: string[] = []) {
+  const text = await projectGit(folder)(['diff-tree', '-r', '-p', '--no-ext-diff', '--no-textconv', '--no-renames', '--no-color', from, to, ...(paths.length ? ['--', ...paths.map(path => ':(literal)' + path)] : [])]);
   return text.length > limit ? text.slice(0, limit) + '\n[Diff shortened]' : text;
+}
+
+/** What a change did to these files, whole files first come, first served. `cut` names the ones that are shortened or left out. */
+export async function earlierChange(folder: string, from: string, to: string, paths: string[], limit: number) {
+  const parts: string[] = [], cut: string[] = [];
+  let left = limit;
+  for (const path of paths) {
+    const text = left > 0 ? await patchText(folder, from, to, left, [path]) : '';
+    if (!text || text.length > left) cut.push(path);
+    if (text) parts.push(text);
+    left -= text.length;
+  }
+  return { text: parts.join('\n'), cut };
 }
 
 /** Files first, so Git only has to forget the copy. If that fails, Git isn't asked to go on with it. */
@@ -182,6 +196,28 @@ export async function currentBranch(folder: string) {
   return { branch: ref.slice('refs/heads/'.length), commit: (await git(['rev-parse', '--verify', 'HEAD^{commit}'])).trim() };
 }
 
+/** The owner's branch and the finished work both changed these files. `from` is the owner's commit. */
+export class SharedFiles extends Error {
+  constructor(readonly paths: string[], readonly from: string) {
+    super('Your branch changed the same files since the plan was reviewed: ' + named(paths) + '. Have a worker redo these on top of your version, merge the candidate branch yourself, or start a new run.');
+  }
+}
+
+/** A commit with the finished work on top of the owner's commit. Files in `except` stay as the owner has them. Objects only: no ref or checkout changes. */
+export function carryOver(pin: LeadPin, from: string, candidate: string, message: string, except: string[] = []) {
+  const theirs = new Set(except.map(samePath));
+  return withIndex(pin.folder, async index => {
+    await index(['read-tree', from]);
+    for (const { path, hash, mode } of await commitChanges(pin.folder, pin.commit, candidate)) {
+      if (theirs.has(samePath(path))) continue;
+      if (!hash) await index(['update-index', '--force-remove', '--', path]);
+      else await index(['update-index', '--add', '--cacheinfo', `${mode},${hash},${path}`]);
+    }
+    const tree = (await index(['write-tree'])).trim();
+    return (await index(['commit-tree', tree, '-p', from, '-p', candidate, '-m', message])).trim();
+  });
+}
+
 /**
  * Build what applying would produce, without touching the owner's branch, index or files. If the branch has moved since
  * the plan was reviewed, only changes to files nobody else touched are carried over. A shared file is refused, never merged.
@@ -198,16 +234,8 @@ export async function prepareApply(pin: LeadPin, candidate: string): Promise<Pre
     const differs = new Set(await changedPaths(pin.folder, from, candidate));
     if (ours.every(path => !differs.has(path))) return 'applied';
     const shared = await clashes(pin.folder, pin.commit, from, ours.filter(path => differs.has(path)).map(path => ({ path })));
-    if (shared.length) throw new Error('Your branch changed the same files since the plan was reviewed: ' + named(shared) + '. Merge the candidate branch yourself, or start a new run.');
-    to = await withIndex(pin.folder, async index => {
-      await index(['read-tree', from]);
-      for (const { path, hash, mode } of await commitChanges(pin.folder, pin.commit, candidate)) {
-        if (!hash) await index(['update-index', '--force-remove', '--', path]);
-        else await index(['update-index', '--add', '--cacheinfo', `${mode},${hash},${path}`]);
-      }
-      const tree = (await index(['write-tree'])).trim();
-      return (await index(['commit-tree', tree, '-p', from, '-p', candidate, '-m', 'Apply reviewed Fleet work'])).trim();
-    });
+    if (shared.length) throw new SharedFiles(shared, from);
+    to = await carryOver(pin, from, candidate, 'Apply reviewed Fleet work');
   }
   const paths = await changedPaths(pin.folder, from, to);
   if (!paths.length) throw new Error('The finished work leaves every file as it was, so there is nothing to apply.');

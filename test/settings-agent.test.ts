@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { decodeHistory, defaultData } from '../src/main/history-codec';
 import { guardSettingsDispatch, SettingsAgent, readProposal, type SettingsAgentHost } from '../src/main/settings-agent';
-import { agentModels, autoAllows, checkSetting, describeSettings, highestRisk, isSettingId, mayCost, onThisPc, readSetting, savedSettingsAgent, settingIds, settingRisk, type SettingId, type SettingValue } from '../src/settings-agent';
+import { agentLimits, agentModels, autoAllows, checkSetting, describeSettings, highestRisk, isSettingId, mayCost, onThisPc, readSetting, savedSettingsAgent, settingIds, settingRisk, liveSettings, onlyOnPc, type LiveSetting, type SettingId, type SettingValue } from '../src/settings-agent';
 import type { RelayRoute } from '../src/relay';
 import { presets, type AppData, type Connection } from '../src/shared';
 
@@ -20,7 +20,7 @@ function setup(answer: string | ((words: string) => string) = '{}', change: (dat
   let now = 1_000_000, full = false;
   const persist = vi.fn(async () => {}), applied = vi.fn();
   const ask = vi.fn(async (_system: string, words: string) => typeof answer === 'string' ? answer : answer(words));
-  const host: SettingsAgentHost & { readCredential?: (connection: Connection) => Promise<string> } = { data: () => data, readCredential, live: { fullAutonomy: { read: () => full, write: async value => { full = value; } } }, applied, persist, ask, changed: vi.fn(), now: () => now };
+  const host: SettingsAgentHost & { readCredential?: (connection: Connection) => Promise<string> } = { data: () => data, readCredential, live: { fullAutonomy: { read: () => full, write: async value => { full = value === true; } } }, applied, persist, ask, changed: vi.fn(), now: () => now };
   return { data, agent: new SettingsAgent(host), persist, applied, ask, wait: (ms: number) => { now += ms; }, full: () => full };
 }
 const change = (setting: string, value: unknown) => JSON.stringify({ changes: [{ setting, value }] });
@@ -28,9 +28,11 @@ const risk = (data: AppData, setting: SettingId, after: SettingValue, before = r
 
 describe('what can be changed', () => {
   it('lists no key, no switch of its own and no security setting', () => {
-    expect([...settingIds].sort()).toEqual(['accent', 'approveReads', 'browsePages', 'defaultModel', 'driveTasks', 'followUps', 'fullAutonomy', 'modelOrder', 'noticeSound', 'readingFont', 'reduceMotion', 'relay', 'relayAuto', 'relayCache', 'relayCarry', 'relayDailyUsd', 'relayPcOnly',
-      'replyStyle', 'resendHosted', 'showThinking', 'sidebarCollapsed', 'spellcheck', 'stallSeconds', 'theme', 'useMemory', 'vimKeys', 'zoom']);
-    for (const name of ['settingsAgent', 'auto', 'neverRun', 'key', 'keyMask', 'connections', 'externalPolicy', 'checkUpdates', 'access', '__proto__', 'constructor', 'toString']) expect(isSettingId(name)).toBe(false);
+    expect([...settingIds].sort()).toEqual(['aboutOwner', 'accent', 'approveReads', 'assistant', 'autoContinue', 'blockedCommands', 'browsePages', 'checkUpdates', 'codeFont', 'codeSize', 'defaultModel', 'driveNever', 'driveOnly', 'driveShortcut', 'driveTasks', 'driveTray',
+      'followUps', 'fullAutonomy', 'interfaceFont', 'language', 'modelOrder', 'noticeSound', 'ownName', 'phoneAccess', 'phoneChats', 'phoneFleet', 'phonePort', 'phoneResults', 'phoneSettings', 'phoneTailnet', 'quickAsk', 'quickAskKey',
+      'readingFont', 'reduceMotion', 'relay', 'relayAuto', 'relayCache', 'relayCarry', 'relayDailyUsd', 'relayPcOnly', 'replyStyle', 'resendHosted', 'showThinking', 'sidebarCollapsed', 'sidebarWidth', 'snipKey', 'snipToAsk', 'spellcheck',
+      'stallSeconds', 'tasksAtOnce', 'theme', 'useMemory', 'vimKeys', 'zoom']);
+    for (const name of ['settingsAgent', 'auto', 'neverRun', 'key', 'keyMask', 'connections', 'externalPolicy', 'folderTrust', 'driveGrants', 'access', '__proto__', 'constructor', 'toString']) expect(isSettingId(name)).toBe(false);
   });
 
   it('refuses the whole answer when one part is unknown, repeated or has a wrong value', () => {
@@ -41,7 +43,7 @@ describe('what can be changed', () => {
       ['relay', ['m3', 'm4']], ['modelOrder', ['m1', 'm1']], ['modelOrder', null], ['stallSeconds', 31], ['replyStyle', 'x'.repeat(1501)], ['replyStyle', 'a‮b'], ['theme', undefined]] as const) {
       expect(read(change(setting, value)), setting + ' ' + String(value).slice(0, 20)).toThrow();
     }
-    for (const text of ['', 'Done, I changed it.', '[]', '{"changes":[]}', '{"changes":"theme"}', '{"changes":[null]}', '{"changes":' + JSON.stringify(Array(7).fill({ setting: 'theme', value: 'dark' })) + '}']) expect(read(text), text).toThrow();
+    for (const text of ['', 'Done, I changed it.', '[]', '{"changes":[]}', '{"changes":"theme"}', '{"changes":[null]}', '{"changes":' + JSON.stringify(Array(21).fill({ setting: 'theme', value: 'dark' })) + '}']) expect(read(text), text).toThrow();
   });
 
   it('never saves an instruction that holds a key', () => {
@@ -485,7 +487,7 @@ describe('automatic switching and its daily amount', () => {
     await expect(run({ relayAuto: true }, route([local, paid]))).rejects.toThrow('no model to switch to');
     await expect(run({ relayCache: true }, route([local, paid]))).rejects.toThrow('isn’t a value');
     // Two keys at one service only follow each other automatically.
-    await expect(run({ relay: ['m3', 'm4'] })).rejects.toThrow('can’t follow each other');
+    await expect(run({ relay: ['m3', 'm4'] })).rejects.toThrow('Ask for automatic switching too');
     expect((await run({ relay: ['m3', 'm4'], relayAuto: true })).card!.risk).toBe('high');
     for (const amount of [0, 0.05, 101, -1, '5', true]) await expect(run({ relayDailyUsd: amount }, route([local, paid], { auto: { dailyUsd: 5 } })), String(amount)).rejects.toThrow('isn’t a value');
     expect((await run({ relayDailyUsd: 1.239 }, route([local, paid], { auto: { dailyUsd: 5 } }))).card!.changes[0].after).toBe(1.24);
@@ -604,4 +606,153 @@ it('shows models without a key or an address, and checks an order against all of
   expect(JSON.stringify(agentModels(data))).not.toMatch(/http|••|keyMask/);
   expect(describeSettings(data, {}).resolve('modelOrder', ['m3'])).toEqual([paid.id, local.id, ollama.id, free.id, openai.id]);
   expect(() => checkSetting('modelOrder', [local.id], data)).toThrow();
+});
+
+/** Every setting with a value that isn't the usual one, and the risk of that change. */
+const everything: [SettingId, unknown, 'low' | 'medium' | 'high'][] = [
+  ['language', 'zh-CN', 'low'], ['interfaceFont', 'Aptos', 'low'], ['codeFont', 'Consolas', 'low'], ['codeSize', 15, 'low'], ['sidebarWidth', 300, 'low'], ['quickAskKey', 'Ctrl+Alt+O', 'low'], ['quickAsk', true, 'low'],
+  ['snipKey', 'Ctrl+Alt+S', 'low'], ['snipToAsk', true, 'medium'], ['ownName', 'Captain', 'medium'], ['aboutOwner', 'I sail.', 'medium'], ['assistant', 'Guide', 'medium'], ['autoContinue', false, 'medium'],
+  ['driveOnly', ['Notepad', 'chrome.exe'], 'medium'], ['driveNever', ['Outlook'], 'medium'], ['driveTray', true, 'low'], ['driveShortcut', true, 'low'], ['blockedCommands', ['git push *'], 'medium'], ['tasksAtOnce', 9, 'high'],
+  ['checkUpdates', true, 'high'], ['phonePort', 20_000, 'high'], ['phoneAccess', true, 'high'], ['phoneTailnet', true, 'high'], ['phoneFleet', true, 'high'], ['phoneResults', true, 'high'], ['phoneSettings', true, 'high'], ['phoneChats', true, 'high'],
+];
+
+function wide(answer: object, change: (data: AppData) => void = () => {}, fails?: LiveSetting) {
+  const values: Partial<Record<LiveSetting, SettingValue>> = { tasksAtOnce: 8, language: 'system', quickAskKey: 'Alt+Shift+Space', snipKey: 'Alt+Shift+S', phonePort: 18_813 }, writes: LiveSetting[] = [];
+  const data = defaultData();
+  data.connections = [local, paid, { ...paid, id: 'id-second' }, openai].map(item => ({ ...item }));
+  data.activeConnection = local.id;
+  data.personas = [{ name: 'Guide', instructions: '', tagline: '', greeting: '', starters: [] }];
+  data.settingsAgent = { on: true, auto: 'medium', log: [] };
+  change(data);
+  const live = Object.fromEntries(liveSettings.map(id => [id, { read: () => values[id] ?? false, write: async (value: SettingValue) => {
+    writes.push(id);
+    if (id === fails && value !== false) throw new Error('Another app has this shortcut.');
+    values[id] = value;
+  } }]));
+  const ask = vi.fn(async (_system: string, _words: string) => JSON.stringify(answer));
+  return { data, values, writes, ask, agent: new SettingsAgent({ data: () => data, live, applied: vi.fn(), persist: async () => {}, ask, changed: () => {} }) };
+}
+
+describe('nearly every setting', () => {
+  it.each(everything)('changes %s, with its own risk, and puts it back', async (setting, value, risk) => {
+    const app = wide({ changes: [{ setting, value }] }), read = () => readSetting(setting, app.data, app.values), before = read() ?? false;
+    await app.agent.ask('Change it', true);
+    const { proposal } = app.agent.status();
+    expect(proposal).toMatchObject({ risk, changes: [{ setting, after: value }] });
+    await app.agent.decide(proposal!.id, true);
+    expect(read()).toEqual(value);
+    await app.agent.undo(app.agent.status().log[0].id);
+    expect(read() ?? false).toEqual(before);
+  });
+
+  it('refuses values that don’t fit', () => {
+    const { data } = wide({});
+    for (const [setting, value] of [['language', 'fr'], ['interfaceFont', 'a;b'], ['interfaceFont', 'x'.repeat(65)], ['codeSize', 11], ['sidebarWidth', 219], ['sidebarWidth', 300.5], ['quickAskKey', 'Ctrl+C'], ['ownName', 'x'.repeat(81)], ['assistant', 'Nobody'],
+      ['driveOnly', ['a/b']], ['driveOnly', ['Notepad', 'notepad.exe']], ['driveOnly', 'Notepad'], ['driveNever', [1]], ['blockedCommands', ['*']], ['blockedCommands', ['a\nb']], ['blockedCommands', Array.from({ length: 101 }, (_, i) => 'command' + i)],
+      ['tasksAtOnce', 0], ['tasksAtOnce', 51], ['phonePort', 80], ['phonePort', '20000']] as const) expect(() => checkSetting(setting, value, data), setting + ' ' + String(value).slice(0, 20)).toThrow();
+  });
+
+  it('asks before anything gives tasks or phones more room', () => {
+    const { data } = wide({}), riskOf = (setting: SettingId, before: SettingValue, after: SettingValue) => settingRisk({ setting, before, after }, data);
+    // An empty list of allowed apps is the widest one.
+    expect([riskOf('driveOnly', [], ['Notepad']), riskOf('driveOnly', ['Notepad'], []), riskOf('driveOnly', ['Notepad'], ['Notepad', 'Word']), riskOf('driveOnly', ['Notepad', 'Word'], ['Word'])]).toEqual(['medium', 'high', 'high', 'medium']);
+    expect([riskOf('driveNever', ['Word'], []), riskOf('driveNever', [], ['Word'])]).toEqual(['high', 'medium']);
+    expect([riskOf('blockedCommands', ['git push'], ['git pull']), riskOf('blockedCommands', ['git push'], ['git push', 'npm publish'])]).toEqual(['high', 'medium']);
+    expect(['phoneAccess', 'phoneFleet', 'phoneSettings'].map(setting => onlyOnPc({ setting: setting as SettingId, before: false, after: true }))).toEqual([true, true, true]);
+    expect([onlyOnPc({ setting: 'blockedCommands', before: ['a b'], after: [] }), onlyOnPc({ setting: 'blockedCommands', before: [], after: ['a b'] }), onlyOnPc({ setting: 'theme', before: 'dark', after: 'light' })]).toEqual([true, false, false]);
+  });
+
+  it('leaves out what this PC doesn’t have', () => {
+    const { data } = setup(), names = describeSettings(data, { fullAutonomy: false }).settings.map(item => item.setting);
+    for (const id of liveSettings) expect(names.includes(id), id).toBe(id === 'fullAutonomy');
+    expect(() => readProposal(change('phoneAccess', true), data, { fullAutonomy: false })).toThrow('can’t change that setting');
+  });
+
+  it('never sends a key in a saved text, and never saves its placeholder', async () => {
+    const app = wide({ changes: [{ setting: 'aboutOwner', value: 'My password: [hidden] I sail.' }] }, data => { data.personal = { name: '', about: 'My password: hunter2hunter2', reply: '' }; });
+    await expect(app.agent.ask('Say that I sail', false)).rejects.toThrow('by hand');
+    expect(app.ask.mock.calls[0][0]).not.toContain('hunter2');
+    expect(app.data.personal?.about).toContain('hunter2');
+    // Addresses and folders stay here too.
+    const mail = wide({ changes: [{ setting: 'theme', value: 'light' }] }, data => { data.personal = { name: 'Sam', about: 'Write to sam@example.com. Notes are in C:\\Users\\sam\\notes', reply: '' }; });
+    await mail.agent.ask('Light theme', false);
+    for (const text of ['sam@example.com', 'sam\\\\notes', 'sam\\notes']) expect(mail.ask.mock.calls[0][0]).not.toContain(text);
+    expect(mail.data.theme).toBe('light');
+  });
+
+  it('sends nothing when a saved key that looks like ordinary words is in such a text', async () => {
+    for (const put of [(data: AppData) => { data.personal = { name: '', about: 'plain words 9876', reply: '' }; }, (data: AppData) => { data.driveApps = { only: ['plain words 9876'], never: [] }; }]) {
+      const app = setup(change('theme', 'light'), put, async () => 'plain words 9876');
+      await expect(app.agent.ask('Light theme', false)).rejects.toThrow('may contain a secret');
+      expect(app.ask).not.toHaveBeenCalled();
+    }
+  });
+
+  it('lets only the PC give Drive more apps', () => {
+    const pc = (setting: SettingId, before: string[], after: string[]) => onlyOnPc({ setting, before, after });
+    expect([pc('driveOnly', ['Word'], []), pc('driveOnly', ['Word'], ['Excel']), pc('driveNever', ['Word'], [])]).toEqual([true, true, true]);
+    expect([pc('driveOnly', [], ['Word']), pc('driveOnly', ['Word', 'Excel'], ['Word']), pc('driveNever', [], ['Word'])]).toEqual([false, false, false]);
+  });
+
+  it('puts back all it can, and names what it couldn’t', async () => {
+    const data = defaultData();
+    data.connections = [{ ...local }]; data.activeConnection = local.id; data.settingsAgent = { on: true, auto: 'off', log: [] };
+    const values: Record<string, SettingValue> = { driveTray: false, tasksAtOnce: 2, quickAsk: false };
+    let broken = false;
+    const live = Object.fromEntries(Object.keys(values).map(id => [id, { read: () => values[id], write: async (value: SettingValue) => {
+      if (broken && id === 'tasksAtOnce') throw new Error('Not now');
+      values[id] = value;
+    } }]));
+    const agent = new SettingsAgent({ data: () => data, live, applied: () => undefined, changed: () => undefined,
+      persist: async () => { broken = true; throw new Error('Disk full'); },
+      ask: async () => JSON.stringify({ changes: [{ setting: 'theme', value: 'light' }, { setting: 'driveTray', value: true }, { setting: 'tasksAtOnce', value: 3 }, { setting: 'quickAsk', value: true }] }) });
+    await agent.ask('All of it', false);
+    await expect(agent.decide(agent.status().proposal!.id, true)).rejects.toThrow('Disk full');
+    expect(values).toEqual({ driveTray: false, tasksAtOnce: 3, quickAsk: false });
+    expect(data.theme).toBe('dark');
+    expect(agent.status().outcome).toEqual({ kind: 'stuck', settings: ['tasksAtOnce'] });
+  });
+});
+
+describe('a chain of providers and keys in one request', () => {
+  const chain = { changes: [{ setting: 'relay', value: ['m2', 'm3', 'm4', 'm1'] }, { setting: 'relayAuto', value: true }, { setting: 'relayDailyUsd', value: 2 }, { setting: 'relayCarry', value: 'full' }, { setting: 'defaultModel', value: 'm2' }, { setting: 'theme', value: 'light' }] };
+
+  it('makes one card with every step, saves it with one yes and undoes all of it', async () => {
+    const app = wide(chain), before = structuredClone(app.data);
+    await app.agent.ask('Try my OpenRouter key first, then the second one, then OpenAI, then this PC. At most $2 a day.', false);
+    const card = app.agent.status().proposal!;
+    expect(card.risk).toBe('high');
+    expect(card.changes.map(item => item.setting).sort()).toEqual(['defaultModel', 'relay', 'relayAuto', 'relayCarry', 'relayDailyUsd', 'theme']);
+    expect(app.data.relay).toBeUndefined();
+    await app.agent.decide(card.id, true);
+    expect(app.data.relay).toMatchObject({ order: [{ id: 'id-paid' }, { id: 'id-second' }, { id: 'id-openai' }, { id: 'id-local' }], carry: 'full', auto: { dailyUsd: 2 } });
+    expect(app.data.activeConnection).toBe('id-paid');
+    await app.agent.undo(app.agent.status().log[0].id);
+    expect([app.data.relay, app.data.activeConnection, app.data.theme]).toEqual([before.relay, before.activeConnection, before.theme]);
+  });
+
+  it('tells two keys for the same model apart, for the model and on the card', () => {
+    const { data } = wide({});
+    expect(agentModels(data).map(item => item.name)).toEqual(['LM Studio', 'My OpenRouter (1)', 'My OpenRouter (2)', 'OpenAI']);
+    expect(describeSettings(data, {}).models.map(item => item.name)).toEqual(['LM Studio', 'My OpenRouter (1)', 'My OpenRouter (2)', 'OpenAI']);
+    expect(JSON.stringify(describeSettings(data, {}))).not.toMatch(/9876|1234|id-second/);
+  });
+
+  it('sets a shortcut before what uses it, and puts everything back when one fails', async () => {
+    const answer = { changes: [{ setting: 'theme', value: 'light' }, { setting: 'quickAsk', value: true }, { setting: 'quickAskKey', value: 'Ctrl+Alt+O' }] };
+    const good = wide(answer);
+    await good.agent.ask('Quick ask', false);
+    expect(good.writes).toEqual(['quickAskKey', 'quickAsk']);
+    const bad = wide(answer, undefined, 'quickAsk'), theme = bad.data.theme;
+    await expect(bad.agent.ask('Quick ask', false)).rejects.toThrow('Another app');
+    expect([bad.data.theme, bad.values.quickAskKey, bad.values.quickAsk ?? false, bad.data.settingsAgent!.log]).toEqual([theme, 'Alt+Shift+Space', false, []]);
+  });
+
+  it('takes a card of many changes and keeps its log over a restart', async () => {
+    const app = wide({ changes: everything.slice(0, agentLimits.changes).map(([setting, value]) => ({ setting, value })) });
+    await app.agent.ask('Set it all up', false);
+    await app.agent.decide(app.agent.status().proposal!.id, true);
+    expect(savedSettingsAgent(JSON.parse(JSON.stringify(app.data.settingsAgent))).log).toEqual(app.agent.status().log);
+    expect(app.agent.status().log[0].changes).toHaveLength(agentLimits.changes);
+  });
 });

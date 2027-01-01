@@ -32,6 +32,7 @@ Orbit Desktop 是适用于 Windows 和 Linux 的开源应用。给它一个目�
 - **使用你已有的智能体程序**，例如 [Gemini CLI、OpenCode 或 Copilot CLI（英文）](docs/USER-GUIDE.md#use-an-agent-you-already-have)。
 - **一次读取数百张截图。** 点击回答中的 **photo 37**，就能[打开那张照片](docs/brand/photo-fares.gif)。需要[支持的模型（英文）](docs/PHOTO-BATCHES.md#capability-check)。
 - **使用你选择的模型。** 使用[多家服务商（英文）](docs/PROVIDERS.md)的密钥，用 ChatGPT 登录，或运行 [LM Studio 或 Ollama（英文）](docs/OLLAMA.md)，不需要密钥。
+- **开启后可以操作 Windows 应用。** [Drive（英文）](docs/DRIVE.md)可以替你点击和输入。发送、删除等步骤要先按 F8，按 Esc 可取消步骤。
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/media/fleet-run.png"><img width="100%" src="docs/media/fleet-run.gif" alt="一次 Fleet 运行，从目标到完成：计划、两个并行的任务、检查，以及查看改动"></picture>
 

@@ -1,7 +1,5 @@
 # What Orbit does
 
-Large batches are not unlimited: file sizes, memory, model support, context and provider limits still apply. Hosted requests may cost money. Screenshots below are real app UI with fictional content, not a live provider benchmark.
-
 | Standout | Use it | Evidence |
 | --- | --- | --- |
 | Hundreds of screenshots | Attach a batch to a vision model and inspect its numbered sources. | [Photo demo and disclosure](../README.md) |
@@ -11,6 +9,7 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | Mixed models in one Fleet run | Choose the lead's model and the models its workers may use. The lead picks one per task with a reason and a rough cost, and you can change any pick, also mid-task. | [User guide](USER-GUIDE.md#models-for-a-lead-run) |
 | Review of the whole result | When several Fleet workers changed files, one more model request looks at all changes together, inside the spending cap. It advises; you decide. | [User guide](USER-GUIDE.md#the-review-of-all-changes-together) |
 | Combined test before applying | Run your build and test commands on a Fleet run's finished work combined with your current branch, in a separate copy. A failure blocks applying it. | [User guide](USER-GUIDE.md#test-the-result-before-you-apply-it) |
+| Guide a lead run | Tell all unfinished tasks or one of them what to do differently while they work, and try failed or stopped tasks again without redoing accepted work, on the PC or from a paired phone. | [User guide](USER-GUIDE.md#guide-a-lead-run-and-try-again) |
 | Issue to pull request | Start a Fleet lead run from a GitHub issue, then push its finished branch and open a pull request after a review and a prompt on the PC. Uses your own gh program. | [User guide](USER-GUIDE.md#from-a-github-issue-to-a-pull-request) |
 | One goal in several projects | Take a Fleet lead goal through up to four Git projects, one after another. Each keeps its own plan approval, branch and apply, under one spending cap. | [User guide](USER-GUIDE.md#one-goal-in-several-projects) |
 | Undo applied work | Take an applied Fleet run out of your branch again with one new commit, after a review and a prompt on the PC. | [User guide](USER-GUIDE.md#undo-applied-work) |
@@ -39,5 +38,7 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | Screenshot results | Review receipts, timelines or notes; explicitly approve saving CSV or text. | [Photo guide](PHOTO-BATCHES.md) |
 | Pictures | With your own OpenAI or Google key, type `/picture` and see about what it costs before anything is sent. Chat models never see the picture. | [User guide](USER-GUIDE.md#make-a-picture) |
 | Keyboard and contrast | The main screens work without a mouse, and dialogs give focus back to the button that opened them. Each change to Orbit is checked in dark and light, at normal size and at 200%. | [Accessibility check](../test/ui-flows/accessibility.mjs) |
+
+Large batches are not unlimited: file sizes, memory, model support, context and provider limits still apply. Hosted requests may cost money. The screenshots are real app UI with fictional content, not a live provider benchmark.
 
 No step above grants blanket permission to edit, run commands or send files. Local model results can still be wrong; inspect the plan and source photos.

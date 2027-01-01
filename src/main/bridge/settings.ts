@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { AgentModel, SettingChange, SettingRisk, SettingsProposal, SettingValue } from '../../settings-agent';
+import { agentLimits, onlyOnPc, type AgentModel, type SettingChange, type SettingRisk, type SettingsProposal, type SettingValue } from '../../settings-agent';
 import { hideSecrets, shareText } from '../../private-text';
 import type { Connection } from '../../shared';
 import { phoneText } from './privacy';
@@ -24,7 +24,7 @@ export interface SettingsBridge {
 /** The answer was refused and nothing changed. */
 export class SettingsRefusal extends Error {}
 
-/** `approvable` is false when the phone can't show all of it, and for turning on Full autonomy. */
+/** `approvable` is false when the phone can't show all of it, and for what only the PC may allow. */
 export function settingsPhoneView(proposal: SettingsProposal, risk: SettingRisk, saved: readonly AgentModel[], connections: readonly Connection[]): { view: SettingsPhoneView; approvable: boolean } {
   let whole = true;
   const keep = <T,>(shown: boolean, fields: T): T | undefined => { if (!shown) whole = false; return shown ? fields : undefined; };
@@ -44,7 +44,9 @@ export function settingsPhoneView(proposal: SettingsProposal, risk: SettingRisk,
     !privateFields.some(field => item.toLowerCase().includes(field)));
   // Without this row, a phone would say that the PC asks before it uses a new order. Nothing about it changes, so both values are the same.
   const listed: SettingChange[] = proposal.alone && !proposal.changes.some(({ setting }) => setting === 'relayAuto') ? [...proposal.changes, { setting: 'relayAuto', before: true, after: true }] : proposal.changes;
-  const changes = listed.map(({ setting, before, after }) => ({ setting, ...keep(clean(before), { before }), ...keep(clean(after), { after }) }));
+  // A phone takes a fixed number of rows. The last one then comes without values, which tells it that only the PC can say yes.
+  const cut = listed.length > agentLimits.phoneRows;
+  const changes = listed.slice(0, agentLimits.phoneRows).map(({ setting, before, after }, index) => cut && index === agentLimits.phoneRows - 1 ? { setting, ...keep(false, {}) } : ({ setting, ...keep(clean(before), { before }), ...keep(clean(after), { after }) }));
   const named = new Set(proposal.changes.filter(({ setting }) => ['defaultModel', 'modelOrder', 'relay'].includes(setting))
     .flatMap(({ before, after }) => [before, after].flat()).filter((id): id is string => typeof id === 'string'));
   const selected = saved.filter(({ id }) => named.has(id));
@@ -60,5 +62,5 @@ export function settingsPhoneView(proposal: SettingsProposal, risk: SettingRisk,
   const bindings = connections.filter(({ id }) => named.has(id)).map(({ id, kind, url, model, name, keyMask, effort, toolProtocol, contextTokens, webSearch }) =>
     [id, kind, url, model, name, keyMask, effort, toolProtocol, contextTokens, webSearch]);
   const id = createHash('sha256').update(JSON.stringify([proposal.id, shown, bindings])).digest('hex');
-  return { view: { id, ...shown }, approvable: whole && !proposal.changes.some(({ setting, after }) => setting === 'fullAutonomy' && after === true) };
+  return { view: { id, ...shown }, approvable: whole && !proposal.changes.some(onlyOnPc) };
 }

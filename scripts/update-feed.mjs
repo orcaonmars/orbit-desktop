@@ -4,11 +4,14 @@ import { stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { publicUpdateKey, updateManifest } from '../src/main/update-manifest.mts';
 
+// Orbit checks its own signature on the manifest, because the installer may be unsigned. The last line says
+// so outright, so a later updater that insists on a Windows publisher can't leave people without updates.
 export const updateConfig = [
   'provider: github',
   'owner: orcaonmars',
   'repo: orbit-desktop',
   'updaterCacheDirName: orbit-desktop-updater',
+  'verifyUpdateCodeSignature: false',
   '',
 ].join('\n');
 

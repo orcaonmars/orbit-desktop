@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -69,10 +70,20 @@ it('opens external addresses only through these helpers, and links in answers on
   expect(link.match(/openWebPage/g)).toHaveLength(1);
 });
 
+it('opens the one fixed page with Orbit’s downloads', async () => {
+  const { openReleasesPage } = await import('../src/main/open-external');
+  await (openReleasesPage as (value?: string) => Promise<void>)('https://example.com/');
+  expect(openExternal.mock.calls).toEqual([['https://github.com/orcaonmars/orbit-desktop/releases/latest']]);
+});
+
 it('opens the one fixed privacy page', async () => {
   const { openPrivacyPage, privacyPage } = await import('../src/main/open-external');
   expect(webAddress(privacyPage)).toBe(privacyPage);
   expect(new URL(privacyPage).pathname.endsWith('/PRIVACY.md')).toBe(true);
+  // The button opens this file on GitHub, so it must be in the repository, and finished.
+  const [, , , , , ...file] = new URL(privacyPage).pathname.split('/');
+  expect(execFileSync('git', ['ls-files', '--', file.join('/')], { encoding: 'utf8' }).trim()).toBe('PRIVACY.md');
+  expect(readFileSync('PRIVACY.md', 'utf8')).not.toMatch(/draft/i);
   await openPrivacyPage();
   expect(openExternal.mock.calls).toEqual([[privacyPage]]);
 });
