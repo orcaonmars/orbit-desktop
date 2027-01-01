@@ -5,6 +5,8 @@ import { companionText, type DriveView } from '../src/drive-types';
 import { DrivePanel } from '../src/ui/drive-companion';
 import { driveLimits, planSteps, type Action } from '../src/main/drive/planner';
 import { DriveSession } from '../src/main/drive/session';
+import { confirmDone } from '../src/main/drive/completion';
+import { DriveLog, savedActions } from '../src/main/drive/log';
 import type { Reading } from '../src/main/drive/screen';
 
 const local = { kind: 'ollama' as const, id: 'test', name: 'Test', model: 'fixture', url: '' };
@@ -80,7 +82,7 @@ it('refuses a reply that calls a tool', async () => {
   await refused;
 });
 
-function live(batches: Action[][], again: (Reading | undefined)[] = []) {
+function live(batches: Action[][], again: (Reading | undefined)[] = [], verify = vi.fn().mockResolvedValue(true)) {
   const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), point: vi.fn(), execute: vi.fn(), listening: vi.fn(), identify: vi.fn(), again: vi.fn(), read: vi.fn().mockResolvedValue(reading) };
   for (const value of again) port.again.mockResolvedValueOnce(value);
   const signals: AbortSignal[] = [];
@@ -90,10 +92,10 @@ function live(batches: Action[][], again: (Reading | undefined)[] = []) {
     return (async function* () { yield* batch; })();
   });
   const views: DriveView[] = [];
-  const session = new DriveSession(() => port, next as never, undefined, view => views.push(structuredClone(view)));
+  const session = new DriveSession(() => port, next as never, undefined, view => views.push(structuredClone(view)), undefined, undefined, undefined, undefined, undefined, verify);
   session.enable(true);
-  const run = (mode = 'drive') => session.run({ mode, goal: 'Add one and one', vision: false }, local, vi.fn(), vi.fn());
-  return { port, next, views, session, run, signals };
+  const run = (mode = 'drive', vision = false) => session.run({ mode, goal: 'Add one and one', vision }, local, vi.fn(), vi.fn());
+  return { port, next, views, session, run, signals, verify };
 }
 
 it('runs a batch from one model call while the window stays the same', async () => {
@@ -141,18 +143,421 @@ it('waits for F8 on every line in Ask each step', async () => {
   expect(port.execute.mock.calls.map(([, ask]) => ask)).toEqual([true, true]);
 });
 
-it('stops at 50 steps and shows what is left', async () => {
+it('allows genuine progress through 50 steps, then stops before the next action and retains every receipt', async () => {
   vi.useFakeTimers();
   try {
-    const { port, run, views } = live(Array.from({ length: 20 }, () => Array(6).fill(click(1))));
-    port.again.mockResolvedValue(reading);
+    const { port, next, run, views, session, signals } = live(Array.from({ length: 55 }, () => [click(1)]));
+    let sequence = 0;
+    port.read.mockImplementation(async () => ({ ...reading, controls: [{ ...button(1, 'Page ' + ++sequence), kind: 'tab' }] }));
     const pending = run();
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(await pending).toMatch(/50-step limit.*Done before that: Page 1.*Page 50/);
+    expect(port.execute).toHaveBeenCalledTimes(50);
+    expect(next).toHaveBeenCalledTimes(50);
+    expect(views[0].budget).toEqual({ step: 1, steps: 50, minutes: 10, label: 'Step 1 of 50, 10 min left' });
+    expect(views.filter(view => view.state === 'running').at(-1)?.budget).toMatchObject({ step: 50 });
+    expect(views.at(-1)).toMatchObject({ state: 'stopped', proposalId: undefined, budget: { step: 50, steps: 50 } });
+    const record = session.lastRecord('settings')!;
+    expect(record.actions).toHaveLength(50);
+    expect(record.shots).toHaveLength(50);
+    expect(savedActions(record.actions)?.at(0)?.target).toBe('Page 1');
+    expect(savedActions(record.actions)?.at(-1)?.target).toBe('Page 50');
+    expect(signals.every(signal => signal.aborted)).toBe(true);
+    expect(port.close).toHaveBeenCalledOnce();
+    expect(session.available).toBe(true);
+  } finally { vi.useRealTimers(); }
+});
+
+it('keeps the latest fifty entries in a bounded, readable receipt history', () => {
+  const record = new DriveLog();
+  for (let sequence = 1; sequence <= 55; sequence++) {
+    record.add({ op: 'click', id: 1 }, { ...reading, controls: [{ ...button(1, 'Page ' + sequence), kind: 'tab' }] }, undefined, false);
+  }
+  expect(record.actions).toHaveLength(50);
+  expect(record.shots).toHaveLength(50);
+  expect(savedActions(record.actions)?.at(0)?.target).toBe('Page 6');
+  expect(savedActions(record.actions)?.at(-1)?.target).toBe('Page 55');
+});
+
+it('stops at fifty accepted actions even while unrelated picture changes keep resetting the stall count', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port, run, session, views } = live(Array.from({ length: 55 }, () => [click(1)]));
+    let frame = 0;
+    port.read.mockImplementation(async () => {
+      frame++;
+      return { ...reading, change: { frame, previous: frame === 1 ? undefined : frame - 1, imageChanged: true, sizeChanged: frame === 1,
+        added: [], removed: [], updated: [] } };
+    });
+    const pending = run('drive', true);
+    await vi.advanceTimersByTimeAsync(15_000);
     expect(await pending).toContain('50-step limit');
     expect(port.execute).toHaveBeenCalledTimes(50);
-    expect(views[0].budget).toEqual({ step: 1, steps: 50, minutes: 10 });
-    expect(views.filter(view => view.state === 'running').at(-1)?.budget).toMatchObject({ step: 50 });
+    expect(session.lastRecord('settings')?.actions).toHaveLength(50);
+    expect(views.at(-1)?.state).toBe('stopped');
+    expect(port.close).toHaveBeenCalledOnce();
+    expect(session.available).toBe(true);
   } finally { vi.useRealTimers(); }
+});
+
+it('ends a multi-step visual batch exactly at the accepted-action limit without running a later line', async () => {
+  vi.useFakeTimers();
+  try {
+    const cycle = Array.from({ length: 6 }, (_, i) => click(i + 1));
+    const stable = { ...reading, controls: Array.from({ length: 6 }, (_, i) => button(i + 1, 'Number ' + (i + 1))) };
+    const { port, next, run, session, signals } = live(Array.from({ length: 10 }, () => cycle));
+    let frame = 0;
+    port.read.mockImplementation(async () => {
+      frame++;
+      return { ...stable, change: { frame, previous: frame === 1 ? undefined : frame - 1, imageChanged: true, sizeChanged: frame === 1,
+        added: [], removed: [], updated: [] } };
+    });
+    port.again.mockResolvedValue(stable);
+    const pending = run('ask', true);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(await pending).toContain('50-step limit');
+    expect(port.execute.mock.calls.map(([action]) => action.id)).toEqual(Array.from({ length: 50 }, (_, i) => i % 6 + 1));
+    expect(port.execute.mock.calls.every(([, ask]) => ask === true)).toBe(true);
+    expect(next).toHaveBeenCalledTimes(9);
+    expect(port.again).toHaveBeenCalledTimes(41);
+    expect(signals.every(signal => signal.aborted)).toBe(true);
+    expect(session.lastRecord('settings')?.actions).toHaveLength(50);
+    expect(port.close).toHaveBeenCalledOnce();
+  } finally { vi.useRealTimers(); }
+});
+
+it('does not spend the total accepted-step limit on a changed-window refusal', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port, run, session } = live(Array.from({ length: 55 }, () => [click(1)]));
+    let frame = 0;
+    port.read.mockImplementation(async () => {
+      frame++;
+      return { ...reading, change: { frame, previous: frame === 1 ? undefined : frame - 1, imageChanged: true, sizeChanged: frame === 1,
+        added: [], removed: [], updated: [] } };
+    });
+    port.execute.mockResolvedValueOnce('changed');
+    const pending = run('drive', true);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(await pending).toContain('50-step limit');
+    expect(port.execute).toHaveBeenCalledTimes(51);
+    expect(session.lastRecord('settings')?.actions).toHaveLength(50);
+  } finally { vi.useRealTimers(); }
+});
+
+it('stops before a fourth identical attempt even if two views cycle or coordinates jitter', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port, run, views } = live(Array.from({ length: 10 }, (_, i) => [click(i % 2 + 1)]));
+    let sequence = 0;
+    port.read.mockImplementation(async () => ({ ...reading, controls: reading.controls.map(c => ({ ...c, x: ++sequence })) }));
+    const pending = run();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await pending).toMatch(/without visible progress.*Done before that: One/);
+    expect(port.execute).toHaveBeenCalledTimes(6);
+    expect(views.at(-1)?.state).toBe('stopped');
+  } finally { vi.useRealTimers(); }
+});
+
+it('bounds different accepted attempts when the same window never changes', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port, run, views, session } = live(Array.from({ length: 25 }, (_, i) => [click(i % 5 + 1)]));
+    const stable = { ...reading, controls: Array.from({ length: 5 }, (_, i) => button(i + 1, 'Number ' + (i + 1))) };
+    port.read.mockResolvedValue(stable);
+    // This attempt did not run; it must not use one of the unchanged-window receipts.
+    port.execute.mockResolvedValueOnce('changed');
+    const pending = run();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await pending).toContain('without visible progress');
+    expect(port.execute).toHaveBeenCalledTimes(13);
+    expect(session.lastRecord('settings')?.actions).toHaveLength(12);
+    expect(views.at(-1)?.state).toBe('stopped');
+    expect(session.available).toBe(true);
+  } finally { vi.useRealTimers(); }
+});
+
+it('starts a fresh attempt window after a real visible change, even with different alternating steps', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port, run } = live(Array.from({ length: 24 }, (_, i) => [click(i % 5 + 1)]));
+    const choices = Array.from({ length: 5 }, (_, i) => button(i + 1, 'Number ' + (i + 1)));
+    let count = 0;
+    port.read.mockImplementation(async () => ({
+      ...reading, controls: [...choices, button(6, ++count <= 12 ? 'Overview' : 'Details')],
+    }));
+    const pending = run();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await pending).toContain('after 24 steps');
+    expect(port.execute).toHaveBeenCalledTimes(24);
+  } finally { vi.useRealTimers(); }
+});
+
+it('checks new pixels before declaring a stall halfway through a visually planned batch', async () => {
+  vi.useFakeTimers();
+  try {
+    const cycle = Array.from({ length: 12 }, (_, i) => click(i % 5 + 1));
+    const { port, run } = live([cycle.slice(0, 6), cycle.slice(6, 11), [cycle[11], click(5)], [click(4)]]);
+    const stable = { ...reading, controls: Array.from({ length: 5 }, (_, i) => button(i + 1, 'Number ' + (i + 1))) };
+    let frame = 0, changed = false;
+    port.read.mockImplementation(async () => {
+      frame++;
+      if (!changed && port.execute.mock.calls.length === 12) {
+        changed = true;
+        return { ...stable, change: { frame, previous: frame - 1, imageChanged: true, sizeChanged: false,
+          added: [], removed: [], updated: [] } };
+      }
+      return stable;
+    });
+    // The helper checks controls and focus between batch lines but has no newer pixels.
+    port.again.mockResolvedValue(stable);
+    const pending = run('drive', true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await pending).toContain('after 13 steps');
+    expect(changed).toBe(true);
+    expect(port.execute.mock.calls.map(([step]) => step.id)).toEqual([...cycle.map(step => 'id' in step && step.id), 4]);
+  } finally { vi.useRealTimers(); }
+});
+
+it('stops an unchanged visual batch after checking a fresh window, without running the stale action', async () => {
+  vi.useFakeTimers();
+  try {
+    const cycle = Array.from({ length: 12 }, (_, i) => click(i % 5 + 1));
+    const { port, run } = live([cycle.slice(0, 6), cycle.slice(6, 11), [cycle[11], click(5)], [click(4)]]);
+    const stable = { ...reading, controls: Array.from({ length: 5 }, (_, i) => button(i + 1, 'Number ' + (i + 1))) };
+    port.read.mockResolvedValue(stable);
+    port.again.mockResolvedValue(stable);
+    const pending = run('drive', true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await pending).toContain('without visible progress');
+    expect(port.read).toHaveBeenCalledTimes(4);
+    expect(port.execute.mock.calls.map(([step]) => step.id)).toEqual(cycle.map(step => 'id' in step && step.id));
+  } finally { vi.useRealTimers(); }
+});
+
+it('does not inherit stalled attempts from an earlier visit to the same visible controls', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port, run } = live(Array.from({ length: 10 }, () => [click(1)]));
+    const pages = ['Overview', 'Overview', 'Overview', 'Details', 'Overview'];
+    let index = 0;
+    port.read.mockImplementation(async () => ({ ...reading, controls: [
+      ...reading.controls, button(4, pages[Math.min(index++, pages.length - 1)]),
+    ] }));
+    const pending = run();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await pending).toContain('without visible progress');
+    // Three on the first visit, one on Details, then three genuinely unchanged attempts.
+    expect(port.execute).toHaveBeenCalledTimes(7);
+  } finally { vi.useRealTimers(); }
+});
+
+it('lets changed pictures advance even when controls stay the same, but stops when the picture freezes', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port, run } = live(Array.from({ length: 12 }, () => [click(1)]));
+    let frame = 0;
+    port.read.mockImplementation(async () => {
+      frame++;
+      return { ...reading, ...(frame <= 5 && { change: { frame, previous: frame === 1 ? undefined : frame - 1,
+        imageChanged: true, sizeChanged: frame === 1, added: [], removed: [], updated: [] } }) };
+    });
+    const pending = run();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await pending).toContain('without visible progress');
+    expect(port.execute).toHaveBeenCalledTimes(7);
+  } finally { vi.useRealTimers(); }
+});
+
+it('counts consent and pauses inside the same 10-minute ceiling, including an unanswered planner', async () => {
+  vi.useFakeTimers();
+  try {
+    let allow!: (value: boolean) => void, move!: (reason?: 'pause') => void;
+    const { port, views } = live([]);
+    port.identify.mockResolvedValue(reading);
+    const next = vi.fn(() => new Promise<Action>(() => {}));
+    const session = new DriveSession((_e, _s, interrupt) => { move = interrupt!; return port; }, next, undefined,
+      view => views.push(view), undefined, undefined, undefined, undefined, () => new Promise(resolve => { allow = resolve; }));
+    session.enable(true);
+    const pending = session.run({ mode: 'drive', goal: 'Click plus', vision: false }, local, vi.fn(), vi.fn());
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(port.read).not.toHaveBeenCalled();
+    allow(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(next).toHaveBeenCalledOnce();
+    move('pause');
+    await vi.advanceTimersByTimeAsync(5 * 60_000 - 1);
+    expect(views.at(-1)?.state).toBe('paused');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await pending).toContain('10-minute limit');
+    expect(port.execute).not.toHaveBeenCalled();
+    expect(views.at(-1)?.budget?.minutes).toBe(0);
+    expect(session.available).toBe(true);
+  } finally { vi.useRealTimers(); }
+});
+
+it('stops an unanswered plan at 90 seconds and ignores its late action', async () => {
+  vi.useFakeTimers();
+  try {
+    let release!: (step: Action) => void;
+    const { port } = live([]);
+    const session = new DriveSession(() => port, () => new Promise(resolve => { release = resolve; }));
+    session.enable(true);
+    const pending = session.run({ mode: 'drive', goal: 'Click One', vision: false }, local, vi.fn(), vi.fn());
+    await vi.advanceTimersByTimeAsync(89_999);
+    expect(session.busy).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await pending).toContain('90 seconds');
+    release(click(1));
+    expect(port.execute).not.toHaveBeenCalled();
+    expect(session.available).toBe(true);
+  } finally { vi.useRealTimers(); }
+});
+
+it('reports completed actions when a later plan stalls, and never executes its late proposal', async () => {
+  vi.useFakeTimers();
+  const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected provider call'));
+  try {
+    let release!: (step: Action) => void;
+    const { port } = live([]);
+    const next = vi.fn().mockResolvedValueOnce(click(1)).mockImplementationOnce(() => new Promise<Action>(resolve => { release = resolve; }));
+    const session = new DriveSession(() => port, next);
+    session.enable(true);
+    const pending = session.run({ mode: 'drive', goal: 'Add one and one', vision: false }, local, vi.fn(), vi.fn());
+    await vi.advanceTimersByTimeAsync(250);
+    expect(port.execute).toHaveBeenCalledTimes(1);
+    expect(next).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(await pending).toMatch(/90 seconds.*Done before that: One/);
+    release(click(2));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(port.execute).toHaveBeenCalledTimes(1);
+    expect(session.lastRecord('settings')?.actions).toEqual([{ op: 'click', target: 'One' }]);
+    expect(network).not.toHaveBeenCalled();
+  } finally { network.mockRestore(); vi.useRealTimers(); }
+});
+
+it('ends a frozen observation at the absolute deadline and ignores its later result', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port, run, session, next } = live([[click(1)]]);
+    let release!: (result: Reading) => void;
+    port.read.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+    const pending = run();
+    await vi.advanceTimersByTimeAsync(10 * 60_000 - 1);
+    expect(session.busy).toBe(true);
+    expect(next).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await pending).toContain('10-minute limit');
+    expect(port.close).toHaveBeenCalledOnce();
+    expect(session.available).toBe(true);
+    release(reading);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(next).not.toHaveBeenCalled();
+    expect(port.execute).not.toHaveBeenCalled();
+  } finally { vi.useRealTimers(); }
+});
+
+it('closes a helper that never returns its next execution receipt, retaining completed input only', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port, run, session } = live([[click(1)], [click(2)]]);
+    let release!: () => void;
+    port.execute.mockResolvedValueOnce(undefined).mockImplementationOnce(() => new Promise(resolve => { release = () => resolve(undefined); }));
+    const pending = run();
+    await vi.advanceTimersByTimeAsync(250);
+    expect(port.execute).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(10 * 60_000 - 251);
+    expect(session.busy).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await pending).toMatch(/10-minute limit.*Done before that: One/);
+    expect(port.close).toHaveBeenCalledOnce();
+    expect(session.available).toBe(true);
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(port.execute).toHaveBeenCalledTimes(2);
+    expect(session.lastRecord('settings')?.actions).toEqual([{ op: 'click', target: 'One' }]);
+  } finally { vi.useRealTimers(); }
+});
+
+it('reports the first receipt when the next proposal hits the 10-minute limit', async () => {
+  vi.useFakeTimers();
+  const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected provider call'));
+  try {
+    const { port } = live([]), start = Date.now();
+    const next = vi.fn().mockResolvedValueOnce(click(1)).mockResolvedValueOnce(click(2));
+    let displayed = 0;
+    const session = new DriveSession(() => port, next, undefined, undefined,
+      async () => { if (++displayed === 2) vi.setSystemTime(start + 10 * 60_000); });
+    session.enable(true);
+    const pending = session.run({ mode: 'ask', goal: 'Add one and one', vision: false }, local, vi.fn(), vi.fn());
+    await vi.advanceTimersByTimeAsync(251);
+    expect(await pending).toMatch(/10-minute limit.*Done before that: One/);
+    expect(port.execute).toHaveBeenCalledTimes(1);
+    expect(session.lastRecord('settings')?.actions).toEqual([{ op: 'click', target: 'One' }]);
+    expect(network).not.toHaveBeenCalled();
+  } finally { network.mockRestore(); vi.useRealTimers(); }
+});
+
+it('retains completed steps in the receipt when the owner rejects the next proposal', async () => {
+  vi.useFakeTimers();
+  const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected provider call'));
+  try {
+    const { port, views } = live([]);
+    const next = vi.fn().mockResolvedValueOnce(click(1)).mockResolvedValueOnce(click(2));
+    let shown = 0;
+    const session = new DriveSession(() => port, next, undefined, view => views.push(view),
+      async id => { if (++shown === 2) session.control('reject', id); });
+    session.enable(true);
+    const pending = session.run({ mode: 'ask', goal: 'Add one and one', vision: false }, local, vi.fn(), vi.fn());
+    await vi.advanceTimersByTimeAsync(251);
+    expect(await pending).toBe('Step rejected. Drive stopped. Done before that: One · click 1.');
+    expect(port.execute).toHaveBeenCalledExactlyOnceWith(click(1), true);
+    expect(port.close).toHaveBeenCalledOnce();
+    expect(session.available).toBe(true);
+    expect(views.at(-1)).toMatchObject({ state: 'stopped', proposalId: undefined, steps: ['One · click 1'] });
+    expect(session.lastRecord('settings')?.actions).toEqual([{ op: 'click', target: 'One' }]);
+    expect(network).not.toHaveBeenCalled();
+  } finally { network.mockRestore(); vi.useRealTimers(); }
+});
+
+it('cannot execute a proposal presented at the deadline, even if the timer has not run', async () => {
+  vi.useFakeTimers();
+  try {
+    const { port } = live([]), start = Date.now();
+    const session = new DriveSession(() => port, vi.fn().mockResolvedValue(click(1)), undefined, undefined,
+      async () => { vi.setSystemTime(start + 10 * 60_000); });
+    session.enable(true);
+    expect(await session.run({ mode: 'ask', goal: 'Click One', vision: false }, local, vi.fn(), vi.fn())).toContain('10-minute limit');
+    expect(port.execute).not.toHaveBeenCalled();
+  } finally { vi.useRealTimers(); }
+});
+
+it('does not report completion from a bare done or a check arriving after Stop', async () => {
+  const uncertain = live([], [], vi.fn().mockResolvedValue(false));
+  expect(await uncertain.run()).toContain('did not confirm');
+  expect(uncertain.verify).toHaveBeenCalledOnce();
+  expect(uncertain.port.execute).not.toHaveBeenCalled();
+  let finish!: (yes: boolean) => void;
+  const late = live([], [], vi.fn(() => new Promise(resolve => { finish = resolve; })));
+  const pending = late.run();
+  await vi.waitFor(() => expect(late.verify).toHaveBeenCalledOnce());
+  late.session.stop();
+  finish(true);
+  expect(await pending).toContain('Paused or stopped');
+  expect(late.views.at(-1)?.state).toBe('stopped');
+});
+
+it('allows the read-only check to cite only an existing visible, non-sensitive control', async () => {
+  for (const [answer, expected, changed] of [['confirmed 1', true], ['confirmed 1', false, true], ['confirmed 2', false], ['confirmed 3', false],
+    ['confirmed 4', false], ['done', false], ['confirmed 1\nclick 1', false], ['unconfirmed', false]] as const) {
+    const response = provider();
+    const safe = { ...reading, controls: reading.controls.map(c => ({ ...c, ...(c.id === 2 && { guarded: true as const }), ...(c.id === 3 && { hidden: true as const }) })) };
+    const result = confirmDone(local, vi.fn(), 'Check the result', safe, new AbortController().signal, async () => changed ? { ...safe, controls: [] } : safe);
+    await response.ready(); response.say(answer); response.end();
+    expect(await result, answer).toBe(expected);
+    vi.restoreAllMocks();
+  }
 });
 
 it('shows the countdown, both keys and the budget in the corner', () => {
@@ -163,4 +568,27 @@ it('shows the countdown, both keys and the budget in the corner', () => {
   expect(html).toContain('aria-hidden="true">4</span>');
   expect(html).toContain('Step 3 of 50, 9 min left');
   expect(renderToStaticMarkup(createElement(DrivePanel, { view: { ...view, state: 'finished' } }))).not.toContain('min left');
+});
+
+it('keeps the completed receipt when the next foreground app is not allowed', async () => {
+  vi.useFakeTimers();
+  const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected provider call'));
+  try {
+    const { port, views } = live([]);
+    port.read.mockResolvedValueOnce(reading)
+      .mockResolvedValueOnce({ ...reading, app: 'Notes', exe: 'notes.exe' });
+    const next = vi.fn().mockResolvedValueOnce(click(1));
+    const session = new DriveSession(() => port, next, () => ({ only: ['CalculatorApp'], never: [] }),
+      view => views.push(view));
+    session.enable(true);
+    const pending = session.run({ mode: 'ask', goal: 'Add one and one', vision: false }, local, vi.fn(), vi.fn());
+    await vi.advanceTimersByTimeAsync(251);
+    expect(await pending).toMatch(/not allowed in Notes\..*Done before that: One · click 1\./);
+    expect(port.execute).toHaveBeenCalledExactlyOnceWith(click(1), true);
+    expect(next).toHaveBeenCalledOnce();
+    expect(port.close).toHaveBeenCalledOnce();
+    expect(views.at(-1)).toMatchObject({ state: 'stopped', proposalId: undefined, steps: ['One · click 1'] });
+    expect(session.lastRecord('settings')?.actions).toEqual([{ op: 'click', target: 'One' }]);
+    expect(network).not.toHaveBeenCalled();
+  } finally { network.mockRestore(); vi.useRealTimers(); }
 });

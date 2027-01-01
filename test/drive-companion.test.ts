@@ -97,7 +97,7 @@ function pauseFixture(presented?: (id: number, signal: AbortSignal) => Promise<v
   const session = new DriveSession((_enabled, _signal, interrupt) => {
     notify = interrupt!;
     return port;
-  }, next, undefined, view => views.push(view), presented);
+  }, next, undefined, view => views.push(view), presented, undefined, undefined, undefined, undefined, vi.fn().mockResolvedValue(true));
   session.enable(true);
   const request = { goal: 'Click Back', mode: 'drive', vision: false };
   const run = () => session.run(request, local, vi.fn(), vi.fn());
@@ -203,7 +203,7 @@ it('runs planned scrolls and waits, still offers Reject, and ignores a previous 
       if (stale) session.control('reject', stale);
       stale = view.proposalId;
     }
-  });
+  }, undefined, undefined, undefined, undefined, undefined, vi.fn().mockResolvedValue(true));
   const result = await session.runForTask({ mode: 'drive', goal: 'Scroll down', vision: false }, local, vi.fn(), vi.fn());
   expect(result).toContain('Finished');
   expect(port.execute.mock.calls.map(([, ask]) => ask)).toEqual([false, false]);

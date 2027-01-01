@@ -44,7 +44,7 @@ export function consentPlan({ mode, goal, vision, listen }: DriveRequest, app: s
     nativeText('In {0}: “{1}”', app, goal),
     mode === 'semantic' ? nativeText('Reads the names of its controls on this PC. No model is used.')
       : nativeText(vision ? 'Sends the names of its controls and a picture of the window to {0}.' : 'Sends the names of its controls to {0}.', recipient),
-    ...(live ? [nativeText('Takes up to {0} steps in {1} minutes.', String(driveLimits.steps), String(driveLimits.minutes))] : []),
+    ...(live ? [nativeText('Takes up to {0} steps in {1} minutes, including pauses.', String(driveLimits.steps), String(driveLimits.minutes))] : []),
     nativeText(mode === 'dry' ? 'Shows one step. Clicks and types nothing.'
       : mode === 'guide' ? 'Marks up to three controls. You do the clicking.'
         : mode === 'drive' ? 'Sending, paying and deleting always wait for F8.' : 'Every step waits for F8.'),
