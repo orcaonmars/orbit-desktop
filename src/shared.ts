@@ -50,7 +50,9 @@ export type KeylessProviderKind = LocalProviderKind | 'codex';
 export function isKeylessProvider(value: unknown): value is KeylessProviderKind {
   return value === 'codex' || isLocalProvider(value);
 }
-export const recommendedOllamaModel = 'llama3.2:3b';
+/** Small, reads photos, under Apache 2.0. Change its download size with it. */
+export const recommendedOllamaModel = 'ministral-3:3b';
+export const recommendedOllamaSize = '3 GB';
 export type OllamaStatus = { state: 'missing' | 'stopped' | 'running'; models: string[] };
 export type OllamaProgress = { phase: 'pulling' | 'verifying' | 'ready'; percent?: number };
 export type CodexStatus = 'missing' | 'signed-out' | 'signed-in' | 'other-login' | 'unknown';
@@ -495,8 +497,11 @@ export interface InitialData extends AppData {
 export type PhoneHealth = { status: 'unreachable' | 'running' | 'paired'; version?: string };
 export interface PhoneDevice { id: string; name: string; added: number; lastSeen?: number; connected: boolean; fingerprint: string }
 export interface PhoneChat { id: string; title: string; updated: number; synced: boolean; tooLong?: true }
+export interface PhoneCheck { answers: boolean; host?: string; network?: 'public' | 'private' }
 export interface PhoneStatus {
   available: boolean; error?: string;
+  /** When a phone last got through to this PC since Orbit started, even if it was refused. */
+  knocked?: number;
   enabled?: boolean; listening?: boolean; port?: number; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; approveSettings?: boolean; chatSync?: boolean; hosts?: string[];
   folders?: { id: string; name: string; path: string }[]; devices?: PhoneDevice[];
   offer?: { qr: string; expires: number; fingerprint?: string }; qr?: { size: number; path: string };
@@ -682,6 +687,8 @@ export interface Orbit {
   codexStatus(): Promise<Reply<CodexStatus>>;
   codexLogin(): Promise<Reply<CodexStatus>>;
   ollamaStatus(): Promise<Reply<OllamaStatus>>;
+  /** Starts the installed Ollama and answers once it does. */
+  ollamaStart(): Promise<Reply<OllamaStatus>>;
   ollamaPull(): Promise<Reply<OllamaStatus>>;
   ollamaCancel(): Promise<Reply<void>>;
   ollamaDownload(): Promise<Reply<void>>;
@@ -913,6 +920,9 @@ export interface Orbit {
   phoneChats(): Promise<Reply<PhoneChat[]>>;
   phoneSyncChat(id: string, on: boolean): Promise<Reply<PhoneChat[]>>;
   phonePair(): Promise<Reply<PhoneStatus>>;
+  /** Whether Orbit answers at this PC's own network address, and what Windows takes that network for. */
+  phoneCheck(): Promise<Reply<PhoneCheck>>;
+  phoneFirewall(): Promise<Reply<void>>;
   phoneCancelPair(): Promise<Reply<PhoneStatus>>;
   phoneRevoke(id: string): Promise<Reply<PhoneStatus>>;
   phoneAddFolder(): Promise<Reply<PhoneStatus>>;

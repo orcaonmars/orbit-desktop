@@ -12,7 +12,7 @@ import { UsageMeter } from './usage-meter';
 import type { ReplyUsage } from '../shared';
 import type { ChatBody } from './fleet/reply-limit';
 import { addSource, reportSources, type ReportSources } from './search-sources';
-import { presets, requiresWebSearch, webSearchProblem, maxDraftUploads, type Attachment, type Connection, type LocalProviderKind, type Message, type ProviderKind, type ToolCall } from '../shared';
+import { isLocalProvider, presets, requiresWebSearch, webSearchProblem, maxDraftUploads, type Attachment, type Connection, type LocalProviderKind, type Message, type ProviderKind, type ToolCall } from '../shared';
 import { noteOllama, passedOn, runsElsewhere } from './ollama-cloud';
 import { photoModel, strictPhotoNotes } from '../photo-models';
 
@@ -287,9 +287,11 @@ export async function probeLocalModels(kind: LocalProviderKind, fetcher = fetch,
 
 export async function sendSetupTest(connection: Connection, key?: string): Promise<string> {
   if (!connection.model.trim()) throw new Error('Choose a model before running the test.');
+  // The first request to a local model also loads it into memory, which can take a minute.
+  const waitMs = isLocalProvider(connection.kind) ? 90_000 : 20_000;
   const result = await streamChat(connection, key, [{
     id: 'first-run-test', role: 'user', text: 'Say hello in one short sentence.',
-  }], AbortSignal.timeout(20_000), () => {});
+  }], AbortSignal.timeout(waitMs), () => {});
   const reply = result.content.trim();
   if (!reply) throw new Error('The model returned no text. Choose a chat model and try again.');
   return reply.slice(0, 400);

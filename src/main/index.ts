@@ -117,9 +117,10 @@ import { DesktopDiagnostics, type DiagnosticEvent } from './diagnostics';
 import { CrashReports, crashIssueAddress, takeDumps } from './crash-report';
 import { askAboutUpdates, installedBuild, installedUpdater, updateChoice } from './updates';
 import { localFacts, type LeadFacts } from './fleet/lead-models';
-import { cancelOllamaPull, ollamaStatus, pullOllama } from './ollama-setup';
+import { cancelOllamaPull, ollamaStatus, pullOllama, startOllama } from './ollama-setup';
 import { codexLogin, codexStatus, stopCli } from './codex-provider';
 import { checkOpenRouterKey, HttpStatusError, listModels, mayBeBilled, onThisPc, probeLocalModels, providerBinding, providerUrl, recipientOf, sendSetupTest, streamChat } from './provider';
+import { checkReach, lastKnock, openFirewallApps } from './bridge/reachability';
 import { checkCloud } from './ollama-cloud';
 import { withoutPrice } from './usage-meter';
 import { agentInstructions, parseTool, repeatsRejected, toolDefinitions, toolNames, visualTool } from './tools';
@@ -1766,7 +1767,7 @@ function phoneStatus(): PhoneStatus {
     offer: { qr: 'demo', fingerprint: '42F0 78C5 A123 91DF', expires: Date.now() + 300000 }, qr: qrPath('Demo only') };
   if (!bridge) return { available: false, error: fixtureMode ? undefined : bridgeError ?? 'Phone access is starting.' };
   const status: BridgeStatus = bridge.status();
-  return { available: true, ...status, ...(status.offer ? { qr: qrPath(status.offer.qr) } : {}) };
+  return { available: true, ...status, knocked: lastKnock(), ...(status.offer ? { qr: qrPath(status.offer.qr) } : {}) };
 }
 
 function requireBridge() {
@@ -2386,6 +2387,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('codexLogin', () => fixtureMode ? 'signed-in' : codexLogin());
   const fixtureLocalModels: string[] = [];
   channel('ollamaStatus', () => fixtureMode ? { state: 'running', models: fixtureLocalModels } : ollamaStatus());
+  channel('ollamaStart', () => fixtureMode ? { state: 'running', models: fixtureLocalModels } : startOllama());
   channel('ollamaPull', () => {
     if (fixtureMode) {
       fixtureLocalModels.splice(0, fixtureLocalModels.length, recommendedOllamaModel);
@@ -3088,6 +3090,11 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     return chatSync.choices();
   });
   channel('phonePair', () => { requireBridge().createOffer(); return phoneStatus(); });
+  channel('phoneCheck', () => {
+    const status = phoneStatus();
+    return fixtureMode || !status.listening ? { answers: false } : checkReach(status.hosts?.[0], status.port!);
+  });
+  channel('phoneFirewall', () => { if (!fixtureMode && window?.isFocused()) return openFirewallApps(); });
   channel('phoneCancelPair', () => { requireBridge().cancelOffer(); return phoneStatus(); });
   channel('phoneRevoke', async id => { await requireBridge().revoke(expectText(id, 64)); return phoneStatus(); });
   channel('phoneAddFolder', async () => {

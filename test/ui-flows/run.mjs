@@ -7,6 +7,7 @@ import longChat from './long-chat.cjs';
 import { diagrams } from './diagrams.mjs';
 import { visuals } from './visuals.mjs';
 import { firstRun } from './first-run.mjs';
+import { phoneReach } from './phone-reach.mjs';
 import { motion } from './motion.mjs';
 import { shortcuts } from './shortcuts.mjs';
 import { tooltips } from './tooltips.mjs';
@@ -609,6 +610,8 @@ await run('diagrams',visuals);
 console.log('Diagrams and math passed in both themes, offline.');
 await run('accessibility',motion);
 console.log('Motion passed: it plays, never holds up a click, and stops when asked.');
+await run('phone-reach',phoneReach);
+console.log('Phone page passed: one click to a code, and what to check when no phone gets through.');
 // Fresh processes, storage and provider state on every pass. A failed pass is never retried.
 for(let pass=1;pass<=3;pass++){
   await run('app',setupAndChat);

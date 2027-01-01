@@ -201,6 +201,7 @@ if (flow === 'shortcuts') {
   handle('remove',id=>{state.threads=state.threads.filter(thread=>thread.id!==id);});
 }
 handle('phoneStatus',()=>phone);
+handle('ollamaStart',()=>({state:'running',models:['Museum fixture']}));
 handle('ollamaStatus',()=>({state:'running',models:['Museum fixture']}));
 handle('probeLocal',()=>['Museum fixture']);
 handle('localContext',()=>undefined);
@@ -323,6 +324,9 @@ handle('fork',id=>{const copy={...state.threads.find(t=>t.id===id),id:'copy',tit
 handle('fleetStartGoal',()=>{throw new Error('A preview tried to start a task');});
 handle('fleetPickWorkspace',kind=>{assert.equal(kind,'plan');return 'D:\\MuseumDemo';});
 handle('phonePair',()=>{stats.phoneCode='DEMO-OFFER';phone.offer={qr:stats.phoneCode,expires:Date.now()+300000,fingerprint:'DEMO'};phone.qr={size:1,path:'M0 0h1v1H0z'};return phone;});
+handle('phoneSettings',({enabled})=>{Object.assign(phone,{enabled,listening:enabled});return phone;});
+handle('phoneCheck',()=>({answers:true,host:'192.168.1.5',network:'public'}));
+handle('phoneFirewall',()=>undefined);
 handle('phoneRevoke',id=>{assert.equal(id,'phone-demo');phone.devices=[];return phone;});
 handle('commands',()=>[]);
 handle('dictationProbe',()=>({count:0}));
@@ -356,6 +360,7 @@ app.flowProbe = {
     Object.assign(phone, { enabled, listening: enabled });
     window.webContents.send('orbit:phone');
   },
+  phoneOff() {state.firstRun=false;Object.assign(phone,{enabled:false,listening:false});},
   acceptDemoOffer(code) {assert.equal(code,phone.offer?.qr);delete phone.offer;delete phone.qr;phone.devices=[{id:'phone-demo',name:'Museum phone',fingerprint:'DEMO',added:1,connected:true}];window.webContents.send('orbit:phone');},
   deliverDemoSnip() {window.webContents.send('orbit:quickSnip',{id:'sample',name:'Museum label.png',type:'image/png',size:demoPng.length});},
 };
@@ -374,7 +379,8 @@ if (flow === 'first-run') {
   replace('ollamaStatus',()=>pc.ollama);
   replace('ollamaDownload',()=>undefined);
   replace('openPrivacy',()=>undefined);
-  replace('ollamaPull',()=>(pc.ollama={state:'running',models:['llama3.2:3b']}));
+  replace('ollamaPull',()=>(pc.ollama={state:'running',models:['ministral-3:3b']}));
+  replace('ollamaStart',()=>(pc.ollama={state:'running',models:[]}));
   replace('ollamaCancel',()=>undefined);
   replace('cloudModel',()=>false);
   replace('probeLocal',kind=>{ if (kind==='ollama') return pc.ollama.models; if (!pc.lmstudio) throw new Error('Nothing is listening at this address.'); return pc.lmstudio; });
