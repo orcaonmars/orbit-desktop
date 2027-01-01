@@ -345,48 +345,54 @@ export class DeskBridge {
     let device = this.#config.devices.find(item => item.key === phoneKey.toString('base64url'));
     let refusal: string | undefined;
     if (payload.v !== protocolVersion) refusal = 'unsupported-version';
-    else if (payload.pair && typeof payload.pair === 'object') {
-      const pair = payload.pair as Record<string, unknown>;
+    else if ('pair' in payload) {
+      const pair = payload.pair as Record<string, unknown> | null;
       const offer = this.#offer;
-      if (!offer || offer.expires <= this.now() || offer.id !== pair.id || typeof pair.proof !== 'string') refusal = 'pairing-expired';
+      // A pre-update phone sent its proof too soon. Never accept that exchange as a pairing.
+      if (!pair || typeof pair !== 'object' || 'proof' in pair) refusal = 'unsupported-version';
+      else if (!offer || offer.expires <= this.now() || offer.id !== pair.id) refusal = 'pairing-expired';
       else {
-        const expected = hmacSha256(Buffer.from(offer.code, 'utf8'), pairingProofInput(offer.id, phoneKey, this.options.identity.publicKey));
-        const received = Buffer.from(pair.proof, 'base64url');
-        if (received.length !== expected.length || !timingSafeEqual(received, expected)) {
-          offer.attempts++;
-          if (offer.attempts >= limits.offerAttempts) this.#offer = undefined;
-          refusal = 'pairing-failed';
-        } else {
-          session.pairingOffer = offer.id;
-          if (!device) {
-            session.pairingDevice = { id: deviceId(phoneKey), name: name || 'Phone', key: phoneKey.toString('base64url'), added: this.now() };
-            device = session.pairingDevice;
-          }
+        session.pairingOffer = offer.id;
+        if (!device) {
+          session.pairingDevice = { id: deviceId(phoneKey), name: name || 'Phone', key: phoneKey.toString('base64url'), added: this.now() };
+          device = session.pairingDevice;
         }
       }
     } else if (!device) refusal = 'not-paired';
     const reply = refusal ? { v: protocolVersion, error: refusal } : { v: protocolVersion, name: this.options.host.name(), device: device!.id };
     const { message: answer, transport } = handshake.writeMessageTwo(Buffer.from(JSON.stringify(reply), 'utf8'));
     session.socket.write(frame(answer));
-    if (refusal) {
-      this.log({ event: 'refused', reason: refusal });
-      this.#guard.fail(session.address);
-      session.socket.end();
-      setTimeout(() => session.socket.destroy(), 1000).unref();
-      return;
-    }
+    if (refusal) return this.refuse(session, refusal);
     session.device = device;
     session.transport = transport;
   }
 
+  private refuse(session: Session, reason: string, helloId?: number) {
+    if (helloId !== undefined) this.write(session, phoneJson({ type: 'reply', re: helloId, ok: false, error: { code: reason } }));
+    this.log({ event: 'refused', reason });
+    this.#guard.fail(session.address);
+    session.socket.end();
+    setTimeout(() => session.socket.destroy(), 1000).unref();
+  }
+
   private async confirm(session: Session, hello: Extract<Request, { type: 'hello' }>) {
+    if (!session.device || !session.transport) return this.fail(session, 'revoked');
     if (session.pairingOffer) {
       const offer = this.#offer;
-      if (!offer || offer.expires <= this.now() || offer.id !== session.pairingOffer) return this.fail(session, 'pairing-expired');
+      if (!offer || offer.expires <= this.now() || offer.id !== session.pairingOffer) {
+        return this.refuse(session, 'pairing-expired', hello.id);
+      }
+      const input = pairingProofInput(offer.id, session.transport.remoteStatic, this.options.identity.publicKey);
+      const expected = hmacSha256(Buffer.from(offer.code, 'utf8'), input).toString('base64url');
+      const received = Buffer.from(hello.pairingProof ?? '', 'utf8');
+      if (received.length !== expected.length || !timingSafeEqual(received, Buffer.from(expected))) {
+        if (++offer.attempts >= limits.offerAttempts) { this.#offer = undefined; this.changed(); }
+        return this.refuse(session, 'pairing-failed', hello.id);
+      }
+      // Consume before awaiting storage, so simultaneous handshakes cannot reuse the same offer.
       this.#offer = undefined;
       this.changed();
     }
-    if (!session.device) return this.fail(session, 'revoked');
     session.device.lastSeen = this.now();
     await this.persist(session);
     if (!this.#config.enabled || session.socket.destroyed ||

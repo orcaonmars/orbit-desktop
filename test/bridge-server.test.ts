@@ -1,9 +1,9 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { DeskBridge, defaultBridgeConfig, insideFolder, type BridgeConfig, type BridgeFolder } from '../src/main/bridge/server';
 import { DeskClient } from '../src/main/bridge/client';
 import { PhoneHost, type HostDeps } from '../src/main/bridge/host';
-import { generateKeyPair } from '../src/main/bridge/noise';
+import { generateKeyPair, HandshakeState } from '../src/main/bridge/noise';
 import { decodeQr, type TaskEvent } from '../src/main/bridge/protocol';
 import type { Thread, ToolStep } from '../src/shared';
 import { Fleet } from '../src/main/fleet/fleet';
@@ -55,6 +55,7 @@ function fakeDesk() {
 const bridges: DeskBridge[] = [];
 const clients: DeskClient[] = [];
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const client of clients.splice(0)) client.close();
   for (const bridge of bridges.splice(0)) await bridge.close();
 });
@@ -86,6 +87,47 @@ async function pairPhone(setupResult: Awaited<ReturnType<typeof setup>>, phone =
 }
 
 describe('pairing', () => {
+  it('sends only the offer id before the PC answers and proves the code in the sealed hello', async () => {
+    const { bridge } = await setup();
+    const offer = decodeQr(bridge.createOffer().qr);
+    const phone = new DeskClient({ host: '127.0.0.1', port: bridge.port!, deskKey: offer.key, identity: generateKeyPair(),
+      pair: { id: offer.pairing, code: offer.code } });
+    clients.push(phone);
+    const first = vi.spyOn(HandshakeState.prototype, 'writeMessageOne');
+    const sealed = vi.spyOn(phone, 'sendRaw');
+    await phone.connect();
+    expect(JSON.parse(first.mock.calls[0]![0].toString())).toEqual({ v: 1, device: 'Test phone', pair: { id: offer.pairing } });
+    expect(sealed).not.toHaveBeenCalled();
+    expect(bridge.config.devices).toEqual([]);
+    expect(bridge.status().offer).toBeDefined();
+    await phone.request('hello', { protocol: 1 });
+    expect(JSON.parse(sealed.mock.calls[0]![0].toString()).pairingProof).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    await phone.request('hello', { protocol: 1 });
+    expect(JSON.parse(sealed.mock.calls[1]![0].toString())).not.toHaveProperty('pairingProof');
+    expect(bridge.config.devices).toHaveLength(1);
+  });
+
+  it('rejects a missing proof and rechecks the pending offer when hello arrives', async () => {
+    const { bridge } = await setup();
+    const offer = decodeQr(bridge.createOffer().qr);
+    const connect = async () => {
+      const phone = new DeskClient({ host: '127.0.0.1', port: bridge.port!, deskKey: offer.key, identity: generateKeyPair(),
+        pair: { id: offer.pairing, code: offer.code } });
+      clients.push(phone);
+      await phone.connect();
+      return phone;
+    };
+    const missing = await connect();
+    missing.sendRaw(Buffer.from(JSON.stringify({ id: 1, type: 'hello', protocol: 1 })));
+    expect(await missing.closedSoon()).toBe(true);
+    expect(bridge.config.devices).toEqual([]);
+    const pending = await connect();
+    const replacement = bridge.createOffer();
+    await expect(pending.request('hello', { protocol: 1 })).rejects.toMatchObject({ code: 'pairing-expired' });
+    expect(bridge.config.devices).toEqual([]);
+    expect(bridge.status().offer?.qr).toBe(replacement.qr);
+  });
+
   it('pairs by QR code, saves the phone, and reconnects with the saved key', async () => {
     const setupResult = await setup();
     const { welcome, hello, phone, offer } = await pairPhone(setupResult);
@@ -211,7 +253,8 @@ describe('pairing', () => {
     const offer = decodeQr(setupResult.bridge.createOffer().qr);
     const wrong = new DeskClient({ host: '127.0.0.1', port: setupResult.bridge.port!, deskKey: offer.key, identity: generateKeyPair(), pair: { id: offer.pairing, code: 'guess' } });
     clients.push(wrong);
-    expect((await wrong.connect()).error).toBe('pairing-failed');
+    expect((await wrong.connect()).error).toBeUndefined();
+    await expect(wrong.request('hello', { protocol: 1 })).rejects.toMatchObject({ code: 'pairing-failed' });
     expect(await wrong.closedSoon()).toBe(true);
 
     const stranger = new DeskClient({ host: '127.0.0.1', port: setupResult.bridge.port!, deskKey: offer.key, identity: generateKeyPair() });
@@ -242,6 +285,8 @@ describe('pairing', () => {
       const guess = new DeskClient({ host: '127.0.0.1', port: setupResult.bridge.port!, deskKey: fresh.key, identity: generateKeyPair(), pair: { id: fresh.pairing, code: 'x' + attempt } });
       clients.push(guess);
       await guess.connect();
+      await expect(guess.request('hello', { protocol: 1 })).rejects.toMatchObject({ code: 'pairing-failed' });
+      expect(await guess.closedSoon()).toBe(true);
     }
     const real = new DeskClient({ host: '127.0.0.1', port: setupResult.bridge.port!, deskKey: fresh.key, identity: generateKeyPair(), pair: { id: fresh.pairing, code: fresh.code } });
     clients.push(real);

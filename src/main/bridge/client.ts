@@ -2,6 +2,7 @@ import { connect, type Socket } from 'node:net';
 import { Assembler, frame, FrameReader, pieces } from './frames';
 import { HandshakeState, hmacSha256, type KeyPair, type Transport } from './noise';
 import { pairingProofInput, prologue, protocolVersion } from './protocol';
+import { deviceId } from './server';
 
 /**
  * The phone side of the protocol, in TypeScript. Tests drive the desk with it, and it is the
@@ -24,8 +25,7 @@ export class DeskClient {
     socket.on('error', () => undefined);
     await new Promise<void>((done, fail) => { socket.once('connect', done); socket.once('error', fail); });
     const handshake = new HandshakeState({ initiator: true, prologue, s: this.options.identity, rs: this.options.deskKey });
-    const pair = this.options.pair && { id: this.options.pair.id,
-      proof: hmacSha256(Buffer.from(this.options.pair.code, 'utf8'), pairingProofInput(this.options.pair.id, this.options.identity.publicKey, this.options.deskKey)).toString('base64url') };
+    const pair = this.options.pair && { id: this.options.pair.id };
     socket.write(frame(handshake.writeMessageOne(Buffer.from(JSON.stringify({ v: protocolVersion, device: this.options.device ?? 'Test phone', ...(pair ? { pair } : {}) })))));
     const reader = new FrameReader();
     const assembler = new Assembler();
@@ -36,8 +36,13 @@ export class DeskClient {
           for (const message of reader.push(chunk)) {
             if (!this.#transport) {
               const result = handshake.readMessageTwo(message);
+              const reply = JSON.parse(result.payload.toString('utf8'));
+              if (reply.v !== protocolVersion || (!reply.error && reply.device !== deviceId(this.options.identity.publicKey))) {
+                throw new Error('Unexpected handshake reply.');
+              }
+              if (reply.error) { done(reply); socket.end(); return; }
               this.#transport = result.transport;
-              done(JSON.parse(result.payload.toString('utf8')));
+              done(reply);
               continue;
             }
             const whole = assembler.push(this.#transport.receive.decryptWithAd(Buffer.alloc(0), message));
@@ -73,7 +78,14 @@ export class DeskClient {
   writeRaw(data: Buffer) { this.#socket!.write(data); }
 
   request<T = unknown>(type: string, fields: Record<string, unknown> = {}): Promise<T> {
+    if (!this.#transport || this.closed) return Promise.reject(new Error('closed'));
     const id = this.#next++;
+    // Only the authenticated transport can carry a proof. Reconnects and later requests never need one.
+    const { pair, identity, deskKey } = this.options;
+    if (pair && type === 'hello' && id === 1) {
+      const proof = hmacSha256(Buffer.from(pair.code, 'utf8'), pairingProofInput(pair.id, identity.publicKey, deskKey));
+      fields = { ...fields, pairingProof: proof.toString('base64url') };
+    }
     const promise = new Promise<T>((done, fail) => this.#waiting.set(id, { done: done as (value: unknown) => void, fail }));
     this.sendRaw(Buffer.from(JSON.stringify({ id, type, ...fields }), 'utf8'));
     return promise;

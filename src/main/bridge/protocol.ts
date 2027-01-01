@@ -76,7 +76,7 @@ export type TaskEvent =
   | { event: 'error'; message: string };
 
 export type Request =
-  | { id: number; type: 'hello'; protocol: number; app?: string }
+  | { id: number; type: 'hello'; protocol: number; app?: string; pairingProof?: string }
   | { id: number; type: 'ping' }
   | { id: number; type: 'folders.list' }
   | { id: number; type: 'files.list'; folder: string; folderName: string; directory?: string }
@@ -137,7 +137,9 @@ export function parseRequest(raw: Buffer): Request {
   switch (input.type) {
     case 'hello':
       if (!Number.isSafeInteger(input.protocol)) throw new ProtocolError('bad-request', 'The protocol version is missing.');
-      return { ...base, type: 'hello', protocol: input.protocol as number, ...(input.app === undefined ? {} : { app: text(input.app, 80, 'app name') }) };
+      return { ...base, type: 'hello', protocol: input.protocol as number,
+        ...(input.app === undefined ? {} : { app: text(input.app, 80, 'app name') }),
+        ...(typeof input.pairingProof === 'string' && input.pairingProof.length === 43 ? { pairingProof: input.pairingProof } : {}) };
     case 'ping': case 'folders.list': case 'tasks.list':
       return { ...base, type: input.type };
     case 'files.list': case 'files.preview': {
