@@ -1,8 +1,11 @@
 import { expect, it, vi } from 'vitest';
-import { arrived, linkToOpen, placesToOpen } from '../src/main/drive/open';
+import { arrived, linkToOpen, openPlace, placesToOpen } from '../src/main/drive/open';
 import { DriveSession } from '../src/main/drive/session';
 import type { Reading } from '../src/main/drive/screen';
 import type { Action } from '../src/main/drive/planner';
+
+const electron = vi.hoisted(() => ({ shell: { openExternal: vi.fn(async (_address: string) => {}), openPath: vi.fn(async (_path: string) => '') }, app: { getPath: vi.fn((name: string) => 'C:/Users/me/' + name) } }));
+vi.mock('electron', () => electron);
 
 const any = { only: [], never: [] };
 const local = { kind: 'ollama' as const, id: 'test', name: 'Test', model: 'fixture', url: '' };
@@ -36,6 +39,16 @@ it('opens only plain web addresses', () => {
   for (const goal of ['open report.docx', 'open notes.txt', 'open file:///c:/x', 'open javascript:alert(1)', 'open ms-settings:x', 'open Notepad', 'read example.com', 'open example.com now'])
     expect(linkToOpen(goal), goal).toBeUndefined();
   expect(() => linkToOpen('open https://me:word@example.com')).toThrow('plain web address');
+});
+
+it('hands a page to the checked web opener and a folder to Windows, and says when Windows can\u2019t', async () => {
+  await openPlace({ what: 'link', name: 'example.com', address: 'https://example.com/', rest: '' });
+  expect(electron.shell.openExternal).toHaveBeenCalledExactlyOnceWith('https://example.com/');
+  await expect(openPlace({ what: 'link', name: 'x', address: 'file:///C:/x.exe', rest: '' })).rejects.toThrow('Only web links');
+  await openPlace({ what: 'folder', folder: 'music', name: 'Music', rest: '' });
+  expect(electron.shell.openPath).toHaveBeenCalledExactlyOnceWith('C:/Users/me/music');
+  electron.shell.openPath.mockResolvedValueOnce('Not found');
+  await expect(openPlace({ what: 'folder', folder: 'music', name: 'Music', rest: '' })).rejects.toThrow();
 });
 
 it('goes on only in the place that was opened', () => {

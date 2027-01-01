@@ -88,7 +88,7 @@ export function arrived(opening: Opening, found: { app: string; exe: string }, b
 
 /** Opens a folder or a page the way Windows does. Both come from the fixed list and the address check above. */
 export async function openPlace(opening: Opening & { what: 'folder' | 'link' }) {
-  const { app, shell } = require('electron') as typeof import('electron');
-  if (opening.what === 'link') await shell.openExternal(opening.address);
-  else if (await shell.openPath(app.getPath(opening.folder))) throw new Error();
+  if (opening.what === 'link') return (await import('../open-external')).openWebPage(opening.address);
+  const { app, shell } = await import('electron');
+  if (await shell.openPath(app.getPath(opening.folder))) throw new Error();
 }
