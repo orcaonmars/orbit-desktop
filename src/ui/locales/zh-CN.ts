@@ -3115,6 +3115,9 @@ const catalog = {
   "Remove #{0} from the list": "从列表中移除 #{0}",
   "This solves conflicts with {0} in these files. What Git merged without a conflict isn’t shown.": "这会解决以下文件中与 {0} 的冲突。Git 无冲突合并的内容不会显示。",
   "Add": "添加",
+  "Allow pushes and merges from my paired phone": "允许从已配对的手机推送和合并",
+  "Off by default. With it on, a paired phone can allow a waiting push to a pull request, or a waiting merge, without asking on this PC. It needs Fleet access, a folder shared with your phone, and a change the phone can show in full. A phone can’t start this work.": "默认关闭。开启后，已配对的手机无需在这台电脑上询问，即可允许正在等待的拉取请求推送或合并。这需要 Fleet 访问权限、与手机共享的文件夹，以及手机能完整显示的更改。手机无法启动这项工作。",
+  "You allowed it on your phone": "你在手机上允许了",
 } satisfies Record<(typeof english)[keyof typeof english], string>;
 
 export default catalog;

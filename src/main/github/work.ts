@@ -533,8 +533,8 @@ export class GithubWorks {
   }
 
   /** The owner's yes to exactly this commit. `confirm` gets the review again, so the question is about what would really be pushed. */
-  async allow(id: unknown, commit: unknown, confirm: (review: PushReview) => Promise<boolean>, merge?: (question: MergeQuestion) => Promise<boolean>): Promise<boolean> {
-    if (merge && this.#find(id).items[this.#find(id).at]!.step === 'asking') return this.#allowMerge(id, commit, merge);
+  async allow(id: unknown, commit: unknown, confirm: (review: PushReview) => Promise<boolean>, merge?: (question: MergeQuestion) => Promise<boolean>, phone = false): Promise<boolean> {
+    if (merge && this.#find(id).items[this.#find(id).at]!.step === 'asking') return this.#allowMerge(id, commit, merge, phone);
     const review = await this.review(id), work = this.#find(id), item = work.items[work.at]!;
     const same = () => work.state === 'review' && item.commit === commit && this.#works.includes(work) && !this.#asking.has(work.folder);
     if (review.commit !== commit || !same()) throw new GithubProblem('review_gone');
@@ -545,28 +545,35 @@ export class GithubWorks {
     if (!same() || this.#disposed) throw new GithubProblem('review_gone');
     item.step = 'pushing';
     work.state = 'working';
-    this.#log(work, 'fix-allowed', item, item.commit!.slice(0, 12));
+    this.#log(work, phone ? 'phone-allowed' : 'fix-allowed', item, item.commit!.slice(0, 12));
     await this.#start(work);
     return true;
   }
 
+  /** The merge a list waits with, as GitHub has it now. */
+  async question(id: unknown): Promise<MergeQuestion> {
+    const work = this.#find(id), item = work.items[work.at]!;
+    if (work.state !== 'review' || item.step !== 'asking') throw new GithubProblem('review_gone');
+    const repos = await this.#open(work.folder), [pull, rules] = await Promise.all([viewPull(repos, item.number), repoRules(repos.base)]);
+    if (pull.head !== item.head) throw new GithubProblem('changed', item.number);
+    const problem = this.#refusal(pull);
+    if (problem) throw problem;
+    return { repo: work.repo, pull, method: work.method!, wait: false, deletes: rules.deletes };
+  }
+
   /** One merge of a list whose owner wants to be asked each time. */
-  async #allowMerge(id: unknown, head: unknown, confirm: (question: MergeQuestion) => Promise<boolean>): Promise<boolean> {
+  async #allowMerge(id: unknown, head: unknown, confirm: (question: MergeQuestion) => Promise<boolean>, phone: boolean): Promise<boolean> {
     const work = this.#find(id), item = work.items[work.at]!;
     const same = () => work.state === 'review' && item.step === 'asking' && item.head === head && this.#works.includes(work);
     if (!same() || this.#asking.has(work.folder)) throw new GithubProblem('review_gone');
     this.#asking.add(work.folder);
     try {
-      const repos = await this.#open(work.folder), [pull, rules] = await Promise.all([viewPull(repos, item.number), repoRules(repos.base)]);
-      if (pull.head !== head) throw new GithubProblem('changed', item.number);
-      const problem = this.#refusal(pull);
-      if (problem) throw problem;
-      if (!await confirm({ repo: work.repo, pull, method: work.method!, wait: false, deletes: rules.deletes })) return false;
+      if (!await confirm(await this.question(id))) return false;
       if (!same() || this.#disposed) throw new GithubProblem('review_gone');
       item.allowed = item.head;
       item.step = 'waiting';
       work.state = 'working';
-      this.#log(work, 'merge-allowed', item, item.head.slice(0, 12));
+      this.#log(work, phone ? 'phone-allowed' : 'merge-allowed', item, item.head.slice(0, 12));
       await this.#start(work);
       return true;
     } finally { this.#asking.delete(work.folder); }

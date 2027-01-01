@@ -71,7 +71,7 @@ export interface WorkItem {
 }
 export interface WorkModel { provider: import('./shared').ProviderKind | 'any'; model: string; spendCapUsd?: number }
 export type WorkState = 'working' | 'review' | 'stopped' | 'done';
-export const workEvents = ['started', 'continued', 'merged', 'stopped', 'fix-started', 'fix-ready', 'fix-allowed', 'fix-returned', 'pushed', 'passed', 'updated', 'conflicts', 'merge-allowed', 'confirmed'] as const;
+export const workEvents = ['started', 'continued', 'merged', 'stopped', 'fix-started', 'fix-ready', 'fix-allowed', 'fix-returned', 'pushed', 'passed', 'updated', 'conflicts', 'merge-allowed', 'confirmed', 'phone-allowed'] as const;
 
 /** What a push would add to a pull request. */
 export interface PushReview {

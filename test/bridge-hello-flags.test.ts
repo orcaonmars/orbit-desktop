@@ -13,7 +13,7 @@ afterEach(async () => { for (const item of open.splice(0).reverse()) await item.
 const shared = { id: 'share', name: 'Receipts', path: join(tmpdir(), 'Receipts'), workspaceId: '1:2' };
 const always = ['protocol', 'fleetReadPage', 'desk', 'device', 'folders'];
 /** Every optional feature a PC can offer. The phone hides a feature whose flag is missing and shows no error, so add new flags here too. */
-const flags = ['chatSync', 'pcModels', 'settingsApprovals', 'fleetDecide', 'fleetLead', 'fleetLeadPicks', 'fleetLeadStart',
+const flags = ['chatSync', 'pcModels', 'settingsApprovals', 'fleetDecide', 'pullRequests', 'fleetLead', 'fleetLeadPicks', 'fleetLeadStart',
   'fleetLeadSteer', 'fleetLeadUpdate', 'fleetLeadPicture', 'fileReview', 'fleetLeadTimeline'];
 
 async function hello(features: object, options: Partial<Options> = {}, approveSettings = false) {
@@ -34,7 +34,7 @@ async function hello(features: object, options: Partial<Options> = {}, approveSe
 
 it('tells the phone about every feature this PC offers', async () => {
   const yes = () => true;
-  const answer = await hello({ chats: {}, models: {}, settings: {}, decideFleet: yes, hasLead: yes, canStartLead: yes, canSteerLead: yes, canUpdateLead: yes, canLookLead: yes },
+  const answer = await hello({ chats: {}, models: {}, settings: {}, pulls: {}, decideFleet: yes, hasLead: yes, canStartLead: yes, canSteerLead: yes, canUpdateLead: yes, canLookLead: yes },
     { reviewFiles: {} as Options['reviewFiles'] }, true);
   expect(Object.keys(answer).sort()).toEqual([...always, ...flags].sort());
   for (const flag of flags) expect(answer[flag], flag).toBe(true);
