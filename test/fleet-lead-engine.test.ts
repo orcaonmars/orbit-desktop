@@ -2193,7 +2193,9 @@ it('waits for the owner after a paid comparison or answer was cut short, and nam
   expect(compared.run()).toMatchObject({ phase: 'interrupted', unfinished: [{ kind: 'compare', task: 1 }] });
   expect(compared.asked).toHaveLength(0);
   await compared.engine.stop('owner');
-  expect(compared.run()).not.toHaveProperty('unfinished');
+  // Trying again would compare once more, so Stop doesn't forget that the first one may be billed.
+  expect(compared.run()).toMatchObject({ phase: 'stopped', canRetry: true, unfinished: [{ kind: 'compare', task: 1 }] });
+  await expect(compared.engine.retry(undefined, 'phone')).rejects.toThrow(/billed a second time/);
   await compared.engine.dismiss();
   await quit(compared);
 
