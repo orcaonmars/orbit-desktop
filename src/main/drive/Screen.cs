@@ -246,6 +246,8 @@ internal static partial class Drive {
     internal sealed class ScannedTargets : List<Target> {
         internal bool Complete = true;
         internal bool VerifiedProgram;
+        // A name in the window speaks to the model.
+        internal bool Spoken;
         internal bool AutoContext { get { return Complete && VerifiedProgram; } }
         internal void Unknown() { Complete = false; }
         internal bool WithinBounds(int count, int depth) {
@@ -293,9 +295,10 @@ internal static partial class Drive {
             if (!r.IsEmpty && r.Width >= 6 && r.Height >= 6 && r.Width <= 16384 && r.Height <= 16384) {
                 var raw = current.Name;
                 var target = new Target { kind = kind, label = Label(raw), type = type.ProgrammaticName,
-                    withheld = Withhold(raw), guarded = raw != null && raw.Length > 60,
+                    withheld = Withhold(raw), guarded = raw != null && (raw.Length > 200 || raw.Length > 100 && OnFloor(new Target { kind = kind, label = raw })),
                     x = (int)r.X, y = (int)r.Y, width = (int)r.Width, height = (int)r.Height,
                     focused = current.HasKeyboardFocus, identity = String.Join(",", e.GetRuntimeId()) };
+                if (Speaks(raw)) items.Spoken = true;
                 if (OnDisplay(target.Center, layout) && GetAncestor(WindowFromPoint(target.Center), 2) == window) {
                     if (target.withheld) items.Unknown();
                     items.Add(target);
@@ -335,7 +338,7 @@ internal static partial class Drive {
         if (fullMode) {
             var scanned = items as ScannedTargets;
             result.Append('|').Append(scanned != null && scanned.Complete ? 'c' : '?')
-                .Append(scanned != null && scanned.VerifiedProgram ? 'v' : '?');
+                .Append(scanned != null && scanned.VerifiedProgram ? 'v' : '?').Append(scanned != null && scanned.Spoken ? 's' : '-');
         }
         return result.ToString();
     }

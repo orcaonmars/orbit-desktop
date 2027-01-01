@@ -98,15 +98,19 @@ internal static partial class Drive {
         } catch (InvalidOperationException) { }
         return true;
     }
+    static Input Letter(char c, uint up) { return new Input { type = 1, scan = c, keyFlags = 4 | up, keyTag = Tag }; }
     static void TypeText(Target t, string text) {
         var element = Hit(t, true);
         Ready();
         Require(!paused && GetForegroundWindow() == window);
-        if (Fill(t.kind, element, text)) return;
+        bool lines = text.IndexOfAny(new [] { '\n', '\t' }) >= 0;
+        if (!lines && Fill(t.kind, element, text)) return;
         for (int i = 0; i < text.Length; i++) {
             // A pause between letters, which any input or Stop ends at once.
             if (i > 0) Require(!Answer.Wait(KeyPace) && !paused);
-            KeyPair(t, 0, text[i], 4);
+            if (text[i] == '\n' || text[i] == '\t') KeyPair(t, (ushort)(text[i] == '\n' ? 13 : 9), 0, 0);
+            else if (Char.IsSurrogatePair(text, i)) Inject(t, true, Letter(text[i], 0), Letter(text[i], 2), Letter(text[++i], 0), Letter(text[i], 2));
+            else KeyPair(t, 0, text[i], 4);
         }
     }
 

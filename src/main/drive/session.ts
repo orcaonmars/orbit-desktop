@@ -13,7 +13,7 @@ import { review, reviewSemantic } from './gate';
 import { decisionFloor, stricterLevel } from './decision-review';
 import { guideTargets, planGuide } from './guide';
 import { fastAction, fastStep } from './fast';
-import { checkRequest, describe, driveLimits, plan, planSteps, type Action, type Completed, type KeyReader, type Step } from './planner';
+import { asked as askedFor, checkRequest, describe, driveLimits, plan, planSteps, type Action, type Completed, type KeyReader, type Step } from './planner';
 import { consequence } from './consequence';
 import { DriveLog, type DriveRecord } from './log';
 import { DriveTimer } from './timing';
@@ -241,11 +241,11 @@ export class DriveSession {
     let instructed = false;
     let question = '';
     const center = (target: Control) => ({ x: target.x + Math.floor(target.width / 2), y: target.y + Math.floor(target.height / 2) });
-    const show = (state: DriveView['state'], next = '', message = '', target?: Control | Control[], marks?: string[]) => {
+    const show = (state: DriveView['state'], next = '', message = '', target?: Control | Control[], marks?: string[], text?: string) => {
       const remaining = Math.max(0, Math.ceil((ends - Date.now()) / 60_000));
       const stepNumber = done.length + 1;
       const avoid = Array.isArray(target) ? target.map(center) : target ? center(target) : undefined;
-      try { this.watch({ state, app, proposalId, controlId: interactive ? controlId : undefined, preview: mode === 'dry' || mode === 'guide', guide: mode === 'guide', ...(request.fullAuto && { fullAuto: true }), next, marks, steps: done.slice(-4), message,
+      try { this.watch({ state, app, proposalId, controlId: interactive ? controlId : undefined, preview: mode === 'dry' || mode === 'guide', guide: mode === 'guide', ...(request.fullAuto && { fullAuto: true }), next, marks, ...(text !== undefined && { text }), steps: done.slice(-4), message,
         ...(live && { budget: { step: stepNumber, minutes: remaining, label: nativeText('Step {0}, {1} min left', String(stepNumber), String(remaining)) } }),
         ...(instructed && { instructed }), ...(state === 'confirm' && { question }),
         ...(state === 'countdown' && { seconds: driveLimits.countdown }) }, avoid); } catch { /* display only */ }
@@ -428,7 +428,9 @@ export class DriveSession {
             const { ask, ...rest } = planned;
             const action = rest as Action;
             // F8 for this step: in Ask each step, after a pause, and when the model's service wants a person to confirm it.
-            const askEach = () => interrupted || mode === 'ask' || ask === true;
+            // So does text that the model wrote itself.
+            const written = action.op === 'type' && !askedFor(goal, action.text) ? action.text : undefined;
+            const askEach = () => interrupted || mode === 'ask' || ask === true || written !== undefined;
             if (!first) {
               // Later lines were planned from the first reading. They stand only while the window still has the same controls.
               if (action.op === 'done') break; // A batched completion needs a fresh reading.
@@ -441,7 +443,6 @@ export class DriveSession {
             }
             if (mode === 'semantic' && action.op !== 'click' && action.op !== 'done')
               return end('stopped', 'Pointer-free can only use a named navigation button or tab. No input sent.');
-            if (action.op === 'type' && !goal.includes(action.text)) throw new Error();
             // Orbit's own rules decide what a step needs. Neither the request, the screen nor a model can lower it, and
             // after a pause every remaining step waits for F8.
             const step = mode === 'semantic' && action.op !== 'done' ? reviewSemantic(reading, action)
@@ -478,9 +479,8 @@ export class DriveSession {
             question = consequence(action, reading);
             const model = process.env.ORBIT_DRIVE_REVIEW_MODEL;
             const reviewed = model ? stricterLevel(step.level, await untilStop(decisionFloor(reading, action, step.level, stepSignal, model), stepSignal)) : step.level;
-            const floor = request.fullAuto && reviewed === 'count' ? 'key' : reviewed;
             check();
-            show(floor === 'key' ? 'confirm' : floor === 'count' ? 'countdown' : 'running', label, '', pointer);
+            show(reviewed === 'key' ? 'confirm' : reviewed === 'count' ? 'countdown' : 'running', label, '', pointer, undefined, written);
             check();
             if (proposalId === undefined) throw new Error();
             const shownId = proposalId;
@@ -489,7 +489,7 @@ export class DriveSession {
             let receipt: Awaited<ReturnType<typeof port.execute>>;
             try {
               const askNow = askEach() || mode === 'semantic';
-              receipt = await untilStop(model ? port.execute(action, askNow, floor) : port.execute(action, askNow), stepSignal);
+              receipt = await untilStop(model ? port.execute(action, askNow, reviewed) : port.execute(action, askNow), stepSignal);
             }
             catch (error) {
               // A pause, a rejection or Stop is the owner's choice, not a failure.

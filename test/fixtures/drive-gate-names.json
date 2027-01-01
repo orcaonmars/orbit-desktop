@@ -349,7 +349,6 @@
     "sendRosterNow",
     "placeOrderForDesk",
     "confirmLockerSwap",
-    "closeStageDoor",
     "checkoutWorkshopPass",
     "grantVisitorAccess",
     "renewFridayBooking",

@@ -64,7 +64,7 @@ export function onFloor(kind: DriveKind, label: string) {
     : entry.part !== undefined ? (' ' + name + ' ').includes(entry.part) : name.replaceAll(' ', '').includes(entry.anywhere!)))) return true;
   // Text fields often have no name, or a long one. Typing into one still counts down.
   if (isEditor({ kind })) return false;
-  return label.length > 60 || !/\p{L}/u.test(names[0])
+  return label.length > 200 || !/\p{L}/u.test(names[0])
     || names[0].split(' ').some(word => /\p{L}\p{N}+\p{L}/u.test(word) || (/[a-zÀ-ɏ]/.test(word) && /[Ͱ-ԯ]/.test(word))
       || /^[авекморстухіјѕһԁ]+$/.test(word));
 }
@@ -125,6 +125,8 @@ export function review(reading: Reading, action: Action, askEach: boolean): { li
   if (matches.length !== 1 || !target || target.hidden
       || instructs(target.label) || /password|secret|credential|token|passcode/i.test(bare(target.label))) return refuse();
   const editor = isEditor(target) && target.focused;
+  // In a text field a tab leaves it, and the rest would land somewhere else.
+  if (action.op === 'type' && target.kind !== 'document' && action.text.includes('\t')) return refuse();
   if ((action.op === 'type' || action.op === 'press') && !editor) return refuse();
   const summary = reading.app + ' · ' + target.label + ' · ' + shortStep(action);
   // Scrolling and moving the caret change nothing. Enter can send or submit, so it always waits for F8.
@@ -133,7 +135,8 @@ export function review(reading: Reading, action: Action, askEach: boolean): { li
   // The foreground context and full native name can only raise the requirement.
   if (guarded(reading.app, target)) return result('key', summary);
   if (action.op === 'press') return result(action.key === 'Enter' ? 'key' : 'count', summary);
-  if (action.op === 'type') return result('count', summary);
+  // A new line can send a message, as Enter does.
+  if (action.op === 'type') return result(/[\n\t]/.test(action.text) ? 'key' : 'count', summary);
   return result(clickLevel(reading.app, target), summary);
 }
 

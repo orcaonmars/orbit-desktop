@@ -107,7 +107,7 @@ it('keeps an address from the model and refuses it where nothing opens', async (
   expect(places.open).toHaveBeenCalledWith(expect.objectContaining({ address: 'https://example.com/private-page' }));
   expect(JSON.stringify(next.mock.calls.map(call => call[2]))).not.toContain('example');
   await expect(run('open example.com', 'ask')).rejects.toThrow('Choose Drive or Dry-run');
-  await expect(run('open example.com, then type "sign in with my password"')).rejects.toThrow();
+  await expect(run('open example.com, then open regedit')).rejects.toThrow();
   expect(places.open).toHaveBeenCalledOnce();
 });
 
@@ -124,7 +124,7 @@ it('only says what it would open in a dry run, and opens nothing for a task', as
   const { run, open, places, session } = setup([notepad]);
   expect(await run('open Notepad', 'dry')).toBe('Dry-run · Open Notepad · No input sent.');
   expect(await run('open my music', 'dry')).toBe('Dry-run · Open Music · No input sent.');
-  await expect(session.runForTask({ mode: 'drive', goal: 'open https://example.com', vision: false }, local, vi.fn(), vi.fn())).rejects.toThrow();
+  await session.runForTask({ mode: 'drive', goal: 'open https://example.com', vision: false }, local, vi.fn(), vi.fn());
   await session.runForTask({ mode: 'dry', goal: 'open Notepad', vision: false }, local, vi.fn(), vi.fn());
   expect(open).not.toHaveBeenCalled();
   expect(places.open).not.toHaveBeenCalled();

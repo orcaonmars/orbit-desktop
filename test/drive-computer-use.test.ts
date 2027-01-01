@@ -153,7 +153,7 @@ describe('the reply of each service', () => {
       ['anthropic', anthropic(['key', { text: 'super+r' }])],
       ['anthropic', anthropic(['key', { text: 'ctrl+v' }])],
       ['anthropic', anthropic(['key', { text: 'ctrl+s', repeat: 3 }])],
-      ['anthropic', anthropic(['type', { text: 'blue boats' }])],
+      ['anthropic', anthropic(['type', { text: 'open powershell' }])],
       ['anthropic', anthropic(['screenshot', {}])],
       ['anthropic', { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'left_click', input: { coordinate: [30, 20] } }] }],
       ['anthropic', { ...anthropic(['left_click', { coordinate: [30, 20] }]), stop_reason: 'max_tokens' }],
@@ -184,9 +184,12 @@ describe('the reply of each service', () => {
       expect(await steps(connections[service]), service).toEqual([{ op: 'keys', chord: 'Ctrl+S' }]);
       sent.mockRestore();
     }
-    // Words that are not in the goal are never typed.
-    answer(anthropic(['left_click', { coordinate: [200, 20] }], ['type', { text: 'something else' }]));
-    expect(await steps(connections.anthropic)).toEqual([{ op: 'click', id: 2 }]);
+    // Words that are not in the goal are kept when they fit in the card that the owner reads.
+    for (const [text, kept] of [['something else', true], ['a word '.repeat(80).trim(), false]] as const) {
+      const sent = answer(anthropic(['left_click', { coordinate: [200, 20] }], ['type', { text }]));
+      expect(await steps(connections.anthropic)).toEqual([{ op: 'click', id: 2 }, ...(kept ? [{ op: 'type', id: 2, text }] : [])]);
+      sent.mockRestore();
+    }
   });
 
   it('takes at most six steps, and looks again after a pointer move', async () => {

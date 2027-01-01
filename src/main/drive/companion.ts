@@ -4,6 +4,12 @@ import type { DriveOverlayPoints, DriveView } from '../../drive-types';
 
 const width = 340;
 const height = 210;
+/** Room for words the model wrote, so the owner can read all of them before F8. Wide and capital letters count for more. */
+export function textHeight(text: string | undefined) {
+  if (!text) return 0;
+  const line = (part: string) => [...part].reduce((sum, c) => sum + (/[\u1100-\uffff]|\p{Extended_Pictographic}/u.test(c) ? 2 : /[\p{Lu}mw@%]/u.test(c) ? 1.5 : 1), 0);
+  return 12 + 20 * text.split('\n').reduce((sum, part) => sum + Math.max(1, Math.ceil(line(part.replaceAll('\t', '    ')) / 34)), 0);
+}
 /** The pill at the top centre. Its size never changes, so no button moves under the pointer. */
 const pill = { width: 400, height: 36, top: 12 };
 
@@ -83,11 +89,15 @@ export class DriveCompanion {
     this.pill.webContents.send('orbit:driveView', view, this.look());
   }
 
+  private height() { return Math.min(height + textHeight(this.latest?.text), screen.getPrimaryDisplay().workArea.height - 32); }
+
   private place(window: BrowserWindow, avoid?: DriveOverlayPoints) {
     const area = screen.getPrimaryDisplay().workArea;
+    const height = this.height();
     const left = area.x + 16, right = area.x + area.width - width - 16;
     const top = area.y + 16, bottom = area.y + area.height - height - 16;
-    const current = window.isVisible() ? window.getBounds() : { x: right, y: bottom, width, height };
+    const shown = window.isVisible() ? window.getBounds() : { x: right, y: bottom };
+    const current = { x: shown.x, y: Math.max(top, Math.min(shown.y, bottom)), width, height };
     if (avoid) {
       const points = dips(avoid);
       const hit = points.find(point => covers(current, point));
@@ -111,7 +121,7 @@ export class DriveCompanion {
     clearTimeout(this.hideTimer);
     this.updatePill(view, avoid ? dips(avoid) : []);
     const window = this.window && !this.window.isDestroyed() ? this.window : this.create();
-    if ((avoid || !window.isVisible()) && !this.place(window, avoid)) return;
+    if ((avoid || !window.isVisible() || window.getBounds().height !== this.height()) && !this.place(window, avoid)) return;
     void this.loading?.then(() => {
       if (window.isDestroyed() || this.latest !== view) return;
       if (view.state === 'finished' || view.state === 'stopped') this.hover(false);

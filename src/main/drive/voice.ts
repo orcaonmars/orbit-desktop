@@ -2,7 +2,7 @@ import { helperPath } from '../helper-path';
 import { execFile, spawn } from 'node:child_process';
 import type { DriveVoiceOptions } from '../../drive-types';
 import type { Connection } from '../../shared';
-import { checkGoal, type KeyReader } from './planner';
+import { checkGoal, privateText, type KeyReader } from './planner';
 import { providerBinding, providerUrl } from '../provider';
 
 const unavailable = () => new Error('Voice stopped. Check microphone access and the Windows speech language, then try one short phrase.');
@@ -91,7 +91,8 @@ function record(signal: AbortSignal, options: DriveVoiceOptions) {
               finish({ text });
               continue;
             }
-            if (typeof message.wav !== 'string') return fail();
+            // A recording that names a password or a code never leaves this PC.
+            if (typeof message.wav !== 'string' || privateText.test(text)) return fail();
             const wav = Buffer.from(message.wav, 'base64');
             if (wav.length <= 44 || wav.length > 768000 || wav.toString('ascii', 0, 4) !== 'RIFF'
                 || wav.toString('ascii', 8, 12) !== 'WAVE') { wav.fill(0); return fail(); }
@@ -213,7 +214,7 @@ export class PushToTalk {
     try {
       if (voice.connection.id !== current.id || providerBinding(voice.connection) !== providerBinding(current))
         throw unavailable();
-      checkGoal(voice.clip.text);
+      if (privateText.test(checkGoal(voice.clip.text))) throw unavailable();
       this.expire(voice, 20_000);
       return await transcribe(voice.connection, voice.choice.model, voice.clip.wav, readKey, voice.controller.signal);
     } catch { throw new Error('Voice stopped. Check that the provider supports the selected transcription model.'); }

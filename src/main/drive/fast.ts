@@ -82,7 +82,7 @@ function find(goal: string, reading: Reading, phrases = true): Action | undefine
   let action: Action | undefined;
   const scroll = /^scroll (up|down)(?: (\d))?$/i.exec(text);
   const back = /^(?:go )?back$/i.test(text);
-  const typed = /^type "([a-zA-Z0-9 .,:;%?!'()-]{1,1000})"$/i.exec(text);
+  const typed = /^type (?:"([^"]{1,1000})"|“([^”]{1,1000})”)$/i.exec(text);
   const click = /^(?:click|press|open|select|choose|switch to)(?: on)?(?: the)? (.+?)(?: (button|link|tab|menu|item|folder|checkbox|option))?$/i.exec(text);
   if (scroll) {
     const target = scrollTarget(reading);
@@ -93,7 +93,7 @@ function find(goal: string, reading: Reading, phrases = true): Action | undefine
     if (target) action = { op: 'click', id: target.id };
   } else if (typed) {
     const fields = visible(reading).filter(control => isEditor(control) && control.focused);
-    if (fields.length === 1) action = { op: 'type', id: fields[0].id, text: typed[1] };
+    if (fields.length === 1) action = { op: 'type', id: fields[0].id, text: typed[1] ?? typed[2] };
   } else if (click) {
     const target = named(reading, click[1], click[2]?.toLowerCase()) ?? (click[2] ? named(reading, click[1] + ' ' + click[2]) : undefined);
     if (target) action = { op: 'click', id: target.id };
@@ -122,14 +122,14 @@ function find(goal: string, reading: Reading, phrases = true): Action | undefine
 /** Whether these words are an instant command in some window, so that "and" between two of them can only join two steps. */
 function isCommand(text: string) {
   const plain = text.toLowerCase().replace(/[.!]+$/, '');
-  return /^(?:click|press|hit|select|choose|switch to) .+$|^scroll (?:up|down)(?: \d| a little)?$|^type "[^"]+"$|^(?:go )?back$|^(?:(?:go|switch) to |open |select )?(?:the )?(?:tab \d{1,2}|[a-z]+ tab)$/.test(plain)
+  return /^(?:click|press|hit|select|choose|switch to) .+$|^scroll (?:up|down)(?: \d| a little)?$|^type (?:"[^"]+"|“[^”]+”)$|^(?:go )?back$|^(?:(?:go|switch) to |open |select )?(?:the )?(?:tab \d{1,2}|[a-z]+ tab)$/.test(plain)
     || [fixedPhrases, views, shortcuts, tabShortcuts, browserShortcuts].some(list => Object.hasOwn(list, plain));
 }
 
 /** "Click Home, then scroll down" as its parts, or undefined unless every part is a command of its own. Quoted text is never cut. */
 function partsOf(goal: string) {
   const quotes: string[] = [];
-  const marked = goal.trim().replace(/"[^"]*"/g, quote => '"' + (quotes.push(quote) - 1) + '"');
+  const marked = goal.trim().replace(/"[^"]*"|“[^”]*”/g, quote => '"' + (quotes.push(quote) - 1) + '"');
   const parts = marked.split(/,? and then |,? then |,? and |, /i).map(part => part.trim().replace(/"(\d+)"/g, (_, index) => quotes[+index]));
   return parts.length > 1 && parts.every(isCommand) ? parts : undefined;
 }

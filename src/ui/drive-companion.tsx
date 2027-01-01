@@ -79,6 +79,7 @@ export function DrivePanel({ view }: { view: DriveView }) {
     </div>
     {view.instructed && text.working && <p className="drive-companion-warning" role="alert"><Icon name="warning" size={16}/> {uiText(en.drive_instructed)}</p>}
     {text.next && <p className="drive-companion-next" key={proposal}>{text.next}</p>}
+    {view.text !== undefined && text.working && <blockquote className="drive-companion-text">{view.text}</blockquote>}
     {view.state === 'guiding' && Boolean(view.marks?.length) &&
       <ol className="drive-companion-steps" aria-label={uiText(en.guide_steps)}>
         {view.marks?.map((mark, index) => <li key={index}>{index + 1}. {mark}</li>)}

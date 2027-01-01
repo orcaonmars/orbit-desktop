@@ -88,6 +88,8 @@ export interface DriveView {
   preview: boolean;
   /** The step the model is writing, as it streams in, or the step about to run. */
   next: string;
+  /** Words the model wrote, in full. Allowing the step types exactly these. */
+  text?: string;
   /** What allowing the step leads to. */
   question?: string;
   /** A name in the window spoke to the model, and Orbit left it out. */

@@ -62,11 +62,13 @@ controls; they do not use a model, capture your screen or move the pointer.
    It is off by default and silence does not stop the written guide.
 4. **Ask each step** waits for a physical F8 press and release for each step. **Drive** decides by step:
    scrolling, waiting, moving the caret, tabs and buttons such as Back run at once. Typing, ticking a box, choosing
-   from a list and buttons such as Save or New folder count down for 4 seconds: F8 runs the step now, and moving
+   from a list and buttons such as Save, Close or New folder count down for 4 seconds: F8 runs the step now, and moving
    the mouse or Esc cancels it. Everything else waits for F8. That always covers paying, sending, deleting,
-   submitting, signing in, sharing, allowing, installing, closing, Enter, and any button Orbit doesn't know.
-   No setting, request or model can remove a required F8 press. **Full auto** is off by default. Enable it in Drive Settings to skip the countdown only for verified local Notepad typing, moving the caret with Left, Right, Home or End, and Calculator arithmetic with a complete control reading. Unverified context, window pictures and other input require F8 or are refused. Leaving Settings turns it off; the corner names the mode while it runs.
-   The F8 prompt expires after 20 seconds without granting approval.
+   submitting, signing in, sharing, allowing, installing, Enter, a new line, words the model wrote, and any button Orbit doesn't know.
+   No setting, request or model can remove a required F8 press. **Full auto** is off by default. Turn it on in Drive Settings to
+   leave out the countdown in every app you let Drive use: what counts down above then runs at once, and what waits for F8 still waits. In a window
+   named after a bank, a payment or signing in, on a control with such a name, and while a name in the window speaks to the model, every step waits for F8. Leaving Settings turns it off; the corner names the mode while it runs.
+   The F8 prompt expires after 20 seconds without granting approval, and up to a minute later when there is a long text to read.
 5. The corner shows the proposal as it forms, then the final control and operation. A step that waits for F8 starts with what it
    leads to, such as "Send this from Outlook?". Review the exact
    input in the Windows prompt. **Reject** ends the run. A still line around the screen and "Orbit is using your PC" at
@@ -181,12 +183,19 @@ Drive never presses the Windows key, switches to another window, uses Ctrl with 
 
 ### Type a longer text
 
-Drive types up to 1,000 characters in one step, only words copied exactly from your request. Settings takes a request of up to 1,200
+Drive types up to 1,000 characters in one step, in any language, with emoji and punctuation. Settings takes a request of up to 1,200
 characters, a task's goal up to 240. The countdown or F8 prompt shows the start, the end and the length of a long text. An empty text
 field is filled at once. Anywhere else Drive types letter by letter and checks the field each time, and any key, the mouse or Stop ends it.
-English letters, numbers and simple punctuation work, and so do times such as 5pm and a plain year. Words such as “password” and the
-names of programs that run commands are refused anywhere in the text. Words such as “run” are refused only outside the quotes. Orbit
-says which word or character is in the way.
+
+- Text from your request counts down. Put it between double quotes to have it typed exactly as it is.
+- Ask for something without giving the words, such as “write a short thank-you note”, and the model writes up to 500 characters. The corner
+  shows all of them, and Drive types exactly those only after F8.
+- Text with a new line waits for F8, because Enter sends the message in many apps.
+- Password fields are left out of the reading, so Drive can't type in them. Fields named after a PIN, a code or a card are refused or wait for F8.
+
+Drive refuses text that looks like a key, a run of 24 or more letters and digits, a valid card number, invisible characters, and the names
+`powershell`, `cmd` and `regedit`. A request also can't ask for administrator rights. Orbit says what is in the way and never repeats a key
+or a number. Ordinary words such as “password” or “run” are fine.
 
 ### Compare models
 
@@ -293,8 +302,9 @@ Windows account and a model you are allowed to use. Do not enter credentials or 
    Confirm the same control lights up and receives the click. Change the layout between reading
    and approval and confirm the old target is refused.
 6. In a blank Notepad window, check that typing harmless sample text counts down. Let one countdown
-   run out, press F8 during the next, and cancel others with the mouse and with Esc. Check that Close waits for
-   F8 and never runs by itself. Put Calculator in Never and confirm it cannot be read or driven.
+   run out, press F8 during the next, and cancel others with the mouse and with Esc. Check that Close counts
+   down too, and that it runs at once only in Full auto. Ask for a short note without giving the words, and check that
+   the corner shows every word before F8. Put Calculator in Never and confirm it cannot be read or driven.
    Check a built-in blocked app with a dry run only, without entering any text into that app.
 7. In Chat, ask “What’s on my screen?” Cancel once, then share a demo Calculator window once.
    Check for a text answer about visible controls, no saved screenshot and no input. Stop another

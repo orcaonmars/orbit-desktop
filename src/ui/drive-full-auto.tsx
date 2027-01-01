@@ -4,8 +4,8 @@ import './drive-full-auto.css';
 
 const english = {
   name: 'Full auto', confirm: 'Turn on Full auto', cancel: 'Keep off',
-  hint: 'Verified local steps can run immediately. Other actions require F8 or are refused.',
-  warning: 'Some steps run immediately. In verified local apps, Notepad typing, Left/Right/Home/End in its editor, and Calculator arithmetic can run immediately. Payments, account security, permanent deletes and uncertain steps still require F8 or are refused.',
+  hint: 'Ordinary steps run at once. Paying, sending, deleting, signing in, installing and unknown buttons wait for F8.',
+  warning: 'Ordinary steps run without a countdown, in any app you let Drive use: typing your words, ticking boxes, choosing from lists, and buttons such as Save or Close. Paying, sending, deleting, signing in, installing, Enter, key combinations, text the model wrote and buttons Orbit doesn’t know still wait for F8.',
 };
 function useCopy() {
   const lang = interfaceLanguage();
@@ -21,7 +21,7 @@ export function FullAutoHint() { return <>{useCopy().hint}</>; }
 export function FullAutoLabel() { return <>{useCopy().name}</>; }
 
 // Persist only acknowledgement of this exact wording, never authority to enable a session.
-const notice = 'orbit.drive.full-auto.notice.v2';
+const notice = 'orbit.drive.full-auto.notice.v3';
 export function FullAutoSwitch({ value, disabled, change }: { value: boolean; disabled: boolean; change: (on: boolean) => void }) {
   const text = useCopy();
   const [warning, setWarning] = useState(false);

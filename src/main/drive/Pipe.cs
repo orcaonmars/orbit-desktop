@@ -18,7 +18,7 @@ internal static partial class Drive {
     static readonly Regex ReadFields = new Regex(@"^,""picture"":""(none|overview|window)"",""edge"":(0|[1-9]\d{0,3}),""kilopixels"":(0|[1-9]\d{0,3})\z");
     static readonly Regex AgainFields = new Regex(@"^,""frame"":" + Number + @"\z");
     static readonly Regex PointFields = new Regex(@"^,""frame"":" + Number + @",""marks"":""([a-z0-9: ]{1,60})""\z");
-    static readonly Regex StepFields = new Regex(@"^,""frame"":" + Number + @",""step"":" + Number + @",""line"":""((?:[^""\\]|\\""){1,1110})"",""minimum"":""(run|count|key)""\z");
+    static readonly Regex StepFields = new Regex(@"^,""frame"":" + Number + @",""step"":" + Number + @",""line"":""((?:[^""\\]|\\[""\\]){1,2060})"",""minimum"":""(run|count|key)""\z");
     static int Whole(string text) {
         int value;
         Require(Int32.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value));
@@ -52,7 +52,8 @@ internal static partial class Drive {
             case "step":
                 Require((fields = StepFields.Match(rest)).Success);
                 request.Step = Whole(fields.Groups[2].Value);
-                request.Text = fields.Groups[3].Value.Replace("\\\"", "\"");
+                request.Text = fields.Groups[3].Value;
+                request.Text = Regex.Replace(request.Text, @"\\(.)", "$1");
                 request.Minimum = fields.Groups[4].Value;
                 break;
             default: throw new InvalidOperationException();
@@ -61,16 +62,19 @@ internal static partial class Drive {
         return request;
     }
     // Room for the longest text to type and the fields around it.
-    const int MaxRecord = 1400;
-    /// One line of plain ASCII without its line feed, or null at the end of the pipe.
+    const int MaxRecord = 8192;
+    /// One line of strict UTF-8 without its line feed, or null at the end of the pipe.
     internal static string ReadRecord(Stream input) {
-        var line = new StringBuilder();
+        var line = new List<byte>();
         for (;;) {
             int next = input.ReadByte();
-            if (next == 10) return line.ToString();
-            if (next < 0) { Require(line.Length == 0); return null; }
-            Require(next >= 32 && next < 127 && line.Length < MaxRecord);
-            line.Append((char)next);
+            if (next == 10) {
+                try { return new UTF8Encoding(false, true).GetString(line.ToArray()); }
+                catch (ArgumentException) { throw new InvalidOperationException(); }
+            }
+            if (next < 0) { Require(line.Count == 0); return null; }
+            Require(next >= 32 && next != 127 && line.Count < MaxRecord);
+            line.Add((byte)next);
         }
     }
 

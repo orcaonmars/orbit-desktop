@@ -10,7 +10,7 @@
     "Decimal separator", "Percent"
   ],
   "plain": [
-    "a", "about", "align", "all", "and", "as", "back", "bold", "bottom", "by", "calendar", "cancel", "center", "changes", "chart", "collapse",
+    "a", "about", "align", "all", "and", "as", "back", "bold", "bottom", "by", "calendar", "cancel", "center", "changes", "chart", "close", "collapse",
     "color", "column", "copy", "cut", "dark", "day", "design", "details", "document", "down", "draw", "edit", "expand", "file", "files", "filter",
     "find", "first", "folder", "font", "forward", "full", "fullscreen", "grid", "heading", "height", "help", "hide", "home", "in", "indent", "insert",
     "italic", "item", "items", "justify", "last", "layout", "left", "less", "light", "line", "link", "list", "menu", "mode", "month", "more", "mute",
@@ -32,14 +32,14 @@
   "floor": [
     "send*", "resend*", "reply", "pay*", "paid", "buy*", "purchas*", "order", "order now", "preorder*", "reorder*", "checkout*", "check out",
     "delet*", "remov*", "eras*", "wipe", "trash", "empty", "discard*", "clear", "reset*", "destroy", "purge", "shred", "format", "overwrit*",
-    "replac*", "move", "rename", "restore", "run", "download", "downloading", "upload", "uploading", "sign", "signing", "sign in", "signin*",
+    "replac*", "rename", "restore", "download", "downloading", "upload", "uploading", "sign", "signing", "sign in", "signin*",
     "signout*", "signup*", "signature*", "initial", "initials", "autograph", "login*", "logon*", "logout*", "logoff*", "log in", "log on", "log out",
     "log off", "shut down", "shutdown", "restart", "reboot", "submit*", "post", "publish*", "share", "sharing", "accept*", "agree*", "allow*",
     "grant*", "approv*", "confirm*", "authori*", "consent*", "install*", "uninstall*", "transfer*", "withdraw*", "deposit*", "donat*", "subscri*",
-    "unsubscri*", "renew", "renew*", "upgrade", "trial", "try free", "rent", "hire", "book", "reserve", "add funds", "top up", "topup", "recharge",
-    "pledge", "sponsor", "=tip", "add a tip", "bid", "offer", "=get", "get pro", "get premium", "go pro", "go premium", "try premium", "unlock*",
-    "join*", "member", "plan", "annual", "yearly", "billing", "claim*", "close*", "quit*", "exit", "end task", "kill", "terminate", "force stop",
-    "leave", "deactivat*", "invite*", "call", "dial", "merge", "deploy", "firewall", "antivirus", "defender", "protection", "admin*", "remote",
+    "unsubscri*", "renew", "renew*", "upgrade", "trial", "try free", "rent", "hire", "reserve", "add funds", "top up", "topup", "recharge",
+    "pledge", "sponsor", "=tip", "add a tip", "bid", "get pro", "get premium", "go pro", "go premium", "try premium", "unlock*",
+    "join*", "billing", "quit*", "exit", "close account", "close my account", "close your account", "as admin*", "turn off protection", "disable protection", "end task", "kill", "terminate", "force stop",
+    "leave", "deactivat*", "invite*", "dial", "merge", "deploy", "firewall", "antivirus", "defender", 
     "permission*", "password*", "passcode*", "passphrase*", "pin", "otp", "2fa", "credential*", "secret*", "token*", "api key", "apple id",
     "username", "user name", "card number", "account number", "routing number", "cvv", "cvc", "iban", "expiry date", "expiration date", "mm yy",
     "cardholder*", "name on card", "authentication code", "digit code", "verification*", "security code", "wallet", "paypal", "1 click", "usd", "eur",

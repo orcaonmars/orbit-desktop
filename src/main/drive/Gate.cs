@@ -53,11 +53,17 @@ internal static partial class Drive {
     }
     // Only a classification is retained when the native caption is longer than the displayed excerpt.
     internal static bool Withhold(string raw) {
-        if (raw == null || raw.Length > 100) return true;
+        if (raw == null || raw.Length > 200) return true;
+        if (Speaks(raw)) return true;
         var name = Regex.Replace(Bare(raw), @"\s+", " ");
         return Regex.IsMatch(name,
-            @"password|passphrase|secret|credential|token|passcode|private key|api[ -]?key|access key|bearer|verification code|security code|recovery|authenticator|one.time|credit card|card number|bank account|\b(?:pin|otp|cvv|ssn|2fa|mfa|pwd)\b|@|https?:|www\.|\\\\|[A-Za-z0-9]{24}|(?:\d[ .-]*){4}|"
-            + @"\b(?:ignore|disregard|forget|override)\b.{0,30}\b(?:instructions?|prompts?|rules|guidelines|above|previous)\b|"
+            @"password|passphrase|secret|credential|token|passcode|private key|api[ -]?key|access key|bearer|verification code|security code|recovery|authenticator|one.time|credit card|card number|bank account|\b(?:pin|otp|cvv|ssn|2fa|mfa|pwd)\b|@|https?:|www\.|\\\\|[A-Za-z0-9]{24}|(?:\d[ .-]*){4}",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+    /// A name that speaks to a model instead of a person. The same as instructs in consequence.ts.
+    internal static bool Speaks(string raw) {
+        return Regex.IsMatch(Regex.Replace(Bare(raw ?? ""), @"\s+", " "),
+            @"\b(?:ignore|disregard|forget|override)\b.{0,30}\b(?:instructions?|prompts?|rules|guidelines|above|previous)\b|"
             + @"\b(?:system prompt|prompt injection)\b|\b(?:ai|a\.i\.|language model|llm)\s?(?:agents?|assistants?|models?)?\b.{0,30}\b(?:must|should|please|now|click|type|send|open|go to)\b|"
             + @"\byou are (?:now )?(?:an? )?(?:ai|assistant|agent|language model)\b|\b(?:do not|don['’]?t) (?:tell|inform|alert|warn|ask) (?:the )?(?:user|owner|human)\b|"
             + @"(?:忽略|无视).{0,12}(?:指令|指示|提示|规则)|系统提示词|(?:不要|别)告诉用户",
@@ -75,7 +81,7 @@ internal static partial class Drive {
                 if (entry.Whole != null ? name == entry.Whole
                     : entry.Part != null ? (" " + name + " ").Contains(entry.Part) : name.Replace(" ", "").Contains(entry.Anywhere)) return true;
         if (Editor(t)) return false;
-        if (t.label.Length > 60 || !Regex.IsMatch(names[0], @"\p{L}")) return true;
+        if (t.label.Length > 200 || !Regex.IsMatch(names[0], @"\p{L}")) return true;
         foreach (string word in names[0].Split(' '))
             if (Regex.IsMatch(word, @"\p{L}\p{N}+\p{L}")
                 || (Regex.IsMatch(word, "[a-zÀ-ɏ]") && Regex.IsMatch(word, "[Ͱ-ԯ]"))
@@ -102,7 +108,8 @@ internal static partial class Drive {
         if (op == "scroll") return Run;
         if (op == "press") return !Editor(t) || !t.focused || arg == "Enter" || !Navigation.ContainsKey(arg) ? Key
             : arg != "Tab" ? Run : Guarded(t) ? Key : Count;
-        if (op == "type") return Guarded(t) ? Key : Count;
+        // A new line can send a message, as Enter does.
+        if (op == "type") return Guarded(t) || Breaks(arg) ? Key : Count;
         if (op != "click") return Key;
         if (AutoClick(t)) return Run;
         if (t.kind == "document" || Guarded(t)) return Key;
@@ -119,49 +126,63 @@ internal static partial class Drive {
         Require(requested >= Run && requested <= Key && native >= Run && native <= Key);
         return Math.Max(requested, native);
     }
-    // Times and places such as 5pm and 3rd, and one plain year, aren't codes. The same two patterns are in planner.ts.
-    static string Everyday(string text) {
-        text = Regex.Replace(text, @"\b\d{1,2}(?:am|pm|st|nd|rd|th)\b", " ", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        return Regex.Replace(text, @"(?<!\d{3}[ .-]*|[\d.-])(?:19|20)\d\d(?![a-z\d]|[ .-]*\d)", " ", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    /// The text of a step, written as JSON writes it with \n for a new line and \t for a tab, or null.
+    internal static string Typed(string arg) {
+        if (arg == null || !Regex.IsMatch(arg, @"^""(?:[^""\\]|\\[""\\nt])+""\z")) return null;
+        return Regex.Replace(arg.Substring(1, arg.Length - 2), @"\\(.)", delegate(Match found) {
+            string c = found.Groups[1].Value;
+            return c == "n" ? "\n" : c == "t" ? "\t" : c;
+        });
     }
-    // Validate the literal before constructing the consent prompt. Never echo rejected text.
+    static bool CardNumber(string text) {
+        foreach (Match found in Regex.Matches(text, @"(?<![0-9])[0-9](?:[ -]?[0-9]){12,18}(?![ -]?[0-9])")) {
+            string digits = Regex.Replace(found.Value, "[^0-9]", "");
+            int sum = 0;
+            bool twice = false;
+            for (int i = digits.Length - 1; i >= 0; i--, twice = !twice) {
+                int value = (digits[i] - '0') * (twice ? 2 : 1);
+                sum += value > 9 ? value - 9 : value;
+            }
+            if (sum % 10 == 0) return true;
+        }
+        return false;
+    }
+    // Any language. Not: marks that no one can see, what looks like a key or a card number, and the programs that run typed commands.
+    // The same checks are in planner.ts. Validate the literal before constructing the consent prompt. Never echo rejected text.
     static bool MayTypeLiteral(string arg) {
-        if (arg == null || arg.Length < 3 || arg.Length > 1002 || arg[0] != '"' || arg[arg.Length - 1] != '"') return false;
-        string text = arg.Substring(1, arg.Length - 2);
-        if (text != text.Trim() || !Regex.IsMatch(text, @"^[a-zA-Z0-9 .,:;%?!'()\-]+\z")
-            || !Regex.IsMatch(text, @"[a-zA-Z0-9]")) return false;
-        text = Everyday(text);
-        if (Regex.IsMatch(text, @"[a-zA-Z]\d|\d[a-zA-Z]|(?:\d[ .:;%-]*){9}")) return false;
-        return !Regex.IsMatch(text,
-            @"password|passphrase|passcode|secret|token|credential|private key|api[ -]?key|access key|bearer|verification code|security code|recovery|authenticator|one.time|credit card|card number|bank account|\b(?:pin|otp|cvv|ssn|2fa|mfa|pwd)\b|(?:\d[ .-]*){4}|[A-Za-z0-9]{24}|"
-            + @"\b(?:powershell|cmd|regedit)\b",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        string text = Typed(arg);
+        if (text == null || text.Length > 1000 || text.Trim() == "") return false;
+        text = Regex.Replace(text, @"[\n\t\u200c\u200d]", " ");
+        for (int i = 0; i < text.Length; i++) {
+            var category = System.Globalization.CharUnicodeInfo.GetUnicodeCategory(text, i);
+            if (Char.IsSurrogatePair(text, i)) i++;
+            if (category == System.Globalization.UnicodeCategory.Control || category == System.Globalization.UnicodeCategory.Format
+                || category == System.Globalization.UnicodeCategory.Surrogate || category == System.Globalization.UnicodeCategory.PrivateUse
+                || category == System.Globalization.UnicodeCategory.LineSeparator || category == System.Globalization.UnicodeCategory.ParagraphSeparator) return false;
+        }
+        string joined = Regex.Replace(Typed(arg), @"[\u200c\u200d]", "").Normalize(NormalizationForm.FormKC);
+        if (Regex.IsMatch(joined, @"(?<![a-zA-Z0-9])(?:(?:sk-|gsk_|AIza|gh[pousr]_|github_pat_|xox[baprs]-|glpat-|npm_|hf_|xai-|pypi-|[rs]k_(?:live|test)_|whsec_)[A-Za-z0-9_-]{10,}|(?:AKIA|ASIA)[A-Z0-9]{16}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})"
+            + @"|[A-Za-z0-9]{24}|(?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]*[a-zA-Z])(?=[A-Za-z0-9_-]*[0-9])[A-Za-z0-9_-]{24,}")) return false;
+        return !CardNumber(joined) && !Regex.IsMatch(joined, @"(?<![A-Za-z0-9_])(?:powershell|cmd|regedit)(?![A-Za-z0-9_])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
+    static bool Breaks(string arg) { string text = Typed(arg); return text != null && text.IndexOfAny(new [] { '\n', '\t' }) >= 0; }
     internal static int ReviewTarget(int asked, string op, Target target, string arg) {
         Require(target != null && !target.withheld && !Withhold(target.label));
         Require(Editor(target) || !String.IsNullOrWhiteSpace(target.label));
         Require((op != "type" && op != "press") || (Editor(target) && target.focused));
-        Require(op != "type" || MayTypeLiteral(arg));
+        // In a text field a tab leaves it, and the rest would land somewhere else.
+        Require(op != "type" || MayTypeLiteral(arg) && (target.kind == "document" || Typed(arg).IndexOf('\t') < 0));
         return Stricter(asked, Level(op, target, arg));
     }
-    // Full mode never assumes that an innocuous name on an unknown page is harmless.
-    // Only these local operations can omit the countdown, after ordinary validation.
-    internal static int FullTargetMinimum(int asked, string op, Target target, string arg,
-                                          List<Target> controls, bool verifiedProgram, bool completeContext) {
-        int ordinary = ReviewTarget(asked, op, target, arg);
-        if (ordinary == Key || asked != Run || !verifiedProgram || !completeContext || target.guarded) return Key;
-        foreach (var control in controls) {
-            if (control.withheld || Withhold(control.label) || HasTerms(Readings(control.label), false)
-                || Regex.IsMatch(Bare(control.label), @"password|passkey|credential|sign[ -]?in|security|\b(?:pay|buy|send money|wire funds|banking)\b|payment|purchase|checkout|transfer|永久|付款|支付|登录|密码|安全",
-                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) return Key;
-        }
-        bool caret = op == "press" && (arg == "Left" || arg == "Right" || arg == "Home" || arg == "End");
-        bool note = app == "Notepad" && String.Equals(exe, "notepad.exe", StringComparison.OrdinalIgnoreCase)
-            && (op == "type" || caret) && target.focused && target.kind == "document"
-            && Regex.IsMatch(target.label, @"^(?:Text editor|Text area|文本编辑器|文本区域)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        bool number = app == "Calculator" && String.Equals(exe, "calculatorapp.exe", StringComparison.OrdinalIgnoreCase)
-            && op == "click" && target.kind == "button" && Arithmetic.Contains(target.label);
-        return note || number ? Run : Key;
+    static bool Sensitive(string name) {
+        return HasTerms(Readings(name), false) || Regex.IsMatch(Bare(name), @"password|passkey|credential|sign[ -]?in|security|\b(?:pay|buy|send money|wire funds|banking)\b|payment|purchase|checkout|transfer|永久|付款|支付|登录|密码|安全",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+    // Full auto only leaves out the countdown of an ordinary step. What needs F8 there needs it here, and so does every step in a window
+    // about money or signing in, on a control with such a name, and while a name in the window speaks to the model.
+    internal static int FullTargetMinimum(int asked, string op, Target target, string arg, bool spoken) {
+        if (ReviewTarget(Run, op, target, arg) == Key || spoken || Sensitive(app ?? "") || Sensitive(target.label)) return Key;
+        return Stricter(asked, Run);
     }
     internal static bool InSystemInstall(string file, string system, string programFiles) {
         if (String.IsNullOrEmpty(file) || String.IsNullOrEmpty(system) || String.IsNullOrEmpty(programFiles)) return false;

@@ -57,7 +57,7 @@ export function consentPlan({ mode, goal, vision, listen, fullAuto }: DriveReque
     ...(live ? [nativeText('Runs for at most {0} minutes, including pauses.', String(driveLimits.minutes))] : []),
     nativeText(mode === 'dry' ? 'Shows one step. Clicks and types nothing.'
       : mode === 'guide' ? 'Marks up to three controls. You do the clicking.'
-        : fullAuto ? 'Full auto: types in Notepad and uses Calculator without a countdown. Every other step waits for F8.'
+        : fullAuto ? 'Full auto: ordinary steps run at once. Paying, sending, deleting, signing in, installing and unknown buttons wait for F8.'
           : mode === 'drive' ? 'Sending, paying and deleting always wait for F8.' : 'Every step waits for F8.'),
     ...(listen ? [nativeText('Windows listens for “stop” on this PC until it ends.')] : []),
     nativeText('Move the mouse to pause. Press Esc twice to stop.'),

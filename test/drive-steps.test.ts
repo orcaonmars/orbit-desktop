@@ -61,7 +61,7 @@ it('gives each step as soon as its line is complete and never a partial one', as
 it('takes at most six steps and drops everything from the first line that is not valid', async () => {
   expect(await all('click 1\n'.repeat(9))).toHaveLength(driveLimits.lines);
   vi.restoreAllMocks();
-  for (const bad of ['click 9', 'click 01', '', 'press 1 Win+R', 'type 1 "unrelated"', 'Then click 3']) {
+  for (const bad of ['click 9', 'click 01', '', 'press 1 Win+R', 'type 1 "' + 'words '.repeat(90) + '"', 'Then click 3']) {
     expect(await all('click 1\n' + bad + '\nclick 3')).toEqual([click(1)]);
     vi.restoreAllMocks();
   }
