@@ -138,12 +138,21 @@ export function helperEnvironment(): NodeJS.ProcessEnv {
 }
 
 /** Opens one program from the Start menu by its exact name. The helper refuses anything that isn't a single, allowed program. */
-export function openStartApp(name: string, signal: AbortSignal) {
-  return new Promise<void>((resolve, reject) => {
-    execFile(helperPath('OrbitDrive.exe'), ['--open-app', name], { windowsHide: true, encoding: 'utf8', maxBuffer: 1024, timeout: 15_000,
+export async function openStartApp(name: string, signal: AbortSignal) {
+  if (await startApp('--open-app', name, signal) !== '{"opened":true}') throw invalid();
+}
+
+/** Whether the Start menu has one allowed program with this exact name. Opens nothing. */
+export async function findStartApp(name: string, signal: AbortSignal) {
+  return await startApp('--find-app', name, signal) === '{"found":true}';
+}
+
+function startApp(what: '--open-app' | '--find-app', name: string, signal: AbortSignal) {
+  return new Promise<string>((resolve, reject) => {
+    execFile(helperPath('OrbitDrive.exe'), [what, name], { windowsHide: true, encoding: 'utf8', maxBuffer: 1024, timeout: 15_000,
       signal, env: helperEnvironment() }, (error, output) => {
-      if (error || output.trim() !== '{"opened":true}') reject(invalid());
-      else resolve();
+      if (error) reject(invalid());
+      else resolve(output.trim());
     });
   });
 }

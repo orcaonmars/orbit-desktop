@@ -3,10 +3,11 @@ import { runsElsewhere } from '../ollama-cloud';
 import { confirmDone, leftMark, StallCheck, stepFingerprint } from './completion';
 import type { DriveApps, DriveOverlayPoints, DriveRequest, DriveTiming, DriveView } from '../../drive-types';
 import { isLocalProvider, type Connection } from '../../shared';
-import { appAllowed, appToOpen } from './apps';
+import { appAllowed } from './apps';
+import { arrived, linkToOpen, openPlace, placesToOpen, type Opening } from './open';
 import { pictureSize } from './computer-use';
 import { answerWindow, type WindowPermission } from './question';
-import { DeafSession, openScreen, openStartApp, RefusedWindow, type Control, type Reading } from './screen';
+import { DeafSession, findStartApp, openScreen, openStartApp, RefusedWindow, type Control, type Reading } from './screen';
 import { reviewFullAuto } from './full-auto';
 import { review, reviewSemantic } from './gate';
 import { decisionFloor, stricterLevel } from './decision-review';
@@ -17,7 +18,10 @@ import { consequence } from './consequence';
 import { DriveLog, type DriveRecord } from './log';
 import { DriveTimer } from './timing';
 
-function validate(raw: unknown): DriveRequest {
+/** Said for a link in a mode that opens nothing. */
+const wrongMode = () => new Error(nativeText('Choose Drive or Dry-run to open a web page.'));
+
+function validate(raw: unknown, owner = false): DriveRequest & { link?: Opening } {
   if (raw && typeof raw === 'object') {
     const { mode, goal, vision, speakGuide, useNotes, listen, fullAuto } = raw as DriveRequest;
     const keys = Object.keys(raw);
@@ -27,8 +31,12 @@ function validate(raw: unknown): DriveRequest {
         && (fullAuto === undefined || (mode === 'drive' && fullAuto === true))
         && (speakGuide === undefined || (mode === 'guide' && typeof speakGuide === 'boolean'))
         && (listen === undefined || (mode !== 'dry' && mode !== 'guide' && typeof listen === 'boolean'))
-        && (useNotes === undefined || (mode !== 'semantic' && typeof useNotes === 'boolean')))
-      return { mode, goal: checkRequest(goal), vision, speakGuide, useNotes, listen, ...(fullAuto && { fullAuto }) };
+        && (useNotes === undefined || (mode !== 'semantic' && typeof useNotes === 'boolean'))) {
+      const link = owner && typeof goal === 'string' ? linkToOpen(goal) : undefined;
+      if (link && mode !== 'drive' && mode !== 'dry') throw wrongMode();
+      if (link?.rest) checkRequest(link.rest);
+      return { ...(link && { link }), mode, goal: link ? link.rest : checkRequest(goal), vision, speakGuide, useNotes, listen, ...(fullAuto && { fullAuto }) };
+    }
   }
   throw new Error('Choose a Drive mode and a short request.');
 }
@@ -101,7 +109,8 @@ export class DriveSession {
     private readonly guide = planGuide,
     private readonly appNotes: (exe: string) => readonly string[] = () => [],
     private readonly openApp = openStartApp,
-    private readonly consent?: DriveConsent, private readonly doneCheck = confirmDone) {}
+    private readonly consent?: DriveConsent, private readonly doneCheck = confirmDone,
+    private readonly places = { find: findStartApp, open: openPlace }) {}
 
   get available() { return this.enabled && !this.active; }
   get busy() { return Boolean(this.active); }
@@ -135,7 +144,7 @@ export class DriveSession {
   /** A start from Settings > Screen and voice control, which turns Drive on only while that page is open. */
   async run(raw: unknown, connection: Connection | undefined, readKey: KeyReader, begin: () => void) {
     if (!this.available) throw new Error('Enable Drive in Settings and finish any active session.');
-    const request = validate(raw);
+    const request = validate(raw, true);
     if (!connection?.model && request.mode !== 'semantic') throw new Error('Choose a model in Settings before starting Drive.');
     return this.start(request, connection, readKey, begin, 'settings');
   }
@@ -148,9 +157,44 @@ export class DriveSession {
     return this.start(request, connection, readKey, begin, 'task');
   }
 
-  private async start(request: DriveRequest, connection: Connection | undefined, readKey: KeyReader, begin: () => void,
+  /** What the request starts with opening, if Windows knows it. A plain "open Reports" that is no app is for the window in front. */
+  private async opening(goal: string, signal: AbortSignal): Promise<Opening | undefined> {
+    const places = placesToOpen(goal, this.apps());
+    for (const place of places)
+      if (place.what !== 'app' || place.listed || await untilStop(this.places.find(place.name, signal).catch(() => false), signal)) return place;
+    // "Launch Paint" can't mean the window. Opening it fails, and the message says what to write.
+    return places.filter(place => place.what === 'app' && place.named).at(-1);
+  }
+
+  /** The program in front, or undefined if Drive may not use it or can't tell. */
+  private async front(signal: AbortSignal) {
+    const own = new AbortController();
+    const probe = this.open(true, signal, () => own.abort(), 'any', true, this.apps);
+    try { return await untilStop(probe.identify(), AbortSignal.any([signal, own.signal])); }
+    catch { signal.throwIfAborted(); return undefined; }
+    finally { probe.close(); }
+  }
+
+  /** Waits until what was opened is in front, so that the rest of the request can't land in another window. */
+  private async arrive(opening: Opening, before: string | undefined, signal: AbortSignal) {
+    // A browser that was already there shows the old page for a moment.
+    await sleep(opening.what === 'link' ? 2500 : 800, signal);
+    let last: string | undefined;
+    for (let tries = 0; tries < 12; tries++) {
+      const found = await this.front(signal);
+      const program = found?.exe.toLowerCase().replace(/\.exe$/, '');
+      if (found && arrived(opening, found, before, program === last)) return true;
+      last = program;
+      await sleep(700, signal);
+    }
+    return false;
+  }
+
+  private async start(request: DriveRequest & { link?: Opening }, connection: Connection | undefined, readKey: KeyReader, begin: () => void,
     source: 'settings' | 'task') {
-    const { mode, goal, vision, speakGuide, useNotes, listen } = request;
+    const { link, ...asked } = request;
+    const { mode, vision, speakGuide, useNotes, listen } = request;
+    let { goal } = request;
     const controller = this.active = new AbortController();
     this.taskActive = source === 'task';
     const signal = controller.signal;
@@ -181,7 +225,7 @@ export class DriveSession {
     const steps = () => done.length ? ': ' + done.slice(-50).join('; ') + '.' : '.';
     let app = '', exe = '';
     let pointing = false;
-    let opening = '';
+    let opening: Opening | undefined;
     let asking = '';
     const interactive = live || mode === 'semantic';
     let controlId = ++this.serial;
@@ -255,13 +299,20 @@ export class DriveSession {
       begin();
       signal.throwIfAborted();
       // Only the owner's own words in Settings open an app. A task's goal is written by a model.
-      const wanted = source === 'settings' && (mode === 'drive' || mode === 'dry') ? appToOpen(goal, this.apps()) : undefined;
+      const wanted = source === 'settings' && (mode === 'drive' || mode === 'dry') ? link ?? await this.opening(goal, signal) : undefined;
       if (wanted) {
-        if (mode === 'dry') return end('finished', 'Dry-run · Open ' + wanted + ' · No input sent.');
+        if (mode === 'dry') return end('finished', 'Dry-run · Open ' + wanted.name + ' · No input sent.');
         opening = wanted;
-        await untilStop(this.openApp(wanted, signal), signal);
+        const before = wanted.rest && wanted.what === 'app' ? (await this.front(signal))?.exe.toLowerCase().replace(/\.exe$/, '') : undefined;
+        await untilStop(wanted.what === 'app' ? this.openApp(wanted.name, signal) : this.places.open(wanted), signal);
         signal.throwIfAborted();
-        return end('finished', 'Opened ' + wanted + '.');
+        done.push(nativeText('Open {0}', wanted.name));
+        if (!wanted.rest) return end('finished', 'Opened ' + wanted.name + '.');
+        goal = asked.goal = wanted.rest;
+        show('reading');
+        if (!await this.arrive(wanted, before, signal))
+          return end('stopped', nativeText('Opened {0}, but it didn’t come to the front. The rest of your request didn’t run.', wanted.name));
+        opening = undefined;
       }
       if (this.consent) {
         // Learn only which app is behind Orbit, and ask before any of its controls are read.
@@ -271,7 +322,7 @@ export class DriveSession {
         finally { probe.close(); }
         signal.throwIfAborted();
         asking = found.app;
-        if (!await untilStop(this.consent(found, request, connection, signal), signal))
+        if (!await untilStop(this.consent(found, asked, connection, signal), signal))
           return end('stopped', 'Drive wasn’t allowed to use ' + found.app + '. Nothing was read.');
         signal.throwIfAborted();
         asking = '';
@@ -472,7 +523,8 @@ export class DriveSession {
       if (stalled) return stoppedWithReceipt(patience >= 120 ? nativeText('Drive stopped. No next step or result check arrived within {0} minutes.', String(patience / 60))
         : nativeText('Drive stopped. No next step or result check arrived within {0} seconds.', String(patience)));
       if (rejected) return stoppedWithReceipt('Step rejected. Drive stopped.');
-      if (opening && !signal.aborted) return end('stopped', 'Drive couldn’t open ' + opening + '. Use its exact name from the Start menu.');
+      if (opening && !signal.aborted) return end('stopped', opening.what === 'app' ? 'Drive couldn’t open ' + opening.name + '. Use its exact name from the Start menu.'
+        : nativeText('Windows couldn’t open {0}.', opening.name));
       if (asking) return end('stopped', 'Drive didn’t start in ' + asking + '. Nothing was read.');
       if (pointing) return end('stopped', 'Guide dismissed. No input sent.');
       if (error instanceof DeafSession) return end('stopped', 'Drive didn’t start, because Windows couldn’t listen for “stop”. Check the microphone and the speech language, or turn that choice off.');

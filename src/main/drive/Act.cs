@@ -163,11 +163,12 @@ internal static partial class Drive {
         Require(!paused && GetForegroundWindow() == window && SendInput((uint)events.Length, events, 40) == events.Length);
     }
 
-    /// Opens one program from the Start menu's own list, by the exact name or program file on the person's "Only these apps" list.
-    static void OpenApp(string name) {
+    /// Opens one program from the Start menu's own list, by the exact name or program file the person wrote. Without `open` it only says whether there is one.
+    static void OpenApp(string name, bool open) {
         Require(Regex.IsMatch(name, @"^[\p{L}\p{N} _.()&+-]{1,60}\z"));
         Desktop();
         string id = StartEntry(name, StartMenu());
+        if (!open) { Emit(new { found = id != null }); return; }
         Require(id != null);
         using (Process.Start(new ProcessStartInfo("explorer.exe", "\"shell:AppsFolder\\" + id + "\"") { UseShellExecute = false })) { }
         Emit(new { opened = true });
