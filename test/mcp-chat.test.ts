@@ -80,13 +80,13 @@ describe('McpRegistry discovery and calls', () => {
     const tools = await registry.discover();
     expect(tools.map(tool => tool.tool)).toEqual(['echo', 'shout']);
     expect(tools[0]).toMatchObject({ server: 'echo', tool: 'echo' });
-    const result = await registry.call('echo', 'echo', { text: 'hello' }, tools[0].config);
+    const result = await registry.call('echo', 'echo', { text: 'hello' }, tools[0].config, { task: 'task' });
     expect(result).toEqual({ text: 'hello', isError: false });
   });
 
   it('refuses a server that is not in the settings file', async () => {
     const registry = new McpRegistry(await settings({}));
-    await expect(registry.call('missing', 'x', {})).rejects.toThrow('not in the settings file');
+    await expect(registry.call('missing', 'x', {}, undefined, { task: 'task' })).rejects.toThrow('not in the settings file');
   });
 
   it('offers no tools from a server that fails its check', async () => {

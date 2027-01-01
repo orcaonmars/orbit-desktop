@@ -537,6 +537,7 @@ function replyBusy(thread: Thread) {
 }
 function stopTask(id: string) {
   closePages(id);
+  mcp?.endTask(id);
   const thread = state.threads.find(item => item.id === id);
   if (thread?.resume) {
     const tail = thread.messages.at(-1);
@@ -568,6 +569,7 @@ async function removeChat(id: unknown) {
   const thread = findThread(id);
   if (replyBusy(thread) || thread.steps?.some(step => ['pending', 'running'].includes(step.status))) throw new Error('Resolve the pending activity before deleting this chat.');
   if (leavingChat === thread.id) leavingChat = undefined;
+  mcp?.endTask(thread.id);
   state.threads = state.threads.filter(item => item !== thread);
   // Pin cleanup to this save, not to a second deletion that may still be pending.
   const retired = unreferencedUploads(thread, state);
@@ -851,7 +853,7 @@ async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeo
     const reviewed = reviewTool(tool, input, 'ask', thread.workspace);
     if (reviewed.stopped) throw new Error(reviewed.stopped);
     if (reviewed.risks.some(risk => !step.risks?.includes(risk))) throw new Error('This call needs a new review. Request it again.');
-    const result = await registry.call(server, tool, input, config, commands.get(thread.id)?.signal);
+    const result = await registry.call(server, tool, input, config, { task: thread.id, project: thread.workspaceId }, commands.get(thread.id)?.signal);
     step.commandState = result.isError ? 'failed' : 'completed';
     return result.text || '(No output)';
   }
@@ -1615,6 +1617,8 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
       await runtime.save();
     }
   } finally {
+    // A finished or stopped task is done with its tool servers. One that waits for an answer may go on with them.
+    if (thread.finished || controller.signal.aborted) mcp?.endTask(thread.id);
     const notice = thread.id === quickActive || branch?.comparison ? undefined : threadNotice(thread, worked + Date.now() - started);
     if (notice) notices.show(notice);
     remindOnce(thread);
@@ -2281,6 +2285,8 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
       if (replyBusy(thread) || !state.threads.includes(thread)) throw new Error('Finish this step before changing the mode.');
     }
     thread.mode = mode;
+    // Tools on a server run only in Act.
+    if (mode !== 'act') mcp?.endTask(thread.id);
     // Only Start accepts a plan.
     delete thread.plan;
     delete thread.goal;
@@ -2328,6 +2334,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
       if (typeof value !== 'boolean') throw new Error('Choose on or off.');
       if (action === 'pin') thread.pinned = value;
       else thread.archived = value;
+      if (value) mcp?.endTask(thread.id);
     } else if (action === 'project') {
       thread.projectId = value === null ? undefined : findProject(value).id;
     } else throw new Error('Choose a chat action.');
