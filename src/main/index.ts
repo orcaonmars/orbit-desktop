@@ -87,6 +87,7 @@ import { acceptPicture, addPicture } from './picture-chat';
 import type { PictureRequest } from '../pictures';
 import { updateArtifactEdits } from '../artifact-edits';
 import { systemPrompt } from './system-prompt';
+import { useSystemProxy } from './system-proxy';
 import { closeSession } from './closed-session';
 import { CanvasPreviews } from './canvas-preview';
 import { diagramPage, drawingScript } from './diagram-page';
@@ -4394,6 +4395,7 @@ async function ready() {
   app.setAppUserModelId('io.orcaonmars.orbit.desktop');
   serveAssets();
   await closeSession(app, session.defaultSession);
+  if (!fixtureMode) useSystemProxy(session);
   if (!fixtureMode) {
     diagnostics = new DesktopDiagnostics(join(app.getPath('userData'), 'orbit.log'));
     crashes = new CrashReports(join(app.getPath('userData'), 'crash-report.txt'),
@@ -4602,6 +4604,7 @@ if (headless) {
     app.exit(1);
   } else {
     void app.whenReady().then(async () => {
+      useSystemProxy(session);
       const keys = new Storage(app.getPath('userData'));
       // Read-only: a headless run never rewrites the profile, even while the window has it open.
       const connections = await keys.savedConnections();
