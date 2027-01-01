@@ -36,10 +36,10 @@ describe('MCP tool names for chat', () => {
   });
 
   it('keeps at most 60 tools and shortens long descriptions', () => {
-    const many = Array.from({ length: 80 }, (_, index) => ({ server: 's', tool: 't' + index, description: 'd'.repeat(500), inputSchema: {} }));
+    const many = Array.from({ length: 80 }, (_, index) => ({ server: 's', tool: 't' + index, description: 'd'.repeat(1500), inputSchema: {} }));
     const tools = qualifyMcpTools(many);
     expect(tools).toHaveLength(60);
-    expect(tools[0].description).toHaveLength(300);
+    expect(tools[0].description).toHaveLength(1000);
   });
 
   it('replaces a schema that is not an object schema', () => {
