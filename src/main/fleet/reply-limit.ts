@@ -36,6 +36,28 @@ export function replyPrice(kind: ProviderKind, model: string, own?: Pick<PricedM
   return { input: ceiling.prompt * 1.25, output: ceiling.completion, most, ceiling };
 }
 
+/**
+ * The most tokens one picture can count as, for pictures up to 1568 pixels on the longer side. Claude stops at 4,784. Gemini goes by
+ * the shape of the picture. Some OpenAI models count eight tiles at 5,667 and 2,833 on top, and other services say nothing better.
+ */
+export const pictureTokens = (kind: ProviderKind) => kind === 'anthropic' ? 5_000 : kind === 'google' ? 20_000 : 50_000;
+
+/** The request with its pictures taken out, or nothing when it doesn't hold exactly the expected number. */
+function withoutPictures(body: ChatBody, expected: number): ChatBody | undefined {
+  let found = 0, known = true;
+  const messages = body.messages.map(message => {
+    const { content } = message;
+    if (content == null || typeof content === 'string') return message;
+    if (!Array.isArray(content)) { known = false; return message; }
+    return { ...message, content: content.map((part: { type?: unknown; text?: unknown }) => {
+      if (part?.type === 'image_url') { found++; return { type: 'image_url' }; }
+      if (part?.type !== 'text' || typeof part.text !== 'string') known = false;
+      return part;
+    }) };
+  });
+  return known && found === expected ? { ...body, messages } : undefined;
+}
+
 /** No tokenizer makes more tokens than there are bytes, and the JSON around the text covers what separates the messages. */
 const inputTokens = (body: ChatBody) => Buffer.byteLength(JSON.stringify(body)) + (body.tools?.length ? added.tools : added.plain);
 const micros = ({ input, output }: ReplyPrice, tokens: number, reply: number) => Math.ceil(tokens * input + reply * output);
@@ -44,12 +66,13 @@ const micros = ({ input, output }: ReplyPrice, tokens: number, reply: number) =>
  * Fit one request into `left` before it is sent: the most it can cost, and the fields that keep the provider to that.
  * Older messages go first when there is too much text for the known price.
  */
-export function limitReply(kind: ProviderKind, body: ChatBody, price: ReplyPrice, left: number) {
+export function limitReply(kind: ProviderKind, body: ChatBody, price: ReplyPrice, left: number, pictures = 0) {
   let { messages } = body;
-  // Images have no known size in tokens. Fleet sends none.
-  if (messages.some(({ content }) => content != null && typeof content !== 'string')) throw new SpendCapError();
-  let tokens = inputTokens(body);
-  while (tokens > longInput && messages.length > 3) {
+  // Workers send no pictures. The lead's look at a screenshot sends exactly one.
+  const plain = withoutPictures(body, pictures);
+  if (!plain) throw new SpendCapError();
+  let tokens = inputTokens(plain) + pictures * pictureTokens(kind);
+  while (!pictures && tokens > longInput && messages.length > 3) {
     messages = [...messages.slice(0, 1), ...messages.slice(3)];
     tokens = inputTokens({ ...body, messages });
   }
@@ -62,9 +85,9 @@ export function limitReply(kind: ProviderKind, body: ChatBody, price: ReplyPrice
     ...(price.ceiling ? { provider: { max_price: price.ceiling } } : {}) } };
 }
 
-/** What to hold for a request of the lead, or nothing when `free` can't buy a useful reply. `usual` is held when the reply needs less. */
-export function holdFor(price: ReplyPrice, messages: ChatBody['messages'], free: number, usual: number): number | undefined {
+/** What to hold for a request of the lead, or nothing when `free` can't buy a useful reply. `usual` is held when the reply needs less. `pictures` is what they count as. */
+export function holdFor(price: ReplyPrice, messages: ChatBody['messages'], free: number, usual: number, pictures = 0): number | undefined {
   // The request itself has a few more fields than the messages.
-  const tokens = inputTokens({ messages }) + 500;
+  const tokens = inputTokens({ messages }) + 500 + pictures;
   return tokens > longInput || micros(price, tokens, useful) > free ? undefined : Math.min(free, Math.max(usual, micros(price, tokens, roomy)));
 }

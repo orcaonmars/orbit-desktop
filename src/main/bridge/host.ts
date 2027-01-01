@@ -5,11 +5,14 @@ import { formatBudget, type AgentAsk, type FleetTask } from '../../fleet-types';
 import { createTwoFilesPatch, formatPatch } from 'diff';
 import { currentPlan, planRevision, type StreamEvent, type Thread, type ToolStep, type WorkspaceChange } from '../../shared';
 import { fleetQuestionLimit, ProtocolError, type FleetAction, type FleetStartInput, type FleetTaskView, type MessageView, type StepView, type TaskEvent, type TaskSnapshot, type TaskSummary } from './protocol';
+import type { SettingsBridge } from './settings';
 import type { BridgeFolder, DeskHost } from './server';
 import type { ChatBridge } from './chats';
+import type { ModelBridge } from './models';
 import type { SharedFleetStart } from './protocol';
-import { actOnLead, leadPhoneReview, leadPhoneView, reviewOff, type LeadBridge, type LeadPhoneReview, type LeadPhoneView } from './fleet-lead';
+import { actOnLead, leadPhoneReview, leadPhoneView, leadRefusal, reviewOff, type LeadBridge, type LeadPhoneReview, type LeadPhoneView } from './fleet-lead';
 import type { FleetFolderGrant } from '../fleet/service';
+import { leadOffer, startLeadFromPhone, type LeadPhoneOffer, type LeadStarter } from './lead-start';
 import { networkRisk } from '../shell';
 
 /** The parts of the app the phone host needs. index.ts supplies them; tests supply fakes. */
@@ -40,6 +43,10 @@ export interface HostDeps {
   fleet?: FleetBridge;
   /** The chats the owner chose to sync. */
   chats?: ChatBridge;
+  /** The models that run on this PC. */
+  models?: ModelBridge;
+  /** What the settings agent waits for. A phone can only answer it. */
+  settings?: SettingsBridge;
   name(): string;
   version(): string;
   /** True while someone types or moves the mouse on this PC. */
@@ -213,6 +220,7 @@ export class PhoneHost implements DeskHost {
   version() { return this.deps.version(); }
   inUse() { return this.deps.inUse?.() ?? false; }
   get chats() { return this.deps.chats; }
+  get models() { return this.deps.models; }
 
   /** Only tasks inside a shared folder are visible here. Chats have their own requests and their own choice. */
   private visible(id: string) {
@@ -312,6 +320,8 @@ export class PhoneHost implements DeskHost {
     }
   }
 
+  get settings() { return this.deps.settings; }
+
   hasLead() { return Boolean(this.deps.fleet?.lead); }
 
   /** The lead's run, only when its project is a folder this phone may use with Fleet. Otherwise it looks the same as no run. */
@@ -329,7 +339,10 @@ export class PhoneHost implements DeskHost {
     if (!allowed()) throw new ProtocolError('denied', reviewOff);
     let review: Awaited<ReturnType<LeadBridge['review']>>;
     // The lead's reasons can name files or Git errors. They are on the PC's own screen.
-    try { review = await lead.review(); } catch { throw new ProtocolError('denied', 'Orbit can’t prepare this review right now. Open it on the PC.'); }
+    try { review = await lead.review(); } catch {
+      if (lead.update && lead.status().run?.clash) throw new ProtocolError('denied', 'Your branch changed some of the same files. Have a worker redo them first.');
+      throw new ProtocolError('denied', 'Orbit can’t prepare this review right now. Open it on the PC.');
+    }
     if (!allowed()) throw new ProtocolError('denied', reviewOff);
     return review === 'applied' ? { applied: true } : leadPhoneReview(run.id, review, phonePatch);
   }
@@ -340,6 +353,33 @@ export class PhoneHost implements DeskHost {
     const folder = run && label(run.folder);
     if (folder === undefined) throw new ProtocolError('not-found', 'This run is no longer on the PC.');
     await actOnLead(lead, folder, input, allowed && (() => allowed() && label(run!.folder) !== undefined));
+  }
+
+  canSteerLead() { return Boolean(this.deps.fleet?.lead?.steer && this.deps.fleet.lead.retry); }
+
+  canUpdateLead() { return Boolean(this.deps.fleet?.lead?.update); }
+
+  canStartLead() { return Boolean(this.deps.fleet?.lead?.startShared); }
+
+  canLookLead() { return this.canStartLead() && Boolean(this.deps.fleet?.lead?.looks); }
+
+  /** The shared projects a goal can start in, with the models the owner chose for each on the PC. */
+  async leadProjects(folders: BridgeFolder[]): Promise<LeadPhoneOffer> {
+    try { return await leadOffer(this.starter(), folders); } catch (error) { throw leadRefusal(error, 'Check the last run on the PC.'); }
+  }
+
+  async startLead(input: Parameters<typeof startLeadFromPhone>[1], grant: FleetFolderGrant, label: (path: string) => string | undefined): Promise<{ run: string }> {
+    const starter = this.starter();
+    try {
+      await startLeadFromPhone(starter, input, grant, path => label(path) !== undefined);
+      return { run: starter.status().run!.id };
+    } catch (error) { throw leadRefusal(error, 'Start this goal on the PC.'); }
+  }
+
+  private starter(): LeadStarter {
+    const lead = this.lead();
+    if (!lead.startShared || !lead.closing) throw new ProtocolError('unsupported', 'Update Orbit on the PC to start a goal from your phone.');
+    return lead as LeadStarter;
   }
 
   private lead() {

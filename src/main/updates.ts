@@ -8,7 +8,7 @@ import { publicUpdateKey, updateManifest } from './update-manifest.mjs';
 export const updateInterval = 4 * 60 * 60_000;
 type Installer = { file: string; sha512: string; size: number };
 type Feed = Pick<AppUpdater, 'autoDownload' | 'allowDowngrade' | 'allowPrerelease' | 'autoInstallOnAppQuit'
-  | 'disableDifferentialDownload' | 'disableWebInstaller' | 'logger' | 'setFeedURL'
+  | 'requestHeaders' | 'disableDifferentialDownload' | 'disableWebInstaller' | 'logger' | 'setFeedURL'
   | 'checkForUpdates' | 'downloadUpdate' | 'quitAndInstall'>;
 
 export async function installedBuild(packaged: boolean, platform: string, executable: string,
@@ -55,14 +55,19 @@ async function intact(update: Installer) {
   } catch { return false; }
 }
 
-/** Schedule just one lookup/download at a time. No prompts or installs on ordinary exit. */
-export function watchUpdates(feed: Feed, changed: (ready: boolean) => void, pin = publicUpdateKey) {
+/**
+ * Schedule just one lookup/download at a time. No prompts or installs on ordinary exit.
+ * `unverified` hears once about each newer release this copy can't check, for example after the signing key changed.
+ */
+export function watchUpdates(feed: Feed, changed: (ready: boolean) => void, pin = publicUpdateKey, unverified: () => void = () => {}) {
   feed.logger = null;
   feed.allowDowngrade = false;
   feed.allowPrerelease = false;
   feed.autoInstallOnAppQuit = false;
   feed.disableDifferentialDownload = true;
   feed.disableWebInstaller = true;
+  // The updater makes up a number for each installation and sends it with every check. Send the same one for everybody.
+  feed.requestHeaders = { 'x-user-staging-id': '00000000-0000-0000-0000-000000000000' };
   // Start the background transfer ourselves, after validating the only allowed asset.
   feed.autoDownload = false;
   feed.setFeedURL({ provider: 'github', owner: 'orcaonmars', repo: 'orbit-desktop' });
@@ -72,6 +77,7 @@ export function watchUpdates(feed: Feed, changed: (ready: boolean) => void, pin 
   let restarting = false;
   let stopped = false;
   let cancel: (() => void) | undefined;
+  let told: string | undefined;
   async function check() {
     if (checking || stopped || ready) return;
     checking = true;
@@ -79,7 +85,14 @@ export function watchUpdates(feed: Feed, changed: (ready: boolean) => void, pin 
       const result = await feed.checkForUpdates();
       if (stopped || !result?.isUpdateAvailable) return;
       const expected = installer(result.updateInfo, pin);
-      if (!expected) return;
+      if (!expected) {
+        const { version } = result.updateInfo;
+        if (/^\d+\.\d+\.\d+$/.test(version) && told !== version) {
+          told = version;
+          unverified();
+        }
+        return;
+      }
       cancel = () => result.cancellationToken?.cancel();
       const [file] = await feed.downloadUpdate(result.cancellationToken);
       if (stopped || !file || basename(file) !== expected.name) return;
@@ -169,7 +182,18 @@ export async function askAboutUpdates(state: { checkUpdates?: boolean; firstRun:
   await save(answer === 1);
 }
 
+/** The feed chooses nothing here: the text and the address are Orbit's own. */
+async function offerReleases() {
+  const [{ dialog }, { nativeText }, { openReleasesPage }] = await Promise.all([import('electron'), import('./native-text'), import('./open-external')]);
+  const { response } = await dialog.showMessageBox({
+    type: 'info', title: 'Orbit', message: nativeText('A new version is on GitHub'),
+    detail: nativeText('Orbit couldn’t check that this update is genuine, so it downloaded nothing. You can get the new version from the Releases page.'),
+    buttons: [nativeText('Not now'), nativeText('Open Releases')], defaultId: 0, cancelId: 0, noLink: true,
+  });
+  if (response === 1) await openReleasesPage();
+}
+
 export async function installedUpdater(changed: (ready: boolean) => void) {
   const { NsisUpdater } = await import('electron-updater/out/NsisUpdater.js');
-  return watchUpdates(new NsisUpdater(), changed);
+  return watchUpdates(new NsisUpdater(), changed, undefined, () => void offerReleases().catch(() => undefined));
 }

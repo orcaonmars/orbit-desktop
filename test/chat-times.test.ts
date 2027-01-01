@@ -1,11 +1,23 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chatTime, chatTimes } from '../src/ui/chat-times';
 import { decodeHistory, defaultData } from '../src/main/history-codec';
 
 const now = new Date(2026, 11, 16, 21, 30).getTime();
 const hour = 3_600_000;
 
+beforeEach(() => vi.stubGlobal('navigator', { language: 'en-GB' }));
+afterEach(() => vi.unstubAllGlobals());
+
 describe('chat times', () => {
+  it('writes English dates the way this PC does, and American where the system language is not English', () => {
+    const old = new Date(2026, 2, 3, 9, 5).getTime();
+    const read = (language: string) => { vi.stubGlobal('navigator', { language }); return chatTime(old, now).replace(/\s/g, ' '); };
+    expect(read('en-US')).toBe('Mar 3, 2026, 9:05 AM');
+    expect(read('en-GB')).toBe('3 Mar 2026, 09:05');
+    expect(read('de-DE')).toBe('Mar 3, 2026, 9:05 AM');
+    expect(read('en-@')).toBe('Mar 3, 2026, 9:05 AM');
+  });
+
   it('reads as today, yesterday, a weekday or a full date', () => {
     expect(chatTime(now - hour, now)).toBe('Today 20:30');
     expect(chatTime(now - 24 * hour, now)).toBe('Yesterday 21:30');

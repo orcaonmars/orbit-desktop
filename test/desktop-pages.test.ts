@@ -103,6 +103,11 @@ it('links the phone settings and keeps the verification commands in the fact she
   for (const path of ['Never auto sleeping apps', 'Orbit > Battery > Unrestricted', 'Permissions > Background autostart', 'Orbit > No restrictions']) {
     expect(faq).toContain(path);
   }
+  // A warning must lead to a check, never to switching protection off.
+  const flagged = faq.split('**Antivirus or SmartScreen flagged Orbit. Is it safe?**')[1]?.split('\n**Do I need')[0];
+  for (const words of ['SHA256SUMS.txt', 'Get-FileHash <file>', 'gh attestation verify <file> -R orcaonmars/orbit-desktop', "don't turn it off"]) {
+    expect(flagged).toContain(words);
+  }
   const facts = text('docs/launch/FACTS.md');
   for (const command of ['Get-FileHash <file>', 'sha256sum <file>', 'gh attestation verify <file> -R orcaonmars/orbit-desktop']) {
     expect(facts).toContain(command);
