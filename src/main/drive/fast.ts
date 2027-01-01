@@ -90,7 +90,7 @@ export function fastAction(goal: string, reading: Reading, completed: readonly A
   }
   // Names of visible controls come first: “press Delete” with a Delete button means the button.
   if (!action) {
-    const chord = chordOf(/^(?:press|use) (.+)$/i.exec(plain)?.[1]);
+    const chord = chordOf(/^(?:press|use)(?: the)?(?: shortcut)? (.+)$/i.exec(plain)?.[1]);
     if (chord) action = { op: 'keys', chord };
   }
   if (!action) return undefined;

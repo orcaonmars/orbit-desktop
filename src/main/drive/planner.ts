@@ -113,10 +113,10 @@ export function checkGoal(value: unknown, most = 240): string {
   return value;
 }
 
-/** The owner's own request. It has room for a long text and may name a key such as F5. */
+/** The owner's own request. It has room for a long text and may name a shortcut or a key such as F5. */
 export function checkRequest(value: unknown): string {
   if (typeof value !== 'string' || value.length > driveLimits.goal) throw refused();
-  checkGoal(value.replace(/(?<![\p{L}\p{N}])F(?:[1-9]|1[0-2])(?![\p{L}\p{N}])/gu, 'F'), driveLimits.goal);
+  checkGoal(value.replace(/(?<![\p{L}\p{N}])F(?:[1-9]|1[0-2])(?![\p{L}\p{N}])/gu, 'F').replace(/\bshortcut\b/gi, 'key'), driveLimits.goal);
   return value;
 }
 

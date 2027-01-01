@@ -50,6 +50,9 @@ it('understands how people and models write a combination', () => {
 
 it('lets a request name a function key without allowing other mixed letters and digits', () => {
   expect(checkRequest('Press F5 to refresh')).toBe('Press F5 to refresh');
+  expect(checkRequest('Use the shortcut Ctrl+B')).toBe('Use the shortcut Ctrl+B');
+  expect(fastAction('Use the shortcut Ctrl+B', reading, [])).toEqual({ op: 'keys', chord: 'Ctrl+B' });
+  expect(() => checkRequest('Run the shortcut Ctrl+B')).toThrow();
   for (const bad of ['Press F13', 'Type F5a', 'Code AF5', 'Use x2', 'Run F5']) expect(() => checkRequest(bad), bad).toThrow();
   expect(() => checkGoal('Press F5')).toThrow();
 });
