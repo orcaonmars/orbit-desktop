@@ -181,9 +181,13 @@ and doesn't need Fleet access. A phone can only answer. No request asks for a ch
   "models": [{ "id": "m1", "name": "Writing", "model": "gpt-5.5", "here": false, "paid": true }, { "id": "m2", "name": "Reader", "model": "reader-7b", "here": true, "paid": false }] } }
 ```
 
-There are 1 to 6 `changes`. A value is true or false, a number, a text, a model id, a list of model ids in order, or null for off.
+There are 1 to 11 `changes`. A value is true or false, a number, a text, a model id, a list of model ids in order, or null for off.
 `models` names the saved models in the values, never with a key or an address. `here` means the model runs on the PC, and `paid`
 that it can cost money. An id without a model was removed. `risk` is `low`, `medium` or `high`. A proposal is open for ten minutes.
+
+`relay` can come with `relayAuto` (switches without asking), `relayDailyUsd` (US dollars per day after such a switch, null for no paid models),
+`relayPcOnly`, `relayCarry` (`light`, `balanced` or `full`) and `relayCache`. When `relayAuto` is true before and after, only the order or
+how much of a chat goes along changes, and the PC will switch without asking. Don't say then that it asks before each switch.
 
 Show every setting with both values. If a setting, a value or a model is unknown or missing, offer only a no: the PC leaves out
 what it may not send. The PC also refuses a yes to turning on Full autonomy, and a high-risk yes without `confirmRisk: true`.
