@@ -79,6 +79,7 @@ Error codes: `bad-request`, `not-found`, `denied`, `busy`, `rate-limited`, `unsu
 | `chats.follow`, `chats.unfollow` | | The chats the owner chose, then an event when they change. See [Syncing chosen chats](#syncing-chosen-chats) |
 | `chats.get` | `chat` | One chosen chat |
 | `chats.put` | `chat`, `base?`, `title`, `messages` | The new revision, or a conflict |
+| `settings.proposal.get`, `settings.proposal.decide` | | See [Answering a settings change](#answering-a-settings-change) |
 | `tasks.list` | | `[TaskSummary]`, newest first, only tasks in shared folders |
 | `task.start` | `folder`, `prompt` (at most 64,000 chars) | `{ task: TaskSummary, seq: 0 }`; starts in Plan mode and subscribes |
 | `task.get` | `task` | `{ task: TaskSnapshot, seq }`; subscribes |
@@ -162,6 +163,33 @@ StepView     { id, kind, status, title, command?, risks?, diff?, diffTruncated?,
 Pending reviews share a single decision on the desktop and phone. The first answer wins. Risky commands require a second confirmation with `confirmRisk: true`. A rejection can include a note. External tools require desktop review when set to Ask because the phone view omits their arguments. Explicit Allow and Deny rules run before a review is created.
 
 The phone only sees tasks whose folder is inside a folder on the allowlist, and can only start tasks there. Temporary chats are never visible, and other chats only as described in [Syncing chosen chats](#syncing-chosen-chats).
+
+### Answering a settings change
+
+`settingsApprovals: true` in `hello` means that the owner lets paired phones answer the PC's settings agent. It is off by default
+and doesn't need Fleet access. A phone can only answer. No request asks for a change or edits one.
+
+| Request | Fields | Result |
+| --- | --- | --- |
+| `settings.proposal.get` | none | `{ proposal? }`. No `proposal` means nothing waits. |
+| `settings.proposal.decide` | `proposal` (id), `approve` (true or false), `confirmRisk?` | `{}` |
+
+```json
+{ "proposal": { "id": "5d0c…", "risk": "high", "why": "You asked for a backup model",
+  "changes": [{ "setting": "relay", "before": null, "after": ["m1", "m2"] }],
+  "models": [{ "id": "m1", "name": "Writing", "model": "gpt-5.5", "here": false, "paid": true }, { "id": "m2", "name": "Reader", "model": "reader-7b", "here": true, "paid": false }] } }
+```
+
+There are 1 to 6 `changes`. A value is true or false, a number, a text, a model id, a list of model ids in order, or null for off.
+`models` names the saved models in the values, never with a key or an address. `here` means the model runs on the PC, and `paid`
+that it can cost money. An id without a model was removed. `risk` is `low`, `medium` or `high`. A proposal is open for ten minutes.
+
+Show every setting with both values. If a setting, a value or a model is unknown or missing, offer only a no: the PC leaves out
+what it may not send. The PC also refuses a yes to turning on Full autonomy, and a high-risk yes without `confirmRisk: true`.
+
+`id` names the proposal together with everything shown, so it changes when one of its models changes. The PC returns `denied`
+when the id is no longer current, when a setting changed, or when the owner turned this off. Nothing changed then. After a lost
+connection or `failed`, read the proposal again and never repeat the answer by yourself.
 
 ## Security limits
 
@@ -431,5 +459,35 @@ instead of applied. Older PCs never send it. A phone can't start or approve an u
 `detail` then has the repository or the address. A phone can't publish: there is no request or action for it.
 
 After a disconnect, read the run again. Never resend an action automatically. Local paths and worker notes
-stay on the PC, and so do changes while `canReview` is missing. A phone can't start a run, approve a
+stay on the PC, and so do changes while `canReview` is missing. A phone can't approve a
 sensitive edit or turn on Full autonomy.
+
+### Starting a Fleet goal
+
+`fleetLeadStart: true` in `hello` means a phone can start a goal. Both requests need Fleet access.
+
+| Request | Fields | Result |
+|---|---|---|
+| `fleet.lead.projects` | none | `{ projects, busy?, last?, capUsd: { min, max }, goalLength }` |
+| `fleet.lead.start` | `folder` and `folderName` (as in `projects`), `goal`, `choice`, `capUsd`, `clear?` | `{ run }`, the id of the new run |
+
+`projects` lists the folders shared with `fleet: true`. The one the lead worked in last comes first. Each has
+`folder` (id) and `name`. `use` holds the models the owner last chose for it on the PC: `lead`, `workers` (each with
+`provider`, `model`, `effort?` and `local?`), `preset` (`cheapest`, `balanced` or `best`), `localFirst?` and `paid`. `paid` is
+true when a provider can charge for any of them. `choice` names exactly these models. A project without `use`
+can't start from a phone yet: say that its first goal starts on the PC.
+
+`busy: true` means that a run is under way. `last` is a finished run that the new goal would replace. It has
+`phase`, `branch?` (this branch stays) and `copies`: work that never joined the result and would be deleted.
+Each copy has `task`, `name`, and `files` (up to 20 paths) with `count`. Without `files`, the copy could not be read. Show this
+list, and send its `clear` only after the owner agreed to it. A `last` without `clear` can only be cleared on the PC.
+
+Show the project, the models and the cap before sending `fleet.lead.start`. The PC joins the lines of a goal into
+one, and refuses a goal longer than `goalLength` or with something that looks like a key. It returns `denied`
+when the models, the last run or the folder changed: read `projects` again. Asking the models for a plan can cost
+money, within the cap. Then follow the run with `fleet.lead.get`. Its plan always waits for `approve`, also
+when Full autonomy is on for runs started on the PC. After a lost connection, read the run before sending a goal again.
+
+```json
+{ "id": 15, "type": "fleet.lead.start", "folder": "project", "folderName": "Project", "goal": "Add a total to the receipt", "choice": "9c1e", "capUsd": 2 }
+```

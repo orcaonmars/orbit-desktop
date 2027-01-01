@@ -29,7 +29,7 @@ it('opens the package list as a dialog', () => {
   expect(html).toContain('role="dialog"');
   expect(html).toContain('Open source licenses');
   expect(html).toContain('katex 0.19.1');
-  expect(html).toContain('Apache License 2.0');
+  expect(html).toContain('GNU Affero General Public License 3.0 (AGPL-3.0)');
 });
 
 it('starts closed, as a button', () => {

@@ -176,3 +176,7 @@ Apache-2.0, and Orbit uses it under Apache-2.0.
 | `vega-view@6.2.3` | BSD-3-Clause |
 | `vega-view-transforms@5.2.4` | BSD-3-Clause |
 | `vega-wordcloud@5.1.5` | BSD-3-Clause |
+
+Orbit Desktop was released under Apache-2.0 before it moved to AGPL-3.0. Changes from other people that were merged before then
+came in under Apache-2.0, and that license still applies to them: pull requests #209 by TariQMah, #252 and #423 by Aaryanvyas,
+and #254 by shiwng. The full text is in `licenses/orbit-contributions/LICENSE` in the app and `third-party/licenses/apache-2.0.txt` in the source.
