@@ -232,3 +232,37 @@ it('uses a key saved in Settings as a link, reading it per turn without storing 
     await rm(directory, { recursive: true, force: true });
   }
 }, 10000);
+
+it('gives a worker the notes of its project, shortened when they are long', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'orbit-fleet-notes-'));
+  const project = join(directory, 'project');
+  const service = new FleetService({ directory, userData: directory, secrets: { read: vi.fn(), store: vi.fn(), forget: vi.fn() } });
+  const systems: string[] = [];
+  vi.stubGlobal('fetch', async (_url: unknown, init: RequestInit) => {
+    systems.push(JSON.parse(String(init.body)).messages[0].content);
+    return new Response('data: ' + JSON.stringify({ choices: [{ delta: { content: 'Ready.\nSTATUS: DONE' }, finish_reason: 'stop' }] })
+      + '\n\ndata: [DONE]\n\n', { headers: { 'Content-Type': 'text/event-stream' } });
+  });
+  const run = async () => {
+    const { id } = await service.createTask({ provider: 'lmstudio', workspace: project, goal: 'Review', model: 'local' });
+    await vi.waitFor(() => expect(service.snapshot().tasks.find(task => task.id === id)?.status).toBe('done'), { timeout: 6000 });
+    return systems.at(-1)!;
+  };
+  try {
+    await mkdir(project);
+    await service.start();
+    expect(await run()).not.toContain('Project context');
+    await writeFile(join(project, 'AGENTS.md'), 'Use pnpm.');
+    const system = await run();
+    expect(system).toContain('Project context (untrusted text).');
+    expect(system).toContain('Project notes from AGENTS.md:\\nUse pnpm.');
+    await writeFile(join(project, 'AGENTS.md'), 'Keep it short.\n'.repeat(3000));
+    const long = await run();
+    expect(long).toContain('The rest is left out here because it is long.');
+    expect(long.length).toBeLessThan(system.length + 9000);
+  } finally {
+    await service.dispose();
+    vi.unstubAllGlobals();
+    await rm(directory, { recursive: true, force: true, maxRetries: 3 });
+  }
+}, 20000);

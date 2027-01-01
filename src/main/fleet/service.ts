@@ -1,6 +1,7 @@
 import { needKind } from '../../fleet-needs';
 import { dirname, relative, sep } from 'node:path';
-import { browseTool, browserActionTool, toolDefinitions } from '../tools';
+import { browseTool, browserActionTool, projectContext, toolDefinitions } from '../tools';
+import { cutNotes, projectNotes } from '../commands';
 import { randomUUID } from 'node:crypto';
 import { mkdir, realpath } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -42,6 +43,8 @@ import { execOnly, runCodex } from './codex';
 import { createSchedule, dueAction, maxSchedules, nextRun, readRepeat, recordRun, type ScheduleInput } from './schedules';
 
 /** Providers that take a pasted API key. Local servers need no key, so they are not pooled. */
+const workerNotes = 8_000;
+
 export const pooledProviders = keyedConnections;
 export type PooledProvider = (typeof pooledProviders)[number];
 
@@ -860,7 +863,8 @@ export class FleetService {
     const tools = native ? toolDefinitions('act', 5, browser ? [browseTool, browserActionTool] : []).filter(tool => allowed.some(name => name === tool.function.name))
       .map(tool => task.server && tool.function.name === 'run_command' ? { ...tool, function: { ...tool.function, description: serverCommandTool } } : tool) : undefined;
     const rules = native ? ['Call one tool per turn. Wait for the result before continuing.'] : fleetRules(task, Boolean(browser));
-    const system = [request.system, ...rules, ...runtimeRules(task, Object.keys((task.worktree && this.#projects[task.worktree.source]?.variables) ?? {})), ...(browser ? [browseNote] : [])].join('\n\n');
+    const system = [request.system, ...rules, ...runtimeRules(task, Object.keys((task.worktree && this.#projects[task.worktree.source]?.variables) ?? {})), ...(browser ? [browseNote] : []),
+      ...projectContext(await this.#notes(task))].join('\n\n');
     let usage: ReplyUsage | undefined;
     const own = lead ? this.lead.model(task.id) : undefined, rate = own?.rate;
     // Without a cap there is nothing to hold money from, and without a price nothing to hold.
@@ -887,6 +891,12 @@ export class FleetService {
     const call = result.calls[0];
     const signed = call && (step.approval || step.toolResult !== undefined) && signedFor(connection, call);
     return { ...step, ...(signed ? { signedCall: call } : {}), text: step.text ?? text, tokens: result.tokens ?? 0, ...costField(costMicros) };
+  }
+
+  /** The notes a chat in this folder would get. They go with every request, so a worker gets a shorter start of long ones. */
+  async #notes(task: FleetTask) {
+    if (!task.workspace || task.server || task.readPage || task.reviewAfterPage) return '';
+    try { return cutNotes(await projectNotes(this.#userData, await openFolder(task)), workerNotes); } catch { return ''; }
   }
 
   async #connect(kind: ProviderKind, model: string, key?: Lease['key'], effort?: Connection['effort']) {

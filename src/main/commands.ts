@@ -83,6 +83,13 @@ async function repositoryFolders(scope: Workspace) {
   return [];
 }
 
+/** The start of a long file, up to a whole line, and a note that there is more. */
+export function cutNotes(text: string, limit: number) {
+  if (text.length <= limit) return text;
+  const start = text.slice(0, limit), line = start.lastIndexOf('\n');
+  return start.slice(0, line > limit / 2 ? line : limit).trimEnd() + '\n[The rest is left out here because it is long. Read the file itself when you need it.]';
+}
+
 export async function discoverRules(dataFolder: string, scope?: Workspace, files: string[] = []) {
   const rules: { name: string; id: string; paths: string[]; body: string; base: string }[] = [];
   const add = (name: string, base: string, text?: string) => {
@@ -90,16 +97,16 @@ export async function discoverRules(dataFolder: string, scope?: Workspace, files
     const parsed = ruleText(text);
     if (!parsed.body || parsed.paths.length > 24 || parsed.paths.some(pattern => pattern.length > 256)) return;
     const id = createHash('sha256').update(JSON.stringify([base, name])).digest('hex');
-    rules.push({ name, base, id, ...parsed });
+    rules.push({ name, base, id, paths: parsed.paths, body: cutNotes(parsed.body, noteLimit) });
   };
-  try { add('Personal notes', scope?.directory ?? dataFolder, await (await Workspace.open(dataFolder)).text('ORBIT.md', noteLimit)); }
+  try { add('Personal notes', scope?.directory ?? dataFolder, await (await Workspace.open(dataFolder)).text('ORBIT.md')); }
   catch { /* Optional. */ }
   if (!scope) return rules;
   await scope.resolve('.');
   const load = async (reader: Workspace, folder = '') => {
     const base = path.join(reader.directory, folder);
     const entries = await Promise.all(projectNoteFiles.map(async name => {
-      try { return await reader.text(path.join(folder, name), noteLimit); }
+      try { return await reader.text(path.join(folder, name)); }
       catch { return undefined; }
     }));
     entries.forEach((text, index) => add(path.relative(scope.directory, path.join(base, projectNoteFiles[index])).replace(/\\/g, '/'), base, text));
