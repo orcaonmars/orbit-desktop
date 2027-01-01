@@ -46,6 +46,7 @@ export const chinese = new Map<string, string>([
   ['Sends the names of its controls and a picture of the window to {0}.', '会将其控件名称和窗口图片发送到 {0}。'],
   ['Reads the names of its controls on this PC. No model is used.', '在这台电脑上读取其控件名称，不使用模型。'],
   ['Runs for at most {0} minutes, including pauses.', '最多运行 {0} 分钟，含暂停时间。'],
+  ['Drive stopped. No next step or result check arrived within {0} minutes.', '等待下一步或结果确认已超过 {0} 分钟，Drive 已停止。'],
   ['Drive stopped. No next step or result check arrived within {0} seconds.', '等待下一步或结果确认已超过 {0} 秒，Drive 已停止。'],
   ['Drive stopped at the {0}-minute limit.', '已达到 {0} 分钟的时限，Drive 已停止。'],
   ['Drive stopped at the {0}-step limit.', '已达到 {0} 步的上限，Drive 已停止。'],

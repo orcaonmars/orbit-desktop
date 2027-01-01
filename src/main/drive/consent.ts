@@ -1,4 +1,4 @@
-import type { DriveGrant, DriveRequest } from '../../drive-types';
+import type { DriveGrant, DriveRequest, DriveScope } from '../../drive-types';
 import { nativeText } from '../native-text';
 import { driveLimits } from './planner';
 
@@ -10,7 +10,15 @@ const name = /^[\p{L}\p{N} _.()&+-]{1,60}$/u;
 type App = { app: string; exe: string };
 const program = (exe: string) => exe.toLowerCase();
 
-/** Grants that still count. One that ends later than two hours from now was made under another clock, so it no longer counts. */
+export const scopeOf = ({ mode, vision, fullAuto }: DriveRequest, recipient: string): DriveScope =>
+  ({ to: mode === 'semantic' ? '' : recipient, picture: mode !== 'semantic' && vision, acts: mode !== 'dry' && mode !== 'guide', full: fullAuto === true });
+
+function savedScope(value: unknown): DriveScope | undefined {
+  const { to, picture, acts, full } = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  return typeof to === 'string' && to.length <= 1000 && typeof picture === 'boolean' && typeof acts === 'boolean' && typeof full === 'boolean' ? { to, picture, acts, full } : undefined;
+}
+
+/** Grants that still count. One without a scope is from an older version, so Orbit asks again. One that ends later than two hours from now was made under another clock, so it no longer counts. */
 export function liveGrants(value: unknown, now = Date.now()): DriveGrant[] {
   if (!Array.isArray(value)) return [];
   const list: DriveGrant[] = [];
@@ -19,7 +27,8 @@ export function liveGrants(value: unknown, now = Date.now()): DriveGrant[] {
     const { app, exe, until } = item as Record<string, unknown>;
     if (typeof app !== 'string' || !name.test(app) || typeof exe !== 'string' || !name.test(exe) || !/\.exe$/i.test(exe)) continue;
     if (typeof until !== 'number' || !Number.isFinite(until) || until <= now || until > now + grantMs) continue;
-    if (!list.some(other => program(other.exe) === program(exe))) list.push({ app, exe, until });
+    const scope = savedScope((item as Record<string, unknown>).scope);
+    if (scope && !list.some(other => program(other.exe) === program(exe))) list.push({ app, exe, until, scope });
   }
   return list.slice(-most);
 }
@@ -28,13 +37,14 @@ export function withoutGrant(list: unknown, exe: string, now = Date.now()) {
   return liveGrants(list, now).filter(item => program(item.exe) !== program(exe));
 }
 
-export function withGrant(list: unknown, { app, exe }: App, now = Date.now()) {
-  return liveGrants([...withoutGrant(list, exe, now), { app, exe, until: now + grantMs }], now);
+export function withGrant(list: unknown, { app, exe }: App, scope: DriveScope, now = Date.now()) {
+  return liveGrants([...withoutGrant(list, exe, now), { app, exe, until: now + grantMs, scope }], now);
 }
 
-/** Matched by program file. The name an app shows is only for the owner to read. */
-export function granted(list: unknown, { exe }: App, now = Date.now()) {
-  return liveGrants(list, now).some(item => program(item.exe) === program(exe));
+/** Matched by program file, and only for a run that does no more than the owner read. The name an app shows is only for the owner to read. */
+export function granted(list: unknown, { exe }: App, asked: DriveScope, now = Date.now()) {
+  return liveGrants(list, now).some(({ exe: known, scope }) => program(known) === program(exe) && (!asked.to || asked.to === scope.to)
+    && (['picture', 'acts', 'full'] as const).every(part => scope[part] || !asked[part]));
 }
 
 /** What the owner agrees to, in at most six lines. Written from Orbit's own rules, never by a model. */

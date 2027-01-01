@@ -60,7 +60,7 @@ import { setFrameAccent } from './drive/frame';
 import { DriveLauncher, launcherOptions } from './drive/launcher';
 import { driveApps } from './drive/apps';
 import type { DriveRequest } from '../drive-types';
-import { consentPlan, granted, liveGrants, withGrant, withoutGrant } from './drive/consent';
+import { consentPlan, granted, liveGrants, scopeOf, withGrant, withoutGrant } from './drive/consent';
 import { driveDrafts } from './drive/drafts';
 import { driveDemo } from './drive/demo';
 import { driveSetup } from './drive/setup';
@@ -314,19 +314,19 @@ const talk = new PushToTalk();
 const driveRecords = new DriveRecords();
 /** "Let Orbit use Excel?", asked by the main process so no page can answer it. */
 async function allowDrive(app: { app: string; exe: string }, request: DriveRequest, connection: Connection | undefined, signal: AbortSignal) {
-  if (granted(state.driveGrants, app)) return true;
+  const recipient = connection ? connection.model + ' · ' + recipientOf(connection) : '', scope = scopeOf(request, recipient);
+  if (granted(state.driveGrants, app, scope)) return true;
   const owner = window;
   if (!owner || owner.isDestroyed()) return false;
   if (owner.isMinimized()) owner.restore();
   owner.focus();
-  const recipient = connection ? connection.model + ' · ' + recipientOf(connection) : '';
   const { response } = await dialog.showMessageBox(owner, {
     type: 'question', title: 'Orbit Drive', message: nativeText('Let Orbit use {0}?', app.app),
     detail: consentPlan(request, app.app, recipient).join('\n'),
     buttons: [nativeText('Allow for 2 hours'), nativeText('Allow once'), nativeText('Cancel')], defaultId: 2, cancelId: 2, noLink: true, signal,
   });
   if (signal.aborted || (response !== 0 && response !== 1)) return false;
-  if (response === 0) { state.driveGrants = withGrant(state.driveGrants, app); await persist(); }
+  if (response === 0) { state.driveGrants = withGrant(state.driveGrants, app, scope); await persist(); }
   if (owner.isDestroyed()) return false;
   // Back to the app behind Orbit. Drive stops if another one is there now.
   owner.minimize();
