@@ -1,7 +1,8 @@
 import * as en from './locales/en';
 import { localizedUploadReview, message as uiText, startLocale, subscribeLocale, translatedChatExportIssue, translatedIssue, translatedWatch } from './locale';
 import { rich } from './text';
-import { afterRelayEdit } from '../relay';
+import { afterRelayEdit } from '../relay-edit';
+import type { RelayReceipt } from '../relay';
 import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { isLocalProvider, currentPlan, defaultAccent, planRevision, uploadAccept, uploadSizeMB, type Attachment, type Accent, type PhoneHealth, type AppData, type Connection, type Mode, type StreamEvent, type Thread, type ToolStep } from '../shared';
@@ -149,6 +150,7 @@ const PhotoBatches = lazy(() => import('./photo-batch-review'));
 const ScreenshotPresets = lazy(() => import('./screenshot-review').then(({ ScreenshotPresets }) => ({ default: ScreenshotPresets })));
 const ScreenshotReview = lazy(() => import('./screenshot-review').then(({ ScreenshotReview }) => ({ default: ScreenshotReview })));
 const RelayDialog = lazy(() => import('./relay-review'));
+const RelayNote = lazy(() => import('./relay-note').then(note => ({ default: note.RelayNote })));
 const Pictures = lazy(() => import('./pictures'));
 const Canvas = lazy(() => import('./canvas').then(({ Canvas }) => ({ default: Canvas })));
 const FindBar = lazy(() => import('./find-bar'));
@@ -223,6 +225,7 @@ function App() {
   }, [active, view, relayReview]);
   useEffect(() => { if (!pendingAction) setWatch(undefined); }, [pendingAction]);
   const [waitingForModel, setWaitingForModel] = useState(false);
+  const [relayed, setRelayed] = useState<RelayReceipt>();
   const [streamText, setStreamText] = useState('');
   const [streamThinking, setStreamThinking] = useState('');
   const [outgoing, setOutgoing] = useState('');
@@ -557,6 +560,7 @@ function App() {
   }
   const panelOpen = Boolean(files || preview || diffOpen);
   // The question at start is a native dialog, so its answer reaches Settings from the main process.
+  useEffect(() => window.orbit.onSettingsAgent(settings => setData(previous => ({ ...previous, ...settings }))), []);
   useEffect(() => window.orbit.onCheckUpdates(value => setData(previous => ({ ...previous, checkUpdates: value }))), []);
 
   useEffect(() => {
@@ -612,6 +616,7 @@ function App() {
       if (event.watch) { stream.current.watch = event.watch; setWatch(event.watch); }
       if (event.waiting === undefined) stream.current.heard = Date.now();
       if (event.photoProgress || event.done) setPhotoProgress(event.photoProgress);
+      if (event.relay || event.done) setRelayed(event.relay);
       if (event.waiting !== undefined || event.done) setWaitingForModel(event.waiting === true);
       if (event.task) { const changed = event.task; setData(previous => ({ ...previous, threads: previous.threads.map(item => item.id === event.threadId ? { ...item, ...changed } : item) })); return; }
       if (event.delivered) {
@@ -2141,8 +2146,8 @@ function App() {
                       <ReplyWatch message={message} provider={connection?.name} settings={data.continuity ?? defaultContinuity}
                         retryAt={thread?.resume?.messageId === message.id ? thread.resume.retryAt : undefined}/>
                       {message.relay?.map((receipt, index) => <p className="muted relay-receipt" key={index}>
-                        {rich(en.relay_from_to, <bdi>{receipt.from}</bdi>, <bdi>{receipt.to}</bdi>)} · <bdi>{receipt.model}</bdi> · <bdi>{receipt.host}</bdi><br/>{uiText(message.photoBatch ? en.relay_tokens_notes : en.relay_tokens_history, receipt.carried.toLocaleString(), receipt.full.toLocaleString())}
-                        {receipt.cache && ' ' + uiText(en.l10n_five_minute_cache_requested)}
+                        {receipt.auto ? <Suspense fallback={null}><RelayNote receipt={receipt}/></Suspense> : <>{rich(en.relay_from_to, <bdi>{receipt.from}</bdi>, <bdi>{receipt.to}</bdi>)} · <bdi>{receipt.model}</bdi> · <bdi>{receipt.host}</bdi><br/>{uiText(message.photoBatch ? en.relay_tokens_notes : en.relay_tokens_history, receipt.carried.toLocaleString(), receipt.full.toLocaleString())}
+                        {receipt.cache && ' ' + uiText(en.l10n_five_minute_cache_requested)}</>}
                       </p>)}
                       <ThoughtLine key={String(data.showThinking)} text={message.thinking} milliseconds={message.thinkingMs} shown={data.showThinking}/>
                       {message.text && (() => {
@@ -2229,6 +2234,7 @@ function App() {
                 <span className="assistant-marker">{streamText && <Mark/>}</span>
                 <div className="answer">
                   {watch && !watch.retryAt && <ReplyWatch message={{ status: 'streaming', ...watch }} settings={data.continuity ?? defaultContinuity} resend={watch.resend}/>}
+                  {relayed?.auto && <p className="muted relay-receipt" role="status"><Suspense fallback={null}><RelayNote receipt={relayed} live/></Suspense></p>}
                   {photoProgress && <Suspense fallback={null}><PhotoBatches progress={photoProgress}/></Suspense>}
                   {destination?.webSearch
                     ? streamText ? <div ref={replyEntry} className="web-answer-text">{streamText}</div> : <p role="status">{uiText(en.waiting_for_search_results)}</p>
