@@ -115,7 +115,6 @@ export const issues: Record<string, string> = {
   "Choose an image model.": "请选择图片模型。",
   "Choose a model for this page.": "请为此网页选择模型。",
   "Choose one public page first.": "请先选择一个公开网页。",
-  "Choose Markdown, PDF, Word or JSON.": "请选择 Markdown、PDF、Word 或 JSON。",
   "Choose an installed program.": "请选择已安装的程序。",
 
   // Attachments and photos
@@ -157,7 +156,6 @@ export const issues: Record<string, string> = {
   "The CLI stream ended before the reply finished.": "回复尚未完成，命令行程序的输出就结束了。",
   "Choose LM Studio or Ollama.": "请选择 LM Studio 或 Ollama。",
   "Orbit could not open this saved credential.": "Orbit 无法打开这个已保存的凭据。",
-  "Your system could not unlock this saved credential.": "你的系统无法解锁这个已保存的凭据。",
   "Choose a model credential.": "请选择模型凭据。",
 
   // Files, folders and commands
@@ -166,7 +164,6 @@ export const issues: Record<string, string> = {
   "A Windows absolute path is outside this workspace.": "该 Windows 绝对路径在此工作文件夹之外。",
   "Parent traversal is blocked.": "不允许访问上级文件夹。",
   "This Windows path is blocked.": "不允许使用此 Windows 路径。",
-  "Orbit skips secret files.": "Orbit 会跳过含有机密的文件。",
   "The path is outside this workspace.": "该路径在此工作文件夹之外。",
   "Enter a short regular expression.": "请输入较短的正则表达式。",
   "Invalid regular expression.": "正则表达式无效。",
