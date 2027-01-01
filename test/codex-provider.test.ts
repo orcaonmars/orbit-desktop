@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { codexLogin, codexStatus } from '../src/main/codex-provider';
-import { cliSearchPath, cliTestHooks, codexAppExecutable } from '../src/main/installed-cli';
+import { cliSearchPath, cliTestHooks, codexAppExecutable, systemNetwork, systemProxyEnvironment } from '../src/main/installed-cli';
 import { FleetService } from '../src/main/fleet/service';
 import { parseHeadlessArgs, runHeadless } from '../src/main/headless';
 import { decodeHistory } from '../src/main/history-codec';
@@ -51,6 +51,7 @@ if (args[0] === 'login') {
   if (args[1] !== 'status') process.exit(7);
   if (mode === 'proxy') console.error(process.env.HTTPS_PROXY === 'http://127.0.0.1:9' && process.env.NO_PROXY === 'localhost'
     && process.env.NODE_EXTRA_CA_CERTS === 'ca.pem' ? 'Logged in using ChatGPT' : 'Not logged in');
+  else if (mode === 'windows-proxy') console.error(process.env.HTTPS_PROXY === 'http://127.0.0.1:9' ? 'Logged in using ChatGPT' : 'Not logged in');
   else if (mode === 'other') console.error('Logged in using an API key');
   else if (mode === 'ambiguous') console.log('Logged in using ChatGPT\nNot logged in');
   else if (mode === 'unknown') console.log('Other status');
@@ -115,6 +116,33 @@ describe('installed ChatGPT connection', () => {
     vi.stubEnv('NO_PROXY', 'localhost');
     vi.stubEnv('NODE_EXTRA_CA_CERTS', 'ca.pem');
     expect(await codexStatus()).toBe('signed-in');
+  });
+
+  it.runIf(process.platform === 'win32')('gets the proxy from the Windows settings, unless the owner set one for programs', async () => {
+    const names = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY'];
+    for (const name of names) vi.stubEnv(name, undefined);
+    try {
+      expect(await systemProxyEnvironment()).toEqual({});
+      systemNetwork.resolveProxy = vi.fn(async () => 'PROXY 127.0.0.1:9;DIRECT');
+      const proxy = { HTTP_PROXY: 'http://127.0.0.1:9', HTTPS_PROXY: 'http://127.0.0.1:9', NO_PROXY: 'localhost,127.0.0.1,::1' };
+      expect(await systemProxyEnvironment()).toEqual(proxy);
+      expect(systemNetwork.resolveProxy).toHaveBeenCalledWith('https://chatgpt.com/');
+      await install('windows-proxy');
+      expect(await codexStatus()).toBe('signed-in');
+      vi.stubEnv('ALL_PROXY', 'http://127.0.0.1:8');
+      expect(await systemProxyEnvironment()).toEqual({});
+      vi.stubEnv('ALL_PROXY', undefined);
+      systemNetwork.resolveProxy = async () => 'HTTPS proxy.example.com:443';
+      expect(await systemProxyEnvironment()).toMatchObject({ HTTPS_PROXY: 'https://proxy.example.com:443' });
+      for (const answer of ['DIRECT', '', 'SOCKS5 127.0.0.1:9', 'DIRECT;PROXY 127.0.0.1:9', 'PROXY user@host:9', 'PROXY 127.0.0.1:9 --flag']) {
+        systemNetwork.resolveProxy = async () => answer;
+        expect(await systemProxyEnvironment(), answer).toEqual({});
+      }
+      systemNetwork.resolveProxy = async () => { throw new Error('closed'); };
+      expect(await systemProxyEnvironment()).toEqual({});
+      systemNetwork.resolveProxy = () => new Promise(() => undefined);
+      expect(await systemProxyEnvironment(10)).toEqual({});
+    } finally { delete systemNetwork.resolveProxy; }
   });
 
   it('accepts only the Codex app package under WindowsApps', () => {
