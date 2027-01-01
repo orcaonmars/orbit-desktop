@@ -75,6 +75,10 @@ it('lets a pause end whatever was going on, and needs a new reading after it', (
   const { app, helper } = ready();
   app(step, { type: 'pause' }); helper({ type: 'paused' });
   app({ type: 'resume' }); helper({ type: 'resumed' });
+  // Moving the mouse while a pause ends is another pause.
+  app({ type: 'pause' }); helper({ type: 'paused' });
+  app({ type: 'resume' }); helper({ type: 'paused' });
+  app({ type: 'resume' }); helper({ type: 'resumed' });
   app(look); helper(window); app(read); helper({ ...frame, frame: 5 });
   app({ ...step, frame: 5, step: 2 });
   for (const late of [result, frame, { type: 'paused' }]) {
