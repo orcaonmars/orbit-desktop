@@ -238,6 +238,7 @@ internal static partial class Drive {
         public int x, y, width, height;
         public bool focused;
         internal string identity, type;
+        internal bool guarded, withheld, instruction;
         internal Point Center { get { return new Point(x + width / 2, y + height / 2); } }
     }
     internal const int MaxItems = 150;
@@ -264,6 +265,12 @@ internal static partial class Drive {
         string text = Regex.Replace(plain, @"[\s\p{Cc}]+", " ").Trim();
         return text.Length > 100 ? text.Substring(0, 100) : text;
     }
+    internal static void ClassifyCaption(Target target, string raw) {
+        target.label = Label(raw);
+        target.withheld = Withhold(raw);
+        target.instruction = InstructionCaption(raw != null && raw.Length <= 100 ? raw : target.label);
+        target.guarded = raw != null && raw.Length > 60;
+    }
     static void Visit(AutomationElement e, List<Target> items, int depth, ref int count) {
         if (++count > 1000 || depth > 40 || items.Count >= MaxItems) return;
         var current = e.Current;
@@ -278,9 +285,10 @@ internal static partial class Drive {
         if (kind != null && current.IsEnabled && current.ProcessId == pid) {
             var r = current.BoundingRectangle;
             if (!r.IsEmpty && r.Width >= 6 && r.Height >= 6 && r.Width <= 16384 && r.Height <= 16384) {
-                var target = new Target { kind = kind, label = Label(current.Name), type = type.ProgrammaticName,
+                var target = new Target { kind = kind, type = type.ProgrammaticName,
                     x = (int)r.X, y = (int)r.Y, width = (int)r.Width, height = (int)r.Height,
                     focused = current.HasKeyboardFocus, identity = String.Join(",", e.GetRuntimeId()) };
+                ClassifyCaption(target, current.Name);
                 if (OnDisplay(target.Center, layout) && GetAncestor(WindowFromPoint(target.Center), 2) == window)
                     items.Add(target);
             }
@@ -313,8 +321,20 @@ internal static partial class Drive {
     }
     static string Fingerprint(List<Target> items) {
         var result = new StringBuilder(Json.Serialize(items));
-        foreach (var item in items) result.Append('|').Append(item.identity);
+        foreach (var item in items) result.Append('|').Append(item.identity).Append(item.withheld ? 'x' : '-').Append(item.guarded ? 'g' : '-').Append(item.instruction ? 'i' : '-');
         return result.ToString();
+    }
+    // Send only an explicit, non-content marker for a withheld caption. Keep the local target's
+    // identity, number, real caption and guard for revalidation and never reassign another target its ID.
+    internal static object[] ObservationItems(List<Target> items) {
+        var rows = new object[items.Count];
+        for (int i = 0; i < items.Count; i++) {
+            var t = items[i];
+            rows[i] = new { t.kind, label = t.withheld || t.instruction
+                ? (t.instruction ? "[prompt injection withheld]" : "[withheld credential]") : t.label,
+                t.x, t.y, t.width, t.height, t.focused };
+        }
+        return rows;
     }
     static Bitmap Sample(Target t) {
         // Read only a small, central patch inside a verified button. A modal,
@@ -437,7 +457,7 @@ internal static partial class Drive {
         string png = image ? Frame(items, Overview(items, layout), Sample) : "";
         Require(before == Fingerprint(Inspect()) && !paused);
         snapshot = before;
-        Emit(new { app, exe, items, png }, true);
+        Emit(new { app, exe, items = ObservationItems(items), png }, true);
     }
     static void Emit(object message, bool active = false) {
         lock (Json) {

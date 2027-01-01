@@ -233,7 +233,7 @@ internal static partial class Drive {
         }
         Require(before == Fingerprint(Inspect()) && !paused);
         snapshot = before;
-        Emit(new { app, exe, items, png, view = new { x = bounds.X, y = bounds.Y, width = bounds.Width, height = bounds.Height } }, true);
+        Emit(new { app, exe, items = ObservationItems(items), png, view = new { x = bounds.X, y = bounds.Y, width = bounds.Width, height = bounds.Height } }, true);
     }
     /// `read-window EDGE KILOPIXELS`, within the largest size any service takes.
     internal static int[] PictureSize(string line) {

@@ -160,6 +160,7 @@ internal static partial class Drive {
         Show(T("Screen on"));
     }
     static void Consent(int level, string text) {
+        Require(level >= Run && level <= Key);
         if (level == Key) Review(text);
         else if (level == Count) Countdown(text);
     }
@@ -279,10 +280,10 @@ internal static partial class Drive {
     static void Execute(string line) {
         Require(!semanticOnly && !preview && !guideOnly && snapshot != null && !paused && line.Length <= 128);
         var view = Regex.Match(line, @"^(ask|auto) view ([a-z-]{1,20})\z");
-        if (view.Success) { ExecuteView(view.Groups[1].Value == "ask" ? Key : Run, view.Groups[2].Value); return; }
+        if (view.Success) { ExecuteView(AppMinimum(view.Groups[1].Value), view.Groups[2].Value); return; }
         var m = Regex.Match(line, @"^(ask|count|auto) (click|type|press|scroll|wait) ([1-9]\d{0,3})(?: (.+))?\z");
         Require(m.Success);
-        int asked = m.Groups[1].Value == "ask" ? Key : m.Groups[1].Value == "count" ? Count : Run;
+        int asked = AppMinimum(m.Groups[1].Value);
         string op = m.Groups[2].Value, arg = m.Groups[4].Value;
         int id = Int32.Parse(m.Groups[3].Value);
         var items = Inspect();
@@ -305,7 +306,7 @@ internal static partial class Drive {
                 (op == "type" && Regex.IsMatch(arg, "^\"[a-zA-Z0-9 .,?!'()-]{1,64}\"\\z"))
                 || (op == "press" && Navigation.ContainsKey(arg)))));
             long began = Clock.ElapsedMilliseconds;
-            Consent(Math.Max(asked, Level(op, item, arg)), op + " #" + id + " " + item.kind + " " + item.label + " " + arg);
+            Consent(ReviewTarget(asked, op, item, arg), op + " #" + id + " " + item.kind + " " + item.label + " " + arg);
             reviewMs = Clock.ElapsedMilliseconds - began;
             actionAt = Clock.ElapsedMilliseconds;
             if (Fingerprint(Inspect()) != snapshot) { Changed(); return; }

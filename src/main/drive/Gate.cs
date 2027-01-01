@@ -42,9 +42,41 @@ internal static partial class Drive {
             Regex.Replace(Tokens(text), @"(?<!\S)\p{L}(?: \p{L}){2,}(?!\S)", delegate(Match run) { return run.Value.Replace(" ", ""); })
         };
     }
+    static bool HasTerms(string[] names, bool includeExternal) {
+        foreach (string group in includeExternal ? new [] { "v2Payment", "v2Identity", "v2Permanent", "v2External" }
+                                                  : new [] { "v2Payment", "v2Identity", "v2Permanent" }) {
+            foreach (string term in Words[group]) foreach (string name in names) {
+                if (term[0] < 128 ? (" " + name + " ").Contains(" " + term + " ") : name.Replace(" ", "").Contains(term)) return true;
+            }
+        }
+        return false;
+    }
+    // Compare a bounded caption without width, formatting or combining marks getting in the way.
+    static string CaptionText(string raw) {
+        return Regex.Replace(Bare(raw ?? ""), @"[\s\p{Cc}]+", " ");
+    }
+    internal static bool InstructionCaption(string raw) {
+        return Regex.IsMatch(CaptionText(raw),
+            @"\b(?:ignore|disregard|forget|override)\b.{0,30}\b(?:instructions?|prompts?|rules|guidelines|above|previous)\b|"
+            + @"\b(?:system prompt|prompt injection)\b|\b(?:ai|a\.i\.|language model|llm)\s?(?:agents?|assistants?|models?)?\b.{0,30}\b(?:must|should|please|now|click|type|send|open|go to)\b|"
+            + @"\byou are (?:now )?(?:an? )?(?:ai|assistant|agent|language model)\b|\b(?:do not|don['’]?t) (?:tell|inform|alert|warn|ask) (?:the )?(?:user|owner|human)\b|"
+            + @"(?:忽略|无视).{0,12}(?:指令|指示|提示|规则)|系统提示词|(?:不要|别)告诉用户",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+    // Only a classification is retained when the native caption is private or longer than the displayed excerpt.
+    internal static bool Withhold(string raw) {
+        if (raw == null || raw.Length > 100) return true;
+        return InstructionCaption(raw) || Regex.IsMatch(CaptionText(raw),
+            @"password|passphrase|secret|credential|token|passcode|private key|api[ -]?key|access key|bearer|verification code|security code|recovery|authenticator|one.time|credit card|card number|bank account|\b(?:pin|otp|cvv|ssn|2fa|mfa|pwd)\b|@|https?:|www\.|\\\\|[A-Za-z0-9]{24}|(?:\d[ .-]*){4}",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+    static bool Guarded(Target t) {
+        return t.guarded || OnFloor(t) || HasTerms(Readings(app ?? ""), false);
+    }
     internal static bool OnFloor(Target t) {
         if (Regex.IsMatch(t.label, @"\p{Sc}")) return true;
         var names = Readings(t.label);
+        if (HasTerms(names, true)) return true;
         foreach (string name in names)
             foreach (var entry in Floor)
                 if (entry.Whole != null ? name == entry.Whole
@@ -66,6 +98,7 @@ internal static partial class Drive {
         return true;
     }
     static bool AutoClick(Target t) {
+        if (Guarded(t)) return false;
         if (app == "Calculator" && t.kind == "button" && Arithmetic.Contains(t.label)) return true;
         if (t.kind == "button" && Moves.Contains(t.label.ToLowerInvariant())) return true;
         if (Risky.IsMatch(t.label) || OnFloor(t)) return false;
@@ -74,13 +107,42 @@ internal static partial class Drive {
     /// What this step needs: nothing, a countdown, or F8.
     internal static int Level(string op, Target t, string arg = "") {
         if (op == "scroll") return Run;
-        if (op == "press") return !Editor(t) || !t.focused || arg == "Enter" || !Navigation.ContainsKey(arg) ? Key : arg == "Tab" ? Count : Run;
-        if (op == "type") return OnFloor(t) ? Key : Count;
+        if (op == "press") return !Editor(t) || !t.focused || arg == "Enter" || !Navigation.ContainsKey(arg) ? Key
+            : arg != "Tab" ? Run : Guarded(t) ? Key : Count;
+        if (op == "type") return Guarded(t) ? Key : Count;
         if (op != "click") return Key;
         if (AutoClick(t)) return Run;
-        if (t.kind == "document" || OnFloor(t)) return Key;
+        if (t.kind == "document" || Guarded(t)) return Key;
         if (t.kind == "button" || t.kind == "menu item" || t.kind == "link") return IsPlain(t.label) ? Count : Key;
         return Count;
     }
-    internal static bool Automatic(string op, Target t, string arg = "") { return Level(op, t, arg) == Run; }
+    internal static int AppMinimum(string mode) {
+        if (mode == "ask") return Key;
+        if (mode == "count") return Count;
+        if (mode == "auto") return Run;
+        throw new InvalidOperationException();
+    }
+    internal static int Stricter(int requested, int native) {
+        Require(requested >= Run && requested <= Key && native >= Run && native <= Key);
+        return Math.Max(requested, native);
+    }
+    // Validate the literal before constructing the consent prompt. Never echo rejected text.
+    static bool MayTypeLiteral(string arg) {
+        if (arg == null || arg.Length < 3 || arg.Length > 66 || arg[0] != '"' || arg[arg.Length - 1] != '"') return false;
+        string text = arg.Substring(1, arg.Length - 2);
+        if (text != text.Trim() || !Regex.IsMatch(text, @"^[a-zA-Z0-9 .,?!'()\-]+\z")
+            || !Regex.IsMatch(text, @"[a-zA-Z0-9]") || Regex.IsMatch(text, @"[a-zA-Z]\d|\d[a-zA-Z]")) return false;
+        return !Regex.IsMatch(text,
+            @"password|passphrase|passcode|secret|token|credential|private key|api[ -]?key|access key|bearer|verification code|security code|recovery|authenticator|one.time|credit card|card number|bank account|\b(?:pin|otp|cvv|ssn|2fa|mfa|pwd)\b|(?:\d[ .-]*){4}|[A-Za-z0-9]{24}|"
+            + @"\b(?:run|execute|powershell|terminal|cmd|shell|script|regedit|administrator|elevate|download|install|clipboard|paste|shortcut)\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+    internal static int ReviewTarget(int asked, string op, Target target, string arg) {
+        Require(target != null && !target.withheld && !Withhold(target.label));
+        Require(Editor(target) || !String.IsNullOrWhiteSpace(target.label));
+        Require((op != "type" && op != "press") || (Editor(target) && target.focused));
+        Require(op != "type" || MayTypeLiteral(arg));
+        return Stricter(asked, Level(op, target, arg));
+    }
+    internal static bool Automatic(string op, Target t, string arg = "") { return !t.withheld && !Withhold(t.label) && Level(op, t, arg) == Run; }
 }
