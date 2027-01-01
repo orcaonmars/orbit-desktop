@@ -284,7 +284,13 @@ internal static partial class Drive {
         Check(Refused(delegate { Next(Bytes(Record(4, "look"))); }));
         received = 0;
         Check(Refused(delegate { Next(Bytes(Record(1, "look") + "\n")); }));
-        Check(Refused(delegate { ReadRecord(Bytes("\u00e9\n")); }) && Refused(delegate { ReadRecord(Bytes(new string('a', 513) + "\n")); }));
+        Check(Refused(delegate { ReadRecord(Bytes("\u00e9\n")); }) && Refused(delegate { ReadRecord(Bytes(new string('a', MaxRecord + 1) + "\n")); }));
+        // The longest text with the longest numbers still arrives in one piece.
+        string longest = "type 150 \"" + new string('a', 1000) + "\"";
+        received = 1; session = Int32.MaxValue;
+        var whole = Next(Bytes("{\"v\":2,\"session\":2147483647,\"seq\":2,\"type\":\"step\",\"frame\":2147483647,\"step\":2147483647,\"line\":\""
+            + longest.Replace("\"", "\\\"") + "\",\"minimum\":\"count\"}\n"));
+        Check(whole.Text == longest);
 
         // A frame is a header line and then exactly its bytes. Nothing is sent after a pause.
         var before = output;
