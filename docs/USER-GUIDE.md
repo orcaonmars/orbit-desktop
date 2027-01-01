@@ -443,6 +443,14 @@ typing to stop. A pipe, redirection or console without terminal support never
 supplies an answer. Wait for each prompt: typing between questions is ignored.
 Approvals still stop with code 2. No reply is reused if the question changes.
 
+## Resume interrupted replies
+
+**Settings → Resume interrupted replies → Resume on its own** is on at first. If a model on this PC sends nothing for 90 seconds, Orbit asks it again, up to twice. Choose another limit under the switch, or turn the switch off so that Orbit sends only what you ask.
+
+- **Hosted providers** may charge again for the same reply, so Orbit asks them again only if you turn on **Also resend to hosted providers**. Otherwise the text so far stays, and you can choose **Try again**. A ChatGPT sign-in and Ollama's cloud models count as hosted.
+- **Plan and Act** go on with unfinished work for up to six automatic steps after your message, then stop and say so.
+- Each reply shows what happened: Watching, Restarted, Needs you, Paused, Done or Off.
+
 ## Review and import
 
 - `/review [focus]` in a Plan or Act task, or **Review** in the Changes panel, asks the model for a findings-first review of the folder's uncommitted changes. When nothing is uncommitted, it reviews the commits your branch adds to its base branch (the remote's default branch, or `main` or `master`) instead, and the title names both branches. Files that may hold secrets are never sent.

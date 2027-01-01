@@ -32,6 +32,7 @@ To see that this repository built your file, run `gh attestation verify <file> -
 - **Works with agents you already have**, such as [Gemini CLI, OpenCode or Copilot CLI](docs/USER-GUIDE.md#use-an-agent-you-already-have).
 - **Reads hundreds of screenshots at once.** Click **photo 37** in the answer to [open that photo](docs/brand/photo-fares.gif). This needs a [supported model](docs/PHOTO-BATCHES.md#capability-check).
 - **Uses the models you choose.** Bring a key from [many providers](docs/PROVIDERS.md), sign in with ChatGPT, or run [LM Studio or Ollama](docs/OLLAMA.md) without a key.
+- **Works in Windows apps, if you turn it on.** [Drive](docs/DRIVE.md) clicks and types for you. It waits for F8 before steps such as sending or deleting, and Esc cancels a step.
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/media/fleet-run.png"><img width="100%" src="docs/media/fleet-run.gif" alt="A Fleet lead run from the goal to the finished work: the plan, two workers side by side, the checks, and Review changes"></picture>
 

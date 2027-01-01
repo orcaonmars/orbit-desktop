@@ -115,6 +115,15 @@ jobs:
         env:
           SIGNING: ${{ steps.signing.outputs.mode }}
         run: ./scripts/verify-dist.ps1 -Signing $env:SIGNING -HostedInstall
+      # VirusTotal shares what it gets, so only files about to be public go there. Its answer never stops a release.
+      - name: Ask VirusTotal to scan the files
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        env:
+          VIRUSTOTAL_API_KEY: ${{ !inputs.dry_run && secrets.VIRUSTOTAL_API_KEY || '' }}
+          DIRECTORY: ${{ steps.files.outputs.directory }}
+          FILES: ${{ steps.files.outputs.setup }} ${{ steps.files.outputs.zip }}
+        run: node scripts/virustotal.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-files

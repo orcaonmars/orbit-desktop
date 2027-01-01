@@ -1,7 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it, vi } from 'vitest';
 import { changes, releaseNotes } from '../scripts/release-notes.mjs';
 import { required, unfinished } from '../scripts/require-ci.mjs';
+import { scan } from '../scripts/virustotal.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const workflow = read('.github/workflows/publish-release.yml');
@@ -34,7 +36,7 @@ describe('the release workflow', () => {
     expect(job('publish')).toMatch(/^    if: \$\{\{ !inputs\.dry_run \}\}$/m);
     expect(workflow.match(/gh release create/g)).toHaveLength(1);
     const secrets = workflow.split('\n').filter(line => /secrets\.\w/.test(line));
-    expect(secrets).toHaveLength(6);
+    expect(secrets).toHaveLength(7);
     // Every job that reads one waits for the release environment, where a person can be asked first.
     for (const name of ['build', 'linux', 'attest', 'publish']) {
       expect(/secrets\.\w/.test(job(name)), name).toBe(name === 'build');
@@ -80,6 +82,34 @@ describe('the update key', () => {
     expect(build).toMatch(/HAS_UPDATE_KEY -ne 'true'\) \{\n\s+"::error title=Update key missing::/);
     // The final bytes get signed, so this comes after the installer itself is signed.
     expect(build.indexOf('sign-windows.ps1')).toBeLessThan(build.indexOf('--sign-update'));
+  });
+});
+
+describe('the optional VirusTotal scan', () => {
+  it('does nothing without a key and cannot stop a release', async () => {
+    const fetcher = vi.fn();
+    expect(await scan([], '', fetcher)).toEqual([]);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(job('build')).toMatch(/Ask VirusTotal[^\n]*\n        if: \$\{\{ !inputs\.dry_run \}\}\n        continue-on-error: true\n/);
+  });
+
+  it('sends each file to the address VirusTotal gives, and the key only to VirusTotal', async () => {
+    const reply = value => ({ ok: true, json: async () => ({ data: value }) });
+    const fetcher = vi.fn().mockResolvedValueOnce(reply('https://www.virustotal.com/_ah/upload/x')).mockResolvedValueOnce(reply({ id: 'a' }));
+    const [link] = await scan([fileURLToPath(new URL('../package.json', import.meta.url))], 'key', fetcher);
+    expect(link).toMatch(/^package\.json: https:\/\/www\.virustotal\.com\/gui\/file\/[a-f0-9]{64}$/);
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['https://www.virustotal.com/api/v3/files/upload_url', 'https://www.virustotal.com/_ah/upload/x']);
+    await expect(scan(['package.json'], 'key', vi.fn().mockResolvedValue(reply('https://example.com/upload')))).rejects.toThrow('address');
+    await expect(scan(['package.json'], 'key', vi.fn().mockResolvedValue({ ok: false, status: 401 }))).rejects.toThrow('401');
+  });
+});
+
+describe('every workflow', () => {
+  const folder = fileURLToPath(new URL('../.github/workflows/', import.meta.url));
+  it.each(readdirSync(folder))('%s pins its actions and leaves no token behind in the checkout', name => {
+    const text = read('.github/workflows/' + name);
+    for (const [, action] of text.matchAll(/uses: (\S+)/g)) expect(action).toMatch(/@[a-f0-9]{40}$/);
+    expect(text.match(/persist-credentials: false/g)?.length ?? 0).toBe(text.match(/uses: actions\/checkout@/g)?.length ?? 0);
   });
 });
 

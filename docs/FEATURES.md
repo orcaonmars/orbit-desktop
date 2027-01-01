@@ -1,7 +1,5 @@
 # What Orbit does
 
-Large batches are not unlimited: file sizes, memory, model support, context and provider limits still apply. Hosted requests may cost money. Screenshots below are real app UI with fictional content, not a live provider benchmark.
-
 | Standout | Use it | Evidence |
 | --- | --- | --- |
 | Hundreds of screenshots | Attach a batch to a vision model and inspect its numbered sources. | [Photo demo and disclosure](../README.md) |
@@ -38,5 +36,7 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | Screenshot results | Review receipts, timelines or notes; explicitly approve saving CSV or text. | [Photo guide](PHOTO-BATCHES.md) |
 | Pictures | With your own OpenAI or Google key, type `/picture` and see about what it costs before anything is sent. Chat models never see the picture. | [User guide](USER-GUIDE.md#make-a-picture) |
 | Keyboard and contrast | The main screens work without a mouse, and dialogs give focus back to the button that opened them. Each change to Orbit is checked in dark and light, at normal size and at 200%. | [Accessibility check](../test/ui-flows/accessibility.mjs) |
+
+Large batches are not unlimited: file sizes, memory, model support, context and provider limits still apply. Hosted requests may cost money. The screenshots are real app UI with fictional content, not a live provider benchmark.
 
 No step above grants blanket permission to edit, run commands or send files. Local model results can still be wrong; inspect the plan and source photos.
