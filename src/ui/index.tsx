@@ -13,7 +13,7 @@ import { FullAccessDialog, ModeChips } from './mode-chips';
 import { Icon, Mark, RenderMessage, SettingsRow, ThoughtLine, type IconName } from './visuals';
 import { chatGroupLabel, groupChats } from './groups';
 import { ModelMenu } from './model-menu';
-import { EmptyChat, EmptyTask, modelTitle } from './empty-chat';
+import { EmptyChat, EmptyTask, isNew, modelTitle } from './empty-chat';
 import { useChatFollow } from './use-chat-follow';
 import { messageEntries, motions, useMessageEntry, usePanelEntry } from './use-message-entry';
 import { shouldShowJumpToLatest } from './chat-scroll';
@@ -2063,7 +2063,7 @@ function App() {
               persona={data.personas.find(persona => persona.name === (thread?.persona ?? data.activePersona))}
               model={modelTitle(thread?.model ?? connection?.model, connection)} projectName={project?.name}
               attach={pickFiles} setPrompt={text => { setDraft(text); compose.current?.focus(); }}
-              phonePaired={phoneHealth?.status === 'paired'} openPhone={() => show('phone')}/>
+              phonePaired={phoneHealth?.status === 'paired'} openPhone={() => show('phone')} ideas={isNew(data.threads)}/>
             : <EmptyTask hasWorkspace={inTask} openFolder={() => void chooseWorkspace()}/>
             : <div className="messages" role="log" aria-label={uiText(en.messages)} aria-relevant="additions"
               aria-busy={Boolean(visiblePending)} key={active} onContextMenu={openMessageMenu}

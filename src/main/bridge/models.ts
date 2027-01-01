@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { presets, type Connection, type LocalProviderKind, type Message } from '../../shared';
 import { checkCloud, runsHere } from '../ollama-cloud';
-import { onThisPc, probeLocalModels, streamChat } from '../provider';
-import { ProtocolError, type PcModel, type PcModelChat, type PcModelEvent, type PcModelList } from './protocol';
+import { replyCutOffMessage } from '../../friendly-error';
+import { HttpStatusError, onThisPc, probeLocalModels, streamChat, UnreachedError } from '../provider';
+import { ProtocolError, type PcModel, type PcModelChat, type PcModelEvent, type PcModelList, type PcModelProblem } from './protocol';
 
 /** Chatting with the models that run on this PC. Nothing here can reach a paid or hosted service. */
 export interface ModelBridge {
@@ -14,6 +15,16 @@ export interface ModelBridge {
 const servers: LocalProviderKind[] = ['lmstudio', 'ollama'];
 /** Models that only turn text into numbers can't answer. */
 const answers = (model: string) => !/(?:^|[-_/:.])embed/i.test(model);
+
+/** What went wrong, in one word the phone can translate. */
+function problemOf(error: unknown): PcModelProblem {
+  const text = error instanceof Error ? error.message : '';
+  if (error instanceof UnreachedError) return 'not-running';
+  if (/no model is loaded/.test(text)) return 'not-loaded';
+  if (/too long to respond/.test(text)) return 'slow';
+  if (text === replyCutOffMessage) return 'cut-off';
+  return error instanceof HttpStatusError ? 'rejected' : 'failed';
+}
 
 export class PcModels implements ModelBridge {
   constructor(private readonly deps: {
@@ -58,7 +69,7 @@ export class PcModels implements ModelBridge {
         tell({ done: true, ...('cutOff' in reply && reply.cutOff ? { cutOff: true as const } : {}) });
       } catch (error) {
         // Stopped on the phone, or the phone is gone: nobody waits for an explanation.
-        if (!signal.aborted) tell({ error: (error instanceof Error ? error.message : 'The model stopped. Check it on the PC.').slice(0, 300) });
+        if (!signal.aborted) tell({ error: (error instanceof Error ? error.message : 'The model stopped. Check it on the PC.').slice(0, 300), reason: problemOf(error) });
       } finally { rest?.(); }
     };
   }
