@@ -497,7 +497,7 @@ export interface PhoneDevice { id: string; name: string; added: number; lastSeen
 export interface PhoneChat { id: string; title: string; updated: number; synced: boolean; tooLong?: true }
 export interface PhoneStatus {
   available: boolean; error?: string;
-  enabled?: boolean; listening?: boolean; port?: number; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; chatSync?: boolean; models?: boolean; hosts?: string[];
+  enabled?: boolean; listening?: boolean; port?: number; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; approveSettings?: boolean; chatSync?: boolean; models?: boolean; hosts?: string[];
   folders?: { id: string; name: string; path: string }[]; devices?: PhoneDevice[];
   offer?: { qr: string; expires: number; fingerprint?: string }; qr?: { size: number; path: string };
 }
@@ -908,7 +908,7 @@ export interface Orbit {
   mcpSignOut(name: string): Promise<Reply<McpServerStatus>>;
   /** opened: the owner is on the Phone page, so Linux may ask to unlock the key store. */
   phoneStatus(opened?: boolean): Promise<Reply<PhoneStatus>>;
-  phoneSettings(change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; chatSync?: boolean; models?: boolean; port?: number }): Promise<Reply<PhoneStatus>>;
+  phoneSettings(change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; approveSettings?: boolean; chatSync?: boolean; models?: boolean; port?: number }): Promise<Reply<PhoneStatus>>;
   /** Saved chats, with the ones chosen to sync with paired phones marked. */
   phoneChats(): Promise<Reply<PhoneChat[]>>;
   phoneSyncChat(id: string, on: boolean): Promise<Reply<PhoneChat[]>>;

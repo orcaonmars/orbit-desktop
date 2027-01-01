@@ -5,6 +5,7 @@ import { formatBudget, type AgentAsk, type FleetTask } from '../../fleet-types';
 import { createTwoFilesPatch, formatPatch } from 'diff';
 import { currentPlan, planRevision, type StreamEvent, type Thread, type ToolStep, type WorkspaceChange } from '../../shared';
 import { fleetQuestionLimit, ProtocolError, type FleetAction, type FleetStartInput, type FleetTaskView, type MessageView, type StepView, type TaskEvent, type TaskSnapshot, type TaskSummary } from './protocol';
+import type { SettingsBridge } from './settings';
 import type { BridgeFolder, DeskHost } from './server';
 import type { ChatBridge } from './chats';
 import type { ModelBridge } from './models';
@@ -44,6 +45,8 @@ export interface HostDeps {
   chats?: ChatBridge;
   /** The models that run on this PC. */
   models?: ModelBridge;
+  /** What the settings agent waits for. A phone can only answer it. */
+  settings?: SettingsBridge;
   name(): string;
   version(): string;
   /** True while someone types or moves the mouse on this PC. */
@@ -316,6 +319,8 @@ export class PhoneHost implements DeskHost {
       throw new ProtocolError('denied', 'Check the folder and task settings on the PC before starting again.');
     }
   }
+
+  get settings() { return this.deps.settings; }
 
   hasLead() { return Boolean(this.deps.fleet?.lead); }
 

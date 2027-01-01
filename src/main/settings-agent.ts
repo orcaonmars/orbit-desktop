@@ -3,6 +3,7 @@ import { agentLimits, agentModels, autoAllows, autoLevels, checkSetting, describ
   type AgentOutcome, type LiveSetting, type SettingChange, type SettingId, type SettingPlace, type SettingsAgentStatus, type SettingsLogEntry, type SettingsProposal, type SettingValue } from '../settings-agent';
 import type { AppData, Connection } from '../shared';
 import { hideSecrets, normalizePrivateText, shareText } from '../private-text';
+import { SettingsRefusal, settingsPhoneView, type SettingsBridge, type SettingsPhoneView } from './bridge/settings';
 
 export interface SettingsAgentHost {
   data(): AppData;
@@ -100,8 +101,9 @@ function valid(setting: SettingId, value: unknown, data: AppData) {
 /**
  * Turns plain words into proposed settings and applies them after the owner's yes. It starts only from ask(), which only the
  * PC's own window reaches. A chat, a web page, a file, a tool or a worker has no way in, so nothing they say can change a setting.
+ * A phone that the owner lets do it can only answer what already waits, through proposal() and answer().
  */
-export class SettingsAgent {
+export class SettingsAgent implements SettingsBridge {
   #proposal?: SettingsProposal;
   #outcome?: AgentOutcome;
   #asking?: AbortController;
@@ -196,6 +198,30 @@ export class SettingsAgent {
     this.host.changed();
   }
 
+  #phone() {
+    const { proposal, models } = this.status();
+    // Worked out again: the models behind a proposal can change while it waits.
+    return this.#state().on && proposal ? settingsPhoneView(proposal, highestRisk([proposal.risk, this.#risk(proposal.changes)]), models, this.host.data().connections) : undefined;
+  }
+
+  proposal(): SettingsPhoneView | undefined { return this.#phone()?.view; }
+
+  /** One answer from a phone, for exactly what it showed. */
+  async answer(id: string, approve: boolean, confirmRisk: boolean, allowed: () => boolean) {
+    await this.#alone(async () => {
+      const shown = this.#phone(), proposal = this.#proposal;
+      if (!allowed()) throw new SettingsRefusal('Allow this on the Phone page on the PC first.');
+      if (!shown || !proposal || shown.view.id !== id) throw new SettingsRefusal('This settings change is no longer waiting. Ask again on the PC.');
+      if (approve && !shown.approvable) throw new SettingsRefusal('Approve this change on the PC.');
+      if (approve && shown.view.risk === 'high' && !confirmRisk) throw new SettingsRefusal('This change is high risk. Confirm it a second time.');
+      this.#proposal = undefined;
+      try {
+        if (approve) await this.#apply(proposal.changes, 'phone');
+        else this.#outcome = { kind: 'declined' };
+      } finally { this.host.changed(); }
+    });
+  }
+
   async undo(id: unknown) {
     await this.#alone(async () => {
       const entry = this.#state().log.find(item => item.id === id);
@@ -225,7 +251,7 @@ export class SettingsAgent {
   async #write(changes: SettingChange[], moved: string, logged: (log: SettingsLogEntry[]) => SettingsLogEntry[]) {
     const data = this.host.data(), live = this.#live();
     for (const { setting, before, after } of changes) {
-      if (!sameValue(readSetting(setting, data, live), before)) throw new Error(moved);
+      if (!sameValue(readSetting(setting, data, live), before)) throw new SettingsRefusal(moved);
       valid(setting, after, data);
     }
     const agent = data.settingsAgent, done: SettingChange[] = [];

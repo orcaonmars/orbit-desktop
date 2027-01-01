@@ -145,6 +145,9 @@ are left out. Orbit refuses a request if the words or saved values look private,
 - Its own switch and level, keys, trusted folders, blocked commands, phone access and updates aren't on the list.
 - Orbit works out the risk from the change itself. The highest risk of all parts counts, and high risk always asks.
 - A request starts only in Orbit's focused main window. Chats, web pages, files, tools, workers and phones have no way to start one.
+- A paired phone can answer a waiting change only after you turn that on under Phone. It is off by default. The phone can't edit a change,
+  high risk needs a second yes, and Full autonomy can't be turned on there. If the phone can't show a change in full, it can only decline it.
+- An answer from the phone counts only for the values and models it showed. The change log says when you approved on your phone.
 - An answer counts for one card, for ten minutes, and only while the settings still have the values it shows.
 - The change and its log entry are saved together or not at all.
 

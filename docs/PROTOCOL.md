@@ -80,6 +80,7 @@ Error codes: `bad-request`, `not-found`, `denied`, `busy`, `rate-limited`, `unsu
 | `chats.get` | `chat` | One chosen chat |
 | `chats.put` | `chat`, `base?`, `title`, `messages` | The new revision, or a conflict |
 | `models.list`, `models.chat`, `models.stop` | | Chat with a model that runs on the PC. See [Chatting with the PC's models](#chatting-with-the-pcs-models) |
+| `settings.proposal.get`, `settings.proposal.decide` | | See [Answering a settings change](#answering-a-settings-change) |
 | `tasks.list` | | `[TaskSummary]`, newest first, only tasks in shared folders |
 | `task.start` | `folder`, `prompt` (at most 64,000 chars) | `{ task: TaskSummary, seq: 0 }`; starts in Plan mode and subscribes |
 | `task.get` | `task` | `{ task: TaskSnapshot, seq }`; subscribes |
@@ -163,6 +164,33 @@ StepView     { id, kind, status, title, command?, risks?, diff?, diffTruncated?,
 Pending reviews share a single decision on the desktop and phone. The first answer wins. Risky commands require a second confirmation with `confirmRisk: true`. A rejection can include a note. External tools require desktop review when set to Ask because the phone view omits their arguments. Explicit Allow and Deny rules run before a review is created.
 
 The phone only sees tasks whose folder is inside a folder on the allowlist, and can only start tasks there. Temporary chats are never visible, and other chats only as described in [Syncing chosen chats](#syncing-chosen-chats).
+
+### Answering a settings change
+
+`settingsApprovals: true` in `hello` means that the owner lets paired phones answer the PC's settings agent. It is off by default
+and doesn't need Fleet access. A phone can only answer. No request asks for a change or edits one.
+
+| Request | Fields | Result |
+| --- | --- | --- |
+| `settings.proposal.get` | none | `{ proposal? }`. No `proposal` means nothing waits. |
+| `settings.proposal.decide` | `proposal` (id), `approve` (true or false), `confirmRisk?` | `{}` |
+
+```json
+{ "proposal": { "id": "5d0c…", "risk": "high", "why": "You asked for a backup model",
+  "changes": [{ "setting": "relay", "before": null, "after": ["m1", "m2"] }],
+  "models": [{ "id": "m1", "name": "Writing", "model": "gpt-5.5", "here": false, "paid": true }, { "id": "m2", "name": "Reader", "model": "reader-7b", "here": true, "paid": false }] } }
+```
+
+There are 1 to 6 `changes`. A value is true or false, a number, a text, a model id, a list of model ids in order, or null for off.
+`models` names the saved models in the values, never with a key or an address. `here` means the model runs on the PC, and `paid`
+that it can cost money. An id without a model was removed. `risk` is `low`, `medium` or `high`. A proposal is open for ten minutes.
+
+Show every setting with both values. If a setting, a value or a model is unknown or missing, offer only a no: the PC leaves out
+what it may not send. The PC also refuses a yes to turning on Full autonomy, and a high-risk yes without `confirmRisk: true`.
+
+`id` names the proposal together with everything shown, so it changes when one of its models changes. The PC returns `denied`
+when the id is no longer current, when a setting changed, or when the owner turned this off. Nothing changed then. After a lost
+connection or `failed`, read the proposal again and never repeat the answer by yourself.
 
 ## Security limits
 
