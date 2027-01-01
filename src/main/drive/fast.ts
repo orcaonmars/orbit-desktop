@@ -67,7 +67,7 @@ export function fastAction(goal: string, reading: Reading, completed: readonly A
   let action: Action | undefined;
   const scroll = /^scroll (up|down)(?: (\d))?$/i.exec(text);
   const back = /^(?:go )?back$/i.test(text);
-  const typed = /^type "([a-zA-Z0-9 .,?!'()-]{1,64})"$/i.exec(text);
+  const typed = /^type "([a-zA-Z0-9 .,?!'()-]{1,1000})"$/i.exec(text);
   const click = /^(?:click|press|open|select|choose|switch to)(?: on)?(?: the)? (.+?)(?: (button|link|tab|menu|item|folder|checkbox|option))?$/i.exec(text);
   if (scroll) {
     const target = scrollTarget(reading);

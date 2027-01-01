@@ -121,7 +121,7 @@ internal static partial class Drive {
     }
     // Validate the literal before constructing the consent prompt. Never echo rejected text.
     static bool MayTypeLiteral(string arg) {
-        if (arg == null || arg.Length < 3 || arg.Length > 66 || arg[0] != '"' || arg[arg.Length - 1] != '"') return false;
+        if (arg == null || arg.Length < 3 || arg.Length > 1002 || arg[0] != '"' || arg[arg.Length - 1] != '"') return false;
         string text = arg.Substring(1, arg.Length - 2);
         if (text != text.Trim() || !Regex.IsMatch(text, @"^[a-zA-Z0-9 .,?!'()\-]+\z")
             || !Regex.IsMatch(text, @"[a-zA-Z0-9]") || Regex.IsMatch(text, @"[a-zA-Z]\d|\d[a-zA-Z]")) return false;

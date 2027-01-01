@@ -27,7 +27,7 @@ function validate(raw: unknown): DriveRequest {
         && (speakGuide === undefined || (mode === 'guide' && typeof speakGuide === 'boolean'))
         && (listen === undefined || (mode !== 'dry' && mode !== 'guide' && typeof listen === 'boolean'))
         && (useNotes === undefined || (mode !== 'semantic' && typeof useNotes === 'boolean')))
-      return { mode, goal: checkGoal(goal), vision, speakGuide, useNotes, listen, ...(fullAuto && { fullAuto }) };
+      return { mode, goal: checkGoal(goal, driveLimits.goal), vision, speakGuide, useNotes, listen, ...(fullAuto && { fullAuto }) };
   }
   throw new Error('Choose a Drive mode and a short request.');
 }

@@ -154,7 +154,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
           <option value="semantic">{uiText(en.pointer_free)}</option>
         </select></label>
         <label className="wide">{uiText(en.what_should_drive_do)}<input disabled={busy} value={goal} autoComplete="off" spellCheck={false}
-          maxLength={240} placeholder={uiText(en.click_plus)} onChange={event => setGoal(event.target.value)}/></label>
+          maxLength={1200} placeholder={uiText(en.click_plus)} onChange={event => setGoal(event.target.value)}/></label>
       </div>
       {mode === 'drive' && <FullAutoSwitch value={fullAuto} disabled={busy} change={setFullAuto}/>}
       {!busy && <TalkButton connection={connection} setGoal={setGoal} setActive={setSpeaking}/>}

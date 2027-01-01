@@ -18,7 +18,7 @@ internal static partial class Drive {
     static readonly Regex ReadFields = new Regex(@"^,""picture"":""(none|overview|window)"",""edge"":(0|[1-9]\d{0,3}),""kilopixels"":(0|[1-9]\d{0,3})\z");
     static readonly Regex AgainFields = new Regex(@"^,""frame"":" + Number + @"\z");
     static readonly Regex PointFields = new Regex(@"^,""frame"":" + Number + @",""marks"":""([a-z0-9: ]{1,60})""\z");
-    static readonly Regex StepFields = new Regex(@"^,""frame"":" + Number + @",""step"":" + Number + @",""line"":""((?:[^""\\]|\\""){1,140})"",""minimum"":""(run|count|key)""\z");
+    static readonly Regex StepFields = new Regex(@"^,""frame"":" + Number + @",""step"":" + Number + @",""line"":""((?:[^""\\]|\\""){1,1110})"",""minimum"":""(run|count|key)""\z");
     static int Whole(string text) {
         int value;
         Require(Int32.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value));

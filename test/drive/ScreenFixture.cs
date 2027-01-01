@@ -198,6 +198,9 @@ internal static partial class Drive {
         Check(Withhold("Enter the security code") && Withhold("Office API key"));
         Check(!Withhold("Review calendar"));
         var editor = new Target { kind = "text field", label = "Title", focused = true };
+        Check(ShortText("\"Hello there\"") == "\"Hello there\"");
+        string shown = ShortText("\"" + new string('a', 969) + " " + new string('z', 30) + "\"");
+        Check(shown.Length < 120 && shown.EndsWith("z\" (1000)", StringComparison.Ordinal));
         string samples = File.ReadAllText(Path.Combine("test", "fixtures", "drive-typing-policy.json"));
         foreach (var c in Json.Deserialize<List<Dictionary<string, object>>>(samples)) {
             foreach (int request in new [] { Run, Count, Key }) {
