@@ -116,7 +116,7 @@ describe('the models a phone may use', () => {
     const stop = new AbortController(), events: unknown[] = [];
     const failing = new PcModels({ probe, cloud, stream: async () => { throw new Error('LM Studio is running, but no model is loaded.'); } });
     await (await failing.open(ask))(new AbortController().signal, event => { events.push(event); });
-    expect(events).toEqual([{ error: 'LM Studio is running, but no model is loaded.' }]);
+    expect(events).toEqual([{ error: 'LM Studio is running, but no model is loaded.', reason: 'not-loaded' }]);
     stop.abort();
     await (await failing.open(ask))(stop.signal, event => { events.push(event); });
     expect(events).toHaveLength(1);

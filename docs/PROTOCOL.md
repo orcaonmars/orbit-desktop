@@ -292,13 +292,14 @@ After the reply, the words arrive as events without `task` or `seq`:
 ```
 
 Each has one of `delta`, `thinking`, `done: true` (with `cutOff: true` when the model reached its length limit) or `error` (plain text for the
-user). `done` or `error` comes exactly once and last. After `models.stop` no more events come for that run. These words are the
+user, in English, with `reason`: `not-running`, `not-loaded`, `slow`, `cut-off`, `rejected` or `failed`, so the phone can say it in its
+own language). Older PCs send no `reason`. `done` or `error` comes exactly once and last. After `models.stop` no more events come for that run. These words are the
 model's own and aren't filtered for keys, because hiding parts would damage code.
 
 - One reply at a time per connection, four for the whole PC. More return `busy`.
 - `not-found` means that the program isn't running or the model is gone. Read the list again.
 - `failed` means that Ollama didn't confirm that the model runs on this PC, so nothing was sent. The user can try again.
-- The PC ends a reply after 15 minutes with an `error`.
+- The PC ends a reply after 60 minutes with an `error`, as long as the phone waits.
 - Closing the connection, revoking the phone or turning the switch off stops the model. A lost connection loses the rest of the
   reply. Keep what arrived, and send again only when the user asks.
 

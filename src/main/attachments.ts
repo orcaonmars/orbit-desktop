@@ -2,7 +2,6 @@ import { createHash, randomBytes } from 'node:crypto';
 import { lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { getDocumentProxy } from 'unpdf';
 import { decodeText, limitText } from './attachment-text';
 import { pastedName } from '../composer';
 import { fileErrorMessage } from '../friendly-error';
@@ -92,6 +91,8 @@ export function validateSize(name: string, kind: Attachment['kind'], bytes: numb
 class EmptyPdf extends Error {}
 
 export async function extractPdf(bytes: Buffer) {
+  // Large, and only a PDF needs it, so it stays out of every start.
+  const { getDocumentProxy } = await import('unpdf');
   const pdf = await getDocumentProxy(Uint8Array.from(bytes), {
     useSystemFonts: true, disableFontFace: true, useWorkerFetch: false,
     isOffscreenCanvasSupported: false, isImageDecoderSupported: false, useWasm: false,

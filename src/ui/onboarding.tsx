@@ -1,8 +1,8 @@
 import * as en from './locales/en';
 import { CloudNote } from './cloud-note';
-import { interpolate, message as uiText } from './locale';
+import { interpolate, message as uiText, translatedSetupIssue } from './locale';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { isLocalProvider, keyPages, keyedConnections, presets, recommendedOllamaSize, requiresProviderKey, type Connection, type LocalProviderKind, type ProviderKind, type Reply } from '../shared';
+import { isLocalProvider, keyPages, keyedConnections, presets, recommendedOllamaSize, requiresProviderKey, type Connection, type LocalProviderKind, type ProviderKind, type Reply, type SetupFailure } from '../shared';
 import { isCloudModel } from '../cloud-model';
 import { normalizeBaseUrl, versionedBaseUrl } from '../base-url';
 import { OllamaSetup } from './ollama-setup';
@@ -20,7 +20,9 @@ export const setupChoices = [
 type Choice = (typeof setupChoices)[number];
 
 /** `model` is set when a model was tested. Its server had answered by then, so a long wait means that it is still loading. */
-export function setupError(message: string, kind: ProviderKind, model?: string): { message: string; field?: SetupField } {
+export function setupError(problem: string | Omit<SetupFailure, 'ok'>, kind: ProviderKind, model?: string): { message: string; field?: SetupField } {
+  const failure = typeof problem === 'string' ? { error: problem } : problem;
+  const message = failure.error;
   if (/rate limited|hit a limit|429/.test(message)) return { message: uiText(en.setup_copy_8) };
   if (/rejected the API key|turned down the API key|denied access/.test(message)) {
     // Local providers have no API key field here.
@@ -36,7 +38,7 @@ export function setupError(message: string, kind: ProviderKind, model?: string):
   if (isLocalProvider(kind) && /not listening|nothing is listening|too long|could not reach/i.test(message)) {
     return { message: uiText(en.setup_copy_11, presets[kind].label) };
   }
-  return { message, field: errorField(message) };
+  return { message: translatedSetupIssue(failure, presets[kind].label), field: errorField(message) };
 }
 
 /** The provider answered, but not with a model list. The key and address may still be fine. */
@@ -181,7 +183,7 @@ export function Onboarding({ connections, onFinish, onSkip }: {
           problemAt(uiText(en.setup_no_model_list), 'model');
           return;
         }
-        const problem = setupError(result.error, picked.kind);
+        const problem = setupError(result, picked.kind);
         problemAt(problem.message, problem.field);
       } else if (!result.value.length) {
         setTyped(hosted);
@@ -241,7 +243,7 @@ export function Onboarding({ connections, onFinish, onSkip }: {
       const result = await window.orbit.testConnection(picked, key);
       if (!current()) return false;
       if (result.ok) { setReply(result.value); return true; }
-      const problem = setupError(result.error, picked.kind, picked.model);
+      const problem = setupError(result, picked.kind, picked.model);
       problemAt(problem.message, problem.field);
     } catch { if (current()) setError(uiText(en.setup_copy_22)); }
     finally {
@@ -274,7 +276,7 @@ export function Onboarding({ connections, onFinish, onSkip }: {
     try {
       const result = await window.orbit.saveConnection(picked, key);
       if (result.ok) { setKey(''); onFinish(result.value, next); }
-      else setError(result.error);
+      else setError(translatedSetupIssue(result, presets[picked.kind].label));
     } catch { setError(uiText(en.setup_copy_24)); }
     finally { setBusy(''); }
   }
@@ -287,7 +289,7 @@ export function Onboarding({ connections, onFinish, onSkip }: {
     try {
       const result = await window.orbit.dismissSetup();
       if (result.ok) { setKey(''); onSkip(); }
-      else setError(result.error);
+      else setError(translatedSetupIssue(result));
     } catch { setError(uiText(en.setup_copy_26)); }
     finally { setBusy(''); }
   }

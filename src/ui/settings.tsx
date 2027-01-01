@@ -1,6 +1,6 @@
 import * as en from './locales/en';
 import { CloudNote } from './cloud-note';
-import { asChoice, chooseLanguage, interfaceLanguage, interpolate, languageChoice, message as uiText, translatedIssue } from './locale';
+import { asChoice, chooseLanguage, interfaceLanguage, interpolate, languageChoice, message as uiText, translatedIssue, translatedSetupIssue } from './locale';
 import { Note } from './text';
 import { afterRelayEdit, relayRoute } from '../relay';
 import { useEffect, useRef, useState, type FormEvent, type UIEvent } from 'react';
@@ -12,7 +12,7 @@ import { rememberOpener } from './focus-return';
 import { openedForSection } from './settings-focus';
 import { ErrorNote } from './error-note';
 import { accentNames, defaultAccent, defaultContinuity, noticeSounds, presets, requiresProviderKey, readingFontNames, stallChoices, themeNames, zoomLevels, type Accent, type AppData,
-  type Connection, type ReadingFont, type Theme, type Thread, type Zoom } from '../shared';
+  type Connection, type ReadingFont, type SetupFailure, type Theme, type Thread, type Zoom } from '../shared';
 import { ArchivedChats, Memory, Personal } from './personal';
 import { ProfileSettings } from './profiles';
 import { Icon } from './visuals';
@@ -91,6 +91,12 @@ export const settingsSections = [
   ['settings-about', en.about_orbit],
 ] as const;
 
+/** Drive only works on Windows, so the list leaves it out elsewhere. */
+export const shownSections = (platform = typeof window === 'undefined' ? undefined : window.orbit?.platform) =>
+  settingsSections.filter(([id]) => id !== 'drive-title' || !platform || platform === 'win32');
+
+export const sourceCode = (version: string) => 'https://github.com/orcaonmars/orbit-desktop/tree/v' + version;
+
 export default function Settings({ data, voiceMissing, update, close, runSetup, unarchive, deleteChat, openWhatsNew, focusDrive, onDriveFocus }: {
   data: AppData; voiceMissing: boolean; update: (next: AppData | ((current: AppData) => AppData)) => void; close: () => void; runSetup: () => void;
   focusDrive?: boolean; onDriveFocus?: () => void;
@@ -148,11 +154,16 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
     const provider = edit.kind === 'custom' ? edit.name.trim() || en.setup_your_server : presets[edit.kind].label;
     const displayProvider = edit.kind === 'custom' && !edit.name.trim() ? uiText(en.setup_your_server) : provider;
     const model = edit.model.trim();
-    const fail = (error: string) => { setBusy(false); setBad(true); setNotice(edit.kind === 'codex' ? error : localizedConnectionFailure(connectionTestMessage(error, provider, model, edit.kind !== 'ollama'), provider, model, displayProvider)); };
+    const fail = (failure: SetupFailure) => {
+      setBusy(false); setBad(true);
+      const message = edit.kind === 'codex' ? failure.error : connectionTestMessage(failure.error, provider, model, edit.kind !== 'ollama');
+      // A message that Settings has no closer words for keeps the key it came with.
+      setNotice(message === failure.error ? translatedSetupIssue(failure, provider) : localizedConnectionFailure(message, provider, model, displayProvider));
+    };
     const result = await checkDraft({ edit, key }, () => shown.current, window.orbit);
     if (result === 'changed') return setBusy(false);
     if (result.models) setModels(result.models);
-    if (!result.ok) return fail(result.error);
+    if (!result.ok) return fail(result);
     setBusy(false);
     setNotice(interfaceLanguage() === 'en' ? connectionTestSuccess(provider, model || undefined, result.models.length)
       : uiText(model ? en.settings_connection_answered : result.models.length ? en.settings_connection_listed_models : en.settings_connection_no_list, displayProvider, model));
@@ -206,7 +217,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
   function follow(event: UIEvent<HTMLElement>) {
     const top = event.currentTarget.getBoundingClientRect().top + 96;
     let found: string = settingsSections[0][0];
-    for (const [id] of settingsSections) {
+    for (const [id] of shownSections()) {
       const element = document.getElementById(id);
       if (element && element.getBoundingClientRect().top <= top) found = id;
     }
@@ -237,7 +248,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
       <div className="settings-layout">
       <nav className="settings-nav" aria-label={uiText(en.settings_sections)}>
         {/* On a narrow page the list scrolls sideways, and the browser takes one visible pixel of a button for enough. */}
-        {settingsSections.map(([id, label]) => <button type="button" key={id} aria-current={current === id ? 'true' : undefined}
+        {shownSections().map(([id, label]) => <button type="button" key={id} aria-current={current === id ? 'true' : undefined}
           onFocus={event => event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })} onClick={() => jump(id)}>{uiText(label)}</button>)}
       </nav>
       <div className="settings-sections">
@@ -442,6 +453,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
       <ArchivedChats chats={data.threads.filter(chat => chat.archived)} unarchive={unarchive} remove={deleteChat}/>
       <section className="setting-card about-orbit" role="group" aria-labelledby="settings-about">
         <div className="section-label"><div><h2 id="settings-about">{uiText(en.about_orbit)}</h2><p>{uiText(en.answers_can_be_wrong_double_check_anything_important)}</p></div></div>
+        {data.version && <p>Orbit Desktop {data.version}</p>}
         {data.updatable && <div className="settings-toggle">
           <label className="checkbox"><input type="checkbox" role="switch" checked={Boolean(data.checkUpdates)} onChange={event => {
             const value = event.target.checked;
@@ -457,6 +469,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
         </div>
         {openWhatsNew && <button type="button" className="secondary whats-new-reopen" onClick={openWhatsNew}>{uiText(en.what_s_new)}</button>}
         <button type="button" className="secondary" onClick={() => void window.orbit.openPrivacy()}>{uiText(en.privacy)}</button>
+        {data.version && <button type="button" className="secondary" onClick={() => void window.orbit.openLink(sourceCode(data.version!))}>{uiText(en.source_code)}</button>}
         <OpenSourceLicenses/>
       </section>
       </div>

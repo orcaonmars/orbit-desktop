@@ -1,8 +1,8 @@
 import * as en from './locales/en';
-import { interfaceLanguage, message as uiText, translatedLibraryFileImportIssue, translatedLibraryImportIssue } from './locale';
+import { interfaceLanguage, message as uiText, translatedLibraryFileImportIssue, translatedLibraryImportIssue, translatedSetupIssue } from './locale';
 import { Note } from './text';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import type { AppData, PhoneHealth, PhoneCheck, PhoneStatus } from '../shared';
+import type { AppData, PhoneHealth, PhoneCheck, PhoneStatus, SetupReply } from '../shared';
 import { Icon } from './visuals';
 import { HistoryPicker } from './history-picker';
 import { ErrorNote } from './error-note';
@@ -131,7 +131,7 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
   </div></section>;
 }
 
-type PhoneResult = { ok: true; value: PhoneStatus } | { ok: false; error: string };
+type PhoneResult = SetupReply<PhoneStatus>;
 const phoneRefreshFailed = en.phone_refresh_failed;
 
 function ago(time?: number) {
@@ -162,12 +162,12 @@ export function Phone({ close, onHealth }: { close: () => void; onHealth?: (valu
   const [checked, setChecked] = useState<PhoneCheck>();
   function show(result: PhoneResult) {
     if (result.ok) {
-      setStatus(result.value); onHealth?.(phoneDot(result.value)); setNotice(result.value.error ?? '');
+      setStatus(result.value); onHealth?.(phoneDot(result.value)); setNotice(result.value.error ? translatedSetupIssue({ ...result.value, error: result.value.error }) : '');
       const offer = result.value.offer;
       // Remember when the last code ran out, so an expired code is explained instead of silently vanishing.
       setShownUntil(previous => offer ? offer.expires : previous !== undefined && previous <= Date.now() ? previous : undefined);
     }
-    else setNotice(result.error);
+    else setNotice(translatedSetupIssue(result));
   }
   async function refresh() {
     const order = ++request.current;

@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { message as uiText } from './locale';
+import { message as uiText, translatedSetupIssue } from './locale';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { recommendedOllamaModel, recommendedOllamaSize, type OllamaProgress, type OllamaStatus, type Reply } from '../shared';
 import { ollamaDownloadUrl } from '../ollama-download';
@@ -43,7 +43,7 @@ export function OllamaSetup({ onModels, disabled, children }: {
       if (id !== revision.current) return;
       if (!result.ok) {
         if (pull) changed.current(status?.models ?? []);
-        setError(result.error);
+        setError(translatedSetupIssue(result, 'Ollama'));
         return;
       }
       setStatus(result.value);

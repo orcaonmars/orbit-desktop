@@ -101,6 +101,7 @@ import { AttachmentStore, attachmentImageUrl, cleanTemporaryUploads, uploadImage
 import { checkUploadBudget, confirmUploads, mentionedPhotos, photoReply, uploadsForReply } from './attachment-turns';
 import { checkSearch, searchQuestion } from './search-question';
 import { HistoryReview, historyWorker } from './history-review';
+import { setupFailure, setupKey } from './setup-problem';
 import { HistoryImportProblem, historyImportFailure } from './history-import-problem';
 import { officeSpec, withoutTags, titleOf } from '../docgen/reply';
 import { officeFormats, type DocumentFormat, type DocumentJob } from '../docgen/types';
@@ -1770,9 +1771,9 @@ async function startLinuxBridge(asked: boolean) {
 function phoneStatus(): PhoneStatus {
   if (fixtureMode) return { available: true, enabled: true, listening: true, hosts: ['localhost'], port: 18813,
     offer: { qr: 'demo', fingerprint: '42F0 78C5 A123 91DF', expires: Date.now() + 300000 }, qr: qrPath('Demo only') };
-  if (!bridge) return { available: false, error: fixtureMode ? undefined : bridgeError ?? 'Phone access is starting.' };
+  if (!bridge) { const error = bridgeError ?? 'Phone access is starting.'; return { available: false, error, ...setupKey(error) }; }
   const status: BridgeStatus = bridge.status();
-  return { available: true, ...status, knocked: lastKnock(), ...(status.offer ? { qr: qrPath(status.offer.qr) } : {}) };
+  return { available: true, ...status, ...(status.error ? setupKey(status.error) : {}), knocked: lastKnock(), ...(status.offer ? { qr: qrPath(status.offer.qr) } : {}) };
 }
 
 function requireBridge() {
@@ -1802,8 +1803,8 @@ function channel(channelName: string, handle: (...args: unknown[]) => unknown, u
       const keyedFailure = historyImportFailure(channelName, error) ?? chatExportFailure(channelName, error)
         ?? libraryImportFailure(channelName, error) ?? libraryFileImportFailure(channelName, error);
       if (keyedFailure) return keyedFailure;
-      if (error instanceof Error && !('code' in error)) return { ok: false, error: error.message };
-      return { ok: false, error: reachErrorMessage(error) ?? fileErrorMessage(error) ?? 'Orbit could not complete this operation. Try again.' };
+      return setupFailure(channelName, error instanceof Error && !('code' in error) ? error.message
+        : reachErrorMessage(error) ?? fileErrorMessage(error) ?? 'Orbit could not complete this operation. Try again.');
     }
   });
 }
@@ -2024,7 +2025,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     // A window that opens or reloads during such work has to hear of it again.
     for (const [id, action] of phoneDriven) window?.webContents.send('orbit:phoneAction', id, action);
     const message = historyNotice(openedHistory?.problem, openedHistory?.sessionOnly);
-    return { ...state, quickAskNotice: quickNotice, chatDrafts: drafts.chatDrafts, updatable: await updatable,
+    return { ...state, version: app.getVersion(), quickAskNotice: quickNotice, chatDrafts: drafts.chatDrafts, updatable: await updatable,
       whatsNew: { show: whatsNewPending, available: !openedHistory?.sessionOnly }, historyNotice: message
       ? { message, canShowFile: Boolean(openedHistory?.keptCopy) } : undefined };
   });
@@ -4589,7 +4590,7 @@ if (headless) {
     for (const stream of streams.values()) stream.abort(closingReply);
     // A snip that was never sent is not part of any chat, so its image must not stay behind.
     snipping?.abort();
-    void Promise.allSettled([dropSnip(), Promise.resolve(finishRemoval()).then(() => drafts?.flush()), openedHistory && persist(), ...uploadJobs, temporaryClosing, fleet?.dispose() ?? Promise.resolve()]).then(() => uploads.close())
+    void Promise.allSettled([dropSnip(), Promise.resolve(finishRemoval()).then(() => drafts?.flush()), openedHistory && Promise.allSettled([persist(), storage.flush()]), ...uploadJobs, temporaryClosing, fleet?.dispose() ?? Promise.resolve()]).then(() => uploads.close())
       .catch(() => undefined).finally(() => { readyToQuit = true; app.quit(); });
   });
   void app.whenReady().then(ready).catch(error => {

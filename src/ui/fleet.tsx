@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { dateLocale, message as uiText } from './locale';
+import { clockTime, dateLocale, message as uiText } from './locale';
 import { rich, Note } from './text';
 import { SpendMeter } from './spend-meter';
 import { compact, localAgentNote, localFleetNote } from './fleet-notes';
@@ -73,7 +73,7 @@ export function budgetProblem(value: string): string | undefined {
 /** "Mon 09:00" for a run within the week, with the date for anything further out. */
 export function formatRunTime(at: number, now: number): string {
   const date = new Date(at);
-  const clock = date.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
+  const clock = clockTime(date);
   if (Math.abs(at - now) < 6 * 86_400_000) return date.toLocaleDateString(dateLocale(), { weekday: 'short' }) + ' ' + clock;
   return date.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' }) + ' ' + clock;
 }

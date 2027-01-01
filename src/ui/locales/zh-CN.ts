@@ -1,5 +1,5 @@
 import * as en from './en';
-import { maxDraftUploads, presets, type ChatExportErrorKey, type Connection, type HistoryImportErrorKey, type LibraryFileImportErrorKey, type LibraryImportErrorKey } from '../../shared';
+import { maxDraftUploads, presets, type ChatExportErrorKey, type Connection, type HistoryImportErrorKey, type LibraryFileImportErrorKey, type LibraryImportErrorKey, type SetupErrorKey } from '../../shared';
 import type * as english from './en';
 
 // The English tuple indexes in braces identify arguments, not pieces of translated content.
@@ -2923,9 +2923,93 @@ const catalog = {
   "Photo 2: Corner Books, $6.25": "照片 2：街角书店，6.25 美元",
   "Photo 3: Station Taxi. The total is smudged, so it isn’t included.": "照片 3：车站出租车。总额模糊不清，未计入。",
   "A real reply can misread a photo. Check the photo it names.": "真实回复可能会看错照片。请核对回复中提到的照片。",
+  "Source code": "源代码",
+  "Try one of these": "试试这些",
+  "Turn receipts into a table": "把收据整理成表格",
+  "Add photos first": "先添加照片",
+  "Turn the receipts I add into a table with the date, shop, items and total. Mark anything you can’t read clearly.": "把我添加的收据整理成表格，列出日期、商店、项目和总额。看不清的内容请标出来。",
+  "Draw a diagram": "画一张图",
+  "For a process or an idea": "说明流程或想法",
+  "Draw a diagram that shows how this works:": "画一张图，说明它是怎样运作的：",
+  "Make a one-page PDF": "制作一页 PDF",
+  "Ready to print or send": "可直接打印或发送",
+  "Make a one-page PDF about this:": "就这个主题制作一页 PDF：",
+  "Plan a task in a folder": "规划文件夹中的任务",
+  "Steps before any changes": "先列步骤，再做更改",
+  "Help me plan a task in one of my folders. Ask what I want to get done, then list the steps. The folder is for:": "帮我规划一个文件夹中的任务。先问我想完成什么，再列出步骤。这个文件夹用于：",
 } satisfies Record<(typeof english)[keyof typeof english], string>;
 
 export default catalog;
+
+const setupIssues = {
+  'setup.invalidInput': '输入内容无效。请检查后重试。',
+  'setup.failed': 'Orbit 无法完成此操作，请重试。',
+  'setup.chooseServer': '请选择 LM Studio 或 Ollama。',
+  'setup.addressNotSecure': '远程服务商请使用 HTTPS 地址，或使用本机地址。',
+  'setup.keyNeeded': '请输入 {0} 的 API 密钥。',
+  'setup.planNeedsNoKey': '请使用 ChatGPT 登录，无需密钥。',
+  'setup.modelToSave': '请先选择或输入模型，再保存。',
+  'setup.modelToTest': '请先选择模型，再进行测试。',
+  'setup.serverSilent': '{0} 没有响应。请确认模型服务器正在运行。',
+  'setup.serverUnavailable': '模型服务器目前不可用（{0}）。',
+  'setup.serverRejected': '服务器拒绝了请求（{0}）。',
+  'setup.notAModelList': '服务器未返回兼容 OpenAI 的模型列表。',
+  'setup.localListUnreadable': '无法读取本地服务器返回的模型列表。请确认所选服务器正在运行。',
+  'setup.noText': '模型没有返回文字。请选择对话模型后重试。',
+  'setup.streamInvalid': '服务器返回的流式响应无效。',
+  'setup.streamError': '服务器在回复过程中报告了错误。',
+  'setup.streamEnded': '模型尚未完成，回复就中断了。',
+  'setup.replyUnreadable': 'Orbit 无法读取模型的回复。请检查服务器后重试。',
+  'setup.reachTimeout': catalog[en.flow_copy_39],
+  'setup.reachOffline': catalog[en.flow_copy_40],
+  'setup.reachRefused': catalog[en.flow_copy_43],
+  'setup.reachDropped': catalog[en.flow_copy_44],
+  'setup.reachName': catalog[en.provider_dns_failure],
+  'setup.reachProxy': catalog[en.provider_proxy_failure],
+  'setup.reachExpired': catalog[en.provider_certificate_expired],
+  'setup.reachUntrusted': catalog[en.provider_certificate_untrusted],
+  'setup.stopped': '已停止。',
+  'setup.credentialUnreadable': 'Orbit 无法打开已保存的密钥。',
+  'setup.credentialLocked': '系统无法解锁已保存的密钥。',
+  'setup.credentialUnprotected': '系统无法保护此密钥。请解锁系统密钥库，或选择不需要密钥的模型。',
+  'setup.saveFailed': '最近的更改未能保存。请不要关闭 Orbit，下次更改时会再次保存。',
+  'setup.saveDiskFull': '磁盘已满，最近的更改未能保存。请释放一些空间。不要关闭 Orbit，下次更改时会再次保存。',
+  'setup.saveNotAllowed': 'Orbit 无法写入数据文件夹，最近的更改未能保存。请检查文件夹权限。不要关闭 Orbit，下次更改时会再次保存。',
+  'setup.saveInUse': '其他应用（例如备份工具）正在使用 Orbit 的文件，最近的更改未能保存。不要关闭 Orbit，下次更改时会再次保存。',
+  'setup.fileDiskFull': '磁盘空间不足。请释放一些空间后重试。',
+  'setup.fileNotAllowed': 'Orbit 没有打开此文件的权限。请检查权限，或选择其他位置。',
+  'setup.fileInUse': '其他应用正在使用此文件。请在该应用中关闭文件后重试。',
+  'setup.ollamaNotStarted': 'Orbit 无法启动 Ollama。请手动打开 Ollama 后重试。',
+  'setup.ollamaBusy': 'Ollama 正在下载模型。',
+  'setup.ollamaFailed': 'Ollama 无法下载模型。请检查网络和磁盘剩余空间后重试。',
+  'setup.ollamaIncomplete': 'Ollama 未完成下载。重试即可继续下载。',
+  'setup.ollamaCanceled': '已取消下载。',
+  'setup.cliMissing': '请安装 Codex CLI 并重新启动 Orbit，然后在「设置」中登录。',
+  'setup.cliSignIn': '使用此模型前，请先在「设置」中登录 ChatGPT。',
+  'setup.cliSignInUnfinished': '登录未完成。请重试，或在终端中运行 codex login。',
+  'setup.cliModel': '请输入有效的模型 ID，或使用 default。',
+  'setup.cliFailed': 'Codex CLI 无法完成此回复。请检查登录状态、模型和套餐用量。',
+  'setup.cliUnreadable': '无法读取 Codex CLI 的回复。请更新 CLI 后重试。',
+  'setup.cliTools': 'CLI 尝试使用自带的工具。Orbit 只支持自己的工具请求。',
+  'setup.cliEnded': '回复尚未完成，CLI 就中断了。',
+  'setup.phoneOff': '请先开启手机访问。',
+  'setup.phoneOnPc': '请在电脑上的 Orbit 中操作。',
+  'setup.phonePort': '请选择 1024 到 65535 之间的端口。',
+  'setup.phonePortUsed': '其他应用正在使用 Orbit 连接手机所需的端口 {0}。请关闭该应用，然后关闭并重新开启手机访问。',
+  'setup.phonePortBlocked': 'Orbit 无法使用端口 {0}。请检查防火墙或安全软件，然后关闭并重新开启手机访问。',
+  'setup.phoneNoNetwork': '这台电脑未连接网络。请连接 Wi-Fi 或有线网络，然后关闭并重新开启手机访问。',
+  'setup.phonePortFailed': 'Orbit 无法打开手机连接端口。请关闭并重新开启手机访问。',
+  'setup.phoneSettingsUnreadable': 'Orbit 无法读取手机设置，因此未作更改。请重新启动 Orbit 后重试。',
+  'setup.phoneKeyUnreadable': 'Orbit 无法打开手机密钥，因此未更改已配对的手机。请重新启动 Orbit 后重试。如果问题仍然存在，请从 Orbit 数据文件夹中删除 credential-phone-identity.bin，然后重新配对。',
+  'setup.folderAllowed': '此文件夹已允许手机使用。',
+  'setup.folderLimit': '最多可允许 20 个文件夹。',
+  'setup.folderNotLocal': '请选择这台电脑上的文件夹。',
+  'setup.folderFailed': 'Orbit 无法打开工作区文件夹。',
+} satisfies Record<SetupErrorKey, string>;
+
+export function localizeSetupIssue(key: SetupErrorKey): string | undefined {
+  return Object.hasOwn(setupIssues, key) ? setupIssues[key] : undefined;
+}
 
 const historyImportIssues = {
   'historyImport.windowUnavailable': '请在可以查看已保存聊天记录的窗口中导入。',
