@@ -4,6 +4,7 @@ import type * as english from './en';
 
 // The English tuple indexes in braces identify arguments, not pieces of translated content.
 const catalog = {
+  "Commands run only on Windows for now. Use your own terminal instead.": "目前只能在 Windows 上运行命令。请改用你自己的终端。",
   "Run this command?": "运行此命令？",
   "Edit 1 file?": "编辑 1 个文件？",
   "Edit {0} files?": "编辑 {0} 个文件？",
@@ -3169,6 +3170,7 @@ export function localizeIssue(original: string, name: string, render: (english: 
     en.picture_missing,
     en.picture_too_large,
     en.picture_not_saved,
+    en.commands_windows_only,
   ] as const).find(english => english === curly(original));
   if (fixed) return catalog[fixed];
   const [before, after] = en.danger_blocked.split('{0}');

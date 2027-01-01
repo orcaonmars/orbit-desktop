@@ -3006,3 +3006,4 @@ export const starter_task_hint = "Steps before any changes";
 export const starter_task_prompt = "Help me plan a task in one of my folders. Ask what I want to get done, then list the steps. The folder is for:";
 export const open_source_licenses = "Open source licenses";
 export const open_source_licenses_note = "Orbit is released under the GNU Affero General Public License 3.0 (AGPL-3.0) and includes the packages below. Their full license texts come with Orbit, in the licenses folder inside its resources\\app folder.";
+export const commands_windows_only = "Commands run only on Windows for now. Use your own terminal instead.";

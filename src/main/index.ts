@@ -135,7 +135,7 @@ import { reviewCommand, runApprovedCommand } from './command';
 import { reviewTool, setNeverRun } from './danger';
 import { editNeverRun } from '../never-run';
 import { offlineHint, outputForModel, reviewSandboxCommand, runShellCommand, usesNetwork } from './shell';
-import { openAdapter, prepareSandbox } from './sandbox';
+import { commandsRunOn, noCommandsHere, openAdapter, prepareSandbox } from './sandbox';
 import { customCommands, discoverRules, projectNotes } from './commands';
 import { personalSkillProblem } from './skills';
 import { installPlugin, listPlugins, pluginContent, removePlugin, reviewPlugin, setPluginEnabled } from './plugins';
@@ -165,7 +165,8 @@ import { loadBridgeConfig, loadIdentity, qrPath, saveBridgeConfig } from './brid
 import { homedir, hostname } from 'node:os';
 import { accentNames, mainProfile, noticeSounds, presets, requiresProviderKey, readingFontNames, projectColors, themeNames, zoomLevels, type NoticeSound, type Project, type ProjectColor, type PhoneAction, type Queue, type QueueChange, type Accent, type ReadingFont, type AppData, type ChatTree, type Connection, type Message, type ProviderKind, type Reply, type Theme, type Thread, type ToolName, type ToolStep, type Zoom } from '../shared';
 
-const milestone = 5;
+// Without commands, tasks still read, search and change files.
+const milestone = commandsRunOn() ? 5 : 3;
 
 const origin = 'orbit://app';
 /** Every flag that runs a fixture or QA check. Each one needs the fixture data, so it implies screenshot mode. */
@@ -2818,6 +2819,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('commandRequest', async (id, input) => {
     const thread = findThread(id);
     const command = expectText(input, 800).trim();
+    if (!commandsRunOn()) throw new Error(noCommandsHere);
     if (thread.mode !== 'act') throw new Error('Start Act before requesting a command.');
     await needTrust(thread);
     if (replyBusy(thread) || thread.steps?.some(step => step.status === 'pending' || step.status === 'running'))
