@@ -7,34 +7,16 @@ vi.mock('electron', () => ({ safeStorage: {} }));
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 import type { PushReview, GithubWork } from '../src/github-work';
 import { FleetService } from '../src/main/fleet/service';
-import { createWorktree, finishWorktree } from '../src/main/fleet/worktree';
 import { pushDialog } from '../src/main/github/dialogs';
 import { cleanLog } from '../src/main/github/repair';
 import { GithubWorks, type PullWorkers } from '../src/main/github/work';
-import { check, openHub } from './fixtures/github-hub';
+import { check, openHub, openTeam } from './fixtures/github-hub';
 
-type Start = Parameters<PullWorkers['start']>[0];
+const team = (script: Parameters<typeof openTeam>[1]) => openTeam(hub, script);
 let hub: Awaited<ReturnType<typeof openHub>>, late = 0;
 const open: GithubWorks[] = [];
 const slow = { timeout: 30_000, interval: 20 };
 const yes = async () => true, no = async () => false;
-/** Stands in for Fleet. Copies are real. Each start runs the next step of `script` in its copy. */
-function team(script: ((root: string, input: Start) => Promise<unknown>)[]) {
-  const tasks = new Map<string, NonNullable<ReturnType<PullWorkers['task']>>>(), started: Start[] = [], ended: string[] = [], stopped: string[] = [], resumed: string[] = [];
-  const workers: PullWorkers = {
-    async start(input) {
-      const id = 'task-' + (started.length + 1), { worktree } = await createWorktree(input.folder, hub.data, started.length + 'a'.repeat(8), input.title, undefined, input.start);
-      started.push(input);
-      tasks.set(id, { status: 'running', worktree });
-      const result = await script[started.length - 1]?.(worktree.root, input);
-      tasks.get(id)!.status = (result ?? 'done') as 'done';
-      return id;
-    },
-    task: id => tasks.get(id), resume: id => { resumed.push(id); tasks.get(id)!.status = 'done'; }, stop: id => { stopped.push(id); tasks.get(id)!.status = 'stopped'; },
-    async end(id) { ended.push(id); await finishWorktree(tasks.get(id)!.worktree!, 'x', 'discard'); delete tasks.get(id)!.worktree; },
-  };
-  return { workers, tasks, started, ended, stopped, resumed };
-}
 async function boot(workers: PullWorkers, on = true) {
   const works = new GithubWorks({ directory: hub.data, now: () => Date.now() + late, pollMs: 20, workers });
   open.push(works);

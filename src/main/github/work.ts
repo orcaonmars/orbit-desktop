@@ -6,12 +6,15 @@ import { githubLimits, GithubProblem, issueText, readIssue, type GithubStatus, t
 import type { FleetTask } from '../../fleet-types';
 import { projectRepos, sameRepo, shortName, type ProjectRepos } from '../fleet/github';
 import { Workspace } from '../workspace';
-import { ghReason, listPulls, mergePull, pullNumber, repoRules, viewPull, type PullView } from './pulls';
-import { copyRoot, failedLogs, fetchCommit, pushCommit, readChange, repairGoal, returnGoal, takeWork } from './repair';
+import { branchState, ghReason, listPulls, mergePull, pullNumber, repoRules, viewPull, type PullView } from './pulls';
+import { commitTree, conflictGoal, copyRoot, failedLogs, fetchCommit, has, leftMarkers, mergeCommits, pushCommit, readChange, repairGoal, returnGoal, takeWork } from './repair';
 import { GithubStore, readModel, type SavedProject } from './store';
 
 /** What the owner's yes is about before anything merges. */
 export interface MergeQuestion { repo: string; pull: PullView; method: MergeMethod; /** Merge later, once its checks have passed. */ wait: boolean; deletes: boolean }
+
+/** What the owner's yes to a whole list is about. */
+export interface ListQuestion { repo: string; base: string; pulls: PullView[]; method: MergeMethod; each: boolean; model: boolean; /** The target branch has no checks. */ mainless: boolean; deletes: boolean }
 
 /** The Fleet tasks that change files for this work. Each one has its own copy of the project. */
 export interface PullWorkers {
@@ -129,13 +132,19 @@ export class GithubWorks {
     return listPulls(repos.folder, repos);
   }
 
-  /** Why this can't be merged now, whatever its checks say. */
-  #refusal(pull: PullView): GithubProblem | undefined {
+  /** What only people can change. */
+  #standing(pull: PullView): GithubProblem | undefined {
     if (pull.state !== 'OPEN') return new GithubProblem('closed', pull.number);
     if (pull.draft) return new GithubProblem('draft', pull.number);
-    if (pull.merge === 'conflict') return new GithubProblem('conflict', pull.number);
     if (pull.review === 'changes') return new GithubProblem('review_changes', pull.number);
     if (pull.review === 'needed') return new GithubProblem('review_needed', pull.number);
+  }
+
+  /** Why this can't be merged now, whatever its running checks will say. */
+  #refusal(pull: PullView): GithubProblem | undefined {
+    const problem = this.#standing(pull);
+    if (problem) return problem;
+    if (pull.merge === 'conflict') return new GithubProblem('conflict', pull.number);
     if (pull.merge === 'behind') return new GithubProblem('behind', pull.number);
     if (pull.checks.state === 'failed') return new GithubProblem('checks_failed', pull.number, pull.checks.failed.slice(0, 5).join(', '));
   }
@@ -196,7 +205,40 @@ export class GithubWorks {
     });
   }
 
-  #add(repos: ProjectRepos & { folder: string }, how: Pick<GithubWork, 'kind' | 'method' | 'use' | 'attempts'>, pulls: PullView[]): GithubWork {
+  /**
+   * Work through these pull requests in this order. Each one gets the newest target branch, has to pass, is merged, and then the
+   * target branch has to pass before the next. The yes covers the commits it names and what Orbit itself adds to them. A change
+   * that a model made still needs its own review.
+   */
+  async mergeList(folder: unknown, input: { pulls?: unknown; method?: unknown; each?: unknown; use?: unknown; attempts?: unknown }, confirm: (question: ListQuestion) => Promise<boolean>): Promise<boolean> {
+    this.#store.check();
+    const { pulls, method, each, attempts } = input ?? {}, use = input?.use === undefined ? undefined : readModel(input.use);
+    const picked = (Array.isArray(pulls) ? pulls : []) as { number?: unknown; head?: unknown }[];
+    if (!picked.length || picked.length > githubLimits.list || !picked.every(pick => pullNumber(pick?.number)) || new Set(picked.map(pick => pick.number)).size !== picked.length) throw new GithubProblem('list_size', githubLimits.list);
+    if (input?.use !== undefined && !use) throw new GithubProblem('model');
+    if (use && (typeof attempts !== 'number' || !Number.isInteger(attempts) || attempts < 1 || attempts > githubLimits.attempts)) throw new GithubProblem('attempts', githubLimits.attempts);
+    const repos = await this.#open(folder);
+    return this.#alone(repos.folder, async () => {
+      const [rules, ...views] = await Promise.all([repoRules(repos.base), ...picked.map(pick => viewPull(repos, pick.number as number))]);
+      const chosen = rules.methods.find(item => item === method), base = views[0]!.base;
+      if (!chosen) throw new GithubProblem('method');
+      for (const [index, pull] of views.entries()) {
+        if (pull.head !== picked[index]!.head) throw new GithubProblem('changed', pull.number);
+        if (pull.base !== base) throw new GithubProblem('list_base');
+        const problem = this.#standing(pull) ?? (use ? undefined : pull.merge === 'conflict' ? new GithubProblem('conflict_model', pull.number, base) : pull.checks.state === 'failed' ? this.#refusal(pull) : undefined);
+        if (problem) throw problem;
+      }
+      const main = await branchState(repos.base, base);
+      if (main.checks.state === 'failed') throw new GithubProblem('main_failed', base, main.checks.failed.slice(0, 5).join(', '));
+      const mainless = main.checks.state === 'none';
+      if (!await confirm({ repo: shortName(repos.base), base, pulls: views, method: chosen, each: each === true, model: Boolean(use), mainless, deletes: rules.deletes })) return false;
+      await this.#start(this.#add(repos, { kind: 'list', method: chosen, ...(use ? { use, attempts: attempts as number } : {}), ...(each === true ? { each: true as const } : {}),
+        ...(mainless ? { mainless: true as const } : { mainChecks: main.checks.total }) }, views));
+      return true;
+    });
+  }
+
+  #add(repos: ProjectRepos & { folder: string }, how: Pick<GithubWork, 'kind' | 'method' | 'use' | 'attempts' | 'each' | 'mainless' | 'mainChecks'>, pulls: PullView[]): GithubWork {
     const work: GithubWork = { id: randomUUID(), ...how, folder: repos.folder, repo: shortName(repos.base), state: 'working', at: 0, log: [], createdAt: this.#now(),
       items: pulls.map(({ number, title, url, branch, base, head }) => ({ number, title, url, branch, base, head, step: 'waiting' })) };
     this.#log(work, 'started');
@@ -213,12 +255,15 @@ export class GithubWorks {
     await this.#alone(work.folder, async () => {
       await this.#open(work.folder);
       if (!this.#works.includes(work) || work.state !== 'stopped') throw new GithubProblem('gone');
+      const item = work.items[work.at]!;
+      // The owner saw that the target branch has no checks and goes on anyway.
+      if (item.step === 'confirming' && readIssue(work.problem ?? '')?.issue === 'main_none') work.mainless = true;
+      if ((item.updates ?? 0) >= githubLimits.updates) delete item.updates;
       work.state = 'working';
       delete work.problem; delete work.again;
-      const item = work.items[work.at]!;
       if (item.step === 'merging') item.step = 'waiting';
       // A task that ended without a result is replaced by a new one. One that the owner let go on in Fleet is still used.
-      if (item.step === 'fixing' && !this.#live(item)) { item.step = 'waiting'; delete item.task; if (item.attempt) item.attempt--; }
+      if (item.step === 'fixing' && !this.#live(item)) { item.step = 'waiting'; delete item.task; if (item.merge) delete item.merge; else if (item.attempt) item.attempt--; }
       else if (item.step === 'fixing' && this.#live(item)?.status === 'paused') this.options.workers?.resume(item.task!);
       this.#log(work, 'continued');
       await this.#start(work);
@@ -305,8 +350,13 @@ export class GithubWorks {
     if (pull.state === 'MERGED') {
       // Merged here with its answer lost, or by someone else. Both are what the owner wanted, if it is the same commit.
       if (pull.head !== item.head) throw stop(false, 'changed', item.number);
+      if (item.step !== 'confirming') this.#log(work, 'merged', item);
+      if (work.kind === 'list') {
+        this.#to(item, 'confirming');
+        await this.#save();
+        return this.#confirm(work, item, repos);
+      }
       this.#to(item, 'merged');
-      this.#log(work, 'merged', item);
       return 'finished';
     }
     if (pull.state !== 'OPEN') throw stop(false, 'closed', item.number);
@@ -319,6 +369,7 @@ export class GithubWorks {
       return 'wait';
     }
     this.#to(item, 'checks');
+    if (work.kind === 'list') return this.#advance(work, item, pull, repos, signal);
     if (work.kind === 'fix') {
       if (pull.checks.state === 'failed') return this.#repair(work, item, pull, repos, signal);
       if (!this.#checked(work, item, pull)) return 'wait';
@@ -330,6 +381,80 @@ export class GithubWorks {
     if (problem) throw new Stop(problem.message, true);
     if (!this.#checked(work, item, pull)) return 'wait';
     return this.#mergeNow(work, item, pull, repos, signal);
+  }
+
+  /** One pull request of a list: the newest target branch, its checks, and then the merge. */
+  async #advance(work: GithubWork, item: WorkItem, pull: PullView, repos: ProjectRepos, signal: AbortSignal): Promise<Next> {
+    const problem = this.#standing(pull);
+    if (problem) throw new Stop(problem.message, true);
+    const main = await branchState(repos.base, item.base);
+    await fetchCommit(work.folder, repos.baseRemote, 'refs/heads/' + item.base, main.head);
+    await (pull.fork ? fetchCommit(work.folder, repos.baseRemote, 'refs/pull/' + item.number + '/head', item.head) : fetchCommit(work.folder, repos.pushRemote, 'refs/heads/' + item.branch, item.head));
+    signal.throwIfAborted();
+    if (main.checks.state === 'failed') throw stop(true, 'main_failed', item.base, main.checks.failed.slice(0, 5).join(', '));
+    if (!await has(work.folder, main.head, item.head)) return this.#update(work, item, pull, main.head);
+    if (pull.checks.state === 'failed') {
+      if (!work.use) throw this.#failed(pull);
+      return this.#repair(work, item, pull, repos, signal);
+    }
+    if (!this.#checked(work, item, pull)) return 'wait';
+    if (main.checks.state === 'running') {
+      if (this.#waited(work, item, 'main ' + main.head) > githubLimits.waitMs) throw stop(true, 'main_slow', item.base, githubLimits.waitMs / 3_600_000);
+      return 'wait';
+    }
+    if (work.each && item.allowed !== item.head) {
+      this.#to(item, 'asking');
+      return 'ask';
+    }
+    item.against = main.head;
+    return this.#mergeNow(work, item, pull, repos, signal);
+  }
+
+  /** Brings the target branch in. Git does it alone when it can. Conflicts go to a worker, and then to the owner. */
+  async #update(work: GithubWork, item: WorkItem, pull: PullView, onto: string): Promise<Next> {
+    if (pull.fork) throw stop(false, 'fork', item.number);
+    if ((item.updates ?? 0) >= githubLimits.updates) throw stop(true, 'main_moving', item.number, item.base);
+    const { tree, conflicts, notes } = await mergeCommits(work.folder, item.head, onto, item.number, item.base);
+    delete item.merge;
+    item.expected = pull.checks.total;
+    if (!conflicts.length) {
+      item.commit = await commitTree(work.folder, tree, [item.head, onto], this.#mergeMessage(item));
+      item.updates = (item.updates ?? 0) + 1;
+      this.#to(item, 'pushing');
+      this.#log(work, 'updated', item, onto.slice(0, 12));
+      await this.#save();
+      return 'on';
+    }
+    if (!work.use || !this.options.workers) throw stop(false, 'conflict_model', item.number, item.base);
+    const marked = await commitTree(work.folder, tree, [item.head], 'Conflicts to solve');
+    await this.#work(work, item, marked, conflictGoal(item.number, item.base), 'Files with conflicts:\n' + conflicts.join('\n') + '\n\nGit said:\n' + notes.join('\n'));
+    item.merge = { onto, marked, files: conflicts };
+    item.updates = (item.updates ?? 0) + 1;
+    this.#log(work, 'conflicts', item, conflicts.slice(0, 10).join(', '));
+    await this.#save();
+    return 'on';
+  }
+  #mergeMessage(item: WorkItem) { return 'Merge ' + item.base + ' into ' + item.branch; }
+
+  /** After a merge the target branch has to pass before anything else goes in. */
+  async #confirm(work: GithubWork, item: WorkItem, repos: ProjectRepos): Promise<Next> {
+    const { head, checks } = await branchState(repos.base, item.base), waited = (what: string) => this.#waited(work, item, what + ' ' + head);
+    if (head === item.against && waited('shown') < githubLimits.settleMs) return 'wait';
+    if (checks.state === 'failed') throw stop(true, 'main_failed', item.base, checks.failed.slice(0, 5).join(', '));
+    if (checks.state === 'running') {
+      if (waited('main') > githubLimits.waitMs) throw stop(true, 'main_slow', item.base, githubLimits.waitMs / 3_600_000);
+      return 'wait';
+    }
+    if (checks.state === 'none') {
+      // One more look, in case they only start now.
+      if (work.mainless) { if (!waited('none')) return 'wait'; } else {
+        if (waited('none') > githubLimits.noChecksMs) throw stop(true, 'main_none', item.base);
+        return 'wait';
+      }
+    } else if (checks.total < (work.mainChecks ?? 0) && waited('fewer') <= githubLimits.settleMs) return 'wait';
+    this.#to(item, 'merged');
+    this.#log(work, 'confirmed', item, head.slice(0, 12));
+    return 'finished';
   }
 
   #live(item: WorkItem) {
@@ -349,7 +474,7 @@ export class GithubWorks {
     if (!work.use || !this.options.workers) throw stop(false, 'model');
     if (done >= (work.attempts ?? 0)) throw stop(false, 'fix_limit', item.number, done, pull.checks.failed.slice(0, 5).join(', '));
     const reference = await failedLogs(repos.base, pull);
-    await fetchCommit(work.folder, repos.pushRemote, item.branch, item.head);
+    await fetchCommit(work.folder, repos.pushRemote, 'refs/heads/' + item.branch, item.head);
     signal.throwIfAborted();
     await this.#work(work, item, item.head, repairGoal(item.number, done > 0), reference);
     item.attempt = done + 1;
@@ -373,13 +498,22 @@ export class GithubWorks {
     if (!task) throw stop(true, item.task && this.options.workers?.task(item.task)?.worktree ? 'fix_stopped' : 'fix_gone', item.number);
     if (task.status !== 'done') return 'soon';
     const root = await copyRoot(task.worktree!.root, item.number);
-    const commit = await takeWork(root, { head: item.head, start: item.start!, parents: [item.head], message: fixMessage, number: item.number })
+    const commit = await takeWork(root, { head: item.head, start: item.start!, number: item.number,
+      ...(item.merge ? { parents: [item.head, item.merge.onto], message: this.#mergeMessage(item) } : { parents: [item.head], message: fixMessage }) })
       .catch(error => { throw new Stop(ghReason(error), true); });
     if (!commit) {
       // Its copy stays in Fleet, where the owner can read why. Going on starts another attempt.
       this.#to(item, 'waiting');
       delete item.task;
       throw stop(true, 'fix_empty', item.number);
+    }
+    if (item.merge) {
+      const left = await leftMarkers(work.folder, commit, item.head, item.merge.onto);
+      if (left.length) {
+        this.#to(item, 'waiting');
+        delete item.task; delete item.merge;
+        throw stop(true, 'markers', item.number, left.slice(0, 5).join(', '));
+      }
     }
     item.commit = commit;
     this.#to(item, 'review');
@@ -391,14 +525,16 @@ export class GithubWorks {
   async review(id: unknown): Promise<PushReview> {
     const work = this.#find(id), item = work.items[work.at]!;
     if (work.state !== 'review' || item.step !== 'review' || !item.commit) throw new GithubProblem('review_gone');
-    const { head, commit, number, title, branch } = item;
-    const change = await readChange(work.folder, head, commit, number);
+    const { head, commit, number, title, branch, base, merge } = item;
+    // Everything else in a merge comes from the two branches as they are, so only the worker's part is shown.
+    const change = await readChange(work.folder, merge ? merge.marked : head, commit, number, merge?.files);
     if (work.state !== 'review' || item.commit !== commit) throw new GithubProblem('review_gone');
-    return { work: work.id, number, title, repo: work.repo, branch, from: head, commit, ...change };
+    return { work: work.id, number, title, repo: work.repo, branch, from: head, commit, ...change, ...(merge ? { conflicts: merge.files, base } : {}) };
   }
 
   /** The owner's yes to exactly this commit. `confirm` gets the review again, so the question is about what would really be pushed. */
-  async allow(id: unknown, commit: unknown, confirm: (review: PushReview) => Promise<boolean>): Promise<boolean> {
+  async allow(id: unknown, commit: unknown, confirm: (review: PushReview) => Promise<boolean>, merge?: (question: MergeQuestion) => Promise<boolean>): Promise<boolean> {
+    if (merge && this.#find(id).items[this.#find(id).at]!.step === 'asking') return this.#allowMerge(id, commit, merge);
     const review = await this.review(id), work = this.#find(id), item = work.items[work.at]!;
     const same = () => work.state === 'review' && item.commit === commit && this.#works.includes(work) && !this.#asking.has(work.folder);
     if (review.commit !== commit || !same()) throw new GithubProblem('review_gone');
@@ -412,6 +548,28 @@ export class GithubWorks {
     this.#log(work, 'fix-allowed', item, item.commit!.slice(0, 12));
     await this.#start(work);
     return true;
+  }
+
+  /** One merge of a list whose owner wants to be asked each time. */
+  async #allowMerge(id: unknown, head: unknown, confirm: (question: MergeQuestion) => Promise<boolean>): Promise<boolean> {
+    const work = this.#find(id), item = work.items[work.at]!;
+    const same = () => work.state === 'review' && item.step === 'asking' && item.head === head && this.#works.includes(work);
+    if (!same() || this.#asking.has(work.folder)) throw new GithubProblem('review_gone');
+    this.#asking.add(work.folder);
+    try {
+      const repos = await this.#open(work.folder), [pull, rules] = await Promise.all([viewPull(repos, item.number), repoRules(repos.base)]);
+      if (pull.head !== head) throw new GithubProblem('changed', item.number);
+      const problem = this.#refusal(pull);
+      if (problem) throw problem;
+      if (!await confirm({ repo: work.repo, pull, method: work.method!, wait: false, deletes: rules.deletes })) return false;
+      if (!same() || this.#disposed) throw new GithubProblem('review_gone');
+      item.allowed = item.head;
+      item.step = 'waiting';
+      work.state = 'working';
+      this.#log(work, 'merge-allowed', item, item.head.slice(0, 12));
+      await this.#start(work);
+      return true;
+    } finally { this.#asking.delete(work.folder); }
   }
 
   /** The owner wants it done differently. The next worker goes on from this result, and nothing is pushed. */
@@ -442,7 +600,7 @@ export class GithubWorks {
     }
     item.previous = item.head;
     item.head = commit;
-    delete item.commit; delete item.task; delete item.start;
+    delete item.commit; delete item.task; delete item.start; delete item.merge;
     this.#to(item, 'checks');
     this.#log(work, 'pushed', item, commit.slice(0, 12));
     await this.#save();

@@ -2,7 +2,7 @@ import { ask, type Owner, type Show } from '../fleet/lead-apply-dialog';
 import { shortName, type ProjectRepos } from '../fleet/github';
 import { nativeText } from '../native-text';
 import type { PushReview } from '../../github-work';
-import type { MergeQuestion } from './work';
+import type { ListQuestion, MergeQuestion } from './work';
 
 /** Once for each project, before Orbit works with its pull requests. */
 export function enableDialog<T extends Owner>(getWindow: () => T | undefined, show: Show<T>) {
@@ -20,6 +20,19 @@ export function mergeDialog<T extends Owner>(getWindow: () => T | undefined, sho
       + (wait ? nativeText('Orbit stops if anyone adds another commit or a check fails.') + '\n' : '')
       + (deletes ? nativeText('This repository deletes the branch after merging.') + '\n' : ''),
     nativeText(wait ? 'Merge when checks pass' : 'Merge'));
+}
+
+/** One yes for a whole list, with every commit it covers. */
+export function listDialog<T extends Owner>(getWindow: () => T | undefined, show: Show<T>) {
+  return async ({ repo, base, pulls, method, each, model, mainless, deletes }: ListQuestion) => ask(getWindow, show, nativeText('Merge pull requests'),
+    pulls.length === 1 ? nativeText('Merge #{0} into {1}?', String(pulls[0]!.number), base) : nativeText('Merge these {0} pull requests into {1}, in this order?', String(pulls.length), base),
+    repo + '\n' + pulls.map((pull, index) => (index + 1) + '. #' + pull.number + ' ' + (pull.title.length > 60 ? pull.title.slice(0, 59) + '…' : pull.title) + ' (' + pull.head.slice(0, 12) + ')').join('\n') + '\n\n'
+      + nativeText('Orbit adds the newest {0} to each branch, pushes it, waits for its checks and merges it. Then it waits for the checks of {0}. It stops when something fails or anyone else adds a commit.', base) + '\n'
+      + nativeText(method === 'squash' ? 'All its commits become one commit.' : method === 'rebase' ? 'Its commits are added one by one.' : 'Its commits stay, with a merge commit.') + '\n'
+      + nativeText(model ? 'A model may work on failed checks and conflicts. You review each change before it is pushed.' : 'Without a model, it stops at a failed check or a conflict.') + '\n'
+      + (each ? nativeText('It asks you again before each merge.') + '\n' : '')
+      + (mainless ? nativeText('{0} has no checks, so Orbit can’t tell whether it still works after a merge.', base) + '\n' : '')
+      + (deletes ? nativeText('This repository deletes the branch after merging.') + '\n' : ''), nativeText('Merge in this order'));
 }
 
 const some = (list: string[]) => list.slice(0, 5).join(', ') + (list.length > 5 ? '…' : '');

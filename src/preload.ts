@@ -337,6 +337,7 @@ const orbit: Orbit = {
   githubDisable: folder => ipcRenderer.invoke('orbit:githubDisable', folder),
   githubPulls: folder => ipcRenderer.invoke('orbit:githubPulls', folder),
   githubMerge: (folder, choice) => ipcRenderer.invoke('orbit:githubMerge', folder, choice),
+  githubMergeList: (folder, choice) => ipcRenderer.invoke('orbit:githubMergeList', folder, choice),
   githubFix: (folder, choice) => ipcRenderer.invoke('orbit:githubFix', folder, choice),
   githubReview: id => ipcRenderer.invoke('orbit:githubReview', id),
   githubAllow: (id, commit) => ipcRenderer.invoke('orbit:githubAllow', id, commit),

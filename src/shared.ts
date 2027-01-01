@@ -937,11 +937,13 @@ export interface Orbit {
   githubPulls(folder: string): Promise<Reply<import('./github-work').PullList>>;
   /** False when the owner said no in the prompt. With `wait` it merges once the checks have passed. */
   githubMerge(folder: string, choice: { number: number; head: string; method: import('./github-work').MergeMethod; wait: boolean }): Promise<Reply<boolean>>;
+  /** Merges these one after the other, after one prompt on the PC. False when the owner said no. */
+  githubMergeList(folder: string, choice: { pulls: { number: number; head: string }[]; method: import('./github-work').MergeMethod; each: boolean; use?: import('./github-work').WorkModel; attempts?: number }): Promise<Reply<boolean>>;
   /** Starts a Fleet task for the failed checks of one pull request. */
   githubFix(folder: string, choice: { number: number; head: string; use: import('./github-work').WorkModel; attempts: number }): Promise<Reply<void>>;
   /** The fix that waits for the owner, with every file. */
   githubReview(id: string): Promise<Reply<import('./github-work').PushReview>>;
-  /** Push exactly this commit. False when the owner said no in the prompt. */
+  /** Push exactly this commit, or merge it when a list asks before each merge. False when the owner said no in the prompt. */
   githubAllow(id: string, commit: string): Promise<Reply<boolean>>;
   githubSendBack(id: string, commit: string, note: string): Promise<Reply<void>>;
   githubResume(id: string): Promise<Reply<void>>;

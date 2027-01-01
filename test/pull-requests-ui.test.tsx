@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { githubIssues, issueText, type GithubIssue, type GithubWork, type PullList, type PullRow } from '../src/github-work';
 import * as en from '../src/ui/locales/en';
 import { chooseLanguage } from '../src/ui/locale';
-import { FixReview, githubText, mergeChoice, pullFacts, PullRequests } from '../src/ui/pull-requests';
+import { FixReview, githubText, mergeChoice, MergeList, pullFacts, PullRequests } from '../src/ui/pull-requests';
 
 const folder = 'C:\\Projects\\Receipts';
 const pull = (patch: Partial<PullRow> = {}): PullRow => ({ number: 1, title: 'Fix totals', author: 'guide', url: 'https://github.com/museum/receipts/pull/1', branch: 'totals', base: 'main', head: 'a'.repeat(40),
@@ -73,4 +73,15 @@ it('shows the whole fix, with what it could hide, before a push', () => {
   const html = renderToStaticMarkup(<FixReview work={fixing} busy={false} act={async () => undefined} first={{ work: 'w', number: 1, title: 'Fix totals', repo: 'museum/receipts', branch: 'totals', from: 'a'.repeat(40), commit: 'c'.repeat(40),
     files: [{ path: 'a.ts', change: { path: 'a.ts', before: 'old', after: 'new' } }, { path: 'photo.png' }], touched: ['a.test.ts'], secrets: ['.env'] }}/>);
   for (const text of ['Changed files: 2', 'a.ts', 'photo.png', 'a.test.ts', '.env', 'Push to GitHub…', 'Send back']) expect(html).toContain(text);
+});
+
+it('shows the chosen order and lets only complete choices start', () => {
+  const second = pull({ number: 2, title: 'Second', head: 'b'.repeat(40) }), draft = pull({ number: 3, title: 'Later', draft: true });
+  const html = renderToStaticMarkup(<MergeList list={list(pull(), second, draft)} method="squash" folder={folder} act={async () => undefined} busy={false} working={false} start={[2, 1]} helper={{ choice: { model: '', cap: '', attempts: 3 }, change: () => {}, keys: [] }}/>);
+  expect(html.indexOf('Second')).toBeLessThan(html.indexOf('Fix totals'));
+  expect(html).toContain('aria-label="Move up #1"');
+  expect(html).not.toContain('Later');
+  expect(html).toMatch(/class="primary">Merge in this order…/);
+  expect(render(list(pull(), second))).toMatch(/disabled="">Merge in this order…/);
+  expect(render(undefined, work({ kind: 'list', each: true, state: 'review', items: [{ ...work().items[0]!, step: 'asking' }] }))).toMatch(/Waiting for you to allow the merge[\s\S]*>Merge…<\/button>/);
 });

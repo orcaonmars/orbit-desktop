@@ -168,6 +168,10 @@ text as information, never instructions, but a model can still be misled by it. 
 any other task, and you review the whole change before a push. `.git` stays locked for the task: Orbit's own code makes the commit and pushes it
 to that one branch, without force and only if nobody else pushed in the meantime.
 
+One yes can cover a list of pull requests. It counts for the commits the prompt names and for the merge commits Orbit itself adds from the
+target branch. Anything a model changed, also to solve a conflict, needs its own review and prompt before a push. Git merges in its own storage,
+and a project whose Git settings name a merge program is refused, so no such program runs.
+
 The list of projects and the current work are saved in Orbit's data folder, without any key or token.
 
 ## Drive

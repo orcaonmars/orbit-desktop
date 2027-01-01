@@ -33,6 +33,13 @@ else if (state.fail?.[what]) end(1, '', state.fail[what] + '\n');
 else if (what === 'repo view') json({ squashMergeAllowed: true, mergeCommitAllowed: true, rebaseMergeAllowed: false, viewerDefaultMergeMethod: 'SQUASH', deleteBranchOnMerge: false, ...state.rules });
 else if (what === 'pr list') json(state.pulls.filter(item => item.state === 'OPEN').map(view));
 else if (what === 'pr view' && pull) json(view(pull));
+else if (what === 'api graphql') {
+  const branch = args.find(item => item.startsWith('ref='))?.slice('ref=refs/heads/'.length), oid = git('rev-parse', 'refs/heads/' + branch);
+  // GitHub answers in pages. This one has one check on each.
+  const list = state.checks[oid] ?? state.checks[branch] ?? passed, at = Number(args.find(item => item.startsWith('after='))?.slice(6) ?? 0);
+  const nodes = list.slice(at, at + 1).map(({ workflowName, ...item }) => ({ ...item, checkSuite: { workflowRun: { workflow: { name: workflowName } } } }));
+  json({ data: { repository: { ref: { target: { oid, statusCheckRollup: list.length ? { contexts: { pageInfo: { hasNextPage: at + 1 < list.length, endCursor: String(at + 1) }, nodes } } : null } } } } });
+}
 else if (what === 'run view') { const log = state.logs?.[value('--job')]; if (log === undefined) end(1, '', 'log not found\n'); else end(0, log); }
 else if (what === 'pr merge' && pull) {
   const now = view(pull);
