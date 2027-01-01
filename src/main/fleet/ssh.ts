@@ -1,3 +1,4 @@
+import { lookLimits, nearest, searchResult, type Found } from '../look';
 import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
@@ -7,10 +8,10 @@ import type { FleetServer } from '../../fleet-types';
 import type { WorkspaceChange } from '../../shared';
 import { textChange } from '../journal';
 import type { ShellResult } from '../shell';
-import { isSecret, matchingLines, relativeWorkspacePath, searchRule, skippedFolders } from '../workspace';
+import { isSecret, matchingLines, neverText, relativeWorkspacePath, searchRule, skippedFolders } from '../workspace';
 import { findProgram } from './agents';
 
-export const sshLimits = { connectSeconds: 15, stepMs: 60_000, commandMs: 600_000, stopMs: 6000, kept: 128 * 1024, listed: 10_000 } as const;
+export const sshLimits = { connectSeconds: 15, stepMs: 60_000, commandMs: 600_000, stopMs: 6000, kept: 128 * 1024, listed: 10_000, searched: 600 } as const;
 
 /** The server gave a clear no, or it was never reached. Nothing was changed or run there. */
 export class ServerRefused extends Error { override name = 'ServerRefused'; }
@@ -253,12 +254,18 @@ export class ServerFolder {
 
   async lines(input: string, start = 1, end = start + 199) {
     if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start || end - start > 1999) throw new Error('Choose a valid range of up to 2,000 lines.');
-    const text = await this.#text(this.#local(input), 1_048_576);
-    if (text === undefined) throw new ServerRefused(refusals[79]);
-    return text.split(/\r?\n/).slice(start - 1, end).map((line, i) => (start + i) + ': ' + line).join('\n').slice(0, 60_000);
+    return (await this.whole(input)).split(/\r?\n/).slice(start - 1, end).map((line, i) => (start + i) + ': ' + line).join('\n').slice(0, 60_000);
   }
 
-  async list(input = '.', max = 200): Promise<{ path: string; kind: 'file' | 'folder' }[]> {
+  async whole(input: string) {
+    const text = await this.#text(this.#local(input), 1_048_576);
+    if (text === undefined) throw new ServerRefused(refusals[79]);
+    return text;
+  }
+
+  async list(input = '.', max = 200) { return (await this.survey(input, max)).items; }
+
+  async survey(input = '.', max = 200): Promise<{ items: Found[]; more: boolean }> {
     const local = this.#local(input), start = quote('./' + (local || '.'));
     // `./.` would come back in front of each path.
     const from = local ? start : '.', parents = local ? local.split('/').map((_, index, parts) => parts.slice(0, index).join('/')) : [];
@@ -283,17 +290,26 @@ export class ServerFolder {
       .filter(item => item.path !== local && !item.path.split('/').some(part => isSecret(part) || skippedFolders.has(part.toLowerCase())));
     const closed = new Set(found.filter(item => item.kind === 'folder' && hidden(item.path, true)).map(item => item.path));
     const inside = (path: string) => path.split('/').some((_, index, parts) => closed.has(parts.slice(0, index + 1).join('/')));
-    return found.filter(item => !inside(item.path) && !hidden(item.path, item.kind === 'folder')).sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0).slice(0, max);
+const shown = found.filter(item => !inside(item.path) && !hidden(item.path, item.kind === 'folder'));
+    return { items: nearest(shown, max), more: shown.length > max || [paths(0, first), paths(first, second)].some(list => list.length >= sshLimits.listed) };
   }
 
   async search(pattern: string, input = '.') {
     const rule = searchRule(pattern), local = this.#local(input);
     const single = local ? !(await this.#ask(`safe ${quote(local)} || exit 73\n[ -d ${quote('./' + local)} ] && echo folder; exit 0`, 100)).length : false;
-    const wanted = single ? [local] : (await this.list(input)).filter(item => item.kind === 'file').map(item => item.path);
-    if (!wanted.length) return 'No matching lines.';
-    const output = await this.#ask(`${pack}printf '%s\\n' ${wanted.map(quote).join(' ')} | pack 64000`, 5 * 1024 * 1024);
-    const files = [...unpack(output)].flatMap(([path, bytes]) => { try { return [{ path, text: utf8(bytes) }]; } catch { return []; } });
-    return matchingLines(rule, files);
+    const { items, more } = single ? { items: [{ path: local, kind: 'file' as const }], more: false } : await this.survey(input, sshLimits.searched);
+    const wanted = items.filter(item => item.kind === 'file' && !neverText.test(item.path)).map(item => item.path), hits: string[] = [];
+    let searched = 0, unread = 0;
+    while (searched < wanted.length && hits.length < lookLimits.hits) {
+      // Together these stay under the 4 MB that one answer may hold.
+      const some = wanted.slice(searched, searched + 60);
+      searched += some.length;
+      const sent = new Map(unpack(await this.#ask(`${pack}printf '%s\\n' ${some.map(quote).join(' ')} | pack 64000`, 16 * 1024 * 1024)));
+      unread += some.filter(path => !sent.has(path)).length;
+      const files = [...sent].flatMap(([path, bytes]) => { try { return [{ path, text: utf8(bytes) }]; } catch { return []; } });
+      hits.push(...await matchingLines(rule, files, lookLimits.hits - hits.length));
+    }
+    return searchResult(hits, { searched, unread, more: hits.length < lookLimits.hits && more });
   }
 
   /** The change as it would be made now. */

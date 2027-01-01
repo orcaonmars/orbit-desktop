@@ -139,6 +139,7 @@ import { personalSkillProblem } from './skills';
 import { installPlugin, listPlugins, pluginContent, removePlugin, reviewPlugin, setPluginEnabled } from './plugins';
 import { pluginFixtures } from './plugin-fixture';
 import { mentionedPaths, type SlashCommand } from '../composer';
+import { lookFor } from './look';
 import { activeSummary, compactionCut, contextTurns, estimateContext, shouldCompact, summaryInstructions, summaryTurnId, transcriptForSummary, type TaskSummary } from './compaction';
 import { parseTodos, todoProgress } from '../todos';
 import type { Attachment, PhoneStatus } from '../shared';
@@ -728,12 +729,7 @@ async function runSubAgent(thread: Thread, connection: Connection, key: string |
 
 /** The read-only workspace tools. Paths go through the workspace, which blocks links, parent folders and secret files. */
 async function performRead(scope: Workspace, name: ToolName, params: ToolStep['params']) {
-  const path = String(params.path ?? '.');
-  if (name === 'list_files') {
-    return (await scope.list(path, 200, true)).map(item => (item.kind === 'folder' ? 'folder ' : 'file   ') + item.path).join('\n') || 'No discoverable files.';
-  }
-  if (name === 'read_file') return await scope.lines(path, params.start as number | undefined, params.end as number | undefined) || 'No lines in this range.';
-  if (name === 'search_files') return scope.search(String(params.pattern), path);
+  if (name === 'list_files' || name === 'read_file' || name === 'search_files') return lookFor(scope, name, params);
   throw new Error('This tool is unavailable here.');
 }
 
