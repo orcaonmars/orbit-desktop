@@ -33,6 +33,7 @@ Package added for phone access:
 
 KaTeX font files are bundled locally. The [KaTeX fonts repository](https://github.com/KaTeX/katex-fonts/blob/master/LICENSE) lists MIT.
 The unpdf distribution includes PDF.js under Apache-2.0, with its bundled decoder license notices.
+The character maps for Chinese, Japanese and Korean PDFs in `third-party/pdf-character-maps.zip` are the `cmaps` files of `pdfjs-dist` 6.5.438, from Adobe under BSD-3-Clause.
 
 Packages used by the desktop updater (including shared runtime dependencies):
 
