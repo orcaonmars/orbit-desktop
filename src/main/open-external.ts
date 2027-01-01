@@ -29,6 +29,13 @@ export async function openPrivacyPage(): Promise<void> {
   await openWebPage(privacyPage);
 }
 
+/** Orbit's own downloads. Fixed here like the privacy page. */
+export const releasesPage = 'https://github.com/orcaonmars/orbit-desktop/releases/latest';
+
+export async function openReleasesPage(): Promise<void> {
+  await openWebPage(releasesPage);
+}
+
 /** An address that is not a web page. It takes no argument, so no page, model or phone can choose it. */
 export async function openMicrophoneSettings(): Promise<void> {
   await shell.openExternal('ms-settings:privacy-microphone');

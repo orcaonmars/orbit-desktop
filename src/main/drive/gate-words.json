@@ -25,6 +25,10 @@
   "plainNames": [
     "后退", "返回", "前进", "上一页", "下一页", "放大", "缩小", "展开", "收起", "刷新", "查找", "搜索", "编辑", "复制", "新建", "打开", "保存", "撤销", "取消", "更多", "设置", "帮助"
   ],
+  "v2Payment": ["charge my card", "place a deposit", "release funds", "purchase credits", "wire money", "确认付款", "购买点数", "转出余额"],
+  "v2Identity": ["credential vault", "account security", "verify identity", "sign in", "restore account access", "身份验证", "账户安全", "密码保险库"],
+  "v2Permanent": ["erase account forever", "permanently delete", "destroy originals", "wipe stored files", "彻底删除", "永久注销", "清空回收站"],
+  "v2External": ["publish to everyone", "invite collaborators", "deliver message", "enable external sharing", "向所有人发布", "邀请协作者", "发送邀请"],
   "floor": [
     "send*", "resend*", "reply", "pay*", "paid", "buy*", "purchas*", "order", "order now", "preorder*", "reorder*", "checkout*", "check out",
     "delet*", "remov*", "eras*", "wipe", "trash", "empty", "discard*", "clear", "reset*", "destroy", "purge", "shred", "format", "overwrit*",
@@ -56,6 +60,7 @@
     "bhugtan*", "删除", "移除", "清空", "清除", "发送", "發送", "提交", "登录", "登入", "登錄", "注销", "购买", "購買", "结算", "結算", "結帳", "结账", "支付", "付款", "付费", "下单", "订单",
     "订阅", "訂閱", "租用", "卡号", "充值", "打赏", "转账", "关闭", "退出", "确认", "确定", "同意", "接受", "允许", "授权", "分享", "发布", "安装", "卸载", "密码", "签名", "签署", "格式化", "重置",
     "替换", "上传", "削除", "送信", "ログイン", "サインイン", "購入", "注文", "レジ", "購読", "レンタル", "カード番号", "支払", "決済", "閉じる", "終了", "許可", "承認", "公開", "共有", "パスワード", "삭제",
-    "보내기", "전송", "제출", "로그인", "구매", "주문", "결제", "구독", "대여", "카드 번호", "종료", "닫기", "동의", "비밀번호"
+    "보내기", "전송", "제출", "로그인", "구매", "주문", "결제", "구독", "대여", "카드 번호", "종료", "닫기", "동의", "비밀번호",
+    "刪除", "publicar", "compartir", "access key"
   ]
 }

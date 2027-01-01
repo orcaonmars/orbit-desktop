@@ -170,9 +170,9 @@ internal static partial class Drive {
         double scale = Math.Min(1, Math.Min((double)edge / Math.Max(full.Width, full.Height), Math.Sqrt(kilopixels * 1000.0 / ((double)full.Width * full.Height))));
         return new Size(Math.Max(1, (int)(full.Width * scale)), Math.Max(1, (int)(full.Height * scale)));
     }
-    const int MaxPicture = 4000000;
+    const int MaxPicture = 3000000;
     /// Masks, scales and numbers one picture. The returned size is the one a model's coordinates refer to.
-    internal static string Picture(Bitmap full, Rectangle bounds, List<Target> items, List<Rectangle> secrets, int edge, int kilopixels, out Size size) {
+    internal static byte[] Picture(Bitmap full, Rectangle bounds, List<Target> items, List<Rectangle> secrets, int edge, int kilopixels, out Size size) {
         Mask(full, bounds, secrets);
         size = Fit(full.Size, edge, kilopixels);
         for (;;) {
@@ -184,7 +184,7 @@ internal static partial class Drive {
                 g.DrawImage(full, new Rectangle(Point.Empty, size));
                 Marks(g, size, bounds, items);
                 picture.Save(stream, ImageFormat.Png);
-                if ((stream.Length + 2) / 3 * 4 <= MaxPicture) return Convert.ToBase64String(stream.ToArray());
+                if (stream.Length <= MaxPicture) return stream.ToArray();
             }
             size = new Size(size.Width * 4 / 5, size.Height * 4 / 5);
         }
@@ -225,7 +225,7 @@ internal static partial class Drive {
         var secrets = Secrets(window);
         CheckWindow();
         Size size;
-        string png;
+        byte[] png;
         using (var full = CaptureWindow(window, bounds)) {
             // Found again after the picture was taken. If anything private moved in between, the picture is thrown away.
             Require(Places(secrets) == Places(Secrets(window)) && bounds == WindowBounds(window));
@@ -233,14 +233,11 @@ internal static partial class Drive {
         }
         Require(before == Fingerprint(Inspect()) && !paused);
         snapshot = before;
-        Emit(new { app, exe, items, png, view = new { x = bounds.X, y = bounds.Y, width = bounds.Width, height = bounds.Height } }, true);
+        // Full auto needs a complete control reading, which a picture never is.
+        SendFrame(items, bounds, size, png, false);
     }
-    /// `read-window EDGE KILOPIXELS`, within the largest size any service takes.
-    internal static int[] PictureSize(string line) {
-        var match = Regex.Match(line, @"^read-window ([1-9]\d{2,3}) ([1-9]\d{2,3})\z");
-        Require(match.Success);
-        int edge = Int32.Parse(match.Groups[1].Value), kilopixels = Int32.Parse(match.Groups[2].Value);
+    /// Within the largest size any service takes.
+    static void CheckPictureSize(int edge, int kilopixels) {
         Require(edge >= 640 && edge <= 1920 && kilopixels >= 300 && kilopixels <= 3700);
-        return new [] { edge, kilopixels };
     }
 }

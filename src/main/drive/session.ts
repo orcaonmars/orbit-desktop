@@ -1,29 +1,34 @@
-import { setTimeout as sleep } from 'node:timers/promises';
+import { nativeText } from '../native-text';
+import { runsElsewhere } from '../ollama-cloud';
+import { confirmDone, StallCheck, stepFingerprint } from './completion';
 import type { DriveApps, DriveOverlayPoints, DriveRequest, DriveTiming, DriveView } from '../../drive-types';
-import type { Connection } from '../../shared';
+import { isLocalProvider, type Connection } from '../../shared';
 import { appAllowed, appToOpen } from './apps';
 import { pictureSize } from './computer-use';
 import { answerWindow, type WindowPermission } from './question';
 import { DeafSession, openScreen, openStartApp, RefusedWindow, type Control, type Reading } from './screen';
+import { reviewFullAuto } from './full-auto';
 import { review, reviewSemantic } from './gate';
+import { decisionFloor, stricterLevel } from './decision-review';
 import { guideTargets, planGuide } from './guide';
 import { fastAction } from './fast';
-import { checkGoal, driveLimits, plan, planSteps, type Action, type KeyReader, type Step } from './planner';
+import { checkGoal, describe, driveLimits, plan, planSteps, type Action, type KeyReader, type Step } from './planner';
 import { consequence } from './consequence';
 import { DriveLog, type DriveRecord } from './log';
 import { DriveTimer } from './timing';
 
 function validate(raw: unknown): DriveRequest {
   if (raw && typeof raw === 'object') {
-    const { mode, goal, vision, speakGuide, useNotes, listen } = raw as DriveRequest;
+    const { mode, goal, vision, speakGuide, useNotes, listen, fullAuto } = raw as DriveRequest;
     const keys = Object.keys(raw);
     if (['mode', 'goal', 'vision'].every(key => Object.hasOwn(raw, key))
-        && keys.every(key => ['mode', 'goal', 'vision', 'speakGuide', 'useNotes', 'listen'].includes(key))
+        && keys.every(key => ['mode', 'goal', 'vision', 'speakGuide', 'useNotes', 'listen', 'fullAuto'].includes(key))
         && (mode === 'dry' || mode === 'guide' || mode === 'ask' || mode === 'drive' || mode === 'semantic') && typeof vision === 'boolean' && (mode !== 'semantic' || !vision)
+        && (fullAuto === undefined || (mode === 'drive' && fullAuto === true))
         && (speakGuide === undefined || (mode === 'guide' && typeof speakGuide === 'boolean'))
         && (listen === undefined || (mode !== 'dry' && mode !== 'guide' && typeof listen === 'boolean'))
         && (useNotes === undefined || (mode !== 'semantic' && typeof useNotes === 'boolean')))
-      return { mode, goal: checkGoal(goal), vision, speakGuide, useNotes, listen };
+      return { mode, goal: checkGoal(goal), vision, speakGuide, useNotes, listen, ...(fullAuto && { fullAuto }) };
   }
   throw new Error('Choose a Drive mode and a short request.');
 }
@@ -35,7 +40,17 @@ function untilStop<T>(pending: Promise<T>, signal: AbortSignal) {
     const stop = () => reject(signal.reason);
     if (signal.aborted) stop();
     else signal.addEventListener('abort', stop, { once: true });
-    pending.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+    Promise.resolve(pending).then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+  });
+}
+
+/** Uses the same clock as the session deadline and releases its listener on either exit. */
+function sleep(ms: number, signal: AbortSignal) {
+  signal.throwIfAborted();
+  return new Promise<void>((resolve, reject) => {
+    const stop = () => { clearTimeout(id); reject(signal.reason); };
+    const id = setTimeout(() => { signal.removeEventListener('abort', stop); resolve(); }, ms);
+    signal.addEventListener('abort', stop, { once: true });
   });
 }
 
@@ -86,7 +101,7 @@ export class DriveSession {
     private readonly guide = planGuide,
     private readonly appNotes: (exe: string) => readonly string[] = () => [],
     private readonly openApp = openStartApp,
-    private readonly consent?: DriveConsent) {}
+    private readonly consent?: DriveConsent, private readonly doneCheck = confirmDone) {}
 
   get available() { return this.enabled && !this.active; }
   get busy() { return Boolean(this.active); }
@@ -129,7 +144,7 @@ export class DriveSession {
   async runForTask(raw: unknown, connection: Connection, readKey: KeyReader, begin: () => void) {
     if (this.active) throw new Error('Drive is already working. Wait for it to finish or stop it.');
     const request = validate(raw);
-    if (request.mode === 'guide' || request.mode === 'semantic' || request.useNotes || request.listen) throw new Error('Choose this mode directly in Settings.');
+    if (request.fullAuto || request.mode === 'guide' || request.mode === 'semantic' || request.useNotes || request.listen) throw new Error('Choose this mode directly in Settings.');
     return this.start(request, connection, readKey, begin, 'task');
   }
 
@@ -141,8 +156,21 @@ export class DriveSession {
     const signal = controller.signal;
     const live = mode === 'drive' || mode === 'ask';
     const minutes = live ? driveLimits.minutes : 2;
-    let ends = Date.now() + minutes * 60_000;
-    let deadline = setTimeout(() => controller.abort(), minutes * 60_000);
+    const ends = Date.now() + minutes * 60_000;
+    let expired = false, stalled = false;
+    // A model on this PC may first have to load, and reads a long list of controls slowly.
+    const patience = connection && isLocalProvider(connection.kind) && !runsElsewhere(connection.kind, connection.model) ? 300 : 90;
+    const planningWait = async <T>(work: () => Promise<T>) => {
+      if (!live) return work();
+      const idle = setTimeout(() => { stalled = true; controller.abort(); }, patience * 1000);
+      try { return await work(); } finally { clearTimeout(idle); }
+    };
+    const expire = () => { expired = true; controller.abort(); };
+    const deadline = setTimeout(expire, minutes * 60_000);
+    const checkTime = () => {
+      if (Date.now() >= ends && !signal.aborted) expire();
+      signal.throwIfAborted();
+    };
     const timer = new DriveTimer();
     if (source === 'settings') this.timing = undefined;
     let port: ReturnType<typeof openScreen> | undefined;
@@ -150,7 +178,7 @@ export class DriveSession {
     const done: string[] = [];
     const log = new DriveLog();
     if (source === 'task') this.taskRecord = log; else this.record = log;
-    const steps = () => done.length ? ': ' + done.join('; ') + '.' : '.';
+    const steps = () => done.length ? ': ' + done.slice(-50).join('; ') + '.' : '.';
     let app = '', exe = '';
     let pointing = false;
     let opening = '';
@@ -164,14 +192,17 @@ export class DriveSession {
     let waiting: Promise<void> | undefined;
     let resume: (() => void) | undefined;
     let acknowledged = false;
+    let resuming = false;
     let changed = false;
     let instructed = false;
     let question = '';
     const center = (target: Control) => ({ x: target.x + Math.floor(target.width / 2), y: target.y + Math.floor(target.height / 2) });
     const show = (state: DriveView['state'], next = '', message = '', target?: Control | Control[], marks?: string[]) => {
+      const remaining = Math.max(0, Math.ceil((ends - Date.now()) / 60_000));
+      const stepNumber = Math.min(done.length + 1, driveLimits.steps);
       const avoid = Array.isArray(target) ? target.map(center) : target ? center(target) : undefined;
-      try { this.watch({ state, app, proposalId, controlId: interactive ? controlId : undefined, preview: mode === 'dry' || mode === 'guide', guide: mode === 'guide', next, marks, steps: done.slice(-4), message,
-        ...(live && { budget: { step: Math.min(done.length + 1, driveLimits.steps), steps: driveLimits.steps, minutes: Math.max(1, Math.ceil((ends - Date.now()) / 60_000)) } }),
+      try { this.watch({ state, app, proposalId, controlId: interactive ? controlId : undefined, preview: mode === 'dry' || mode === 'guide', guide: mode === 'guide', ...(request.fullAuto && { fullAuto: true }), next, marks, steps: done.slice(-4), message,
+        ...(live && { budget: { step: stepNumber, steps: driveLimits.steps, minutes: remaining, label: nativeText('Step {0} of {1}, {2} min left', String(stepNumber), String(driveLimits.steps), String(remaining)) } }),
         ...(instructed && { instructed }), ...(state === 'confirm' && { question }),
         ...(state === 'countdown' && { seconds: driveLimits.countdown }) }, avoid); } catch { /* display only */ }
     };
@@ -180,6 +211,8 @@ export class DriveSession {
       show(state, '', message);
       return message;
     };
+    const stoppedWithReceipt = (reason: string) => end('stopped',
+      reason + (done.length ? ' ' + nativeText('Done before that') + steps() : ''));
     // A pause invalidates the reading, plan and any native F8 review. Stop and
     // the original deadline stay live while we wait for the owner to resume.
     const pause = (native: boolean) => {
@@ -210,7 +243,7 @@ export class DriveSession {
         return;
       }
       if (id !== controlId) return;
-      if (action === 'pause' && !waiting) pause(false);
+      if (action === 'pause' && !waiting && !resuming) pause(false);
       else if ((action === 'resume' || action === 'changed') && waiting && acknowledged && resume) {
         controlId = ++this.serial;
         if (action === 'changed') changed = true;
@@ -226,7 +259,7 @@ export class DriveSession {
       if (wanted) {
         if (mode === 'dry') return end('finished', 'Dry-run · Open ' + wanted + ' · No input sent.');
         opening = wanted;
-        await this.openApp(wanted, signal);
+        await untilStop(this.openApp(wanted, signal), signal);
         signal.throwIfAborted();
         return end('finished', 'Opened ' + wanted + '.');
       }
@@ -234,7 +267,7 @@ export class DriveSession {
         // Learn only which app is behind Orbit, and ask before any of its controls are read.
         const probe = this.open(true, signal, () => controller.abort(), 'any', true, this.apps);
         let found: { app: string; exe: string };
-        try { found = await probe.identify(); }
+        try { found = await untilStop(probe.identify(), signal); }
         finally { probe.close(); }
         signal.throwIfAborted();
         asking = found.app;
@@ -244,36 +277,45 @@ export class DriveSession {
         asking = '';
         // The answer is for this program. Any other window ends the session before a model sees it.
         ({ app, exe } = found);
-        clearTimeout(deadline);
-        ends = Date.now() + minutes * 60_000;
-        deadline = setTimeout(() => controller.abort(), minutes * 60_000);
       }
-      port = this.open(true, signal, reason => reason === 'pause' ? pause(true) : controller.abort(), 'any', mode === 'guide' ? speakGuide ? 'guide-voice' : 'guide' : mode === 'semantic' ? mode : mode === 'dry', this.apps, ...(listen ? [true] : []));
+      port = this.open(true, signal, reason => reason === 'pause' ? pause(true) : controller.abort(), 'any', mode === 'guide' ? speakGuide ? 'guide-voice' : 'guide' : mode === 'semantic' ? mode : request.fullAuto ? 'full' : mode === 'dry', this.apps, ...(listen ? [true] : []));
       if (listen && !await untilStop(port.listening(), signal)) throw new DeafSession();
       const completed: Action[] = [];
+      const stall = new StallCheck();
+      let directReceipt = false;
       // Readings in a row that went out of date before their step could run.
       let stale = 0;
-      while (completed.length < driveLimits.steps) {
-        signal.throwIfAborted();
+      while (true) {
+        checkTime();
         if (waiting) {
           await waiting;
           signal.throwIfAborted();
           proposalId = undefined;
-          await port.resume();
-          signal.throwIfAborted();
+          directReceipt = false;
+          stall.clear();
+          // A pause that arrives before the helper has resumed starts a new wait.
           phase = new AbortController();
           waiting = undefined;
           acknowledged = false;
+          resuming = true;
+          try { await untilStop(port.resume(), signal); }
+          catch (error) {
+            if (waiting && !signal.aborted) continue;
+            throw error;
+          } finally { resuming = false; }
+          signal.throwIfAborted();
+          if (waiting) continue;
         }
         const stepSignal = AbortSignal.any([signal, phase.signal]);
         const batch = new AbortController();
         try {
           show('reading');
           stepSignal.throwIfAborted();
-          let reading = await timer.measure('observation', () => port!.read(vision && connection ? pictureSize(connection) : false));
+          let reading = await timer.measure('observation', () => untilStop(port!.read(vision && connection ? pictureSize(connection) : false), stepSignal));
           // The display name alone does not identify the window's program. Recheck
           // owner policy on each reading, and after any time spent planning.
           const check = () => {
+            checkTime();
             stepSignal.throwIfAborted();
             if (!appAllowed(reading, this.apps())) throw new RefusedWindow(reading.app);
             if (app && (reading.app !== app || reading.exe !== exe)) throw new Error();
@@ -299,7 +341,7 @@ export class DriveSession {
             check();
             pointing = true;
             show('guiding', voice === false ? 'No Windows voice available. Follow the marks.' : '', '', targets, targets.map(target => target.label));
-            await sleep(8000, undefined, { signal: stepSignal });
+            await sleep(8000, stepSignal);
             return end('finished', 'Guide ended. No input sent.');
           }
           let planning = true;
@@ -307,11 +349,11 @@ export class DriveSession {
             AbortSignal.any([stepSignal, batch.signal]), text => {
               if (planning && !stepSignal.aborted) show('planning', streamedStep(text, reading));
             }, notes, mode !== 'dry'));
-          for (let first = true; completed.length < driveLimits.steps; first = false) {
+          for (let first = true; ; first = false) {
             const planned: Step | undefined = await timer.measure('planning', async () => {
               if (mode === 'semantic') return fastAction(goal, reading, completed);
               if (!lines) return undefined;
-              try { return (await untilStop(lines.next(), stepSignal)).value || undefined; }
+              try { return (await planningWait(() => untilStop(lines.next(), stepSignal))).value || undefined; }
               catch (error) {
                 // Steps that already ran stand. Drive reads the window again rather than trust the rest of a broken reply.
                 if (first || stepSignal.aborted) throw error;
@@ -328,7 +370,8 @@ export class DriveSession {
             const askEach = () => interrupted || mode === 'ask' || ask === true;
             if (!first) {
               // Later lines were planned from the first reading. They stand only while the window still has the same controls.
-              const same = await timer.measure('observation', () => port!.again());
+              if (action.op === 'done') break; // A batched completion needs a fresh reading.
+              const same = await timer.measure('observation', () => untilStop(port!.again(), stepSignal));
               check();
               if (!same) break;
               reading = same;
@@ -340,7 +383,7 @@ export class DriveSession {
             // Orbit's own rules decide what a step needs. Neither the request, the screen nor a model can lower it, and
             // after a pause every remaining step waits for F8.
             const step = mode === 'semantic' && action.op !== 'done' ? reviewSemantic(reading, action)
-              : review(reading, action, askEach());
+              : (request.fullAuto ? reviewFullAuto : review)(reading, action, askEach());
             const label = action.op === 'wait' ? step.line : action.op === 'type'
               ? 'Type in control ' + action.id : step.summary.split(' · ').slice(1).join(' · ');
             if (mode === 'dry') {
@@ -349,16 +392,42 @@ export class DriveSession {
             }
             const pointer = action.op === 'click' || action.op === 'scroll'
               ? reading.controls.find(item => item.id === action.id) : undefined;
-            if (action.op === 'done') return end('finished', 'Finished in ' + app + ' after ' + completed.length + (completed.length === 1 ? ' step' : ' steps') + steps());
+            if (action.op === 'done') {
+              const verified = directReceipt || connection && await planningWait(() => untilStop(this.doneCheck(connection, readKey, goal, reading, stepSignal, async () => {
+                check();
+                const current = await untilStop(port!.identify(), stepSignal);
+                check();
+                if (current.app !== app || current.exe !== exe) return undefined;
+                return untilStop(port!.read(false), stepSignal);
+              }), stepSignal));
+              check();
+              return verified ? end('finished', 'Finished in ' + app + ' after ' + completed.length + (completed.length === 1 ? ' step' : ' steps') + steps())
+                : stoppedWithReceipt(nativeText('Drive stopped. The window did not confirm the requested result.'));
+            }
+            const fingerprint = stepFingerprint(action, reading);
+            if (stall.repeats(fingerprint)) {
+              // A later batch line only rechecks controls and focus. Re-read the authorized picture
+              // before calling it unchanged; the stale proposed line must never run.
+              if (!first && vision && !reading.change) break;
+              return stoppedWithReceipt(nativeText('Drive stopped. Repeated attempts ran without visible progress.'));
+            }
+            const direct = !completed.length && fastAction(goal, reading, []);
             question = consequence(action, reading);
-            show(step.level === 'key' ? 'confirm' : step.level === 'count' ? 'countdown' : 'running', label, '', pointer);
+            const model = process.env.ORBIT_DRIVE_REVIEW_MODEL;
+            const reviewed = model ? stricterLevel(step.level, await untilStop(decisionFloor(reading, action, step.level, stepSignal, model), stepSignal)) : step.level;
+            const floor = request.fullAuto && reviewed === 'count' ? 'key' : reviewed;
+            check();
+            show(floor === 'key' ? 'confirm' : floor === 'count' ? 'countdown' : 'running', label, '', pointer);
             check();
             if (proposalId === undefined) throw new Error();
             const shownId = proposalId;
-            await timer.measure('display', () => this.presented(shownId, stepSignal));
+            await timer.measure('display', () => untilStop(this.presented(shownId, stepSignal), stepSignal));
             check();
             let receipt: Awaited<ReturnType<typeof port.execute>>;
-            try { receipt = await port.execute(action, askEach() || mode === 'semantic'); }
+            try {
+              const askNow = askEach() || mode === 'semantic';
+              receipt = await untilStop(model ? port.execute(action, askNow, floor) : port.execute(action, askNow), stepSignal);
+            }
             catch (error) {
               // A pause, a rejection or Stop is the owner's choice, not a failure.
               if (!stepSignal.aborted) log.add(action, reading, picture, true);
@@ -372,28 +441,35 @@ export class DriveSession {
             }
             stale = 0;
             timer.native(receipt);
+            stall.accepted(fingerprint);
+            directReceipt = !!direct && describe(direct) === describe(action);
             completed.push(action);
             log.add(action, reading, picture, false);
             done.push(label);
+            // The whole session is bounded even if animation keeps reporting changed pixels.
+            // Stop after recording the last accepted action, before another line or read can run.
+            if (live && completed.length >= driveLimits.steps)
+              return stoppedWithReceipt(nativeText('Drive stopped at the {0}-step limit.', String(driveLimits.steps)));
             if (mode === 'semantic') return end('finished', 'Used one control without moving the pointer' + steps());
-            await timer.measure('settle', () => sleep(250, undefined, { signal: stepSignal }));
+            await timer.measure('settle', () => sleep(250, stepSignal));
           }
         } catch (error) {
           if (!waiting || signal.aborted) throw error;
         } finally { batch.abort(); }
       }
-      return end('stopped', 'Stopped at the ' + driveLimits.steps + '-step limit in ' + app + steps());
     } catch (error) {
       // Do not surface provider responses, native diagnostics, screen text or request contents.
-      if (rejected) return end('stopped', 'Step rejected. Drive stopped.');
+      if (expired && live) return stoppedWithReceipt(nativeText('Drive stopped at the {0}-minute limit.', String(minutes)));
+      if (stalled) return stoppedWithReceipt(patience >= 120 ? nativeText('Drive stopped. No next step or result check arrived within {0} minutes.', String(patience / 60))
+        : nativeText('Drive stopped. No next step or result check arrived within {0} seconds.', String(patience)));
+      if (rejected) return stoppedWithReceipt('Step rejected. Drive stopped.');
       if (opening && !signal.aborted) return end('stopped', 'Drive couldn’t open ' + opening + '. Use its exact name from the Start menu.');
       if (asking) return end('stopped', 'Drive didn’t start in ' + asking + '. Nothing was read.');
       if (pointing) return end('stopped', 'Guide dismissed. No input sent.');
       if (error instanceof DeafSession) return end('stopped', 'Drive didn’t start, because Windows couldn’t listen for “stop”. Check the microphone and the speech language, or turn that choice off.');
-      if (error instanceof RefusedWindow) return end('stopped', 'Drive is not allowed in ' + error.message + '. Change the app lists in Settings > Screen and voice control.');
-      const before = done.length ? ' Done before that' + steps() : '';
-      return end('stopped', (signal.aborted ? 'Paused or stopped. Start again to continue.'
-        : 'Drive stopped. Check the window behind Orbit and the model.') + before);
+      if (error instanceof RefusedWindow) return stoppedWithReceipt('Drive is not allowed in ' + error.message + '. Change the app lists in Settings > Screen and voice control.');
+      return stoppedWithReceipt(signal.aborted ? 'Paused or stopped. Start again to continue.'
+        : 'Drive stopped. Check the window behind Orbit and the model.');
     } finally {
       if (source === 'settings') this.timing = timer.summary(done.length);
       this.handleControl = undefined;

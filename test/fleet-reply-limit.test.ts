@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { holdFor, limitReply, replyPrice, SpendCapError } from '../src/main/fleet/reply-limit';
+import { holdFor, limitReply, pictureTokens, replyPrice, SpendCapError } from '../src/main/fleet/reply-limit';
 
 const system = { role: 'system', content: 'Work on the goal.' };
 const say = (content: string) => ({ role: 'user', content });
@@ -86,4 +86,19 @@ it('rounds the most a request can cost up, and fits a reply of exactly 2,000 tok
   const held = Math.ceil((tokens + 500) * 0.3 + 2_000 * 0.7);
   expect(holdFor(price, body.messages, held, 100)).toBe(held);
   expect(holdFor(price, body.messages, held - 1, 100)).toBeUndefined();
+});
+
+it('counts a picture as the most the provider can charge for it, and only when one is expected', () => {
+  const picture = { role: 'user', content: [{ type: 'text', text: 'Goal' }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + 'A'.repeat(900_000) } }] };
+  const body = { messages: [system, picture] };
+  for (const [kind, tokens] of [['openai', 50_000], ['anthropic', 5_000], ['google', 20_000], ['openrouter', 50_000]] as const) {
+    expect(pictureTokens(kind)).toBe(tokens);
+    const held = holdFor(mini, [system, say('Goal')], 1e6, 100, tokens)!;
+    const { micros } = limitReply(kind, body, mini, held, 1);
+    expect(micros).toBeLessThanOrEqual(held);
+    expect(micros).toBeGreaterThanOrEqual(tokens * mini.input + 2_000 * mini.output);
+  }
+  expect(() => limitReply('openai', body, mini, 1e9)).toThrow(SpendCapError);
+  expect(() => limitReply('openai', { messages: [system, say('Goal')] }, mini, 1e9, 1)).toThrow(SpendCapError);
+  expect(() => limitReply('openai', { messages: [system, { role: 'user', content: [{ type: 'input_audio' }] }] }, mini, 1e9)).toThrow(SpendCapError);
 });
