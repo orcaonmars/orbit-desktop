@@ -1,3 +1,4 @@
+import { nativeText } from '../native-text';
 import { isLocalProvider, requiresProviderKey, type Connection } from '../../shared';
 import { providerBinding } from '../provider';
 import { computerSteps } from './computer-use';
@@ -30,12 +31,54 @@ const refused = () => new Error('Drive needs one clear, supported action.');
 export const privateText = /password|passphrase|passcode|secret|token|credential|private key|api[ -]?key|access key|bearer|verification code|security code|recovery|authenticator|one.time|credit card|card number|bank account|\b(?:pin|otp|cvv|ssn|2fa|mfa|pwd)\b|(?:\d[ .-]*){4}|[A-Za-z0-9]{24}/i;
 const command = /\b(?:run|execute|powershell|terminal|cmd|shell|script|regedit|administrator|elevate|download|install|clipboard|paste|shortcut)\b/i;
 
+/** Typed between quotes these words are only text. The programs that run typed commands stay refused, as in Gate.cs. */
+const programs = /\b(?:powershell|cmd|regedit)\b/i;
+/** Times and places such as 5pm and 3rd, and one plain year, aren't codes. The same two patterns are in Gate.cs. */
+const everyday = (text: string) => text.replace(/\b\d{1,2}(?:am|pm|st|nd|rd|th)\b/gi, ' ')
+  .replace(/(?<!\d{3}[ .-]*|[\d.-])(?:19|20)\d\d(?![a-z\d]|[ .-]*\d)/gi, ' ');
+const typeable = /[^a-zA-Z0-9 .,:;%?!'()-]/;
+
+/** Says what is in the way. A word from the lists above or one visible character, never more of the text. */
+function checkWords(value: string, commands: RegExp, outside: string) {
+  const text = everyday(value.normalize('NFKC'));
+  const found = privateText.exec(text)?.[0];
+  if (found || /(?:\d[ .:;%-]*){9}/.test(text)) {
+    throw new Error(found && !/\d{2}|\d[ .-]|[a-z0-9]{24}/i.test(found) ? nativeText('Drive can’t use “{0}”. Leave out passwords, codes and other private details.', found)
+      : nativeText('Drive can’t use long numbers or codes. Leave them out.'));
+  }
+  const word = commands.exec(outside)?.[0];
+  if (word) throw new Error(commands === programs ? nativeText('Drive can’t type “{0}”.', word)
+    : nativeText('Drive can’t use the word “{0}” in a request. Text to type goes between double quotes.', word));
+  const joined = /[\p{L}\d]*(?:\p{L}\d|\d\p{L})/u.exec(text);
+  if (joined) throw new Error(nativeText('Drive can’t use letters and numbers joined together, such as “a1”.'));
+}
+function wrongCharacter(value: string, other: RegExp) {
+  const found = other.exec(value)?.[0];
+  if (!found) return;
+  throw /[\p{P}\p{S}\p{L}]/u.test(found) ? new Error(nativeText('Drive can’t use the character “{0}”. Use letters, numbers and simple punctuation.', found)) : refused();
+}
+
+/** Text between the quotes of a step. Ordinary words are fine here, also ones that would be a command in a request. */
+function checkTyped(value: string) {
+  if (value.length > driveLimits.text || !value.trim() || value !== value.trim()) throw refused();
+  wrongCharacter(value, typeable);
+  if (!/[a-z0-9]/i.test(value)) throw refused();
+  checkWords(value, programs, value);
+  return value;
+}
+
 /** Names, notes, spoken phrases and a task's goals stay short. Only the owner's own request may be longer. */
 export function checkGoal(value: unknown, most = 240): string {
   if (typeof value !== 'string' || value.length > most || !value.trim() || value !== value.trim()
-      || !/^[\p{L}\p{M}0-9 .,?!'’"+()-]+$/u.test(value) || !/[0-9\p{L}]/u.test(value)
-      || privateText.test(value.normalize('NFKC')) || command.test(value.normalize('NFKC'))
-      || /\p{L}\d|\d\p{L}/u.test(value)) throw refused();
+      || !/[0-9\p{L}]/u.test(value)) throw refused();
+  wrongCharacter(value, /[^\p{L}\p{M}0-9 .,:;%?!'’"+()-]/u);
+  const text = value.normalize('NFKC');
+  // An open quote quotes nothing.
+  checkWords(value, command, text.replace(/"[^"]*"/g, '" "'));
+  const program = programs.exec(text)?.[0];
+  if (program) throw new Error(nativeText('Drive can’t type “{0}”.', program));
+  // Said before the session starts, not when the step is refused.
+  for (const [, typed] of value.matchAll(/\btype "([^"]*)"/gi)) checkTyped(typed);
   return value;
 }
 
@@ -61,8 +104,8 @@ export function parseAction(raw: string): Action {
     if ((driveKeys as readonly string[]).includes(key)) return { op, id, key: key as DriveKey };
   }
   if (op === 'type') {
-    const text = /^ "([a-zA-Z0-9 .,?!'()-]{1,1000})"$/.exec(arg)?.[1];
-    if (text) return { op, id, text: checkGoal(text, driveLimits.text) };
+    const text = /^ "([^"]{1,1000})"$/.exec(arg)?.[1];
+    if (text) return { op, id, text: checkTyped(text) };
   }
   throw refused();
 }

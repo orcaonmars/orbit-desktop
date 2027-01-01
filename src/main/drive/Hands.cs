@@ -317,7 +317,7 @@ internal static partial class Drive {
             var item = items[id - 1];
             bool editor = Editor(item) && item.focused;
             Require((op == "click" && arg == "") || (op == "scroll" && Regex.IsMatch(arg, @"^-?[1-5]\z")) || (editor && (
-                (op == "type" && Regex.IsMatch(arg, "^\"[a-zA-Z0-9 .,?!'()-]{1,1000}\"\\z"))
+                (op == "type" && Regex.IsMatch(arg, "^\"[a-zA-Z0-9 .,:;%?!'()-]{1,1000}\"\\z"))
                 || (op == "press" && Navigation.ContainsKey(arg)))));
             long began = Clock.ElapsedMilliseconds;
             Consent(fullMode ? FullTargetMinimum(asked, op, item, arg, items, items.VerifiedProgram && VerifiedLocalProgram(), items.Complete) : ReviewTarget(asked, op, item, arg), op + " #" + id + " " + item.kind + " " + item.label + " " + ShortText(arg));

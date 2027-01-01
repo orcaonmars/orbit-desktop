@@ -510,6 +510,7 @@ details.thought-line { display:block; }
 .approval-actions button { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); text-align:start; }
 .approval-actions kbd { border:0; padding:0; color:inherit; }
 .approval-note { width:100%; min-height:36px; max-height:120px; resize:none; field-sizing:content; }
+.drive-request { max-height:40vh; resize:vertical; field-sizing:content; }
 .risk-answers { display:flex; flex-wrap:wrap; gap:var(--space-2); }
 .checkbox { display:flex; align-items:center; gap:var(--space-2); color:var(--muted); }
 .checkbox input { accent-color:var(--accent); }
