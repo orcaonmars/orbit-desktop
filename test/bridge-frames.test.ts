@@ -7,6 +7,15 @@ import { decodeQr, encodeQr, parseRequest } from '../src/main/bridge/protocol';
 import { Bucket } from '../src/main/bridge/policy';
 
 describe('framing', () => {
+  it('refuses text from a socket without changing a partial frame', () => {
+    const reader = new FrameReader();
+    const bytes = frame(Buffer.from([0xff, 0x00]));
+    expect(reader.push(bytes.subarray(0, 1))).toEqual([]);
+    expect(() => reader.push('text')).toThrow(/binary/);
+    expect(reader.pending).toBe(1);
+    expect(reader.push(bytes.subarray(1))).toEqual([Buffer.from([0xff, 0x00])]);
+  });
+
   it('reads frames split across socket chunks', () => {
     const reader = new FrameReader();
     const bytes = Buffer.concat([frame(Buffer.from('one')), frame(Buffer.from('second'))]);

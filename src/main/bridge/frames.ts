@@ -18,7 +18,8 @@ export function frame(message: Buffer) {
 export class FrameReader {
   #buffer: Buffer = Buffer.alloc(0);
   /** Adds bytes from the socket and returns every complete frame. Throws if the peer sends an empty frame. */
-  push(chunk: Buffer): Buffer[] {
+  push(chunk: Buffer | string): Buffer[] {
+    if (typeof chunk === 'string') throw new Error('Expected a binary frame.');
     this.#buffer = this.#buffer.length ? Buffer.concat([this.#buffer, chunk]) : chunk;
     const frames: Buffer[] = [];
     while (this.#buffer.length >= 2) {
