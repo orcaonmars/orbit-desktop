@@ -180,30 +180,3 @@ Apache-2.0, and Orbit uses it under Apache-2.0.
 Orbit Desktop was released under Apache-2.0 before it moved to AGPL-3.0. Changes from other people that were merged before then
 came in under Apache-2.0, and that license still applies to them: pull requests #209 by TariQMah, #252 and #423 by Aaryanvyas,
 and #254 by shiwng. The full text is in `licenses/orbit-contributions/LICENSE` in the app and `third-party/licenses/apache-2.0.txt` in the source.
-
-Test data copied from another project. It isn't part of the app:
-
-`test/fixtures/drive-gate-names.json` holds button and field names from the gate tests of
-[Freefall](https://github.com/walidboulanouar/freefall), commit `5b2430cd1ff8417cf43e6cdbc0bb0ecd66b7436e`.
-
-> MIT License
->
-> Copyright (c) 2026 Freefall contributors
->
-> Permission is hereby granted, free of charge, to any person obtaining a copy
-> of this software and associated documentation files (the "Software"), to deal
-> in the Software without restriction, including without limitation the rights
-> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-> copies of the Software, and to permit persons to whom the Software is
-> furnished to do so, subject to the following conditions:
->
-> The above copyright notice and this permission notice shall be included in all
-> copies or substantial portions of the Software.
->
-> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-> SOFTWARE.
