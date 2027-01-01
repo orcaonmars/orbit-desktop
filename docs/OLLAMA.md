@@ -23,5 +23,5 @@ The first start of a model takes longer, because it is loaded into memory. Setup
 
 **Installed but not running?** Choose **Start Ollama**, or open it yourself. Orbit looks again every few seconds.
 If the list stays empty, confirm you have a model installed on this same PC.
-Keep the server local. [Phone pairing](PAIRING.md) is separate and does not
-require opening the Ollama port to your network.
+Keep the server local. To use these models on your phone, [pair it](PAIRING.md) and turn on
+**Let paired phones chat with these models**. That doesn't open the Ollama port to your network.

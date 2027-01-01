@@ -5,7 +5,7 @@ import { RelaySpend } from './relay-spend';
 import { transferNotes } from './relay-notes';
 import { RelayReviews } from './relay-reviews';
 import { guardSettingsDispatch, SettingsAgent } from './settings-agent';
-import { settingData } from '../settings-agent';
+import { isRelaySetting, settingData } from '../settings-agent';
 import { approvalDeadline, deadline, readBudget, runBudget } from '../time-budget';
 import { bookmark, budgetConnection, canResume, checkpointWriter, closingReply, continuationPrompt, discardBookmark, joinContinuation, markBudgetReached, markStopped, recoverEach, recovery } from './reply-journal';
 import type { MessageMenuChoice, ReplyJournal, SendOptions } from '../shared';
@@ -17,7 +17,7 @@ import { Grants, grantScope } from './grants';
 import { noTrust, trustOf, trustQuestion, withTrust, type Folder, type TrustLevel, type TrustMoment } from './folder-trust';
 import { hookFile, runHooks } from './hooks';
 import { actPlan, applyPlan, pageGuard, planChoice, type PlanChoice, stillCurrentPlan, taskHookTrust, taskToolInMode } from './task-policy';
-import { app, crashReporter, Notification, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Tray, nativeImage, nativeTheme, powerMonitor, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
+import { app, crashReporter, Notification, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Tray, nativeImage, nativeTheme, powerMonitor, powerSaveBlocker, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
 import { QuickRegistration, quickConflict, quickDefault, quickOptions, quickThread, snipConflict, snipOptions, type SnipKey } from '../quick-ask';
 import { chooseRegion, pickFailed } from './quick-snip/picker';
 import { QuickWindow } from './quick-window';
@@ -150,6 +150,7 @@ import { McpOAuth, safeEndpoint } from './mcp/oauth';
 import { DeskBridge, type BridgeStatus } from './bridge/server';
 import { fileReviewDialog } from './bridge/file-review-dialog';
 import { ChatSync } from './bridge/chats';
+import { PcModels } from './bridge/models';
 import { PhoneHost, startPhoneFleet } from './bridge/host';
 import { KeyStoreError } from './key-store';
 import { isPackaged } from './packaged';
@@ -230,7 +231,7 @@ const relayReviews = new RelayReviews(review => {
   window.webContents.send('orbit:relayReview', review);
   return true;
 });
-const relaySpend = new RelaySpend(() => state.relaySpent, spent => { state.relaySpent = spent; });
+const relaySpend = new RelaySpend(() => state.relaySpent, spent => { state.relaySpent = spent; void persist().catch(() => undefined); });
 /** The way to the next provider for one message sent from the main window. */
 function relayAccess(thread: Thread): RelayAccess | undefined {
   const access = relayReviews.access(thread.id, (id, binding) => storage.key(id, binding));
@@ -256,7 +257,7 @@ const settingsAgent = new SettingsAgent({
     if (setting === 'spellcheck') session.defaultSession.setSpellCheckerEnabled(value === true);
     if (setting === 'browsePages' && !value) { closeAllPages(); fleet?.revokePages(); }
     // A review that is open describes what would be sent with the old settings.
-    if (['replyStyle', 'useMemory', 'defaultModel', 'modelOrder', 'relay'].includes(setting)) { photoReviews.invalidate(); relayReviews.invalidate(); }
+    if (isRelaySetting(setting) || ['replyStyle', 'useMemory', 'defaultModel', 'modelOrder'].includes(setting)) { photoReviews.invalidate(); relayReviews.invalidate(); }
   },
   persist,
   readCredential: connection => fixtureMode ? Promise.resolve('fixture-credential') : storage.key(connection.id, providerBinding(connection)),
@@ -1711,6 +1712,10 @@ async function startBridge() {
     publish: (task, event) => bridge?.publish(task, event),
     inUse: () => pcInUse(powerMonitor),
     chats: chatSync,
+    models: new PcModels({ stayAwake: () => {
+      const id = powerSaveBlocker.start('prevent-app-suspension');
+      return () => { powerSaveBlocker.stop(id); };
+    } }),
     settings: settingsAgent,
     fleet: {
       tasks: () => requireFleet().snapshot().tasks,
@@ -3011,8 +3016,8 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const owner = window;
     if (!owner || fixtureMode || storage.sessionOnly) throw new HistoryImportProblem('historyImport.windowUnavailable');
     return historyReview.choose(expectText(request, 64), state, async (ids, signal) => {
-      const selected = await dialog.showOpenDialog(owner, { title: nativeText('Choose conversations.json'),
-        properties: ['openFile', 'dontAddToRecent'], filters: [{ name: nativeText('Conversation file'), extensions: ['json'] }] });
+      const selected = await dialog.showOpenDialog(owner, { title: nativeText('Choose a chat export'),
+        properties: ['openFile', 'dontAddToRecent'], filters: [{ name: nativeText('Conversation file'), extensions: ['zip', 'json'] }] });
       if (!selected.canceled && selected.filePaths[0] && !signal.aborted) return historyWorker(selected.filePaths[0], ids, signal);
     });
   });
@@ -3057,8 +3062,8 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   });
   channel('phoneSettings', async value => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid phone settings.');
-    const input = value as { enabled?: unknown; tailnet?: unknown; fleetAccess?: unknown; approveResults?: unknown; approveSettings?: unknown; chatSync?: unknown; port?: unknown };
-    const change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; approveSettings?: boolean; chatSync?: boolean; port?: number } = {};
+    const input = value as { enabled?: unknown; tailnet?: unknown; fleetAccess?: unknown; approveResults?: unknown; approveSettings?: unknown; chatSync?: unknown; models?: unknown; port?: unknown };
+    const change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; approveSettings?: boolean; chatSync?: boolean; models?: boolean; port?: number } = {};
     if (input.enabled !== undefined) { if (typeof input.enabled !== 'boolean') throw new Error('Choose on or off.'); change.enabled = input.enabled; }
     if (input.fleetAccess !== undefined) { if (typeof input.fleetAccess !== 'boolean') throw new Error('Choose on or off.'); change.fleetAccess = input.fleetAccess; }
     if (input.approveResults !== undefined) {
@@ -3075,6 +3080,11 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
       if (typeof input.chatSync !== 'boolean') throw new Error('Choose on or off.');
       if (input.chatSync) onPc();
       change.chatSync = input.chatSync;
+    }
+    if (input.models !== undefined) {
+      if (typeof input.models !== 'boolean') throw new Error('Choose on or off.');
+      if (input.models) onPc();
+      change.models = input.models;
     }
     if (input.tailnet !== undefined) { if (typeof input.tailnet !== 'boolean') throw new Error('Choose on or off.'); change.tailnet = input.tailnet; }
     if (input.port !== undefined) { if (!Number.isInteger(input.port)) throw new Error('Choose a port from 1024 to 65535.'); change.port = input.port as number; }
@@ -4227,7 +4237,7 @@ async function screenshots() {
         }
         // Off also drops the card of the screen before.
         await settingsAgent.set({ on: false });
-        if (screen === 'settings-agent-high') state.connections.push({ id: 'fixture-openrouter', kind: 'openrouter', name: 'OpenRouter', url: presets.openrouter.url, model: 'qwen/qwen3-coder', keyMask: '••••' });
+        if (screen === 'settings-agent-high' || screen === 'settings-agent-auto') state.connections.push({ id: 'fixture-openrouter', kind: 'openrouter', name: 'OpenRouter', url: presets.openrouter.url, model: 'qwen/qwen3-coder', keyMask: '••••' });
         nativeTheme.themeSource = theme === 'midnight' ? 'dark' : theme;
         window = makeWindow();
         try {

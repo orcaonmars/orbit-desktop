@@ -6,7 +6,7 @@ import { respond } from '../src/main/index';
 import { streamChat } from '../src/main/provider';
 import type { RelayAccess } from '../src/main/relay-chat';
 import { RelayCooldowns, RelayTurn, switchReason } from '../src/main/relay-policy';
-import { localDay, RelaySpend, replyUsd } from '../src/main/relay-spend';
+import { localDay, RelaySpend, replyUsd, spentAtStart } from '../src/main/relay-spend';
 import { defaultReplyStyle } from '../src/main/system-prompt';
 
 vi.mock('electron', () => ({
@@ -124,6 +124,44 @@ describe('the day’s amount', () => {
     now += 2 * 3_600_000;
     expect(saved?.day).toBe('2026-06-01');
     expect([spend.today, spend.affords(1, 1)]).toEqual([0, true]);
+  });
+
+  it('counts the request of a reply that a crash cut off', () => {
+    let saved: RelaySpent | undefined = { day: '2026-06-01', usd: 0.25 };
+    const now = new Date(2026, 5, 1, 12, 0).getTime();
+    const spend = new RelaySpend(() => saved, value => { saved = value; }, () => now);
+    const first = spend.reserve(5, 10_000)!, second = spend.reserve(5, 5_000)!;
+    expect(saved).toEqual({ day: '2026-06-01', usd: 0.25, held: expect.closeTo(0.3) });
+    // Orbit closes here. What is read from the file counts both requests.
+    const again = decodeHistory(JSON.stringify({ relaySpent: saved })).data.relaySpent;
+    expect(again).toEqual({ day: '2026-06-01', usd: expect.closeTo(0.55) });
+    first(0.02); second(0);
+    expect(saved).toEqual({ day: '2026-06-01', usd: 0.27 });
+    for (const held of [-1, NaN, '2', null]) expect(spentAtStart({ day: '2026-06-01', usd: 1, held })).toEqual({ day: '2026-06-01', usd: 1 });
+  });
+
+  it('does not start again when the date moves back, as on a flight west', () => {
+    const hour = 3_600_000, evening = new Date(2026, 5, 2, 1, 0).getTime();
+    let saved: RelaySpent | undefined = { day: '2026-06-02', usd: 1 }, now = evening - 3 * hour;
+    const spend = new RelaySpend(() => saved, value => { saved = value; }, () => now);
+    expect(localDay(now)).toBe('2026-06-01');
+    expect([spend.today, spend.affords(1, 1)]).toEqual([1, false]);
+    // What is added meanwhile stays on the later day, so it still counts once that day comes.
+    spend.reserve(2, 0)!(0.25);
+    expect(saved).toEqual({ day: '2026-06-02', usd: 1.25 });
+    now = evening;
+    expect(spend.today).toBe(1.25);
+    now += 24 * hour;
+    expect(spend.today).toBe(0);
+  });
+
+  it('is not used up for long by a day saved while the clock was far ahead', () => {
+    let saved: RelaySpent | undefined = { day: '2031-01-01', usd: 100 };
+    const now = new Date(2026, 5, 1, 12, 0).getTime();
+    const spend = new RelaySpend(() => saved, value => { saved = value; }, () => now);
+    expect([spend.today, spend.affords(1, 1)]).toEqual([0, true]);
+    spend.reserve(1, 0)!(0.5);
+    expect(saved).toEqual({ day: '2026-06-01', usd: 0.5 });
   });
 });
 

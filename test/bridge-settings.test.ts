@@ -296,3 +296,18 @@ it('checks the owner’s setting again after waiting for another change', async 
   expect(await waiting).toBe('denied');
   expect(data.theme).toBe('light');
 });
+
+it('tells a phone that a new order is used without asking', async () => {
+  await hello();
+  const target = ({ id, name, kind, model, url }: AppData['connections'][number]) => ({ id, name, kind, model, url, contextTokens: undefined });
+  data.connections[2] = { id: 'other', kind: 'ollama', name: 'Second', url: presets.ollama.url, model: 'small' };
+  data.relay = { enabled: true, carry: 'balanced', order: [data.connections[1], data.connections[0]].map(target), auto: { dailyUsd: 5 } };
+  await propose(['relay', ['m2', 'm3']]);
+  const view = (await get())!;
+  // A phone that doesn't know this row can only decline, instead of saying that the PC asks first.
+  expect(view.changes).toEqual([{ setting: 'relay', before: ['paid', 'local'], after: ['paid', 'other'] }, { setting: 'relayAuto', before: true, after: true }]);
+  // Switching went back to asking while it waited, so the phone showed something else.
+  data.relay = { ...data.relay, auto: undefined };
+  await expect(decide(view.id, true, true)).rejects.toMatchObject(denied);
+  await decide((await get())!.id, false);
+});

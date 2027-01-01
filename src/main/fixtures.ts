@@ -14,7 +14,7 @@ export const reviewScreens = [
   'setup-model', 'setup-hosted', 'setup-test', 'setup-ready', 'setup-local-empty', 'whats-new', 'settings-connection', 'settings-personal', 'settings-memory', 'settings-archived',
   'search', 'new-project', 'chat-actions', 'move-chat', 'rename-chat', 'delete-chat', 'share', 'reply-menu', 'edit-message', 'remember', 'mode-menu', 'add-menu',
   'task-empty', 'file-preview', 'diff', 'command', 'blocked-command', 'confirm-risk', 'permissions', 'rules', 'chat-controls', 'fleet-turns', 'budget-paused', 'resumed',
-  'chat-usage', 'settings-drive', 'settings-agent', 'settings-agent-high', 'settings-agent-log', 'fleet-lead-settings',
+  'chat-usage', 'settings-drive', 'settings-agent', 'settings-agent-high', 'settings-agent-auto', 'settings-agent-log', 'fleet-lead-settings',
 ] as const;
 export type FixtureScreen = (typeof captureScreens)[number] | (typeof reviewScreens)[number] | 'chat-zoom150';
 
@@ -36,6 +36,7 @@ export function captureRoute(screen: FixtureScreen) {
     'settings-drive': 'settings',
     'settings-agent': 'settings',
     'settings-agent-high': 'settings',
+    'settings-agent-auto': 'settings',
     'settings-agent-log': 'settings',
     'fleet-lead-settings': 'fleet',
     'share': 'chat',
@@ -53,7 +54,9 @@ export function captureRoute(screen: FixtureScreen) {
   return routes[screen] ?? screen;
 }
 /** What the pretend model answers in the settings agent's screenshots. */
-export const fixtureSettingsAnswer = (words: string) => words.startsWith('When')
+export const fixtureSettingsAnswer = (words: string) => words.includes('by yourself')
+  ? '{"changes":[{"setting":"relay","value":["m1","m3"]},{"setting":"relayAuto","value":true},{"setting":"relayDailyUsd","value":2}],"why":"OpenRouter takes over, for at most $2 a day"}'
+  : words.startsWith('When')
   ? '{"changes":[{"setting":"relay","value":["m1","m3"]}],"why":"OpenRouter takes over when LM Studio stops"}'
   : '{"changes":[{"setting":"readingFont","value":"serif"},{"setting":"replyStyle","value":"Use short paragraphs and plain words."}],"why":"Serif text and short paragraphs are easier to read"}';
 export interface FixtureFiles { image: Attachment; pdf: Attachment; pngBytes: string; pdfBytes: string; docxBytes: string; scanBytes: string }
@@ -332,7 +335,7 @@ async function prepareRenderer(screen: FixtureScreen, files: Pick<FixtureFiles, 
   } else if (screen.startsWith('settings-agent')) {
     (await find('.settings-agent [role="switch"]:enabled')).click();
     const box = await find<HTMLTextAreaElement>('.settings-agent textarea:not([readonly])');
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box, screen === 'settings-agent-high' ? 'When LM Studio is down, use my OpenRouter key' : 'Make replies easier to read');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box, screen === 'settings-agent-high' ? 'When LM Studio is down, use my OpenRouter key' : screen === 'settings-agent-auto' ? 'When LM Studio is down, switch to OpenRouter by yourself, for at most $2 a day' : 'Make replies easier to read');
     box.dispatchEvent(new Event('input', { bubbles: true }));
     (await find('.settings-agent form button:enabled')).click();
     const approve = await find('.settings-agent .approval-actions .primary');

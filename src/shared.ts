@@ -273,7 +273,7 @@ export interface ReplyUsage {
 }
 
 export type HistoryPreview = {
-  token?: string; count: number; messages: number; duplicates: number; skipped: number; latest?: number;
+  token?: string; count: number; messages: number; duplicates: number; skipped: number; older: number; latest?: number;
 };
 
 export interface Message {
@@ -502,7 +502,7 @@ export interface PhoneStatus {
   available: boolean; error?: string;
   /** When a phone last got through to this PC since Orbit started, even if it was refused. */
   knocked?: number;
-  enabled?: boolean; listening?: boolean; port?: number; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; approveSettings?: boolean; chatSync?: boolean; hosts?: string[];
+  enabled?: boolean; listening?: boolean; port?: number; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; approveSettings?: boolean; chatSync?: boolean; models?: boolean; hosts?: string[];
   folders?: { id: string; name: string; path: string }[]; devices?: PhoneDevice[];
   offer?: { qr: string; expires: number; fingerprint?: string }; qr?: { size: number; path: string };
 }
@@ -915,7 +915,7 @@ export interface Orbit {
   mcpSignOut(name: string): Promise<Reply<McpServerStatus>>;
   /** opened: the owner is on the Phone page, so Linux may ask to unlock the key store. */
   phoneStatus(opened?: boolean): Promise<Reply<PhoneStatus>>;
-  phoneSettings(change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; approveSettings?: boolean; chatSync?: boolean; port?: number }): Promise<Reply<PhoneStatus>>;
+  phoneSettings(change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; approveSettings?: boolean; chatSync?: boolean; models?: boolean; port?: number }): Promise<Reply<PhoneStatus>>;
   /** Saved chats, with the ones chosen to sync with paired phones marked. */
   phoneChats(): Promise<Reply<PhoneChat[]>>;
   phoneSyncChat(id: string, on: boolean): Promise<Reply<PhoneChat[]>>;
