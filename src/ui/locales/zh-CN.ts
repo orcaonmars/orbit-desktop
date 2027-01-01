@@ -1706,7 +1706,7 @@ const catalog = {
   "Drive: never these apps": "Drive：禁止这些应用",
   "Your blocked commands": "你阻止的命令",
   "Fleet tasks at once": "Fleet 同时运行的任务数",
-  "Phone connection port": "手机连接端口",
+  "Port for phones": "手机连接端口",
   "Let phones use Fleet": "允许手机使用 Fleet",
   "Sync chosen chats with your phone": "与手机同步所选聊天",
   "Simplified Chinese": "简体中文",
