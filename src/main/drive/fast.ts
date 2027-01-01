@@ -141,7 +141,7 @@ function partsOf(goal: string) {
 function sameTarget(step: Completed, action: Action, reading: Reading) {
   if (!('id' in action) || !('id' in step)) return false;
   const target = reading.controls.find(item => !item.hidden && item.id === action.id);
-  return !!target && step.control !== undefined && step.control === target.label && step.kind === target.kind;
+  return !!target && step.control !== undefined && step.control.toLowerCase() === target.label.toLowerCase() && step.kind === target.kind;
 }
 
 export function sameReceipt(step: Completed, action: Action, reading: Reading): boolean {

@@ -94,13 +94,13 @@ it('does not declare an incomplete literal, different key or different scroll am
   expect(fastStep('scroll down 2', browser, [{ op: 'scroll', id: 3, control: 'Search', kind: 'text field', ticks: -1 }])?.action).toEqual({ op: 'scroll', id: 3, ticks: -2 });
 });
 
-it('gives a missing command, not its executed prefix, to the model and refuses a replay from a fresh reading', async () => {
+it.each(['News', 'NEWS'])('gives only the missing command to the model and refuses a replay from a fresh reading labeled %s', async label => {
   let transmitted = '';
   const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
     transmitted = JSON.parse(String(init?.body)).messages.find((msg: { role: string }) => msg.role === 'user').content;
     return new Response('data: {"choices":[{"delta":{"content":"click 8"}}]}\n\ndata: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } });
   });
-  const next = { ...browser, controls: [control(8, 'link', 'News'), control(7, 'button', 'Back')] };
+  const next = { ...browser, controls: [control(8, 'link', label), control(7, 'button', 'Back')] };
   const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), point: vi.fn(), identify: vi.fn(), listening: vi.fn(), again: vi.fn(), execute: vi.fn(),
     read: vi.fn().mockResolvedValueOnce(browser).mockResolvedValue(next) };
   const session = new DriveSession(() => port); session.enable(true);
