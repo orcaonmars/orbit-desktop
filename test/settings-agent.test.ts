@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { decodeHistory, defaultData } from '../src/main/history-codec';
 import { guardSettingsDispatch, SettingsAgent, readProposal, type SettingsAgentHost } from '../src/main/settings-agent';
 import { agentModels, autoAllows, checkSetting, describeSettings, highestRisk, isSettingId, mayCost, onThisPc, readSetting, savedSettingsAgent, settingIds, settingRisk, type SettingId, type SettingValue } from '../src/settings-agent';
+import type { RelayRoute } from '../src/relay';
 import { presets, type AppData, type Connection } from '../src/shared';
 
 const local: Connection = { id: 'id-local', kind: 'lmstudio', name: 'LM Studio', url: presets.lmstudio.url, model: 'gemma' };
@@ -27,7 +28,7 @@ const risk = (data: AppData, setting: SettingId, after: SettingValue, before = r
 
 describe('what can be changed', () => {
   it('lists no key, no switch of its own and no security setting', () => {
-    expect([...settingIds].sort()).toEqual(['accent', 'approveReads', 'browsePages', 'defaultModel', 'driveTasks', 'followUps', 'fullAutonomy', 'modelOrder', 'noticeSound', 'readingFont', 'reduceMotion', 'relay',
+    expect([...settingIds].sort()).toEqual(['accent', 'approveReads', 'browsePages', 'defaultModel', 'driveTasks', 'followUps', 'fullAutonomy', 'modelOrder', 'noticeSound', 'readingFont', 'reduceMotion', 'relay', 'relayAuto', 'relayCache', 'relayCarry', 'relayDailyUsd', 'relayPcOnly',
       'replyStyle', 'resendHosted', 'showThinking', 'sidebarCollapsed', 'spellcheck', 'stallSeconds', 'theme', 'useMemory', 'vimKeys', 'zoom']);
     for (const name of ['settingsAgent', 'auto', 'neverRun', 'key', 'keyMask', 'connections', 'externalPolicy', 'checkUpdates', 'access', '__proto__', 'constructor', 'toString']) expect(isSettingId(name)).toBe(false);
   });
@@ -351,6 +352,177 @@ describe('approval', () => {
     persist.mockRejectedValueOnce(new Error('Disk full'));
     await expect(agent.decide(agent.status().proposal!.id, true)).rejects.toThrow('Disk full');
     expect([data.theme, full(), agent.status().log.length]).toEqual(['dark', false, 0]);
+  });
+});
+
+describe('automatic switching and its daily amount', () => {
+  const several = (values: Record<string, unknown>) => JSON.stringify({ changes: Object.entries(values).map(([setting, value]) => ({ setting, value })) });
+  const target = ({ id, name, kind, model, url }: Connection) => ({ id, name, kind, model, url, contextTokens: undefined });
+  const route = (order: Connection[], more: Partial<RelayRoute> = {}): RelayRoute => ({ enabled: true, carry: 'balanced', order: order.map(target), ...more });
+  const run = async (values: Record<string, unknown>, relay?: RelayRoute) => {
+    const set = setup(several(values), data => { if (relay) data.relay = relay; });
+    await set.agent.ask('Please', false);
+    return { ...set, card: set.agent.status().proposal, yes: () => set.agent.decide(set.agent.status().proposal!.id, true) };
+  };
+  const rows = (card?: { changes: { setting: string; before: SettingValue; after: SettingValue }[] }) => Object.fromEntries(card!.changes.map(item => [item.setting, [item.before, item.after]]));
+
+  it('sets the order, the switching and the amount with one yes, and undoes all of it', async () => {
+    const { data, agent, card, yes, applied } = await run({ relay: ['m1', 'm3'], relayAuto: true, relayDailyUsd: 2 });
+    expect(card).toMatchObject({ risk: 'high', alone: true });
+    expect(rows(card)).toEqual({ relay: [null, [local.id, paid.id]], relayAuto: [false, true], relayDailyUsd: [null, 2] });
+    expect(data.relay).toBeUndefined();
+    await yes();
+    expect(data.relay).toEqual(route([local, paid], { auto: { dailyUsd: 2 } }));
+    expect(decodeHistory(JSON.stringify(data)).data.relay).toMatchObject({ auto: { dailyUsd: 2 } });
+    expect(applied.mock.calls.map(([id]) => id)).toContain('relay');
+    await agent.undo(agent.status().log[0].id);
+    expect(data.relay).toBeUndefined();
+  });
+
+  it('keeps automatic switching, the amount and the rest when only the order changes', async () => {
+    const before = route([local, paid], { carry: 'light', auto: { dailyUsd: 5 } });
+    const { data, agent, card, yes } = await run({ relay: ['m1', 'm3', 'm5'] }, before);
+    // Nobody will look at what goes to the new model, and the card says so.
+    expect(card).toMatchObject({ risk: 'high', alone: true });
+    expect(Object.keys(rows(card))).toEqual(['relay']);
+    await yes();
+    expect(data.relay).toEqual(route([local, paid, openai], { carry: 'light', auto: { dailyUsd: 5 } }));
+    await agent.undo(agent.status().log[0].id);
+    expect(data.relay).toEqual(before);
+  });
+
+  it('shows what goes away with the relay, and brings all of it back', async () => {
+    const claude: Connection = { id: 'id-claude', kind: 'anthropic', name: 'Claude', url: presets.anthropic.url, model: 'claude', keyMask: '••••5555' };
+    const before = route([local, claude], { carry: 'light', cache: true, auto: { dailyUsd: 5 } });
+    const { data, agent } = setup(several({ relay: null }), item => { item.connections.push(claude); item.relay = before; });
+    await agent.ask('Turn the relay off', false);
+    const card = agent.status().proposal!;
+    expect(card.risk).toBe('medium');
+    expect(card.alone).toBeUndefined();
+    expect(rows(card)).toEqual({ relay: [[local.id, claude.id], null], relayAuto: [true, false], relayDailyUsd: [5, null], relayCarry: ['light', 'balanced'], relayCache: [true, false] });
+    await agent.decide(card.id, true);
+    expect(data.relay).toBeUndefined();
+    await agent.undo(agent.status().log[0].id);
+    expect(data.relay).toEqual(before);
+  });
+
+  it('asks for every new freedom, and takes one back at medium risk', async () => {
+    const auto = (more: object) => route([paid, openai, ollama], { auto: { dailyUsd: 5, ...more } });
+    expect((await run({ relayAuto: true }, route([local, ollama]))).card!.risk).toBe('high');
+    expect((await run({ relayDailyUsd: 6 }, auto({}))).card!.risk).toBe('high');
+    expect((await run({ relayDailyUsd: 4 }, auto({}))).card!.risk).toBe('medium');
+    expect((await run({ relayDailyUsd: null }, auto({}))).card!.risk).toBe('medium');
+    expect((await run({ relayPcOnly: true }, auto({}))).card).toMatchObject({ risk: 'medium', changes: [{ setting: 'relayDailyUsd', after: null }, { setting: 'relayPcOnly', after: true }] });
+    // A daily amount means models outside this PC again, and the card shows both.
+    expect(rows((await run({ relayDailyUsd: 1 }, route([paid, ollama], { auto: { pcOnly: true } }))).card)).toEqual({ relayDailyUsd: [null, 1], relayPcOnly: [true, false] });
+    expect((await run({ relayPcOnly: false }, route([paid, ollama], { auto: { pcOnly: true } }))).card!.risk).toBe('high');
+    expect((await run({ relayAuto: false }, auto({}))).card!.risk).toBe('medium');
+    // A free model outside this PC is fine while Orbit asks, and high when nobody looks.
+    expect((await run({ relay: ['m5', 'm4'] })).card!.risk).toBe('medium');
+    expect((await run({ relay: ['m5', 'm1', 'm4'] }, route([openai, local], { auto: {} }))).card!.risk).toBe('high');
+  });
+
+  it('asks before more of a chat goes along without a question', async () => {
+    const auto = { auto: { dailyUsd: 5 } }, order = [local, paid];
+    for (const [from, to, level] of [['light', 'balanced', 'high'], ['light', 'full', 'high'], ['balanced', 'full', 'high'], ['full', 'light', 'medium'], ['balanced', 'light', 'medium']] as const) {
+      const { card } = await run({ relayCarry: to }, route(order, { carry: from, ...auto }));
+      expect(card!.risk, from + ' to ' + to).toBe(level);
+      expect(card!.alone, from + ' to ' + to).toBe(level === 'high' ? true : undefined);
+    }
+    // While Orbit asks before each switch, the owner sees what goes along.
+    expect((await run({ relayCarry: 'full' }, route(order, { carry: 'light' }))).card!.risk).toBe('medium');
+    const { agent, data } = setup(several({ relayCarry: 'full' }), item => { item.settingsAgent!.auto = 'medium'; item.relay = route(order, { carry: 'light', ...auto }); });
+    await agent.ask('Send the whole chat', false);
+    expect(data.relay!.carry).toBe('light');
+    expect(agent.proposal()!.changes).toContainEqual({ setting: 'relayAuto', before: true, after: true });
+  });
+
+  it('lets an edit add the amount that the request left out', async () => {
+    const { agent, data, card } = await run({ relay: ['m1', 'm4', 'm3'], relayAuto: true });
+    expect(rows(card)).not.toHaveProperty('relayDailyUsd');
+    agent.edit(card!.id, { relayDailyUsd: 2 });
+    expect(rows(agent.status().proposal)).toMatchObject({ relayDailyUsd: [null, 2] });
+    await agent.decide(agent.status().proposal!.id, true);
+    expect(data.relay!.auto).toEqual({ dailyUsd: 2 });
+    // Left empty, or on a card about something else, it adds nothing.
+    const other = await run({ relay: ['m1', 'm4', 'm3'], relayAuto: true });
+    other.agent.edit(other.card!.id, { relayDailyUsd: null });
+    expect(rows(other.agent.status().proposal)).not.toHaveProperty('relayDailyUsd');
+    const theme = await run({ theme: 'light' }, route([local, paid], { auto: { dailyUsd: 5 } }));
+    theme.agent.edit(theme.card!.id, { relayDailyUsd: 50 });
+    expect(Object.keys(rows(theme.agent.status().proposal))).toEqual(['theme']);
+  });
+
+  it('shows a risk that rose while the card waited before it takes a yes', async () => {
+    const { agent, data } = setup(change('relay', ['m5', 'm4']));
+    await agent.ask('Use the free one next', false);
+    const first = agent.status().proposal!;
+    expect(first.risk).toBe('medium');
+    data.connections.find(item => item.id === free.id)!.model = 'maker/model';
+    const now = agent.status().proposal!;
+    await expect(agent.decide(now.id, true)).rejects.toThrow('became riskier');
+    expect(data.relay).toBeUndefined();
+    const again = agent.status().proposal!;
+    expect(again).toMatchObject({ risk: 'high', changes: first.changes });
+    expect(again.id).not.toBe(first.id);
+    await agent.decide(again.id, true);
+    expect(data.relay?.order.map(item => item.id)).toEqual([openai.id, free.id]);
+  });
+
+  it('never applies a new freedom by itself', async () => {
+    for (const values of [{ relayAuto: true }, { relayAuto: true, relayDailyUsd: 1 }]) {
+      const { agent, data } = setup(several(values), item => { item.settingsAgent!.auto = 'medium'; item.relay = route([local, ollama]); });
+      await agent.ask('Switch by yourself', false);
+      expect(agent.status().proposal?.risk).toBe('high');
+      expect(data.relay).toEqual(route([local, ollama]));
+    }
+  });
+
+  it('refuses what can’t work instead of saving half of it', async () => {
+    await expect(run({ relayAuto: true })).rejects.toThrow('Say which models');
+    await expect(run({ relayDailyUsd: 2 })).rejects.toThrow('Say which models');
+    await expect(run({ relayDailyUsd: 2 }, route([local, paid]))).rejects.toThrow('automatic switching too');
+    await expect(run({ relayAuto: true }, route([local, paid]))).rejects.toThrow('no model to switch to');
+    await expect(run({ relayCache: true }, route([local, paid]))).rejects.toThrow('isn’t a value');
+    // Two keys at one service only follow each other automatically.
+    await expect(run({ relay: ['m3', 'm4'] })).rejects.toThrow('can’t follow each other');
+    expect((await run({ relay: ['m3', 'm4'], relayAuto: true })).card!.risk).toBe('high');
+    for (const amount of [0, 0.05, 101, -1, '5', true]) await expect(run({ relayDailyUsd: amount }, route([local, paid], { auto: { dailyUsd: 5 } })), String(amount)).rejects.toThrow('isn’t a value');
+    expect((await run({ relayDailyUsd: 1.239 }, route([local, paid], { auto: { dailyUsd: 5 } }))).card!.changes[0].after).toBe(1.24);
+    // Nothing to turn off is no error.
+    expect((await run({ relayAuto: false })).agent.status().outcome).toEqual({ kind: 'same' });
+  });
+
+  it('refuses a yes when switching became automatic while the card waited', async () => {
+    const { data, card, yes } = await run({ relay: ['m1', 'm3', 'm5'] }, route([local, paid]));
+    expect(card!.alone).toBeUndefined();
+    data.relay = route([local, paid], { auto: { dailyUsd: 5 } });
+    await expect(yes()).rejects.toThrow('changed in the meantime');
+    expect(data.relay).toEqual(route([local, paid], { auto: { dailyUsd: 5 } }));
+  });
+
+  it('leaves a newer amount alone when an older change is undone', async () => {
+    const { data, agent, yes } = await run({ relay: ['m1', 'm3'] });
+    await yes();
+    data.relay = route([local, paid], { auto: { dailyUsd: 5 } });
+    await expect(agent.undo(agent.status().log[0].id)).rejects.toThrow('left it alone');
+    expect(data.relay.auto).toEqual({ dailyUsd: 5 });
+  });
+
+  it('gives an edited amount its own card and drops what no longer counts', async () => {
+    const { agent, card } = await run({ relay: ['m1', 'm3', 'm5'], relayAuto: true, relayDailyUsd: 2 });
+    agent.edit(card!.id, { relayDailyUsd: 9 });
+    expect(rows(agent.status().proposal)).toMatchObject({ relayDailyUsd: [null, 9] });
+    agent.edit(agent.status().proposal!.id, { relayAuto: false });
+    expect(rows(agent.status().proposal)).toEqual({ relay: [null, [local.id, paid.id, openai.id]] });
+  });
+
+  it('puts the whole relay back when the change can’t be saved', async () => {
+    const before = route([local, paid], { auto: { dailyUsd: 5 } });
+    const { data, persist, yes } = await run({ relay: null, theme: 'light' }, before);
+    persist.mockRejectedValueOnce(new Error('Disk full'));
+    await expect(yes()).rejects.toThrow('Disk full');
+    expect([data.relay, data.theme]).toEqual([before, 'dark']);
   });
 });
 

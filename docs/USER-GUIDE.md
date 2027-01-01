@@ -192,6 +192,15 @@ devices while they were apart, nothing is lost: the other version is behind the 
 To stop, untick the chat. Both devices keep their copy, and deleting a chat on one never deletes it on the other. Every paired phone with
 sync turned on gets the chosen chats.
 
+### Use this PC's models on your phone
+
+This is off by default. On the PC, open **Phone** and turn on **Let paired phones chat with these models**. Keep LM Studio (with its local
+server on) or Ollama open. In Orbit on Android, open the model menu and choose a model under your PC's name.
+
+The chat goes over the encrypted link, and Orbit keeps no copy on the PC. LM Studio and Ollama may keep their own logs. Away from home, connect both devices to your Tailscale network and
+turn on **Also accept phones on my Tailscale network** before you pair. The PC must be awake with Orbit open. The models see only the words
+of the chat: no photos, files or tools.
+
 ## Change settings in plain words
 
 Turn on **Settings agent** in Settings or on the Fleet **Lead** tab. Then write what you want, such as “When my first model runs out, use my OpenRouter key”.
@@ -203,12 +212,16 @@ It can change looks, reply style, models, the provider relay, memory, silent rep
 **Apply without asking** starts at **Nothing**. You can let it apply low risk, or low and medium risk. Orbit works out the risk, not the model:
 
 - **Low:** looks, sound, sidebar, reply style and the order of the model menu.
-- **Medium:** memory, a silent reply's wait, a model or relay that adds no cost, and turning a permission off.
-- **High:** a model or fallback that can cost money or leaves this PC, and turning on a permission, Drive for tasks or Full autonomy. High always asks.
+- **Medium:** memory, a silent reply's wait, a model or relay that adds no cost, a lower daily amount, and turning a permission off.
+- **High:** a model or fallback that can cost money or leaves this PC, automatic switching, a new or higher daily amount, sending more of a chat along while Orbit switches by itself, and turning on a permission, Drive for tasks or Full autonomy. High always asks.
 
 Words you paste always wait for your answer. **Change log** lists the last 100 changes, each with **Undo**. Undo leaves a setting alone if you changed it again later.
 
-The relay still shows what it will send and asks before each switch.
+#### Automatic switching
+
+You can also ask for it here, such as “When LM Studio is down, switch to OpenRouter by yourself, for at most $2 a day”. One card shows the order, **Switch automatically** and the
+most it may cost per day. Without an amount, Orbit only switches to models that are free. A later change to the order keeps the amount and the other choices.
+Turning the relay off drops them, and **Undo** brings all of them back. Unless you turn on automatic switching, the relay shows what it will send and asks before each switch.
 
 ### Answer a settings change from your phone
 
@@ -455,6 +468,7 @@ Approvals still stop with code 2. No reply is reused if the question changes.
 
 - `/review [focus]` in a Plan or Act task, or **Review** in the Changes panel, asks the model for a findings-first review of the folder's uncommitted changes. When nothing is uncommitted, it reviews the commits your branch adds to its base branch (the remote's default branch, or `main` or `master`) instead, and the title names both branches. Files that may hold secrets are never sent.
 - **Search the web** in Chat or Task controls lets OpenRouter, an OpenAI search model, Anthropic or Google Gemini search for replies in that chat. Cited pages are listed under each reply. The provider runs the search and may charge for it (Anthropic bills each search). While search is on, the model can't use workspace tools.
+- Library > Chat backups > **Import ChatGPT or Claude chats** reads the zip you downloaded from either app, or the `conversations.json` in it. You see the counts before anything is saved. A chat that is too long is left out. If the rest holds more than fits, the newest chats come first, and importing the file again adds older ones. Conversation files over 128 MB need the Android app, which takes exports up to 512 MB. Only visible text comes across, and it's never sent to a model. The chats stay on this PC, so search finds them offline. If an export holds more text than Orbit can keep, the newest chats are imported. A zip over 256 MB has to be extracted first.
 - Library > Chat backups > **Choose a session** imports a Claude Code or Codex `.jsonl` session as a chat to continue with any model.
 
 ## MCP servers

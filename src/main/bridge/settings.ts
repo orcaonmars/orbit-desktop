@@ -42,7 +42,9 @@ export function settingsPhoneView(proposal: SettingsProposal, risk: SettingRisk,
   const clean = (value: SettingValue) => (Array.isArray(value) ? value : [value]).every(item => typeof item !== 'string' ||
     phoneText(item) === item && hideSecrets(item, true) === item && shareText(item) === item && !/\[(?:hidden|path|email|pairing code)\]/i.test(item) &&
     !privateFields.some(field => item.toLowerCase().includes(field)));
-  const changes = proposal.changes.map(({ setting, before, after }) => ({ setting, ...keep(clean(before), { before }), ...keep(clean(after), { after }) }));
+  // Without this row, a phone would say that the PC asks before it uses a new order. Nothing about it changes, so both values are the same.
+  const listed: SettingChange[] = proposal.alone && !proposal.changes.some(({ setting }) => setting === 'relayAuto') ? [...proposal.changes, { setting: 'relayAuto', before: true, after: true }] : proposal.changes;
+  const changes = listed.map(({ setting, before, after }) => ({ setting, ...keep(clean(before), { before }), ...keep(clean(after), { after }) }));
   const named = new Set(proposal.changes.filter(({ setting }) => ['defaultModel', 'modelOrder', 'relay'].includes(setting))
     .flatMap(({ before, after }) => [before, after].flat()).filter((id): id is string => typeof id === 'string'));
   const selected = saved.filter(({ id }) => named.has(id));

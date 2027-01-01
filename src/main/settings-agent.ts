@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { agentLimits, agentModels, autoAllows, autoLevels, checkSetting, describeSettings, highestRisk, isLiveSetting, isSettingId, readSetting, sameValue, savedSettingsAgent, settingPlaces, settingRisk, writeSetting,
+import { agentLimits, agentModels, autoAllows, autoLevels, carriesMore, checkSetting, describeSettings, highestRisk, isLiveSetting, isRelaySetting, isSettingId, planChanges, readSetting, relayAfter, relayAsked, sameValue, savedSettingsAgent, settingPlaces, settingRisk, switchesAlone, writeSetting,
   type AgentOutcome, type LiveSetting, type SettingChange, type SettingId, type SettingPlace, type SettingsAgentStatus, type SettingsLogEntry, type SettingsProposal, type SettingValue } from '../settings-agent';
 import type { AppData, Connection } from '../shared';
 import { hideSecrets, normalizePrivateText, shareText } from '../private-text';
@@ -20,6 +20,7 @@ export interface SettingsAgentHost {
 }
 
 const stale = 'This setting changed in the meantime. Ask again.';
+const riskier = 'This change became riskier while it waited. Look at it again.';
 const unusable = 'The model’s answer couldn’t be used. Nothing changed. Try other words.';
 const oneLine = (value: string, limit: number) => hideSecrets(value).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\s]+/gu, ' ').trim().slice(0, limit);
 const privatePrompt = 'This request or a saved setting may contain a secret. Nothing was sent. Remove it first.';
@@ -86,10 +87,10 @@ export function readProposal(text: string, data: AppData, live: Partial<Record<L
     const setting = item?.setting;
     if (!isSettingId(setting) || seen.has(setting) || isLiveSetting(setting) && live[setting] === undefined) throw new Error('Orbit can’t change that setting for you. Nothing changed.');
     seen.add(setting);
-    return { setting, before: readSetting(setting, data, live), after: valid(setting, resolve(setting, item!.value), data) };
+    return { setting, after: valid(setting, resolve(setting, item!.value), data) };
   });
   const why = typeof answer.why === 'string' ? oneLine(answer.why, agentLimits.why) : '';
-  return { changes: read.filter(item => !sameValue(item.before, item.after)), ...(why ? { why } : {}) };
+  return { changes: planChanges(read, data, live), ...(why ? { why } : {}) };
 }
 
 function valid(setting: SettingId, value: unknown, data: AppData) {
@@ -113,7 +114,13 @@ export class SettingsAgent implements SettingsBridge {
   #now() { return this.host.now?.() ?? Date.now(); }
   #state() { return this.host.data().settingsAgent ?? savedSettingsAgent(undefined); }
   #live() { return Object.fromEntries(Object.entries(this.host.live).map(([id, item]) => [id, item.read()])) as Partial<Record<LiveSetting, boolean>>; }
-  #risk(changes: SettingChange[]) { return highestRisk(changes.map(change => settingRisk(change, this.host.data()))); }
+  #risk(changes: SettingChange[]) { return highestRisk(changes.map(change => settingRisk(change, this.host.data(), changes))); }
+
+  /** What the card says about the relay besides its values. It is part of what is approved. */
+  #unasked(changes: SettingChange[]) { return changes.some(({ setting, before, after }) => setting === 'relay' && after !== null || setting === 'relayCarry' && carriesMore(before, after)) && switchesAlone(changes, this.host.data()) ? { alone: true as const } : {}; }
+  #offer(changes: SettingChange[], why?: string): SettingsProposal {
+    return { id: randomUUID(), changes, risk: this.#risk(changes), ...(why ? { why } : {}), ...this.#unasked(changes), expires: this.#now() + agentLimits.proposalMs };
+  }
 
   status(): SettingsAgentStatus {
     const data = this.host.data(), { on, auto, log } = this.#state(), models = agentModels(data);
@@ -166,9 +173,8 @@ export class SettingsAgent implements SettingsBridge {
       if ('none' in answer) { this.#outcome = { kind: 'none', ...(answer.none ? { place: answer.none } : {}) }; return; }
       const { changes, why } = answer;
       if (!changes.length) { this.#outcome = { kind: 'same' }; return; }
-      const risk = this.#risk(changes);
-      const proposal: SettingsProposal = { id: randomUUID(), changes, risk, ...(why ? { why } : {}), expires: this.#now() + agentLimits.proposalMs };
-      if (pasted === false && autoAllows(this.#state().auto, risk)) await this.#alone(() => this.#apply(changes, 'auto'));
+      const proposal = this.#offer(changes, why);
+      if (pasted === false && autoAllows(this.#state().auto, proposal.risk)) await this.#alone(() => this.#apply(proposal, 'auto'));
       else { this.#proposal = proposal; this.#outcome = { kind: 'proposed' }; }
     } catch (error) {
       if (control.signal.aborted) return;
@@ -182,26 +188,35 @@ export class SettingsAgent implements SettingsBridge {
   /** The owner's own values. They make a new proposal with its own risk, so what is approved is always what the card shows. */
   edit(id: unknown, values: unknown) {
     const proposal = this.#open(id), given = (values ?? {}) as Record<string, unknown>;
-    const changes = proposal.changes.map(change => Object.hasOwn(given, change.setting) ? { ...change, after: valid(change.setting, given[change.setting], this.host.data()) } : change)
-      .filter(item => !sameValue(item.before, item.after));
+    const asked = proposal.changes.map(({ setting, after }) => ({ setting, after: Object.hasOwn(given, setting) ? valid(setting, given[setting], this.host.data()) : after }));
+    // The card offers an amount whenever it turns automatic switching on, also when the request named none.
+    if (Object.hasOwn(given, 'relayDailyUsd') && given.relayDailyUsd !== null && asked.some(item => item.setting === 'relayAuto' && item.after === true) && !asked.some(item => item.setting === 'relayDailyUsd'))
+      asked.push({ setting: 'relayDailyUsd', after: valid('relayDailyUsd', given.relayDailyUsd, this.host.data()) });
+    const changes = planChanges(asked, this.host.data(), this.#live());
     if (!changes.length) { this.#proposal = undefined; this.#outcome = { kind: 'same' }; }
-    else this.#proposal = { id: randomUUID(), changes, risk: this.#risk(changes), expires: this.#now() + agentLimits.proposalMs };
+    else this.#proposal = this.#offer(changes);
     this.host.changed();
   }
 
   /** One answer for one exact proposal. */
   async decide(id: unknown, approved: unknown) {
-    const { changes } = this.#open(id);
+    const proposal = this.#open(id);
+    // A model can start to cost money while the card waits. The owner then sees the new risk before saying yes.
+    if (approved === true && highestRisk([proposal.risk, this.#risk(proposal.changes)]) !== proposal.risk) {
+      this.#proposal = this.#offer(proposal.changes, proposal.why);
+      this.host.changed();
+      throw new Error(riskier);
+    }
     this.#proposal = undefined;
     if (approved !== true) this.#outcome = { kind: 'declined' };
-    else await this.#alone(() => this.#apply(changes, 'owner'));
+    else await this.#alone(() => this.#apply(proposal, 'owner'));
     this.host.changed();
   }
 
   #phone() {
     const { proposal, models } = this.status();
     // Worked out again: the models behind a proposal can change while it waits.
-    return this.#state().on && proposal ? settingsPhoneView(proposal, highestRisk([proposal.risk, this.#risk(proposal.changes)]), models, this.host.data().connections) : undefined;
+    return this.#state().on && proposal ? settingsPhoneView({ ...proposal, alone: this.#unasked(proposal.changes).alone }, highestRisk([proposal.risk, this.#risk(proposal.changes)]), models, this.host.data().connections) : undefined;
   }
 
   proposal(): SettingsPhoneView | undefined { return this.#phone()?.view; }
@@ -216,7 +231,7 @@ export class SettingsAgent implements SettingsBridge {
       if (approve && shown.view.risk === 'high' && !confirmRisk) throw new SettingsRefusal('This change is high risk. Confirm it a second time.');
       this.#proposal = undefined;
       try {
-        if (approve) await this.#apply(proposal.changes, 'phone');
+        if (approve) await this.#apply(proposal, 'phone');
         else this.#outcome = { kind: 'declined' };
       } finally { this.host.changed(); }
     });
@@ -239,7 +254,9 @@ export class SettingsAgent implements SettingsBridge {
     return proposal;
   }
 
-  async #apply(changes: SettingChange[], by: SettingsLogEntry['by']) {
+  async #apply({ changes, alone }: SettingsProposal, by: SettingsLogEntry['by']) {
+    // The card said whether Orbit asks before it uses this order. That can change in Settings while the card waits.
+    if (this.#unasked(changes).alone !== alone) throw new SettingsRefusal(stale);
     // Worked out again here: the models behind a proposal can change while it waits.
     if (by === 'auto' && !autoAllows(this.#state().auto, this.#risk(changes))) throw new Error('Approve this change first.');
     const entry: SettingsLogEntry = { id: randomUUID(), at: this.#now(), by, changes };
@@ -254,17 +271,24 @@ export class SettingsAgent implements SettingsBridge {
       if (!sameValue(readSetting(setting, data, live), before)) throw new SettingsRefusal(moved);
       valid(setting, after, data);
     }
+    // A part of the relay that nobody saw on the card, such as an amount set since then, is never changed along with it.
+    const planned = planChanges(changes, data, live);
+    if (planned.length !== changes.length || !changes.every(change => planned.some(item => item.setting === change.setting && sameValue(item.after, change.after)))) throw new SettingsRefusal(moved);
+    const relay = data.relay, parts = relayAsked(changes), route = Object.keys(parts).length ? relayAfter(data, parts) : relay;
     const agent = data.settingsAgent, done: SettingChange[] = [];
     const put = async (setting: SettingId, value: SettingValue) => {
       if (isLiveSetting(setting)) await this.host.live[setting]!.write(value === true);
       else { writeSetting(setting, value, data); this.host.applied(setting, value); }
     };
+    const putRelay = (saved: typeof relay) => { data.relay = saved; for (const { setting, before, after } of changes) if (isRelaySetting(setting)) this.host.applied(setting, saved === route ? after : before); };
     try {
-      for (const change of changes) { done.unshift(change); await put(change.setting, change.after); }
+      for (const change of changes) if (!isRelaySetting(change.setting)) { done.unshift(change); await put(change.setting, change.after); }
+      if (route !== relay) putRelay(route);
       data.settingsAgent = { ...this.#state(), log: logged(this.#state().log) };
       await this.host.persist();
     } catch (error) {
       data.settingsAgent = agent;
+      if (data.relay !== relay) putRelay(relay);
       for (const { setting, before } of done) await put(setting, before);
       throw error;
     }
