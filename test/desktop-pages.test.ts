@@ -49,6 +49,22 @@ it('ships an offline project page with relative assets and working section links
   expect(readdirSync('docs/site/fonts').sort()).toEqual(['OFL-SchibstedGrotesk.txt', 'schibsted_grotesk_variable.ttf']);
 });
 
+it.each(['docs/index.html', 'docs/index.zh-CN.html'])('keeps releases primary and test builds separate in %s', file => {
+  const page = text(file);
+  expect(page).toContain('class="primary" href="' + repo + '/releases/latest"');
+  expect(page).toContain('href="' + repo + '/blob/main/CONTRIBUTING.md"');
+  expect(text('CONTRIBUTING.md')).toContain('[Windows test builds](' + repo + '/actions/workflows/windows-package.yml?query=branch%3Amain)');
+  expect(statSync('.github/workflows/windows-package.yml').isFile()).toBe(true);
+});
+
+it('points the Chinese download page at the release and its verification steps', () => {
+  const page = text('docs/index.zh-CN.html');
+  expect(page).toContain('class="button" href="' + repo + '/releases/latest"');
+  expect(page).toContain('href="' + repo + '/blob/main/SECURITY.md#verify-a-download"');
+  expect(page).toContain('href="' + repo + '/blob/main/docs/CODE-SIGNING-POLICY.md"');
+  expect(page).not.toContain('/actions/');
+});
+
 it('shows real screens, one primary action and no decoration', () => {
   expect(elements.some(node => node.tagName === 'video' || node.tagName === 'audio')).toBe(false);
   const shots = elements.filter(node => node.tagName === 'img' && attrs(node).get('src')!.startsWith('screenshots/'));
