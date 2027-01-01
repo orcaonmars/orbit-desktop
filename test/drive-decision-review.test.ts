@@ -3,6 +3,7 @@ import { decisionFloor, readDecision, stricterLevel } from '../src/main/drive/de
 import { DriveSession } from '../src/main/drive/session';
 import type { Reading } from '../src/main/drive/screen';
 import type { DriveView } from '../src/drive-types';
+import { viewCommands, type Action } from '../src/main/drive/planner';
 
 const target = { id: 1, kind: 'button' as const, label: 'One', focused: false, x: 8, y: 16, width: 30, height: 20 };
 const reading: Reading = { app: 'Calculator', exe: 'CalculatorApp.exe', controls: [target], frame: Buffer.from('private-pixels') };
@@ -110,14 +111,14 @@ it('requires declared offline configuration and a local completion model before 
   }
 });
 
-function session() {
+function session(first: Action = click, observed: Reading = reading) {
   const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), point: vi.fn(), execute: vi.fn(),
-    listening: vi.fn(), identify: vi.fn(), again: vi.fn(), read: vi.fn().mockResolvedValue(reading) };
-  const next = vi.fn().mockResolvedValueOnce(click).mockResolvedValue({ op: 'done' });
+    listening: vi.fn(), identify: vi.fn(), again: vi.fn(), read: vi.fn().mockResolvedValue(observed) };
+  const next = vi.fn().mockResolvedValueOnce(first).mockResolvedValue({ op: 'done' });
   const views: DriveView[] = [];
   const run = new DriveSession(() => port, next, undefined, v => views.push(structuredClone(v)));
   run.enable(true);
-  return { run, port, views, go: () => run.run({ mode: 'drive', vision: false, goal: 'Click One' }, local, vi.fn(), vi.fn()) };
+  return { run, port, views, go: (mode: 'drive' | 'ask' = 'drive') => run.run({ mode, vision: false, goal: first.op === 'view' ? 'Change the view' : 'Click One' }, local, vi.fn(), vi.fn()) };
 }
 it.each([['key', 'confirm'], ['count', 'countdown']])('carries %s from review through the displayed step to execution', async (level, state) => {
   optIn();
@@ -151,4 +152,30 @@ it('keeps a deterministic refusal terminal without asking the model or touching 
   await go();
   expect(send).not.toHaveBeenCalled();
   expect(port.execute).not.toHaveBeenCalled();
+});
+
+
+const reviewLevels = [['run', 'running'], ['count', 'countdown'], ['key', 'confirm']] as const;
+it.each(viewCommands.flatMap(name => reviewLevels.map(([level, state]) => ({ name, level, state }))))(
+  'carries $level through the $name view request without lowering native approval', async ({ name, level, state }) => {
+    optIn();
+    vi.stubEnv('ORBIT_DRIVE_REVIEW_MODEL', 'fixture');
+    const send = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected fixture request'))
+      .mockResolvedValueOnce(Response.json(details)).mockResolvedValueOnce(Response.json(reply(level, 'fixture')));
+    const action = { op: 'view' as const, name };
+    const { go, port, views } = session(action, { ...reading, app: 'Browser', exe: 'chrome.exe' });
+    expect(await go()).toContain('after 1 step');
+    expect(port.execute).toHaveBeenCalledExactlyOnceWith(action, false, level);
+    expect(views.some(v => v.state === state)).toBe(true);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+it('keeps Ask each step on a physical review even for an allowed view', async () => {
+  optIn();
+  vi.stubEnv('ORBIT_DRIVE_REVIEW_MODEL', 'fixture');
+  const send = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected fixture request'));
+  const action = { op: 'view' as const, name: 'next-tab' as const };
+  const { go, port } = session(action, { ...reading, app: 'Browser', exe: 'chrome.exe' });
+  expect(await go('ask')).toContain('after 1 step');
+  expect(port.execute).toHaveBeenCalledExactlyOnceWith(action, true, 'key');
+  expect(send).not.toHaveBeenCalled();
 });
