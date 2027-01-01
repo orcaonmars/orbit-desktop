@@ -1,7 +1,8 @@
 import { savedNeverRun } from '../never-run';
 import { readBookmark } from './reply-journal';
 import { mayBeBilled } from './provider';
-import { maxRelayTargets, relayRoute } from '../relay';
+import { maxRelayTargets, relayLogKept, relayReasonNames, relayRoute, type RelaySwitch } from '../relay';
+import { spentAtStart } from './relay-spend';
 import { editCounts, editFolders } from '../access';
 import { folderTrusts, trustedBefore } from './folder-trust';
 import { fontsFor, optionsFor } from '../preferences';
@@ -16,6 +17,7 @@ import { launcherOptions } from './drive/launcher';
 import { savedAppNotes } from './drive/notes';
 import { savedDrafts } from './drive/drafts';
 import { defaultContinuity, maxQueued } from '../shared';
+import { savedSettingsAgent } from '../settings-agent';
 import { artifactEdits } from '../artifact-edits';
 import { validTodos } from '../todos';
 import { validGoal } from '../goal';
@@ -147,7 +149,8 @@ function recoverThread(value: unknown, connections: AppData['connections']): Thr
   for (const turn of allTurns(thread)) {
     if (!message(turn)) throw new Error('Invalid saved message.');
     if (turn.relay !== undefined && (turn.role !== 'assistant' || !Array.isArray(turn.relay) || turn.relay.length >= maxRelayTargets ||
-        !turn.relay.every(item => object(item) && (item.cache === undefined || item.cache === true) && [item.from, item.to, item.host, item.model].every(value =>
+        !turn.relay.every(item => object(item) && (item.cache === undefined || item.cache === true) &&
+          (item.auto === undefined || relayReasonNames.includes(item.auto)) && [item.from, item.to, item.host, item.model].every(value =>
           typeof value === 'string' && value.length <= 256 && !/[\p{Cc}\p{Cf}]/u.test(value)) &&
           [item.carried, item.full].every(value => Number.isSafeInteger(value) && value > 0)))) delete turn.relay;
     if (turn.status === 'streaming' && turn.id !== entry?.messageId) {
@@ -195,6 +198,10 @@ export function decodeHistory(raw: string): DecodedHistory {
     if (route) data.relay = route;
     else { delete data.relay; problem.settingsReset = true; }
   }
+  if (Object.hasOwn(parsed, 'relayLog')) data.relayLog = Array.isArray(parsed.relayLog) ? parsed.relayLog.filter((item): item is RelaySwitch => object(item) &&
+    number(item.at) && relayReasonNames.includes(item.reason as RelaySwitch['reason']) &&
+    [item.from, item.to, item.model].every(value => typeof value === 'string' && value.length <= 256 && !/[\p{Cc}\p{Cf}]/u.test(value))).slice(0, relayLogKept) : [];
+  if (Object.hasOwn(parsed, 'relaySpent')) data.relaySpent = spentAtStart(parsed.relaySpent);
   // Prompt titles and persona names are their stable identities in every released desktop schema.
   data.prompts = list('prompts', item => id(item.title) && typeof item.text === 'string') as AppData['prompts'];
   data.personas = list('personas', item => id(item.name) && textFields(item, ['instructions', 'tagline', 'greeting'])
@@ -240,6 +247,7 @@ export function decodeHistory(raw: string): DecodedHistory {
     data.neverRun = saved.rules;
     if (saved.damaged) problem.settingsReset = true;
   }
+  if (Object.hasOwn(parsed, 'settingsAgent')) data.settingsAgent = savedSettingsAgent(parsed.settingsAgent);
   const quick = quickOptions(parsed.quickAsk);
   if (Object.hasOwn(parsed, 'quickAsk') && !quick) problem.settingsReset = true;
   data.quickAsk = quick ?? quickDefault;

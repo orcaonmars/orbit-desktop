@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer';
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { crc32, hasZipEntry, readZipEntry, zipLocalSignature } from '../src/main/zip';
+import { crc32, hasZipEntry, readZipEntry, ZipEntryTooLarge, zipLocalSignature } from '../src/main/zip';
 
 interface Item { name: string; data: Buffer; method?: 0 | 8; flags?: number }
 
@@ -40,6 +40,19 @@ function makeZip(items: Item[], comment = '') {
   const end = Buffer.concat([u32(0x06054b50), u16(0), u16(0), u16(items.length), u16(items.length),
     u32(directory.length), u32(offset), u16(note.length), note]);
   return Buffer.concat([...locals, directory, end]);
+}
+
+/** One stored entry with every size and position in the ZIP64 fields, as tools that stream large archives write it. */
+function makeZip64(data: Buffer, { size = data.length, records = 1n, flags = 0 } = {}) {
+  const name = Buffer.from('a.txt'), max = 0xffff_ffff;
+  const u64 = (value: number | bigint) => { const buffer = Buffer.alloc(8); buffer.writeBigUInt64LE(BigInt(value)); return buffer; };
+  const local = Buffer.concat([u32(0x04034b50), u16(45), u16(flags), u16(0), u32(0), u32(crc32(data)), u32(max), u32(max), u16(name.length), u16(20),
+    name, u16(1), u16(16), u64(flags ? 0 : size), u64(flags ? 0 : data.length), data]);
+  const entry = Buffer.concat([u32(0x02014b50), u16(45), u16(45), u16(flags), u16(0), u32(0), u32(crc32(data)), u32(max), u32(max), u16(name.length), u16(28),
+    u16(0), u16(0), u16(0), u32(0), u32(max), name, u16(1), u16(24), u64(size), u64(data.length), u64(0)]);
+  const record = Buffer.concat([u32(0x06064b50), u64(44), u16(45), u16(45), u32(0), u32(0), u64(records), u64(records), u64(entry.length), u64(local.length)]);
+  return Buffer.concat([local, entry, record, u32(0x07064b50), u32(0), u64(local.length + entry.length), u32(1),
+    u32(0x06054b50), u16(0), u16(0), u16(0xffff), u16(0xffff), u32(max), u32(max), u16(0)]);
 }
 
 const limits = { maxEntries: 16, maxOutputLength: 1_000_000 };
@@ -127,6 +140,18 @@ describe('readZipEntry', () => {
     const stored = makeZip([{ name: 'a.txt', data: Buffer.from('hello'), method: 0 }]);
     stored.writeUInt16LE(8, 8);
     expect(() => readZipEntry(stored, 'a.txt', limits)).toThrow();
+  });
+
+  it('reads a small archive with ZIP64 fields and refuses ones that disagree', () => {
+    const data = Buffer.from('hello');
+    for (const flags of [0, 8]) expect(Buffer.from(readZipEntry(makeZip64(data, { flags }), 'a.txt', limits)).toString()).toBe('hello');
+    expect(() => readZipEntry(makeZip64(data, { size: 6 }), 'a.txt', limits)).toThrow('Invalid');
+    expect(() => hasZipEntry(makeZip64(data, { records: 2n }), 'a.txt', 16)).toThrow('Invalid');
+    expect(() => hasZipEntry(makeZip64(data, { records: 2n ** 63n }), 'a.txt', 16)).toThrow('Invalid');
+    const moved = makeZip64(data);
+    moved.writeBigUInt64LE(1n, moved.length - 22 - 12);
+    expect(() => hasZipEntry(moved, 'a.txt', 16)).toThrow('Invalid');
+    expect(() => readZipEntry(makeZip64(data, { size: 5_000_000_000 }), 'a.txt', limits)).toThrow(ZipEntryTooLarge);
   });
 
   it('refuses a multi-disk archive', () => {

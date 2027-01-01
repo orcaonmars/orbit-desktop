@@ -155,9 +155,9 @@ it('allows genuine progress through 50 steps, then stops before the next action 
     expect(await pending).toMatch(/50-step limit.*Done before that: Page 1.*Page 50/);
     expect(port.execute).toHaveBeenCalledTimes(50);
     expect(next).toHaveBeenCalledTimes(50);
-    expect(views[0].budget).toEqual({ step: 1, minutes: 30, label: 'Step 1, 30 min left' });
+    expect(views[0].budget).toEqual({ step: 1, steps: 50, minutes: 10, label: 'Step 1 of 50, 10 min left' });
     expect(views.filter(view => view.state === 'running').at(-1)?.budget).toMatchObject({ step: 50 });
-    expect(views.at(-1)).toMatchObject({ state: 'stopped', proposalId: undefined, budget: { step: 50 } });
+    expect(views.at(-1)).toMatchObject({ state: 'stopped', proposalId: undefined, budget: { step: 50, steps: 50 } });
     const record = session.lastRecord('settings')!;
     expect(record.actions).toHaveLength(50);
     expect(record.shots).toHaveLength(50);
@@ -370,7 +370,7 @@ it('lets changed pictures advance even when controls stay the same, but stops wh
   } finally { vi.useRealTimers(); }
 });
 
-it('counts consent and pauses inside the same 30-minute ceiling, including an unanswered planner', async () => {
+it('counts consent and pauses inside the same 10-minute ceiling, including an unanswered planner', async () => {
   vi.useFakeTimers();
   try {
     let allow!: (value: boolean) => void, move!: (reason?: 'pause') => void;
@@ -381,16 +381,16 @@ it('counts consent and pauses inside the same 30-minute ceiling, including an un
       view => views.push(view), undefined, undefined, undefined, undefined, () => new Promise(resolve => { allow = resolve; }));
     session.enable(true);
     const pending = session.run({ mode: 'drive', goal: 'Click plus', vision: false }, local, vi.fn(), vi.fn());
-    await vi.advanceTimersByTimeAsync(15 * 60_000);
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
     expect(port.read).not.toHaveBeenCalled();
     allow(true);
     await vi.advanceTimersByTimeAsync(0);
     expect(next).toHaveBeenCalledOnce();
     move('pause');
-    await vi.advanceTimersByTimeAsync(15 * 60_000 - 1);
+    await vi.advanceTimersByTimeAsync(5 * 60_000 - 1);
     expect(views.at(-1)?.state).toBe('paused');
     await vi.advanceTimersByTimeAsync(1);
-    expect(await pending).toContain('30-minute limit');
+    expect(await pending).toContain('10-minute limit');
     expect(port.execute).not.toHaveBeenCalled();
     expect(views.at(-1)?.budget?.minutes).toBe(0);
     expect(session.available).toBe(true);
@@ -488,11 +488,11 @@ it('ends a frozen observation at the absolute deadline and ignores its later res
     let release!: (result: Reading) => void;
     port.read.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
     const pending = run();
-    await vi.advanceTimersByTimeAsync(30 * 60_000 - 1);
+    await vi.advanceTimersByTimeAsync(10 * 60_000 - 1);
     expect(session.busy).toBe(true);
     expect(next).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
-    expect(await pending).toContain('30-minute limit');
+    expect(await pending).toContain('10-minute limit');
     expect(port.close).toHaveBeenCalledOnce();
     expect(session.available).toBe(true);
     release(reading);
@@ -511,10 +511,10 @@ it('closes a helper that never returns its next execution receipt, retaining com
     const pending = run();
     await vi.advanceTimersByTimeAsync(250);
     expect(port.execute).toHaveBeenCalledTimes(2);
-    await vi.advanceTimersByTimeAsync(30 * 60_000 - 251);
+    await vi.advanceTimersByTimeAsync(10 * 60_000 - 251);
     expect(session.busy).toBe(true);
     await vi.advanceTimersByTimeAsync(1);
-    expect(await pending).toMatch(/30-minute limit.*Done before that: One/);
+    expect(await pending).toMatch(/10-minute limit.*Done before that: One/);
     expect(port.close).toHaveBeenCalledOnce();
     expect(session.available).toBe(true);
     release();
@@ -524,7 +524,7 @@ it('closes a helper that never returns its next execution receipt, retaining com
   } finally { vi.useRealTimers(); }
 });
 
-it('reports the first receipt when the next proposal hits the 30-minute limit', async () => {
+it('reports the first receipt when the next proposal hits the 10-minute limit', async () => {
   vi.useFakeTimers();
   const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected provider call'));
   try {
@@ -532,11 +532,11 @@ it('reports the first receipt when the next proposal hits the 30-minute limit', 
     const next = vi.fn().mockResolvedValueOnce(click(1)).mockResolvedValueOnce(click(2));
     let displayed = 0;
     const session = new DriveSession(() => port, next, undefined, undefined,
-      async () => { if (++displayed === 2) vi.setSystemTime(start + 30 * 60_000); });
+      async () => { if (++displayed === 2) vi.setSystemTime(start + 10 * 60_000); });
     session.enable(true);
     const pending = session.run({ mode: 'ask', goal: 'Add one and one', vision: false }, local, vi.fn(), vi.fn());
     await vi.advanceTimersByTimeAsync(251);
-    expect(await pending).toMatch(/30-minute limit.*Done before that: One/);
+    expect(await pending).toMatch(/10-minute limit.*Done before that: One/);
     expect(port.execute).toHaveBeenCalledTimes(1);
     expect(session.lastRecord('settings')?.actions).toEqual([{ op: 'click', target: 'One' }]);
     expect(network).not.toHaveBeenCalled();
@@ -570,9 +570,9 @@ it('cannot execute a proposal presented at the deadline, even if the timer has n
   try {
     const { port } = live([]), start = Date.now();
     const session = new DriveSession(() => port, vi.fn().mockResolvedValue(click(1)), undefined, undefined,
-      async () => { vi.setSystemTime(start + 30 * 60_000); });
+      async () => { vi.setSystemTime(start + 10 * 60_000); });
     session.enable(true);
-    expect(await session.run({ mode: 'ask', goal: 'Click One', vision: false }, local, vi.fn(), vi.fn())).toContain('30-minute limit');
+    expect(await session.run({ mode: 'ask', goal: 'Click One', vision: false }, local, vi.fn(), vi.fn())).toContain('10-minute limit');
     expect(port.execute).not.toHaveBeenCalled();
   } finally { vi.useRealTimers(); }
 });
@@ -606,11 +606,11 @@ it('allows the read-only check to cite only an existing visible, non-sensitive c
 
 it('shows the countdown, both keys and the budget in the corner', () => {
   const view: DriveView = { state: 'countdown', app: 'Notepad', preview: false, controlId: 1, proposalId: 2, next: 'Save · click 4', steps: [], message: '',
-    seconds: driveLimits.countdown, budget: { step: 3, minutes: 9 } };
-  expect(companionText(view)).toMatchObject({ heading: 'About to run this step', hint: 'F8 runs it now. Esc cancels.', budget: 'Step 3, 9 min left' });
+    seconds: driveLimits.countdown, budget: { step: 3, steps: 50, minutes: 9 } };
+  expect(companionText(view)).toMatchObject({ heading: 'About to run this step', hint: 'F8 runs it now. Esc cancels.', budget: 'Step 3 of 50, 9 min left' });
   const html = renderToStaticMarkup(createElement(DrivePanel, { view }));
   expect(html).toContain('aria-hidden="true">4</span>');
-  expect(html).toContain('Step 3, 9 min left');
+  expect(html).toContain('Step 3 of 50, 9 min left');
   expect(renderToStaticMarkup(createElement(DrivePanel, { view: { ...view, state: 'finished' } }))).not.toContain('min left');
 });
 

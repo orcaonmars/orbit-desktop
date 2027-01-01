@@ -335,6 +335,7 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
     pendingNudge: uncertain ? interruptionNudge : text(task.pendingNudge, 8200),
     ...notes(task.guidance, steerLimits.pending, 'guidance'),
     ...notes(task.steered, steerLimits.kept, 'steered'),
+    ...(typeof task.reference === 'string' && task.reference ? { reference: task.reference.slice(0, fleetLimits.maxReference) } : {}),
     ...(Array.isArray(task.edited) ? { edited: task.edited.filter((path): path is string => typeof path === 'string' && path.length <= 1024).slice(0, editedKept) } : {}),
     ...(question.trim() ? { question, questionRevision: typeof task.questionRevision === 'string' &&
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(task.questionRevision)

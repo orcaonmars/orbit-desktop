@@ -1,8 +1,13 @@
 import { partialReview } from './hunk-review';
 import { chatRelay, type RelayAccess } from './relay-chat';
-import { afterRelayEdit } from '../relay';
+import { afterRelayEdit, relayLogKept } from '../relay';
+import { RelaySpend } from './relay-spend';
 import { transferNotes } from './relay-notes';
 import { RelayReviews } from './relay-reviews';
+import { guardSettingsDispatch, SettingsAgent, type SettingsAgentHost } from './settings-agent';
+import { isRelaySetting, settingData, type SettingValue } from '../settings-agent';
+import type { DriveLauncherOptions } from '../drive-types';
+import type { LanguageChoice } from '../ui/locale';
 import { approvalDeadline, deadline, readBudget, runBudget } from '../time-budget';
 import { bookmark, budgetConnection, canResume, checkpointWriter, closingReply, continuationPrompt, discardBookmark, joinContinuation, markBudgetReached, markStopped, recoverEach, recovery } from './reply-journal';
 import type { MessageMenuChoice, ReplyJournal, SendOptions } from '../shared';
@@ -14,8 +19,8 @@ import { Grants, grantScope } from './grants';
 import { noTrust, trustOf, trustQuestion, withTrust, type Folder, type TrustLevel, type TrustMoment } from './folder-trust';
 import { hookFile, runHooks } from './hooks';
 import { actPlan, applyPlan, pageGuard, planChoice, type PlanChoice, stillCurrentPlan, taskHookTrust, taskToolInMode } from './task-policy';
-import { app, crashReporter, Notification, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Tray, nativeImage, nativeTheme, powerMonitor, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
-import { QuickRegistration, quickConflict, quickDefault, quickOptions, quickThread, snipConflict, snipOptions, type SnipKey } from '../quick-ask';
+import { app, crashReporter, Notification, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Tray, nativeImage, nativeTheme, powerMonitor, powerSaveBlocker, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
+import { QuickRegistration, quickConflict, quickDefault, quickOptions, quickThread, registerQuick, replaceQuick, snipConflict, snipKeys, snipOptions, type QuickOptions, type SnipKey } from '../quick-ask';
 import { chooseRegion, pickFailed } from './quick-snip/picker';
 import { QuickWindow } from './quick-window';
 import { pcInUse } from './pc-in-use';
@@ -87,7 +92,7 @@ import { CanvasPreviews } from './canvas-preview';
 import { diagramPage, drawingScript } from './diagram-page';
 import { visualPage } from './visual-page';
 import { isVisualLibrary, visualLimit } from '../visual';
-import { attachmentFixtures, captureRoute, captureScreens, reviewScreens, fixtureData, fixtureFetch, prepareCapture, verifyComparison, type FixtureScreen } from './fixtures';
+import { attachmentFixtures, fixtureSettingsAnswer, captureRoute, captureScreens, reviewScreens, fixtureData, fixtureFetch, prepareCapture, verifyComparison, type FixtureScreen } from './fixtures';
 import { addComparedReply, comparisonParent, keepComparedReply } from '../comparison';
 import { activePath, addChild, allTurns, fromLinear, switchSibling, treeOf } from '../tree';
 import { rewritten } from '../unread-images';
@@ -98,6 +103,7 @@ import { AttachmentStore, attachmentImageUrl, cleanTemporaryUploads, uploadImage
 import { checkUploadBudget, confirmUploads, mentionedPhotos, photoReply, uploadsForReply } from './attachment-turns';
 import { checkSearch, searchQuestion } from './search-question';
 import { HistoryReview, historyWorker } from './history-review';
+import { setupFailure, setupKey } from './setup-problem';
 import { HistoryImportProblem, historyImportFailure } from './history-import-problem';
 import { officeSpec, withoutTags, titleOf } from '../docgen/reply';
 import { officeFormats, type DocumentFormat, type DocumentJob } from '../docgen/types';
@@ -114,9 +120,10 @@ import { DesktopDiagnostics, type DiagnosticEvent } from './diagnostics';
 import { CrashReports, crashIssueAddress, takeDumps } from './crash-report';
 import { askAboutUpdates, installedBuild, installedUpdater, updateChoice } from './updates';
 import { localFacts, type LeadFacts } from './fleet/lead-models';
-import { cancelOllamaPull, ollamaStatus, pullOllama } from './ollama-setup';
+import { cancelOllamaPull, ollamaStatus, pullOllama, startOllama } from './ollama-setup';
 import { codexLogin, codexStatus, stopCli } from './codex-provider';
 import { checkOpenRouterKey, HttpStatusError, listModels, mayBeBilled, onThisPc, probeLocalModels, providerBinding, providerUrl, recipientOf, sendSetupTest, streamChat } from './provider';
+import { checkReach, lastKnock, openFirewallApps } from './bridge/reachability';
 import { checkCloud } from './ollama-cloud';
 import { withoutPrice } from './usage-meter';
 import { agentInstructions, parseTool, repeatsRejected, toolDefinitions, toolNames, visualTool } from './tools';
@@ -146,6 +153,7 @@ import { McpOAuth, safeEndpoint } from './mcp/oauth';
 import { DeskBridge, type BridgeStatus } from './bridge/server';
 import { fileReviewDialog } from './bridge/file-review-dialog';
 import { ChatSync } from './bridge/chats';
+import { PcModels } from './bridge/models';
 import { PhoneHost, startPhoneFleet } from './bridge/host';
 import { KeyStoreError } from './key-store';
 import { isPackaged } from './packaged';
@@ -208,6 +216,10 @@ app.enableSandbox();
 let window: BrowserWindow | undefined;
 let refreshTitle: (() => void) | undefined;
 let updatable = Promise.resolve(false);
+/** The same, once it is known. */
+let updatesItself = false;
+/** What the owner chose in the window, which keeps it. Unknown until the window has said. */
+let languageChoice: LanguageChoice | undefined;
 const updateReady = (ready: boolean) => {
   if (window && !window.isDestroyed()) window.webContents.send('orbit:updateReady', ready);
 };
@@ -226,11 +238,89 @@ const relayReviews = new RelayReviews(review => {
   window.webContents.send('orbit:relayReview', review);
   return true;
 });
+const relaySpend = new RelaySpend(() => state.relaySpent, spent => { state.relaySpent = spent; void persist().catch(() => undefined); });
+/** The way to the next provider for one message sent from the main window. */
+function relayAccess(thread: Thread): RelayAccess | undefined {
+  const access = relayReviews.access(thread.id, (id, binding) => storage.key(id, binding));
+  return access && { ...access, spend: relaySpend, switched: (entry, receipt) => {
+    state.relayLog = [{ at: Date.now(), ...entry }, ...state.relayLog ?? []].slice(0, relayLogKept);
+    window?.webContents.send('orbit:stream', { threadId: thread.id, messageId: '', relay: receipt } satisfies StreamEvent);
+  } };
+}
 let closingUploads = false;
 let state: AppData;
 let drafts: ComposerDrafts;
 let openedHistory: HistoryStartup | undefined;
 let whatsNewPending = false;
+/** What the settings agent changes outside the saved settings. A setting that this PC doesn't have is left out, and then the agent can't name it. */
+function liveSettings(): SettingsAgentHost['live'] {
+  const live: SettingsAgentHost['live'] = {}, lead = fleet?.lead, tasks = fleet, phone = bridge;
+  if (lead) live.fullAutonomy = { read: () => lead.status().full, write: async value => { await lead.setFull(value === true, value === true); } };
+  if (tasks) live.tasksAtOnce = { read: () => tasks.concurrency, write: async value => tasks.setConcurrency(value) };
+  if (languageChoice) live.language = { read: () => languageChoice!, write: async value => {
+    languageChoice = value as LanguageChoice;
+    window?.webContents.send('orbit:chooseLanguage', value);
+  } };
+  if (updatesItself) live.checkUpdates = { read: () => Boolean(state.checkUpdates), write: value => saveUpdateChoice(value === true) };
+  const quick = (read: (now: QuickOptions) => SettingValue, change: (value: never) => Partial<QuickOptions>) => ({ read: () => read(state.quickAsk ?? quickDefault), write: async (value: SettingValue) => {
+    const before = state.quickAsk ?? quickDefault, { notice } = await applyQuick({ ...before, ...change(value as never) }, before);
+    if (notice) throw new Error(notice);
+  } });
+  live.quickAskKey = quick(now => now.key, (key: QuickOptions['key']) => ({ key }));
+  live.quickAsk = quick(now => now.enabled, (enabled: boolean) => ({ enabled }));
+  live.snipKey = quick(now => now.snipKey ?? snipKeys[0], (snipKey: SnipKey) => ({ snipKey }));
+  live.snipToAsk = quick(now => now.snip === true, (snip: boolean) => ({ snip }));
+  if (process.platform === 'win32' && !fixtureMode) {
+    const launcher = (key: 'tray' | 'shortcut') => ({ read: () => launcherOptions(state.driveLauncher)[key], write: async (value: SettingValue) => {
+      const { notice } = await applyDriveLauncher({ ...launcherOptions(state.driveLauncher), [key]: value === true });
+      if (notice) throw new Error(notice);
+    } });
+    live.driveTray = launcher('tray');
+    live.driveShortcut = launcher('shortcut');
+  }
+  if (phone) {
+    const access = (key: 'enabled' | 'tailnet' | 'fleetAccess' | 'approveResults' | 'approveSettings' | 'chatSync') => ({ read: () => Boolean(phone.status()[key]), write: (value: SettingValue) => phone.update({ [key]: value === true }) });
+    live.phonePort = { read: () => phone.status().port, write: value => phone.update({ port: Number(value) }) };
+    live.phoneAccess = access('enabled');
+    live.phoneTailnet = access('tailnet');
+    live.phoneFleet = access('fleetAccess');
+    live.phoneResults = access('approveResults');
+    live.phoneSettings = access('approveSettings');
+    live.phoneChats = access('chatSync');
+  }
+  return live;
+}
+const settingsAgent = new SettingsAgent({
+  data: () => state,
+  get live() { return liveSettings(); },
+  applied(setting, value) {
+    if (setting === 'theme') { nativeTheme.themeSource = state.theme === 'midnight' ? 'dark' : state.theme; refreshTitle?.(); }
+    if (setting === 'zoom') window?.webContents.setZoomFactor(state.zoom ?? 1);
+    if (setting === 'spellcheck') session.defaultSession.setSpellCheckerEnabled(value === true);
+    if (setting === 'browsePages' && !value) { closeAllPages(); fleet?.revokePages(); }
+    if (setting === 'autoContinue' && !value) stopContinuing();
+    if (setting === 'driveTasks' && !value) drive.stopTask();
+    if (setting === 'driveOnly' || setting === 'driveNever') drive.stop();
+    if (setting === 'blockedCommands') setNeverRun(state.neverRun);
+    // A review that is open describes what would be sent with the old settings.
+    if (isRelaySetting(setting) || ['replyStyle', 'ownName', 'aboutOwner', 'assistant', 'useMemory', 'defaultModel', 'modelOrder'].includes(setting)) { photoReviews.invalidate(); relayReviews.invalidate(); }
+  },
+  persist,
+  readCredential: connection => fixtureMode ? Promise.resolve('fixture-credential') : storage.key(connection.id, providerBinding(connection)),
+  async ask(system, words, signal) {
+    if (fixtureMode) return fixtureSettingsAnswer(words);
+    const saved = state.connections.find(item => item.id === state.activeConnection);
+    if (!saved) throw new Error('Save a model in Settings first.');
+    const connection = { ...saved };
+    const key = connection.keyMask ? await storage.key(connection.id, providerBinding(connection)) : undefined;
+    guardSettingsDispatch(system, words, key);
+    signal.throwIfAborted();
+    let text = '';
+    const reply = await streamChat({ ...connection, webSearch: false }, key, [{ id: '', role: 'user', status: 'done', text: words }], signal, delta => { text += delta; }, system);
+    return text || reply.content || '';
+  },
+  changed: () => window?.webContents.send('orbit:settingsAgent', settingData(state)),
+});
 const quickWindow = new QuickWindow();
 const quickHotkey = new QuickRegistration(
   (key, action) => globalShortcut.register(key, action), key => globalShortcut.unregister(key),
@@ -243,6 +333,43 @@ const snipHotkey = new QuickRegistration<SnipKey>(
 // One snip waits in Quick ask at a time. It is a saved image only once the question is sent.
 let quickSnip: Attachment | undefined;
 let snipping: AbortController | undefined;
+
+/** With `before`, a shortcut that is taken changes nothing. Without it, only that shortcut stays off. */
+async function applyQuick(wanted: QuickOptions, before?: QuickOptions) {
+  const { options, notice } = fixtureMode ? { options: wanted } as ReturnType<typeof registerQuick>
+    : before ? replaceQuick(wanted, before, quickHotkey, snipHotkey) : registerQuick(wanted, quickHotkey, snipHotkey);
+  state.quickAsk = options;
+  if (!before || !notice) quickNotice = notice;
+  if (!options.snip) { snipping?.abort(); await dropSnip(); }
+  if (!options.enabled) {
+    if (quickActive) streams.get(quickActive)?.abort();
+    quickWindow.close();
+  }
+  return { options, notice };
+}
+
+async function applyDriveLauncher(options: DriveLauncherOptions) {
+  if (changingDriveLauncher) throw new Error('Wait for the last change of the Drive tray or shortcut.');
+  changingDriveLauncher = true;
+  try {
+    const result = await driveLauncher.apply(options);
+    state.driveLauncher = result.options;
+    return result;
+  } finally { changingDriveLauncher = false; }
+}
+
+/** Nothing goes on by itself from here: running replies aren't restarted, and unfinished ones wait for the owner. */
+function stopContinuing() {
+  for (const controller of streams.values()) disabledRuns.add(controller);
+  for (const waiter of retryWaits) waiter.abort();
+  for (const thread of state.threads) {
+    if (streams.has(thread.id)) delete thread.resume;
+    else if (thread.resume) {
+      discardBookmark(thread);
+      publishThread(thread);
+    }
+  }
+}
 
 async function dropSnip() {
   const file = quickSnip;
@@ -314,7 +441,7 @@ const talk = new PushToTalk();
 const driveRecords = new DriveRecords();
 /** "Let Orbit use Excel?", asked by the main process so no page can answer it. */
 async function allowDrive(app: { app: string; exe: string }, request: DriveRequest, connection: Connection | undefined, signal: AbortSignal) {
-  const recipient = connection ? connection.model + ' · ' + recipientOf(connection) : '', scope = scopeOf(request, recipient);
+  const recipient = connection ? connection.model + ' · ' + recipientOf(connection) : '', scope = scopeOf(request, recipient, connection && providerBinding(connection));
   if (granted(state.driveGrants, app, scope)) return true;
   const owner = window;
   if (!owner || owner.isDestroyed()) return false;
@@ -1668,6 +1795,11 @@ async function startBridge() {
     publish: (task, event) => bridge?.publish(task, event),
     inUse: () => pcInUse(powerMonitor),
     chats: chatSync,
+    models: new PcModels({ stayAwake: () => {
+      const id = powerSaveBlocker.start('prevent-app-suspension');
+      return () => { powerSaveBlocker.stop(id); };
+    } }),
+    settings: settingsAgent,
     fleet: {
       tasks: () => requireFleet().snapshot().tasks,
       start: input => startPhoneFleet(input, Boolean(state.browsePages), task => requireFleet().createTask(task)),
@@ -1684,6 +1816,15 @@ async function startBridge() {
         raiseCap: (task, raise) => requireFleet().lead.raiseCap(task, raise, 'phone'),
         resume: () => requireFleet().lead.resume('phone'),
         stop: () => requireFleet().lead.stop('phone'),
+        steer: (note, task) => requireFleet().lead.steer(note, task, 'phone'),
+        retry: note => requireFleet().lead.retry(note, 'phone'),
+        update: () => requireFleet().lead.update('phone'),
+        closing: () => requireFleet().lead.closing(),
+        startShared: (input, grant, cleared, picture) => {
+          if (trustOf(state.folderTrust, { id: grant.workspaceId, directory: grant.path }) === 'read-only') throw new Error('This folder is read-only in Orbit. Change that on the PC first.');
+          return requireFleet().lead.startShared(input, grant, cleared, picture);
+        },
+        get looks() { return requireFleet().lead.looks; },
         review: () => requireFleet().lead.review(),
         apply: (review, allowed) => requireFleet().lead.apply(review, async () => allowed(), 'phone'),
         sendBack: (task, note, output) => requireFleet().lead.sendBack(task, note, output, 'phone'),
@@ -1716,9 +1857,9 @@ async function startLinuxBridge(asked: boolean) {
 function phoneStatus(): PhoneStatus {
   if (fixtureMode) return { available: true, enabled: true, listening: true, hosts: ['localhost'], port: 18813,
     offer: { qr: 'demo', fingerprint: '42F0 78C5 A123 91DF', expires: Date.now() + 300000 }, qr: qrPath('Demo only') };
-  if (!bridge) return { available: false, error: fixtureMode ? undefined : bridgeError ?? 'Phone access is starting.' };
+  if (!bridge) { const error = bridgeError ?? 'Phone access is starting.'; return { available: false, error, ...setupKey(error) }; }
   const status: BridgeStatus = bridge.status();
-  return { available: true, ...status, ...(status.offer ? { qr: qrPath(status.offer.qr) } : {}) };
+  return { available: true, ...status, ...(status.error ? setupKey(status.error) : {}), knocked: lastKnock(), ...(status.offer ? { qr: qrPath(status.offer.qr) } : {}) };
 }
 
 function requireBridge() {
@@ -1746,7 +1887,8 @@ function channel(channelName: string, handle: (...args: unknown[]) => unknown, u
     try { return { ok: true, value: await handle(...args) }; }
     catch (error) {
       const keyedFailure = historyImportFailure(channelName, error) ?? chatExportFailure(channelName, error)
-        ?? libraryImportFailure(channelName, error) ?? libraryFileImportFailure(channelName, error);
+        ?? libraryImportFailure(channelName, error) ?? libraryFileImportFailure(channelName, error)
+        ?? setupFailure(channelName, error);
       if (keyedFailure) return keyedFailure;
       if (error instanceof Error && !('code' in error)) return { ok: false, error: error.message };
       return { ok: false, error: reachErrorMessage(error) ?? fileErrorMessage(error) ?? 'Orbit could not complete this operation. Try again.' };
@@ -1854,17 +1996,15 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
         || !Object.hasOwn(value, 'tray') || !Object.hasOwn(value, 'shortcut')
         || typeof (value as { tray?: unknown }).tray !== 'boolean' || typeof (value as { shortcut?: unknown }).shortcut !== 'boolean')
       throw new Error('Choose on or off for the Drive tray and shortcut.');
-    changingDriveLauncher = true;
     const before = launcherOptions(state.driveLauncher);
     try {
-      const result = await driveLauncher.apply(launcherOptions(value));
-      state.driveLauncher = result.options;
+      const result = await applyDriveLauncher(launcherOptions(value));
       await persist();
       return result;
     } catch (error) {
-      state.driveLauncher = (await driveLauncher.apply(before)).options;
+      await applyDriveLauncher(before);
       throw error;
-    } finally { changingDriveLauncher = false; }
+    }
   });
   channel('driveSteps', step => {
     if (step !== undefined && typeof step !== 'string') throw new Error('Choose a step.');
@@ -1970,7 +2110,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     // A window that opens or reloads during such work has to hear of it again.
     for (const [id, action] of phoneDriven) window?.webContents.send('orbit:phoneAction', id, action);
     const message = historyNotice(openedHistory?.problem, openedHistory?.sessionOnly);
-    return { ...state, quickAskNotice: quickNotice, chatDrafts: drafts.chatDrafts, updatable: await updatable,
+    return { ...state, version: app.getVersion(), quickAskNotice: quickNotice, chatDrafts: drafts.chatDrafts, updatable: await updatable,
       whatsNew: { show: whatsNewPending, available: !openedHistory?.sessionOnly }, historyNotice: message
       ? { message, canShowFile: Boolean(openedHistory?.keptCopy) } : undefined };
   });
@@ -1986,21 +2126,9 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('quickPreferences', async value => {
     const options = quickOptions(value);
     if (!options) throw new Error('Choose one of the available shortcuts.');
-    const registered = fixtureMode || quickHotkey.apply(options);
-    state.quickAsk = registered ? options : { ...options, enabled: false };
-    quickNotice = registered ? undefined : quickConflict;
-    const snip = snipOptions(state.quickAsk);
-    if (!fixtureMode && !snipHotkey.apply(snip)) {
-      state.quickAsk = { ...state.quickAsk, snip: false };
-      quickNotice = snipConflict(snip.key);
-    }
-    if (!state.quickAsk.snip) { snipping?.abort(); await dropSnip(); }
-    if (!state.quickAsk.enabled) {
-      if (quickActive) streams.get(quickActive)?.abort();
-      quickWindow.close();
-    }
+    const result = await applyQuick(options);
     await persist();
-    return { options: state.quickAsk, notice: quickNotice };
+    return result;
   });
   channel('quickInfo', () => ({
     theme: state.theme, accent: state.accent, readingFont: state.readingFont, reduceMotion: state.reduceMotion,
@@ -2059,7 +2187,10 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     await update.restart(() => !owner.isFocused() || workRunning());
   });
   // The window sends only the resolved language enum, never any text.
-  channel('interfaceLanguage', value => { setNativeLanguage(value); }, 'either');
+  channel('interfaceLanguage', (value, choice) => {
+    setNativeLanguage(value);
+    if (choice === 'system' || choice === 'en' || choice === 'zh-CN') languageChoice = choice;
+  }, 'either');
   channel('theme', async value => {
     if (typeof value !== 'string' || !Object.hasOwn(themeNames, value)) throw new Error('Unknown theme.');
     state.theme = value as Theme;
@@ -2300,6 +2431,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     if (input !== null && !window?.isFocused()) throw new Error('Open Settings in the active window to change this order.');
     return relayReviews.save(input, state, persist);
   });
+  channel('relayStatus', () => ({ log: state.relayLog ?? [], usedToday: relaySpend.today }));
   channel('relayDecision', (token, approved) => relayReviews.decide(token, approved === true && window?.isFocused()));
   channel('saveConnection', (value, secret) => relayReviews.edit(async () => {
     const connection = validateConnection(value);
@@ -2337,6 +2469,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('codexLogin', () => fixtureMode ? 'signed-in' : codexLogin());
   const fixtureLocalModels: string[] = [];
   channel('ollamaStatus', () => fixtureMode ? { state: 'running', models: fixtureLocalModels } : ollamaStatus());
+  channel('ollamaStart', () => fixtureMode ? { state: 'running', models: fixtureLocalModels } : startOllama());
   channel('ollamaPull', () => {
     if (fixtureMode) {
       fixtureLocalModels.splice(0, fixtureLocalModels.length, recommendedOllamaModel);
@@ -2718,17 +2851,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const next = continuityOptions(value);
     if (!next) throw new Error('Choose on or off, and a stall limit from the list.');
     state.continuity = next;
-    if (!next.autoContinue) {
-      for (const controller of streams.values()) disabledRuns.add(controller);
-      for (const waiter of retryWaits) waiter.abort();
-      for (const thread of state.threads) {
-        if (streams.has(thread.id)) delete thread.resume;
-        else if (thread.resume) {
-          discardBookmark(thread);
-          publishThread(thread);
-        }
-      }
-    }
+    if (!next.autoContinue) stopContinuing();
     await persist();
   });
   channel('changeQueue', async (id, change, value) => {
@@ -2765,6 +2888,19 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     state.noticeSound = value as NoticeSound;
     await persist();
   });
+  // Only a click or typing in the main window reaches these. No chat, page, file, worker or phone has a route here.
+  const agentChannel = (name: string, act: (...args: unknown[]) => unknown, focused = true) => channel(name, async (...args) => {
+    if (focused && !fixtureMode && !window?.isFocused()) throw new Error('Do this in Orbit on the PC.');
+    await act(...args);
+    return settingsAgent.status();
+  });
+  agentChannel('settingsAgentStatus', () => undefined, false);
+  agentChannel('settingsAgentSet', input => settingsAgent.set(input as { on?: unknown; auto?: unknown }));
+  agentChannel('settingsAgentAsk', (words, pasted) => settingsAgent.ask(words, pasted));
+  agentChannel('settingsAgentStop', () => settingsAgent.stop(), false);
+  agentChannel('settingsAgentEdit', (id, values) => settingsAgent.edit(id, values));
+  agentChannel('settingsAgentDecide', (id, approved) => settingsAgent.decide(id, approved));
+  agentChannel('settingsAgentUndo', id => settingsAgent.undo(id));
   channel('viewing', async place => { notices.viewing(expectText(place, 256, true)); });
   channel('showThinking', async value => {
     if (typeof value !== 'boolean') throw new Error('Choose on or off.');
@@ -2947,8 +3083,8 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const owner = window;
     if (!owner || fixtureMode || storage.sessionOnly) throw new HistoryImportProblem('historyImport.windowUnavailable');
     return historyReview.choose(expectText(request, 64), state, async (ids, signal) => {
-      const selected = await dialog.showOpenDialog(owner, { title: nativeText('Choose conversations.json'),
-        properties: ['openFile', 'dontAddToRecent'], filters: [{ name: nativeText('Conversation file'), extensions: ['json'] }] });
+      const selected = await dialog.showOpenDialog(owner, { title: nativeText('Choose a chat export'),
+        properties: ['openFile', 'dontAddToRecent'], filters: [{ name: nativeText('Conversation file'), extensions: ['zip', 'json'] }] });
       if (!selected.canceled && selected.filePaths[0] && !signal.aborted) return historyWorker(selected.filePaths[0], ids, signal);
     });
   });
@@ -2993,8 +3129,8 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   });
   channel('phoneSettings', async value => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid phone settings.');
-    const input = value as { enabled?: unknown; tailnet?: unknown; fleetAccess?: unknown; approveResults?: unknown; chatSync?: unknown; port?: unknown };
-    const change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; chatSync?: boolean; port?: number } = {};
+    const input = value as { enabled?: unknown; tailnet?: unknown; fleetAccess?: unknown; approveResults?: unknown; approveSettings?: unknown; chatSync?: unknown; models?: unknown; port?: unknown };
+    const change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; approveSettings?: boolean; chatSync?: boolean; models?: boolean; port?: number } = {};
     if (input.enabled !== undefined) { if (typeof input.enabled !== 'boolean') throw new Error('Choose on or off.'); change.enabled = input.enabled; }
     if (input.fleetAccess !== undefined) { if (typeof input.fleetAccess !== 'boolean') throw new Error('Choose on or off.'); change.fleetAccess = input.fleetAccess; }
     if (input.approveResults !== undefined) {
@@ -3002,10 +3138,20 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
       if (input.approveResults) onPc();
       change.approveResults = input.approveResults;
     }
+    if (input.approveSettings !== undefined) {
+      if (typeof input.approveSettings !== 'boolean') throw new Error('Choose on or off.');
+      if (input.approveSettings) onPc();
+      change.approveSettings = input.approveSettings;
+    }
     if (input.chatSync !== undefined) {
       if (typeof input.chatSync !== 'boolean') throw new Error('Choose on or off.');
       if (input.chatSync) onPc();
       change.chatSync = input.chatSync;
+    }
+    if (input.models !== undefined) {
+      if (typeof input.models !== 'boolean') throw new Error('Choose on or off.');
+      if (input.models) onPc();
+      change.models = input.models;
     }
     if (input.tailnet !== undefined) { if (typeof input.tailnet !== 'boolean') throw new Error('Choose on or off.'); change.tailnet = input.tailnet; }
     if (input.port !== undefined) { if (!Number.isInteger(input.port)) throw new Error('Choose a port from 1024 to 65535.'); change.port = input.port as number; }
@@ -3021,6 +3167,11 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     return chatSync.choices();
   });
   channel('phonePair', () => { requireBridge().createOffer(); return phoneStatus(); });
+  channel('phoneCheck', () => {
+    const status = phoneStatus();
+    return fixtureMode || !status.listening ? { answers: false } : checkReach(status.hosts?.[0], status.port!);
+  });
+  channel('phoneFirewall', () => { if (!fixtureMode && window?.isFocused()) return openFirewallApps(); });
   channel('phoneCancelPair', () => { requireBridge().cancelOffer(); return phoneStatus(); });
   channel('phoneRevoke', async id => { await requireBridge().revoke(expectText(id, 64)); return phoneStatus(); });
   channel('phoneAddFolder', async () => {
@@ -3118,6 +3269,9 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   });
   channel('fleetLeadAssign', (revision, task, model) => { onPc(); return requireFleet().lead.assign(revision, task, model, 'owner'); });
   channel('fleetLeadRaise', (task, raise) => { onPc(); return requireFleet().lead.raiseCap(task, raise, 'owner'); });
+  channel('fleetLeadSteer', (note, task) => { onPc(); return requireFleet().lead.steer(note, task ?? undefined, 'owner'); });
+  channel('fleetLeadRetry', (note, again) => { onPc(); return requireFleet().lead.retry(note ?? undefined, 'owner', again === 'may-bill-again'); });
+  channel('fleetLeadUpdate', () => { onPc(); return requireFleet().lead.update('owner'); });
   channel('fleetLeadNext', input => { onPc(); return requireFleet().lead.next(input as Parameters<FleetService['lead']['next']>[0]); });
   channel('fleetLeadShow', project => { onPc(); return requireFleet().lead.show(project); });
   channel('fleetLeadClosing', project => requireFleet().lead.closing(project));
@@ -3598,9 +3752,10 @@ async function sendMessage(thread: Thread, input: unknown, value?: unknown, sour
     thread.updated = Date.now();
     thread.finished = false;
     thread.connectionId = connection.id;
-    const relay = source === 'desktop' && state.relay && thread.mode === 'chat' && options?.reviewRelay === true &&
-      options.fromQueue === undefined && options.uploadConfirmation === undefined && !attachments.length && !files.length
-      ? relayReviews.access(thread.id, (id, binding) => storage.key(id, binding)) : undefined;
+    const relay = source === 'desktop' && state.relay && thread.mode === 'chat' &&
+      // A question before each switch needs the owner at the window. The owner's own automatic order also covers a waiting message.
+      (state.relay.auto || options?.reviewRelay === true && options.fromQueue === undefined) && options?.uploadConfirmation === undefined && !attachments.length && !files.length
+      ? relayAccess(thread) : undefined;
     return await respond(thread, connection, undefined, emitStream, undefined, { relay });
   } finally { sending.delete(thread.id); }
 }
@@ -4150,6 +4305,9 @@ async function screenshots() {
           if (screen === 'resumed') reply.resumed = true;
           else markBudgetReached(reply, state.threads[0], state.connections[0]);
         }
+        // Off also drops the card of the screen before.
+        await settingsAgent.set({ on: false });
+        if (screen === 'settings-agent-high' || screen === 'settings-agent-auto') state.connections.push({ id: 'fixture-openrouter', kind: 'openrouter', name: 'OpenRouter', url: presets.openrouter.url, model: 'qwen/qwen3-coder', keyMask: '••••' });
         nativeTheme.themeSource = theme === 'midnight' ? 'dark' : theme;
         window = makeWindow();
         try {
@@ -4320,6 +4478,16 @@ async function ready() {
     // The fleet reads a Settings key at the start of each turn, so a key changed or removed in Settings applies at once.
     savedKeys: settingsKeys(() => state.connections, (id, binding) => storage.key(id, binding)),
     onError: () => diagnostics?.record('fleet-failed'),
+    picture: bytes => {
+      const unreadable = 'Orbit can’t read this screenshot. Send a PNG or JPEG.';
+      const size = uploadImageDimensions(bytes);
+      if (!size || Math.max(size.width, size.height) > 8192 || size.width * size.height > 40_000_000) throw new Error(unreadable);
+      const image = nativeImage.createFromBuffer(bytes);
+      if (image.isEmpty()) throw new Error(unreadable);
+      const { width, height } = image.getSize();
+      // Drawn again, so a location or other hidden detail in the file stays here.
+      return (Math.max(width, height) > 1568 ? image.resize(width >= height ? { width: 1568 } : { height: 1568 }) : image).toJPEG(85);
+    },
   });
   mcp = new McpRegistry(app.getPath('userData'), createMcpClient, new McpOAuth({
     store: storage,
@@ -4354,6 +4522,7 @@ async function ready() {
     }
     updatable = isolatedProfile ? Promise.resolve(false)
       : installedBuild(packaged, process.platform, process.execPath, process.env.LOCALAPPDATA);
+    void updatable.then(known => { updatesItself = known; });
     // The saved accent, so the opening screen never shows another one first.
     await window.loadURL(origin + '/?accent=' + state.accent);
     if (storage.draftsReadOnly && !storage.sessionOnly) {
@@ -4501,7 +4670,7 @@ if (headless) {
     for (const stream of streams.values()) stream.abort(closingReply);
     // A snip that was never sent is not part of any chat, so its image must not stay behind.
     snipping?.abort();
-    void Promise.allSettled([dropSnip(), Promise.resolve(finishRemoval()).then(() => drafts?.flush()), openedHistory && persist(), ...uploadJobs, temporaryClosing, fleet?.dispose() ?? Promise.resolve()]).then(() => uploads.close())
+    void Promise.allSettled([dropSnip(), Promise.resolve(finishRemoval()).then(() => drafts?.flush()), openedHistory && Promise.allSettled([persist(), storage.flush()]), ...uploadJobs, temporaryClosing, fleet?.dispose() ?? Promise.resolve()]).then(() => uploads.close())
       .catch(() => undefined).finally(() => { readyToQuit = true; app.quit(); });
   });
   void app.whenReady().then(ready).catch(error => {

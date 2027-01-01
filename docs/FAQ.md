@@ -7,6 +7,24 @@ Use Orbit-Setup for an installed copy or extract the portable ZIP.
 Check the file against `SHA256SUMS.txt` from the same release before running it. If the release
 notes say it isn't signed, Windows may warn, and a managed PC may block it.
 
+**Antivirus or SmartScreen flagged Orbit. Is it safe?**
+
+A warning alone doesn't tell you. Orbit isn't signed yet, and Windows warns about unsigned files that few people have
+downloaded. The same warning also appears for changed copies, so check the file first:
+
+1. Get it only from the [release page](https://github.com/orcaonmars/orbit-desktop/releases/latest), never from a mirror or a message.
+2. Run `Get-FileHash <file>` in PowerShell and compare the result with `SHA256SUMS.txt` from the same release.
+3. To check where it was built, run `gh attestation verify <file> -R orcaonmars/orbit-desktop` with the
+   [GitHub CLI](https://cli.github.com).
+
+If a check fails, delete the file and [report it](../SECURITY.md). If they pass and Windows says it protected your PC,
+choose **More info**, then **Run anyway**. The checks show where a file came from, not that it has no bugs.
+
+If your antivirus names a threat or removes the file, don't turn it off and don't add an exception. Report the name it gives, the
+version and the file's hash with a [bug report](https://github.com/orcaonmars/orbit-desktop/issues). You can also
+[send the file to Microsoft](https://www.microsoft.com/en-us/wdsi/filesubmission) for a second look. On a managed PC, ask
+its administrator.
+
 **Do I need an API key?**
 
 No. [Use Ollama](OLLAMA.md) on this PC or sign in with an eligible plan through the
@@ -20,6 +38,10 @@ context included with it. A model with a name ending in `cloud` in Ollama is hos
 it runs on Ollama's servers, not on your PC. Review the destination before sharing files. If you enable
 **Provider relay**, Orbit shows the next service and the exact text before you share.
 Choose **Cancel** to keep that text from going to the next service.
+If you choose **Switch automatically** instead, Orbit sends the chat to your next model without
+asking, together with your personal settings and memory if they are on. It never sends files,
+projects, web searches or text that looks like a password this way. It uses a model that can cost
+money only if you allow that and set a daily amount. The last reply of a day can go over it.
 [How Orbit protects your work](SECURITY.md)
 
 **Can I send 200 photos to any model?**

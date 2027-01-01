@@ -39,7 +39,7 @@ describe('settings sections', () => {
   it('shows every section heading in order', () => {
     const html = render(defaultData());
     const headings = [...html.matchAll(/<h2(?: [^>]*)?>([^<]*)<\/h2>/g)].map(match => match[1]);
-    expect(headings).toEqual(['General', 'Models', 'Fleet keys', 'MCP servers', 'Screen and voice control', 'Files and commands', 'Commands Orbit never runs', 'Full autonomy', 'Resume interrupted replies', 'Appearance', 'Personal', 'Memory', 'Profiles', 'Archived chats', 'About Orbit']);
+    expect(headings).toEqual(['General', 'Settings agent', 'Models', 'Fleet keys', 'MCP servers', 'Screen and voice control', 'Files and commands', 'Commands Orbit never runs', 'Full autonomy', 'Resume interrupted replies', 'Appearance', 'Personal', 'Memory', 'Profiles', 'Archived chats', 'About Orbit']);
   });
 
   it('offers update checks only in a copy that can update itself, and never turned on before an answer', () => {
@@ -55,7 +55,7 @@ describe('settings sections', () => {
       const html = render({ ...defaultData(), connections: [saved], activeConnection: saved.id });
       const sections = html.split('<section class="setting-card').slice(1);
       const notes = '<details class="more-text"'; // The rest of a long text, not a place for settings.
-      expect(sections).toHaveLength(15);
+      expect(sections).toHaveLength(16);
       for (const section of sections) expect(count(section, '<details') - count(section, notes)).toBeLessThanOrEqual(1);
       expect(count(html, '<details') - count(html, notes)).toBe(3);
       expect(count(html, '<summary>Advanced<')).toBe(3);
