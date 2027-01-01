@@ -59,7 +59,7 @@ export const chinese = new Map<string, string>([
   ['Drive can’t use the word “{0}” in a request. Text to type goes between double quotes.', 'Drive 的请求中不能使用“{0}”。要输入的文字请放在英文双引号中。'],
   ['Drive stopped at the {0}-minute limit.', '已达到 {0} 分钟的时限，Drive 已停止。'],
   ['Drive stopped. The window did not confirm the requested result.', 'Drive 已停止。当前窗口未显示任务已完成。'],
-  ['Drive stopped. The model’s service answered with error {0}. Check the provider in Settings.', 'Drive 已停止。模型服务返回错误 {0}。请在设置中检查该服务商。'],
+  ['Drive stopped. The model’s service answered with error {0}. Check the provider in Settings.', 'Drive 已停止。模型服务返回错误 {0}。请在设置中检查该提供商。'],
   ['Drive stopped. The model chose a step Drive can’t take here. Try a shorter request or another model.', 'Drive 已停止。模型选择了 Drive 在这里无法执行的操作。请简化请求或换一个模型。'],
   ['Drive stopped. The window changed, closed or can’t be read. Put it behind Orbit and start again.', 'Drive 已停止。窗口已更改、已关闭或无法读取。请将它放在 Orbit 后面，然后重新开始。'],
   ['Drive stopped. Repeated attempts ran without visible progress.', 'Drive 已停止。多次尝试后，窗口仍没有可见进展。'],
