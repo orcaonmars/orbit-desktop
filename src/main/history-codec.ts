@@ -25,6 +25,7 @@ import { validSummary } from './compaction';
 import { accentNames, defaultAccent, presets, noticeSounds, projectColors, readingFontNames, themeNames, zoomLevels,
   type AppData, type Attachment, type Message, type Thread } from '../shared';
 import { activePath, addChild, allTurns, treeOf } from '../tree';
+import { readForkOrigin } from '../chat-fork';
 
 export const defaultData = (): AppData => ({
   theme: 'dark', accent: defaultAccent, readingFont: 'sans', sidebarCollapsed: false, connections: [], threads: [], prompts: [], personas: [],
@@ -105,6 +106,8 @@ function recoverThread(value: unknown, connections: AppData['connections']): Thr
     throw new Error('Invalid saved chat.');
   }
   const thread = value as unknown as Thread;
+  const origin = thread.mode === 'chat' && readForkOrigin(thread.forkOrigin, thread.id);
+  if (origin) thread.forkOrigin = origin; else delete thread.forkOrigin;
   if (thread.options) thread.options = optionsFor(thread.options);
   // A malformed optional artifact copy never makes the entire conversation unreadable.
   if (thread.artifactEdits !== undefined) {

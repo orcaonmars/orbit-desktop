@@ -352,7 +352,10 @@ export type Queue = Pick<Thread, 'queued' | 'queueHeld' | 'queuedByPhone'>;
 /** What a paired phone just did in a task that now runs because of it. */
 export type PhoneAction = 'message' | 'plan' | 'approved' | 'rejected';
 
+export interface ChatForkOrigin { parentChatId: string; parentMessageId: string }
 export interface Thread extends Partial<ChatTree> {
+  /** This fork's local lineage, never an inherited approval or contact with a provider. */
+  forkOrigin?: ChatForkOrigin;
   resume?: ReplyJournal;
   /** Text follow-ups queued during a reply, oldest first. Saved so they survive a close or crash. */
   queued?: string[];
@@ -577,8 +580,8 @@ export type SetupFailure = { ok: false; error: string; errorKey?: SetupErrorKey;
 export type SetupReply<T> = { ok: true; value: T } | SetupFailure;
 type LibraryFileImportReply<T> = { ok: true; value: T } | LibraryFileImportFailure;
 /** What a right-click on a message can do besides copying it. */
-export interface MessageMenuRequest { rewind: boolean; fork: boolean }
-export type MessageMenuChoice = 'text' | 'markdown' | 'rewind' | 'fork';
+export interface MessageMenuRequest { rewind: boolean; fork: boolean; forkAt?: boolean }
+export type MessageMenuChoice = 'text' | 'markdown' | 'rewind' | 'fork' | 'fork-at';
 
 export interface Orbit {
   driveEnable(enabled: boolean): Promise<Reply<void>>;
@@ -798,6 +801,8 @@ export interface Orbit {
   neverRun(action: 'add' | 'drop' | 'on' | 'off', value: string, typed?: string): Promise<Reply<import('./never-run').NeverRun>>;
   externalPolicy(key: string, permission: import('./preferences').Permission): Promise<Reply<void>>;
   fork(id: string): Promise<Reply<Thread>>;
+  /** Create an independent saved chat ending at this message, without sending a request. */
+  forkAtMessage(threadId: string, messageId: string): Promise<Reply<Thread>>;
   branch(id: string, title: string): Promise<Reply<Thread>>;
   aside(id: string, question: string): Promise<Reply<string>>;
   /** Sends one paid request, for exactly the price that was shown. */

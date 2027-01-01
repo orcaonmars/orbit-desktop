@@ -60,6 +60,18 @@ it('offers rewind and fork only where the message has them', () => {
   expect(choose).toHaveBeenCalledExactlyOnceWith('rewind');
 });
 
+it('separates a whole-chat fork from the selected-message fork', () => {
+  const choose = vi.fn(), request = messageMenuRequest({ rewind: true, fork: true, forkAt: true });
+  expect(request).toEqual({ rewind: true, fork: true, forkAt: true });
+  expect(messageMenuRequest({ forkAt: 'yes' })).toEqual({ rewind: false, fork: false });
+  const items = messageMenu(request, choose);
+  expect(labels(items)).toEqual(['Copy text', 'Copy as Markdown', '-', 'Rewind', 'Fork chat', 'Fork from this message']);
+  press(items, 'Fork from this message');
+  expect(choose).toHaveBeenCalledExactlyOnceWith('fork-at');
+  setNativeLanguage('zh-CN');
+  expect(labels(messageMenu(request, choose))).toContain('从此消息创建分支');
+});
+
 it('follows the language of the window', () => {
   setNativeLanguage('zh-CN');
   const all = [...contextMenu(place({ isEditable: true, linkURL: 'https://example.com', mediaType: 'image', hasImageContents: true }), true, actions()),

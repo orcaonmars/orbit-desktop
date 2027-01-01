@@ -14,6 +14,7 @@ import type { MessageMenuChoice, ReplyJournal, SendOptions } from '../shared';
 import { screenshotFile, screenshotResult } from '../screenshot-results';
 import { branchSession, sessionGuard, unreferencedUploads } from './session-branch';
 import { forkChat, externalKey, fontsFor, optionsFor, permissions, selectedModel, permissionFor } from '../preferences';
+import { forkAtMessage } from '../chat-fork';
 import { accessLevels, accessOf, answerOffer, countEdit, offerAfter, rememberEdit, runsUnseen, stepPermission, withAccess } from '../access';
 import { Grants, grantScope } from './grants';
 import { noTrust, trustOf, trustQuestion, withTrust, type Folder, type TrustLevel, type TrustMoment } from './folder-trust';
@@ -2791,6 +2792,17 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const copy = forkChat(source, randomUUID(), Date.now());
     state.threads.unshift(copy);
     await persist();
+    return copy;
+  });
+  channel('forkAtMessage', async (id, messageId) => {
+    const source = findThread(id);
+    if (replyBusy(source)) throw new Error(nativeText('Finish the current reply before changing this chat.'));
+    let copy: Thread;
+    try { copy = forkAtMessage(source, expectText(messageId, 128), randomUUID(), Date.now(), nativeText('Branch of {0}', source.title)); }
+    catch (error) { if (error instanceof Error) throw new Error(nativeText(error.message)); throw error; }
+    state.threads.unshift(copy);
+    try { await persist(); }
+    catch (error) { state.threads = state.threads.filter(item => item !== copy); throw error; }
     return copy;
   });
   channel('aside', async (id, input) => {

@@ -174,7 +174,12 @@ export const chinese = new Map<string, string>([
   ['Copy text', '复制文字'],
   ['Copy as Markdown', '复制为 Markdown'],
   ['Rewind', '回退'],
-  ['Fork chat', '从此处创建对话分支'],
+  ['Fork chat', '复制整个对话'],
+  ['Fork from this message', '从此消息创建分支'],
+  ['Branch of {0}', '{0} 的分支'],
+  ['Choose a saved chat to fork.', '请选择已保存的对话来创建分支。'],
+  ['Choose a finished message in this chat.', '请选择此对话中已完成的消息。'],
+  ['Finish the current reply before changing this chat.', '请先结束当前回复，再更改此对话。'],
   ['No suggestions', '没有拼写建议'],
   ['Add to dictionary', '添加到词典'],
   // Recovery and save warnings

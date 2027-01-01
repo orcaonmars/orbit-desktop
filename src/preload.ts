@@ -250,6 +250,7 @@ const orbit: Orbit = {
   neverRun: (action, value, typed) => ipcRenderer.invoke('orbit:neverRun', action, value, typed),
   externalPolicy: (key, permission) => ipcRenderer.invoke('orbit:externalPolicy', key, permission),
   fork: id => ipcRenderer.invoke('orbit:fork', id),
+  forkAtMessage: (threadId, messageId) => ipcRenderer.invoke('orbit:forkAtMessage', threadId, messageId),
   branch: (id, title) => ipcRenderer.invoke('orbit:branch', id, title),
   makePicture: (id, request) => ipcRenderer.invoke('orbit:makePicture', id, request),
   aside: (id, question) => ipcRenderer.invoke('orbit:aside', id, question),
