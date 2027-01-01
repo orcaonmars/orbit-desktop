@@ -17,7 +17,7 @@ export interface QualifiedMcpTool extends McpToolDescriptor {
 }
 
 export const mcpToolLimit = 60;
-export const mcpDescriptionLimit = 300;
+export const mcpDescriptionLimit = 1000;
 const nameLimit = 64;
 
 export function isMcpToolName(name: string): boolean {
