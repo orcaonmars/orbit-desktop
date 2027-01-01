@@ -5,6 +5,8 @@ import { windowData } from '../src/main/drive/context';
 import { plan, planSteps, type Action, type Step } from '../src/main/drive/planner';
 import { controlAt } from '../src/main/drive/pointing';
 import { ScreenReader, type Control, type Reading } from '../src/main/drive/screen';
+import type { WireFrame } from '../src/main/drive/wire-v2';
+import { decodeWindow, frameOf } from './drive/wire';
 import { DriveSession } from '../src/main/drive/session';
 import type { Connection } from '../src/shared';
 import replies from './fixtures/drive-computer-use.json';
@@ -300,18 +302,24 @@ describe('the picture from the Windows helper', () => {
   it('comes with every reading and its own size', () => {
     const reader = new ScreenReader();
     for (let turn = 0; turn < 2; turn++)
-      expect(reader.decode(raw, size)).toMatchObject({ view: { ...raw.view, pictureWidth: 1, pictureHeight: 1 }, frame: expect.any(Buffer) });
+      expect(decodeWindow(raw, size, reader)).toMatchObject({ view: { ...raw.view, pictureWidth: 1, pictureHeight: 1 }, frame: expect.any(Buffer) });
   });
 
   it('is refused when anything about it is missing, extra or too large', () => {
     const wide = Buffer.from(png, 'base64');
     wide.writeUInt32BE(1921, 16);
-    const { view: _view, ...without } = raw;
-    for (const bad of [without, { ...raw, png: '' }, { ...raw, png: wide.toString('base64') }, { ...raw, png: png.padEnd(4_000_004, 'A') },
-      { ...raw, extra: 1 }, { ...raw, view: null }, ...[{ width: 0 }, { x: 1.5 }, { title: 'x' }].map(more => ({ ...raw, view: { ...raw.view, ...more } }))])
-      expect(() => new ScreenReader().decode(bad, size)).toThrow();
-    // The masked overview never accepts a real picture.
-    for (const vision of [true, false]) expect(() => new ScreenReader().decode(raw, vision)).toThrow();
+    for (const bad of [{ ...raw, png: '' }, { ...raw, png: wide.toString('base64') }, { ...raw, auto: true },
+      ...[{ width: 0 }, { x: 1.5 }].map(more => ({ ...raw, view: { ...raw.view, ...more } }))])
+      expect(() => decodeWindow(bad, size)).toThrow();
+    // What the frame says about its picture has to be true.
+    const { fields, image } = frameOf(raw);
+    const record = { v: 2 as const, session: 1, seq: 1, type: 'frame' as const, ...fields } as WireFrame;
+    for (const bad of [{ width: 2 }, { bytes: image.length + 1 }]) expect(() => new ScreenReader().decode({ ...record, ...bad }, image, raw, size)).toThrow();
+    // Controls alone never come with a picture, and the masked overview is never this large.
+    expect(() => decodeWindow(raw, false)).toThrow();
+    const large = Buffer.from(png, 'base64');
+    large.writeUInt32BE(801, 16);
+    expect(() => decodeWindow({ ...raw, png: large.toString('base64') }, true)).toThrow();
   });
 
   it.runIf(process.platform === 'win32')('covers only its own test window, with private fields black', () => {

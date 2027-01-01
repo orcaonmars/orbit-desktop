@@ -1,10 +1,9 @@
-import { EventEmitter } from 'node:events';
-import { PassThrough } from 'node:stream';
 import { afterEach, expect, it, vi } from 'vitest';
 import { spawn } from 'node:child_process';
 import { openScreen, type Control, type Reading } from '../src/main/drive/screen';
 import { review } from '../src/main/drive/gate';
 import { parseAction } from '../src/main/drive/planner';
+import { fakeHelper } from './drive/wire';
 
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }));
 afterEach(() => { vi.useRealTimers(); vi.resetAllMocks(); });
@@ -30,146 +29,231 @@ it('only skips review for narrowly classified controls and refuses credential fi
   expect(() => review({ ...reading, controls: [{ ...button, hidden: true }] }, click, false)).toThrow();
 });
 
-async function fixture(takeover?: (reason?: 'pause') => void) {
-  vi.useFakeTimers();
-  const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), kill: vi.fn() });
-  vi.mocked(spawn).mockReturnValue(child as unknown as ReturnType<typeof spawn>);
-  const controller = new AbortController();
-  const port = openScreen(true, controller.signal, takeover ?? (() => controller.abort()), 'Calculator', false);
-  const read = port.read(false);
-  child.stdout.write('{"app":"Calculator","exe":"CalculatorApp.exe"}\n');
-  await Promise.resolve();
-  const { id: _id, ...item } = button;
-  child.stdout.write(JSON.stringify({ app: 'Calculator', exe: 'CalculatorApp.exe', items: [item],
-    png: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aS9kAAAAASUVORK5CYII=' }) + '\n');
-  await read;
-  return { port, child, controller };
-}
+const program = { app: 'Calculator', exe: 'CalculatorApp.exe' };
+const { id: _id, ...item } = button;
+const window = { ...program, items: [item] };
+const windows = it.runIf(process.platform === 'win32');
+const tick = () => new Promise(resolve => setImmediate(resolve));
 
-it.runIf(process.platform === 'win32')('interrupts the model and pending approval independently of the request loop', async () => {
+/** An open session, with its requests up to here already read. */
+function open(kind: Parameters<typeof openScreen>[4] = false, interrupt: (reason?: 'pause') => void = vi.fn(), ...rest: [apps?: Parameters<typeof openScreen>[5]]) {
+  const helper = fakeHelper();
+  vi.mocked(spawn).mockReturnValue(helper.child as unknown as ReturnType<typeof spawn>);
+  const controller = new AbortController();
+  const port = openScreen(true, controller.signal, interrupt, 'any', kind, ...rest);
+  expect(helper.requests()).toEqual([{ type: 'start' }]);
+  return { ...helper, port, controller };
+}
+async function read({ port, send, sendFrame, requests }: ReturnType<typeof open>, shown = window, frame = 1) {
+  const reading = port.read(false);
+  send('window', program);
+  await tick();
+  sendFrame(shown, frame);
+  await reading;
+  expect(requests()).toEqual([{ type: 'look' }, { type: 'read', picture: 'none', edge: 0, kilopixels: 0 }]);
+}
+async function fixture(interrupt?: (reason?: 'pause') => void) {
+  const session = open(false, interrupt);
+  await read(session);
+  return session;
+}
+const step = { type: 'step', frame: 1, step: 1, line: 'click 1', minimum: 'key' };
+const result = { frame: 1, step: 1, status: 'applied', reviewMs: 312, actionMs: 7 };
+
+windows('interrupts the model and pending approval independently of the request loop', async () => {
   for (const approve of [false, true]) {
-    const { port, child, controller } = await fixture();
+    const lost = vi.fn(), { port, child, send } = await fixture(lost);
     const pending = approve ? port.execute(click, true) : undefined;
-    child.stdout.write('{"paused":true}\n');
-    expect(controller.signal.aborted).toBe(true);
+    send('paused');
     if (pending) await expect(pending).rejects.toThrow();
-    child.stdout.write('{"executed":true}\n');
-    await expect(port.execute(click, false)).rejects.toThrow();
-    vi.advanceTimersByTime(1300);
+    await tick();
+    expect(lost).toHaveBeenCalledExactlyOnceWith('pause');
+    // A result for the step that the pause ended is not the answer to anything.
+    send('result', result);
+    await tick();
     expect(child.kill).toHaveBeenCalled();
+    await expect(port.execute(click, false)).rejects.toThrow();
   }
 });
 
-it.runIf(process.platform === 'win32')('requires a new observation after each single-use approval', async () => {
-  const { port, child } = await fixture();
+windows('ends when the helper takes too long to answer', async () => {
+  const lost = vi.fn(), { port, child } = await fixture(lost);
+  vi.useFakeTimers();
+  const pending = expect(port.execute(click, true)).rejects.toThrow();
+  vi.advanceTimersByTime(35_000);
+  await pending;
+  expect(child.kill).toHaveBeenCalledOnce();
+  expect(lost).toHaveBeenCalledOnce();
+});
+
+windows('requires a new observation after each single-use approval', async () => {
+  const { port, requests, send } = await fixture();
   const run = port.execute(click, true);
-  expect(child.stdin.read().toString()).toBe('identify\nread\nask click 1\n');
-  child.stdout.write('{"executed":true}\n');
-  await run;
+  expect(requests()).toEqual([step]);
+  send('result', result);
+  expect(await run).toEqual({ reviewMs: 312, actionMs: 7 });
   await expect(port.execute(click, true)).rejects.toThrow();
   port.close();
 });
 
-it.runIf(process.platform === 'win32')('only points once at an inspected target in the read-only helper', async () => {
-  const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), kill: vi.fn() });
-  vi.mocked(spawn).mockReturnValue(child as unknown as ReturnType<typeof spawn>);
-  const port = openScreen(true, new AbortController().signal, vi.fn(), 'any', 'guide');
-  const read = port.read(false);
-  child.stdout.write('{"app":"Calculator","exe":"CalculatorApp.exe"}\n');
-  await Promise.resolve();
-  const { id: _id, ...item } = button;
-  child.stdout.write(JSON.stringify({ app: 'Calculator', exe: 'CalculatorApp.exe',
-    items: [item, { ...item, label: 'Minus', x: 500 }], png: '' }) + '\n');
-  await read;
+windows('only points once at an inspected target in the read-only helper', async () => {
+  const session = open('guide'), { port, requests, send } = session;
+  await read(session, { ...window, items: [item, { ...item, label: 'Minus', x: 500 }] });
   await expect(port.execute(click, true)).rejects.toThrow();
   await expect(port.point([{ id: 4, shape: 'box' }])).rejects.toThrow();
   const shown = port.point([{ id: 1, shape: 'box' }, { id: 2, shape: 'arrow' }]);
-  expect(child.stdin.read().toString()).toBe('identify\nread\npoint 1:box 2:arrow\n');
-  child.stdout.write('{"pointed":true}\n');
-  await shown;
+  expect(requests()).toEqual([{ type: 'point', frame: 1, marks: '1:box 2:arrow' }]);
+  send('pointed', { frame: 1, voice: 'off' });
+  expect(await shown).toBeUndefined();
   await expect(port.point([{ id: 1, shape: 'ring' }])).rejects.toThrow();
   port.close();
 });
 
-it.runIf(process.platform === 'win32')('only sends an asked native action in the pointer-free helper', async () => {
-  const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), kill: vi.fn() });
-  vi.mocked(spawn).mockReturnValue(child as unknown as ReturnType<typeof spawn>);
-  const port = openScreen(true, new AbortController().signal, vi.fn(), 'any', 'semantic');
+windows('says whether Windows had a voice for the marks', async () => {
+  for (const voice of ['spoken', 'missing', 'off']) {
+    const session = open('guide-voice'), { port, send } = session;
+    await read(session);
+    const shown = port.point([{ id: 1, shape: 'box' }]);
+    send('pointed', { frame: 1, voice });
+    if (voice === 'off') await expect(shown).rejects.toThrow();
+    else expect(await shown).toBe(voice === 'spoken');
+    port.close();
+  }
+});
+
+windows('only sends an asked native action in the pointer-free helper', async () => {
+  const session = open('semantic'), { port, requests, send } = session;
   await expect(port.read(true)).rejects.toThrow();
-  const read = port.read(false);
-  child.stdout.write('{"app":"Calculator","exe":"CalculatorApp.exe"}\n');
-  await Promise.resolve();
-  const { id: _id, ...item } = button;
-  child.stdout.write(JSON.stringify({ app: 'Calculator', exe: 'CalculatorApp.exe', items: [item], png: '' }) + '\n');
-  await read;
+  await read(session);
   await expect(port.execute({ op: 'scroll', id: 1, ticks: 2 }, false)).rejects.toThrow();
   const clicked = port.execute(click, false);
-  expect(child.stdin.read().toString()).toBe('identify\nread\nask click 1\n');
-  child.stdout.write('{"executed":true}\n');
+  expect(requests()).toEqual([step]);
+  send('result', result);
   await clicked;
   port.close();
 });
 
-it.runIf(process.platform === 'win32')('names the level to the helper and reuses a reading only after the helper checks it', async () => {
-  const { port, child } = await fixture();
-  child.stdin.read();
+windows('names the level to the helper and reuses a reading only after the helper checks it', async () => {
+  const { port, requests, send } = await fixture();
   await expect(port.again()).rejects.toThrow();
   const run = port.execute(click, false);
-  expect(child.stdin.read().toString()).toBe('auto click 1\n');
-  child.stdout.write('{"executed":true}\n');
+  expect(requests()).toEqual([{ ...step, minimum: 'run' }]);
+  send('result', result);
   await run;
   const again = port.again();
-  expect(child.stdin.read().toString()).toBe('again\n');
-  child.stdout.write('{"same":true,"focus":1}\n');
+  expect(requests()).toEqual([{ type: 'again', frame: 1 }]);
+  send('same', { frame: 1, same: true, focus: 1 });
   expect((await again)?.controls[0].focused).toBe(true);
-  const changed = port.execute(click, false);
-  child.stdout.write('{"changed":true}\n');
+  const changed = port.execute(click, false, 'count');
+  expect(requests()).toEqual([{ ...step, step: 2, minimum: 'count' }]);
+  send('result', { ...result, step: 2, status: 'stale', reviewMs: 0, actionMs: 0 });
   expect(await changed).toBe('changed');
   await expect(port.again()).rejects.toThrow();
   await expect(port.execute(click, false)).rejects.toThrow();
   port.close();
 });
 
-it.runIf(process.platform === 'win32')('drops the reading when the helper says the window changed, and refuses a malformed answer', async () => {
-  for (const reply of ['{"same":false,"focus":0}', '{"same":true,"focus":2}', '{"same":true}', '{"same":1,"focus":0}']) {
-    const { port, child } = await fixture();
+windows('drops the reading when the helper says the window changed, and refuses a malformed answer', async () => {
+  for (const reply of [{ same: false, focus: 0 }, { same: true, focus: 2 }, { same: true }, { same: 1, focus: 0 }, { same: false, focus: 1 }]) {
+    const { port, send } = await fixture();
     const run = port.execute(click, false);
-    child.stdout.write('{"executed":true}\n');
+    send('result', result);
     await run;
     const again = port.again();
-    child.stdout.write(reply + '\n');
-    if (reply.startsWith('{"same":false')) expect(await again).toBeUndefined();
+    send('same', { frame: 1, ...reply });
+    if (reply.same === false && !reply.focus) expect(await again).toBeUndefined();
     else await expect(again).rejects.toThrow();
     await expect(port.execute(click, false)).rejects.toThrow();
     port.close();
   }
 });
 
-it.runIf(process.platform === 'win32')('requires a pause acknowledgement and new observation after Resume', async () => {
+windows('takes nothing for an answer that is about another step, frame or session', async () => {
+  const good = JSON.stringify({ v: 2, session: 0, seq: 3, type: 'result', ...result });
+  for (const [from, to] of [['"step":1', '"step":2'], ['"frame":1', '"frame":2'], ['"seq":3', '"seq":4'], ['"v":2', '"v":1'], ['"session":', '"session":1'],
+    ['"applied"', '"failed"'], ['"applied"', '"refused"'], ['"applied"', '"approved"'], ['"reviewMs"', '"reviewMs":1,"reviewMs"'], ['{', '{ '], ['', '\ufeff']]) {
+    const lost = vi.fn(), helper = fakeHelper();
+    vi.mocked(spawn).mockReturnValue(helper.child as unknown as ReturnType<typeof spawn>);
+    const port = openScreen(true, new AbortController().signal, lost, 'any', false);
+    const session = JSON.parse(helper.child.stdin.read().toString()).session;
+    helper.child.stdin.unshift(JSON.stringify({ v: 2, session, seq: 1, type: 'start' }) + '\n');
+    helper.requests();
+    await read({ ...helper, port, controller: new AbortController() });
+    const run = port.execute(click, false);
+    helper.child.stdout.write(good.replace('"session":0', '"session":' + session).replace(from, to) + '\n');
+    await expect(run, to).rejects.toThrow();
+    expect(helper.child.kill, to).toHaveBeenCalledOnce();
+  }
+});
+
+it('keeps the later pause when resumed and paused arrive in the same turn', async () => {
+  // Only the mocked transport is opened. No native process, screen or input is used.
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  let session: ReturnType<typeof open>;
+  try {
+    Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+    session = open();
+  } finally { Object.defineProperty(process, 'platform', platform); }
+  const { port, send, requests, child } = session;
+  try {
+    send('paused');
+    const first = port.resume();
+    send('resumed');
+    send('paused');
+    await expect(first).rejects.toThrow();
+    await expect(port.execute(click, false)).rejects.toThrow();
+    const next = port.resume();
+    send('resumed');
+    await next;
+    expect(requests()).toEqual([{ type: 'resume' }, { type: 'resume' }]);
+    expect(child.kill).not.toHaveBeenCalled();
+    await read(session);
+  } finally { port.close(); }
+});
+
+windows('requires a pause acknowledgement and new observation after Resume', async () => {
   const pause = vi.fn();
-  const { port, child } = await fixture(pause);
+  const session = await fixture(pause), { port, requests, send } = session;
   const pending = port.execute(click, true);
   port.pause();
   await expect(port.resume()).rejects.toThrow();
-  child.stdout.write('{"paused":true}\n');
+  send('paused');
   await expect(pending).rejects.toThrow();
   expect(pause).toHaveBeenCalledWith('pause');
+  const again = port.resume();
+  send('paused');
+  await expect(again).rejects.toThrow();
+  expect(session.child.kill).not.toHaveBeenCalled();
   const resumed = port.resume();
-  child.stdout.write('{"resumed":true}\n');
+  send('resumed');
   await resumed;
   await expect(port.execute(click, false)).rejects.toThrow();
-  expect(child.stdin.read().toString()).toBe('identify\nread\nask click 1\npause\nresume\n');
+  expect(requests()).toEqual([step, { type: 'pause' }, { type: 'resume' }, { type: 'resume' }]);
+  await read(session, window, 2);
+  const run = port.execute(click, true);
+  expect(requests()).toEqual([{ ...step, frame: 2, step: 2 }]);
+  send('result', { ...result, frame: 2, step: 2 });
+  await run;
   port.close();
 });
 
-it.runIf(process.platform === 'win32')('never requests controls or pixels until the program passes policy', async () => {
-  const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), kill: vi.fn() });
-  vi.mocked(spawn).mockReturnValue(child as unknown as ReturnType<typeof spawn>);
-  const port = openScreen(true, new AbortController().signal, vi.fn(), 'any', true,
-    () => ({ only: [], never: ['Calculator'] }));
-  const read = port.read(true);
-  child.stdout.write('{"app":"Calculator","exe":"CalculatorApp.exe"}\n');
-  await expect(read).rejects.toThrow();
-  expect(child.stdin.read().toString()).toBe('identify\n');
+windows('never requests controls or pixels until the program passes policy', async () => {
+  const { port, child, requests, send } = open(true, vi.fn(), () => ({ only: [], never: ['Calculator'] }));
+  const reading = port.read(true);
+  send('window', program);
+  await expect(reading).rejects.toThrow();
+  expect(requests()).toEqual([{ type: 'look' }]);
   expect(child.kill).toHaveBeenCalledOnce();
+});
+
+windows('asks for a picture by size and keeps its bytes as they came', async () => {
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aS9kAAAAASUVORK5CYII=';
+  const { port, requests, send, sendFrame } = open(true);
+  const reading = port.read(true);
+  send('window', program);
+  await tick();
+  sendFrame({ ...window, png });
+  expect((await reading).frame).toEqual(Buffer.from(png, 'base64'));
+  expect(requests()).toEqual([{ type: 'look' }, { type: 'read', picture: 'overview', edge: 0, kilopixels: 0 }]);
+  port.close();
 });

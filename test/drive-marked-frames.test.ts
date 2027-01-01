@@ -8,10 +8,11 @@ import type { Reading } from '../src/main/drive/screen';
 
 const fixture = JSON.parse(readFileSync('test/fixtures/drive-marked-frames.json', 'utf8'));
 const first = Buffer.from(fixture.first, 'base64'), second = Buffer.from(fixture.changed, 'base64');
-const mark = { id: 1, kind: 'button', x: 3, y: 2, w: 5, h: 7, label: 'Less', focused: false, guarded: false };
+const mark = { id: 1, kind: 'button', x: 3, y: 2, w: 5, h: 7, label: 'Less', focused: false, guarded: false, hidden: false };
 const other = { ...mark, id: 2, x: 18, label: 'More' };
 const header = (seq: number, png = first, controls = [mark, other]) => ({ v: 2, session: 1, seq, type: 'frame',
-  frame: seq, width: 32, height: 12, encoding: png.length ? 'png' : 'none', bytes: png.length, controls });
+  frame: seq, width: 32, height: 12, encoding: png.length ? 'png' : 'none', bytes: png.length,
+  place: { x: 0, y: 0, w: 32, h: 12 }, auto: false, controls });
 
 // The synthetic PNGs contain a single grayscale scanline stream with filter zero.
 function fixturePixels(png: Buffer) {
