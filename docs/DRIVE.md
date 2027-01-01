@@ -147,8 +147,15 @@ These run without a model when exactly one visible control matches, and use the 
 - `click Back`, `go back`, `open the Home tab`, `select Downloads folder`, `press OK button`
 - `scroll down`, `scroll up 2` (focused control or the one document, up to 5)
 - `type "some text"` into the focused field (counts down)
+- `press Enter`, `press Tab`, `press Down` and the other caret keys, while a text field or document has the focus. Enter waits for F8
+- `save`, `undo`, `redo`, `copy`, `select all`, `print`, `scroll to the top`, `scroll to the bottom`; in programs with tabs also `new tab` and
+  `close this tab`; in browsers also `refresh` and `go forward`. A button with that name comes first. Otherwise Drive presses the usual
+  key combination, which waits for F8
 - `next tab`, `previous tab`, `tab 3`, `last tab`, `zoom in`, `zoom out`, `reset zoom`. The shortcuts behind these are used only in
   browsers and Notepad, and for tabs in File Explorer, because other programs give them other meanings
+
+Several of these can go together: `click Search, type "weather" and press Enter`. Each part gets its own fresh reading and review. If a part
+can't be found, the model takes over and finishes the request.
 
 Anything else, or a name that matches more than one control, goes to the planner.
 

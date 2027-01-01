@@ -12,7 +12,7 @@ import { reviewFullAuto } from './full-auto';
 import { review, reviewSemantic } from './gate';
 import { decisionFloor, stricterLevel } from './decision-review';
 import { guideTargets, planGuide } from './guide';
-import { fastAction } from './fast';
+import { fastAction, fastStep } from './fast';
 import { checkRequest, describe, driveLimits, plan, planSteps, type Action, type Completed, type KeyReader, type Step } from './planner';
 import { consequence } from './consequence';
 import { DriveLog, type DriveRecord } from './log';
@@ -473,7 +473,8 @@ export class DriveSession {
               if (!first && vision && !reading.change) break;
               return stoppedWithReceipt(nativeText('Drive stopped. Repeated attempts ran without visible progress.'));
             }
-            const direct = !completed.length && fastAction(goal, reading, []);
+            const direct = fastStep(goal, reading, completed);
+            const instant = direct && describe(direct.action) === describe(action);
             question = consequence(action, reading);
             const model = process.env.ORBIT_DRIVE_REVIEW_MODEL;
             const reviewed = model ? stricterLevel(step.level, await untilStop(decisionFloor(reading, action, step.level, stepSignal, model), stepSignal)) : step.level;
@@ -504,9 +505,9 @@ export class DriveSession {
             stale = 0;
             timer.native(receipt);
             stall.accepted(fingerprint);
-            directReceipt = !!direct && describe(direct) === describe(action);
+            directReceipt = instant === true && direct.last;
             const used = 'id' in action ? reading.controls.find(item => item.id === action.id) : undefined;
-            unread = { step: { ...action, ...(used && { control: used.label, kind: used.kind }) }, before: reading };
+            unread = { step: { ...action, ...(used && { control: used.label, kind: used.kind }), ...(instant && { instant: direct.part }) }, before: reading };
             completed.push(unread.step);
             log.add(action, reading, picture, false);
             done.push(label);

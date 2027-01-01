@@ -1,6 +1,6 @@
 import { isEditor, type DriveKind } from '../../drive-types';
 import { viewAllowed } from './gate';
-import { chordOf, type Action, type ViewCommand } from './planner';
+import { chordOf, driveKeys, type Action, type Completed, type ViewCommand } from './planner';
 import type { Control, Reading } from './screen';
 
 // One-step requests that need no model: the request names a visible control, a scroll or text to type.
@@ -32,10 +32,6 @@ function scrollTarget(reading: Reading): Control | undefined {
   return undefined;
 }
 
-/**
- * The action for a request Drive can do without asking the model, or undefined. A fast command is a
- * single step, so after it has run the answer is done.
- */
 const fixedPhrases: Record<string, string> = {
   'next tab': 'Click next tab button',
   'previous tab': 'Click previous tab button',
@@ -51,6 +47,25 @@ const views: Record<string, ViewCommand> = {
   'previous tab': 'previous-tab', 'go to the previous tab': 'previous-tab', 'switch to the previous tab': 'previous-tab',
   'zoom in': 'zoom-in', 'zoom out': 'zoom-out', 'reset zoom': 'zoom-reset', 'reset the zoom': 'zoom-reset',
 };
+// Shortcuts most programs share. They wait for F8 like every key combination, and a button with that name comes first.
+const shortcuts: Record<string, string> = {
+  'undo': 'Ctrl+Z', 'redo': 'Ctrl+Y', 'copy': 'Ctrl+C', 'copy it': 'Ctrl+C', 'select all': 'Ctrl+A', 'select everything': 'Ctrl+A',
+  'save': 'Ctrl+S', 'save it': 'Ctrl+S', 'save the file': 'Ctrl+S', 'print': 'Ctrl+P',
+  'go to the top': 'Ctrl+Home', 'scroll to the top': 'Ctrl+Home', 'go to the bottom': 'Ctrl+End', 'scroll to the bottom': 'Ctrl+End',
+};
+const tabShortcuts: Record<string, string> = {
+  'new tab': 'Ctrl+T', 'open a new tab': 'Ctrl+T', 'close tab': 'Ctrl+W', 'close the tab': 'Ctrl+W', 'close this tab': 'Ctrl+W',
+};
+const browserShortcuts: Record<string, string> = {
+  'refresh': 'F5', 'reload': 'F5', 'refresh the page': 'F5', 'reload the page': 'F5', 'forward': 'Alt+Right', 'go forward': 'Alt+Right', 'reopen the tab': 'Ctrl+Shift+T',
+};
+function shortcut(reading: Reading, text: string) {
+  const own = (list: Record<string, string>) => Object.hasOwn(list, text) ? list[text] : undefined;
+  // In Notepad, which also has tabs and zoom, F5 writes the time into the text.
+  return own(shortcuts) ?? (viewAllowed(reading, 'next-tab') ? own(tabShortcuts) : undefined)
+    ?? (viewAllowed(reading, 'zoom-in') && !/^notepad/i.test(reading.exe) ? own(browserShortcuts) : undefined);
+}
+
 const places = ['first', 'second', 'third', 'fourth', 'fifth'];
 /** "Tab 3" or "the last tab", counted the way Windows lists the tabs. A tab with a private name keeps its place but can't be chosen. */
 function placedTab(reading: Reading, text: string) {
@@ -61,7 +76,7 @@ function placedTab(reading: Reading, text: string) {
   return tab?.hidden ? undefined : tab;
 }
 
-export function fastAction(goal: string, reading: Reading, completed: readonly Action[], phrases = true): Action | undefined {
+function find(goal: string, reading: Reading, phrases = true): Action | undefined {
   const plain = goal.trim().replace(/[.!]+$/, '');
   const text = phrases && Object.hasOwn(fixedPhrases, plain.toLowerCase()) ? fixedPhrases[plain.toLowerCase()] : plain;
   let action: Action | undefined;
@@ -93,6 +108,61 @@ export function fastAction(goal: string, reading: Reading, completed: readonly A
     const chord = chordOf(/^(?:press|use)(?: the)?(?: shortcut)? (.+)$/i.exec(plain)?.[1]);
     if (chord) action = { op: 'keys', chord };
   }
+  if (!action && phrases) {
+    const key = /^(?:press|hit)(?: the)? ([a-z]+)(?: key)?$/i.exec(plain)?.[1].toLowerCase();
+    const pressed = driveKeys.find(name => name.toLowerCase() === key);
+    const fields = pressed ? visible(reading).filter(control => isEditor(control) && control.focused) : [];
+    const button = named(reading, plain, 'button'), chord = shortcut(reading, plain.toLowerCase());
+    if (pressed && fields.length === 1) action = { op: 'press', id: fields[0].id, key: pressed };
+    else if (chord) action = button ? { op: 'click', id: button.id } : { op: 'keys', chord };
+  }
+  return action;
+}
+
+/** Whether these words are an instant command in some window, so that "and" between two of them can only join two steps. */
+function isCommand(text: string) {
+  const plain = text.toLowerCase().replace(/[.!]+$/, '');
+  return /^(?:click|press|hit|select|choose|switch to) .+$|^scroll (?:up|down)(?: \d| a little)?$|^type "[^"]+"$|^(?:go )?back$|^(?:(?:go|switch) to |open |select )?(?:the )?(?:tab \d{1,2}|[a-z]+ tab)$/.test(plain)
+    || [fixedPhrases, views, shortcuts, tabShortcuts, browserShortcuts].some(list => Object.hasOwn(list, plain));
+}
+
+/** "Click Home, then scroll down" as its parts, or undefined unless every part is a command of its own. Quoted text is never cut. */
+function partsOf(goal: string) {
+  const quotes: string[] = [];
+  const marked = goal.trim().replace(/"[^"]*"/g, quote => '"' + (quotes.push(quote) - 1) + '"');
+  const parts = marked.split(/,? and then |,? then |,? and |, /i).map(part => part.trim().replace(/"(\d+)"/g, (_, index) => quotes[+index]));
+  return parts.length > 1 && parts.every(isCommand) ? parts : undefined;
+}
+
+/** An instant step and whether the request is done after it. */
+export type FastStep = { action: Action; part: 'whole' | 'part'; last: boolean };
+
+/**
+ * The next step of a request Drive can do without asking the model, or undefined. Once the model had to help with a part,
+ * the rest is the model's too, because nobody can tell which part its steps belonged to.
+ */
+export function fastStep(goal: string, reading: Reading, completed: readonly Completed[]): FastStep | undefined {
+  const done: FastStep = { action: { op: 'done' }, part: 'whole', last: true };
+  if (completed.some(step => step.instant === 'whole')) return done;
+  const parts = partsOf(goal);
+  if (!completed.some(step => step.instant)) {
+    const action = find(goal, reading);
+    if (action) {
+      const used = 'id' in action ? reading.controls.find(item => item.id === action.id)?.label : undefined;
+      // The model chose this very control before, when its name alone wasn't clear enough.
+      if (completed.some(step => step.op === action.op && used !== undefined && step.control === used)) return done;
+      return { action, part: 'whole', last: true };
+    }
+  }
+  if (!parts || !completed.every(step => step.instant)) return undefined;
+  if (completed.length >= parts.length) return done;
+  const action = find(parts[completed.length], reading);
+  return action && { action, part: 'part', last: completed.length + 1 === parts.length };
+}
+
+/** One step only, for Guide, Pointer-free and the examples. */
+export function fastAction(goal: string, reading: Reading, completed: readonly Action[], phrases = true): Action | undefined {
+  const action = find(goal, reading, phrases);
   if (!action) return undefined;
   return completed.length ? { op: 'done' } : action;
 }

@@ -3,7 +3,7 @@ import { isLocalProvider, requiresProviderKey, type Connection } from '../../sha
 import { providerBinding } from '../provider';
 import { computerSteps } from './computer-use';
 import { screenTurn, windowData } from './context';
-import { fastAction } from './fast';
+import { fastStep } from './fast';
 import { controlAt } from './pointing';
 import type { Reading } from './screen';
 import type { DriveKind } from '../../drive-types';
@@ -21,7 +21,8 @@ export type Action =
 export type Step = Action & { ask?: true };
 
 /** A step that ran, as later plans hear about it: which control it used, and whether anything in the window changed after it. */
-export type Completed = Action & { control?: string; kind?: DriveKind; changed?: boolean };
+export type Completed = Action & { control?: string; kind?: DriveKind; changed?: boolean;
+  /** Done straight from the request's own words: all of it, or one part of "do this, then that". */ instant?: 'whole' | 'part' };
 
 /** One session: at most 30 minutes, including pauses, or 50 steps from the same view. A model may plan up to 6 steps at once.
  * One step types up to 1,000 characters, and a request has room for them. The same numbers are in Hands.cs and Pipe.cs. */
@@ -167,7 +168,7 @@ export function describe(action: Action) {
 }
 
 /** A finished step for the next plan. Its control ID belonged to an older reading, so the control goes by its name. */
-export function recount({ control, kind, changed, ...action }: Completed) {
+export function recount({ control, kind, changed, instant: _instant, ...action }: Completed) {
   const did = 'id' in action ? { did: action.op, control, kind, ...(action.op === 'type' ? { text: action.text.slice(0, 120) }
     : action.op === 'press' ? { key: action.key } : action.op === 'scroll' ? { ticks: action.ticks } : {}) } : { did: describe(action as Action) };
   return { ...did, ...(changed !== undefined && { after: changed ? 'window changed' : 'nothing changed' }) };
@@ -235,8 +236,8 @@ function checkedSteps(chosen: readonly Step[], request: string, reading: Reading
 async function prepare(lines: number, [connection, readKey, goal, reading, completed, signal, , notes = []]: PlanRequest) {
   signal.throwIfAborted();
   const request = checkRequest(goal);
-  // A request that names one visible control, a scroll or quoted text needs no model.
-  const fast = fastAction(request, reading, completed);
+  // A request that names visible controls, a scroll or quoted text needs no model.
+  const fast = fastStep(request, reading, completed)?.action;
   if (fast) return fast;
   if (!connection.model.trim()) throw refused();
   const key = !isLocalProvider(connection.kind) && connection.keyMask
