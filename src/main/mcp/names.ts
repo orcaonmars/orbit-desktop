@@ -36,12 +36,20 @@ export function usableSchema(schema: unknown): Record<string, unknown> {
   return { type: 'object', properties: {} };
 }
 
-/** Give every tool a unique, provider-safe name, and keep only the first `mcpToolLimit` tools. */
+/** With more tools than fit, every server gets an equal share, so one with many tools can't push out the others. */
+function fairShare(tools: readonly McpToolDescriptor[]): readonly McpToolDescriptor[] {
+  if (tools.length <= mcpToolLimit) return tools;
+  const count = new Map<string, number>();
+  const turn = tools.map(tool => { const number = count.get(tool.server) ?? 0; count.set(tool.server, number + 1); return number; });
+  const kept = new Set(tools.map((_, index) => index).sort((a, b) => turn[a] - turn[b] || a - b).slice(0, mcpToolLimit));
+  return tools.filter((_, index) => kept.has(index));
+}
+
+/** Give every tool a unique, provider-safe name, and keep at most `mcpToolLimit` tools. */
 export function qualifyMcpTools(tools: readonly McpToolDescriptor[]): QualifiedMcpTool[] {
   const taken = new Set<string>();
   const result: QualifiedMcpTool[] = [];
-  for (const tool of tools) {
-    if (result.length >= mcpToolLimit) break;
+  for (const tool of fairShare(tools)) {
     const base = ('mcp__' + clean(tool.server) + '__' + clean(tool.tool)).slice(0, nameLimit);
     let name = base;
     for (let suffix = 2; taken.has(name); suffix++) name = base.slice(0, nameLimit - String(suffix).length - 1) + '_' + suffix;
