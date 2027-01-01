@@ -5,7 +5,7 @@ using System.IO;
 
 // Compiled into the fixture executable only. Never opens a desktop or calls UI Automation.
 internal static class ScreenFixture {
-    public static void Main() { Drive.TestScreen(); }
+    public static void Main(string[] args) { if (args.Length > 0) Drive.AnswerPipe(); else Drive.TestScreen(); }
 }
 
 internal static partial class Drive {
@@ -130,7 +130,7 @@ internal static partial class Drive {
         };
         var secrets = new List<Rectangle> { new Rectangle(-1960, 500, 300, 40) };
         Size size;
-        string png;
+        byte[] png;
         using (var full = new Bitmap(bounds.Width, bounds.Height)) {
             using (var g = Graphics.FromImage(full)) {
                 g.Clear(Color.White);
@@ -141,7 +141,7 @@ internal static partial class Drive {
             Check(full.GetPixel(595, 595).ToArgb() == Color.Black.ToArgb() && full.GetPixel(905, 645).ToArgb() == Color.Black.ToArgb());
         }
         Check(size == new Size(1920, 1080));
-        using (var stream = new MemoryStream(Convert.FromBase64String(png)))
+        using (var stream = new MemoryStream(png))
         using (var picture = new Bitmap(stream)) {
             Check(picture.Size == size);
             for (int y = 0; y < 1080; y++) for (int x = 0; x < 1920; x++) { var c = picture.GetPixel(x, y); Check(!(c.R > 60 && c.G < 60 && c.B < 60)); }
@@ -150,12 +150,6 @@ internal static partial class Drive {
             Check(picture.GetPixel(151, 138).ToArgb() == Color.FromArgb(255, 197, 61).ToArgb());
         }
         Check(Fit(new Size(1000, 500), 1920, 3700) == new Size(1000, 500) && Fit(new Size(3840, 2160), 1568, 1150).Width * Fit(new Size(3840, 2160), 1568, 1150).Height <= 1150000);
-        Check(PictureSize("read-window 1568 1150")[1] == 1150);
-        foreach (string bad in new [] { "read-window 2576 3700", "read-window 1920 4784", "read-window 100 300", "read-window 1920", "read-window 1920 3700\n", "read-window -1 300" }) {
-            bool refused = false;
-            try { PictureSize(bad); } catch (InvalidOperationException) { refused = true; }
-            Check(refused);
-        }
         var document = System.Windows.Automation.ControlType.Document;
         var edit = System.Windows.Automation.ControlType.Edit;
         Check(IsVault(document, "Vaults | Bitwarden Web Vault") && IsVault(document, "1Password") && !IsVault(document, "Tide pools") && !IsVault(edit, "Bitwarden"));
@@ -177,9 +171,6 @@ internal static partial class Drive {
             Check(view.Success && AppMinimum(view.Groups[1].Value) >= Run && view.Groups[2].Value == "next-tab");
         }
         Check(!ViewLine("yes view next-tab").Success && !ViewLine("count view next-tab\n").Success);
-        // A step on a withheld control is refused, which ends the run. The reading has to say so first.
-        Check(Json.Serialize(new Target { kind = "link", label = "Long", withheld = true }).Contains("\"hidden\":true"));
-        Check(Json.Serialize(new Target { kind = "link", label = "Short" }).Contains("\"hidden\":false"));
         foreach (string bad in new [] { "", "yes", "approved", "f8" }) {
             bool rejected = false;
             try { AppMinimum(bad); } catch (InvalidOperationException) { rejected = true; }
@@ -248,6 +239,17 @@ internal static partial class Drive {
                 try { ReviewTarget(asked, "click", t, ""); } catch (InvalidOperationException) { rejected = true; }
                 Check(rejected);
             }
+        }
+        // Check the real ordered-pipe encoder as well, with stable geometry and numbered slots.
+        var fields = FrameFields(1, targets, new Rectangle(0, 0, 300, 100), new Size(300, 100), 0, false);
+        var frame = Json.Deserialize<Dictionary<string, object>>("{\"v\":2" + fields + "}");
+        var controls = (System.Collections.IList)frame["controls"];
+        Check(controls.Count == targets.Count);
+        for (int i = 0; i < targets.Count; i++) {
+            var r = (Dictionary<string, object>)controls[i];
+            Check((int)r["id"] == i + 1 && (int)r["x"] == targets[i].x && (string)r["label"] == expected[i]
+                && (bool)r["hidden"] == (targets[i].withheld || targets[i].instruction));
+            if (targets[i].withheld || targets[i].instruction) Check(!fields.Contains(targets[i].label));
         }
         Check(targets[4].guarded);
         Check(ReviewTarget(Count, "type", targets[5], "\"draft\"") == Count);
@@ -320,6 +322,86 @@ internal static partial class Drive {
             Check(!InSystemInstall(@"C:\Temp\notepad.exe", @"C:\Windows\System32", @"C:\Program Files"));
         } finally { app = beforeApp; exe = beforeExe; }
     }
+    static bool Refused(Action action) {
+        try { action(); } catch (InvalidOperationException) { return true; }
+        return false;
+    }
+    static Stream Bytes(string text) { return new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text)); }
+    static string Record(int seq, string type, string fields = "", int id = 41) {
+        return "{\"v\":2,\"session\":" + id + ",\"seq\":" + seq + ",\"type\":\"" + type + "\"" + fields + "}";
+    }
+    // The other half of drive-hands.test.ts: what Orbit writes is read, and nothing else is.
+    static void TestPipe() {
+        var step = Parse(Record(4, "step", ",\"frame\":3,\"step\":2,\"line\":\"type 1 \\\"blue boats\\\"\",\"minimum\":\"count\""));
+        Check(step.Frame == 3 && step.Step == 2 && StepLine(step) == "count type 1 \"blue boats\"");
+        Check(StepLine(new Request { Minimum = "run", Text = "click 1" }) == "auto click 1" && StepLine(new Request { Minimum = "key", Text = "click 1" }) == "ask click 1");
+        var read = Parse(Record(3, "read", ",\"picture\":\"window\",\"edge\":1568,\"kilopixels\":1150"));
+        Check(read.Text == "window" && read.Edge == 1568 && read.Kilopixels == 1150);
+        Check(Parse(Record(3, "point", ",\"frame\":1,\"marks\":\"1:box 2:ring\"")).Text == "1:box 2:ring" && Parse(Record(9, "again", ",\"frame\":7")).Frame == 7);
+        foreach (string size in new [] { "2576,3700", "1920,4784", "100,300", "0,0", "-1,300" })
+            Check(Refused(delegate { Parse(Record(2, "read", ",\"picture\":\"window\",\"edge\":" + size.Replace(",", ",\"kilopixels\":"))); }));
+        foreach (string bad in new [] { "", "identify", "pause", Record(2, "look") + " ", " " + Record(2, "look"), Record(2, "look").Replace("\"v\":2", "\"v\":1"),
+                Record(0, "look"), Record(2, "look", ",\"frame\":1"), Record(2, "click"), Record(2, "again"), Record(2, "again", ",\"frame\":1,\"frame\":2"),
+                Record(2, "again", ",\"frame\":99999999999"), Record(2, "read", ",\"picture\":\"overview\",\"edge\":800,\"kilopixels\":0"),
+                Record(2, "step", ",\"frame\":1,\"step\":1,\"line\":\"click 1\",\"minimum\":\"approved\""),
+                Record(2, "step", ",\"frame\":1,\"step\":1,\"line\":\"click 1\",\"minimum\":\"run\",\"confirmed\":true") })
+            Check(Refused(delegate { Parse(bad); }));
+        // A session starts once, and its records keep their order and their number.
+        var good = Bytes(Record(1, "start") + "\n" + Record(2, "look") + "\n" + Record(3, "pause") + "\n");
+        Check(Next(good).Type == "start" && Next(good).Type == "look" && Next(good).Type == "pause" && Next(good) == null);
+        foreach (string bad in new [] { Record(5, "look"), Record(3, "look"), Record(4, "start"), Record(4, "look", "", 42), Record(4, "look").Substring(5) })
+            Check(Refused(delegate { Next(Bytes(bad + "\n")); }));
+        Check(Refused(delegate { Next(Bytes(Record(4, "look"))); }));
+        received = 0;
+        Check(Refused(delegate { Next(Bytes(Record(1, "look") + "\n")); }));
+        Check(Refused(delegate { ReadRecord(Bytes("\u00e9\n")); }) && Refused(delegate { ReadRecord(Bytes(new string('a', 513) + "\n")); }));
+
+        // A frame is a header line and then exactly its bytes. Nothing is sent after a pause.
+        var before = output;
+        try {
+            var sink = new MemoryStream();
+            output = sink;
+            session = 41;
+            sent = frameId = 0;
+            var items = new List<Target> {
+                new Target { kind = "button", label = "Say \"hi\" \\ \u4f60", x = -20, y = 10, width = 60, height = 20 },
+                new Target { kind = "link", label = "Long", x = 150, y = 90, width = 100, height = 40, withheld = true } };
+            SendFrame(items, new Rectangle(0, 0, 200, 100), new Size(100, 50), new byte[] { 0, 10, 255 }, false);
+            var bytes = sink.ToArray();
+            int end = Array.IndexOf(bytes, (byte)10);
+            string header = System.Text.Encoding.UTF8.GetString(bytes, 0, end);
+            Check(bytes.Length == end + 4 && bytes[end + 1] == 0 && bytes[end + 2] == 10 && bytes[end + 3] == 255 && frameId == 1);
+            Check(header.StartsWith("{\"v\":2,\"session\":41,\"seq\":1,\"type\":\"frame\",\"frame\":1,\"width\":100,\"height\":50,\"encoding\":\"png\",\"bytes\":3,\"place\":{\"x\":0,\"y\":0,\"w\":200,\"h\":100},\"auto\":false,", StringComparison.Ordinal));
+            Check(header.Contains("\"label\":\"Say \\\"hi\\\" \\\\ \u4f60\",\"x\":0,\"y\":5,\"w\":20,\"h\":10,"));
+            // A step on a withheld control is refused, which ends the run. The frame has to say so first.
+            Check(header.Contains("\"x\":75,\"y\":45,\"w\":25,\"h\":5,\"focused\":false,\"guarded\":false,\"hidden\":true}]}"));
+            Check(Json.DeserializeObject(header) != null);
+            paused = true;
+            Check(Refused(delegate { SendFrame(items, new Rectangle(0, 0, 200, 100), new Size(100, 50), null, false); }) && frameId == 1 && sent == 1);
+            Send("paused", "", null, false);
+            Check(sent == 2 && sink.Length > bytes.Length);
+        } finally { output = before; paused = false; received = sent = frameId = session = 0; }
+    }
+    /// Answers Orbit over the real pipe, about a window that doesn't exist. No desktop, control or input is touched.
+    internal static void AnswerPipe() {
+        app = "Sketch"; exe = "sketch.exe";
+        var area = new Rectangle(-1600, 0, 1600, 900);
+        var items = new List<Target> {
+            new Target { kind = "button", label = "Say \"hi\" <你好> \\ \U0001F600", x = -1000, y = 100, width = 200, height = 60, focused = true },
+            new Target { kind = "link", label = new string('a', 100), x = -400, y = 600, width = 80, height = 40, withheld = true } };
+        Begin();
+        for (Request request; (request = Next(input)) != null && request.Type != "stop";) {
+            if (request.Type == "look") Send("window", ",\"app\":" + Quote(app) + ",\"exe\":" + Quote(exe));
+            else if (request.Type == "read") {
+                byte[] png = request.Text == "none" ? null : Frame(items, area, delegate { return new Bitmap(4, 4); });
+                SendFrame(items, area, png == null ? Fit(area.Size, 1920, 3700) : FrameSize(area), png, false);
+            } else if (request.Type == "step") {
+                Check(request.Frame == frameId && StepLine(request) == "ask click 1");
+                stepId = request.Step;
+                SendResult(true, 312, 7);
+            } else if (request.Type == "again") Send("same", ",\"frame\":" + frameId + ",\"same\":true,\"focus\":1");
+        }
+    }
     static void TestScanCompleteness() {
         var item = new Target { kind = "button", label = "Plus" };
         string beforeApp = app, beforeExe = exe;
@@ -353,6 +435,7 @@ internal static partial class Drive {
     }
     internal static void TestScreen() {
         TestFullPolicy();
+        TestPipe();
         TestScanCompleteness();
         VerifyCaptions();
         VerifyFrame();
@@ -381,11 +464,11 @@ internal static partial class Drive {
         var corner = GuideBounds(new Target { x = -1598, y = 2, width = 28, height = 18 }, bounds);
         Check(bounds.Contains(corner[0]) && bounds.Contains(corner[1]) && corner[1].Top > corner[0].Bottom);
         Check(GuideSpeechText(new List<Target> { items[1], items[2] }) == "1. Plus. 2. Minus");
-        var marks = GuideMarks("point 1:box 2:ring 150:arrow");
+        var marks = GuideMarks("1:box 2:ring 150:arrow");
         Check(marks.Count == 3 && marks[0].Index == 0 && marks[1].Shape == "ring" && marks[2].Index == 149);
         Check(GuideBounds(items[1], bounds, true)[1].Width == 34);
-        foreach (string bad in new [] { "point 1:box 1:ring", "point 0:ring", "point 151:box",
-                                       "point 1:box 2:ring 3:arrow 4:box", "point 1:text", "point 1:box\n" }) {
+        foreach (string bad in new [] { "1:box 1:ring", "0:ring", "151:box",
+                                       "1:box 2:ring 3:arrow 4:box", "1:text", "1:box\n", "point 1:box" }) {
             bool refused = false;
             try { GuideMarks(bad); } catch (InvalidOperationException) { refused = true; }
             Check(refused);
@@ -418,9 +501,9 @@ internal static partial class Drive {
             patch.SetPixel(1, 1, Color.Red);
             return patch;
         };
-        string png = Frame(items, bounds, sample);
-        Check(png == Frame(items, bounds, sample) && samples == 2);
-        using (var stream = new MemoryStream(Convert.FromBase64String(png)))
+        byte[] png = Frame(items, bounds, sample);
+        Check(Convert.ToBase64String(png) == Convert.ToBase64String(Frame(items, bounds, sample)) && samples == 2 && FrameSize(bounds) == new Size(800, 450));
+        using (var stream = new MemoryStream(png))
         using (var frame = new Bitmap(stream)) {
             Check(frame.Width == 800 && frame.Height == 450);
             Check(frame.GetPixel(0, 0).ToArgb() == Color.Black.ToArgb());
@@ -476,7 +559,7 @@ internal static partial class Drive {
         CancelApproval();
         Check(paused && !confirming && !reviewing && !approved && Answer.IsSet);
         bool late = false;
-        try { Emit(new { executed = true }, true); } catch (InvalidOperationException) { late = true; }
+        try { SendResult(true, 0, 0); } catch (InvalidOperationException) { late = true; }
         Check(late);
         Check(!ApprovalKey(119, true, false) && !ApprovalKey(119, false, false));
         preview = true;

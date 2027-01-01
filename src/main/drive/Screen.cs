@@ -348,12 +348,15 @@ internal static partial class Drive {
     }
     // Send only an explicit, non-content marker for a withheld caption. Keep the local target's
     // identity, number, real caption and guard for revalidation and never reassign another target its ID.
+    internal static string ObservationCaption(Target t) {
+        return t.withheld || t.instruction
+            ? (t.instruction ? "[prompt injection withheld]" : "[withheld credential]") : t.label;
+    }
     internal static object[] ObservationItems(List<Target> items) {
         var rows = new object[items.Count];
         for (int i = 0; i < items.Count; i++) {
             var t = items[i];
-            rows[i] = new { t.kind, label = t.withheld || t.instruction
-                ? (t.instruction ? "[prompt injection withheld]" : "[withheld credential]") : t.label,
+            rows[i] = new { t.kind, label = ObservationCaption(t),
                 t.x, t.y, t.width, t.height, t.focused };
         }
         return rows;
@@ -377,9 +380,14 @@ internal static partial class Drive {
             return new Bitmap(patch, Math.Min(4, w / 2), Math.Min(4, h / 2));
         }
     }
-    static string Frame(List<Target> items, Rectangle bounds, Func<Target, Bitmap> sampleButton) {
+    static Size FrameSize(Rectangle bounds) {
         double scale = Math.Min(0.5, 800.0 / Math.Max(bounds.Width, bounds.Height));
-        using (var frame = new Bitmap((int)(bounds.Width * scale), (int)(bounds.Height * scale)))
+        return new Size((int)(bounds.Width * scale), (int)(bounds.Height * scale));
+    }
+    static byte[] Frame(List<Target> items, Rectangle bounds, Func<Target, Bitmap> sampleButton) {
+        double scale = Math.Min(0.5, 800.0 / Math.Max(bounds.Width, bounds.Height));
+        var size = FrameSize(bounds);
+        using (var frame = new Bitmap(size.Width, size.Height))
         using (var g = Graphics.FromImage(frame))
         using (var stream = new MemoryStream()) {
             g.Clear(Color.Black);
@@ -404,7 +412,7 @@ internal static partial class Drive {
                 g.DrawString((i + 1).ToString(), SystemFonts.DefaultFont, Brushes.White, rect);
             }
             frame.Save(stream, ImageFormat.Png);
-            return Convert.ToBase64String(stream.ToArray());
+            return stream.ToArray();
         }
     }
     // The helper is per-monitor-v2 aware. UI Automation, screenshots, hit
@@ -457,7 +465,7 @@ internal static partial class Drive {
         CheckWindow();
         identified = true;
         ShowFrame();
-        Emit(new { app, exe }, true);
+        Send("window", ",\"app\":" + Quote(app) + ",\"exe\":" + Quote(exe));
     }
     // Only a session that can send input has a frame. It stays, paused or not, until the session ends.
     static void ShowFrame() {
@@ -476,18 +484,16 @@ internal static partial class Drive {
         pictured = false;
         var items = Inspect();
         string before = Fingerprint(items);
-        string png = image ? Frame(items, Overview(items, layout), Sample) : "";
+        var area = Overview(items, layout);
+        byte[] png = image ? Frame(items, area, Sample) : null;
         Require(before == Fingerprint(Inspect()) && !paused);
         snapshot = before;
-        // The parent uses this bounded signal to show the F8 state instead of claiming immediate input.
-        // Other modes and pictured-window replies keep their existing wire shape.
-        if (fullMode) Emit(new { app, exe, items = ObservationItems(items), png, autoContext = items.AutoContext }, true);
-        else Emit(new { app, exe, items = ObservationItems(items), png }, true);
+        // The parent uses the last value to show the F8 state instead of claiming immediate input.
+        SendFrame(items, area, image ? FrameSize(area) : Fit(area.Size, 1920, 3700), png, fullMode && items.AutoContext);
     }
-    static void Emit(object message, bool active = false) {
+    /// For the short runs that have no session, such as dictation.
+    static void Emit(object message) {
         lock (Json) {
-            // A cancelled observation must not be sent after the pause notice.
-            if (active) Require(!paused);
             Console.WriteLine(Json.Serialize(message));
             Console.Out.Flush();
         }
@@ -509,10 +515,10 @@ internal static partial class Drive {
         public string Shape;
     }
     internal static List<GuideMark> GuideMarks(string line) {
-        Require(line.Length <= 66 && Regex.IsMatch(line, @"^point(?: [1-9]\d{0,2}:(?:box|ring|arrow)){1,3}\z"));
+        Require(line.Length <= 60 && Regex.IsMatch(line, @"^[1-9]\d{0,2}:(?:box|ring|arrow)(?: [1-9]\d{0,2}:(?:box|ring|arrow)){0,2}\z"));
         var result = new List<GuideMark>();
         var seen = new HashSet<int>();
-        foreach (var piece in line.Substring(6).Split(' ')) {
+        foreach (var piece in line.Split(' ')) {
             var parts = piece.Split(':');
             int index = Int32.Parse(parts[0]) - 1;
             Require(index >= 0 && index < MaxItems && seen.Add(index));
@@ -552,47 +558,53 @@ internal static partial class Drive {
             }
         });
         snapshot = null;
-        if (guideVoice) {
-            bool voice = false;
+        bool voice = false;
+        if (guideVoice)
             indicator.Invoke((Action)delegate { if (!paused && GetForegroundWindow() == window) voice = SpeakGuide(named); });
-            Emit(new { pointed = true, voice }, true);
-        } else Emit(new { pointed = true }, true);
+        Send("pointed", ",\"frame\":" + frameId + ",\"voice\":\"" + (!guideVoice ? "off" : voice ? "spoken" : "missing") + "\"");
     }
     // Pause must also interrupt a blocking F8 review. Never let a resume overtake
     // the worker that is unwinding a previous reading or pending input.
-    static readonly BlockingCollection<string> Commands = new BlockingCollection<string>(2);
+    static readonly BlockingCollection<Request> Commands = new BlockingCollection<Request>(2);
     static void Receive() {
         try {
-            for (string line; (line = Console.ReadLine()) != null;) {
-                if (line == "pause" && !preview)
+            for (Request request; (request = Next(input)) != null && request.Type != "stop";) {
+                if (request.Type == "pause") {
+                    Require(!preview);
                     indicator.Invoke((Action)delegate { Interrupt(false); });
-                else Require(Commands.TryAdd(line));
+                } else Require(Commands.TryAdd(request));
             }
         } catch { }
         finally { Environment.Exit(0); }
     }
     static void Work() {
         try {
-            foreach (string line in Commands.GetConsumingEnumerable()) {
-                if (line == "resume") { Resume(); continue; }
+            foreach (var request in Commands.GetConsumingEnumerable()) {
+                if (request.Type == "resume") { Resume(); continue; }
                 if (paused) continue;
                 try {
-                    if (line == "identify") IdentifyWindow();
-                    else if (line == "read" || line == "read-image") {
-                        Require(!semanticOnly || line == "read");
-                        ReadScreen(line == "read-image");
+                    if (request.Type == "look") IdentifyWindow();
+                    else if (request.Type == "read") {
+                        Require(!semanticOnly || request.Text == "none");
+                        if (request.Text == "window") ReadPicture(request.Edge, request.Kilopixels);
+                        else ReadScreen(request.Text == "overview");
                     }
-                    else if (line.StartsWith("read-window ", StringComparison.Ordinal)) {
-                        var size = PictureSize(line);
-                        ReadPicture(size[0], size[1]);
+                    else {
+                        // Everything else is about the last frame that was sent, and no other.
+                        Require(request.Frame == frameId);
+                        if (request.Type == "point") PointOut(request.Text);
+                        else if (request.Type == "again") Again();
+                        else {
+                            Require(!preview && request.Step > stepId);
+                            stepId = request.Step;
+                            string line = StepLine(request);
+                            if (semanticOnly) ExecuteSemantic(line);
+                            else Execute(line);
+                        }
                     }
-                    else if (guideOnly) PointOut(line);
-                    else if (semanticOnly) ExecuteSemantic(line);
-                    else if (line == "again") Again();
-                    else { Require(!preview); Execute(line); }
                 } catch { if (!paused) throw; }
             }
-        } catch { Emit(new { error = true }); }
+        } catch { }
         finally { Environment.Exit(0); }
     }
     [STAThread]
@@ -628,6 +640,7 @@ internal static partial class Drive {
             semanticOnly = args[2] == "semantic";
             preview = args[2] == "preview" || guideOnly;
             Require(!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator));
+            Begin();
             Desktop();
             Require(SetProcessDpiAwarenessContext(new IntPtr(-4)));
             indicator = new Indicator();
@@ -651,7 +664,7 @@ internal static partial class Drive {
                 Listen();
                 if (listen) {
                     bool heard = ListenForStop();
-                    Emit(new { listening = heard });
+                    Send("listening", ",\"heard\":" + Flag(heard), null, false);
                     if (!heard) { indicator.Close(); return; }
                 }
                 watch.Start();
