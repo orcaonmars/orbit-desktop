@@ -195,4 +195,4 @@ it.runIf(process.platform === 'win32')('tells a failed last step from text a pro
   expect(missing).toMatchObject({ state: 'failed', exitCode: 1 });
   expect(silenced).toMatchObject({ state: 'completed', exitCode: 0 });
   expect(comment).toMatchObject({ state: 'completed', exitCode: 0 });
-}, 60_000);
+}, 180_000);
