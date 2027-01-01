@@ -247,6 +247,30 @@ internal static partial class Drive {
         targets[3].instruction = false;
         Check(Fingerprint(targets) != before);
     }
+    static void VerifyViewReview() {
+        var views = new [] { "next-tab", "previous-tab", "zoom-in", "zoom-out", "zoom-reset" };
+        var keys = new [] { "17,9", "17,16,9", "17,187", "17,189", "17,48" };
+        foreach (var mode in new [] { "auto", "count", "ask" }) {
+            for (int i = 0; i < views.Length; i++) {
+                var line = ViewLine(mode + " view " + views[i]);
+                Check(line.Success && line.Groups[2].Value == views[i]);
+                Check(AppMinimum(line.Groups[1].Value) == (mode == "auto" ? Run : mode == "count" ? Count : Key));
+                Check(String.Join(",", ViewKeys(line.Groups[2].Value, "chrome.exe")) == keys[i]);
+            }
+            foreach (var refused in new [] {
+                new [] { "close-tab", "chrome.exe" }, new [] { "zoom-in", "explorer.exe" },
+                new [] { "next-tab", "excel.exe" }, new [] { "zoom-reset", "excel.exe" } }) {
+                var line = ViewLine(mode + " view " + refused[0]);
+                Check(line.Success);
+                bool rejected = false;
+                try { ViewKeys(line.Groups[2].Value, refused[1]); } catch (InvalidOperationException) { rejected = true; }
+                Check(rejected);
+            }
+        }
+        foreach (var malformed in new [] { "count view next-tab\n", " count view next-tab", "count view next-tab ",
+            "count view next-tab extra", "count view", "COUNT view next-tab", "approve view next-tab",
+            "count view next-tab;", "count view 1" }) Check(!ViewLine(malformed).Success);
+    }
     static bool Flag(Dictionary<string, object> c, string name) {
         return c.ContainsKey(name) && (bool)c[name];
     }
@@ -258,6 +282,7 @@ internal static partial class Drive {
         VerifyGate();
         VerifyLayeredGate();
         VerifyWithheldCaptions();
+        VerifyViewReview();
         Check(System.Runtime.InteropServices.Marshal.SizeOf(typeof(WaveHeader)) == 48);
         Check(System.Runtime.InteropServices.Marshal.SizeOf(typeof(WaveFormat)) == 18);
         Check(System.Runtime.InteropServices.Marshal.SizeOf(typeof(Input)) == 40);
