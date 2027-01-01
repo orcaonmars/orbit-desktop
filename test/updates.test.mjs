@@ -66,6 +66,13 @@ describe('installed desktop updater', () => {
     expect(require('electron-updater/package.json').version).toBe('6.8.11');
   });
 
+  it('keeps every line of the packaged update settings, and leaves a new major version of the updater to a person', async () => {
+    expect(updateConfig.trim().split('\n')).toEqual(['provider: github', 'owner: orcaonmars', 'repo: orbit-desktop',
+      'updaterCacheDirName: orbit-desktop-updater', 'verifyUpdateCodeSignature: false']);
+    const robot = (await readFile('.github/dependabot.yml', 'utf8')).replaceAll('\r\n', '\n');
+    expect(robot).toContain('      - dependency-name: "electron-updater"\n        update-types: ["version-update:semver-major"]\n');
+  });
+
   it('checks only a marked Windows installation, never dev, portable or a foreign install', async () => {
     const home = 'C:\\Local';
     const exe = home + '\\Programs\\Orbit\\Orbit.exe';
@@ -93,6 +100,7 @@ describe('installed desktop updater', () => {
     for (const [req] of request.mock.calls) {
       expect(req).toMatchObject({ protocol: 'https:', hostname: 'github.com' });
       expect(new Headers(req.headers).has('authorization')).toBe(false);
+      expect(new Headers(req.headers).get('x-user-staging-id')).toBe('00000000-0000-0000-0000-000000000000');
     }
     expect(download).toHaveBeenCalledOnce();
     expect(download.mock.calls[0][0].href).toBe('https://github.com' + root + '/download/v0.4.0/' + name);

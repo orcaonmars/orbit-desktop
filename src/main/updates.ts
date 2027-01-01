@@ -8,7 +8,7 @@ import { publicUpdateKey, updateManifest } from './update-manifest.mjs';
 export const updateInterval = 4 * 60 * 60_000;
 type Installer = { file: string; sha512: string; size: number };
 type Feed = Pick<AppUpdater, 'autoDownload' | 'allowDowngrade' | 'allowPrerelease' | 'autoInstallOnAppQuit'
-  | 'disableDifferentialDownload' | 'disableWebInstaller' | 'logger' | 'setFeedURL'
+  | 'requestHeaders' | 'disableDifferentialDownload' | 'disableWebInstaller' | 'logger' | 'setFeedURL'
   | 'checkForUpdates' | 'downloadUpdate' | 'quitAndInstall'>;
 
 export async function installedBuild(packaged: boolean, platform: string, executable: string,
@@ -63,6 +63,8 @@ export function watchUpdates(feed: Feed, changed: (ready: boolean) => void, pin 
   feed.autoInstallOnAppQuit = false;
   feed.disableDifferentialDownload = true;
   feed.disableWebInstaller = true;
+  // The updater makes up a number for each installation and sends it with every check. Send the same one for everybody.
+  feed.requestHeaders = { 'x-user-staging-id': '00000000-0000-0000-0000-000000000000' };
   // Start the background transfer ourselves, after validating the only allowed asset.
   feed.autoDownload = false;
   feed.setFeedURL({ provider: 'github', owner: 'orcaonmars', repo: 'orbit-desktop' });
