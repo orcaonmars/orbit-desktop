@@ -1,8 +1,11 @@
 import { partialReview } from './hunk-review';
 import { chatRelay, type RelayAccess } from './relay-chat';
-import { afterRelayEdit } from '../relay';
+import { afterRelayEdit, relayLogKept } from '../relay';
+import { RelaySpend } from './relay-spend';
 import { transferNotes } from './relay-notes';
 import { RelayReviews } from './relay-reviews';
+import { guardSettingsDispatch, SettingsAgent } from './settings-agent';
+import { settingData } from '../settings-agent';
 import { approvalDeadline, deadline, readBudget, runBudget } from '../time-budget';
 import { bookmark, budgetConnection, canResume, checkpointWriter, closingReply, continuationPrompt, discardBookmark, joinContinuation, markBudgetReached, markStopped, recoverEach, recovery } from './reply-journal';
 import type { MessageMenuChoice, ReplyJournal, SendOptions } from '../shared';
@@ -87,7 +90,7 @@ import { CanvasPreviews } from './canvas-preview';
 import { diagramPage, drawingScript } from './diagram-page';
 import { visualPage } from './visual-page';
 import { isVisualLibrary, visualLimit } from '../visual';
-import { attachmentFixtures, captureRoute, captureScreens, reviewScreens, fixtureData, fixtureFetch, prepareCapture, verifyComparison, type FixtureScreen } from './fixtures';
+import { attachmentFixtures, fixtureSettingsAnswer, captureRoute, captureScreens, reviewScreens, fixtureData, fixtureFetch, prepareCapture, verifyComparison, type FixtureScreen } from './fixtures';
 import { addComparedReply, comparisonParent, keepComparedReply } from '../comparison';
 import { activePath, addChild, allTurns, fromLinear, switchSibling, treeOf } from '../tree';
 import { rewritten } from '../unread-images';
@@ -226,11 +229,50 @@ const relayReviews = new RelayReviews(review => {
   window.webContents.send('orbit:relayReview', review);
   return true;
 });
+const relaySpend = new RelaySpend(() => state.relaySpent, spent => { state.relaySpent = spent; });
+/** The way to the next provider for one message sent from the main window. */
+function relayAccess(thread: Thread): RelayAccess | undefined {
+  const access = relayReviews.access(thread.id, (id, binding) => storage.key(id, binding));
+  return access && { ...access, spend: relaySpend, switched: (entry, receipt) => {
+    state.relayLog = [{ at: Date.now(), ...entry }, ...state.relayLog ?? []].slice(0, relayLogKept);
+    window?.webContents.send('orbit:stream', { threadId: thread.id, messageId: '', relay: receipt } satisfies StreamEvent);
+  } };
+}
 let closingUploads = false;
 let state: AppData;
 let drafts: ComposerDrafts;
 let openedHistory: HistoryStartup | undefined;
 let whatsNewPending = false;
+const settingsAgent = new SettingsAgent({
+  data: () => state,
+  get live() {
+    const lead = fleet?.lead;
+    return lead ? { fullAutonomy: { read: () => lead.status().full, write: (value: boolean) => lead.setFull(value, value) } } : {};
+  },
+  applied(setting, value) {
+    if (setting === 'theme') { nativeTheme.themeSource = state.theme === 'midnight' ? 'dark' : state.theme; refreshTitle?.(); }
+    if (setting === 'zoom') window?.webContents.setZoomFactor(state.zoom ?? 1);
+    if (setting === 'spellcheck') session.defaultSession.setSpellCheckerEnabled(value === true);
+    if (setting === 'browsePages' && !value) { closeAllPages(); fleet?.revokePages(); }
+    // A review that is open describes what would be sent with the old settings.
+    if (['replyStyle', 'useMemory', 'defaultModel', 'modelOrder', 'relay'].includes(setting)) { photoReviews.invalidate(); relayReviews.invalidate(); }
+  },
+  persist,
+  readCredential: connection => fixtureMode ? Promise.resolve('fixture-credential') : storage.key(connection.id, providerBinding(connection)),
+  async ask(system, words, signal) {
+    if (fixtureMode) return fixtureSettingsAnswer(words);
+    const saved = state.connections.find(item => item.id === state.activeConnection);
+    if (!saved) throw new Error('Save a model in Settings first.');
+    const connection = { ...saved };
+    const key = connection.keyMask ? await storage.key(connection.id, providerBinding(connection)) : undefined;
+    guardSettingsDispatch(system, words, key);
+    signal.throwIfAborted();
+    let text = '';
+    const reply = await streamChat({ ...connection, webSearch: false }, key, [{ id: '', role: 'user', status: 'done', text: words }], signal, delta => { text += delta; }, system);
+    return text || reply.content || '';
+  },
+  changed: () => window?.webContents.send('orbit:settingsAgent', settingData(state)),
+});
 const quickWindow = new QuickWindow();
 const quickHotkey = new QuickRegistration(
   (key, action) => globalShortcut.register(key, action), key => globalShortcut.unregister(key),
@@ -1668,6 +1710,7 @@ async function startBridge() {
     publish: (task, event) => bridge?.publish(task, event),
     inUse: () => pcInUse(powerMonitor),
     chats: chatSync,
+    settings: settingsAgent,
     fleet: {
       tasks: () => requireFleet().snapshot().tasks,
       start: input => startPhoneFleet(input, Boolean(state.browsePages), task => requireFleet().createTask(task)),
@@ -1684,6 +1727,11 @@ async function startBridge() {
         raiseCap: (task, raise) => requireFleet().lead.raiseCap(task, raise, 'phone'),
         resume: () => requireFleet().lead.resume('phone'),
         stop: () => requireFleet().lead.stop('phone'),
+        closing: () => requireFleet().lead.closing(),
+        startShared: (input, grant, cleared) => {
+          if (trustOf(state.folderTrust, { id: grant.workspaceId, directory: grant.path }) === 'read-only') throw new Error('This folder is read-only in Orbit. Change that on the PC first.');
+          return requireFleet().lead.startShared(input, grant, cleared);
+        },
         review: () => requireFleet().lead.review(),
         apply: (review, allowed) => requireFleet().lead.apply(review, async () => allowed(), 'phone'),
         sendBack: (task, note, output) => requireFleet().lead.sendBack(task, note, output, 'phone'),
@@ -2300,6 +2348,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     if (input !== null && !window?.isFocused()) throw new Error('Open Settings in the active window to change this order.');
     return relayReviews.save(input, state, persist);
   });
+  channel('relayStatus', () => ({ log: state.relayLog ?? [], usedToday: relaySpend.today }));
   channel('relayDecision', (token, approved) => relayReviews.decide(token, approved === true && window?.isFocused()));
   channel('saveConnection', (value, secret) => relayReviews.edit(async () => {
     const connection = validateConnection(value);
@@ -2765,6 +2814,19 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     state.noticeSound = value as NoticeSound;
     await persist();
   });
+  // Only a click or typing in the main window reaches these. No chat, page, file, worker or phone has a route here.
+  const agentChannel = (name: string, act: (...args: unknown[]) => unknown, focused = true) => channel(name, async (...args) => {
+    if (focused && !fixtureMode && !window?.isFocused()) throw new Error('Do this in Orbit on the PC.');
+    await act(...args);
+    return settingsAgent.status();
+  });
+  agentChannel('settingsAgentStatus', () => undefined, false);
+  agentChannel('settingsAgentSet', input => settingsAgent.set(input as { on?: unknown; auto?: unknown }));
+  agentChannel('settingsAgentAsk', (words, pasted) => settingsAgent.ask(words, pasted));
+  agentChannel('settingsAgentStop', () => settingsAgent.stop(), false);
+  agentChannel('settingsAgentEdit', (id, values) => settingsAgent.edit(id, values));
+  agentChannel('settingsAgentDecide', (id, approved) => settingsAgent.decide(id, approved));
+  agentChannel('settingsAgentUndo', id => settingsAgent.undo(id));
   channel('viewing', async place => { notices.viewing(expectText(place, 256, true)); });
   channel('showThinking', async value => {
     if (typeof value !== 'boolean') throw new Error('Choose on or off.');
@@ -2993,14 +3055,19 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   });
   channel('phoneSettings', async value => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid phone settings.');
-    const input = value as { enabled?: unknown; tailnet?: unknown; fleetAccess?: unknown; approveResults?: unknown; chatSync?: unknown; port?: unknown };
-    const change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; chatSync?: boolean; port?: number } = {};
+    const input = value as { enabled?: unknown; tailnet?: unknown; fleetAccess?: unknown; approveResults?: unknown; approveSettings?: unknown; chatSync?: unknown; port?: unknown };
+    const change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; approveSettings?: boolean; chatSync?: boolean; port?: number } = {};
     if (input.enabled !== undefined) { if (typeof input.enabled !== 'boolean') throw new Error('Choose on or off.'); change.enabled = input.enabled; }
     if (input.fleetAccess !== undefined) { if (typeof input.fleetAccess !== 'boolean') throw new Error('Choose on or off.'); change.fleetAccess = input.fleetAccess; }
     if (input.approveResults !== undefined) {
       if (typeof input.approveResults !== 'boolean') throw new Error('Choose on or off.');
       if (input.approveResults) onPc();
       change.approveResults = input.approveResults;
+    }
+    if (input.approveSettings !== undefined) {
+      if (typeof input.approveSettings !== 'boolean') throw new Error('Choose on or off.');
+      if (input.approveSettings) onPc();
+      change.approveSettings = input.approveSettings;
     }
     if (input.chatSync !== undefined) {
       if (typeof input.chatSync !== 'boolean') throw new Error('Choose on or off.');
@@ -3598,9 +3665,10 @@ async function sendMessage(thread: Thread, input: unknown, value?: unknown, sour
     thread.updated = Date.now();
     thread.finished = false;
     thread.connectionId = connection.id;
-    const relay = source === 'desktop' && state.relay && thread.mode === 'chat' && options?.reviewRelay === true &&
-      options.fromQueue === undefined && options.uploadConfirmation === undefined && !attachments.length && !files.length
-      ? relayReviews.access(thread.id, (id, binding) => storage.key(id, binding)) : undefined;
+    const relay = source === 'desktop' && state.relay && thread.mode === 'chat' &&
+      // A question before each switch needs the owner at the window. The owner's own automatic order also covers a waiting message.
+      (state.relay.auto || options?.reviewRelay === true && options.fromQueue === undefined) && options?.uploadConfirmation === undefined && !attachments.length && !files.length
+      ? relayAccess(thread) : undefined;
     return await respond(thread, connection, undefined, emitStream, undefined, { relay });
   } finally { sending.delete(thread.id); }
 }
@@ -4150,6 +4218,9 @@ async function screenshots() {
           if (screen === 'resumed') reply.resumed = true;
           else markBudgetReached(reply, state.threads[0], state.connections[0]);
         }
+        // Off also drops the card of the screen before.
+        await settingsAgent.set({ on: false });
+        if (screen === 'settings-agent-high') state.connections.push({ id: 'fixture-openrouter', kind: 'openrouter', name: 'OpenRouter', url: presets.openrouter.url, model: 'qwen/qwen3-coder', keyMask: '••••' });
         nativeTheme.themeSource = theme === 'midnight' ? 'dark' : theme;
         window = makeWindow();
         try {

@@ -68,21 +68,30 @@ export function relaySystem(thread: Thread) {
   return defaultReplyStyle + (style ? '\n\nUse a ' + style + ' writing style.' : '');
 }
 
-export function chatCarry(thread: Thread, turns: readonly Message[], system: string, carry: RelayCarry, partial = '') {
+/** What a normal request leaves out too: failed replies, stopped ones without a word, and lines that only the window shows. */
+export const relaySkips = ({ displayOnly, status, role, text }: Pick<Message, 'displayOnly' | 'status' | 'role' | 'text'>) =>
+  Boolean(displayOnly) || status === 'error' || role === 'assistant' && status === 'cancelled' && !text;
+
+/**
+ * With `automatic`, the owner agreed beforehand that the next provider gets what choosing that model by hand would send:
+ * the chat's text and the saved personal instructions, memory and assistant. Files, tasks, projects, searches and
+ * anything that looks like a secret still stay out.
+ */
+export function chatCarry(thread: Thread, turns: readonly Message[], system: string, carry: RelayCarry, partial = '', automatic = false) {
   if (carry !== 'light' && carry !== 'balanced' && carry !== 'full') return;
   const expected = relaySystem(thread);
-  if (thread.mode !== 'chat' || thread.persona || thread.systemPrompt || thread.temporary || thread.archived || thread.projectId || thread.workspace ||
+  if (thread.mode !== 'chat' || !automatic && (thread.persona || thread.systemPrompt || system !== expected) || automatic && sensitive(system) || thread.temporary || thread.archived || thread.projectId || thread.workspace ||
       thread.steps?.length || thread.todos?.length || thread.plan || thread.workspaceId || thread.resume || thread.finished ||
       thread.summary || thread.instructions || thread.options?.webSearch ||
-      thread.id.startsWith('import-') || system !== expected || turns.length > 4000 || sensitive(partial)) return;
+      thread.id.startsWith('import-') || turns.length > 4000 || sensitive(partial)) return;
   const eligible: Message[] = [];
   let size = Buffer.byteLength(partial);
   for (const turn of turns) {
-    if (turn.displayOnly) continue;
+    if (turn.displayOnly || automatic && relaySkips(turn)) continue;
     if (turn.inherited || turn.attachments?.length || turn.photoBatch || turn.uploadReceipt || turn.photoSources ||
         turn.search || turn.toolCalls?.length || turn.toolId || turn.notice || turn.error ||
-        (turn.status !== undefined && turn.status !== 'done') ||
-        turn.role !== (eligible.length % 2 ? 'assistant' : 'user')) return;
+        (turn.status !== undefined && turn.status !== 'done' && !(automatic && turn.status === 'cancelled')) ||
+        !automatic && turn.role !== (eligible.length % 2 ? 'assistant' : 'user')) return;
     size += Buffer.byteLength(turn.text);
     if (size > transcriptBytes || !turn.text.trim() || sensitive(turn.text)) return;
     eligible.push(plain(turn.role === 'assistant' ? 'assistant' : 'user', turn.text));

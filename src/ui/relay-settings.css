@@ -3,3 +3,5 @@
 .relay-setting { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space-1); }
 .relay-setting button { justify-self:start; }
 .relay-settings .form-actions { display:flex; flex-wrap:wrap; gap:var(--space-2); }
+.relay-log { display:grid; gap:var(--space-2); margin:var(--space-2) 0 0; padding:0; list-style:none; max-height:240px; overflow:auto; }
+.relay-log li { display:grid; gap:var(--space-half); }

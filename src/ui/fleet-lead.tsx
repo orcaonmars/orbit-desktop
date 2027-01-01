@@ -933,8 +933,10 @@ export function FullAutonomySetting() {
   useEffect(() => warning ? () => toggle.current?.focus() : undefined, [warning]);
   useEffect(() => {
     let current = true;
-    window.orbit.fleetSnapshot().then(reply => { if (current && reply.ok) setOn(Boolean(reply.value.lead?.full)); }).catch(() => undefined);
-    return () => { current = false; };
+    const load = () => void window.orbit.fleetSnapshot().then(reply => { if (current && reply.ok) setOn(Boolean(reply.value.lead?.full)); }).catch(() => undefined);
+    load();
+    const stop = window.orbit.onSettingsAgent(load);
+    return () => { current = false; stop(); };
   }, []);
   async function set(value: boolean) {
     setBusy(true);
