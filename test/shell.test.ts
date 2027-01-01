@@ -93,6 +93,12 @@ it('removes secret-looking variables from the command environment', () => {
     .toEqual({ SystemDrive: 'C:', PSModulePath: 'C:\\m', NUMBER_OF_PROCESSORS: '8' });
 });
 
+it('passes on a proxy unless it holds a sign-in', () => {
+  const plain = { HTTP_PROXY: 'http://127.0.0.1:7890', HTTPS_PROXY: 'http://127.0.0.1:7890', NO_PROXY: 'localhost', RUSTUP_HOME: 'D:\\rustup' };
+  expect(commandEnvironment(plain)).toEqual(plain);
+  expect(commandEnvironment({ HTTPS_PROXY: 'http://user:word@proxy:8080', ALL_PROXY: 'socks5://a@b' })).toEqual({});
+});
+
 it('keeps the start and end of long output for the model', () => {
   const long = 'a'.repeat(10_000) + 'MIDDLE' + 'z'.repeat(10_000);
   const short = outputForModel(long, 1000);
@@ -174,3 +180,15 @@ it.runIf(process.platform === 'win32')('times out and caps output', async () => 
   expect(capped.truncated).toBe(true);
   expect(capped.output.length).toBe(200);
 }, 30_000);
+
+it.runIf(process.platform === 'win32')('tells a failed last step from text a program writes to its error output', async () => {
+  const cwd = await folder();
+  const run = (command: string) => runShellCommand(cwd, command, new AbortController().signal, () => undefined);
+  const warned = await run("node -e \"console.log('done');console.error('warning: one')\"");
+  expect(warned).toMatchObject({ state: 'completed', exitCode: 0 });
+  expect(warned.output.trim().split(/\r?\n/)).toEqual(['done', 'warning: one']);
+  expect(await run('no-such-program --version')).toMatchObject({ state: 'failed', exitCode: 1 });
+  expect(await run('Get-Item missing.txt')).toMatchObject({ state: 'failed', exitCode: 1 });
+  expect(await run("Get-Command no-such-program -ErrorAction SilentlyContinue; 'next'")).toMatchObject({ state: 'completed', exitCode: 0 });
+  expect(await run('node --version # a comment')).toMatchObject({ state: 'completed', exitCode: 0 });
+}, 60_000);

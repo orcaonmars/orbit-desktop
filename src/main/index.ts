@@ -874,8 +874,7 @@ async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeo
     step.commandState = result.state;
     if (result.exitCode !== undefined) step.exitCode = result.exitCode;
     const exit = result.exitCode === undefined ? '' : ' Exit code ' + result.exitCode + '.';
-    const capped = result.truncated ? '\n[Output capped at 64 KiB]' : '';
-    return 'Command ' + result.state + '.' + exit + '\n' + (outputForModel(result.output) || '(No output)') + capped + (sandbox.offline && result.state !== 'completed' ? '\n' + offlineHint : '');
+    return 'Command ' + result.state + '.' + exit + '\n' + (outputForModel(result.output, undefined, result.omitted) || '(No output)') + (sandbox.offline && result.state !== 'completed' ? '\n' + offlineHint : '');
   }
   if (step.name === 'run_command') {
     const review = reviewCommand(String(step.params.command));
