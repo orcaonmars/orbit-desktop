@@ -17,6 +17,12 @@ export function savedSpent(value: unknown): RelaySpent | undefined {
   if (typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && typeof usd === 'number' && Number.isFinite(usd) && usd >= 0) return { day, usd };
 }
 
+/** After a crash nobody knows what a reply that was running did cost. Its request counts as spent. */
+export function spentAtStart(value: unknown): RelaySpent | undefined {
+  const spent = savedSpent(value), held = (value as Partial<RelaySpent> | undefined)?.held;
+  return spent && typeof held === 'number' && Number.isFinite(held) && held > 0 ? { ...spent, usd: spent.usd + held } : spent;
+}
+
 /** What one reply cost. Orbit takes the provider's own number, then its price list, then the high count above. */
 export function replyUsd(usage: ReplyUsage | undefined, sentTokens: number, writtenBytes: number) {
   const reported = usage?.costUnknown ? undefined : usage?.credits ?? usage?.estimatedUsd;
@@ -28,11 +34,21 @@ export function replyUsd(usage: ReplyUsage | undefined, sentTokens: number, writ
 /** The day's amount for models Orbit switched to by itself. Two chats at once share it. */
 export class RelaySpend {
   #held = 0;
+  #open = 0;
   constructor(private read: () => RelaySpent | undefined, private write: (spent: RelaySpent) => void, private now = Date.now) {}
+
+  /**
+   * The day that counts now. The date can move back, on a flight west or when the clock is set right, and that must not
+   * start the amount again. Two places on Earth are never more than two dates apart, so a day further ahead came from a wrong clock.
+   */
+  get #day() {
+    const now = this.now(), today = localDay(now), saved = this.read()?.day;
+    return saved && saved > today && saved <= localDay(now + 2 * 86_400_000) ? saved : today;
+  }
 
   get today() {
     const saved = this.read();
-    return saved?.day === localDay(this.now()) ? saved.usd : 0;
+    return saved?.day === this.#day ? saved.usd : 0;
   }
 
   /** Room for at least the request itself. The reply isn't known yet, so the last one of a day can end over the amount. */
@@ -45,14 +61,18 @@ export class RelaySpend {
     if (!this.affords(dailyUsd, sentTokens)) return;
     const held = this.#request(sentTokens);
     this.#held += held;
+    this.#open++;
+    // Saved before the request goes out, so closing or crashing in the middle doesn't lose it.
+    this.#save(this.today);
     let open = true;
     return (usd: number) => {
       if (!open) return;
       open = false;
-      this.#held = Math.max(0, this.#held - held);
-      if (usd > 0) this.write({ day: localDay(this.now()), usd: this.today + usd });
+      this.#held = --this.#open ? Math.max(0, this.#held - held) : 0;
+      this.#save(this.today + Math.max(0, usd));
     };
   }
 
+  #save(usd: number) { this.write({ day: this.#day, usd, ...(this.#held > 0 ? { held: this.#held } : {}) }); }
   #request(sentTokens: number) { return Math.max(0, sentTokens) * unpriced.input / 1_000_000; }
 }

@@ -230,7 +230,7 @@ const relayReviews = new RelayReviews(review => {
   window.webContents.send('orbit:relayReview', review);
   return true;
 });
-const relaySpend = new RelaySpend(() => state.relaySpent, spent => { state.relaySpent = spent; });
+const relaySpend = new RelaySpend(() => state.relaySpent, spent => { state.relaySpent = spent; void persist().catch(() => undefined); });
 /** The way to the next provider for one message sent from the main window. */
 function relayAccess(thread: Thread): RelayAccess | undefined {
   const access = relayReviews.access(thread.id, (id, binding) => storage.key(id, binding));
