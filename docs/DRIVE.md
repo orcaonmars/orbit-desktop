@@ -153,6 +153,13 @@ These run without a model when exactly one visible control matches, and use the 
 
 Anything else, or a name that matches more than one control, goes to the planner.
 
+### Key combinations
+
+A step can press one key combination, such as Ctrl+B, Ctrl+Shift+T, Alt+Left or F5. Orbit can't know what it does in a program, so
+each one must be named in the request and waits for F8, also in Full auto. A model cannot choose an unsolicited shortcut. Say “press Ctrl+B” for one without a model. The five view shortcuts above stay instant.
+
+Drive never presses the Windows key, switches to another window, uses Ctrl with Alt, pastes the clipboard or presses F8 itself.
+
 ### Type a longer text
 
 Drive types up to 1,000 characters in one step, only words copied exactly from your request. Settings takes a request of up to 1,200

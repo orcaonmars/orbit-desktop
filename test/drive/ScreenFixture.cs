@@ -171,6 +171,13 @@ internal static partial class Drive {
             Check(view.Success && AppMinimum(view.Groups[1].Value) >= Run && view.Groups[2].Value == "next-tab");
         }
         Check(!ViewLine("yes view next-tab").Success && !ViewLine("count view next-tab\n").Success);
+        foreach (var c in Json.Deserialize<List<Dictionary<string, object>>>(File.ReadAllText(Path.Combine("test", "fixtures", "drive-chords.json")))) {
+            var line = ChordLine("auto keys " + (string)c["chord"]);
+            bool allowed = line.Success && Chord(line.Groups[2].Value) != null;
+            if (allowed != (bool)c["allow"]) throw new InvalidOperationException("Chord: " + c["chord"]);
+        }
+        Check(String.Join(",", Chord("Ctrl+Shift+T")) == "17,16,84" && String.Join(",", Chord("F12")) == "123" && String.Join(",", Chord("Alt+Left")) == "18,37");
+        Check(!ChordLine("yes keys Ctrl+B").Success && !ChordLine("auto keys Ctrl+B\n").Success);
         foreach (string bad in new [] { "", "yes", "approved", "f8" }) {
             bool rejected = false;
             try { AppMinimum(bad); } catch (InvalidOperationException) { rejected = true; }

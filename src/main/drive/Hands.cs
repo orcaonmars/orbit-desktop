@@ -284,6 +284,7 @@ internal static partial class Drive {
     }
     // A local reviewer can raise a view step to a countdown, so all three levels are valid here too.
     internal static Match ViewLine(string line) { return Regex.Match(line, @"^(ask|count|auto) view ([a-z-]{1,20})\z"); }
+    internal static Match ChordLine(string line) { return Regex.Match(line, @"^(ask|count|auto) keys ([A-Za-z0-9+]{1,24})\z"); }
     internal static string StepLine(Request request) {
         return (request.Minimum == "run" ? "auto " : request.Minimum == "count" ? "count " : "ask ") + request.Text;
     }
@@ -295,6 +296,15 @@ internal static partial class Drive {
         Require(!semanticOnly && !preview && !guideOnly && snapshot != null && !paused && line.Length <= 1110);
         var view = ViewLine(line);
         if (view.Success) { ExecuteView(fullMode ? Key : AppMinimum(view.Groups[1].Value), view.Groups[2].Value); return; }
+        var chord = ChordLine(line);
+        if (chord.Success) {
+            var keys = Chord(chord.Groups[2].Value);
+            Require(keys != null);
+            AppMinimum(chord.Groups[1].Value);
+            // F8 whatever the other side asked for.
+            PressKeys(Key, keys, chord.Groups[2].Value.Replace("+", " + "));
+            return;
+        }
         var m = Regex.Match(line, @"^(ask|count|auto) (click|type|press|scroll|wait) ([1-9]\d{0,3})(?: (.+))?\z");
         Require(m.Success);
         int asked = AppMinimum(m.Groups[1].Value);
@@ -336,10 +346,12 @@ internal static partial class Drive {
         SendResult(true, reviewMs, Clock.ElapsedMilliseconds - actionAt);
     }
     static void ExecuteView(int asked, string name) {
-        var keys = ViewKeys(name, exe);
+        PressKeys(asked, ViewKeys(name, exe), name.Replace('-', ' '));
+    }
+    static void PressKeys(int asked, ushort[] keys, string name) {
         if (Fingerprint(Inspect()) != snapshot) { Changed(); return; }
         long began = Clock.ElapsedMilliseconds;
-        Consent(asked, name.Replace('-', ' '));
+        Consent(asked, name);
         long action = Clock.ElapsedMilliseconds;
         if (asked != Run && Fingerprint(Inspect()) != snapshot) { Changed(); return; }
         PressView(keys);

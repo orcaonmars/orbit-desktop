@@ -12,7 +12,7 @@ import { review, reviewSemantic } from './gate';
 import { decisionFloor, stricterLevel } from './decision-review';
 import { guideTargets, planGuide } from './guide';
 import { fastAction } from './fast';
-import { checkGoal, describe, driveLimits, plan, planSteps, type Action, type KeyReader, type Step } from './planner';
+import { checkRequest, describe, driveLimits, plan, planSteps, type Action, type KeyReader, type Step } from './planner';
 import { consequence } from './consequence';
 import { DriveLog, type DriveRecord } from './log';
 import { DriveTimer } from './timing';
@@ -28,7 +28,7 @@ function validate(raw: unknown, goalLimit = 240): DriveRequest {
         && (speakGuide === undefined || (mode === 'guide' && typeof speakGuide === 'boolean'))
         && (listen === undefined || (mode !== 'dry' && mode !== 'guide' && typeof listen === 'boolean'))
         && (useNotes === undefined || (mode !== 'semantic' && typeof useNotes === 'boolean')))
-      return { mode, goal: checkGoal(goal, goalLimit), vision, speakGuide, useNotes, listen, ...(fullAuto && { fullAuto }) };
+      return { mode, goal: checkRequest(goal, goalLimit), vision, speakGuide, useNotes, listen, ...(fullAuto && { fullAuto }) };
   }
   throw new Error('Choose a Drive mode and a short request.');
 }

@@ -57,7 +57,7 @@ export interface DriveDraft { name: string; goal: string }
 
 /** One thing Orbit did in an app. Names a control, never what was typed. */
 export interface DriveAction {
-  op: 'click' | 'type' | 'press' | 'scroll' | 'wait' | 'view';
+  op: 'click' | 'type' | 'press' | 'scroll' | 'wait' | 'view' | 'keys';
   target: string;
   detail?: string;
   failed?: true;
