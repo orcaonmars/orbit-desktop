@@ -55,8 +55,9 @@ export interface DeskHost {
   canStartLead?(): boolean;
   canSteerLead?(): boolean;
   canUpdateLead?(): boolean;
+  canLookLead?(): boolean;
   leadProjects?(folders: BridgeFolder[]): Promise<LeadPhoneOffer>;
-  startLead?(input: { goal: string; choice: string; capUsd: number; clear?: string }, grant: FleetFolderGrant, label: (path: string) => string | undefined): Promise<{ run: string }>;
+  startLead?(input: { goal: string; choice: string; capUsd: number; clear?: string; picture?: Buffer }, grant: FleetFolderGrant, label: (path: string) => string | undefined): Promise<{ run: string }>;
   reviewLead?(run: string, label: (path: string) => string | undefined, allowed: () => boolean): Promise<LeadPhoneReview | { applied: true }>;
   actOnLead?(input: Omit<Extract<Request, { type: 'fleet.lead.act' }>, 'id' | 'type'>, label: (path: string) => string | undefined, allowed?: () => boolean): Promise<void>;
 }
@@ -586,7 +587,7 @@ export class DeskBridge {
     switch (request.type) {
       case 'hello':
         if (request.protocol !== protocolVersion) throw new ProtocolError('unsupported', 'Update Orbit on this phone or PC so both speak the same version.');
-        return { protocol: protocolVersion, fleetReadPage: true, ...(host.chats ? { chatSync: true } : {}), ...(host.decideFleet ? { fleetDecide: true } : {}), ...(host.hasLead?.() ? { fleetLead: true, fleetLeadPicks: true } : {}), ...(host.canStartLead?.() ? { fleetLeadStart: true } : {}), ...(host.canSteerLead?.() ? { fleetLeadSteer: true } : {}), ...(host.canUpdateLead?.() ? { fleetLeadUpdate: true } : {}), ...(this.#files ? { fileReview: true } : {}),
+        return { protocol: protocolVersion, fleetReadPage: true, ...(host.chats ? { chatSync: true } : {}), ...(host.decideFleet ? { fleetDecide: true } : {}), ...(host.hasLead?.() ? { fleetLead: true, fleetLeadPicks: true } : {}), ...(host.canStartLead?.() ? { fleetLeadStart: true } : {}), ...(host.canSteerLead?.() ? { fleetLeadSteer: true } : {}), ...(host.canUpdateLead?.() ? { fleetLeadUpdate: true } : {}), ...(host.canLookLead?.() ? { fleetLeadPicture: true } : {}), ...(this.#files ? { fileReview: true } : {}),
           ...(this.#fixtureTimeline && this.leadTimelineScope(session, this.#fixtureTimeline.source) ? { fleetLeadTimeline: true } : {}),
           desk: { name: host.name(), version: host.version() }, device: { id: session.device!.id, name: session.device!.name }, folders: this.folders() };
       case 'ping': return host.inUse?.() ? { inUse: true } : {};
@@ -672,7 +673,7 @@ export class DeskBridge {
       case 'fleet.lead.start': {
         if (!host.startLead) throw new ProtocolError('unsupported', 'Update Orbit on the PC to start a goal from your phone.');
         const grant = this.grant(session, request.folder, request.folderName);
-        return host.startLead({ goal: request.goal, choice: request.choice, capUsd: request.capUsd, ...(request.clear === undefined ? {} : { clear: request.clear }) }, grant, path => this.leadFolder(path));
+        return host.startLead({ goal: request.goal, choice: request.choice, capUsd: request.capUsd, ...(request.clear === undefined ? {} : { clear: request.clear }), ...(request.picture ? { picture: request.picture } : {}) }, grant, path => this.leadFolder(path));
       }
       case 'fleet.lead.get':
         if (!host.leadRun) throw new ProtocolError('unsupported', 'Update Orbit on the PC to use the Fleet lead.');

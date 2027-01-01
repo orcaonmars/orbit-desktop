@@ -348,6 +348,7 @@ it('lists every project of a goal, and offers only what can be done now', async 
 });
 
 it('shows what the models hear about the other projects before the plan is approved', () => {
+  expect(render(run({ shot: 'The <b>total</b> shows NaN' }))).toContain('The &lt;b&gt;total&lt;/b&gt; shows NaN');
   const html = render(run({ about: ['This run changes only project 2, kiosk.', 'Project 1, <api>: not finished'] }));
   expect(html).toMatch(/The models are also told:.*project 2, kiosk\..*&lt;api&gt;: not finished.*Approve and start/s);
   expect(render(run())).not.toContain('The models are also told');

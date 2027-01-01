@@ -120,7 +120,7 @@ export type Request =
   | { id: number; type: 'fleet.lead.get'; picks?: true }
   | { id: number; type: 'fleet.lead.review'; run: string }
   | { id: number; type: 'fleet.lead.projects' }
-  | { id: number; type: 'fleet.lead.start'; folder: string; folderName: string; goal: string; choice: string; capUsd: number; clear?: string }
+  | { id: number; type: 'fleet.lead.start'; folder: string; folderName: string; goal: string; choice: string; capUsd: number; clear?: string; picture?: Buffer }
   | { id: number; type: 'fleet.lead.act'; run: string; action: 'approve' | 'decline' | 'stop' | 'continue' | 'assign' | 'raise' | 'apply' | 'send-back' | 'steer' | 'retry' | 'update'; review?: string; file?: string; line?: number; output?: true; revision?: string; note?: string; picks?: true; task?: number; model?: number | null; raise?: { addMicros: number; runCapMicros?: number } }
   | ({ id: number; type: 'fleet.start'; readPage?: string } & FleetText)
   | ({ id: number; type: 'fleet.startCappedText'; spendCapUsd: number } & FleetText)
@@ -138,6 +138,14 @@ export const fleetQuestionLimit = 1000;
 
 export class ProtocolError extends Error {
   constructor(readonly code: 'bad-request' | 'not-found' | 'denied' | 'busy' | 'rate-limited' | 'unsupported' | 'fleet-disabled' | 'failed', message: string) { super(message); }
+}
+
+/** The largest screenshot a phone can send, before it is written as text. */
+export const pictureLimit = 2_500_000;
+function picture(value: unknown) {
+  // Two thirds of a message at most, so the rest of the request always fits.
+  if (typeof value !== 'string' || !value || value.length > Math.ceil(pictureLimit / 3) * 4 || value.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) throw new ProtocolError('bad-request', 'The screenshot is missing or too large.');
+  return Buffer.from(value, 'base64');
 }
 
 function text(value: unknown, limit: number, name: string, blank = false) {
@@ -227,11 +235,11 @@ export function parseRequest(raw: Buffer, fixtureLeadTimeline = false): Request 
       if (Object.keys(input).some(key => key !== 'id' && key !== 'type')) throw new ProtocolError('bad-request', 'Check one request.');
       return { ...base, type: input.type };
     case 'fleet.lead.start':
-      if (Object.keys(input).some(key => !['id', 'type', 'folder', 'folderName', 'goal', 'choice', 'capUsd', 'clear'].includes(key))) throw new ProtocolError('bad-request', 'Choose a shared project without extra permissions.');
+      if (Object.keys(input).some(key => !['id', 'type', 'folder', 'folderName', 'goal', 'choice', 'capUsd', 'clear', 'picture'].includes(key))) throw new ProtocolError('bad-request', 'Choose a shared project without extra permissions.');
       return { ...base, type: input.type, folder: id(input.folder, 'folder'), folderName: text(input.folderName, 80, 'folder name'),
         // Line breaks and double spaces are taken out later, so there is some room here.
         goal: text(input.goal, 4000, 'goal'), choice: id(input.choice, 'model choice'), capUsd: requiredSpendCap(input.capUsd),
-        ...(input.clear === undefined ? {} : { clear: id(input.clear, 'last run') }) };
+        ...(input.clear === undefined ? {} : { clear: id(input.clear, 'last run') }), ...(input.picture === undefined ? {} : { picture: picture(input.picture) }) };
     case 'fleet.lead.act': {
       const { action } = input;
       const only = (...names: string[]) => { if (Object.keys(input).some(key => !['id', 'type', 'run', 'action', ...names].includes(key))) throw new ProtocolError('bad-request', 'Choose one action for this run.'); };

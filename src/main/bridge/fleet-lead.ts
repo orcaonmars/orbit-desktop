@@ -7,7 +7,7 @@ import type { LeadStarter } from './lead-start';
 export type LeadPhoneAction = 'approve' | 'decline' | 'stop' | 'continue' | 'assign' | 'raise' | 'apply' | 'send-back' | 'steer' | 'retry' | 'update';
 
 /** What a phone may ask of the lead. There is no Full autonomy switch here, by design. */
-export interface LeadBridge extends Partial<Pick<LeadStarter, 'closing' | 'startShared'>> {
+export interface LeadBridge extends Partial<Pick<LeadStarter, 'closing' | 'startShared' | 'looks'>> {
   status(): LeadStatus;
   approve(revision: string): Promise<void>;
   decline(revision: string, note?: string): Promise<void>;
@@ -102,6 +102,8 @@ export interface LeadPhoneView {
   branch?: string;
   /** The owner's guidance so far, oldest first. Without `task` it is for all unfinished tasks. An older phone ignores it. */
   notes?: { text: string; task?: number }[];
+  /** What a model saw in the screenshot this goal came with. It is part of what the plan was made from. */
+  shot?: string;
   /** The run ended with unfinished tasks, and `retry` goes on with them. */
   canRetry?: true;
   /** Files the owner's branch changed too, so the result can't be applied until `update` redid them. Only for a phone that may review. */
@@ -159,6 +161,7 @@ export function leadPhoneView(run: LeadRunView, folder: string, picks = false, r
           ...(task.raise === undefined ? {} : { raise: task.raise }), ...(task.capped ? { capped: { spentMicros: task.capped.spentMicros, capMicros: task.capped.capMicros, ...(task.capped.raise ? { raise: task.capped.raise } : {}) } } : {}), ...(estimate ? { estimateUsd: [estimate[0] / 1_000_000, estimate[1] / 1_000_000] as [number, number] } : {}) } : {}) };
     }),
     // Part of what the plan was made from, so an approval covers it.
+    ...(run.shot ? { shot: show(run.shot, 1500) } : {}),
     ...(run.notes ? { notes: run.notes.map(({ text, task }) => ({ text: show(text, 500), ...(task ? { task } : {}) })) } : {}),
     log: [],
   };

@@ -190,6 +190,8 @@ export interface LeadRunView {
   notes?: LeadNote[];
   /** Files the owner's branch changed too, up to 50, found by the last review. The finished work can't be applied until a worker redid them. */
   clash?: string[];
+  /** What a model saw in the screenshot this goal came with. Every model of the run is told this, and none gets the picture. */
+  shot?: string;
   /** The run ended with parts that failed, were skipped or were never planned, and can go on from the work it has. */
   canRetry?: true;
   branch?: string;
@@ -340,7 +342,7 @@ export const maxLeadRate = 10_000;
 export const validRate = (rate?: LeadPrice) => Boolean(rate && [rate.input, rate.output].every(item => Number.isFinite(item) && item >= 0 && item <= maxLeadRate));
 
 export const leadLimits = { turns: 20, minutes: 30, parallel: 3, log: 300, note: 1000, reviewMs: 5 * 60_000, models: 6, picks: 20, why: 160, capAsk: 0.85,
-  served: 5, tasks: 12, racers: 3, fixes: 2, findings: 5, attempts: 20, sendBack: 1000, comment: 500, steer: 500, steerAll: 3000, scores: 60, scoreFrom: 3, done: 3, doneLength: 200, checks: 8, checkMs: 20 * 60_000, checkOutput: 4000, pullTitle: 256, pullBody: 20_000, projects: 4, part: 500 } as const;
+  served: 5, tasks: 12, racers: 3, fixes: 2, findings: 5, attempts: 20, sendBack: 1000, comment: 500, steer: 500, steerAll: 3000, scores: 60, scoreFrom: 3, done: 3, doneLength: 200, checks: 8, checkMs: 20 * 60_000, checkOutput: 4000, pullTitle: 256, pullBody: 20_000, projects: 4, part: 500, shot: 1500 } as const;
 
 export const leadActive = (phase: LeadPhase) => phase === 'planning' || phase === 'plan-review' || phase === 'running' || phase === 'interrupted';
 

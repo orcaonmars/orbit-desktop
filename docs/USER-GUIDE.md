@@ -286,6 +286,14 @@ This is off by default. On the PC, open **Phone**, then **Network and task acces
 
 A paired phone can then read every change in a finished run, send work back with a note, or approve it. Approving applies the result to your project's current branch on the PC without another prompt there. It works only if your checks pass, or the project has none, and only when the phone could show the whole change. Orbit never pushes, and the run's decision log shows what came from the phone.
 
+### Start from a screenshot
+
+Share a screenshot of a bug with Orbit on your phone and choose **Fix on my PC**. The phone shows which project, models and cap are used, and which one model gets the picture. It needs a project in which you started a goal on the PC before, with at least one model that reads pictures.
+
+Orbit on the PC makes a smaller copy without location or other hidden details. That one model describes what it shows, which counts toward the cap. The lead, the workers and the reviewers get only this description, never the picture. If that model can't be reached, the run stops, and the picture isn't sent to another one. Orbit deletes its copy as soon as the description is saved, or when you clear the run.
+
+The plan shows the description, on the PC and on the phone. Check that it names the right problem before you approve. Crop out anything private before you share the picture.
+
 ### When your branch changed the same files
 
 You can keep working while a run is going. When you apply its result, Orbit adds it on top of your newer commits. If you both changed the same file, Orbit never mixes the two versions by itself. It lists the files and offers **Redo these on my version**: your version stays, and a worker makes its change again on top of it. Everything else that was finished comes along as it is. The new work is reviewed like any other and counts toward the same cap. Your branch changes only when you apply the new result.

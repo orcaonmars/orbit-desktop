@@ -66,7 +66,7 @@ async function boot(work: Work, ask: Ask, provider: 'lmstudio' | 'openai' = 'lms
   const approve = vi.fn();
   // Nothing here asks a program that happens to run on this PC.
   const known = leadFacts(async () => { throw new Error('offline'); });
-  const engine = new LeadEngine({ fleet, directory: data, approve, facts: async use => facts?.(use) ?? known(use), free: async () => free, ...(checks ? { checks } : {}), ...(elsewhere ? { elsewhere } : {}), changed: () => {}, now: () => now(),
+  const engine = new LeadEngine({ fleet, directory: data, approve, facts: async use => facts?.(use) ?? known(use), free: async () => free, picture: bytes => { if (String(bytes) === 'broken') throw new Error('Orbit can’t read this screenshot.'); return Buffer.from('small ' + bytes); }, ...(checks ? { checks } : {}), ...(elsewhere ? { elsewhere } : {}), changed: () => {}, now: () => now(),
     ask: async (use, messages) => { (isWhole(messages) ? wholes : asked).push(messages); return (isWhole(messages) ? whole : ask)(messages, use); } });
   await engine.load();
   fleet.start(5);
@@ -3707,4 +3707,85 @@ it('has nothing to redo once the owner’s branch no longer changes the same fil
   await expect(env.engine.update('owner')).rejects.toThrow(/no longer changes the same files/);
   expect(await env.engine.review()).toMatchObject({ files: [{ path: 'src/notes.md' }, { path: 'test/notes.md' }] });
   expect(env.run()).not.toHaveProperty('clash');
+}, 60_000);
+
+const isLook = (messages: LeadMessage[]) => messages[0].content.startsWith('You look at one screenshot');
+const shots = async () => (await readdir(data)).filter(name => name.startsWith('fleet-lead-shot-'));
+async function sendShot(env: Env, patch: Partial<LeadStartInput> = {}, cleared?: string, picture = 'shot') {
+  const { id: workspaceId, directory: path } = await Workspace.open(root);
+  return env.engine.startShared(input(patch), { path, workspaceId, current: () => true }, cleared, Buffer.from(picture));
+}
+const seeing = { provider: 'openai', model: 'gpt-5-mini' } as const, blind = { provider: 'openai', model: 'o3-mini', rate: { input: 1, output: 4 } } as const;
+const shotPlan = plan({ name: 'Show the right total', folder: 'src', model: 1 });
+
+it('has one model describe a screenshot, and gives every other request only the words', async () => {
+  const goals: string[] = [], readers: string[] = [];
+  const env = await boot(async request => { goals.push(request.task.goal); await write(request, 'new.md', 'fixed\n'); }, (messages, use) => {
+    if (isLook(messages)) { readers.push(use.model); return { text: 'The total shows\n“NaN” under the receipt.', costMicros: 700 }; }
+    return { text: isPlan(messages) ? shotPlan : accept, costMicros: 0 };
+  }, 'openai');
+  await sendShot(env, { ...blind, models: [blind, seeing] });
+  await phase(env, 'plan-review');
+  // The lead's own model can't read pictures, so the first one on the list that can gets it.
+  expect(readers).toEqual(['gpt-5-mini']);
+  expect(env.run()).toMatchObject({ shot: 'The total shows “NaN” under the receipt.', spentMicros: 700, full: false });
+  expect(env.run().log[0].detail).toContain('gpt-5-mini');
+  expect(await shots()).toEqual([]);
+  await env.engine.decline(env.run().revision, 'phone', 'Smaller');
+  await phase(env, 'plan-review');
+  await env.engine.approve(env.run().revision, 'phone');
+  await phase(env, 'ready');
+  expect(env.asked.filter(isLook)).toHaveLength(1);
+  expect(env.asked.filter(messages => messages.some(item => item.picture)).map(messages => String(messages[1].picture))).toEqual(['small shot']);
+  for (const text of [...goals, ...env.asked.filter(messages => isPlan(messages) || isReview(messages)).map(messages => messages[1].content)]) expect(text).toContain('“NaN”');
+}, 60_000);
+
+it('never sends a screenshot to another model after a failure, and looks again on another try', async () => {
+  let down = true;
+  const readers: string[] = [], other = { provider: 'openai', model: 'gpt-5' } as const;
+  const env = await boot(async () => undefined, (messages, use) => {
+    if (!isLook(messages)) return { text: shotPlan, costMicros: 0 };
+    readers.push(use.model);
+    if (down) throw Object.assign(new Error('Too busy.', { cause: new HttpStatusError('Too busy.', 503) }), { costMicros: 0 });
+    return { text: 'A wrong total.', costMicros: 0 };
+  }, 'openai');
+  await sendShot(env, { ...seeing, models: [seeing, other] });
+  await phase(env, 'failed');
+  expect(readers).toEqual(['gpt-5-mini']);
+  expect(await shots()).toHaveLength(1);
+  down = false;
+  await env.engine.retry(undefined, 'phone');
+  await phase(env, 'plan-review');
+  expect(readers).toEqual(['gpt-5-mini', 'gpt-5-mini']);
+  expect(env.run().shot).toBe('A wrong total.');
+  expect(await shots()).toEqual([]);
+}, 60_000);
+
+it('refuses a screenshot no model can read before anything is replaced', async () => {
+  const env = await boot(async () => undefined, () => ({ text: apart, costMicros: 0 }), 'openai');
+  await expect(sendShot(env, blind)).rejects.toThrow(/can read a screenshot/);
+  await expect(sendShot(env, seeing, undefined, 'broken')).rejects.toThrow(/can’t read this screenshot/);
+  expect(env.asked).toHaveLength(0);
+  expect(env.engine.status().run).toBeUndefined();
+  expect(await shots()).toEqual([]);
+});
+
+it('keeps a screenshot over a restart only while a run still has to look at it', async () => {
+  const env = await boot(async () => undefined, () => new Promise<LeadReply>(() => undefined));
+  await sendShot(env, { model: 'qwen3-vl-8b' });
+  await until(() => env.asked.length);
+  const saved = await readFile(join(data, 'fleet-lead.json'), 'utf8'), [name] = await shots();
+  expect(saved).not.toContain('small shot');
+  await writeFile(join(data, 'fleet-lead-shot-00000000-0000-4000-8000-000000000000.jpg'), 'left over');
+  open.splice(open.indexOf(env), 1);
+  void env.engine.stop('owner');
+  env.fleet.dispose();
+  await writeFile(join(data, 'fleet-lead.json'), saved);
+  const next = await boot(async () => undefined, messages => ({ text: isLook(messages) ? 'A wrong total.' : apart }));
+  expect(await shots()).toEqual([name]);
+  expect(next.run()).toMatchObject({ phase: 'stopped', canRetry: true });
+  await next.engine.retry(undefined, 'owner');
+  await phase(next, 'plan-review');
+  expect(next.run().shot).toBe('A wrong total.');
+  expect(await shots()).toEqual([]);
 }, 60_000);
