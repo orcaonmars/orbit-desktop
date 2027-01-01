@@ -2,6 +2,7 @@ import { phoneJson, phoneText } from './privacy';
 import { SettingsRefusal, type SettingsBridge } from './settings';
 import { FileReviews, shareableName, type ReviewFiles } from './files';
 import type { ChatBridge } from './chats';
+import type { ModelBridge } from './models';
 import type { FleetFolderGrant } from '../fleet/service';
 import type { LeadCoordinator } from '../fleet/lead-coordinator';
 import { projectLeadTimeline } from '../fleet/lead-projection';
@@ -17,7 +18,7 @@ import type { LeadPhoneReview, LeadPhoneView } from './fleet-lead';
 import type { LeadPhoneOffer } from './lead-start';
 import type { FleetAction, FleetStartInput, FleetTaskView, SharedFleetStart } from './protocol';
 import { defaultPort, encodeQr, pairingProofInput, parseRequest, prologue, protocolVersion, ProtocolError,
-  type FolderView, type Request, type TaskEvent, type TaskSnapshot, type TaskSummary } from './protocol';
+  type FolderView, type PcModelEvent, type Request, type TaskEvent, type TaskSnapshot, type TaskSummary } from './protocol';
 
 export interface BridgeFolder { id: string; name: string; path: string; workspaceId?: string }
 export interface BridgeDevice { id: string; name: string; key: string; added: number; lastSeen?: number }
@@ -27,9 +28,11 @@ export interface BridgeConfig { enabled: boolean; port: number; tailnet: boolean
   /** Lets paired phones answer what the settings agent proposes. Off unless the owner turns it on. */
   approveSettings: boolean;
   /** Lets paired phones read and add to the chats the owner chose. Off unless the owner turns it on. */
-  chatSync: boolean; folders: BridgeFolder[]; devices: BridgeDevice[] }
+  chatSync: boolean;
+  /** Lets paired phones chat with the models in LM Studio and Ollama on this PC. Off unless the owner turns it on. */
+  models: boolean; folders: BridgeFolder[]; devices: BridgeDevice[] }
 
-export const defaultBridgeConfig = (): BridgeConfig => ({ enabled: false, port: defaultPort, tailnet: false, fleetAccess: false, approveResults: false, approveSettings: false, chatSync: false, folders: [], devices: [] });
+export const defaultBridgeConfig = (): BridgeConfig => ({ enabled: false, port: defaultPort, tailnet: false, fleetAccess: false, approveResults: false, approveSettings: false, chatSync: false, models: false, folders: [], devices: [] });
 
 /** What the desktop app offers the phone. Every call must enforce the folder allowlist and the approval gate. */
 export interface DeskHost {
@@ -52,6 +55,7 @@ export interface DeskHost {
   steerFleet(task: string, text: string): void;
   answerFleet(task: string, text: string, revision?: string): void;
   chats?: ChatBridge;
+  models?: ModelBridge;
   settings?: SettingsBridge;
   hasLead?(): boolean;
   /** `label` names a project folder only while it is shared for Fleet. */
@@ -66,7 +70,7 @@ export interface DeskHost {
 export type BridgeLog = (entry: { event: string; device?: string; reach?: string; reason?: string }) => void;
 
 export interface BridgeStatus {
-  enabled: boolean; listening: boolean; port: number; tailnet: boolean; fleetAccess: boolean; approveResults: boolean; approveSettings: boolean; chatSync: boolean; hosts: string[];
+  enabled: boolean; listening: boolean; port: number; tailnet: boolean; fleetAccess: boolean; approveResults: boolean; approveSettings: boolean; chatSync: boolean; models: boolean; hosts: string[];
   folders: BridgeFolder[]; devices: (Omit<BridgeDevice, 'key'> & { connected: boolean; fingerprint: string })[];
   offer?: { qr: string; expires: number; fingerprint: string }; error?: string;
 }
@@ -93,11 +97,15 @@ type FixtureLeadTimeline = Readonly<{
 }>;
 const unavailableLeadTimeline = Object.freeze({ version: 1, timeline: Object.freeze({ state: 'unavailable' as const }) });
 
+const modelsOff = 'Turn on chatting with this PC’s models on the Phone page on the PC.';
+
 type OrdinaryRequest = Exclude<Request, { type: 'fleet.lead.timeline' }>;
 
 const limits = {
   handshakeMs: 10_000, idleMs: 90_000, sessions: 16, unauthenticatedPerAddress: 4,
   offerMs: 5 * 60_000, offerAttempts: 5, journal: 1000, journalTasks: 50, writeBuffer: 8 * 1024 * 1024, chatWaitMs: 250,
+  // LM Studio and Ollama share one graphics card, so more replies at once only make each of them slower.
+  modelRuns: 4,
 };
 
 interface Offer { id: string; code: string; expires: number; attempts: number }
@@ -117,6 +125,8 @@ class Session {
   authenticated = false;
   /** The chat list this phone last got, once it asked to follow chats. */
   chats: string | undefined;
+  /** The one reply a model on this PC is writing for this phone. */
+  model: { run: string; stop: AbortController } | undefined;
   confirming = false;
   lastRequest = -1;
   timer: NodeJS.Timeout | undefined;
@@ -168,7 +178,7 @@ export class DeskBridge {
     const offer = this.#offer && this.#offer.expires > this.now() ? this.#offer : undefined;
     return {
       enabled: this.#config.enabled, listening: Boolean(this.#server?.listening), port: this.port ?? this.#config.port,
-      tailnet: this.#config.tailnet, fleetAccess: this.#config.fleetAccess, approveResults: this.#config.approveResults, approveSettings: this.#config.approveSettings, chatSync: this.#config.chatSync, hosts: this.hosts(), folders: structuredClone(this.#config.folders),
+      tailnet: this.#config.tailnet, fleetAccess: this.#config.fleetAccess, approveResults: this.#config.approveResults, approveSettings: this.#config.approveSettings, chatSync: this.#config.chatSync, models: this.#config.models, hosts: this.hosts(), folders: structuredClone(this.#config.folders),
       devices: this.#config.devices.map(({ key, ...device }) => ({ ...device, connected: connected.has(device.id), fingerprint: fingerprint(Buffer.from(key, 'base64url')) })),
       ...(offer ? { offer: { qr: this.qr(offer), expires: offer.expires, fingerprint: fingerprint(this.options.identity.publicKey) } } : {}),
       ...(this.#error ? { error: this.#error } : {}),
@@ -203,12 +213,17 @@ export class DeskBridge {
     return write;
   }
 
-  async update(change: Partial<Pick<BridgeConfig, 'enabled' | 'tailnet' | 'fleetAccess' | 'approveResults' | 'approveSettings' | 'chatSync' | 'port'>>) {
+  async update(change: Partial<Pick<BridgeConfig, 'enabled' | 'tailnet' | 'fleetAccess' | 'approveResults' | 'approveSettings' | 'chatSync' | 'models' | 'port'>>) {
     if (change.port !== undefined && (!Number.isInteger(change.port) || change.port < 1024 || change.port > 65535)) throw new Error('Choose a port from 1024 to 65535.');
     const restart = (change.port !== undefined && change.port !== this.#config.port) || (change.enabled !== undefined && change.enabled !== this.#config.enabled);
     if (change.fleetAccess !== undefined && change.fleetAccess !== this.#config.fleetAccess) this.#fleetEpoch++;
     Object.assign(this.#config, change);
     if (change.chatSync === false) this.stopChats();
+    if (change.models === false) for (const session of this.#sessions) {
+      const run = session.model?.run;
+      this.stopModel(session);
+      if (run) this.tellModel(session, run, { error: modelsOff });
+    }
     if (change.tailnet === false) for (const session of this.#sessions) if (reachOf(session.address) === 'tailnet') session.socket.destroy();
     if (restart) await this.close();
     await this.persist();
@@ -371,6 +386,7 @@ export class DeskBridge {
     socket.on('close', () => {
       clearTimeout(session.timer);
       this.#files?.clear(session);
+      this.stopModel(session);
       this.#sessions.delete(session);
       if (session.authenticated) { this.log({ event: 'disconnected', device: session.device?.id }); this.changed(); }
     });
@@ -536,6 +552,45 @@ export class DeskBridge {
     return chats;
   }
 
+  private models() {
+    const { models } = this.options.host;
+    if (!models) throw new ProtocolError('unsupported', 'Update Orbit on the PC to chat with its models.');
+    return models;
+  }
+
+  private stopModel(session: Session) {
+    session.model?.stop.abort();
+    session.model = undefined;
+  }
+
+  /**
+   * Not filtered like task events: these are the model's words about the phone's own text. The model can't read
+   * anything on this PC, and hiding key-like words would damage the code it writes.
+   */
+  private tellModel(session: Session, run: string, event: PcModelEvent) {
+    this.write(session, Buffer.from(JSON.stringify({ type: 'event', event: 'model', run, ...event }), 'utf8'));
+  }
+
+  private async startModel(session: Session, { run, server, model, system, messages }: Extract<Request, { type: 'models.chat' }>) {
+    const models = this.models();
+    if (session.model) throw new ProtocolError('busy', 'The PC is still writing your last reply.');
+    if ([...this.#sessions].filter(other => other.model).length >= limits.modelRuns) throw new ProtocolError('busy', 'The models on the PC are busy. Try again in a moment.');
+    // Claimed before the first wait, so two requests at once can't both start.
+    const current = session.model = { run, stop: new AbortController() };
+    const { signal } = current.stop;
+    const free = () => { if (session.model === current) session.model = undefined; };
+    let write: Awaited<ReturnType<ModelBridge['open']>>;
+    try { write = await models.open({ server, model, messages, ...(system === undefined ? {} : { system }) }); }
+    catch (error) { free(); throw error; }
+    // The phone gets the answer to its request first, then the words.
+    setImmediate(() => void (signal.aborted ? Promise.resolve() : write(signal, event => {
+      if (signal.aborted) return;
+      if ('done' in event || 'error' in event) free();
+      this.tellModel(session, run, event);
+    })).finally(free));
+    return {};
+  }
+
   private folders(): FolderView[] {
     return this.#config.folders.map(folder => ({ id: folder.id, name: folder.name,
       ...(this.sharedForFleet(folder) ? { fleet: true as const } : {}),
@@ -588,10 +643,11 @@ export class DeskBridge {
     if (request.type.startsWith('chats.') && request.type !== 'chats.unfollow' && !this.#config.chatSync) {
       throw new ProtocolError('denied', 'Turn on chat sync on the Phone page on the PC.');
     }
+    if (request.type.startsWith('models.') && request.type !== 'models.stop' && !this.#config.models) throw new ProtocolError('denied', modelsOff);
     switch (request.type) {
       case 'hello':
         if (request.protocol !== protocolVersion) throw new ProtocolError('unsupported', 'Update Orbit on this phone or PC so both speak the same version.');
-        return { protocol: protocolVersion, fleetReadPage: true, ...(host.chats ? { chatSync: true } : {}), ...(host.settings && this.#config.approveSettings ? { settingsApprovals: true } : {}), ...(host.decideFleet ? { fleetDecide: true } : {}), ...(host.hasLead?.() ? { fleetLead: true, fleetLeadPicks: true } : {}), ...(host.canStartLead?.() ? { fleetLeadStart: true } : {}), ...(this.#files ? { fileReview: true } : {}),
+        return { protocol: protocolVersion, fleetReadPage: true, ...(host.chats ? { chatSync: true } : {}), ...(host.models ? { pcModels: true } : {}), ...(host.settings && this.#config.approveSettings ? { settingsApprovals: true } : {}), ...(host.decideFleet ? { fleetDecide: true } : {}), ...(host.hasLead?.() ? { fleetLead: true, fleetLeadPicks: true } : {}), ...(host.canStartLead?.() ? { fleetLeadStart: true } : {}), ...(this.#files ? { fileReview: true } : {}),
           ...(this.#fixtureTimeline && this.leadTimelineScope(session, this.#fixtureTimeline.source) ? { fleetLeadTimeline: true } : {}),
           desk: { name: host.name(), version: host.version() }, device: { id: session.device!.id, name: session.device!.name }, folders: this.folders() };
       case 'ping': return host.inUse?.() ? { inUse: true } : {};
@@ -632,6 +688,9 @@ export class DeskBridge {
         this.chatsChanged();
         return saved;
       }
+      case 'models.list': return this.models().list();
+      case 'models.chat': return this.startModel(session, request);
+      case 'models.stop': if (session.model?.run === request.run) this.stopModel(session); return {};
       case 'tasks.list': return host.tasks();
       case 'task.start': {
         const folder = this.folder(request.folder);
