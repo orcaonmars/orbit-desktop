@@ -116,7 +116,7 @@ it('requires the two-field identity and refuses blocked programs even if explici
   const reader = new ScreenReader();
   const apps = { only: ['Calculator', 'Orbit'], never: [] };
   expect(reader.identify({ app: 'Calculator', exe: 'CalculatorApp.exe' }, apps)).toEqual({ app: 'Calculator', exe: 'CalculatorApp.exe' });
-  for (const value of [{ app: 'Calculator' }, { app: 'Tool', exe: 'tool' }, { app: 'Bad\u202ename', exe: 'bad.exe' }, null, { app: 'Orbit', exe: 'Orbit.exe' }, { app: 'Unknown', exe: 'Unknown.exe' }])
+  for (const value of [{ app: 'Calculator' }, { app: 'Calculator', exe: 'CalculatorApp.exe', code: 1 }, { app: 'Tool', exe: 'tool' }, { app: 'Bad\u202ename', exe: 'bad.exe' }, null, { app: 'Orbit', exe: 'Orbit.exe' }, { app: 'Unknown', exe: 'Unknown.exe' }])
     expect(() => reader.identify(value, apps)).toThrow();
   expect(() => reader.identify({ app: 'Calculator', exe: 'CalculatorApp.exe' }, { ...apps, never: ['CalculatorApp'] })).toThrow();
 });

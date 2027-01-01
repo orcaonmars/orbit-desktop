@@ -73,7 +73,7 @@ export class ScreenReader {
   private previous?: string;
 
   identify(raw: unknown, apps: DriveApps) {
-    if (!raw || typeof raw !== 'object') throw invalid();
+    if (!raw || typeof raw !== 'object' || Object.keys(raw).length !== 2) throw invalid();
     const record = raw as Record<string, unknown>;
     const app = appName(record.app), exe = appName(record.exe);
     if (!app || !exe || !/\.exe$/i.test(exe)) throw invalid();
@@ -234,6 +234,8 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
       send(type, fields);
     });
   }
+  /** The wire's own fields stay here: an identity is two names and nothing else, also for Snip to ask. */
+  const named = async () => { const { record: { app, exe } } = await request<'window'>('look', 10_000); return { app, exe }; };
   send('start');
   return {
     close,
@@ -243,7 +245,7 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
     async identify() {
       current = settled = undefined;
       try {
-        const found = reader.identify((await request<'window'>('look', 10_000)).record, apps());
+        const found = reader.identify(await named(), apps());
         if (closed || paused || signal.aborted) throw invalid();
         return found;
       } catch (error) {
@@ -270,7 +272,7 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
       current = settled = undefined;
       if (dry === 'semantic' && vision) throw invalid();
       try {
-        const identity = reader.identify((await request<'window'>('look', 10_000)).record, apps());
+        const identity = reader.identify(await named(), apps());
         if (closed || paused || signal.aborted) throw invalid();
         // Large windows such as web pages can take a few seconds to read twice.
         const { record, body } = await request<'frame'>('read', 20_000, typeof vision === 'object'
