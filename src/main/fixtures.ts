@@ -14,7 +14,7 @@ export const reviewScreens = [
   'setup-model', 'setup-hosted', 'setup-test', 'setup-ready', 'setup-local-empty', 'whats-new', 'settings-connection', 'settings-personal', 'settings-memory', 'settings-archived',
   'search', 'new-project', 'chat-actions', 'move-chat', 'rename-chat', 'delete-chat', 'share', 'reply-menu', 'edit-message', 'remember', 'mode-menu', 'add-menu',
   'task-empty', 'file-preview', 'diff', 'command', 'blocked-command', 'confirm-risk', 'permissions', 'rules', 'chat-controls', 'fleet-turns', 'budget-paused', 'resumed',
-  'chat-usage', 'settings-drive',
+  'chat-usage', 'settings-drive', 'settings-agent', 'settings-agent-high', 'settings-agent-log', 'fleet-lead-settings',
 ] as const;
 export type FixtureScreen = (typeof captureScreens)[number] | (typeof reviewScreens)[number] | 'chat-zoom150';
 
@@ -34,6 +34,10 @@ export function captureRoute(screen: FixtureScreen) {
     'settings-memory': 'settings',
     'settings-archived': 'settings',
     'settings-drive': 'settings',
+    'settings-agent': 'settings',
+    'settings-agent-high': 'settings',
+    'settings-agent-log': 'settings',
+    'fleet-lead-settings': 'fleet',
     'share': 'chat',
     'reply-menu': 'chat',
     'edit-message': 'chat',
@@ -48,6 +52,10 @@ export function captureRoute(screen: FixtureScreen) {
   };
   return routes[screen] ?? screen;
 }
+/** What the pretend model answers in the settings agent's screenshots. */
+export const fixtureSettingsAnswer = (words: string) => words.startsWith('When')
+  ? '{"changes":[{"setting":"relay","value":["m1","m3"]}],"why":"OpenRouter takes over when LM Studio stops"}'
+  : '{"changes":[{"setting":"readingFont","value":"serif"},{"setting":"replyStyle","value":"Use short paragraphs and plain words."}],"why":"Serif text and short paragraphs are easier to read"}';
 export interface FixtureFiles { image: Attachment; pdf: Attachment; pngBytes: string; pdfBytes: string; docxBytes: string; scanBytes: string }
 
 export const fixtureFetch: typeof fetch = async (input, init) => {
@@ -321,6 +329,21 @@ async function prepareRenderer(screen: FixtureScreen, files: Pick<FixtureFiles, 
   } else if (screen === 'whats-new') {
     (await find('.whats-new-reopen')).click();
     await find('.whats-new');
+  } else if (screen.startsWith('settings-agent')) {
+    (await find('.settings-agent [role="switch"]:enabled')).click();
+    const box = await find<HTMLTextAreaElement>('.settings-agent textarea:not([readonly])');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box, screen === 'settings-agent-high' ? 'When LM Studio is down, use my OpenRouter key' : 'Make replies easier to read');
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    (await find('.settings-agent form button:enabled')).click();
+    const approve = await find('.settings-agent .approval-actions .primary');
+    if (screen === 'settings-agent-log') {
+      await new Promise(resolve => setTimeout(resolve, 600));
+      // A click without a pointer waits until the card has settled.
+      approve.click();
+      await find('.settings-agent-result button');
+      (await find<HTMLDetailsElement>('.settings-agent-log')).open = true;
+    }
+    document.querySelector('.settings-agent')!.scrollIntoView({ block: 'start' });
   } else if (screen.startsWith('settings-') && screen !== 'settings-appearance') {
     await find('.appearance');
     const section = ['Models', 'Personal', 'Memory', 'Archived chats', 'Screen and voice control'][
@@ -355,6 +378,10 @@ async function prepareRenderer(screen: FixtureScreen, files: Pick<FixtureFiles, 
   } else if (screen === 'settings-appearance') {
     const appearance = await find('.setting-card.appearance');
     appearance.scrollIntoView({ block: 'start' });
+  } else if (screen === 'fleet-lead-settings') {
+    (await find('#fleet-tab-lead')).click();
+    (await find('.settings-agent [role="switch"]:enabled')).click();
+    (await find('.settings-agent textarea')).closest('.settings-agent')!.scrollIntoView({ block: 'center' });
   } else if (screen === 'fleet') {
     await find('.fleet-task');
   } else {

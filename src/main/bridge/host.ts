@@ -5,11 +5,13 @@ import { formatBudget, type AgentAsk, type FleetTask } from '../../fleet-types';
 import { createTwoFilesPatch, formatPatch } from 'diff';
 import { currentPlan, planRevision, type StreamEvent, type Thread, type ToolStep, type WorkspaceChange } from '../../shared';
 import { fleetQuestionLimit, ProtocolError, type FleetAction, type FleetStartInput, type FleetTaskView, type MessageView, type StepView, type TaskEvent, type TaskSnapshot, type TaskSummary } from './protocol';
+import type { SettingsBridge } from './settings';
 import type { BridgeFolder, DeskHost } from './server';
 import type { ChatBridge } from './chats';
 import type { SharedFleetStart } from './protocol';
-import { actOnLead, leadPhoneReview, leadPhoneView, reviewOff, type LeadBridge, type LeadPhoneReview, type LeadPhoneView } from './fleet-lead';
+import { actOnLead, leadPhoneReview, leadPhoneView, leadRefusal, reviewOff, type LeadBridge, type LeadPhoneReview, type LeadPhoneView } from './fleet-lead';
 import type { FleetFolderGrant } from '../fleet/service';
+import { leadOffer, startLeadFromPhone, type LeadPhoneOffer, type LeadStarter } from './lead-start';
 import { networkRisk } from '../shell';
 
 /** The parts of the app the phone host needs. index.ts supplies them; tests supply fakes. */
@@ -40,6 +42,8 @@ export interface HostDeps {
   fleet?: FleetBridge;
   /** The chats the owner chose to sync. */
   chats?: ChatBridge;
+  /** What the settings agent waits for. A phone can only answer it. */
+  settings?: SettingsBridge;
   name(): string;
   version(): string;
   /** True while someone types or moves the mouse on this PC. */
@@ -312,6 +316,8 @@ export class PhoneHost implements DeskHost {
     }
   }
 
+  get settings() { return this.deps.settings; }
+
   hasLead() { return Boolean(this.deps.fleet?.lead); }
 
   /** The lead's run, only when its project is a folder this phone may use with Fleet. Otherwise it looks the same as no run. */
@@ -340,6 +346,27 @@ export class PhoneHost implements DeskHost {
     const folder = run && label(run.folder);
     if (folder === undefined) throw new ProtocolError('not-found', 'This run is no longer on the PC.');
     await actOnLead(lead, folder, input, allowed && (() => allowed() && label(run!.folder) !== undefined));
+  }
+
+  canStartLead() { return Boolean(this.deps.fleet?.lead?.startShared); }
+
+  /** The shared projects a goal can start in, with the models the owner chose for each on the PC. */
+  async leadProjects(folders: BridgeFolder[]): Promise<LeadPhoneOffer> {
+    try { return await leadOffer(this.starter(), folders); } catch (error) { throw leadRefusal(error, 'Check the last run on the PC.'); }
+  }
+
+  async startLead(input: Parameters<typeof startLeadFromPhone>[1], grant: FleetFolderGrant, label: (path: string) => string | undefined): Promise<{ run: string }> {
+    const starter = this.starter();
+    try {
+      await startLeadFromPhone(starter, input, grant, path => label(path) !== undefined);
+      return { run: starter.status().run!.id };
+    } catch (error) { throw leadRefusal(error, 'Start this goal on the PC.'); }
+  }
+
+  private starter(): LeadStarter {
+    const lead = this.lead();
+    if (!lead.startShared || !lead.closing) throw new ProtocolError('unsupported', 'Update Orbit on the PC to start a goal from your phone.');
+    return lead as LeadStarter;
   }
 
   private lead() {

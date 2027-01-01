@@ -20,6 +20,10 @@ context included with it. A model with a name ending in `cloud` in Ollama is hos
 it runs on Ollama's servers, not on your PC. Review the destination before sharing files. If you enable
 **Provider relay**, Orbit shows the next service and the exact text before you share.
 Choose **Cancel** to keep that text from going to the next service.
+If you choose **Switch automatically** instead, Orbit sends the chat to your next model without
+asking, together with your personal settings and memory if they are on. It never sends files,
+projects, web searches or text that looks like a password this way. It uses a model that can cost
+money only if you allow that and set a daily amount. The last reply of a day can go over it.
 [How Orbit protects your work](SECURITY.md)
 
 **Can I send 200 photos to any model?**

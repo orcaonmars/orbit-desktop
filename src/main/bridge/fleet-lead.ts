@@ -2,11 +2,12 @@ import { leadActive, leadEstimate, leadCostOpen, leadPaid, leadPassedOn, leadSpe
 import { presets, type WorkspaceChange } from '../../shared';
 import { phoneText } from './privacy';
 import { ProtocolError } from './protocol';
+import type { LeadStarter } from './lead-start';
 
 export type LeadPhoneAction = 'approve' | 'decline' | 'stop' | 'continue' | 'assign' | 'raise' | 'apply' | 'send-back';
 
-/** What a phone may ask of the lead. There is no start and no Full autonomy switch here, by design. */
-export interface LeadBridge {
+/** What a phone may ask of the lead. There is no Full autonomy switch here, by design. */
+export interface LeadBridge extends Partial<Pick<LeadStarter, 'closing' | 'startShared'>> {
   status(): LeadStatus;
   approve(revision: string): Promise<void>;
   decline(revision: string, note?: string): Promise<void>;
@@ -195,8 +196,12 @@ export async function actOnLead(lead: LeadBridge, folder: string, input: { run: 
     if (input.action === 'assign') return await lead.assign(view.revision, input.task!, input.model!);
     return await (input.action === 'approve' ? lead.approve(view.revision) : lead.decline(view.revision, input.note));
   } catch (error) {
-    if (error instanceof ProtocolError) throw error;
-    // The lead's own refusals are plain sentences. File and Git errors carry codes or paths, so they stay on the PC.
-    throw new ProtocolError('denied', error instanceof Error && !('code' in error) ? phoneText(withoutPaths(error.message)).slice(0, 200) : 'Check this run on the PC.');
+    throw leadRefusal(error, 'Check this run on the PC.');
   }
+}
+
+/** The lead's own refusals are plain sentences. File and Git errors carry codes or paths, so they stay on the PC. */
+export function leadRefusal(error: unknown, fallback: string) {
+  return error instanceof ProtocolError ? error
+    : new ProtocolError('denied', error instanceof Error && !('code' in error) ? phoneText(withoutPaths(error.message)).slice(0, 200) : fallback);
 }

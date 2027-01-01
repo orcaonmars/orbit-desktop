@@ -35,7 +35,9 @@ import type { CheckRunner } from '../src/main/fleet/lead-check';
 import { noteOllama } from '../src/main/ollama-cloud';
 import { leadFacts, type LeadFacts } from '../src/main/fleet/lead-models';
 import { leadRef } from '../src/main/fleet/lead-git';
+import { Workspace } from '../src/main/workspace';
 import { LeadEngine, parseSaved, type LeadMessage, type LeadReply } from '../src/main/fleet/lead-engine';
+import { HttpStatusError } from '../src/main/provider';
 
 let directory: string, root: string, data: string;
 const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -1883,6 +1885,78 @@ it.each(['Continue', 'a restart'])('pauses in Full autonomy when the chosen vers
   expect(last.run().log.filter(entry => entry.kind === 'race-kept')).toHaveLength(1);
 }, 60_000);
 
+it.each([[500, 1], [503, 0]])('does not repeat a comparison after a %i, a later refusal and a failed join', async (firstStatus, unknown) => {
+  const compared: string[] = [];
+  let letGo = async () => {};
+  const ask: Ask = async (messages, use) => {
+    if (messages[0].content.startsWith('You compare')) {
+      compared.push(use.model);
+      if (compared.length === 1) {
+        const error = new HttpStatusError('Provider unavailable.', firstStatus);
+        throw unknown ? error : Object.assign(error, { costMicros: 0 });
+      }
+      if (compared.length === 2) {
+        letGo = await holdRef(env);
+        throw Object.assign(new HttpStatusError('Provider refused.', 403), { costMicros: 0 });
+      }
+      return { text: '{"pick":2,"reason":"Best."}', costMicros: 10 };
+    }
+    return { text: isPlan(messages) ? raced({ race: [2] }) : accept, costMicros: 10 };
+  };
+  const env: Env = await boot(versions, ask, 'openai');
+  try {
+    await env.engine.setFull(true, true);
+    await env.engine.start(input(hosted({ models: [mini, strong] })));
+    await until(() => env.run().phase === 'interrupted' || compared.length > 2);
+    expect(compared).toEqual([mini.model, strong.model]);
+    expect(env.run().phase).toBe('interrupted');
+    expect(env.run()).not.toHaveProperty('unfinished');
+  } finally { await letGo(); }
+  await env.engine.resume('phone');
+  await phase(env, 'ready');
+  expect(compared).toEqual([mini.model, strong.model]);
+  expect(env.run().costs?.find(item => item.kind === 'compare' && item.model === mini.model)).toMatchObject({ count: 1, unknown });
+}, 60_000);
+
+it('requires PC approval after a crash between a billed-possible comparison and the refused fallback being joined', async () => {
+  const compared: string[] = [];
+  let letGo = async () => {}, during = '', cut = '';
+  const ask: Ask = async (messages, use) => {
+    if (messages[0].content.startsWith('You compare')) {
+      compared.push(use.model);
+      if (compared.length === 1) throw new HttpStatusError('Provider unavailable.', 500);
+      if (compared.length === 2) {
+        letGo = await holdRef(env);
+        throw Object.assign(new HttpStatusError('Provider refused.', 403), { costMicros: 0 });
+      }
+      return { text: '{"pick":2,"reason":"Best."}', costMicros: 10 };
+    }
+    return { text: isPlan(messages) ? raced({ race: [2] }) : accept, costMicros: 10 };
+  };
+  const env: Env = await boot(versions, ask, 'openai');
+  // The exact file written after the second request is refused, before any comparison choice joins.
+  disk.before = text => {
+    const { run } = JSON.parse(text);
+    if (!during && run?.open?.some((item: { kind: string; model: string }) => item.kind === 'compare' && item.model === strong.model)) during = text;
+    if (!cut && run?.costs?.some((item: { kind: string; model: string }) => item.kind === 'compare' && item.model === strong.model) && !run.tasks[0].kept) cut = text;
+  };
+  try {
+    await env.engine.setFull(true, true);
+    await env.engine.start(input(hosted({ models: [mini, strong] })));
+    await until(() => cut);
+    await quit(env);
+  } finally { await letGo(); }
+  expect(JSON.parse(during).run.sent).toMatchObject([{ kind: 'compare', task: 1, model: mini.model }, { kind: 'compare', task: 1, model: strong.model }]);
+  expect(JSON.parse(cut).run.sent).toMatchObject([{ kind: 'compare', task: 1, model: mini.model }]);
+  await writeFile(saveFile(), cut);
+  const next = await boot(versions, ask, 'openai');
+  expect(next.run().phase).toBe('interrupted');
+  expect(next.run().unfinished).toMatchObject([{ kind: 'compare', task: 1, model: mini.model }]);
+  expect(next.run().costs?.find(item => item.kind === 'compare' && item.model === mini.model)).toMatchObject({ count: 1, unknown: 1 });
+  await expect(next.engine.resume('phone')).rejects.toThrow(/billed a second time/);
+  expect(compared).toEqual([mini.model, strong.model]);
+}, 60_000);
+
 it('counts a race once when Orbit closes after the version joined and before that was saved', async () => {
   const ask: Ask = messages => ({ text: isPlan(messages) ? raced({ race: [2] }) : accept, costMicros: 10 });
   const env = await boot(versions, ask, 'openai');
@@ -3369,4 +3443,29 @@ it('says when only the first part of a long change was read', async () => {
   await phase(env, 'ready');
   expect(env.wholes[0][0].content).toContain('The diff is shortened');
   expect(env.run().whole).toMatchObject({ state: 'passed', cut: true });
+});
+
+it('starts a goal from a paired phone without Full autonomy, in the shared folder only', async () => {
+  const env = await boot(async () => undefined, () => ({ text: apart, costMicros: 0 }));
+  await env.engine.setFull(true, true);
+  env.engine.picked(undefined);
+  const { id: workspaceId, directory: path } = await Workspace.open(root);
+  let shared = false;
+  const grant = { path, workspaceId, current: () => shared };
+  await expect(env.engine.startShared(input(), grant)).rejects.toThrow('no longer shared');
+  await expect(env.engine.startShared(input(), { ...grant, workspaceId: '1:1', current: () => true })).rejects.toThrow('no longer shared');
+  expect(env.asked).toHaveLength(0);
+  shared = true;
+  await expect(env.engine.startShared(input(), grant, 'older')).rejects.toThrow('The last run changed');
+  await env.engine.startShared(input(), grant);
+  await phase(env, 'plan-review');
+  expect(env.run()).toMatchObject({ full: false, log: [{ by: 'phone', kind: 'goal-set' }, { by: 'lead', kind: 'plan-drafted' }] });
+  expect(env.fleet.snapshot().tasks).toHaveLength(0);
+  await expect(env.engine.startShared(input(), grant, env.run().id)).rejects.toThrow('Finish or stop');
+  await env.engine.stop('phone');
+  const old = env.run().id;
+  await expect(env.engine.startShared(input(), grant)).rejects.toThrow('The last run changed');
+  await env.engine.startShared(input(), grant, old);
+  expect(env.run().id).not.toBe(old);
+  await phase(env, 'plan-review');
 });
