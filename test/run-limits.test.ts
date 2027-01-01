@@ -52,7 +52,7 @@ describe('what goes out with a request', () => {
 
 it('says under the reply that older messages were not sent', () => {
   const facts = { enabled: true, status: 'done', stallSeconds: 90 } as const;
-  expect(replyWatch({ ...facts, leftOut: 12 })?.detail).toBe('The oldest 12 messages didn’t fit, so they weren’t sent.');
-  expect(replyWatch({ ...facts, leftOut: 1 })?.detail).toBe('The oldest message didn’t fit, so it wasn’t sent.');
+  expect(replyWatch({ ...facts, leftOut: 12 })?.detail).toBe('Older messages not sent, too long: 12.');
+  expect(replyWatch({ ...facts, leftOut: 1 })?.detail).toBe('Older messages not sent, too long: 1.');
   expect(replyWatch(facts)).toBeUndefined();
 });

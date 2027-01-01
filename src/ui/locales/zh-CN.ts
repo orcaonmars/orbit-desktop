@@ -1847,8 +1847,7 @@ const catalog = {
   "Finished after {0} automatic steps.": "自动执行 {0} 步后已完成。",
   "Finished after {0} restarts.": "重启 {0} 次后已完成。",
   "Finished after {0} automatic steps and {1} restarts.": "自动执行 {0} 步并重启 {1} 次后已完成。",
-  "The oldest message didn’t fit, so it wasn’t sent.": "最早的一条消息超出了长度，因此没有发送。",
-  "The oldest {0} messages didn’t fit, so they weren’t sent.": "最早的 {0} 条消息超出了长度，因此没有发送。",
+  "Older messages not sent, too long: {0}.": "较早的消息因过长未发送：{0} 条。",
   "Screen session active. Move to pause or press Esc twice to stop.": "屏幕会话正在运行。移动鼠标可暂停，按两次 Esc 可停止。",
   "Loaded as a dry run. Review the request before starting.": "已按预演模式载入。开始前请检查请求。",
   "Your request and the window’s numbered controls (never their contents) go to {0}.": "你的请求和窗口中带编号的控件清单（不含控件内容）将发送给 {0}。",
@@ -3210,7 +3209,6 @@ export function localizeWatch(original: string, render: (english: string, args: 
     en.watch_reply_error,
     en.watch_step_limit,
     en.watch_output_limit,
-    en.watch_left_out_one,
     en.watch_reply_finished,
   ] as const).find(english => english === original);
   if (fixed) return catalog[fixed];
@@ -3222,7 +3220,7 @@ export function localizeWatch(original: string, render: (english: string, args: 
     [/^Finished after (\d+) automatic steps?\.$/, en.watch_finished_after_steps],
     [/^Finished after (\d+) restarts?\.$/, en.watch_finished_after_restarts],
     [/^Finished after (\d+) automatic steps? and (\d+) restarts?\.$/, en.watch_finished_after_steps_and_restarts],
-    [/^The oldest (\d+) messages didn’t fit, so they weren’t sent\.$/, en.watch_left_out],
+    [/^Older messages not sent, too long: (\d+)\.$/, en.watch_left_out],
     ] as const) {
     const match = original.match(literal);
     if (match) return render(catalog[pattern], match.slice(1));
