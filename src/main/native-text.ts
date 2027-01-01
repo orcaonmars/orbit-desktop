@@ -133,7 +133,7 @@ export const chinese = new Map<string, string>([
   // File pickers
   ['Choose an Orbit workspace', '选择 Orbit 工作区'],
   ['Choose an Orbit plugin folder', '选择 Orbit 插件文件夹'],
-  ['Choose conversations.json', '选择 conversations.json'],
+  ['Choose a chat export', '选择聊天导出文件'],
   ['Open an Orbit chat backup', '打开 Orbit 聊天备份'],
   ['Open a Claude Code or Codex session', '打开 Claude Code 或 Codex 会话'],
   ['Choose a folder your phone can work in', '选择手机可以使用的文件夹'],

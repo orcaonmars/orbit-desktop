@@ -271,7 +271,7 @@ export interface ReplyUsage {
 }
 
 export type HistoryPreview = {
-  token?: string; count: number; messages: number; duplicates: number; skipped: number; latest?: number;
+  token?: string; count: number; messages: number; duplicates: number; skipped: number; older: number; latest?: number;
 };
 
 export interface Message {
