@@ -139,6 +139,7 @@ import { personalSkillProblem } from './skills';
 import { installPlugin, listPlugins, pluginContent, removePlugin, reviewPlugin, setPluginEnabled } from './plugins';
 import { pluginFixtures } from './plugin-fixture';
 import { mentionedPaths, type SlashCommand } from '../composer';
+import { recentTurns, runCeilingMs, stepLimit } from './run-limits';
 import { activeSummary, compactionCut, contextTurns, estimateContext, shouldCompact, summaryInstructions, summaryTurnId, transcriptForSummary, type TaskSummary } from './compaction';
 import { parseTodos, todoProgress } from '../todos';
 import type { Attachment, PhoneStatus } from '../shared';
@@ -961,16 +962,6 @@ async function completeTool(thread: Thread, step: ToolStep, approved: boolean, f
   taskChanged(thread);
 }
 
-function trimmedTurns(messages: Message[]) {
-  const head = messages[0]?.id === summaryTurnId ? [messages[0]] : [];
-  const turns = messages.slice(head.length).slice(-48);
-  while (turns[0]?.role === 'tool') turns.shift();
-  const last = turns.length - 8;
-  return [...head, ...turns.map((turn, index) => turn.role === 'tool' && index < last && turn.text.length > 2000
-    ? { ...turn, text: turn.text.slice(0, 2000) + '\n[Older output shortened by Orbit]' }
-    : turn)];
-}
-
 /** How much context a local server loaded a model with, by connection and model, as the server last said. */
 const loadedContexts = new Map<string, number>();
 const loadedKey = ({ id, model }: Connection) => id + '\n' + model;
@@ -1092,9 +1083,10 @@ const notices = new Notices({
   sound: () => state?.noticeSound ?? 'never',
 });
 
-function pauseAtLimit(thread: Thread, assistant: Message) {
+const paused = `I paused after ${stepLimit} steps. Send a message to continue.`;
+function pauseAtLimit(thread: Thread, assistant: Message, text = paused) {
   assistant.pausedAtLimit = true;
-  appendTurn(thread, { id: randomUUID(), role: 'assistant', status: 'done', text: 'I paused at the inspection limit. Send a message to continue.' });
+  appendTurn(thread, { id: randomUUID(), role: 'assistant', status: 'done', text });
 }
 
 export async function respond(thread: Thread, connection: Connection, branch?: ReplyBranch,
@@ -1128,10 +1120,8 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
   const canSave = () => !dispatch && thread.mode === 'chat' && !thread.temporary && !thread.archived && !branch?.comparison && !branch?.hint &&
     thread.id !== quickActive && enabled() && thread.connectionId === connection.id && !controller.signal.aborted;
   const limit = remainingDeadline ?? resume?.deadline ?? deadline(thread.options?.budgetMinutes, started);
-  // Retrying a silent connection must fit both the three attempts and the backoff waits.
-  const fallbackTimeout = Math.max(300_000, (stallRetries + 1) * (continuity.stallSeconds + 2) * 1000
-    + retryDelayMs(1) + retryDelayMs(2));
-  const parent = limit === undefined ? AbortSignal.any([controller.signal, AbortSignal.timeout(fallbackTimeout)]) : controller.signal;
+  // A reply that is still arriving is never cut off early: silence and each reply's own limit end it.
+  const parent = limit === undefined ? AbortSignal.any([controller.signal, AbortSignal.timeout(runCeilingMs)]) : controller.signal;
   const budget = runBudget(limit, () => commands.get(thread.id)?.abort(), parent);
   const { signal } = budget;
   const writer = checkpointWriter(runtime.save, () => !!thread.resume && !controller.signal.aborted);
@@ -1161,7 +1151,8 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
       // Drive for tasks is opt-in in Settings and only on Windows. Each request waits for the owner.
       ...(thread.mode === 'act' && runtime.data.driveTasks && process.platform === 'win32' && permissionFor(thread.options, 'drive_app') !== 'deny' ? [driveTool] : [])];
     const allowed = [...toolNames(thread.mode, milestone), ...extraTools.map(tool => tool.name)];
-    for (let turn = 0; turn < 8 && !budget.elapsed() && !signal.aborted; turn++) {
+    let turn = 0, latestReply: Message | undefined;
+    for (; turn < stepLimit && !budget.elapsed() && !signal.aborted; turn++) {
       const comparison = branch?.comparison;
       if (!branch && thread.mode !== 'chat' && contextLimit(connection)) {
         const estimate = estimateContext(await runtime.prompt(thread), contextTurns(thread.messages, activeSummary(thread.messages, thread.summary)));
@@ -1194,6 +1185,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
       const assistant = retryNode ?? (comparison
         ? addComparison(thread, comparison.originalId, answer)
         : appendTurn(thread, answer, turn === 0 && branch ? branch.parentId : thread.messages.at(-1)?.id ?? null));
+      latestReply = assistant;
       const partial = retryNode?.text ?? '';
       const resumed = Boolean(resume && retryNode);
       if (retryNode) {
@@ -1249,7 +1241,8 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           guard.review && 'After a page read, every tool needs a separate review. Answer directly in text when done.']
           .filter(Boolean).join('\n\n');
         const stopAt = comparison ? thread.messages.findIndex(message => message.id === comparison.originalId) : -1;
-        const turns = trimmedTurns(contextTurns(thread.messages.slice(0, stopAt), activeSummary(thread.messages, thread.summary)));
+        const { turns, left } = recentTurns(contextTurns(thread.messages.slice(0, stopAt), activeSummary(thread.messages, thread.summary)), contextLimit(connection), system);
+        if (left) assistant.leftOut = left; else delete assistant.leftOut;
         if (branch?.hint && branch.previous !== undefined) {
           turns.push({ id: '', role: 'assistant', text: branch.previous }, { id: '', role: 'user', text: branch.hint });
         }
@@ -1343,17 +1336,16 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
         const call = parseTool(assistant.text, result.calls, allowed.filter(guard.offers));
         if (!call) {
           const decision = continuationFor({ goal: lastGoal(thread.messages), replies: runReplies, latest, used: continuations,
-            allowed: turn < 7 && !signal.aborted && enabled() });
+            allowed: turn < stepLimit - 1 && !signal.aborted && enabled() });
           if (decision.action === 'stop') {
             const trust = taskHookTrust(thread);
-            if (!guard.review && trust && turn < 7 && enabled() && continuations < continuationLimit) {
+            if (!guard.review && trust && turn < stepLimit - 1 && enabled() && continuations < continuationLimit) {
               const hookScope = await taskWorkspace(thread);
               const next = await runHooks(hookScope, () => taskHookTrust(thread), 'Stop', { text: assistant.text }, signal, () => hookSandbox(hookScope));
               if (next) { continuations++; pendingNudge = next; continue; }
             }
-            if ((turn >= 7 || continuations >= continuationLimit) && enabled() && parseStatus(latest) === 'continue') {
-              assistant.pausedAtLimit = true;
-              appendTurn(thread, { id: randomUUID(), role: 'assistant', status: 'done', text: 'I paused after several steps. Send a message to continue.' });
+            if ((turn >= stepLimit - 1 || continuations >= continuationLimit) && enabled() && parseStatus(latest) === 'continue') {
+              pauseAtLimit(thread, assistant, 'I paused after several steps. Send a message to continue.');
             }
             break;
           }
@@ -1453,8 +1445,6 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
             step.status = 'failed';
             appendToolResult(thread, step, error instanceof Error ? error.message : 'The checklist could not be read.');
           }
-          if (turn === 7) assistant.pausedAtLimit = true;
-          if (turn === 7) appendTurn(thread, { id: randomUUID(), role: 'assistant', status: 'done', text: 'I paused after updating the checklist. Send a message to continue.' });
           continue;
         }
         if (step.name === 'browse_page') {
@@ -1514,7 +1504,6 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           }
           if (step.status !== 'pending' || policy !== 'allow' || requiresReview(step.changes![0].path)) break;
           await completeTool(thread, step, true, '', budget, undefined, runtime.save, runtime.data.folderTrust);
-          if (turn === 7) pauseAtLimit(thread, assistant);
           continue;
         }
         if (step.name === 'run_command') {
@@ -1543,20 +1532,19 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           try { await completeTool(thread, step, true, '', budget, undefined, runtime.save, runtime.data.folderTrust); }
           finally { window?.webContents.send('orbit:command', { threadId: thread.id, delta: '', command: '' }); }
           if (step.status === 'interrupted') break;
-          // A long command can use up the time one reply has.
-          if (turn === 7 || signal.aborted && !controller.signal.aborted && !budget.elapsed()) pauseAtLimit(thread, assistant);
+          // A long command can use up the time one run has.
+          if (signal.aborted && !controller.signal.aborted && !budget.elapsed()) pauseAtLimit(thread, assistant, 'I paused because this run took too long. Send a message to continue.');
           continue;
         }
         if (policy !== 'allow') break;
         await completeTool(thread, step, true, '', budget, undefined, runtime.save, runtime.data.folderTrust);
-        if (turn === 7) pauseAtLimit(thread, assistant);
       } catch (error) {
         const stalled = watch.stalled && !controller.signal.aborted;
         if (budget.elapsed()) {
           markBudgetReached(assistant, thread, dispatch ? undefined : connection);
         } else if (controller.signal.reason === closingReply && thread.resume && enabled()) {
           keepJournal = true;
-        } else if (!dispatch && mayResend() && !comparison && stalled && stalls < stallRetries && turn < 7 && !signal.aborted) {
+        } else if (!dispatch && mayResend() && !comparison && stalled && stalls < stallRetries && turn < stepLimit - 1 && !signal.aborted) {
           // With the switch off a silent reply ends with an error and is never restarted.
           stalls++;
           retryAt = Date.now() + retryDelayMs(stalls);
@@ -1602,6 +1590,11 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
         emit({ threadId: thread.id, messageId: assistant.id, done: true });
         await runtime.save();
       }
+    }
+    // Every way to use the last step ends here, so a task never stops without saying so.
+    if (turn >= stepLimit && latestReply && thread.messages.at(-1)?.role === 'tool' && !thread.finished && !signal.aborted && !budget.elapsed()) {
+      pauseAtLimit(thread, latestReply);
+      await runtime.save();
     }
     if (controller.signal.aborted && controller.signal.reason !== closingReply && !budget.elapsed() && !branch) {
       noteStopped(thread);
@@ -2802,7 +2795,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     streams.set(thread.id, controller);
     try {
       const key = connection.keyMask ? await storage.key(connection.id, providerBinding(connection)) : undefined;
-      const messages: Message[] = [...trimmedTurns(contextTurns(thread.messages, activeSummary(thread.messages, thread.summary))),
+      const messages: Message[] = [...recentTurns(contextTurns(thread.messages, activeSummary(thread.messages, thread.summary)), contextLimit(connection)).turns,
         { id: '', role: 'user', text: question }];
       const reply = await streamChat(connection, key, uploadsForReply(messages, connection), AbortSignal.any([controller.signal, AbortSignal.timeout(120000)]),
         () => {}, 'Answer this question about the conversation. Use plain text. Do not use tools.', undefined, undefined, uploads);

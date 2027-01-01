@@ -1288,6 +1288,7 @@ export const watch_auto_restart = "Orbit restarts this reply if it goes silent f
 export const watch_finished_after_steps = "Finished after {0} automatic steps.";
 export const watch_finished_after_restarts = "Finished after {0} restarts.";
 export const watch_finished_after_steps_and_restarts = "Finished after {0} automatic steps and {1} restarts.";
+export const watch_left_out = "Older messages not sent, too long: {0}.";
 export const drive_active_status = "Screen session active. Move to pause or press Esc twice to stop.";
 export const drive_draft_dry_run = "Loaded as a dry run. Review the request before starting.";
 export const drive_picture_disclosure = "Your request, the window’s numbered controls and a picture of the window go to {0}.";
