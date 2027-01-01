@@ -208,7 +208,8 @@ function App() {
   const [phoneHealth, setPhoneHealth] = useState<PhoneHealth>();
   const [modelOpen, setModelOpen] = useState(false);
   const [modelQuery, setModelQuery] = useState('');
-  const [status, setStatus] = useState('');
+  const [status, showStatus] = useState('');
+  const setStatus = useCallback((text: string) => showStatus(translatedIssue(text)), []);
   const [detailed, setDetailed] = useState(readDetailed);
   const toggleDetails = () => { saveDetailed(!detailed); setDetailed(!detailed); };
   const [refusal, setRefusal] = useState<{ id: string; message: Message; refused: RewindRefusal }>();
@@ -825,7 +826,7 @@ function App() {
     if (!queued && value.startsWith('!')) {
       if (!thread || thread.mode !== 'act') { setStatus(uiText(en.review_copy_3)); return; }
       const result = await window.orbit.command(thread.id, value.slice(1));
-      if (result.ok) { record(result.value); setDraft(''); } else setStatus(translatedIssue(result.error));
+      if (result.ok) { record(result.value); setDraft(''); } else setStatus(result.error);
       return;
     }
     const slash = !queued && parseSlash(value);

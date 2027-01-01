@@ -1,6 +1,6 @@
 import * as en from './locales/en';
 import { standardPrice } from '../model-prices';
-import { dateLocale, message as uiText } from './locale';
+import { dateLocale, message as uiText, translatedIssue } from './locale';
 import { Note } from './text';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { planLimits } from '../fleet-plan';
@@ -937,7 +937,7 @@ export function LeadPanel({ status, keys, stale, refresh }: { status?: LeadStatu
     <div className="section-label"><div>
       <h2 id={title}>{uiText(en.fleet_lead_title)}</h2><p>{uiText(en.fleet_lead_help)}</p>
     </div></div>
-    {problem && <p className="error" role="alert">{problem}</p>}
+    {problem && <p className="error" role="alert">{translatedIssue(problem)}</p>}
     {!run ? <><StartForm keys={keys} act={act} busy={blocked} full={Boolean(status?.full)} picks={status?.picks}/>
       {status?.scores && <Scores scores={status.scores} act={act} busy={blocked}/>}</> : <>
       <div className="fleet-plan-summary">
@@ -1014,7 +1014,7 @@ export function FullAutonomySetting() {
       if (event.target.checked) { setRead(false); setWarning(true); } else void set(false);
     }}/>{uiText(en.fleet_autonomy_toggle)}</label>
     {on && <strong className="fleet-autonomy-badge">{uiText(en.fleet_autonomy_badge)}</strong>}
-    {problem && <p className="error" role="alert">{problem}</p>}
+    {problem && <p className="error" role="alert">{translatedIssue(problem)}</p>}
     {warning && <div className="overlay" onKeyDown={event => { keepDialogFocus(event); if (event.key === 'Escape') { event.stopPropagation(); setWarning(false); } }}>
       <section className="modal fleet-autonomy-warning" role="alertdialog" aria-modal="true" aria-labelledby={heading} aria-describedby={text}>
         <h2 id={heading}>{uiText(en.fleet_autonomy_warning_title)}</h2>
