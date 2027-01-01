@@ -145,6 +145,33 @@ it.each([['resume', []], ['changed', [takeoverNote]]] as const)('after a takeove
   expect(port.execute).toHaveBeenCalledExactlyOnceWith({ op: 'click', id: 1 }, true);
 });
 
+it('stays paused when the mouse moves while it resumes, and reads again after the next Resume', async () => {
+  const { session, run, next, port, views, movement, id } = pauseFixture();
+  next.mockImplementationOnce(async () => { movement(); return { op: 'click', id: 4 }; })
+    .mockResolvedValueOnce({ op: 'click', id: 1 }).mockResolvedValueOnce({ op: 'done' });
+  port.resume.mockImplementationOnce(async () => { movement(); throw new Error(); });
+  const pending = run();
+  await vi.waitFor(() => expect(views.at(-1)?.state).toBe('paused'));
+  const first = id();
+  session.control('resume', first);
+  await vi.waitFor(() => expect(id()).toBeGreaterThan(first + 1));
+  expect(views.at(-1)?.state).toBe('paused');
+  expect(port.read).toHaveBeenCalledOnce();
+  session.control('resume', id());
+  expect(await pending).toContain('Finished');
+  expect(port.resume).toHaveBeenCalledTimes(2);
+  expect(port.execute).toHaveBeenCalledExactlyOnceWith({ op: 'click', id: 1 }, true);
+  // A resume that fails for any other reason still ends the session.
+  const broken = pauseFixture();
+  broken.next.mockImplementationOnce(async () => { broken.movement(); return { op: 'done' }; });
+  broken.port.resume.mockRejectedValueOnce(new Error());
+  const ended = broken.run();
+  await vi.waitFor(() => expect(broken.views.at(-1)?.state).toBe('paused'));
+  broken.session.control('resume', broken.id());
+  await ended;
+  expect(broken.views.at(-1)?.state).toBe('stopped');
+});
+
 it('mouse takeover cancels an active review and Stop ends the paused session without replaying it', async () => {
   const { session, run, next, port, views, movement, id } = pauseFixture();
   next.mockResolvedValueOnce({ op: 'click', id: 1 }).mockResolvedValueOnce({ op: 'click', id: 4 });

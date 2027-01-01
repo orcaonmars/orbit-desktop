@@ -90,7 +90,8 @@ export class DriveWireSession {
             require(!this.paused);
             break;
           case 'paused':
-            require(!this.paused);
+            // The mouse can move while a pause is ending. That is another pause instead of "resumed".
+            require(!this.paused || this.asked === 'resume');
             this.paused = true;
             this.asked = undefined;
             this.drop();

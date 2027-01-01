@@ -192,6 +192,7 @@ export class DriveSession {
     let waiting: Promise<void> | undefined;
     let resume: (() => void) | undefined;
     let acknowledged = false;
+    let resuming = false;
     let changed = false;
     let instructed = false;
     let question = '';
@@ -242,7 +243,7 @@ export class DriveSession {
         return;
       }
       if (id !== controlId) return;
-      if (action === 'pause' && !waiting) pause(false);
+      if (action === 'pause' && !waiting && !resuming) pause(false);
       else if ((action === 'resume' || action === 'changed') && waiting && acknowledged && resume) {
         controlId = ++this.serial;
         if (action === 'changed') changed = true;
@@ -290,13 +291,19 @@ export class DriveSession {
           await waiting;
           signal.throwIfAborted();
           proposalId = undefined;
-          await untilStop(port.resume(), signal);
           directReceipt = false;
           stall.clear();
-          signal.throwIfAborted();
+          // A pause that arrives before the helper has resumed starts a new wait.
           phase = new AbortController();
           waiting = undefined;
           acknowledged = false;
+          resuming = true;
+          try { await untilStop(port.resume(), signal); }
+          catch (error) {
+            if (waiting && !signal.aborted) continue;
+            throw error;
+          } finally { resuming = false; }
+          signal.throwIfAborted();
         }
         const stepSignal = AbortSignal.any([signal, phase.signal]);
         const batch = new AbortController();

@@ -118,10 +118,15 @@ internal static partial class Drive {
             Require(GetForegroundWindow() == window);
             paused = false;
         });
-        Ready();
-        Show(T("Screen on"));
-        Require(!paused);
-        Send("resumed");
+        try {
+            Ready();
+            Show(T("Screen on"));
+            Require(!paused);
+            Send("resumed");
+        } catch {
+            // The owner moved the mouse or pressed a key meanwhile. That pause has its own notice.
+            if (!paused) throw;
+        }
     }
     static void Show(string text) {
         indicator.Invoke((Action)delegate {
