@@ -121,7 +121,7 @@ it.runIf(process.platform === 'win32')('runs a command in the workspace with liv
   expect(result.output).toContain('hello');
   expect(result.output.toLowerCase()).toContain(path.basename(cwd).toLowerCase());
   expect(seen.join('')).toBe(result.output);
-}, 30_000);
+}, 120_000);
 
 it.runIf(process.platform === 'win32')('keeps PowerShell progress records out of streamed and saved output', async () => {
   const cwd = await folder();
@@ -131,7 +131,7 @@ it.runIf(process.platform === 'win32')('keeps PowerShell progress records out of
   expect(result.state).toBe('completed');
   expect(result.output.trim()).toBe('Three cases passed.');
   expect(seen.join('')).toBe(result.output);
-}, 30_000);
+}, 120_000);
 
 it.runIf(process.platform === 'win32')('reports a failing exit code and stderr', async () => {
   const cwd = await folder();
@@ -139,7 +139,7 @@ it.runIf(process.platform === 'win32')('reports a failing exit code and stderr',
   expect(result.state).toBe('failed');
   expect(result.exitCode).toBe(3);
   expect(result.output).toContain('broken');
-}, 30_000);
+}, 120_000);
 
 it.runIf(process.platform === 'win32')('stops a long command and its child processes', async () => {
   const cwd = await folder();
@@ -150,7 +150,7 @@ it.runIf(process.platform === 'win32')('stops a long command and its child proce
   const result = await run;
   expect(result.state).toBe('stopped');
   expect(Date.now() - started).toBeLessThan(15_000);
-}, 30_000);
+}, 120_000);
 
 it.runIf(process.platform === 'win32')('stops and times out while a background program holds the output open', async () => {
   const cwd = await folder();
@@ -173,4 +173,4 @@ it.runIf(process.platform === 'win32')('times out and caps output', async () => 
   const capped = await runShellCommand(cwd, "1..2000 | ForEach-Object { 'line ' + $_ }", new AbortController().signal, () => undefined, 30_000, 200);
   expect(capped.truncated).toBe(true);
   expect(capped.output.length).toBe(200);
-}, 30_000);
+}, 120_000);

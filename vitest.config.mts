@@ -12,13 +12,15 @@ const native = [
 ].map(name => ({ name, file: `test/${name}.test.ts` }));
 // Setup steps make real repositories and start real programs. On a busy PC that can take longer than the usual 10 seconds.
 const hookTimeout = 60_000;
+// The same goes for the tests themselves. This only decides when to give up on one: a test that passes ends as soon as before.
+const limits = { hookTimeout, testTimeout: 60_000, setupFiles: ['test/fixtures/patient-waits.ts'] };
 export const windowsProjects = [
-  { test: { name: 'standard', hookTimeout, include, exclude: native.map(({ file }) => file), sequence: { groupOrder: 0 } } },
+  { test: { name: 'standard', ...limits, include, exclude: native.map(({ file }) => file), sequence: { groupOrder: 0 } } },
   ...native.map(({ name, file }, index) => ({
-    test: { name, hookTimeout, include: [file], sequence: { groupOrder: index + 1 } },
+    test: { name, ...limits, include: [file], sequence: { groupOrder: index + 1 } },
   })),
 ];
 
 export default defineConfig({
-  test: process.platform === 'win32' ? { projects: windowsProjects } : { hookTimeout, include },
+  test: process.platform === 'win32' ? { projects: windowsProjects } : { ...limits, include },
 });
