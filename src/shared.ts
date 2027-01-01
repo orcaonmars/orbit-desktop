@@ -927,6 +927,16 @@ export interface Orbit {
   /** Pushes the reviewed branch and opens its pull request. Asks once more in a native prompt. False means the owner cancelled. */
   fleetLeadPull(id: string, title: string, body: string): Promise<Reply<boolean>>;
   /** Clears how models did in earlier runs on this PC. */
+  /** Pull requests of projects the owner turned this on for, through their own gh program. */
+  githubStatus(): Promise<Reply<import('./github-work').GithubStatus>>;
+  /** Pick a project folder and turn this on for it. The folder, or nothing when the owner cancelled. */
+  githubEnable(): Promise<Reply<string | undefined>>;
+  githubDisable(folder: string): Promise<Reply<void>>;
+  githubPulls(folder: string): Promise<Reply<import('./github-work').PullList>>;
+  /** False when the owner said no in the prompt. With `wait` it merges once the checks have passed. */
+  githubMerge(folder: string, choice: { number: number; head: string; method: import('./github-work').MergeMethod; wait: boolean }): Promise<Reply<boolean>>;
+  githubResume(id: string): Promise<Reply<void>>;
+  githubCancel(id: string): Promise<Reply<void>>;
   fleetLeadForgetScores(): Promise<Reply<void>>;
   fleetLeadFull(on: boolean, confirmed?: true): Promise<Reply<void>>;
   fleetPickWorkspace(purpose?: 'plan' | 'lead' | 'lead-more'): Promise<Reply<string | undefined>>;

@@ -364,6 +364,19 @@ When the work is finished, **Prepare a pull request…** shows what would leave 
 - If you ask for a change afterwards, **Update the pull request…** adds the new commits after the same review.
 - The review works once, for five minutes. A paired phone and Full autonomy can't push.
 
+### Merge pull requests
+
+Open **Task fleet → Pull requests**, choose **Add a project…** and say yes in the prompt. You do this once for each project. It uses the same `gh` program and sign-in as above. Orbit asks GitHub when you choose **Show open pull requests** or **Refresh**, and while it works on one.
+
+Each open pull request shows its checks, conflicts and reviews. Then choose:
+
+- **Merge…** when everything has passed.
+- **Merge when checks pass…** while checks are still running. Orbit looks every 30 seconds, for up to 6 hours, and merges once all of them have passed. Keep Orbit open.
+
+Both ask you in a prompt on the PC that names the commit. Your yes is for that commit only: if someone pushes another one, Orbit stops and says so. It also stops when a check fails, when no check starts within 10 minutes, and when a review or a rule of the repository is in the way. After a restart, choose **Continue** to go on.
+
+Orbit never forces a push, never uses admin rights to get past a check or a rule, and never deletes a branch. If your repository deletes merged branches itself, the prompt says so.
+
 ### One goal in several projects
 
 When a goal needs changes in more than one project, such as an API and the app that uses it, choose the first folder and open **More projects for this goal**. Add up to three more, and write what each one does. Every folder must be the root of its own Git project.
