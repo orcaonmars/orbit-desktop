@@ -46,6 +46,8 @@ export const dateLocale = () => {
   const system = rendererLanguage();
   return system && /^en(?:-[a-z0-9]+)*$/i.test(system) ? system : 'en-US';
 };
+/** How a list of things reads in a sentence. The texts of the app leave out the comma before "and", whatever the dates look like. */
+export const listLocale = () => language === 'zh-CN' ? 'zh-CN' : 'en-GB';
 /** "09:05" on a 24-hour clock and "9:05 AM" on a 12-hour one. */
 export function clockTime(date: Date): string {
   const hour12 = new Intl.DateTimeFormat(dateLocale(), { hour: 'numeric' }).resolvedOptions().hour12;
