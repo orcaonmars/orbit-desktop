@@ -192,6 +192,57 @@ devices while they were apart, nothing is lost: the other version is behind the 
 To stop, untick the chat. Both devices keep their copy, and deleting a chat on one never deletes it on the other. Every paired phone with
 sync turned on gets the chosen chats.
 
+### Use this PC's models on your phone
+
+This is off by default. On the PC, open **Phone** and turn on **Let paired phones chat with these models**. Keep LM Studio (with its local
+server on) or Ollama open. In Orbit on Android, open the model menu and choose a model under your PC's name.
+
+The chat goes over the encrypted link, and Orbit keeps no copy on the PC. LM Studio and Ollama may keep their own logs. Away from home, connect both devices to your Tailscale network and
+turn on **Also accept phones on my Tailscale network** before you pair. The PC must be awake with Orbit open. The models see only the words
+of the chat: no photos, files or tools.
+
+## Change settings in plain words
+
+Turn on **Settings agent** in Settings or on the Fleet **Lead** tab. Then write what you want, such as “When my first model runs out, use my OpenRouter key”.
+Your current model reads the request, and Orbit shows a card with each setting before and after. Choose **Approve**, **Edit** or **Decline**.
+An edit comes back as a new card, so you always approve exactly what you see.
+
+One request can change up to 20 settings. They come on one card, and one **Undo** brings all of them back. It can change:
+
+- language, looks, fonts, sound, sidebar and keys for **Quick ask** and **Snip to ask**
+- what models know about you, your assistant, reply style and memory
+- the model for new chats, the model menu and the whole provider relay
+- silent replies, reading files without asking, web pages and your own blocked commands
+- Drive for tasks, the apps Drive may use, its tray icon and shortcut
+- Fleet tasks at once, Full autonomy, phone access and update checks
+
+It can't change keys, its own switch or level, trusted folders, the built-in blocked commands or paired phones. Plugins, MCP servers and permissions of single tools also stay in Settings.
+
+**Apply without asking** starts at **Nothing**. You can let it apply low risk, or low and medium risk. Orbit works out the risk, not the model:
+
+- **Low:** language, looks, sound, sidebar, shortcuts, reply style and the order of the model menu.
+- **Medium:** memory, what models know about you, fewer apps for Drive, more blocked commands, a silent reply's wait, a model or relay that adds no cost, a lower daily amount, and turning a permission off.
+- **High:** a model or fallback that can cost money or leaves this PC, automatic switching, a new or higher daily amount, sending more of a chat along while Orbit switches by itself, and turning on a permission, Drive for tasks or Full autonomy. Also more apps for Drive, fewer blocked commands, more Fleet tasks at once, phone access and update checks. High always asks.
+
+Words you paste always wait for your answer. **Change log** lists the last 100 changes, each with **Undo**. Undo leaves a setting alone if you changed it again later.
+
+#### Automatic switching
+
+For a chain, name the steps in order: “Try my first OpenRouter key, then the second one, then LM Studio. Switch by yourself, for at most $2 a day”. Each step is a saved model with its own key, up to five.
+Save a key under **Models** first. Two saved keys with the same name and model get a number in saved order, such as “OpenRouter (2)”. Two keys at one service need automatic switching.
+
+You can also ask for it here, such as “When LM Studio is down, switch to OpenRouter by yourself, for at most $2 a day”. One card shows the order, **Switch automatically** and the
+most it may cost per day. Without an amount, Orbit only switches to models that are free. A later change to the order keeps the amount and the other choices.
+Turning the relay off drops them, and **Undo** brings all of them back. Unless you turn on automatic switching, the relay shows what it will send and asks before each switch.
+
+### Answer a settings change from your phone
+
+This is off by default. On the PC, open **Phone**, then **Network and task access**, and turn on **Allow answering settings changes from my paired phone**. It needs an Android version that supports it. A phone that is already connected has to connect again.
+
+A change that waits on the PC then also appears on the phone, with each setting before and after. Choose **Approve** or **Decline** on either one. The first answer counts. High risk needs a second yes on the phone.
+
+You can ask for a change or edit one only on the PC. Turning on Full autonomy, and any change the phone can't show in full, can only be declined on the phone.
+
 ## Task fleet
 
 ### Models for a lead run
@@ -203,6 +254,7 @@ In the **Lead** tab, open **Worker models** to list up to six models the workers
 - Change any task's model on the plan, or write what you want, such as “use the cheaper model for the tests”, and ask for a new plan.
 - Change the model of a task that is already working. The new model takes over in the same copy when the current reply ends.
 - After two failures, a task moves to the next stronger model on your list. If that could use more than the task's share of the cap, Orbit asks you first. It also asks before a task that was given to a model on this PC moves to a hosted one. In Full autonomy it goes on, the log says so, and the cap still holds.
+- If the lead's own model hits a limit, runs out of credits, has its key refused or is unavailable, Orbit first tries that provider's other keys, then the next model on your list. The decision log says which model leads now and why. Every request counts toward the same cap. A lead on this PC never moves to a hosted model this way.
 - A model from a different maker checks each result when your list has one. Every provider on the list can receive task files or changes.
 
 Costs are estimates from standard prices, and a model without a known price says so. If you list an OpenRouter model, Orbit reads OpenRouter's public model list for prices and abilities. That request contains no key or project data.
@@ -232,6 +284,14 @@ Orbit knows standard prices for common OpenAI, Anthropic and Google models, and 
 After a lead run, the **Lead** tab shows **How models did on this PC**: how many results were accepted, races won, and the average cost and time, for each model and role. Only names and totals are saved, never a goal or a file.
 
 Once a model has at least three results at one kind of task, the lead sees them when it plans, and the decision log says so. They are a hint: what you ask for comes first. **Reset results** clears them.
+
+### Guide a lead run and try again
+
+While a run works, open **Guide the work**, write what should change and send it to all unfinished tasks or to one. A worker reads it before its next step, and one that was about to finish takes another turn for it. Workers that start later and the model that reviews their results get it too. Finished tasks stay as they are: ask for a change to those when the run is ready. Guidance sends no request of its own, and it stays listed on the run.
+
+If a run ends with tasks that failed or were skipped, or you stopped it, choose **Try unfinished work again**. You can add what should be different. Accepted work stays on the run's branch and isn't paid for again. New attempts count toward the same cap. If you stop that attempt, a result that was finished before is still there. When no plan was approved yet, the lead makes a new plan, which waits for you as usual.
+
+A paired phone can do both, unless a paid request was cut off before the run ended. Trying again could then be billed twice, so it needs you at the PC, where Orbit names those requests first. A run with Full autonomy that is tried again from the phone goes on without it.
 
 ### Spending limits for a lead run
 
@@ -276,6 +336,20 @@ Workers that share a folder take turns, so neither misses the other's change.
 This is off by default. On the PC, open **Phone**, then **Network and task access**, and turn on **Allow approving candidates from my paired phone**. It needs Fleet access and an Android version that supports it.
 
 A paired phone can then read every change in a finished run, send work back with a note, or approve it. Approving applies the result to your project's current branch on the PC without another prompt there. It works only if your checks pass, or the project has none, and only when the phone could show the whole change. Orbit never pushes, and the run's decision log shows what came from the phone.
+
+### Start from a screenshot
+
+Share a screenshot of a bug with Orbit on your phone and choose **Fix on my PC**. The phone shows which project, models and cap are used, and which one model gets the picture. It needs a project in which you started a goal on the PC before, with at least one model that reads pictures.
+
+Orbit on the PC makes a smaller copy without location or other hidden details. That one model describes what it shows, which counts toward the cap. The lead, the workers and the reviewers get only this description, never the picture. If that model can't be reached, the run stops, and the picture isn't sent to another one. Orbit deletes its copy as soon as the description is saved, or when you clear the run.
+
+The plan shows the description, on the PC and on the phone. Check that it names the right problem before you approve. Crop out anything private before you share the picture.
+
+### When your branch changed the same files
+
+You can keep working while a run is going. When you apply its result, Orbit adds it on top of your newer commits. If you both changed the same file, Orbit never mixes the two versions by itself. It lists the files and offers **Redo these on my version**: your version stays, and a worker makes its change again on top of it. It gets up to 16,000 characters of the earlier change. If you stop this, the result says which part is missing, and **Try unfinished work again** goes on with it. Everything else that was finished comes along as it is. The new work is reviewed like any other and counts toward the same cap. Your branch changes only when you apply the new result.
+
+If the worker fails, the run is ready without that part and says so. Choose **Try unfinished work again** to give it another go. A phone that may approve finished work can start this too.
 
 ### From a GitHub issue to a pull request
 
@@ -416,10 +490,19 @@ typing to stop. A pipe, redirection or console without terminal support never
 supplies an answer. Wait for each prompt: typing between questions is ignored.
 Approvals still stop with code 2. No reply is reused if the question changes.
 
+## Resume interrupted replies
+
+**Settings → Resume interrupted replies → Resume on its own** is on at first. If a model on this PC sends nothing for 90 seconds, Orbit asks it again, up to twice. Choose another limit under the switch, or turn the switch off so that Orbit sends only what you ask.
+
+- **Hosted providers** may charge again for the same reply, so Orbit asks them again only if you turn on **Also resend to hosted providers**. Otherwise the text so far stays, and you can choose **Try again**. A ChatGPT sign-in and Ollama's cloud models count as hosted.
+- **Plan and Act** go on with unfinished work for up to six automatic steps after your message, then stop and say so.
+- Each reply shows what happened: Watching, Restarted, Needs you, Paused, Done or Off.
+
 ## Review and import
 
 - `/review [focus]` in a Plan or Act task, or **Review** in the Changes panel, asks the model for a findings-first review of the folder's uncommitted changes. When nothing is uncommitted, it reviews the commits your branch adds to its base branch (the remote's default branch, or `main` or `master`) instead, and the title names both branches. Files that may hold secrets are never sent.
 - **Search the web** in Chat or Task controls lets OpenRouter, an OpenAI search model, Anthropic or Google Gemini search for replies in that chat. Cited pages are listed under each reply. The provider runs the search and may charge for it (Anthropic bills each search). While search is on, the model can't use workspace tools.
+- Library > Chat backups > **Import ChatGPT or Claude chats** reads the zip you downloaded from either app, or the `conversations.json` in it. You see the counts before anything is saved. A chat that is too long is left out. If the rest holds more than fits, the newest chats come first, and importing the file again adds older ones. Conversation files over 128 MB need the Android app, which takes exports up to 512 MB. Only visible text comes across, and it's never sent to a model. The chats stay on this PC, so search finds them offline. If an export holds more text than Orbit can keep, the newest chats are imported. A zip over 256 MB has to be extracted first.
 - Library > Chat backups > **Choose a session** imports a Claude Code or Codex `.jsonl` session as a chat to continue with any model.
 
 ## MCP servers
@@ -436,4 +519,4 @@ The stall, continuation and drift handling in Fleet is adapted from the Task Con
 
 ## License
 
-Apache License 2.0. See `LICENSE`. Third-party packages are listed in `THIRD_PARTY.md` and `THIRD_PARTY_NOTICES.md`.
+AGPL-3.0. See `LICENSE`. Third-party packages are listed in `THIRD_PARTY.md` and `THIRD_PARTY_NOTICES.md`.

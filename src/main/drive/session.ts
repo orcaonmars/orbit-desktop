@@ -202,7 +202,7 @@ export class DriveSession {
       const stepNumber = Math.min(done.length + 1, driveLimits.steps);
       const avoid = Array.isArray(target) ? target.map(center) : target ? center(target) : undefined;
       try { this.watch({ state, app, proposalId, controlId: interactive ? controlId : undefined, preview: mode === 'dry' || mode === 'guide', guide: mode === 'guide', ...(request.fullAuto && { fullAuto: true }), next, marks, steps: done.slice(-4), message,
-        ...(live && { budget: { step: stepNumber, minutes: remaining, label: nativeText('Step {0}, {1} min left', String(stepNumber), String(remaining)) } }),
+        ...(live && { budget: { step: stepNumber, steps: driveLimits.steps, minutes: remaining, label: nativeText('Step {0} of {1}, {2} min left', String(stepNumber), String(driveLimits.steps), String(remaining)) } }),
         ...(instructed && { instructed }), ...(state === 'confirm' && { question }),
         ...(state === 'countdown' && { seconds: driveLimits.countdown }) }, avoid); } catch { /* display only */ }
     };
@@ -304,6 +304,7 @@ export class DriveSession {
             throw error;
           } finally { resuming = false; }
           signal.throwIfAborted();
+          if (waiting) continue;
         }
         const stepSignal = AbortSignal.any([signal, phase.signal]);
         const batch = new AbortController();

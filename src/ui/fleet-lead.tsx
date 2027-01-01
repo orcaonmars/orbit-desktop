@@ -221,6 +221,7 @@ function PlanDecision({ run, act, busy }: { run: LeadRunView; act: Act; busy: bo
   return <>
     <PlanCost run={run}/>
     <RunAccess run={run}/>
+    {run.shot && <div className="fleet-note"><p>{uiText(en.fleet_lead_shot)}</p><p><bdi>{plain(run.shot)}</bdi></p></div>}
     {run.about && <div className="fleet-note"><p>{uiText(en.fleet_lead_projects_about)}</p><ul>{run.about.map((line, index) => <li key={index}><bdi>{plain(line)}</bdi></li>)}</ul></div>}
     {readers.map(kind => <p className="fleet-note" key={kind}>{uiText(isLocalProvider(kind) ? en.fleet_lead_shared_local : en.fleet_lead_shared, presets[kind].label)}</p>)}
     <Note className="fleet-note">{uiText(en.fleet_lead_edits)}</Note>
@@ -286,6 +287,61 @@ function Checks({ run, act, busy, started }: { run: LeadRunView; act: Act; busy:
       onChange={event => { const on = event.target.checked; void act(() => window.orbit.fleetLeadAutoCheck(on)); }}/> {uiText(en.fleet_lead_auto_check)}</label>
       <Note className="fleet-note">{uiText(en.fleet_lead_auto_check_help)}</Note></div>}
   </CheckForm>;
+}
+
+/** Guidance while the work is under way. It reaches workers between their steps. */
+function Steer({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean }) {
+  const [chosen, setChosen] = useState(0);
+  const [note, setNote] = useState('');
+  const id = useId();
+  const tasks = run.tasks.filter(task => (task.race === undefined || task.race === task.number)
+    && run.tasks.some(item => (item === task || (task.race !== undefined && item.race === task.race)) && ['waiting', 'asking', 'capped', 'running'].includes(item.state)));
+  if (!tasks.length) return null;
+  // The chosen task can finish while the owner writes. Never send its note to the others instead.
+  const gone = chosen !== 0 && !tasks.some(task => task.number === chosen);
+  return <details className="fleet-options fleet-lead-send-back">
+    <summary>{uiText(en.fleet_lead_steer_title)}</summary>
+    <Note className="fleet-note" id={id}>{uiText(en.fleet_lead_steer_help)}</Note>
+    <div className="fleet-form">
+      <label className="fleet-wide">{uiText(en.fleet_lead_send_back_task)}<select value={gone ? '' : chosen} onChange={event => setChosen(Number(event.target.value))}>
+        {gone && <option value="" disabled/>}
+        <option value={0}>{uiText(en.fleet_lead_steer_all)}</option>
+        {tasks.map(task => <option key={task.number} value={task.number}>{task.number + '. ' + plain(task.name)}</option>)}
+      </select></label>
+      <label className="fleet-wide">{uiText(en.fleet_lead_steer_note)}<textarea rows={2} maxLength={leadLimits.steer} value={note} aria-describedby={id} onChange={event => setNote(event.target.value)}/></label>
+    </div>
+    <div className="fleet-row-actions"><button type="button" className="secondary" disabled={busy || gone || !note.trim()}
+      onClick={() => void act(() => window.orbit.fleetLeadSteer(note, chosen || undefined)).then(sent => { if (sent) setNote(''); })}>{uiText(en.send_guidance)}</button></div>
+  </details>;
+}
+
+function Guidance({ run }: { run: LeadRunView }) {
+  return run.notes ? <div className="fleet-note"><p>{uiText(en.fleet_lead_notes_title)}</p>
+    <ul>{run.notes.map(({ text, task }, index) => <li key={index}>{task ? uiText(en.task_724742, task) + ' · ' : ''}<bdi>{plain(text)}</bdi></li>)}</ul></div> : null;
+}
+
+/** The owner's branch and the finished work changed the same files. */
+function Clash({ files, act, busy }: { files: string[]; act: Act; busy: boolean }) {
+  const id = useId();
+  return <div className="fleet-warning">
+    <p>{uiText(en.fleet_lead_clash)}</p>
+    <ul>{files.map(path => <li key={path}><code>{path}</code></li>)}</ul>
+    <p id={id}>{uiText(en.fleet_lead_clash_help)}</p>
+    <div className="fleet-row-actions"><button type="button" className="primary" disabled={busy} aria-describedby={id} onClick={() => void act(() => window.orbit.fleetLeadUpdate())}>{uiText(en.fleet_lead_update)}</button></div>
+  </div>;
+}
+
+/** Go on with what a run that ended left open. */
+function Retry({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean }) {
+  const [note, setNote] = useState('');
+  const id = useId();
+  return <div className="fleet-lead-retry">
+    <p className="fleet-note" id={id}>{uiText(run.tasks.some(task => task.state === 'failed' || task.state === 'skipped') && run.approval ? en.fleet_lead_retry_help : en.fleet_lead_retry_plan_help)}</p>
+    <div className="fleet-form"><label className="fleet-wide">{uiText(en.fleet_lead_retry_note)}
+      <textarea rows={2} maxLength={leadLimits.steer} value={note} onChange={event => setNote(event.target.value)}/></label></div>
+    <div className="fleet-row-actions"><button type="button" className="secondary" disabled={busy || run.check?.state === 'running'} aria-describedby={id}
+      onClick={() => void act(() => window.orbit.fleetLeadRetry(note.trim() || undefined, run.unfinished && 'may-bill-again'))}>{uiText(en.fleet_lead_retry)}</button></div>
+  </div>;
 }
 
 /** One more change to a finished result. */
@@ -517,6 +573,7 @@ function Apply({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean }
     <Checks run={run} act={act} busy={busy} started={() => setReview(undefined)}/>
     <SendBack key={run.check?.at} run={run} act={act} busy={busy}/>
     {cancelled && <p className="fleet-note" role="status">{uiText(en.fleet_lead_not_applied)}</p>}
+    {run.clash && <Clash files={run.clash} act={act} busy={busy || run.check?.state === 'running'}/>}
     {!review ? <div className="fleet-row-actions">
       <button className="primary" disabled={busy || run.check?.state === 'running'} onClick={() => void open()}>{uiText(en.fleet_lead_review)}</button>
     </div> : <>
@@ -896,6 +953,8 @@ export function LeadPanel({ status, keys, stale, refresh }: { status?: LeadStatu
       </div>
       {status?.set && <Projects set={status.set} run={run} act={act} busy={blocked}/>}
       {run.tasks.length > 0 && <Tasks run={run} act={act} busy={blocked}/>}
+      <Guidance run={run}/>
+      {(run.phase === 'running' || run.phase === 'interrupted') && <Steer key={run.id + ' steer'} run={run} act={act} busy={blocked}/>}
       {run.phase === 'plan-review' && <PlanDecision key={run.revision} run={run} act={act} busy={blocked}/>}
       {run.phase === 'ready' && <Apply key={run.id} run={run} act={act} busy={blocked}/>}
       <Published run={run}/>
@@ -903,11 +962,12 @@ export function LeadPanel({ status, keys, stale, refresh }: { status?: LeadStatu
       {run.phase === 'applied' && <Undo key={run.id} run={run} act={act} busy={blocked}/>}
       {run.phase === 'stopped' && run.branch && <p>{uiText(en.fleet_lead_partial)} <code>{run.branch}</code></p>}
       {[false, true].map(idle => [idle, run.unfinished?.filter(item => Boolean(item.idle) === idle) ?? []] as const).map(([idle, list]) => list.length > 0 && <div key={String(idle)} role="note">
-        <p>{uiText(idle ? en.fleet_lead_paid_before : run.phase === 'interrupted' ? en.fleet_lead_unfinished : en.fleet_lead_unfinished_plan)}</p>
+        <p>{uiText(idle ? en.fleet_lead_paid_before : list.some(item => item.kind === 'plan') ? en.fleet_lead_unfinished_plan : run.phase === 'interrupted' ? en.fleet_lead_unfinished : en.fleet_lead_unfinished_retry)}</p>
         <ul>{list.map(({ paid, ...item }, index) => <li key={index}>{uiText(costKinds[item.kind])}{item.task ? ' · ' + uiText(en.task_724742, item.task) : ''} · {presets[item.provider].label} · <bdi>{modelName(item)}</bdi>
           {paid && ' · ' + (paid.micros ? uiText(en.fleet_lead_paid_amount, leadSpentUp(paid.micros)) + (paid.unknown ? ' · ' + uiText(en.fleet_lead_cost_open) : '') : uiText(en.fleet_lead_paid_unknown))}</li>)}</ul>
       </div>)}
       {run.phase === 'interrupted' && <RunAccess run={run}/>}
+      {run.canRetry && <Retry key={run.id + ' retry'} run={run} act={act} busy={blocked}/>}
       <div className="fleet-row-actions">
         {run.phase === 'interrupted' && <button className="primary" disabled={blocked} onClick={() => void act(() => window.orbit.fleetLeadAct('continue', run.unfinished && 'may-bill-again'))}>{uiText(en.fleet_lead_continue)}</button>}
         {/* Stop stays available while another request is pending or the last refresh failed. */}
@@ -933,8 +993,10 @@ export function FullAutonomySetting() {
   useEffect(() => warning ? () => toggle.current?.focus() : undefined, [warning]);
   useEffect(() => {
     let current = true;
-    window.orbit.fleetSnapshot().then(reply => { if (current && reply.ok) setOn(Boolean(reply.value.lead?.full)); }).catch(() => undefined);
-    return () => { current = false; };
+    const load = () => void window.orbit.fleetSnapshot().then(reply => { if (current && reply.ok) setOn(Boolean(reply.value.lead?.full)); }).catch(() => undefined);
+    load();
+    const stop = window.orbit.onSettingsAgent(load);
+    return () => { current = false; stop(); };
   }, []);
   async function set(value: boolean) {
     setBusy(true);

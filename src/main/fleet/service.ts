@@ -4,7 +4,7 @@ import { browseTool, browserActionTool, toolDefinitions } from '../tools';
 import { randomUUID } from 'node:crypto';
 import { mkdir, realpath } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
-import { isKeylessProvider, isLocalProvider, keyedConnections, presets, type Connection, type Message, type ProviderKind, type ReplyUsage } from '../../shared';
+import { isKeylessProvider, isLocalProvider, keyedConnections, presets, type Attachment, type Connection, type Message, type ProviderKind, type ReplyUsage } from '../../shared';
 import type { FleetAccess, FleetAccessRequest } from '../../fleet-access';
 import { agentKept, budgetFromHours, environmentLimits, fleetLimits, spendCapFromUsd, type FleetAgentChoice, type FleetEnvironment, type FleetHistoryWarning, type FleetSavedKey, type FleetSchedule, type FleetSnapshot, type FleetTask } from '../../fleet-types';
 import { probeLocalModels, signedFor, streamChat, providerBinding, providerUrl } from '../provider';
@@ -72,6 +72,8 @@ export interface FleetServiceOptions {
   browser?: () => FleetBrowser | undefined;
   /** Availability is checked at creation, approval, and again before sharing with the chosen provider. */
   pageReader?: () => PageReader | undefined;
+  /** Makes the small, clean copy of a screenshot that a lead run's model looks at. */
+  picture?: (bytes: Buffer) => Buffer;
 }
 
 /** Created by the PC's pairing service. Never accepted from IPC or sent over the wire. */
@@ -177,7 +179,7 @@ export class FleetService {
     this.#goalRun = new GoalRun(this.#fleet, this.#userData, id => this.#store.markGoal(id), this.#onChange);
     this.lead = new LeadEngine({ fleet: this.#fleet, directory: this.#userData, changed: this.#onChange, onError: this.#onError, now: this.#now, checks: sandboxedChecks(this.#userData, () => this.#port('lead-check')),
       approve: (id, approvalId) => this.approve(id, approvalId, true),
-      ask: (...request) => this.#askLead(...request), elsewhere: use => checkCloud(use.provider, use.model) });
+      ...(options.picture ? { picture: options.picture } : {}), ask: (...request) => this.#askLead(...request), elsewhere: use => checkCloud(use.provider, use.model) });
     this.#fleet.subscribe(() => {
       this.#notices.observe(this.#fleet.all);
       for (const id of this.#environments.active) {
@@ -795,6 +797,8 @@ export class FleetService {
     });
   }
 
+  get concurrency() { return this.#fleet.concurrency; }
+
   setConcurrency(value: unknown) {
     if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error('Choose how many tasks run at once.');
     this.#fleet.setConcurrency(value);
@@ -901,8 +905,9 @@ export class FleetService {
     return { connection, secret };
   }
 
-  /** One request for the lead, with no tools. It takes a key from the same pool, so it follows the same limits as the workers. */
-  async #askLead({ provider: kind, model, effort, rate }: LeadModel, messages: LeadMessage[], stop: AbortSignal, hold?: LeadHold): Promise<LeadReply> {
+  /** One request for the lead, with no tools. It takes a key from the same pool, so it follows the same limits as the workers. A refused key makes way for the provider's next free one. */
+  async #askLead(use: LeadModel, messages: LeadMessage[], stop: AbortSignal, hold?: LeadHold, keys = 4): Promise<LeadReply> {
+    const { provider: kind, model, effort, rate } = use;
     const signal = AbortSignal.any([stop, AbortSignal.timeout(leadRequestMs)]);
     let lease: Lease | undefined, sent = false;
     while (!isLocalProvider(kind) && !(lease = this.#pool.lease(kind))) {
@@ -910,16 +915,19 @@ export class FleetService {
       await wait(500, undefined, { signal }).catch(error => { throw askError(error, 0); });
     }
     let usage: ReplyUsage | undefined, served: string | undefined;
+    const pictures = messages.flatMap(item => item.picture ?? []);
+    const attached = (data: Buffer): Attachment => ({ id: 'picture-' + pictures.indexOf(data), kind: 'image', name: 'screenshot.jpg', size: data.length, mime: 'image/jpeg' });
     try {
       const { connection, secret } = await this.#connect(kind, model, lease?.key, effort);
       signal.throwIfAborted();
       sent = true;
       const limit = hold && (async (body: ChatBody) => {
         // The lead already holds this amount for the request, on disk.
-        try { return limitReply(kind, body, hold.price, hold.micros).fields; } catch (error) { sent = false; throw error; }
+        try { return limitReply(kind, body, hold.price, hold.micros, pictures.length).fields; } catch (error) { sent = false; throw error; }
       });
-      const result = await streamChat(connection, secret, messages.filter(item => item.role === 'user').map((item, index) => ({ id: 'lead-' + index, role: 'user', text: item.content })),
-        signal, () => {}, messages.filter(item => item.role === 'system').map(item => item.content).join('\n\n'), undefined, () => {}, undefined,
+      const result = await streamChat(connection, secret, messages.filter(item => item.role === 'user').map((item, index) => ({ id: 'lead-' + index, role: 'user', text: item.content, ...(item.picture ? { attachments: [attached(item.picture)] } : {}) })),
+        signal, () => {}, messages.filter(item => item.role === 'system').map(item => item.content).join('\n\n'), undefined, () => {},
+        pictures.length ? { text: async () => '', image: async id => { const data = pictures.find(item => attached(item).id === id)!; return { file: attached(data), data }; } } : undefined,
         { change: () => {}, usage: value => { usage = value; }, served: name => { served = name; }, ...(limit ? { limit } : {}) });
       this.#pool.settle(lease, { kind: 'ok', tokens: result.tokens ?? 0 });
       return { text: result.content, ...(served ? { served } : {}), ...costField(turnCostMicros(kind, usage, rate, runsElsewhere(kind, model))) };
@@ -927,6 +935,12 @@ export class FleetService {
       const { status, retryAfter } = (error ?? {}) as { status?: unknown; retryAfter?: unknown };
       this.#pool.settle(lease, stop.aborted ? { kind: 'released' } : typeof status === 'number'
         ? classifyStatus(status, typeof retryAfter === 'string' ? retryAfter : undefined, this.#now()) : { kind: 'failed' });
+      // These answers are about the key and have no bill, so the same amount is still held.
+      if (keys > 1 && !stop.aborted && !usage && refused(error) && [401, 402, 429].includes(status as number)) {
+        const next = this.#pool.lease(kind);
+        this.#pool.settle(next, { kind: 'released' });
+        if (next && next.key.id !== lease?.key.id) return this.#askLead(use, messages, stop, hold, keys - 1);
+      }
       // The provider may have reported the cost before the request failed or was stopped.
       // A request that never left, or that the provider refused, has no bill. The workers go by the same rule.
       const costMicros = usage ? turnCostMicros(kind, usage, rate, runsElsewhere(kind, model)) : sent && !refused(error) ? undefined : 0;

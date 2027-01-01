@@ -15,7 +15,7 @@ Orbit and its Windows helper talk only over the private pipes of the helper proc
 | pause, resume | None | paused, resumed | None. The helper also sends paused by itself when the owner takes over |
 | stop | None; discards pending work | The helper ends | |
 
-The [executable schema](../src/main/drive/wire-v2.ts) defines exact field names and limits. A frame line is immediately followed by exactly `bytes` raw PNG bytes, **no trailing separator**; controls-only frames use zero and `none`. Image bytes are counted, never searched for LF. Mismatched or oversized images end the session. Controls are in pixels of the frame. `place` says where the frame is on the desktop, so that Orbit's own windows can stay clear of a target; it never reaches a model. `hidden` marks a control on which the helper would refuse every step. Control names cross the pipe, field contents never do.
+The [executable schema](../src/main/drive/wire-v2.ts) defines exact field names and limits. A frame line is immediately followed by exactly `bytes` raw PNG bytes, **no trailing separator**; controls-only frames use zero and `none`. Image bytes are counted, never searched for LF. Mismatched or oversized images end the session. Controls are in pixels of the frame. `place` says where the frame is on the desktop, so that Orbit's own windows can stay clear of a target; it never reaches a model. `hidden` marks a control on which the helper would refuse every step. Ordinary control names cross the pipe; withheld and instruction-like names are replaced by fixed markers without renumbering controls. Field contents never cross the pipe.
 
 The [session checker](../src/main/drive/wire-session.ts) sees both directions. One request waits for its answer at a time. A step needs the current frame and a control that isn't hidden in it. After a step, that frame counts again only once the helper answered `same`. A pause drops the pending request and the frame, and a new look and reading are needed after it. The helper checks the order and the IDs itself, and verifies the foreground window and the control again immediately before input. It takes the stricter review level; a message cannot supply a physical F8. When either side breaks the contract or the pipe closes, the session ends without replay. There is no other version to fall back to.
 
@@ -48,7 +48,8 @@ controls; they do not use a model, capture your screen or move the pointer.
    The first time, Orbit asks "Let Orbit use Excel?" before it reads anything there, and lists what it will do: the
    app, where the control names go, the limits and how to stop. **Allow once** covers that session. **Allow for 2 hours**
    puts the app under **Allowed apps** on the same page, where **Remove** takes it off and stops Drive. It covers runs that do no
-   more than you agreed to: another model, a picture, input after a dry run or Full auto asks again. Every new app is
+   more than you agreed to. A different model, pictures, turning on the microphone, input after a dry run,
+   switching from Ask each step to Drive, or enabling Full auto all ask again. Every new app is
    asked about on its own, and what waits for F8 stays the same.
 2. Enter a short request. The model sees numbered controls with their kind and a short name. Names that
    look like addresses, links, long numbers or private text are hidden, and field values, document text
@@ -76,8 +77,8 @@ controls; they do not use a model, capture your screen or move the pointer.
    Up to three completed steps stay visible. Hovering over a button is the only time the
    companion and the pill take clicks. They move clear of the target.
 6. **Stop** or press Esc twice to end the session, even while paused. Other physical input takes
-   control back; in Guide or preview it ends the session. A live session ends after 50 completed steps or 30 minutes, including pauses.
-   The corner shows the remaining time. Drive stops on repeated steps without visible progress or after
+   control back; in Guide or preview it ends the session. A live session ends after 50 completed steps or 10 minutes, including pauses.
+   The corner shows the current step out of 50 and the remaining time. Drive stops on repeated steps without visible progress or after
    90 seconds without a planning result, or five minutes with a model on this PC. It checks a direct action receipt or asks the model for a second
    read-only judgment tied to a fresh visible control; a model judgment is not proof of the underlying app
    state. When stopped, completed steps remain in the receipt. Start again to change windows or after changing

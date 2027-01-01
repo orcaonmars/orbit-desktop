@@ -30,14 +30,24 @@ concurrency:
 
 jobs:
   build:
+    # The signing secrets. A person has to approve this job once the environment asks for a review.
+    environment: release
     runs-on: windows-latest
     timeout-minutes: 40
+    permissions:
+      contents: read
+      checks: read
     outputs:
       signing: ${{ steps.signing.outputs.mode }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+      # CI runs the whole suite on every commit of main, split over two runners. It doesn't fit in this job.
+      - name: Require the commit's own CI to have passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/require-ci.mjs
       - name: Check the version, tag and signing secrets
         shell: pwsh
         env:
@@ -46,6 +56,7 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
           HAS_PFX: ${{ secrets.ORBIT_WINDOWS_PFX_BASE64 != '' }}
           HAS_PASSWORD: ${{ secrets.ORBIT_WINDOWS_PFX_PASSWORD != '' }}
+          HAS_UPDATE_KEY: ${{ secrets.ORBIT_UPDATE_PRIVATE_KEY != '' }}
           GH_TOKEN: ${{ github.token }}
         run: |
           if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$') {
@@ -63,6 +74,10 @@ jobs:
           try { gh api "repos/$env:GITHUB_REPOSITORY/git/ref/tags/v$env:VERSION" --silent *> $null; $tagExists = $LASTEXITCODE -eq 0 } catch { }
           $global:LASTEXITCODE = 0
           if ($tagExists) { "::error title=Release exists::Tag v$env:VERSION already exists. Choose a new version."; exit 1 }
+          # Installed copies refuse an update without this signature, so 'unsigned' never covers it.
+          if ($env:HAS_UPDATE_KEY -ne 'true') {
+            "::error title=Update key missing::Set ORBIT_UPDATE_PRIVATE_KEY as a secret of the 'release' environment in Settings > Environments. Without it, installed copies can't update. Nothing was built or published."; exit 1
+          }
           if ($env:HAS_PFX -ne 'true' -or $env:HAS_PASSWORD -ne 'true') {
             if ($env:ALLOW_UNSIGNED -ne 'true') {
               "::error title=Signing secrets missing::Set ORBIT_WINDOWS_PFX_BASE64 and ORBIT_WINDOWS_PFX_PASSWORD in Settings > Secrets and variables > Actions, or run again with 'Publish an unsigned installer' checked. Nothing was built or published."; exit 1
@@ -75,8 +90,6 @@ jobs:
           package-manager-cache: false
       - name: Install locked dependencies
         run: npm ci --ignore-scripts
-      - name: Test
-        run: npm test -- --testTimeout=60000
       - name: Test packaging receipts
         run: node --test scripts/test-windows-artifacts.mjs
       - name: Build the x64 installer and portable runtime
@@ -90,12 +103,27 @@ jobs:
         run: ./scripts/sign-windows.ps1
       - name: Generate update metadata and checksums from final bytes
         id: files
-        run: node scripts/windows-artifacts.mjs
+        shell: pwsh
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          ORBIT_UPDATE_PRIVATE_KEY: ${{ !inputs.dry_run && secrets.ORBIT_UPDATE_PRIVATE_KEY || '' }}
+        run: |
+          if ($env:DRY_RUN -eq 'true') { node scripts/windows-artifacts.mjs } else { node scripts/windows-artifacts.mjs --sign-update }
+          exit $LASTEXITCODE
       - name: Silently install, open a window, uninstall and test the portable ZIP
         shell: powershell
         env:
           SIGNING: ${{ steps.signing.outputs.mode }}
         run: ./scripts/verify-dist.ps1 -Signing $env:SIGNING -HostedInstall
+      # VirusTotal shares what it gets, so only files about to be public go there. Its answer never stops a release.
+      - name: Ask VirusTotal to scan the files
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        env:
+          VIRUSTOTAL_API_KEY: ${{ !inputs.dry_run && secrets.VIRUSTOTAL_API_KEY || '' }}
+          DIRECTORY: ${{ steps.files.outputs.directory }}
+          FILES: ${{ steps.files.outputs.setup }} ${{ steps.files.outputs.zip }}
+        run: node scripts/virustotal.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-files

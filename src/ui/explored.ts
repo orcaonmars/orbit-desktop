@@ -1,6 +1,6 @@
 import type { Message, ToolStep } from '../shared';
 import * as en from './locales/en';
-import { dateLocale, message as uiText } from './locale';
+import { listLocale, message as uiText } from './locale';
 
 const looks = new Set<string>(['read_file', 'list_files', 'search_files']);
 /** A turn that only asked for tools draws nothing, so it doesn't part the steps around it. */
@@ -41,7 +41,7 @@ export function exploredText(steps: readonly ToolStep[]) {
     folders > 0 && (folders === 1 ? uiText(en.explored_folder) : uiText(en.explored_folders, folders)),
     searches > 0 && (searches === 1 ? uiText(en.explored_search) : uiText(en.explored_searches, searches)),
   ].filter((part): part is string => Boolean(part));
-  return uiText(en.explored, new Intl.ListFormat(dateLocale(), { type: 'conjunction' }).format(parts));
+  return uiText(en.explored, new Intl.ListFormat(listLocale(), { type: 'conjunction' }).format(parts));
 }
 
 const key = 'orbit-step-details';

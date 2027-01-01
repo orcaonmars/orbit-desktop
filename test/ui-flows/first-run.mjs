@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { button, launchedHost, stats, visible } from './launch.mjs';
 
 /** Anything that would leave the app, start a program's sign-in, open a page or use the microphone. */
-const outward = ['testConnection', 'models', 'saveConnection', 'create', 'send', 'quickSend', 'ollamaPull', 'ollamaDownload',
+const outward = ['testConnection', 'models', 'saveConnection', 'create', 'send', 'quickSend', 'ollamaPull', 'ollamaStart', 'ollamaDownload',
   'openKeyPage', 'openLink', 'codexLogin', 'dictationStart', 'driveVoice'];
 const checks = ['ollamaStatus', 'probeLocal', 'codexStatus', 'cloudModel'];
 const looked = ['probeLocal', 'probeLocal'];
@@ -33,6 +33,14 @@ export async function firstRun(client, page) {
     assert.match(await page.locator('#message-box').inputValue(), example);
     assert.deepEqual(await calls(['send']), [], 'The example waits for the person');
   }
+  /** The one click on the download goes all the way to the chat. */
+  async function pulled() {
+    await button(page, 'Get ministral-3:3b · 3 GB').click();
+    await visible(page.locator('#message-box'));
+    assert.match(await page.locator('#message-box').inputValue(), example);
+    assert.deepEqual(await outbound(), [['testConnection', 'ollama', 'ministral-3:3b', false]], 'One test message, to the downloaded model');
+    assert.deepEqual(await calls(['saveConnection', 'send']), ['saveConnection'], 'The example waits for the person');
+  }
   const status = text => visible(page.locator('.provider-setup').getByText(text));
 
   // Ollama missing: get it on a click, find it, download a model on a click, test it.
@@ -43,15 +51,13 @@ export async function firstRun(client, page) {
   assert.deepEqual(await calls(outward), [], 'Looking for Ollama opens and sends nothing');
   await button(page, 'Download Ollama ↗').click();
   assert.deepEqual(await calls(outward), ['ollamaDownload']);
+  // Installed meanwhile. Orbit notices without a click, and starts it on one.
   await change({ ollama: { state: 'stopped', models: [] } });
-  await button(page, 'Refresh models').click();
-  await status(/not responding/);
-  await change({ ollama: { state: 'running', models: [] } });
-  await button(page, 'Refresh models').click();
+  await status(/installed but not running/);
+  await button(page, 'Start Ollama').click();
   await status(/No models installed yet/);
-  assert.deepEqual(await calls(outward), ['ollamaDownload'], 'No model is downloaded without a click');
-  await button(page, 'Get llama3.2:3b · 2 GB').click();
-  await finish([['testConnection', 'ollama', 'llama3.2:3b', false]]);
+  assert.deepEqual(await calls(outward), ['ollamaDownload', 'ollamaStart'], 'No model is downloaded without a click');
+  await pulled();
   // The microphone waits for the voice button, also when Windows can take dictation.
   const voice = button(page, 'Voice typing');
   await visible(voice);
@@ -66,8 +72,7 @@ export async function firstRun(client, page) {
   await status(/No models installed yet/);
   assert.equal(await test.isDisabled(), true);
   assert.deepEqual(await calls(outward), []);
-  await button(page, 'Get llama3.2:3b · 2 GB').click();
-  await finish([['testConnection', 'ollama', 'llama3.2:3b', false]]);
+  await pulled();
 
   // Ollama ready. A model on Ollama's servers is listed but not picked, and not counted.
   await begin({ ollama: { state: 'running', models: ['demo:120b-cloud', 'demo:4b'] } });
