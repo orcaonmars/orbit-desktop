@@ -66,7 +66,7 @@ function appName(value: unknown) {
 }
 
 /** Long enough for the F8 prompt and for typing a long text letter by letter, which the helper checks each time. */
-export const stepPatience = (action: Action) => 35_000 + (action.op === 'type' ? action.text.length * 100 : 0);
+export const stepPatience = (action: Action) => 35_000 + (action.op === 'type' ? action.text.length * 250 : 0);
 
 export class RefusedWindow extends Error {}
 /** Windows can't listen for "stop", so the session didn't start. */

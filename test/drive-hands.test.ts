@@ -195,11 +195,15 @@ windows('requires a pause acknowledgement and new observation after Resume', asy
   send('paused');
   await expect(pending).rejects.toThrow();
   expect(pause).toHaveBeenCalledWith('pause');
+  const again = port.resume();
+  send('paused');
+  await expect(again).rejects.toThrow();
+  expect(session.child.kill).not.toHaveBeenCalled();
   const resumed = port.resume();
   send('resumed');
   await resumed;
   await expect(port.execute(click, false)).rejects.toThrow();
-  expect(requests()).toEqual([step, { type: 'pause' }, { type: 'resume' }]);
+  expect(requests()).toEqual([step, { type: 'pause' }, { type: 'resume' }, { type: 'resume' }]);
   await read(session, window, 2);
   const run = port.execute(click, true);
   expect(requests()).toEqual([{ ...step, frame: 2, step: 2 }]);

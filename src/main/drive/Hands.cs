@@ -118,10 +118,15 @@ internal static partial class Drive {
             Require(GetForegroundWindow() == window);
             paused = false;
         });
-        Ready();
-        Show(T("Screen on"));
-        Require(!paused);
-        Send("resumed");
+        try {
+            Ready();
+            Show(T("Screen on"));
+            Require(!paused);
+            Send("resumed");
+        } catch {
+            // The owner moved the mouse or pressed a key meanwhile. That pause has its own notice.
+            if (!paused) throw;
+        }
     }
     static void Show(string text) {
         indicator.Invoke((Action)delegate {
@@ -322,7 +327,7 @@ internal static partial class Drive {
             var item = items[id - 1];
             bool editor = Editor(item) && item.focused;
             Require((op == "click" && arg == "") || (op == "scroll" && Regex.IsMatch(arg, @"^-?[1-5]\z")) || (editor && (
-                (op == "type" && Regex.IsMatch(arg, "^\"[a-zA-Z0-9 .,?!'()-]{1,1000}\"\\z"))
+                (op == "type" && Regex.IsMatch(arg, "^\"[a-zA-Z0-9 .,:;%?!'()-]{1,1000}\"\\z"))
                 || (op == "press" && Navigation.ContainsKey(arg)))));
             long began = Clock.ElapsedMilliseconds;
             Consent(fullMode ? FullTargetMinimum(asked, op, item, arg, items, items.VerifiedProgram && VerifiedLocalProgram(), items.Complete) : ReviewTarget(asked, op, item, arg), op + " #" + id + " " + item.kind + " " + item.label + " " + ShortText(arg));

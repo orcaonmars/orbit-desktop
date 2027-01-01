@@ -164,7 +164,9 @@ Drive never presses the Windows key, switches to another window, uses Ctrl with 
 Drive types up to 1,000 characters in one step, only words copied exactly from your request. Settings takes a request of up to 1,200
 characters, a task's goal up to 240. The countdown or F8 prompt shows the start, the end and the length of a long text. An empty text
 field is filled at once. Anywhere else Drive types letter by letter and checks the field each time, and any key, the mouse or Stop ends it.
-English letters, numbers and simple punctuation work. Words such as “password” are refused anywhere in the text.
+English letters, numbers and simple punctuation work, and so do times such as 5pm and a plain year. Words such as “password” and the
+names of programs that run commands are refused anywhere in the text. Words such as “run” are refused only outside the quotes. Orbit
+says which word or character is in the way.
 
 ### Compare models
 
