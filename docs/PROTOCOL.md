@@ -292,7 +292,7 @@ After the reply, the words arrive as events without `task` or `seq`:
 ```
 
 Each has one of `delta`, `thinking`, `done: true` (with `cutOff: true` when the model reached its length limit) or `error` (plain text for the
-user, in English, with `reason`: `not-running`, `not-loaded`, `slow`, `cut-off`, `rejected` or `failed`, so the phone can say it in its
+user, in English, with `reason`: `not-running`, `not-loaded`, `slow`, `cut-off`, `rejected`, `turned-off` or `failed`, so the phone can say it in its
 own language). Older PCs send no `reason`. `done` or `error` comes exactly once and last. After `models.stop` no more events come for that run. These words are the
 model's own and aren't filtered for keys, because hiding parts would damage code.
 

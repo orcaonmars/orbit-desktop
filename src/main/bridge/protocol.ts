@@ -76,7 +76,7 @@ export interface PcModelChat extends PcModel { system?: string; messages: { role
 /** One reply is any number of `delta` and `thinking` events, then exactly one `done` or `error`. */
 export type PcModelEvent = { delta: string } | { thinking: string } | { done: true; cutOff?: true } | { error: string; reason?: PcModelProblem };
 /** Why a reply ended, so the phone can say it in its own language. `error` has the English sentence. */
-export type PcModelProblem = 'not-running' | 'not-loaded' | 'slow' | 'cut-off' | 'rejected' | 'failed';
+export type PcModelProblem = 'not-running' | 'not-loaded' | 'slow' | 'cut-off' | 'rejected' | 'turned-off' | 'failed';
 export const pcModelLimits = { messages: 1000, text: 1_000_000, system: 100_000, bytes: 3_000_000 } as const;
 
 type FleetText = { goal: string; title?: string; model: string; provider: string };

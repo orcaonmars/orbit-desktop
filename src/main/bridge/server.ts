@@ -223,7 +223,7 @@ export class DeskBridge {
     if (change.models === false) for (const session of this.#sessions) {
       const run = session.model?.run;
       this.stopModel(session);
-      if (run) this.tellModel(session, run, { error: modelsOff });
+      if (run) this.tellModel(session, run, { error: modelsOff, reason: 'turned-off' });
     }
     if (change.tailnet === false) for (const session of this.#sessions) if (reachOf(session.address) === 'tailnet') session.socket.destroy();
     if (restart) await this.close();
