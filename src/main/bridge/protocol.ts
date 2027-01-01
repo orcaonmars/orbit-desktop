@@ -115,10 +115,14 @@ export type Request =
   | { id: number; type: 'task.unsubscribe'; task: string }
   | { id: number; type: 'step.decide'; task: string; step: string; approve: boolean; note?: string; confirmRisk?: boolean }
   | { id: number; type: 'task.stop'; task: string }
+  | { id: number; type: 'settings.proposal.get' }
+  | { id: number; type: 'settings.proposal.decide'; proposal: string; approve: boolean; confirmRisk?: boolean }
   | { id: number; type: 'fleet.list' }
   | { id: number; type: 'fleet.lead.timeline' }
   | { id: number; type: 'fleet.lead.get'; picks?: true }
   | { id: number; type: 'fleet.lead.review'; run: string }
+  | { id: number; type: 'fleet.lead.projects' }
+  | { id: number; type: 'fleet.lead.start'; folder: string; folderName: string; goal: string; choice: string; capUsd: number; clear?: string }
   | { id: number; type: 'fleet.lead.act'; run: string; action: 'approve' | 'decline' | 'stop' | 'continue' | 'assign' | 'raise' | 'apply' | 'send-back'; review?: string; file?: string; line?: number; output?: true; revision?: string; note?: string; picks?: true; task?: number; model?: number | null; raise?: { addMicros: number; runCapMicros?: number } }
   | ({ id: number; type: 'fleet.start'; readPage?: string } & FleetText)
   | ({ id: number; type: 'fleet.startCappedText'; spendCapUsd: number } & FleetText)
@@ -221,6 +225,15 @@ export function parseRequest(raw: Buffer, fixtureLeadTimeline = false): Request 
     case 'fleet.lead.review':
       if (Object.keys(input).some(key => !['id', 'type', 'run'].includes(key))) throw new ProtocolError('bad-request', 'Check one request.');
       return { ...base, type: 'fleet.lead.review', run: id(input.run, 'run') };
+    case 'fleet.lead.projects':
+      if (Object.keys(input).some(key => key !== 'id' && key !== 'type')) throw new ProtocolError('bad-request', 'Check one request.');
+      return { ...base, type: input.type };
+    case 'fleet.lead.start':
+      if (Object.keys(input).some(key => !['id', 'type', 'folder', 'folderName', 'goal', 'choice', 'capUsd', 'clear'].includes(key))) throw new ProtocolError('bad-request', 'Choose a shared project without extra permissions.');
+      return { ...base, type: input.type, folder: id(input.folder, 'folder'), folderName: text(input.folderName, 80, 'folder name'),
+        // Line breaks and double spaces are taken out later, so there is some room here.
+        goal: text(input.goal, 4000, 'goal'), choice: id(input.choice, 'model choice'), capUsd: requiredSpendCap(input.capUsd),
+        ...(input.clear === undefined ? {} : { clear: id(input.clear, 'last run') }) };
     case 'fleet.lead.act': {
       const { action } = input;
       const only = (...names: string[]) => { if (Object.keys(input).some(key => !['id', 'type', 'run', 'action', ...names].includes(key))) throw new ProtocolError('bad-request', 'Choose one action for this run.'); };
@@ -308,6 +321,16 @@ export function parseRequest(raw: Buffer, fixtureLeadTimeline = false): Request 
     case 'fleet.control': {
       if (input.action !== 'pause' && input.action !== 'resume' && input.action !== 'stop') throw new ProtocolError('bad-request', 'Choose pause, resume or stop.');
       return { ...base, type: 'fleet.control', task: id(input.task, 'task'), action: input.action };
+    }
+    case 'settings.proposal.get':
+      if (Object.keys(input).some(key => key !== 'id' && key !== 'type')) throw new ProtocolError('bad-request', 'This request takes no other fields.');
+      return { ...base, type: 'settings.proposal.get' };
+    case 'settings.proposal.decide': {
+      if (Object.keys(input).some(key => !['id', 'type', 'proposal', 'approve', 'confirmRisk'].includes(key))) throw new ProtocolError('bad-request', 'Answer one settings change.');
+      if (typeof input.approve !== 'boolean') throw new ProtocolError('bad-request', 'Choose approve or decline.');
+      if (input.confirmRisk !== undefined && typeof input.confirmRisk !== 'boolean') throw new ProtocolError('bad-request', 'The risk confirmation is invalid.');
+      return { ...base, type: 'settings.proposal.decide', proposal: id(input.proposal, 'proposal'), approve: input.approve,
+        ...(input.confirmRisk === undefined ? {} : { confirmRisk: input.confirmRisk }) };
     }
     case 'fleet.decide': {
       if (Object.keys(input).some(key => !['id', 'type', 'task', 'approval', 'approve', 'confirmRisk'].includes(key))) throw new ProtocolError('bad-request', 'Answer one request.');

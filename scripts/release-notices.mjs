@@ -44,6 +44,8 @@ export async function copyReleaseNotices(app, version) {
     await cp(join(root, 'THIRD_PARTY_NOTICES'), join(destination, 'THIRD_PARTY_NOTICES'))
       .catch(error => { if (error.code !== 'ENOENT') throw error; });
   }
+  // Code that other people sent to Orbit before it moved to AGPL-3.0.
+  await cp(join('third-party', 'licenses', 'apache-2.0.txt'), join(licenseRoot, 'orbit-contributions', 'LICENSE'));
   await cp(join('third-party', 'licenses', 'katex-fonts.txt'), join(licenseRoot, 'katex', 'LICENSE-FONTS'));
   await cp(join('node_modules', 'unpdf', 'dist', 'licenses'), join(licenseRoot, 'unpdf', 'bundled'), { recursive: true });
 }

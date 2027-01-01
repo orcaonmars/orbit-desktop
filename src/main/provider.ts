@@ -1,7 +1,7 @@
 import { checkReplySize, ReplyTooLong, responseReader } from './response-reader';
 import { relayCache } from '../relay';
 import { cacheBody, readCachedAnswer } from './relay-cache';
-import { relayReason, type RelayReason } from './relay-policy';
+import { relayReason, switchReason, type RelayReason } from './relay-policy';
 import { streamCodex } from './codex-provider';
 import { attachmentContent, type UploadReader } from './attachment-turns';
 import { ThinkingSplitter, type ReplyChunk } from './thinking';
@@ -86,7 +86,9 @@ async function request(connection: Connection, suffix: string, key: string | und
 /** A failed provider response that keeps its HTTP status, so the key pool can schedule around it. */
 export class HttpStatusError extends Error {
   constructor(message: string, readonly status: number, readonly retryAfter: string | null = null,
-    readonly relay?: RelayReason, readonly interrupted = false) {
+    readonly relay?: RelayReason, readonly interrupted = false,
+    /** The broader reason that only an automatic order acts on. */
+    readonly automatic?: RelayReason) {
     super(message);
   }
 }
@@ -206,7 +208,8 @@ async function requestAt(url: string, key: string | undefined, signal: AbortSign
       const detail = await errorDetail(response, signal, relay);
       checkSignal(signal, connection.name);
       throw new HttpStatusError(providerError(connection.name, response.status, detail), response.status,
-        response.headers.get('retry-after'), relay && detail !== undefined ? relayReason(response.status, detail) : undefined);
+        response.headers.get('retry-after'), relay && detail !== undefined ? relayReason(response.status, detail) : undefined, false,
+        relay ? switchReason(response.status, detail ?? '') : undefined);
     }
     void response.body?.cancel().catch(() => undefined);
     if (response.status === 401) throw new Error('The server rejected the API key.');

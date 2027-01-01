@@ -10,6 +10,7 @@ export { formatBudget } from '../fleet-types';
 import { dayNames, formatBudget, describeRepeat, fleetLimits, type FleetAgentChoice, type FleetServer, type FleetGoalStatus, type FleetHealth, type FleetSchedule, type FleetSnapshot, type FleetTask, type ScheduleRepeat } from '../fleet-types';
 import { planLimits } from '../fleet-plan';
 import { Icon } from './visuals';
+import { SettingsAgent } from './settings-agent';
 import { moveFocus } from './keyboard';
 import { useTabFade } from './motion';
 import { FleetPlanEditor, type PlanAssistantHandoff } from './fleet-plan';
@@ -590,7 +591,8 @@ export function Fleet({ close, openSettings, browsePages, focusTask }: { close: 
     {section === 'tasks' && assistantHandoff && <PlanHandoff key={assistantHandoff.displayRevision + ':' + assistantHandoff.runId}
       handoff={assistantHandoff} snapshot={snapshot} loadError={Boolean(loadError) || invalidHandoffSample}/>}
 
-    {section === 'lead' && <LeadPanel status={snapshot?.lead} keys={keys} stale={Boolean(loadError) || !snapshot} refresh={refresh}/>}
+    {section === 'lead' && <><LeadPanel status={snapshot?.lead} keys={keys} stale={Boolean(loadError) || !snapshot} refresh={refresh}/>
+      <SettingsAgent compact/></>}
 
     <FleetPlanEditor started={handoff => { setAssistantHandoff(handoff); setSection('tasks'); }}
       active={section === 'plan'} slots={loadError ? 0 : snapshot?.concurrency ?? 0}

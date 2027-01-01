@@ -30,13 +30,13 @@ def render(version, source, target):
     # JSON is a YAML 1.2 subset and keeps every version and hash explicitly quoted.
     save("winget/" + identifier + ".yaml", dict(common, ManifestType="version", DefaultLocale="en-US"))
     save("winget/" + identifier + ".locale.en-US.yaml", dict(common, ManifestType="defaultLocale",
-        PackageLocale="en-US", PackageName="Orbit Desktop", Publisher="Orcaonmars", License="Apache-2.0",
+        PackageLocale="en-US", PackageName="Orbit Desktop", Publisher="Orcaonmars", License="AGPL-3.0-only",
         PackageUrl=base, ShortDescription=desktop))
     save("winget/" + identifier + ".installer.yaml", dict(common, ManifestType="installer", InstallerType="exe",
         Scope="user", InstallerSwitches={"Silent": "/S", "SilentWithProgress": "/S"},
         Installers=[dict(Architecture="x64", InstallerUrl=setup, InstallerSha256=setup_hash.upper())],
         AppsAndFeaturesEntries=[dict(DisplayName="Orbit Desktop", Publisher="Orcaonmars", ProductCode="Orbit")]))
-    save("orbit-desktop.json", dict(version=version, description=desktop, homepage=base, license="Apache-2.0",
+    save("orbit-desktop.json", dict(version=version, description=desktop, homepage=base, license="AGPL-3.0-only",
         architecture={"64bit": dict(url=archive, hash=zip_hash)}, shortcuts=[["Orbit.exe", "Orbit Desktop"]]))
 
 if __name__ == "__main__":
