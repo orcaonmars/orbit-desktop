@@ -19,7 +19,7 @@ import { Grants, grantScope } from './grants';
 import { noTrust, trustOf, trustQuestion, withTrust, type Folder, type TrustLevel, type TrustMoment } from './folder-trust';
 import { hookFile, runHooks } from './hooks';
 import { actPlan, applyPlan, pageGuard, planChoice, type PlanChoice, stillCurrentPlan, taskHookTrust, taskToolInMode } from './task-policy';
-import { app, crashReporter, Notification, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Tray, nativeImage, nativeTheme, powerMonitor, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
+import { app, crashReporter, Notification, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Tray, nativeImage, nativeTheme, powerMonitor, powerSaveBlocker, protocol, session, shell, type IpcMainInvokeEvent } from 'electron';
 import { QuickRegistration, quickConflict, quickDefault, quickOptions, quickThread, registerQuick, replaceQuick, snipConflict, snipKeys, snipOptions, type QuickOptions, type SnipKey } from '../quick-ask';
 import { chooseRegion, pickFailed } from './quick-snip/picker';
 import { QuickWindow } from './quick-window';
@@ -151,6 +151,7 @@ import { McpOAuth, safeEndpoint } from './mcp/oauth';
 import { DeskBridge, type BridgeStatus } from './bridge/server';
 import { fileReviewDialog } from './bridge/file-review-dialog';
 import { ChatSync } from './bridge/chats';
+import { PcModels } from './bridge/models';
 import { PhoneHost, startPhoneFleet } from './bridge/host';
 import { KeyStoreError } from './key-store';
 import { isPackaged } from './packaged';
@@ -1792,6 +1793,10 @@ async function startBridge() {
     publish: (task, event) => bridge?.publish(task, event),
     inUse: () => pcInUse(powerMonitor),
     chats: chatSync,
+    models: new PcModels({ stayAwake: () => {
+      const id = powerSaveBlocker.start('prevent-app-suspension');
+      return () => { powerSaveBlocker.stop(id); };
+    } }),
     settings: settingsAgent,
     fleet: {
       tasks: () => requireFleet().snapshot().tasks,
@@ -3116,8 +3121,8 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   });
   channel('phoneSettings', async value => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid phone settings.');
-    const input = value as { enabled?: unknown; tailnet?: unknown; fleetAccess?: unknown; approveResults?: unknown; approveSettings?: unknown; chatSync?: unknown; port?: unknown };
-    const change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; approveSettings?: boolean; chatSync?: boolean; port?: number } = {};
+    const input = value as { enabled?: unknown; tailnet?: unknown; fleetAccess?: unknown; approveResults?: unknown; approveSettings?: unknown; chatSync?: unknown; models?: unknown; port?: unknown };
+    const change: { enabled?: boolean; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; approveSettings?: boolean; chatSync?: boolean; models?: boolean; port?: number } = {};
     if (input.enabled !== undefined) { if (typeof input.enabled !== 'boolean') throw new Error('Choose on or off.'); change.enabled = input.enabled; }
     if (input.fleetAccess !== undefined) { if (typeof input.fleetAccess !== 'boolean') throw new Error('Choose on or off.'); change.fleetAccess = input.fleetAccess; }
     if (input.approveResults !== undefined) {
@@ -3134,6 +3139,11 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
       if (typeof input.chatSync !== 'boolean') throw new Error('Choose on or off.');
       if (input.chatSync) onPc();
       change.chatSync = input.chatSync;
+    }
+    if (input.models !== undefined) {
+      if (typeof input.models !== 'boolean') throw new Error('Choose on or off.');
+      if (input.models) onPc();
+      change.models = input.models;
     }
     if (input.tailnet !== undefined) { if (typeof input.tailnet !== 'boolean') throw new Error('Choose on or off.'); change.tailnet = input.tailnet; }
     if (input.port !== undefined) { if (!Number.isInteger(input.port)) throw new Error('Choose a port from 1024 to 65535.'); change.port = input.port as number; }
