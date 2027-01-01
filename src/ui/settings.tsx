@@ -155,10 +155,11 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
     const displayProvider = edit.kind === 'custom' && !edit.name.trim() ? uiText(en.setup_your_server) : provider;
     const model = edit.model.trim();
     const fail = (failure: SetupFailure) => {
+      const { error } = failure;
       setBusy(false); setBad(true);
-      const message = edit.kind === 'codex' ? failure.error : connectionTestMessage(failure.error, provider, model, edit.kind !== 'ollama');
+      const message = edit.kind === 'codex' ? error : connectionTestMessage(error, provider, model, edit.kind !== 'ollama');
       // A message that Settings has no closer words for keeps the key it came with.
-      setNotice(message === failure.error ? translatedSetupIssue(failure, provider) : localizedConnectionFailure(message, provider, model, displayProvider));
+      setNotice(message === error ? translatedSetupIssue(failure, provider) : localizedConnectionFailure(message, provider, model, displayProvider));
     };
     const result = await checkDraft({ edit, key }, () => shown.current, window.orbit);
     if (result === 'changed') return setBusy(false);
