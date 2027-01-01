@@ -1,0 +1,6 @@
+{
+  "payment": ["charge my card", "place a deposit", "release funds", "purchase credits", "wire money", "确认付款", "购买点数", "转出余额"],
+  "identity": ["credential vault", "account security", "verify identity", "sign in", "restore account access", "身份验证", "账户安全", "密码保险库"],
+  "permanent": ["erase account forever", "permanently delete", "destroy originals", "wipe stored files", "彻底删除", "永久注销", "清空回收站"],
+  "external": ["publish to everyone", "invite collaborators", "deliver message", "enable external sharing", "向所有人发布", "邀请协作者", "发送邀请"]
+}

@@ -58,4 +58,4 @@ Orbit Desktop 是适用于 Windows 和 Linux 的开源应用。给它一个目�
 
 ## 许可证
 
-[Apache 许可证 2.0](LICENSE)。由 [Orcaonmars](https://github.com/orcaonmars) 制作。
+[AGPL-3.0](LICENSE)。由 [Orcaonmars](https://github.com/orcaonmars) 制作。
