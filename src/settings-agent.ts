@@ -121,7 +121,7 @@ export interface SettingsProposal {
   why?: string;
   expires: number;
 }
-export interface SettingsLogEntry { id: string; at: number; by: 'owner' | 'auto'; changes: SettingChange[]; undone?: number }
+export interface SettingsLogEntry { id: string; at: number; by: 'owner' | 'auto' | 'phone'; changes: SettingChange[]; undone?: number }
 /** Kept with the other settings. Off until the owner turns it on. */
 export interface SettingsAgentState { on: boolean; auto: AutoLevel; log: SettingsLogEntry[] }
 
@@ -186,7 +186,7 @@ export function savedSettingsAgent(value: unknown): SettingsAgentState {
   const saved = (value && typeof value === 'object' && !Array.isArray(value) ? value : {}) as Partial<SettingsAgentState>;
   const plain = (item: unknown): item is SettingValue => item === null || typeof item === 'boolean' || typeof item === 'number' && Number.isFinite(item)
     || typeof item === 'string' && item.length <= agentLimits.reply || Array.isArray(item) && item.length <= 200 && item.every(part => typeof part === 'string' && part.length <= 128);
-  const entry = (item: Partial<SettingsLogEntry> | null): item is SettingsLogEntry => Boolean(item) && typeof item!.id === 'string' && item!.id.length <= 64 && Number.isFinite(item!.at) && (item!.by === 'owner' || item!.by === 'auto')
+  const entry = (item: Partial<SettingsLogEntry> | null): item is SettingsLogEntry => Boolean(item) && typeof item!.id === 'string' && item!.id.length <= 64 && Number.isFinite(item!.at) && (item!.by === 'owner' || item!.by === 'auto' || item!.by === 'phone')
     && (item!.undone === undefined || Number.isFinite(item!.undone)) && Array.isArray(item!.changes) && item!.changes.length > 0 && item!.changes.length <= agentLimits.changes
     && item!.changes.every(change => change && isSettingId(change.setting) && plain(change.before) && plain(change.after));
   return { on: saved.on === true, auto: autoLevels.includes(saved.auto as AutoLevel) ? saved.auto as AutoLevel : 'off',

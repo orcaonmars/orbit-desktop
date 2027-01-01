@@ -31,6 +31,9 @@ No worker starts until you approve the plan, also when Full autonomy is on. **Al
 a separate setting, off by default. It lets the phone
 [review and apply finished work](USER-GUIDE.md#approve-finished-work-from-your-phone).
 
+**Allow answering settings changes from my paired phone** is separate too, and off by default. It lets the phone
+[approve or decline what the settings agent proposes](USER-GUIDE.md#answer-a-settings-change-from-your-phone).
+
 Away from home, use your own Tailscale network on both devices and enable
 **Also accept phones on my Tailscale network** on the PC before creating a fresh
 code. If the code expires, choose **Show pairing code** again. After a disconnect,
