@@ -1,4 +1,4 @@
-import { review } from './gate';
+import { fullOrdinary, review } from './gate';
 import type { Reading } from './screen';
 import type { Action } from './planner';
 import words from './gate-words.json';
@@ -16,15 +16,31 @@ export function reviewFullAuto(reading: Reading, action: Action, askEach: boolea
   const step = review(reading, action, askEach);
   if (action.op === 'wait' || action.op === 'done' || step.level === 'key') return step;
   const locked = { ...step, level: 'key' as const, ask: true };
-  if (askEach || reading.autoContext !== true || reading.instructs || sensitive(reading.app)
+  if (askEach || reading.instructs || sensitive(reading.app)
       || reading.controls.some(c => c.hidden || sensitive(c.label))) return locked;
+  // The legacy locally verified Notepad/Calculator policy is unchanged. A lookalike must not
+  // use the widened policy to bypass the executable check or the four-key caret limit.
+  const notepad = reading.app === 'Notepad' || /^notepad\.exe$/i.test(reading.exe);
+  const calculator = reading.app === 'Calculator' || /^calculatorapp\.exe$/i.test(reading.exe);
   const target = 'id' in action && reading.controls.find(c => c.id === action.id);
-  if (!target || target.guarded) return locked;
-  const plainBody = target.kind === 'document' && target.focused
-    && /^(?:Text editor|Text area|文本编辑器|文本区域)$/i.test(target.label);
-  const arithmetic = action.op === 'click' && target.kind === 'button' && words.arithmetic.includes(target.label);
-  const caret = action.op === 'press' && ['Left', 'Right', 'Home', 'End'].includes(action.key);
-  const known = (reading.app === 'Notepad' && /^notepad\.exe$/i.test(reading.exe) && plainBody && (action.op === 'type' || caret))
-    || (reading.app === 'Calculator' && /^calculatorapp\.exe$/i.test(reading.exe) && arithmetic);
-  return known ? { ...step, level: 'run' as const, ask: false } : locked;
+  if (notepad || calculator) {
+    if (reading.autoContext !== true || !target || target.guarded) return locked;
+    const plainBody = target.kind === 'document' && target.focused
+      && /^(?:Text editor|Text area|文本编辑器|文本区域)$/i.test(target.label);
+    const arithmetic = action.op === 'click' && target.kind === 'button' && words.arithmetic.includes(target.label);
+    const caret = action.op === 'press' && ['Left', 'Right', 'Home', 'End'].includes(action.key);
+    if ((reading.app === 'Notepad' && /^notepad\.exe$/i.test(reading.exe) && plainBody && (action.op === 'type' || caret))
+        || (reading.app === 'Calculator' && /^calculatorapp\.exe$/i.test(reading.exe) && arithmetic))
+      return { ...step, level: 'run' as const, ask: false };
+    return locked;
+  }
+  // A new native complete-context proof is required to widen ordinary Full auto to other apps.
+  // A differently cased reserved label or full-width Latin name is ambiguous. Reject it from the new path.
+  // Nothing here identifies a program or grants a local exception; that requires the exact verified identity above.
+  const ambiguousLocalLabel = /^(?:notepad|calculator)$/i.test(reading.app.normalize('NFKD').replace(/[\p{M}\p{Cf}]/gu, '').trim());
+  if (reading.completeContext !== true || ambiguousLocalLabel
+      || /[Ａ-Ｚａ-ｚ]/u.test(reading.app)) return locked;
+  if (action.op === 'view' || (target && fullOrdinary(target, action)))
+    return { ...step, level: 'run' as const, ask: false };
+  return locked;
 }

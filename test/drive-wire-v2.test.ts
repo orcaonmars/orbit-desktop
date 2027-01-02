@@ -71,3 +71,14 @@ it('takes the time that the longest text needs in a slow program', () => {
   const slow = stepPatience({ op: 'type', id: 1, text: 'a'.repeat(1000) });
   expect(driveWireBodyBytes({ ...result, status: 'applied', actionMs: slow }, 'helper')).toBe(0);
 });
+
+it('accepts native complete-scan evidence only as a boolean on a controls-only frame', () => {
+  const controls = { ...frame, bytes: 0, encoding: 'none' };
+  for (const complete of [true, false]) expect(driveWireBodyBytes({ ...controls, complete }, 'helper')).toBe(0);
+  expect(driveWireBodyBytes(controls, 'helper')).toBe(0); // Legacy layout has no widened proof.
+  for (const complete of [1, 'true', null, {}, []])
+    expect(() => driveWireBodyBytes({ ...controls, complete }, 'helper')).toThrow();
+  expect(() => driveWireBodyBytes({ ...frame, complete: true }, 'helper')).toThrow();
+  expect(() => driveWireBodyBytes({ ...controls, complete: true, title: 'unrequested' }, 'helper')).toThrow();
+  expect(() => driveWireBodyBytes({ ...controls, complete: true }, 'app')).toThrow();
+});

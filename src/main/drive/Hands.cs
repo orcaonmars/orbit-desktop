@@ -295,7 +295,7 @@ internal static partial class Drive {
     static void Execute(string line) {
         Require(!semanticOnly && !preview && !guideOnly && snapshot != null && !paused && line.Length <= 1110);
         var view = ViewLine(line);
-        if (view.Success) { ExecuteView(fullMode ? Key : AppMinimum(view.Groups[1].Value), view.Groups[2].Value); return; }
+        if (view.Success) { ExecuteView(AppMinimum(view.Groups[1].Value), view.Groups[2].Value); return; }
         var chord = ChordLine(line);
         if (chord.Success) {
             var keys = Chord(chord.Groups[2].Value);
@@ -330,7 +330,7 @@ internal static partial class Drive {
                 (op == "type" && Regex.IsMatch(arg, "^\"[a-zA-Z0-9 .,:;%?!'()-]{1,1000}\"\\z"))
                 || (op == "press" && Navigation.ContainsKey(arg)))));
             long began = Clock.ElapsedMilliseconds;
-            Consent(fullMode ? FullTargetMinimum(asked, op, item, arg, items, items.VerifiedProgram && VerifiedLocalProgram(), items.Complete) : ReviewTarget(asked, op, item, arg), op + " #" + id + " " + item.kind + " " + item.label + " " + ShortText(arg));
+            Consent(fullMode ? FullTargetMinimum(asked, op, item, arg, items, !pictured && items.VerifiedProgram && VerifiedLocalProgram(), items.Complete, ordinaryFrame) : BasicTargetMinimum(asked, op, item, arg), op + " #" + id + " " + item.kind + " " + item.label + " " + ShortText(arg));
             reviewMs = Clock.ElapsedMilliseconds - began;
             actionAt = Clock.ElapsedMilliseconds;
             if (Fingerprint(Inspect()) != snapshot) { Changed(); return; }
@@ -346,14 +346,16 @@ internal static partial class Drive {
         SendResult(true, reviewMs, Clock.ElapsedMilliseconds - actionAt);
     }
     static void ExecuteView(int asked, string name) {
-        PressKeys(asked, ViewKeys(name, exe), name.Replace('-', ' '));
+        PressKeys(asked, ViewKeys(name, exe), name.Replace('-', ' '), true);
     }
-    static void PressKeys(int asked, ushort[] keys, string name) {
-        if (Fingerprint(Inspect()) != snapshot) { Changed(); return; }
+    static void PressKeys(int asked, ushort[] keys, string name, bool view = false) {
+        var items = Inspect();
+        if (Fingerprint(items) != snapshot) { Changed(); return; }
+        if (fullMode && view) asked = FullViewMinimum(asked, items, items.Complete, ordinaryFrame);
         long began = Clock.ElapsedMilliseconds;
         Consent(asked, name);
         long action = Clock.ElapsedMilliseconds;
-        if (asked != Run && Fingerprint(Inspect()) != snapshot) { Changed(); return; }
+        if (Fingerprint(Inspect()) != snapshot) { Changed(); return; }
         PressView(keys);
         snapshot = shape = null;
         Require(!paused);

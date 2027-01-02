@@ -13,7 +13,7 @@ export interface WireControl {
 /** A reading. Controls are in pixels of the frame; `place` is where the frame sits on the desktop. */
 export interface WireFrame {
   type: 'frame'; v: 2; session: number; seq: number; frame: number; width: number; height: number;
-  encoding: 'png' | 'none'; bytes: number; place: { x: number; y: number; w: number; h: number }; auto: boolean; controls: WireControl[];
+  encoding: 'png' | 'none'; bytes: number; place: { x: number; y: number; w: number; h: number }; auto: boolean; complete?: boolean; controls: WireControl[];
 }
 interface Envelope { v: 2; session: number; seq: number }
 export type HelperRecord = WireFrame | Envelope & (
@@ -80,7 +80,9 @@ export function driveWireBodyBytes(o: unknown, from: DriveWireSide): number {
       break;
     }
     case 'frame': {
-      if (!helper || !exact('frame width height encoding bytes place auto controls') || !int(o.frame)
+      const proof = Object.hasOwn(o, 'complete');
+      if (!helper || !exact('frame width height encoding bytes place auto controls' + (proof ? ' complete' : ''))
+          || (proof && (typeof o.complete !== 'boolean' || (o.complete && o.bytes !== 0))) || !int(o.frame)
           || !int(o.width, 1, driveWireLimits.edge) || !int(o.height, 1, driveWireLimits.edge) || !int(o.bytes, 0, driveWireLimits.imageBytes)
           || (o.bytes === 0 ? o.encoding !== 'none' : o.encoding !== 'png') || !place(o.place) || typeof o.auto !== 'boolean'
           || !Array.isArray(o.controls) || o.controls.length > driveWireLimits.controls) break;

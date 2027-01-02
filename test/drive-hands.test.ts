@@ -257,3 +257,46 @@ windows('asks for a picture by size and keeps its bytes as they came', async () 
   expect(requests()).toEqual([{ type: 'look' }, { type: 'read', picture: 'overview', edge: 0, kilopixels: 0 }]);
   port.close();
 });
+
+it('carries widened proof only on its complete Full-mode control frame, never as approval', async () => {
+  // The native helper is a fixture: this tests both ends of the wire contract without reading a desktop.
+  const openMock = (mode: Parameters<typeof open>[0]) => {
+    const original = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    try {
+      Object.defineProperty(process, 'platform', { ...original, value: 'win32' });
+      return open(mode);
+    } finally { Object.defineProperty(process, 'platform', original); }
+  };
+  const identity = { app: 'Settings', exe: 'SystemSettings.exe' };
+  for (const [mode, complete] of [['full', true], ['full', false], [false, true]] as const) {
+    const { port, requests, send, sendFrame } = openMock(mode);
+    try {
+      const reading = port.read(false);
+      send('window', identity);
+      await tick();
+      sendFrame({ ...identity, complete, items: [{ ...item, kind: 'checkbox', label: 'Night light' }] });
+      if (mode !== 'full') { await expect(reading).rejects.toThrow(); continue; }
+      const observed = await reading;
+      expect(observed.completeContext).toBe(complete ? true : undefined);
+      expect(observed.autoContext).toBeUndefined();
+      requests();
+      const applied = port.execute(click, false);
+      const proposed = requests();
+      send('result', result);
+      await applied;
+      expect(proposed).toEqual([{ ...step, minimum: complete ? 'run' : 'key' }]);
+      const again = port.again();
+      expect(requests()).toEqual([{ type: 'again', frame: 1 }]);
+      send('same', { frame: 1, same: true, focus: 1 });
+      expect((await again)?.completeContext).toBe(complete ? true : undefined);
+      const confirmed = port.execute(click, true);
+      expect(requests()).toEqual([{ ...step, step: 2, minimum: 'key' }]);
+      send('result', { ...result, step: 2 });
+      await confirmed;
+      const different = port.again();
+      send('same', { frame: 1, same: false, focus: 0 });
+      expect(await different).toBeUndefined();
+      await expect(port.execute(click, false)).rejects.toThrow();
+    } finally { port.close(); }
+  }
+});

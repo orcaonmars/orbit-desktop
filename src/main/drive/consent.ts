@@ -6,6 +6,8 @@ import { driveLimits } from './planner';
 /** How long "Allow for 2 hours" lasts. */
 export const grantMs = 2 * 60 * 60_000;
 const most = 20;
+/** The no-F8 policy expanded beyond Notepad and Calculator. Never grandfather old Full grants. */
+const fullPolicy = 2 as const;
 const name = /^[\p{L}\p{N} _.()&+-]{1,60}$/u;
 
 type App = { app: string; exe: string };
@@ -15,16 +17,17 @@ export const scopeOf = ({ mode, vision, fullAuto, listen }: DriveRequest, recipi
   // The dialog displays an origin, but two services can share one host. Persist no URL path.
   ({ to: mode === 'semantic' ? '' : createHash('sha256').update(JSON.stringify([recipient, endpoint])).digest('hex'),
     picture: mode !== 'semantic' && vision, acts: mode !== 'dry' && mode !== 'guide',
-    automatic: mode === 'drive', full: fullAuto === true, listen: listen === true });
+    automatic: mode === 'drive', full: fullAuto === true, listen: listen === true, ...(fullAuto === true && { fullPolicy }) });
 
 function savedScope(value: unknown): DriveScope | undefined {
-  const { to, picture, acts, automatic, full, listen } = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  const { to, picture, acts, automatic, full, listen, fullPolicy: policy } = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  const currentFull = full === true && policy === fullPolicy;
   return typeof to === 'string' && to.length <= 1000 && typeof picture === 'boolean' && typeof acts === 'boolean' && typeof automatic === 'boolean'
     && typeof full === 'boolean' && typeof listen === 'boolean' && (!automatic || acts) && (!full || automatic)
-    ? { to, picture, acts, automatic, full, listen } : undefined;
+    ? { to, picture, acts, automatic, full: currentFull, listen, ...(currentFull && { fullPolicy }) } : undefined;
 }
 
-/** Grants that still count. One without a scope is from an older version, so Orbit asks again. One that ends later than two hours from now was made under another clock, so it no longer counts. */
+/** Grants that still count. Old Full grants retain their narrower ordinary/Ask permissions and require fresh Full consent. One without a scope is from an older version, so Orbit asks again. One that ends later than two hours from now was made under another clock, so it no longer counts. */
 export function liveGrants(value: unknown, now = Date.now()): DriveGrant[] {
   if (!Array.isArray(value)) return [];
   const list: DriveGrant[] = [];
@@ -63,7 +66,7 @@ export function consentPlan({ mode, goal, vision, listen, fullAuto }: DriveReque
     ...(live ? [nativeText('Runs for at most {0} minutes, including pauses.', String(driveLimits.minutes))] : []),
     nativeText(mode === 'dry' ? 'Shows one step. Clicks and types nothing.'
       : mode === 'guide' ? 'Marks up to three controls. You do the clicking.'
-        : fullAuto ? 'Full auto: types in Notepad and uses Calculator without a countdown. Every other step waits for F8.'
+        : fullAuto ? 'Full auto: recognized ordinary steps run at once. Paying, sending, deleting, signing in, installing and unknown steps wait for F8.'
           : mode === 'drive' ? 'Sending, paying and deleting always wait for F8.' : 'Every step waits for F8.'),
     ...(listen ? [nativeText('Windows listens for “stop” on this PC until it ends.')] : []),
     nativeText('Move the mouse to pause. Press Esc twice to stop.'),

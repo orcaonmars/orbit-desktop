@@ -41,6 +41,8 @@ export interface Reading {
   change?: FrameChange;
   /** Positive native proof of complete, locally verified Full auto context. Never sent to the model. */
   autoContext?: true;
+  /** A complete native controls-only scan in Full mode, not proof of a particular program or screen. */
+  completeContext?: true;
   frame?: Buffer;
   /** A name in this window spoke to the model. Its control is hidden. */
   instructs?: true;
@@ -48,7 +50,9 @@ export interface Reading {
   view?: PictureView;
 }
 
-const invalid = () => new Error('Drive could not verify the foreground window.');
+/** The window changed, closed or cannot be verified. */
+export class LostWindow extends Error {}
+const invalid = () => new LostWindow('Drive could not verify the foreground window.');
 
 /** A control name as the model sees it, or undefined when it should stay on this PC. */
 export function cleanLabel(raw: string) {
@@ -90,7 +94,7 @@ export class ScreenReader {
   /** One frame that passed the wire checks, for the program that the helper named just before it. */
   decode(frame: WireFrame, image: Buffer, { app, exe }: { app: string; exe: string }, vision: boolean | PictureSize): Reading {
     const real = typeof vision === 'object';
-    if (frame.encoding !== (vision ? 'png' : 'none') || frame.bytes !== image.length || !frame.controls.length || (frame.auto && real)
+    if (frame.encoding !== (vision ? 'png' : 'none') || frame.bytes !== image.length || !frame.controls.length || (frame.auto && real) || (frame.complete && vision)
         || (vision && Math.max(frame.width, frame.height) > (real ? vision.edge : overviewEdge))
         || (neverDriven as readonly string[]).includes(exe.toLowerCase().replace(/\.exe$/, ''))) throw invalid();
     if (vision) pngEnvelope(image, frame.width, frame.height);
@@ -122,7 +126,8 @@ export class ScreenReader {
       if (!control.hidden && (guarded || onFloor(kind, label))) control.guarded = true;
       return control;
     });
-    const found = { app, exe, controls, ...(spoken && { instructs: true as const }), ...(frame.auto && { autoContext: true as const }) };
+    const found = { app, exe, controls, ...(spoken && { instructs: true as const }), ...(frame.auto && { autoContext: true as const }),
+      ...(frame.complete === true && { completeContext: true as const }) };
     if (!vision) return found;
     if (real) {
       const { x, y, w, h } = frame.place;
@@ -301,7 +306,7 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
         // Large windows such as web pages can take a few seconds to read twice.
         const { record, body } = await request<'frame'>('read', 20_000, typeof vision === 'object'
           ? { picture: 'window', edge: vision.edge, kilopixels: vision.kilopixels } : { picture: vision ? 'overview' : 'none', edge: 0, kilopixels: 0 });
-        if (closed || paused || (record.auto && dry !== 'full')) throw invalid();
+        if (closed || paused || ((record.auto || record.complete) && dry !== 'full')) throw invalid();
         const reading = reader.decode(record, body, identity, vision);
         if (!appAllowed(reading, apps())) throw invalid();
         const change = observations.record(reading);

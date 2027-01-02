@@ -13,7 +13,13 @@ internal static partial class Drive {
     static readonly Dictionary<string, string[]> Words = LoadWords();
     static readonly Regex Risky = new Regex(@"\b(?:send|pay|buy|purchase|order|checkout|check out|delete|remove|erase|format|discard|clear|reset|sign|log ?in|log ?out|submit|post|publish|share|accept|agree|allow|grant|approve|confirm|install|uninstall|transfer|close|quit|exit|save|overwrite|replace|move|rename|upload|download|run|open|empty|restore|undo|redo|reply)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     static readonly HashSet<string> Moves = new HashSet<string>(Words["moves"]), Arithmetic = new HashSet<string>(Words["arithmetic"]),
-        Plain = new HashSet<string>(Words["plain"]), Numbered = new HashSet<string>(Words["numbered"]), PlainNames = new HashSet<string>(Words["plainNames"]);
+        Plain = new HashSet<string>(Words["plain"]), Numbered = new HashSet<string>(Words["numbered"]), PlainNames = new HashSet<string>(Words["plainNames"]),
+        FullCommands = new HashSet<string>(Words["fullCommandNames"]), FullNavigation = new HashSet<string>(Words["fullNavigationNames"]),
+        FullToggles = new HashSet<string>(Words["fullToggleNames"]), FullChoices = new HashSet<string>(Words["fullChoiceNames"]),
+        FullEditors = new HashSet<string>(Words["fullEditorNames"]),
+        BasicNavigation = new HashSet<string>(Words["basicNavigationNames"]), BasicLists = new HashSet<string>(Words["basicListNames"]),
+        BasicToggles = new HashSet<string>(Words["basicToggleNames"]), BasicChoices = new HashSet<string>(Words["basicChoiceNames"]),
+        BasicEditors = new HashSet<string>(Words["basicEditorNames"]);
     static readonly List<FloorEntry> Floor = LoadFloor();
 
     static Dictionary<string, string[]> LoadWords() {
@@ -97,24 +103,51 @@ internal static partial class Drive {
             if (!Plain.Contains(parts[i]) && !(i > 0 && Regex.IsMatch(parts[i], "^[0-9]{1,3}$") && Numbered.Contains(parts[i - 1]))) return false;
         return true;
     }
+    static string BasicLabel(string label) { return label.Trim().ToLowerInvariant(); }
+    static bool BasicNavigationName(string label, string kind) {
+        return FullNavigation.Contains(label) || BasicNavigation.Contains(label)
+            || Regex.IsMatch(label, @"^(?:page|sheet|slide|tab|column|row|line|heading|level|day|week) ?[0-9]{1,3}\z", RegexOptions.CultureInvariant)
+            || (kind == "tab" && Regex.IsMatch(label, @"^weather in [\p{L}]+(?: [\p{L}]+){0,2}\z", RegexOptions.CultureInvariant));
+    }
+    static bool BasicEditor(Target t) {
+        string label = BasicLabel(t.label);
+        return Editor(t) && (BasicEditors.Contains(label) || FullEditors.Contains(label));
+    }
+    static bool BasicNamed(Target t) {
+        if (Editor(t)) return BasicEditor(t);
+        string label = Regex.Replace(BasicLabel(t.label), @"(?:…|\.{3})\z", "");
+        string kind = t.kind;
+        if (kind == "button" || kind == "menu item" || kind == "link")
+            return IsPlain(t.label) && (FullNamedClick(kind, label) || (kind != "link" && PlainNames.Contains(label))
+                || Regex.IsMatch(label, @"^(?:page|sheet|slide|tab|column|row|line|heading|level|day|week) [0-9]{1,3}\z", RegexOptions.CultureInvariant));
+        if (kind == "tab" || kind == "tree item" || kind == "list item") {
+            if (BasicNavigationName(label, kind)) return true;
+            return kind == "list item" && (BasicLists.Contains(label)
+                || Regex.IsMatch(label, @"^[\p{L}][\p{L} _-]{0,39}\.(?:docx?|pdf|txt|xlsx?|pptx?)\z", RegexOptions.CultureInvariant)
+                || Regex.IsMatch(label, @"^(?:daily|weekly|monthly) report\z", RegexOptions.CultureInvariant));
+        }
+        if (kind == "checkbox" || kind == "radio button")
+            return FullNamedClick(kind, label) || (kind == "checkbox" && BasicToggles.Contains(label));
+        return kind == "combo box" && (FullNamedClick(kind, label) || BasicChoices.Contains(label));
+    }
     static bool AutoClick(Target t) {
         if (Guarded(t)) return false;
         if (app == "Calculator" && t.kind == "button" && Arithmetic.Contains(t.label)) return true;
         if (t.kind == "button" && Moves.Contains(t.label.ToLowerInvariant())) return true;
         if (Risky.IsMatch(t.label) || OnFloor(t)) return false;
-        return t.kind == "tab" || t.kind == "tree item";
+        return (t.kind == "tab" || t.kind == "tree item") && BasicNavigationName(BasicLabel(t.label), t.kind);
     }
     /// What this step needs: nothing, a countdown, or F8.
     internal static int Level(string op, Target t, string arg = "") {
         if (op == "scroll") return Run;
         if (op == "press") return !Editor(t) || !t.focused || arg == "Enter" || !Navigation.ContainsKey(arg) ? Key
-            : arg != "Tab" ? Run : Guarded(t) ? Key : Count;
-        if (op == "type") return Guarded(t) ? Key : Count;
+            : arg != "Tab" ? Run : Guarded(t) || !BasicEditor(t) ? Key : Count;
+        // An unnamed native editor is eligible for review, not automatically ordinary in Basic.
+        if (op == "type") return Guarded(t) || (!BasicEditor(t) && BasicLabel(t.label) != "") ? Key : Count;
         if (op != "click") return Key;
         if (AutoClick(t)) return Run;
         if (t.kind == "document" || Guarded(t)) return Key;
-        if (t.kind == "button" || t.kind == "menu item" || t.kind == "link") return IsPlain(t.label) ? Count : Key;
-        return Count;
+        return BasicNamed(t) ? Count : Key;
     }
     internal static int AppMinimum(string mode) {
         if (mode == "ask") return Key;
@@ -156,24 +189,75 @@ internal static partial class Drive {
         Require(op != "type" || MayTypeLiteral(arg));
         return Stricter(asked, Level(op, target, arg));
     }
-    // Full mode never assumes that an innocuous name on an unknown page is harmless.
-    // Only these local operations can omit the countdown, after ordinary validation.
-    internal static int FullTargetMinimum(int asked, string op, Target target, string arg,
-                                          List<Target> controls, bool verifiedProgram, bool completeContext) {
+    internal static int BasicTargetMinimum(int asked, string op, Target target, string arg) {
         int ordinary = ReviewTarget(asked, op, target, arg);
-        if (ordinary == Key || asked != Run || !verifiedProgram || !completeContext || target.guarded) return Key;
-        foreach (var control in controls) {
-            if (control.withheld || Withhold(control.label) || HasTerms(Readings(control.label), false)
-                || Regex.IsMatch(Bare(control.label), @"password|passkey|credential|sign[ -]?in|security|\b(?:pay|buy|send money|wire funds|banking)\b|payment|purchase|checkout|transfer|永久|付款|支付|登录|密码|安全",
-                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) return Key;
+        if (op == "type" && !BasicEditor(target)) return Key;
+        return ordinary;
+    }
+    static bool Sensitive(string name) {
+        return HasTerms(Readings(name), false) || Regex.IsMatch(Bare(name), @"password|passkey|credential|sign[ -]?in|security|\b(?:pay|buy|send money|wire funds|banking)\b|payment|purchase|checkout|transfer|永久|付款|支付|登录|密码|安全",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+    // Recompute the whole-window floor from the same fresh, verified reading as the action.
+    static bool FullContextSafe(List<Target> controls, bool completeContext) {
+        if (!completeContext || Sensitive(app ?? "")) return false;
+        foreach (var control in controls)
+            if (control.withheld || control.instruction || Withhold(control.label) || Sensitive(control.label)) return false;
+        return true;
+    }
+    // Match TS: whole recognized phrases by role, never combinations of individually known words.
+    static bool FullNamedClick(string kind, string label) {
+        bool position = Regex.IsMatch(label, @"^(?:page|sheet|slide|tab) ?[1-9][0-9]{0,2}\z");
+        switch (kind) {
+            case "button": case "menu item": return Moves.Contains(label) || FullCommands.Contains(label) || FullNavigation.Contains(label) || position;
+            case "link": return Moves.Contains(label) || FullNavigation.Contains(label) || position;
+            case "tab": case "tree item": case "list item": return FullNavigation.Contains(label) || position;
+            case "checkbox": case "radio button": return FullToggles.Contains(label);
+            case "combo box": return FullChoices.Contains(label);
+            default: return false;
         }
-        bool caret = op == "press" && (arg == "Left" || arg == "Right" || arg == "Home" || arg == "End");
-        bool note = app == "Notepad" && String.Equals(exe, "notepad.exe", StringComparison.OrdinalIgnoreCase)
-            && (op == "type" || caret) && target.focused && target.kind == "document"
-            && Regex.IsMatch(target.label, @"^(?:Text editor|Text area|文本编辑器|文本区域)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        bool number = app == "Calculator" && String.Equals(exe, "calculatorapp.exe", StringComparison.OrdinalIgnoreCase)
-            && op == "click" && target.kind == "button" && Arithmetic.Contains(target.label);
-        return note || number ? Run : Key;
+    }
+    static bool FullOrdinary(Target target, string op, string arg) {
+        string label = target.label.Trim().ToLowerInvariant();
+        if (target.guarded || label == "") return false;
+        bool knownEditor = Editor(target) && FullEditors.Contains(label);
+        if (op == "type") return knownEditor;
+        if (op == "press") return knownEditor && (arg == "Left" || arg == "Right" || arg == "Home" || arg == "End");
+        if (op == "click" || op == "scroll")
+            return Editor(target) ? knownEditor : FullNamedClick(target.kind, label);
+        return false;
+    }
+    // A refusal still refuses; a minimum of Count requested by a reviewer still means F8 in Full.
+    internal static int FullTargetMinimum(int asked, string op, Target target, string arg,
+                                          List<Target> controls, bool verifiedProgram, bool completeContext, bool ordinaryFrame = true) {
+        int ordinary = ReviewTarget(asked, op, target, arg);
+        if (ordinary == Key || asked != Run || !FullContextSafe(controls, completeContext) || target.guarded) return Key;
+        bool notepad = app == "Notepad" || String.Equals(exe, "notepad.exe", StringComparison.OrdinalIgnoreCase);
+        bool calculator = app == "Calculator" || String.Equals(exe, "calculatorapp.exe", StringComparison.OrdinalIgnoreCase);
+        if (notepad || calculator) {
+            if (!verifiedProgram) return Key;
+            bool caret = op == "press" && (arg == "Left" || arg == "Right" || arg == "Home" || arg == "End");
+            bool note = app == "Notepad" && String.Equals(exe, "notepad.exe", StringComparison.OrdinalIgnoreCase)
+                && (op == "type" || caret) && target.focused && target.kind == "document"
+                && Regex.IsMatch(target.label, @"^(?:Text editor|Text area|文本编辑器|文本区域)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            bool number = app == "Calculator" && String.Equals(exe, "calculatorapp.exe", StringComparison.OrdinalIgnoreCase)
+                && op == "click" && target.kind == "button" && Arithmetic.Contains(target.label);
+            return note || number ? Run : Key;
+        }
+        if (AmbiguousOrdinaryApp()) return Key;
+        return ordinaryFrame && !pictured && FullOrdinary(target, op, arg) ? Run : Key;
+    }
+    // Deny-only. Never transform a display label into a trusted program identity.
+    static bool AmbiguousOrdinaryApp() {
+        return Regex.IsMatch(Bare(app ?? "").Trim(), @"^(?:notepad|calculator)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+            || Regex.IsMatch(app ?? "", @"[Ａ-Ｚａ-ｚ]");
+    }
+    internal static int FullViewMinimum(int asked, List<Target> controls, bool completeContext, bool ordinaryFrame = true) {
+        // Local recognized-program identity still follows the narrower legacy policy.
+        if (app == "Notepad" || app == "Calculator" || String.Equals(exe, "notepad.exe", StringComparison.OrdinalIgnoreCase)
+            || String.Equals(exe, "calculatorapp.exe", StringComparison.OrdinalIgnoreCase)) return Key;
+        if (AmbiguousOrdinaryApp()) return Key;
+        return asked == Run && ordinaryFrame && !pictured && FullContextSafe(controls, completeContext) ? Run : Key;
     }
     internal static bool InSystemInstall(string file, string system, string programFiles) {
         if (String.IsNullOrEmpty(file) || String.IsNullOrEmpty(system) || String.IsNullOrEmpty(programFiles)) return false;

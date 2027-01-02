@@ -180,9 +180,10 @@ The list of projects and the current work are saved in Orbit's data folder, with
 
 ## Drive
 
-Drive previews tasks by default. In a live task, steps that change nothing run, and changes that can be undone count down first.
-Anything that may pay, send, delete, submit, sign in, share, allow, install or close, and any name Orbit doesn't know, waits for F8 on the PC.
-That can't be switched off, and the Windows helper checks it a second time. A picture of the window goes to the model only if you
+Drive previews tasks by default. In a live task, verified navigation can run, and known reversible changes can count down first.
+Full auto can omit the countdown only for positively recognized ordinary steps with a complete, safe control reading. It does not prove a
+window or page safe from its name alone. Anything that may pay, send, delete, submit, sign in, share, allow, install or close, and any
+uncertain action, requires a physical F8 press on the PC or is refused. That cannot be switched off, and the Windows helper checks it a second time. A picture of the window goes to the model only if you
 choose it for that run. Password fields are blacked out; other text in the window is not. Moving the mouse pauses input. Use Stop to end the task.
 
 ## Settings agent

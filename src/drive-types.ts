@@ -22,7 +22,7 @@ export interface DriveApps {
 }
 
 /** What the owner read before "Allow for 2 hours": who gets the control names, and whether pictures, input without F8, Full auto and listening were part of it. */
-export interface DriveScope { to: string; picture: boolean; acts: boolean; automatic: boolean; full: boolean; listen: boolean }
+export interface DriveScope { to: string; picture: boolean; acts: boolean; automatic: boolean; full: boolean; fullPolicy?: 2; listen: boolean }
 export interface DriveGrant { app: string; exe: string; until: number; scope: DriveScope }
 
 export type DriveSetup = {

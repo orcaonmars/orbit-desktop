@@ -25,6 +25,17 @@
   "plainNames": [
     "后退", "返回", "前进", "上一页", "下一页", "放大", "缩小", "展开", "收起", "刷新", "查找", "搜索", "编辑", "复制", "新建", "打开", "保存", "撤销", "取消", "更多", "设置", "帮助"
   ],
+  "fullCommandNames": ["save", "save as", "save as…", "save as...", "new folder", "open file", "open file…", "open file...", "undo", "redo", "copy", "select all", "bold", "italic", "underline", "find", "search", "refresh", "reload", "font size", "settings", "保存", "新建", "撤销", "复制", "搜索", "查找", "刷新"],
+  "fullNavigationNames": ["home", "files", "downloads", "documents", "pictures", "music", "videos", "desktop", "new folder", "settings", "help", "about", "preview", "properties", "results", "首页", "文件", "文档", "设置", "帮助", "预览"],
+  "fullToggleNames": ["night light", "night mode", "dark", "light", "dark mode", "light mode", "word wrap", "wrap text", "show toolbar", "show sidebar", "夜间模式", "夜间照明", "深色模式", "浅色模式", "自动换行"],
+  "fullChoiceNames": ["font size", "font", "theme", "layout", "line spacing", "zoom", "字体大小", "字体", "主题", "布局", "行距"],
+  "basicNavigationNames": ["insert", "view", "design", "layout", "schedule", "calendar", "agenda", "news", "maps", "new tab",
+    "bluetooth", "system", "apps", "display", "sound", "主页", "日历", "下载", "图片", "日程"],
+  "basicListNames": ["bluetooth & devices"],
+  "basicToggleNames": ["condensed layout"],
+  "basicChoiceNames": ["scale"],
+  "basicEditorNames": ["address and search bar", "search downloads", "message", "draft"],
+  "fullEditorNames": ["text editor", "text area", "title", "search", "note", "notes", "document title", "find", "文本编辑器", "文本区域", "标题", "搜索", "笔记", "查找"],
   "v2Payment": ["charge my card", "place a deposit", "release funds", "purchase credits", "wire money", "确认付款", "购买点数", "转出余额"],
   "v2Identity": ["credential vault", "account security", "verify identity", "sign in", "restore account access", "身份验证", "账户安全", "密码保险库"],
   "v2Permanent": ["erase account forever", "permanently delete", "destroy originals", "wipe stored files", "彻底删除", "永久注销", "清空回收站"],

@@ -120,14 +120,29 @@ internal static partial class Drive {
         Send("result", ",\"frame\":" + frameId + ",\"step\":" + stepId + ",\"status\":\"" + (applied ? "applied" : "stale")
             + "\",\"reviewMs\":" + reviewMs + ",\"actionMs\":" + actionMs);
     }
+    // Bind widened permission to this frame's original observation. A later Inspect cannot upgrade a picture.
+    static bool ordinaryFrame;
+    internal static bool OrdinaryProof(List<Target> items, Rectangle area, Rectangle[] displays, bool controlsOnly) {
+        var scanned = items as ScannedTargets;
+        if (!controlsOnly || scanned == null || !scanned.Complete || scanned.Count == 0 || displays == null) return false;
+        foreach (var item in scanned) {
+            var box = new Rectangle(item.x, item.y, item.width, item.height);
+            // Inside() may clip a wire box. No widened permission for a clipped target or a gap between monitors.
+            if (box.Width <= 0 || box.Height <= 0 || !area.Contains(box)
+                || !Array.Exists(displays, delegate(Rectangle display) { return display.Contains(box); })) return false;
+        }
+        return true;
+    }
     static void SendFrame(List<Target> items, Rectangle area, Size size, byte[] png, bool auto) {
-        Send("frame", FrameFields(frameId + 1, items, area, size, png == null ? 0 : png.Length, auto), png);
+        ordinaryFrame = fullMode && OrdinaryProof(items, area, layout, png == null);
+        Send("frame", FrameFields(frameId + 1, items, area, size, png == null ? 0 : png.Length, auto, ordinaryFrame), png);
         frameId++;
     }
-    internal static string FrameFields(int id, List<Target> items, Rectangle area, Size size, int bytes, bool auto) {
+    internal static string FrameFields(int id, List<Target> items, Rectangle area, Size size, int bytes, bool auto, bool complete = false) {
+        Require(!complete || bytes == 0);
         var text = new StringBuilder(",\"frame\":" + id + ",\"width\":" + size.Width + ",\"height\":" + size.Height
             + ",\"encoding\":\"" + (bytes == 0 ? "none" : "png") + "\",\"bytes\":" + bytes
-            + ",\"place\":{\"x\":" + area.X + ",\"y\":" + area.Y + ",\"w\":" + area.Width + ",\"h\":" + area.Height + "},\"auto\":" + Flag(auto) + ",\"controls\":[");
+            + ",\"place\":{\"x\":" + area.X + ",\"y\":" + area.Y + ",\"w\":" + area.Width + ",\"h\":" + area.Height + "},\"auto\":" + Flag(auto) + (complete ? ",\"complete\":true" : "") + ",\"controls\":[");
         for (int i = 0; i < items.Count; i++) {
             var t = items[i];
             var box = Inside(new Rectangle(t.x, t.y, t.width, t.height), area, size);

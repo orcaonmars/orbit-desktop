@@ -112,6 +112,15 @@ internal static partial class Drive {
         Check(Level("press", field, "Enter") == Key && Level("press", field, "Down") == Run && Level("scroll", field, "1") == Run);
         field.label = "Card number";
         Check(Level("type", field, "x") == Key);
+        // Shared Basic floor matrix; exercise the final execution guard, not just literal eligibility.
+        string basicSamples = File.ReadAllText(Path.Combine("test", "fixtures", "drive-basic-ordinary.json"));
+        foreach (var row in Json.Deserialize<List<Dictionary<string, object>>>(basicSamples)) {
+            var target = new Target { kind = (string)row["kind"], label = (string)row["label"], focused = (bool)row["focused"] };
+            string[] parts = ((string)row["line"]).Split(new [] { ' ' }, 3);
+            int level = BasicTargetMinimum(Run, parts[0], target, parts.Length == 3 ? parts[2] : "");
+            Check(levels[level] == (string)row["expected"]);
+            Check(BasicTargetMinimum(Key, parts[0], target, parts.Length == 3 ? parts[2] : "") == Key);
+        }
         // Focus may move between two steps of a batch. Nothing else may.
         var items = new List<Target> { field, new Target { kind = "button", label = "Plus", identity = "1" } };
         string shape = Shape(items);
@@ -332,6 +341,45 @@ internal static partial class Drive {
             Check(!InSystemInstall(@"C:\Temp\notepad.exe", @"C:\Windows\System32", @"C:\Program Files"));
         } finally { app = beforeApp; exe = beforeExe; }
     }
+    static void TestOrdinaryFullPolicy() {
+        string beforeApp = app, beforeExe = exe;
+        bool beforePicture = pictured;
+        try {
+            pictured = false;
+            string text = File.ReadAllText(Path.Combine("test", "fixtures", "drive-full-ordinary.json"));
+            foreach (var c in Json.Deserialize<List<Dictionary<string, object>>>(text)) {
+                app = c.ContainsKey("app") ? (string)c["app"] : "Notes";
+                string op = (string)c["op"];
+                exe = op == "view" ? "chrome.exe" : "notes.exe";
+                var target = new Target { kind = (string)c["kind"], label = (string)c["label"], focused = true, guarded = Flag(c, "guarded") };
+                var controls = new List<Target> { target };
+                if (c.ContainsKey("sibling")) controls.Add(new Target { kind = "button", label = (string)c["sibling"] });
+                if (Flag(c, "instructed")) controls.Add(new Target { kind = "button", label = "Next", instruction = true });
+                bool complete = !c.ContainsKey("complete") || Flag(c, "complete");
+                string arg = op == "type" ? "\"hello\"" : op == "press" ? (string)c["arg"] : "";
+                string actual;
+                try {
+                    int asked = c.ContainsKey("asked") ? Key : Run;
+                    int result = op == "view" ? FullViewMinimum(asked, controls, complete)
+                        : FullTargetMinimum(asked, op, target, arg, controls, false, complete);
+                    actual = result == Run ? "run" : result == Count ? "count" : "key";
+                    Check((op == "view" ? FullViewMinimum(Key, controls, complete)
+                        : FullTargetMinimum(Key, op, target, arg, controls, false, complete)) == Key);
+                    Check((op == "view" ? FullViewMinimum(Count, controls, complete)
+                        : FullTargetMinimum(Count, op, target, arg, controls, false, complete)) == Key);
+                } catch (InvalidOperationException) { actual = "refused"; }
+                if (actual != (string)c["expected"])
+                    throw new InvalidOperationException("Full ordinary case: " + op + " " + target.kind + " " + target.label + " is " + actual);
+            }
+            app = "Notes"; exe = "chrome.exe";
+            var ordinary = new List<Target> { new Target { kind = "tab", label = "Page 2" } };
+            Check(FullViewMinimum(Run, ordinary, true, false) == Key);
+            Check(FullTargetMinimum(Run, "click", ordinary[0], "", ordinary, false, true, false) == Key);
+            pictured = true;
+            Check(FullViewMinimum(Run, ordinary, true) == Key);
+            Check(FullTargetMinimum(Run, "click", ordinary[0], "", ordinary, false, true) == Key);
+        } finally { app = beforeApp; exe = beforeExe; pictured = beforePicture; }
+    }
     static bool Refused(Action action) {
         try { action(); } catch (InvalidOperationException) { return true; }
         return false;
@@ -418,6 +466,24 @@ internal static partial class Drive {
             } else if (request.Type == "again") Send("same", ",\"frame\":" + frameId + ",\"same\":true,\"focus\":1");
         }
     }
+    static void TestOrdinaryFrameBounds() {
+        var area = new Rectangle(-200, 0, 500, 200);
+        var displays = new [] { new Rectangle(-200, 0, 200, 200), new Rectangle(50, 0, 250, 200) };
+        var item = new Target { x = -200, y = 0, width = 200, height = 200 };
+        var nodes = new ScannedTargets { item };
+        Check(OrdinaryProof(nodes, area, displays, true));
+        Check(!OrdinaryProof(nodes, area, displays, false));
+        Check(!OrdinaryProof(new List<Target> { item }, area, displays, true));
+        item.x = -201; // Center still visible, but the wire would clip one edge.
+        Check(!OrdinaryProof(nodes, area, displays, true));
+        item.x = -25; // The virtual desktop includes a gap between real monitors.
+        Check(!OrdinaryProof(nodes, area, displays, true));
+        item.x = 51;
+        Check(OrdinaryProof(nodes, area, displays, true));
+        Check(!OrdinaryProof(nodes, new Rectangle(55, 0, 220, 200), displays, true));
+        nodes.Unknown();
+        Check(!OrdinaryProof(nodes, area, displays, true));
+    }
     static void TestScanCompleteness() {
         var item = new Target { kind = "button", label = "Plus" };
         string beforeApp = app, beforeExe = exe;
@@ -451,8 +517,10 @@ internal static partial class Drive {
     }
     internal static void TestScreen() {
         TestFullPolicy();
+        TestOrdinaryFullPolicy();
         TestPipe();
         TestScanCompleteness();
+        TestOrdinaryFrameBounds();
         VerifyCaptions();
         VerifyFrame();
         VerifyStopWord();
