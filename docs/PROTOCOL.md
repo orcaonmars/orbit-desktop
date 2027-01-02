@@ -79,6 +79,9 @@ Error codes: `bad-request`, `not-found`, `denied`, `busy`, `rate-limited`, `unsu
 | `chats.follow`, `chats.unfollow` | | The chats the owner chose, then an event when they change. See [Syncing chosen chats](#syncing-chosen-chats) |
 | `chats.get` | `chat` | One chosen chat |
 | `chats.put` | `chat`, `base?`, `title`, `messages` | The new revision, or a conflict |
+| `models.list`, `models.chat`, `models.stop` | | Chat with a model that runs on the PC. See [Chatting with the PC's models](#chatting-with-the-pcs-models) |
+| `settings.proposal.get`, `settings.proposal.decide` | | See [Answering a settings change](#answering-a-settings-change) |
+| `fleet.pulls.get`, `fleet.pulls.review`, `fleet.pulls.allow` | | See [Pull requests](#pull-requests) |
 | `tasks.list` | | `[TaskSummary]`, newest first, only tasks in shared folders |
 | `task.start` | `folder`, `prompt` (at most 64,000 chars) | `{ task: TaskSummary, seq: 0 }`; starts in Plan mode and subscribes |
 | `task.get` | `task` | `{ task: TaskSnapshot, seq }`; subscribes |
@@ -163,6 +166,64 @@ Pending reviews share a single decision on the desktop and phone. The first answ
 
 The phone only sees tasks whose folder is inside a folder on the allowlist, and can only start tasks there. Temporary chats are never visible, and other chats only as described in [Syncing chosen chats](#syncing-chosen-chats).
 
+### Answering a settings change
+
+`settingsApprovals: true` in `hello` means that the owner lets paired phones answer the PC's settings agent. It is off by default
+and doesn't need Fleet access. A phone can only answer. No request asks for a change or edits one.
+
+| Request | Fields | Result |
+| --- | --- | --- |
+| `settings.proposal.get` | none | `{ proposal? }`. No `proposal` means nothing waits. |
+| `settings.proposal.decide` | `proposal` (id), `approve` (true or false), `confirmRisk?` | `{}` |
+
+```json
+{ "proposal": { "id": "5d0c…", "risk": "high", "why": "You asked for a backup model",
+  "changes": [{ "setting": "relay", "before": null, "after": ["m1", "m2"] }],
+  "models": [{ "id": "m1", "name": "Writing", "model": "gpt-5.5", "here": false, "paid": true }, { "id": "m2", "name": "Reader", "model": "reader-7b", "here": true, "paid": false }] } }
+```
+
+There are 1 to 11 `changes`. When more wait on the PC, the last one comes without values, and only the PC can approve. A value is true or false, a number, a text, a model id, a list of model ids in order, a list of texts, or null for off.
+`models` names the saved models in the values, never with a key or an address. `here` means the model runs on the PC, and `paid`
+that it can cost money. An id without a model was removed. `risk` is `low`, `medium` or `high`. A proposal is open for ten minutes.
+
+`relay` can come with `relayAuto` (switches without asking), `relayDailyUsd` (US dollars per day after such a switch, null for no paid models),
+`relayPcOnly`, `relayCarry` (`light`, `balanced` or `full`) and `relayCache`. When `relayAuto` is true before and after, only the order or
+how much of a chat goes along changes, and the PC will switch without asking. Don't say then that it asks before each switch.
+
+Show every setting with both values. If a setting, a value or a model is unknown or missing, offer only a no: the PC leaves out
+what it may not send. The PC also refuses a yes to turning on Full autonomy, to any `phone…` setting, to removing a blocked command and to letting Drive into more apps, and a high-risk yes without `confirmRisk: true`.
+
+`id` names the proposal together with everything shown, so it changes when one of its models changes. The PC returns `denied`
+when the id is no longer current, when a setting changed, or when the owner turned this off. Nothing changed then. After a lost
+connection or `failed`, read the proposal again and never repeat the answer by yourself.
+
+### Pull requests
+
+`pullRequests: true` in `hello` means that this PC can show its work on GitHub pull requests. All three requests need Fleet access, and
+they only cover projects whose own folder is shared with the phone. No request starts, stops or changes this work.
+
+| Request | Fields | Result |
+| --- | --- | --- |
+| `fleet.pulls.get` | none | `{ works, mayAllow? }` |
+| `fleet.pulls.review` | `work` (id) | What waits for the owner, in full |
+| `fleet.pulls.allow` | `work`, `review` (the name from `fleet.pulls.review`) | `{}` |
+
+`mayAllow: true` means that the owner turned on **Allow pushes and merges from my paired phone**. It is off by default, and without it the last two
+requests answer `denied`.
+
+Each of `works` has `id`, `folder` (the shared name), `repo`, `kind` (`merge`, `fix` or `list`), `state` (`working`, `review`, `stopped` or `done`),
+`items` with `number`, `title` and `step`, and `at`, the place of the current one. `problem` says why it stopped. `attempt` and `attempts` count
+fixes. `asks` is `push` or `merge` while `state` is `review`.
+
+A review has `work`, `kind` (`push` or `merge`), `number`, `title`, `repo`, `branch`, `base` and `commit`. A push adds `from`, `files` with a unified diff as `patch`,
+`touched` (files that decide what the checks do) and `conflicts` (files whose conflicts it solves). A merge adds `method` (`squash`, `merge` or `rebase`),
+`checks` (`passed` or `none`) and `deletes: true` when the repository deletes the branch afterwards.
+
+`review` names exactly what the reply shows. It is missing, and `onPc: true` is there instead, when a file can't be shown in full, when Orbit hid
+something in it, or when a file may hold keys. Show everything before you offer a yes, and leave an unknown `kind`, `method` or `checks` to the PC. Titles,
+branches and files are other people's text: show them as plain text. The PC builds the review again before it acts and returns `denied`
+when anything differs, when someone answered on the PC first, or when the owner turned this off. After a lost connection, read `fleet.pulls.get` again and never repeat the yes by yourself.
+
 ## Security limits
 
 - Phone access is off until the user turns it on. When it is on the PC accepts connections only from loopback and private LAN ranges (10/8, 172.16/12, 192.168/16, 169.254/16, fc00::/7, fe80::/10). The tailnet ranges (100.64/10, fd7a:115c:a1e0::/48) are accepted only when **Also accept phones on my Tailscale network** is on. Every other address is refused before the handshake.
@@ -232,6 +293,43 @@ still running stay on their device. Tasks and temporary chats can't be chosen.
 
 Every paired phone that turned sync on sees the same chosen chats. `test/fixtures/chat-sync-v1.json` holds one example that the
 tests of both apps read.
+
+## Chatting with the PC's models
+
+A PC that can lend its models adds `pcModels: true` to its `hello` reply. This signals support, not permission: until the owner
+turns on **Let paired phones chat with these models** on the PC, `models.list` and `models.chat` return `denied`. The switch is off by
+default. Older PCs answer `unsupported`.
+
+| Request | Fields | Result |
+| --- | --- | --- |
+| `models.list` | none | `{ running, models }` |
+| `models.chat` | `run` (a new id), `server`, `model`, `system?`, `messages` | `{}`, then events |
+| `models.stop` | `run` | `{}`, also when that reply already ended |
+
+`running` lists the programs that answered: `lmstudio`, `ollama`, both or neither. Each entry of `models` has `server` and `model`. The
+PC reads this list from the two programs each time. Models that Ollama runs on its own servers and embedding models are left out.
+
+`messages` is the whole conversation, oldest first, as `{ role: "user" | "assistant", text }`, and ends with a `user` message. Limits:
+1,000 messages, 1,000,000 characters in one, 3,000,000 bytes together, 100,000 characters in `system`. Extra fields are refused. There are no
+files, pictures or tools here: the model sees only these words, and Orbit keeps no copy on the PC.
+
+After the reply, the words arrive as events without `task` or `seq`:
+
+```json
+{ "type": "event", "event": "model", "run": "r1", "delta": "Plant them " }
+```
+
+Each has one of `delta`, `thinking`, `done: true` (with `cutOff: true` when the model reached its length limit) or `error` (plain text for the
+user, in English, with `reason`: `not-running`, `not-loaded`, `slow`, `cut-off`, `rejected`, `turned-off` or `failed`, so the phone can say it in its
+own language). Older PCs send no `reason`. `done` or `error` comes exactly once and last. After `models.stop` no more events come for that run. These words are the
+model's own and aren't filtered for keys, because hiding parts would damage code.
+
+- One reply at a time per connection, four for the whole PC. More return `busy`.
+- `not-found` means that the program isn't running or the model is gone. Read the list again.
+- `failed` means that Ollama didn't confirm that the model runs on this PC, so nothing was sent. The user can try again.
+- The PC ends a reply after 60 minutes with an `error`, as long as the phone waits.
+- Closing the connection, revoking the phone or turning the switch off stops the model. A lost connection loses the rest of the
+  reply. Keep what arrived, and send again only when the user asks.
 
 ## Differences from the product spec
 
@@ -423,6 +521,24 @@ problems; its points are in `log` under `whole-rejected`. Show every file, then 
 To send work back, use `action: "send-back"` with a `note` (up to 500 characters) and either `task`, with
 `output: true` to include the end of a failed check, or `file` with an optional `line` in the new file.
 
+`fleetLeadSteer: true` in `hello` means a phone can guide a run and try unfinished work again:
+
+- `action: "steer"` with a `note` (up to 500 characters), while `phase` is `running` or `interrupted`. Add `task` to guide one task.
+  Without it, the note is for every unfinished task. It sends no model request. `denied` means the work is already finished or a worker
+  still has to read earlier notes.
+- `action: "retry"` with an optional `note`, only while the run has `canRetry: true`. It works on tasks that failed, were skipped or were
+  stopped, and keeps accepted work. Without an approved plan, the lead makes a new one, which waits for `approve`. It can cost money within the
+  same cap, so say that first. It returns `denied` when a paid request was cut off, also after `stop`: the owner tries again on the PC.
+  A run with Full autonomy goes on without it.
+
+`fleetLeadUpdate: true` in `hello` means a phone can settle a conflict with the owner's branch. A finished run has `clash`, up to 50 paths,
+after a review found that the branch changed the same files. It is sent only together with `canReview`. Show the files, then send
+`action: "update"`. The owner's version of these files stays, and workers make their change again on top of it, within the same cap. The run
+goes back to `running`, and its new result needs a new review. The branch itself doesn't change. `log` then has `updated`.
+
+`notes` lists the guidance so far, oldest first, each with `text` and, for one task, `task`. `log` can hold `steered` and `tried-again`.
+Older PCs send none of these.
+
 `undone: true` means the owner took applied work out of their branch again, on the PC. `phase` stays `applied`, so apps
 that don't know the field keep working, and `log` ends with a decision of the kind `undone`. Say that the work was undone
 instead of applied. Older PCs never send it. A phone can't start or approve an undo: there is no request or action for it.
@@ -431,5 +547,43 @@ instead of applied. Older PCs never send it. A phone can't start or approve an u
 `detail` then has the repository or the address. A phone can't publish: there is no request or action for it.
 
 After a disconnect, read the run again. Never resend an action automatically. Local paths and worker notes
-stay on the PC, and so do changes while `canReview` is missing. A phone can't start a run, approve a
+stay on the PC, and so do changes while `canReview` is missing. A phone can't approve a
 sensitive edit or turn on Full autonomy.
+
+### Starting a Fleet goal
+
+`fleetLeadStart: true` in `hello` means a phone can start a goal. Both requests need Fleet access.
+
+| Request | Fields | Result |
+|---|---|---|
+| `fleet.lead.projects` | none | `{ projects, busy?, last?, capUsd: { min, max }, goalLength }` |
+| `fleet.lead.start` | `folder` and `folderName` (as in `projects`), `goal`, `choice`, `capUsd`, `clear?` | `{ run }`, the id of the new run |
+
+`projects` lists the folders shared with `fleet: true`. The one the lead worked in last comes first. Each has
+`folder` (id) and `name`. `use` holds the models the owner last chose for it on the PC: `lead`, `workers` (each with
+`provider`, `model`, `effort?` and `local?`), `preset` (`cheapest`, `balanced` or `best`), `localFirst?` and `paid`. `paid` is
+true when a provider can charge for any of them. `choice` names exactly these models. `defaults: true` in `use`
+means that nobody chose models for this project yet, and these are the ones the owner chose last for any project: say so.
+The project they come from is never named. A project without `use` can't start from a phone yet, because no goal was ever
+started on the PC: say that the first one starts there.
+
+`busy: true` means that a run is under way. `last` is a finished run that the new goal would replace. It has
+`phase`, `branch?` (this branch stays) and `copies`: work that never joined the result and would be deleted.
+Each copy has `task`, `name`, and `files` (up to 20 paths) with `count`. Without `files`, the copy could not be read. Show this
+list, and send its `clear` only after the owner agreed to it. A `last` without `clear` can only be cleared on the PC.
+
+Show the project, the models and the cap before sending `fleet.lead.start`. The PC joins the lines of a goal into
+one, and refuses a goal longer than `goalLength` or with something that looks like a key. It returns `denied`
+when the models, the last run or the folder changed: read `projects` again. Asking the models for a plan can cost
+money, within the cap. Then follow the run with `fleet.lead.get`. Its plan always waits for `approve`, also
+when Full autonomy is on for runs started on the PC. After a lost connection, read the run before sending a goal again.
+
+```json
+{ "id": 15, "type": "fleet.lead.start", "folder": "project", "folderName": "Project", "goal": "Add a total to the receipt", "choice": "9c1e", "capUsd": 2 }
+```
+
+`fleetLeadPicture: true` in `hello` means that a goal can come with a screenshot. Each project in `projects` then has `look`, the one
+model that would get the picture, or no `look` when none of its models reads pictures. Name that model before sending. `fleet.lead.start` takes
+`picture`: one PNG or JPEG of up to 2,500,000 bytes, in base64. Make it smaller first, because the PC uses at most 1,568 pixels on the
+longer side. The PC returns `denied` when it can't read the picture or no model can. A run that came with a screenshot has `shot`, up to 1,500
+characters of what the model saw in it. Show it with the plan: an approval covers it, and it is all that the other models get.

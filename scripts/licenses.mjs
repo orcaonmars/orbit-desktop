@@ -1,5 +1,6 @@
 import { readFile, writeFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { otherPackages, shippedPackages, withOtherPackages } from './release-notices.mjs';
 
 const allowed = /^(?:MIT|Apache-2\.0|BSD-(?:2|3)-Clause|ISC)$/;
 // Test tools that never ship, each allowed by name with its license. Everything else must match the list above.
@@ -37,4 +38,6 @@ if (rejected.length) throw new Error('Dependency policy rejected: ' + rejected.j
 const contents = ['# Third-party packages', '', 'Installed Windows npm dependencies. Exact versions come from package-lock.json.', '', '| npm package | License |', '| --- | --- |',
   ...[...dependencies].sort(([a], [b]) => a.localeCompare(b)).map(([key, license]) => '| `' + key + '` | ' + license + ' |'), ''].join('\n');
 await writeFile('THIRD_PARTY.md', contents);
+const notices = (await readFile('THIRD_PARTY_NOTICES.md', 'utf8')).replaceAll('\r\n', '\n');
+await writeFile('THIRD_PARTY_NOTICES.md', withOtherPackages(notices, otherPackages(notices, shippedPackages(lock))));
 process.stdout.write('Audited ' + dependencies.size + ' installed npm package versions.\n');

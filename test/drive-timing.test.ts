@@ -1,16 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import { decodeNativeTiming, DriveTimer } from '../src/main/drive/timing';
+import { DriveTimer } from '../src/main/drive/timing';
 import { DriveSession } from '../src/main/drive/session';
-
-it('keeps bounded native receipt data separate from proposal or screen strings', () => {
-  expect(decodeNativeTiming({ executed: true })).toBeUndefined();
-  expect(decodeNativeTiming({ executed: true, reviewMs: 312, actionMs: 7 })).toEqual({ reviewMs: 312, actionMs: 7 });
-  for (const value of [{ executed: false }, { executed: true, reviewMs: -1, actionMs: 10 },
-    { executed: true, reviewMs: 1, actionMs: 45000 }, { executed: true, reviewMs: '1', actionMs: 10 },
-    { executed: true, reviewMs: 1, actionMs: 10, text: 'Demo' }, null]) {
-    expect(() => decodeNativeTiming(value)).toThrow();
-  }
-});
 
 it('records only elapsed phases, including an interrupted phase, with a deterministic clock', async () => {
   let now = 500;

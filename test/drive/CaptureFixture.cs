@@ -67,8 +67,8 @@ internal static partial class Drive {
                             Check(Shows(full, Color.Red, all) && Shows(full, Color.Blue, all) && Shows(full, Color.Lime, all));
                             Check(!Shows(full, Color.Magenta, all));
                             Size size;
-                            string png = Picture(full, bounds, items, secrets, 1920, 3700, out size);
-                            using (var stream = new MemoryStream(Convert.FromBase64String(png)))
+                            byte[] png = Picture(full, bounds, items, secrets, 1920, 3700, out size);
+                            using (var stream = new MemoryStream(png))
                             using (var picture = new Bitmap(stream)) {
                                 Check(picture.Size == size && size == full.Size);
                                 Check(!Shows(picture, Color.Red, all) && !Shows(picture, Color.Blue, all) && Shows(picture, Color.Lime, all));

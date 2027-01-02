@@ -2,17 +2,18 @@ import { expect, it } from 'vitest';
 import { appAllowed, appList, driveApps } from '../src/main/drive/apps';
 import { autoClick, review } from '../src/main/drive/gate';
 import { parseAction } from '../src/main/drive/planner';
-import { ScreenReader, type Reading } from '../src/main/drive/screen';
+import type { Reading } from '../src/main/drive/screen';
+import { decodeWindow } from './drive/wire';
 
 // What the Windows helper sends for a few common window shapes: one flattened list of UI Automation
 // controls in tree order, with names only. These stand in for live UI Automation trees.
 type Item = { kind: string; label: string; focused?: boolean };
 function helper(app: string, exe: string, items: Item[]) {
-  return { app, exe, png: '', items: items.map((item, index) => ({
+  return { app, exe, items: items.map((item, index) => ({
     kind: item.kind, label: item.label, x: 10 + index * 8, y: 40, width: 80, height: 24, focused: item.focused ?? false,
   })) };
 }
-const read = (raw: ReturnType<typeof helper>) => new ScreenReader().decode(raw, false);
+const read = (raw: ReturnType<typeof helper>) => decodeWindow(raw, false);
 const find = (reading: Reading, label: string) => reading.controls.find(control => control.label === label)!;
 const decide = (reading: Reading, line: string, askEach = false) => review(reading, parseAction(line), askEach).ask;
 

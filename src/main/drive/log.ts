@@ -2,12 +2,12 @@ import type { DriveAction, DriveShot } from '../../drive-types';
 import type { Action } from './planner';
 import type { Reading } from './screen';
 
-const most = 50, operations = ['click', 'type', 'press', 'scroll', 'wait', 'view'];
+const most = 50, operations = ['click', 'type', 'press', 'scroll', 'wait', 'view', 'keys'];
 
 /** What a step did, for a person. Typed words are left out: the control says enough. */
 export function actionOf(action: Exclude<Action, { op: 'done' }>, reading: Reading): DriveAction {
   const target = 'id' in action ? reading.controls.find(item => item.id === action.id)?.label ?? '' : '';
-  return { op: action.op, target, ...(action.op === 'press' ? { detail: action.key } : action.op === 'scroll' ? { detail: action.ticks > 0 ? 'up' : 'down' }
+  return { op: action.op, target, ...(action.op === 'press' ? { detail: action.key } : action.op === 'keys' ? { detail: action.chord } : action.op === 'scroll' ? { detail: action.ticks > 0 ? 'up' : 'down' }
     : action.op === 'wait' ? { detail: (action.ms / 1000).toFixed(1) } : action.op === 'view' ? { detail: action.name } : {}) };
 }
 
@@ -56,6 +56,7 @@ export class DriveLog implements DriveRecord {
   add(action: Exclude<Action, { op: 'done' }>, reading: Reading, picture: Buffer | undefined, failed: boolean) {
     const kept = picture && this.size + picture.length <= pictureLimit ? picture : undefined;
     this.size += kept?.length ?? 0;
+    if (this.actions.length === most) { this.actions.shift(); this.shots.shift(); }
     this.actions.push({ ...actionOf(action, reading), ...(failed && { failed }) });
     this.shots.push(shotOf(reading, 'id' in action ? action.id : undefined, kept));
   }

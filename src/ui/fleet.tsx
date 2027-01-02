@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { dateLocale, message as uiText } from './locale';
+import { clockTime, dateLocale, message as uiText } from './locale';
 import { rich, Note } from './text';
 import { SpendMeter } from './spend-meter';
 import { compact, localAgentNote, localFleetNote } from './fleet-notes';
@@ -10,8 +10,10 @@ export { formatBudget } from '../fleet-types';
 import { dayNames, formatBudget, describeRepeat, fleetLimits, type FleetAgentChoice, type FleetServer, type FleetGoalStatus, type FleetHealth, type FleetSchedule, type FleetSnapshot, type FleetTask, type ScheduleRepeat } from '../fleet-types';
 import { planLimits } from '../fleet-plan';
 import { Icon } from './visuals';
+import { SettingsAgent } from './settings-agent';
 import { moveFocus } from './keyboard';
 import { useTabFade } from './motion';
+import { PullRequests } from './pull-requests';
 import { FleetPlanEditor, type PlanAssistantHandoff } from './fleet-plan';
 import { FleetSummary } from './fleet-summary';
 import { LocalStart } from './cloud-note';
@@ -69,10 +71,16 @@ export function budgetProblem(value: string): string | undefined {
   return undefined;
 }
 
+/** The repeat of a schedule on the same clock as its next run. An hourly one only has a minute. */
+function repeats(schedule: Pick<FleetSchedule, 'repeat' | 'time' | 'day'>) {
+  const at = new Date('2026-01-01T' + schedule.time);
+  return describeRepeat(schedule.repeat === 'hourly' || Number.isNaN(at.getTime()) ? schedule : { ...schedule, time: clockTime(at) });
+}
+
 /** "Mon 09:00" for a run within the week, with the date for anything further out. */
 export function formatRunTime(at: number, now: number): string {
   const date = new Date(at);
-  const clock = date.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
+  const clock = clockTime(date);
   if (Math.abs(at - now) < 6 * 86_400_000) return date.toLocaleDateString(dateLocale(), { weekday: 'short' }) + ' ' + clock;
   return date.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' }) + ' ' + clock;
 }
@@ -337,7 +345,7 @@ function promptKey(task: FleetTask) {
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
-const tabs = { tasks: en.tasks, lead: en.fleet_lead_by_lead, plan: en.plan, schedules: en.schedules } as const;
+const tabs = { tasks: en.tasks, lead: en.fleet_lead_by_lead, plan: en.plan, schedules: en.schedules, pulls: en.github_title } as const;
 
 export function Fleet({ close, openSettings, browsePages, focusTask }: { close: () => void; openSettings: () => void; browsePages?: boolean;
   /** The task a notification was about. */
@@ -590,7 +598,10 @@ export function Fleet({ close, openSettings, browsePages, focusTask }: { close: 
     {section === 'tasks' && assistantHandoff && <PlanHandoff key={assistantHandoff.displayRevision + ':' + assistantHandoff.runId}
       handoff={assistantHandoff} snapshot={snapshot} loadError={Boolean(loadError) || invalidHandoffSample}/>}
 
-    {section === 'lead' && <LeadPanel status={snapshot?.lead} keys={keys} stale={Boolean(loadError) || !snapshot} refresh={refresh}/>}
+    {section === 'lead' && <><LeadPanel status={snapshot?.lead} keys={keys} stale={Boolean(loadError) || !snapshot} refresh={refresh}/>
+      <SettingsAgent compact/></>}
+
+    {section === 'pulls' && <PullRequests keys={keys}/>}
 
     <FleetPlanEditor started={handoff => { setAssistantHandoff(handoff); setSection('tasks'); }}
       active={section === 'plan'} slots={loadError ? 0 : snapshot?.concurrency ?? 0}
@@ -668,7 +679,7 @@ export function Fleet({ close, openSettings, browsePages, focusTask }: { close: 
         </fieldset>}
         <details className="fleet-wide fleet-options">
           <summary>{uiText(en.title_limits_and_schedule)}<span>{budgetError ? uiText(en.check_the_time_budget) : spendError ? uiText(en.check_the_spending_cap) : [title.trim(), maxTurns + ' turns',
-              budgetHours && budgetHours + ' h', spendCap.trim() && 'US$' + spendCap.trim(), repeat === 'once' ? uiText(en.l10n_run_once) : describeRepeat({ repeat, time, day })].filter(Boolean).join(' · ')}</span>
+              budgetHours && budgetHours + ' h', spendCap.trim() && 'US$' + spendCap.trim(), repeat === 'once' ? uiText(en.l10n_run_once) : repeats({ repeat, time, day })].filter(Boolean).join(' · ')}</span>
           </summary>
           <div className="fleet-form">
             <label className="fleet-wide">{uiText(en.title_optional)}<input value={title} maxLength={fleetLimits.maxTitleLength} onChange={event => setTitle(event.target.value)}/>
@@ -741,7 +752,7 @@ export function Fleet({ close, openSettings, browsePages, focusTask }: { close: 
         return <article key={schedule.id} className={'fleet-task ' + (schedule.enabled ? 'idle' : 'done')}>
           <header>
             <div className="fleet-task-title"><strong>{schedule.title}</strong>
-              <small>{describeRepeat(schedule)} · {schedule.enabled ? uiText(en.l10n_next_run_0, formatRunTime(schedule.nextRun, now)) : uiText(en.off)}</small>
+              <small>{repeats(schedule)} · {schedule.enabled ? uiText(en.l10n_next_run_0, formatRunTime(schedule.nextRun, now)) : uiText(en.off)}</small>
               {schedule.task.readPage && <small>{uiText(en.review_on_this_pc_each_run, schedule.task.readPage)}</small>}
               <small>{schedule.task.model}{schedule.task.budgetHours ? ' · ' + uiText(en.l10n_0_h_budget_per_run, schedule.task.budgetHours) : ''}{schedule.task.spendCapUsd ? ' · ' + uiText(en.fleet_spend_cap_per_run, schedule.task.spendCapUsd.toFixed(2)) : ''}{schedule.task.workspace ? ' · ' + (schedule.task.separate ? uiText(en.l10n_separate_copy_of_0, schedule.task.workspace) : schedule.task.workspace) : ''}</small>
             </div>

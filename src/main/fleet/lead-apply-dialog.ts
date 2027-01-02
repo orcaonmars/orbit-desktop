@@ -7,12 +7,12 @@ import type { PreparedPull } from './lead-pull';
 import type { PreparedUndo } from './lead-undo';
 import { commandLine, type SavedAgent } from './agents';
 
-type Owner = Pick<BrowserWindow, 'isDestroyed' | 'isVisible' | 'isFocused' | 'isMinimized'>;
+export type Owner = Pick<BrowserWindow, 'isDestroyed' | 'isVisible' | 'isFocused' | 'isMinimized'>;
 
-type Show<T> = (owner: T, options: MessageBoxOptions) => Promise<{ response: number }>;
+export type Show<T> = (owner: T, options: MessageBoxOptions) => Promise<{ response: number }>;
 
 /** Only a window the owner is looking at can ask, and only its own second button is a yes. */
-async function ask<T extends Owner>(getWindow: () => T | undefined, show: Show<T>, title: string, message: string, detail: string, yes: string) {
+export async function ask<T extends Owner>(getWindow: () => T | undefined, show: Show<T>, title: string, message: string, detail: string, yes: string) {
   const owner = getWindow();
   if (!owner || owner.isDestroyed() || !owner.isVisible() || !owner.isFocused() || owner.isMinimized()) return false;
   const result = await show(owner, { type: 'warning', noLink: true, title, message, detail, buttons: [nativeText('Cancel'), yes], defaultId: 0, cancelId: 0 });

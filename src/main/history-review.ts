@@ -63,13 +63,13 @@ export class HistoryReview {
       const batch = await pick([...ids].filter(id => id.startsWith('import-')), selected.controller.signal);
       if (this.selection !== selected || !batch) return;
       if (!current(data)) throw new HistoryImportProblem('historyImport.previewExpired');
-      const { chats, duplicates, skipped } = batch;
+      const { chats, duplicates, skipped, older } = batch;
       const token = chats.length ? randomUUID() : undefined;
       if (token) {
         selected.review = { token, chats, current, expires: Date.now() + reviewLifetime,
           timer: setTimeout(() => this.cancel(request), reviewLifetime).unref() };
       }
-      return { token, count: chats.length, duplicates, skipped, latest: chats[0]?.updated,
+      return { token, count: chats.length, duplicates, skipped, older, latest: chats[0]?.updated,
         messages: chats.reduce((n, chat) => n + chat.messages.length, 0) };
     } finally {
       if (!selected.review && this.selection === selected) this.cancel();
