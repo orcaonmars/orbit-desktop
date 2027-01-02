@@ -1137,8 +1137,8 @@ label.upload-review { cursor:pointer; }
 .move-project-list { max-height:140px; padding-inline-start:var(--space-2); }
 .project-page { max-width:768px; width:calc(100% - 48px); align-self:center; padding:var(--space-4) 0 var(--space-12); }
 .thread:has(> .project-page) + .composer-zone::before { height:16px; }
-.thread:has([aria-label="Review decision"]) { scroll-padding-block:var(--space-2); }
-.thread:has([aria-label="Review decision"]) + .composer-zone::before { content:none; }
+.thread:has([data-review-decision]) { scroll-padding-block:var(--space-2); }
+.thread:has([data-review-decision]) + .composer-zone::before { content:none; }
 .project-section { display:flex; gap:var(--space-2); align-items:center; justify-content:space-between; margin-bottom:var(--space-2); }
 .project-section h2 { font-size:var(--type-title); letter-spacing:-.01em; }
 .project-instructions,.personal-form { display:grid; gap:var(--space-3); }

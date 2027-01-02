@@ -507,7 +507,7 @@ function App() {
   const planAround = useMemo(() => planReady && thread!.messages.find(message => message.id === planId)?.text === planText ? readPlan(planText) : undefined, [planId, planText]);
   useLayoutEffect(() => {
     if (!approval && !planReady || visiblePending || view !== 'thread' || opening || searchTarget || showJumpToLatest) return;
-    const review = log.current?.querySelector<HTMLElement>('[aria-label="Review decision"]')?.closest('.approval');
+    const review = log.current?.querySelector<HTMLElement>('[data-review-decision]')?.closest('.approval');
     // Reveal the proposal without focusing or activating any decision. Long reviews start at the top.
     if (review && log.current) review.scrollIntoView({
       block: review.clientHeight > log.current.clientHeight ? 'start' : 'nearest', behavior: 'instant',
